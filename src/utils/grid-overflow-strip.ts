@@ -16,7 +16,7 @@
  * all else comes from the events' own data, those that end up hidden included.
  */
 
-import { SCALE_PROBE_CLASS } from './grid-cascade-threshold';
+import { type Probe, SCALE_PROBE_CLASS } from './grid-cascade-threshold';
 
 /** The strip at the default 12px label: room for a two-digit count, its border and gaps. */
 export const OVERFLOW_STRIP_PX = 28;
@@ -75,8 +75,24 @@ const GLYPH_EM = 0.6;
  * @returns The scale, or `null` where no grid is laid out
  */
 export function measureOverlapScale(root: ParentNode, minutes: number): OverlapScale | null {
+  const probe = overlapProbe(root, minutes);
+  try {
+    return probe?.read() ?? null;
+  } finally {
+    probe?.remove();
+  }
+}
+
+/**
+ * {@link measureOverlapScale}, in two steps, so another probe can share its layout.
+ *
+ * @param root - What the grid is drawn in
+ * @param minutes - The minutes a day column covers
+ * @returns The probe, in place, or null where there is no grid
+ */
+export function overlapProbe(root: ParentNode, minutes: number): Probe<OverlapScale | null> | null {
   const body = root.querySelector<HTMLElement>('.grid-day-body');
-  if (!body || body.clientWidth <= 0 || !(minutes > 0)) return null;
+  if (!body || !(minutes > 0)) return null;
 
   const probe = document.createElement('div');
   probe.className = SCALE_PROBE_CLASS;
@@ -94,7 +110,8 @@ export function measureOverlapScale(root: ParentNode, minutes: number): OverlapS
   });
   body.appendChild(probe);
 
-  try {
+  const read = (): OverlapScale | null => {
+    if (body.clientWidth <= 0) return null;
     const fontOf = (part: Element) => Number.parseFloat(getComputedStyle(part).fontSize);
     const titlePx = fontOf(probe);
     const labelPx = fontOf(sign);
@@ -107,9 +124,8 @@ export function measureOverlapScale(root: ParentNode, minutes: number): OverlapS
       signPx: sign.offsetWidth || GLYPH_EM * labelPx,
       digitPx: (digits.offsetWidth - sign.offsetWidth) / 8 || GLYPH_EM * labelPx,
     };
-  } finally {
-    probe.remove();
-  }
+  };
+  return { read, remove: () => probe.remove() };
 }
 
 /** What a strip has beside its count: its border, and a pixel of air. */

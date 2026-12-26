@@ -334,6 +334,20 @@ export class OpenedDayController {
     this._open(day, keyboard, from);
     // Before the first of what follows waits for anything: on the press itself.
     void dayHistory.opened(this.inHistory);
+    this._fitBeforeDrawn();
+  }
+
+  /**
+   * Brings the day on screen before it is drawn, so it is drawn once in the height it gets rather than
+   * in the view's and again in its own. After its entry in the browser's history, which keeps where
+   * the page stood. One come to by the browser's Forward waits for its first draw as before.
+   */
+  private _fitBeforeDrawn(): void {
+    const card = this._card;
+    if (!card || this.dayPending || !this._host.isConnected() || this._host.isInitialLoad()) return;
+    // What the day's size keeps clear for the page's header (`daySize`), which only its draw writes.
+    card.style.scrollMarginTop = SCREEN_HEAD;
+    this._bringOnScreen();
   }
 
   /** Opens a day, on a press or as the browser comes back to its entry. */

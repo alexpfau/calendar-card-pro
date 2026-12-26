@@ -109,6 +109,13 @@ function computeRGBA(color: string, opacity: number): string {
   if (color === 'transparent') {
     return color;
   }
+  // As the browser would read it, without having it lay out the page, half drawn as it is here.
+  const hex = /^#(?:([\da-f]{3})[\da-f]?|([\da-f]{6})(?:[\da-f]{2})?)$/i.exec(color);
+  if (hex) {
+    const digits = hex[2] ?? hex[1].replace(/./g, '$&$&');
+    const [r, g, b] = [0, 2, 4].map((at) => parseInt(digits.slice(at, at + 2), 16));
+    return `rgba(${r}, ${g}, ${b}, ${opacity / 100})`;
+  }
 
   const tempElement = document.createElement('div');
   tempElement.style.display = 'none';

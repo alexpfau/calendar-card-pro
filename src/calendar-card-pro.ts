@@ -6777,6 +6777,7 @@ class CalendarCardPro extends LitElement {
     this._gridScaleRaf = requestAnimationFrame(() => {
       this._gridScaleRaf = null;
       this._readGridTimeFont();
+      this._grid.forgetScales();
       this._grid.syncCascadeThreshold();
       this._grid.syncOverflowStrip();
       this._month.syncMonthCapacity();
