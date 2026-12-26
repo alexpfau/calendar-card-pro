@@ -250,7 +250,11 @@ It was added there, but couldn't be deleted here. Don't move it again: look at b
 ::: details What Doesn't Come Along
 
 - Guests, reminders and a tentative status stay behind.
-- Moving a series brings back single dates you had deleted or changed.
+- Moving a series brings back single dates you had deleted.
+- A series with a date you changed on its own, from the date you move on, isn't moved whole, since that date would then
+  stand in both calendars. The card says so, and you can move **Only this event**. It looks as far as for
+  [a series changed earlier](#editing-deleting-events).
+- A part of a series you changed from a later date on stays in its calendar. Move it from its own first date.
 - A series that ends after a number of times can't move whole. Give it an end date first.
 
 :::

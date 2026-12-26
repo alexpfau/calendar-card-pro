@@ -981,8 +981,8 @@ export class EventPopover extends Shell.PopoverShell {
    * repeat as it did: changed from a later day on elsewhere, it ends its rule there. Written over
    * with the rule it had, those days came twice; written with the rule it has now, from its first
    * day on, they were erased. Nor may it be written from a day that would take others along
-   * (`Model.losesDays`), except to another calendar, since a move adds the series there and deletes
-   * no more than it here. A day lost this way can't be brought back.
+   * (`Model.losesDays`), as a day lost this way can't be brought back; nor moved to another calendar
+   * with a day changed alone, which would stand in both (`Model.doublesDays`).
    *
    * @param hass - Home Assistant
    * @param params - What the popover opened with
@@ -1000,7 +1000,7 @@ export class EventPopover extends Shell.PopoverShell {
     range: Writes.RecurrenceRange | undefined,
   ): Promise<{ now?: Model.Draft | null; problem?: SaveProblem }> {
     const series = Model.changesSeries(entry, range);
-    const parts = series && entry?.recurrence_id && draft.calendarId === calendarId;
+    const parts = series && entry?.recurrence_id;
     const until = Date.now() + (series ? SERIES_WAIT : EVENT_WAIT);
     const rows: Types.CalendarEventData[] = [];
     let found: FoundEvent | undefined;
@@ -1026,7 +1026,10 @@ export class EventPopover extends Shell.PopoverShell {
     const { summary, description = '', location = '' } = found.entry;
     const now = { ...original, summary, description, location, times: found.times };
     if (series && changed) return { now, problem: 'eventSeriesChanged' };
-    if (parts && Model.losesDays(rows, found.row)) return { now, problem: 'eventSeriesBound' };
+    const moves = draft.calendarId !== calendarId;
+    if (parts && (moves ? Model.doublesDays : Model.losesDays)(rows, found.row)) {
+      return { now, problem: 'eventSeriesBound' };
+    }
     return { now };
   }
 
@@ -1134,8 +1137,9 @@ export class EventPopover extends Shell.PopoverShell {
    *
    * A repeating event moves as the occurrences chosen do: the one pressed alone, as a single
    * event, or, where `_seriesMovable`, the series from it on. Occurrences deleted from that
-   * part, or changed on their own, come back as plain occurrences of the series: Home
-   * Assistant's commands cannot carry either to another calendar. Nor can they carry anything
+   * part come back as plain occurrences of the series, as would those changed on their own, for
+   * which it isn't moved (`Model.doublesDays`): Home Assistant's commands cannot carry either to
+   * another calendar. Nor can they carry anything
    * but the fields the popover shows, so a status, guests or reminders an integration keeps of
    * its own stay behind.
    *
