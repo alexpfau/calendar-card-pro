@@ -193,12 +193,12 @@ export interface TodoKit {
 }
 
 /**
- * Whom a card's to-dos can be assigned to (backlog items 817, 821): every profile, once each, in
- * profile order, and which of its lists take assignees. Resolved by the card from its profiles.
+ * Whom a card's to-dos can be assigned to (backlog items 817, 821): every profile this viewer sees,
+ * once each, in profile order, and which of its lists take assignees. Resolved by the card from its profiles.
  */
 export interface TodoRoster {
   /**
-   * Every profile, in the card's order, each with the token a to-do's notes store for it: the
+   * Every profile this viewer sees, in the card's order, each with the token a to-do's notes store for it: the
    * profile's id. One Home Assistant person linked by two profiles is two people here.
    */
   readonly people: ReadonlyArray<RosterPerson>;
@@ -225,8 +225,9 @@ export interface RosterPerson {
   /** The profile's id, the same as `token`. */
   readonly profile: string;
   /**
-   * The Home Assistant person the profile links, where it does: an older build stored this as the
-   * token, which reads as the first profile in order linking that person (`canonicalToken`).
+   * The Home Assistant person the profile links, where it is the first of the card's profiles to: an
+   * older build stored this as the token, which reads as that profile (`canonicalToken`), and as
+   * no one while it is hidden from this viewer.
    */
   readonly person?: string;
   /** Its name as the card shows it: written, else its person's, else its first calendar's or list's. */
