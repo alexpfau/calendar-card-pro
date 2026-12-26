@@ -164,7 +164,8 @@ src/
 │   ├── month-days.ts             # The Day List beside the weeks: the day read, and its place in the list
 │   ├── month-run.ts              # The weeks that follow that list, and the months it holds
 │   ├── month-track.ts            # Those weeks' box: years of weeks, moved a week at a time
-│   ├── months-held.ts            # The months beside the page: loaded, followed live, let go
+│   ├── weeks-run.ts              # Weeks that scroll in a wide month, and where their events come from
+│   ├── months-held.ts            # The months and weeks beside the page: loaded, followed live, let go
 │   ├── year-controller.ts        # Year's part of the card: its file, its heading, its turns, its failures
 │   ├── list-columns.ts           # List's days side by side: its rows in one run, wrapped into columns
 │   ├── list-columns-controller.ts # What that needs of the page: measuring, scrolling, paging, the place kept

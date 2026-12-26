@@ -74,7 +74,10 @@ const PAGE_STORE_LIMIT = 16;
  *
  * Module state, so every card on the page shares it, as they share `localStorage`.
  */
-const pageStore = new Map<string, { entry: Types.CacheEntry; writeGeneration: number }>();
+const pageStore = new Map<
+  string,
+  { entry: Types.CacheEntry; writeGeneration: number; joined: boolean }
+>();
 
 /**
  * Forget every window kept in memory: paged windows, and those storage refused
@@ -200,12 +203,14 @@ function readStoredEntry(store: CacheStore, key: string): Types.CacheEntry | nul
  * @param key Cache key
  * @param entry Entry to store
  * @param writeGeneration The write generation its request started at
+ * @param joined Whether it is made of other entries (`joinHeldDays`)
  */
 function writeStoredEntry(
   store: CacheStore,
   key: string,
   entry: Types.CacheEntry,
   writeGeneration: number,
+  joined = false,
 ): void {
   if (store === 'persistent') {
     if (writeCacheEntry(key, entry)) heldEntries.delete(key);
@@ -214,10 +219,146 @@ function writeStoredEntry(
   }
 
   pageStore.delete(key);
-  pageStore.set(key, { entry, writeGeneration });
+  pageStore.set(key, { entry, writeGeneration, joined });
   while (pageStore.size > PAGE_STORE_LIMIT) {
-    pageStore.delete(pageStore.keys().next().value as string);
+    // One made of others first, since it can be made of them again.
+    const [oldest] = pageStore.keys();
+    const made = [...pageStore].find(([other, { joined }]) => joined && other !== key);
+    pageStore.delete(made ? made[0] : oldest);
   }
+}
+
+/** A load, as its events are asked for and kept. */
+export interface StoredLoad {
+  readonly config: Types.Config;
+  readonly instanceId: string;
+}
+
+/**
+ * The entries in memory, and the one a card opens with, that hold days for the same calendars, whole and
+ * as current as an answer is trusted to be, first days first.
+ */
+function wholeEntries(
+  hass: Types.Hass,
+  config: Types.Config,
+  home: StoredLoad,
+): Array<{ entry: Types.CacheEntry; start: number; end: number }> {
+  const ids = calendarEntityIds(config.entities);
+  const now = Date.now();
+  const own = resolveRequest(hass, home.config, home.instanceId, 'persistent');
+  const entries = [...pageStore.keys()].map((key) => readStoredEntry('page', key));
+  return [readStoredEntry('persistent', own.cacheKey), ...entries]
+    .flatMap((entry) => {
+      const whole =
+        entry?.window &&
+        !(entry.failedEntities?.length ?? 0) &&
+        !isEntryDue(entry, config, undefined, now) &&
+        ids.every((id) => lastSuccessOf(entry, id) !== undefined);
+      if (!whole) return [];
+      return {
+        entry,
+        start: Zone.parse(entry.window!.start).getTime(),
+        end: Zone.parse(entry.window!.end).getTime(),
+      };
+    })
+    .sort((one, other) => one.start - other.start);
+}
+
+/**
+ * Which of a load's days no other load holds.
+ *
+ * @param hass Home Assistant instance
+ * @param config The load's configuration
+ * @param home The load the card opens with
+ * @param coming Loads on their way, whose days count as held
+ * @returns The first of them and how many there are up to the last, or null where every day is held
+ */
+export function missingDays(
+  hass: Types.Hass,
+  config: Types.Config,
+  home: StoredLoad,
+  coming: ReadonlyArray<{ start: number; end: number }> = [],
+): { first: Date; days: number } | null {
+  const { window } = resolveRequest(hass, config, '', 'page');
+  const end = window.end.getTime();
+  let held = window.start.getTime();
+  let first: number | null = null;
+  let last = held;
+  const others = [...wholeEntries(hass, config, home), ...coming, { start: end, end }];
+  for (const each of others.sort((one, other) => one.start - other.start)) {
+    if (each.start > held && held < end) {
+      first ??= held;
+      last = Math.min(each.start, end);
+    }
+    held = Math.max(held, each.end);
+  }
+  if (first === null) return null;
+  const from = new Date(first);
+  return { first: from, days: FormatUtils.getCalendarDayDiff(from, new Date(last)) };
+}
+
+/**
+ * Makes a load of the days other loads hold, as an answer to its own request would be kept.
+ *
+ * @param hass Home Assistant instance
+ * @param load The load
+ * @param home The load the card opens with
+ * @returns Whether every day of it was held
+ */
+export function joinHeldDays(hass: Types.Hass, load: StoredLoad, home: StoredLoad): boolean {
+  if (missingDays(hass, load.config, home)) return false;
+  const { window, cacheKey } = resolveRequest(hass, load.config, load.instanceId, 'page');
+  const parts = wholeEntries(hass, load.config, home).filter(
+    ({ start, end }) => start < window.end.getTime() && end > window.start.getTime(),
+  );
+  const ids = new Set(calendarEntityIds(load.config.entities));
+  const lastSuccess: Record<string, number> = {};
+  const events: Types.CalendarEventData[] = [];
+  const known = new Set<string>();
+  for (const { entry } of parts) {
+    for (const id of ids) {
+      lastSuccess[id] = Math.min(lastSuccess[id] ?? Infinity, lastSuccessOf(entry, id)!);
+    }
+    const own = entry.events.filter(
+      (event) =>
+        ids.has(event._entityId!) && fallsIn(event, window) && !known.has(sameEvent(event)),
+    );
+    events.push(...own);
+    // Only after the part: one answer may hold the same event twice, and it is drawn twice.
+    for (const event of own) known.add(sameEvent(event));
+  }
+  writeStoredEntry(
+    'page',
+    cacheKey,
+    {
+      events,
+      timestamp: Math.min(...parts.map(({ entry }) => entry.timestamp)),
+      window: { start: window.start.toISOString(), end: window.end.toISOString() },
+      lastSuccess,
+    },
+    currentWriteGeneration(),
+    true,
+  );
+  return true;
+}
+
+/** What tells an event two answers hold from any other. */
+const sameEvent = ({
+  _entityId,
+  uid,
+  recurrence_id,
+  start,
+  end,
+  summary,
+}: Types.CalendarEventData) => JSON.stringify([_entityId, uid, recurrence_id, start, end, summary]);
+
+/** Whether some of an event is in a window, as Home Assistant is asked for it. */
+function fallsIn({ start, end }: Types.CalendarEventData, window: { start: Date; end: Date }) {
+  const at = (edge: { dateTime?: string; date?: string }) =>
+    edge.dateTime ? Zone.parse(edge.dateTime) : FormatUtils.parseAllDayDate(edge.date ?? '');
+  const from = at(start).getTime();
+  const until = Math.max(at(end).getTime(), from + 1);
+  return from < window.end.getTime() && until > window.start.getTime();
 }
 
 /**

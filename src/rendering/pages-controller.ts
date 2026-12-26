@@ -285,7 +285,11 @@ export class PagesController {
    * @returns The instance id
    */
   instanceIdForPage(page: string | null): string {
-    const identity = ViewConfig.loadIdentity(this.loadConfigForPage(page));
+    return this._instanceIdOf(this.loadConfigForPage(page));
+  }
+
+  private _instanceIdOf(load: Types.Config): string {
+    const identity = ViewConfig.loadIdentity(load);
     return Helpers.generateDeterministicId(
       this._host.config().entities,
       identity.days,
@@ -520,13 +524,16 @@ export class PagesController {
   /**
    * The days a page covers as drawn now: as many as the view on screen shows, from the page's
    * first day. Month draws the weeks of the month holding that day, or under
-   * `month → start: week` the weeks from that day's.
+   * `month → start: week` the weeks from that day's, or those scrolled to from there.
    *
    * @param page - First day of the page, or null for home
    * @param now - The current moment
    * @returns The page's days
    */
   pageRange(page: string | null, now: Date = new Date()): Paging.PageRange {
+    // Weeks that scroll are where a hand has them, whether or not their events are there yet.
+    const inView = this._month.weeksOver(page);
+    if (inView) return inView;
     if (page === null) return this.homePageRange(now);
     if (this._host.effectiveView() === 'month') {
       return { start: this._month.monthRowsStart(page, now), days: this._month.monthPageDays };
@@ -710,7 +717,8 @@ export class PagesController {
       );
       return;
     }
-    this.goToPage(Paging.stepPage(from.start, from.days, direction));
+    const start = this._month.weekOnTop ?? from.start;
+    this.goToPage(Paging.stepPage(start, from.days, direction));
   }
 
   /**
@@ -797,12 +805,15 @@ export class PagesController {
     }
 
     const page = this._pageFrom(start);
-    if (page === this.pageRequested) return;
+    if (page === this.pageRequested) {
+      this._month.weeksToPage();
+      return;
+    }
 
     Logger.debug(`Paging to ${page ?? 'home'}`);
     this.requestPage(page);
     this._host.requestUpdate();
-    this.loadPage();
+    if (!this._month.gathersPage(page)) this.loadPage();
   }
 
   /**
@@ -889,14 +900,47 @@ export class PagesController {
     return { config: this.loadConfigForPage(page), instanceId: this.instanceIdForPage(page) };
   }
 
+  /** The load the card opens with. */
+  homeLoad(): EventUtils.StoredLoad {
+    return this._loadOf(null);
+  }
+
   /**
    * The page that draws a day's month, and how it is loaded and drawn.
    *
-   * @param day - The month's 1st, by which its page is named
+   * @param day - The month's 1st, by which its page is named, or a day of a week among weeks
+   * @param days - How many days from there it has to hold, though the page itself may show fewer
+   * @param alone - Whether to load those days and no others, whatever the page would
    */
-  pageLoad(day: Date): PageLoad {
+  pageLoad(day: Date, days = 0, alone = false): PageLoad {
     const page = this._pageFrom(day);
-    return { page, ...this._loadOf(page), drawn: this.drawnConfig(page, 'month') };
+    const own = { page, ...this._loadOf(page), drawn: this.drawnConfig(page, 'month') };
+    const from = Paging.pageStart(own.config.start_date!);
+    const lacks = FormatUtils.getCalendarDayDiff(from, day) + days - own.config.days_to_show;
+    if (!alone && lacks <= 0) return own;
+    // A load of its own, by the days it asks for: no page has it.
+    const config = alone
+      ? this._otherDays(own.config, day, days)
+      : this._otherDays(own.config, from, own.config.days_to_show + Math.ceil(lacks / 7) * 7);
+    return {
+      ...own,
+      page: page ?? Paging.pageKey(day),
+      config,
+      instanceId: this._instanceIdOf(config),
+    };
+  }
+
+  /** Loads of other days than their page's (`pageLoad`), so a configuration stays the same object. */
+  private readonly _otherLoads = new WeakMap<Types.Config, Map<string, Types.Config>>();
+
+  private _otherDays(load: Types.Config, first: Date, days: number): Types.Config {
+    const kept = this._otherLoads.get(load) ?? new Map<string, Types.Config>();
+    this._otherLoads.set(load, kept);
+    const start_date = Paging.pageKey(first);
+    const key = `${start_date} ${days}`;
+    const other = kept.get(key) ?? { ...load, start_date, days_to_show: days };
+    kept.set(key, other);
+    return other;
   }
 
   /**
@@ -990,7 +1034,7 @@ export class PagesController {
     if (this._host.effectiveView() === 'month') {
       const selected = this._month.selectedDayOn(page, now);
       if (selected !== null) return selected;
-      return page === null ? null : this._month.monthOwnDay(page, now);
+      return page === null && !this._month.weeksAway ? null : this._month.monthOwnDay(page, now);
     }
     if (
       this.carriedDay !== null &&

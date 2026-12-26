@@ -65,7 +65,7 @@ can switch [lanes](/features/lanes); see [One Day or Several](/features/grid-vie
 On Month's, **Opens In** chooses Full Month, Weeks or Day List, **Viewers Can
 Pick** which of them viewers get, **Weeks Shown** is how many [coming weeks](/features/month-view#the-coming-weeks) Weeks shows, and **Scroll Through
 Dates** whether the Day List [beside the month](/features/month-view#the-list-beside-the-month) runs
-through every day.
+through every day and Weeks [scroll on](/features/month-view#scrolling-through-the-weeks).
 
 The mode a layout opens in always stays checked under Viewers Can Pick, and so does the one a
 narrow card opens in, marked **Narrow Start**.

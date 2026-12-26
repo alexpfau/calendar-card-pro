@@ -1046,6 +1046,7 @@ function monthForms(days: Types.EventsByDay[], rowsStart: Date, effective: Types
           spans: [{ start: rowsStart, count: 14 }],
           named: rowsStart,
           back: '↑',
+          dims: null,
           scrolls: true,
           shown: 6,
           from: 0,

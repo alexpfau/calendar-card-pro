@@ -52,7 +52,7 @@ In the visual editor it is **Opens In**, under **Modes** at the top of Month's W
 
 - **Full Month** is the whole month in six rows, each day with its events.
 - **Weeks** draws the [coming weeks](#the-coming-weeks) the same way, four unless
-  `month → weeks → count` says otherwise.
+  `month → weeks → count` says otherwise, and scrolls on from week to week.
 - **Day List** is a small month with a dot per event and a list of its days. On a wide card the
   list stands [beside the month](#the-list-beside-the-month); on a narrower one it holds the day
   you choose, under the weeks, as every [narrow month](#the-narrow-month) does.
@@ -211,8 +211,10 @@ on Month's Which Events.
 - **Fewer weeks are taller.** The weeks share the card's height, which stays as
   [How Tall the Month Is](#how-tall-the-month-is) describes, so each of four weeks holds more
   events than each of six. On a [narrow month](#the-narrow-month) they leave the Day List more room.
+- **Scroll on** from week to week, as far as you like, with [Scrolling Through the
+  Weeks](#scrolling-through-the-weeks).
 - **Paging moves a whole page**, every week shown at once, as the other layouts page by their
-  days, and so does a swipe, or Page Up and Page Down. The date picker and search open the page,
+  days, and so does a sideways swipe, or Page Up and Page Down. It counts from the week on top. The date picker and search open the page,
   lined up with home, that holds the day. The picker also marks that day. A layout switch opens
   the weeks from the day it carries.
 - **No day is dimmed:** the weeks are not one month, so each 1st keeps its month's name, such as
@@ -223,6 +225,47 @@ on Month's Which Events.
   picker opens on that day unless you already chose a date. The home button is called
   "Today" while home holds today, and
   otherwise by its first day, such as "Mon, Jan 11".
+
+### Scrolling Through the Weeks
+
+On a card tall enough, the weeks scroll inside it, up and down and without an end. They come to rest
+on whole weeks, and the edge of the next one stays in sight:
+
+```yaml
+view: month
+month:
+  mode: weeks
+  weeks:
+    count: 4
+    scroll: 'on'
+```
+
+| Option                   | Type   | Default | Description                                                                                                                                 |
+| ------------------------ | ------ | ------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `month → weeks → scroll` | string | `auto`  | `auto`: week after week, on a card tall enough and at full size. `on`: on a lower card too, if they fit. `off`: page by page, in every form |
+
+- **The heading goes along** and names the month of the week on top.
+- **The home button** leads back to the weeks the card opened with.
+- **Weeks are loaded as you come near them.** Until its events are there, a day shows "…".
+- **The card is at most as tall as the screen** then, unless you write a `card_height`. A finger or a
+  wheel on the weeks moves them, not the page; one that starts on the heading moves the page. `off`
+  leaves the scroll to the page everywhere.
+
+::: details When the Weeks Turn Page by Page
+
+- **On a low card.** The weeks need about 320 pixels of height under the card's title and toolbar.
+  Where a Sections slot, `card_height` or the screen gives less, they turn page by page. With
+  `scroll: 'on'` a lower card will do, as long as every week of the page has room for its dates and
+  a line of events.
+- **Without the toolbar's [date navigation](/features/header-toolbar#paging-through-dates)**, which
+  has the way back, they stay on their dates.
+- **On a [narrow month](#the-narrow-month)** they stand over the Day List, which can
+  [go on day after day](#reading-on-under-the-month) itself. With `scroll: 'off'` it shows one day at
+  a time there too.
+
+`month → scroll` sets it for Weeks and for the list [beside the month](#the-list-beside-the-month)
+at once.
+:::
 
 ::: details Which Day a Narrow Month Lists
 At home a [narrow month](#the-narrow-month) lists `start_date`, or today, as a calendar month
@@ -578,7 +621,8 @@ The card is at most as tall as the screen then, unless you write a `card_height`
   [any narrow month](#the-day-list) that is too short.
 - **Without the toolbar's [date navigation](/features/header-toolbar#paging-through-dates)**, the list
   ends with the six weeks the month shows.
-- **[The coming weeks](#the-coming-weeks)** list one day at a time under them.
+- **[The coming weeks](#the-coming-weeks)** go along the same way. The month's name is the day's you
+  are reading, and **Show weeks** brings them back from the one week.
 
 :::
 
@@ -674,7 +718,8 @@ to the ends of the week. With the toolbar's
 [date navigation](/features/header-toolbar#paging-through-dates), Page Up and Page Down go to the
 month before or after the one shown, on the same date where it has one, or with
 [the coming weeks](#the-coming-weeks) to the page before or after, on the same weekday in the
-same row, and an arrow past the weeks drawn pages there too. Enter opens the day and Space opens its
+same row. An arrow past the first or last week goes to the month before or after, and among the coming
+weeks one week on. Enter opens the day and Space opens its
 list in a panel; on a narrow month both select the day. Each day is announced with its full date and how many events it holds, and on a
 wide month as opening a dialog where Enter opens the panel, as it does with `day_tap_action: day-panel` or `none`. Rotating or zooming between the wide and narrow month keeps focus
 on your day.

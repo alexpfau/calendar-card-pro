@@ -104,6 +104,8 @@ export interface FadeOptions {
    * fade there covers no more, and a row comes to rest right under it, so its first line is whole.
    */
   readonly before?: number;
+  /** The same at its foot, of what comes after. */
+  readonly after?: number;
   /** Reads what stays in place over it. */
   readonly pins?: (region: HTMLElement) => FadePins;
   /**
@@ -146,6 +148,7 @@ interface Measured {
   readonly clearTop: number;
   /** The longest a fade at the top is, and what rests under it stands clear of besides. */
   readonly before: number | undefined;
+  readonly after: number | undefined;
   readonly longY: number;
   readonly longX: number;
   /** How far from its inline start nothing is drawn once it has scrolled. */
@@ -311,6 +314,7 @@ class Region {
       still: stays.still ?? 0,
       clearTop: stays.clearTop ?? pin.top,
       before: this._options.before,
+      after: this._options.after,
       cut: stays.cut ?? 0,
       lead: stays.lead ?? Infinity,
       footSays: stays.footSays ?? false,
@@ -491,9 +495,11 @@ class Region {
         const kept =
           side === 'top'
             ? (m.before ?? Infinity)
-            : side === (m.rtl ? 'right' : 'left')
-              ? m.lead
-              : Infinity;
+            : side === 'bottom'
+              ? (m.after ?? Infinity)
+              : side === (m.rtl ? 'right' : 'left')
+                ? m.lead
+                : Infinity;
         long[side] = Math.min(wait[side], most, kept);
       }
     }
