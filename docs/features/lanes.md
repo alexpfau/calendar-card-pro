@@ -83,7 +83,8 @@ Every lane takes width from the others, so give one only to what needs it:
 - **All-day events alone:** in Grid, a profile whose calendars have
   [`event_type: all_day`](/features/filtering#separating-all-day-from-timed-events) has no lane, and its events stand above
   the hours for everybody.
-- **To-do lists:** `lane: false` keeps a profile's lists out. They are then in the sidebar and the To-do view, and on no day that has lanes. Its calendars still have a lane. In the visual editor it is **No Lane for To-dos**, on the
+- **To-dos for everybody,** such as the shopping: `lane: false` draws a profile's to-dos across all the lanes, over them in a
+  List and Day Cards, and as wide as the day in Grid. Its calendars still have a lane. In the visual editor it is **No Lane for To-dos**, on the
   profile's page.
 
 ## 📜 A Column per Lane in a List

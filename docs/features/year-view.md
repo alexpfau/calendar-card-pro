@@ -17,8 +17,8 @@ toolbar:
 ```
 
 It draws all-day events and events of a full day or longer: trips, breaks, birthdays, holidays. An appointment at
-10:00 isn't drawn, or a year of them would bury the trips; a press on its day shows it. The year begins with this
-month. ‹ and › turn it, and nothing of it loads until someone opens it.
+10:00 isn't drawn, or a year of them would bury the trips; a press on its day shows it. The year begins with this month and
+scrolls on into the next. Nothing of it loads until someone opens it.
 
 ## 🗂️ Planner, Month Columns & Dates
 
@@ -47,6 +47,26 @@ Each row is a month and each column a date, 1 to 31, with the weekday in every d
   a month. The icon is the calendar's own [`label`](/features/core-settings#available-options-for-entity-configuration-objects),
   such as `mdi:recycle`, else the profile's avatar.
 - **Days that are over** are paler.
+- **Scroll or swipe up and down** to go on, from a year before this one to two after it. ‹ and › turn as many months as you
+  see, and the home button comes back.
+
+### All Twelve Months at Once
+
+A card shows as many months as it has room for: nine at 760 pixels, all twelve from about 910. For a wall that should show
+the year at one glance, turn the scrolling off:
+
+```yaml
+view: year
+year:
+  planner:
+    scroll: 'off'
+```
+
+| Option                    | Type   | Default | Description                                                                                                     |
+| ------------------------- | ------ | ------- | --------------------------------------------------------------------------------------------------------------- |
+| `year → planner → scroll` | string | `auto`  | `auto` scrolls the months inside the card. `off` fits all twelve into its height, and ‹ and › turn a whole year |
+
+In the visual editor it is **Scroll Through Months**, with **One Year at a Time** for `off`.
 
 ### Trips at the Same Time
 
@@ -92,7 +112,7 @@ year:
 - **Each event** has its face, its title and its days, and one of several days says how long it is: "Wed, Dec 23 –
   Wed, Jan 6 · lasts 15 days". One that runs on into another month is named there too.
 - **What repeats** more than twelve times a year stands in one line at the end of each month, with its dates: "Recycling
-  17, 31". A press on the line gives each date a row.
+  17, 31". Past five in a month they are counted, "Class 14×". A press on the line gives each date a row.
 - **What is over** is folded away behind "Earlier" at the top.
 - **A press on an event** opens its details, and the calendar button beside it [its day](/features/actions#opening-a-day).
 
@@ -171,11 +191,12 @@ no room for all twelve, they show the part of it with this month.
 
 ## 📏 How Tall It Is
 
-- **Without a height,** the planner is about 770 pixels tall, 62 for a month, and Month Columns 24 for a day. The dates
-  take up to 760 and scroll.
+- **Without a height,** the planner takes what twelve months need, about 910 pixels, and never more than the screen. With
+  `scroll: 'off'` it is as tall as its year. Month Columns take 24 for a day, and the dates up to 760, then they scroll.
 - **In a panel view** the year fills the screen under the dashboard's header.
-- **With [`card_height`](/features/layout-appearance#card-dimensions-scrolling)** the months grow or shrink to fill it, down to 40 pixels each. Where that isn't enough, they keep their usual height and
-  the year scrolls, from today's month on.
+- **With [`card_height`](/features/layout-appearance#card-dimensions-scrolling)** the planner shows as many months as
+  fit. With `scroll: 'off'` they grow or shrink to fill it, down to 40 pixels each. Where that isn't enough, they keep their
+  usual height and the year scrolls, from today's month on.
 
 Titles are as small as the weekdays, 10 or 11 pixels. `event_font_size` makes it all larger, and the card then needs
 more width before a year fits.

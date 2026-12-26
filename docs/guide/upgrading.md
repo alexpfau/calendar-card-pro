@@ -111,6 +111,8 @@ Both keep their look but for long events, low cards and lanes. Columns are calle
   [no room for a column](/features/column-view#cards-too-low-for-day-cards). Another row brings them back.
 - **With lanes, a phone shows two days,** each name in a row over them, where it showed one day beside the names.
   For one at a time, press **−** in the mode button's menu.
+- **To-dos of a profile with `lane: false`** run across all the lanes, in Grid too, where they were in the sidebar alone. To
+  keep a list off the days, write `show_in_calendar: false` on it.
 - **With lanes, the dates** stand on the card, no longer on a gray band.
 
 ### Grid
