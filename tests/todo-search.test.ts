@@ -658,7 +658,7 @@ describe('to-dos in a calendar layout’s search', () => {
       expect(panel.shadowRoot?.querySelector('.todo-search-ring')?.textContent).toContain('Paint');
     });
 
-    it('opens the details of one no lane its layout draws takes', async () => {
+    it('rings one of a list without a lane in the row across them all', async () => {
       const { card, pick } = await cardWithout(
         { view: 'list', days_to_show: 4, lanes: true },
         'Paint the fence',
@@ -666,11 +666,9 @@ describe('to-dos in a calendar layout’s search', () => {
       );
       expect($(card, '.lane-day')).not.toBeNull();
       await pick();
-      expect(requests.map((request) => request.dialogTag)).toEqual([
-        SEARCH_PANEL_TAG,
-        'calendar-card-pro-dev-event-popover',
-      ]);
-      expect($(card, '.day-way-back')).toBeNull();
+      expect(requests.map((request) => request.dialogTag)).toEqual([SEARCH_PANEL_TAG]);
+      await settle([card]);
+      expect($(card, '.lane-shared .todo-search-ring')?.textContent).toContain('Paint the fence');
     });
 
     it('waits as long as its page takes to load', async () => {

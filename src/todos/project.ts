@@ -276,7 +276,7 @@ export function drawnOrder(todos: readonly DayTodo[], latestFirst: boolean): Day
 /**
  * A day drawn in lanes, each of its to-dos in its list's lane, in the order the day draws them.
  * List and Columns draw every to-do of a day, as they draw every event, since their days grow to
- * hold them (backlog item 524). A to-do whose list is drawn in no lane is drawn nowhere on the day
+ * hold them (backlog item 524). A to-do whose list's lane is not drawn is drawn nowhere on the day
  * and counted nowhere: it shows in the sidebar and the To-dos view (spec §5, amended).
  *
  * @param todos - The day's to-dos, in their own order

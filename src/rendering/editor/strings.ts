@@ -1244,9 +1244,9 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'profiles.lane.with': 'Share With',
   'profiles.lane_note':
     'Where its events and to-dos go while a layout draws lanes. With Share a Lane, it takes no column of its own.',
-  // Under No Lane for To-dos, which takes only a profile's lists out: its calendars always have a lane.
+  // Under No Lane for To-dos, which takes only a profile's lists out of the lanes: its calendars always have one.
   'profiles.lane_none_note':
-    'Its events keep a lane of their own and stay in view. Its to-dos are on no day while a layout draws lanes; the sidebar and the To-do view keep them. To take no column at all, choose Share a Lane.',
+    'Its events keep a lane of their own and stay in view. Its to-dos run across all the lanes while a layout draws them. To take no column at all, choose Share a Lane.',
   'profiles.lane.named': 'Its events share the lane {lane}, named in YAML.',
   // A profile's page's heading over its conditions, and the words search finds it by.
   'profiles.who_sees_it': 'Who Sees It',
@@ -1334,9 +1334,6 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
     'to-dos under the days, to-dos under the calendar, to-dos below',
   'todo_list.show_in_calendar.helper':
     'Dated to-dos appear on calendar days, in a lane where a layout draws lanes. This doesn’t change the sidebar or the To-do view.',
-  // Under Show on Calendar Days while a layout draws lanes and the list has none.
-  'todo_list.show_in_calendar.needs_lane':
-    'Needs a lane to show in {layouts}. Choose one under its profile’s Lane.',
   'todo_list.show_in_calendar.no_dates':
     '{list} can’t set due dates here. Dates its integration sends still appear on calendar days.',
   // What a list can do, read from Home Assistant: only what the card uses.

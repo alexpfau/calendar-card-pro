@@ -5372,30 +5372,6 @@ export class CalendarCardProEditor extends LitElement {
     if (field.id !== SHOW_IN_CALENDAR) return show;
     const entity = String(TodoList.entityOf(entry) ?? '');
     const notes: Array<{ text: string }> = [];
-    // A layout that draws lanes leaves a list with none off its days, and the flag still means on.
-    // Read as the card reads it: the list carries its profile's lane, beside the card's calendars.
-    const flat = CardProfiles.flattenProfiles(
-      Profiles.toNested(this._rawConfig).profiles,
-      this._rawConfig.accent_color,
-      undefined,
-      this._rawConfig.duplicate_accent_color,
-    );
-    const flatList = flat.todo_lists.find((each) => each.entity === entity) ?? entry;
-    const laned = TodoList.layoutsNeedingLane(flatList, {
-      ...this._config!,
-      entities: flat.entities,
-    });
-    if (laned.length > 0) {
-      notes.push({
-        text: this._string(ctx, 'todo_list.show_in_calendar.needs_lane', {
-          layouts: EditorLocalize.formatList(
-            ctx.language,
-            laned.map((view) => this._layoutTitle(view, ctx)),
-            'conjunction',
-          ),
-        }),
-      });
-    }
     // A list that cannot take due dates here still shows the dates its integration sends.
     if (!TodoList.takesDates(entity, this.hass ?? undefined)) {
       notes.push({

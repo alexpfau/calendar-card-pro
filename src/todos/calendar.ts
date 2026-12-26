@@ -557,10 +557,10 @@ export function createCalendar(
   };
 
   /**
-   * A day's to-dos the calendar draws: on a laned layout, a list in no lane drawn is on no day,
-   * its panel's included (spec §5, amended), so it adds no day and no "+N more" counts it; the
-   * overdue entry still counts every list. Its lane is the effective one, its profile's included
-   * (`Session.laneOf`).
+   * A day's to-dos the calendar draws: on a laned layout, a list whose lane is not drawn is on no
+   * day, its panel's included, so it adds no day and no "+N more" counts it; the overdue entry still
+   * counts every list. A list that has no lane is drawn across those there are (backlog item 970).
+   * Its lane is the effective one, its profile's included (`Session.laneOf`).
    */
   const drawnOn = (session: Session, calendar: TodoCalendar) => {
     const lanes = calendar.lanes?.length ? calendar.lanes : undefined;
@@ -568,7 +568,7 @@ export function createCalendar(
     return (todos: readonly DayTodo[]) =>
       todos.filter((todo) => {
         const lane = session.laneOf(todo.list.id);
-        return lane !== undefined && lanes.includes(lane);
+        return lane === undefined || lanes.includes(lane);
       });
   };
 
@@ -985,11 +985,14 @@ export function createCalendar(
     return mergeDay(events, day.todos, day.key, day.latestFirst);
   };
 
-  /** A laned day's kept to-dos by the lane drawing each; a list in no drawn lane's in none (spec §5). */
+  /**
+   * A laned day's kept to-dos by the lane drawing each, by '' those of a list that has none; those of
+   * a list whose lane is not drawn in none (spec §5).
+   */
   const laneSplit = (day: CalendarDay, lanes: readonly string[]) =>
     splitByLane(day.todos, day.latestFirst, (todo) => {
-      const lane = day.session.laneOf(todo.list.id);
-      return lane !== undefined && lanes.includes(lane) ? lane : null;
+      const lane = day.session.laneOf(todo.list.id) ?? '';
+      return lane === '' || lanes.includes(lane) ? lane : null;
     });
 
   /**
