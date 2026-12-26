@@ -133,6 +133,7 @@
   "state.from_all_layouts": "Fra standardverdier for layouter",
   "state.from_agenda": "Fra Agenda",
   "state.not_in": "Ikke i {layouts}",
+  "state.opens_in": "Åpnes i {mode} i full størrelse",
   "state.day_list": "Dagsliste og dagspanel",
   "state.wide_month": "Bred måned",
   "state.shared_entry": "Gjelder også oppføring {entries}",

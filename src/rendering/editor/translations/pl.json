@@ -133,6 +133,7 @@
   "state.from_all_layouts": "Z ustawień domyślnych układów",
   "state.from_agenda": "Z Agendy",
   "state.not_in": "Brak w układach: {layouts}",
+  "state.opens_in": "W pełnym rozmiarze otwiera się: {mode}",
   "state.day_list": "Lista i okno dnia",
   "state.wide_month": "Szeroki miesiąc",
   "state.shared_entry": "Dotyczy też wpisu {entries}",

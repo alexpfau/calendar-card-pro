@@ -11,6 +11,8 @@ import {
   goPage,
   lastConfig,
   mountEditor,
+  resultRows,
+  searchFor,
   unfoldAll,
   valueOf,
 } from './helpers/editor-host';
@@ -117,6 +119,19 @@ describe('Opens In', () => {
     });
   });
 
+  it('says what it opens in where Same as on the Card is not what the card opens in', async () => {
+    const facts = async (config: Raw) =>
+      text($$(await page(card(config)), `[data-setting="${MODE}"] .setting-facts`)[0]);
+    expect(await facts({ overlay: { view: 'agenda', agenda: { modes: ['summary'] } } })).toBe(
+      'Opens in Summary at full size',
+    );
+    expect(await facts({ overlay: { view: 'year', year: { modes: ['dates'] } } })).toBe(
+      'Opens in Dates at full size',
+    );
+    expect(await facts({ overlay: { days_to_show: 1 } })).toBe('Opens in Day at full size');
+    expect(await facts({ overlay: { view: 'agenda' } })).not.toContain('Opens in');
+  });
+
   it('says where Days To Show does nothing', async () => {
     const facts = (editor: EditorElement) =>
       editor.shadowRoot!.querySelector('[data-setting="actions:overlay.days_to_show"]')!
@@ -172,6 +187,29 @@ describe('Viewers Can Pick', () => {
     expect(lastConfig(editor)).toEqual(config);
   });
 
+  it('keeps the start as another mode is checked, where only its list said it', async () => {
+    const year = { mode: 'dates', modes: ['month_columns', 'dates'] };
+    const editor = await page(
+      card({ year, overlay: { view: 'year', year: { modes: ['month_columns'] } } }),
+    );
+    await press(editor, `[data-field="${MODES}"] input[value="dates"]`);
+    expect(lastConfig(editor)!.overlay).toEqual({ view: 'year', year: { mode: 'month_columns' } });
+    const start = $$(editor, `[data-field="${MODES}"] input[value="month_columns"]`)[0];
+    expect(start.getAttribute('aria-disabled')).toBe('true');
+  });
+
+  it.each([
+    [{ modes: ['days'] }, { days_to_show: 1 }],
+    [undefined, { days_to_show: 1 }],
+    [undefined, { time_grid: { days_to_show: 1 } }],
+    [undefined, { time_grid: { days: { days_to_show: 1 } } }],
+  ])('has Day alone, and locked, in a Grid of one day: %j %j', async (time_grid, overlay) => {
+    const editor = await page(card({ ...(time_grid && { time_grid }), overlay }));
+    expect(boxes(editor)).toEqual([['day', true]]);
+    const [box] = $$(editor, `[data-field="${MODES}"] input`);
+    expect(box.getAttribute('aria-disabled')).toBe('true');
+  });
+
   it('names the modes of the layout it opens in', async () => {
     const said = async (view: string) =>
       $$(await page(card({ overlay: { view } })), `[data-field="${MODES}"] label`).map(text);
@@ -203,6 +241,44 @@ describe('what the page lists besides', () => {
     const heading = '.page-group[data-heading="heading.full_size_more"]';
     expect(text($$(editor, heading)[0])).toMatch(/Opens In in Agenda ?Summary/);
     expect(text($$(editor, heading)[0])).toMatch(/Opens In in Year ?Dates/);
+  });
+
+  it('names every mode in its layout’s words, there and on Stored Settings', async () => {
+    const overlay = {
+      view: 'agenda',
+      agenda: { mode: 'summary' },
+      month: { mode: 'weeks', modes: ['weeks', 'day_list', 'later'] },
+      time_grid: { mode: 'day', modes: ['day'] },
+    };
+    const said = [
+      'Opens In in Month Weeks',
+      'Viewers Can Pick in Month Weeks, Day List, later (From YAML)',
+      'Opens In in Grid Day',
+      'Viewers Can Pick in Grid Day',
+    ];
+    const editor = await page(card({ overlay }));
+    const heading = $$(editor, '.page-group[data-heading="heading.full_size_more"]')[0];
+    const spaced = (node: Element) =>
+      [...node.querySelectorAll('span')]
+        .filter((each) => each.children.length === 0)
+        .map(text)
+        .join(' ');
+    for (const each of said) expect(spaced(heading)).toContain(each);
+    const other = await mountEditor(card({ overlay }));
+    await press(other, '[data-focus="more:audit"]');
+    const rows = $$(other, '[data-audit^="overlay."]').map(spaced).join(' · ');
+    for (const each of [...said, 'Layout Agenda', 'Opens In Summary']) expect(rows).toContain(each);
+  });
+
+  it('is found by its path, with what it opens in', async () => {
+    const editor = await mountEditor(
+      card({ overlay: { view: 'month', month: { mode: 'weeks' } } }),
+    );
+    for (const path of ['overlay.month.mode', 'overlay.year.mode']) {
+      await searchFor(editor, path);
+      const [row] = resultRows(editor).filter((each) => JSON.stringify(each).includes('Opens In'));
+      expect(JSON.stringify(row), path).toContain('Weeks');
+    }
   });
 
   it('is in Stored Settings by its line in the YAML, with a warning where the list leaves it out', async () => {

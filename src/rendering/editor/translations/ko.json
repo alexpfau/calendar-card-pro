@@ -133,6 +133,7 @@
   "state.from_all_layouts": "레이아웃 기본값에서 가져옴",
   "state.from_agenda": "일정에서 가져옴",
   "state.not_in": "{layouts}에는 없음",
+  "state.opens_in": "크게 보기에서는 {mode}(으)로 열림",
   "state.day_list": "하루 목록 및 하루 패널",
   "state.wide_month": "넓은 월 형식",
   "state.shared_entry": "항목 {entries}에도 적용",

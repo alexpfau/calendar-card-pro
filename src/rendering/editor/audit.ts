@@ -55,7 +55,7 @@ import { labelShape, listFormData, listRows } from './todo-list';
 import { isTodoField, todosApply } from './todos';
 import { universeIndex } from './universe';
 import { asPicked } from './value';
-import { type EditorWorkspace, WORKSPACES, storedPath } from './workspace';
+import { type EditorWorkspace, WORKSPACES, storedPath, switcherLayout } from './workspace';
 import { yamlPathOf } from './yaml-paths';
 import * as Config from '../../config/config';
 import { ignoredInOverlay } from '../../config/overlay';
@@ -785,7 +785,9 @@ export function auditGroups(ctx: AuditCtx): AuditGroup[] {
     const own = walk(fullSize, [FULL_SIZE_KEY], 'shared', []).map((line) =>
       written !== undefined && line.path[1] === 'mode'
         ? { ...line, value: written, applies: line.value }
-        : line,
+        : line.path[1] === 'view'
+          ? { ...line, value: switcherLayout(line.value as Types.EffectiveView) }
+          : line,
     );
     const ownTexts = new Set(own.map((line) => line.text));
     const also = fullSizeLines(fullSize, ctx.config)

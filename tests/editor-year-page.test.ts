@@ -295,6 +295,18 @@ describe('what the page says beside a setting', () => {
     expect($(await yearPage(card({ year: { dates: { max_rows: 3 } } })), '.mode-own')).toBeNull();
   });
 
+  it('names Dates’ lines where only the Planner is offered: a narrow card draws Dates for it', async () => {
+    const editor = await yearPage(
+      card({ year: { modes: ['planner'], dates: { start_month: 9, show_countdown: false } } }),
+    );
+    const links = [...editor.shadowRoot!.querySelectorAll('.mode-own button')].map(text);
+    expect(links).toEqual(['Dates: September', 'Dates: Off']);
+    const without = await yearPage(
+      card({ year: { modes: ['month_columns'], dates: { start_month: 9 } } }),
+    );
+    expect($(without, '.mode-own')).toBeNull();
+  });
+
   it('names the modes that read a setting not all of them do', async () => {
     const editor = await yearPage(card());
     const facts = [...editor.shadowRoot!.querySelectorAll('.fact-layout')].map((each) =>

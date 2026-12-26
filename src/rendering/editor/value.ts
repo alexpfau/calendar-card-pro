@@ -1352,11 +1352,16 @@ export function stripOverlayDefaults(config: Readonly<Types.Config>, authored?: 
     }
     // The card's own mode, and the modes it offers, say nothing of full size.
     if (key === 'mode' && value === SAME_START) continue;
-    if (key === 'modes' && !holdsLine(authored, key, value)) {
-      const { modes } = LayoutLines.fullStart(asRaw(config)).unset;
-      if (deepEqual(value, modes)) continue;
-    }
     result[key] = value;
+  }
+  if ('modes' in result && !holdsLine(authored, 'modes', result.modes)) {
+    // The modes the card offers there anyway, with the start it has now, need no list.
+    const rest = { ...result };
+    delete rest.modes;
+    const [listed, bare] = [result, rest].map((overlay) =>
+      LayoutLines.fullStart({ ...asRaw(config), overlay }),
+    );
+    if (deepEqual([listed.mode, listed.modes], [bare.mode, bare.modes])) delete result.modes;
   }
   if (Helpers.isConfigBlock(result.toolbar)) {
     result.toolbar = stripOverlayToolbar(

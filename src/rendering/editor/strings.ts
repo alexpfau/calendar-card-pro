@@ -308,6 +308,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'state.not_in': 'Not in {layouts}',
   // Under a Month setting that acts only on the rows of a day: the Day List under the Narrow Month's
   // weeks and the Day Panel "+N more" opens in either form, never the weeks.
+  'state.opens_in': 'Opens in {mode} at full size',
   'state.day_list': 'Day List & Day Panel',
   // The same on Full Month's or Weeks' own page, whose small month reads the Day List's settings.
   'state.day_panel': 'Day Panel',

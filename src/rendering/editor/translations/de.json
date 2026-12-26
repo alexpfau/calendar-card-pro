@@ -133,6 +133,7 @@
   "state.from_all_layouts": "Aus den Layout-Standards",
   "state.from_agenda": "Aus der Agenda",
   "state.not_in": "Nicht in: {layouts}",
+  "state.opens_in": "Öffnet in der Großansicht in {mode}",
   "state.day_list": "Tagesliste & Tagesfenster",
   "state.wide_month": "Breiter Monat",
   "state.shared_entry": "Gilt auch für Eintrag {entries}",

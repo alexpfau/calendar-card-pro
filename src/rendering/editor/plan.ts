@@ -105,6 +105,7 @@ import type { WriteState } from './write-frames';
 import * as Config from '../../config/config';
 import type * as Types from '../../config/types';
 import { OLD_BLOCKS, type Place, modesOf } from '../../config/v8/layouts';
+import type { Layout } from '../../config/v8/types';
 import * as ViewConfig from '../../config/view';
 import { hasOwn, isConfigBlock } from '../../utils/helpers';
 
@@ -261,6 +262,8 @@ export interface StateWords {
   readonly onlyIn?: ReadonlyArray<Named>;
   /** On the page of all of Agenda, or Year's, the modes that read the setting, where not every one does. */
   readonly readBy?: ReadonlyArray<Place>;
+  /** On Full-Size Settings, the mode it opens in where nothing names one and the card's own is not it. */
+  readonly opensIn?: { readonly layout: Layout; readonly word: string };
   /** On Month's pages, a setting Month reads in the Day List and the Day Panel alone. */
   readonly dayList?: true;
   /** On Month's pages, a setting Month reads in the Wide Month's days alone. */
@@ -1676,6 +1679,13 @@ function fullSizeState(path: ReadonlyArray<string>, ctx: PlanCtx): StateWords {
     value,
     stored: true,
   }));
+  // The card's own mode where full size cannot open in it: its list, or its count, says another.
+  if (path.join() === 'mode' && source !== 'set') {
+    const { layout, mode, card } = LayoutLines.fullStart(
+      ctx.config as unknown as Readonly<Record<string, unknown>>,
+    );
+    if (mode !== card) return { opensIn: { layout, word: mode } };
+  }
   // Month draws its weeks and Year its months, whatever the count says.
   const { view } = FullSize.fullSizePreview(ctx.raw);
   const ignores = path.join() === 'days_to_show' && (view === 'month' || view === 'year');

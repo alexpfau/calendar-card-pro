@@ -133,6 +133,7 @@
   "state.from_all_layouts": "Dai predefiniti dei layout",
   "state.from_agenda": "Da Agenda",
   "state.not_in": "Non in {layouts}",
+  "state.opens_in": "A dimensione intera si apre in {mode}",
   "state.day_list": "Elenco e pannello del giorno",
   "state.wide_month": "Mese largo",
   "state.shared_entry": "Vale anche per la voce {entries}",

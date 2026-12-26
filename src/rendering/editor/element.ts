@@ -7824,6 +7824,9 @@ export class CalendarCardProEditor extends LitElement {
     ctx: SchemaCtx,
   ): { label: string; value: string } {
     const t = this._t(ctx);
+    // What another layout opens in and offers at full size, in that layout's words.
+    const said = this._fullSizeModeWords(line, ctx);
+    if (said) return said;
     const field =
       by.field === undefined
         ? undefined
@@ -7852,6 +7855,40 @@ export class CalendarCardProEditor extends LitElement {
           ? t('value.from_yaml', { value: String(line.value) })
           : this._auditWord(field, line.value, ctx);
     return { label, value };
+  }
+
+  /**
+   * A line of `overlay` for the mode a layout opens in, or those viewers can pick there, in words:
+   * "Viewers Can Pick in Month", "Weeks, Day List".
+   *
+   * @param line - The line, by its path in the YAML
+   * @param ctx - Schema context
+   * @returns Its label and value, or undefined for any other line
+   */
+  private _fullSizeModeWords(
+    { text, value }: Pick<Audit.AuditLine, 'text' | 'value'>,
+    ctx: SchemaCtx,
+  ): { label: string; value: string } | undefined {
+    const [, key, member, ...deeper] = text.split('.');
+    const layout = LAYOUT_NAMES.find((each) => each === key);
+    if (layout === undefined || deeper.length > 0) return undefined;
+    if (member !== 'mode' && member !== 'modes') return undefined;
+    const t = this._t(ctx);
+    const nameOf = (mode: unknown): string => {
+      const known = modesOf(layout).find(
+        (each) => each === mode || LayoutLines.wordOf(each) === mode,
+      );
+      return known === undefined
+        ? t('value.from_yaml', { value: Audit.plainValue(mode) })
+        : this._modeName({ layout, mode: known }, ctx);
+    };
+    return {
+      label: t('audit.in_layout', {
+        label: t(`overlay.${member}`),
+        layout: t(`view.option.${layout === 'time_grid' ? 'grid' : layout}.label`),
+      }),
+      value: (Array.isArray(value) ? (value as unknown[]) : [value]).map(nameOf).join(', '),
+    };
   }
 
   /** What a layout opens in where the mode a line names is one viewers can't pick, as its warning. */

@@ -133,6 +133,7 @@
   "state.from_all_layouts": "Paigutuste vaikeväärtustest",
   "state.from_agenda": "Päevakavast",
   "state.not_in": "Puudub paigutustes: {layouts}",
+  "state.opens_in": "Täissuuruses avaneb: {mode}",
   "state.day_list": "Päeva loend ja päeva paneel",
   "state.wide_month": "Lai kuu",
   "state.shared_entry": "Kehtib ka kirjele {entries}",

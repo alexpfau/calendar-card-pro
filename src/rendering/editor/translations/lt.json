@@ -133,6 +133,7 @@
   "state.from_all_layouts": "Iš išdėstymų numatytųjų reikšmių",
   "state.from_agenda": "Iš darbotvarkės",
   "state.not_in": "Ne išdėstymuose: {layouts}",
+  "state.opens_in": "Visu dydžiu atsidaro: {mode}",
   "state.day_list": "Dienos sąrašas ir dienos skydelis",
   "state.wide_month": "Platus mėnuo",
   "state.shared_entry": "Taip pat taikoma įrašui {entries}",

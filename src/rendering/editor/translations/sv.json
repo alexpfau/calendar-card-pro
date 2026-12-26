@@ -133,6 +133,7 @@
   "state.from_all_layouts": "Från standardvärden för layouter",
   "state.from_agenda": "Från Agenda",
   "state.not_in": "Inte i {layouts}",
+  "state.opens_in": "Öppnas i {mode} i full storlek",
   "state.day_list": "Dagslista och dagspanel",
   "state.wide_month": "Bred månad",
   "state.shared_entry": "Gäller även post {entries}",

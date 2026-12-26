@@ -44,7 +44,7 @@ import {
   HAS_CALENDAR,
   needsText,
 } from './gates';
-import { pageViewOf, yamlLine } from './layout-lines';
+import * as LayoutLines from './layout-lines';
 import * as EditorLocalize from './localize';
 import { modeNameKey, readersOf, readsField } from './modes';
 import { CALENDARS_BLOCK, STARTING_LAYOUT_BLOCK, TODO_LIST_GROUPS, TODO_LIST_PAGE } from './pages';
@@ -79,6 +79,7 @@ import { type EditorWorkspace, type Scope, isAgendaView, scopeOf, storedPath } f
 import { yamlPathOf } from './yaml-paths';
 import * as Config from '../../config/config';
 import type * as Types from '../../config/types';
+import { LAYOUT_NAMES } from '../../config/v8/layouts';
 import { OLD_BLOCKS, type Place, modesOf } from '../../config/v8/layouts';
 import type { Mode } from '../../config/v8/types';
 import * as ViewConfig from '../../config/view';
@@ -499,6 +500,17 @@ function valueWords(field: IndexedField, value: unknown, ctx: SearchCtx): string
   if (field.id === 'card:narrow.mode' && typeof value === 'string') {
     return ctx.t(`narrow.mode.option.${value}.label`);
   }
+  // What full size opens in and offers, in the words of the layout it opens.
+  if (field.id === 'actions:overlay.mode' || field.id === 'actions:overlay.modes') {
+    const { layout, mode, modes, every } = LayoutLines.fullStart(
+      ctx.plan.config as unknown as Readonly<Record<string, unknown>>,
+    );
+    const name = (word: string) => ctx.t(LayoutLines.modeNameKey(layout, word));
+    if (field.id === 'actions:overlay.mode') return name(mode);
+    return modes.length === every.length && every.length > 1
+      ? ctx.t('summary.all_modes')
+      : modes.map(name).join(SUMMARY_SEPARATOR);
+  }
   // A word list reads as its terms, as its control shows them, while its pattern reads as terms.
   if (WORD_LIST_FIELDS.has(field.id) && typeof value === 'string' && value !== '') {
     const terms = fromPattern(value);
@@ -648,7 +660,8 @@ function stateWords(
 ): string | undefined {
   return Shown.stateText(state, ctx.t, {
     mode: (place) => ctx.t(modeNameKey(place)),
-    layout: (place) => ctx.t(`view.option.${scopeOf(pageViewOf(place) ?? 'list')}.label`),
+    layout: (place) =>
+      ctx.t(`view.option.${scopeOf(LayoutLines.pageViewOf(place) ?? 'list')}.label`),
   });
 }
 
@@ -920,10 +933,17 @@ function cardRow(place: Placed, ctx: SearchCtx): SearchEntry | undefined {
   const nested = storedPath(field.dataPath, scope as EditorWorkspace) ?? field.dataPath;
   // Version 7's path finds it too, as the YAML shown in a forum post may still write it.
   const working = [...(block ? [block] : nested), written];
-  const yamlPath = yamlLine(ctx.plan.raw, working).join('.');
+  const yamlPath = LayoutLines.yamlLine(ctx.plan.raw, working).join('.');
   const texts: Texts = [
     ...fieldTexts(field, ctx, 'card'),
     [yamlPath, 'key'],
+    // Each layout has a line of its own for these, which the page lists where it opens in another.
+    ...(/^overlay\.[a-z_]+\.modes?$/.test(yamlPath)
+      ? LAYOUT_NAMES.map((layout): Texts[number] => [
+          ['overlay', layout, working[1]].join('.'),
+          'key',
+        ])
+      : []),
     [working.join('.'), 'key'],
   ];
   const spec = absorbingSpec(place.id, ctx);

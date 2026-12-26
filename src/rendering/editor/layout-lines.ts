@@ -449,7 +449,7 @@ export function yearReaders(word: string): ReadonlyArray<Mode> {
 }
 
 /**
- * What the modes of Year viewers can pick have for themselves where its page has one setting for all.
+ * What the modes a year may be drawn in have for themselves where its page has one setting for all.
  *
  * @param raw - The card as the working form holds it
  * @param word - The setting, by its word on the page
@@ -462,10 +462,13 @@ export function yearModeLines(
   const line = YEAR_LINES.get(word);
   if (line === undefined || line.length !== 2) return [];
   const { offered } = layoutModes(asRead(raw[HELD]), 'year');
+  // A card too narrow for the Planner draws Dates in its place, whoever can pick it.
+  const isDrawn = (mode: Mode) =>
+    offered.includes(mode) || (mode === 'dates' && offered.includes('planner'));
   return yearReaders(word).flatMap((mode) => {
     const path = ['year', mode, line[1]];
     const value = at(raw[HELD], path);
-    return value === undefined || !offered.includes(mode) ? [] : [{ mode, value, path }];
+    return value === undefined || !isDrawn(mode) ? [] : [{ mode, value, path }];
   });
 }
 
@@ -520,40 +523,51 @@ const fullLayout = ({ view }: Raw): Layout =>
   LAYOUT_NAMES.find((layout) => layout === view) ??
   'time_grid';
 
-/**
- * The layout full size opens in, with the mode it opens there and those viewers can pick, whoever says
- * so.
- *
- * @param config - The working form, as stored or merged with the defaults
- * @returns The layout, the two in its page's words, and the same without `overlay`'s own lines for them
- */
-export function fullStart(config: Raw): {
+/** What full size opens in, as {@link fullStart} says it. */
+export interface FullStart {
   readonly layout: Layout;
+  /** The mode it opens there and those viewers can pick, in the words of the layout's page. */
   readonly mode: string;
   readonly modes: ReadonlyArray<string>;
-  readonly unset: { readonly mode: string; readonly modes: ReadonlyArray<string> };
+  /** The mode the card itself opens the layout in. */
+  readonly card: string;
   /** Every mode it can draw there: a count of one day leaves Grid no Several Days. */
   readonly every: ReadonlyArray<Mode>;
-} {
-  const card = only(block(config[HELD]), LAYOUT_KEYS);
-  const own = only(block(block(config.overlay)[HELD]), LAYOUT_KEYS);
-  const layout = fullLayout(block(config.overlay));
-  const says = (from: Raw) => {
-    const { opens, offered } = layoutModes(composed(card, from), layout);
-    return { mode: wordOf(opens), modes: offered.map(wordOf) };
-  };
-  const without = ['mode', 'modes'].reduce<Raw>(
-    (from, key) => withLine(from, [layout, key], undefined),
-    own,
-  );
-  const { days_to_show } = block(config.overlay);
-  const isOneDay =
-    layout === 'time_grid' &&
-    layoutModes(composed(card, { ...own, days_to_show }), layout).offered.length === 1 &&
-    layoutModes(composed(card, own), layout).offered.length > 1;
-  const every = isOneDay ? (['day'] as const) : modesOf(layout);
-  return { layout, ...says(own), unset: says(without), every };
 }
+
+/**
+ * The layout full size opens in, with the mode it opens there and those viewers can pick, whoever says
+ * so: asked of the YAML a save would write and composed as the card composes it, so the counts, the
+ * lists and the starts of the card and of `overlay` are all heard.
+ *
+ * @param config - The working form, as stored or merged with the defaults
+ * @returns What it opens in
+ */
+export function fullStart(config: Raw): FullStart {
+  const known = fullStarts.get(config);
+  if (known) return known;
+  const yaml = toLayouts(config);
+  const layout = fullLayout(block(config.overlay));
+  const full = composeFullSize(yaml);
+  const { opens, offered } = layoutModes(full, layout);
+  // With no list and no start, all it can draw is what is offered.
+  const bare = ['mode', 'modes'].reduce<Raw>(
+    (from, key) => withLine(from, [layout, key], undefined),
+    full,
+  );
+  const start = {
+    layout,
+    mode: wordOf(opens),
+    modes: offered.map(wordOf),
+    card: wordOf(layoutModes(yaml, layout).opens),
+    every: layoutModes(bare, layout).offered,
+  };
+  fullStarts.set(config, start);
+  return start;
+}
+
+/** Each configuration's answer: a configuration is never changed once it is read. */
+const fullStarts = new WeakMap<Raw, FullStart>();
 
 const listOf = (value: unknown): ReadonlyArray<unknown> | undefined =>
   Array.isArray(value) ? (value as unknown[]) : undefined;
@@ -830,9 +844,14 @@ function alsoOffering(own: Raw, drawnBy: (own: Raw) => Raw, layout: Layout, mode
  */
 function picking(own: Raw, drawnBy: (own: Raw) => Raw, layout: Layout, wanted: unknown): Block {
   const unwritten = withLine(own, [layout, 'modes'], undefined);
-  if (listOf(wanted) === undefined) return unwritten;
   const all = modesOf(layout);
   const { opens } = layoutModes(drawnBy(own), layout);
+  // A list that left out the mode it opens in by default said where it opens; it goes on there.
+  const opening = (out: Block): Block =>
+    layoutModes(drawnBy(out), layout).opens === opens
+      ? out
+      : withLine(out, [layout, 'mode'], opens);
+  if (listOf(wanted) === undefined) return opening(unwritten);
   const isPicked = (mode: Mode) => mode === opens || listOf(wanted)!.includes(wordOf(mode));
   const before = listOf(at(drawnBy(own), [layout, 'modes'])) ?? all;
   const isMode = (mode: unknown): mode is Mode => all.includes(mode as Mode);
@@ -845,11 +864,7 @@ function picking(own: Raw, drawnBy: (own: Raw) => Raw, layout: Layout, wanted: u
     all.every(isPicked) &&
     before.every(isMode) &&
     at(drawnBy(unwritten), [layout, 'modes']) === undefined;
-  const out = every ? unwritten : withLine(own, [layout, 'modes'], modes);
-  // A list that left out the mode it opens in by default said where it opens; it goes on there.
-  return layoutModes(drawnBy(out), layout).opens === opens
-    ? out
-    : withLine(out, [layout, 'mode'], opens);
+  return opening(every ? unwritten : withLine(own, [layout, 'modes'], modes));
 }
 
 /**
@@ -1852,7 +1867,7 @@ export function inheritedLine(
  */
 export function yamlLine(raw: Raw, path: Path): Path {
   if (path[0] === 'overlay' && path.length === 2 && (path[1] === 'mode' || path[1] === 'modes')) {
-    return ['overlay', fullStart(raw).layout, path[1]];
+    return ['overlay', fullLayout(block(raw.overlay)), path[1]];
   }
   if (path[0] === 'overlay' && path.length > 1) {
     return ['overlay', ...lineIn(block(raw.overlay), path.slice(1), raw)];
@@ -2035,7 +2050,7 @@ export const modeNameKey = (layout: Layout, word: string): string =>
  */
 export function unopenedFull(raw: Raw): unknown {
   const { mode } = block(raw.overlay);
-  const written = at(raw.overlay, [HELD, fullStart(raw).layout, 'mode']);
+  const written = at(raw.overlay, [HELD, fullLayout(block(raw.overlay)), 'mode']);
   return mode === undefined || wordOf(written as Mode) === mode
     ? undefined
     : wordOf(written as Mode);

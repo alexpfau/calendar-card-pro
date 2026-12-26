@@ -133,6 +133,7 @@
   "state.from_all_layouts": "No izkārtojumu noklusējumiem",
   "state.from_agenda": "No dienaskārtības",
   "state.not_in": "Nav izkārtojumos: {layouts}",
+  "state.opens_in": "Pilnā izmērā atveras: {mode}",
   "state.day_list": "Dienas saraksts un dienas panelis",
   "state.wide_month": "Platais mēnesis",
   "state.shared_entry": "Attiecas arī uz ierakstu {entries}",

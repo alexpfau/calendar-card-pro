@@ -154,6 +154,7 @@
   "state.from_all_layouts": "Antolamenduen lehenetsietatik",
   "state.from_agenda": "Agendatik",
   "state.not_in": "Ez hauetan: {layouts}",
+  "state.opens_in": "Tamaina osoan {mode} moduan irekitzen da",
   "state.day_list": "Eguneko zerrenda eta Eguneko panela",
   "state.wide_month": "Hilabete zabala",
   "state.shared_entry": "Sarrera honi ere aplikatzen zaio: {entries}",

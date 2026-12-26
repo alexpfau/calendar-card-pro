@@ -135,6 +135,7 @@
   "state.from_all_layouts": "レイアウト共通設定から",
   "state.from_agenda": "予定から",
   "state.not_in": "{layouts}では対象外",
+  "state.opens_in": "拡大表示では「{mode}」で開きます",
   "state.day_list": "予定一覧と予定パネル",
   "state.wide_month": "幅の広い表示",
   "state.shared_entry": "エントリ{entries}にも適用",

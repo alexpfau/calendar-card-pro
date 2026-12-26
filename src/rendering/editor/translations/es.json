@@ -153,6 +153,7 @@
   "state.from_all_layouts": "De Predeterminados de diseño",
   "state.from_agenda": "De Agenda",
   "state.not_in": "No en {layouts}",
+  "state.opens_in": "A tamaño completo se abre en {mode}",
   "state.day_list": "Lista del día y Panel del día",
   "state.wide_month": "Mes ancho",
   "state.shared_entry": "También se aplica a la entrada {entries}",

@@ -133,6 +133,7 @@
   "state.from_all_layouts": "Z predvolených hodnôt rozložení",
   "state.from_agenda": "Z Agendy",
   "state.not_in": "Neplatí pre: {layouts}",
+  "state.opens_in": "V plnej veľkosti sa otvára: {mode}",
   "state.day_list": "Zoznam a okno dňa",
   "state.wide_month": "Široký mesiac",
   "state.shared_entry": "Platí aj pre položku {entries}",
