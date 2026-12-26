@@ -147,6 +147,16 @@ export class Session {
     if (changed) for (const watcher of [...this.filterWatchers]) watcher();
   }
 
+  /**
+   * The model as the viewer's conditions stand at this moment, which every write of a to-do's
+   * assignees reads first: the press that sends it may come before the card has drawn a change of
+   * them, a window resized while the button was held, say (backlog item 953).
+   */
+  seeNow(): Model {
+    this.host.judge?.();
+    return this.model();
+  }
+
   /** The lists the viewer's conditions hide, as a key, in any order. */
   private goneKey(): string {
     return [...this.gone()].sort().join('\n');
@@ -745,6 +755,7 @@ export class Session {
     target: string,
     draft: MoveDraft,
     onChange?: (move: MoveOperation) => void,
+    describe?: () => string | null,
   ): MoveOperation | undefined {
     const ops = this.consumer.ops;
     const hass = this.host.hass();
@@ -755,11 +766,12 @@ export class Session {
       lease.release();
       return undefined;
     }
+    let written = draft.description;
     const gates = [
       this.gate(source, 'allow_edit'),
       this.gate(source, 'allow_delete'),
       // The notes go whole, so a list that keeps fewer characters refuses them (backlog item 817).
-      limitedGate(hass, target, draft.description, this.gate(target)),
+      limitedGate(hass, target, () => written, this.gate(target)),
     ];
     const cardId = this.host.cardId;
     const move = startMove({
@@ -768,6 +780,7 @@ export class Session {
       uid,
       target,
       draft,
+      ...(describe && { describe: () => (written = describe()) }),
       readFresh: (listId) => lease.readFresh(listId),
       gate: () =>
         this.owners(cardId) === undefined

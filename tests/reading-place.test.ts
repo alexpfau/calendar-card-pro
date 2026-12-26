@@ -13,8 +13,10 @@ import { fakeTodoHass } from './helpers/todo-fakes';
 import { Recorder, deliverWidth, settle } from './helpers/zero-impact';
 import * as Constants from '../src/config/constants';
 import type * as Types from '../src/config/types';
-import { tapTargetOn } from '../src/rendering/activation';
+import { dayAddOn, tapTargetOn } from '../src/rendering/activation';
+import { getLocalDateKey } from '../src/utils/dates';
 import { eventKey } from '../src/utils/event-key';
+import { clearPageStore } from '../src/utils/events';
 import * as Loader from '../src/utils/todos-loader';
 import { setYearImporter } from '../src/utils/year-loader';
 import * as YearFile from '../src/year/index';
@@ -57,6 +59,7 @@ interface Card extends HTMLElement {
     readonly pageRequested: string | null;
     readonly pageShown: string | null;
     goToDay(day: Date): void;
+    turnPage(direction: 1 | -1): void;
     goToPickedDate(day: string): void;
     keepHeadingDay(day: Date): void;
   };
@@ -593,6 +596,170 @@ describe('the scroll', () => {
     // The first event wholly in view, at 12:00 on the first day, is the list's second.
     await show(card, 'list');
     expect(under(card, 'Dec 9 b')).toBe(0);
+  });
+});
+
+describe('the keyboard’s focus on a page turned (backlog item 946)', () => {
+  const COLUMNS = { min_days_fallback: 'cramp', min_days_to_show: 7 };
+  /** Whether focus shows its ring, as it does not after a press by pointer. */
+  let ring = true;
+  beforeEach(() => {
+    // A page another test's card turned to would be drawn as that card had it.
+    clearPageStore();
+    ring = true;
+    const matches = Element.prototype.matches;
+    vi.spyOn(Element.prototype, 'matches').mockImplementation(function (
+      this: Element,
+      selector: string,
+    ) {
+      return selector === ':focus-visible' ? ring : matches.call(this, selector);
+    });
+  });
+  const focused = (card: Card) => card.shadowRoot!.activeElement as HTMLElement | null;
+  const dayOn = (card: Card) => {
+    const at = dayAddOn(focused(card));
+    return at === undefined ? undefined : getLocalDateKey(new Date(at));
+  };
+  /** Turns the page without pressing anything, which would take focus itself: once at most. */
+  const turnPage = async (card: Card) => {
+    const given: EventTarget[] = [];
+    const hear = (ev: Event) => given.push(ev.target!);
+    card.shadowRoot!.addEventListener('focusin', hear);
+    card._pages.turnPage(1);
+    await settle([card]);
+    card.shadowRoot!.removeEventListener('focusin', hear);
+    expect(given.length).toBeLessThanOrEqual(1);
+  };
+  const GRID = {
+    view: 'time_grid',
+    time_grid: { mode: 'days', days: { ...COLUMNS, days_to_show: 7 } },
+  };
+  /** Dec 21 without an event, where the page before has four on Dec 14. */
+  const emptied = (card: Card) => {
+    const { hass } = card;
+    const { callApi } = hass as unknown as { callApi(...args: string[]): Promise<object[]> };
+    const without = async (...args: string[]) =>
+      (await callApi(...args)).filter(
+        (event) => !(event as { summary: string }).summary.startsWith('Dec 21'),
+      );
+    card.hass = { ...hass, callApi: without } as unknown as Types.Hass;
+  };
+
+  it.each(['list', 'summary'])('goes on from the first date in %s', async (mode) => {
+    const card = await mount({ agenda: { mode, modes: ['list', 'summary', 'day_cards'] } });
+    (titled(card, 'Dec 14 b') ?? eventsOf(card).slice(-1)[0]).focus();
+    expect(focused(card)).not.toBeNull();
+    await turnPage(card);
+    expect(dayOn(card)).toBe('2026-12-16');
+    expect(areaOf(card).scrollTop).toBe(0);
+  });
+
+  it('goes on from the date in the same column in Day Cards and Grid', async () => {
+    for (const config of [{ agenda: { mode: 'day_cards', day_cards: COLUMNS } }, GRID]) {
+      const card = await mount(config, false, emptied);
+      titled(card, 'Dec 14 b').focus();
+      areaOf(card).scrollTop = 120;
+      await turnPage(card);
+      expect(dayOn(card)).toBe('2026-12-21');
+      // A page of Day Cards starts at its top, and Grid's keeps its hours.
+      expect(areaOf(card).scrollTop).toBe('view' in config ? 120 : 0);
+      card.remove();
+    }
+  });
+
+  it('is on the first event where the dates can’t be pressed', async () => {
+    const card = await mount({ day_tap_action: { action: 'none' } });
+    expect(card.shadowRoot!.querySelector('.day-add-button, .day-opens-apart')).toBeNull();
+    titled(card, 'Dec 14 b').focus();
+    await turnPage(card);
+    expect(tapTargetOn(focused(card)!)?.event.summary).toBe('Dec 16 a');
+  });
+
+  it.each([
+    ['Day Cards', { agenda: { mode: 'day_cards', day_cards: COLUMNS } }],
+    ['Grid', GRID],
+  ])('is on the page’s first event in %s where that column has none either', async (_, layout) => {
+    const card = await mount({ day_tap_action: { action: 'none' }, ...layout }, false, emptied);
+    titled(card, 'Dec 14 b').focus();
+    await turnPage(card);
+    expect(tapTargetOn(focused(card)!)?.event.summary).toBe('Dec 16 a');
+  });
+
+  it('is on the title where a page has nothing to press', async () => {
+    const card = await mount({ day_tap_action: { action: 'none' }, ...GRID }, false, (each) => {
+      const { hass } = each;
+      const { callApi } = hass as unknown as { callApi(...args: string[]): Promise<object[]> };
+      const some = async (...args: string[]) =>
+        (await callApi(...args)).filter(
+          (event) => (event as { summary: string }).summary < 'Dec 16',
+        );
+      each.hass = { ...hass, callApi: some } as unknown as Types.Hass;
+    });
+    titled(card, 'Dec 14 b').focus();
+    await turnPage(card);
+    expect(eventsOf(card)).toHaveLength(0);
+    expect(focused(card)!.matches('.toolbar-month-button')).toBe(true);
+  });
+
+  it('goes back to the first date in Summary where its own is drawn again for another day', async () => {
+    const card = await mount({ agenda: { mode: 'summary', modes: ['list', 'summary'] } });
+    const date = [
+      ...card.shadowRoot!.querySelectorAll<HTMLElement>('.content-container .day-add-button'),
+    ].slice(-1)[0];
+    date.focus();
+    expect(dayOn(card)).toBe('2026-12-15');
+    await turnPage(card);
+    expect(date.isConnected).toBe(true);
+    expect(dayOn(card)).toBe('2026-12-16');
+  });
+
+  it('brings into view an event drawn again for another day in Day Cards', async () => {
+    // Once a week, the eighth of its day.
+    more = ['14', '21'].flatMap((day) =>
+      ['Tea', 'Walk', 'Bath', 'Gym'].map((summary, at) => ({
+        uid: summary,
+        summary,
+        start: { dateTime: `2026-12-${day}T21:${at}0:00Z` },
+        end: { dateTime: `2026-12-${day}T22:30:00Z` },
+      })),
+    );
+    const card = await mount({ agenda: { mode: 'day_cards', day_cards: COLUMNS } });
+    const gym = titled(card, 'Gym');
+    gym.focus();
+    await turnPage(card);
+    expect(focused(card)).toBe(gym);
+    expect(tapTargetOn(gym)?.event.start.dateTime).toContain('12-21');
+    expect(under(card, 'Gym')! + ROW).toBeLessThanOrEqual(ROOM);
+  });
+
+  it('is left alone elsewhere on the page, and never given to a pointer', async () => {
+    const card = await mount();
+    ring = false;
+    titled(card, 'Dec 14 b').focus();
+    await turnPage(card);
+    expect(focused(card)).toBeNull();
+
+    ring = true;
+    // Somebody goes elsewhere while the page is still awaited.
+    const answers: Array<() => void> = [];
+    const { hass } = card;
+    const { callApi } = hass as unknown as { callApi(...args: string[]): Promise<object[]> };
+    const late = async (...args: string[]) => {
+      await new Promise<void>((resolve) => answers.push(resolve));
+      return callApi(...args);
+    };
+    card.hass = { ...hass, callApi: late } as unknown as Types.Hass;
+    titled(card, 'Dec 17 b').focus();
+    // Further than the pages loaded ahead.
+    card._pages.goToDay(new Date(2027, 0, 20));
+    await settle([card]);
+    expect(card._pages.pageShown).not.toBe(card._pages.pageRequested);
+    const field = document.body.appendChild(document.createElement('input'));
+    field.focus();
+    answers.forEach((answer) => answer());
+    await settle([card]);
+    expect(card._pages.pageShown).toBe(card._pages.pageRequested);
+    expect(document.activeElement).toBe(field);
   });
 });
 

@@ -56,6 +56,7 @@ import {
   deleteWrite,
   editWrite,
   editedNotes,
+  holdsUnshown,
   losesLine,
   notesToSend,
   sameDue,
@@ -1190,16 +1191,30 @@ export function itemSession(
       update();
       return;
     }
-    const description = notesToSend(row.item.description, {
-      ...set,
-      ...(draft.description !== undefined && { body: draft.description || null }),
-    });
-    submitted = { summary, due, description };
+    const written = (changed: ReturnType<typeof picked>) =>
+      notesToSend(row.item.description, {
+        ...changed,
+        ...(draft.description !== undefined && { body: draft.description || null }),
+      });
+    const sending = { summary, due, description: written(set) };
+    submitted = sending;
     phase = 'moving';
     error = '';
     update();
     const names = { source: list.name, target: target.name };
-    moving = session.move(listId, uid, target.id, submitted, (each) => moved(each, names, closeIt));
+    moving = session.move(
+      listId,
+      uid,
+      target.id,
+      sending,
+      (each) => moved(each, names, closeIt),
+      () => {
+        session.seeNow();
+        const description = written(picked(row, target));
+        submitted = { ...sending, description };
+        return description;
+      },
+    );
     if (!moving) {
       phase = 'edit';
       error = session.strings().moveNotStarted;
@@ -1211,6 +1226,7 @@ export function itemSession(
     // Only from the form as edited: never twice, never from a phase that sent already, and never
     // with the title cleared.
     if (phase !== 'edit' || blank()) return;
+    session.seeNow();
     const { list, row } = find();
     if (!list || !row || !row.item.uid) return;
     // A list chosen means a move: to it where it can still take the to-do, otherwise nothing, and
@@ -1438,7 +1454,7 @@ export function itemSession(
       const moveLines: string[] = [];
       if (target || chosenGone) {
         const notes = draft.description !== undefined ? draft.description : notesOf(row);
-        if (target && notes && !target.keeps.notes) {
+        if (target && (notes || holdsUnshown(row.item.description)) && !target.keeps.notes) {
           moveLines.push(fill(strings.descriptionNotKept, { list: target.name }));
         }
         // Assignees and priority are kept in the notes, and lost with them (DESIGN A3).
@@ -2155,6 +2171,7 @@ export function addSession(
   const submit = (closeIt: () => void) => {
     // Once sent, never again from this form: an uncertain add may have landed (spec §3.5).
     if (phase !== 'edit') return;
+    session.seeNow();
     const list = lists().find((each) => each.id === listId);
     const ops = session.consumer.ops;
     if (!list || !ops || !title.trim()) return;
@@ -2164,7 +2181,7 @@ export function addSession(
       update();
       return;
     }
-    const fields = addData(value, notesFor(list));
+    let fields = addData(value, notesFor(list));
     before = {
       uids: new Set(list.rows.map(({ item }) => item.uid)),
       unnamed: unnamed(titled(list, title)),
@@ -2207,11 +2224,16 @@ export function addSession(
         listId: list.id,
         title: title.trim(),
         data: fields.data,
+        compose: () => {
+          session.seeNow();
+          fields = addData(value, notesFor(list));
+          return fields.data;
+        },
         bits: fields.bits,
         gate: limitedGate(
           session.host.hass(),
           list.id,
-          fields.data.description as string | null | undefined,
+          () => fields.data.description,
           session.gate(list.id),
         ),
         onChange: follow,

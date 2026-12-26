@@ -43,6 +43,7 @@ import {
   ICON_TODAY,
 } from './icons';
 import type { TodoHost, TodoSurfaceHandle } from './kit';
+import { loadFailure } from './load-failure';
 import {
   type Destination,
   type KeptRow,
@@ -1271,11 +1272,11 @@ export function createView(
   const renderToday = (model: Model): TemplateResult => {
     const s = strings();
     const failures = model.lists.filter((list) => list.status === 'failed');
-    const notices = failures.map(
-      (list) =>
-        html`<p class="todo-empty todo-load-error" role="status">
-          ${session.t().loadFailed} ${list.name}
-        </p>`,
+    // By list, so a Retry whose list recovers takes its focus with it rather than hand it to the next.
+    const notices = repeat(
+      failures,
+      (list) => list.id,
+      (list) => loadFailure(session, list, 'todo-empty'),
     );
     if (!offersDates(model)) {
       return failures.length ? html`${notices}` : html`<p class="todo-empty">${s.noDueDates}</p>`;
@@ -1621,9 +1622,7 @@ export function createView(
     if (list.status === 'notFound' || (list.status === 'unavailable' && !list.rows.length)) {
       return html`<p class="todo-empty">${s.unavailable}</p>`;
     }
-    if (list.status === 'failed') {
-      return html`<p class="todo-empty">${session.t().loadFailed} ${list.name}</p>`;
-    }
+    if (list.status === 'failed') return loadFailure(session, list, 'todo-empty');
     return undefined;
   };
 

@@ -182,7 +182,8 @@ it is **Who Sees It** on the profile's page, where you pick people by name; the
 [user ID](/features/core-settings#private-for-everyone-but-you) is for YAML by hand.
 
 Who doesn't see a profile can't assign a to-do to it either. One assigned to it already stays so, and reads to them as
-not assigned if it is nobody else's.
+not assigned if it is nobody else's. Only moving it to a list that keeps no notes takes the assignment off, and the card
+says so before **Save**.
 
 ::: warning Tidy, Not Secret
 The card still loads what it hides. To keep what a calendar says off the card, use

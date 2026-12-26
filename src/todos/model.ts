@@ -44,6 +44,9 @@ export interface ListModel {
   /** Its place among the card's lists. */
   readonly order: number;
   readonly status: TodoListStatus;
+  /** Whether it failed and is being asked for again, and how often it failed (`TodoList`). */
+  readonly retrying?: boolean;
+  readonly failures?: number;
   /** Whether Home Assistant reports it available; an unavailable list counts nowhere. */
   readonly available: boolean;
   /** Its feature bits. */
@@ -263,6 +266,8 @@ export function buildModel(input: ModelInput): Model {
       scale: config.look?.text_scale ?? config.text_scale ?? config.linked?.text_scale ?? 1,
       order,
       status: list?.status ?? 'loading',
+      ...(list?.retrying && { retrying: true }),
+      ...(list?.failures && { failures: list.failures }),
       available,
       mask,
       writable,
