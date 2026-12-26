@@ -287,6 +287,28 @@ describe('a box that holds a line of text', () => {
     expect(height).toBe(`max(1.75em, calc(1.2 * ${EM}))`);
   });
 
+  it.each([
+    ['.month-container.month-narrow', '--calendar-card-month-week-gutter', 22, 38],
+    ['.grid-low', '--calendar-card-grid-low-line', 24, 44],
+  ])(
+    '%s has %s at %ipx, and at %ipx in text twice the size',
+    (selector, property, usual, twice) => {
+      const [value, ...more] = values(cardStyles.cssText, selector, property);
+      expect(more).toEqual([]);
+      const sum = /^calc\((\d+)px \+ (\d+)px \* var\(--calendar-card-text-zoom, 1\)\)$/.exec(value);
+      const [air, text] = sum!.slice(1).map(Number);
+      expect([air + text, air + 2 * text]).toEqual([usual, twice]);
+    },
+  );
+
+  it('keeps a low grid’s dates on one line as tall as that, and hides the next under it', () => {
+    const LINE = 'var(--calendar-card-grid-low-line)';
+    const row = '.grid-low .column-date-content';
+    expect(values(cardStyles.cssText, row, 'height')).toEqual([LINE]);
+    expect(values(cardStyles.cssText, `${row}::after`, 'height')).toEqual([LINE]);
+    expect(values(cardStyles.cssText, row, 'overflow')).toEqual(['hidden']);
+  });
+
   it('keeps the to-dos’ title and today’s overdue number whole', () => {
     const sheet = todoStyles(css).cssText;
     expect(values(sheet, '.todo-pane-title', 'flex')).toEqual(['none']);

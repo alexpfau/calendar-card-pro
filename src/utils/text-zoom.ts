@@ -10,7 +10,10 @@
 
 import { computedPx } from './content-box';
 
-/** What the stylesheet multiplies the list's date column by; unwritten, 1. */
+/**
+ * What the stylesheet multiplies the list's date column by, and lengths in pixels that hold text: a
+ * small month's gutter, a low grid's dates. Unwritten, 1.
+ */
 const TEXT_ZOOM = '--calendar-card-text-zoom';
 
 /**

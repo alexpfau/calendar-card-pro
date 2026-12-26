@@ -977,7 +977,8 @@ export const monthStyles: CSSResult = css`
     flex: none;
     min-height: 0;
     grid-template-rows: auto repeat(var(--calendar-card-month-rows, 6), auto);
-    --calendar-card-month-week-gutter: 22px;
+    /* Its 6px of air, and a number that is as wide as its text is drawn (utils/text-zoom.ts). */
+    --calendar-card-month-week-gutter: calc(6px + 16px * var(--calendar-card-text-zoom, 1));
     border-block-end: 1px solid var(--calendar-card-month-rule);
   }
 

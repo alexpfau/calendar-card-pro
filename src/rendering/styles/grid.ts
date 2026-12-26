@@ -585,6 +585,11 @@ export const gridStyles: CSSResult = css`
      takes one line, its weekday and number, and a count of the day's all-day items stands beside it
      in place of the band. The month is left to a screen reader. */
 
+  /* The dates' line of 20px as it is drawn (utils/text-zoom.ts), and 2px on either side. */
+  .grid-low {
+    --calendar-card-grid-low-line: calc(4px + 20px * var(--calendar-card-text-zoom, 1));
+  }
+
   /* Where the column is too narrow for all of it, the weekday goes, never a digit: it wraps onto a
      line of its own, which wrap-reverse puts under the number's, out of the one line shown. */
   .grid-low .column-date-content {
@@ -593,7 +598,7 @@ export const gridStyles: CSSResult = css`
     align-items: center;
     align-content: flex-end;
     gap: 24px 4px;
-    height: 24px;
+    height: var(--calendar-card-grid-low-line);
     overflow: hidden;
     white-space: nowrap;
   }
@@ -605,7 +610,7 @@ export const gridStyles: CSSResult = css`
   /* Holds the number's line as tall as the row, with the weekday beside it or gone. */
   .grid-low .column-date-content::after {
     content: '';
-    height: 24px;
+    height: var(--calendar-card-grid-low-line);
     margin-inline-start: -4px;
   }
 
