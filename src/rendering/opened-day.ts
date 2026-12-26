@@ -21,6 +21,7 @@ import { FILL_CARD } from './card-size';
 import * as GridRender from './grid';
 import type { GridRoom } from './grid-room';
 import * as Leaves from './leaves';
+import type { RowPlace } from './list-columns-controller';
 import * as MonthRender from './month';
 import type { MonthController } from './month-controller';
 import type { PagesController } from './pages-controller';
@@ -77,6 +78,10 @@ export interface OpenedDayHost {
   cardSize(): Record<string, string>;
   /** Has List's columns draw a day they left out as read. */
   columnsShow(day: string): void;
+  /** The part of a day pressed in List's columns, where the day goes on there from another one. */
+  columnsPart(pressed: Element): RowPlace | null;
+  /** What takes focus on the way back to it, where the day's own date is out of view. */
+  columnsPartControl(part: RowPlace): HTMLElement | undefined;
   config(): Types.Config;
   effectiveLanguage(): string;
   emptyDays(): MonthRender.EmptyDays;
@@ -175,7 +180,8 @@ export class OpenedDayController {
 
   /**
    * Where the view behind stood as the day opened: its page, its day, how far it was scrolled,
-   * where on the screen the card began, and whether it was pressed there rather than searched for.
+   * where on the screen the card began, whether it was pressed there rather than searched for, and
+   * on which part of it, where List's columns had it go on in another.
    */
   private _behind: {
     readonly page: string | null;
@@ -184,6 +190,7 @@ export class OpenedDayController {
     readonly left: number;
     readonly at: number;
     readonly pressed: boolean;
+    readonly part: RowPlace | null;
   } | null = null;
 
   /** Ends the guard against what the press that opened or left the day still sends (`guardPress`). */
@@ -342,6 +349,7 @@ export class OpenedDayController {
       left: this._area?.scrollLeft ?? 0,
       at: card?.getBoundingClientRect().top ?? 0,
       pressed: from !== undefined,
+      part: (from && this._host.columnsPart(from)) ?? null,
     };
     const again = this._cameFrom?.day === key ? this._cameFrom.at : null;
     const at = from ? this._placeOf(from) : again;
@@ -1059,11 +1067,15 @@ export class OpenedDayController {
     }
     // The list beside a month's weeks goes to its place first, which the date is looked for in.
     this._month.syncMonthDays();
-    const target = (inYear && this._host.yearControlFor(day)) || this._dateOn(day);
     // The day it was opened on stands where it stood; one turned to since may be out of sight. A
     // header that stays at the area's top reads as out of sight until it is measured again, so its
     // place is never asked of it.
     const stands = returned && !inYear && behind?.day === focus.day;
+    const part = stands ? behind?.part : null;
+    const target =
+      (inYear && this._host.yearControlFor(day)) ||
+      (part && this._host.columnsPartControl(part)) ||
+      this._dateOn(day);
     if (area && target && !stands) {
       this._host.measureArea();
       bringIntoArea(area, target);

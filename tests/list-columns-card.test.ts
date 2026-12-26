@@ -163,10 +163,12 @@ let restore = () => {};
 const events = (of = june): Types.CalendarEventData[] =>
   Object.entries(of).flatMap(([day, items]) =>
     (typeof items === 'number' ? Array.from({ length: items }, (_, at) => `${day}-${at}`) : items)
-      .map((summary, index) => ({ summary, at: Number(summary.split('-')[1] ?? index) }))
-      .map(({ summary, at }) => ({
+      // What stands after a ~ was edited in later, which leaves an event its id and its time.
+      .map((summary, index) => ({ summary, uid: summary.split('~')[0], index }))
+      .map(({ summary, uid, index }) => ({ summary, uid, at: Number(uid.split('-')[1] ?? index) }))
+      .map(({ summary, uid, at }) => ({
         summary,
-        uid: summary,
+        uid,
         start: { dateTime: new Date(2026, 5, Number(day), 8, at).toISOString() },
         end: { dateTime: new Date(2026, 5, Number(day), 9, at).toISOString() },
       })),
@@ -1838,6 +1840,31 @@ describe('a day opened from the columns', () => {
     expect(focusedDay(card)).toBe('18');
   });
 
+  it('comes back to the part pressed where the day began in a column out of view', async () => {
+    june = { 17: 24, 18: 9 };
+    const card = await mount({ columns: 2 }, OPENS);
+    expect(columns(card)).toEqual(['17:9', '17*:9', '17*:6 18:3', '18*:6']);
+    await press(card, 'ArrowRight');
+    const back = async (part: number) => {
+      await tap(card, all(card, '.date-again')[part]);
+      expect(opened(card).dayDrawn!.getDate()).toBe(17);
+      opened(card).leaveDay(true);
+      await settle(card);
+      expect(area(card).scrollLeft).toBe(STEP);
+      return card.shadowRoot!.activeElement!.textContent;
+    };
+    // The date there is for the eye alone, so its first item takes the focus.
+    expect(await back(1)).toContain('17-18');
+    expect(await back(0)).toContain('17-9');
+    // With the day's own date in view, that does.
+    await press(card, 'ArrowLeft');
+    await tap(card, all(card, '.date-again')[0]);
+    opened(card).leaveDay(true);
+    await settle(card);
+    expect(area(card).scrollLeft).toBe(0);
+    expect(focusedDay(card)).toBe('17');
+  });
+
   it('draws a day again that the page left out as read', async () => {
     june = { 17: 9, 18: 9, 19: 9, 20: 9 };
     const card = await mount({ columns: 2, skip_first_events: 1 }, OPENS);
@@ -1939,6 +1966,19 @@ describe('what stays as the columns move', () => {
     await settle(card);
     expect(columns(card)).toEqual(['17:9', '18:9', '18*:4 19:3']);
     expect(focused()).toContain('18-10');
+  });
+
+  it('is the item with focus, as its title is edited and it moves', async () => {
+    const items = Array.from({ length: 12 }, (_, at) => `18-${at}`);
+    june = { 17: 9, 18: ['Early', ...items], 19: 1 };
+    const card = await mount({ columns: 2 });
+    all(card, '.day-table .event-button')
+      .find((each) => each.textContent!.includes('18-10'))!
+      .focus();
+    june = { 17: 9, 18: items.map((each) => (each === '18-10' ? '18-10~ later' : each)), 19: 1 };
+    await card.updateEvents(true);
+    await settle(card);
+    expect(card.shadowRoot!.activeElement?.textContent).toContain('18-10~ later');
   });
 
   it('is the item with focus, from columns to one and back', async () => {

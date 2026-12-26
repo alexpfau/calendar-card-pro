@@ -20,6 +20,7 @@ import {
   type ListColumnsDraw,
   dayKey,
   dayRowCount,
+  dayRowIdentity,
   dayRowKey,
 } from './list-columns';
 import type * as Types from '../config/types';
@@ -76,12 +77,14 @@ export interface ListColumnsHost extends ColumnsFitHost {
 }
 
 /** A row by the day it belongs to and its place there, which another arrangement still holds. */
-interface RowPlace {
+export interface RowPlace {
   /** The day's date, `YYYY-MM-DD`. */
   readonly day: string;
   readonly row: number;
   /** What it draws, which it follows as others come in before it (`dayRowKey`). */
   readonly key?: string;
+  /** Which event that is, which it follows where its title was edited (`dayRowIdentity`). */
+  readonly identity?: string;
 }
 
 /** Where to bring a row once the days stand where they go. */
@@ -818,7 +821,13 @@ export class ListColumnsController {
   private _place(day: number, row: number): RowPlace {
     const drawn = this._drawn!.days[day];
     const key = dayRowKey(drawn, row);
-    return { day: dayKey(drawn), row, ...(key !== undefined && { key }) };
+    const identity = dayRowIdentity(drawn, row);
+    return {
+      day: dayKey(drawn),
+      row,
+      ...(key !== undefined && { key }),
+      ...(identity !== undefined && { identity }),
+    };
   }
 
   private _placeOf(list: HTMLElement, row: Element): RowPlace | null {
@@ -1157,6 +1166,37 @@ export class ListColumnsController {
     if (this._leftOut.includes(day)) this.toDay(day);
   }
 
+  /**
+   * The part of a day something pressed stands in, where the day goes on there from another column.
+   *
+   * @param pressed - What was pressed
+   * @returns Its first row, to be found again (`partControl`), or null for any other part
+   */
+  partGoingOn(pressed: Element): RowPlace | null {
+    const list = this._area?.querySelector<HTMLElement>('.list-columns');
+    const row = pressed.closest('.list-part')?.querySelector('.day-table tr');
+    const place = this._layout && list && row ? this._placeOf(list, row) : null;
+    return place && place.row > 0 ? place : null;
+  }
+
+  /**
+   * What takes focus on the way back to such a part, where the day's own date is out of view: a date
+   * that goes on is for the eye alone, so it is the first item under it.
+   *
+   * @param part - The part, by its first row
+   * @returns The control, or undefined where the date is in view or nothing there can be pressed
+   */
+  partControl(part: RowPlace): HTMLElement | undefined {
+    const list = this._area?.querySelector<HTMLElement>('.list-columns');
+    if (!this._layout || !list) return undefined;
+    // It may just have been scrolled to where it stood, which nothing has told of yet.
+    this._read(this._area!);
+    const date = this._find(list, { day: part.day, row: 0 });
+    const found = this._find(list, part);
+    if (!date || !found || date.column >= this._first) return undefined;
+    return focusables(found.row)[0] as HTMLElement | undefined;
+  }
+
   /** The day the page is read from, `YYYY-MM-DD`, where that is not its first; else null. */
   get readFrom(): string | null {
     const first = this._leftOut.length > 0 ? this._drawn?.days[0] : undefined;
@@ -1327,12 +1367,22 @@ function drawsOthers(before: Types.EventsByDay, now: Types.EventsByDay): boolean
   return false;
 }
 
-/** The row of a day that a place names: the one drawing what it did, else the one at its place. */
-function rowOf(day: Types.EventsByDay, { row, key }: RowPlace): number {
-  const last = dayRowCount(day) - 1;
+/**
+ * The row of a day that a place names: the one drawing what it did, else the one event of the day that
+ * is the same under another title, else the one at its place.
+ */
+function rowOf(day: Types.EventsByDay, { row, key, identity }: RowPlace): number {
+  const count = dayRowCount(day);
+  const last = count - 1;
   if (key === undefined || dayRowKey(day, row) === key) return Math.min(row, last);
   for (let at = 0; at <= last; at += 1) if (dayRowKey(day, at) === key) return at;
-  return Math.min(row, last);
+  const same =
+    identity === undefined
+      ? []
+      : Array.from({ length: count }, (_, at) => at).filter(
+          (at) => dayRowIdentity(day, at) === identity,
+        );
+  return same.length === 1 ? same[0] : Math.min(row, last);
 }
 
 const todayKey = (): string => FormatUtils.getLocalDateKey(new Date());
