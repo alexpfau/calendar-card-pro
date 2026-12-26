@@ -19066,7 +19066,14 @@ export class CalendarCardProEditor extends LitElement {
         ...(open && { body: this._renderQuickSetupMember(ctx, member, members, nameOf, tell) }),
       };
     });
-    const removed = QuickSetup.removedMembers(session.opening, answers);
+    // One without a name was never anybody.
+    const removed = (answers.removed ?? []).filter((each) => !People.isNameless(each, hass));
+    const removedName = (member: People.Member): string => {
+      const was = Profiles.profileOf(session.opening, member.id ?? '');
+      return was !== undefined && (was.name ?? '') === member.name
+        ? Profiles.nameOf(was, session.opening, hass)
+        : People.memberName(member, hass);
+    };
     const offers = People.peopleToAdd(members, hass, removed);
     const space = t(`quick_setup.people.space.${team}`);
     const shared = QuickSetup.sharedCalendars(session.opening, answers, hass);
@@ -19083,7 +19090,7 @@ export class CalendarCardProEditor extends LitElement {
       ]);
     };
     const add = (added: Omit<People.Member, 'key' | 'id'>, open: boolean): void =>
-      put(People.withMember(members, added), open);
+      put(People.withMember(members, added, answers.removed), open);
     // What came along with one press is said, since only the name was asked for.
     const addPerson = ({ person, name, sources }: People.PersonOffer): void => {
       add({ name: '', person, sources }, false);
@@ -19147,17 +19154,15 @@ export class CalendarCardProEditor extends LitElement {
             ? nothing
             : html`<p class="hint">${t('quick_setup.people.removed')}</p>
                 <div class="member-offers">
-                  ${removed.map(({ id = '', person }) => {
-                    const profile = Profiles.profileOf(session.opening, id);
-                    const name = profile && Profiles.nameOf(profile, session.opening, hass);
-                    return button(
-                      t('quick_setup.people.add', { name: name ?? id }),
-                      person === undefined
-                        ? `quick-setup-return:${id}`
-                        : `quick-setup-person:${person}`,
-                      () => put(People.withReturned(session.opening, members, id), false),
-                    );
-                  })}
+                  ${removed.map((each) =>
+                    button(
+                      t('quick_setup.people.add', { name: removedName(each) }),
+                      each.person === undefined
+                        ? `quick-setup-return:${each.key}`
+                        : `quick-setup-person:${each.person}`,
+                      () => put(People.withReturned(members, each), false),
+                    ),
+                  )}
                 </div>`
         }
         ${offers.length === 0 ? nothing : html`<p class="hint">${t('quick_setup.people.found')}</p>`}
@@ -19177,7 +19182,8 @@ export class CalendarCardProEditor extends LitElement {
         </div>
         <p class="hint">${t(`quick_setup.people.space_note.${team}`)}</p>
         ${
-          members.some((each) => nameOf(each) === space)
+          members.some((each) => nameOf(each) === space) ||
+          removed.some((each) => removedName(each) === space)
             ? nothing
             : html`<div class="member-offers">
                 ${button(t('quick_setup.people.add', { name: space }), 'quick-setup-space', () =>

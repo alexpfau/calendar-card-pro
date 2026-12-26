@@ -9,6 +9,16 @@
  */
 
 import { nameOf as addedName, toNewProfile } from './add-profile';
+import {
+  donorOf,
+  entriesOf,
+  filtersOf,
+  isLimited,
+  isPrivate,
+  placementsOf,
+  settingsOf,
+  widensFrom,
+} from './held-back';
 import * as Profiles from './profiles';
 import { deepEqual } from './value';
 import type * as Types from '../../config/types';
@@ -32,6 +42,11 @@ export interface Member {
    * step's: no lane, or one named in YAML. Absent for a lane of its own.
    */
   readonly lane?: number | 'none' | 'named';
+  /**
+   * The key of the member whose lane it shared until they were taken off, while nobody chose another
+   * since: it is shared again once they are back.
+   */
+  readonly lostLane?: number;
   /** Its calendars and lists, by entity id. */
   readonly sources: ReadonlyArray<string>;
 }
@@ -64,22 +79,34 @@ export function membersOf(config: Raw): Member[] {
   });
 }
 
-/** A key no member has. */
+/** A key no member has, above all others: members stand in the order of their keys. */
 const nextKey = (members: ReadonlyArray<Member>): number =>
   Math.max(-1, ...members.map(({ key }) => key)) + 1;
+
+/** Those who shared the lane of somebody no longer here have their own, and remember whose it was. */
+const relaned = (members: ReadonlyArray<Member>): Member[] => {
+  const keys = new Set(members.map(({ key }) => key));
+  return members.map((each) =>
+    typeof each.lane === 'number' && !keys.has(each.lane)
+      ? { ...each, lane: undefined, lostLane: each.lane }
+      : each,
+  );
+};
 
 /**
  * The members with one more at the end.
  *
  * @param members - The members
  * @param added - What it holds
+ * @param removed - Those taken off, whose keys stay theirs
  * @returns The members, and the new one's key
  */
 export function withMember(
   members: ReadonlyArray<Member>,
-  added: Omit<Member, 'key' | 'id'>,
+  added: Omit<Member, 'key' | 'id' | 'lostLane'>,
+  removed: ReadonlyArray<Member> = [],
 ): { readonly members: Member[]; readonly key: number } {
-  const key = nextKey(members);
+  const key = nextKey([...members, ...removed]);
   return { members: changed([...members, { ...added, key }], key), key };
 }
 
@@ -94,10 +121,14 @@ export function withMember(
 export const changeMember = (
   members: ReadonlyArray<Member>,
   key: number,
-  patch: Partial<Omit<Member, 'key' | 'id'>>,
+  patch: Partial<Omit<Member, 'key' | 'id' | 'lostLane'>>,
 ): Member[] =>
   changed(
-    members.map((each) => (each.key === key ? { ...each, ...patch } : each)),
+    members.map((each) =>
+      each.key === key
+        ? { ...each, ...patch, ...('lane' in patch && { lostLane: undefined }) }
+        : each,
+    ),
     key,
   );
 
@@ -119,69 +150,63 @@ function changed(members: ReadonlyArray<Member>, key: number): Member[] {
  * @returns The members
  */
 export const withoutMember = (members: ReadonlyArray<Member>, key: number): Member[] =>
-  members
-    .filter((each) => each.key !== key)
-    .map((each) => (each.lane === key ? { ...each, lane: undefined } : each));
+  relaned(members.filter((each) => each.key !== key));
 
 /**
- * The card's own members that were taken off in the step, as the card has them.
+ * Those taken off so far, each as they were just before.
  *
- * @param opening - The card in the editor's working form
- * @param members - The members
- * @returns Those taken off, in the card's order
+ * @param before - The members before a change
+ * @param after - The members after it
+ * @param removed - Those taken off before it
+ * @returns Those taken off now, in the members' order
  */
-export function removedMembers(opening: Raw, members: ReadonlyArray<Member>): Member[] {
-  const here = new Set(members.map(({ id }) => id));
-  return membersOf(opening).filter(({ id }) => !here.has(id));
+export function removedBy(
+  before: ReadonlyArray<Member>,
+  after: ReadonlyArray<Member>,
+  removed: ReadonlyArray<Member> = [],
+): Member[] {
+  const here = new Set(after.map(({ key }) => key));
+  return [...removed, ...before]
+    .filter(({ key }) => !here.has(key))
+    .sort((one, other) => one.key - other.key);
 }
 
 /**
- * The members with one of the card's own back as it was: its profile, so its id, look, who sees it and
- * what is assigned to it, its calendars, its place, its lane and those who shared it. A list somebody else
- * took in the meantime stays with them.
+ * The members with one that was taken off back as it was just before: its profile, so its id, look, who
+ * sees it and what is assigned to it, and all the step was told of it, at its place. A list somebody else
+ * took in the meantime stays with them, and so does a lane somebody was given since.
  *
- * @param opening - The card in the editor's working form
  * @param members - The members
- * @param id - Its profile's id
+ * @param was - The one taken off, as {@link removedBy} kept it
  * @returns The members, and its key
  */
 export function withReturned(
-  opening: Raw,
   members: ReadonlyArray<Member>,
-  id: string,
+  was: Member,
 ): { readonly members: Member[]; readonly key: number } {
-  const before = membersOf(opening);
-  const at = before.findIndex((each) => each.id === id);
-  const was = before[at];
-  const key = nextKey(members);
-  const placeOf = (each: Member): number =>
-    each.id === undefined ? before.length : before.findIndex((other) => other.id === each.id);
+  const { key } = was;
   // A list is on a card once; a calendar can stand with both.
   const isTaken = (entity: string): boolean =>
     isTodoListId(entity) && members.some((each) => each.sources.includes(entity));
-  const lane =
-    typeof was.lane === 'number'
-      ? members.find((each) => each.id === before[was.lane as number].id)?.key
-      : was.lane;
   const back: Member = {
     ...was,
-    key,
-    lane,
+    lane: undefined,
+    lostLane: typeof was.lane === 'number' ? was.lane : was.lostLane,
+    ...(typeof was.lane === 'string' && { lane: was.lane }),
     sources: was.sources.filter((entity) => !isTaken(entity)),
   };
-  const next = members.findIndex((each) => placeOf(each) > at);
-  const place = next < 0 ? members.length : next;
-  const all = [...members.slice(0, place), back, ...members.slice(place)];
-  return {
-    key,
-    members: all.map((each) =>
-      each.lane === undefined &&
-      before[placeOf(each)]?.lane === at &&
-      lanesFor(all, each.key).includes(back)
-        ? { ...each, lane: key }
-        : each,
-    ),
-  };
+  // Its own link first: of two that would lead to each other now, it keeps the one it had.
+  const all = [...members, back].sort((one, other) => one.key - other.key);
+  const relinked = [back, ...members].reduce<Member[]>((next, { key: from, lane, lostLane }) => {
+    const isBack =
+      lane === undefined && lostLane !== undefined && (from === key || lostLane === key);
+    return isBack && lanesFor(next, from).some((each) => each.key === lostLane)
+      ? next.map((each) =>
+          each.key === from ? { ...each, lane: lostLane, lostLane: undefined } : each,
+        )
+      : next;
+  }, all);
+  return { key, members: relinked };
 }
 
 /**
@@ -219,11 +244,13 @@ export const calendarsHeld = (members: ReadonlyArray<Member>): string[] => [
  *
  * @param members - The members
  * @param calendars - The calendars chosen
+ * @param removed - Those taken off, whose keys stay theirs
  * @returns The members
  */
 export function withCalendars(
   members: ReadonlyArray<Member>,
   calendars: ReadonlyArray<string>,
+  removed: ReadonlyArray<Member> = [],
 ): Member[] {
   const kept = members
     .map((each) => ({
@@ -232,14 +259,12 @@ export function withCalendars(
     }))
     .filter((each, at) => each.sources.length > 0 || members[at].sources.length === 0);
   const held = calendarsHeld(kept);
-  const keys = new Set(kept.map(({ key }) => key));
   return calendars
     .filter((entity) => !held.includes(entity))
     .reduce<Member[]>(
-      (all, entity) => withMember(all, { name: '', sources: [entity] }).members,
-      kept.map((each) =>
-        typeof each.lane === 'number' && !keys.has(each.lane) ? { ...each, lane: undefined } : each,
-      ),
+      (all, entity) =>
+        withMember(all, { name: '', sources: [entity] }, [...members, ...removed]).members,
+      relaned(kept),
     );
 }
 
@@ -285,7 +310,7 @@ const same = (a: string, b: string): boolean => a.toLocaleLowerCase() === b.toLo
  *
  * @param members - The members
  * @param hass - Home Assistant
- * @param removed - The card's own that were taken off, who are offered back as they were instead
+ * @param removed - Those taken off, who are offered back as they were instead
  * @returns The people, in Home Assistant's order
  */
 export function peopleToAdd(
@@ -334,23 +359,6 @@ export interface SharedCalendar {
 /** An entry's words, by which a member sees only what names them. */
 const OWN_WORDS = 'allowlist';
 
-/** What keeps events of an entry off the card, or their words: an entry's filters and replacement. */
-const FILTERS: ReadonlyArray<string> = [
-  OWN_WORDS,
-  'blocklist',
-  'filter_field',
-  'filter_match',
-  'event_type',
-  'days_of_week',
-  'starts_after',
-  'starts_before',
-  'replace_field',
-  'replace_pattern',
-  'replace_with',
-  // An older calendar's own conditions, which its upgrade keeps.
-  '_visibility',
-];
-
 /**
  * The word that names a member in an event's title: a linked person's first name, else the name.
  *
@@ -371,52 +379,6 @@ export function wordOf(member: Member, among: ReadonlyArray<Member>, hass: Home)
 /** {@link wordOf} as `allowlist` reads it. */
 const wordFor = (member: Member, among: ReadonlyArray<Member>, hass: Home): string =>
   wordOf(member, among, hass).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-
-const entriesOf = (config: Raw, key: 'entities' | 'todo_lists'): unknown[] =>
-  Array.isArray(config[key]) ? (config[key] as unknown[]) : [];
-
-const settingsOf = (entry: unknown): Raw =>
-  typeof entry === 'object' && entry !== null ? (entry as Raw) : {};
-
-/** A profile's entries of one calendar. */
-interface Placement {
-  readonly id: string | undefined;
-  readonly entries: ReadonlyArray<unknown>;
-}
-
-/** Where a card has a calendar: each profile's entries of it, in the card's order. */
-function placementsOf(config: Raw, calendar: string): Placement[] {
-  const found = new Map<string | undefined, unknown[]>();
-  for (const entry of entriesOf(config, 'entities')) {
-    if (Profiles.entityOf(entry) !== calendar) continue;
-    const id = Profiles.ownerOf(entry);
-    found.set(id, [...(found.get(id) ?? []), entry]);
-  }
-  return [...found].map(([id, entries]) => ({ id, entries }));
-}
-
-const isPrivate = (entry: unknown): boolean => settingsOf(entry).private === true;
-
-const filtersOf = (entry: unknown): Raw =>
-  Object.fromEntries(
-    Object.entries(settingsOf(entry)).filter(
-      ([key, value]) => FILTERS.includes(key) && value !== undefined && value !== null,
-    ),
-  );
-
-/**
- * The placement that shows the least, which one more takes its entries from: the one whose loosest
- * entry has the most filters, then one with a private entry, then the first.
- */
-function strictest(placements: ReadonlyArray<Placement>): Placement | undefined {
-  const filters = ({ entries }: Placement): number =>
-    Math.min(...entries.map((entry) => Object.keys(filtersOf(entry)).length)) +
-    (entries.some(isPrivate) ? 0.5 : 0);
-  return placements.reduce<Placement | undefined>(
-    (best, each) => (best === undefined || filters(each) > filters(best) ? each : best),
-    undefined,
-  );
-}
 
 /**
  * The calendars under several members that can show each only what names them. One the card filters in
@@ -523,40 +485,11 @@ export interface Peopled {
   readonly widened: ReadonlyArray<Widened>;
 }
 
-const conditionsOf = (config: Raw, id: string): unknown[] => {
-  const { visibility } = Profiles.headOf(config, id);
-  if (Array.isArray(visibility)) return visibility as unknown[];
-  return visibility === undefined || visibility === null ? [] : [visibility];
-};
-
-/** What members were given that only some viewers saw before, and others see now. */
-function widenedBy(
-  opening: Raw,
-  config: Raw,
-  members: ReadonlyArray<Member>,
-  ids: ReadonlyMap<number, string>,
-): Widened[] {
-  const before = membersOf(opening);
-  return members.flatMap((member) =>
-    member.sources.flatMap((source): Widened[] => {
-      const holders = before.filter(({ sources }) => sources.includes(source));
-      const to = ids.get(member.key)!;
-      if (holders.length === 0 || holders.some(({ id }) => id === to)) return [];
-      const now = conditionsOf(config, to);
-      const isSame = holders.some(({ id }) => {
-        const conditions = conditionsOf(opening, id!);
-        return conditions.length === 0 || deepEqual(conditions, now);
-      });
-      return isSame ? [] : [{ key: member.key, source, from: holders[0].id! }];
-    }),
-  );
-}
-
 /**
  * The card with its profiles as the step has them: those taken off gone with all they held, each kept
  * one with its settings, and new ones after them. A calendar or list that changed hands keeps every
- * setting it had. A calendar one more member holds is as private, and as filtered, as where it shows
- * the least: nothing the card kept back shows because it stands somewhere else too.
+ * setting it had. A calendar one more member holds is as private, and as filtered, as one place it had
+ * (`donorOf`): nothing the card kept back shows because it stands somewhere else too.
  *
  * @param opening - The card in the editor's working form
  * @param members - The members
@@ -613,6 +546,8 @@ export function withMembers(
 
   const holding = new Map([...ids].map(([key, id]) => [id, members.find((m) => m.key === key)!]));
   const inherited: Inherited[] = [];
+  /** Whom each member's new calendars and lists are from, before who sees them is compared. */
+  const given: Widened[] = [];
   const entities = entriesOf(tree.config, 'entities').flatMap((entry): unknown[] => {
     const owner = Profiles.ownerOf(entry);
     const entity = String(Profiles.entityOf(entry));
@@ -627,10 +562,16 @@ export function withMembers(
     );
     const isMove = givenUp.length > 0;
     const like = isMove ? givenUp : placements;
-    const least = strictest(like)!;
-    const { id: from, entries } = least;
+    const donor = donorOf(opening, like)!;
+    const { id: from, entries } = donor;
+    if (
+      from !== undefined &&
+      !given.some((each) => each.key === member.key && each.source === entity)
+    ) {
+      given.push({ key: member.key, source: entity, from });
+    }
     // Its own entries stay as they are to one another; another's private entry makes all of them so.
-    const hidden = like.some((each) => each !== least && each.entries.some(isPrivate));
+    const hidden = like.some((each) => each !== donor && each.entries.some(isPrivate));
     const isShared = shared.some(({ calendar }) => calendar === entity);
     const taken = entries.map((each) => {
       const settings: Record<string, unknown> = isMove
@@ -655,12 +596,16 @@ export function withMembers(
     }
     return taken.filter((each, at) => taken.findIndex((other) => deepEqual(other, each)) === at);
   });
+  const listsBefore = entriesOf(opening, 'todo_lists');
   const lists = entriesOf(tree.config, 'todo_lists').filter((entry) => {
     const owner = Profiles.ownerOf(entry);
-    return (
-      owner === undefined ||
-      holding.get(owner)?.sources.includes(String(Profiles.entityOf(entry))) === true
+    const source = String(Profiles.entityOf(entry));
+    const from = Profiles.ownerOf(
+      listsBefore.find((each) => Profiles.entityOf(each) === source) ?? {},
     );
+    const key = owner === undefined ? undefined : holding.get(owner)?.key;
+    if (from !== undefined && key !== undefined) given.push({ key, source, from });
+    return owner === undefined || holding.get(owner)?.sources.includes(source) === true;
   });
   let config: Raw = { ...tree.config, entities, todo_lists: lists };
   for (const { id } of before) {
@@ -677,13 +622,38 @@ export function withMembers(
     });
   }
   config = onlyNamed(config, shared, ids, hass);
+  const widened = [...given, ...namedNoMore(opening, shared)]
+    .filter(({ key, from }) => widensFrom(opening, from, ids.get(key)!, config))
+    .sort((one, other) => one.key - other.key)
+    .filter(
+      ({ key, source }, at, all) =>
+        all.findIndex((each) => each.key === key && each.source === source) === at,
+    );
   return {
     config: colored(config, opening, palette),
     ids,
     inherited,
-    widened: widenedBy(opening, config, members, ids),
+    widened,
   };
 }
+
+/**
+ * Where a shared calendar's members show all of it again, those kept to their name until now, or new to
+ * it, with each member of whose events only some viewers saw. One that showed everybody all of it before
+ * leaves nothing to say.
+ */
+const namedNoMore = (opening: Raw, shared: ReadonlyArray<SharedCalendar>): Widened[] =>
+  shared.flatMap(({ calendar, members, named }): Widened[] => {
+    if (named) return [];
+    const placements = placementsOf(opening, calendar);
+    const isNamed = ({ entries }: { entries: ReadonlyArray<unknown> }): boolean =>
+      entries.some((entry) => settingsOf(entry)[OWN_WORDS] !== undefined);
+    if (placements.some((each) => !isNamed(each) && !isLimited(opening, each.id))) return [];
+    const limited = placements.filter(({ id }) => isLimited(opening, id));
+    return members
+      .filter(({ id }) => placements.every((each) => each.id !== id || isNamed(each)))
+      .flatMap(({ key }) => limited.map(({ id }) => ({ key, source: calendar, from: String(id) })));
+  });
 
 /** Has each member show only what names them of a calendar they share, or all of it again. */
 function onlyNamed(

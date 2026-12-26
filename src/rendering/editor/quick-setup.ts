@@ -115,6 +115,8 @@ export interface QuickSetupAnswers {
   readonly calendars: ReadonlyArray<string>;
   /** Who uses the card, which only a story that asks writes; it holds the calendars above. */
   readonly members: ReadonlyArray<People.Member>;
+  /** Those taken off since Quick Setup opened, each as they were just before. */
+  readonly removed?: ReadonlyArray<People.Member>;
   /** Whether each member shows only what names them of a calendar several hold, by calendar. */
   readonly onlyNamed?: Readonly<Record<string, boolean>>;
   /** The weather entity; empty for no weather. */
@@ -869,12 +871,14 @@ export function answersForStory(
   if (previous === undefined) return fresh;
 
   const previousStory = initialAnswers(opening, previous.story, states);
+  const members = People.withCalendars(previous.members, previous.calendars, previous.removed);
   return {
     ...fresh,
     // A title the user typed stays; one that only came from the previous story follows the story.
     title: previous.title === previousStory.title ? fresh.title : previous.title,
     calendars: previous.calendars,
-    members: People.withCalendars(previous.members, previous.calendars),
+    members,
+    removed: People.removedBy(previous.members, members, previous.removed),
     ...(previous.onlyNamed !== undefined && { onlyNamed: previous.onlyNamed }),
     weather: previous.weather === previousStory.weather ? fresh.weather : previous.weather,
     ...(!Value.deepEqual(previous.narrow, previousStory.narrow) && { narrow: previous.narrow }),
@@ -962,12 +966,17 @@ export function upgradeAvatarCalendars(
  *
  * @param answers - The answers so far
  * @param members - The people and shared spaces
- * @returns The answers, with the calendars they hold
+ * @returns The answers, with the calendars they hold and those taken off
  */
 export const withPeople = (
   answers: QuickSetupAnswers,
   members: ReadonlyArray<People.Member>,
-): QuickSetupAnswers => ({ ...answers, members, calendars: People.calendarsHeld(members) });
+): QuickSetupAnswers => ({
+  ...answers,
+  members,
+  removed: People.removedBy(answers.members, members, answers.removed),
+  calendars: People.calendarsHeld(members),
+});
 
 /** The card Quick Setup found, without what the card picker chose for its preview, which is nobody's. */
 const withoutPicked = (
@@ -976,18 +985,6 @@ const withoutPicked = (
   startedWith(opening).length === 0
     ? opening
     : { ...opening, profiles: [], entities: [], [Config.PICKER_CALENDAR_KEY]: undefined };
-
-/**
- * The card's own people and spaces that were taken off in the step.
- *
- * @param opening - The configuration as Quick Setup found it
- * @param answers - What Quick Setup has been told
- * @returns Those taken off
- */
-export const removedMembers = (
-  opening: Readonly<Record<string, unknown>>,
-  { members }: QuickSetupAnswers,
-): People.Member[] => People.removedMembers(withoutPicked(opening), members);
 
 /**
  * The calendars several members hold, and whether each shows only what names them.

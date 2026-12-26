@@ -815,7 +815,9 @@ describe('answersForStory', () => {
       story: 'now_and_next',
       title: 'Kitchen',
       calendars: ['calendar.ben'],
-      members: [{ key: 0, name: '', sources: ['calendar.ben'] }],
+      // The profile whose only calendar went is offered back.
+      members: [{ key: 1, name: '', sources: ['calendar.ben'] }],
+      removed: [{ key: 0, id: 'anna', name: '', sources: ['calendar.anna'] }],
       weather: 'weather.cabin',
       layout: 'agenda',
       mode: 'list',
