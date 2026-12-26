@@ -6,6 +6,7 @@
 
 import type { PropertyValues } from 'lit';
 
+import * as Activation from './activation';
 import * as GridRender from './grid';
 import * as TextScale from './text-scale';
 import * as Constants from '../config/constants';
@@ -368,12 +369,10 @@ export class GridController {
    */
   private _syncReadableWidths(): void {
     const root = this._host.renderRoot();
-    const config = this._host.effectiveConfig();
-    const band = GridUtils.resolveBand(
-      ViewConfig.resolveTimeGridOption(config, 'start_time'),
-      ViewConfig.resolveTimeGridOption(config, 'end_time'),
-    );
-    const next = OverflowStrip.measureReadableWidths(root, band.endMin - band.startMin);
+    const day = root.querySelector('.grid-day-body');
+    const hours = day && Activation.daySlotOn(day);
+    if (hours?.kind !== 'time') return;
+    const next = OverflowStrip.measureReadableWidths(root, hours.endMin - hours.startMin);
     const was = this._measures.readable;
     const near = (from: number, to: number) => Math.abs(from - to) <= from / 200;
     if (
