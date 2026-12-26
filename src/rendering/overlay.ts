@@ -24,6 +24,7 @@ import { state } from 'lit/decorators.js';
 
 import { OVERLAY_TAG } from './dialog-names';
 import * as Shell from './popover-shell';
+import type { ReadingRow } from './reading-place';
 import { layWindow } from './surface';
 import { CLOSE_BUTTON_CLASS } from './toolbar';
 import { DOCK_MIN_WIDTH, type OverlayTodos } from '../config/todo-config';
@@ -61,7 +62,7 @@ export interface OverlayCard extends HTMLElement {
   overlayFrame?: OverlayFrame;
   setConfig(config: Partial<Types.Config>): void;
   /** Opens the card on a day, as a layout switch carries one; null for its own home. */
-  openOn(day: Date | null, headingDay?: Date, opened?: boolean): void;
+  openOn(day: Date | null, headingDay?: Date, opened?: boolean, read?: ReadingRow): void;
   /** Goes back from a day opened in the card, and says whether one was open. */
   leaveOpenedDay?(): boolean;
   /** Its opened day, to the browser's history (`day-history.ts`). */
@@ -83,6 +84,8 @@ export interface OverlayParams {
   day: Date | null;
   /** The heading pick, which Month can keep without changing the page it opens on. */
   headingDay?: Date;
+  /** What somebody scrolled to on the card, which the overlay's card shows first. */
+  read?: ReadingRow;
   /**
    * The card full size's own layout, modes and numbers are remembered with, and whether it opens in
    * them: not where a pressed day opened it, which it always does as it is set up.
@@ -219,7 +222,7 @@ export class CardOverlay extends Shell.PopoverShell {
     };
     card.hass = this.hass;
     card.setConfig(params.config as Partial<Types.Config>);
-    card.openOn(params.day, params.headingDay, params.opened);
+    card.openOn(params.day, params.headingDay, params.opened, params.read);
     this._params = params;
     this._card = card;
     this._onClosed = params.closed;

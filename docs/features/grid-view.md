@@ -185,7 +185,8 @@ card_height: 600px
   numbers and the dates' weather are left out there too.
 - **One day opens where it is worth reading.** Where its hours scroll, today opens an hour before now
   and moves on with the time, and any other day opens at its first event. Once you scroll, the hours
-  stay where you put them until you turn to another day, also through another layout. Several days open at `start_time`.
+  stay where you put them until you turn to another day, also through another layout. Coming from a
+  layout you scrolled, they open at the event you were reading there. Several days open at `start_time`.
 - **`card_height` counts the title and the toolbar**; `height` sizes the events area alone, and
   the header comes on top of it.
 
@@ -962,7 +963,8 @@ time_grid:
     fresh swipe past a settled scroll edge
     [turns the page](/features/header-toolbar#paging-through-dates). If the days fit without
     sideways scrolling, swipe either way to page. The arrows still page. Every new page opens at
-    its first day, and so does a switch to another layout that scrolls its days.
+    its first day. A switch to another layout that scrolls its days starts there too, unless you
+    scrolled: then it shows [what you were reading](/features/header-toolbar#switching-between-layouts).
 - The days that stay always include today, and they move on at midnight.
 - Beside a docked [to-do sidebar](/features/todos#the-sidebar), the days fit the room left beside
   it, so the grid may show fewer of them there. Where it would switch to the list layout or cram

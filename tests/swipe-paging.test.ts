@@ -1721,6 +1721,7 @@ describe('a crammed page turned any way (backlog item 725)', () => {
 
   /** Scrolls the area along by `by` px toward its inline end, as a finger would. */
   function scrollAlong(card: CardUnderTest, by: number, rtl: boolean): HTMLElement {
+    content(card).dispatchEvent(new Event('wheel'));
     const area = content(card);
     // Right to left, scrollLeft runs from 0 down.
     area.scrollLeft = rtl ? -by : by;

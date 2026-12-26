@@ -1434,6 +1434,88 @@ describe('where a reader stands, for another layout', () => {
   });
 });
 
+describe('a day read in the list, through another layout', () => {
+  type Reads = CardUnderTest & {
+    readonly effectiveView: string;
+    openOn(day: null, heading: undefined, opened: boolean, read: unknown): void;
+    readonly _reading: { readonly row: { readonly day: string } | null };
+    readonly _switcher: { chooseLayout(view: string): void };
+    readonly _month: { monthSelectedDay(): Date };
+  };
+  const both = { views: ['month', 'agenda'], agenda: { mode: 'list' }, days_to_show: 7 };
+  const show = async (card: CardUnderTest, view: string) => {
+    (card as Reads)._switcher.chooseLayout(view);
+    await settle(card, REST);
+    expect((card as Reads).effectiveView).toBe(view);
+  };
+  const reads = (card: CardUnderTest) => (card as Reads)._reading.row?.day;
+  const stands = (card: CardUnderTest) => (card as Reads)._month.monthSelectedDay().toISOString();
+
+  it('goes along with its item, which stands under its day’s name again', async () => {
+    // On the day before as well, and first on both.
+    ben = [{ summary: 'Trip', start: { date: '2026-11-23' }, end: { date: '2026-11-26' } }];
+    const calendars = ['calendar.ben', 'calendar.anna'];
+    const card = await mount({}, 900, {
+      ...both,
+      profiles: [{ id: 'anna', name: 'Anna', calendars }],
+    });
+    // An event of a day of the list starts 45 px into it, under a name of 40 px.
+    const rects = vi.mocked(Element.prototype.getBoundingClientRect);
+    const box = rects.getMockImplementation()!;
+    rects.mockImplementation(function (this: Element) {
+      const day = this.closest<HTMLElement>('.month-days-day');
+      if (!day || !this.matches('.event-interactive')) return box.call(this);
+      const top = day.offsetTop + 45 - day.closest('.month-days')!.scrollTop;
+      return { top, bottom: top + 50, height: 50, width: 300, left: 0, right: 300 } as DOMRect;
+    });
+    scroll(card, '2026-11-24', 2);
+    await settle(card, REST);
+    expect(reads(card)).toBe('2026-11-24');
+    await show(card, 'list');
+    // The page it is on holds the day, so today stays on it.
+    expect([reads(card), card._pages.pageShown]).toEqual(['2026-11-24', null]);
+    const read = (card as Reads)._reading.row;
+    await show(card, 'month');
+    // To the pixel where it stood.
+    expect(list(card).scrollTop).toBe(dayOf(card, '2026-11-24').offsetTop + 2);
+    expect(reads(card)).toBe('2026-11-24');
+
+    // A list that never stood anywhere has it right under the day's name, which is no reading.
+    const full = document.createElement('calendar-card-pro-dev') as unknown as Reads;
+    full.setConfig({
+      ...CONFIG,
+      ...both,
+      month: { mode: 'day_list' },
+      profiles: [{ id: 'anna', name: 'Anna', calendars }],
+    });
+    full.hass = hass();
+    full.openOn(null, undefined, false, read);
+    document.body.appendChild(full);
+    await settle(full);
+    for (const heard of widths) heard(900);
+    await settle(full, REST);
+    expect(list(full).scrollTop).toBe(dayOf(full, '2026-11-24').offsetTop + 5);
+    expect(full._month.dayRead()).toBeNull();
+    expect(reads(full)).toBe('2026-11-24');
+  });
+
+  it('is the one the way back leads to, whatever weeks were browsed to', async () => {
+    const card = await mount({}, 900, both);
+    scroll(card, '2026-11-24');
+    await settle(card, REST);
+    const track = $(card, '.month-track');
+    track.scrollTop += 500;
+    track.dispatchEvent(new Event('scroll'));
+    await settle(card, REST);
+    expect($(card, '.month-return')).not.toBeNull();
+    expect([reads(card), stands(card).slice(0, 10)]).toEqual(['2026-11-24', '2026-11-24']);
+    await show(card, 'list');
+    expect(reads(card)).toBe('2026-11-24');
+    await show(card, 'month');
+    expect([$(card, '.month-return'), stands(card).slice(0, 10)]).toEqual([null, '2026-11-24']);
+  });
+});
+
 describe('what a screen reader is told of the weeks', () => {
   const heard = (card: CardUnderTest) =>
     [...card.shadowRoot!.querySelectorAll('.month-track .month-week:not([aria-hidden])')].map(

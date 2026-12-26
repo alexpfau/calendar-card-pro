@@ -158,7 +158,8 @@ Switching layouts keeps the date in view; see [Switching Between Layouts](#switc
   and language, never the month on screen, so it does not change as you page.
 - A new page slides in from the side it comes from, a little less far after the arrows than after
   a swipe. With reduced motion turned on in the device's settings, the page changes without any
-  movement.
+  movement. A list that scrolls inside the card shows it from its top, and Grid stays at the hours
+  you scrolled to.
 - Swiping is left alone at the very edge of the screen, where the browser and the Home Assistant
   app have swipes of their own. [List lanes](/features/lanes#how-narrow-a-lane-may-be), and a grid
   or a column card whose days [`min_days_fallback: cramp`](/features/grid-view#fitting-narrow-cards)
@@ -243,6 +244,11 @@ See [What Else Changes on an Existing Card](/guide/upgrading#what-else-changes-o
   unless a layout sets its own; see
   [Showing a Different Number of Days in Each Layout](/features/layouts#showing-a-different-number-of-days-in-each-layout).
   Options set in a layout's own `list:`, `column:`, `time_grid:` or `month:` block come with it.
+- **What you were reading comes along.** On a card whose events scroll inside it, List, Columns and
+  Grid show the event that was at the top, and stay on the page they were on where that holds its
+  day. Switch back without scrolling, turning the page or choosing a day in between, and every layout
+  is exactly where you left it. The same holds for To-do and back, and for opening or closing the
+  [sidebar](/features/todos#the-sidebar).
 - **Columns and Grid need room.** On a card too narrow for even their fewest days, one by
   default, they draw as a list until the card is wide enough again, and the switcher marks Agenda
   meanwhile. Columns keeps every day instead where the toolbar has no date navigation. See

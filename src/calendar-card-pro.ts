@@ -106,7 +106,12 @@ import { type LoadedWindow, PagesController, type PagesHost } from './rendering/
 import { holdPicture, settlePictures } from './rendering/picture';
 import * as PointerFeedback from './rendering/pointer-feedback';
 import * as Presentation from './rendering/presentation';
-import { ReadingPlace, type ReadingPlaceHost } from './rendering/reading-place';
+import {
+  type PageStand,
+  ReadingPlace,
+  type ReadingPlaceHost,
+  type ReadingRow,
+} from './rendering/reading-place';
 import * as Render from './rendering/render';
 import { ScrollController, type ScrollHost } from './rendering/scroll-controller';
 import type * as SearchPanel from './rendering/search-panel';
@@ -2301,6 +2306,7 @@ class CalendarCardPro extends LitElement {
         if (!this._day.dayPending) this._gridRoom.placeHours();
         this._lanes.settleNotes();
       },
+      headPinned: () => this._reading.settle(),
       gridLanesToHave: () => this._lanes.gridLanesToHave,
       focusedInCard: () => this._focusedInCard(),
       goneIds: () => this._goneIds,
@@ -2386,6 +2392,7 @@ class CalendarCardPro extends LitElement {
       columnsShow: (day) => this._listColumns?.bringBack(day),
       columnsToStart: () => this._listColumns?.toStart(),
       daysToStart: (smooth) => {
+        this._reading.forget();
         if (this._yearDrawn) return;
         if (this.effectiveView === 'month') {
           this._month.monthToStart();
@@ -2409,6 +2416,41 @@ class CalendarCardPro extends LitElement {
         ViewConfig.hasRoomForDays('column', this._widthConfig, this._measuredWidthPx, 3, held),
       pageDrawn: () => this._pages.pageShown === this._pages.pageRequested && !this.isLoading,
       ringedDay: () => this._searchRing?.day ?? null,
+      anchors: () => [
+        this._pages.pageRequested,
+        this._month.monthSelection,
+        this._month.headingSelection,
+      ],
+      columnRow: () => this._listColumns?.firstRow(),
+      columnFirst: (item) => this._listColumns?.columnFirst(item) === true,
+      bringItem: (item) => {
+        // The list beside a month's weeks is placed later in the same update.
+        if (this.effectiveView === 'month') this._itemToBring = item;
+        else this._gridRoom.bringItem(item);
+      },
+      hours: () => {
+        const { hourScrolled: scrolled, placesHours } = this._gridRoom;
+        return placesHours ? { scrolled } : null;
+      },
+      wentTo: () => {
+        if (this.effectiveView === 'month') return this._month.dayRead();
+        const day = this._yearDrawn ? this._year.yearDayRead : null;
+        return day && { day };
+      },
+      form: () => `${this.effectiveView} ${ViewConfig.summaryLines(this.config) !== undefined}`,
+      layoutShown: () => `${this._layoutView} ${this._modes.modeOf(this._layoutView)}`,
+      pageStand: () => ({
+        page: this._pages.pageRequested,
+        carried: this._pages.carriedDay,
+        selected: this._month.monthSelection,
+        picked: this._month.headingSelection,
+      }),
+      openStand: (on) => this._openStand(on),
+      goBackToPlace: () => this._reading.standAgain(),
+      aimPlace: () => this._reading.aim(),
+      holdPlace: (opened) => this._reading.hold(opened),
+      keepDayRead: (day) => this._keepDayRead(day),
+      openOnRead: (read) => this._takeRingAlong(() => this._openOnRead(read)),
       dayCardsReachable: () => this.requestedView === 'column' || this._modes.offersView('column'),
       listColumnsFit: () => this._listColumnsFit,
       listColumnsPins: () => this._listColumns?.pins,
@@ -2759,6 +2801,9 @@ class CalendarCardPro extends LitElement {
   );
   /** The day and the focus of a reader whose days are drawn another way. */
   private readonly _reading = new ReadingPlace(this._viewHost);
+
+  /** What was read elsewhere, for the list beside a month's weeks to show once it is placed. */
+  private _itemToBring: Element | null = null;
   /** Whether the height is enough for Day Cards. */
   private readonly _dayCards = new DayCardsFit(this._viewHost, () => this._fitDayCards());
   /** Grid's rows and where its hours open, in a height of its own. */
@@ -3384,24 +3429,26 @@ class CalendarCardPro extends LitElement {
 
   /**
    * Draws another layout for want of room or for more of it, on the page it has: a reader keeps their
-   * day and the focus where List and Day Cards take each other's place, and where Day Cards draw
-   * more days, fewer or in other rows, or their lanes' names elsewhere.
+   * place and the focus where List and Day Cards take each other's place, where Day Cards draw more
+   * days, fewer or in other rows, or their lanes' names elsewhere, and where Grid draws more days or
+   * fewer.
    *
    * @param fit - The layout
    * @returns Whether it is another than was drawn
    */
   private _redrawFit(fit: ViewConfig.ColumnFit): boolean {
-    const listsDays = (view: Types.EffectiveView) => view === 'list' || view === 'column';
+    const listsDays = (view: Types.EffectiveView) => view !== 'month' && view !== 'year';
     const drawn = this._fitDrawn;
     const reads =
       !ViewConfig.sameFit(fit, drawn) &&
       this.hasUpdated &&
       listsDays(fit.view) &&
       listsDays(drawn.view);
-    const day = reads ? this._reading.hold(fit.view !== drawn.view) : null;
+    const read = reads ? this._reading.hold() : null;
     if (!this._takeFit(fit)) return false;
     this._refitPage();
-    this._keepDayRead(day);
+    this._keepDayRead(read?.day ?? null);
+    this._reading.aim();
     return true;
   }
 
@@ -3908,13 +3955,61 @@ class CalendarCardPro extends LitElement {
     if (at >= start && at < Zone.at(Zone.year(start), Zone.month(start), Zone.date(start) + days)) {
       return;
     }
-    // Another page ends the ring of any other, so it stands aside meanwhile.
+    this._takeRingAlong(() => this._pages.openOnDate(at));
+  }
+
+  /** Opens another page, which ends the ring of any other, so this one stands aside meanwhile. */
+  private _takeRingAlong(open: () => void): void {
     const ring = this._searchRing;
     this._searchRing = null;
-    this._pages.openOnDate(at);
+    open();
     if (!ring) return;
     ring.page = this._pages.pageRequested;
     this._searchRing = ring;
+  }
+
+  /**
+   * Opens the view about to be drawn on what is read: a month, a year and a page of weeks at its day,
+   * and any other view on the page it was read on where that holds the day, so that a list scrolled a
+   * little takes today off no other view; else on a page that starts with the day.
+   *
+   * @param read - What is read
+   */
+  private _openOnRead({ day, page }: ReadingRow): void {
+    const at = Paging.pageStart(day);
+    const view = this._layoutView;
+    const holds =
+      view !== 'month' &&
+      !this._pages.turnsByWeek &&
+      Paging.rangeContains(this._pages.pageRange(page), at);
+    if (view === 'year') this._year.yearToDay(at);
+    else if (!holds) {
+      this._pages.openOnDate(at);
+      // A wide month marks it as a narrow one does.
+      if (view === 'month') this._month.headingSelection = this._month.monthSelection;
+      return;
+    }
+    this._month.monthSelection = null;
+    this._month.monthFocusDay = null;
+    this._pages.carriedDay = null;
+    this._pages.goToPage(page === null ? null : Paging.pageStart(page));
+  }
+
+  /**
+   * Opens the page a layout was on as another took its place, with what was selected on it.
+   *
+   * @param on - The page and the selection
+   * @returns Whether it is that page still, and not home by now
+   */
+  private _openStand(on: PageStand): boolean {
+    const page = on.page === null ? null : Paging.pageStart(on.page);
+    this._takeRingAlong(() => this._pages.goToPage(page));
+    if (this._pages.pageRequested !== on.page) return false;
+    this._pages.carriedDay = on.carried;
+    this._month.monthSelection = on.selected;
+    this._month.headingSelection = on.picked;
+    this._month.monthFocusDay = null;
+    return true;
   }
 
   /** Draws Day Cards again, or List in their place, as the height for them came or went. */
@@ -3932,7 +4027,7 @@ class CalendarCardPro extends LitElement {
       this._fitConfig,
       this._measuredWidthPx,
     );
-    if (!this._redrawFit(fit)) this._reading.hold(false);
+    if (!this._redrawFit(fit)) this._reading.hold();
     this.requestUpdate();
   }
 
@@ -7383,6 +7478,7 @@ class CalendarCardPro extends LitElement {
     this._wayBackFocused = this._focusedInCard()?.matches('.day-way-back') === true;
     this._tapFocusBefore = this._focusedTapTarget();
     this._lines.beforeDraw();
+    this._reading.beforeDraw(`${this._showsTodos} ${this._drawsSidebar}`);
     this._gridRoom.beforeDraw();
     this._overlapFocus.beforeDraw();
     const listPart = this._month.focusedMonthListPart();
@@ -7675,7 +7771,7 @@ class CalendarCardPro extends LitElement {
     if (calendarShown) {
       this._month.noteMonthForm();
       this._month.syncMonthRoom();
-      this._reading.give();
+      if (!this._listColumns?.unsettled) this._reading.give();
       // Before the height is judged, which opens Day Cards on the day in view.
       this._scrollToStart();
       this._dayCards.judge();
@@ -7690,6 +7786,9 @@ class CalendarCardPro extends LitElement {
     this._month.keepMonthFormFocus();
     if (calendarShown) this._month.syncMonthListFit();
     this._month.syncMonthDays();
+    const item = this._itemToBring;
+    this._itemToBring = null;
+    if (item) this._month.bringItem(item);
     this._summary.sync();
     // An open day panel draws its rows from what this update drew from: the events, the
     // configuration and the time; on a card with lists it goes with the anchor this update took
@@ -10727,9 +10826,22 @@ class CalendarCardPro extends LitElement {
    * @param headingDay - A heading pick to keep, independently of the page's starting day
    * @param opened - Whether that day was open on the card this one opens from, so it is here too,
    *   its way back leading to this card's own view
+   * @param read - What is read on that card, which goes before the day
    */
-  public openOn(day: Date | null, headingDay?: Date, opened = false): void {
+  public openOn(
+    day: Date | null,
+    headingDay?: Date,
+    opened = false,
+    read?: ReadingRow | null,
+  ): void {
+    if (read) {
+      this._reading.arrive(read);
+      this._openOnRead(read);
+      this._reading.aim();
+      return;
+    }
     this._pages.openOnDate(day);
+    if (day && this._layoutView === 'year') this._year.yearToDay(day);
     if (headingDay !== undefined) this._pages.keepHeadingDay(headingDay);
     // A Grid of one day shows it already.
     const alone = this.effectiveView === 'grid' && this._drawnGridDays === 1;
@@ -10835,11 +10947,14 @@ class CalendarCardPro extends LitElement {
           : Paging.pageStart(page)
         : (headingDay ?? this._pages.dateInView());
     const todos = this._todoSetup.kind === 'none' ? undefined : this._overlayTodos(config);
+    // What somebody scrolled to goes along, unless a day was pressed or is open.
+    const read = dayTimestamp === undefined ? this._reading.row : null;
     const params: Overlay.OverlayParams = {
       cardTag: this.localName,
       config,
       day: dayTimestamp === undefined ? openerDay() : Dates.startOfDay(new Date(dayTimestamp)),
       ...(headingDay && { headingDay }),
+      ...(read && { read }),
       ...(card && { choices: { card, read: !pressedDay } }),
       ...(opened && { opened: true }),
       hidden: [...this._calendarFilter.activeChipChoices],
@@ -14877,6 +14992,7 @@ class CalendarCardPro extends LitElement {
     }
     if (parts.has('calendars')) this._calendarFilter.resetChoices(forgotten);
     if (parts.has('today')) {
+      this._reading.forget();
       this._month.headingSelection = null;
       this._month.monthSelection = null;
       this._month.monthFocusDay = null;

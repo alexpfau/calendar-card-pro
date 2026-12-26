@@ -254,6 +254,29 @@ export class GridRoom {
     return this._place !== null && (this._place.minute !== null || this._place.from !== undefined);
   }
 
+  /** Whether someone scrolled the hours to where they are. */
+  get hourScrolled(): boolean {
+    return this._place !== null && this._place.minute !== null;
+  }
+
+  /**
+   * Opens one day's hours at something drawn on them that someone was reading elsewhere. What isn't
+   * on them, as an all-day event, leaves them where they are.
+   *
+   * @param item - The event or the to-do
+   */
+  bringItem(item: Element): void {
+    const body = item.closest('.grid-day-body');
+    const slot = daySlotOn(body);
+    if (!body || slot?.kind !== 'time') return;
+    const { top, height } = body.getBoundingClientRect();
+    if (height <= 0) return;
+    const share = (item.getBoundingClientRect().top - top) / height;
+    const minute = Math.round(slot.startMin + share * (slot.endMin - slot.startMin));
+    this.bringTo(getLocalDateKey(new Date(slot.timestamp)), minute);
+    this.placeHours();
+  }
+
   /**
    * Has a day's hours open at what someone was reading elsewhere, from its next draw on.
    *

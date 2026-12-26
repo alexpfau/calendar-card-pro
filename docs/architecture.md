@@ -168,6 +168,7 @@ src/
 │   ├── year-controller.ts        # Year's part of the card: its file, its heading, its turns, its failures
 │   ├── list-columns.ts           # List's days side by side: its rows in one run, wrapped into columns
 │   ├── list-columns-controller.ts # What that needs of the page: measuring, scrolling, paging, the place kept
+│   ├── reading-place.ts          # The row being read, and focus, kept as the days are drawn another way
 │   ├── lanes-controller.ts       # The card's lanes: which are drawn, and how List draws them
 │   ├── scroll-controller.ts      # The events area as it scrolls: sideways days, pinned rows, its tab stop
 │   ├── swipe-controller.ts       # A swipe to another page, and how a page arrives
@@ -306,6 +307,7 @@ src/
     ├── dates.ts                  # Day arithmetic: midnights, day steps, date keys, full days
     ├── week.ts                   # The home's weekend and first weekday, from HA's settings
     ├── event-age.ts              # Ages & anniversary counts: `YEAR=` markers and `year_pattern` / `year_field`
+    ├── event-key.ts              # What tells one event drawn from another
     ├── text-replace.ts           # Per-calendar `replace_pattern` / `replace_with`
     ├── start-date.ts             # The `start_date` grammar, and the window it opens
     ├── page-scroll.ts            # What an element is scrolled up and down by: the page, or a column of it

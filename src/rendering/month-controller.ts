@@ -1665,6 +1665,19 @@ export class MonthController {
   }
 
   /**
+   * Has a date somebody picked keep its mark where a wide month comes for another day read, and holds
+   * the date as well. A narrow one lists the day read.
+   *
+   * @param picked - The date, on the page it was picked on
+   */
+  keepPick(picked: MonthDay.MonthSelection): void {
+    const page = this._host.pageRequested();
+    const was = this.headingSelection;
+    this.headingSelection = { ...picked, page };
+    if (this.monthNarrow || !this.headingDayOnPage(page, new Date())) this.headingSelection = was;
+  }
+
+  /**
    * Selects a narrow month's day for a tap on it. Selecting is all a tap on a day does there:
    * adding is the toolbar's add, dated on the day selected, and `day_tap_action` the list's.
    *
