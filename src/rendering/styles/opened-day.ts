@@ -38,7 +38,7 @@ export const openedDayStyles: CSSResult = css`
     max-width: 100%;
     height: 32px;
     margin: 0;
-    margin-block: calc((1.2em - 32px) / 2);
+    margin-block: calc((1.2 * var(--calendar-card-text-em, 1em) - 32px) / 2);
     margin-inline-start: -8px;
     padding: 0 8px;
     border: none;
@@ -187,7 +187,8 @@ export const openedDayStyles: CSSResult = css`
      day's date. */
   .header-container > .day-way-back {
     clear: both;
-    margin-block: calc((1.2em - 32px) / 2 - 6px) calc((1.2em - 32px) / 2 + 6px);
+    margin-block: calc((1.2 * var(--calendar-card-text-em, 1em) - 32px) / 2 - 6px)
+      calc((1.2 * var(--calendar-card-text-em, 1em) - 32px) / 2 + 6px);
   }
 
   /* On a wide card at the end of the title's own line instead, which it shares. */
