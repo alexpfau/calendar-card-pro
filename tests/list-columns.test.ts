@@ -133,6 +133,19 @@ describe('everything in view', () => {
     expect(plan(of, 2, 159)).toBeNull();
   });
 
+  it('is as low as it can be over every place a column could end, however much room there is', () => {
+    // At 138 a third item fits the first column, which then leaves the fourth alone in the second:
+    // filled one at a time, no height from there to 210 would do, and the third stays empty.
+    const mixed = [{ ...days([46, 46, 46, 82, 82, 46])[0], date: 60, again: 55 }];
+    for (let room = 128; room < 700; room += 1) {
+      expect(plan(mixed, 3, room), `${room}`).toEqual({
+        height: 128,
+        columns: ['0[0-2]', '0[2-4]', '0[4-6]'],
+      });
+    }
+    expect(plan(mixed, 3, 127)).toBeNull();
+  });
+
   it('never lowers a day under its date', () => {
     expect(plan(days([20], [20], [20]), 1)?.height).toBe(50 * 3 + 10 * 2);
   });
@@ -166,6 +179,13 @@ describe('filling columns', () => {
     expect(fill(days(rows(5)), 200)).toEqual(['0[0-3]', '0[3-5]']);
     // Two stay with the date, so the last of three goes on alone.
     expect(fill(days(rows(3)), 100)).toEqual(['0[0-2]', '0[2-3]']);
+  });
+
+  it('leaves an item where it fits when the last one, too tall for both, would not have it along', () => {
+    expect(fill(days([46, 46, 46, 350]), 366)).toEqual(['0[0-3]', '0[3-4]']);
+    expect(fill(days([46, 46, 46, 320]), 366)).toEqual(['0[0-2]', '0[2-4]']);
+    // One taller than a column has it alone as well.
+    expect(fill(days([46, 46, 46, 500]), 366)).toEqual(['0[0-3]', '0[3-4]']);
   });
 
   it('keeps what heads a day, such as its week, off where it goes on', () => {

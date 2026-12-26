@@ -322,10 +322,12 @@ column as on a narrow card, so the row read stays where it was.
   carries the run it draws (`EventsByDay._part`).
 - **Each column is filled to its end** (`utils/list-columns.ts` › `fillColumns`), and a day goes on in
   the next. A date keeps two of its items, or its only one, so a day that can't leaves the column a
-  little short. `planInView` looks for the lowest height at which everything fits the columns in view,
-  or fills them at the height the card has where that is set. No day goes on with a single item where
-  one more can go along; a day of three can't spare one, so a self-sizing card grows by at most that
-  item to keep it whole, and elsewhere its last goes on alone. Columns left without anything give their
+  little short. No day goes on with a single item where one more can go along and both fit. A card
+  whose height is set, and columns that scroll, are filled one after the other that way. A
+  self-sizing card takes the lowest height at which everything fits the columns in view, over every
+  place a column could end (`arrange`): filling column by column can miss it, as a height with room
+  for one item more may leave the next one alone and need a column more. A day of three can't spare
+  an item, so such a card grows by at most that one to keep it whole. Columns left without anything give their
   width to the others (`_work`).
 - **One answer to whether they fit** (`columns-fit.ts` › `ColumnsFit`), which the menu's switch, the
   card's form and the columns all go by. Columns need the one wide line and a floor under the height
