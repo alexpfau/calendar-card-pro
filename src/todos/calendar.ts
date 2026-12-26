@@ -20,6 +20,7 @@ import { createColumnEntry } from './column-entry';
 import { isComposing } from './composition';
 import { createGrid } from './grid';
 import { ICON_OVERDUE } from './icons';
+import { intlLocales } from './intl-locales';
 import type { TodoCalendar, TodoHost, TodoKit } from './kit';
 import { labelPartsOf } from './label-parts';
 import { isListOwner, listAvatar } from './list-avatar';
@@ -178,6 +179,55 @@ export function createCalendar(
   // BESIDE THE DAY LIST'S HEADER
   //---------------------------------------------------------------------------
 
+  /** How wide the longest day of a language is in a font: its weekday, month and number, short. */
+  const longestDays = new Map<string, number>();
+  const longestDay = (language: string, font: string): number => {
+    const key = `${language} ${font}`;
+    let longest = longestDays.get(key);
+    if (longest === undefined) {
+      const pen = document.createElement('canvas').getContext?.('2d');
+      if (!pen) return 0;
+      pen.font = font;
+      const format = new Intl.DateTimeFormat(intlLocales(language), {
+        weekday: 'short',
+        month: 'short',
+        day: 'numeric',
+        timeZone: 'UTC',
+      });
+      const widths = Array.from(
+        { length: 366 },
+        (_day, index) => pen.measureText(format.format(Date.UTC(2028, 0, 1 + index))).width,
+      );
+      longest = Math.ceil(Math.max(...widths));
+      longestDays.set(key, longest);
+    }
+    return longest;
+  };
+
+  /**
+   * The same in the list that runs on under a small month, whose first line the day's name shares
+   * with the button that folds the month. The entry stands between the two, and the name takes the
+   * form that then fits (`month-day-list-fit`). Only where the language's longest day would not, on any
+   * day of the year alike, does the entry go under the name, in the heading still, whose rule stays
+   * below both. The name keeps no room of its own for either, so it is told how much they take.
+   */
+  const placeInHeading = (after: Element, list: HTMLElement, heading: HTMLElement) => {
+    const name = heading.querySelector('.month-day-list-date') ?? heading;
+    const { fontWeight, fontSize, fontFamily } = getComputedStyle(name);
+    const of = getComputedStyle(list);
+    const least =
+      longestDay(name.getAttribute('lang') ?? 'en', `${fontWeight} ${fontSize} ${fontFamily}`) ||
+      7 * parseFloat(fontSize);
+    const fold = parseFloat(of.getPropertyValue('--calendar-card-month-fold-room')) || 0;
+    const entry = getComputedStyle(after);
+    const room =
+      parseFloat(entry.width) + (parseFloat(entry.getPropertyValue('--todo-dl-gap')) || 0);
+    const under = least + room + fold > parseFloat(of.width) + 0.5;
+    if (after.hasAttribute('data-under') !== under) after.toggleAttribute('data-under', under);
+    list.style.setProperty('--todo-dl-room', `${room}px`);
+    list.style.setProperty('--todo-dl-head', `${heading.offsetHeight}px`);
+  };
+
   /**
    * Whether the overdue entry beside a Day List's header goes under the day's name: where the
    * name, at its least, the gap and the entry as wide as it draws do not share the list's line
@@ -192,6 +242,11 @@ export function createCalendar(
   const placeBeside = (after: Element) => {
     const list = after.parentElement;
     if (!after.isConnected || !list) return;
+    const heading = list.querySelector<HTMLElement>(':scope > .month-day-list-heading');
+    if (heading?.closest('.month-under')) {
+      placeInHeading(after, list, heading);
+      return;
+    }
     const header = list.querySelector(':scope > .month-day-list-header');
     const style = getComputedStyle(list);
     const line =
@@ -260,6 +315,14 @@ export function createCalendar(
       if (besideOf.get(list) !== after) {
         besideOf.set(list, after);
         besideWatch?.observe(list);
+        // Whose line the button beside it takes from.
+        const header =
+          list.closest('.month-under') &&
+          list.querySelector('.month-day-list-heading > .month-day-list-header');
+        if (header) {
+          besideOf.set(header, after);
+          besideWatch?.observe(header);
+        }
       }
       placeBeside(after);
     });
