@@ -117,6 +117,19 @@ describe('Opens In', () => {
     });
   });
 
+  it('says where Days To Show does nothing', async () => {
+    const facts = (editor: EditorElement) =>
+      editor.shadowRoot!.querySelector('[data-setting="actions:overlay.days_to_show"]')!
+        .textContent;
+    for (const [view, name] of [
+      ['month', 'Month'],
+      ['year', 'Year'],
+    ]) {
+      expect(facts(await page(card({ overlay: { view } })))).toContain(`Not in ${name}`);
+    }
+    expect(facts(await page(card()))).not.toContain('Not in');
+  });
+
   it('has no Several Days in a Grid of one day', async () => {
     const editor = await page(card({ overlay: { days_to_show: 1 } }));
     expect(boxes(editor)).toEqual([['day', true]]);

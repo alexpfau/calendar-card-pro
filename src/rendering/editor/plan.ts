@@ -1676,7 +1676,14 @@ function fullSizeState(path: ReadonlyArray<string>, ctx: PlanCtx): StateWords {
     value,
     stored: true,
   }));
-  return own.length > 0 ? { words, layoutsOwn: own } : { words };
+  // Month draws its weeks and Year its months, whatever the count says.
+  const { view } = FullSize.fullSizePreview(ctx.raw);
+  const ignores = path.join() === 'days_to_show' && (view === 'month' || view === 'year');
+  return {
+    words,
+    ...(own.length > 0 && { layoutsOwn: own }),
+    ...(ignores && { notIn: [view] }),
+  };
 }
 
 /** The card as a page of Agenda sees it, kept with the configuration it was made from. */
