@@ -827,7 +827,8 @@ const onLine = (rect: Bounds, line: Bounds): boolean =>
 
 /**
  * How many of a title's lines are drawn where the start time wants one: two come before the time,
- * any more after it, so a block that grows never trades its time for a third line.
+ * any more after it, so a block that grows never trades its time for a third line. A countdown without
+ * a clock comes after them all.
  *
  * @param target - The title
  * @param items - What its lines hold
@@ -843,8 +844,10 @@ function linesBesideTime(
 ): number {
   if (lines <= LINES_BEFORE_TIME) return lines;
   const time = target.disclosure.querySelector<HTMLElement>('.time');
-  const reads = time?.getClientRects().length ? textRuns(time).flatMap((run) => run.rects) : [];
-  if (!time || reads.length === 0) return lines;
+  // A countdown or a bar alone, as `show_time: false` leaves, says no start to make room for.
+  if (!time?.querySelector('.time-actual')?.textContent?.trim()) return lines;
+  const reads = time.getClientRects().length ? textRuns(time).flatMap((run) => run.rects) : [];
+  if (reads.length === 0) return lines;
   // How far below the title's last line the time's first one ends, as both are laid out now: an
   // end or a countdown on a line of its own gives way before the time does.
   const row = target.row.getBoundingClientRect();
