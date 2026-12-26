@@ -2899,8 +2899,11 @@ class CalendarCardPro extends LitElement {
   };
 
   /**
-   * Whom the card's to-dos can be assigned to (backlog items 817, 821): every profile, once each,
-   * in profile order, its id the token, and every list where the card has two or more. The same
+   * Whom the card's to-dos can be assigned to (backlog items 817, 821): every profile this viewer
+   * sees, once each, in profile order, its id the token, and every list where the card has two or
+   * more. One the conditions hide from them is left out, a name of its own or not (backlog item
+   * 953), so its id in a to-do's notes reads as anyone's the card doesn't know: never named, and
+   * kept on every write. The same
    * object while the configuration and the names and pictures it reads stay, so `todos.js` builds
    * its model again only when they move. The full-size card holds the card's profiles too
    * (`overlayConfig`), so it assigns as its opener does.
@@ -2928,8 +2931,8 @@ class CalendarCardPro extends LitElement {
     }
     const projection = config?._profiles;
     const profiles = projection?.profiles ?? [];
-    const namable = profiles.filter((profile) => !Profiles.isUnnamable(profile, config!));
-    const named = namable.map((profile) => {
+    const seenProfiles = profiles.filter((profile) => !Profiles.isHiddenProfile(profile, config!));
+    const named = seenProfiles.map((profile) => {
       const name = Profiles.profileNameOn(profile, config!, this.hass);
       return {
         profile,
@@ -2959,7 +2962,12 @@ class CalendarCardPro extends LitElement {
       people: named.map(({ profile, name, avatar }) => ({
         token: profile.id,
         profile: profile.id,
-        ...(profile.person !== undefined && { person: profile.person }),
+        // Only the first profile linking a person answers to an older build's `person.*`, seen or
+        // not: where it is hidden, the next one linking them must not be taken for it.
+        ...(profile.person !== undefined &&
+          Profiles.tokenProfile(profiles, profile.person) === profile.id && {
+            person: profile.person,
+          }),
         name,
         ...(avatar !== undefined && { avatar }),
       })),

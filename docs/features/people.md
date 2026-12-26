@@ -352,6 +352,7 @@ profiles:
   lists, Shopping and Household, a to-do on either can be assigned to Shopping or to Household.
   Who a to-do is for is stored as the profile's `id` in a line of its notes, which other
   apps show as text; see [Assignees & Priority](/features/todos#assignees-priority).
+- Someone a profile is hidden from isn't offered it; see [Who Sees a Profile](#who-sees-a-profile).
 - Two cards sharing a list agree on assignees when their profiles have the same ids.
 - `todos → assignees: false` turns assigning off.
 - **Only**, in the calendar filter's menu, shows one profile's calendars, the to-dos assigned to it
@@ -383,6 +384,9 @@ profiles:
   nothing, and the calendar is shown.
 - The conditions are the ones a card's **Visibility** tab takes; every rule for them is under
   [Showing a Calendar Under Conditions](/features/core-settings#showing-a-calendar-under-conditions).
+- **Hidden, a profile takes no to-dos either.** For someone who doesn't see Anna, **Assigned to**,
+  the filter and search leave her out. A to-do already assigned to her stays hers whatever they
+  change in it, and shows them no name for her; with nobody else on it, it reads as not assigned.
 - A calendar can be [private](/features/core-settings#keeping-a-calendar-private) while the rest of
   its profile is not: Ben's work calendar shows when he is busy and nothing it says.
 
