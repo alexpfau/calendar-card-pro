@@ -234,7 +234,10 @@ either position:
 | `tinted`  | Both — a gentle wash inside a matching outline |
 | `filled`  | A solid pill                                   |
 
-`subtle` is the default and applies as soon as `allday_badge` names a position.
+`subtle` is the default and applies as soon as `allday_badge` names a position. An outline is in
+the pill's exact color. The words in it are in a shade of that color that stays easy to read on the
+card, darker on a light theme and lighter on a dark one, in every shape but `filled`, whose words are
+black or white.
 
 ### Which Color It Is Drawn In
 
