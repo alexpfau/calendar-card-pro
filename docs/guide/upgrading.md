@@ -1,366 +1,234 @@
 # Upgrading & Going Back
 
-v7 keeps every card written for v6 working, and so does v6 for v5. A release still changes
-some things on a card you already have, and this page lists them, newest first: v8, then v7.2's
-profiles, then v7, then v6. It also says what the visual editor changes when it first opens an older card,
+v8 keeps every card you have working. Some things look or behave differently after an update, and this page lists them, newest
+first: v8, then v7.2's profiles, then v7, then v6. It also says what the visual editor changes when it first opens an older card,
 and how to go back to the previous version if you need to.
 
 ## 📐 Upgrading From v7 to v8
 
-### Before You Try v8
+Just upgraded? Your card opens in the same layout as before, with the same calendars and options, and your YAML goes
+on working as it stands. What looks or behaves differently is below, with the line that brings the old
+way back where there is one.
+
+### Copy Your YAML First
 
 You can go back to v7 as long as you haven't saved a card in v8's visual editor. Installing v8, or
-only opening a card in the editor, changes no YAML, and v7 draws the card as before.
+opening a card in the editor without saving, changes nothing.
 
-**A card you saved in v8's editor can't be shown by v7.** In its place v7 says "This card was saved
-with a newer version of Calendar Card Pro. Update Calendar Card Pro to view it." There is no way to
-turn such a card back but your own copy of its YAML, so keep one before you edit:
+**A card you saved in v8's editor can't be shown by v7.** It says "This card was saved with a newer
+version of Calendar Card Pro" in its place, and only your own copy of the YAML brings the card back. So
+keep one:
 
 1. Open the dashboard, then **Edit dashboard → ⋮ → Raw configuration editor**.
 2. Copy everything into a file.
-3. To go back, install v7 again and paste the card's old YAML in the same editor.
+3. To go back, install v7 again and paste the old YAML in the same editor.
 
-### Editing a Card No Longer Resets Every Device
+### The Old Way Back, in One Block
 
-Until v7, any edit of a card brought every device back to how the card was set up. Now each device
-keeps the layout, hidden calendars and other choices made on it, and an edit takes only the choice
-about the setting you changed; see
-[What Each Device Remembers](/features/header-toolbar#what-each-device-remembers). To bring a device
-back, turn on the [reset button](/features/header-toolbar#resetting-the-card), `toolbar → reset`, and
-press it there. Choices made with v7 come along. If you edit the card before a device has shown it
-with v8, they do where the device has shown it with v7.3; a device that comes from v7.2 or older
-starts over once.
+The usual lines that undo a change, together; more are in the sections below. Take the ones you want and add them to your card, whether it
+is written in v7's lines or v8's. Merge them into blocks it already has, such as `toolbar:`. A value
+your card has for one way to draw a layout, such as one under `month → weeks`, wins over a line here. In the
+visual editor each has a setting too.
 
-### A Tap on a Day Opens It
-
-In every layout, a tap on a day's date, and in a wide month anywhere on the day, shows
-[that day large inside the card](/features/actions#opening-a-day), with one press to come back. Before,
-such a tap did nothing until you gave it something to do. A card with a `day_tap_action`, or with a
-`tap_action` that does something, keeps it; with `day_tap_action: add-event`, only the date opens the
-day, and the rest of it goes on adding. A `hold_action` alone does not turn it off.
-
-In a narrow month a tap still selects a day, and a tap on the day already selected now opens it.
-
-**If you chose Nothing for Day Tap Action in v7's visual editor,** the card opens days now too: the
-editor wrote nothing for that choice, so it reads as a card that never chose. To turn it off, choose
-Nothing again on the **Taps & Refresh** page, or write it yourself:
+::: warning A Card of Profiles Without a Version
+If your card lists `profiles` and has no `config_version`, write `config_version: 7` before you add a
+line from this page. Otherwise that line makes it a v8 card, and a size or color you set for the whole
+card then reaches layouts that kept their own.
+:::
 
 ```yaml
+show_multiday_allday_time: false # no "Day 2 of 3" on all-day events
 day_tap_action:
-  action: none
-```
-
-**At full size, a tap on a day opens it too,** where it used to add an event, whatever the card's own
-`tap_action` does. A tap on one of Grid's hours or on its all-day row still adds. To add by a tap on a
-day's empty space as before:
-
-```yaml
+  action: none # a tap on a day does what a tap on the card does: nothing, or your tap_action
+views: [agenda, time_grid, month] # the ones yours offered, without year; todos too if it had them
+toolbar:
+  mode_button: false # no "List" or "5 Days" button beside the arrows, and no menu with it
+time_grid:
+  lane_headers: never # no names over Grid's lanes
+  lanes_switch: false # viewers can't turn lanes on or off; they stay as you set them
+  days:
+    min_days_to_show: 2 # with several days, a list again where two of them have no room
+month:
+  scroll: 'off' # weeks, and the list beside a month, turn page by page
+  day_list:
+    narrow_scroll: 'off' # one day at a time under a small month, at full size too
 overlay:
   day_tap_action:
-    action: add-event
+    action: add-event # at full size, a tap beside a date adds an event; the date opens the day
 ```
 
-### Full Size Opens the Way You Left It
+**What no line brings back:** the names in the layout switcher, where List and Columns are one entry, Agenda, and the larger
+tile on today in a wide month. The sections below say what else is new.
 
-[Full size](/features/actions#opening-the-card-full-size) opens again in the layout last picked there
-on that device, with its number of days and its lanes. Before, it always opened as `overlay` says. It
-still does on a day you press, and on a device where nobody picked anything.
+### The Toolbar
 
-### Every "+N" Opens the Day Panel
+The toolbar names the layouts anew, and has one button more. A card without a toolbar stays as it is.
 
-The "+N" among Grid's hours did nothing before; it opens the Day Panel now, as every "+N more" does.
-The panel lists the whole day, events that are over included, and ends in **Open Day**, except on a
-card whose height leaves no room for a day.
+- **Agenda, Grid, Month and Year** are what the [layout switcher](/features/header-toolbar#switching-between-layouts)
+  offers. List and Columns are both Agenda now, and Columns are called **Day Cards**. The card opens in
+  the one it opened in before.
+- **A button beside the arrows** says how the layout is drawn, such as "List" or "5 Days". It holds the
+  [ways to draw it](/features/header-toolbar#choosing-how-a-layout-is-drawn), the number of days or weeks,
+  and Grid's lanes. `toolbar → mode_button: false` removes it.
+- **[Year](/features/year-view)** is new. Nothing of it loads until someone opens it. To leave it out, name
+  the others in `views`. A card that names its layouts in `view_switcher_layouts` never gets it by itself.
+- **To-dos has another pictogram,** a clipboard, with a dot while something is overdue. On a phone it stands
+  beside the button the other layouts fold into. No setting changes it.
+- **The calendar filter's button is gone** on a card with one calendar, as there is nothing to choose. A card of
+  two to-do lists or more gains it. One profile with several calendars has the button in place of its one
+  chip. `toolbar → legend: false` takes the filter away.
+- **The dot on that button** is there only for what someone hid on this device, no longer for calendars that
+  [start hidden](/features/header-toolbar#starting-a-calendar-hidden).
+- **[Only](/features/header-toolbar#showing-one-profile-with-only)**, which shows one person's events alone, no longer needs a
+  to-do list. It is there
+  from two profiles with a calendar on.
 
-### A Trip on Each of Its Days Says Which Day It Is
+### Pressing a Day
 
-Where a card shows a long event on every day it covers, as Columns do by default and a List does with
-`split_multiday_events: true`, [each day now says which one it is](/features/multi-day-events#how-each-day-is-shown),
-"Day 2 of 3" in place of "All day", and in a List the later days are short, without the location,
-description or countdown. To hide the time row on the days of an all-day trip, write
-`show_multiday_allday_time: false`, where `show_single_allday_time` did it before. A List without that
-line shows a long event once, as it did.
+Days open with a press now, which did nothing on most cards before.
 
-### Week Numbers No Longer Make the Month Narrow Sooner
+- **A tap on a day opens it** [large inside the card](/features/actions#opening-a-day), with one press to come
+  back. In a wide month that is anywhere on the day, elsewhere its date. A card with a `day_tap_action`, or a
+  `tap_action` that does something, keeps it. The action `none` turns it off, as in the
+  block above, and `day-panel` opens a list of the day over the card instead.
+- **In a narrow month** a tap still selects a day. A second tap on it opens the day.
+- **If you chose Nothing in v7's editor,** days open now too, since that choice wrote no line. Choose Nothing
+  again on **Taps & Refresh**.
+- **With `add-event`,** the date opens the day and the space around it still adds.
+- **Every "+N"** opens the [Day Panel](/features/month-view#the-day-panel), Grid's among the hours too, which did
+  nothing before. The panel lists the whole day and ends in **Open Day**. Year's lists only what found no room.
+- **A new event starts at 9:00** on any day but today, where it started at midnight or at the hour it was.
 
-A Month card with [week numbers](/features/month-view#week-numbers) now turns narrow at the same
-width as one without. From 594 to 615 pixels wide, such a card opened in the
-[narrow month](/features/month-view#the-narrow-month) before and opens in the wide one now, and a
-card that a resize made narrow turns wide again from 622 pixels instead of 644. A Month card without
-week numbers keeps its form at every width. With or without them, the month also opens wide from 594
-pixels when you switch to it, even if the card was narrower earlier while it showed another layout.
+### List & Day Cards
 
-To keep the narrow month at those widths, set the month's Minimum Day Width to 84. The month is then
-wide from 622 pixels and, once narrow, again from 650:
+Both keep their look but for long events, low cards and lanes. Columns are called Day Cards now.
+
+- **Each day of a long event says which one it is,** "Day 2 of 3" in place of "All day", where a card shows the event
+  [on every day](/features/multi-day-events#how-each-day-is-shown): in Day Cards, and in a List with
+  `split_multiday_events: true`. To hide the time on an all-day trip's days, write
+  `show_multiday_allday_time: false`. `show_single_allday_time` no longer does.
+- **Low Day Cards turn into a list** where a Sections dashboard's rows, a panel view or full size leave
+  [no room for a column](/features/column-view#cards-too-low-for-day-cards). Another row brings them back.
+- **With lanes, a phone shows two days,** each name in a row over them, where it showed one day beside the names.
+  For one at a time, press **−** in the mode button's menu.
+- **To-dos of a profile with `lane: false`** run across all the lanes, in Grid too, where they were in the sidebar alone. To
+  keep a list off the days, write `show_in_calendar: false` on it.
+- **With lanes, the dates** stand on the card, no longer on a gray band.
+
+### Grid
+
+Most of what is new concerns lanes, and cards that are narrow or low.
+
+- **[Lanes](/features/lanes) have names** under each date, and their events no longer carry the avatar.
+  `lane_headers: never` brings that back.
+- **A phone shows every lane** of one day, and you swipe sideways to the rest. Before, the card drew a list there.
+  `min_days_to_show: 2` brings the list back.
+- **Hiding someone with the filter** gives the days that didn't fit back, where it only made the other lanes wider.
+- **Large times may cost a day.** With a `time_font_size` in `em` or `rem`, the hours at the side are measured
+  as wide as they are, so a card with lanes that was just wide enough may show one day fewer. A smaller
+  `min_lane_width` makes room.
+- **A new lane is 56 pixels wide** at least over several days, so that a name fits. A card that draws lanes already
+  keeps 40. For more days on a new one, write `min_lane_width: 40`.
+- **One day opens at now,** or at its first event on another day, where a card with a height of its own opened at
+  `start_time`.
+- **On a low card** the all-day events take a third of the room at most, and where less than two hours would stay
+  in view, the dates take one line.
+- **Overlapping events keep a title.** Where a narrow day has no room for all, the rest is a "+2" beside them.
+- **Short events** show two lines of title, then when they start.
+
+### Month
+
+Every month looks much as before, with a few more events named on a low card.
+
+- **Today's tile is larger** in a wide month. No setting changes it.
+- **A low month names more events.** Where a day has room for three lines or fewer, its last one holds an event and
+  "+7", not "+8 more" alone.
+- **A narrow month names each 1st,** such as "Dec 1". `month → day_list → show_month: false` leaves the name out.
+  Its weekend dates are as dark as the others, and a long event says "Day 1 of 3" in the day's list.
+- **[Coming weeks](/features/month-view#weeks) scroll inside the card** where it is tall enough, one after the
+  other. `month → scroll: 'off'` turns pages again. Their heading is the month the first week ends in, so
+  a week from November 30 reads December.
+- **A month too low for its days** in a Sections dashboard, a panel view or full size is drawn small, with
+  [the list of its days](/features/month-view#day-list) beside or under it.
+- **[Week numbers](/features/month-view#week-numbers)** no longer make the month narrow sooner: it is wide from
+  594 pixels, with or without them. `month → min_day_width: 84` keeps it narrow up to 622.
+
+### Full Size
+
+Full size remembers more, and a press on a day does something else there.
+
+- **It opens the way you left it,** in the layout last picked there on that device. A day you press still opens it
+  as `overlay` says.
+- **A tap on a day opens the day,** where it added an event. Grid's hours still add. The action `add-event` under
+  `overlay → day_tap_action` brings the old way back.
+- **On a phone, the list under a month** goes on from day to day. `narrow_scroll: 'off'` shows one day at a time.
+
+### Everywhere
+
+These hold for every layout.
+
+- **What scrolls fades at its edge** where more waits, in place of a "+N more" floating over the narrow month's list.
+  No setting changes it.
+- **Each device keeps its choices when you edit the card,** but for one about the very setting you change.
+  Before, any edit brought every device back to the start. The
+  [reset button](/features/header-toolbar#resetting-the-card) does it for one device; see
+  [What Each Device Remembers](/features/header-toolbar#what-each-device-remembers).
+- **A to-do you can't check off** has [a lock](/features/todos#what-each-list-can-do) in place of its circle.
+- **On a card lower than about 400 pixels** the to-do sidebar ends inside the card and scrolls, where the card was
+  cut off. Beside one day of Grid's lanes it opens by itself while more than half of them stay whole.
+- **A shortened month has no dot,** "Dez 2026" in German.
+
+### Where Each Old Line Went
+
+You don't have to change a line: the card reads the old ones, and the visual editor writes the new ones the first
+time you save. This is for YAML you keep by hand. The same goes for lines under `overlay:`.
+
+| In v7                                                                | In v8                                                                                            |
+| -------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| `view: list`                                                         | `view: agenda`                                                                                   |
+| `view: column`                                                       | `view: agenda` and `agenda → mode: day_cards`                                                    |
+| `view: grid`                                                         | `view: time_grid`                                                                                |
+| `list`                                                               | `agenda → list`; what only a List reads, such as `compact_events_to_show`, may stand in `agenda` |
+| `column`                                                             | `agenda → day_cards`; what List and Day Cards share, in `agenda`                                 |
+| `time_grid → min_day_width`, `min_days_to_show`, `min_days_fallback` | `time_grid → days → min_day_width` and so on                                                     |
+| `month → start: week`                                                | `month → mode: weeks`                                                                            |
+| `month → weeks: 4`                                                   | `month → weeks → count: 4`                                                                       |
+| `month → narrow_card_height`, `narrow_card_max_height`               | `month → day_list → narrow_card_height` and so on                                                |
+| `toolbar → view_switcher_layouts: [list, column, grid]`              | `views: [agenda, time_grid]`                                                                     |
+| `toolbar → view_switcher_layouts: [list, grid]`                      | the same, and `agenda → modes: [list, summary]`                                                  |
+| `todos → view_in: full_size`                                         | `views` without `todos`, and `overlay → views` with it                                           |
+| `entities`, `todo_lists`                                             | `calendars` and `todo_lists` of each entry in `profiles`                                         |
+| a calendar's `accent_color`                                          | its `color` under a profile                                                                      |
+| a calendar's `color`                                                 | its `event_color` under a profile                                                                |
+| `weather` with an `entity`                                           | `weather_entity`, and `weather` in each layout's block                                           |
+
+Then write `config_version: 8`. **One thing changes with that line:** a value for the whole card now reaches every
+layout that has none of its own. Before, Day Cards, Grid and Month kept some defaults over it, such as Grid's 12px
+titles. To keep one, write it in that layout's block, as the editor does for you:
 
 ```yaml
-view: month
-show_week_numbers: iso
-month:
-  min_day_width: 84
-```
-
-A card from 616 to 621 pixels wide, which was wide before, turns narrow with that value. Written in
-YAML, `min_day_width: 83.14` brings back the old widths, 616 and 644, to the whole pixel.
-
-### Everything That Scrolls Fades at Its Edges
-
-A card with a fixed height, a menu, a popover or the to-do sidebar now
-[fades where more waits](/features/layout-appearance#where-more-waits), at the top as well as the
-bottom. The narrow month at full size loses the "+N more" that floated over its list: the fade at
-the list's foot says the same. There is nothing to set, and no layout moves.
-
-### Grid Keeps Everyone on a Narrow Card
-
-A Grid with [lanes](/features/lanes) turned into a list where one day had no room for every lane, as
-on a phone in a big family. It now stays a Grid: it shows one day with every lane in it, and you
-[swipe sideways to see the rest](/features/lanes#how-narrow-a-lane-may-be).
-
-If you would rather see the list on such a card, set the fewest days Grid may show to two:
-
-```yaml
+config_version: 8
+event_font_size: 16px
 time_grid:
-  lanes: true
-  min_days_to_show: 2
-```
-
-### Grid Names Its Lanes
-
-A Grid with [lanes](/features/lanes) now names each lane under every date, by its profile's avatar and
-name, and the events in it leave the avatar out. On one day, each lane also has its own all-day events,
-to-dos and overdue count. To draw it as before:
-
-```yaml
-time_grid:
-  lanes: true
-  lane_headers: never
-```
-
-Each lane is also at least 56px wide over several days, so that a short name fits, where it was 40px.
-Your card keeps the 40px, and the days it shows, as long as its Grid draws lanes already. Where you
-turn lanes on later, or in a new card, fewer days may fit. To fit more:
-
-```yaml
-time_grid:
-  lanes: true
-  min_lane_width: 40
-```
-
-### One Day in Grid Opens at Now
-
-A Grid with a height of its own that shows one day opened its hours at `start_time`. Today now opens
-an hour before now and moves on with the time, and any other day opens at its first event, so a card
-on the wall shows the evening without a press. A place you scroll to is kept while that day stays.
-
-### Grid's All-Day Band Leaves the Hours Their Room
-
-In a Grid with a height of its own, the all-day band takes [at most a third](/features/grid-view#how-tall-an-hour-is)
-of the events area, so the hours keep their room. Where that leaves out an event, the band's last row
-counts it.
-
-### To-dos Without a Lane Stay in View
-
-With [lanes](/features/lanes) on, the to-dos of a list without a lane left the days and stood in the
-sidebar alone. They now run across all the lanes, on their day and at their time, in Grid, List and Day
-Cards. To keep a list off the days, as before, turn it off there:
-
-```yaml
-profiles:
-  - name: Shopping
-    lane: false
-    todo_lists:
-      - entity: todo.shopping
-        show_in_calendar: false
-```
-
-### One Day With Lanes Keeps the To-do Sidebar
-
-Grid showing one day with lanes hid the to-do sidebar wherever the lanes didn't all fit beside it. From a
-card 720 pixels wide on, it now opens by itself while more than half of the lanes, and two at least, stay whole
-beside it; the others are a sideways scroll away. Where fewer would, it stays closed, and its button opens it
-while two lanes fit.
-
-### Overlapping Events in a Narrow Grid Keep a Title
-
-Events at the same time share a day's column. In a narrow one, or with low hours, none of them had room for
-its title. As many as can show one are drawn now, from the first on, and a "+2" beside them stands for the
-rest; press it to see the day.
-
-### A Short Event in Grid Shows When It Starts
-
-A long title took every line of a short event, and its time was left out. The title now takes two lines, then
-the start time takes one, and the rest of the title follows where there is room. An event that showed its
-time still does.
-
-### A Low Grid Keeps Two Hours in View
-
-In a card about 250 pixels tall, Grid's dates and all-day events left a sliver of the hours. Where less than
-two hours would be left, each date now takes one line, and a count beside it stands for the day's all-day
-events; press it to see them. A card that grows with its events stays as it was.
-
-### A To-do You Can't Check Off Has a Lock
-
-A to-do of a list that takes no changes showed a thin circle that did nothing. It now has
-[a lock](/features/todos#what-each-list-can-do) in its place, in every layout, the sidebar and the
-To-dos view. Pressing it still opens the to-do's details.
-
-### A Low Card Keeps Its To-do Sidebar Inside
-
-Beside the to-do sidebar, a card lower than about 400 pixels cut its events off at the bottom, and
-nothing scrolled to the rest: up to six rows on a Sections dashboard, or a small `card_height` or
-`card_max_height`. The sidebar and the calendar now end inside the card, and each scrolls. The sidebar shows
-fewer to-dos at once there. Every taller card, and every card that grows with its events, stays as it was.
-
-### List & Day Cards Share One Entry
-
-The [layout switcher](/features/header-toolbar#switching-between-layouts) now offers Agenda, Grid,
-Month and Year. List and Day Cards are two ways to draw the Agenda, and a
-[mode button](/features/header-toolbar#choosing-how-a-layout-is-drawn) beside the date picks between
-them, along with the number of days or weeks and Grid's lanes. A card that turns the layout switcher off
-gets no mode button either. To take it away beside a switcher, or to have it without one:
-
-```yaml
-toolbar:
-  show: true
-  mode_button: false # or true, where view_switcher is false
-```
-
-### The Layout Switcher Offers Year
-
-A card with a [layout switcher](/features/header-toolbar#switching-between-layouts) gets one entry more,
-[Year](/features/year-view): twelve months at once, a row each. The card opens in the same layout as
-before, and nothing of a year loads until someone presses the entry. With four entries the switcher
-needs more room, so on a narrower card its words turn into pictograms, and those into one button,
-a little earlier than before.
-
-A card that already names its layouts in `view_switcher_layouts` stays as it was. To leave Year out
-of another card, uncheck **Year** under **Layouts in Switcher** on the editor's Start & Layout Switcher page,
-or name the other layouts, and `todos` too on a card with to-do lists:
-
-```yaml
-toolbar:
-  show: true
-  view_switcher_layouts: [list, column, grid, month]
-```
-
-The [full-size card](/features/header-toolbar#opening-the-card-full-size) offers Year as well, and has a list of its own under
-`overlay → toolbar`.
-
-### Low Day Cards Turn Into a List
-
-A Columns card with a fixed number of rows on a Sections dashboard shows a list where the rows leave
-hardly any room under the dates. With a toolbar with arrows, a card wide enough for one or two days needs
-five rows for its columns, and a wider one four. The same holds at full size and in a panel view with a `card_height`. A card that grows with
-its events doesn't change. To see Day Cards again, give the card another row; see
-[Cards Too Low for Day Cards](/features/column-view#cards-too-low-for-day-cards).
-
-### Lanes in Columns Show Two Days on a Phone
-
-A Columns card with [lanes](/features/lanes#a-row-per-lane-in-column-view) had room for one day on a phone,
-beside the names. Each name now stands over its row, so two days fit from about 340 pixels. That holds
-below about 420 pixels; a wider card keeps the names at the start. There is nothing to
-set. A card with `min_days_to_show: 2` in `column:` drew a list there and draws its lanes now.
-
-For one day at a time as before, press **−** in the
-[mode button](/features/header-toolbar#choosing-how-a-layout-is-drawn)'s menu on that device. A card
-that sets `min_days_to_show: 2` has no **−** there until you remove that line.
-
-### Lanes in Columns Have Plain Dates
-
-The dates over a Columns card's [lanes](/features/lanes#lines-between-lanes) no longer sit on a gray band.
-They look as they do without lanes, with the line under them, and the card is 9 pixels shorter. The band
-over a list's lanes stays.
-
-### A Shortened Month Has No Dot
-
-Where a heading shortens its month, on a narrow card or in the
-[month's name in a list](/features/layout-appearance#naming-the-month-on-its-rule), it now uses the short name the
-days carry: "Dez 2026" in German rather than "Dez. 2026", and in Portuguese rather than "Dez. de 2026".
-There is nothing to set.
-
-### The Calendar Filter Needs Something to Choose
-
-The [calendar filter](/features/header-toolbar#showing-hiding-calendars) is on by default with the
-toolbar. It now shows only where a card has two or more calendars or to-do lists to hide:
-
-- **A card with one calendar loses the filter's button**, and its chip under `legend: chips`. If a
-  device hides that calendar, or the card starts it hidden, the button stays there.
-- **A card with one profile draws the button under `legend: chips` too**, in place of its one chip.
-  The menu lists that profile's calendars and lists directly.
-- **A card of to-do lists alone gains the button** from two lists on, where it had none before when
-  each profile held a single list. `legend: false` takes it away:
-
-```yaml
-toolbar:
-  show: true
-  legend: false
+  event_font_size: 12px
 ```
 
 ### Four Rare Lines Mean Something Else
 
-Beyond the changes above, v8 reads every older card as v7.3 did, with four exceptions. None of them is a line the visual
-editor of v7.3 writes on a card of its own, except the first.
+Few cards have one of these lines. If yours does, look at it after the update.
 
-**One day at full size is the day of the layout it opens in.** This card opens full size on one day
-in Grid, as before. Switch to another layout there, and it shows the days it shows on the card, not
-one:
-
-```yaml
-entities:
-  - calendar.family
-overlay:
-  view: grid
-  days_to_show: 1
-```
-
-For one day in every layout at full size, write `days_to_show: 1` in each layout's block under
-`overlay:` as well, such as `overlay → list → days_to_show`.
-
-**`time_grid`, `agenda` and `year` are layouts now.** v7.3 knew no such `view` and opened List. A
-card with this line opens Grid:
-
-```yaml
-entities:
-  - calendar.family
-view: time_grid
-```
-
-**A day's tap set to `overlay` is left out.** v7.2 dropped that action after its betas, so the line
-ran nothing. At full size, a tap on a day now opens the day there, as on any card:
-
-```yaml
-entities:
-  - calendar.family
-overlay:
-  day_tap_action:
-    action: overlay
-```
-
-**A version inside `overlay:` is ignored.** A card has one format, and the `config_version` at the
-top says which. With this line, v7.3 asked for a newer version at full size, and v8 opens the card:
-
-```yaml
-entities:
-  - calendar.family
-overlay:
-  config_version: 8
-```
-
-### The Visual Editor Saves a New Format
-
-The editor opens a card from any earlier version without a word and without a change. The first
-change you make and save writes the whole card in v8's format, with `config_version: 8`, a
-`card_id` and a block per layout; see [Adopting the Layout Format](/features/editor#adopting-the-layout-format). The card
-looks as it did. v7 can't show a card saved this way; see [Before You Try v8](#before-you-try-v8).
+- **`overlay → days_to_show: 1`** is one day in the layout full size opens in. Switch to another there, and it shows the
+  days it shows on the card. For one day everywhere, write it in each layout's block under `overlay`.
+- **`view: time_grid`, `agenda` or `year`** is a layout now. v7 didn't know them and opened List.
+- **`action: overlay` for a day under `overlay`** ran nothing and is left out, so a tap on a day opens it.
+- **`config_version` under `overlay`** is ignored. v7 asked for a newer version there.
 
 ### One More File for Manual Installs
 
-What a press on the card opens, an event's details, a day's panel, search, the date picker and full
-size, now comes in a file of its own, `dialogs.js`, beside `calendar-card-pro.js`. An install
-through the Marketplace or HACS downloads it for you. A manual install needs three files where v7
-needed two, all from the same release: `calendar-card-pro.js`, `dialogs.js` and `editor.js`. Without
-`dialogs.js`, or with one from another release, the card draws as usual, but a press only shows
-"Couldn't load: dialogs.js". See [Installation](/guide/installation#manual-installation).
+A manual install needs three files, all from the same release: `calendar-card-pro.js`, `dialogs.js` and
+`editor.js`. `dialogs.js` is new and holds what a press opens; without it a press shows "Couldn't load: dialogs.js".
+A card that shows Year needs `year.js` too. The Marketplace and HACS download them all; see
+[Installation](/guide/installation#manual-installation).
 
 ## 🪪 Upgrading to Profiles in v7.2
 
@@ -562,13 +430,13 @@ v6 keeps every card written for v5 working, but a major release changes some thi
 already have. This section lists them, starting with the one that matters most on a shared
 screen.
 
-## 💾 Before You Upgrade
+### Before You Upgrade
 
 Back up each dashboard's YAML first: edit the dashboard, open **⋮ → Raw configuration editor**
 and copy everything. Going back to v5.3 is possible, but a card the v6 editor has saved needs a
 hand edit to look as it did (see [Going Back to v5.3](#going-back-to-v53)).
 
-## 🔒 Hidden Fields Now Show in the Event Details
+### Hidden Fields Now Show in the Event Details
 
 Since v6 a tap on an event opens its details, and the details show the whole event: its
 location and description included, even where the calendar hides them in its rows.
@@ -593,12 +461,12 @@ profiles:
 - **To keep the old tap**, add `event_tap_action: { action: none }`; a tap on an event then does
   what a tap on the card does, and nothing opens.
 
-## 🔄 What Else Changes on an Existing Card
+### What Else Changes on an Existing Card
 
 These hold for a card written by hand as well as one the editor saved. Each names the option
 that brings the old behavior back.
 
-### A Tap Opens the Event
+#### A Tap Opens the Event
 
 `event_tap_action` now defaults to `details`, so a tap on an event, or Enter on one, opens it in
 the card's popover in every layout. Before, a tap on an event was a tap on the card.
@@ -618,7 +486,7 @@ To keep a card as it was, add `event_tap_action: { action: none }`, or set **Eve
 to Nothing on the editor's **Taps & Refresh** page. See
 [Tapping an Event](/features/actions#tapping-an-event).
 
-### Columns Give Way a Day at a Time
+#### Columns Give Way a Day at a Time
 
 With the toolbar's date navigation, a column card too narrow for all its days used to turn into
 a list as soon as one day did not fit. It now drops one column at a time, always keeping today,
@@ -635,7 +503,7 @@ column:
 
 See [Showing Fewer Columns on Narrow Cards](/features/column-view#showing-fewer-columns-on-narrow-cards).
 
-### The Layout Switcher Offers Month
+#### The Layout Switcher Offers Month
 
 A card showing the toolbar's layout switcher now offers Month beside List, Columns and Grid, and
 loads six weeks of events so it is ready to switch. A layout too wide for the card is no longer
@@ -649,7 +517,7 @@ toolbar:
 
 See [Switching Between Layouts](/features/header-toolbar#switching-between-layouts).
 
-### Heights in Grid
+#### Heights in Grid
 
 - Under a short fixed `height`, Grid used to squeeze its hours until events were clipped. An
   hour now stays at least `24px` tall, or `hour_height` where that is smaller, and below that
@@ -658,9 +526,9 @@ See [Switching Between Layouts](/features/header-toolbar#switching-between-layou
   them.
 - While the hours scroll, the day headers and the all-day band stay at the top.
 
-See [Height in Grid View](/features/layout-appearance#height-in-grid-view).
+See [Height in Grid View](/features/layout-appearance#height-in-grid).
 
-### Colors & Lines
+#### Colors & Lines
 
 - **The week-number pill** above this week now takes the light wash of today's date tile, with
   its number in a deeper shade. For the v5 look, set:
@@ -688,7 +556,7 @@ Colors you set yourself are drawn as written. See
 [Week Numbers & Visual Separators](/features/layout-appearance#week-numbers-visual-separators)
 and [Grid Lines](/features/grid-view#grid-lines).
 
-### No Option Freezes the Old Defaults
+#### No Option Freezes the Old Defaults
 
 `config_version`, which the editor writes, says which layout format a card's YAML is in. It
 decides how the editor reads top-level values when it opens a card, not which defaults the card
@@ -697,27 +565,14 @@ uses. A card without it gets every change on this page, as one with it does.
 Starting in v7.1, a card saved with a newer configuration format shows an update notice instead
 of loading its calendars or to-do lists.
 
-### A File per Editor Language
+#### A File per Editor Language
 
 The editor's translations ship as a file per language, such as `editor-de.js` for German. The
 Marketplace and HACS install them all. A manual install needs the file for each language its
 editor uses; without it the editor opens in English. See
 [Manual Installation](/guide/installation#manual-installation).
 
-## ✏️ What the Editor Does on Opening
-
-v8's visual editor opens a card from any earlier version and changes nothing. Your first change
-writes the whole card in the current format, and **Save** keeps it; see
-[Adopting the Layout Format](/features/editor#adopting-the-layout-format).
-
-- **Weather** written before v6, a top-level `weather:` with an `entity`, becomes
-  [weather per layout](/features/weather#weather-per-layout): the entity moves to
-  `weather_entity`, and Agenda and Grid each take the old options as their own `weather:`,
-  Agenda's for List and Day Cards alike. The card looks the same.
-- **A calendar with `show_location: false` or `show_description: false`**, on a card saved before
-  v6, is named as the editor opens, with **Make It Private**.
-
-## ↩️ Going Back to v5.3
+### Going Back to v5.3
 
 v5.3 reads a card v6 saved without breaking, but leaves out what it does not know. Five things
 need attention.
@@ -782,3 +637,16 @@ card's folder; v5.3 never loads them.
 Excluding pre-releases only stops new ones from being offered. A v6 beta already installed stays
 until a newer stable version is out, so pick v5.3.0 under **Install another version** as well.
 :::
+
+## ✏️ What the Editor Does on Opening
+
+v8's visual editor opens a card from any earlier version and changes nothing. Your first change
+writes the whole card in the current format, and **Save** keeps it; see
+[Adopting the Layout Format](/features/editor#adopting-the-layout-format).
+
+- **Weather** written before v6, a top-level `weather:` with an `entity`, becomes
+  [weather per layout](/features/weather#weather-per-layout): the entity moves to
+  `weather_entity`, and Agenda and Grid each take the old options as their own `weather:`,
+  Agenda's for List and Day Cards alike. The card looks the same.
+- **A calendar with `show_location: false` or `show_description: false`**, on a card saved before
+  v6, is named as the editor opens, with **Make It Private**.
