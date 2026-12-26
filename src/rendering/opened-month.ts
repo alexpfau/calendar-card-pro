@@ -147,6 +147,7 @@ export class OpenedMonthController {
       },
       { fade: true },
     );
+    this._pages.sayDates();
     this._pages.goToDay(first);
     this._behind.opened = this._pages.pageRequested;
     this._month.takeFocusOn(first);
@@ -179,6 +180,7 @@ export class OpenedMonthController {
     const stands = shown === behind.first;
     const dock = this._host.drawsSidebar();
     this._putBack();
+    this._pages.sayDates();
     this._pages.goToPage(page === null ? null : Paging.pageStart(page));
     if (!stands) this._host.yearToDay(shown);
     this._focus = { first: shown, ring: keyboard, ...(stands && { at: { top, left } }) };

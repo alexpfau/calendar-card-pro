@@ -2202,7 +2202,8 @@ describe('a wide month', () => {
     // Saturday's to-do takes the track under the bar.
     expect($(card, '#month-todo-2026-06-20-1')!.style.gridRow).toBe('3');
     expect(cell(card, '2026-06-17').getAttribute('aria-label')).toBe(
-      'Wednesday, June 17, 2026, 3 events, 3 to-dos, 2 overdue',
+      'Wednesday, June 17, 2026, 3 events, 3 to-dos, 2 overdue, ' +
+        'Anna: Standup, Dentist, Ben: Football, Chores: Call the dentist, Empty the dishwasher, Take out the recycling',
     );
     expect(cell(card, '2026-06-17').getAttribute('aria-owns')).toContain(
       'month-todo-2026-06-17-more',
@@ -2215,8 +2216,8 @@ describe('a wide month', () => {
     // Thursday hides its events: no count for its to-dos either, nor for a day of to-dos alone.
     expect($$(card, '.todo-month-mark[data-todo-day="2026-06-18"]')).toEqual([]);
     expect($$(card, '.todo-month-mark[data-todo-day="2026-06-23"]')).toEqual([]);
-    expect(cell(card, '2026-06-18').getAttribute('aria-label')).toBe(
-      'Thursday, June 18, 2026, 5 events, 11 to-dos',
+    expect(cell(card, '2026-06-18').getAttribute('aria-label')).toMatch(
+      /^Thursday, June 18, 2026, 5 events, 11 to-dos, Anna: Review, .*, Chores: Pack the swim bag, /,
     );
     // Today's overdue part still applies.
     expect($(card, '#month-todo-2026-06-17-mark')).not.toBeNull();
@@ -3035,7 +3036,8 @@ describe('a narrow month’s Day List', () => {
     expect(text(beside.querySelector('.todo-entry .todo-entry-words'))).toBe('2 overdue');
     // The to-dos in each day's name, its overdue among them.
     expect($(card, '.month-day.today')!.getAttribute('aria-label')).toBe(
-      'Wednesday, June 17, 2026, 3 events, 3 to-dos, 2 overdue',
+      'Wednesday, June 17, 2026, 3 events, 3 to-dos, 2 overdue, ' +
+        'Anna: Standup, Dentist, Ben: Football, Chores: Call the dentist, Empty the dishwasher, Take out the recycling',
     );
   });
 
@@ -3086,8 +3088,8 @@ describe('a narrow month’s Day List', () => {
     expect(day.querySelectorAll('.month-narrow-mark')).toHaveLength(
       Constants.UI.MONTH_NARROW_MARKS,
     );
-    expect(day.getAttribute('aria-label')).toBe(
-      `Wednesday, June 24, 2026, 1 event, ${Constants.UI.MONTH_NARROW_MARKS + 4} to-dos`,
+    expect(day.getAttribute('aria-label')).toContain(
+      `Wednesday, June 24, 2026, 1 event, ${Constants.UI.MONTH_NARROW_MARKS + 4} to-dos, Anna: `,
     );
   });
 

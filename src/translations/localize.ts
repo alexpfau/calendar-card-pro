@@ -23,7 +23,17 @@ export type CardTranslations = Types.Translations &
     stillLoading: string;
     eventTitle: string;
     eventNotes: string;
+    /** Before the year an event's count of years is taken from: a birth, a wedding, a start. */
+    eventSince: string;
+    /** What that field takes, once it was left with anything else in it. */
+    eventSinceRange: string;
     addEvent: string;
+    /** Said in place of saving a series that was changed elsewhere while its details were open. */
+    eventSeriesChanged: string;
+    /** Said in place of saving a series that Home Assistant didn't answer for. */
+    eventSeriesUnchecked: string;
+    /** Said in place of saving all future events of a series from a day that would lose others. */
+    eventSeriesBound: string;
     setup: string;
     datePickerTitle: string;
     datePickerMonth: string;

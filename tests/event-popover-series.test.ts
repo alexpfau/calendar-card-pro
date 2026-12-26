@@ -1,0 +1,349 @@
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
+
+import type * as Types from '../src/config/types';
+import { type PopoverParams, seriesWindow } from '../src/interaction/popover-model';
+import { EVENT_POPOVER_TAG } from '../src/rendering/event-popover';
+import * as Zone from '../src/utils/zone';
+import { createZoneEngine } from '../src/zone/engine';
+
+/**
+ * What saving a change to this and all future events asks Home Assistant first, and what it then
+ * writes or says. Saves as the question's answer does, whatever the question looks like.
+ */
+
+const WEEKLY = {
+  summary: 'Swim',
+  dtstart: '2026-11-03T16:00:00+00:00',
+  dtend: '2026-11-03T17:00:00+00:00',
+  description: 'Bring goggles',
+  location: 'Riverside Pool',
+  uid: 'u-swim',
+  rrule: 'FREQ=WEEKLY;BYDAY=TU',
+  recurrence_id: '20261103T160000',
+};
+const BEN = { id: 'calendar.ben', name: 'Ben', color: 'rgb(51, 102, 204)' };
+const ANNA = { id: 'calendar.anna', name: 'Anna', color: 'rgb(204, 51, 102)' };
+
+/** An occurrence as Home Assistant's calendars answer with it. */
+const row = (day: string, rrule: string | null = WEEKLY.rrule, uid = WEEKLY.uid) => ({
+  uid,
+  rrule,
+  summary: 'Swim',
+  recurrence_id: `${day.replace(/-/g, '')}T160000`,
+  start: { dateTime: `${day}T16:00:00+00:00` },
+  end: { dateTime: `${day}T17:00:00+00:00` },
+});
+
+type Draft = Record<string, unknown> & { times: { start: Date; end: Date } };
+type Popover = HTMLElement & {
+  hass?: Types.Hass;
+  showDialog(params: PopoverParams): void;
+  readonly updateComplete: Promise<boolean>;
+  _draft: Draft;
+  _update(changes: object): void;
+  _requestClose(mode: 'save', range?: string): boolean;
+};
+
+/** Opens an event's details; `answer` is what its calendar says once it is saved. */
+async function open(
+  answer: () => unknown,
+  entry: Partial<PopoverParams['entry']> = {},
+  params: Partial<PopoverParams> = {},
+) {
+  const callWS = vi.fn(async (message: Record<string, unknown>) => {
+    if (message.type === 'map_tiles/access_token') throw { code: 'unknown_command' };
+  });
+  const callApi = vi.fn(async (_method: string, _path: string) => answer());
+  const updated = vi.fn();
+  const closed = vi.fn();
+  const el = document.createElement(EVENT_POPOVER_TAG) as Popover;
+  el.hass = { states: {}, callWS, callApi, localize: () => '' } as unknown as Types.Hass;
+  el.addEventListener('dialog-closed', closed);
+  el.showDialog({
+    mode: 'event',
+    calendarId: BEN.id,
+    entry: { ...WEEKLY, ...entry },
+    canEdit: true,
+    canDelete: true,
+    color: BEN.color,
+    calendars: [BEN, ANNA],
+    language: 'en',
+    hour24: true,
+    dark: false,
+    updated,
+    ...params,
+  } as PopoverParams);
+  document.body.append(el);
+  onTestFinished(() => el.remove());
+  await el.updateComplete;
+  const save = async (range: string | undefined = 'THISANDFUTURE', changes = {}) => {
+    el._update({ summary: 'Swim lesson', ...changes });
+    await el.updateComplete;
+    el._requestClose('save', range);
+    await el.updateComplete;
+  };
+  const writes = () =>
+    callWS.mock.calls
+      .map(([message]) => message)
+      .filter(({ type }) => String(type).startsWith('calendar/event/'));
+  const said = () => el.shadowRoot!.querySelector('[role="alert"]')?.textContent?.trim();
+  return { el, callApi, updated, closed, save, writes, said };
+}
+
+const CHANGED = 'This series was changed elsewhere. This change wasn’t saved.';
+const UNCHECKED = 'This series couldn’t be checked, so nothing was saved. Please try again.';
+const BOUND =
+  'All future events of this series can’t be changed from this day. Only this event can.';
+// Changed there from a later day on: the series ends its rule before that day.
+const ENDED = 'FREQ=WEEKLY;UNTIL=20261116T160000;BYDAY=TU';
+
+const moved = (days: number) => ({
+  times: {
+    allDay: false,
+    start: new Date(Date.UTC(2026, 10, 3 + days, 16)),
+    end: new Date(Date.UTC(2026, 10, 3 + days, 17)),
+  },
+});
+/** What each change writes for this and all future events. */
+const changes: Array<[string, object, object[]]> = [
+  ['its title', {}, [{ type: 'calendar/event/update', event: { rrule: WEEKLY.rrule } }]],
+  [
+    'its rule',
+    { repeat: { kind: 'custom', raw: 'FREQ=DAILY;BYHOUR=16' } },
+    [{ type: 'calendar/event/update', event: { rrule: 'FREQ=DAILY;BYHOUR=16' } }],
+  ],
+  [
+    'its day',
+    moved(1),
+    [{ type: 'calendar/event/update', event: { dtstart: '2026-11-04T16:00:00Z' } }],
+  ],
+  [
+    'its calendar',
+    { calendarId: ANNA.id },
+    [
+      { type: 'calendar/event/create', event: { rrule: WEEKLY.rrule } },
+      { type: 'calendar/event/delete', recurrence_range: 'THISANDFUTURE' },
+    ],
+  ],
+];
+
+describe('a series that may have been changed elsewhere', () => {
+  it.each(changes)('writes %s as ever where it stands unchanged', async (_, change, sent) => {
+    // Rows named alike, one of them the event.
+    const popover = await open(() => [
+      row('2026-11-03', 'FREQ=DAILY', 'u-other'),
+      row('2026-11-03'),
+    ]);
+    await popover.save('THISANDFUTURE', change);
+    await vi.waitFor(() => expect(popover.closed).toHaveBeenCalledTimes(1));
+    expect(popover.writes()).toMatchObject(sent);
+    expect(popover.writes()).toHaveLength(sent.length);
+    expect(popover.callApi).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(changes)('writes nothing of %s where it ends earlier now', async (_, change) => {
+    const popover = await open(() => [row('2026-11-03', ENDED), row('2026-11-10', ENDED)]);
+    for (let times = 0; times < 2; times++) {
+      await popover.save('THISANDFUTURE', change);
+      await vi.waitFor(() => expect(popover.said()).toBe(CHANGED));
+    }
+    expect(popover.writes()).toEqual([]);
+    expect(popover.closed).not.toHaveBeenCalled();
+    // The card reads the calendar again, so the event opens as it is now.
+    expect(popover.updated).toHaveBeenCalledWith(BEN.id);
+    // One occurrence writes over nobody's change.
+    await popover.save('');
+    await vi.waitFor(() => expect(popover.closed).toHaveBeenCalledTimes(1));
+    expect(popover.writes().length).toBeGreaterThan(0);
+  });
+
+  it.each([
+    ['has no rule any more', [row('2026-11-03', null)]],
+    ['is no longer there', [row('2026-11-10')]],
+    ['is gone with all others', []],
+  ])('writes nothing where the event %s', async (_what, rows) => {
+    const popover = await open(() => rows);
+    await popover.save();
+    await vi.waitFor(() => expect(popover.said()).toBe(CHANGED));
+    expect(popover.writes()).toEqual([]);
+  });
+
+  it('asks for a series its integration names as a whole, too', async () => {
+    const rows = [{ ...row('2026-11-03', ENDED), recurrence_id: null }];
+    const popover = await open(() => rows, { recurrence_id: undefined });
+    await popover.save(undefined);
+    await vi.waitFor(() => expect(popover.said()).toBe(CHANGED));
+    expect(popover.writes()).toEqual([]);
+  });
+
+  it.each([
+    ['one occurrence', {}, ''],
+    ['a single event', { rrule: undefined, recurrence_id: undefined }, undefined],
+  ])('asks nothing for %s', async (_what, entry, range) => {
+    const popover = await open(() => [], entry);
+    await popover.save(range as string);
+    await vi.waitFor(() => expect(popover.closed).toHaveBeenCalledTimes(1));
+    expect(popover.writes()).toHaveLength(1);
+    expect(popover.callApi).not.toHaveBeenCalled();
+  });
+
+  it.each(changes)(
+    'writes nothing of %s without an answer, and saves once there is one',
+    async (_, change) => {
+      let fails = true;
+      const popover = await open(() => {
+        if (fails) throw new Error('offline');
+        return [row('2026-11-03')];
+      });
+      await popover.save('THISANDFUTURE', change);
+      await vi.waitFor(() => expect(popover.said()).toBe(UNCHECKED));
+      expect(popover.writes()).toEqual([]);
+      expect(popover.updated).not.toHaveBeenCalled();
+      fails = false;
+      await popover.save('THISANDFUTURE', change);
+      await vi.waitFor(() => expect(popover.closed).toHaveBeenCalledTimes(1));
+      expect(popover.writes().length).toBeGreaterThan(0);
+    },
+  );
+
+  it('waits fifteen seconds for an answer, and never writes on a later one', async () => {
+    let answer!: (rows: unknown) => void;
+    const popover = await open(() => new Promise((resolve) => (answer = resolve)));
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    onTestFinished(() => void vi.useRealTimers());
+    await popover.save();
+    await vi.advanceTimersByTimeAsync(14900);
+    expect(popover.said()).toBeUndefined();
+    await vi.advanceTimersByTimeAsync(200);
+    expect(popover.said()).toBe(UNCHECKED);
+    answer([row('2026-11-03')]);
+    await vi.advanceTimersByTimeAsync(100);
+    expect(popover.writes()).toEqual([]);
+  });
+
+  it('writes nothing once the time zone changed while it waited, and closes', async () => {
+    let answer!: (rows: unknown) => void;
+    const popover = await open(() => new Promise((resolve) => (answer = resolve)));
+    await popover.save();
+    onTestFinished(() => Zone.use(undefined));
+    Zone.use(createZoneEngine('Pacific/Honolulu')!);
+    expect(popover.closed).not.toHaveBeenCalled();
+    answer([row('2026-11-03')]);
+    await vi.waitFor(() => expect(popover.closed).toHaveBeenCalledTimes(1));
+    expect(popover.writes()).toEqual([]);
+  });
+
+  it('writes nothing once the event was hidden while it waited, and closes', async () => {
+    let answer!: (rows: unknown) => void;
+    let hide!: () => void;
+    const popover = await open(
+      () => new Promise((resolve) => (answer = resolve)),
+      {},
+      {
+        watch: (close) => {
+          hide = close;
+          return () => undefined;
+        },
+      },
+    );
+    await popover.save();
+    hide();
+    answer([row('2026-11-03')]);
+    await vi.waitFor(() => expect(popover.closed).toHaveBeenCalledTimes(1));
+    expect(popover.writes()).toEqual([]);
+  });
+});
+
+describe('a series changed on some of its days earlier', () => {
+  // As Local Calendar answers for nine Tuesdays, read off `ical` 14.3.1 after each change.
+  const DAYS = ['11-03', '11-10', '11-17', '11-24', '12-01', '12-08', '12-15', '12-22', '12-29'];
+  const NINE = 'FREQ=WEEKLY;COUNT=9;BYDAY=TU';
+  const FIRST = 'FREQ=WEEKLY;UNTIL=20261130T160000;BYDAY=TU';
+  const LATER = 'FREQ=WEEKLY;COUNT=5;BYDAY=TU';
+  type Rule = (index: number) => string | null;
+  const split: Rule = (index) => (index < 4 ? FIRST : LATER);
+  const alone =
+    (rule: Rule, day: number): Rule =>
+    (index) =>
+      index === day ? null : rule(index);
+  const nine: Rule = () => NINE;
+  const calendar = (rule: Rule) => DAYS.map((day, index) => row(`2026-${day}`, rule(index)));
+  const on = (rule: Rule, index: number) => ({
+    dtstart: `2026-${DAYS[index]}T16:00:00+00:00`,
+    dtend: `2026-${DAYS[index]}T17:00:00+00:00`,
+    rrule: rule(index) ?? undefined,
+    recurrence_id: `2026${DAYS[index].replace('-', '')}T160000`,
+  });
+
+  /** From which days all future events can't be changed, of each series. */
+  const series: Array<[string, Rule, number[]]> = [
+    ['never changed', nine, []],
+    ['changed from the fifth day on', split, [0, 4]],
+    ['with the third day changed alone', alone(nine, 2), [0, 2]],
+    ['with a day of its later part changed alone', alone(split, 5), [0, 4, 5]],
+    // The second day may be the first of a part, for all its rows say.
+    ['with its first day changed alone', alone(nine, 0), [0, 1]],
+    ['whose integration names no rule', () => null, []],
+  ];
+
+  it.each(
+    series.flatMap(([what, rule, days]) =>
+      DAYS.map((day, index) => [what, day, rule, index, days.includes(index)] as const),
+    ),
+  )('%s: from %s', async (_what, _day, rule, index, bound) => {
+    // Another series of the same calendar, with a rule of its own.
+    const rows = [row('2026-11-05', 'FREQ=DAILY', 'u-piano'), ...calendar(rule)];
+    const popover = await open(() => rows, on(rule, index));
+    await popover.save();
+    if (bound) {
+      await vi.waitFor(() => expect(popover.said()).toBe(BOUND));
+      expect(popover.writes()).toEqual([]);
+      expect(popover.updated).not.toHaveBeenCalled();
+      await popover.save('');
+    }
+    await vi.waitFor(() => expect(popover.closed).toHaveBeenCalledTimes(1));
+    expect(popover.writes()).toHaveLength(1);
+    expect(popover.writes()[0]).toMatchObject({ recurrence_range: bound ? '' : 'THISANDFUTURE' });
+  });
+
+  it('still moves to another calendar from any day with a rule, which deletes no other day', async () => {
+    const popover = await open(() => calendar(split), on(split, 0));
+    await popover.save('THISANDFUTURE', { calendarId: ANNA.id });
+    await vi.waitFor(() => expect(popover.closed).toHaveBeenCalledTimes(1));
+    expect(popover.writes()).toMatchObject([
+      { type: 'calendar/event/create', event: { rrule: FIRST } },
+      { type: 'calendar/event/delete', recurrence_range: 'THISANDFUTURE' },
+    ]);
+  });
+
+  it('reads all it needs in one answer, all-day events too', async () => {
+    const date = (day: string) => ({ start: { date: day }, end: { date: '2027-01-01' } });
+    const rows = calendar(split).map((each, index) => ({
+      ...each,
+      ...date(`2026-${DAYS[index]}`),
+    }));
+    const entry = { ...on(split, 4), dtstart: '2026-12-01', dtend: '2026-12-02' };
+    const popover = await open(() => rows, entry);
+    await popover.save();
+    await vi.waitFor(() => expect(popover.said()).toBe(BOUND));
+    expect(popover.callApi).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    [undefined, -403, 403],
+    ['FREQ=DAILY;COUNT=9', -403, 403],
+    ['FREQ=YEARLY;INTERVAL=2', -732, 732],
+    ['FREQ=MONTHLY;INTERVAL=18;BYDAY=1TU', -558, 558],
+    ['FREQ=YEARLY;INTERVAL=40', -1827, 1827],
+    // Past its end, where a part changed earlier goes on.
+    ['FREQ=WEEKLY;UNTIL=20261130T160000;BYDAY=TU', -403, 403],
+    ['INTERVAL=1;FREQ=WEEKLY;UNTIL=20290101T000000Z', -403, 797],
+    ['FREQ=DAILY;UNTIL=20990101', -403, 1827],
+  ])('asks for 13 months, or further where %s needs it', (storedRule, back, ahead) => {
+    const start = new Date(Date.UTC(2026, 10, 3, 16));
+    const end = new Date(Date.UTC(2026, 10, 3, 17));
+    const days = (from: Date, to: Date) => Math.round((to.getTime() - from.getTime()) / 86400000);
+    const span = seriesWindow({ times: { allDay: false, start, end }, storedRule } as never);
+    expect([days(start, span.start), days(end, span.end)]).toEqual([back, ahead]);
+  });
+});

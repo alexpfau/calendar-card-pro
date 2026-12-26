@@ -8,10 +8,11 @@ import { describe, expect, it } from 'vitest';
 
 import * as Localize from '../src/translations/localize';
 import { monthHeadingText } from '../src/utils/paging';
+import { weekdayForms } from '../src/utils/weekday-forms';
 import { yearHeading } from '../src/year/heading';
 import { type HeightsAsk, plannerHeights } from '../src/year/heights';
 import { yearMonths } from '../src/year/months';
-import { fittingForm, weekdayForms } from '../src/year/weekdays';
+import { fittingForm } from '../src/year/weekdays';
 
 const QUIET = Array.from({ length: 12 }, () => 1);
 const heights = (room: number | null, more: Partial<HeightsAsk> = {}) => {

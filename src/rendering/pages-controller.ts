@@ -41,6 +41,7 @@ export interface PagesHost {
   cardDayKey(now: Date): string;
   /** Resolves once the card has drawn what it was asked to. */
   cardDrawn(): Promise<unknown>;
+  isConnected(): boolean;
   dayIsOpen(): boolean;
   effectiveConfig(): Types.Config;
   /** The configuration last worked out for the view on screen, with the days it asks for. */
@@ -622,6 +623,7 @@ export class PagesController {
   slidePage(turn: () => void): void {
     const before = this.pageRequested;
     const was = this.pageRange(before).start.getTime();
+    this.sayDates();
     turn();
     const page = this.pageRequested;
     if (page === before) return;
@@ -872,29 +874,86 @@ export class PagesController {
   }
 
   /** Set while a page a reader scrolled on into is drawn, whose dates are not said as those of one turned to are. */
-  private _unsaid: object | null = null;
+  private _unsaid: ReturnType<typeof setTimeout> | null = null;
 
-  /** Whether the dates on screen change without anybody having turned the page. */
-  get datesUnsaid(): boolean {
-    return this._unsaid !== null;
+  /**
+   * Leaves dates nobody asked for unsaid as they are drawn, and has them heard again a while later. Not
+   * sooner: a browser tells a screen reader of a change after the frame that draws it, and by what the
+   * region is then.
+   */
+  leaveUnsaid(): void {
+    this._leaveOff();
+    this._host.requestUpdate();
+  }
+
+  private _leaveOff(): void {
+    this.hearDates();
+    // A card's last draw may come after it left the page.
+    if (!this._host.isConnected()) return;
+    this._unsaid = setTimeout(() => {
+      this._unsaid = null;
+      this._host.requestUpdate();
+    }, Constants.TIMING.DATES_UNSAID);
+  }
+
+  /** Has the dates heard from the next draw on: as somebody turns them, or the card leaves the page. */
+  hearDates(): void {
+    if (this._unsaid !== null) clearTimeout(this._unsaid);
+    this._unsaid = null;
+  }
+
+  /** What the heading's dates said as it was last drawn, and what they say in the draw under way. */
+  private _datesDrawn?: string;
+  private _datesNext?: string;
+
+  /** Whether somebody asked for other dates, until the draw that brings them, and until told. */
+  private _asked = false;
+  private _turned = false;
+
+  /**
+   * Has the dates the card comes to said, as somebody asks for others. Any other change, by midnight,
+   * a width, another configuration or a return to the start, is drawn and goes unsaid: a card on a
+   * wall never speaks by itself.
+   */
+  sayDates(): void {
+    this._asked = this._turned = true;
+    this.hearDates();
+  }
+
+  /** Leaves unsaid what was asked for, where focus says it or nobody asked. */
+  quiet(): void {
+    this._asked = this._turned = false;
+  }
+
+  /** Whether somebody turned the card since this was last asked. */
+  takeTurn(): boolean {
+    const turned = this._turned;
+    this._turned = false;
+    return turned;
   }
 
   /**
-   * Leaves the dates a reader scrolled to unsaid as they are drawn, and has them heard again from a draw of its
-   * own on, well before anyone turns the page: a reader of the screen may miss a text that changes as
-   * it starts to be heard.
+   * Whether the dates about to be drawn change without anybody having asked for it.
+   *
+   * @param dates - What they say
    */
-  leaveUnsaid(): void {
-    const unsaid = (this._unsaid = {});
-    this._host.requestUpdate();
-    void this._host
-      .cardDrawn()
-      .catch(() => undefined)
-      .then(() => {
-        if (this._unsaid !== unsaid) return;
-        this._unsaid = null;
-        this._host.requestUpdate();
-      });
+  datesUnsaid(dates: string): boolean {
+    this._datesNext = dates;
+    const other = this._datesDrawn !== undefined && this._datesDrawn !== dates;
+    return this._unsaid !== null || (other && !this._asked);
+  }
+
+  /**
+   * Has dates that changed unsaid heard again from a draw of its own on. After every update.
+   *
+   * @param settled - Whether no other draw follows this one
+   */
+  datesWereDrawn(settled: boolean): void {
+    const other = this._datesDrawn !== undefined && this._datesDrawn !== this._datesNext;
+    this._datesDrawn = this._datesNext;
+    if (other && !this._asked && !this._unsaid) this._leaveOff();
+    // What a page asked for opens inside may be known only once its events are measured.
+    if (settled && !this.pageLoads) this._asked = false;
   }
 
   private _loadOf(page: string | null): { config: Types.Config; instanceId: string } {
@@ -951,7 +1010,7 @@ export class PagesController {
    */
   requestPage(page: string | null): void {
     this.pageRequested = page;
-    this._unsaid = null;
+    this.hearDates();
     this.carriedDay = null;
     this._month.headingSelection = null;
     // Another page lists its own day, and keeps a month's tab stop on it. A key or a pick that

@@ -282,7 +282,7 @@
       #text "\n      "
       #comment "?lit$#$"
       #comment ""
-      <div role="gridcell" class=" month-day past-day " tabindex="-1" aria-label="Monday, June 15, 2026, 1 event" aria-selected="false">
+      <div role="gridcell" class=" month-day past-day " tabindex="-1" aria-label="Monday, June 15, 2026, 1 event, Ben: Holiday" aria-selected="false">
         #text "\n    "
         <span class="month-date">
           <span class="day">
@@ -298,7 +298,7 @@
         #text "\n  "
       #comment ""
       #comment ""
-      <div role="gridcell" class=" month-day past-day " tabindex="-1" aria-label="Tuesday, June 16, 2026, 4 events" aria-selected="false">
+      <div role="gridcell" class=" month-day past-day " tabindex="-1" aria-label="Tuesday, June 16, 2026, 4 events, Anna: Physio, Haircut, Ben: School run, Choir" aria-selected="false">
         #text "\n    "
         <span class="month-date">
           <span class="day">
@@ -323,7 +323,7 @@
         #text "\n  "
       #comment ""
       #comment ""
-      <div role="gridcell" class=" month-day today month-selected " tabindex="0" aria-label="Wednesday, June 17, 2026, 3 events" aria-selected="true" aria-current="date">
+      <div role="gridcell" class=" month-day today month-selected " tabindex="0" aria-label="Wednesday, June 17, 2026, 3 events, Anna: Standup, Dentist, Ben: Football" aria-selected="true" aria-current="date">
         #text "\n    "
         <span class="month-date">
           <span class="day today-tile" style="color: var(--calendar-card-today-indicator-ink); opacity: null;">
@@ -345,7 +345,7 @@
         #text "\n  "
       #comment ""
       #comment ""
-      <div role="gridcell" class=" month-day tomorrow " tabindex="-1" aria-label="Thursday, June 18, 2026, 5 events" aria-selected="false">
+      <div role="gridcell" class=" month-day tomorrow " tabindex="-1" aria-label="Thursday, June 18, 2026, 5 events, Anna: Review, Lunch with David, Book club, Ben: Swimming, Piano" aria-selected="false">
         #text "\n    "
         <span class="month-date">
           <span class="day">
@@ -373,7 +373,7 @@
         #text "\n  "
       #comment ""
       #comment ""
-      <div role="gridcell" class=" month-day " tabindex="-1" aria-label="Friday, June 19, 2026, 1 event" aria-selected="false">
+      <div role="gridcell" class=" month-day " tabindex="-1" aria-label="Friday, June 19, 2026, 1 event, Ben: Camp" aria-selected="false">
         #text "\n    "
         <span class="month-date">
           <span class="day">
@@ -389,7 +389,7 @@
         #text "\n  "
       #comment ""
       #comment ""
-      <div role="gridcell" class=" month-day weekend " tabindex="-1" aria-label="Saturday, June 20, 2026, 1 event" aria-selected="false">
+      <div role="gridcell" class=" month-day weekend " tabindex="-1" aria-label="Saturday, June 20, 2026, 1 event, Ben: Camp" aria-selected="false">
         #text "\n    "
         <span class="month-date">
           <span class="day">
@@ -405,7 +405,7 @@
         #text "\n  "
       #comment ""
       #comment ""
-      <div role="gridcell" class=" month-day weekend " tabindex="-1" aria-label="Sunday, June 21, 2026, 1 event" aria-selected="false">
+      <div role="gridcell" class=" month-day weekend " tabindex="-1" aria-label="Sunday, June 21, 2026, 1 event, Ben: Camp" aria-selected="false">
         #text "\n    "
         <span class="month-date">
           <span class="day">
@@ -455,7 +455,7 @@
         #text "\n  "
       #comment ""
       #comment ""
-      <div role="gridcell" class=" month-day " tabindex="-1" aria-label="Wednesday, June 24, 2026, 1 event" aria-selected="false">
+      <div role="gridcell" class=" month-day " tabindex="-1" aria-label="Wednesday, June 24, 2026, 1 event, Anna: Market" aria-selected="false">
         #text "\n    "
         <span class="month-date">
           <span class="day">
@@ -736,6 +736,7 @@
     #comment ""
     #text "\n    "
   #text "\n  "
+  #comment "?lit$#$"
   #comment "?lit$#$"
   #comment "?lit$#$"
   <div class="month-day-list" style="--calendar-card-description-max-lines: 1; --calendar-card-title-max-lines: 1; --calendar-card-grid-title-lines-compact: 1; --calendar-card-grid-title-lines-medium: 1; --calendar-card-grid-title-lines-expanded: 1; --calendar-card-time-max-lines: 1; --calendar-card-location-max-lines: 1; --calendar-card-title-display: -webkit-box; --calendar-card-time-display: -webkit-box; --calendar-card-title-overflow: hidden; --calendar-card-time-overflow: hidden; --calendar-card-location-overflow: hidden; --calendar-card-description-overflow: hidden; --calendar-card-title-ink-room: 0.375em; --calendar-card-time-ink-room: 0.375em; --calendar-card-title-inline-room: var(--calendar-card-inline-room); --calendar-card-time-inline-room: var(--calendar-card-inline-room); --calendar-card-summary-end-margin: 0.2em; --calendar-card-title-end-margin: 2px; --calendar-card-weather-event-max-lines: 1; --calendar-card-weather-event-condition-display: -webkit-inline-box; --calendar-card-weather-condition-inline-room: var(--calendar-card-inline-room); --calendar-card-month-list-min: 72px;">
@@ -1238,5 +1239,7 @@
       #text "\n    "
     #text "\n  "
   #comment "?"
+  #text "\n          "
+  <div class="month-days-status" role="status">
   #comment "?"
 # lists that project nothing: the same, its style attributes read as declarations

@@ -12,6 +12,7 @@
  */
 
 import {
+  mdiCakeVariantOutline,
   mdiCalendarBlankOutline,
   mdiCalendarEnd,
   mdiCalendarStart,
@@ -47,10 +48,12 @@ import * as Writes from '../interaction/calendar-writes';
 import * as EventMap from '../interaction/event-map';
 import * as Times from '../interaction/event-times';
 import * as Model from '../interaction/popover-model';
+import { readEvents } from '../interaction/read-events';
 import * as RRule from '../interaction/rrule';
 import type { AvatarData } from '../todos/avatar';
 import * as Localize from '../translations/localize';
 import { getLocalDateKey } from '../utils/dates';
+import * as EventAge from '../utils/event-age';
 import { formatNameList, isolateClockReadings } from '../utils/format';
 import * as Links from '../utils/links';
 import * as Logger from '../utils/logger';
@@ -173,11 +176,14 @@ type StringKey = keyof typeof T;
  */
 const UNKNOWN_ERROR = 'Unknown error';
 
+/** Why a change to a series is not saved, by the sentence that says so. */
+type SeriesProblem = 'eventSeriesChanged' | 'eventSeriesUnchecked' | 'eventSeriesBound';
+
 const FREQUENCIES = ['none', 'daily', 'weekly', 'monthly', 'yearly'] as const;
 const WEEKDAYS: RRule.Weekday[] = ['MO', 'TU', 'WE', 'TH', 'FR', 'SA', 'SU'];
 
 /** A cell being edited; the rest show their values. */
-type Cell = 'title' | 'time' | 'location' | 'description';
+type Cell = 'title' | 'time' | 'location' | 'description' | 'year';
 
 /** What the popover is doing: editing, asking which occurrences, or waiting on a write. */
 type Phase = 'edit' | 'delete' | 'update' | 'saving' | 'unconfirmed';
@@ -513,6 +519,10 @@ export class EventPopover extends Shell.PopoverShell {
     // title, as macOS does; by finger or pen it does not, since a field taking the focus raises
     // a phone's keyboard over the popover before anyone asked to type.
     this._editing = undefined;
+    this._yearNotes = undefined;
+    this._yearTyped = undefined;
+    this._settled = undefined;
+    this._notesHeight = undefined;
     this._followPress(false);
     this._press = undefined;
     this._leftDuringPress = undefined;
@@ -680,7 +690,8 @@ export class EventPopover extends Shell.PopoverShell {
 
   /** Whether anything was changed that would be written. */
   private get _dirty(): boolean {
-    return Boolean(this._draft && this._original && Model.isDirty(this._draft, this._original));
+    if (!this._draft || !this._original) return false;
+    return this._yearWrong || Model.isDirty(this._draft, this._original);
   }
 
   /** Whether the event pressed repeats, so a change or a delete asks which occurrences. */
@@ -791,7 +802,12 @@ export class EventPopover extends Shell.PopoverShell {
     const draft = this._draft;
     if (!params || !draft) return this._finish();
 
-    if (mode === 'discard' || !this._editable || !this._dirty) return this._finish();
+    if (mode === 'discard' || !this._editable) return this._finish();
+    if (this._yearWrong) {
+      this._sayYearWrong();
+      return false;
+    }
+    if (!this._dirty) return this._finish();
 
     const problem = Model.draftProblem(draft);
     if (problem) {
@@ -838,6 +854,24 @@ export class EventPopover extends Shell.PopoverShell {
     this._phase = 'saving';
     this._editing = undefined;
     this._error = undefined;
+    if (original && Model.changesSeries(params.entry, range)) {
+      const revision = Zone.currentRevision();
+      const problem = await this._seriesProblem(hass, params, draft, original);
+      // Outdated meanwhile, it closes without writing, as it would have before Save (`updated`).
+      if (this._outdated || Zone.currentRevision() !== revision) {
+        if (openId === this._openId) this._phase = 'edit';
+        return;
+      }
+      if (problem) {
+        // The card may not know either, and would open the event as it was once more.
+        if (problem === 'eventSeriesChanged') params.updated(params.calendarId);
+        if (openId !== this._openId) return;
+        this._phase = 'edit';
+        this._error = this._card(problem);
+        this._refocusAfterFailure(focused, openId);
+        return;
+      }
+    }
     if (params.mode === 'event' && draft.calendarId !== params.calendarId) {
       await this._move(hass, params, draft, original, range, openId, focused);
       return;
@@ -880,6 +914,41 @@ export class EventPopover extends Shell.PopoverShell {
     }
     params.updated(draft.calendarId);
     if (openId === this._openId) this._finish();
+  }
+
+  /**
+   * Asks Home Assistant whether a series still repeats as it did when the popover opened on it,
+   * before a write that covers more than one occurrence (backlog item 983). Changed from a later day
+   * on elsewhere, a series ends its rule there. Written over with the rule it had, those days came
+   * twice; written with the rule it has now, from its first day on, they were erased. So nothing is
+   * written over a series that changed, nor over one nobody could ask about: a day lost this way
+   * can't be brought back. Nor from a day that would take others along (`Model.losesDays`), except
+   * to another calendar, since a move adds the series there and deletes no more than it here.
+   *
+   * @param hass - Home Assistant
+   * @param params - What the popover opened with
+   * @param draft - The draft
+   * @param original - The draft the popover opened with
+   * @returns Why nothing may be written, or undefined
+   */
+  private async _seriesProblem(
+    hass: Types.Hass,
+    { entry, calendarId }: Model.PopoverParams,
+    draft: Model.Draft,
+    original: Model.Draft,
+  ): Promise<SeriesProblem | undefined> {
+    const rows = await readEvents(hass, calendarId, Model.seriesWindow(original));
+    if (!rows) return 'eventSeriesUnchecked';
+    // An integration may name several rows alike, of which one is the event.
+    const now = rows.find(
+      (each) =>
+        each.uid === entry?.uid &&
+        (each.recurrence_id || undefined) === (entry?.recurrence_id || undefined) &&
+        (each.rrule || undefined) === original.storedRule,
+    );
+    if (!now) return 'eventSeriesChanged';
+    const stays = Boolean(entry?.recurrence_id) && draft.calendarId === calendarId;
+    return stays && Model.losesDays(rows, now) ? 'eventSeriesBound' : undefined;
   }
 
   /**
@@ -1258,6 +1327,8 @@ export class EventPopover extends Shell.PopoverShell {
     const left = this._leftDuringPress;
     this._leftDuringPress = undefined;
     if (left && this._editing === left) this._editing = undefined;
+    // What it says moves the rows of a sheet as well.
+    if (left === 'year' && this._yearWrong) this._sayYearWrong();
   }
 
   /**
@@ -1426,6 +1497,11 @@ export class EventPopover extends Shell.PopoverShell {
     if (!this._draft || this._busy) return;
     const chose = this._choosesScope;
     this._draft = { ...this._draft, ...changes };
+    // A year refused until now that the event's new date counts from: the notes take it at once.
+    if (changes.times && this._yearTyped !== undefined && !this._yearWrong) {
+      this._takeYear(this._yearTyped);
+      this._yearTyped = undefined;
+    }
     // Changed under its question so that one answer is left, or both are again: chosen afresh.
     if (chose !== this._choosesScope) this._scope = undefined;
     this._error = undefined;
@@ -1611,13 +1687,26 @@ export class EventPopover extends Shell.PopoverShell {
    * card's language, as the to-do half's are.
    */
   private _card(
-    key: 'eventTitle' | 'eventNotes' | 'addEvent' | 'notAddedTo' | 'notConfirmedIn',
+    key:
+      | 'eventTitle'
+      | 'eventNotes'
+      | 'eventSince'
+      | 'eventSinceRange'
+      | 'datePickerYear'
+      | 'addEvent'
+      | 'notAddedTo'
+      | 'notConfirmedIn'
+      | SeriesProblem,
   ): string {
     return Localize.getTranslations(this._cardLanguage)[key];
   }
 
   protected override get _spokenLanguage(): string {
     return this._cardLanguage;
+  }
+
+  protected override get _namedAsGiven(): boolean {
+    return !!this._draft && !!this._displayed('title');
   }
 
   /** The card's language, for its own words and the lists of names it joins. */
@@ -1941,6 +2030,7 @@ export class EventPopover extends Shell.PopoverShell {
       });
     } else if (carry) {
       const carried = carry.read();
+      this._yearTyped = undefined;
       this._update({ summary: carried.title, description: carried.notes });
       if (carried.date) this._setStartDate(carried.date);
       const now = this._draft;
@@ -1967,8 +2057,30 @@ export class EventPopover extends Shell.PopoverShell {
     const key = field === 'title' ? 'summary' : field;
     const changed = original && draft[key] !== original[key];
     const display = this._params?.display;
-    if (!display || changed || this._editing === field) return draft[key];
-    return display[field] ?? draft[key];
+    const editing = this._editing === field;
+    const text = !display || changed || editing ? draft[key] : (display[field] ?? draft[key]);
+    // In its field stands what is stored, marker and all: what is seen there is what is saved.
+    if (field === 'description' && !editing) return EventAge.splitNotes(text).body;
+    return field === 'title' && !editing ? this._counted(text, draft) : text;
+  }
+
+  /**
+   * A title with the count of years its row draws after it, counted anew as the event is edited.
+   *
+   * @param title - The title
+   * @param draft - The draft
+   * @returns The title, with its count where the event has one
+   */
+  private _counted(title: string, draft: Model.Draft): string {
+    // An empty title field shows what it is for, not a number alone.
+    if (this._editable && !title.trim()) return title;
+    const countsFrom = this._params?.countsFrom;
+    const from = countsFrom
+      ? countsFrom(draft.calendarId, draft.summary, this._settledNotes)
+      : EventAge.splitNotes(this._settledNotes).year;
+    const count =
+      from === null ? null : EventAge.resolveAgeCount(Zone.year(draft.times.start), from);
+    return count === null ? title : EventAge.appendAgeCount(title, count);
   }
 
   private _calendar(id: string): Model.PopoverCalendar | undefined {
@@ -2007,8 +2119,113 @@ export class EventPopover extends Shell.PopoverShell {
           </div>
         </div>
       </div>
-      ${this._renderTime()} ${this._renderCalendar()} ${this._renderLocation()}`;
+      ${this._renderTime()}${this._renderYear()} ${this._renderCalendar()} ${this._renderLocation()}`;
   }
+
+  /**
+   * The year in the notes' marker (`event-age.ts`): at rest the notes are shown without it, so here
+   * is where it is read, changed and, emptied, taken out. Read aloud it is "Since, Year", which says
+   * what the field takes. Emptied it stays until it is left. In notes that hold markup it is only read.
+   *
+   * @returns The row, or nothing for an event without a marker
+   */
+  private _renderYear(): TemplateResult | typeof nothing {
+    const notes = this._settledNotes;
+    const { markers, at } = EventAge.splitNotes(notes);
+    const typed = this._yearTyped;
+    if (markers.length === 0 && typed === undefined && this._editing !== 'year') return nothing;
+    const digits = Model.yearOf(notes) ?? '';
+    const name = this._card('eventSince');
+    if (!this._editable || (markers.length > 0 && at === undefined)) {
+      return html`<div class="cell since field">
+        ${fieldIcon(mdiCakeVariantOutline)}<span class="field-label">${name}</span
+        ><span class="field-value"><span>${digits}</span></span>
+      </div>`;
+    }
+    return html`<label class="cell since field">
+      ${fieldIcon(mdiCakeVariantOutline)}<span class="field-label">${name}</span
+      ><input
+        class="plain year"
+        inputmode="numeric"
+        autocomplete="off"
+        placeholder="–"
+        aria-label=${`${name}, ${this._card('datePickerYear')}`}
+        .value=${typed ?? digits}
+        @focus=${() => {
+          this._yearNotes = this._draft?.description;
+          this._enterCell('year');
+        }}
+        @input=${this._onYearInput}
+        @blur=${this._onYearLeft}
+      />
+    </label>`;
+  }
+
+  /**
+   * The notes the year is read from: the draft's, or while they are edited, as they were before. So
+   * the row and the title's count stand still under the field, and follow once it is left.
+   */
+  private get _settledNotes(): string {
+    const { description } = this._draft!;
+    if (this._editing !== 'description') this._settled = description;
+    return this._settled ?? description;
+  }
+
+  private _settled?: string;
+
+  /** The notes as they stood when the focus came to the year, which every input starts from. */
+  private _yearNotes?: string;
+
+  /** What the year's field holds while it isn't what the notes say: as it is typed, or refused. */
+  @state() private _yearTyped?: string;
+
+  /**
+   * The year its field holds: empty for none, or undefined where it is no year to count from, from
+   * 1000 to the event's own, or the one that stands in the notes already.
+   */
+  private _yearIn(typed: string, notes: string): string | undefined {
+    const year = Model.yearDigits(typed);
+    const counts =
+      /^\d{4}$/.test(year) &&
+      Number(year) >= 1000 &&
+      Number(year) <= Zone.year(this._draft!.times.start);
+    return typed === '' || counts || year === Model.yearOf(notes) ? year : undefined;
+  }
+
+  /** Whether the year's field holds no year, which keeps the event from being saved. */
+  private get _yearWrong(): boolean {
+    const typed = this._yearTyped;
+    return (
+      typed !== undefined &&
+      this._draft !== undefined &&
+      this._yearIn(typed, this._draft.description) === undefined
+    );
+  }
+
+  private _sayYearWrong(): void {
+    const latest = String(Zone.year(this._draft!.times.start));
+    this._error = this._card('eventSinceRange').replace('{year}', () => latest);
+  }
+
+  /** Takes what the year's field holds, a year or none, into the notes it was typed over. */
+  private _takeYear(typed: string): void {
+    const notes = this._yearNotes ?? this._draft!.description;
+    const year = this._yearIn(typed, notes);
+    this._update({ description: year === undefined ? notes : Model.changeYear(notes, year) });
+  }
+
+  private readonly _onYearInput = (ev: Event): void => {
+    this._yearNotes ??= this._draft!.description;
+    this._yearTyped = (ev.target as HTMLInputElement).value;
+    this._takeYear(this._yearTyped);
+  };
+
+  private readonly _onYearLeft = (): void => {
+    this._yearNotes = undefined;
+    if (!this._yearWrong) this._yearTyped = undefined;
+    else if (!this._press) this._sayYearWrong();
+    this._leaveCell('year');
+  };
 
   /**
    * Who the event is for, as the title draws them: its row's (`PopoverParams.people`), or once
@@ -2629,6 +2846,12 @@ export class EventPopover extends Shell.PopoverShell {
     });
   }
 
+  /**
+   * How tall the notes' field was when it was left. Their text comes back no taller, and scrolls for
+   * the rest, so what stands below stays where the press that left the field found it.
+   */
+  private _notesHeight?: number;
+
   private _renderDescription(): TemplateResult | typeof nothing {
     const text = this._displayed('description');
     if (!this._editable || this._editing !== 'description') {
@@ -2644,7 +2867,12 @@ export class EventPopover extends Shell.PopoverShell {
       // The text stays text, so its links are links to every reader. A press beside them edits
       // it; the keyboard reaches the same through a button that shows once it has focus.
       return this._editable
-        ? html`<div class="cell notes ${text ? '' : 'dim'}" @click=${enter}>
+        ? html`<div
+            class="cell notes ${text ? '' : 'dim'}"
+            style=${this._notesHeight ? `max-height:${this._notesHeight}px;overflow-y:auto` : nothing}
+            ${this._notesHeight ? fadeEdges({ axis: 'y', name: this._card('eventNotes') }) : nothing}
+            @click=${enter}
+          >
             <button
               class="btn reveal"
               aria-label=${`${this._t('edit')}: ${this._card('eventNotes')}`}
@@ -2664,8 +2892,16 @@ export class EventPopover extends Shell.PopoverShell {
       .value=${text}
       placeholder=${this._card('eventNotes')}
       @focus=${() => this._enterCell('description')}
-      @blur=${() => this._leaveCell('description')}
-      @input=${(ev: Event) => this._update({ description: (ev.target as HTMLTextAreaElement).value })}
+      @blur=${(ev: Event) => {
+        this._notesHeight = (ev.target as HTMLElement).offsetHeight;
+        this._leaveCell('description');
+      }}
+      @input=${(ev: Event) => {
+        // The year says what stands here from now on, whatever its field held.
+        this._yearNotes = undefined;
+        this._yearTyped = undefined;
+        this._update({ description: (ev.target as HTMLTextAreaElement).value });
+      }}
     ></textarea>`;
   }
 
@@ -3169,6 +3405,22 @@ export class EventPopover extends Shell.PopoverShell {
       color: inherit;
       font: inherit;
     }
+    .since {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .since .field-value,
+    .plain.year {
+      color: var(--text);
+      font-variant-numeric: tabular-nums;
+    }
+    /* As wide as a year, so its ring is; a press anywhere on the row reaches it. */
+    .plain.year {
+      flex: 0 1 6ch;
+      margin-inline-start: auto;
+      text-align: end;
+    }
     .pin {
       flex: none;
       display: inline-flex;
@@ -3284,6 +3536,8 @@ export class EventPopover extends Shell.PopoverShell {
     }
     .notes {
       min-height: 2.6em;
+    }
+    textarea.notes {
       resize: vertical;
     }
     /* The title and the notes in one tile, a hairline between them that runs from the tile's own

@@ -339,11 +339,12 @@ describe('the rows pinned in the other layouts (backlog item 402)', () => {
     await vi.waitFor(() => expect(month.shadowRoot!.querySelector('.month-narrow')).not.toBeNull());
     await month.updateComplete;
     const names = $(month, '.month-narrow > .month-weekdays');
+    // The one that fits the weekdays' letters alone (`_month.syncWeekdays`).
     expect(
-      RecordingResizeObserver.instances.some(
+      RecordingResizeObserver.instances.filter(
         (observer) => observer.observed.includes(names) && !observer.disconnected,
       ),
-    ).toBe(false);
+    ).toHaveLength(1);
     expect(month.shadowRoot!.querySelector('[data-pinned]')).toBeNull();
     month.remove();
 

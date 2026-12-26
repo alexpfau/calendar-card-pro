@@ -629,7 +629,7 @@ describe('a list drawing lanes, its weeks numbered', () => {
       position: 'relative',
       display: 'flex',
       'align-items': 'flex-end',
-      width: 'var(--calendar-card-date-column-width)',
+      width: 'calc(var(--calendar-card-date-column-width) * var(--calendar-card-text-zoom, 1))',
       'padding-inline-start': '16px',
       'padding-inline-end': 'max(0px, calc(8px - (var(--calendar-card-lane-gap) - 1px) / 2))',
       'padding-bottom': 'var(--calendar-card-lane-band-pad-bottom)',

@@ -1352,7 +1352,7 @@ describe('an event kept from an earlier load that has since ended (backlog item 
     );
     expect(finish).toBeDefined();
     expect(failureNotice(card)).toContain('calendar.anna');
-    expect(marked[0]?.getAttribute('aria-label')).toBe('Monday, July 13, 2026, 1 event');
+    expect(marked[0]?.getAttribute('aria-label')).toBe('Monday, July 13, 2026, 1 event, Overnight');
     finish?.();
     await settleFor(card, 200);
   });

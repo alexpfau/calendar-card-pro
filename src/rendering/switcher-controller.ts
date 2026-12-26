@@ -313,6 +313,7 @@ export class SwitcherController {
   chooseLayout(view: Types.SwitcherEntry, side?: SwitchSide, mode?: PickableMode): void {
     if (this._host.isBeingEdited()) {
       if (this._host.previewCanSwitch() && this._mayShow(view)) {
+        this._pages.sayDates();
         if (view !== 'todos') this._host.noteView(view, mode);
         this._host.settleShown();
         this._host.setPreviewChoice(view);
@@ -356,6 +357,7 @@ export class SwitcherController {
       return;
     }
 
+    this._pages.sayDates();
     this.redraw(
       () => {
         this._host.setViewChoice(choice);

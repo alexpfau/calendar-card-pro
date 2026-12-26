@@ -16,6 +16,7 @@ import type { DatePickerCalendar } from '../rendering/date-picker';
 import type { PointerFeedback } from '../rendering/pointer-feedback';
 import type { AvatarData } from '../todos/avatar';
 import { addDaysKeepingTime, getLocalDateKey } from '../utils/dates';
+import { cutMarker, digitsOf, splitNotes } from '../utils/event-age';
 import { endsAtNextMidnight, formatTime } from '../utils/format';
 import { dayTime } from '../utils/paging';
 import * as Zone from '../utils/zone';
@@ -189,6 +190,11 @@ export interface PopoverParams {
    * Shown while a field is not being edited; editing shows and saves what is stored.
    */
   display?: { title: string; location: string; description: string };
+  /**
+   * The year the card would count the event from in a calendar, with a title and notes as they would
+   * be stored, or null. Left out, the notes' own marker says.
+   */
+  countsFrom?: (calendarId: string, title: string, notes: string) => number | null;
   /**
    * Set for a private entry's event (`EntityConfig.private`): which fields `display` shows as
    * Private, after a lock. Such an event is drawn as text, with no map and nothing to change.
@@ -424,6 +430,43 @@ export function rebaseRepeat(repeat: RepeatState, from: Date, to: Date): RepeatS
   return repeat;
 }
 
+/** The zero of each script a keyboard types digits in: Arabic, Persian, Hindi, Bengali, Thai, wide. */
+const ZEROS = [0x660, 0x6f0, 0x966, 0x9e6, 0xe50, 0xff10];
+
+/**
+ * What is typed as the year an event counts from: four digits, in any script a keyboard types them.
+ *
+ * @param typed - What the field holds
+ * @returns The digits; anything else as it was typed
+ */
+export const yearDigits = (typed: string): string =>
+  typed.trim().replace(/[\u0660-\uff19]/g, (unit) => {
+    const zero = ZEROS.find((each) => unit.charCodeAt(0) >= each && unit.charCodeAt(0) < each + 10);
+    return zero === undefined ? unit : String(unit.charCodeAt(0) - zero);
+  });
+
+/** The digits of the marker notes count from, or undefined for none. */
+export function yearOf(notes: string): string | undefined {
+  const [marker] = splitNotes(notes).markers;
+  return marker && digitsOf(marker);
+}
+
+/**
+ * An event's notes with another year in the marker that counts, or with that marker taken out.
+ *
+ * A year replaces its four digits and nothing else. Taken out, the marker goes with its line where
+ * it stood alone; a further one stays, and counts then.
+ *
+ * @param notes - The notes as stored, in plain text
+ * @param year - Four digits, or empty for none
+ * @returns The notes to store
+ */
+export function changeYear(notes: string, year: string): string {
+  const { at } = splitNotes(notes);
+  if (at === undefined) return notes;
+  return year === '' ? cutMarker(notes, at) : notes.slice(0, at + 5) + year + notes.slice(at + 9);
+}
+
 /**
  * Whether two drafts differ in anything the popover would write.
  *
@@ -485,6 +528,81 @@ export function writtenRule(draft: Draft): string | undefined {
     });
   }
   return undefined;
+}
+
+/**
+ * Whether a write covers more than one occurrence of a repeating event.
+ *
+ * @param entry - The event the popover opened on; none for a new one
+ * @param range - For an occurrence of a repeating event, which occurrences the change covers
+ * @returns True for this and all future ones, and for a series its integration names as a whole
+ */
+export function changesSeries(
+  entry: PopoverParams['entry'],
+  range?: Writes.RecurrenceRange,
+): boolean {
+  if (!entry?.uid) return false;
+  return entry.recurrence_id ? range === 'THISANDFUTURE' : Boolean(entry.rrule);
+}
+
+/** How many days one repeat takes at most, by its frequency. */
+const REPEAT_DAYS: Record<string, number> = { DAILY: 1, WEEKLY: 7, MONTHLY: 31, YEARLY: 366 };
+
+/**
+ * The days a series is read over before all its future events are changed (`losesDays`): a repeat
+ * back and forward, at least 13 months, and forward past the end of its rule, where a part changed
+ * earlier goes on. Never more than five years either way.
+ *
+ * @param original - The draft the popover opened with
+ * @returns The span to ask Home Assistant for
+ */
+export function seriesWindow({ times, storedRule = '' }: Draft): { start: Date; end: Date } {
+  const part = (name: string) =>
+    new RegExp(`(?:^|;)${name}=(\\w+)`, 'i').exec(storedRule)?.[1] ?? '';
+  const repeat = (REPEAT_DAYS[part('FREQ').toUpperCase()] ?? 0) * (Number(part('INTERVAL')) || 1);
+  const [, year, month, day] = /^(\d{4})(\d\d)(\d\d)/.exec(part('UNTIL')) ?? [];
+  const toEnd = year
+    ? (Date.UTC(+year, +month - 1, +day) - times.start.getTime()) / 86400000 + repeat
+    : 0;
+  const days = (count: number) => Math.min(Math.max(403, Math.ceil(count)), 1827);
+  return {
+    start: addDaysKeepingTime(times.start, -days(repeat)),
+    end: addDaysKeepingTime(times.end, days(Math.max(repeat, toEnd))),
+  };
+}
+
+/**
+ * Whether changing this and all future events of a series would lose days of it that the change
+ * doesn't cover (backlog item 984). Home Assistant keeps a series in one record, and one more for
+ * each part changed from a day on and each day changed alone, all under one identifier. In two
+ * places its Local Calendar then replaces all of them by the one written, up to `ical` 14.4:
+ *
+ * - from the first day of a record, which every other record goes with;
+ * - from a day changed alone, which has no rule to go on with.
+ *
+ * A row without a rule tells a day changed alone only beside others that have one: some
+ * integrations name no rule at all.
+ *
+ * @param rows - The calendar's events over `seriesWindow`
+ * @param event - The one among them the popover is on
+ * @returns True where days would be lost
+ */
+export function losesDays(rows: readonly SeriesRow[], event: SeriesRow): boolean {
+  const start = (row: SeriesRow) =>
+    Zone.parse(row.start.dateTime ?? row.start.date ?? '').getTime();
+  const others = rows.filter((row) => row.uid === event.uid);
+  if (!event.rrule) return others.some((row) => row.rrule);
+  return (
+    others.some((row) => row.rrule !== event.rrule) &&
+    !others.some((row) => row.rrule === event.rrule && start(row) < start(event))
+  );
+}
+
+/** What `losesDays` reads of a calendar's event. */
+interface SeriesRow {
+  readonly uid?: string | null;
+  readonly rrule?: string | null;
+  readonly start: { readonly dateTime?: string; readonly date?: string };
 }
 
 /** Why Home Assistant would refuse a draft: no title, or an end that is not after the start. */

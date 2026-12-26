@@ -184,7 +184,7 @@ event_tap_action:
 | `{start}`, `{end}` | Such as `2026-11-03T17:00:00+01:00`, or `2026-11-03` for an all-day event, which ends the day after its last |
 | `{all_day}`        | `true` or `false`                                                                                            |
 | `{location}`       | Its place                                                                                                    |
-| `{description}`    | Its description as plain text                                                                                |
+| `{description}`    | Its description as plain text, a birthday's `YEAR=` included                                                 |
 | `{calendar}`       | The calendar's entity ID                                                                                     |
 
 ::: warning An Event's Text Is Not Yours
@@ -212,6 +212,8 @@ writes it. Everything else, such as **Cancel**, Escape or a press outside, drops
   press it. Only [`private: true`](/features/core-settings#keeping-a-calendar-private) keeps it to yourself.
 - **In Grid** you can [drag an event](/features/grid-view#moving-events-by-drag) to another time or day.
 - **Where Home Assistant refuses,** the details stay open and say why, and nothing you wrote is lost.
+- **A series changed elsewhere:** before it saves a change to all future events, the card asks Home Assistant whether the series is still as you opened it. If it was changed or deleted meanwhile, or no answer comes within 15 seconds, nothing is saved and the details say so. **Only this event** can always be saved.
+- **A series changed earlier:** from some days, Home Assistant's Local Calendar can't change all future events without deleting other days of the series: from the first day of a series you have since changed from a later day on or on single days, from the first day of such a change, and from a day you changed on its own. The card saves nothing then and says so, and you can change **Only this event**. It looks at 13 months before and after the day, and up to five years where the series ends later.
 - **Deleted is deleted.** The card asks first, and can't bring it back.
 
 ### What Each Integration Allows
@@ -478,7 +480,9 @@ Everything a press does works without a mouse.
 - **On an opened day** Tab finds an add button too, where the toolbar has none and a press on the day adds.
 - **Escape** closes one thing at a time: a menu or an event, then a day, then full size.
 - **A screen reader** finds the days as a region named by the card's title or its layout, and each day in Agenda as a heading
-  with its whole date.
+  with its whole date. It hears a day as it opens, and who is hidden after a press on the filter. A card nobody touches says
+  nothing. A card in another [`language`](/reference/configuration#opening-switching) than the dashboard's has its own words
+  read in it, and its events in the dashboard's.
 
 **→ [Actions in the configuration reference](/reference/configuration#actions)**, and
 [Full Size](/reference/configuration#full-size).

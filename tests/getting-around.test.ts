@@ -205,6 +205,8 @@ describe('a screen reader’s press on a narrow month’s day', () => {
     await press(card, 26);
     const selected = card.root.querySelector('.month-day[aria-selected="true"]')!;
     expect(selected.getAttribute('aria-label')).toContain('March 26,');
+    // Its focus was elsewhere, so the day is said by taking it.
+    expect(card.root.activeElement).toBe(selected);
     expect(card.day()).toBeNull();
     await press(card, 26);
     expect(card.day()).toBe('2026-03-26');

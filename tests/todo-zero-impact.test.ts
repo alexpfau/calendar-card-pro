@@ -400,6 +400,19 @@
  * attributes stand in another order; its menu has a binding more, for the lanes, which draws nothing
  * here; and it asks for the layout on screen once more a draw, which reads the locale. The two profile
  * pages have In Others in their lane's choice. `reconfigured-from-a-list` takes all but the last by hand.
+ *
+ * A heading around each day's date, a named region around the days and Skip to events before them came
+ * next (backlog item 784), moving no other line. What a card says of itself then moves names and live
+ * regions alone: a month's day is named with what it holds after its count, in
+ * `reconfigured-from-a-list` by hand, which reads each calendar's name once more; a small month's list
+ * has an empty status after it; a pressed chip says "Hidden: Ben" for as long as it is hidden, and the
+ * filter's status says it once. Dates that change by themselves are kept from a screen reader for a
+ * second, so the one card here whose edit changes them, `reconfigured-from-a-list` with `view: todos`,
+ * sets a timer and is drawn once more after it.
+ *
+ * Text a device draws larger than asked then moves the stylesheet's fingerprint: List's column of
+ * dates is as wide as its number is drawn, and a small month's weekdays go to fewer letters.
+ * `month-narrow-day-list` watches the weekdays' row, one observer more.
  */
 
 import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';

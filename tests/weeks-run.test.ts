@@ -573,7 +573,7 @@ describe('weeks that scroll', () => {
     expect(said(card)[1]).toBe('Feb 8 – Mar 7, 2027');
     open();
     await settle(card, REST);
-    expect(name()).toBe('Wednesday, February 10, 2027, 1 event');
+    expect(name()).toBe('Wednesday, February 10, 2027, 1 event, Swim 2027-02-10');
     expect(cells(card, '.month-waits')).toHaveLength(0);
     expect(card._pages.pageShown).toBe('2027-02-08');
   });

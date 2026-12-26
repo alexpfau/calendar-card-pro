@@ -178,9 +178,11 @@ export const listStyles: CSSResult = css`
    * reach opted-in users only -- invisible to a screenshot pass. */
 
   .date-column {
-    width: var(--calendar-card-date-column-width);
-    min-width: var(--calendar-card-date-column-width);
-    max-width: var(--calendar-card-date-column-width);
+    /* As wide as its number is drawn, in text a device enlarges by itself (utils/text-zoom.ts). */
+    --date-column: calc(var(--calendar-card-date-column-width) * var(--calendar-card-text-zoom, 1));
+    width: var(--date-column);
+    min-width: var(--date-column);
+    max-width: var(--date-column);
     vertical-align: var(--calendar-card-date-column-vertical-alignment);
     text-align: center;
     position: relative;

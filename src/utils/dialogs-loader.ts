@@ -12,6 +12,7 @@ import { Directive, directive } from 'lit/directive.js';
 import { styleMap } from 'lit/directives/style-map.js';
 
 import { addDaysKeepingTime, getCalendarDayDiff, getLocalDateKey, startOfDay } from './dates';
+import { appendAgeCount, cutMarker, digitsOf, resolveAgeCount, splitNotes } from './event-age';
 import { deepActiveElement } from './focus';
 import { endsAtNextMidnight, formatNameList, formatTime, isolateClockReadings } from './format';
 import { reserveScrollingLabelWidths } from './grid-title-fit';
@@ -30,7 +31,7 @@ import {
   todayWord,
 } from './paging';
 import { isRingTarget, ringTargetOf } from './search';
-import { inLanguageDirection, languageMark } from './text-direction';
+import { inLanguageDirection, languageMark, markLanguage } from './text-direction';
 import { TITLE_UNHYPHENATED, fitTitlesBesideTime, unhyphenateTitleCuts } from './title-fit';
 import { connectionLost } from './websocket-errors';
 import { getFirstDayOfWeek, isWeekendDate } from './week';
@@ -63,6 +64,7 @@ import {
   writeTimes,
 } from '../interaction/event-times';
 import { detailsBox } from '../interaction/feedback';
+import { readEvents } from '../interaction/read-events';
 import { ROW_LINK_CLASS, findEventTap, sayHoldKeys, tapTargetOn } from '../rendering/activation';
 import { drawAvatarRun } from '../rendering/avatar';
 import { choiceStyles, renderChoice } from '../rendering/choice-menu';
@@ -126,6 +128,11 @@ const cardKit = () => ({
   startOfDay,
   deepActiveElement,
   followKey,
+  appendAgeCount,
+  cutMarker,
+  digitsOf,
+  resolveAgeCount,
+  splitNotes,
   endsAtNextMidnight,
   formatNameList,
   formatTime,
@@ -148,6 +155,7 @@ const cardKit = () => ({
   ringTargetOf,
   inLanguageDirection,
   languageMark,
+  markLanguage,
   TITLE_UNHYPHENATED,
   fitTitlesBesideTime,
   unhyphenateTitleCuts,
@@ -163,6 +171,7 @@ const cardKit = () => ({
   createEvent,
   deleteEvent,
   invalidDurationMessage,
+  readEvents,
   updateEvent,
   writeErrorMessage,
   dayHistory,
@@ -232,6 +241,7 @@ const cardKit = () => ({
   intl: Zone.intl,
   month: Zone.month,
   onChange: Zone.onChange,
+  parse: Zone.parse,
   setFullYear: Zone.setFullYear,
   year: Zone.year,
 });

@@ -2935,7 +2935,7 @@ const frameStyles = css`
   }
 
   .week-number-cell {
-    width: var(--calendar-card-date-column-width);
+    width: calc(var(--calendar-card-date-column-width) * var(--calendar-card-text-zoom, 1));
     position: relative;
     text-align: center;
     vertical-align: middle;

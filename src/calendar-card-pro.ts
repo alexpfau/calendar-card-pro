@@ -184,6 +184,7 @@ import type { SwitchSide } from './utils/switch-motion';
 import * as TemplateValues from './utils/template-values';
 import * as Templates from './utils/templates';
 import * as TextDirection from './utils/text-direction';
+import { forgetTextZoom, syncTextZoom } from './utils/text-zoom';
 import * as TitleFit from './utils/title-fit';
 import {
   TitleMotionController,
@@ -1290,6 +1291,12 @@ class CalendarCardPro extends LitElement {
       calendarId,
       entry,
       display,
+      countsFrom: (id, title, notes) =>
+        EventDetails.countedFrom(
+          id === calendarId ? event : this._eventIn(event, id),
+          title,
+          notes,
+        ),
       ...(locked && { private: { ...locked } }),
       color: calendar.color,
       calendars: [
@@ -2392,6 +2399,8 @@ class CalendarCardPro extends LitElement {
       holdsSectionsSlot: () => this._holdsSectionsSlot,
       inPanelView: () => this.layout === 'panel',
       leaveDatesUnsaid: () => this._pages.leaveUnsaid(),
+      sayDates: () => this._pages.sayDates(),
+      takeTurn: () => this._pages.takeTurn(),
       emptiedDay: (day, events) => this._filterEmptied(day, this.effectiveConfig, events),
       homeStale: () => this._homeStale,
       homeWindowStart: (now) => this._pages.homeWindowStart(now),
@@ -2652,6 +2661,7 @@ class CalendarCardPro extends LitElement {
         if (this._day.dayIsOpen) return this._day.turnDay(direction);
         if (this._year.yearShown) return this._year.turnYear(direction, false);
         const before = this._pages.pageRequested;
+        this._pages.sayDates();
         this._pages.turnPage(direction);
         return this._pages.pageRequested !== before;
       },
@@ -4061,6 +4071,19 @@ class CalendarCardPro extends LitElement {
 
   /** What the hours are drawn at where Grid's lanes share what they leave (`_gridTimeFontPx`). */
   private _gridTimeFontPx: number | undefined;
+
+  /** The card's size as its observer last told, by which it knows a change from the first word. */
+  private _sizeSeen?: string;
+
+  /**
+   * Has List's dates take the width their numbers do in text a device enlarges by itself.
+   *
+   * @param anew - Whether the text's size may be another by now
+   */
+  private _syncTextZoom(anew = false): void {
+    if (anew) forgetTextZoom();
+    if (this.effectiveView === 'list') syncTextZoom(this.renderRoot.querySelector('ha-card'));
+  }
 
   /** After every update: measures those sizes where the card can draw Grid with one. */
   private _syncFontProbe(): void {
@@ -6028,6 +6051,7 @@ class CalendarCardPro extends LitElement {
     this._summary.stop();
     this._month.stopMonthRoom();
     this._month.stopMonthDays();
+    this._month.stopWeekdays();
     Menu.closeMenus(this.renderRoot);
     this._search?.close();
     this._datePicker?.close();
@@ -6037,6 +6061,7 @@ class CalendarCardPro extends LitElement {
     this._toolbarFontsCleanup = null;
     this._settleResetConfirmation();
     this._pages.settleHomeConfirmation();
+    this._pages.hearDates();
     this._calendarFilter.cancelLegendFit();
 
     this._weatherSetupVersion++;
@@ -6158,6 +6183,10 @@ class CalendarCardPro extends LitElement {
       // moves is heard here, where it clamps the card or lets it grow again (`_month._watchMonthList`).
       if (this._month.monthListGrows) this._month.syncMonthListFit();
       this._month.syncMonthHeights();
+      const { width: across, height: down } = entries[0]?.contentRect ?? {};
+      const size = `${across} ${down}`;
+      if (this._sizeSeen !== undefined && this._sizeSeen !== size) this._syncTextZoom(true);
+      this._sizeSeen = size;
     });
 
     this._resizeObserver.observe(this);
@@ -7818,6 +7847,7 @@ class CalendarCardPro extends LitElement {
   }
 
   updated(changedProps: PropertyValues) {
+    TextDirection.markCardLanguage(this, this.effectiveLanguage);
     if (this._futureConfig) return;
     // Before the pointer's answers, which rewrite every sheet the root has adopted.
     this._syncIdentitySheet();
@@ -7949,6 +7979,7 @@ class CalendarCardPro extends LitElement {
     this._syncClockTimer();
     this._syncVisibilityWatch();
     this._scroll.syncDaysScrollStart();
+    this._syncTextZoom();
     if (calendarShown) this._listColumns?.sync();
     else this._listColumns?.rest();
     this._swipe.syncSwipeArrival();
@@ -8003,7 +8034,10 @@ class CalendarCardPro extends LitElement {
     const todosPlaceListFocus = listFocusTaken?.sameDay === true && this._todoDays;
     if (listFocusTaken && !todosPlaceListFocus) this._month.keepMonthListFocus();
     this._month.keepMonthFormFocus();
-    if (calendarShown) this._month.syncMonthListFit();
+    if (calendarShown) {
+      this._month.syncWeekdays();
+      this._month.syncMonthListFit();
+    }
     this._month.syncMonthDays();
     this._followGridDate();
     const bring = this._itemToBring;
@@ -8099,6 +8133,9 @@ class CalendarCardPro extends LitElement {
     if (this._wayBackFocused && !this._focusedInCard()) {
       this.renderRoot.querySelector<HTMLElement>('.day-way-back')?.focus({ preventScroll: true });
     }
+    // Where that move is still to come, focus waits for it, and goes there once.
+    if (!this.isUpdatePending) this._day.settleBack();
+    this._pages.datesWereDrawn(!this.isUpdatePending);
     // The fold plan is the calendar body's, which the To-dos body reuses unchanged (spec §7.10).
     if (calendarShown) this._syncStartFoldFit();
     // After the fit check, which may fold the row again and bring the menu back.
@@ -8748,6 +8785,7 @@ class CalendarCardPro extends LitElement {
     this._syncClockTimer();
 
     if (document.visibilityState === 'visible') {
+      this._syncTextZoom(true);
       // A boundary, a minute or midnight may have passed while the tab was hidden and its
       // timers stopped.
       if (this._grid.wantsNowLine || this._wantsNowBoundary) {
@@ -11341,6 +11379,7 @@ class CalendarCardPro extends LitElement {
     const read = dayTimestamp === undefined ? this._reading.row : null;
     const params: Overlay.OverlayParams = {
       cardTag: this.localName,
+      language: this.effectiveLanguage,
       config,
       day: dayTimestamp === undefined ? openerDay() : Dates.startOfDay(new Date(dayTimestamp)),
       ...(headingDay && { headingDay }),
@@ -12494,7 +12533,11 @@ class CalendarCardPro extends LitElement {
       this._scroll.areaPins,
       toolbarNow().wayBack && toolbarNow().wayBack !== nothing
         ? undefined
-        : this._wayBack(this._wayBackBesideTitle && !Toolbar.drawsToolbar(toolbarNow())),
+        : this._wayBack(
+            this._wayBackBesideTitle && !Toolbar.drawsToolbar(toolbarNow()),
+            false,
+            Toolbar.drawsToolbar(toolbarNow()),
+          ),
       this._listColumns?.scrolls ? 'scroll' : this._listColumns?.beside ? 'beside' : undefined,
       nowNext &&
         renderNowNext(nowNext, {
@@ -13429,6 +13472,11 @@ class CalendarCardPro extends LitElement {
         times,
         canEdit: true,
         canDelete: false,
+        // Only where a calendar has a say in it; elsewhere the notes' marker alone does.
+        ...(this.config.entities.some(EventDetails.decidesCount) && {
+          countsFrom: (id, title, notes) =>
+            EventDetails.countedFrom(this._eventIn({ start: {}, end: {} }, id), title, notes),
+        }),
         anchor: origin,
         // The block stands for the event half: while the form shows a to-do, the grid shows that
         // to-do in its place, and the block comes back with the length it had.
@@ -13518,11 +13566,12 @@ class CalendarCardPro extends LitElement {
     const range = Paging.rangeLabel(this._month.weeksSaid ?? page, language, now);
     // A page of List's columns can open inside a day the page before began (backlog item 784).
     const inside = this._listColumns?.opensInside;
-    const said = inside
+    const dates = inside
       ? [Render.goesOnName({ timestamp: inside.getTime() }, language), range].join(
           Localize.getTranslations(language).separator,
         )
       : range;
+    const said = this._day.dayReturned(range) ?? this._modes.sayRange(dates);
 
     return {
       text: Paging.monthHeadingParts(this._headerMonth(page), language, form),
@@ -13536,8 +13585,8 @@ class CalendarCardPro extends LitElement {
         shorter: [Paging.monthHeadings(language, 'short'), Paging.monthHeadings(language, 'bare')],
       }),
       range,
-      said: this._day.dayReturned(range) ?? this._modes.sayRange(said),
-      unsaid: this._pages.datesUnsaid,
+      said,
+      unsaid: this._pages.datesUnsaid(said),
       languageMark: TextDirection.languageMark(language, this.hass),
     };
   }
@@ -13649,9 +13698,9 @@ class CalendarCardPro extends LitElement {
   }
 
   /** The way back from the day opened, or from the month under it. */
-  private _wayBack(inRow: boolean, alone = false): TemplateResult | undefined {
+  private _wayBack(inRow: boolean, alone = false, headed = true): TemplateResult | undefined {
     if (this._showsTodos) return undefined;
-    return this._day.wayBack(inRow, alone) ?? this._visit.wayBack(inRow, alone);
+    return this._day.wayBack(inRow, alone, headed) ?? this._visit.wayBack(inRow, alone);
   }
 
   /**
@@ -14460,6 +14509,7 @@ class CalendarCardPro extends LitElement {
       return;
     }
     this._month.headingSelection = null;
+    this._pages.sayDates();
     this._pages.goToDay(Paging.pageStart(day));
     if (this._year.yearShown) this._year.yearToDay(Paging.pageStart(day));
     if (this.effectiveView === 'month') {
@@ -14787,6 +14837,7 @@ class CalendarCardPro extends LitElement {
     if (!fonts || typeof fonts.addEventListener !== 'function') return;
 
     const onLoaded = () => {
+      if (this.isConnected) this._month.fitWeekdays();
       if (!this.isConnected || !Config.resolveToolbar(this.config).show) return;
       this._toolbarFontGeneration++;
       this.requestUpdate();
@@ -15549,6 +15600,7 @@ class CalendarCardPro extends LitElement {
     forgotten: boolean | undefined,
     pressed: boolean,
   ): void {
+    this._pages.sayDates();
     // What the days were, to fade them in where another layout, page or body comes back.
     const was = {
       view: this._effectiveView,
@@ -15592,6 +15644,7 @@ class CalendarCardPro extends LitElement {
         this._todosShown || was.todos || was.sidebar ? undefined : was.dock,
       );
     }
+    if (!pressed) this._pages.quiet();
     this.requestUpdate();
   }
 

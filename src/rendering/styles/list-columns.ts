@@ -179,7 +179,10 @@ export const listColumnsStyles: CSSResult = css`
   .list-show-all {
     position: absolute;
     inset-block-end: -1px;
-    inset-inline: calc(var(--calendar-card-date-column-width) + 20px) 0;
+    inset-inline: calc(
+        var(--calendar-card-date-column-width) * var(--calendar-card-text-zoom, 1) + 20px
+      )
+      0;
     min-height: 32px;
     border: 0;
     /* Over the item it cuts at rest as well, so opaque by itself: the card's background over the

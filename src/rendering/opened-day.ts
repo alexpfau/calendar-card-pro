@@ -211,6 +211,15 @@ export class OpenedDayController {
   /** What was pressed for a day, where it stood: the browser's Forward opens it from there again. */
   private _cameFrom: { readonly day: string; readonly at: Point | null } | null = null;
 
+  /**
+   * Whether the day on screen is the one that was opened, which is said with what it is, by what takes
+   * focus. One turned to since, that one again among them, is said by its date alone.
+   */
+  private _opening = false;
+
+  /** Whether focus is owed to the way back, and whether it shows there (`settleBack`). */
+  private _backOwed: { readonly ring: boolean } | null = null;
+
   /** Where focus still has to go. */
   private _focus: PendingFocus | null = null;
 
@@ -363,6 +372,7 @@ export class OpenedDayController {
     this._returned = null;
     this._room.placeAgain();
     this._focus = { day: null, ring: keyboard };
+    this._opening = true;
     hearEscape(this._opened);
     this._load(day);
     this._unguard?.();
@@ -414,6 +424,7 @@ export class OpenedDayController {
     this._step = { into: false, at: null, dock };
     this.revealDay(day, keyboard);
     this._returned = { page: this._pages.pageRequested, view: this._host.layoutName() };
+    this._pages.sayDates();
     // The view's own controls are under the finger now, the month's name first.
     if (!keyboard) this._unguard = guardPress(this._host.renderRoot());
     return true;
@@ -450,6 +461,7 @@ export class OpenedDayController {
       this._config =
       this._step =
       this._due =
+      this._backOwed =
         null;
     ignoreEscape(this._opened);
     this._unguard?.();
@@ -520,6 +532,8 @@ export class OpenedDayController {
     const key = FormatUtils.getLocalDateKey(day);
     if (!this.dayIsOpen || key === this._asked) return false;
     this._asked = key;
+    this._opening = false;
+    this._pages.sayDates();
     this._load(day);
     this._host.requestUpdate();
     return true;
@@ -780,6 +794,8 @@ export class OpenedDayController {
     const now = new Date();
     const language = this._host.effectiveLanguage();
     const shortest = Paging.dayHeadings(language, 'short', now, day);
+    const range = MonthRender.monthDayTitle(day, language);
+    const said = this._opening ? this._openedWords(day, language) : range;
     return {
       text: Paging.dayHeadingParts(day, language, short ? 'short' : 'long', now),
       ...(short && {
@@ -791,10 +807,24 @@ export class OpenedDayController {
       // A day has no shorter form than the short one.
       shorter: [shortest, shortest],
       ...(step && { wraps: step.wraps, tight: step.tight }),
-      range: MonthRender.monthDayTitle(day, language),
+      range,
+      said,
+      unsaid: this._pages.datesUnsaid(said),
       languageMark: TextDirection.languageMark(language, this._host.hass()),
       after: this._facts(day, language),
     };
+  }
+
+  /** An opened day in words: its date, that it is a day, and whether in lanes. */
+  private _openedWords(day: Date, language: string): string {
+    const words = Localize.getTranslations(language);
+    return [
+      MonthRender.monthDayTitle(day, language),
+      words.modeDay,
+      this.dayLanes ? words.lanes : '',
+    ]
+      .filter(Boolean)
+      .join(words.separator);
   }
 
   /**
@@ -870,12 +900,16 @@ export class OpenedDayController {
    *
    * @param inRow - Where it stands (`renderWayBack`)
    * @param alone - Whether that is in the mode button's place
+   * @param headed - Whether a heading over it says the day
    * @returns The button, or undefined while no day is open
    */
-  wayBack(inRow: boolean, alone = false): TemplateResult | undefined {
+  wayBack(inRow: boolean, alone = false, headed = true): TemplateResult | undefined {
     if (!this.dayIsOpen) return undefined;
     const back = this._host.haString('ui.common.back');
-    return renderWayBack(this._opened, this._host.layoutName(), inRow, back, alone);
+    // It has focus as the day opens, and says it; one turned to since the heading says, where drawn.
+    const day = this._opening || !headed ? this.dayAsked : null;
+    const says = day ? this._openedWords(day, this._host.effectiveLanguage()) : undefined;
+    return renderWayBack(this._opened, this._host.layoutName(), inRow, back, alone, says);
   }
 
   /**
@@ -1045,11 +1079,9 @@ export class OpenedDayController {
     if (!root) return;
     this._focus = null;
     if (focus.day === null) {
-      focusOn(
-        root.querySelector<HTMLElement>('.toolbar-month-button') ??
-          root.querySelector<HTMLElement>('.day-way-back'),
-        focus.ring,
-      );
+      const heading = root.querySelector<HTMLElement>('.toolbar-month-button');
+      if (heading) focusOn(heading, focus.ring);
+      else this._backOwed = focus;
       return;
     }
     const area = this._area;
@@ -1099,6 +1131,17 @@ export class OpenedDayController {
     }
     if (this._step && target) this._step.at = this._placeOf(target);
     focusOn(target ?? root.querySelector<HTMLElement>('.toolbar-month-button') ?? card, focus.ring);
+  }
+
+  /** Gives the way back the focus it is owed as a day opens, once it stands where it stays. */
+  settleBack(): void {
+    const owed = this._backOwed;
+    if (!owed) return;
+    this._backOwed = null;
+    focusOn(
+      this._host.renderRoot()?.querySelector<HTMLElement>('.day-way-back') ?? null,
+      owed.ring,
+    );
   }
 
   /**
