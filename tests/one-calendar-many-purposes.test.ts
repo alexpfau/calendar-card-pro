@@ -270,22 +270,23 @@ describe('the Hallway Agenda card behaves as the page describes', () => {
       show_location_allday: false,
       toolbar: { show: true, view_switcher: false },
       weather_entity: 'weather.home',
-      list: {
-        date_vertical_alignment: 'top',
-        day_separator_width: '1px',
-        weather: { position: 'date' },
+      agenda: {
+        list: {
+          date_vertical_alignment: 'top',
+          day_separator_width: '1px',
+          weather: { position: 'date' },
+        },
       },
     });
     // A tap opens an event by default, which the page relies on rather than writing it out.
     expect(GUIDE_CONFIG).not.toHaveProperty('event_tap_action');
 
-    // The forecast is written per layout, as v6 writes it, and draws what the card's pre-v6 form
-    // did: List's block is exactly what the upgrade makes of a `weather:` naming the entity, for
-    // all of Agenda.
+    // The forecast is written per layout, and draws what the card's pre-v6 form did: List's lines
+    // are exactly what the upgrade makes of a `weather:` naming the entity, for all of Agenda.
     expect(GUIDE_CONFIG).not.toHaveProperty('weather');
-    const { weather_entity: entity, list, ...rest } = GUIDE_CONFIG as Record<string, unknown>;
-    const { weather, ...listRest } = list as Record<string, unknown>;
-    const converted = migrate({ ...rest, weather: { entity }, list: listRest });
+    const { weather_entity: entity, agenda } = GUIDE_CONFIG as Record<string, unknown>;
+    const { weather } = (agenda as { list: Record<string, unknown> }).list;
+    const converted = migrate({ entities: ['calendar.anna'], weather: { entity } });
     expect(converted.weather_entity).toBe('weather.home');
     expect(converted.agenda).toMatchObject({ weather });
 

@@ -161,7 +161,7 @@ describe('the Now & Next card behaves as its page describes', () => {
       // "Tap to Expand, Hold for an Event": the default tap on an event turned off on purpose.
       event_tap_action: { action: 'none' },
       event_hold_action: { action: 'details' },
-      list: { compact_events_to_show: 4 },
+      agenda: { compact_events_to_show: 4 },
     });
     // `show_time_left` already says how long is left, and no title in the tile is long.
     expect(CARD).not.toHaveProperty('show_progress_bar');
@@ -186,9 +186,9 @@ describe('the Now & Next card behaves as its page describes', () => {
     // option and not the fixture. Without `tap_action` the same tap changes nothing, so the
     // expansion above is the page's action. With a third day the football does arrive, so its
     // absence above is the window.
-    expect(titles(await mountStory(dropOption(CARD, 'list.compact_events_to_show'), WEEK))).toEqual(
-      EXPANDED,
-    );
+    expect(
+      titles(await mountStory(dropOption(CARD, 'agenda.compact_events_to_show'), WEEK)),
+    ).toEqual(EXPANDED);
 
     const inert = await mountStory(dropOption(CARD, 'tap_action'), WEEK);
     await tap(inert, haCard(inert));

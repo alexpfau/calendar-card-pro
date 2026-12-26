@@ -14,6 +14,7 @@ Replace `calendar.trash_pickup` with your waste calendar and each `allowlist` wi
 
 ```yaml
 type: custom:calendar-card-pro
+config_version: 8
 title: Bin Day
 days_to_show: 42
 show_countdown: once_per_day
@@ -22,7 +23,6 @@ time_position: title
 allday_badge: title
 allday_badge_style: tinted
 hide_when_empty: true
-config_version: 7
 profiles:
   - id: trash_pickup
     color: '#78909c'
@@ -69,7 +69,7 @@ A tap shows the entry's title as the card does, without the prefix. A waste-coll
 | Profiles › Which Events                   | one calendar in four blocks, `allowlist`, `compact_events_to_show: 1`, `allday_expires_at: '10:00'`                                           | Each bin's next pickup only, since the limit counts per block, not per calendar; gone at 10:00 on its day                                     |
 | Profiles › Name & Look · Text Replacement | `label`, `color`, `show_avatar: false`, `replace_pattern`                                                                                     | A bin icon in a circle inside the bin's pill, with no avatar before it; the feed's prefix removed                                             |
 | Event Appearance                          | `allday_badge: title`, `allday_badge_style: tinted`, `show_countdown: once_per_day`, `show_single_allday_time: false`, `time_position: title` | The bin's name in a pill of its color; "tomorrow" instead of "All day", at the end of the pill's line, once on a day two bins go out together |
-| List › Which Events                       | `days_to_show: 42`, `hide_when_empty`                                                                                                         | Six weeks ahead, so a monthly bin still shows once today's is gone; no pickups, no card                                                       |
+| Agenda › Which Events                     | `days_to_show: 42`, `hide_when_empty`                                                                                                         | Six weeks ahead, so a monthly bin still shows once today's is gone; no pickups, no card                                                       |
 
 ## 🔀 Adapt It
 

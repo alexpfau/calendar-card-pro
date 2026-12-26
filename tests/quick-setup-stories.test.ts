@@ -12,7 +12,7 @@ import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
 
-import { PROFILES_CONFIG_VERSION } from '../src/config/migrate';
+import { V8_CONFIG_VERSION } from '../src/config/v8/shape';
 import * as Profiles from '../src/rendering/editor/profiles';
 import { buildQuickSetupConfig, initialAnswers } from '../src/rendering/editor/quick-setup';
 import { STORIES } from '../src/rendering/editor/stories';
@@ -78,9 +78,9 @@ describe.each(STORIES.map((story) => [story.id, story] as const))('%s', (_id, st
     expect(type).toBe('custom:calendar-card-pro');
     // Every story writes its calendars under profiles, Usage's Your First Card (Simple Agenda's,
     // and the README's quick start) included.
-    expect(config_version).toBe(PROFILES_CONFIG_VERSION);
+    expect(config_version).toBe(V8_CONFIG_VERSION);
     expect(Array.isArray(profiles)).toBe(true);
-    expect(story.shell()).toEqual(documentedShell(documented));
+    expect(story.yaml()).toEqual(documentedShell(documented));
   });
 
   it('carries its calendars’ colors, in the order its page lists them, the shared-plan color last', () => {
@@ -101,14 +101,14 @@ describe.each(STORIES.map((story) => [story.id, story] as const))('%s', (_id, st
     expect(story.palette.indexOf(shared)).toBeGreaterThanOrEqual(4);
   });
 
-  it('hands out a fresh shell every time', () => {
-    const first = story.shell();
+  it('hands out a fresh copy every time', () => {
+    const first = story.yaml();
     first.title = 'changed';
     for (const value of Object.values(first)) {
       if (value !== null && typeof value === 'object') (value as Record<string, unknown>).x = 1;
     }
 
-    expect(story.shell()).toEqual(documentedShell(documented));
+    expect(story.yaml()).toEqual(documentedShell(documented));
   });
 });
 
@@ -132,7 +132,7 @@ it('reconciles the Family Hub shell even when the documented card adds to-dos', 
     todos: { sidebar: 'closed', view_in: 'full_size' },
   };
 
-  expect(documentedShell(documented)).toEqual(hub.shell());
+  expect(documentedShell(documented)).toEqual(hub.yaml());
 });
 
 it('offers Simple Agenda, then the five stories that work without per-calendar filters', () => {

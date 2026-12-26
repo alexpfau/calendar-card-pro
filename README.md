@@ -257,7 +257,7 @@ on your own calendars. To change the card later, edit the dashboard and choose t
 
 ```yaml
 type: custom:calendar-card-pro
-config_version: 7
+config_version: 8
 profiles:
   - calendars:
       - calendar.family
@@ -266,6 +266,9 @@ show_location: false
 show_month: false
 tap_action:
   action: overlay
+agenda:
+  list:
+    columns: auto
 ```
 
 Swap `calendar.family` for one of your own `calendar.*` entities and you have a working card. The

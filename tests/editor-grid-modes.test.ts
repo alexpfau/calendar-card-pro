@@ -323,6 +323,9 @@ describe('elsewhere in the editor', () => {
     await press(editor, focus('more:audit'));
     expect(text($(editor, '[data-audit="time_grid.mode"]'))).toContain('Several Days');
     expect(text($(editor, '[data-audit="time_grid.mode"]'))).not.toContain('From YAML');
+    expect(text($(editor, '[data-audit="time_grid.mode"]'))).toContain(
+      'With one day to show, Grid opens in Day',
+    );
     await goOverview(editor);
     await editLayout(editor, 'grid');
     await openPageOf(editor, DAYS);

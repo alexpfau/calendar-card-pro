@@ -58,7 +58,8 @@ async function coffeeShop(view?: 'list') {
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(FROZEN_NOW);
   const { config } = readStoryCard('coffee-shop');
-  const card = await mountStory(view ? withOptions(config, { view }) : config, {
+  const agenda = { ...(config.agenda as object), mode: view };
+  const card = await mountStory(view ? withOptions(config, { agenda }) : config, {
     payload: PAYLOAD,
     todoItems: ITEMS,
   });

@@ -467,8 +467,9 @@ export function yearModeLines(
   if (line === undefined || line.length !== 2) return [];
   const { offered } = layoutModes(asRead(raw[HELD]), 'year');
   // A card too narrow for the Planner draws Dates in its place, whoever can pick it.
+  const reached = [...offered.map(wordOf), narrowMode(raw, 'year')];
   const isDrawn = (mode: Mode) =>
-    offered.includes(mode) || (mode === 'dates' && offered.includes('planner'));
+    reached.includes(wordOf(mode)) || (mode === 'dates' && reached.includes('planner'));
   return yearReaders(word).flatMap((mode) => {
     const path = ['year', mode, line[1]];
     const value = at(raw[HELD], path);
@@ -526,6 +527,20 @@ const fullLayout = ({ view }: Raw): Layout =>
   OLD_BLOCKS[view as Types.BlockView]?.place.layout ??
   LAYOUT_NAMES.find((layout) => layout === view) ??
   'time_grid';
+
+/**
+ * Whether Grid draws one day whatever its `mode` and `modes` say, as a count of one leaves it.
+ *
+ * @param config - The working form
+ * @param full - Whether full size is asked about
+ * @returns True where it does
+ */
+export function isOneDayGrid(config: Raw, full: boolean): boolean {
+  const yaml = toLayouts(config);
+  const drawn: Raw = full ? composeFullSize(yaml) : yaml;
+  const several = { ...block(drawn.time_grid), mode: 'days', modes: undefined };
+  return layoutModes({ ...drawn, time_grid: several }, 'time_grid').opens === 'day';
+}
 
 /** What full size opens in, as {@link fullStart} says it. */
 export interface FullStart {
@@ -2133,6 +2148,33 @@ export const opensUnnamed = (layout: ModePage, card: Raw): Mode =>
  */
 export const modeNameKey = (layout: Layout, word: string): string =>
   `${MODE_PAGES[layout]}.start.option.${word}.label`;
+
+/**
+ * The modes `overlay` names for the layout full size opens in, all of them: those a count of days
+ * leaves undrawn and those the editor doesn't know included.
+ *
+ * @param raw - The working form
+ * @returns The list, a known mode in its page's word, or undefined where none is written
+ */
+export function writtenFullModes(raw: Raw): ReadonlyArray<unknown> | undefined {
+  const overlay = block(raw.overlay);
+  const layout = fullLayout(overlay);
+  const all: ReadonlyArray<unknown> = modesOf(layout);
+  return listOf(at(overlay, [HELD, layout, 'modes']))?.map((mode) =>
+    all.includes(mode) ? wordOf(mode as Mode) : mode,
+  );
+}
+
+/**
+ * Whether {@link writtenFullModes} names one the editor doesn't know, which only its author can take out.
+ *
+ * @param raw - The working form
+ * @returns True where it does
+ */
+export function namesUnknownFullMode(raw: Raw): boolean {
+  const words: ReadonlyArray<unknown> = modesOf(fullLayout(block(raw.overlay))).map(wordOf);
+  return (writtenFullModes(raw) ?? []).some((mode) => !words.includes(mode));
+}
 
 /**
  * The mode full size is written to open its layout in, in that layout's words, where its own `modes`
