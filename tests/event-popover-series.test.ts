@@ -323,7 +323,10 @@ describe('a series changed on some of its days earlier', () => {
   });
 
   it('reads all it needs in one answer, all-day events too', async () => {
-    const date = (day: string) => ({ start: { date: day }, end: { date: '2027-01-01' } });
+    const date = (day: string) => {
+      const next = new Date(Date.parse(day) + 86400000).toISOString().slice(0, 10);
+      return { start: { date: day }, end: { date: next } };
+    };
     const rows = calendar(split).map((each, index) => ({
       ...each,
       ...date(`2026-${DAYS[index]}`),
@@ -389,6 +392,49 @@ describe('a series changed on some of its days earlier', () => {
       await popover.save();
       await vi.waitFor(() => expect(popover.said()).toBe(UNCHECKED));
       expect(popover.writes()).toEqual([]);
+    });
+
+    /** A row at a day's 16:00, its place its own, named as every other day of its series is. */
+    const alike = (day: string) => ({
+      ...row(day, WEEKLY.rrule),
+      recurrence_id: WEEKLY.recurrence_id,
+      location: `Room ${day}`,
+    });
+    /** The rows of a calendar within the days asked for, the long answer cut where given. */
+    const held = (path: string, rows: Array<ReturnType<typeof alike>>, cut = Infinity) => {
+      const [start, end] = asked(path);
+      return rows.filter(({ start: { dateTime } }) => {
+        const at = Date.parse(dateTime);
+        return at >= start && at < Math.min(end, start + cut * 86400000);
+      });
+    };
+
+    it.each([
+      ['several other days', ['2026-11-04', '2026-11-10', '2026-11-11'], Infinity, false],
+      ['last year’s day alone', ['2025-11-03', '2026-11-04'], 400, false],
+      ['last year’s day alone, and then the event', ['2025-11-03', '2026-11-03'], 400, true],
+      // Moved there, and in both answers.
+      ['the event alone, on another day', ['2026-11-04'], Infinity, true],
+      ['the event alone, further off', ['2026-12-01'], Infinity, true],
+    ])('tells the event where the long answer holds %s', async (_what, days, cut, writes) => {
+      const popover = await open((path) => held(path, days.map(alike), cut), {
+        location: undefined,
+      });
+      await popover.save();
+      if (!writes) {
+        await vi.waitFor(() => expect(popover.said()).toBe(CHANGED));
+        expect(popover.writes()).toEqual([]);
+        return;
+      }
+      await vi.waitFor(() => expect(popover.closed).toHaveBeenCalledTimes(1));
+      expect(popover.writes()).toMatchObject([
+        {
+          event: {
+            dtstart: `${days[days.length - 1]}T16:00:00Z`,
+            location: `Room ${days[days.length - 1]}`,
+          },
+        },
+      ]);
     });
 
     it('waits fifteen seconds for both answers together', async () => {
@@ -531,7 +577,9 @@ describe('an event changed elsewhere while its details are open', () => {
       await vi.waitFor(() => expect(popover.closed).toHaveBeenCalledTimes(1));
       expect(popover.writes()).toHaveLength(1);
       expect(popover.writes()[0].event).toMatchObject({ ...OPENED, ...theirs[2], ...mine[2] });
-      expect(popover.callApi).toHaveBeenCalledTimes(1);
+      // A series' day that isn't at its time any more is looked for once more, around that time.
+      const again = range === 'THISANDFUTURE' && theirs[0] === 'its time';
+      expect(popover.callApi).toHaveBeenCalledTimes(again ? 2 : 1);
     },
   );
 

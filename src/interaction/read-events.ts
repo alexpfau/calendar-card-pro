@@ -77,17 +77,23 @@ export function findEvent(
   event: Pick<DetailEntry, 'uid' | 'recurrence_id'> | undefined,
   at: Times.EventTimes,
 ): FoundEvent | undefined {
-  const named = rows.flatMap((row) => {
+  // By what each says, since two answers may hold one row twice.
+  const named = new Map<string, FoundEvent>();
+  for (const row of rows) {
     const entry = buildDetailEntry(row);
     const same =
       entry?.uid === event?.uid &&
       (entry?.recurrence_id || undefined) === (event?.recurrence_id || undefined);
     const times = entry && same && Times.timesFromEntry(entry.dtstart, entry.dtend);
-    return times ? [{ row, entry, times }] : [];
-  });
-  const [first, ...others] =
-    named.length > 1 ? named.filter(({ times }) => Times.sameTimes(times, at)) : named;
-  const words = ({ entry: { summary, description, location, rrule } }: FoundEvent) =>
-    JSON.stringify([summary, description, location, rrule]);
-  return others.every((other) => words(other) === words(first)) ? first : undefined;
+    if (!times) continue;
+    const { summary, description, location, rrule } = entry;
+    named.set(JSON.stringify([times, summary, description, location, rrule]), {
+      row,
+      entry,
+      times,
+    });
+  }
+  const all = [...named.values()];
+  const fits = all.length > 1 ? all.filter(({ times }) => Times.sameTimes(times, at)) : all;
+  return fits.length === 1 ? fits[0] : undefined;
 }
