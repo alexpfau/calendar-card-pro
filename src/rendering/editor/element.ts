@@ -535,6 +535,8 @@ interface QuickSetupSession extends Preview.PreviewSession {
   readonly found: QuickSetup.QuickSetupOpening;
   /** Whose row is open on the step about people. */
   readonly member?: number;
+  /** What the last press there brought along, until the next answer. */
+  readonly brought?: string;
 }
 
 /**
@@ -18987,7 +18989,8 @@ export class CalendarCardProEditor extends LitElement {
     const t = this._t(ctx);
     const hass = this.hass ?? undefined;
     const { members } = answers;
-    const { config, profiles } = QuickSetup.memberProfiles(session.opening, answers, hass);
+    const placed = QuickSetup.memberProfiles(session.opening, answers, hass);
+    const { config, profiles } = placed;
     const team = storyById(answers.story).people === 'team' ? 'team' : 'home';
     const nameOf = (member: People.Member): string => {
       const profile = profiles.get(member.key);
@@ -18997,7 +19000,8 @@ export class CalendarCardProEditor extends LitElement {
     };
     const tell = (next: ReadonlyArray<People.Member>, open = session.member): void => {
       this._quickSetupAnswer(QuickSetup.withPeople(answers, next));
-      if (this._quickSetup !== undefined) this._quickSetup = { ...this._quickSetup, member: open };
+      if (this._quickSetup === undefined) return;
+      this._quickSetup = { ...this._quickSetup, member: open, brought: undefined };
     };
     const sourceName = (entity: string): string =>
       TodoList.isListId(entity)
@@ -19017,7 +19021,7 @@ export class CalendarCardProEditor extends LitElement {
         line: html`${ProfilesView.childLine(
           member.sources.map((entity) => ({
             kind: TodoList.isListId(entity) ? 'list' : 'calendar',
-            name: sourceName(entity),
+            name: this._inheritedName(ctx, session, placed, member.key, entity),
             private: profile !== undefined && isPrivate(profile.id, entity),
           })),
           t('profiles.summary.empty'),
@@ -19039,11 +19043,14 @@ export class CalendarCardProEditor extends LitElement {
         ...(open && { body: this._renderQuickSetupMember(ctx, member, members, nameOf, tell) }),
       };
     });
-    const offers = People.peopleToAdd(members, hass);
+    const removed = QuickSetup.removedMembers(session.opening, answers);
+    const offers = People.peopleToAdd(members, hass, removed);
     const space = t(`quick_setup.people.space.${team}`);
     const shared = QuickSetup.sharedCalendars(session.opening, answers, hass);
-    const add = (added: Omit<People.Member, 'key' | 'id'>, open: boolean): void => {
-      const next = People.withMember(members, added);
+    const put = (
+      next: { readonly members: ReadonlyArray<People.Member>; readonly key: number },
+      open: boolean,
+    ): void => {
       tell(next.members, open ? next.key : undefined);
       // The button pressed can be gone: focus goes to whom it added.
       this._focusSoon([
@@ -19051,6 +19058,22 @@ export class CalendarCardProEditor extends LitElement {
           ? `[data-focus="quick-setup-name:${next.key}"] ha-form`
           : `[data-focus="quick-setup-member:${next.key}"]`,
       ]);
+    };
+    const add = (added: Omit<People.Member, 'key' | 'id'>, open: boolean): void =>
+      put(People.withMember(members, added), open);
+    // What came along with one press is said, since only the name was asked for.
+    const addPerson = ({ person, name, sources }: People.PersonOffer): void => {
+      add({ name: '', person, sources }, false);
+      const calendar = sources.find((entity) => !TodoList.isListId(entity));
+      const list = sources.find((entity) => TodoList.isListId(entity));
+      const kinds = [...(calendar ? ['calendar'] : []), ...(list ? ['list'] : [])].join('_');
+      const brought = t(`quick_setup.people.brought.${kinds || 'nothing'}`, {
+        name,
+        calendar: calendar === undefined ? '' : sourceName(calendar),
+        list: list === undefined ? '' : sourceName(list),
+      });
+      if (this._quickSetup !== undefined) this._quickSetup = { ...this._quickSetup, brought };
+      this._say(brought);
     };
     const button = (label: string, focus: string, onPress: () => void) =>
       CalendarView.textButton({ label, focus, iconPath: mdiPlus, onPress }, ' add-offer');
@@ -19081,6 +19104,12 @@ export class CalendarCardProEditor extends LitElement {
             : QuickSetupView.memberRows(rows)
         }
         ${
+          session.brought === undefined
+            ? nothing
+            : html`<p class="hint member-brought">${session.brought}</p>`
+        }
+        ${this._renderWidened(ctx, session, placed)}
+        ${
           alike === undefined
             ? nothing
             : Wizard.wizardNote(
@@ -19090,13 +19119,31 @@ export class CalendarCardProEditor extends LitElement {
                 'quick-setup-note',
               )
         }
+        ${
+          removed.length === 0
+            ? nothing
+            : html`<p class="hint">${t('quick_setup.people.removed')}</p>
+                <div class="member-offers">
+                  ${removed.map(({ id = '', person }) => {
+                    const profile = Profiles.profileOf(session.opening, id);
+                    const name = profile && Profiles.nameOf(profile, session.opening, hass);
+                    return button(
+                      t('quick_setup.people.add', { name: name ?? id }),
+                      person === undefined
+                        ? `quick-setup-return:${id}`
+                        : `quick-setup-person:${person}`,
+                      () => put(People.withReturned(session.opening, members, id), false),
+                    );
+                  })}
+                </div>`
+        }
         ${offers.length === 0 ? nothing : html`<p class="hint">${t('quick_setup.people.found')}</p>`}
         <div class="member-offers">
           ${offers.map((offer) =>
             button(
               t('quick_setup.people.add', { name: offer.name }),
               `quick-setup-person:${offer.person}`,
-              () => add({ name: '', person: offer.person, sources: offer.sources }, false),
+              () => addPerson(offer),
             ),
           )}
           ${button(
@@ -19123,27 +19170,114 @@ export class CalendarCardProEditor extends LitElement {
           ? Wizard.wizardNote(t('quick_setup.people.name_needed'), 'quick-setup-note')
           : nothing
     }
-    ${shared.map(
-      ({ calendar, members: holders, named }) =>
-        html`<div class="member-shared" data-shared-calendar=${calendar}>
-          <p class="hint">
-            ${t('quick_setup.people.shared', {
-              calendar: sourceName(calendar),
-              names: EditorLocalize.formatList(ctx.language, holders.map(nameOf), 'conjunction'),
-            })}
-          </p>
-          ${this._quickSetupForm(
-            ctx,
-            `named.${calendar}`,
-            QUICK_SETUP_NAMED_SCHEMA,
-            { only_named: named },
-            (value) => ({
-              onlyNamed: { ...answers.onlyNamed, [calendar]: value.only_named === true },
-            }),
-            { boxed: true },
-          )}
-        </div>`,
-    )}`;
+    ${shared.map((each) => {
+      const { calendar, members: holders, named } = each;
+      const alike = People.sameWord(each, hass);
+      return html`<div class="member-shared" data-shared-calendar=${calendar}>
+        <p class="hint">
+          ${t('quick_setup.people.shared', {
+            calendar: sourceName(calendar),
+            names: EditorLocalize.formatList(ctx.language, holders.map(nameOf), 'conjunction'),
+          })}
+        </p>
+        ${this._quickSetupForm(
+          ctx,
+          `named.${calendar}`,
+          QUICK_SETUP_NAMED_SCHEMA,
+          { only_named: named },
+          (value) => ({
+            onlyNamed: { ...answers.onlyNamed, [calendar]: value.only_named === true },
+          }),
+          { boxed: true },
+        )}
+        ${
+          alike === undefined
+            ? nothing
+            : Wizard.wizardNote(
+                t('quick_setup.people.same_word', {
+                  names: EditorLocalize.formatList(
+                    ctx.language,
+                    alike.members.map(nameOf),
+                    'conjunction',
+                  ),
+                  word: alike.word,
+                }),
+                'quick-setup-note',
+              )
+        }
+      </div>`;
+    })}`;
+  }
+
+  /**
+   * A calendar or list of somebody's, with whom it is as private or as filtered as where the card had
+   * it already: "Shifts (private, as under Anna)".
+   *
+   * @param ctx - Current editor context
+   * @param session - The run in progress
+   * @param placed - The card as it is built, with its new placements
+   * @param key - Whose it is
+   * @param entity - The calendar or list
+   * @returns Its name
+   */
+  private _inheritedName(
+    ctx: SchemaCtx,
+    { opening }: QuickSetupSession,
+    placed: ReturnType<typeof QuickSetup.memberProfiles>,
+    key: number,
+    entity: string,
+  ): string {
+    const calendar = TodoList.isListId(entity)
+      ? TodoList.listName(entity, this.hass ?? undefined)
+      : Entities.entityDisplayName(entity, this.hass);
+    const like = placed.inherited.find((each) => each.key === key && each.calendar === entity);
+    if (like === undefined) return calendar;
+    const how = !like.isFiltered ? 'private' : like.isPrivate ? 'both' : 'filtered';
+    return this._string(ctx, `quick_setup.people.like.${how}`, {
+      calendar,
+      name: this._nameBefore(opening, placed.config, like.from),
+    });
+  }
+
+  /** A profile's name as the step has it, or as the card had it where it is gone. */
+  private _nameBefore(
+    opening: Record<string, unknown>,
+    config: Record<string, unknown>,
+    id: string,
+  ): string {
+    const now = Profiles.profileOf(config, id);
+    const was = now ?? Profiles.profileOf(opening, id);
+    return was === undefined
+      ? id
+      : Profiles.nameOf(was, now === undefined ? opening : config, this.hass ?? undefined);
+  }
+
+  /**
+   * What shows to more viewers than before, since not everyone sees the profile it was under: said on
+   * the step and in the review, as who sees a profile goes with no calendar.
+   *
+   * @param ctx - Current editor context
+   * @param session - The run in progress
+   * @param placed - The card as it is built, with its new placements
+   * @returns A note each
+   */
+  private _renderWidened(
+    ctx: SchemaCtx,
+    { opening }: QuickSetupSession,
+    { config, profiles, widened }: ReturnType<typeof QuickSetup.memberProfiles>,
+  ): TemplateResult[] {
+    return widened.map(({ key, source, from }) =>
+      Wizard.wizardNote(
+        this._string(ctx, 'quick_setup.people.wider', {
+          source: TodoList.isListId(source)
+            ? TodoList.listName(source, this.hass ?? undefined)
+            : Entities.entityDisplayName(source, this.hass),
+          from: this._nameBefore(opening, config, from),
+          to: this._nameBefore(opening, config, profiles.get(key)?.id ?? ''),
+        }),
+        'quick-setup-note',
+      ),
+    );
   }
 
   /**
@@ -19157,13 +19291,15 @@ export class CalendarCardProEditor extends LitElement {
    */
   private _quickSetupHolders(
     ctx: SchemaCtx,
-    { opening }: QuickSetupSession,
+    session: QuickSetupSession,
     answers: QuickSetup.QuickSetupAnswers,
   ): Array<{ readonly name: string; readonly color: string; readonly holds: string }> {
     const t = this._t(ctx);
     const hass = this.hass ?? undefined;
     const { members } = answers;
-    const { config, profiles } = QuickSetup.memberProfiles(opening, answers, hass);
+    const { opening } = session;
+    const placed = QuickSetup.memberProfiles(opening, answers, hass);
+    const { config, profiles } = placed;
     const nameOf = (key: number): string => {
       const profile = profiles.get(key);
       return profile === undefined ? '' : Profiles.nameOf(profile, config, hass);
@@ -19176,9 +19312,7 @@ export class CalendarCardProEditor extends LitElement {
     return members.map((member) => {
       const { key, sources, lane } = member;
       const held = sources.map((entity) => {
-        const source = TodoList.isListId(entity)
-          ? TodoList.listName(entity, hass)
-          : Entities.entityDisplayName(entity, this.hass);
+        const source = this._inheritedName(ctx, session, placed, key, entity);
         const holders = named.get(entity);
         return holders === undefined
           ? source
@@ -19308,7 +19442,7 @@ export class CalendarCardProEditor extends LitElement {
                   lane === undefined ? 'own' : typeof lane === 'string' ? 'kept' : String(lane),
               },
               t('profiles.lane'),
-              t('profiles.lane_note'),
+              t('quick_setup.people.lane_note'),
               (value) => {
                 const next = value.lane_with;
                 if (typeof next !== 'string') return;
@@ -20250,6 +20384,15 @@ export class CalendarCardProEditor extends LitElement {
     return html`
       <p class="hint">${t('quick_setup.review.places')}</p>
       <div class="wizard-card">${QuickSetupView.reviewGroups(groups)}</div>
+      ${
+        asksPeople
+          ? this._renderWidened(
+              ctx,
+              session,
+              QuickSetup.memberProfiles(session.opening, answers, this.hass),
+            )
+          : nothing
+      }
       ${showsGrid ? html`<p class="hint">${hoursNote}</p>` : nothing}
       ${this._renderNoForecast(ctx, session.opening, answers)}
       ${

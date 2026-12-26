@@ -141,6 +141,71 @@ describe('Quick Setup asks who uses the card', () => {
     ]);
   });
 
+  it('says what a press brought along, and whom a second place of a calendar is like', async () => {
+    const only = [{ condition: 'user', users: ['u1'] }];
+    const profiles = [
+      {
+        id: 'anna_kept',
+        name: 'Anna',
+        person: 'person.anna',
+        color: '#123456',
+        visibility: only,
+        calendars: [{ entity: 'calendar.shifts', private: true, allowlist: '^Opening' }],
+      },
+      { id: 'leo', name: 'Leo', color: '#654321', lane: 'anna_kept' },
+    ];
+    const editor = await start('team_and_todos', {
+      config_version: CURRENT_CONFIG_VERSION,
+      profiles,
+    });
+    await click(editor, '[data-focus="quick-setup-person:person.ben"]');
+    expect(all(editor, '.member-brought')).toEqual(['Added Ben with the list Ben.']);
+    await click(editor, '[data-focus="quick-setup-member:2"]');
+    await tell(editor, 'pick', 'calendar.shifts');
+    expect(all(editor, '.member-brought')).toEqual([]);
+    const like = 'Shifts (private and filtered, as under Anna)';
+    const wider = 'Not everyone sees Anna. Under Ben, Shifts shows to everyone who sees Ben.';
+    expect(rows(editor)[2]).toContain(like);
+    expect(all(editor, '.quick-setup-note')).toEqual([wider]);
+    expect(root(editor).querySelector('[data-shared-calendar]')).toBeNull();
+    expect((profilesOf(editor) as Raw[])[2].calendars).toEqual([
+      { entity: 'calendar.shifts', private: true, allowlist: '^Opening' },
+    ]);
+
+    // Off and on again before Apply, Anna is who she was, and Leo shares her lane.
+    await click(editor, '[data-focus="quick-setup-remove:2"]');
+    await click(editor, '[data-focus="quick-setup-member:0"]');
+    await click(editor, '[data-focus="quick-setup-remove:0"]');
+    expect(rows(editor)).toEqual(['Leo No calendars or lists']);
+    await click(editor, '[data-focus="quick-setup-person:person.anna"]');
+    expect(profilesOf(editor)).toEqual(profiles);
+
+    await click(editor, '[data-focus="quick-setup-other"]');
+    await tell(editor, 'name', 'Mia');
+    await tell(editor, 'pick', 'calendar.shifts');
+    while (root(editor).querySelector('[data-quick-setup-next]') !== null) {
+      await click(editor, '[data-quick-setup-next]');
+    }
+    expect(all(editor, '.quick-setup-review .quick-setup-swatches li')[2]).toBe(`Mia: ${like}`);
+    expect(all(editor, '.quick-setup-note')).toContain(
+      'Not everyone sees Anna. Under Mia, Shifts shows to everyone who sees Mia.',
+    );
+  });
+
+  it('says where two go by the same name in a calendar they share', async () => {
+    const editor = await start('team_and_todos');
+    for (const name of ['Ann', 'Ann']) {
+      await click(editor, '[data-focus="quick-setup-other"]');
+      await tell(editor, 'name', name);
+      await tell(editor, 'pick', 'calendar.shifts');
+    }
+    expect(all(editor, '[data-shared-calendar] .quick-setup-note')[0]).toContain(
+      'Ann and Ann go by the same name here, “Ann”',
+    );
+    await changeField(editor, 'quick_setup:only_named', false);
+    expect(all(editor, '[data-shared-calendar] .quick-setup-note')).toEqual([]);
+  });
+
   it('asks once about a calendar two share, and the review says the answer', async () => {
     const editor = await start('team_and_todos');
     for (const name of ['Sami', 'Kofi']) {

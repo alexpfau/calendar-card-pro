@@ -664,7 +664,22 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'quick_setup.people_note':
     'Each gets a color, a chip in the calendar filter and a lane, with or without a calendar.',
   'quick_setup.people.empty': 'Nobody yet. Add who uses this card.',
-  'quick_setup.people.found': 'From Home Assistant',
+  'quick_setup.people.found':
+    'From Home Assistant, each with the calendar and list of exactly their name',
+  // The card's own that were taken off a moment ago.
+  'quick_setup.people.removed': 'Removed. One press brings each back as it was.',
+  // After that press: what came along with the person.
+  'quick_setup.people.brought.calendar': 'Added {name} with the calendar {calendar}.',
+  'quick_setup.people.brought.list': 'Added {name} with the list {list}.',
+  'quick_setup.people.brought.calendar_list':
+    'Added {name} with the calendar {calendar} and the list {list}.',
+  'quick_setup.people.brought.nothing': 'Added {name}, without a calendar or list.',
+  // A calendar the card had under {name} already, given to one more.
+  'quick_setup.people.like.private': '{calendar} (private, as under {name})',
+  'quick_setup.people.like.filtered': '{calendar} (filtered, as under {name})',
+  'quick_setup.people.like.both': '{calendar} (private and filtered, as under {name})',
+  'quick_setup.people.wider':
+    'Not everyone sees {from}. Under {to}, {source} shows to everyone who sees {to}.',
   'quick_setup.people.add': 'Add {name}',
   'quick_setup.people.someone': 'Add Someone',
   'quick_setup.people.other': 'Add Someone Else',
@@ -678,11 +693,16 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'quick_setup.people.edit': 'Edit {name}',
   'quick_setup.people.lane_with': 'With {name}',
   'quick_setup.people.lane_shared': 'Lane with {name}',
+  'quick_setup.people.lane_note':
+    'Day Cards draws the lanes, and Grid does once a viewer turns them on in its menu.',
   'quick_setup.people.name_needed': 'Give everyone a name to go on, or remove them.',
   'quick_setup.people.initials':
     '{names} show the same letters. A picture or an icon tells them apart: after Apply, open each under Profiles.',
   // Under the rows, for each calendar that stands under two or more of them.
   'quick_setup.people.shared': '{calendar} is under {names}.',
+  // {names} share it, and each looks for the same {word} in its titles.
+  'quick_setup.people.same_word':
+    '{names} go by the same name here, “{word}”, so each also shows the others’ events. Give each the name the titles tell them apart by.',
   'quick_setup.only_named': 'Each Shows Only What Names Them',
   'quick_setup.only_named.helper':
     'On, each shows only the events with their name in the title, and an event that names nobody is not shown. Off, every event is drawn once for each of them.',

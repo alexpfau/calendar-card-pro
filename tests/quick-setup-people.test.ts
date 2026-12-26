@@ -11,6 +11,7 @@ import {
   answersForStory,
   buildQuickSetupConfig,
   initialAnswers,
+  memberProfiles,
   sharedCalendars,
   withPeople,
 } from '../src/rendering/editor/quick-setup';
@@ -19,7 +20,10 @@ import {
   changeMember,
   lanesFor,
   peopleToAdd,
+  removedMembers,
+  sameWord,
   withMember,
+  withReturned,
   withoutMember,
   wordOf,
 } from '../src/rendering/editor/quick-setup-people';
@@ -153,6 +157,141 @@ describe('a card that has profiles', () => {
   });
 });
 
+describe('a calendar the card has already, given to one more', () => {
+  const card = (...calendars: Raw[][]): Raw => ({
+    ...CARD,
+    profiles: calendars.map((entries, at) => ({
+      id: ['anna', 'ben'][at],
+      name: ['Anna', 'Ben'][at],
+      color: '#123456',
+      calendars: entries.map((each) =>
+        Object.keys(each).length === 0 ? 'calendar.shifts' : { entity: 'calendar.shifts', ...each },
+      ),
+    })),
+  });
+  /** What Mia gets of it, and that nobody else's changed. */
+  const given = (raw: Raw, story: StoryId = 'family_hub', onlyNamed?: Record<string, boolean>) => {
+    const after = profilesAfter(
+      raw,
+      (members) => withMember(members, { name: 'Mia', sources: ['calendar.shifts'] }).members,
+      { story, onlyNamed },
+    );
+    const own = raw.profiles as Raw[];
+    if (onlyNamed === undefined) {
+      expect(JSON.stringify(after.slice(0, -1))).toBe(JSON.stringify(own));
+    }
+    return after[after.length - 1].calendars;
+  };
+  const kept = (...entries: Raw[]) =>
+    entries.map((each) => ({ entity: 'calendar.shifts', ...each }));
+
+  it('is as private and as filtered there', () => {
+    const hers = {
+      private: true,
+      allowlist: '^Opening: Anna$',
+      filter_match: 'whole_words',
+      event_type: 'timed',
+      replace_with: 'Busy',
+    };
+    // What only styles her events stays hers.
+    expect(given(card([{ ...hers, label: 'A', color: '#000000' }]), 'team_and_todos')).toEqual(
+      kept(hers),
+    );
+    // Split under her, it comes split, with the open half open.
+    const halves = [{ private: true, event_type: 'timed' }, { event_type: 'all_day' }];
+    expect(given(card(halves))).toEqual(kept(...halves));
+  });
+
+  it('takes the entry that shows the least where they differ, private before all', () => {
+    expect(given(card([{ private: true }], [{ blocklist: 'Doctor' }]))).toEqual(
+      kept({ blocklist: 'Doctor', private: true }),
+    );
+    expect(given(card([{ event_type: 'timed' }], [{}]))).toEqual(kept({ event_type: 'timed' }));
+    // Kept to one name each, one more is kept to theirs, and private where the others are.
+    const own = (name: string) => ({ allowlist: name, filter_match: 'whole_words', private: true });
+    expect(given(card([own('Anna')], [own('Ben')]), 'team_and_todos')).toEqual(kept(own('Mia')));
+    // Off, nobody is kept to a name, and all stay private.
+    expect(
+      given(card([own('Anna')], [own('Ben')]), 'team_and_todos', { 'calendar.shifts': false }),
+    ).toEqual(kept({ private: true }));
+    // Nothing kept back, nothing added.
+    expect(given(card([{ label: 'A' }]))).toEqual(['calendar.shifts']);
+  });
+
+  it('says whom it is like, and what more viewers see now', () => {
+    const only = [{ condition: 'user', users: ['a'] }];
+    const placed = (raw: Raw, change: (members: Member[]) => ReadonlyArray<Member>) => {
+      const opening = open(raw);
+      const answers = initialAnswers(opening, 'family_hub', {});
+      const { inherited, widened } = memberProfiles(
+        opening,
+        withPeople(answers, change([...answers.members])),
+        HOME,
+      );
+      return { inherited, widened };
+    };
+    const more = (members: Member[]) =>
+      withMember(members, { name: 'Mia', sources: ['calendar.anna_work'] }).members;
+    expect(placed(CARD, more)).toEqual({
+      inherited: [
+        { key: 3, calendar: 'calendar.anna_work', from: 'anna', isPrivate: true, isFiltered: true },
+      ],
+      // Only one user sees Anna.
+      widened: [{ key: 3, source: 'calendar.anna_work', from: 'anna' }],
+    });
+    // Moved, it is no copy, and still shows to more.
+    expect(placed(CARD, (members) => withoutMember(more(members), 0))).toEqual({
+      inherited: [],
+      widened: [{ key: 3, source: 'calendar.anna_work', from: 'anna' }],
+    });
+    // Under somebody the same viewers see, nothing changes for anyone.
+    const both = (CARD.profiles as Raw[]).map((each) => ({ ...each, visibility: only }));
+    const toBen = (members: Member[]) =>
+      changeMember(members, 2, { sources: [...members[2].sources, 'calendar.anna'] });
+    expect(placed({ ...CARD, profiles: both }, toBen).widened).toEqual([]);
+  });
+});
+
+describe('one taken off and added again', () => {
+  const back = (change: (members: ReadonlyArray<Member>) => ReadonlyArray<Member>) =>
+    profilesAfter(
+      CARD,
+      (members) => withReturned(open(CARD), change(withoutMember(members, 0)), 'anna').members,
+    );
+
+  it('is as the card had it, with whoever shared its lane', () => {
+    expect(back((members) => members)).toEqual(CARD.profiles);
+    // Another added in the meantime stands after the card's own.
+    const added = back((members) => withMember(members, { name: 'Mia', sources: [] }).members);
+    expect(added.slice(0, 3)).toEqual(CARD.profiles);
+    expect(added.map(({ id }) => id)).toEqual(['anna', 'club', 'ben', 'mia']);
+  });
+
+  it('leaves a list somebody took with them, and shares a calendar', () => {
+    const after = back((members) =>
+      changeMember(members, members[1].key, {
+        sources: ['calendar.ben', 'calendar.anna_work', 'todo.anna'],
+      }),
+    );
+    expect(after[0]).toEqual(without(ANNA, 'todo_lists'));
+    expect(after[2]).toEqual({
+      ...BEN,
+      // As private and as split as hers.
+      calendars: ['calendar.ben', HERS[1], HERS[2]],
+      todo_lists: ANNA.todo_lists,
+    });
+  });
+
+  it('is not offered as somebody new', () => {
+    const opening = open(CARD);
+    const { members } = initialAnswers(opening, 'family_hub', {});
+    const left = members.slice(2);
+    const removed = removedMembers(opening, left);
+    expect(removed.map(({ id }) => id)).toEqual(['anna', 'club']);
+    expect(peopleToAdd(left, HOME, removed)).toEqual([]);
+  });
+});
+
 describe('whose lane one can share', () => {
   it('is anybody’s but one that leads back to it', () => {
     const three = ['Anna', 'Ben', 'Leo'].reduce<Member[]>(
@@ -266,6 +405,20 @@ describe('one calendar under several', () => {
     expect(wordOf(anna, [anna, other], { states })).toBe('Anna Berg');
   });
 
+  it('tells who goes by one and the same name', () => {
+    const shared = (named: boolean, ...names: string[]) => ({
+      calendar: 'calendar.shifts',
+      members: names.map((name, key) => ({ key, name, sources: ['calendar.shifts'] })),
+      named,
+    });
+    expect(sameWord(shared(true, 'Ann', 'Ben', 'ann'), HOME)).toMatchObject({
+      word: 'Ann',
+      members: [{ key: 0 }, { key: 2 }],
+    });
+    expect(sameWord(shared(true, 'Ann', 'Anna'), HOME)).toBeUndefined();
+    expect(sameWord(shared(false, 'Ann', 'Ann'), HOME)).toBeUndefined();
+  });
+
   it('leaves a card’s own filters alone, and reads one that names them as that answer', () => {
     const card = (first: Raw, second: Raw): Raw => ({
       ...CARD,
@@ -285,7 +438,8 @@ describe('one calendar under several', () => {
     const own = card({ allowlist: 'Sam|Sammy' }, { allowlist: 'Kofi' });
     expect(asked(own)).toEqual([]);
     expect(profilesAfter(own, undefined, { story: 'team_and_todos' })).toEqual(own.profiles);
-    const plain = card({ allowlist: 'Sam' }, { allowlist: 'Kofi' });
+    const written = (name: string): Raw => ({ allowlist: name, filter_match: 'whole_words' });
+    const plain = card(written('Sam'), written('Kofi'));
     expect(asked(plain)).toEqual([true]);
     expect(profilesAfter(plain, undefined, { story: 'team_and_todos' })).toEqual(plain.profiles);
     const off = profilesAfter(plain, undefined, {
@@ -296,6 +450,25 @@ describe('one calendar under several', () => {
       ['calendar.shifts'],
       ['calendar.shifts'],
     ]);
+    // The same name matched another way is the author's: neither asked about nor touched.
+    for (const other of [
+      { allowlist: 'Sam' },
+      { allowlist: 'sam', filter_match: 'whole_words' },
+      { ...written('Sam'), filter_field: 'description' },
+      { ...written('Sam'), blocklist: 'Break' },
+      { blocklist: 'Break' },
+      { filter_field: 'location' },
+    ]) {
+      const theirs = card(other, written('Kofi'));
+      expect(asked(theirs), JSON.stringify(other)).toEqual([]);
+      expect(
+        profilesAfter(theirs, undefined, {
+          story: 'team_and_todos',
+          onlyNamed: { 'calendar.shifts': false },
+        }),
+        JSON.stringify(other),
+      ).toEqual(theirs.profiles);
+    }
     // A card that shows all of it to both goes on doing so.
     const all = card({}, { private: true });
     expect(asked(all)).toEqual([false]);

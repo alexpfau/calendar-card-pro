@@ -978,6 +978,18 @@ const withoutPicked = (
     : { ...opening, profiles: [], entities: [], [Config.PICKER_CALENDAR_KEY]: undefined };
 
 /**
+ * The card's own people and spaces that were taken off in the step.
+ *
+ * @param opening - The configuration as Quick Setup found it
+ * @param answers - What Quick Setup has been told
+ * @returns Those taken off
+ */
+export const removedMembers = (
+  opening: Readonly<Record<string, unknown>>,
+  { members }: QuickSetupAnswers,
+): People.Member[] => People.removedMembers(withoutPicked(opening), members);
+
+/**
  * The calendars several members hold, and whether each shows only what names them.
  *
  * @param opening - The configuration as Quick Setup found it
@@ -1006,9 +1018,9 @@ function peopled(
   opening: Readonly<Record<string, unknown>>,
   answers: QuickSetupAnswers,
   hass?: Pick<Types.Hass, 'states'> | null,
-): ReturnType<typeof People.withMembers> {
+): People.Peopled {
   const { palette, people } = storyById(answers.story);
-  if (people === undefined) return { config: opening, ids: new Map() };
+  if (people === undefined) return { config: opening, ids: new Map(), inherited: [], widened: [] };
   const shared = sharedCalendars(opening, answers, hass);
   return People.withMembers(withoutPicked(opening), answers.members, { palette, shared }, hass);
 }
@@ -1025,14 +1037,17 @@ export function memberProfiles(
   opening: Readonly<Record<string, unknown>>,
   answers: QuickSetupAnswers,
   hass?: Pick<Types.Hass, 'states'> | null,
-): { readonly config: Record<string, unknown>; readonly profiles: Map<number, Types.Profile> } {
-  const { config, ids } = peopled(opening, answers, hass);
+): Omit<People.Peopled, 'config' | 'ids'> & {
+  readonly config: Record<string, unknown>;
+  readonly profiles: Map<number, Types.Profile>;
+} {
+  const { config, ids, ...placed } = peopled(opening, answers, hass);
   const profiles = new Map<number, Types.Profile>();
   for (const [key, id] of ids) {
     const profile = Profiles.profileOf(config, id);
     if (profile !== undefined) profiles.set(key, profile);
   }
-  return { config: { ...config }, profiles };
+  return { ...placed, config: { ...config }, profiles };
 }
 
 /**
