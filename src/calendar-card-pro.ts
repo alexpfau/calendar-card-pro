@@ -6777,8 +6777,7 @@ class CalendarCardPro extends LitElement {
     this._gridScaleRaf = requestAnimationFrame(() => {
       this._gridScaleRaf = null;
       this._readGridTimeFont();
-      this._grid.syncCascadeThreshold();
-      this._grid.syncOverflowStrip();
+      this._grid.syncScales();
       this._month.syncMonthCapacity();
     });
   }
@@ -7945,8 +7944,7 @@ class CalendarCardPro extends LitElement {
     this._lanes.syncLaneScroll();
     this._scroll.syncAreaScrollStop();
     if (gridChanged && calendarShown) {
-      this._grid.syncCascadeThreshold();
-      this._grid.syncOverflowStrip();
+      this._grid.syncScales();
     }
     this._refuseStale();
     if (calendarShown) {
