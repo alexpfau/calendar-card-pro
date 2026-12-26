@@ -109,6 +109,7 @@ describe('the card', () => {
     setConfig(config: Record<string, unknown>): void;
     hass: Types.Hass;
     readonly updateComplete: Promise<boolean>;
+    requestUpdate(): void;
   }
 
   const event = (summary: string, start: string, end: string): Types.CalendarEventData => ({
@@ -193,7 +194,7 @@ describe('the card', () => {
     const render = vi.spyOn(card as unknown as { render(): unknown }, 'render');
     document.body.appendChild(card);
     const inner = card as unknown as {
-      _grid: { syncOverflowStrip(): void };
+      _grid: { syncScales(): void };
       updateEvents(mode: string): Promise<void>;
     };
     /** Draws until nothing asks for another, and says how often that was; -1 for without end. */
@@ -236,7 +237,7 @@ describe('the card', () => {
     expect(shown()).toEqual({ titles: ['Swimming'], counts: ['+2'] });
     const at = async (day: number, hour: number) => {
       Object.assign(sizes, { day, hour });
-      inner._grid.syncOverflowStrip();
+      inner._grid.syncScales();
       await settle();
       return shown();
     };
@@ -275,7 +276,7 @@ describe('the card', () => {
           )) {
             const where = `${avatars} ${title}px at ${to}px`;
             sizes.day = to;
-            day.inner._grid.syncOverflowStrip();
+            day.inner._grid.syncScales();
             const draws = await day.settle();
             expect(draws, where).toBeGreaterThanOrEqual(0);
             expect(draws, where).toBeLessThanOrEqual(1);
@@ -307,7 +308,7 @@ describe('the card', () => {
     const focused = () => root().activeElement?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
     const at = async (day: number) => {
       sizes.day = day;
-      inner._grid.syncOverflowStrip();
+      inner._grid.syncScales();
       await settle();
     };
     const last = [...root().querySelectorAll<HTMLElement>('.grid-event')].find((block) =>
@@ -325,6 +326,55 @@ describe('the card', () => {
     root().querySelector<HTMLElement>('button.grid-event-overflow-label')!.focus();
     await at(105);
     expect(focused()).toContain('Violin');
+  });
+
+  it.each([
+    ['one for the cascade and one for the strip', 'cascade', 2],
+    ['one for the strip alone where nothing cascades', 'columns', 1],
+  ] as const)('puts in what it measures by at once: %s', async (_what, overlap_layout, boxes) => {
+    layOut({ day: 120, hour: 48, title: 14 });
+    const steps: string[] = [];
+    const append = Node.prototype.appendChild;
+    vi.spyOn(Node.prototype, 'appendChild').mockImplementation(function (this: Node, node) {
+      if (
+        (node as Element).matches?.('.grid-scale-probe') &&
+        (this as Element).matches?.('.grid-day-body')
+      )
+        steps.push('in');
+      return append.call(this, node) as never;
+    });
+    const remove = Element.prototype.remove;
+    vi.spyOn(Element.prototype, 'remove').mockImplementation(function (this: Element) {
+      if (this.matches('.grid-scale-probe')) steps.push('out');
+      return remove.call(this);
+    });
+    const { card, settle } = await mountDay(
+      { anna: [event('One', '09:00', '10:00'), event('Two', '09:00', '10:00')] },
+      '---',
+      { overlap_layout },
+    );
+    await vi.advanceTimersByTimeAsync(1000);
+    steps.length = 0;
+    card.requestUpdate();
+    await settle();
+    // Both are in before the first is read, which lays the page out, and out before the next draw.
+    expect(steps).toEqual([...Array(boxes).fill('in'), ...Array(boxes).fill('out')]);
+  });
+
+  it('goes by a style that changed since the last draw, at the same size', async () => {
+    const sizes = { day: 120, hour: 48, title: 14 };
+    layOut(sizes);
+    const { card, inner, settle } = await mountDay(
+      { anna: [event('One', '09:00', '10:00'), event('Two', '09:00', '10:00')] },
+      '---',
+    );
+    await settle();
+    const read = () => (inner._grid as unknown as { overlaps: { scale: unknown } }).overlaps.scale;
+    const before = JSON.stringify(read());
+    sizes.title = 28;
+    card.requestUpdate();
+    await card.updateComplete;
+    expect(JSON.stringify(read())).not.toBe(before);
   });
 
   it('measures the count again where only the page changes its font', async () => {
@@ -372,7 +422,7 @@ describe('the card', () => {
     const focused = () => Activation.tapTargetOn(root().activeElement)?.event._source?.uid;
     const at = async (day: number) => {
       sizes.day = day;
-      inner._grid.syncOverflowStrip();
+      inner._grid.syncScales();
       await settle();
     };
     for (const uid of ['tree', 'river']) {
@@ -404,7 +454,7 @@ describe('the card', () => {
     const onDate = () => new Date(Activation.dayAddOn(root().activeElement) ?? NaN).getDate();
     const at = async (day: number) => {
       sizes.day = day;
-      inner._grid.syncOverflowStrip();
+      inner._grid.syncScales();
       await settle();
     };
     count().focus();
