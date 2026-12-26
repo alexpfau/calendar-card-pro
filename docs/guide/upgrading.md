@@ -45,7 +45,7 @@ toolbar:
   mode_button: false # no "List" or "5 Days" button beside the arrows, and no menu with it
 time_grid:
   lane_headers: never # no names over Grid's lanes
-  lanes_switch: false # viewers can't turn lanes on or off; they stay as you set them
+  lanes_switch: false # lanes stay as you set them, in every layout; viewers can't change them
   days:
     min_days_to_show: 2 # with several days, a list again where two of them have no room
 month:
@@ -69,7 +69,7 @@ The toolbar names the layouts anew, and has one button more. A card without a to
   the one it opened in before.
 - **A button beside the arrows** says how the layout is drawn, such as "List" or "5 Days". It holds the
   [ways to draw it](/features/header-toolbar#choosing-how-a-layout-is-drawn), the number of days or weeks,
-  and [lanes](/features/lanes) for each of them. `toolbar → mode_button: false` removes it.
+  and [lanes](/features/lanes): on or off, and [who has one](/features/header-toolbar#choosing-who-has-a-lane). `toolbar → mode_button: false` removes it.
 - **[Year](/features/year-view)** is new. Nothing of it loads until someone opens it. To leave it out, name
   the others in `views`. A card that names its layouts in `view_switcher_layouts` never gets it by itself.
 - **To-dos has another pictogram,** a clipboard, with a dot while something is overdue. On a phone it stands
@@ -80,8 +80,7 @@ The toolbar names the layouts anew, and has one button more. A card without a to
 - **The dot on that button** is there only for what someone hid on this device, no longer for calendars that
   [start hidden](/features/header-toolbar#starting-a-calendar-hidden).
 - **[Only](/features/header-toolbar#showing-one-profile-with-only)**, which shows one person's events alone, no longer needs a
-  to-do list. It is there
-  from two profiles with a calendar on.
+  to-do list. It is there from two profiles with a calendar on.
 
 ### Pressing a Day
 
@@ -111,11 +110,7 @@ Both keep their look but for long events, low cards and lanes. Columns are calle
   [no room for a column](/features/column-view#cards-too-low-for-day-cards). Another row brings them back.
 - **With lanes, a phone shows two days,** each name in a row over them, where it showed one day beside the names.
   For one at a time, press **−** in the mode button's menu.
-- **To-dos of a profile with `lane: false`** run across all the lanes, in Grid too, where they were in the sidebar alone. To
-  keep a list off the days, write `show_in_calendar: false` on it.
-- **`lane: false` counts for calendars too** now: their events run [across all the lanes](/features/lanes#across-all-lanes).
-  On your card a profile with calendars keeps its lane, as the line is taken away there; its to-dos then stand in that lane.
-- **With lanes, the dates** stand on the card, no longer on a gray band.
+- **In Day Cards with lanes,** the dates stand on the card, no longer on a gray band.
 - **A card-mod rule for a date** has to do without `>` now, since each date stands in a heading. Write
   `.date-column .day-add-button` for `.date-column > .day-add-button`, and where a press on a day does nothing,
   `.date-column .month` for `.date-column > .month`. In Day Cards with dates to press, write
@@ -130,7 +125,7 @@ Most of what is new concerns lanes, and cards that are narrow or low.
 
 - **[Lanes](/features/lanes) have names** under each date, and their events no longer carry the avatar.
   `lane_headers: never` brings that back.
-- **A phone shows every lane** of one day, and you swipe sideways to the rest. Before, the card drew a list there.
+- **A phone shows one day** in lanes, and you swipe sideways to those without room. Before, the card drew a list there.
   `min_days_to_show: 2` brings the list back.
 - **Hiding someone with the filter** gives the days that didn't fit back, where it only made the other lanes wider.
 - **Large times may cost a day.** With a `time_font_size` in `em` or `rem`, the hours at the side are measured
@@ -182,6 +177,9 @@ These hold for every layout.
   Before, any edit brought every device back to the start. The
   [reset button](/features/header-toolbar#resetting-the-card) does it for one device; see
   [What Each Device Remembers](/features/header-toolbar#what-each-device-remembers).
+- **To-dos of a profile with `lane: false`** are on their days now, [across all lanes](/features/lanes#across-all-lanes), where
+  they were in the sidebar alone. If the profile has calendars too, it keeps its lane, and its to-dos stand there. To keep a
+  list off the days, write `show_in_calendar: false` on it.
 - **A to-do you can't check off** has [a lock](/features/todos#what-each-list-can-do) in place of its circle.
 - **On a card lower than about 400 pixels** the to-do sidebar ends inside the card and scrolls, where the card was
   cut off. Beside one day of Grid's lanes it opens by itself while more than half of them stay whole.
