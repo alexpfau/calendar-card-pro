@@ -771,8 +771,15 @@ export class MonthController {
     const room = EventsRoom.withoutPadding(area, area.clientHeight) - names - 1;
     const rows = (count: number) => LIST_NAME + count * UI.MONTH_LIST_ROW;
     const left = room - week * ViewConfig.MONTH_ROWS;
+    const { whole } = this._over;
     this._over = { whole: left >= rows(1), roomy: left >= rows(3) };
     this._underRead = true;
+    // The button goes or comes, and what had focus on it goes on to the day being read.
+    if (whole !== this._over.whole) {
+      const held = this._host.focusedInCard();
+      if (held?.matches('.month-fold')) this._focusGoes = held;
+      this._host.requestUpdate();
+    }
     this._setShort(room - week < rows(1) + (this._short ? UI.MONTH_LIST_ROW / 2 : 0));
     this._fold(false);
   }
@@ -787,19 +794,28 @@ export class MonthController {
     if (folded === this._folded || this._short) return;
     const held = this._host.focusedInCard();
     const day = held === null ? undefined : Activation.monthCellOn(held);
-    // The keyboard may be on a week that would go.
-    if (day !== undefined && !pressed && held!.matches(':focus-visible')) return;
+    // The keyboard may be on a week that would go, which waits while the list has room for a row.
+    const waits = folded && !pressed && this._over.whole;
+    if (day !== undefined && waits && held!.matches(':focus-visible')) return;
     Logger.debug(
       `Month over its list: ${folded ? 'one week' : 'whole'} (${JSON.stringify(this._over)})`,
     );
     this._folded = folded;
     const read = this.monthSelectedDay();
     this._run.foldRun(folded ? 1 : ViewConfig.MONTH_ROWS, read, pressed);
-    if (day !== undefined) {
+    if (day !== undefined && pressed) {
       this.monthFocusDay = null;
       // Not every browser gives a button focus for a press, and the date's week may be out of view now.
       const button = this._host.renderRoot().querySelector<HTMLElement>('.month-fold');
-      if (pressed) button?.focus({ preventScroll: true });
+      button?.focus({ preventScroll: true });
+    } else if (day !== undefined && folded) {
+      // A date in another week hands its focus to its weekday in the one that stays.
+      const start = ViewConfig.monthRowsStart(read, this._host.cardFirstWeekday());
+      const column = FormatUtils.getCalendarDayDiff(start, new Date(day));
+      const next = Dates.addDays(start, ((column % 7) + 7) % 7);
+      this.monthFocusDay = FormatUtils.getLocalDateKey(next);
+      this.monthCellFor(next)?.focus({ preventScroll: true });
+      this._focusGoes = this._host.focusedInCard();
     }
     this._sayWeeks();
     this._host.requestUpdate();
@@ -1060,7 +1076,7 @@ export class MonthController {
     const cell = Activation.monthCellOn(active);
     if (cell !== undefined) {
       day = new Date(cell);
-    } else if (active.closest('.month-day-list, .month-days')) {
+    } else if (active.closest('.month-day-list, .month-days, .month-foot')) {
       // The day selected, which the next form goes on listing, though a reader may have scrolled away
       // from what has focus.
       day = this.monthSelectedDay();
@@ -1267,9 +1283,14 @@ export class MonthController {
     const gone = this._focusGoes;
     this._focusGoes = null;
     if (gone && !gone.isConnected && this._host.focusedInCard() === null) {
-      if (gone.matches('.month-return, .month-day'))
+      if (gone.matches('.month-return, .month-fold, .month-day'))
         this.monthCellFor(day)?.focus({ preventScroll: true });
       else this._days.focusInstead(gone, FormatUtils.getLocalDateKey(day));
+    }
+    // The day's name goes behind the way back, which says the same day.
+    if (this._host.focusedInCard()?.closest('.month-days-covered .month-day-list-header')) {
+      const back = this._host.renderRoot().querySelector<HTMLElement>('.month-return');
+      back?.focus({ preventScroll: true });
     }
     // A day pressed in another month, or one whose events have come by now: the list is at rest.
     if (!this._days.scrolls) this._takePageSoon();

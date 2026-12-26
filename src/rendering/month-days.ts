@@ -99,6 +99,12 @@ function dayAt(tops: ReadonlyArray<number>, y: number): number {
 /** What the keyboard can go to. */
 const TARGETS = 'button, a[href], [tabindex="0"]';
 
+/** Those of a day, but for its name while the way back stands over it. */
+const targetsOf = (day: Element | null | undefined): HTMLElement[] =>
+  [...(day?.querySelectorAll<HTMLElement>(TARGETS) ?? [])].filter(
+    (target) => !target.closest('.month-days-covered .month-day-list-header'),
+  );
+
 /** The list's days, and where it stands among them. */
 export class MonthDays {
   private _place: Place | null = null;
@@ -371,7 +377,7 @@ export class MonthDays {
   focusInstead(gone: Element, day: string): void {
     const section = this.box?.querySelector(`[data-day="${day}"]`);
     const back = section?.querySelector<HTMLElement>('.month-days-back');
-    const first = section?.querySelector<HTMLElement>(TARGETS);
+    const first = targetsOf(section)[0];
     (gone.matches('.month-days-back') ? back : (first ?? back))?.focus({ preventScroll: true });
   }
 
@@ -388,7 +394,7 @@ export class MonthDays {
     if (!at && box?.tabIndex === 0) return box;
     for (const section of box ? this._sections(box) : []) {
       if (dayOf(section) < from) continue;
-      const target = section.querySelector<HTMLElement>(TARGETS);
+      const target = targetsOf(section)[0];
       if (!target) continue;
       this._entered = dayOf(section);
       return target;
@@ -405,9 +411,7 @@ export class MonthDays {
    */
   nameBefore(target: EventTarget | null): HTMLElement | undefined {
     if (!(target instanceof HTMLElement)) return undefined;
-    const targets = [
-      ...(target.closest('.month-days-day')?.querySelectorAll<HTMLElement>(TARGETS) ?? []),
-    ];
+    const targets = targetsOf(target.closest('.month-days-day'));
     const before = targets[targets.indexOf(target) - 1];
     return before?.closest('.month-day-list-heading') ? before : undefined;
   }
@@ -425,7 +429,7 @@ export class MonthDays {
     const section = target.closest<HTMLElement>('.month-days-day');
     const day = section && dayOf(section);
     if (!section || day !== (this._entered ?? read)) return false;
-    if (section.querySelector(TARGETS) !== target) return false;
+    if (targetsOf(section)[0] !== target) return false;
     this._entered = null;
     const box = this.box;
     return box?.tabIndex === 0 ? box : true;

@@ -6,6 +6,7 @@
  * CSS: the browser follows what it snapped to, and the weeks drawn are exchanged under it.
  */
 
+import * as ViewConfig from '../config/view';
 import { watchFingers } from '../utils/fingers';
 import { prefersReducedMotion } from '../utils/media';
 import { FOLLOW } from '../utils/month-follow';
@@ -113,7 +114,10 @@ export class MonthTrack {
     const heights = [was, box.offsetHeight].map((px) => ({ height: `${px}px` }));
     this._growth = box.animate(heights, GLIDE);
     this._growth.finished?.catch(() => undefined);
-    this._glide(box.scrollTop - from);
+    const by = box.scrollTop - from;
+    // As far as weeks are drawn for a box still as tall as it was.
+    const more = (box.offsetHeight - was) / this._week;
+    this._glide(by, by > 0 ? ViewConfig.MONTH_ROWS : FOLLOW.beyond + more);
   }
 
   /** The box, where one is drawn by now. */
@@ -195,13 +199,18 @@ export class MonthTrack {
     this._put(top);
     this._movedAt = performance.now();
     if (still) return;
-    let by = this._box.scrollTop - from;
-    if (Math.abs(by) > FOLLOW.far * this._week) by = Math.sign(by) * this._week;
-    this._glide(by);
+    this._glide(this._box.scrollTop - from);
   }
 
-  /** Slides the weeks to where they were put, from as far away as they were. */
-  private _glide(by: number): void {
+  /**
+   * Slides the weeks to where they were put, from as far away as they were, or from too far over the
+   * last week alone, as those they were at are not drawn any more.
+   *
+   * @param away - How far away that is, in pixels
+   * @param far - From how many weeks on it is too far
+   */
+  private _glide(away: number, far: number = FOLLOW.far): void {
+    const by = Math.abs(away) > far * this._week ? Math.sign(away) * this._week : away;
     const weeks = this._box?.querySelector<HTMLElement>('.month-track-weeks');
     if (Math.abs(by) < 1 || typeof weeks?.animate !== 'function') return;
     this._slide = weeks.animate(

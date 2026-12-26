@@ -2700,11 +2700,13 @@ function renderMonthDays(
   const today = Dates.startOfDay(new Date()).getTime();
   const { dayAdd, weatherForecasts } = narrow;
   const translations = Localize.getTranslations(language);
+  // Under the weeks the way back stands over the name of the day being read.
+  const covered = beside.under && run.back ? narrow.selected.getTime() : undefined;
   const renderDay = ({ date, events, emptyDays, waits, loaded }: RunDay): TemplateResult => {
     const todos = todosOf(date);
     const empty = events.length === 0 && !todoLeaves(todos)?.count(todos);
     return html`<div
-      class="month-days-day"
+      class=${date.getTime() === covered ? 'month-days-day month-days-covered' : 'month-days-day'}
       data-day=${FormatUtils.getLocalDateKey(date)}
       ?data-waits=${waits}
     >
@@ -2770,6 +2772,7 @@ function renderMonthDays(
                     dayAdd !== undefined,
                     dayAdd?.label,
                     dayAdd?.apart,
+                    days.some(({ date }) => date.getTime() === covered),
                   ]
                 : [{}],
               () => days.map(renderDay),

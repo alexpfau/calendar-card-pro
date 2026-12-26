@@ -1161,6 +1161,43 @@ describe('a list that runs on under the weeks', () => {
     expect(cells(card, '[tabindex="0"]').map(keyOf)).toEqual(['2026-11-18']);
   });
 
+  it('folds under one where the month leaves the list no row, and takes it along', async () => {
+    areaPx = 900;
+    const card = await mount(ON, 390);
+    const focused = () => card.shadowRoot!.activeElement!;
+    const onKeyboard = (day: string) => {
+      const cell = cellOf(card, day);
+      cell.focus();
+      const matches = cell.matches.bind(cell);
+      vi.spyOn(cell, 'matches').mockImplementation(
+        (selector) => selector === ':focus-visible' || matches(selector),
+      );
+    };
+    // In the week that stays it stays, else its weekday there takes focus.
+    onKeyboard('2026-11-20');
+    await sized(card, 360);
+    expect(over(card)).toEqual([null, 1, '2026-11-16']);
+    expect(keyOf(focused())).toBe('2026-11-20');
+    await sized(card, 900);
+    expect(over(card)[1]).toBe(6);
+    onKeyboard('2026-11-01');
+    await sized(card, 360);
+    expect(over(card)).toEqual([null, 1, '2026-11-16']);
+    expect(keyOf(focused())).toBe('2026-11-22');
+    expect(cells(card, '[tabindex="0"]').map(keyOf)).toEqual(['2026-11-22']);
+    // The button goes with it, and hands its focus to the day being read.
+    await sized(card, 900);
+    await toggle(card);
+    fold(card)!.focus();
+    await sized(card, 360);
+    expect([fold(card), keyOf(focused())]).toEqual([null, '2026-11-18']);
+    await sized(card, 900);
+    fold(card)!.focus();
+    await sized(card, 190);
+    expect($(card, '.month-short')).not.toBeNull();
+    expect(focused().matches('.month-day.month-selected')).toBe(true);
+  });
+
   it('has the way back in the line of the day’s name, beside the button, which leads back too', async () => {
     areaPx = 900;
     const card = await mount(ON, 390);
@@ -1179,9 +1216,49 @@ describe('a list that runs on under the weeks', () => {
       '↑ Back to calendar Wed, Nov 18',
       'Show monthShow week',
     ]);
+    // The name behind it is nothing to go to: Tab leads to the day's first row, and back.
+    const covered = () => $(card, '.month-days-covered');
+    const tab = async (shiftKey: boolean) => {
+      const ev = { key: 'Tab', shiftKey, bubbles: true, composed: true, cancelable: true };
+      card.shadowRoot!.activeElement!.dispatchEvent(new KeyboardEvent('keydown', ev));
+      await settle(card);
+      return card.shadowRoot!.activeElement!;
+    };
+    const day = dayOf(card, '2026-11-18');
+    expect(covered()).toBe(day);
+    fold(card)!.focus();
+    expect(await tab(false)).toBe(day.querySelector('.event-button'));
+    expect(await tab(true)).toBe(fold(card));
+
+    // Weeks that far away are not drawn once it folds, so the last one slides in alone.
+    const slides: string[] = [];
+    HTMLElement.prototype.animate = function (this: HTMLElement, frames: unknown) {
+      if (this.matches('.month-track-weeks')) slides.push(JSON.stringify(frames));
+      return { cancel: () => undefined } as Animation;
+    };
     await toggle(card);
+    Reflect.deleteProperty(HTMLElement.prototype, 'animate');
+    expect(slides).toEqual([expect.stringContaining('translateY(-100px)')]);
     expect(over(card)).toEqual(['Show month', 1, '2026-11-16']);
     expect($(card, '.month-return')).toBeNull();
+    expect(covered()).toBeNull();
+  });
+
+  it('hands focus from the day’s name to the way back that goes over it', async () => {
+    areaPx = 900;
+    // A calendar that takes events makes the name a button.
+    given = hass();
+    given.states['calendar.anna'].attributes.supported_features = 7;
+    const card = await mount(ON, 390);
+    dayOf(card, '2026-11-18').querySelector<HTMLElement>('.day-add-button')!.focus();
+    const track = $(card, '.month-track');
+    for (let week = 0; week < 2; week += 1) {
+      track.scrollTop += 100;
+      track.dispatchEvent(new Event('scroll'));
+      await settle(card, 16);
+    }
+    await settle(card, REST);
+    expect(card.shadowRoot!.activeElement).toBe($(card, '.month-return'));
   });
 
   it('goes on with the keyboard from one week to the next, past the button to the list', async () => {

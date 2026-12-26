@@ -1760,6 +1760,11 @@ export const monthStyles: CSSResult = css`
     background: var(--ha-card-background, var(--card-background-color));
   }
 
+  /* The name it stands over, which nothing may lead to meanwhile. */
+  .month-days-covered .month-day-list-header {
+    visibility: hidden;
+  }
+
   .month-foot > .month-return {
     flex: none;
     margin: 0;
