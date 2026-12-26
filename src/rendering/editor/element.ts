@@ -19122,6 +19122,7 @@ export class CalendarCardProEditor extends LitElement {
               this._toolbarControls(
                 ctx,
                 { ...merged, toolbar: { ...merged.toolbar, show: true } } as Types.Config,
+                built,
                 answers,
               ),
               'conjunction',
@@ -19211,12 +19212,14 @@ export class CalendarCardProEditor extends LitElement {
    *
    * @param ctx - Current editor context
    * @param config - Merged configuration
+   * @param built - The same as built
    * @param answers - What Quick Setup has been told
    * @returns The controls, none without a toolbar
    */
   private _toolbarControls(
     ctx: SchemaCtx,
     config: Types.Config,
+    built: Record<string, unknown>,
     answers: QuickSetup.QuickSetupAnswers,
   ): string[] {
     const toolbar = Config.resolveToolbar(config);
@@ -19226,7 +19229,10 @@ export class CalendarCardProEditor extends LitElement {
         [toolbar.navigation, 'toolbar.navigation'],
         [toolbar.navigation && toolbar.search, 'toolbar.controls.search'],
         [toolbar.addEvent, 'toolbar.controls.add_event'],
-        [Chips.layoutCount(Config.switcherOffers(config)) > 1, 'toolbar.view_switcher'],
+        [
+          this._quickSetupEntries(config, built).filter(({ pressed }) => pressed).length > 1,
+          'toolbar.view_switcher',
+        ],
         [toolbar.modeButton, 'toolbar.mode_button'],
         // Drawn from two calendars or lists on (`FilterController.offersFilter`).
         [
@@ -19466,12 +19472,12 @@ export class CalendarCardProEditor extends LitElement {
     const showsGrid = layouts.includes('grid') || fullSize?.view === 'grid';
     const hoursNote = t('quick_setup.review.hours_note', { layout: this._layoutName(ctx)('grid') });
     // Show Toolbar turns on every control the example's toolbar holds, not the switcher alone.
-    const controls = this._toolbarControls(ctx, merged, answers);
+    const controls = this._toolbarControls(ctx, merged, built, answers);
     const placed = (place: QuickSetupReview.Place): string | undefined =>
       place.length === 0 ? undefined : place.map((key) => t(key)).join(' › ');
     const at = (field: FieldId) => QuickSetupReview.placeOf(field);
     const profiles = [CALENDARS_BLOCK.titleKey];
-    const narrow = Value.narrowFormBlock(merged);
+    const narrow = QuickSetup.narrowOpensIn(built);
     const opensIn = (word: string, mode: string | undefined): string =>
       [t(`view.option.${word}.label`), ...(mode === undefined ? [] : [mode])].join(
         Summary.SUMMARY_SEPARATOR,
@@ -19496,14 +19502,14 @@ export class CalendarCardProEditor extends LitElement {
       [
         at('card:narrow.view'),
         t('heading_narrow_cards'),
-        narrow.view === Value.SAME_START
+        narrow === undefined
           ? t('narrow.view.option.same.label')
-          : opensIn(
-              String(narrow.view),
-              narrow.mode === Value.SAME_START
-                ? undefined
-                : t(`narrow.mode.option.${String(narrow.mode)}.label`),
-            ),
+          : narrow.view === 'todos'
+            ? opensIn(narrow.view, undefined)
+            : opensIn(
+                QuickSetup.pageWord(narrow.view),
+                this._modeName({ layout: narrow.view, mode: narrow.mode! }, ctx),
+              ),
       ],
       [
         at('content:days_to_show'),

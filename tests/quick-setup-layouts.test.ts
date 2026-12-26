@@ -14,10 +14,12 @@ import { ignoredOptions } from '../src/rendering/editor/misplaced';
 import * as Profiles from '../src/rendering/editor/profiles';
 import {
   type QuickSetupAnswers,
+  asNarrow,
   buildQuickSetupConfig,
   dayTapsFor,
   initialAnswers,
   modesToOpenIn,
+  narrowOpensIn,
   replacements,
   withLayout,
   withNarrow,
@@ -135,6 +137,32 @@ describe('every start a story can be given', () => {
 });
 
 describe('what a narrow card opens in', () => {
+  it('is drawn and named as the card reads it, a mode its layout does not offer included', () => {
+    const card = {
+      ...CARD,
+      year: { modes: ['planner'] },
+      narrow: { below: 400, view: 'year', mode: 'month_columns' },
+    };
+    const opening = open(card);
+    const built = buildQuickSetupConfig(opening, initialAnswers(opening, 'family_hub', {}));
+    expect(narrowOpensIn(built)).toEqual({ view: 'year', mode: 'month_columns' });
+    const drawn = Profiles.toNested(asNarrow(built));
+    expect(drawn).not.toHaveProperty('narrow');
+    expect(drawn.view).toBe('year');
+    expect(layoutModes(drawn, 'year')).toMatchObject({
+      opens: 'month_columns',
+      offered: ['planner', 'month_columns'],
+    });
+    // What Apply writes keeps both as they were.
+    expect(Profiles.toNested(built)).toMatchObject({ narrow: card.narrow, year: card.year });
+
+    // A card with a line for narrow and no start of its own opens as a wide one.
+    const same = open({ ...CARD, narrow: { below: 400 } });
+    const plain = buildQuickSetupConfig(same, initialAnswers(same, 'family_hub', {}));
+    expect(narrowOpensIn(plain)).toBeUndefined();
+    expect(asNarrow(plain)).toBe(plain);
+  });
+
   it('writes the layout, then its mode, and nothing for the same as a wide card', () => {
     const grid = written(CARD, 'family_hub', (answers) => ({
       ...answers,

@@ -1128,6 +1128,27 @@ describe('Quick Setup', () => {
     expect(rows).toContain('View Switcher offers: Agenda, Grid, and Year');
   });
 
+  it('counts To-do among what the switcher offers, beside a single layout too', async () => {
+    const { editor } = await mount({
+      type: 'custom:calendar-card-pro',
+      config_version: Config.CURRENT_CONFIG_VERSION,
+      profiles: [{ id: 'anna', calendars: ['calendar.anna'], todo_lists: ['todo.chores'] }],
+      views: ['time_grid', 'month', 'todos'],
+    });
+    await click(editor, '[data-quick-setup-open]');
+    await click(editor, '[data-story="family_hub"]');
+    for (let i = 0; i < 2; i++) await click(editor, '[data-quick-setup-next]');
+    const offers = '[data-qualifies="card:toolbar.view_switcher"]';
+    for (const layout of ['agenda', 'month', 'year']) {
+      await click(editor, `${offers} [value="${layout}"]`);
+    }
+    expect(shownConfig(editor).views).toEqual(['time_grid', 'todos']);
+    for (let i = 0; i < 3; i++) await click(editor, '[data-quick-setup-next]');
+    const rows = reviewRows(editor);
+    expect(rows).toContain('View Switcher offers: Grid and To-do');
+    expect(rows.find((row) => row.startsWith('Toolbar:'))).toContain('View Switcher');
+  });
+
   it('says what the example’s toolbar holds, and that calendars come next', async () => {
     const { editor } = await mount({ type: 'custom:calendar-card-pro' });
     await click(editor, '[data-quick-setup-open]');

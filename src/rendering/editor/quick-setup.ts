@@ -43,7 +43,7 @@ import { objectIdOf } from '../../config/profiles';
 import { resolveTodoSetup, viewFullSizeOnly } from '../../config/todo-config';
 import * as Types from '../../config/types';
 import { LAYOUT_NAMES } from '../../config/v8/layouts';
-import { layoutModes } from '../../config/v8/resolve';
+import { layoutModes, narrowStart } from '../../config/v8/resolve';
 import type { Layout, Mode, View } from '../../config/v8/types';
 import * as ViewConfig from '../../config/view';
 import { DRAWN_VIEWS } from '../../config/views';
@@ -491,15 +491,29 @@ export const yamlWord = (word: string): View => (word === 'grid' ? 'time_grid' :
  * @returns The configuration, or the same where a narrow card opens in nothing of its own
  */
 export function asNarrow(built: Record<string, unknown>): Record<string, unknown> {
-  const { narrow, ...yaml } = Profiles.toNested(built);
-  if (!Helpers.isConfigBlock(narrow) || narrow.view === undefined) return built;
-  const { view, mode } = narrow;
-  yaml.view = view;
-  if (mode !== undefined) {
-    const key = String(view);
-    yaml[key] = { ...(Helpers.isConfigBlock(yaml[key]) ? yaml[key] : {}), mode };
-  }
-  return Profiles.toWorking(yaml);
+  const yaml = Profiles.toNested(built);
+  const start = narrowStart(yaml).config;
+  if (start === yaml) return built;
+  const narrow: Record<string, unknown> = { ...start };
+  delete narrow[Value.NARROW_KEY];
+  return Profiles.toWorking(narrow);
+}
+
+/**
+ * What a narrow card opens in, as the card reads it.
+ *
+ * @param built - What the answers build, in the editor's working form
+ * @returns The layout, or To-do, and the mode it opens a layout in; undefined where it opens in what
+ *   a wide card does
+ */
+export function narrowOpensIn(
+  built: Readonly<Record<string, unknown>>,
+): { readonly view: View; readonly mode?: Mode } | undefined {
+  const yaml = Profiles.toNested(built);
+  const start = narrowStart(yaml).config;
+  if (start === yaml) return undefined;
+  const view = start.view as View;
+  return view === 'todos' ? { view } : { view, mode: layoutModes(start, view).opens };
 }
 
 /**
