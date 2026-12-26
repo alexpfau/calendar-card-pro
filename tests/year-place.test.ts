@@ -284,19 +284,22 @@ describe('days a calendar shades', () => {
     // 14 px of face and 5 beside it, then five letters.
     expect(names([tint('Break', 3, 10)], plan())).toEqual([[0, 84, 30]]);
     const two = plan([run('One', 1, 12), run('Two', 1, 12)]);
-    expect(names([tint('Break', 1, 20)], two)).toEqual([[1, 487, 30]]);
+    // Beside both trips there is room on the dates' line alone where it begins, and later where Mia is.
+    expect(names([tint('Break', 1, 20)], two)).toEqual([['date', 4, 30]]);
+    const marked = plan([run('One', 1, 12), run('Two', 1, 12)], { 1: ['Mia'] });
+    expect(names([tint('Break', 1, 20)], marked)).toEqual([[1, 487, 30]]);
     expect(place({ ...two, tints: [tint('Break', 1, 20)] }).bars.map(({ row }) => row)).toEqual([
       0, 1,
     ]);
   });
 
   it('go up a row, then to the marks’ line, and keep clear of a bar', () => {
-    const lower = plan([run('Up', 1, 2), run('Down', 1, 12)]);
+    const lower = plan([run('Up', 1, 2), run('Down', 1, 12)], { 1: ['Mia'] });
     expect(names([tint('Break', 1, 12)], lower)[0]![0]).toBe(0);
     const full = plan([run('Over all of it', 1, 12)], { 1: ['Mia'] });
     expect(names([tint('Break', 1, 12)], full)[0]![0]).toBe('date');
     // A bar ends at 79, with its title in it.
-    const titled = plan([run('A title in its bar', 1, 2)]);
+    const titled = plan([run('A title in its bar', 1, 2)], { 1: ['Mia'] });
     expect(names([tint('Break', 1, 12)], titled)).toEqual([[0, 79 + 8, 30]]);
   });
 
@@ -312,7 +315,7 @@ describe('days a calendar shades', () => {
   it('let the shorter one choose first, and never share a place', () => {
     const [long, short] = names([tint('Break', 1, 12), tint('Mia', 1, 2)], plan());
     expect(short).toEqual([0, 4, 18]);
-    expect(long![1]).toBe(4 + 19 + 18 + 8);
+    expect(long).toEqual(['date', 4, 30]);
   });
 
   it('show each face of an event several share, or one where its name has no more room', () => {

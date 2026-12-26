@@ -77,7 +77,7 @@ profiles:
 ```
 
 - **A light tint of the calendar's color** lies behind the days, with a line at their foot and the name
-  in the first place with room. A press on the name opens its details, and one on the days lists them.
+  on the first of them, on a later one only where that has no room. A press on the name opens its details, and one on the days lists them.
 - **A name longer than its days** runs on past them where nothing is in the way. Where no room is left,
   "+1" under the month's name counts it, and a press on that lists it.
 - **Up to three shades** lie over each other where breaks share a day, each lighter for it, with a line
@@ -190,6 +190,7 @@ year:
 - **[`max_rows`](#trips-at-the-same-time)** says how many trips stand side by side at most. A month has
   only so much room for them, and "+3" counts the rest.
 - **[`day_tint`](#school-breaks-behind-the-rest)** shades the days here too, with a line at the month's edge.
+  The name stands beside the first day, after what is on it, and over two rows where the first two are free.
 
 The menu beside the heading, which says "8 Months", changes how many you see on this device, with
 **Auto** for as many as stay readable. `months` sets the number for the card. With `12` a whole year

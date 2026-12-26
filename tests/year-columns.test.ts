@@ -411,32 +411,57 @@ describe('where a month’s events stand', () => {
     ]);
   });
 
-  it('writes a shade’s name on its first free day, else where only something repeats', () => {
-    const named = (given: Parameters<typeof place>[0]) => {
-      const { tints, marks } = place(given);
+  it('writes a shade’s name where its days begin, beside what is on that day', () => {
+    const named = (given: Parameters<typeof place>[0], sizes: Partial<ColumnSizes> = {}) => {
+      const { tints, marks } = place(given, 4, sizes);
       const [{ name }] = tints;
-      return [name?.day, name?.text, marks.map(({ aside, event: of }) => aside === of)];
+      return [
+        name?.day,
+        name?.second === undefined ? name?.text : `${name.text} / ${name.second}`,
+        marks.map(({ aside, event: of }) => aside === of),
+      ];
     };
     const tints = [tint('Winter break', 5, 7)];
     expect(named({ tints })).toEqual([5, 'Winter break', []]);
-    expect(named({ tints, once: { 5: 'Mia' } })).toEqual([6, 'Winter break', [false]]);
+    // After Mia, whose face and name take 46 px and leave 59.
+    const { name } = place({ tints, once: { 5: 'Mia' } }).tints[0];
+    expect([name?.day, name?.start, name?.width]).toEqual([5, 46, 59]);
+    // "Grandmother" leaves none of the first row, and the second is free.
+    expect(named({ tints, once: { 5: 'Grandmother' } })).toEqual([6, 'Winter break', [false]]);
+    // What repeats goes to the end of the row, whatever is free further down.
+    expect(named({ tints, repeats: { 5: 'Office' } })).toEqual([5, 'Winter break', [true]]);
+    // Two lines are for two free rows from the first one on, never for later ones.
+    const long = [tint('Winter break at school', 5, 9)];
+    const lines = 'Winter break / at school';
+    expect(named({ tints: long })).toEqual([5, lines, []]);
+    for (const on of [5, 6]) {
+      expect(named({ tints: long, repeats: { [on]: 'Office' } }).slice(0, 2)).toEqual([
+        5,
+        'Winter break at school',
+      ]);
+    }
+    expect(named({ tints: long, once: { 5: 'Grandmother' } }).slice(0, 2)).toEqual([
+      6,
+      'Winter break at school',
+    ]);
+    expect(named({ tints: long }, { stacked: true })[1]).toBe('Winter break at school');
     expect(named({ tints: [tint('Sports day', 5, 5)], repeats: { 5: 'Office' } })).toEqual([
       5,
       'Sports day',
       [true],
     ]);
-    expect(named({ tints: [tint('Sports day', 5, 5)], once: { 5: 'Mia' } })).toEqual([
+    expect(named({ tints: [tint('Sports day', 5, 5)], once: { 5: 'Grandmother' } })).toEqual([
       undefined,
       undefined,
       [false],
     ]);
   });
 
-  it('has what repeats give its row to one name alone, and names it on a row it kept', () => {
+  it('has what repeats give its row to names as they fit, and names it on a row it kept', () => {
     const bins = { 13: 'Bins', 20: 'Bins', 27: 'Bins' };
     const { marks, tints } = place({
       repeats: bins,
-      tints: [tint('Sports day', 13, 13), tint('Exam', 13, 13)],
+      tints: [tint('Sports day', 13, 13), tint('Theater', 13, 13)],
     });
     expect(tints.map(({ name }) => name?.text)).toEqual(['Sports day', undefined]);
     expect(marks.map(({ day, aside, title }) => [day, aside?.summary, title?.text])).toEqual([

@@ -69,7 +69,7 @@ export interface ColumnMark {
   readonly repeats: boolean;
   /** Its face's size, where trips leave less room than one takes. */
   readonly size?: number;
-  /** What repeats on a day with something else, or on one whose row a shade's name took. */
+  /** What repeats on a day with something else, or beside a shade's name. */
   readonly aside?: CalendarEventData;
   /** How many places from the month's far edge trips take there. */
   readonly taken: number;
@@ -79,7 +79,13 @@ export interface ColumnMark {
 /** Days a calendar shades. */
 export interface ColumnTint {
   readonly tint: YearTint;
-  readonly name?: ColumnTitle & { readonly day: number };
+  readonly name?: ShadeName;
+}
+
+/** Their name, and where it begins on its row, after what else is there. */
+interface ShadeName extends ColumnTitle {
+  readonly day: number;
+  readonly start?: number;
 }
 
 /** A month, placed. */
@@ -201,13 +207,13 @@ export function placeColumn(
     ),
   );
   const endOf = (day: number) => width - edge - taken[day - 1] * pitch;
-  const full = new Set<number>();
+  /** Where the next thing on each day's row begins, 0 where the row is free. */
+  const begins = days.map(() => 0);
 
   const placed = days.flatMap(({ once, repeats }, index): ColumnMark[] => {
     const event = once[0] ?? repeats[0];
     if (!event) return [];
     const day = index + 1;
-    full.add(day);
     const isRepeat = once.length === 0;
     const whole = isRepeat ? icon : mark;
     // Trips may leave less than a face takes; what repeats besides gives way first, then its size.
@@ -216,6 +222,9 @@ export function placeColumn(
     const aside = !isRepeat && size + gap + icon <= room ? repeats[0] : undefined;
     const text = event.summary ?? '';
     const left = room - size - gap - (aside ? icon + gap : 0);
+    const isTitled = !isRepeat && says(text, left, words.title);
+    const titled = isTitled ? Math.ceil(Math.min(left, words.title(text))) + gap : 0;
+    if (!isRepeat) begins[index] = room - left + titled;
     return [
       {
         day,
@@ -224,56 +233,46 @@ export function placeColumn(
         taken: taken[index],
         ...(size < whole && { size }),
         ...(aside && { aside }),
-        ...(!isRepeat && says(text, left, words.title) && { title: { text, width: left } }),
+        ...(isTitled && { title: { text, width: left } }),
       },
     ];
   });
 
-  /** A shade's name on the first of its days that shows it whole, on one row or over two. */
-  const wholeOn = (
-    text: string,
-    { from, to }: YearRun,
-    isFree: (day: number) => boolean,
-    roomOn: (day: number) => number,
-  ): (ColumnTitle & { day: number }) | undefined => {
+  /**
+   * A shade's name where its days begin: on the first that shows any of it, beside what is on that
+   * day. It goes on to the row below only where nothing is on the first two, and is cut else.
+   */
+  const nameOf = (text: string, { from, to }: YearRun): ShadeName | undefined => {
+    if (text === '') return undefined;
+    const roomOn = (day: number) => endOf(day) - date - begins[day - 1] - gap;
+    const isFree = (day: number) => begins[day - 1] === 0 && !placed.some((on) => on.day === day);
     for (let day = from; day <= to; day++) {
-      if (!isFree(day) || words.title(text) > roomOn(day)) continue;
-      full.add(day);
-      return { text, width: roomOn(day), day };
-    }
-    // Under a date of its own a row holds one line.
-    for (let day = from; day < to && !stacked; day++) {
-      if (!isFree(day) || !isFree(day + 1)) continue;
-      const lines = broken(text, [roomOn(day), roomOn(day + 1)], words.title);
-      if (!lines) continue;
-      full.add(day).add(day + 1);
-      const wide = Math.max(roomOn(day), roomOn(day + 1));
-      return { text: lines[0], second: lines[1], width: wide, day };
+      const at = placed.findIndex((each) => each.day === day);
+      // What only repeats gives way, to its icon at the row's end.
+      const yields = at >= 0 && placed[at].repeats;
+      const room = roomOn(day) - (yields ? icon + gap : 0);
+      const wide = words.title(text);
+      // Under a date of its own a row holds one line.
+      if (wide > room && day === from && day < to && !stacked && isFree(day) && isFree(day + 1)) {
+        const rooms = [room, roomOn(day + 1)] as const;
+        const lines = broken(text, rooms, words.title);
+        if (lines) {
+          begins[day - 1] = begins[day] = width;
+          return { text: lines[0], second: lines[1], width: Math.max(...rooms), day };
+        }
+      }
+      if (!says(text, room, words.title)) continue;
+      if (yields) placed[at] = { ...placed[at], aside: placed[at].event };
+      const start = begins[day - 1];
+      begins[day - 1] = start + Math.ceil(Math.min(wide, room)) + gap;
+      return { text, width: room, day, ...(start > 0 && { start }) };
     }
     return undefined;
   };
 
   const shades = tints.map((tint): ColumnTint => {
-    const text = tint.event.summary ?? '';
-    if (text === '') return { tint };
-    const roomOn = (day: number) => endOf(day) - date - gap;
-    const whole = wholeOn(text, tint, (day) => !full.has(day), roomOn);
-    if (whole) return { tint, name: whole };
-    for (let day = tint.from; day <= tint.to; day++) {
-      if (full.has(day) || !says(text, roomOn(day), words.title)) continue;
-      full.add(day);
-      return { tint, name: { text, width: roomOn(day), day } };
-    }
-    // Each of its days holds something. What only repeats gives way, to its icon at the row's end.
-    for (let day = tint.from; day <= tint.to; day++) {
-      // Once: another shade's name may have taken its row already.
-      const at = placed.findIndex((each) => each.day === day && each.repeats && !each.aside);
-      const room = roomOn(day) - icon - gap;
-      if (at < 0 || !says(text, room, words.title)) continue;
-      placed[at] = { ...placed[at], aside: placed[at].event };
-      return { tint, name: { text, width: room, day } };
-    }
-    return { tint };
+    const name = nameOf(tint.event.summary ?? '', tint);
+    return { tint, ...(name && { name }) };
   });
 
   // What repeats is named once a month and whole, on the first row it kept.

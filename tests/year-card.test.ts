@@ -1853,7 +1853,7 @@ describe('a press in the Planner', () => {
     it('takes a day where a month’s name is no button, as where Month isn’t offered', async () => {
       const [anna, ben] = PROFILES;
       const calendars = [{ entity: 'calendar.ben', day_tint: true }];
-      answers = () => [day('Fair', '2026-12-13', '2026-12-14')];
+      answers = () => [day('Fair '.repeat(20), '2026-12-13', '2026-12-14')];
       const year = await mount({
         ...COLUMNS,
         views: ['agenda', 'year'],
@@ -1921,7 +1921,7 @@ describe('a press in the Planner', () => {
     it('has room for "+1" beside a month’s name, and gives focus back to the name', async () => {
       const [anna, ben] = PROFILES;
       const calendars = [{ entity: 'calendar.ben', day_tint: true }];
-      const on = [day('Fair', '2026-12-13', '2026-12-14')];
+      const on = [day('Fair '.repeat(20), '2026-12-13', '2026-12-14')];
       answers = () => on;
       const at = (months: number) =>
         mount({

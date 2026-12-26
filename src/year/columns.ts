@@ -873,7 +873,11 @@ function renderEvents(
         name
           ? html`<span
               class=${classesOf('columns-shade-name', { ...is, two: name.second !== undefined })}
-              style=${styleMap({ ...colored(event), ...top(name.day) })}
+              style=${styleMap({
+                ...colored(event),
+                ...top(name.day),
+                ...(name.start && { 'margin-inline-start': px(name.start) }),
+              })}
               .calendarCardEventTap=${tapOf(event)}
               .calendarCardSource=${event._entityId}
               .calendarCardDaySlot=${COVERED}
