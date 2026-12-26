@@ -20962,6 +20962,8 @@ export class CalendarCardProEditor extends LitElement {
     const others = QuickSetupReview.otherWritten(built, [
       ...(asksYear ? ['year.sources', ...(answers.layout === 'year' ? ['year.start'] : [])] : []),
       ...(asksYear && firstMonth !== undefined ? ['year.start_month'] : []),
+      // The row of the layouts says it, as All twelve months in view.
+      ...(wholeYear ? ['year.scroll'] : []),
       ...(asksDays ? ['now_next'] : []),
       ...(shared === undefined ? [] : ['idle_return']),
     ]);
