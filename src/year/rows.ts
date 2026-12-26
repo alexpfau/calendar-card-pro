@@ -183,6 +183,8 @@ export class YearRows extends TrackForm<ColumnsHost, ReadonlyArray<TemplateResul
         for (let month = from; month < to; month++) px += this._heightOf(month);
         return px;
       },
+      // Rows are lower than months side by side are wide: a thousand pixels pass sixteen.
+      ahead: 18,
       byYear: false,
       places,
     });
