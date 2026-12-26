@@ -755,24 +755,7 @@ export const gridStyles: CSSResult = css`
     outline: none;
   }
 
-  /* A busy column's last row. In a band of three rows or fewer, as a short month's day ends
-     (.month-last): its next item, and "+N" at the row's inline end, which takes its room first,
-     whatever its digits. In a taller one "+N more" alone. */
-  .grid-last {
-    display: flex;
-    min-width: 0;
-    pointer-events: none;
-  }
-
-  .grid-last > * {
-    pointer-events: auto;
-  }
-
-  .grid-last > :not([data-ends]) {
-    flex: 1 1 0;
-    min-width: 0;
-  }
-
+  /* The count beside a low card's date, whole whatever its digits. */
   .grid-more[data-ends] {
     position: relative;
     flex: none;
@@ -783,7 +766,7 @@ export const gridStyles: CSSResult = css`
     text-align: end;
   }
 
-  /* Its press reaches a little under its row, never over the item above. */
+  /* Its press reaches a little under its row. */
   .grid-more[data-ends]::after {
     content: '';
     position: absolute;

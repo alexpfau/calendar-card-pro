@@ -293,6 +293,8 @@ const KIT_SHAPES: Readonly<Record<number, readonly string[]>> = {
   // Its words where those are a card's own number of weeks, and a fade that covers no more than what is
   // seen of the next row.
   225: ['9562ad8e74f5693b'],
+  // Grid's band has "+N more" on a row of its own again, so no to-do stands beside it (backlog item 969).
+  228: ['f39ac327b59836fe'],
 };
 
 describe('the kit version', () => {

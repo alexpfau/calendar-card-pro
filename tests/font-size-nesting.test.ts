@@ -1500,8 +1500,8 @@ describe('every piece of text is sized by its own option', () => {
       'grid-banner-title in event': ['event_font_size'],
       'grid-banner-title in grid-banner-content': ['event_font_size'],
       'grid-event-overflow-label in event': ['time_font_size'],
-      // A day's "+N" at the end of Grid's all-day band, in the size of the titles it stands for.
-      'bdi in grid-more': ['event_font_size'],
+      // A day's "+N more" in Grid's all-day band, in the size of the titles it stands for.
+      'grid-more in grid-allday-band': ['event_font_size'],
       'grid-now-pill in grid-now-pill-anchor': ['time_font_size'],
       // Whose an event is, read out where its row draws no face or label that says it: a box of
       // one pixel, clipped, so no size of it is ever drawn.

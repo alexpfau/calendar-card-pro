@@ -42,7 +42,6 @@ import * as FormatUtils from '../utils/format';
 import * as Grid from '../utils/grid';
 import * as CascadeThreshold from '../utils/grid-cascade-threshold';
 import * as Lanes from '../utils/lanes';
-import * as MonthLayout from '../utils/month-layout';
 import * as TextDirection from '../utils/text-direction';
 import * as Zone from '../utils/zone';
 
@@ -1830,8 +1829,8 @@ interface BandLayout {
     placement: Grid.BannerPlacement;
     row: number;
   }>;
-  /** By column, the banners it does not draw, in the order they would take their rows. */
-  readonly hidden: ReadonlyArray<readonly Grid.BannerRun[]>;
+  /** By column, how many banners it does not draw. */
+  readonly hidden: readonly number[];
   /** By column, whether its last row, `allday_band_max_rows`, is its "+N more". */
   readonly reserved: readonly boolean[];
 }
@@ -1966,47 +1965,13 @@ function layoutBand(
     banners: banners.flatMap((banner, index) =>
       visible[index] ? [{ ...banner, row: rows[index] }] : [],
     ),
-    hidden: columns.map((_, column) =>
-      banners.filter(({ placement }, index) => !visible[index] && covers(placement, column)),
+    hidden: columns.map(
+      (_, column) =>
+        banners.filter(({ placement }, index) => !visible[index] && covers(placement, column))
+          .length,
     ),
     reserved,
   };
-}
-
-/**
- * Whether the all-day band is as low as a short month's days (`MonthLayout.isShortGrid`), where a row
- * of its own for "+N more" costs a day a third of its rows or more: its last row then holds the
- * day's next item and ends in "+N".
- *
- * @param maxRows - Rows the band may use
- * @returns True for a short band
- */
-const isShortBand = (maxRows: number): boolean =>
-  MonthLayout.isShortGrid(Math.max(1, Math.floor(maxRows)));
-
-/**
- * What ends a short band's busy columns: each one's next banner, and how many items are left, as a
- * short month's days end (`MonthLayout.monthLastLines`).
- *
- * @param layout - The band, laid out
- * @param onMore - The to-dos each column's count takes in beside its banners
- * @returns The last rows, in column order
- */
-function bandLastRows(
-  layout: BandLayout,
-  onMore?: (column: number) => number,
-): MonthLayout.MonthLastLine[] {
-  const items = new Map<Grid.BannerRun, MonthLayout.MonthItem>();
-  const itemOf = (run: Grid.BannerRun): MonthLayout.MonthItem => {
-    let item = items.get(run);
-    if (!item) items.set(run, (item = { kind: 'bar', ...run }));
-    return item;
-  };
-  const days = layout.hidden.map((hidden) => ({
-    hidden: hidden.map(itemOf),
-    more: hidden.length > 0,
-  }));
-  return MonthLayout.monthLastLines({ placements: [], days }, onMore);
 }
 
 /**
@@ -2023,7 +1988,7 @@ function bandLastRows(
  * @param hass - Home Assistant, which says which way the dashboard runs
  * @param openDay - Opens the day's panel, if the card opens one
  * @param lane - The lane whose all-day items it counts, where the band is divided among them
- * @param ends - Whether it ends the column's last item, as "+N"
+ * @param ends - Whether it ends the line of the day's date, as "+N"
  * @returns The button
  */
 function renderBandMore(
@@ -2086,10 +2051,7 @@ export function gridDrawsMore(
   const maxRows = ViewConfig.resolveTimeGridOption(config, 'allday_band_max_rows');
   const layout = layoutBand(gridDays, maxRows, bandLanes(gridDays, config, lanes));
   if (config._gridLow && layout.banners.length > 0) return true;
-  const counts = isShortBand(maxRows)
-    ? bandLastRows(layout).some(({ count }) => count > 0)
-    : layout.hidden.some((hidden) => hidden.length > 0);
-  if (counts) return true;
+  if (layout.hidden.some((count) => count > 0)) return true;
   const band = Grid.resolveBand(
     ViewConfig.resolveTimeGridOption(config, 'start_time'),
     ViewConfig.resolveTimeGridOption(config, 'end_time'),
@@ -2128,10 +2090,7 @@ export function gridDrawsEvent(
 
   const maxRows = ViewConfig.resolveTimeGridOption(config, 'allday_band_max_rows');
   const layout = layoutBand(gridDays, maxRows, bandLanes(gridDays, config, lanes));
-  if (!config._gridLow) {
-    if (layout.banners.length > 0) return true;
-    if (isShortBand(maxRows) && layout.hidden.some((hidden) => hidden.length > 0)) return true;
-  }
+  if (!config._gridLow && layout.banners.length > 0) return true;
 
   const band = Grid.resolveBand(
     ViewConfig.resolveTimeGridOption(config, 'start_time'),
@@ -2331,7 +2290,6 @@ export function renderGridGroupedEvents(
   // last row for "+N more", which a banner holds, has the band laid out again keeping it; a kept
   // row only ever adds to the next, so this ends within one round per day.
   const across = low ? undefined : bandLanes(gridDays, config, lanes);
-  const short = !low && isShortBand(maxRows);
   const todoInput = (layout: BandLayout): TodoGridInput => ({
     days: gridDays.map((day) => day.todos),
     showLabels: config.show_labels !== false,
@@ -2342,8 +2300,6 @@ export function renderGridGroupedEvents(
     })),
     maxRows,
     reserved: layout.reserved,
-    short,
-    events: layout.hidden.map((hidden) => hidden.length),
     startMin: band.startMin,
     endMin: band.endMin,
     lanes: lanes.map((lane) => lane.key),
@@ -2380,22 +2336,16 @@ export function renderGridGroupedEvents(
   // Each column's "+N more", a day's or a lane's: the banners it has no row for and the to-dos it does not draw, on its
   // last row where it keeps one, else on the row its to-dos found for it.
   const last = Math.max(1, Math.floor(maxRows));
-  const lastRows = short ? bandLastRows(layout, (column) => todos?.more[column]?.todos ?? 0) : [];
-  const mores = layout.hidden.flatMap(({ length: hidden }, column) => {
-    // A short band's banner that no column's count ends is drawn with the columns after it.
-    if (short && hidden > 0) return [];
+  const mores = layout.hidden.flatMap((hidden, column) => {
     const day = across ? gridDays[0] : gridDays[column];
     const own = todos?.more[column];
     const count = hidden + (own?.todos ?? 0);
     const row = layout.reserved[column] ? last : own?.row;
-    return (count > 0 || own?.item !== undefined) && row !== undefined
-      ? [{ day, column, row, count, todos: own?.todos ?? 0, item: own?.item }]
+    return count > 0 && row !== undefined
+      ? [{ day, column, row, count, todos: own?.todos ?? 0 }]
       : [];
   });
-  const moreRows = mores.reduce(
-    (max, more) => Math.max(max, more.row),
-    lastRows.length > 0 ? last : 0,
-  );
+  const moreRows = mores.reduce((max, more) => Math.max(max, more.row), 0);
   // The all-day band below takes `grid-template-columns: subgrid` rather than repeating the
   // parent's own template. The two have to agree on where every day column starts, and
   // neither can be the authority: repeating `${axisWidth} repeat(N, 1fr)` inside the band
@@ -2557,76 +2507,32 @@ export function renderGridGroupedEvents(
       },
     );
   };
-  const drawMore = (
-    day: Types.EventsByDay,
-    column: number,
-    row: number,
-    count: number,
-    ofTodos: number,
-    ofEvents: number,
-    ends: boolean,
-  ) =>
+  // Under its day's banners on a row of its own, so none is cut short for it, or beside its date
+  // where there is no band.
+  const counts = mores.map(({ day, column, row, count, todos: own }) =>
     renderBandMore(
       column,
       row,
       new Date(day.timestamp),
       count,
-      ofTodos ? (leaves?.more(day.todos, ofEvents, ofTodos) ?? '') : '',
+      own ? (leaves?.more(day.todos, count - own, own) ?? '') : '',
       language,
       hass,
       openDay,
       across?.[column],
-      ends,
-    );
-  // A busy column's last row: in a short band its next item, and the count at the row's end, which
-  // takes its room first, whatever its digits; in a taller one the count alone. The same element, so a
-  // band that grows from one to the other keeps the count and the panel it opened.
-  const endRow = (column: number, span: number, row: number, item: unknown, more: unknown) =>
-    html`<div
-      class="grid-last"
-      style=${styleMap({
-        gridColumn: `${column + firstColumn} / span ${span}`,
-        gridRow: String(row),
-      })}
-    >
-      ${item}${more}
-    </div>`;
-  const ends = [
-    ...lastRows.map(({ item, column, count, hidden }) => {
-      const day = across ? gridDays[0] : gridDays[column];
-      const { columnIndex, span } = item!.placement;
-      const more = drawMore(day, column, last, count, count - hidden.length, hidden.length, true);
-      const banner = drawBanner(item!, last);
-      return {
-        day,
-        column,
-        end: endRow(columnIndex, span, last, banner, count > 0 ? more : nothing),
-      };
-    }),
-    ...mores.map(({ day, column, row, count, todos: own, item }) => {
-      const more = drawMore(day, column, row, count, own, count - own, low || item !== undefined);
-      return {
-        day,
-        column,
-        // Beside its date, where there is no band.
-        end: low ? more : endRow(column, 1, row, item ?? nothing, count > 0 ? more : nothing),
-      };
-    }),
-    // In the order they are read, which none leaves as its column comes to hold to-dos alone: one that
-    // moved would lose focus.
-  ].sort((a, b) => a.column - b.column);
+      low,
+    ),
+  );
   const bandParts = withTodoPart(
-    low
-      ? []
-      : [...banners.map((banner) => drawBanner(banner, banner.row)), ...ends.map(({ end }) => end)],
+    low ? [] : [...banners.map((banner) => drawBanner(banner, banner.row)), ...counts],
     todos?.band,
   );
   // One that stays keeps its element, however many banners come before it, and the panel it opened.
-  const endKeys = ends.map(
+  const countKeys = mores.map(
     ({ day, column }) =>
       `more ${across ? across[column].key : FormatUtils.getLocalDateKey(new Date(day.timestamp))}`,
   );
-  const bandKeys = low ? [] : [...banners.map((_banner, index) => String(index)), ...endKeys];
+  const bandKeys = low ? [] : [...banners.map((_banner, index) => String(index)), ...countKeys];
   const bandItems = repeat(
     bandParts,
     (_part, index) => bandKeys[index] ?? 'todos',
@@ -2697,14 +2603,14 @@ export function renderGridGroupedEvents(
         ${dayNote?.headed || low ? nothing : renderWeekNumbers(gridDays, config)}
         ${withTodoPart(
           gridDays.map((day, index) => {
-            const end = low ? ends.findIndex(({ column }) => column === index) : -1;
+            const end = low ? mores.findIndex(({ column }) => column === index) : -1;
             const note =
               end < 0
                 ? dayNote?.note
                 : repeat(
-                    [ends[end]],
-                    () => endKeys[end],
-                    (count) => count.end,
+                    [counts[end]],
+                    () => countKeys[end],
+                    (count) => count,
                   );
             const header = dayNote?.headed
               ? renderUndated(day, note ?? nothing, dayLabelIds[index], language)

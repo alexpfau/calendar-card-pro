@@ -357,7 +357,7 @@ todos:
   To-dos that would touch are drawn
   as one, such as **Feed the cat · +1 more**, with a small list in place of the circle: a press on
   it opens the day's panel, which lists them all. What Grid cannot draw is counted in the day's
-  **+N more**, or **+N** after the day's last item, in the all-day band, with the all-day events the band has no row for, and opens the
+  **+N more** in the all-day band, with the all-day events the band has no row for, and opens the
   day's panel; it takes the lowest row the day leaves free, or its last, as Month's takes a day's
   last line. Where the band has no row for today's overdue count, Grid puts the count beside
   today's day number, above the month when shown. Checking off the last overdue to-do empties

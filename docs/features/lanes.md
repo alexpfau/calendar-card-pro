@@ -215,7 +215,7 @@ lanes: true
   another.
 - Over several days, all-day events stay in the
   [all-day band](/features/grid-view#all-day-events) every lane shares, above the hours. On one day
-  alone, each lane has its own all-day events and to-dos under its name, and its own count of what has no room.
+  alone, each lane has its own all-day events and to-dos under its name, and its own "+N more".
 - Under each date, every lane shows its profile's avatar and name, and its events leave the avatar
   out. A name that doesn't fit is cut with "…"; where fewer than about three letters would fit, the
   avatar stands alone. On a card so low that the names scroll out of view with the date, as under
