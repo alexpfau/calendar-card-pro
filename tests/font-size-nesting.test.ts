@@ -33,6 +33,9 @@
  * measured in Chromium, are in the pull request that added this file.
  */
 
+// Not the global, which the fake clock replaces.
+import { setImmediate as nextJob } from 'node:timers/promises';
+
 import { html, render as litRender } from 'lit';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
@@ -1183,101 +1186,168 @@ interface Pass {
   label: string;
   view: (typeof VIEWS)[number];
   config: Types.Config;
-  root: HTMLElement;
 }
 
-let PASSES: Pass[] = [];
+/** What one stylesheet does to the whole corpus. Words and counts alone, so no card is kept for it. */
+interface Findings {
+  /** The boxes a font size reached, by view. */
+  boxes: Map<string, number>;
+  /** The family's selectors that matched. */
+  reached: Set<string>;
+  repeated: string[];
+  crossed: string[];
+  /** The properties the winners read, and those of them written inline. */
+  applied: Set<string>;
+  inline: Set<string>;
+  /** Which options size each piece of text (`readSizedText`). */
+  sized: Map<string, Set<string>>;
+}
 
+const planted = (selector: string, value: string, important = false): Declaration => ({
+  selector,
+  value,
+  important,
+  order: DECLARATIONS.length + 1,
+  specificity: specificity(selector),
+});
+const EVENT = 'var(--calendar-card-font-size-event)';
+const TITLE = planted('.event-title', EVENT);
+const TITLE_INHERITS = planted('.summary > .event-title', 'inherit');
+
+/** The shipped stylesheet, and those with a fault planted in it for the last tests to find. */
+const SHEETS = {
+  shipped: [],
+  title: [TITLE],
+  monthRow: [planted('.month-week', EVENT)],
+  pseudo: [planted('.time .time-countdown::before', 'var(--calendar-card-font-size-time)')],
+  gridBlock: [planted('.grid-event', EVENT)],
+  outranked: [TITLE, TITLE_INHERITS],
+  overridden: [TITLE, { ...planted('.event-title', 'inherit'), order: TITLE.order + 1 }],
+  important: [{ ...TITLE, important: true }, TITLE_INHERITS],
+  axis: [planted('.grid-axis .grid-axis-label', 'inherit')],
+  countdown: [planted('.time .time-countdown', '12px')],
+} satisfies Record<string, Declaration[]>;
+type Sheet = keyof typeof SHEETS;
+
+/** Those whose sized text is read as well. */
+const SIZED: ReadonlySet<Sheet> = new Set<Sheet>(['shipped', 'axis', 'countdown']);
+
+const PASSES: Pass[] = [];
+const FOUND = Object.fromEntries(
+  Object.keys(SHEETS).map((sheet) => [
+    sheet,
+    {
+      boxes: new Map(),
+      reached: new Set(),
+      repeated: [],
+      crossed: [],
+      applied: new Set(),
+      inline: new Set(),
+      sized: new Map(),
+    },
+  ]),
+) as unknown as Record<Sheet, Findings>;
+
+/** Reads one drawn pass under every stylesheet. */
+function readPass({ label, view }: Pass, root: HTMLElement): void {
+  for (const sheet of Object.keys(SHEETS) as Sheet[]) {
+    const found = FOUND[sheet];
+    const run = analyze(root, [...DECLARATIONS, ...SHEETS[sheet]], label);
+    found.boxes.set(view, (found.boxes.get(view) ?? 0) + run.boxes.length);
+    run.reached.forEach((selector) => found.reached.add(selector));
+    found.repeated.push(...run.repeated);
+    found.crossed.push(...run.crossed);
+    for (const { winner } of run.boxes) {
+      for (const property of winner.reads) {
+        found.applied.add(property);
+        if (winner.inline) found.inline.add(property);
+      }
+    }
+    if (SIZED.has(sheet)) readSizedText(root, run.boxes, found.sized);
+  }
+}
+
+/*
+ * A pass is drawn, read under every stylesheet and let go before the next. The corpus is some 240 cards
+ * of 140,000 elements, and happy-dom takes about 18 KB for each: kept for every test to read again, they
+ * filled the 3 GB a test process has.
+ *
+ * happy-dom reaches its nodes through `WeakRef`s, and what one was asked for is kept until the job that
+ * asked ends, so each pass is a job of its own.
+ */
 beforeAll(() => {
   vi.useFakeTimers();
   vi.setSystemTime(FROZEN_NOW);
-  PASSES = VIEWS.flatMap((view) =>
-    VARIANTS.flatMap(([variant, overrides]) => {
-      const config = corpusConfig(view, overrides);
-      return RUNTIME_STATES.filter(({ applies }) => applies(view, variant)).map(
-        ({ name, apply }) => {
-          const root = renderCard(view, config);
-          apply(root);
-          return { label: `${view}, ${variant}, ${name}`, view, config, root };
-        },
-      );
-    }),
-  );
 });
+for (const view of VIEWS) {
+  for (const [variant, overrides] of VARIANTS) {
+    beforeAll(async () => {
+      const config = corpusConfig(view, overrides);
+      for (const { name, applies, apply } of RUNTIME_STATES) {
+        if (!applies(view, variant)) continue;
+        const root = renderCard(view, config);
+        apply(root);
+        const pass = { label: `${view}, ${variant}, ${name}`, view, config };
+        PASSES.push(pass);
+        readPass(pass, root);
+        await nextJob();
+      }
+    });
+  }
+}
 
 afterAll(() => {
   vi.useRealTimers();
 });
-
-/** The shipped stylesheet’s analysis, kept; a changed one is read once, and too large to keep. */
-let shipped: ReturnType<typeof analyzeAllUncached> | undefined;
-
-function analyzeAllUncached(declarations: readonly Declaration[]) {
-  const runs = PASSES.map((pass) => ({ pass, ...analyze(pass.root, declarations, pass.label) }));
-  return {
-    runs,
-    reached: new Set(runs.flatMap((run) => [...run.reached])),
-    repeated: runs.flatMap((run) => run.repeated),
-    crossed: runs.flatMap((run) => run.crossed),
-  };
-}
-
-/** Run the analysis over every pass and merge the results, once per set of declarations. */
-function analyzeAll(declarations: readonly Declaration[] = DECLARATIONS) {
-  return declarations === DECLARATIONS
-    ? (shipped ??= analyzeAllUncached(declarations))
-    : analyzeAllUncached(declarations);
-}
 
 /** A font size measured against the parent's: it defers to whatever sizes the parent. */
 const RELATIVE_FONT_SIZE =
   /^(?:-?[\d.]+(?:em|ex|ch|cap|ic|lh|%)|larger|smaller|inherit|unset|revert|revert-layer)$/i;
 
 /**
- * Which option sizes each piece of text the corpus draws, keyed by the element holding the
+ * Which option sizes each piece of text a pass draws, keyed by the element holding the
  * text and the nearest element with a class around it. The walk climbs past anything sized
  * relative to its parent, so a pill at 0.95em is sized by the option above it. Text that no
  * option reaches reads `the card`, and a size written into the stylesheet reads `fixed`.
+ *
+ * @param root - The pass, as drawn
+ * @param boxes - What sizes its elements
+ * @param map - Takes the options, with those of the passes before
  */
-function sizedText(runs: ReturnType<typeof analyzeAll>['runs']): Record<string, string[]> {
-  const map = new Map<string, Set<string>>();
-  for (const { pass, boxes } of runs) {
-    const own = new Map(
-      boxes.filter(({ pseudo }) => pseudo === null).map((box) => [box.element, box.winner]),
+function readSizedText(root: Element, boxes: readonly Box[], map: Map<string, Set<string>>): void {
+  const own = new Map(
+    boxes.filter(({ pseudo }) => pseudo === null).map((box) => [box.element, box.winner]),
+  );
+  for (const element of root.querySelectorAll('*')) {
+    const drawsText = [...element.childNodes].some(
+      (node) => node.nodeType === 3 && (node.textContent ?? '').trim() !== '',
     );
-    for (const element of pass.root.querySelectorAll('*')) {
-      const drawsText = [...element.childNodes].some(
-        (node) => node.nodeType === 3 && (node.textContent ?? '').trim() !== '',
-      );
-      if (!drawsText) continue;
-      let sizedBy = 'the card';
-      for (
-        let node: Element | null = element;
-        node && node !== pass.root;
-        node = node.parentElement
-      ) {
-        const winner = own.get(node);
-        if (!winner) continue;
-        if (winner.reads.length > 0) {
-          const options = optionsOf(winner.reads).map((property) =>
-            optionAt(node!, property, pass.root),
-          );
-          sizedBy = (options.length > 0 ? options : winner.reads).join(' + ');
-          break;
-        }
-        if (!RELATIVE_FONT_SIZE.test(winner.value)) {
-          sizedBy = `fixed ${winner.value}`;
-          break;
-        }
+    if (!drawsText) continue;
+    let sizedBy = 'the card';
+    for (let node: Element | null = element; node && node !== root; node = node.parentElement) {
+      const winner = own.get(node);
+      if (!winner) continue;
+      if (winner.reads.length > 0) {
+        const options = optionsOf(winner.reads).map((property) => optionAt(node!, property, root));
+        sizedBy = (options.length > 0 ? options : winner.reads).join(' + ');
+        break;
       }
-      let around = element.parentElement;
-      while (around && around.classList.length === 0) around = around.parentElement;
-      const key = `${element.classList[0] ?? element.localName} in ${around?.classList[0] ?? 'the card'}`;
-      map.set(key, new Set([...(map.get(key) ?? []), sizedBy]));
+      if (!RELATIVE_FONT_SIZE.test(winner.value)) {
+        sizedBy = `fixed ${winner.value}`;
+        break;
+      }
     }
+    let around = element.parentElement;
+    while (around && around.classList.length === 0) around = around.parentElement;
+    const key = `${element.classList[0] ?? element.localName} in ${around?.classList[0] ?? 'the card'}`;
+    map.set(key, new Set([...(map.get(key) ?? []), sizedBy]));
   }
+}
+
+/** That as plain words, in order. */
+function sizedText({ sized }: Findings): Record<string, string[]> {
   return Object.fromEntries(
-    [...map].sort(([a], [b]) => a.localeCompare(b)).map(([key, set]) => [key, [...set].sort()]),
+    [...sized].sort(([a], [b]) => a.localeCompare(b)).map(([key, set]) => [key, [...set].sort()]),
   );
 }
 
@@ -1324,16 +1394,8 @@ describe('the matcher', () => {
   });
 
   it('draws a corpus large enough to mean something', () => {
-    const { runs } = analyzeAll();
-    for (const view of VIEWS) {
-      const boxes = runs
-        .filter(({ pass }) => pass.view === view)
-        .reduce((total, run) => total + run.boxes.length, 0);
-      expect(boxes, view).toBeGreaterThan(100);
-    }
-    // Over a second in a full local run; the limit is set for CI's slower runner under load
-    // rather than for a hang.
-  }, 30_000);
+    for (const view of VIEWS) expect(FOUND.shipped.boxes.get(view), view).toBeGreaterThan(100);
+  });
 
   it('puts every family option at its sentinel in every pass', () => {
     // Otherwise an inline font size could not be traced to its option and would be judged as
@@ -1365,13 +1427,7 @@ describe('the matcher', () => {
     // and these are the options the renderer writes inline today. Pinned by value, so the
     // inline half is shown to be live, and a new inline writer, or one that goes, changes
     // this set and has to be looked at.
-    const { runs } = analyzeAll();
-    const traced = runs.flatMap(({ boxes }) =>
-      boxes.filter(({ winner }) => winner.inline && winner.reads.length > 0),
-    );
-    const found = new Set(traced.flatMap(({ winner }) => winner.reads));
-
-    expect(found).toEqual(
+    expect(FOUND.shipped.inline).toEqual(
       new Set([
         '--calendar-card-font-size-weekday',
         '--calendar-card-font-size-day',
@@ -1385,7 +1441,7 @@ describe('every font size is applied once along any chain of nested elements', (
   it('reaches every declaration in the family', () => {
     // A rule the corpus never draws is a rule this file cannot check. When this fails, draw
     // the element it styles: add a variant, an event or a runtime state above.
-    const { reached } = analyzeAll();
+    const { reached } = FOUND.shipped;
     const unreached = FAMILY.map(({ selector }) => selector).filter(
       (selector) => !reached.has(selector),
     );
@@ -1394,10 +1450,7 @@ describe('every font size is applied once along any chain of nested elements', (
   });
 
   it('applies every property in the family somewhere', () => {
-    const { runs } = analyzeAll();
-    const applied = new Set(
-      runs.flatMap(({ boxes }) => boxes.flatMap(({ winner }) => winner.reads)),
-    );
+    const { applied } = FOUND.shipped;
     const family = new Set(FAMILY.flatMap(({ value }) => reads(value)));
 
     expect([...family].filter((property) => !applied.has(property))).toEqual([]);
@@ -1408,7 +1461,7 @@ describe('every font size is applied once along any chain of nested elements', (
     // property both read. Remove the inner declaration, unless something depends on that
     // element having its own size: .summary must keep the event size, because the label
     // icons, images and hanging indent are sized in em against it.
-    expect(analyzeAll().repeated).toEqual([]);
+    expect(FOUND.shipped.repeated).toEqual([]);
   });
 
   it('never measures one option against another', () => {
@@ -1417,7 +1470,7 @@ describe('every font size is applied once along any chain of nested elements', (
     // blocks once made a relative time_font_size a share of event_font_size, so the same
     // value drew differently in grid than in list. Every option is measured against the
     // text the card inherits.
-    expect(analyzeAll().crossed).toEqual([]);
+    expect(FOUND.shipped.crossed).toEqual([]);
   });
 });
 
@@ -1428,7 +1481,7 @@ describe('every piece of text is sized by its own option', () => {
     // that inherits its size and is drawn outside the element it inherits from, like a
     // countdown outside .time, would leave that text at the card's size. Both change an
     // entry here. Pinned by value, so a new kind of text has to be added deliberately.
-    expect(sizedText(analyzeAll().runs)).toEqual({
+    expect(sizedText(FOUND.shipped)).toEqual({
       'allday-badge in time-actual': ['time_font_size'],
       'allday-title-pill in event-title': ['event_font_size'],
       // A calendar's label inside an all-day title pill, in the pill's size, which is the title's.
@@ -1622,27 +1675,17 @@ describe('the check can fail', () => {
   // Each control plants one declaration or element. Detection is asserted on the planted
   // result itself, and the cascade's "adds nothing" on the difference from the shipped
   // stylesheet's findings, so a real regression fails the assertions above and not these.
-  const planted = (selector: string, value: string, important = false): Declaration => ({
-    selector,
-    value,
-    important,
-    order: DECLARATIONS.length + 1,
-    specificity: specificity(selector),
-  });
-  const EVENT = 'var(--calendar-card-font-size-event)';
 
-  /** What planting `extra` adds to the findings for the shipped stylesheet. */
-  function added(...extra: Declaration[]): string[] {
-    const base = analyzeAll().repeated;
-    return analyzeAll([...DECLARATIONS, ...extra]).repeated.filter(
-      (entry) => !base.includes(entry),
-    );
-  }
+  /** What a sheet adds to the findings for the shipped stylesheet. */
+  const added = (sheet: Sheet): string[] => {
+    const base = new Set(FOUND.shipped.repeated);
+    return FOUND[sheet].repeated.filter((entry) => !base.has(entry));
+  };
 
   it('catches the event size declared again on the title, in every view that draws one', () => {
     // The v4.2.0 shape, planted back. A month cell's line draws a title of its own, which the
     // next case plants against.
-    const { repeated } = analyzeAll([...DECLARATIONS, planted('.event-title', EVENT)]);
+    const { repeated } = FOUND.title;
     const title = repeated.filter((entry) => entry.includes('span.event-title inside'));
 
     for (const view of VIEWS.filter((view) => view !== 'month')) {
@@ -1657,8 +1700,7 @@ describe('the check can fail', () => {
     // The tempting shape: the rows set in the event font, so the line pitch is in its em. The
     // titles inside would then apply it a second time, and the times, "+N" and the dates be
     // measured against it.
-    const declared = [...DECLARATIONS, planted('.month-week', EVENT)];
-    const { repeated, crossed } = analyzeAll(declared);
+    const { repeated, crossed } = FOUND.monthRow;
 
     expect(repeated.some((entry) => entry.includes('span.month-line-title inside'))).toBe(true);
     expect(crossed.some((entry) => entry.includes('span.month-line-time'))).toBe(true);
@@ -1666,10 +1708,7 @@ describe('the check can fail', () => {
   });
 
   it('catches a size declared on a pseudo-element inside its own element', () => {
-    const { repeated } = analyzeAll([
-      ...DECLARATIONS,
-      planted('.time .time-countdown::before', 'var(--calendar-card-font-size-time)'),
-    ]);
+    const { repeated } = FOUND.pseudo;
 
     expect(
       repeated.some((entry) => entry.includes('.time-countdown::before inside div.time')),
@@ -1692,7 +1731,7 @@ describe('the check can fail', () => {
 
   it('catches an option measured against another', () => {
     // The grid block's old event size, planted back.
-    const { crossed } = analyzeAll([...DECLARATIONS, planted('.grid-event', EVENT)]);
+    const { crossed } = FOUND.gridBlock;
 
     expect(crossed.some((entry) => entry.includes('div.time inside div.event.grid-event'))).toBe(
       true,
@@ -1702,44 +1741,32 @@ describe('the check can fail', () => {
   it('does not count a declaration that loses the cascade', () => {
     // A more specific inherit beats the planted rule, and so does a later one of equal
     // specificity, so neither plant adds anything; !important beats the more specific one.
-    const title = planted('.event-title', EVENT);
-    const inherits = planted('.summary > .event-title', 'inherit');
-    const later = { ...planted('.event-title', 'inherit'), order: title.order + 1 };
-
-    expect(added(title, inherits)).toEqual([]);
-    expect(added(title, later)).toEqual([]);
+    expect(added('outranked')).toEqual([]);
+    expect(added('overridden')).toEqual([]);
     expect(
-      analyzeAll([...DECLARATIONS, { ...title, important: true }, inherits]).repeated.some(
-        (entry) => entry.includes('span.event-title inside'),
-      ),
+      FOUND.important.repeated.some((entry) => entry.includes('span.event-title inside')),
     ).toBe(true);
-    // Over a second in a full local run; the limit is set for CI's slower runner under load
-    // rather than for a hang.
-  }, 30_000);
+  });
 
   it('notices text an option no longer reaches', () => {
     // The axis label's own declaration, outranked by a plant that sizes it from nothing,
     // and a hardcoded size on the countdown: two different ways for text to stop following
     // its option, each changing its own entry and nothing else.
-    const shipped = sizedText(analyzeAll().runs);
-    const changed = (...extra: Declaration[]) => {
-      const now = sizedText(analyzeAll([...DECLARATIONS, ...extra]).runs);
-      return Object.fromEntries(
-        Object.entries(now).filter(
+    const shipped = sizedText(FOUND.shipped);
+    const changed = (sheet: Sheet) =>
+      Object.fromEntries(
+        Object.entries(sizedText(FOUND[sheet])).filter(
           ([key, value]) => JSON.stringify(shipped[key]) !== JSON.stringify(value),
         ),
       );
-    };
 
-    expect(changed(planted('.grid-axis .grid-axis-label', 'inherit'))).toEqual({
+    expect(changed('axis')).toEqual({
       'grid-axis-label in grid-axis': ['the card'],
     });
-    expect(changed(planted('.time .time-countdown', '12px'))).toEqual({
+    expect(changed('countdown')).toEqual({
       'time-countdown in time': ['fixed 12px'],
       'time-countdown in time-text': ['fixed 12px'],
       'time-countdown-words in time-countdown': ['fixed 12px'],
     });
-    // Over a second in a full local run; the limit is set for CI's slower runner under load
-    // rather than for a hang.
-  }, 30_000);
+  });
 });
