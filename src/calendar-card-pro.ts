@@ -2155,7 +2155,7 @@ class CalendarCardPro extends LitElement {
         this._heldSidebarList = key;
       },
       openPopover: (session, anchor) => this._openTodoPopover(session, anchor),
-      openDatePicker: (field, value, pick, didClose, openerRect) => {
+      openDatePicker: (field, value, pick, didClose, openerRect, keyboard) => {
         let discarded = false;
         let picker: DatePicker.DatePicker | undefined;
         const waits = this._withDialogs(
@@ -2166,6 +2166,7 @@ class CalendarCardPro extends LitElement {
               language: this.effectiveLanguage,
               calendar: this._datePickerCalendar(),
               openerRect,
+              keyboard,
               ...this._panelFeedback,
               pick,
               didClose,
@@ -2790,6 +2791,8 @@ class CalendarCardPro extends LitElement {
 
   /** The part of the dock that held focus before the coming render (`_focusedDockPart`). */
   private _dockFocusBefore: 'button' | 'sidebar' | null = null;
+  /** Whether that was a divider somebody dragged, which showed no ring (`resize.ts`). */
+  private _dockDragged = false;
 
   /** What the to-do surfaces last said in the card's status region (`TodoStructure.status`). */
   private _todoStatus: string | Text = '';
@@ -7708,7 +7711,8 @@ class CalendarCardPro extends LitElement {
       // A sidebar no longer drawn lets go of its observers, timers and hold (spec §6.6).
       const sidebar = this._todoSurfaces.get('sidebar');
       if (sidebar && !this._drawsSidebar) {
-        sidebar.dispose();
+        // Going from under focus, it says so; a press on ◧ is said by ◧.
+        sidebar.dispose(this._dockFocusBefore === 'sidebar' && !this._showsTodos);
         this._todoSurfaces.delete('sidebar');
       }
     }
@@ -13596,6 +13600,7 @@ class CalendarCardPro extends LitElement {
         ...(pressed && { pointerType: pressed.pointerType }),
         below: true,
       },
+      keyboard: pressed === undefined,
       dark: this._panelsDark(),
       ...this._panelFeedback,
       pick: (day) => {
@@ -14751,22 +14756,24 @@ class CalendarCardPro extends LitElement {
   }
 
   /**
-   * The part of the dock that holds focus, where one does: `◧`, or the sidebar.
+   * The part of the dock that holds focus, where one does: `◧`, or the sidebar with its divider.
    *
    * @returns The part, or null
    */
   private _focusedDockPart(): 'button' | 'sidebar' | null {
     const active = this._focusedInCard();
     if (!(active instanceof HTMLElement)) return null;
+    this._dockDragged = active.classList.contains('pointer-focus');
     if (active.classList.contains('todos-button')) return 'button';
-    return active.closest('.todo-sidebar') ? 'sidebar' : null;
+    return active.closest('.todo-sidebar, .todo-resize') ? 'sidebar' : null;
   }
 
   /**
    * Hands focus on where the render just made took away the dock's part that held it (spec §6.2,
-   * §9.1): the first start control left, else the switcher's pressed segment, else the collapsed
-   * switcher's pill, else the card itself, so a keyboard is not dropped at the start of the page.
-   * A handoff into the To-dos view has put focus on its pane's title already.
+   * §9.1): to what still leads to the to-dos, `◧` or the switcher's To-do, else the switcher's
+   * pressed segment, else the collapsed switcher's pill, else the first start control, else the card
+   * itself, so a keyboard is not dropped at the start of the page. A handoff into the To-dos view
+   * has put focus on its pane's title already.
    */
   private _handFocusFromDock(): void {
     const before = this._dockFocusBefore;
@@ -14776,11 +14783,13 @@ class CalendarCardPro extends LitElement {
     if (active !== null && active !== this.renderRoot.querySelector('ha-card')) return;
     const root = this.renderRoot;
     const target =
-      root.querySelector<HTMLElement>('.toolbar-start > button') ??
+      root.querySelector<HTMLElement>('.todos-button') ??
+      root.querySelector<HTMLElement>('.view-switcher-segment[data-view="todos"]') ??
       root.querySelector<HTMLElement>('.view-switcher-segment[aria-pressed="true"]') ??
       root.querySelector<HTMLElement>('.view-switcher-pill') ??
+      root.querySelector<HTMLElement>('.toolbar-start > button') ??
       root.querySelector<HTMLElement>('ha-card');
-    target?.focus({ preventScroll: true });
+    target?.focus({ preventScroll: true, ...(this._dockDragged && { focusVisible: false }) });
   }
 
   /**

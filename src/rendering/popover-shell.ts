@@ -1300,7 +1300,11 @@ export abstract class PopoverShell extends LitElement {
    * Whether the last input in the panel was a press rather than a key, which gives focus back
    * without the keyboard's ring once it closes (`_returnFocus`).
    */
-  private _pressedLast = false;
+  protected _pressedLast = false;
+
+  /** Whether it was a key, and whether a key opened the panel (`_showFocus`). */
+  private _keyedLast = false;
+  private _openedByKey = false;
 
   /**
    * Where the panel was placed beside its press when it opened, its height then, and what an
@@ -1435,11 +1439,19 @@ export abstract class PopoverShell extends LitElement {
       'pointerdown',
       () => {
         this._pressedLast = true;
+        this._keyedLast = false;
         this._ghostPossible = false;
       },
       true,
     );
-    this.addEventListener('keydown', () => (this._pressedLast = false), true);
+    this.addEventListener(
+      'keydown',
+      () => {
+        this._pressedLast = false;
+        this._keyedLast = true;
+      },
+      true,
+    );
     this.addEventListener('pointerdown', this._onSheetDown);
   }
 
@@ -1494,7 +1506,8 @@ export abstract class PopoverShell extends LitElement {
       this._pictures = undefined;
       this._wantOpen = false;
       this._openedAt = Date.now();
-      this._pressedLast = false;
+      this._pressedLast = this._keyedLast = false;
+      this._openedByKey = !!this._openedFrom?.matches(':focus-visible');
       try {
         dialog.showModal();
       } catch (error) {
@@ -2105,6 +2118,7 @@ export abstract class PopoverShell extends LitElement {
       // After a key, closing the modal has put focus back as it should be.
       if (this._pressedLast) this._returnFocus();
       if (this._focusNowhere()) this._focusAround();
+      if (this._openedByKey || this._keyedLast) this._showFocus();
     }
     this._watchRoom(false);
     this._opened = undefined;
@@ -2144,6 +2158,23 @@ export abstract class PopoverShell extends LitElement {
     } else if (nowhere) {
       back.focus({ preventScroll: true });
     }
+  }
+
+  /**
+   * Brings what focus went back to into view for a keyboard, where the page behind has moved it out
+   * while the panel was open, as a to-do put elsewhere in its list. What can be seen stays put, and
+   * so does the page for a panel a press opened and a press closed.
+   */
+  private _showFocus(): void {
+    const now = deepActiveElement();
+    if (!(now instanceof HTMLElement) || this._focusNowhere()) return;
+    const { left, width, top, bottom } = now.getBoundingClientRect();
+    const root = now.getRootNode() as Document | ShadowRoot;
+    const seen = (y: number) => {
+      const at = root.elementFromPoint?.(left + width / 2, y);
+      return !!at && now.contains(at);
+    };
+    if (!seen(top + 2) || !seen(bottom - 2)) now.scrollIntoView?.({ block: 'nearest' });
   }
 
   /** Whether nothing holds focus but what is closing, or the page itself. */

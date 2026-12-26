@@ -103,6 +103,7 @@
   "reorderKeys": "按方向鍵移動，按空白鍵放下，按 Esc 鍵放回原處。",
   "reorderPutBack": "{title} 已放回原處，第 {position} 項，共 {total} 項。",
   "resizeSidebar": "調整側邊欄寬度",
+  "sidebarClosed": "側邊欄已關閉",
   "widthAutomatic": "自動",
   "widthCardDefault": "卡片預設值",
   "widthResetHint": "點兩下重設",

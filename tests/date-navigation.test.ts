@@ -262,7 +262,7 @@ function monthButton(card: CardUnderTest): HTMLButtonElement {
   return root(card).querySelector<HTMLButtonElement>('button.toolbar-month-button')!;
 }
 
-async function openDatePicker(card: CardUnderTest): Promise<DatePicker> {
+async function openDatePicker(card: CardUnderTest, detail = 0): Promise<DatePicker> {
   const activeElement = Object.getOwnPropertyDescriptor(
     ShadowRoot.prototype,
     'activeElement',
@@ -279,7 +279,7 @@ async function openDatePicker(card: CardUnderTest): Promise<DatePicker> {
     }
   });
   const picker = new DatePicker();
-  picker.showDialog(headingDatePicker(card));
+  picker.showDialog(headingDatePicker(card, detail));
   document.body.append(picker);
   await picker.updateComplete;
   return picker;
@@ -1077,6 +1077,27 @@ describe('the date navigation', () => {
     );
     expect(new Set(labels).size).toBe(12);
     expect(labels.filter((label) => !/\p{L}/u.test(label))).toEqual([]);
+  });
+
+  it.each([
+    ['a key', true, 0],
+    ['a press', false, 1],
+  ])('opened by %s, brings the day it starts on into its view: %s', async (_how, shown, detail) => {
+    // At high zoom the day stands below what the sheet shows (backlog item 784).
+    const seen: unknown[] = [];
+    vi.spyOn(HTMLElement.prototype, 'scrollIntoView').mockImplementation(function (
+      this: HTMLElement,
+      options,
+    ) {
+      seen.push([this.dataset.key, options]);
+    });
+    const card = await mount({ view: 'month', start_date: '2026-06-21' });
+    const picker = await openDatePicker(card, detail);
+    await vi.advanceTimersByTimeAsync(0);
+    const day = picker.shadowRoot!.activeElement as HTMLElement;
+    expect(day.dataset.key).toBe('2026-06-21');
+    // Not asked of `:focus-visible`, which WebKit says of it after a press in a dialog too.
+    expect(seen).toEqual(shown ? [['2026-06-21', { block: 'nearest', inline: 'nearest' }]] : []);
   });
 
   it('browses without turning the card and marks a choice on the same wide Month page', async () => {
