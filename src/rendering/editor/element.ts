@@ -7870,10 +7870,10 @@ export class CalendarCardProEditor extends LitElement {
   private _layoutFacts(entry: StartEntry, ctx: SchemaCtx): string[] {
     const t = this._t(ctx);
     const layout = layoutOf(entry);
-    const modeOf = (start: StartsIn): string | undefined =>
+    const modeOf = (start: StartsIn, isNarrow = false): string | undefined =>
       start.place === undefined || start.place.mode === this._opensIn(start.place)
         ? undefined
-        : this._modeName(start.place, ctx);
+        : this._startMode(start.place, ctx, isNarrow);
     const facts: string[] = [];
     if (layout !== undefined) {
       const mode = this._modeName({ layout, mode: this._opensIn({ layout }) }, ctx);
@@ -7884,7 +7884,7 @@ export class CalendarCardProEditor extends LitElement {
     const { wide, narrow, differs } = this._starts();
     if (wide.entry === entry) facts.push(differs ? t('layouts.starts_wide') : t('layouts.starts'));
     if (differs && narrow?.entry === entry) {
-      const mode = modeOf(narrow);
+      const mode = modeOf(narrow, true);
       facts.push(
         mode === undefined
           ? t('layouts.starts_narrow')
@@ -7919,7 +7919,7 @@ export class CalendarCardProEditor extends LitElement {
 
   /**
    * The modes viewers can pick beside the one a layout opens in, where they get the mode button and get
-   * to the layout.
+   * to the layout: the card opens in it, or its switcher offers it.
    *
    * @param layout - The layout
    * @param entry - The same by the editor's name
@@ -7932,7 +7932,12 @@ export class CalendarCardProEditor extends LitElement {
     ctx: SchemaCtx,
   ): string | undefined {
     const { show, modeButton } = Config.resolveToolbar(this._config!);
-    if (!show || !modeButton || this._isLeftOut(entry)) return undefined;
+    const { wide, narrow = wide } = this._starts();
+    const isReached = [wide, narrow].some(
+      (start) =>
+        start.entry === entry || (Starts.isDrawn(start.offered) && start.offered.includes(entry)),
+    );
+    if (!show || !modeButton || !isReached) return undefined;
     const opens = this._opensIn({ layout });
     const others = LayoutLines.offeredIn(layout, this._rawConfig).filter((mode) => mode !== opens);
     if (others.length === 0) return undefined;
@@ -7966,21 +7971,27 @@ export class CalendarCardProEditor extends LitElement {
         ? t('layouts.todos_full_size_only')
         : undefined;
     }
-    return this._isLeftOut(entry) ? t('layouts.not_offered') : undefined;
+    const lists = [wide, narrow].map(({ offered }) => offered);
+    return lists.some((offered) => offered.length > 0) &&
+      !lists.some((offered) => offered.includes(entry))
+      ? t('layouts.not_offered')
+      : undefined;
   }
 
   /**
-   * Whether the card's switcher holds other layouts and not this one, on wide cards and narrow ones.
+   * Whether the card draws a switcher, wide or narrow, that leaves a layout out, and never opens in it.
    *
    * @param entry - The layout
    * @returns `true` where nobody can switch to it on the card
    */
   private _isLeftOut(entry: StartEntry): boolean {
     const { wide, narrow = wide } = this._starts();
+    const drawn = [wide, narrow].filter(({ offered }) => Starts.isDrawn(offered));
     return (
-      wide.offered.length + narrow.offered.length > 0 &&
-      !wide.offered.includes(entry) &&
-      !narrow.offered.includes(entry)
+      drawn.length > 0 &&
+      wide.entry !== entry &&
+      narrow.entry !== entry &&
+      !drawn.some(({ offered }) => offered.includes(entry))
     );
   }
 
@@ -8010,12 +8021,37 @@ export class CalendarCardProEditor extends LitElement {
     return Starts.cardStarts(this._rawConfig);
   }
 
+  /**
+   * The mode a start opens in, by name. A narrow card in Planner may have no room for it, which draws
+   * Dates then, so its name says both.
+   *
+   * @param place - The layout and mode
+   * @param ctx - Schema context
+   * @param isNarrow - Whether it is a narrow card's
+   * @returns The name
+   */
+  private _startMode(place: Place, ctx: SchemaCtx, isNarrow: boolean): string {
+    if (
+      !isNarrow ||
+      place.mode !== 'planner' ||
+      LayoutLines.narrowDraws(this._rawConfig, 'planner')
+    )
+      return this._modeName(place, ctx);
+    const [planner, dates] = (['planner', 'dates'] as const).map((mode) =>
+      this._modeName({ layout: 'year', mode }, ctx),
+    );
+    return this._string(ctx, 'modes.planner_narrow', { planner, dates });
+  }
+
   /** A start in words: "Agenda (Day Cards)", or "To-do". */
-  private _startWords({ entry, place }: StartsIn, ctx: SchemaCtx): string {
+  private _startWords({ entry, place }: StartsIn, ctx: SchemaCtx, isNarrow = false): string {
     const layout = this._string(ctx, `view.option.${entry}.label`);
     return place === undefined
       ? layout
-      : this._string(ctx, 'start.layout_mode', { layout, mode: this._modeName(place, ctx) });
+      : this._string(ctx, 'start.layout_mode', {
+          layout,
+          mode: this._startMode(place, ctx, isNarrow),
+        });
   }
 
   /**
@@ -8046,7 +8082,8 @@ export class CalendarCardProEditor extends LitElement {
 
   /**
    * What Full-Size Settings' row says: where full size opens, from a wide card and a narrow one where
-   * that differs, the days it shows there, and how many layouts it offers.
+   * that differs, the days it shows there, and how many layouts it offers. With lists alone it is
+   * To-do, whatever `overlay` says of layouts.
    *
    * @param ctx - Schema context
    * @returns The line
@@ -8080,7 +8117,7 @@ export class CalendarCardProEditor extends LitElement {
     const opens = differs
       ? this._string(ctx, 'overview.start.opens_narrow', {
           start,
-          narrow: this._startWords(narrow, ctx),
+          narrow: this._startWords(narrow, ctx, true),
         })
       : this._string(ctx, 'overview.start.opens', { start });
     const [onWide, onNarrow] = [wide, narrow].map(({ offered }) =>
@@ -8181,7 +8218,7 @@ export class CalendarCardProEditor extends LitElement {
       return PageView.crossLinkLine({
         text: this._string(ctx, textKey, {
           layout: this._string(ctx, `view.option.${entry}.label`),
-          mode: this._modeName({ layout, mode }, ctx),
+          mode: this._startMode({ layout, mode }, ctx, to === 'start'),
         }),
         label: this._pageTitle(
           PAGES.find((each) => each.id === to)!,
@@ -8220,7 +8257,7 @@ export class CalendarCardProEditor extends LitElement {
     return html`<p class="hint start-widths">
       ${this._string(ctx, 'start.widths', {
         width: below,
-        narrow: this._startWords(narrow, ctx),
+        narrow: this._startWords(narrow, ctx, true),
         wide: this._startWords(wide, ctx),
       })}
     </p>`;
@@ -8261,9 +8298,14 @@ export class CalendarCardProEditor extends LitElement {
       field.id === 'card:narrow.view'
         ? this._string(ctx, 'start.same_layout', { start: this._startWords(wide, ctx) })
         : field.id === NARROW_MODE
-          ? this._sameModeLine(narrow?.place, ctx)
+          ? narrow?.place &&
+            this._sameModeLine(
+              { ...narrow.place, mode: this._opensIn({ layout: narrow.place.layout }) },
+              ctx,
+              true,
+            )
           : field.id === 'actions:overlay.mode'
-            ? this._sameModeLine(FullSize.fullSizeSummary(this._rawConfig).place, ctx)
+            ? this._sameModeLine(FullSize.fullSizeSamePlace(this._rawConfig), ctx)
             : undefined;
     // Offered On holds a wide card back alone: a narrow one opens on To-dos where its start says so.
     const wideOnly = field.id === STARTING_LAYOUT && viewFullSizeOnly(this._config!);
@@ -8313,20 +8355,26 @@ export class CalendarCardProEditor extends LitElement {
   }
 
   /**
-   * What the first choice of a mode follows, on a narrow card or at full size: "Now Day Cards, as set
-   * for Agenda".
+   * What the first choice of a mode comes to, on a narrow card or at full size: "Now Day Cards, as set
+   * for Agenda", or "Now Dates" where full size's own modes or days leave another than the layout's.
    *
-   * @param place - Where it opens
+   * @param place - Where it opens with that choice
    * @param ctx - Schema context
-   * @returns The line, or undefined where it opens in no layout
+   * @param isNarrow - Whether it is a narrow card's
+   * @returns The line
    */
-  private _sameModeLine(place: Place | undefined, ctx: SchemaCtx): string | undefined {
-    if (place === undefined) return undefined;
+  private _sameModeLine(place: Place, ctx: SchemaCtx, isNarrow = false): string {
     const { layout } = place;
-    return this._string(ctx, 'start.same_mode', {
-      mode: this._modeName({ layout, mode: this._opensIn({ layout }) }, ctx),
-      layout: this._string(ctx, `view.option.${layout === 'time_grid' ? 'grid' : layout}.label`),
-    });
+    const mode = this._startMode(place, ctx, isNarrow);
+    return place.mode === this._opensIn({ layout })
+      ? this._string(ctx, 'start.same_mode', {
+          mode,
+          layout: this._string(
+            ctx,
+            `view.option.${layout === 'time_grid' ? 'grid' : layout}.label`,
+          ),
+        })
+      : this._string(ctx, 'start.same_layout', { start: mode });
   }
 
   /**

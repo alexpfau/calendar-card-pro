@@ -2023,6 +2023,7 @@
   "modes.line.planner": "1か月ごとに1行",
   "modes.line.month_columns": "月を並べて表示",
   "modes.line.dates": "日付の一覧",
+  "modes.planner_narrow": "{planner}（収まらない場合は{dates}）",
   "layouts.left_out": "カードのレイアウト切り替えに{layout}がないため、カード上では誰も切り替えられません：",
   "layouts.offer": "{layout}を追加",
   "start.opens_in": "{layout}は{mode}で開きます。閲覧者が選べるモードと一緒に設定します：",

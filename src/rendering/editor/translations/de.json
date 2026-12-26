@@ -2019,6 +2019,7 @@
   "modes.line.planner": "Eine Zeile pro Monat",
   "modes.line.month_columns": "Monate nebeneinander",
   "modes.line.dates": "Termine als Liste",
+  "modes.planner_narrow": "{planner}, oder {dates}, wo er nicht passt",
   "layouts.left_out": "{layout} fehlt im Layout-Umschalter der Karte, deshalb kann dort niemand dazu wechseln:",
   "layouts.offer": "{layout} anbieten",
   "start.opens_in": "{layout} öffnet sich in {mode}. Das stellst du zusammen mit den Modi zur Auswahl ein:",

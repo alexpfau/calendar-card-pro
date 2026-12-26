@@ -2018,6 +2018,7 @@
   "modes.line.planner": "Rinda katram mēnesim",
   "modes.line.month_columns": "Mēneši līdzās",
   "modes.line.dates": "Datumu saraksts",
+  "modes.planner_narrow": "{planner} vai {dates}, kur tas neietilpst",
   "layouts.left_out": "Kartes izkārtojuma pārslēdzējā nav „{layout}“, tāpēc tur neviens nevar uz to pārslēgties:",
   "layouts.offer": "Piedāvāt: {layout}",
   "start.opens_in": "„{layout}“ atveras režīmā „{mode}“; to iestata kopā ar režīmiem, ko var izvēlēties:",

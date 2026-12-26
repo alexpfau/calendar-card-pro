@@ -2018,6 +2018,7 @@
   "modes.line.planner": "En rad per månad",
   "modes.line.month_columns": "Månader sida vid sida",
   "modes.line.dates": "En lista med datum",
+  "modes.planner_narrow": "{planner}, eller {dates} där den inte får plats",
   "layouts.left_out": "{layout} saknas i kortets layoutväljare, så ingen kan byta till den där:",
   "layouts.offer": "Erbjud {layout}",
   "start.opens_in": "{layout} öppnas i {mode}, som ställs in tillsammans med lägena tittare kan välja:",

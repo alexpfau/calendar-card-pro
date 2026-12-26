@@ -2018,6 +2018,7 @@
   "modes.line.planner": "Eilutė kiekvienam mėnesiui",
   "modes.line.month_columns": "Mėnesiai greta",
   "modes.line.dates": "Datų sąrašas",
+  "modes.planner_narrow": "{planner}, o kur netelpa – {dates}",
   "layouts.left_out": "Kortelės išdėstymo perjungiklyje nėra „{layout}“, todėl ten niekas negali į jį persijungti:",
   "layouts.offer": "Siūlyti: {layout}",
   "start.opens_in": "„{layout}“ atsidaro režimu „{mode}“; tai nustatoma kartu su režimais, kuriuos galima pasirinkti:",

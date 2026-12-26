@@ -2019,6 +2019,7 @@
   "modes.line.planner": "Riadok pre každý mesiac",
   "modes.line.month_columns": "Mesiace vedľa seba",
   "modes.line.dates": "Zoznam dátumov",
+  "modes.planner_narrow": "{planner} alebo {dates}, kde sa nezmestí",
   "layouts.left_out": "V prepínači rozloženia karty chýba „{layout}“, takže tam naň nikto nemôže prepnúť:",
   "layouts.offer": "Ponúknuť: {layout}",
   "start.opens_in": "{layout} sa otvára v režime {mode}, ktorý sa nastavuje spolu s režimami na výber:",

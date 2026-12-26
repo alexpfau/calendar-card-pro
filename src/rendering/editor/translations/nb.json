@@ -2019,6 +2019,7 @@
   "modes.line.planner": "En rad per måned",
   "modes.line.month_columns": "Måneder side om side",
   "modes.line.dates": "En liste med datoer",
+  "modes.planner_narrow": "{planner}, eller {dates} der den ikke får plass",
   "layouts.left_out": "{layout} er ikke med i kortets layoutvelger, så ingen kan bytte til den der:",
   "layouts.offer": "Tilby {layout}",
   "start.opens_in": "{layout} åpnes i {mode}, som stilles inn sammen med modusene seerne kan velge:",

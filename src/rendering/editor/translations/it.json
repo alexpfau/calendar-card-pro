@@ -2016,6 +2016,7 @@
   "modes.line.planner": "Una riga per mese",
   "modes.line.month_columns": "Mesi affiancati",
   "modes.line.dates": "Un elenco di date",
+  "modes.planner_narrow": "{planner}, o {dates} dove non ci sta",
   "layouts.left_out": "Il selettore di layout della scheda non include {layout}, quindi lì nessuno può passarci:",
   "layouts.offer": "Offri {layout}",
   "start.opens_in": "{layout} si apre in {mode}, impostato insieme alle modalità a scelta di chi guarda:",

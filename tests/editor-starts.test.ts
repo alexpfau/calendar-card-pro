@@ -17,6 +17,8 @@ import {
 import { searchIndex } from './helpers/search-index';
 import type * as Types from '../src/config/types';
 import { PICKABLE, modeRow } from '../src/config/v8/modes';
+import { composeFullSize } from '../src/config/v8/overlay';
+import { layoutModes } from '../src/config/v8/resolve';
 import type { FieldId } from '../src/rendering/editor/field-index';
 import { toWorking } from '../src/rendering/editor/profiles';
 import { EDITOR_STRINGS } from '../src/rendering/editor/strings';
@@ -120,6 +122,123 @@ describe('the two starts, in words', () => {
     ]) {
       expect([none, await said(none)]).toEqual([none, []]);
     }
+  });
+
+  describe('the line of Same as the Layout at full size', () => {
+    const SAME = '[data-field="actions:overlay.mode"] input[value="same"]';
+    const said = async (rest: Record<string, unknown>): Promise<string> => {
+      const editor = await mountEditor(card(rest));
+      await goPage(editor, 'full_size');
+      const same = editor.shadowRoot!.querySelector<HTMLInputElement>(SAME)!;
+      return clean(same.closest('label')!.querySelector('.display-description'));
+    };
+
+    it.each<[string, Record<string, unknown>, string]>([
+      [
+        'the layout’s mode',
+        { month: { mode: 'weeks' }, overlay: { view: 'month' } },
+        'Now Weeks, as set for Month',
+      ],
+      [
+        'the only mode full size offers',
+        { year: { mode: 'planner' }, overlay: { view: 'year', year: { modes: ['dates'] } } },
+        'Now Dates',
+      ],
+      ['one day at full size', { overlay: { view: 'time_grid', days_to_show: 1 } }, 'Now Day'],
+      [
+        'several there, where one day is the card’s',
+        { days_to_show: 1, overlay: { view: 'time_grid' } },
+        'Now Several Days',
+      ],
+    ])('names %s', async (_, rest, line) => {
+      expect(await said(rest)).toBe(line);
+      // With a mode chosen it says what taking that away would come to, not the mode chosen.
+      const layout = (rest.overlay as { view: string }).view;
+      const other = { month: 'day_list', year: 'month_columns', time_grid: 'days' }[layout];
+      const overlay = rest.overlay as Record<string, unknown>;
+      const block = { ...(overlay[layout] as object), mode: other };
+      expect(await said({ ...rest, overlay: { ...overlay, [layout]: block } })).toBe(line);
+    });
+
+    it('names what choosing it then opens', async () => {
+      const editor = await mountEditor(
+        card({
+          year: { mode: 'planner' },
+          overlay: { view: 'year', year: { mode: 'month_columns', modes: ['dates'] } },
+        }),
+      );
+      await goPage(editor, 'full_size');
+      editor.shadowRoot!.querySelector<HTMLInputElement>(SAME)!.click();
+      await editor.updateComplete;
+      const full = composeFullSize(lastConfig(editor)!);
+      expect(layoutModes(full, 'year').opens).toBe('dates');
+    });
+  });
+
+  it('says a card with lists alone opens full size on To-do', async () => {
+    const editor = await mountEditor({
+      ...card({ tap_action: { action: 'overlay' } }),
+      profiles: [{ id: 'anna', todo_lists: ['todo.home'] }],
+    });
+    const row = editor.shadowRoot!.querySelector('[data-focus="nav:full_size"] .nav-summary');
+    expect(clean(row)).toBe('Opens in To-do');
+    await goPage(editor, 'taps_refresh');
+    expect(notes(editor)).toContain('Opens full size in To-do:');
+    expect(notes(editor)).not.toContain('Grid');
+  });
+
+  it('speaks of a switcher, and of modes to pick, only where viewers get to the layout', async () => {
+    const year = async (rest: Record<string, unknown>) => {
+      const editor = await mountEditor(card(rest));
+      const picks = facts(editor, 'nav:year').some((fact) =>
+        fact.includes('Viewers can also pick'),
+      );
+      await goPage(editor, 'year');
+      return [picks, notes(editor).includes('leaves Year out')];
+    };
+    // One layout, with modes to switch between or none, draws no switcher; nor does one turned off.
+    expect(await year({ views: ['agenda'] })).toEqual([false, false]);
+    expect(await year({ views: ['agenda'], agenda: { modes: ['list'] } })).toEqual([false, false]);
+    const off = { show: true, view_switcher: false, mode_button: true };
+    expect(await year({ toolbar: off })).toEqual([false, false]);
+    // The card opens in it, wide or narrow, so its modes are there without a switcher.
+    expect(await year({ view: 'year', toolbar: off })).toEqual([true, false]);
+    expect(await year({ narrow: { view: 'year' }, toolbar: off })).toEqual([true, false]);
+    // Two layouts draw one.
+    expect(await year({ views: ['agenda', 'month'] })).toEqual([false, true]);
+    expect(await year({ views: ['agenda', 'year'] })).toEqual([true, false]);
+  });
+
+  it('says a narrow card draws Dates where its Planner has no room', async () => {
+    const at = async (below?: number) => {
+      const editor = await mountEditor(
+        card({
+          year: { mode: 'dates' },
+          narrow: { view: 'year', mode: 'planner', ...(below && { below }) },
+        }),
+      );
+      const row = facts(editor, 'nav:year').find((fact) => fact.startsWith('Narrow cards'));
+      const start = summary(editor);
+      await goPage(editor, 'year');
+      const link = editor.shadowRoot!.querySelector('[data-focus="xlink:other-start:start"]');
+      const line = clean(link?.closest('.page-line'));
+      await goPage(editor, 'start');
+      return [row, start, line, notes(editor)];
+    };
+    const both = 'Planner, or Dates where it doesn’t fit';
+    const [row, start, link, page] = await at();
+    expect(row).toBe(`Narrow cards start here, in ${both}`);
+    expect(start).toContain(`narrow cards in Year (${both})`);
+    expect(link).toContain(`Narrow cards open Year in ${both}:`);
+    expect(page).toContain(`Under 600 px: Year (${both}).`);
+    // Called narrow from a width that has the room, it is Planner.
+    const wide = await at(800);
+    expect(wide.join()).toContain('Narrow cards open Year in Planner:');
+    expect(wide.join()).not.toContain('where it doesn’t fit');
+    // So it is for the mode Year has.
+    const same = await mountEditor(card({ year: { mode: 'planner' }, narrow: { view: 'year' } }));
+    await goPage(same, 'start');
+    expect(notes(same)).toContain(`Now ${both}, as set for Year`);
   });
 
   it('says under a layout’s Modes who opens it in another, and leads there', async () => {

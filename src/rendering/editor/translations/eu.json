@@ -2016,6 +2016,7 @@
   "modes.line.planner": "Errenkada bat hileko",
   "modes.line.month_columns": "Hilabeteak elkarren ondoan",
   "modes.line.dates": "Daten zerrenda",
+  "modes.planner_narrow": "{planner}, edo {dates} sartzen ez den lekuan",
   "layouts.left_out": "Txartelaren antolamendu-hautatzaileak ez du {layout} eskaintzen; beraz, inork ezin du hara aldatu:",
   "layouts.offer": "Eskaini {layout}",
   "start.opens_in": "{layout} honela irekitzen da: {mode}. Aukeran dauden moduekin batera ezartzen da:",

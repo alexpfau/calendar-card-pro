@@ -9,7 +9,14 @@
  * are `audit.ts` › `fullSizeLines`, since Stored Settings already walks a card-shaped block.
  */
 
-import { HELD, fromAgenda, inheritedLayouts, modeNameKey, wordOf } from './layout-lines';
+import {
+  HELD,
+  fromAgenda,
+  inheritedLayouts,
+  modeNameKey,
+  withoutLines,
+  wordOf,
+} from './layout-lines';
 import { toNested, toWorking } from './profiles';
 import { interpolate } from './strings';
 import { SWITCHER_LAYOUTS, type SwitcherLayout, switcherLayout } from './workspace';
@@ -407,6 +414,19 @@ export function fullSizeSummary(raw: Readonly<Record<string, unknown>>): FullSiz
 }
 
 /**
+ * Where full size opens with no mode of its own for the layout it opens in: what Same as the Layout
+ * comes to there. The modes full size offers and its days have their say, so it need not be the mode
+ * the layout opens in on the card.
+ *
+ * @param raw - The configuration as stored
+ * @returns The layout and that mode
+ */
+export function fullSizeSamePlace(raw: Readonly<Record<string, unknown>>): Place {
+  const { layout } = fullSizeSummary(raw).place;
+  return fullSizeSummary(withoutLines(raw, [[FULL_SIZE_KEY, layout, 'mode']])).place;
+}
+
+/**
  * The layouts full size can show, and To-dos: the one it opens in, and those its Layout Switcher offers
  * where it draws one.
  *
@@ -444,9 +464,10 @@ export function fullSizeModeOf(
  * How many layouts full size's Layout Switcher offers, To-dos among them.
  *
  * @param raw - The configuration as stored
- * @returns The number, none where there is nothing to switch to
+ * @returns The number, none where there is nothing to switch to, as on a card with lists alone
  */
 export function fullSizeOffers(raw: Readonly<Record<string, unknown>>): number {
+  if (resolveTodoSetup({}, raw as unknown as Types.Config).kind === 'todo-only') return 0;
   const { length } = fullSizeEntries(raw, composeFullSize(toNested(raw)));
   return length > 1 ? length : 0;
 }

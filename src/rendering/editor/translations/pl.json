@@ -2017,6 +2017,7 @@
   "modes.line.planner": "Wiersz na każdy miesiąc",
   "modes.line.month_columns": "Miesiące obok siebie",
   "modes.line.dates": "Lista dat",
+  "modes.planner_narrow": "{planner} lub {dates}, gdzie się nie mieści",
   "layouts.left_out": "W przełączniku układu karty nie ma „{layout}”, więc nikt nie może się tam na ten układ przełączyć:",
   "layouts.offer": "Oferuj: {layout}",
   "start.opens_in": "{layout} otwiera się w trybie {mode}, ustawianym razem z trybami do wyboru:",
