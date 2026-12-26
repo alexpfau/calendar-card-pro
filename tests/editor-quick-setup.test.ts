@@ -777,7 +777,7 @@ describe('Quick Setup', () => {
     const items = [...root(editor).querySelectorAll('[data-quick-setup-replaced] li')].map((item) =>
       item.textContent!.replace(/\s+/g, ' ').trim(),
     );
-    expect(items).toContain('Filter Duplicates: Same title, start, end and location → Default');
+    expect(items).toContain('Filter Duplicates: Same title, start, end and location → Off');
     expect(items.join('|')).not.toMatch(/\b(true|false)\b/);
   });
 
@@ -809,14 +809,41 @@ describe('Quick Setup', () => {
     expect(items()).toEqual([
       'Show Empty Days: Off → Default',
       'Days To Show: 7 → 3',
-      'Day Spacing: 12px → Default',
-      'Event Font Size: 16px → Default',
-      'Show Countdown: On → Default',
-      'Show Past Events in List: On → Default',
+      'Day Spacing: 12px → 10px',
+      'Event Font Size: 16px → 14px',
+      'Show Countdown: On → Off',
+      'Show Past Events in List: On → Off',
     ]);
     expect(root(editor).querySelector('[data-quick-setup-replaced] button')).toBeNull();
     // Simple Agenda keeps the title the card has: the user's, which Apply does not replace.
     expect(items().join('|')).not.toContain('Title');
+  });
+
+  it('names what applies where Apply leaves no line: in one mode, and by another setting', async () => {
+    const { editor } = await mount({
+      type: 'custom:calendar-card-pro',
+      config_version: Config.CURRENT_CONFIG_VERSION,
+      profiles: [{ id: 'anna', calendars: ['calendar.anna'] }],
+      weekend_day_color: '#ff0000',
+      agenda: { day_cards: { event_spacing: '9px' } },
+      month: { event_font_size: '20px' },
+      overlay: { day_spacing: '30px' },
+    });
+    await click(editor, '[data-quick-setup-open]');
+    await click(editor, '[data-story="simple_agenda"]');
+    while (root(editor).querySelector('[data-quick-setup-next]') !== null) {
+      await click(editor, '[data-quick-setup-next]');
+    }
+    const items = [...root(editor).querySelectorAll('[data-quick-setup-replaced] li')].map((item) =>
+      item.textContent!.trim(),
+    );
+    expect(items).toEqual([
+      'Weekend Day Number Color: #ff0000 → Same as Day Number Color',
+      'Event Spacing in Day Cards: 9px → 4px',
+      'Event Font Size in Month: 20px → 14px',
+      // What full size follows is the card, which no field of its own words.
+      'Day Spacing, at full size: 30px → Default',
+    ]);
   });
 
   it('names whole-card settings Apply replaces, each value in words', async () => {
@@ -837,10 +864,10 @@ describe('Quick Setup', () => {
 
     // Whole-card settings first, then those every layout shares, as Stored Settings groups.
     expect(items).toEqual([
-      'Starting Layout: Grid → Default',
-      'Day Tap Action: Add Event → Default',
+      'Starting Layout: Grid → Agenda',
+      'Day Tap Action: Add Event → Same as Card Tap Action, Else Open Day',
       'Show Empty Days: Off → Default',
-      'Filter Duplicates: Same title, start, end and location → Default',
+      'Filter Duplicates: Same title, start, end and location → Off',
     ]);
   });
 

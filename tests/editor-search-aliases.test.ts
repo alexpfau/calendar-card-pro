@@ -505,10 +505,18 @@ describe('aliases in each editor language', () => {
     expect(hits('de', 'kw', 'card')[0]).toBe('week_number_mode');
   });
 
-  it.each(LANGUAGES)(
-    '%s searches its own words, and the English ones where it has none',
-    (code) => {
-      for (const [key, family] of Object.entries(FAMILIES)) {
+  // A share of the families each: one language's search over all of them came near a test's limit.
+  const SHARES = 4;
+  it.each(
+    LANGUAGES.flatMap((code) =>
+      Array.from({ length: SHARES }, (_, share) => [code, share + 1] as const),
+    ),
+  )(
+    '%s searches its own words, and the English ones where it has none (%i of 4)',
+    (code, share) => {
+      const families = Object.entries(FAMILIES).filter((_, at) => at % SHARES === share - 1);
+      expect(families.length).toBeGreaterThan(0);
+      for (const [key, family] of families) {
         const own = EDITOR_LANGUAGE_STRINGS[code][key];
         const words = own ?? EDITOR_STRINGS[key];
         expect(
