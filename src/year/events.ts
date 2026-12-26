@@ -266,13 +266,13 @@ export class YearEvents {
   }
 
   /**
-   * The same of one year.
+   * The same of one year, loaded ahead or on screen.
    *
    * @param key - Its window's key
    * @returns The calendars
    */
   waitingFor(key: string): ReadonlyArray<string> {
-    return unique(this._onScreen.filter(({ ask }) => ask.window.key === key).map(waitingIn));
+    return unique(this._shown.filter(({ ask }) => ask.window.key === key).map(waitingIn));
   }
 
   /** The calendars that failed, those the year doesn't draw among them, since a day lists them. */

@@ -160,6 +160,18 @@ export function monthName(
   };
 }
 
+/**
+ * Whether a month's name is a button, which says the month's year too.
+ *
+ * @param grid - What a press runs
+ * @param name - The name
+ * @returns False where there is nothing to open or list
+ */
+export const isNameButton = (
+  { press }: { readonly press: GridPress },
+  { hidden }: Pick<MonthName, 'hidden'>,
+): boolean => press.month !== undefined || hidden.length > 0;
+
 /** The names Space went down on. */
 const spaceOn = new WeakSet<EventTarget>();
 
@@ -180,7 +192,7 @@ export function renderMonthName(
   }: Pick<GridWords, 'language' | 'separator' | 'more'> & { readonly press: GridPress },
   { first, days, text, hidden }: MonthName,
 ) {
-  if (!press.month && !hidden.length) return html`<b>${text}</b>`;
+  if (!isNameButton({ press }, { hidden })) return html`<b>${text}</b>`;
   const list = (from: HTMLElement) => press.more(hidden, first, days, from);
   const space = (ev: KeyboardEvent, run: (on: HTMLElement) => void) => {
     if (ev.key !== ' ' || !hidden.length) return;

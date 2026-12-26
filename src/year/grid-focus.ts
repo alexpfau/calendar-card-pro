@@ -30,6 +30,12 @@ export interface GridFocusHost {
   came?(): void;
 }
 
+/** What has focus: a day, or the first of the month whose name has it. */
+export interface Held {
+  readonly at: number;
+  readonly onName: boolean;
+}
+
 /** The name of a month, with the month it opens. */
 interface MonthNameElement extends Element {
   calendarCardYearMonth?: number;
@@ -62,6 +68,8 @@ export class GridFocus {
   private _day: Date | undefined;
   /** Whether it takes focus once the year it is in is drawn. */
   private _pending = false;
+  /** Whether it goes to the name of the day's month then. */
+  private _toName = false;
 
   /** The day Tab goes to: the last one, else today, else the year's first. */
   get stop(): number {
@@ -79,7 +87,7 @@ export class GridFocus {
   }
 
   /** The day that has focus now, or the first of the month whose name has it. */
-  get held(): { readonly at: number; readonly onName: boolean } | undefined {
+  get held(): Held | undefined {
     const root = this._host.area()?.getRootNode();
     const active = root instanceof ShadowRoot ? root.activeElement : null;
     if (!active) return undefined;
@@ -162,19 +170,14 @@ export class GridFocus {
     take(ev);
     if ('turn' in move) {
       const to = this._host.turn(move.turn, new Date(at));
-      if (!to) return;
-      this._day = to;
-      this._pending = true;
+      if (to) this.go(to);
     } else {
       const onName = 'name' in move;
       const to = onName ? move.name : move.to;
       if (this._host.reach?.(to, onName) === false) return;
       if (onName) this._focus(this.name(to));
       else if (this.cell(to)) this._focus(this.cell(to));
-      else if (this._host.reach) {
-        this._day = to;
-        this._pending = true;
-      }
+      else if (this._host.reach) this.go(to);
     }
   };
 
@@ -182,18 +185,20 @@ export class GridFocus {
    * Takes focus to a day, once it is drawn.
    *
    * @param day - Any moment of the day
+   * @param onName - Whether to the name of its month instead
    */
-  go(day: Date): void {
+  go(day: Date, onName = false): void {
     this._day = day;
     this._pending = true;
+    this._toName = onName;
   }
 
   /** Focuses the day asked for, once the year that holds it is drawn. */
   settle(): void {
     if (!this._pending || !this._day) return;
-    const cell = this.cell(this._day);
+    const cell = (this._toName && this.name(this._day)) || this.cell(this._day);
     if (!cell) return;
-    this._pending = false;
+    this._pending = this._toName = false;
     this._focus(cell);
   }
 
