@@ -38,7 +38,8 @@ profiles:
 | `profiles → todo_lists` | list   | -                          | Its [to-do lists](/features/todos#adding-to-do-lists), the same way                                                                       |
 | `profiles → id`         | string | from its name              | Never shown. To-dos and devices remember the profile by it                                                                                |
 
-- **The order** is that of the filter, the lanes and **Assigned to**.
+- **The order** is that of the filter, the lanes and **Assigned to**. Lanes of profiles with to-do lists alone come after the
+  others.
 - **A calendar alone** is a profile too, as Holidays here.
 - **Somebody without a calendar** can be one, to be [given to-dos](#assigning-to-dos).
 
@@ -80,8 +81,9 @@ YAML, so write the ones you want to keep.
 
 ## 🏷️ Avatars Before a Title
 
-Every event and to-do begins with its profile's avatar, then its calendar's own
-[label](/features/core-settings#choosing-how-a-label-is-read). For one calendar, turn the avatar off:
+Every event, and every to-do on a calendar day, begins with its profile's avatar, then its calendar's or list's own
+[label](/features/core-settings#choosing-how-a-label-is-read). A to-do assigned to somebody has their avatar instead. For one
+calendar, turn the avatar off:
 
 ```yaml
 profiles:
@@ -109,7 +111,8 @@ way.
 
 ## 🛤️ One Lane per Profile
 
-Where a layout draws [lanes](/features/lanes), each profile has one of its own, unless `lane` says otherwise: see
+Where a layout draws [lanes](/features/lanes), each profile with a calendar, or a to-do list on the days, has one of its own,
+unless `lane` says otherwise: see
 [Who Has a Lane](/features/lanes#who-has-a-lane).
 
 ## 👯 One Calendar in Two Profiles
@@ -133,7 +136,7 @@ profiles:
 
 ::: warning Each Entry Has Its Own Privacy
 `private: true` counts for the entry it is written on. If the calendar is private under Anna, write it under Anna Work too. The visual
-editor does so by itself.
+editor copies it when you add the calendar to another profile. If you turn **Private** on later, do it in each.
 :::
 
 ## ☑️ A Profile's Lists

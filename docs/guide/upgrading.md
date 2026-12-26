@@ -72,8 +72,8 @@ The toolbar names the layouts anew, and has one button more. A card without a to
   and [lanes](/features/lanes): on or off, and [who has one](/features/header-toolbar#choosing-who-has-a-lane). `toolbar → mode_button: false` removes it.
 - **[Year](/features/year-view)** is new. Nothing of it loads until someone opens it. To leave it out, name
   the others in `views`. A card that names its layouts in `view_switcher_layouts` never gets it by itself.
-- **To-dos has another pictogram,** a clipboard, with a dot while something is overdue. On a phone it stands
-  beside the button the other layouts fold into. No setting changes it.
+- **To-dos has another pictogram,** a clipboard. On a phone it stands beside the button the other layouts fold into, and has
+  a dot while something is overdue. No setting changes it.
 - **The calendar filter's button is gone** on a card with one calendar, as there is nothing to choose. A card of
   two to-do lists or more gains it. One profile with several calendars has the button in place of its one
   chip. `toolbar → legend: false` takes the filter away.
@@ -106,6 +106,7 @@ Both keep their look but for long events, low cards and lanes. Columns are calle
   [on every day](/features/multi-day-events#how-each-day-is-shown): in Day Cards, and in a List with
   `split_multiday_events: true`. To hide the time on an all-day trip's days, write
   `show_multiday_allday_time: false`. `show_single_allday_time` no longer does.
+- **`show_end_time: false` holds for such an event too:** the day it begins on no longer names the end. Its last day does.
 - **Low Day Cards turn into a list** where a Sections dashboard's rows, a panel view or full size leave
   [no room for a column](/features/column-view#cards-too-low-for-day-cards). Another row brings them back.
 - **With lanes, a phone shows two days,** each name in a row over them, where it showed one day beside the names.
@@ -125,6 +126,8 @@ Most of what is new concerns lanes, and cards that are narrow or low.
 
 - **[Lanes](/features/lanes) have names** under each date, and their events no longer carry the avatar.
   `lane_headers: never` brings that back.
+- **One day in lanes** has each lane's own all-day events and to-dos under its name. `lane_headers: never` gives them one
+  band across all lanes again.
 - **A phone shows one day** in lanes, and you swipe sideways to those without room. Before, the card drew a list there.
   `min_days_to_show: 2` brings the list back.
 - **Hiding someone with the filter** gives the days that didn't fit back, where it only made the other lanes wider.
@@ -180,9 +183,14 @@ These hold for every layout.
 - **To-dos of a profile with `lane: false`** are on their days now, [across all lanes](/features/lanes#across-all-lanes), where
   they were in the sidebar alone. If the profile has calendars too, it keeps its lane, and its to-dos stand there. To keep a
   list off the days, write `show_in_calendar: false` on it.
+- **A profile somebody may not see,** by its [conditions](/features/people#who-sees-a-profile), is no longer offered to them
+  under **Assigned to**, nor named on a to-do.
 - **A to-do you can't check off** has [a lock](/features/todos#what-each-list-can-do) in place of its circle.
 - **On a card lower than about 400 pixels** the to-do sidebar ends inside the card and scrolls, where the card was
   cut off. Beside one day of Grid's lanes it opens by itself while more than half of them stay whole.
+- **An outlined all-day pill** (`allday_badge_style: outline`) has its words in a darker or lighter shade of the calendar's
+  color, so that they can be read. The frame keeps the color. No setting changes it.
+- **A screen reader says whose an event or a to-do is,** also on a card without avatars and labels. Nothing looks different.
 - **A shortened month has no dot,** "Dez 2026" in German.
 
 ### Where Each Old Line Went

@@ -3122,10 +3122,10 @@ const contentStyles = css`
     align-items: center;
     justify-content: center;
     box-sizing: border-box;
-    width: 1.45em;
-    height: 1.2em;
+    width: calc(1.45 * var(--calendar-card-text-em, 1em));
+    height: calc(1.2 * var(--calendar-card-text-em, 1em));
     margin: 0.15em auto;
-    border-radius: 0.27em;
+    border-radius: calc(0.27 * var(--calendar-card-text-em, 1em));
     font-variant-numeric: proportional-nums;
   }
 
@@ -3141,7 +3141,7 @@ const contentStyles = css`
   @supports (corner-shape: squircle) {
     .day.month-picked,
     .day.today-tile {
-      border-radius: 0.456em;
+      border-radius: calc(0.456 * var(--calendar-card-text-em, 1em));
       corner-shape: squircle;
     }
   }
