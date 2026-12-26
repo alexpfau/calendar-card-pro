@@ -17,6 +17,7 @@ import {
   titleWidthPx,
 } from '../utils/grid-overflow-strip';
 import * as Helpers from '../utils/helpers';
+import * as Zone from '../utils/zone';
 
 /** What a grid's overlaps are laid out by. */
 export interface OverlapMeasures {
@@ -144,10 +145,20 @@ interface CountButton extends HTMLElement {
 
 const COUNT = '.grid-event-overflow-label';
 
-const keyOf = (event: Types.CalendarEventData): string =>
-  [event._entityId, event.uid ?? event.summary, event.start.dateTime, event.end.dateTime].join(
-    '\n',
-  );
+/**
+ * Which event it is, however it is drawn: by its calendar's own id for it, else its title, and when it
+ * begins and ends, as two at one time can read alike.
+ */
+const keyOf = (event: Types.CalendarEventData): string => {
+  const { uid, recurrence_id } = event._source ?? event;
+  return JSON.stringify([
+    event._entityId,
+    uid ?? event.summary,
+    recurrence_id,
+    event.start.dateTime,
+    event.end.dateTime,
+  ]);
+};
 
 /** The day a part of a column stands on. */
 const dayOf = (part: Element): number | undefined => {
@@ -155,10 +166,42 @@ const dayOf = (part: Element): number | undefined => {
   return slot?.kind === 'time' ? slot.timestamp : undefined;
 };
 
-/** What the focus asks of the card. */
-export interface OverlapFocusHost {
-  focusedInCard(): Element | null;
+/** What a place for lost focus is found with. */
+export interface FocusDateHost {
+  /** Takes focus to the card itself. */
+  focusCard(): void;
   renderRoot(): HTMLElement | DocumentFragment | undefined;
+}
+
+/** What the focus asks of the card. */
+export interface OverlapFocusHost extends FocusDateHost {
+  focusedInCard(): Element | null;
+  /** Whether nothing on the page has focus. */
+  focusLost(): boolean;
+}
+
+/**
+ * Takes the focus of what went, with nothing drawn in its place, to its day's date where a press on
+ * that does something, else another day's, else the title, else the card.
+ *
+ * @param host - The card
+ * @param day - A moment of the day, if it is known
+ */
+export function focusDate(host: FocusDateHost, day?: number): void {
+  const root = host.renderRoot();
+  const dates = [
+    ...(root?.querySelectorAll<HTMLElement>('.grid-head :is(.day-add-button, .day-opens-apart)') ??
+      []),
+  ];
+  const next =
+    dates.find((date) => {
+      const at = Activation.dayAddOn(date);
+      return at !== undefined && day !== undefined && Zone.sameDay(new Date(at), new Date(day));
+    }) ??
+    dates[0] ??
+    root?.querySelector<HTMLElement>('.toolbar-month-button');
+  if (next) next.focus({ preventScroll: true });
+  else host.focusCard();
 }
 
 /**
@@ -191,11 +234,13 @@ export class OverlapFocus {
     const focused = this._host.focusedInCard();
     // A count left standing may count others now.
     if (focused && (focused !== held.part || this._holds(focused, held.keys))) return;
-    this._focus(held);
+    if (!focused && !this._host.focusLost()) return;
+    if (!this._focus(held) && !focused) focusDate(this._host, held.day);
   }
 
   /**
-   * Whether a count that left the page opened the Day Panel, and if so, focuses what stands for it.
+   * Whether a count that left the page opened the Day Panel, and if so, focuses what stands for it, or
+   * the day's date where nothing does.
    *
    * @param button - What the panel was opened from
    * @param day - The day it showed
@@ -204,7 +249,7 @@ export class OverlapFocus {
   keepAfterPanel(button: Element, day: number): boolean {
     const held = this._read(button, day);
     if (!held) return false;
-    this._focus(held);
+    if (!this._focus(held)) focusDate(this._host, day);
     return true;
   }
 
@@ -219,7 +264,8 @@ export class OverlapFocus {
     return keysOn(part)?.includes(keys[0]) ?? false;
   }
 
-  private _focus({ day, keys }: NonNullable<typeof this._held>): void {
+  /** Focuses what is drawn of one of the events, and says whether anything was. */
+  private _focus({ day, keys }: NonNullable<typeof this._held>): boolean {
     const parts = [
       ...(this._host
         .renderRoot()
@@ -230,8 +276,9 @@ export class OverlapFocus {
       if (!part) continue;
       part.focus({ preventScroll: true });
       this._joined = { part, key };
-      return;
+      return true;
     }
+    return false;
   }
 }
 

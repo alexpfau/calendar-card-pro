@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import '../src/calendar-card-pro';
 import { FROZEN_NOW } from './fixtures';
 import type * as Types from '../src/config/types';
+import * as Activation from '../src/rendering/activation';
 import {
   OVERFLOW_STRIP_PX,
   type OverlapScale,
@@ -141,7 +142,7 @@ describe('the card', () => {
   }
 
   /** Gives every day column its size and every font its own, as the page would. */
-  const layOut = (sizes: Sizes) => {
+  const layOut = (sizes: Sizes, timeFont = () => 12) => {
     const own = (name: 'clientWidth' | 'clientHeight', of: () => number) =>
       vi.spyOn(HTMLElement.prototype, name, 'get').mockImplementation(function (this: HTMLElement) {
         return this.classList.contains('grid-day-body') ? of() : 0;
@@ -151,7 +152,7 @@ describe('the card', () => {
     const computed = window.getComputedStyle.bind(window);
     vi.spyOn(window, 'getComputedStyle').mockImplementation((element, pseudo) => {
       const style = computed(element, pseudo);
-      const font = element.matches('.grid-scale-probe, .event-title') ? sizes.title : 12;
+      const font = element.matches('.grid-scale-probe, .event-title') ? sizes.title : timeFont();
       return new Proxy(style, {
         get: (of, key) =>
           key === 'fontSize' ? `${font}px` : Reflect.get(of, key, of as unknown as object),
@@ -166,6 +167,7 @@ describe('the card', () => {
     events: Record<string, Types.CalendarEventData[]>,
     avatars: string,
     time_grid: Record<string, unknown> = {},
+    options: Record<string, unknown> = {},
   ) => {
     const card = document.createElement('calendar-card-pro-dev') as Card;
     card.setConfig({
@@ -178,6 +180,7 @@ describe('the card', () => {
         calendars: [`calendar.${name}`],
       })),
       time_grid,
+      ...options,
     });
     card.hass = {
       states: {},
@@ -322,6 +325,112 @@ describe('the card', () => {
     root().querySelector<HTMLElement>('button.grid-event-overflow-label')!.focus();
     await at(105);
     expect(focused()).toContain('Violin');
+  });
+
+  it('measures the count again where only the page changes its font', async () => {
+    const sizes = { day: 120, hour: 48, title: 14 };
+    let clock = 16;
+    layOut(sizes, () => clock);
+    // What a browser reports as the text nobody sees takes another size.
+    const heard: Array<() => void> = [];
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(private readonly _callback: ResizeObserverCallback) {}
+        observe(target: Element): void {
+          if (!target.matches('ha-card > .grid-scale-probe')) return;
+          heard.push(() => this._callback([], this as unknown as ResizeObserver));
+        }
+        unobserve(): void {}
+        disconnect(): void {}
+      },
+    );
+    const many = Array.from({ length: 40 }, (_, at) => event(`Event ${at}`, '09:00', '10:00'));
+    const { root, settle } = await mountDay({ anna: many }, '---', {
+      time_font_size: 'var(--clock, 16px)',
+    });
+    const width = () => root().querySelector<HTMLElement>('.grid-event-overflow')!.style.width;
+    const before = width();
+    clock = 24;
+    expect(heard).toHaveLength(1);
+    heard[0]();
+    vi.advanceTimersToNextFrame();
+    expect(await settle()).toBeGreaterThanOrEqual(0);
+    expect(Number.parseFloat(width().replace('calc(', ''))).toBeGreaterThan(
+      Number.parseFloat(before.replace('calc(', '')) * 1.3,
+    );
+  });
+
+  it('goes back to the very event among two that read alike', async () => {
+    const sizes = { day: 300, hour: 48, title: 14 };
+    layOut(sizes);
+    const alike = (uid: string) => ({ ...event('Alternative', '09:00', '10:21'), uid });
+    const { root, settle, shown, inner } = await mountDay(
+      { anna: [event('Main', '09:00', '10:44'), alike('river'), alike('tree')] },
+      '---',
+    );
+    const focused = () => Activation.tapTargetOn(root().activeElement)?.event._source?.uid;
+    const at = async (day: number) => {
+      sizes.day = day;
+      inner._grid.syncOverflowStrip();
+      await settle();
+    };
+    for (const uid of ['tree', 'river']) {
+      [...root().querySelectorAll<HTMLElement>('.grid-event')]
+        .find((block) => Activation.tapTargetOn(block)?.event._source?.uid === uid)!
+        .focus();
+      await at(78);
+      expect(shown().counts).toEqual(['+2']);
+      expect(root().activeElement?.matches('.grid-event-overflow-label')).toBe(true);
+      await at(300);
+      expect(focused()).toBe(uid);
+    }
+  });
+
+  it('leaves the focus of a count that goes on its day where no event takes it', async () => {
+    const sizes = { day: 78, hour: 48, title: 14 };
+    layOut(sizes);
+    const events = {
+      anna: ['Swimming', 'Violin', 'Choir'].map((name) => event(name, '09:00', '10:00')),
+    };
+    const none = { action: 'none' };
+    const { root, settle, shown, inner } = await mountDay(
+      events,
+      '---',
+      {},
+      { event_tap_action: none, event_hold_action: none, days_to_show: 2 },
+    );
+    const count = () => root().querySelector<HTMLElement>('button.grid-event-overflow-label')!;
+    const onDate = () => new Date(Activation.dayAddOn(root().activeElement) ?? NaN).getDate();
+    const at = async (day: number) => {
+      sizes.day = day;
+      inner._grid.syncOverflowStrip();
+      await settle();
+    };
+    count().focus();
+    await at(300);
+    expect(shown().counts).toEqual([]);
+    expect(onDate()).toBe(18);
+    // Its events going leaves it the same way.
+    await at(78);
+    count().focus();
+    events.anna = events.anna.slice(0, 1);
+    await inner.updateEvents('reload');
+    await settle();
+    expect(onDate()).toBe(18);
+    // Focus elsewhere on the page is left alone.
+    events.anna = [
+      ...events.anna,
+      event('Violin', '09:00', '10:00'),
+      event('Choir', '09:00', '10:00'),
+    ];
+    await inner.updateEvents('reload');
+    await settle();
+    count().focus();
+    const beside = document.body.appendChild(document.createElement('button'));
+    beside.focus();
+    await at(300);
+    expect(document.activeElement).toBe(beside);
   });
 
   // The unit tests above call the pieces; this is what decides whether the measurement

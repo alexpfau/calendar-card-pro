@@ -112,6 +112,12 @@ export interface Config {
    */
   readonly _gridLanes?: number;
   /**
+   * Set by the card, never written: the pixels Grid's hours are drawn at, where `time_font_size` is a
+   * length only the page can resolve and Grid draws lanes, whose room is what the hours leave
+   * (`ViewConfig.relativeGridFonts`).
+   */
+  readonly _gridTimeFontPx?: number;
+  /**
    * Set by the card for what its mode menu adds, never written (`config/v8/shown.ts`): the views a
    * pick there can reach beyond the switcher's, the days and weeks to load for them, and the most
    * days a view draws at once, whatever fits.

@@ -6,6 +6,7 @@
 
 import { daySlotOn } from './activation';
 import { drawnScale } from './edge-fade';
+import { focusDate } from './grid-overlaps';
 import type * as Types from '../config/types';
 import * as ViewConfig from '../config/view';
 import { computedPx } from '../utils/content-box';
@@ -217,13 +218,9 @@ export class GridRoom {
     }
     const root = this._host.renderRoot();
     const left = [...(root?.querySelectorAll<HTMLElement>('.grid-more') ?? [])];
-    const next =
-      left.find((each) => columnOf(each) >= more.column) ??
-      left[left.length - 1] ??
-      root?.querySelector<HTMLElement>('.grid-head .day-add-button') ??
-      root?.querySelector<HTMLElement>('.toolbar-month-button');
+    const next = left.find((each) => columnOf(each) >= more.column) ?? left[left.length - 1];
     if (next) next.focus({ preventScroll: true });
-    else this._host.focusCard();
+    else focusDate(this._host);
   }
 
   /**

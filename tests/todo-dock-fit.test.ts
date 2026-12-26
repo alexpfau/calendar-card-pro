@@ -1117,6 +1117,44 @@ describe('the sidebar’s fit check against Columns and Grid', () => {
     expect(drawn(card).docked).toBe(true);
   });
 
+  it('counts the hours as wide as a size only the page can say draws them', async () => {
+    const font = { px: 28 };
+    const computed = window.getComputedStyle.bind(window);
+    const spy = vi
+      .spyOn(window, 'getComputedStyle')
+      .mockImplementation((element, pseudo) =>
+        element.closest('ha-card > .grid-scale-probe')
+          ? ({ fontSize: `${font.px}px` } as CSSStyleDeclaration)
+          : computed(element, pseudo),
+      );
+    const people = (time_font_size: string) => ({
+      ...EIGHT_LANES,
+      entities: EIGHT_LANES.entities.slice(0, 3),
+      days_to_show: 1,
+      time_grid: { min_lane_width: 180, time_font_size },
+    });
+    const hass = home();
+    const written = await mount(people('28px'), hass);
+    const relative = await mount(people('1.75rem'), hass);
+    const assumed = await mount(people('12px'), hass);
+    const docks: string[] = [];
+    for (const width of sweep(720, 1000, 20)) {
+      await widen([written, relative, assumed], width);
+      expect(drawn(relative), `${width} px`).toEqual(drawn(written));
+      docks.push(`${drawn(relative).docked}/${drawn(assumed).docked}`);
+    }
+    expect(docks).toContain('false/true');
+    // The page draws them smaller, and the sidebar is decided anew.
+    await widen([written, relative, assumed], 740);
+    expect(drawn(relative).docked).toBe(false);
+    font.px = 12;
+    (relative as unknown as { requestUpdate(): void }).requestUpdate();
+    await settle([relative]);
+    expect(drawn(relative)).toEqual(drawn(assumed));
+    expect(drawn(relative).docked).toBe(true);
+    spy.mockRestore();
+  });
+
   it('keeps the dock as it was while a day is open over another layout', async () => {
     type Opening = Card & { _day: { openDay(day: Date, focus: boolean): void; dropDay(): void } };
     const hass = home();

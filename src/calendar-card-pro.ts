@@ -148,6 +148,7 @@ import * as DialogsLoader from './utils/dialogs-loader';
 import { editorModuleUrl } from './utils/editor-url';
 import * as EntityColors from './utils/entity-colors';
 import * as EventUtils from './utils/events';
+import { FontProbe } from './utils/font-probe';
 import * as FormatUtils from './utils/format';
 import * as GridUtils from './utils/grid';
 import * as GridTitleFit from './utils/grid-title-fit';
@@ -2765,10 +2766,7 @@ class CalendarCardPro extends LitElement {
     config: () => this.config,
     focusCard: () => Render.focusCard(this.renderRoot.querySelector<HTMLElement>('ha-card')),
     focusedInCard: () => this._focusedInCard(),
-    focusLost: () => {
-      const { activeElement, body } = this.ownerDocument;
-      return !activeElement || activeElement === body;
-    },
+    focusLost: () => this._focusLost,
     followed: () => this._syncClockTimer(),
     heightGiven: () =>
       this._day.dayIsOpen ||
@@ -2783,6 +2781,8 @@ class CalendarCardPro extends LitElement {
   });
   /** The focus of Grid's overlapping events and their counts. */
   private readonly _overlapFocus = new OverlapFocus({
+    focusCard: () => Render.focusCard(this.renderRoot.querySelector<HTMLElement>('ha-card')),
+    focusLost: () => this._focusLost,
     focusedInCard: () => this._focusedInCard(),
     renderRoot: () => this.renderRoot,
   });
@@ -3031,6 +3031,7 @@ class CalendarCardPro extends LitElement {
     config: Types.Config;
     visibility: Visibility.EntryVerdicts;
     gridLanes: number | null;
+    timeFont: number | undefined;
     fitted: Types.Config;
   } | null = null;
 
@@ -3809,10 +3810,12 @@ class CalendarCardPro extends LitElement {
     if (!ViewConfig.asksForLanes(config)) return config;
     const lists = this._lanes.laneLists(config);
     const gridLanes = this._lanes.gridLanesFitted(this._calendarFilter.menuOpen);
+    const timeFont = this._gridTimeFontPx;
     if (
       visibility === Visibility.NO_VERDICTS &&
       lists === config.todo_lists &&
-      gridLanes === null
+      gridLanes === null &&
+      timeFont === undefined
     ) {
       return config;
     }
@@ -3821,7 +3824,8 @@ class CalendarCardPro extends LitElement {
     if (
       cache?.config === config &&
       cache.visibility === visibility &&
-      cache.gridLanes === gridLanes
+      cache.gridLanes === gridLanes &&
+      cache.timeFont === timeFont
     ) {
       return cache.fitted;
     }
@@ -3829,14 +3833,49 @@ class CalendarCardPro extends LitElement {
     const fitted = {
       ...config,
       ...(gridLanes !== null && { _gridLanes: gridLanes }),
+      ...(timeFont !== undefined && { _gridTimeFontPx: timeFont }),
       entities:
         visibility.hidden.size === 0
           ? config.entities
           : config.entities.filter((entry) => !Visibility.configEntryHidden(entry, visibility)),
       todo_lists: this._lanes.seenLaneLists(config),
     };
-    this._widthConfigCache = { config, visibility, gridLanes, fitted };
+    this._widthConfigCache = { config, visibility, gridLanes, timeFont, fitted };
     return fitted;
+  }
+
+  /** The sizes Grid is drawn in that only the page can say, and their pixels as it changes them. */
+  private readonly _fontProbe = new FontProbe(() => this._scheduleGridScaleSync());
+
+  /** What the hours are drawn at where Grid's lanes share what they leave (`_gridTimeFontPx`). */
+  private _gridTimeFontPx: number | undefined;
+
+  /** After every update: measures those sizes where the card can draw Grid with one. */
+  private _syncFontProbe(): void {
+    const { config } = this;
+    const grid =
+      this.effectiveView === 'grid' || ViewConfig.reachableViews(config).includes('grid');
+    const { time, title } = grid ? ViewConfig.relativeGridFonts(config) : {};
+    this._fontProbe.sync(
+      this.renderRoot.querySelector('ha-card'),
+      [time, title].filter((size) => size !== undefined),
+    );
+    this._readGridTimeFont();
+  }
+
+  /** Fits the card again where its hours are drawn at another size than it was fitted with. */
+  private _readGridTimeFont(): void {
+    const { time } = ViewConfig.asksForLanes(this.config, 'grid')
+      ? ViewConfig.relativeGridFonts(this.config)
+      : {};
+    const px = time === undefined ? undefined : this._fontProbe.px(time);
+    if (px === this._gridTimeFontPx) return;
+    this._gridTimeFontPx = px;
+    if (this._cardWidthPx === null) return;
+    // As a card that opens with it would decide the sidebar.
+    this._sidebarDecided = false;
+    this._handleWidthMeasured(this._cardWidthPx);
+    this.requestUpdate();
   }
 
   /**
@@ -5675,6 +5714,7 @@ class CalendarCardPro extends LitElement {
     // The card goes: the check-offs it made are sent now, once, and its lists let go (spec §13.1).
     this._todos?.release?.(this._todoHost);
     this._grid.stopGridDisclosureObserver();
+    this._fontProbe.release();
     this._scroll.stopHeadPinObserver();
     this._listColumns?.release();
     this._dayCards.release();
@@ -6474,6 +6514,7 @@ class CalendarCardPro extends LitElement {
 
     this._gridScaleRaf = requestAnimationFrame(() => {
       this._gridScaleRaf = null;
+      this._readGridTimeFont();
       this._grid.syncCascadeThreshold();
       this._grid.syncOverflowStrip();
       this._month.syncMonthCapacity();
@@ -7606,6 +7647,7 @@ class CalendarCardPro extends LitElement {
     if (calendarShown && !this._listColumns?.unsettled) this._day.dayUpdated();
     this._gridRoom.keepMoreFocus();
     this._overlapFocus.keep();
+    this._syncFontProbe();
     if (!calendarShown || this.effectiveView !== 'grid') this._gridRoom.release();
     else if (!this._day.dayIsOpen) {
       this._gridRoom.fitBand();
@@ -14369,6 +14411,12 @@ class CalendarCardPro extends LitElement {
       if (active !== this) return null;
     }
     return this.shadowRoot?.activeElement ?? null;
+  }
+
+  /** Whether nothing on the page has focus. */
+  private get _focusLost(): boolean {
+    const { activeElement, body } = this.ownerDocument;
+    return !activeElement || activeElement === body;
   }
 
   /**

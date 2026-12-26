@@ -3795,8 +3795,9 @@ function dayColumnViewOverheadPx(
  * the arithmetic rather than a special case guarding it.
  *
  * A non-pixel `time_font_size` (`1.5em`, `larger`, `calc(…)`) cannot be resolved without
- * a layout context, so it falls back to the base font and the factor is 1 again: the
- * unscaled constant, which is precisely what shipped before this scaled anything and so
+ * a layout context. Where Grid draws lanes, the card measures it (`_gridTimeFontPx`), since how
+ * many stay whole decides the sidebar. Elsewhere it falls back to the base font and the factor is
+ * 1 again: the unscaled constant, which is precisely what shipped before this scaled anything and so
  * is strictly no worse. Deliberately no warning — `time_font_size` is card-wide and
  * behaves correctly in list and column view, so warning from grid would fire on
  * configurations that are fine.
@@ -3814,7 +3815,8 @@ function maxContentAxisPx(config: Types.Config, view: Types.EffectiveView): numb
 }
 
 /**
- * The hour labels' size in pixels, the base size where only layout can resolve it.
+ * The hour labels' size in pixels: where only layout can resolve it, as the card measured it, or the
+ * base size where it did not.
  *
  * @param config - Merged configuration, defaults already applied
  * @param view - Effective view, so a `time_grid:` block override is honored
@@ -3823,12 +3825,26 @@ function maxContentAxisPx(config: Types.Config, view: Types.EffectiveView): numb
 function axisFontPx(config: Types.Config, view: Types.EffectiveView): number {
   return parsePixelLength(
     String(resolveViewOption(config, 'time_font_size', view)),
-    GRID_AXIS_BASE_FONT_PX,
+    config._gridTimeFontPx ?? GRID_AXIS_BASE_FONT_PX,
   );
 }
 
 /** A font size the reservation reads exactly: a pixel length. */
 const PIXEL_FONT = /^\d+(?:\.\d+)?px$/i;
+
+/**
+ * The font sizes Grid is laid out by that only the page can resolve, such as `1.5rem` or a variable.
+ *
+ * @param config - Merged configuration, defaults already applied
+ * @returns Each as written: the hours' and counts', and the events' titles'
+ */
+export function relativeGridFonts(config: Types.Config): { time?: string; title?: string } {
+  const read = (option: 'time_font_size' | 'event_font_size') => {
+    const size = String(resolveViewOption(config, option, 'grid')).trim();
+    return PIXEL_FONT.test(size) ? undefined : size;
+  };
+  return { time: read('time_font_size'), title: read('event_font_size') };
+}
 
 /**
  * Whether Grid's axis has room for the now pill. A content-sized axis always does: the pill reaches

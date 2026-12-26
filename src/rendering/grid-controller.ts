@@ -909,6 +909,7 @@ export class GridController {
       const onFonts = (): void => {
         if (!active) return;
         this.scheduleGridDisclosureSafety();
+        this._host.scheduleGridScaleSync();
       };
       void fonts.ready.then(onFonts);
       if (typeof fonts.addEventListener === 'function') {
@@ -940,6 +941,8 @@ export class GridController {
         }
         if (structural) this.reconcileGridStructure();
         if (all || this.gridDisclosureDirty.size) this.scheduleGridDisclosureSafety(all);
+        // Another font draws a count wider, and how many events a day has room for.
+        if (all) this._host.scheduleGridScaleSync();
       });
       this.gridDisclosureMutations.observe(this._host.renderRoot(), {
         childList: true,

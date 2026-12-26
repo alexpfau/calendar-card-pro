@@ -389,7 +389,9 @@ layout engine.
   (`readableLanes`). 🚨 Never read any of that off the blocks drawn: which are drawn is decided with it,
   so one hidden for want of room would change the answer, and the card would hide and show it without
   end. Drawing, "+N", search and `drawsMore` all read the one layout (`layoutDayBlocks`), and
-  `OverlapFocus` moves the keyboard's focus between an event and the count it joins.
+  `OverlapFocus` moves the keyboard's focus between an event and the count it joins, else to the day's
+  date. A font size only the page can resolve, such as `1.5rem` or a variable, is watched by
+  `font-probe.ts`, text nobody sees in the card, so another size measures the day again.
 - **`grid-time-fit.ts`** picks each block's time row from a fixed ladder and never truncates a
   clock reading.
 - **`grid-title-fit.ts`** fits labels and titles after the grid's disclosure pass, in batched,
@@ -708,7 +710,8 @@ the card's whole body.
   Grid that is their own fit at that width, the one the card then draws (`_layoutKeeps`, `_fitAt`):
   the day count may drop, but not into List or `cramp`. One day of Grid keeps the dock while two of
   its lanes are whole, since its lanes scroll, and by itself while more than half of them are
-  (`cramsBesideLists`), counted as `dayLanesScrollPx` draws them. A day opened in place never moves
+  (`cramsBesideLists`), counted as `dayLanesScrollPx` draws them,
+  beside hours as wide as their font is drawn (`_gridTimeFontPx`). A day opened in place never moves
   it: the dock asks the layout behind (`_sidebarLayout`). Every width rule of the layouts then
   applies to the calendar column unchanged. Whether it shows is the device's
   choice where ◧ is drawn, else `todos.sidebar`, whose `auto` keeps a Month card under 1,000 px
