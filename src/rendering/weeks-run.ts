@@ -74,6 +74,10 @@ export class WeeksRun {
 
   /** The first week in view, or the one a hand has nearest to it. */
   private _top: Date | null = null;
+  /** That week by its date, which stands for the same week under another first weekday or time zone. */
+  private _topKey = '';
+  /** The first weekday and the time zone the weeks were cut by. */
+  private _cut: string | null = null;
   private _part = 0;
   /** The least a week may be, a date and a line, as the card measured it (`measureMonthFloors`). */
   leastPx = 1;
@@ -107,6 +111,11 @@ export class WeeksRun {
     private readonly _sized: () => void,
   ) {
     this._held = new MonthsHeld(_host);
+  }
+
+  private _setTop(top: Date): void {
+    this._top = top;
+    this._topKey = Paging.pageKey(top);
   }
 
   /** The weeks in view, or null while the card draws none that scroll. */
@@ -164,7 +173,7 @@ export class WeeksRun {
     const top = this._count.weekStart(week);
     const moved = top.getTime() !== this._top?.getTime();
     if (moved) this._onward = top < this._top! ? -1 : 1;
-    this._top = top;
+    this._setTop(top);
     if (rests) this._rested = top;
     this._veil();
     if (moved || rests) this._moved(rests);
@@ -197,7 +206,8 @@ export class WeeksRun {
   private _goTo(week: number): void {
     const top = this._count.weekStart(week);
     this._onward = this._top && top < this._top ? -1 : 1;
-    this._top = this._rested = top;
+    this._setTop(top);
+    this._rested = top;
     this._part = 0;
     this._track.moveTo(week);
     this._veil();
@@ -231,22 +241,31 @@ export class WeeksRun {
   ): WeeksView {
     this._opens = opens;
     this._rows = rows;
+    const cut = `${this._host.cardFirstWeekday()} ${Zone.currentRevision()}`;
+    if (this._top && this._cut !== null && this._cut !== cut) {
+      // Weeks cut anew: those in view stay, on the same dates, and so do the page's.
+      const { away } = this;
+      this._setTop(Paging.pageStart(this._topKey));
+      if (away) this._page = page.start.getTime();
+    }
+    this._cut = cut;
     // A page turned, Home or a day picked puts its weeks in view; one that only followed them here
     // finds them there.
     if (this._page !== page.start.getTime()) {
       if (this._top?.getTime() !== page.start.getTime()) {
-        this._top = this._rested = page.start;
+        this._setTop(page.start);
+        this._rested = page.start;
         this._part = 0;
         this._track.jump();
       }
       this._page = page.start.getTime();
     }
-    this._top = this._count.weekStart(this._count.weekNumber(this._top ?? page.start));
-    const top = this._count.weekNumber(this._top);
+    const top = this._count.weekNumber(this._top ?? page.start);
+    this._setTop(this._count.weekStart(top));
     this._from = drawnFrom(this._from, top, rows, WEEKS_DRAWN);
     const count = rows + 2 * WEEKS_DRAWN.beyond;
     const before = this._before(top);
-    this._drawn = { before, named: this._names(this._top) };
+    this._drawn = { before, named: this._names(this._top!) };
     const from = this._from;
     const paged = this._count.weekNumber(page.start);
     const days: Types.EventsByDay[] = [...page.days];
@@ -388,11 +407,18 @@ export class WeeksRun {
     this._page = null;
   }
 
-  /** Lets go of the weeks, as the card draws none that scroll or leaves the page. */
-  leaveWeeks(): void {
+  /** Rests as the card leaves the page: it stands where it did when it is put back. */
+  restWeeks(): void {
     this._track.leaveTrack();
     this._held.dropMonths();
-    this._from = this._top = this._page = this._drawn = this._rested = null;
+    this._from = this._drawn = null;
+    this._part = 0;
+  }
+
+  /** Lets go of the weeks, as the card draws none that scroll. */
+  leaveWeeks(): void {
+    this.restWeeks();
+    this._top = this._page = this._rested = null;
     this._onward = 1;
   }
 }
