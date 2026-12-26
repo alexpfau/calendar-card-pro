@@ -10,7 +10,7 @@ import { guard } from 'lit/directives/guard.js';
 import { repeat } from 'lit/directives/repeat.js';
 import { styleMap } from 'lit/directives/style-map.js';
 
-import { type ColumnsFit, NAMED, askedMonths, fitColumns } from './columns-fit';
+import { type ColumnsFit, INSET, NAMED, askedMonths, fitColumns } from './columns-fit';
 import {
   type ColumnBar,
   type ColumnTitle,
@@ -43,6 +43,7 @@ import { weekdayForms } from './weekdays';
 import type { CalendarEventData, Config, Hass } from '../config/types';
 import { COVERED, daySlot, eventTapTarget } from '../rendering/activation';
 import { drawAvatar } from '../rendering/avatar';
+import { FADE, type FadePins, fadeEdges } from '../rendering/edge-fade';
 import { stopCardGesture } from '../rendering/toolbar';
 import { getTranslations } from '../translations/localize';
 import { getLocalDateKey } from '../utils/dates';
@@ -57,6 +58,9 @@ import * as Zone from '../utils/zone';
 
 const YEAR = 12;
 
+/** The dates of the longest month, each a row of the grid under the months' names. */
+const DATES = 31;
+
 /** How near the end of the years loaded the months in view come before the next one is asked for. */
 const LEAD = 3;
 
@@ -65,11 +69,12 @@ const HEAD_TEXT = 14;
 const HEAD_SIDES = 14;
 const BADGE_SIDES = 10;
 
+/** The size of a day's number (`columns-styles.ts`), and the most that rows grow for larger ink. */
+const DATE_TEXT = 12;
+const INK_MOST = 3;
+
 /** How long nothing may have moved before it is at rest. */
 const REST = 200;
-
-/** What of the days stays clear below the day brought into view: the fade. */
-const FADES = 32;
 
 /** What it asks of the view. */
 export interface ColumnsHost {
@@ -107,9 +112,13 @@ export interface ColumnsDraw {
   readonly says: string | undefined;
   readonly more: GridWords['more'];
   readonly separator: string;
+  /** What a day says of itself until its list is counted. */
+  readonly waits: string;
   readonly sure: boolean;
   /** What each day's list holds in a year, month by month; undefined until it is counted. */
-  readonly holds: (turned: number) => ReadonlyArray<ReadonlyArray<DayHolds>> | undefined;
+  readonly holds: (turned: number) => DaysHeld | undefined;
+  /** What decides which events a viewer sees and what they are called: another one once that changed. */
+  readonly sight: object;
   /** The day Tab goes to, by its first moment. */
   readonly stop: number;
   /** Whether a press on an event does anything. */
@@ -117,6 +126,15 @@ export interface ColumnsDraw {
   readonly press: GridPress;
   /** The day focus was on last, whose month stays drawn wherever the track is. */
   readonly last: Date | undefined;
+}
+
+/** What each day's list holds in a year, month by month. */
+type DaysHeld = ReadonlyArray<ReadonlyArray<DayHolds>>;
+
+/** The months as they are drawn, and the rows that read them. */
+interface DrawnMonths {
+  readonly months: unknown;
+  readonly rows: ReadonlyArray<TemplateResult>;
 }
 
 /** The years on screen, and those to load ahead, by how many on from today's each is. */
@@ -129,6 +147,14 @@ export interface YearsInView {
 
 const firstOf = ({ year, month }: YearMonth): Date => Zone.at(year, month, 1);
 const numberOf = (day: Date) => monthNumber({ year: Zone.year(day), month: Zone.month(day) });
+/** What a month's name goes by in the grid's first row, and a date of it in the date's row. */
+const idOf = (month: number, date = 0) => (date ? `year-${month}-${date}` : `year-${month}`);
+/** How much larger a day's number came out than it was asked for. */
+const inkOf = (date: Element | null, scale: number): number => {
+  const size = date ? parseFloat(getComputedStyle(date).fontSize) : NaN;
+  const ink = Math.round((size / (DATE_TEXT * scale)) * 100) / 100;
+  return ink > 1 ? Math.min(INK_MOST, ink) : 1;
+};
 const px = (value: number) => `${Math.round(value * 100) / 100}px`;
 const classesOf = (name: string, more: Readonly<Record<string, boolean>>) =>
   [name, ...Object.keys(more).filter((each) => more[each])].join(' ');
@@ -145,7 +171,17 @@ export class YearColumns {
   private _resting: ReturnType<typeof setTimeout> | undefined;
   /** Whether somebody's scroll is under way, and what was drawn before it, for which size and months. */
   private _rolls = false;
-  private _shown: { months: unknown; of: string; from: number; to: number } | undefined;
+  private _shown:
+    | {
+        readonly drawn: DrawnMonths;
+        readonly of: string;
+        readonly from: number;
+        readonly to: number;
+        /** What the days of each year were named with, and for whose eyes. */
+        readonly holds: ReadonlyMap<number, DaysHeld>;
+        readonly sight: object;
+      }
+    | undefined;
   /** The day that has focus, and how many months stood side by side as it was last drawn. */
   private _held: Date | undefined;
   private _count: number | undefined;
@@ -154,6 +190,8 @@ export class YearColumns {
     moved: () => this._host.requestUpdate(),
   });
   private _look: Look | undefined;
+  /** How much larger its text comes out than it is asked for, as a browser that enlarges text alone has it. */
+  private _ink = 1;
   /** Where each month's events stand, and what that was worked out from. */
   private readonly _placed = new Map<number, Last<PlacedColumn>>();
   /** The day whose row is still to be brought into view. */
@@ -186,49 +224,89 @@ export class YearColumns {
     this._count = count;
   }
 
-  /** Which days of a month are in sight, between its name and the fade; undefined while anything moves. */
+  /** How long the days fade at most, above and below. */
+  private _fade(track: HTMLElement): number {
+    return Math.min(FADE, Math.max(0, (track.clientHeight - this._lay().head) / 3));
+  }
+
+  /** What stays in place over the months, and how much of the next ones shows beside them. */
+  private readonly _pins = (): FadePins => ({
+    top: this._lay().head,
+    // A day keeps clear of the names by a margin of its own.
+    clearTop: 0,
+    lead: INSET,
+    trail: INSET,
+  });
+
+  /** Which days of a month are in sight, between the fades under its name and at the foot; undefined while anything moves. */
   get sight(): readonly [first: number, last: number] | undefined {
     const track = this._seen;
     const { sizes, head, scrolls } = this._lay();
-    if (!track || this._track.glides || this._reveal) return undefined;
-    if (!scrolls) return [1, 31];
-    const first = Math.ceil((track.scrollTop - 1) / sizes.row) + 1;
-    const room = track.scrollTop + track.clientHeight - head - FADES;
+    if (!track || this._rolls || this._track.glides || this._reveal) return undefined;
+    if (!scrolls) return [1, DATES];
+    const { scrollTop } = track;
+    const fade = this._fade(track);
+    const first = Math.ceil((scrollTop + Math.min(scrollTop, fade) - 1) / sizes.row) + 1;
+    const room = scrollTop + track.clientHeight - head - fade;
     return [first, Math.max(first, Math.floor((room + 1) / sizes.row))];
   }
 
-  /** Says so once nothing has moved for a while. */
+  /** Says so once nothing has moved for a while, and has the months further out drawn by then. */
   restSoon(): void {
     clearTimeout(this._resting);
     this._resting = setTimeout(() => {
-      const rolled = this._rolls;
+      const isDue = this._rolls || !this._track.isFilled;
+      this._resting = undefined;
       this._rolls = false;
-      if (rolled) this._host.requestUpdate();
+      this._track.isFilled = true;
+      if (isDue) this._host.requestUpdate();
       this._host.rested();
     }, REST);
   }
 
   /**
    * The months, as they were as long as a scroll is under way and brings in none that isn't drawn.
-   * WebKit snaps at once where anything in a scroller is laid out anew, and its own snapping then goes
-   * a month further than the scroll did.
+   * WebKit snaps at once where anything in a scroller is laid out anew, contained or not, and its own
+   * snapping then goes a month further than the scroll did.
+   *
+   * What a viewer may see goes first: once that changed, or what a day was named with is good no
+   * longer, they are drawn at once.
    */
-  private _monthsNow(fit: ColumnsFit, by: ColumnsDraw): unknown {
+  private _monthsNow(fit: ColumnsFit, by: ColumnsDraw): DrawnMonths {
     const { first, passing, glides } = this._track;
     const of = [...Object.values(fit.sizes), fit.count, fit.month, this._track.ends[0]].join();
     const was = this._shown;
-    const isThere = was?.of === of && first > was.from && first + fit.count <= was.to;
-    if (was && isThere && this._rolls && passing === undefined && !glides) return was.months;
+    const isThere = was?.of === of && first >= was.from && first + fit.count - 1 <= was.to;
+    const { shown } = this.years;
+    // A year that went out of view is counted no longer.
+    const isStill = () =>
+      was!.sight === by.sight &&
+      shown.every((year) => !was!.holds.has(year) || by.holds(year) === was!.holds.get(year));
+    const waits = this._rolls && passing === undefined && !glides;
+    if (was && isThere && waits && isStill()) return was.drawn;
     const [from, to] = this._track.drawn;
-    const months = this._drawMonths(fit, by);
-    this._shown = { months, of, from, to };
-    return months;
+    const drawn = this._drawMonths(fit, by);
+    const holds = new Map<number, DaysHeld>();
+    for (const year of new Set(
+      [from, first, first + fit.count - 1, to].map((at) => this._yearOf(at)),
+    )) {
+      const held = by.holds(year);
+      if (held) holds.set(year, held);
+    }
+    this._shown = { drawn, of, from, to, holds, sight: by.sight };
+    return drawn;
+  }
+
+  /** Fits them to the room, all of it as large as the text comes out. */
+  private _fitted(months: unknown): ColumnsFit {
+    const look = this._look ?? this._guess();
+    return fitColumns({ ...look, scale: look.scale * this._ink, asked: askedMonths(months) });
   }
 
   /** How many months there are and how wide, with the track laid for them. */
   private _lay(): ColumnsFit {
     const { months } = this._host.options();
-    const fit = fitColumns({ ...(this._look ?? this._guess()), asked: askedMonths(months) });
+    const fit = this._fitted(months);
     this._track.lay({
       start: monthNumber(this._host.months(0)[0]),
       now: numberOf(new Date()),
@@ -265,6 +343,20 @@ export class YearColumns {
     return monthsHeading(this.inView, this._host.language());
   }
 
+  /**
+   * What the months are called that a page turned leads to.
+   *
+   * @param by - -1 for the page before, 1 for the next
+   * @returns The months, or undefined at the track's end
+   */
+  beside(by: -1 | 1): string | undefined {
+    const { count } = this._lay();
+    const first = this._track.pageBeside(by);
+    if (first === undefined) return undefined;
+    const months = Array.from({ length: count }, (_, at) => this._month(first + at));
+    return monthsHeading(months, this._host.language()).range;
+  }
+
   /** The day a date picker opens on, and the year's other forms go on from. */
   get day(): Date {
     const now = new Date();
@@ -296,7 +388,7 @@ export class YearColumns {
   /** Whether a page can be turned that way. */
   leadsOn(by: -1 | 1): boolean {
     this._lay();
-    return this._track.leadsOn(by);
+    return this._track.pageBeside(by) !== undefined;
   }
 
   /** The first month in view, in months since year 0. */
@@ -312,7 +404,7 @@ export class YearColumns {
    * @returns Both
    */
   fit(months: unknown): Pick<ColumnsFit, 'count' | 'most'> {
-    return fitColumns({ ...(this._look ?? this._guess()), asked: askedMonths(months) });
+    return this._fitted(months);
   }
 
   /**
@@ -383,6 +475,7 @@ export class YearColumns {
   leave(): void {
     this._track.leave();
     clearTimeout(this._resting);
+    this._resting = undefined;
     this._rolls = false;
     this._shown = undefined;
     this._seen = this._look = this._count = undefined;
@@ -406,12 +499,12 @@ export class YearColumns {
   draw(by: ColumnsDraw): TemplateResult {
     const { loading, says, press } = by;
     const fit = this._lay();
-    const { count, sizes } = fit;
+    const { sizes } = fit;
     const [begins, ends] = this._track.ends;
-    const { first } = this._track;
     const today = getLocalDateKey(new Date());
     if (today !== this._drawnOn && !this._track.away) this._reveal = new Date();
     this._drawnOn = today;
+    const { months, rows } = this._monthsNow(fit, by);
     return html`<div
       class=${classesOf('year-columns', { stacked: sizes.stacked, scrolls: fit.scrolls })}
       style=${styleMap({
@@ -423,25 +516,33 @@ export class YearColumns {
         '--columns-face': px(sizes.face),
         '--columns-bar': px(sizes.bar),
         '--columns-icon': px(sizes.icon),
-        '--columns-text': px(fit.title),
-        '--year-scale': String(sizes.scale),
+        '--columns-text': px(fit.title / this._ink),
+        '--columns-room': String(sizes.scale),
+        '--year-scale': String(sizes.scale / this._ink),
         height: px(fit.height),
       })}
     >
       <div
-        class="columns-track"
+        class="columns-grid"
         role="grid"
         aria-label=${this.heading.range}
         aria-busy=${loading}
-        @scroll=${this._scrolled}
-        @keydown=${press.key}
-        @focusin=${press.focus}
+        aria-rowcount=${1 + DATES}
+        aria-colcount=${ends - begins + 1}
       >
-        ${this._monthsNow(fit, by)}
+        <div
+          class="columns-track"
+          role="presentation"
+          @scroll=${this._scrolled}
+          @keydown=${press.key}
+          @focusin=${press.focus}
+          ${fadeEdges({ axis: 'both', pins: this._pins, says: '.columns-grid', follows: true, snaps: true })}
+        >
+          ${months}
+        </div>
+        ${rows}
       </div>
-      ${first > begins ? html`<i class="columns-fade before"></i>` : nothing}${
-        first + count <= ends ? html`<i class="columns-fade after"></i>` : nothing
-      }${fit.scrolls ? html`<i class="columns-fade below"></i>` : nothing}${
+      ${
         says === undefined
           ? nothing
           : html`<div class="columns-says"><span role="status">${says}</span></div>`
@@ -449,7 +550,12 @@ export class YearColumns {
     </div>`;
   }
 
-  private _drawMonths(fit: ColumnsFit, by: ColumnsDraw) {
+  /**
+   * The months, and the grid's rows, which take the dates and the names out of them (`aria-owns`):
+   * assistive technology reads a month down a column, as it is drawn, though each is an element of
+   * its own that sticks, snaps and is drawn by itself. The rows stand outside what scrolls.
+   */
+  private _drawMonths(fit: ColumnsFit, by: ColumnsDraw): DrawnMonths {
     const { count, sizes } = fit;
     const language = this._host.language();
     const hass = this._host.hass();
@@ -493,8 +599,8 @@ export class YearColumns {
       ) ?? [short, ''];
       return { text, year: beside };
     };
-    const { more, separator, sure, stop, tappable, press } = by;
-    const read = { looks, language, separator, more, config, sure };
+    const { more, separator, sure, waits, stop, tappable, press } = by;
+    const read = { looks, language, separator, more, config, sure, loading: waits };
 
     const drawMonth = (at: number) => {
       const own = this._month(at);
@@ -511,6 +617,7 @@ export class YearColumns {
       const midnight = (date: number) => Zone.at(own.year, own.month, date).getTime();
       const stops = stop >= midnight(1) && stop < midnight(own.days + 1) ? stop : undefined;
       const named = plan ?? { month: own, runs: [], tints: [], days: [] };
+      const column = at - begins + 1;
       const draws = () => [
         ...Array.from({ length: own.days }, (_, index) => {
           const weekday = (own.startsOn + index) % 7;
@@ -524,6 +631,8 @@ export class YearColumns {
           return html`<div
             class=${classesOf('columns-day', is)}
             role="gridcell"
+            id=${idOf(at, index + 1)}
+            aria-colindex=${column}
             tabindex=${start === stops ? '0' : '-1'}
             aria-haspopup="dialog"
             aria-current=${is.today ? 'date' : nothing}
@@ -534,6 +643,19 @@ export class YearColumns {
             <b>${index + 1}</b><i>${letters[weekday]}</i>
           </div>`;
         }),
+        // A date the month doesn't have is an empty cell: what reads a grid counts a row's cells, and
+        // without one a later month's 31st would be said to be this month's.
+        ...Array.from(
+          { length: DATES - own.days },
+          (_, index) =>
+            html`<div
+              class="columns-none"
+              role="gridcell"
+              id=${idOf(at, own.days + index + 1)}
+              aria-colindex=${column}
+              style=${`--columns-at:${own.days + index}`}
+            ></div>`,
+        ),
         placed
           ? renderEvents(placed, { looks, fit, over, midnight, holds, tappable, press })
           : nothing,
@@ -544,24 +666,31 @@ export class YearColumns {
       const badge = unnamed.length ? `+${unnamed.length}` : '';
       const { text, year } = headOf(firstOf(own), hasYear, badge);
       const name: MonthName = monthName(own, text, placed);
-      return html`<section
-        class=${classesOf('columns-month', is)}
-        role="row"
-        aria-label=${monthHeading(firstOf(own), language)}
-      >
-        <div class="columns-name" role="rowheader">
+      const hasDays = isDrawn(at);
+      // A month out of sight has no cells and so no column, until its name or a day of it has focus.
+      return html`<section class=${classesOf('columns-month', is)}>
+        <div
+          class="columns-name"
+          role=${hasDays ? 'columnheader' : nothing}
+          id=${idOf(at)}
+          aria-colindex=${hasDays ? column : nothing}
+          aria-label=${hasDays ? monthHeading(firstOf(own), language) : nothing}
+          aria-hidden=${hasDays ? nothing : 'true'}
+        >
           ${renderMonthName({ press, language, separator, more }, name)}${
             year ? html` <span>${year}</span>` : nothing
           }${renderUnnamed(by, name)}
         </div>
         <div class="columns-days" role="presentation" style=${`height:${px(own.days * sizes.row)}`}>
           ${
-            !isDrawn(at)
+            !hasDays
               ? nothing
               : guard(
                   [
                     placed,
                     looks.said,
+                    column,
+                    waits,
                     letters.join(),
                     weekend.join(),
                     firstDay,
@@ -580,11 +709,26 @@ export class YearColumns {
         </div>
       </section>`;
     };
-    return repeat(
-      Array.from({ length: ends - begins + 1 }, (_, at) => begins + at),
-      (at) => at,
-      drawMonth,
-    );
+    const track = Array.from({ length: ends - begins + 1 }, (_, at) => begins + at);
+    const columns = track.filter(isDrawn);
+    // Drawn here, not as they are rendered: held during a scroll, they stay what they were.
+    const drawn = track.map(drawMonth);
+    return {
+      months: repeat(
+        track,
+        (at) => at,
+        (_, index) => drawn[index],
+      ),
+      rows: Array.from(
+        { length: 1 + DATES },
+        (_, date) =>
+          html`<div
+            role="row"
+            aria-rowindex=${date + 1}
+            aria-owns=${columns.map((at) => idOf(at, date)).join(' ')}
+          ></div>`,
+      ),
+    };
   }
 
   private _placedOf(month: number): Last<PlacedColumn> {
@@ -637,6 +781,12 @@ export class YearColumns {
       this._host.requestUpdate();
       return false;
     }
+    const ink = inkOf(track.querySelector('.columns-day > b'), look.scale);
+    if (ink !== this._ink) {
+      this._ink = ink;
+      this._host.requestUpdate();
+      return false;
+    }
     const isNew = track !== this._seen;
     this._seen = track;
     const { sizes, head, scrolls } = this._lay();
@@ -644,12 +794,17 @@ export class YearColumns {
     const heights = this._heights(track);
     if (heights !== this._putFor) this._reveal ??= this._held ?? this._kept;
     if (this._reveal) {
-      // Whole above the fade, with the row under it, which says that there is more.
+      // Whole between the fades, with the row under it, which says that there is more.
       const day = Zone.date(this._reveal);
-      const least = head + (day + 1) * sizes.row + FADES - track.clientHeight;
-      top = Math.max(0, least, Math.min(top ?? track.scrollTop, (day - 1) * sizes.row));
+      const fade = this._fade(track);
+      const least = head + (day + 1) * sizes.row + fade - track.clientHeight;
+      const most = (day - 1) * sizes.row - fade;
+      top = Math.max(0, least, Math.min(top ?? track.scrollTop, most));
     }
     this._track.place(track, scrolls ? top : undefined);
+    // Where it was put is nobody's scroll.
+    if (!this._track.glides) this._left = track.scrollLeft;
+    if (!this._track.isFilled && this._resting === undefined) this.restSoon();
     this._putFor = heights;
     this._put = this._track.glides && top !== undefined ? top : track.scrollTop;
     if (!scrolls) {
@@ -718,7 +873,11 @@ function renderEvents(
         name
           ? html`<span
               class=${classesOf('columns-shade-name', { ...is, two: name.second !== undefined })}
-              style=${styleMap({ ...colored(event), ...top(name.day) })}
+              style=${styleMap({
+                ...colored(event),
+                ...top(name.day),
+                ...(name.start && { 'margin-inline-start': px(name.start) }),
+              })}
               .calendarCardEventTap=${tapOf(event)}
               .calendarCardSource=${event._entityId}
               .calendarCardDaySlot=${COVERED}

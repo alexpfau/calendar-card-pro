@@ -281,12 +281,20 @@ export interface TodoLeaves {
   ): boolean;
   /**
    * A narrow month day's capsule, its events and its to-dos in its Day List's order, and its
-   * name's to-dos (spec §4.6).
+   * name's to-dos (spec §4.6), with each to-do and whose it is for a name that says them.
    */
   narrow(
     todos: unknown,
     events: ReadonlyArray<CalendarEventData>,
-  ): { readonly name: string; readonly marks: ReadonlyArray<TodoNarrowMark> };
+  ): {
+    readonly name: string;
+    readonly marks: ReadonlyArray<TodoNarrowMark>;
+    readonly items: ReadonlyArray<{
+      readonly owner: string;
+      readonly source: string;
+      readonly title: string;
+    }>;
+  };
   /**
    * What a Day List draws beside its header (spec §4.6): today's overdue entry, today's after its
    * word where another day is selected, or `nothing`. Drawn by the card after the header, not

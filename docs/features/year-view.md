@@ -77,7 +77,7 @@ profiles:
 ```
 
 - **A light tint of the calendar's color** lies behind the days, with a line at their foot and the name
-  in the first place with room. A press on the name opens its details, and one on the days lists them.
+  on the first of them, on a later one only where that has no room. A press on the name opens its details, and one on the days lists them.
 - **A name longer than its days** runs on past them where nothing is in the way. Where no room is left,
   "+1" under the month's name counts it, and a press on that lists it.
 - **Up to three shades** lie over each other where breaks share a day, each lighter for it, with a line
@@ -121,7 +121,9 @@ the month, and Page Up and Page Down turn a year. With [months side by side](#mo
 and down move by a day, left and right by a month, and the Page keys turn the months you see. Space lists the day, and Enter does what a tap on a
 day does in the other layouts, so it opens the day unless you changed that. Before the 1st is the
 month's name, where Enter goes to the month and Space lists what "+3 more" stands for. A screen reader
-hears how much each day holds, and whose it is.
+hears how much each day holds and what, appointments and to-dos included, each person's after their
+name. Months side by side read as a table, a column for each month and a row for each date, ‹ and › say
+the months they lead to, and the home button, pressed with a key, goes on to today in a grid of days.
 :::
 
 ## 📃 A Year as a List of Dates
@@ -188,6 +190,7 @@ year:
 - **[`max_rows`](#trips-at-the-same-time)** says how many trips stand side by side at most. A month has
   only so much room for them, and "+3" counts the rest.
 - **[`day_tint`](#school-breaks-behind-the-rest)** shades the days here too, with a line at the month's edge.
+  The name stands beside the first day, after what is on it, and over two rows where the first two are free.
 
 The menu beside the heading, which says "8 Months", changes how many you see on this device, with
 **Auto** for as many as stay readable. `months` sets the number for the card. With `12` a whole year

@@ -159,6 +159,7 @@ import * as GridTitleFit from './utils/grid-title-fit';
 import * as HassRelevance from './utils/hass-relevance';
 import * as HeadingFit from './utils/heading-fit';
 import * as Helpers from './utils/helpers';
+import * as LabelNames from './utils/label-names';
 import { lanesOn } from './utils/lanes';
 import { columnsLimit } from './utils/list-columns';
 import * as LiveCalendars from './utils/live-calendars';
@@ -2384,7 +2385,10 @@ class CalendarCardPro extends LitElement {
       countDays: (events, start, days) => this._countDays(events, start, days),
       daysTodosSay: (start, days) =>
         (this._todosOn(start, days) ?? [])
-          .map((todos) => todoLeaves(todos)?.narrow(todos, []).name ?? '')
+          .map((todos) => {
+            const { name, items } = todoLeaves(todos)?.narrow(todos, []) ?? {};
+            return name ? `${name} ${JSON.stringify(items)}` : '';
+          })
           .join('|'),
       todosIn: () =>
         !this._todoDays || this._todos?.searchTodos?.(this._todoHost).loading === false,
@@ -6927,12 +6931,13 @@ class CalendarCardPro extends LitElement {
     </div>`;
   }
 
-  /** What the Day Panel would list on each of a run of days, counted. */
+  /** What the Day Panel would list on each of a run of days, counted and in words. */
   private _countDays(
     events: ReadonlyArray<Types.CalendarEventData>,
     start: Date,
     days: number,
-  ): { events: number; todos: number; name: string }[] {
+  ): { events: number; todos: number; name: string; says: string }[] {
+    const { separator } = Localize.getTranslations(this.effectiveLanguage);
     const lists = MonthDay.monthDayLists(
       events,
       this._panelEligibility(this._panelConfig),
@@ -6945,10 +6950,16 @@ class CalendarCardPro extends LitElement {
     return lists.map((listed, at) => {
       const held = todos?.[at];
       const leaves = todoLeaves(held);
+      const { name, items } = leaves?.narrow(held, listed) ?? { name: '', items: [] };
+      const events = listed.map((event) => ({
+        ...LabelNames.heldBy(event, this.config, this.hass, separator),
+        title: event.summary ?? '',
+      }));
       return {
         events: listed.length,
         todos: leaves?.count(held) ?? 0,
-        name: leaves?.narrow(held, listed).name ?? '',
+        name,
+        says: LabelNames.sayHeld([...events, ...items], separator),
       };
     });
   }

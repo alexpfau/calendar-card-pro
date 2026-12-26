@@ -14,6 +14,7 @@ import * as Config from '../config/config';
 import type * as Types from '../config/types';
 import type { YearOptions } from '../config/v8/runtime';
 import * as ViewConfig from '../config/view';
+import * as Localize from '../translations/localize';
 import { drawnLength, roomHeight } from '../utils/events-room';
 import * as Paging from '../utils/paging';
 import * as TextDirection from '../utils/text-direction';
@@ -34,7 +35,7 @@ export interface YearControllerHost {
     events: ReadonlyArray<Types.CalendarEventData>,
     start: Date,
     days: number,
-  ): { events: number; todos: number; name: string }[];
+  ): { events: number; todos: number; name: string; says: string }[];
   daysTodosSay(start: Date, days: number): string;
   /** Whether every to-do list on the card has answered. */
   todosIn(): boolean;
@@ -285,21 +286,34 @@ export class YearController {
   }
 
   /**
-   * ‹ › and home while Year shows, a year at a time.
+   * ‹ › and home while Year shows, a year at a time. ‹ and › say what they lead to.
    *
    * @param nav - What the page has
    * @returns The same, for Year
    */
   yearNavigation(nav: Toolbar.DateNavigation): Toolbar.DateNavigation {
+    const language = this._host.effectiveLanguage();
+    const words = Localize.getTranslations(language);
+    const mark = TextDirection.languageMark(language, this._host.safeHass());
+    const leadsTo = (word: string, by: -1 | 1) => {
+      const months = this._view?.beside(by);
+      return months && TextDirection.inLanguageDirection(`${word}: ${months}`, mark);
+    };
     return {
       ...nav,
-      homeName: Paging.todayWord(this._host.effectiveLanguage()),
+      previousName: leadsTo(words.datePickerPrevious, -1) ?? nav.previousName,
+      nextName: leadsTo(words.datePickerNext, 1) ?? nav.nextName,
+      homeName: Paging.todayWord(language),
       homeConfirming: false,
       // Before the file is here there is no year to turn.
       inert: nav.inert || !this._view,
       ends: { previous: this._view?.leadsOn(-1) === false, next: this._view?.leadsOn(1) === false },
       onPrevious: () => this.turnYear(-1),
-      onHome: () => this._slide(() => this._view?.showDay(new Date())),
+      onHome: (keyboard) => {
+        if (this._host.isBeingEdited()) return;
+        this._slide(() => this._view?.showDay(new Date()));
+        if (keyboard) this._view?.focusToday();
+      },
       onNext: () => this.turnYear(1),
     };
   }

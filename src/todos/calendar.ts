@@ -1580,6 +1580,15 @@ export function createCalendar(
       const day = todos as CalendarDay;
       return {
         name: cellName(day.session, day),
+        items: day.todos.map((todo) => {
+          const people = dayPeople(day.session, todo, false)?.tokens ?? [];
+          const owners = ownerNames(day.session, todo.list, people);
+          return {
+            owner: owners.join(separator(day.session)),
+            source: saysList(owners, todo.list) ? '' : todo.list.name,
+            title: todo.row.item.summary,
+          };
+        }),
         // Each to-do the Day List lists is a segment in its list's color, in the list's order.
         marks: mergeDay(events, day.todos, day.key, false).map((item): TodoNarrowMark =>
           item.kind === 'todo' ? { color: item.todo.list.color } : { event: item.index },

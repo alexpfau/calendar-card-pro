@@ -223,6 +223,73 @@ export function eventOwners(
 const namesOf = (owner: EventOwner): string[] =>
   owner.several ? ownerAndSource(owner.name, owner.calendar) : [owner.name];
 
+/** Whose something on a day is, as the day's name says it. */
+export interface HeldBy {
+  /** Its owner's name, or several owners'; '' where that goes without saying. */
+  readonly owner: string;
+  /** Its calendar or list, where the owner's name doesn't say which. */
+  readonly source: string;
+}
+
+/** One thing a day holds. */
+export interface HeldItem extends HeldBy {
+  readonly title: string;
+}
+
+/**
+ * Whose an event is, for its day's name.
+ *
+ * @param event - The event
+ * @param config - Card configuration
+ * @param hass - Home Assistant instance
+ * @param separator - What stands between two names
+ * @returns Its owner, and its calendar where the owner has several
+ */
+export function heldBy(
+  event: Types.CalendarEventData,
+  config: Types.Config,
+  hass: Types.Hass | null | undefined,
+  separator: string,
+): HeldBy {
+  const owners = eventOwners(event, config, hass).filter(({ alone }) => !alone);
+  const names = once(owners.map(({ name }) => ({ words: name, by: 'owner' })));
+  const [own] = owners;
+  return {
+    owner: names.map(({ words }) => words).join(separator),
+    source: owners.length === 1 && own.several ? own.calendar : '',
+  };
+}
+
+/**
+ * What a day holds, in the words of its name: each owner once with all that is theirs, by calendar
+ * and list where there are several.
+ *
+ * @param items - The day's items, in the order its list has them
+ * @param separator - What stands between two of them
+ * @returns "Anna: Dentist, Call, Groceries: Milk, Family: Dinner"
+ */
+export function sayHeld(items: ReadonlyArray<HeldItem>, separator: string): string {
+  const owners = new Map<string, Map<string, string[]>>();
+  for (const { owner, source, title } of items) {
+    const sources = owners.get(owner) ?? new Map<string, string[]>();
+    owners.set(owner, sources);
+    sources.set(source, [...(sources.get(source) ?? []), ...(title.trim() ? [title] : [])]);
+  }
+  return [...owners]
+    .flatMap(([owner, sources]) =>
+      // What needs no source comes first, right after its owner.
+      [...sources]
+        .sort(([a], [b]) => Number(a !== '') - Number(b !== ''))
+        .map(([source, titles], at) => {
+          const names = !source ? [owner] : at > 0 ? [source] : ownerAndSource(owner, source);
+          const whose = names.filter(Boolean).join(separator);
+          return [whose, titles.join(separator)].filter(Boolean).join(': ');
+        }),
+    )
+    .filter(Boolean)
+    .join(separator);
+}
+
 /**
  * What labels say aloud: a text or a tag its words, a person's picture the person's name, and any
  * other icon or picture nothing.

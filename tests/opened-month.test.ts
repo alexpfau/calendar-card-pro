@@ -95,7 +95,7 @@ describe('a month opened out of Year', () => {
   it('goes back to the month turned to since, in its year', async () => {
     const card = await cardWithDays(YEAR);
     await open(card, 'December 2026');
-    await card.click('.date-navigation-segment[aria-label="Next"]');
+    await card.click('.date-navigation-segment[aria-label^="Next"]');
     expect(heading(card)).toBe('January 2027');
     await card.click('.day-way-back');
     expect([card.marked(), focused(card)]).toEqual(['Year', 'January 2027']);
@@ -108,7 +108,7 @@ describe('a month opened out of Year', () => {
     expect(focused(card)).toBe('December 2026');
     await open(card, 'December 2026');
     for (let turn = 0; turn < 2; turn += 1) {
-      await card.click('.date-navigation-segment[aria-label="Next"]');
+      await card.click('.date-navigation-segment[aria-label^="Next"]');
     }
     const weeks = heading(card)!;
     expect(weeks).toMatch(/2027$/);
@@ -118,7 +118,7 @@ describe('a month opened out of Year', () => {
 
   it('leads back to months side by side: as they stood, or with the month turned to in view', async () => {
     const card = await cardWithDays({ ...YEAR, year: { mode: 'month_columns' } });
-    const next = '.date-navigation-segment[aria-label="Next"]';
+    const next = '.date-navigation-segment[aria-label^="Next"]';
     await card.click(next);
     const stood = card.heading();
     expect(stood).toContain('Aug – Dec 2026');
@@ -264,7 +264,7 @@ describe('where the way back stands', () => {
     const card = await cardWithDays(YEAR);
     await open(card, 'June 2026');
     await measured(card);
-    const next = () => card.root.querySelector<HTMLElement>('[aria-label="Next"]')!;
+    const next = () => card.root.querySelector<HTMLElement>('[aria-label^="Next"]')!;
     const mode = () => card.root.querySelector<HTMLElement>('.mode-button')!;
     const [button, menu] = [next(), mode()];
     menu.focus();
@@ -400,7 +400,7 @@ describe('a month opened out of Year and the browser’s Back', () => {
   it('comes back on Forward at the month last shown', async () => {
     const card = await cardWithDays(YEAR);
     await open(card, 'June 2026');
-    await card.click('.date-navigation-segment[aria-label="Next"]');
+    await card.click('.date-navigation-segment[aria-label^="Next"]');
     await step(card, -1);
     expect(focused(card)).toBe('July 2026');
     await step(card, 1);

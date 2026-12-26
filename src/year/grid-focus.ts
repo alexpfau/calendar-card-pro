@@ -45,8 +45,9 @@ interface OverDays extends Element {
   calendarCardYearDays?: DaysPressed;
 }
 
-/** The days of a year drawn as a grid. */
-const DAYS = '[role="gridcell"]';
+/** The days of a year drawn as a grid, and the months that hold them. */
+const DAYS = '.year-day, .columns-day';
+const MONTHS = '.year-month, .columns-month';
 
 /** A day's first moment, which its cell is known by. */
 const midnight = (day: Date) => Zone.at(Zone.year(day), Zone.month(day), Zone.date(day)).getTime();
@@ -175,6 +176,16 @@ export class GridFocus {
     }
   };
 
+  /**
+   * Takes focus to a day, once it is drawn.
+   *
+   * @param day - Any moment of the day
+   */
+  go(day: Date): void {
+    this._day = day;
+    this._pending = true;
+  }
+
   /** Focuses the day asked for, once the year that holds it is drawn. */
   settle(): void {
     if (!this._pending || !this._day) return;
@@ -210,7 +221,7 @@ export class GridFocus {
 
   private _cellUnder(pressed: Element, at: PressedAt): HTMLElement | undefined {
     const { upright } = this._host;
-    const cells = [...(pressed.closest('[role="row"]')?.querySelectorAll<HTMLElement>(DAYS) ?? [])];
+    const cells = [...(pressed.closest(MONTHS)?.querySelectorAll<HTMLElement>(DAYS) ?? [])];
     const [from, to] = (pressed as OverDays).calendarCardYearDays ?? [1, cells.length];
     let [near, apart] = [undefined as HTMLElement | undefined, Infinity];
     for (const cell of cells.slice(from - 1, to)) {
