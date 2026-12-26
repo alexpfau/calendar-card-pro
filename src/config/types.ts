@@ -2395,6 +2395,8 @@ export interface EventFetchResult {
  * Cached events processed for the current config, plus what the cache knows about them.
  */
 export interface EventSnapshot extends EventFetchResult {
+  /** Whether it is from before a write, a refresh or a change its calendars told of, and so may be wrong. */
+  outdated: boolean;
   /** Whether the payload is worth a network attempt now. */
   due: boolean;
   /** Whether a request for this exact query and window is already in flight. */

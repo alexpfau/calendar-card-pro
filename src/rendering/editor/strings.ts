@@ -46,11 +46,9 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'page.full_size.note':
     'What the card opens with when Open Full Size opens it over the dashboard. The rest comes from the card but its height, its day count and its compact limits, since it fills the overlay. There a tap on an event or a day opens it, unless the card’s own tap on an event or a day runs something else.',
   // The page of what a narrow card opens in, opened by a row under Layouts.
-  'page.narrow_cards': 'Narrow Start',
-  'page.narrow_cards.aliases':
-    'phone, mobile, small screen, narrow cards, starting layout on a phone, responsive',
-  'page.narrow_cards.note':
-    'What the card opens in where it is narrow, as on a phone or in a narrow dashboard column. It is decided once, as the card loads: turning the device or resizing the window changes nothing. A layout someone picked on their device goes before it, until they reset the card.',
+  'page.start': 'Start & Layout Switcher',
+  'page.start.aliases':
+    'narrow start, phone, mobile, small screen, narrow cards, starting layout on a phone, responsive, opens in',
   // Month's Event Appearance page: where its marks say a setting acts, in the four names Month's
   // pages use for what it draws (Wide Month, Narrow Month, Day List, Day Panel).
   'page.month_rows.note':
@@ -65,7 +63,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'page.events_weather_language.description': 'Start date, week start and time format',
   'page.taps_refresh.description': 'Tap and hold actions, editing and refresh',
   'page.full_size.description': 'Layout, days and toolbar for the full-size view',
-  'page.narrow_cards.description': 'Another start on a phone or in a narrow column',
+  'page.start.description': 'What the card opens in, and the layouts people can switch to',
   'page.which_events.description': 'Date range, filters and empty days',
   'panel.day_header.description': 'Dates, week numbers, today and weekends',
   'panel.events.description': 'Event details, text styles and colors',
@@ -97,7 +95,14 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   // The Full-Size Settings page: its own settings, then what else `overlay:` holds.
   'heading.full_size_opens': 'Opens With',
   'heading.full_size_more': 'Also Set for Full Size',
-  'heading.narrow_cards_open': 'Start',
+  'heading.wide_cards': 'Wide Cards',
+  'heading.wide_cards.helper':
+    'What the card opens in. A narrow card opens in the same, unless Narrow Cards says otherwise.',
+  'heading.narrow_cards': 'Narrow Cards',
+  'heading.narrow_cards.helper':
+    'What the card opens in where it is narrow, as on a phone or in a narrow dashboard column. It is decided once, as the card loads: turning the device or resizing the window changes nothing. A layout someone picked on their device goes before it, until they reset the card.',
+  'heading.switching': 'Layout Switcher',
+  'heading.switching.toolbar': 'Whether the switcher is drawn:',
   'heading.full_size_more.helper':
     'Set in YAML, under overlay. Remove one, and the card opened full size takes the card’s own again.',
   // On a line of that list the card opened full size never reads: a height, as it fills the
@@ -203,7 +208,17 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'overview.layouts': 'Layouts',
   // The Layouts block on a card with to-do lists and no calendar, which has no layout (spec §18.1).
   'overview.layouts_todo_only': 'Layouts apply once the card has a calendar.',
-  // The section between Layouts and More, holding the Full-Size Settings row.
+  // The section between Whole Card and Layouts: where the card opens, then full size.
+  'overview.opening': 'Opening & Switching',
+  // Its first row, by what is set: "Opens in Agenda (Day Cards), narrow cards in Month (Day List)", then
+  // how many layouts the switcher offers. {start} and {narrow} are start.layout_mode, or To-do.
+  'overview.start.opens': 'Opens in {start}',
+  'overview.start.opens_narrow': 'Opens in {start}, narrow cards in {narrow}',
+  'overview.start.offers': '{count} layouts in the switcher',
+  'overview.start.offers_each': '{wide} layouts in the switcher, {narrow} on narrow cards',
+  'overview.start.offers_narrow': '{count} layouts in the switcher on narrow cards',
+  'overview.start.offers_wide': '{count} layouts in the switcher on wide cards',
+  'overview.start.todo_only': 'Applies once the card has a calendar',
   'overview.full_size': 'Full Size',
   // The line leading to the Full-Size Settings page, from Taps and from the toolbar's chips: what
   // the card opens full size with.
@@ -211,17 +226,16 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'full_size.days_one': '1 day',
   'full_size.link': 'Opens full size in {layout}, {days}:',
   'full_size.link_month': 'Opens full size in {layout}:',
+  // Where only a wide or only a narrow card starts on To-do, which full size then opens on.
+  'full_size.link_each':
+    'Opens full size in {wide} from a wide card, in {narrow} from a narrow one:',
   // The preview line on Full-Size Settings, where the preview draws the card as full size opens it
   // (`full-size.ts` › `fullSizePreview`), as wide as the dialog, and without its Close button.
   'full_size.preview':
     'Preview shows the full-size view, as wide as this dialog. Full size adds Close.',
   'overview.layout_defaults.summary': 'What a layout uses where it has no value of its own',
-  // The help above the layouts' rows. {link} is layouts.help_switch_link, a link to the toolbar.
-  'layouts.help_pick': 'The circle picks the layout the card opens in.',
-  'layouts.help_switch': 'With the {link} on, people can switch layouts on the card.',
   // After a starting layout the switcher did not offer is picked: it offers it now too.
   'layouts.offered': 'The layout switcher now offers {layouts}.',
-  'layouts.help_switch_link': 'layout switcher',
   'layouts.help_open': 'Select a layout to change its own settings.',
   // The row and page of the values every layout starts from; a layout's own name is its option
   // under Starting Layout (`view.option.<view>.label`).
@@ -229,6 +243,32 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   // A layout row's button, which opens the layout's page.
   'layouts.settings_named': '{layout} Settings',
   'layouts.todos_full_size_only': 'Offered full size only, so the card cannot open in it',
+  'layouts.todos_not_wide':
+    'Offered full size and on narrow cards only, so a wide card cannot open in it',
+  // Under a layout's name on its row: what the card does with it, each a phrase of its own.
+  'layouts.opens_in': 'Opens in {mode}',
+  'layouts.starts': 'The card starts here',
+  'layouts.starts_wide': 'Wide cards start here',
+  'layouts.starts_narrow': 'Narrow cards start here',
+  'layouts.starts_narrow_in': 'Narrow cards start here, in {mode}',
+  'layouts.starts_full': 'Full size starts here',
+  'layouts.starts_full_in': 'Full size starts here, in {mode}',
+  'layouts.from_wide': '{fact} (from a wide card)',
+  'layouts.from_narrow': '{fact} (from a narrow card)',
+  'layouts.not_offered': 'Not in the layout switcher',
+  'layouts.offered_narrow': 'In the layout switcher on narrow cards only',
+  'layouts.offered_wide': 'In the layout switcher on wide cards only',
+  // Start & Layout Switcher. A start in a sentence: "Agenda (Day Cards)".
+  'start.layout_mode': '{layout} ({mode})',
+  'start.opens_in': '{layout} opens in {mode}, set with the modes viewers can pick:',
+  'start.modes_link': '{layout} Modes',
+  // The lines of the first choices, which follow another setting.
+  'start.same_layout': 'Now {start}',
+  'start.same_mode': 'Now {mode}, as set for {layout}',
+  // Under a narrow card's start: which one applies at which width.
+  'start.widths': 'Under {width} px: {narrow}. From {width} px: {wide}.',
+  'start.narrow_offers': 'A narrow card offers {layout} too, since it opens there.',
+  'start.wide_offers': 'Only a wide card offers {layout}, since it opens there.',
   // Under a layout's name on its page, and the line there.
   'layouts.layout': 'Layout',
   'layouts.page_note': "This layout's own settings. Opening them changes nothing on the card.",
@@ -619,6 +659,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'quick_setup.step': 'Step {step} of {steps}: {name}',
   'quick_setup.step.story': 'Starting Point',
   'quick_setup.step.calendars': 'Title & Calendars',
+  'quick_setup.step.people': 'Who Uses This Card?',
   'quick_setup.step.layouts': 'Layouts & Toolbar',
   'quick_setup.step.shared': 'Shared Screen',
   'quick_setup.step.weather': 'Weather',
@@ -633,6 +674,10 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'quick_setup.story.family_hub.best_for':
     'The whole family’s week, with every control on the card',
   'quick_setup.story.family_hub.space': 'A wall tablet, and the same card on a phone',
+  'quick_setup.story.team_and_todos': 'Team & To-dos',
+  'quick_setup.story.team_and_todos.best_for': 'Who works when, and who does which to-do',
+  'quick_setup.story.team_and_todos.space':
+    'A tablet in the back room, and the same card on phones',
   'quick_setup.story.year_on_the_wall': 'Year on the Wall',
   'quick_setup.story.year_on_the_wall.best_for':
     'The year ahead: trips, birthdays and the next break',
@@ -657,6 +702,48 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'quick_setup.card_title': 'Title',
   'quick_setup.card_title.helper': 'Leave it empty for a card without a title.',
   'quick_setup.card_calendars': 'Calendars',
+  // Who uses the card: a row per person or shared space, then one press each for those Home Assistant
+  // knows, for a shared space, and for anybody else.
+  'quick_setup.people': 'People & Shared Spaces',
+  'quick_setup.people_note':
+    'Each gets a color, a chip in the calendar filter and a lane, with or without a calendar.',
+  'quick_setup.people.empty': 'Nobody yet. Add who uses this card.',
+  'quick_setup.people.found':
+    'From Home Assistant, each with the calendar and list of exactly their name',
+  // The card's own that were taken off a moment ago.
+  'quick_setup.people.removed': 'Removed. One press brings each back as it was.',
+  // After that press: what came along with the person.
+  'quick_setup.people.brought.calendar': 'Added {name} with the calendar {calendar}.',
+  'quick_setup.people.brought.list': 'Added {name} with the list {list}.',
+  'quick_setup.people.brought.calendar_list':
+    'Added {name} with the calendar {calendar} and the list {list}.',
+  'quick_setup.people.brought.nothing': 'Added {name}, without a calendar or list.',
+  'quick_setup.people.add': 'Add {name}',
+  'quick_setup.people.someone': 'Add Someone',
+  'quick_setup.people.other': 'Add Someone Else',
+  'quick_setup.people.space.home': 'Household',
+  'quick_setup.people.space_note.home':
+    'Not a person? Trash collection, school holidays and the like go together in one shared space, such as Household, and take one lane.',
+  'quick_setup.people.space.team': 'Team',
+  'quick_setup.people.space_note.team':
+    'Bookings, deliveries and shared to-dos go together in one shared space, such as Team, and take one lane. To-dos on a list that keeps notes can be assigned to anyone here.',
+  'quick_setup.people.new': 'New',
+  'quick_setup.people.edit': 'Edit {name}',
+  'quick_setup.people.lane_with': 'With {name}',
+  'quick_setup.people.lane_shared': 'Lane with {name}',
+  'quick_setup.people.lane_note':
+    'Day Cards draws the lanes, and Grid does once a viewer turns them on in its menu.',
+  'quick_setup.people.name_needed': 'Give everyone a name to go on, or remove them.',
+  'quick_setup.people.initials':
+    '{names} show the same letters. A picture or an icon tells them apart: after Apply, open each under Profiles.',
+  // Under the rows, for each calendar that stands under two or more of them.
+  'quick_setup.people.shared': '{calendar} is under {names}.',
+  // {names} share it, and each looks for the same {word} in its titles.
+  'quick_setup.people.same_word':
+    '{names} go by the same name here, “{word}”, so each also shows the others’ events. Give each the name the titles tell them apart by.',
+  'quick_setup.only_named': 'Each Shows Only What Names Them',
+  'quick_setup.only_named.helper':
+    'On, each shows only the events with their name in the title, and an event that names nobody is not shown. Off, every event is drawn once for each of them.',
   'quick_setup.calendars_needed': 'Choose at least one calendar to go on.',
   'quick_setup.weather_entity': 'Weather Entity',
   'quick_setup.weather_entity.helper': 'Leave it empty for a card without weather.',
@@ -665,7 +752,6 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
     '{layout} draws no forecast, and this card shows no other layout.',
   // The Layouts step, in the words of the pages that hold its settings: what a wide and a narrow card
   // open in, then the toolbar with the layouts its switcher offers.
-  'quick_setup.wide': 'Wide Cards',
   'quick_setup.wide_note': 'What the card opens in where it has room, such as on a tablet.',
   'quick_setup.opens_in': '{layout} Opens In',
   // What tells Agenda's three modes apart, under them. The names are the modes' own.
@@ -684,7 +770,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'quick_setup.first_month.current': 'Rolling 12 months, from this month',
   'quick_setup.first_month.january': 'Calendar year, January to December',
   'quick_setup.narrow_note': 'Such as on a phone: whenever the card is narrower than {width} px.',
-  'quick_setup.no_switcher': 'This example shows no view switcher. Add it later on {page}.',
+  'quick_setup.no_switcher': 'This example shows no layout switcher. Add it later on {page}.',
   // Over the steps, by an eye: the one line, or the switch where the two starts differ.
   'quick_setup.preview_same': 'Preview shows what wide and narrow cards open in',
   'quick_setup.preview': 'Preview Shows',
@@ -757,6 +843,10 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'quick_setup.review.full_size_note': 'Full size opens on the dashboard, not in this preview.',
   'quick_setup.review.title': 'Title',
   'quick_setup.review.weather': 'Weather',
+  // One of those who share a calendar: {calendar} is Shifts, {name} the word its titles must hold.
+  'quick_setup.review.only_named': '{calendar} (only events with “{name}”)',
+  // A setting of the card opened full size: "First Hour in Grid, at full size".
+  'quick_setup.review.at_full_size': '{setting}, at full size',
   'quick_setup.review.none': 'None',
   'quick_setup.review.replaces': 'Apply replaces {count} settings:',
   'quick_setup.review.replaces_one': 'Apply replaces 1 setting:',
@@ -1092,6 +1182,12 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'profiles.history.change': 'Change {setting} for {name}',
   'profiles.added': 'Added {name}.',
   'profiles.added_here': 'Put {name} under {owner}.',
+  // A calendar the card had under {name} already, given to one more.
+  'profiles.like.private': '{calendar} (private, as under {name})',
+  'profiles.like.filtered': '{calendar} (filtered, as under {name})',
+  'profiles.like.both': '{calendar} (private and filtered, as under {name})',
+  'profiles.wider':
+    'Not everyone sees {from}. Under {to}, {source} shows to everyone who sees {to}.',
   'profiles.page.sub': 'Profile',
   'profiles.heading.own': 'Profile',
   'profiles.heading.children': 'Calendars & Lists',
@@ -1308,16 +1404,17 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   // A part in those lines, with whether it is on: "Countdown (Off)".
   'chip.part_state': '{part} ({state})',
   'chip.calendar_parts': '{name} ({parts})',
-  // Why a layout's checkbox under "View Switcher offers" stays checked, drawn after its name: the
+  // Why a layout's checkbox under "Layout Switcher offers" stays checked, drawn after its name: the
   // layout the card opens in is always offered, and a switcher of one layout is not drawn.
   'chip.kept_starting': 'Starting Layout',
   'chip.kept_second': 'Switcher Needs Two',
   'chip.kept_narrow': 'Narrow Start',
-  // Under "View Switcher offers", where the list stored offers the starting layout alone, so View
+  // Under "Layout Switcher offers", where the list stored offers the starting layout alone, so Layout
   // Switcher is on and the card draws no switcher; "checked" as its checkboxes are.
   'chip.switcher_alone': 'No switcher is drawn until a second layout is checked.',
+  'chip.switcher_alone_wide': 'A wide card draws no switcher until a second layout is checked.',
   // The qualifier lines under the toolbar's chips, one for each pressed control with a choice.
-  'chip.qualifier.layouts': 'View Switcher offers',
+  'chip.qualifier.layouts': 'Layout Switcher offers',
   'chip.qualifier.legend': 'Calendar Filter shows',
   // A calendar entry's page.
   'entry.back': 'Back to the overview',
@@ -1376,7 +1473,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   // The task on an entry's page that turns it into two. Every refusal is a
   // whole sentence naming the entry, and the event type's four are four sentences rather than one
   // with a clause added, so a translator writes each in its own word order. Counts are a label
-  // and a number ("Days Ahead: 7 · Events: 1"), never an assembled plural.
+  // and a number ("Days Shown: 7 · Events: 1"), never an assembled plural.
   'split.title': 'Split This Calendar',
   'split.row_helper':
     'Turn this entry into two, such as all-day events and events with a time, each with its own color.',
@@ -1408,16 +1505,18 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'split.locked_match': 'Locked to {match}, as this entry’s Hide Events Containing matches.',
   'split.refused.all_day':
     'Can’t split {name} into all-day and timed events: it already shows only all-day events. ' +
-    'Duplicate it to add an entry for events with a time.',
+    'To show events with a time too, use Show Twice Here and change the copy’s Event Type.',
   'split.refused.all_day_card':
     'Can’t split {name} into all-day and timed events: it already shows only all-day events, ' +
-    'following the card’s Event Type. Duplicate it to add an entry for events with a time.',
+    'following the card’s Event Type. To show events with a time too, use Show Twice Here and ' +
+    'change the copy’s Event Type.',
   'split.refused.timed':
     'Can’t split {name} into all-day and timed events: it already shows only events with a ' +
-    'time. Duplicate it to add an entry for all-day events.',
+    'time. To show all-day events too, use Show Twice Here and change the copy’s Event Type.',
   'split.refused.timed_card':
     'Can’t split {name} into all-day and timed events: it already shows only events with a ' +
-    'time, following the card’s Event Type. Duplicate it to add an entry for all-day events.',
+    'time, following the card’s Event Type. To show all-day events too, use Show Twice Here and ' +
+    'change the copy’s Event Type.',
   'split.refused.words':
     'Can’t split {name} by words: it already shows only events containing “{words}”. One entry ' +
     'keeps one set of words, so the two parts could not show exactly what {name} shows now. ' +
@@ -1437,23 +1536,22 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'split.edit_blocklist': 'Edit Hide Events Containing',
   'split.go_budget': 'Go to Compact Events to Show',
   'split.colors.intro':
-    'Both parts keep the name {name}, which every entry of a calendar shares. The calendar list ' +
-    'and the card tell them apart by what they show and by these.',
+    'Both parts keep the name {name}, which every entry of a calendar shares. Their profile’s ' +
+    'page and the card tell them apart by what they show and by these.',
   'split.part_of': 'Part {part} of {total}',
   'split.color_now': '{name}’s color now.',
   'split.color_free': 'Not used by another calendar on this card.',
   'split.review.intro':
-    'Where {name}’s upcoming events land. Splitting writes both entries in one step, and Undo ' +
-    'takes it back.',
-  'split.review.counts': 'Days Ahead: {days} · Events: {count}',
+    'Where {name}’s events land on the days this card shows. Splitting writes both entries in ' +
+    'one step, and Undo takes it back.',
+  'split.review.counts': 'Days Shown: {days} · Events: {count}',
   'split.review.day': '{weekday} {day}',
   'split.review.event': '{day} · {title}',
   'split.review.event_time': '{day} · {time} · {title}',
   'split.review.more': '+{count}',
   'split.review.none': 'No events in the days this card shows.',
-  'split.review.loading': 'Reading {name}’s upcoming events…',
-  'split.review.failed':
-    '{name}’s upcoming events could not be read. The preview shows where they land.',
+  'split.review.loading': 'Reading {name}’s events…',
+  'split.review.failed': '{name}’s events could not be read. The preview shows where they land.',
   'split.review.conditions': 'Both parts keep {name}’s visibility conditions.',
   'split.review.note':
     'Every event {name} shows now lands in exactly one part: none shows twice, none goes missing.',
@@ -1943,10 +2041,18 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'month.weeks.helper': 'In Weeks. Fewer weeks make each one taller; the card keeps its height.',
   'month.scroll': 'Scroll Through Dates',
   'month.scroll.helper':
-    'For a Day List beside its month. Automatic runs through every date where the card is tall enough; Off shows one day at a time.',
+    'Weeks scroll on through the coming weeks, a Day List beside its month through every date. Automatic does so where the card is tall enough; Off turns Weeks page by page and shows one day at a time.',
   'month.scroll.option.auto.label': 'Automatic',
   'month.scroll.option.on.label': 'Also on shorter cards',
   'month.scroll.option.off.label': 'Off',
+  // Whether the list under a small month goes on day after day; its three answers.
+  'month.narrow_scroll': 'Day List Under the Month',
+  'month.narrow_scroll.aliases': 'reading on, scroll, wall tablet, fold the month, show week',
+  'month.narrow_scroll.helper':
+    'Whether the list goes on day after day, with the month folding to one week. On a dashboard the page then no longer scrolls under a finger there, so Always suits a wall tablet whose page never scrolls. Otherwise it shows one day at a time. Under Weeks, only while Scroll Through Dates is not Off.',
+  'month.narrow_scroll.option.auto.label': 'Full Size Only',
+  'month.narrow_scroll.option.on.label': 'Always',
+  'month.narrow_scroll.option.off.label': 'Never',
 
   // --- Time Range & Content -------------------------------------------------
   days_to_show: 'Days To Show',
@@ -2124,18 +2230,20 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'toolbar.navigation': 'Date Navigation',
   'toolbar.navigation.helper':
     'Arrows, a button back to the starting days, and a date picker on the month. Swiping pages too.',
-  'toolbar.view_switcher': 'View Switcher',
+  'toolbar.view_switcher': 'Layout Switcher',
   'toolbar.view_switcher.helper': 'Each device remembers its choice.',
+  // Its name up to v7.
+  'toolbar.view_switcher.aliases': 'view switcher, switch views',
   // Also in the line under the toolbar's controls, after `toolbar.controls.hint`.
   'toolbar.mode_button': 'Mode Button',
   // Its value while it is not set, in search and Stored Settings.
-  'toolbar.mode_button.follows': 'As View Switcher',
+  'toolbar.mode_button.follows': 'As Layout Switcher',
   'toolbar.mode_button.helper':
-    'Mode Button, beside the date, lets viewers pick how a layout is drawn, how many days or weeks it shows, and lanes. It is on while View Switcher is, unless you press it.',
-  // Which layouts the switcher offers, a checkbox each, under the controls while View Switcher is
+    'Mode Button, beside the date, lets viewers pick how a layout is drawn, how many days or weeks it shows, and lanes. It is on while Layout Switcher is, unless you press it.',
+  // Which layouts the switcher offers, a checkbox each, under the controls while Layout Switcher is
   // pressed.
   'toolbar.view_switcher_layouts': 'Layouts in Switcher',
-  'toolbar.view_switcher_layouts.aliases': 'view switcher',
+  'toolbar.view_switcher_layouts.aliases': 'layout switcher, view switcher',
   'toolbar.reset': 'Reset Button',
   'toolbar.reset.helper':
     'Undoes this device’s changes to the days, the layout, the calendars and an expanded view.',
@@ -2293,7 +2401,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'toolbar.size.option.normal.label': 'Small',
   'toolbar.size.option.large.label': 'Large',
   // The toolbar's built-in controls, drawn as chips (D09): shorter than their fields' labels,
-  // which the search still finds them by. View Switcher and Date Navigation keep theirs.
+  // which the search still finds them by. Layout Switcher and Date Navigation keep theirs.
   'toolbar.controls': 'Controls',
   'toolbar.controls.hint': 'Pressed controls show in the toolbar. Search needs Date Navigation.',
   // After it on a card with to-do lists, or in its place on one with lists alone.

@@ -43,7 +43,6 @@ where the card writes who a job is for; see
 ```yaml
 type: custom:calendar-card-pro
 config_version: 8
-view: agenda
 days_to_show: 5
 toolbar:
   show: true
@@ -91,7 +90,9 @@ that name them, such as _Late shift: Elif_, and take their initials as their ava
 their color. The Café holds the bookings and the jobs, with a coffee cup for an avatar.
 
 ::: tip Build It in the Editor
-In the visual editor, **Add** under **Profiles** makes each profile in one pass: its name, its
+[Quick Setup](/features/editor#quick-setup) in the visual editor builds this card on your own calendars, as
+**Team & To-dos**: add each person with the shift schedule, and the shop as the shared space with its bookings
+and jobs. It filters the schedule by each name by itself. To build it by hand, **Add** under **Profiles** makes each profile in one pass: its name, its
 avatar and what it holds. Add Sami, Kofi and Elif each with the shift schedule, then on each one's
 schedule entry set **Only Show Events Containing** to their name. Add the Café with the bookings calendar
 and the jobs list. See [Adding a Profile](/features/people#adding-a-profile).

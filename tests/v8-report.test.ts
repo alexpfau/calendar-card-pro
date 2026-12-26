@@ -2,12 +2,13 @@
  * What a configuration gets wrong is reported by the path the author wrote it in
  * (`config/v8/report.ts`), in every shape a card can have, and a card that is right says nothing.
  */
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { membersOf } from './helpers/config-types';
 import { ANNA, type Raw } from './helpers/v8-cards';
 import type { Card } from '../scripts/v7-oracle/comparison.mjs';
 import { readCorpus } from '../scripts/v7-oracle/corpus.mjs';
+import * as Constants from '../src/config/constants';
 import { LAYOUT_NAMES, modesOf } from '../src/config/v8/layouts';
 import { migrate } from '../src/config/v8/migrate';
 import { reportConfig } from '../src/config/v8/report';
@@ -27,21 +28,21 @@ vi.mock('../src/utils/logger', () => ({
 }));
 
 const warnings = () => vi.mocked(Logger.warn).mock.calls.map(([text]) => String(text));
-/** What a card reports, and that the card itself says that and no more, once it has drawn. */
+/** What a card gets reported, of which it says nothing itself where nobody asked. */
 function reported(config: Raw, hasLists = false): string[] {
   vi.mocked(Logger.warn).mockClear();
   reportConfig(config, hasLists);
   const texts = warnings();
   vi.mocked(Logger.warn).mockClear();
-  const card = document.createElement('calendar-card-pro-dev') as unknown as {
-    setConfig(config: Raw): void;
-    _report?: () => void;
-  };
+  const card = document.createElement('calendar-card-pro-dev') as unknown as ReportingCard;
   card.setConfig(config);
   expect(warnings()).toEqual([]);
-  card._report!();
-  expect(warnings()).toEqual(texts);
   return texts;
+}
+
+interface ReportingCard {
+  setConfig(config: Raw): void;
+  _reportIfAsked(): void;
 }
 const OLD: Raw = { entities: ['calendar.anna'] };
 const V8: Raw = { ...ANNA, config_version: 8 };
@@ -50,6 +51,82 @@ const LISTS: Raw = {
 };
 
 beforeEach(() => vi.mocked(Logger.warn).mockClear());
+
+/** The console's window, where somebody asks for warnings, and what loads the editor's file. */
+const host = globalThis as { calendarCardProLogLevel?: number; calendarCardProDebug?: boolean };
+const Card = customElements.get('calendar-card-pro-dev') as unknown as {
+  loadEditorFile(): Promise<object>;
+};
+
+describe('a card somebody asked for warnings', () => {
+  const wrong: Raw = { ...V8, view: 'wrong' };
+  const { CURRENT } = Constants.VERSION;
+
+  /** What the card says once it has drawn, by an editor file of this version. */
+  async function said(editor: () => object = () => ({ EDITOR_VERSION: CURRENT, reportConfig })) {
+    const load = vi.spyOn(Card, 'loadEditorFile');
+    load.mockImplementation(async () => editor());
+    const card = document.createElement('calendar-card-pro-dev') as unknown as ReportingCard;
+    card.setConfig(wrong);
+    // As after every draw: once, for this configuration.
+    card._reportIfAsked();
+    card._reportIfAsked();
+    await new Promise((done) => setTimeout(done));
+    const asked = load.mock.calls.length;
+    load.mockRestore();
+    return { asked, texts: warnings() };
+  }
+
+  afterEach(() => {
+    delete host.calendarCardProLogLevel;
+    delete host.calendarCardProDebug;
+    vi.mocked(Logger.error).mockClear();
+  });
+
+  it('has the editor’s file check its configuration, and loads it for nobody else', async () => {
+    expect(await said()).toEqual({ asked: 0, texts: [] });
+    host.calendarCardProLogLevel = 0;
+    expect(await said()).toEqual({ asked: 0, texts: [] });
+    host.calendarCardProLogLevel = 1;
+    const { asked, texts } = await said();
+    expect(asked).toBe(1);
+    expect(texts).toEqual([expect.stringContaining('Ignoring "view: "wrong""')]);
+    vi.mocked(Logger.warn).mockClear();
+    delete host.calendarCardProLogLevel;
+    host.calendarCardProDebug = true;
+    expect((await said()).texts).toEqual(texts);
+  });
+
+  it.each<[string, () => object, string]>([
+    [
+      'is of another version, which reads another configuration',
+      () => ({ EDITOR_VERSION: '0.0.1', reportConfig }),
+      `it is v0.0.1 and the card v${CURRENT}`,
+    ],
+    ['says no version', () => ({ reportConfig }), `it is vunknown and the card v${CURRENT}`],
+    [
+      'is of this version and cannot check',
+      () => ({ EDITOR_VERSION: CURRENT }),
+      `it is another build of v${CURRENT} than the card`,
+    ],
+    [
+      'is missing',
+      () => {
+        throw new TypeError(`Failed to fetch http://ha.local:8123/local/editor-dev.js?v=7`);
+      },
+      `the card is v${CURRENT}, and it could not be loaded (Failed to fetch /local/editor-dev.js?v=7)`,
+    ],
+  ])('says in one line why nothing is checked where the file %s', async (_, editor, why) => {
+    host.calendarCardProLogLevel = 1;
+    expect(await said(editor)).toEqual({ asked: 1, texts: [] });
+    expect(vi.mocked(Logger.error).mock.calls).toEqual([[expect.stringContaining(why)]]);
+    const [[line]] = vi.mocked(Logger.error).mock.calls as [[string]];
+    expect(line).toMatch(/editor-dev\.js does not go with the card/);
+    expect(line).toMatch(/Reload the page .* reinstall the card/);
+    expect(line).not.toContain('\n');
+    expect(line).not.toContain('://');
+  });
+});
 
 describe('a name nobody knows', () => {
   it.each<[string, Raw, string, string]>([
@@ -178,6 +255,9 @@ describe('an option where nothing reads it', () => {
 
 it('is said once the card has drawn its events, and once for each configuration', async () => {
   vi.useFakeTimers({ now: new Date('2026-06-17T10:00:00Z') });
+  host.calendarCardProLogLevel = 1;
+  const load = vi.spyOn(Card, 'loadEditorFile');
+  load.mockResolvedValue({ EDITOR_VERSION: Constants.VERSION.CURRENT, reportConfig });
   let answer: (events: unknown[]) => void = () => {};
   const card = document.createElement('calendar-card-pro-dev') as HTMLElement & {
     setConfig(config: Raw): void;
@@ -207,8 +287,20 @@ it('is said once the card has drawn its events, and once for each configuration'
     card.setConfig({ ...OLD, view: 'wrong', title: 'Home' });
     await vi.advanceTimersByTimeAsync(500);
     expect(wrong()).toBe(2);
+    // Asked for once the card stands there, it is said at the next draw.
+    delete host.calendarCardProLogLevel;
+    card.setConfig({ ...OLD, view: 'wrong', title: 'Here' });
+    await vi.advanceTimersByTimeAsync(500);
+    expect(wrong()).toBe(2);
+    host.calendarCardProLogLevel = 1;
+    card.remove();
+    document.body.append(card);
+    await vi.advanceTimersByTimeAsync(500);
+    expect(wrong()).toBe(3);
   } finally {
     card.remove();
+    delete host.calendarCardProLogLevel;
+    load.mockRestore();
     vi.useRealTimers();
   }
 });

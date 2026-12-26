@@ -13,6 +13,7 @@ import {
   keysOf,
   layoutOf,
   mountEditor,
+  openPageOf,
   openPanels,
   pagesOf,
   valueOf,
@@ -61,10 +62,10 @@ interface EditorHost extends HTMLElement {
   readonly updateComplete: Promise<unknown>;
 }
 
-/** The row Starting Layout checks for a view: Agenda's for both of its views, by its first. */
-const rowOf = (view: Types.EffectiveView) => (isAgendaView(view) ? 'list' : view);
+/** What Starting Layout says for a view: Agenda for both of its own. */
+const startOf = (view: Types.EffectiveView) => (isAgendaView(view) ? 'agenda' : view);
 /** The views Starting Layout picks: which mode Agenda opens in is its own page's question. */
-const STARTS = VIEWS.filter((view) => rowOf(view) === view);
+const STARTS = VIEWS.filter((view) => view !== 'column');
 
 // Written out rather than aliased to `WORKSPACES`, so the picker and the constant are two
 // surfaces that must agree instead of one restated twice. Shared leads because it is the
@@ -106,19 +107,6 @@ function viewControls(editor: EditorHost): Element[] {
   return [...editor.shadowRoot!.querySelectorAll('fieldset.displays, .scope-block')];
 }
 
-/**
- * The values a radio group of the editor's own offers.
- *
- * @param editor - Editor
- * @param name - The inputs' name
- * @returns The values, in order
- */
-function offered(editor: EditorHost, name: string): string[] {
-  return [...editor.shadowRoot!.querySelectorAll<HTMLInputElement>(`input[name="${name}"]`)].map(
-    (input) => input.value,
-  );
-}
-
 /** The card's one calendar, under a profile of its own, as the editor writes it. */
 const PROFILES = [{ id: 'anna', calendars: ['calendar.anna'] }];
 
@@ -145,14 +133,15 @@ async function choose(editor: EditorHost, value: EditorWorkspace): Promise<void>
   await editLayout(editor, value);
 }
 
-/** Starting Layout, read where the overview draws it. */
+/** Starting Layout, read on its page. */
 async function starting(editor: EditorHost): Promise<unknown> {
-  await goOverview(editor);
-  return valueOf(editor, 'display:view');
+  await openPageOf(editor, 'card:starting_layout');
+  return valueOf(editor, 'card:starting_layout');
 }
 
 async function display(editor: EditorHost, view: Types.EffectiveView): Promise<void> {
-  await changeField(editor, 'display:view', view);
+  await changeField(editor, 'card:starting_layout', startOf(view));
+  await goOverview(editor);
 }
 
 function reports(editor: EditorHost): Array<Record<string, unknown>> {
@@ -305,16 +294,14 @@ describe('the chassis draws exactly the forms subforms.ts declares', () => {
         view,
       })) as unknown as EditorHost;
       // Quick Setup's forms are drawn only while it is open, one step at a time; the test below
-      // walks them. Above the panels the chassis declares Starting Layout and the search field,
-      // and nothing it never draws.
-      expect(at([]), view).toHaveLength(2);
-      const [display, filter] = at([]);
+      // walks them. Above the panels the chassis declares the search field, and nothing it never
+      // draws.
+      expect(at([]), view).toHaveLength(1);
+      const [filter] = at([]);
       // Add's picker, then a profile's fields Add and its page draw: its name, its person, its
       // calendar filter switches (on its page only) and its Avatar.
       const [addCalendar, peopleName, peoplePerson, , avatarKind] = at(ADD_CALENDAR_PATH);
       const [entryCalendar] = at(ENTRY_CALENDAR_PATH);
-      // The filter bar is a form; Starting Layout is the editor's own radio group, drawn from the
-      // options its declared schema holds.
       expect(
         formsOf(editor, CHASSIS).map((form) => form.schema),
         view,
@@ -342,15 +329,6 @@ describe('the chassis draws exactly the forms subforms.ts declares', () => {
         view,
       ).toEqual([entryCalendar]);
       await goOverview(editor);
-      const values = (schema: ReadonlyArray<HaFormSchema>): string[] => {
-        const node = schema[0] as unknown as { selector: { select: { options: unknown[] } } };
-        return node.selector.select.options.map((option) =>
-          typeof option === 'string' ? option : String((option as { value: unknown }).value),
-        );
-      };
-      expect(offered(editor, 'view'), view).toEqual(
-        values(display).filter((each) => each !== 'column'),
-      );
       // The layout being edited is the place's own: each layout has a page, Layout Defaults
       // last, and no control chooses one apart from its page.
       expect(
@@ -375,13 +353,15 @@ describe('displayed view and editing workspace are separate controls', () => {
       const other = VIEWS.find((candidate) => candidate !== view)!;
       await choose(editor, other);
       expect(workspace(editor)).toBe(scopeOf(other));
-      expect(await starting(editor)).toBe(rowOf(view));
+      expect(await starting(editor)).toBe(startOf(view));
       expect(seen).toEqual([]);
     },
   );
 
   it.each(
-    VIEWS.flatMap((from) => STARTS.filter((to) => to !== rowOf(from)).map((to) => ({ from, to }))),
+    VIEWS.flatMap((from) =>
+      STARTS.filter((to) => startOf(to) !== startOf(from)).map((to) => ({ from, to })),
+    ),
   )(
     'follows an explicit Card Displays change from $from to $to before a workspace is chosen',
     async ({ from, to }) => {
@@ -429,7 +409,7 @@ describe('workspace transitions do not configure the card', () => {
         await choose(editor, to);
         assertWorkspaceFields(editor, to);
         expect(workspace(editor)).toBe(scopeOf(to));
-        expect(await starting(editor)).toBe(rowOf(view));
+        expect(await starting(editor)).toBe(startOf(view));
         expect(seen).toEqual([]);
         editor.remove();
       }
@@ -466,7 +446,7 @@ describe('workspace transitions do not configure the card', () => {
     editor.addEventListener('change', escaped);
     await choose(editor, 'grid');
     expect(workspace(editor)).toBe('grid');
-    expect(await starting(editor)).toBe('list');
+    expect(await starting(editor)).toBe('agenda');
     expect(escaped).not.toHaveBeenCalled();
     expect(seen).toEqual([]);
   });

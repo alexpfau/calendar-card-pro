@@ -19,18 +19,23 @@ import {
   EDITOR_TRANSLATION_GLOB,
   britishDerivationSource,
   collapseTemplateWhitespace,
-  compactDayjsLocales,
   compactEditorStrings,
+  dayjsLocalePath,
+  dropQuietLogs,
   editorDecoderSource,
   frontCodeKeys,
+  getterNames,
+  guardDayjsUsage,
   parseEditorTranslation,
   parseEnglishStrings,
   preTextViolations,
+  relativeGrammarSource,
   sourceWhiteSpacePreRules,
   trimDayjsLocaleFields,
   validateDayjsUsage,
   whiteSpacePreRules,
 } from '../scripts/compact-payloads.mjs';
+import { CARD_LANGUAGES } from '../src/translations/language-codes';
 
 const require = createRequire(import.meta.url);
 const scratch: string[] = [];
@@ -173,12 +178,66 @@ describe('raw editor JSON vectors', () => {
   });
 });
 
+describe('a release without debug and info messages', () => {
+  it('leaves everything around a call as it was, and warnings and errors in', () => {
+    const code =
+      "import * as Logger from './logger';\n" +
+      'if (a) Logger.info(`one ${a.join()}`);\nelse Logger.debug("two");\n' +
+      'load().catch((e) => Logger.debug("three", e));\nLogger.warn("four");Logger.error("five");';
+    expect(dropQuietLogs(code, 'x.ts')).toBe(
+      "import * as Logger from './logger';\nif (a) ;\nelse ;\n" +
+        'load().catch((e) => void 0);\nLogger.warn("four");Logger.error("five");',
+    );
+    expect(dropQuietLogs('Logger.warn("four");', 'x.ts')).toBeNull();
+  });
+
+  it.each([
+    'Logger.info(count++)',
+    'Logger.debug(`${(seen = true)}`)',
+    'Logger.info(await load())',
+    'Logger.info(events.pop())',
+    'Logger.info(`${measure()} px`)',
+    'Logger.debug(new Probe())',
+    'Logger.debug(text`one`)',
+    'Logger.debug(() => delete seen.day)',
+  ])('refuses to leave out a call that changes something: %s', (call) => {
+    expect(() => dropQuietLogs(`async function f() { ${call}; }`, 'x.ts')).toThrow('x.ts');
+  });
+
+  it('refuses to leave out a call that reads a getter it does not know', () => {
+    const root = fixtures();
+    writeFileSync(
+      join(root, 'src/room.ts'),
+      'class Room {\n  private get _width() { return this.measure(); }\n  static get day() { return 1; }\n}',
+    );
+    const getters = getterNames(join(root, 'src'));
+    expect(getters).toEqual(new Set(['_width', 'day']));
+    const drop = (call: string) => dropQuietLogs(call, 'x.ts', getters);
+    expect(() => drop('Logger.info(`${this._width} px`)')).toThrow('getter');
+    expect(() => drop('Logger.info(other.day)')).toThrow('getter');
+    // Known to change nothing, and no getter of that name.
+    expect(drop('Logger.info(row.day, this.width, [1].map((n) => String(n)))')).toBe('');
+  });
+
+  it.each([
+    "import * as Log from './logger'; Log.info('one');",
+    "import { info } from './logger'; info('one');",
+    "import * as Logger from './logger'; const log = Logger; log.info('one');",
+    "import * as Logger from './logger'; const { info } = Logger; info('one');",
+    "import * as Logger from './logger'; const say = Logger.debug; say('one');",
+    "import * as Logger from './logger'; Logger['info']('one');",
+    "import * as Logger from './logger'; use({ Logger });",
+  ])('refuses a logger under another name, whose calls would stay: %s', (code) => {
+    expect(() => dropQuietLogs(code, 'x.ts')).toThrow('x.ts');
+  });
+});
+
 describe('Day.js source API guard', () => {
-  it('accepts the live relative-time call surface and recognizes locale imports', () => {
+  it('accepts the live relative-time call surface, which imports no locale', () => {
     const code = readFileSync(join(process.cwd(), 'src/translations/dayjs.ts'), 'utf8');
     const imports = validateDayjsUsage(code, 'dayjs.ts');
     expect(imports).toContain('dayjs/plugin/relativeTime');
-    expect(imports.filter((id: string) => id.startsWith('dayjs/locale/'))).toHaveLength(40);
+    expect(imports.filter((id: string) => id.startsWith('dayjs/locale/'))).toEqual([]);
     expect(() =>
       validateDayjsUsage(
         source('const target=dayjs(date).locale(locale);return target.from(dayjs(date));'),
@@ -390,38 +449,41 @@ describe('fail-closed locale trimming', () => {
     expect(() => trimDayjsLocaleFields(code, '/locales/xx.js')).toThrow();
   });
 
-  it('validates the shipped imported locale corpus and every source file at build start', async () => {
-    const plugin = compactDayjsLocales() as Plugin;
-    const watched: string[] = [];
-    const start = plugin.buildStart as (this: unknown) => void;
-    start.call({
-      addWatchFile(file: string) {
-        watched.push(file);
-      },
-    });
-    const payloads = watched.filter((file) => /dayjs[/\\]locale[/\\].+\.js$/.test(file));
-    expect(payloads).toHaveLength(40);
-    expect(watched).toContain(join(process.cwd(), 'src/calendar-card-pro.ts'));
-    expect(watched).toContain(join(process.cwd(), 'src'));
-    for (const file of payloads) {
-      const compacted = trimDayjsLocaleFields(readFileSync(file, 'utf8'), file);
-      expect(compacted).toContain(`name:"${file.split('/').pop()!.slice(0, -3)}"`);
-      if (!file.endsWith('/en.js')) expect(compacted).toContain('relativeTime:');
+  it('words every relative time as Day.js does, in every language with a file', () => {
+    const plain = (code: string) => {
+      const locale = require(dayjsLocalePath(code)) as { name: string; relativeTime: object };
+      return { name: locale.name, relativeTime: locale.relativeTime };
+    };
+    for (const code of CARD_LANGUAGES.filter((each) => !['en', 'en-gb'].includes(each))) {
+      const emitted = new Function(`return ${relativeGrammarSource(code)}`)();
+      const own = plain(code);
+      expect(Object.keys(emitted), code).toEqual(['name', 'relativeTime']);
+      const words = ({ relativeTime }: { relativeTime: object }) =>
+        Object.entries(relativeTime).flatMap(([unit, value]) =>
+          typeof value !== 'function'
+            ? [value]
+            : [1, 2, 3, 5, 11, 21, 22, 44].flatMap((count) =>
+                [true, false].flatMap((alone) =>
+                  [true, false].map((future) => value(count, alone, unit, future)),
+                ),
+              ),
+        );
+      expect(emitted.name, code).toBe(own.name);
+      expect(words(emitted), code).toEqual(words(own));
     }
-    // Trims every shipped Day.js locale and scans every source file. About half a second
-    // alone, but a full local run in parallel has pushed it past Vitest's 5 s default, so the
-    // limit is set for a loaded machine rather than for a hang.
-  }, 20000);
+  });
 
   it('checks newly introduced API use on every build, not only transformed modules', () => {
     const root = fixtures();
     const file = join(root, 'src/probe.ts');
     writeFileSync(file, source('return dayjs(date).fromNow();'));
-    const plugin = compactDayjsLocales(root);
+    const plugin = guardDayjsUsage(root);
     const context = { addWatchFile() {} };
     expect(() => plugin.buildStart.call(context)).not.toThrow();
     writeFileSync(file, source('return dayjs(date).format("MMMM");'));
     expect(() => plugin.buildStart.call(context)).toThrow('probe.ts');
+    writeFileSync(file, `import 'dayjs/locale/de';`);
+    expect(() => plugin.buildStart.call(context)).toThrow('comes in its own file');
   });
 });
 
@@ -456,48 +518,26 @@ function evaluate(code: string): Record<string, Record<string, string>> {
 }
 
 describe('real Rollup builds and cache invalidation', () => {
-  it('keeps locale subsetting and source guards effective across real cached Day.js builds', async () => {
+  it('refuses a locale reached past the source, and new Day.js calls, across real cached builds', async () => {
     const root = fixtures();
     const entry = join(root, 'entry.ts');
     const probe = join(root, 'src/probe.ts');
-    const imports = `${sourceImports}import 'dayjs/locale/de';`;
-    const instance = `dayjs(new Date("2024-01-16T12:00:00")).locale("de")`;
-    const body = `${imports}export const rendered=${instance}.from(dayjs(new Date("2024-01-15T12:00:00")));`;
+    const dependency = join(root, 'dependency.ts');
+    const body = (call: string) =>
+      `${sourceImports}export const rendered=dayjs(new Date(2024,0,16)).locale("en").${call};`;
     writeFileSync(entry, `export * from "./src/probe";import "./dependency";`);
-    writeFileSync(probe, body);
-    writeFileSync(join(root, 'dependency.ts'), `import 'dayjs/locale/de';`);
-    const marker = 'Sonntag_Montag_Dienstag_Mittwoch_Donnerstag_Freitag_Samstag';
-    expect(readFileSync(require.resolve('dayjs/locale/de'), 'utf8')).toContain(marker);
-    const ordinaryPlugins = () => [esbuild({ target: 'es2021' }), resolve(), commonjs()];
-    const control = await rollup({ input: entry, plugins: ordinaryPlugins() });
-    let original: string;
-    try {
-      const { output } = await control.generate({ format: 'es' });
-      expect(output[0].code).toContain(marker);
-      original = output[0].code;
-    } finally {
-      await control.close();
-    }
-    const plugins = [compactDayjsLocales(root), ...ordinaryPlugins()];
-    let cache: RollupCache | undefined;
-    for (let build = 0; build < 2; build++) {
-      const bundle = await rollup({ input: entry, plugins, cache });
-      try {
-        const { output } = await bundle.generate({ format: 'es' });
-        expect(output[0].code).not.toContain(marker);
-        expect(evaluate(output[0].code)).toEqual(evaluate(original));
-        expect(bundle.watchFiles).toContain(entry);
-        cache = bundle.cache;
-      } finally {
-        await bundle.close();
-      }
-    }
-    // The dependency retains cached de.js while only fr remains approved by source.
-    writeFileSync(probe, body.replace('locale/de', 'locale/fr').replace('"de"', '"fr"'));
-    await expect(rollup({ input: entry, plugins, cache })).rejects.toThrow(
-      'Locale bypassed the validated source imports',
-    );
-    writeFileSync(probe, `${imports}export const rendered=${instance}.format("MMMM");`);
+    writeFileSync(probe, body('from(dayjs(new Date(2024,0,15)))'));
+    writeFileSync(dependency, '');
+    const plugins = [guardDayjsUsage(root), esbuild({ target: 'es2021' }), resolve(), commonjs()];
+    const bundle = await rollup({ input: entry, plugins });
+    const { output } = await bundle.generate({ format: 'es' });
+    expect(evaluate(output[0].code)).toEqual({ rendered: 'in a day' });
+    const { cache } = bundle;
+    await bundle.close();
+    writeFileSync(dependency, `import 'dayjs/locale/de';`);
+    await expect(rollup({ input: entry, plugins, cache })).rejects.toThrow('Bundles a Day.js');
+    writeFileSync(dependency, '');
+    writeFileSync(probe, body('format("MMMM")'));
     await expect(rollup({ input: entry, plugins, cache })).rejects.toThrow(
       'Unsupported Day.js instance API format',
     );

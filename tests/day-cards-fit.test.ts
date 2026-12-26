@@ -27,6 +27,8 @@ interface CardUnderTest extends HTMLElement {
   setConfig(config: Record<string, unknown>): void;
   hass: Types.Hass;
   layout?: string;
+  preview: boolean;
+  editMode: boolean;
   updateEvents(force?: boolean): Promise<void>;
   updateComplete: Promise<boolean>;
   readonly effectiveView: string;
@@ -188,6 +190,29 @@ describe('Day Cards in a height a host sets', () => {
     expect(drawn).toEqual(['200: column', '144: column', '143: list', '159: list', '160: column']);
     // A first draw needs what a return does.
     expect((await mount(150)).effectiveView).toBe('list');
+  });
+
+  it('give way on a dashboard being edited too, and stay in the editor’s preview', async () => {
+    const card = await mount(130);
+    expect(card.effectiveView).toBe('list');
+    // Home Assistant marks both alike; only the dashboard is around its card.
+    card.preview = card.editMode = true;
+    await settle(card);
+    expect(card.effectiveView).toBe('column');
+
+    const dashboard = document.createElement('div');
+    Object.assign(dashboard, { lovelace: { editMode: true, urlPath: null, config: {} } });
+    document.body.append(dashboard);
+    dashboard.append(card);
+    await settle(card);
+    expect(card.effectiveView).toBe('list');
+    await setArea(card, 160);
+    expect(card.effectiveView).toBe('column');
+    await setArea(card, 143);
+    expect(card.effectiveView).toBe('list');
+    card.preview = card.editMode = false;
+    await settle(card);
+    expect(card.effectiveView).toBe('list');
   });
 
   it('stay lower with three days across', async () => {

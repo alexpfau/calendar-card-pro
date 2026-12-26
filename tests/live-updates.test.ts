@@ -762,9 +762,14 @@ describe('a Home Assistant before 2026.5', () => {
       { 'calendar.anna': [at(DAY, 14, 'Anna swim')], 'calendar.ben': [] },
       'unknown_command',
     );
+    const warn = vi.spyOn(Logger, 'warn').mockImplementation(() => undefined);
     const card = attach(live.hass);
     await settleFor(card, 100);
     expect(drawn(card)).toEqual(['Anna swim']);
+    expect(warn.mock.calls).toEqual([
+      ['Home Assistant cannot push calendar changes; polling instead'],
+    ]);
+    warn.mockRestore();
 
     await settleFor(card, 2 * 60 * 60_000);
 

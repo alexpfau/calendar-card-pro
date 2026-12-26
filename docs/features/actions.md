@@ -835,7 +835,7 @@ hold_action:
 ```
 
 Where the card already shows how it is set up, it does nothing. It is an action only on a card
-with something it could undo: a toolbar with the date navigation, the view switcher or the
+with something it could undo: a toolbar with the date navigation, the layout switcher or the
 calendar filter, or an `expand` action. On any other card, the card offers no tap or hold for it.
 On a card that has the reset button, the button shows its check after a reset, as after a press.
 

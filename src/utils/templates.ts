@@ -52,6 +52,23 @@ function isSchemaRejection(error: unknown): boolean {
   return (error as { code?: string } | undefined)?.code === ERR_INVALID_FORMAT;
 }
 
+/** Templates whose warning was passed on. */
+const warnedOf = new Set<string>();
+
+/**
+ * Passes on what Home Assistant warns of in a template, once for each: it warns at every result.
+ *
+ * @param template - The template
+ * @param reason - Home Assistant's words, which quote the template at their end
+ */
+function warnOfTemplate(template: string, reason: string): void {
+  if (warnedOf.has(template)) return;
+  warnedOf.add(template);
+  // Without the template: a console is posted in public, and a template may name anything.
+  const [words] = String(reason).split(/ when rendering |\n/);
+  Logger.warn(`Home Assistant warns of a template on this card: ${words}`);
+}
+
 /**
  * Subscribe to a Jinja2 template rendered by Home Assistant
  *
@@ -75,7 +92,7 @@ export async function subscribeToTemplate(
   const handleMessage = (message: Types.RenderTemplateResult | Types.RenderTemplateError) => {
     if (message && 'error' in message) {
       if (message.level === 'WARNING') {
-        Logger.debug('Template warning', { template, error: message.error });
+        warnOfTemplate(template, message.error);
         return;
       }
 

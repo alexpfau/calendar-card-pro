@@ -12,6 +12,7 @@ import {
   goPage,
   lastConfig,
   mountEditor,
+  openPageOf,
   resultRows,
   searchFor,
   unfoldAll,
@@ -55,23 +56,25 @@ async function yearPage(config: Raw): Promise<EditorElement> {
 
 afterEach(() => document.body.replaceChildren());
 
+const START = 'card:starting_layout' as FieldId;
+
 describe('Year under Layouts', () => {
   it('is a start like the others, and its row opens its page', async () => {
     const editor = await mountEditor(card({ view: 'month', year: { mode: 'dates' } }));
-    await goOverview(editor);
-    await press(editor, 'input[name="view"][value="year"]');
+    await changeField(editor, START, 'year');
     expect(lastConfig(editor)).toEqual(card({ view: 'year', year: { mode: 'dates' } }));
+    await goOverview(editor);
     await press(editor, '[data-focus="nav:year"]');
     expect(text($(editor, '.page-title'))).toBe('Year');
     await press(editor, '[data-focus="back-top"]');
-    await press(editor, 'input[name="view"][value="list"]');
+    await changeField(editor, START, 'agenda');
     expect(lastConfig(editor)).toEqual(card({ year: { mode: 'dates' } }));
   });
 
-  it('is checked where the card starts in it, and every other page stays the layout’s own', async () => {
+  it('is chosen where the card starts in it, and every other page stays the layout’s own', async () => {
     const editor = await mountEditor(card({ view: 'year' }));
-    await goOverview(editor);
-    expect($(editor, 'input[name="view"]:checked')!.getAttribute('value')).toBe('year');
+    await openPageOf(editor, START);
+    expect(valueOf(editor, START)).toBe('year');
     await changeField(editor, 'card:title' as FieldId, 'Home');
     expect(lastConfig(editor)).toEqual(card({ view: 'year', title: 'Home' }));
   });

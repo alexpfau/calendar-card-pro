@@ -526,7 +526,7 @@ describe('full size’s switcher where the card offers List alone', () => {
 
 describe('Layouts in Switcher and the list as written', () => {
   const LAYOUTS = [
-    { surface: 'the card', field: 'card:toolbar.view_switcher_layouts', page: 'card_header' },
+    { surface: 'the card', field: 'card:toolbar.view_switcher_layouts', page: 'start' },
     {
       surface: 'full size',
       field: 'actions:overlay.toolbar.view_switcher_layouts',

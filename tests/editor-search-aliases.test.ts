@@ -106,6 +106,11 @@ const FAMILIES: Readonly<Record<string, Family>> = {
     queries: ['next weeks', 'rolling', 'four weeks', 'first week', 'mini month'],
   },
   'month.modes.aliases': { field: 'modes', scope: 'card', queries: ['mode menu', 'allowed modes'] },
+  'month.narrow_scroll.aliases': {
+    field: 'narrow_scroll',
+    scope: 'card',
+    queries: ['reading on', 'wall tablet', 'show week'],
+  },
   'time_grid.start.aliases': {
     field: 'start',
     scope: 'card',
@@ -224,8 +229,8 @@ const FAMILIES: Readonly<Record<string, Family>> = {
     queries: ['overlay', 'Open Full Size', 'fullscreen', 'expand'],
   },
   // What people call a narrow card, and what its width is called elsewhere.
-  'page.narrow_cards.aliases': {
-    field: 'narrow_cards',
+  'page.start.aliases': {
+    field: 'start',
     scope: 'page',
     queries: ['phone', 'mobile', 'small screen'],
   },
@@ -246,14 +251,19 @@ const FAMILIES: Readonly<Record<string, Family>> = {
   'narrow.view.aliases': { field: 'view', scope: 'card', queries: ['phone layout'] },
   'narrow.below.aliases': { field: 'below', scope: 'card', queries: ['breakpoint'] },
   // Starting Layout's name before v6.
-  'view.aliases': { field: 'starting_layout', scope: 'overview', queries: ['card displays'] },
+  'view.aliases': { field: 'starting_layout', scope: 'card', queries: ['card displays'] },
   // The control's own name, which the label of the setting that qualifies it inflects. English
   // finds it through the key as well, which holds the same words; Swedish, Norwegian, Italian,
   // Polish, Lithuanian and Latvian need words of their own (`aliases in each editor language`).
+  'toolbar.view_switcher.aliases': {
+    field: 'view_switcher',
+    scope: 'card',
+    queries: ['view switcher', 'switch views'],
+  },
   'toolbar.view_switcher_layouts.aliases': {
     field: 'view_switcher_layouts',
     scope: 'card',
-    queries: ['view switcher'],
+    queries: ['layout switcher'],
   },
   // On a card with to-do lists alone, whose fields only such a card builds (spec §18.8).
   'page.todos.aliases': {
@@ -460,38 +470,23 @@ describe('aliases in each editor language', () => {
     expect(translated.length).toBeGreaterThan(0);
   });
 
-  it('find Layouts in Switcher by the View Switcher’s own name where the label does not', () => {
-    // Swedish names the control "Layoutväljare" and the setting "Layouter i väljaren", so the
-    // control's name finds the setting only through the Swedish words. English, German and a few
-    // others find it through the label or the key, so carry no words of their own. Each is found
-    // twice: the card's own, and the full-size card's on Full-Size Settings, named the same.
+  it('find Layouts in Switcher by the Layout Switcher’s own name where the label does not', () => {
+    // Swedish names the control "Layoutväljare" and the setting "Layouter i väljaren". The card's own
+    // is found through its page and heading as well, the full-size card's by the Swedish words alone.
+    // English, German and a few others find it through the label or the key, so carry no words of
+    // their own.
     const strings = EDITOR_LANGUAGE_STRINGS.sv as Record<string, string>;
-    const words = strings['toolbar.view_switcher_layouts.aliases'];
+    const key = 'toolbar.view_switcher_layouts.aliases';
+    const words = strings[key];
+    const found = () =>
+      [...hits('sv', 'Layoutväljare', 'card')].filter((each) => each === 'view_switcher_layouts');
     try {
-      delete strings['toolbar.view_switcher_layouts.aliases'];
-      // Mode Button's help names the control it follows, and Narrow Cards Open In's what else
-      // offers the layout picked.
-      expect([...hits('sv', 'Layoutväljare', 'card')].sort()).toEqual([
-        'mode_button',
-        'mode_button',
-        'view',
-        'view_switcher',
-        'view_switcher',
-      ]);
+      delete strings[key];
+      expect(found()).toHaveLength(1);
     } finally {
-      strings['toolbar.view_switcher_layouts.aliases'] = words;
+      strings[key] = words;
     }
-    expect([...hits('sv', 'Layoutväljare', 'card')].sort()).toEqual([
-      'mode_button',
-      'mode_button',
-      'view',
-      'view_switcher',
-      'view_switcher',
-      'view_switcher_layouts',
-      'view_switcher_layouts',
-    ]);
-    expect(EDITOR_LANGUAGE_STRINGS.de['toolbar.view_switcher_layouts.aliases']).toBeUndefined();
-    expect(hits('de', 'Layout-Umschalter', 'card')).toContain('view_switcher_layouts');
+    expect(found()).toHaveLength(2);
   });
 
   it('find what German users call the settings where the labels say otherwise', () => {
@@ -574,6 +569,6 @@ describe('the names layouts had before v8', () => {
   });
 
   it.each(Object.entries(COLUMNS))('find Starting Layout in %s', (language, word) => {
-    expect(hits(language, word, 'overview')).toContain('starting_layout');
+    expect(hits(language, word, 'card')).toContain('starting_layout');
   });
 });

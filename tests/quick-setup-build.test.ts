@@ -20,13 +20,27 @@ import {
   replacements,
   startedWith,
   storyColors,
+  withPeople,
 } from '../src/rendering/editor/quick-setup';
+import { withCalendars } from '../src/rendering/editor/quick-setup-people';
 import { STORIES, type StoryId, storyById } from '../src/rendering/editor/stories';
 
 /** A configuration as the editor holds it once open (`profiles.ts` › `open`). */
 const opened = (raw: Record<string, unknown>) => Profiles.open(raw).working;
 /** The profiles a build writes, as the YAML holds them. */
 const profilesOf = (built: Record<string, unknown>) => Profiles.toNested(built).profiles;
+/** Home Assistant with a name for each calendar, which a new profile's id is made of. */
+const hass = {
+  states: Object.fromEntries(
+    ['Anna', 'Ben', 'Family'].map((name) => [
+      `calendar.${name.toLowerCase()}`,
+      { attributes: { friendly_name: name } },
+    ]),
+  ),
+} as never;
+/** The answers with these calendars, each somebody's, as a story that asks who uses the card has them. */
+const holding = (answers: QuickSetupAnswers, calendars: string[]): QuickSetupAnswers =>
+  withPeople(answers, withCalendars(answers.members, calendars));
 
 const OPENING: Record<string, unknown> = {
   type: 'custom:calendar-card-pro',
@@ -54,10 +68,9 @@ describe('buildQuickSetupConfig', () => {
     const opening = opened(pickerStarter(['calendar.anna', 'calendar.ben']));
     const answers = initialAnswers(opening, 'family_hub', {});
     expect(answers.calendars).toEqual([]);
-    // Anna keeps the profile the picker gave her, and the story's color goes on it; Ben's
-    // profile, left holding nothing, goes with him.
+    // The picker's own go with its suggestion; Anna's is new, in the story's color.
     expect(
-      profilesOf(buildQuickSetupConfig(opening, { ...answers, calendars: ['calendar.anna'] })),
+      profilesOf(buildQuickSetupConfig(opening, holding(answers, ['calendar.anna']), { hass })),
     ).toEqual([{ id: 'anna', color: '#ff6c92', calendars: ['calendar.anna'] }]);
   });
 
@@ -80,11 +93,13 @@ describe('buildQuickSetupConfig', () => {
       expect(startedWith(opening)).toEqual(['calendar.ben', 'calendar.family']);
       const calendars = ['calendar.anna', 'calendar.ben', 'calendar.family'];
       const hub = initialAnswers(opening, 'family_hub', {});
-      expect(profilesOf(buildQuickSetupConfig(opening, { ...hub, calendars }))).toEqual([
-        { id: 'anna', color: '#ff6c92', calendars: ['calendar.anna'] },
-        { id: 'ben', color: '#03a9f4', calendars: ['calendar.ben'] },
-        { id: 'family', color: '#66bb6a', calendars: ['calendar.family'] },
-      ]);
+      expect(profilesOf(buildQuickSetupConfig(opening, holding(hub, calendars), { hass }))).toEqual(
+        [
+          { id: 'anna', color: '#ff6c92', calendars: ['calendar.anna'] },
+          { id: 'ben', color: '#03a9f4', calendars: ['calendar.ben'] },
+          { id: 'family', color: '#66bb6a', calendars: ['calendar.family'] },
+        ],
+      );
       // A story with no colors leaves Automatic to choose, not the picker's preview colors.
       const agenda = initialAnswers(opening, 'simple_agenda', {});
       expect(profilesOf(buildQuickSetupConfig(opening, { ...agenda, calendars }))).toEqual([
@@ -213,7 +228,9 @@ describe('buildQuickSetupConfig', () => {
         const calendars = ['calendar.anna', 'calendar.ben', 'calendar.family'];
         const hub = initialAnswers(opening, 'family_hub', {});
         expect(hub.calendars).toEqual([]);
-        expect(profilesOf(buildQuickSetupConfig(opening, { ...hub, calendars }))).toEqual([
+        expect(
+          profilesOf(buildQuickSetupConfig(opening, holding(hub, calendars), { hass })),
+        ).toEqual([
           { id: 'anna', color: '#ff6c92', calendars: ['calendar.anna'] },
           { id: 'ben', color: '#03a9f4', calendars: ['calendar.ben'] },
           { id: 'family', color: '#66bb6a', calendars: ['calendar.family'] },
@@ -312,7 +329,12 @@ describe('buildQuickSetupConfig', () => {
   it.each(STORIES.map((story) => story.id))(
     'writes every line of %s and nothing the story does not say',
     (id) => {
-      const opening = opened({ entities: ['calendar.anna'] });
+      // A story that says how to-dos are shown says it of a card that has a list.
+      const lists = 'todos' in storyById(id).yaml() && { todo_lists: ['todo.jobs'] };
+      const opening = opened({
+        config_version: CURRENT_CONFIG_VERSION,
+        profiles: [{ id: 'anna', calendars: ['calendar.anna'], ...lists }],
+      });
       const answers = initialAnswers(opening, id, ONE_WEATHER);
       const { config_version, profiles, ...built } = Profiles.toNested(
         buildQuickSetupConfig(opening, answers),
@@ -561,10 +583,13 @@ describe('what a story does with a card written by hand', () => {
         agenda: { summary: { lines: 5 } },
       },
     });
-    // What Month's modes have for themselves stays; the line they share is its page's to set.
+    // What Month's modes have for themselves stays; what its page sets for all of them goes, the
+    // line only the Day List reads among it.
+    const { narrow_scroll, ...ofDayList } = card.month.day_list;
+    expect(narrow_scroll).toBe('off');
     expect(Profiles.toNested(built).month).toEqual({
       weeks: card.month.weeks,
-      day_list: card.month.day_list,
+      day_list: ofDayList,
     });
     expect(listed).toEqual(
       expect.arrayContaining([
@@ -575,6 +600,7 @@ describe('what a story does with a card written by hand', () => {
         'time_grid.hour_height',
         'time_grid.lanes_switch',
         'month.scroll',
+        'month.day_list.narrow_scroll',
         'overlay.event_font_size',
       ]),
     );
@@ -600,7 +626,7 @@ describe('what a story does with a card written by hand', () => {
     const month = {
       mode: 'full_month',
       weeks: { weather: forecast, scroll: 'auto', later: { on: true } },
-      day_list: { weather: forecast, event_gap: '7px', scroll: 'off', narrow_scroll: 'on' },
+      day_list: { weather: forecast, event_gap: '7px', scroll: 'off' },
     };
     const opening = opened({
       config_version: 8,
@@ -716,8 +742,10 @@ describe('storyColors', () => {
     };
 
     expect(
-      storyColors(opening, initialAnswers(opening, 'family_hub', {})).map(({ color }) => color),
-    ).toEqual(['#ff6c92', '#03a9f4']);
+      storyColors(opening, initialAnswers(opening, 'birthdays_and_holidays', {})).map(
+        ({ color }) => color,
+      ),
+    ).toEqual(['#f06292', '#26a69a']);
     expect(storyColors(opening, initialAnswers(opening, 'simple_agenda', {}))).toEqual([]);
   });
 });
@@ -728,6 +756,13 @@ describe('initialAnswers', () => {
       story: 'birthdays_and_holidays',
       title: 'Our Week',
       calendars: ['calendar.anna', 'calendar.ben', 'calendar.leo'],
+      // Kept for a story that asks who uses the card.
+      members: ['anna', 'ben', 'leo'].map((id, key) => ({
+        key,
+        id,
+        name: '',
+        sources: [`calendar.${id}`],
+      })),
       weather: '',
       layout: 'agenda',
       mode: 'list',
@@ -784,6 +819,9 @@ describe('answersForStory', () => {
       story: 'now_and_next',
       title: 'Kitchen',
       calendars: ['calendar.ben'],
+      // The profile whose only calendar went is offered back.
+      members: [{ key: 1, name: '', sources: ['calendar.ben'] }],
+      removed: [{ key: 0, id: 'anna', name: '', sources: ['calendar.anna'] }],
       weather: 'weather.cabin',
       layout: 'agenda',
       mode: 'list',
@@ -810,8 +848,15 @@ describe('buildQuickSetupConfig on a card with to-do lists', () => {
     config.toolbar as Record<string, unknown> | undefined;
 
   it('keeps the lists and the todos: block, a partial one included, as written', () => {
-    const built = build({ ...OPENING, ...LISTS });
-    expect(built.todo_lists).toEqual(LISTS.todo_lists);
+    const built = Profiles.toNested(build(opened({ ...OPENING, ...LISTS })));
+    const lists = (built.profiles as Raw[]).flatMap(
+      ({ todo_lists = [] }) => todo_lists as unknown[],
+    );
+    // Each as written, beside what the upgrade of an older card adds to it.
+    expect(lists).toMatchObject([
+      { entity: 'todo.chores' },
+      { entity: 'todo.groceries', show_in_calendar: false },
+    ]);
     expect(built.todos).toEqual(LISTS.todos);
   });
 

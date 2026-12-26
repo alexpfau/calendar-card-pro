@@ -30,9 +30,7 @@
  * | `split-form`                      | chassis | `split` (Split This Calendar's own fields)     |
  * | `people-form`                     | chassis | `people` (Add's and an identity page's fields) |
  *
- * Starting Layout is the editor's own radio group rather than a form. The id `display:view` still
- * names it, for `changeField` and `valueOf`, which choose and read it as a user does. Which layout
- * a test edits is chosen with `editLayout`, which opens that layout as a user does, and read with
+ * Which layout a test edits is chosen with `editLayout`, which opens that layout as a user does, and read with
  * `layoutOf`. A toolbar button's fields sit in its row, which a helper opens as a user does.
  *
  * A color field is the editor's own control too (`colors.ts`), drawn for the color, or for the
@@ -191,12 +189,7 @@ const CHASSIS_FORMS: Readonly<Record<string, string>> = {
   'people-form': 'people',
 };
 
-/** The editor's own radio groups, by the id a test names them with, with each input's name. */
-const RADIO_GROUPS: Readonly<Record<string, string>> = {
-  'display:view': 'view',
-};
-
-const CHASSIS_SCOPES: ReadonlySet<string> = new Set([...Object.values(CHASSIS_FORMS), 'display']);
+const CHASSIS_SCOPES: ReadonlySet<string> = new Set(Object.values(CHASSIS_FORMS));
 
 /** The overview's search field. */
 const SEARCH_FIELD = 'filter:search';
@@ -806,7 +799,7 @@ function composedFieldOf(
  *   takes no change;
  * - `words`, a word list one term at a time: its value is the pattern the terms write, and a change
  *   to it is sent to its form as the terms that pattern reads as;
- * - `layouts`, View Switcher's qualifier line, a checkbox per layout: its value is the layouts
+ * - `layouts`, Layout Switcher's qualifier line, a checkbox per layout: its value is the layouts
  *   checked, Agenda one of them, and a change is made by clicking each box that shows the other state; a box it keeps
  *   checked cannot be asked to change.
  *
@@ -1300,7 +1293,7 @@ export function offeredOn(config: Types.Config, id: FieldId): boolean {
  * @returns `true` where no layout can be chosen
  */
 export function layoutsWithheld(editor: EditorElement): boolean {
-  const block = editor.shadowRoot?.querySelector('[data-heading="starting_layout"]');
+  const block = editor.shadowRoot?.querySelector('[data-heading="layouts"]');
   return (
     block !== null &&
     block !== undefined &&
@@ -1554,7 +1547,6 @@ function knownIds(): ReadonlySet<FieldId> {
   } as unknown as SchemaCtx['config'];
   const ctx: SchemaCtx = { view: 'list', config: Config.DEFAULT_CONFIG, language: 'en' };
   const declared: ReadonlyArray<readonly [string, ReadonlyArray<HaFormSchema>]> = [
-    ['display', chassis.displayView],
     ['filter', chassis.filter],
     ['quick_setup', QUICK_SETUP_CALENDARS_SCHEMA],
     ['quick_setup', QUICK_SETUP_WEATHER_SCHEMA],
@@ -1915,7 +1907,6 @@ export function helperOf(editor: EditorElement, id: FieldId, owner?: Owner): str
  * @returns The value
  */
 export function valueOf(editor: EditorElement, id: FieldId, owner?: Owner): unknown {
-  if (id in RADIO_GROUPS) return chosen(editor, id);
   const found = located(editor, id, owner);
   if (found.all !== undefined) {
     // Each field's form holds only its own part of the block, so the parts are merged deeply.
@@ -1996,38 +1987,17 @@ export async function changeFields(
 ): Promise<void> {
   const ids = Object.keys(values);
   if (ids.length === 0) throw new Error('changeFields needs a field to change.');
-  const radio = ids.find((id) => id in RADIO_GROUPS);
-  if (radio !== undefined) {
-    if (ids.length > 1) throw new Error(`${radio} is a radio group: change it on its own.`);
-    await choose(editor, radio, values[radio]);
-  } else {
-    if (ids.includes(SEARCH_FIELD)) await openSearch(editor);
-    for (const id of ids) {
-      const found = find(editor, id, owner);
-      if (found === undefined || found.page !== undefined) await openPageOf(editor, id, owner);
-    }
-    const forms = ids.map((id) => located(editor, id, owner).form);
-    if (forms.some((form) => form !== forms[0])) {
-      throw new Error(`${listed(ids)} are drawn by different forms: change each on its own.`);
-    }
-    emitChange(forms[0], values);
-    await editor.updateComplete;
+  if (ids.includes(SEARCH_FIELD)) await openSearch(editor);
+  for (const id of ids) {
+    const found = find(editor, id, owner);
+    if (found === undefined || found.page !== undefined) await openPageOf(editor, id, owner);
   }
-}
-
-/**
- * The option a radio group of the editor's own has chosen.
- *
- * @param editor - Editor element
- * @param id - `display:view`
- * @returns The chosen option's value
- */
-function chosen(editor: EditorElement, id: FieldId): unknown {
-  const input = editor.shadowRoot?.querySelector<HTMLInputElement>(
-    `input[name="${RADIO_GROUPS[id]}"]:checked`,
-  );
-  if (input) return input.value;
-  return outOfStep(`The editor draws no ${id} to read`);
+  const forms = ids.map((id) => located(editor, id, owner).form);
+  if (forms.some((form) => form !== forms[0])) {
+    throw new Error(`${listed(ids)} are drawn by different forms: change each on its own.`);
+  }
+  emitChange(forms[0], values);
+  await editor.updateComplete;
 }
 
 /**
@@ -2045,28 +2015,6 @@ function mergeDeep(a: unknown, b: unknown): unknown {
   const merged: Record<string, unknown> = { ...a };
   for (const [key, value] of Object.entries(b)) merged[key] = mergeDeep(a[key], value);
   return merged;
-}
-
-/**
- * Chooses an option of a radio group of the editor's own, as a user does: where the open place
- * draws it, else on the overview, which draws Starting Layout.
- *
- * @param editor - Editor element
- * @param id - `display:view`
- * @param value - The option
- */
-async function choose(editor: EditorElement, id: FieldId, value: unknown): Promise<void> {
-  const name = RADIO_GROUPS[id];
-  const root = editor.shadowRoot;
-  // Starting Layout is the overview's.
-  if (root?.querySelector(`input[name="${name}"]`) === null) await goOverview(editor);
-  const input = root?.querySelector<HTMLInputElement>(
-    `input[name="${name}"][value="${String(value)}"]`,
-  );
-  if (!input) outOfStep(`The editor offers no ${String(value)} for ${id}`);
-  input.checked = true;
-  input.dispatchEvent(new Event('change', { bubbles: true }));
-  await editor.updateComplete;
 }
 
 /**

@@ -81,10 +81,24 @@ the version and a fingerprint of the English keys**, so the editor or the card r
 one and shows English instead. `todos.js` keeps the first three, carries the card's version and its own
 kit version, and the card refuses it on either mismatch. `npm run check:bundle` enforces all
 of that, and also that no
-translation is left inside `editor.js`, the card or `todos.js`, and no Day.js locale inside the
-editor or a language file:
-any editor import that leads to `utils/format.ts` brings Day.js and every locale with it,
-about 29 KB, which is why `entities.ts` › `resolvedLabel` mirrors the card's resolver by hand.
+translation is left inside `editor.js`, the card or `todos.js`, and no Day.js locale anywhere but in
+the card's language files, one each. Nor is Day.js itself inside the editor: any editor import that
+leads to `utils/format.ts` brings it, which is why `entities.ts` › `resolvedLabel` mirrors the card's
+resolver by hand.
+
+**The report on a configuration** (`config/v8/report.ts`), which names every setting the card could
+not use, is in the editor's file. A released card prints errors alone, so it was 3 KB gzip -9 on every
+dashboard for nobody. The card loads `editor.js` for it (`_reportConfig`) only where somebody set
+`window.calendarCardProLogLevel` or `calendarCardProDebug` (`utils/log-level.ts`), in a dev build
+too, asked at every draw, since Home Assistant keeps the cards of a view that is left. `docs/contributing.md` tells a bug reporter how. Import it
+from nothing the card loads: `check:bundle` reads one such warning from the built pair.
+
+**A released build holds no `Logger.debug` or `Logger.info` call** (`dropQuietLogs`, 3.5 KB gzip -9);
+only a dev build prints those. A message someone needs for a bug report is a `Logger.warn`, which a
+released card prints at level 1: one line, once, naming no event, entity or template. The build
+fails on a dropped call holding a call or a getter it does not know to change nothing
+(`PURE_IN_LOGS`, `READ_IN_LOGS`: add one only after reading it), and on a logger imported or used
+under any name but `Logger`, whose calls would stay.
 
 **The dialogs' file.** What a press opens over the page is `dialogs.js`: the event popover, the Day
 Panel, search, the date picker, full size and their shell. It is about 40 KB gzip -9 that no first
@@ -157,9 +171,11 @@ waits for `todos.js`; the hold waits only for the language last asked for, never
 timeout. A language changed later keeps the old one drawn until the new file is in
 (`_adoptLanguage`). `todos.js` reads its table through the kit (`todoLanguage`) and checks its own
 fingerprint (`todos/strings.ts`); a language whose table is missing or refused shows its to-dos in
-English, never in a neighboring language, as the card's own strings do. Day.js locales stay
-in the card: they are small and their loading would need a second rule. Tests hold every
-language from the start (`tests/setup/card-languages.ts`, through `vi.mock` so a fresh module
+English, never in a neighboring language, as the card's own strings do. The language's Day.js
+locale is in the same file (`r`), cut to its relative times: the 39 together were 6 KB gzip -9 of
+the card. The card keeps each as it loads (`relative-grammar.ts`) and hands it to Day.js as an object,
+so nothing is registered, and a card whose file failed writes "in 3 days" in English like the rest.
+Tests hold every language from the start (`tests/setup/card-languages.ts`, through `vi.mock` so a fresh module
 holds them too); `tests/card-language-files.test.ts` takes German away to test the loading and the
 hold.
 
@@ -812,7 +828,8 @@ Never edit `tests/fixtures/v7-oracle/reader.mjs` or run a formatter over it, and
 `changed-defaults.mjs` to silence a difference: a rule names a change v8.0 makes on purpose, by its
 number, and explains only the value that change gives.
 
-`compact-payloads.mjs` subsets Day.js locale data for the card's relative-time-only API
+`compact-payloads.mjs` cuts each language's Day.js locale to the card's relative-time-only API
+for its language file (`relativeGrammarSource`), refuses a locale in any bundle (`guardDayjsUsage`),
 and packs the editor's English and translated string maps behind one shared key vector,
 writing each translation but British English as a language file of its own
 (`emitEditorLanguages`). All are build-only representations; keep the authoring files and the i18n gate's independent
@@ -2020,22 +2037,18 @@ repeatedly. A language is only fully wired up when **all** of these are done:
    a language without bundling any card-language table, and **it must import nothing** for
    that reason. The map `satisfies Record<CardLanguage, …>`, so `tsc` fails if the two
    disagree, and `check:i18n` reconciles the list with the files.
-4. `src/translations/dayjs.ts` — **two separate edits**, both required:
-   - `import 'dayjs/locale/<code>';`
-   - add the base code to the `supportedLocales` array inside `mapLocale()`
-5. `docs/contributing.md` — the supported-languages list **and the three hardcoded counts**
+4. `docs/contributing.md` — the supported-languages list **and the three hardcoded counts**
    (see _Documenting a change_). `check:docs` reconciles these against the
    files on disk, so a wrong count now fails the build instead of shipping. Count the editor
    languages as files **+ 1**, because US English lives in `strings.ts` and not in
    `translations/`; the answer is 13, not 11 and not 12.
 
-Omitting the `supportedLocales` entry (4b) is a **silent failure**: the language works
-everywhere except relative times, which quietly fall back to English. Catalan and
-Romanian shipped broken this way for months. If you add a locale import, add the array
-entry in the same edit.
+Relative times need no step of their own: the build finds the language's Day.js locale by its code
+and fails where Day.js ships none. Until v8 they needed two edits in `dayjs.ts`, and leaving out one
+was silent; Catalan and Romanian counted down in English for months.
 
-`npm run check:i18n` catches every one of these wiring mistakes mechanically, including
-that one, and runs in CI. Run it before you claim a language is done — but note it
+`npm run check:i18n` catches every one of these wiring mistakes mechanically, and
+runs in CI. Run it before you claim a language is done — but note it
 verifies **wiring**, not translation quality, and it cannot tell you whether
 `pēc 2 dienām` is correct Latvian.
 
@@ -2070,21 +2083,20 @@ and for those the decided form is documentation only. Every run prints which hal
 Edit that file when a decision changes; it is data the checker imports, so a shape change
 is a load error rather than a check that silently enforces nothing.
 
-Regional variants usually need no `dayjs.ts` change at all, because `mapLocale()`
-reduces them to their base code (`en-gb` → `en`). Only `zh-cn`, `zh-tw` and `sr-latn` are
-special-cased, because their second subtag changes the script rather than only the region.
+`mapLocale()` in `dayjs.ts` reduces a regional variant to its base code (`en-gb` → `en`). `zh-cn`,
+`zh-tw` and `sr-latn` are special-cased, because their second subtag changes the script rather than
+only the region; a language file with such a code that is not special-cased is never read for
+relative times, and `check:i18n` fails on it.
 
 🚨 **A dayjs locale name is not a language tag, and Serbian is where they part.** Day.js
 names its Serbian Latin locale `sr` and its Cyrillic one `sr-cyrl`, and ships no `sr-latn`;
 `Intl` and Home Assistant read `sr` as Cyrillic and write Latin as `sr-Latn`. `mapLocale()`
-returns the language tag, which `Intl` gets as it is, and `getRelativeTimeString()` alone
-renames it through `DAYJS_LOCALE_NAMES`. The contribution that added Serbian imported
-`dayjs/locale/sr-latn`. That file does not exist, so Rollup left it as an external import
-the browser cannot resolve, and the card would not have loaded for anyone. The obvious fix
-of passing `sr` through unchanged gives Cyrillic users Latin relative times. `check:i18n`
-now fails on an import that does not resolve, but it cannot see a wrong script: that is
-caught only by the script test in `tests/translations.test.ts`, which compares every
-language's relative times against the script of its own day names.
+returns the language tag, which `Intl` gets as it is and a language's file is named by, and the
+build alone renames it, through `DAYJS_LOCALE_NAMES` in `scripts/compact-payloads.mjs`. Passing `sr`
+through unchanged gives Cyrillic users Latin relative times. `check:i18n` fails on a language Day.js
+has no locale for, but it cannot see a wrong script: that is caught by the script test in
+`tests/translations.test.ts`, which compares every language's relative times against the script of its
+own day names, and for Serbian by the countdowns `check:bundle` reads from the built card.
 
 Verify a language change by actually resolving it, not by reading the diff:
 
@@ -2467,15 +2479,16 @@ exist, and they are one option each, never two:
   result's Edit Here mount it, it is the chip and, while pressed, its line
   (`_renderLegendAlone`). The harness's `changeField` takes `off`, `menu` or `chips`, pressing
   the chip and then picking in the line.
-- **View Switcher offers** is Layouts in Switcher (`toolbar.view_switcher_layouts`), placed with
-  the appearance `{ qualifies: 'card:toolbar.view_switcher' }`: no head row, no gate line while
-  its chip is off, its facts and Reset the Controls' own. It is a checkbox per layout, one for Agenda,
+- **Layouts in Switcher** (`toolbar.view_switcher_layouts`) is drawn by the same function under a head
+  row of its own on Start & Layout Switcher; full size's stays under its chips as **Layout Switcher
+  offers**, placed with `{ qualifies: … }`: no head row, no gate line while its chip is off, its facts
+  and Reset the Controls' own. It is a checkbox per layout, one for Agenda,
   whose views the list names and whose offered modes only Viewers Can Pick changes
   (`chips.ts` › `layoutChips`, `data-composed="layouts"` and `data-field` on the line, each box's
   layout in `data-value`). A check writes the whole list through `_writeFieldValue`. Two boxes can
   be kept checked, `aria-disabled` but focusable, a click on them changing nothing, with the
   reason after the name and in it: the starting layout's, and the last other one's, so the editor
-  never writes a list offering one layout, and never turns the switcher off, which is the View
+  never writes a list offering one layout, and never turns the switcher off, which is the Layout
   Switcher chip's alone. Starting Layout keeps to the same rule: a change that would leave the
   stored list offering one layout writes the list too, in the same step, adding the layout it
   leaves (`chips.ts` › `layoutsKeptOnStart`). A list written by hand can still offer the starting
@@ -2485,10 +2498,21 @@ exist, and they are one option each, never two:
   box after the layouts, which v8's `views` lists like any other: unchecking it leaves full size
   alone, so Offered On then reads Full Size Only, and checking it takes that back.
 
+### Where the card opens has a page of its own
+
+Start & Layout Switcher (`pages.ts` › `START_PAGES`) holds every answer to what the card opens in, so
+the overview picks nothing: a layout's row is one button, and its facts say what the card does with it
+(`element.ts` › `_layoutFacts`). Each start is one control, native radios with a picture and a line
+(`views/overview.ts` › `startList`), whose choices come from `schemas/layout.ts` › `startOptions`.
+Starting Layout is a synthetic field over `view` (`synthetic.ts` › `starting_layout`) that knows
+layouts, not views: `agenda` for either of Agenda's. Never import `workspace.ts` there, which imports
+it: the build refuses the cycle, and neither `tsc` nor the suite does. Which of the two starts the
+preview draws is one switch, shared with Quick Setup (`_renderWhichStart`).
+
 ### Pick From Preview reads the card's class names
 
 Pick From Preview (`pick.ts`, `views/pick.ts`) maps the card's own class names to the page and
-heading each part opens, and where a part is one setting, as the view switcher is Layouts in
+heading each part opens, and where a part is one setting, as the layout switcher is Layouts in
 Switcher, to that setting (`PickTarget.field`), so those class names are a contract with the
 editor. It lives in the editor alone: it finds the card in Home Assistant's dialog by the card's
 tag, with `preview` set, in the shadow root holding the editor's host or one shadow root below it

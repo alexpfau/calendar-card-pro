@@ -198,10 +198,10 @@ fewer to-dos at once there. Every taller card, and every card that grows with it
 
 ### List & Day Cards Share One Entry
 
-The [view switcher](/features/header-toolbar#switching-between-layouts) now offers Agenda, Grid,
+The [layout switcher](/features/header-toolbar#switching-between-layouts) now offers Agenda, Grid,
 Month and Year. List and Day Cards are two ways to draw the Agenda, and a
 [mode button](/features/header-toolbar#choosing-how-a-layout-is-drawn) beside the date picks between
-them, along with the number of days or weeks and Grid's lanes. A card that turns the view switcher off
+them, along with the number of days or weeks and Grid's lanes. A card that turns the layout switcher off
 gets no mode button either. To take it away beside a switcher, or to have it without one:
 
 ```yaml
@@ -210,16 +210,16 @@ toolbar:
   mode_button: false # or true, where view_switcher is false
 ```
 
-### The View Switcher Offers Year
+### The Layout Switcher Offers Year
 
-A card with a [view switcher](/features/header-toolbar#switching-between-layouts) gets one entry more,
+A card with a [layout switcher](/features/header-toolbar#switching-between-layouts) gets one entry more,
 [Year](/features/year-view): twelve months at once, a row each. The card opens in the same layout as
 before, and nothing of a year loads until someone presses the entry. With four entries the switcher
 needs more room, so on a narrower card its words turn into pictograms, and those into one button,
 a little earlier than before.
 
 A card that already names its layouts in `view_switcher_layouts` stays as it was. To leave Year out
-of another card, uncheck **Year** under **View Switcher offers** on the editor's Card & Header page,
+of another card, uncheck **Year** under **Layouts in Switcher** on the editor's Start & Layout Switcher page,
 or name the other layouts, and `todos` too on a card with to-do lists:
 
 ```yaml
@@ -479,7 +479,7 @@ column:
   min_days_to_show: 2
 ```
 
-Where a card does draw a list in place of the layout picked, the view switcher now marks List, so
+Where a card does draw a list in place of the layout picked, the layout switcher now marks List, so
 it always marks what it shows; v6.2 kept marking the layout picked. And the sidebar's Automatic
 setting opens it beside Columns or Grid only where three days, or all of a shorter range, stay
 beside it, so a week of columns
@@ -620,9 +620,9 @@ column:
 
 See [Showing Fewer Columns on Narrow Cards](/features/column-view#showing-fewer-columns-on-narrow-cards).
 
-### The View Switcher Offers Month
+### The Layout Switcher Offers Month
 
-A card showing the toolbar's view switcher now offers Month beside List, Columns and Grid, and
+A card showing the toolbar's layout switcher now offers Month beside List, Columns and Grid, and
 loads six weeks of events so it is ready to switch. A layout too wide for the card is no longer
 dimmed. To offer the three it offered before, and load only the card's own days:
 

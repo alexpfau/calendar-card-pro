@@ -649,9 +649,9 @@ async function surveyCard(found: Found, layouts: readonly string[]): Promise<voi
   survey(editor, found);
   found.places.add('stored settings');
   await goOverview(editor);
-  // Starting Layout has one row for both of Agenda's views, List's.
+  // Starting Layout has one choice for both of Agenda's views.
   for (const layout of layouts.filter((each) => each !== 'column')) {
-    await changeField(editor, 'display:view', layout);
+    await changeField(editor, 'card:starting_layout', layout === 'list' ? 'agenda' : layout);
     found.workspaces.add(layout);
     await goOverview(editor);
     survey(editor, found);

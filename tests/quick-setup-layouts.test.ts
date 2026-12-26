@@ -70,6 +70,7 @@ describe('what a wide card opens in', () => {
     expect(starts).toEqual([
       'simple_agenda: agenda · list',
       'family_hub: time_grid · days',
+      'team_and_todos: agenda · day_cards',
       'year_on_the_wall: year · planner',
       'small_card_big_picture: agenda · list',
       'now_and_next: agenda · list',
@@ -430,15 +431,15 @@ describe('what the review lists', () => {
         'actions:overlay.view',
       ].map((field) => words(placeOf(field))),
     ]).toEqual([
-      'Layouts',
-      'Layouts › Narrow Start',
+      'Opening & Switching › Start & Layout Switcher',
+      'Opening & Switching › Start & Layout Switcher',
       'Layouts › Which Events',
       'Whole Card › Card & Header',
       'Whole Card › Card & Header',
       'Whole Card › Events, Weather & Language',
       'Whole Card › Taps & Refresh',
       'Whole Card › Taps & Refresh',
-      'Full Size › Full-Size Settings',
+      'Opening & Switching › Full-Size Settings',
     ]);
   });
 

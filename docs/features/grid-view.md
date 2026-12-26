@@ -4,7 +4,7 @@ Grid view places the days side by side on an hour axis, so an event sits at the 
 starts and is as tall as it is long. It is the same agenda the other layouts show,
 measured against a clock instead of listed.
 
-<img src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/story_family_hub.png" alt="A family's week in grid view beside a to-do panel: the panel's Today and Lists tabs list Anna's, Ben's, the household's and the shopping to-dos with their due dates, three of them overdue in orange; the toolbar holds a view switcher with List, Columns, Grid, Month and To-dos and a chip each for Anna, Ben, Leo, the family, the trash pickup and the household; each person's events are in their own color with their face in front of the title, shared plans in gold, to-dos as ringed pills in the all-day strip and among the hours, an overdue badge on today's date, and a forecast in each date header"><br>
+<img src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/story_family_hub.png" alt="A family's week in grid view beside a to-do panel: the panel's Today and Lists tabs list Anna's, Ben's, the household's and the shopping to-dos with their due dates, three of them overdue in orange; the toolbar holds a layout switcher with List, Columns, Grid, Month and To-dos and a chip each for Anna, Ben, Leo, the family, the trash pickup and the household; each person's events are in their own color with their face in front of the title, shared plans in gold, to-dos as ringed pills in the all-day strip and among the hours, an overdue badge on today's date, and a forecast in each date header"><br>
 
 The [Family Hub](/guide/family-calendar) story: a fully configured grid card on a wall tablet. The YAML below is all it takes to switch a card to grid.
 
@@ -15,8 +15,8 @@ view: grid
 days_to_show: 3
 ```
 
-In the [visual editor](/features/editor#options-for-the-selected-view), the circle on a layout's
-row under **Layouts** chooses the layout the card opens with. Select the **Grid** row itself to
+In the visual editor, [Start & Layout Switcher](/features/editor#where-the-card-opens) chooses the
+layout the card opens in. Open the **Grid** row under **Layouts** to
 configure Grid's own settings on its topic pages, without changing the card: its hours under
 **Which Events → Hours**, its hour height, hour labels and lines on **Size & Spacing**, its
 weekend and today shading on **Days**, and its now line and overlapping events on **Event

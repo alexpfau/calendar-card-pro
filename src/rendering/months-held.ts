@@ -220,7 +220,9 @@ export class MonthsHeld {
     const read = () =>
       EventUtils.readEventSnapshot(hass, load.config, load.instanceId, storeOf(load));
     const own = read();
-    if (own || !joins || load.page === null) return own;
+    if (!joins || load.page === null) return own;
+    // One from before a change is asked for again rather than drawn beside what is newer.
+    if (own && !own.outdated) return own;
     return EventUtils.joinHeldDays(hass, load, this._host.homeLoad()) ? read() : null;
   }
 

@@ -109,6 +109,9 @@ const POLICY: Readonly<Record<string, ReadonlyArray<string>>> = {
     '_togglePick',
     // The preview drawn in the layout being edited, which writes nothing.
     '_scopePreview',
+    // Which start the preview of Start & Layout Switcher draws, and the configuration it draws it from.
+    '_startPreview',
+    '_startConfig',
     // The bar of modes, held at the top of what scrolls.
     '_pinnedBar',
     // How the results are drawn: Edit Here, and the calendars' rows a folded result opened.
@@ -217,7 +220,6 @@ const POLICY: Readonly<Record<string, ReadonlyArray<string>>> = {
     '_back',
     '_returnBack',
     '_onKeydown',
-    '_openSwitcher',
     '_previewConfig',
     '_asWide',
     '_asNarrow',

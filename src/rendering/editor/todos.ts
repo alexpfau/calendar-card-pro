@@ -162,7 +162,7 @@ export function todoFieldApplies(id: FieldId, config: Readonly<Types.Config>): b
 }
 
 /**
- * The toolbar controls a to-do-only card withholds, since they act on calendars: View Switcher and
+ * The toolbar controls a to-do-only card withholds, since they act on calendars: Layout Switcher and
  * its layouts, Mode Button, and Date Navigation (spec §18.4). Search stays: it finds the card's to-dos
  * (backlog items 530 and 608). So does Calendar Filter, which hides the card's lists.
  */
@@ -180,13 +180,19 @@ export const FULL_SIZE_CALENDAR_FIELDS: ReadonlyArray<FieldId> = CALENDAR_TOOLBA
 
 /**
  * The settings a to-do-only card withholds beyond its toolbar's, since it loads no events and
- * draws no day (backlog item 608): what is on now and next, when its events start and which kind, the forecast, a press on a
+ * draws no day (backlog item 608): what is on now and next, what the card opens in, when its events start and which kind, the forecast, a press on a
  * day or an event and the event locks, the refresh of its events, and the layout and days the card
  * opened full size starts on, which opens on its To-dos view. Its card tap and hold, its time
  * format, week start and language stay: they act on the card and its to-dos.
  */
 export const CALENDAR_FIELDS: ReadonlyArray<FieldId> = [
   'card:now_next',
+  'card:starting_layout',
+  // Beside it, so it waits on the calendar the page waits on before the toolbar.
+  'card:toolbar.view_switcher_layouts',
+  'card:narrow.view',
+  'card:narrow.mode',
+  'card:narrow.below',
   'content:start_date_mode',
   'content:event_type',
   'weather:weather_entity',

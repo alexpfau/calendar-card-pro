@@ -386,6 +386,14 @@
  *
  * On Full-Size Settings, Days To Show's help names Agenda once rather than two of its modes, and search
  * no longer finds the layout full size opens in by the line of another (backlog item 764).
+ *
+ * What the card opens in then took a page of its own, Start & Layout Switcher (backlog item 764), which
+ * moves editor records alone. `editor-page-start` is new and `editor-page-narrow-cards`, whose settings
+ * it holds, is gone. `editor-overview` has a section leading to it over the layouts, whose rows lost
+ * their radio and say what the card does with each. `editor-page-card-header*` have a row leading to
+ * Layouts in Switcher where its checkboxes stood, so a switcher that names To-dos no longer draws that
+ * page otherwise and its second record went with them. The rest moved by the editor's stylesheet, and
+ * `editor-activity` by what the pages read and observe. Nothing in a card's own record moved.
  */
 
 import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';

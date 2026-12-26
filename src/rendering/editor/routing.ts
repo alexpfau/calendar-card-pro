@@ -8,13 +8,15 @@ import * as LayoutLines from './layout-lines';
 import { foldsWhileTyped, normalizeFieldValue, normalizeRootValue, optionPath } from './normalize';
 import { walkSchema } from './panels';
 import * as Synthetic from './synthetic';
-import { todoSetupOf, todosApply } from './todos';
+import { todoOnly, todoSetupOf, todosApply } from './todos';
 import * as Value from './value';
 import {
   BLOCK_KEYS,
   type EditorWorkspace,
   LAYOUT_GROUPS,
+  type SwitcherLayout,
   storedPath,
+  switcherLayout,
   viewForWorkspace,
 } from './workspace';
 import * as Config from '../../config/config';
@@ -203,6 +205,17 @@ export function switcherStart(config: Readonly<Types.Config>): Types.EffectiveVi
 }
 
 /**
+ * What the card opens in as Starting Layout offers it: Agenda once for all of its modes, or To-dos.
+ *
+ * @param config - The card's configuration
+ * @returns The layout, or `todos`
+ */
+export const startingLayout = (config: Readonly<Types.Config>): SwitcherLayout | 'todos' =>
+  todoSetupOf(config).startsOnTodos || ((config.view as unknown) === 'todos' && todoOnly(config))
+    ? 'todos'
+    : switcherLayout(switcherStart(config));
+
+/**
  * Builds full form data while leaving write destinations to the router.
  *
  * @param config - Raw merged configuration
@@ -259,6 +272,7 @@ export function workspaceFormData(
     // The To-dos page's settings, each at the value the card reads, on a card with lists alone.
     ...(todosApply(config) ? { todos: Value.todosFormBlock(projected) } : {}),
     ...Synthetic.deriveSyntheticData(projected, held, viewForWorkspace(workspace)),
+    starting_layout: startingLayout(config),
   };
   for (const [key, text] of Object.entries(pending)) {
     const parts = key.split('.');
