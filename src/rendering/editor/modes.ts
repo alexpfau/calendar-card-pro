@@ -12,14 +12,18 @@
 
 import { type IndexedField, parseFieldId } from './field-index';
 import * as LayoutLines from './layout-lines';
-import { type Edited, pageViewOf, wordOf } from './layout-lines';
+import { type Edited, LANES_SWITCH, pageViewOf, readAlone, wordOf } from './layout-lines';
 import { destination } from './routing';
 import { LAYOUT_GROUPS, type Scope } from './workspace';
 import { LAYOUTS, OLD_BLOCKS, type Place, appliesToMode, modesOf } from '../../config/v8/layouts';
 import type { Layout, Mode } from '../../config/v8/types';
 
 /** The scopes whose topics have the bar, each with its layout. */
-const BAR_SCOPES: Partial<Record<Scope, Layout>> = { agenda: 'agenda', month: 'month' };
+const BAR_SCOPES: Partial<Record<Scope, Layout>> = {
+  agenda: 'agenda',
+  grid: 'time_grid',
+  month: 'month',
+};
 
 /** The scopes whose topics have the bar, in the switcher's order. */
 export const MODE_SCOPES = Object.keys(BAR_SCOPES) as ReadonlyArray<Scope>;
@@ -29,6 +33,8 @@ export const MODE_SCOPES = Object.keys(BAR_SCOPES) as ReadonlyArray<Scope>;
  * Month's Day List draws a Wide Month's day, and Weeks stands beside no list that scrolls.
  */
 export const UNREAD_IN_MODE: Readonly<Record<string, ReadonlyArray<string>>> = {
+  // One day has nothing between days, and is one whatever the count says.
+  day: readAlone({ layout: 'time_grid', mode: 'days' }),
   weeks: ['scroll'],
   day_list: ['multiday_banners', 'min_day_width', 'cell_event_font_size', 'cell_time_font_size'],
 };
@@ -62,7 +68,7 @@ export const hasNarrowForm = ({ layout, mode }: Place): boolean =>
   layout === 'month' && mode !== 'day_list';
 
 /** What a layout's page holds of the layout alone, whatever mode is edited. */
-const OF_LAYOUT: ReadonlySet<string> = new Set(['start', 'modes', 'mode']);
+const OF_LAYOUT: ReadonlySet<string> = new Set(['start', 'modes', 'mode', LANES_SWITCH]);
 
 /**
  * The modes a scope's topics can edit by themselves, in the mode menu's order.
@@ -73,7 +79,16 @@ const OF_LAYOUT: ReadonlySet<string> = new Set(['start', 'modes', 'mode']);
 export const placesIn = (scope: Scope | undefined): ReadonlyArray<Place> =>
   (scope && PLACES.get(scope)) ?? NONE;
 
-/** One object per mode, and one for all of Agenda: what a page is built from is compared by it. */
+/**
+ * The modes of a layout its topics can edit by themselves.
+ *
+ * @param layout - The layout
+ * @returns The modes, in the mode menu's order
+ */
+export const placesOf = (layout: Layout): ReadonlyArray<Place> =>
+  MODE_SCOPES.flatMap(placesIn).filter((place) => place.layout === layout);
+
+/** One object per mode, and one for all of a layout: what a page is built from is compared by it. */
 const PLACES: ReadonlyMap<Scope, ReadonlyArray<Place>> = new Map(
   (Object.entries(BAR_SCOPES) as [Scope, Layout][]).map(([scope, layout]) => [
     scope,
@@ -81,7 +96,14 @@ const PLACES: ReadonlyMap<Scope, ReadonlyArray<Place>> = new Map(
   ]),
 );
 const NONE: ReadonlyArray<Place> = [];
-const ALL_OF_AGENDA: Edited = { layout: 'agenda' };
+/**
+ * The layouts whose page of all modes is seen as such (`one-mode.ts`), by the lines the modes share.
+ * Month's block holds those already.
+ */
+export const SEEN_TOGETHER: Partial<Record<Scope, Edited>> = {
+  agenda: { layout: 'agenda' },
+  grid: { layout: 'time_grid' },
+};
 
 /**
  * A scope's mode by its name.
@@ -94,15 +116,15 @@ export const placeIn = (scope: Scope | undefined, mode: Mode | undefined): Place
   placesIn(scope).find((place) => place.mode === mode);
 
 /**
- * What a scope's page edits: the one mode it names, or all of Agenda's together, whose lines two views
- * share (`one-mode.ts`). Undefined where the page's block is the scope's own lines already.
+ * What a scope's page edits: the one mode it names, or all of Agenda's or Grid's together
+ * (`one-mode.ts`). Undefined where the page's block is the scope's own lines already.
  *
  * @param scope - The scope
  * @param mode - The mode, where the page edits one by itself
  * @returns What it edits
  */
 export const editedIn = (scope: Scope | undefined, mode: Mode | undefined): Edited | undefined =>
-  placeIn(scope, mode) ?? (scope === 'agenda' ? ALL_OF_AGENDA : undefined);
+  placeIn(scope, mode) ?? (scope && SEEN_TOGETHER[scope]);
 
 /**
  * A mode's name in the editor's strings, the one the card's own menu has: "Day List".
@@ -172,20 +194,29 @@ export function isOnlyOf(
   place: Place,
 ): boolean {
   const { own } = LAYOUTS[place.layout].modes[place.mode];
+  const alone = readAlone(place);
   const lines = linesOf(field, place);
-  return lines.length > 0 && lines.every((key) => own.includes(key));
+  return lines.length > 0 && lines.every((key) => own.includes(key) || alone.includes(key));
 }
 
 /**
- * The modes of Agenda that read a setting, for the page of all of them, where not every one does.
+ * The modes of a layout that read a setting, for the page of all of them, where not every one does.
  *
  * @param field - The field
+ * @param layout - The layout
  * @returns The modes, in the menu's order; undefined where all of them read it, or it is the card's
  */
 export function readersOf(
   field: Pick<IndexedField, 'id' | 'node' | 'dataPath' | 'configKeys'>,
+  layout: Layout,
 ): ReadonlyArray<Place> | undefined {
-  const places = placesIn('agenda');
+  const places = placesOf(layout);
+  const lines = linesOf(field, places[0]);
+  // Day takes how a Grid fits its width from Several Days, whose lines those are.
+  if (lines.some((key) => READ_BY_ALL.includes(key))) return undefined;
   const readers = places.filter((place) => readsField(field, place));
   return readers.length === 0 || readers.length === places.length ? undefined : readers;
 }
+
+/** What one mode's block holds and the others read as well (`config/v8/runtime.ts` › `viewBlock`). */
+const READ_BY_ALL: ReadonlyArray<string> = ['min_day_width', 'min_days_fallback'];

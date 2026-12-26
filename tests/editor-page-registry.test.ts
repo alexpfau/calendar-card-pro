@@ -168,6 +168,9 @@ const APPROVED_MAP: ReadonlyArray<
       'layout:list.start E L',
       'layout:list.modes A L',
       'layout:list.lines A L',
+      'layout:time_grid.start E G',
+      'layout:time_grid.modes A G',
+      'layout:time_grid.lanes_switch A G',
       'layout:month.start E M',
       'layout:month.modes A M',
       'layout:month.weeks A M',
@@ -917,9 +920,10 @@ describe('the page registry places every built field exactly once', () => {
     // Then a narrow card's start: its layout, mode and width (item 788).
     // Then Return to Start's three (backlog item 786).
     // Then which mode Agenda opens in, which viewers can pick, and Summary's Lines per Day (764).
-    // Then Year's eight (777), and full size's mode and those viewers can pick (764).
-    expect(BUILT.size).toBe(340);
-    expect(PLACED).toHaveLength(340);
+    // Then Year's eight (777), and full size's mode and those viewers can pick (764), and Grid's
+    // two with Lanes On and Off (764).
+    expect(BUILT.size).toBe(343);
+    expect(PLACED).toHaveLength(343);
   });
 
   it('has no field built but unplaced', () => {

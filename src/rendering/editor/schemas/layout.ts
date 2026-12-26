@@ -14,7 +14,7 @@ import { sectionRows } from '../../../utils/sections';
 import { WIDE_LINE } from '../../../utils/wide-line';
 import { TODOS_PICTOGRAM, VIEW_PICTOGRAM_VIEWBOX, pictogramMarkup } from '../../view-pictograms';
 import type { HaFormSchema, SelectOption } from '../ha-form';
-import { drawn } from '../layout-lines';
+import { LANES_SWITCH, drawn, everyMode } from '../layout-lines';
 import { humanize, lookup } from '../localize';
 import type { FitSummaryRow, PanelExtra, SchemaCtx, WidthTableRow } from '../panels';
 import { interpolate } from '../strings';
@@ -194,6 +194,25 @@ function timeAxisFields(blockKey: string, language: string): HaFormSchema[] {
 }
 
 /**
+ * What Grid says of its modes: the one it opens in, those viewers can pick, and whether they can turn
+ * its lanes on and off, which the same menu holds.
+ *
+ * @param blockKey - Config key holding this view's override block
+ * @param language - Effective language code
+ * @param modes - The modes it can draw: Day alone on a card that counts one day
+ * @returns The fields, in the view's own block
+ */
+function gridModeFields(blockKey: string, language: string, modes: string[]): HaFormSchema[] {
+  return [
+    blockScope(blockKey, [
+      select(language, 'start', modes, `${blockKey}.start`),
+      multiSelect(language, 'modes', modes, `${blockKey}.start`),
+      bool(LANES_SWITCH),
+    ]),
+  ];
+}
+
+/**
  * What List's Columns offers: `one`, where no line says and viewers may turn columns on, and last the
  * `1` that keeps them from it.
  */
@@ -275,6 +294,7 @@ function monthFields(blockKey: string, language: string): HaFormSchema[] {
  * @param lanes - Whether the layout draws lanes (`lanes`), which Minimum Lane Width sizes and,
  *   in List, When Lanes Don't Fit follows
  * @param ownColumns - Whether the page has List's columns, which only its own does
+ * @param gridModes - The modes Grid can draw, joined, on its own page
  * @returns The panel's schema
  */
 const layoutSchema = Helpers.memoizeLast(
@@ -287,6 +307,7 @@ const layoutSchema = Helpers.memoizeLast(
     language: string,
     lanes: boolean,
     ownColumns: boolean,
+    gridModes: string,
   ): HaFormSchema[] => {
     // Grid keeps none of them: `event_spacing` and `event_gap` are inert there and withheld
     // by `VIEW_SCOPE`, and `day_spacing` is the column gutter rather than vertical space
@@ -328,7 +349,11 @@ const layoutSchema = Helpers.memoizeLast(
 
     const schema: HaFormSchema[] =
       view === 'grid' && blockKey !== undefined
-        ? [...timeAxisFields(blockKey, language), ...cardBox]
+        ? [
+            ...gridModeFields(blockKey, language, gridModes.split(' ')),
+            ...timeAxisFields(blockKey, language),
+            ...cardBox,
+          ]
         : [...spacing, ...cardBox];
 
     // Gated on the view owning these keys, not merely on it owning a block: emitting the
@@ -402,6 +427,9 @@ export function buildLayoutSchema(ctx: SchemaCtx): HaFormSchema[] {
     drawsLanes(ctx),
     // The shared page is built as List's, and has no block to store them in.
     ViewConfig.isBlockOnly('columns', view) && ctx.workspace !== 'shared',
+    view === 'grid'
+      ? everyMode('time_grid', ctx.config as unknown as Record<string, unknown>).join(' ')
+      : '',
   );
 }
 

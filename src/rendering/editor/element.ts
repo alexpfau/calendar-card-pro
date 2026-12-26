@@ -813,6 +813,7 @@ const CARD: PlanOwner = { kind: 'card' };
 /** Viewers Can Pick, drawn as a checkbox per mode of its layout. */
 const MODES_FIELDS: Readonly<Record<FieldId, LayoutLines.ModePage>> = {
   'layout:list.modes': 'agenda',
+  'layout:time_grid.modes': 'time_grid',
   'layout:month.modes': 'month',
   'card:year.modes': 'year',
 };
@@ -2984,31 +2985,44 @@ export class CalendarCardProEditor extends LitElement {
   }
 
   /**
-   * The mode of Agenda whose lines a part picked in it is drawn by: the one drawn where it sets one of
-   * the part's settings for itself, or most of what the card says (`layout-lines.ts` › `homeMode`).
-   * A change for all of Agenda would leave the part as it is in the first.
+   * The mode of Agenda or Grid whose lines a part picked in it is drawn by: the one drawn where it sets
+   * one of the part's settings for itself, or in Agenda most of what the card says
+   * (`layout-lines.ts` › `homeMode`). A change for all of the layout would leave the part as it is in
+   * the first.
    *
    * @param view - The view drawn
    * @param element - The part
    * @param target - Where it opens
-   * @returns The mode, or undefined for all of Agenda, or in another layout
+   * @returns The mode, or undefined for all of the layout, or in another one
    */
-  private _agendaDrawn(
+  private _modeDrawn(
     view: string,
     element: Element,
     target: Extract<Pick.PickTarget, { page: PageId }>,
   ): Place | undefined {
-    if (!Workspace.isAgendaView(view)) return undefined;
+    const isAgenda = Workspace.isAgendaView(view);
+    if (!isAgenda && view !== 'grid') return undefined;
     const card = element.getRootNode() as Document | ShadowRoot;
-    const drawn =
-      card.querySelector('.summary-line') === null ? OLD_BLOCKS[view].place.mode : 'summary';
+    const { layout, mode: usual } = OLD_BLOCKS[view].place;
+    const drawn = isAgenda
+      ? card.querySelector('.summary-line') === null
+        ? usual
+        : 'summary'
+      : // Several Days on a narrow card may have room for one, by its own settings.
+        card.querySelectorAll('.grid-day-plane').length > 1
+        ? usual
+        : this._opensIn({ layout });
     const ids = this._pickedFields(target);
     const isSet = this._modeLines(this._rawConfig, this._config!).some(
       ({ field, edited }) =>
-        edited?.layout === 'agenda' && edited.mode === drawn && ids.includes(field!),
+        edited?.layout === layout && edited.mode === drawn && ids.includes(field!),
     );
-    const mode = isSet ? drawn : LayoutLines.homeMode(this._rawConfig, drawn);
-    return mode && Modes.placeIn('agenda', mode);
+    const mode = isSet
+      ? drawn
+      : isAgenda
+        ? LayoutLines.homeMode(this._rawConfig, drawn)
+        : undefined;
+    return mode && Modes.placeIn(Workspace.scopeOf(view), mode);
   }
 
   /**
@@ -3085,7 +3099,7 @@ export class CalendarCardProEditor extends LitElement {
       const place =
         this._place ??
         LayoutLines.oneMode(this._auditEdit?.line.edited) ??
-        this._agendaDrawn(view, part.element, target);
+        this._modeDrawn(view, part.element, target);
       if (place && route.kind === 'page' && Modes.placeIn(route.scope, place.mode)) {
         const mode = this._pickedMode(part.element, target, place);
         route = { ...route, ...(mode && { mode }) };
@@ -9721,10 +9735,10 @@ export class CalendarCardProEditor extends LitElement {
   }
 
   /**
-   * Viewers Can Pick: a checkbox per mode of Agenda or Month, checked for each the mode menu offers.
+   * Viewers Can Pick: a checkbox per mode of a layout, checked for each the mode menu offers.
    * The one the layout opens in stays checked, focusable and `aria-disabled`, its reason after its name.
    *
-   * @param field - `layout:list.modes` or `layout:month.modes`
+   * @param field - A layout's `modes`, or full size's
    * @param ctx - Schema context
    * @param show - Its state words and the line under it
    * @returns The checkboxes
@@ -9740,9 +9754,12 @@ export class CalendarCardProEditor extends LitElement {
     const [block] = field.dataPath;
     const held = all[block] as { modes: string[]; start: string };
     const { modes, start } = { modes: held.modes, start: full?.mode ?? held.start };
-    const every = (full?.every ?? modesOf(layout)).map(LayoutLines.wordOf);
-    const narrow =
-      full || layout === 'time_grid' ? undefined : LayoutLines.narrowMode(this._rawConfig, layout);
+    const every = (full?.every ?? LayoutLines.everyMode(layout, this._rawConfig)).map(
+      LayoutLines.wordOf,
+    );
+    const narrow = full
+      ? undefined
+      : every.find((mode) => mode === LayoutLines.narrowMode(this._rawConfig, layout));
     const nameOf = (mode: string) => this._string(ctx, LayoutLines.modeNameKey(layout, mode));
     const isNarrow = (mode: string) => mode === narrow && mode !== start;
     const name = fieldLabel(field, ctx.language);
@@ -9763,9 +9780,13 @@ export class CalendarCardProEditor extends LitElement {
               ? this._string(ctx, 'chip.kept_narrow')
               : undefined,
       })),
-      notes: every.filter(isNarrow).map((mode) => ({
-        text: this._string(ctx, 'month.modes.narrow', { mode: nameOf(mode) }),
-      })),
+      notes: [
+        ...every.filter(isNarrow).map((mode) => ({
+          text: this._string(ctx, 'month.modes.narrow', { mode: nameOf(mode) }),
+        })),
+        // A count of one day, wherever it stands, and no list of the author's.
+        ...(every.length === 1 ? [{ text: this._string(ctx, 'time_grid.modes.one_day') }] : []),
+      ],
       line: show?.line,
       onPick: (mode) => {
         const picked = modes.includes(mode)
@@ -19424,7 +19445,7 @@ export class CalendarCardProEditor extends LitElement {
    */
   private _renderMisplaced(ctx: SchemaCtx): TemplateResult | typeof nothing {
     const raw = this._rawConfig;
-    const findings = ViewConfig.findMisplacedOptions(raw);
+    const findings = Misplaced.misplacedIn(raw);
     if (findings.length === 0) return nothing;
 
     const placeName = (place: Misplaced.Place): string => {
@@ -19486,7 +19507,7 @@ export class CalendarCardProEditor extends LitElement {
   private _renderNoticesRow(ctx: SchemaCtx): TemplateResult | typeof nothing {
     const t = this._t(ctx);
     const parts = [
-      [t('notices.ignored'), ViewConfig.findMisplacedOptions(this._rawConfig).length],
+      [t('notices.ignored'), Misplaced.misplacedIn(this._rawConfig).length],
       [t('notices.old'), Deprecated.oldOptions(this._rawConfig).length],
     ] as const;
     const title = parts

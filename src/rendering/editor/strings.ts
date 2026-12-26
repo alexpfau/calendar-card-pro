@@ -303,6 +303,8 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'state.set_mode': 'Set for {mode}',
   'state.same_as': '{state} · same as {layout}',
   'state.from_layout': 'From {layout}',
+  // Under Calendar Lanes in Grid, where Lanes On and Off is off: it decides rather than starts them.
+  'state.lanes_fixed': 'Viewers can’t change it',
   // Under a setting some layout draws nothing for: "Not in Grid". A whole-card one says it on
   // every page, a per-layout one on Layout Defaults.
   'state.not_in': 'Not in {layouts}',
@@ -1703,6 +1705,22 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   //
   // Options stored in `time_grid:`, labeled under its prefix (`schemas/common.ts` ›
   // `blockScope`).
+  // The mode Grid opens in, named as the card's own menu names each.
+  'time_grid.start': 'Opens In',
+  'time_grid.start.aliases': 'one day, single day, today, week, several days, day view, week view',
+  'time_grid.start.helper':
+    'Day shows one day by the hour. Several Days shows as many as Days To Show says, or as fit.',
+  'time_grid.start.option.day.label': 'Day',
+  'time_grid.start.option.days.label': 'Several Days',
+  'time_grid.modes': 'Viewers Can Pick',
+  'time_grid.modes.aliases': 'mode menu, mode button, allowed modes, lock the mode',
+  'time_grid.modes.helper':
+    'What the button beside the date offers. Without Day, a pressed day still opens by the hour, unless Day Tap Action says otherwise.',
+  'time_grid.modes.one_day': 'With Days To Show at 1, Grid is always a single day.',
+  'time_grid.lanes_switch': 'Lanes On and Off',
+  'time_grid.lanes_switch.aliases': 'lanes switch, lock lanes, turn lanes off, toggle lanes',
+  'time_grid.lanes_switch.helper':
+    'Lets viewers turn lanes on and off in that button’s menu, once the card has two lanes. Off, everyone gets what Calendar Lanes says.',
   'time_grid.min_day_width': 'Minimum Day Width',
   'time_grid.min_day_width.helper': 'The default, 100px, fits three days at 383px.',
   'time_grid.min_days_to_show': 'Down To',

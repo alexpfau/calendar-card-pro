@@ -152,7 +152,7 @@ function listWords(
   const words = [...new Set(chosen.map(wordOf))];
   if (words.length === new Set(options.map(wordOf)).size) {
     if (switcher) return lookup(language, 'summary.all_layouts');
-    if (field.node.name === 'modes') return lookup(language, 'summary.all_modes');
+    if (field.node.name === 'modes' && words.length > 1) return lookup(language, 'summary.all_modes');
   }
   return words.join(SUMMARY_SEPARATOR);
 }

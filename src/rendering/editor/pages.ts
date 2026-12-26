@@ -243,6 +243,10 @@ export const PAGES: ReadonlyArray<PageDef> = [
           ['layout:list.start', E],
           ['layout:list.modes', A],
           ['layout:list.lines', A],
+          ['layout:time_grid.start', E],
+          ['layout:time_grid.modes', A],
+          // Beside the modes viewers can pick, since the same menu holds the switch.
+          ['layout:time_grid.lanes_switch', A],
           ['layout:month.start', E],
           ['layout:month.modes', A],
           ['layout:month.weeks', A],

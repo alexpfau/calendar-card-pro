@@ -105,6 +105,7 @@ it.each<Layout>(['agenda', 'time_grid', 'month', 'year'])(
 
 it.each<[Layout, string]>([
   ['agenda', 'list'],
+  ['time_grid', 'time_grid'],
   ['month', 'month'],
   ['year', 'year'],
 ])('does so on the card’s own page, for %s', (layout, key) => {
@@ -136,5 +137,5 @@ it.each<[Layout, string]>([
     }
   }
   expect(wrong, `${wrong.length} of ${changes}`).toEqual([]);
-  expect(changes).toBeGreaterThan(40);
+  expect(changes).toBeGreaterThan(all.length > 2 ? 40 : 8);
 });

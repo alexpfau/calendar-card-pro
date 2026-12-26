@@ -28,6 +28,7 @@ import type { SelectOption, SelectorSchema } from './ha-form';
 import {
   type Edited,
   HELD,
+  type ModePage,
   type START_OF,
   YEAR_KEY,
   editedOf,
@@ -60,7 +61,7 @@ import { yamlPathOf } from './yaml-paths';
 import * as Config from '../../config/config';
 import { ignoredInOverlay } from '../../config/overlay';
 import type * as Types from '../../config/types';
-import { modesOf } from '../../config/v8/layouts';
+import { OLD_BLOCKS, modesOf } from '../../config/v8/layouts';
 import { VIEWS, viewBlockFor } from '../../config/view';
 import { isConfigBlock, memoizeLast } from '../../utils/helpers';
 
@@ -436,10 +437,12 @@ export function monthModeLines(ctx: AuditCtx): AuditLine[] {
   return lines;
 }
 
-/** The settings that say what Month and Year open in and offer, for full size's lines of a layout it doesn't open in. */
+/** The settings that say what Grid, Month and Year open in and offer, for full size's lines of a layout it doesn't open in. */
 const MODE_FIELDS: Readonly<
   Record<string, { readonly field: FieldId; readonly workspace: EditorWorkspace }>
 > = {
+  'time_grid.mode': { field: 'layout:time_grid.start', workspace: 'grid' },
+  'time_grid.modes': { field: 'layout:time_grid.modes', workspace: 'grid' },
   'month.mode': { field: 'layout:month.start', workspace: 'month' },
   'month.modes': { field: 'layout:month.modes', workspace: 'month' },
   'year.mode': { field: 'card:year.start', workspace: 'year' },
@@ -447,7 +450,7 @@ const MODE_FIELDS: Readonly<
 };
 
 /** The layouts whose pages edit their modes together and one at a time, each with a group of its own. */
-const BY_LAYOUT = ['agenda', 'month'] as const;
+const BY_LAYOUT = ['agenda', 'time_grid', 'month'] as const;
 
 /** The YAML without what holds no layout's lines, so none of it is walked for them. */
 const layoutsAlone = (raw: AuditCtx['raw']): AuditCtx['raw'] =>
@@ -678,16 +681,17 @@ export function auditGroups(ctx: AuditCtx): AuditGroup[] {
     });
   if (byLayout) layoutGroup('agenda', 'list');
   for (const [block, view] of blocks) {
-    if (byLayout && view !== 'grid') {
+    if (byLayout) {
+      if (view === 'grid') layoutGroup('time_grid', view);
       if (view === 'month') layoutGroup('month', view);
       continue;
     }
     const held = raw[block];
     const own = (isConfigBlock(held) ? walk(held, [block], view) : []).map((line) => {
       const written =
-        line.path[1] !== 'start' || view === 'grid' || view === 'year'
+        line.path[1] !== 'start' || view === 'year'
           ? undefined
-          : unopenedStart(raw, view === 'month' ? 'month' : 'agenda');
+          : unopenedStart(raw, OLD_BLOCKS[view].place.layout as ModePage);
       return written === undefined ? line : { ...line, value: written, applies: line.value };
     });
     // Month's own, then what is written for one of its modes.

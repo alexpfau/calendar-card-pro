@@ -589,7 +589,7 @@ function layoutNamer(ctx: SearchCtx): Shown.LayoutName {
 
 /**
  * The layouts a setting is offered in, by name: Agenda for the views that draw its modes, or those of
- * its modes that read the setting where not every one does.
+ * its modes, or of Grid's, that read the setting where not every one does.
  *
  * @param field - The field
  * @param views - The views it is built for
@@ -604,10 +604,11 @@ function layoutsOf(
   const name = layoutNamer(ctx);
   // A calendar's settings are no mode's.
   if (parseFieldId(field.id).scope === 'calendar') return views.map(name);
-  const readers = readersOf(field)?.map((place) => ctx.t(modeNameKey(place)));
-  const names = views.flatMap((view) =>
-    isAgendaView(view) ? (readers ?? [ctx.t('view.option.agenda.label')]) : [name(view)],
-  );
+  const names = views.flatMap((view) => {
+    const layout = isAgendaView(view) ? 'agenda' : view === 'grid' ? 'time_grid' : undefined;
+    const readers = layout && readersOf(field, layout)?.map((place) => ctx.t(modeNameKey(place)));
+    return readers ?? [isAgendaView(view) ? ctx.t('view.option.agenda.label') : name(view)];
+  });
   return [...new Set(names)];
 }
 
@@ -1784,7 +1785,7 @@ function listFieldRows(
  * there. The blocks of version 7 name theirs too. Anything else names no layout.
  *
  * @param query - The query as typed
- * @returns The layout, with the mode where it names one of Agenda's, or `undefined`
+ * @returns The layout, with the mode where it names one of Agenda's or Grid's, or `undefined`
  */
 export function qualifiedLayout(
   query: string,
@@ -1800,7 +1801,10 @@ export function qualifiedLayout(
   const view = ViewConfig.VIEWS.find((each) => ViewConfig.viewBlockFor(each)?.blockKey === first);
   if (view === undefined) return undefined;
   const { layout, mode } = OLD_BLOCKS[view].place;
-  return layout === 'agenda' ? inAgenda(mode) : { scope: scopeOf(view) };
+  if (layout === 'agenda') return inAgenda(mode);
+  const one =
+    layout === 'time_grid' && third ? modesOf(layout).find((each) => each === second) : undefined;
+  return { scope: scopeOf(view), ...(one && { mode: one }) };
 }
 
 /** How a match ranks within its tier, highest first (the prototype's `search`). */

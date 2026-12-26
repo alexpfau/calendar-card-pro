@@ -12,6 +12,7 @@ import type { ResetOutcome, StateWords } from './plan';
 import { interpolate } from './strings';
 import type { Named } from './workspace';
 import type { Place } from '../../config/v8/layouts';
+import type { Layout } from '../../config/v8/types';
 
 /** Resolves one of the editor's own strings by its literal key. */
 export type Translate = (key: string) => string;
@@ -77,6 +78,14 @@ export interface Fact {
   /** A scope fact about a calendar's entries rather than the whole card. */
   readonly entries?: boolean;
 }
+
+/** The layout whose icon leads the modes that read a setting. */
+const READ_IN: Readonly<Record<Layout, Named>> = {
+  agenda: 'list',
+  time_grid: 'grid',
+  month: 'month',
+  year: 'year',
+};
 
 /**
  * A setting's facts, in the order they are drawn: stored here, what it reaches, where its value
@@ -172,11 +181,12 @@ export function stateFacts(
       text: interpolate(t('search.only_in'), { layouts: list(state.onlyIn.map(layout)) }),
     });
   }
-  // On the page of all of Agenda, or Year's, the modes that read a setting, where not every one does.
+  if (state?.fixed) facts.push({ kind: 'scope', text: t('state.lanes_fixed') });
+  // On the page of all of a layout's modes, those that read a setting, where not every one does.
   if (state?.readBy !== undefined) {
     facts.push({
       kind: 'layout',
-      view: state.readBy[0]?.layout === 'year' ? 'year' : 'list',
+      view: READ_IN[state.readBy[0].layout],
       text: state.readBy.map((place) => names?.mode(place) ?? '').join(' · '),
     });
   }

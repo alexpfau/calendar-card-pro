@@ -156,6 +156,10 @@ export function changedKeys(
   return [...keys].filter((key) => !deepEqual(previous[key], next[key]));
 }
 
+/** What Grid's block says of its modes, which the card reads for the layout rather than as an option. */
+const ofModes = (key: string) =>
+  key === 'start' || key === 'modes' || key === LayoutLines.LANES_SWITCH;
+
 /** How each layout resolves an option only it reads, before using it. */
 const NORMALIZED: Readonly<
   Record<'column' | 'grid' | 'month', (key: string, value: unknown) => unknown>
@@ -213,7 +217,8 @@ function stripBlock(
     }
     // Forms generate synthetic field names. A key the block owns is never one, though it may share
     // a synthetic field's name, and any other is a misplaced line, kept for its notice.
-    const owned = overrideKeys.includes(key) || onlyKeys.includes(key);
+    const owned =
+      overrideKeys.includes(key) || onlyKeys.includes(key) || (view === 'grid' && ofModes(key));
     if (!owned && isSyntheticKey(key)) continue;
     if (owned && !LayoutLines.saysSomething(config, view, [key])) continue;
     result[key] = NORMALIZED[view](key, value);
@@ -857,8 +862,13 @@ export function timeGridFormBlock(config: Readonly<Types.Config>): Record<string
       ]),
     ),
     min_days_to_show: ViewConfig.resolveMinDaysToShow(config, 'grid'),
+    // What Grid opens in, and what viewers can pick there: Day alone on a card that counts one day.
+    start: LayoutLines.opensIn('time_grid', asRaw(config)),
+    modes: LayoutLines.everyMode('time_grid', asRaw(config)),
     ...(config.time_grid ?? {}),
     ...shownFloor(config, config.time_grid, 'grid'),
+    // Anything but `false` leaves the switch to viewers.
+    lanes_switch: (config.time_grid as { lanes_switch?: unknown } | undefined)?.lanes_switch !== false,
   };
 }
 

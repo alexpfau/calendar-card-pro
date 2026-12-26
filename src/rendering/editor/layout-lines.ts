@@ -60,6 +60,7 @@ import { V8_CONFIG_VERSION } from '../../config/v8/shape';
 import type { Layout, Mode, View } from '../../config/v8/types';
 import {
   type COLUMN_DEFAULTS,
+  DAY_LANE_PX,
   type MONTH_DEFAULTS,
   type TIME_GRID_DEFAULTS,
   VIEW_BLOCKS,
@@ -74,6 +75,9 @@ import {
 import { DRAWN_VIEWS, VIEWS } from '../../config/views';
 import { hasOwn, isConfigBlock } from '../../utils/helpers';
 import { canonicalJson } from '../../utils/view-choice';
+
+/** Whether viewers can turn Grid's lanes on and off: for all of its modes, and one line in its block. */
+export const LANES_SWITCH = 'lanes_switch';
 
 /** The working form's member that keeps the layouts as the YAML writes them. Never written. */
 export const HELD = '_layouts';
@@ -115,7 +119,7 @@ const WAS = 'was';
  * @returns `true` where it does
  */
 export function holdsLayoutLines(raw: Raw): boolean {
-  const aside = [WRITTEN, EMPTY, NARROW_START, WAS];
+  const aside = [WRITTEN, EMPTY, NARROW_START, WAS, COUNTED];
   return Object.keys(block(raw[HELD])).some((key) => !aside.includes(key));
 }
 
@@ -200,7 +204,6 @@ function withLine(from: Raw, path: Path, value: unknown): Block {
 const UNSHOWN: ReadonlySet<string> = new Set([
   'mode',
   'modes',
-  'lanes_switch',
   'narrow_scroll',
   ...LAYOUT_NAMES.flatMap((layout) => modesOf(layout) as ReadonlyArray<string>),
 ]);
@@ -318,9 +321,10 @@ export const YEAR_KEY = 'year';
  */
 const MODE_PAGES = {
   agenda: OLD_BLOCKS.list.key,
+  time_grid: OLD_BLOCKS.grid.key,
   month: OLD_BLOCKS.month.key,
   year: YEAR_KEY,
-} as const satisfies Partial<Record<Layout, string>>;
+} as const satisfies Record<Layout, string>;
 
 /** A layout whose page has the two. */
 export type ModePage = keyof typeof MODE_PAGES;
@@ -550,17 +554,12 @@ export function fullStart(config: Raw): FullStart {
   const layout = fullLayout(block(config.overlay));
   const full = composeFullSize(yaml);
   const { opens, offered } = layoutModes(full, layout);
-  // With no list and no start, all it can draw is what is offered.
-  const bare = ['mode', 'modes'].reduce<Raw>(
-    (from, key) => withLine(from, [layout, key], undefined),
-    full,
-  );
   const start = {
     layout,
     mode: wordOf(opens),
     modes: offered.map(wordOf),
     card: wordOf(layoutModes(yaml, layout).opens),
-    every: layoutModes(bare, layout).offered,
+    every: bareModes(full, layout),
   };
   fullStarts.set(config, start);
   return start;
@@ -791,7 +790,7 @@ function surfaceToViews(from: Raw, surface: Surface, overlay: Raw, mixed: boolea
   if (fullOnly) out.todos = { ...block(out.todos), view_in: 'full_size' };
   const held = only(from, LAYOUT_KEYS);
   const count = surface.drawn.days_to_show;
-  if (hasOwn(held, 'time_grid') && count !== undefined) held[COUNTED] = count;
+  if ((!surface.full || hasOwn(held, 'time_grid')) && count !== undefined) held[COUNTED] = count;
   if (Object.keys(held).length > 0) out[HELD] = held;
   return out;
 }
@@ -1401,7 +1400,7 @@ export const viewsOf = ({ layout, mode }: Edited): ReadonlyArray<Types.BlockView
 const OF_LAYOUT: ReadonlyArray<string> = ['mode', 'modes', 'start'];
 
 /** What a block seen for all of a layout holds that no block of the YAML's reads for it. */
-const OF_BLOCK: ReadonlyArray<string> = [...OF_LAYOUT, ...LIST_ONLY, 'lines'];
+const OF_BLOCK: ReadonlyArray<string> = [...OF_LAYOUT, ...LIST_ONLY, 'lines', LANES_SWITCH];
 
 /** Weeks' count has the name Month's page keeps for it, there and nowhere else. */
 const COUNT = { yaml: 'count', page: 'weeks' } as const;
@@ -1414,16 +1413,45 @@ const yamlName = (view: Types.EffectiveView, key: string) =>
  * A mode's lines as its page's block names them. One the page would take for something else, the
  * layout's or another option under the count's name, stays out: it is no line of the page's.
  */
-const pageLines = (place: Place, surface: Raw): Map<string, Path> =>
-  new Map(
-    Object.keys(block(at(surface, [place.layout, place.mode])))
-      .filter((key) => !UNSHOWN.has(key) && !OF_LAYOUT.includes(key))
-      .map((key) => [renamed(place, key, 'yaml', 'page'), [place.layout, place.mode, key]]),
+const pageLines = (place: Place, surface: Raw): Map<string, Path> => {
+  const { layout, mode } = place;
+  const lines = new Map<string, Path>(
+    Object.keys(block(at(surface, [layout, mode])))
+      .filter((key) => !UNSHOWN.has(key) && !OF_LAYOUT.includes(key) && key !== LANES_SWITCH)
+      .map((key) => [renamed(place, key, 'yaml', 'page'), [layout, mode, key]]),
   );
+  for (const key of readAlone(place)) {
+    if (!lines.has(key) && holds(surface, [layout, key])) lines.set(key, [layout, key]);
+  }
+  return lines;
+};
+
+/** What is drawn before a day that isn't the first, and how many there are: nothing to a Day. */
+const DAYS_ALONE: ReadonlyArray<string> = [
+  'days_to_show',
+  'day_separator_width',
+  'day_separator_color',
+  'week_separator_width',
+  'week_separator_color',
+  'month_separator_width',
+  'month_separator_color',
+];
+
+/**
+ * The options of a layout's block that one of its modes alone reads, though every mode's block takes
+ * them. Each is one setting with one line, wherever that stands: the page of all modes and the mode's
+ * own both show and change it, or one of them would change what nothing draws.
+ *
+ * @param place - The mode
+ * @returns The options
+ */
+export const readAlone = ({ mode }: Place): ReadonlyArray<string> =>
+  mode === 'days' ? DAYS_ALONE : NOTHING;
+const NOTHING: ReadonlyArray<string> = [];
 
 /** What only one mode of a layout reads, so all of its modes share no line for it. */
-const isOwn = ({ layout, mode }: Place, key: string): boolean =>
-  LAYOUTS[layout].modes[mode].own.includes(key);
+const isOwn = (place: Place, key: string): boolean =>
+  LAYOUTS[place.layout].modes[place.mode].own.includes(key) || readAlone(place).includes(key);
 
 /** The mode a view draws that has an option to itself. */
 const ownerOf = (layout: Layout, view: Types.BlockView, key: string): Place | undefined =>
@@ -1462,7 +1490,7 @@ const linesOfSeen = (seen: Edited, view: Types.BlockView, surface: Raw): Map<str
 };
 const homeOfSeen = (seen: Edited, view: Types.BlockView, key: string): Path => {
   const place = oneMode(seen) ?? ownerOf(seen.layout, view, key);
-  return place
+  return place && !readAlone(place).includes(key)
     ? [place.layout, place.mode, renamed(place, key, 'page', 'yaml')]
     : [seen.layout, key];
 };
@@ -1497,7 +1525,7 @@ export function seenIn<T extends object>(config: T, seen: Edited): T {
   }
   out[HELD] = {
     ...only(lines, LAYOUT_KEYS),
-    ...only(block(from[HELD]), [EMPTY, NARROW_START]),
+    ...only(block(from[HELD]), [EMPTY, NARROW_START, COUNTED]),
     [WAS]: block(from[HELD])[WAS] ?? only(block(from[HELD]), LAYOUT_KEYS),
     [WRITTEN]: block(from[HELD])[WRITTEN] ?? [],
     [SEEN]: seen,
@@ -1680,7 +1708,7 @@ function projection<T extends object>(config: T, as: 'drawn' | 'paged'): T {
     // List's page is List's on a card whose Agenda draws its Summary in the same view, too.
     const listed = view === 'list' || (isSeen && !place) ? OLD_BLOCKS[view].place : undefined;
     const drawnIn = isSeen && place ? place : listed;
-    const read = viewBlock(lines, view, drawnIn);
+    const read = readBlock(lines, view, drawnIn);
     // Drawn as one day, a Grid still has the count its other mode shows.
     if (view === 'grid' && !isSeen && placeOf(lines, view).mode === 'day') {
       const days = nearest(lines, OLD_BLOCKS.grid.place, 'days_to_show');
@@ -1711,10 +1739,23 @@ function sharedOf(lines: Raw, layout: Layout): Raw {
   if (!isConfigBlock(from)) return lines;
   const shared: Block = { ...from };
   for (const mode of modesOf(layout)) {
-    const own = LAYOUTS[layout].modes[mode].own;
-    if (isConfigBlock(from[mode])) shared[mode] = only(from[mode], own);
+    const lines = from[mode];
+    if (!isConfigBlock(lines)) continue;
+    const own = Object.keys(lines).filter((key) => isOwn({ layout, mode }, key));
+    shared[mode] = only(lines, own);
   }
   return { ...lines, [layout]: shared };
+}
+
+/**
+ * A view's block as the card draws a mode by it: its lines, and what Day has as a built-in value of its
+ * own where no line says one (`view.ts` › `DAY_LANE_PX`).
+ */
+function readBlock(lines: Raw, view: Types.EffectiveView, place = placeOf(lines, view)): Block {
+  const read = viewBlock(lines, view, place);
+  return place.mode === 'day' && !hasOwn(read, 'min_lane_width')
+    ? { ...read, min_lane_width: DAY_LANE_PX }
+    : read;
 }
 
 /** What the card reads for an option of a view's page, or a part of its `weather`, in one mode. */
@@ -1744,18 +1785,21 @@ function answers(config: Raw, view: Types.EffectiveView, path: Path): unknown[] 
   const seen = seenPlace(config);
   if (seen) {
     const { key } = OLD_BLOCKS[view];
-    return [answer({ ...config, [key]: viewBlock(layoutsOf(config), view, seen) }, view, path)];
+    return [answer({ ...config, [key]: readBlock(layoutsOf(config), view, seen) }, view, path)];
   }
   const { layout } = OLD_BLOCKS[view].place;
   const isShared = view === 'month' || seenAs(config)?.layout === layout;
   // Which mode opens and which are offered stand in the layout's block once the form is unseen.
   const from = OF_LAYOUT.includes(path[0]) ? seenOut(config) : config;
-  const lines = isShared ? sharedOf(layoutsOf(from), layout) : layoutsOf(from);
-  if (path[0] === 'start') return [layoutModes(lines, layout).opens];
+  if (path[0] === LANES_SWITCH) return [block(config[OLD_BLOCKS[view].key])[LANES_SWITCH] !== false];
+  // A mode's own count of days, which a page of all of them leaves out, decides what Grid opens in.
+  const every = layoutsOf(from);
+  if (path[0] === 'start') return [layoutModes(every, layout).opens];
   // A list says which mode opens as well, where no line names it.
   if (path[0] === 'modes') {
-    return [at(lines, [layout, 'modes']) ?? null, layoutModes(lines, layout).opens];
+    return [at(every, [layout, 'modes']) ?? null, layoutModes(every, layout).opens];
   }
+  const lines = isShared ? sharedOf(every, layout) : every;
   // What one mode has to itself, the count of weeks above all, is asked of that mode.
   const owner = isShared ? ownerOf(layout, view as Types.BlockView, yamlName(view, path[0])) : null;
   const modes = owner ? [owner.mode] : modesOf(layout);
@@ -1769,7 +1813,7 @@ function answers(config: Raw, view: Types.EffectiveView, path: Path): unknown[] 
     const { key } = OLD_BLOCKS[drawnAs];
     // A line for the whole card that List alone reads stands in its block here ({@link seenIn}).
     const ofCard = drawnAs === 'list' && isShared ? only(block(config[key]), LIST_ONLY) : {};
-    const read = { ...ofCard, ...viewBlock(opened, drawnAs) };
+    const read = { ...ofCard, ...readBlock(opened, drawnAs, { layout, mode }) };
     return answer({ ...config, [key]: read }, drawnAs, path);
   });
 }
@@ -2019,6 +2063,39 @@ export const offeredIn = (layout: ModePage, card: Raw): ReadonlyArray<Mode> =>
   layoutModes(asRead(card[HELD]), layout).offered;
 
 /**
+ * The working form without what its pages say of the layouts' modes, which no view's block has.
+ *
+ * @param raw - The working form
+ * @returns A new working form, to ask the card about and never to save
+ */
+export const withoutModes = (raw: Raw): Block => ({
+  ...raw,
+  ...Object.fromEntries(
+    [OLD_BLOCKS.list.key, OLD_BLOCKS.grid.key].flatMap((key) =>
+      isConfigBlock(raw[key]) ? [[key, without(raw[key], [...OF_LAYOUT, LANES_SWITCH])]] : [],
+    ),
+  ),
+});
+
+/**
+ * Every mode a layout of the card can draw, whatever it is said to offer: a count of one day, wherever
+ * it stands, leaves Grid its Day alone.
+ *
+ * @param layout - The layout
+ * @param card - The card as the working form holds it
+ * @returns The modes
+ */
+export const everyMode = (layout: Layout, card: Raw): ReadonlyArray<Mode> =>
+  bareModes(asRead(card[HELD]), layout);
+
+/** The modes a layout offers with no list and no start: all it can draw. */
+const bareModes = (from: Raw, layout: Layout): ReadonlyArray<Mode> =>
+  layoutModes(
+    ['mode', 'modes'].reduce<Raw>((lines, key) => withLine(lines, [layout, key], undefined), from),
+    layout,
+  ).offered;
+
+/**
  * The mode a layout opens in where no line names one: its own first, or the first of those viewers can
  * pick where that is not among them.
  *
@@ -2037,9 +2114,7 @@ export const opensUnnamed = (layout: ModePage, card: Raw): Mode =>
  * @returns The string's key
  */
 export const modeNameKey = (layout: Layout, word: string): string =>
-  layout === 'time_grid'
-    ? `narrow.mode.option.${word}.label`
-    : `${MODE_PAGES[layout]}.start.option.${word}.label`;
+  `${MODE_PAGES[layout]}.start.option.${word}.label`;
 
 /**
  * The mode full size is written to open its layout in, in that layout's words, where its own `modes`

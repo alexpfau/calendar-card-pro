@@ -3970,7 +3970,7 @@ export function laneFit(
 }
 
 /** The narrowest lane of one day alone, in pixels (`dayLanePx`). */
-const DAY_LANE_PX = 64;
+export const DAY_LANE_PX = 64;
 
 /** How much of the first lane out of view shows, as a share of one, so that it reads as more. */
 const LANE_PEEK = 0.4;

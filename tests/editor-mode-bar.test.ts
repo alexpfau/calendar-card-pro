@@ -101,11 +101,12 @@ describe('the bar', () => {
     expect(routeOf(editor)).toEqual({ kind: 'layout', layout: 'month' });
     await goPage(editor, 'size_spacing');
     expect(bar(editor)[0]).toBe('All of Month *');
-    for (const layout of ['grid', 'shared'] as const) {
-      await editLayout(editor, layout);
-      await goPage(editor, 'size_spacing');
-      expect([layout, $(editor, '.mode-bar')]).toEqual([layout, null]);
-    }
+    await editLayout(editor, 'grid');
+    await goPage(editor, 'size_spacing');
+    expect(bar(editor)).toEqual(['All of Grid *', 'Day', 'Several Days']);
+    await editLayout(editor, 'shared');
+    await goPage(editor, 'size_spacing');
+    expect($(editor, '.mode-bar')).toBeNull();
   });
 
   it('keeps the press’s focus, and writes nothing', async () => {
