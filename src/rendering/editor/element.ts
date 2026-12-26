@@ -7871,9 +7871,43 @@ export class CalendarCardProEditor extends LitElement {
         ? t('layouts.todos_full_size_only')
         : undefined;
     }
-    const isLeftOut = ({ offered }: Starts.CardStart) =>
-      offered.length > 0 && !offered.includes(entry);
-    return isLeftOut(wide) || isLeftOut(narrow) ? t('layouts.not_offered') : undefined;
+    return this._isLeftOut(entry) ? t('layouts.not_offered') : undefined;
+  }
+
+  /**
+   * Whether the card's switcher holds other layouts and not this one, on wide cards and narrow ones.
+   *
+   * @param entry - The layout
+   * @returns `true` where nobody can switch to it on the card
+   */
+  private _isLeftOut(entry: StartEntry): boolean {
+    const { wide, narrow = wide } = this._starts();
+    return (
+      wide.offered.length + narrow.offered.length > 0 &&
+      !wide.offered.includes(entry) &&
+      !narrow.offered.includes(entry)
+    );
+  }
+
+  /**
+   * The line a layout's page leads with where the switcher leaves the layout out: all of the page is
+   * then for a layout nobody gets to. Its link opens Layouts in Switcher, where that is changed.
+   *
+   * @param entry - The layout
+   * @param ctx - Schema context
+   * @returns The line, or nothing
+   */
+  private _renderLeftOut(entry: StartEntry, ctx: SchemaCtx): TemplateResult | typeof nothing {
+    if (!this._isLeftOut(entry)) return nothing;
+    const layout = this._string(ctx, `view.option.${entry}.label`);
+    const key = 'xlink:offer';
+    return PageView.crossLinkLine({
+      text: this._string(ctx, 'layouts.left_out', { layout }),
+      label: this._string(ctx, 'layouts.offer', { layout }),
+      key,
+      onOpen: () =>
+        this._open({ kind: 'page', page: 'start' }, key, 'cross-link', 'heading.switching'),
+    });
   }
 
   /** What the card opens in and offers, wide and narrow (`starts.ts`). */
@@ -10628,8 +10662,9 @@ export class CalendarCardProEditor extends LitElement {
         : whole
           ? t('overview.whole_card')
           : this._layoutPlace(scope, ctx);
-    const lead =
-      fullSize || isYear
+    const lead = isYear
+      ? this._renderLeftOut('year', ctx)
+      : fullSize
         ? nothing
         : whole
           ? PageView.pageLine(this._string(ctx, 'value_source.card'))
@@ -10945,6 +10980,7 @@ export class CalendarCardProEditor extends LitElement {
         layout === 'shared' ? t('overview.layouts') : t('layouts.layout'),
       )}
       ${this._renderPickBanner(ctx)} ${this._renderReturn(ctx)}
+      ${layout === 'shared' ? nothing : this._renderLeftOut(layout as StartEntry, ctx)}
       ${PageView.pageLine(
         layout === 'shared' ? t('settings_for.help_shared') : t('layouts.page_note'),
       )}

@@ -1943,6 +1943,8 @@
   "layouts.starts_full": "Täissuuruses vaade algab siit",
   "layouts.starts_full_in": "Täissuuruses vaade algab siit, režiimis {mode}",
   "layouts.not_offered": "Pole paigutuse vahetajas",
+  "layouts.left_out": "Kaardi paigutuse vahetajas pole paigutust {layout}, nii et keegi ei saa seal sellele lülituda:",
+  "layouts.offer": "Paku: {layout}",
   "start.opens_in": "{layout} avaneb režiimis {mode}, mis määratakse koos valitavate režiimidega:",
   "start.modes_link": "Paigutuse {layout} režiimid",
   "start.same_layout": "Praegu {start}",

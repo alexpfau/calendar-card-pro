@@ -1941,6 +1941,8 @@
   "layouts.starts_full": "La dimensione intera parte da qui",
   "layouts.starts_full_in": "La dimensione intera parte da qui, in {mode}",
   "layouts.not_offered": "Non nel selettore di layout",
+  "layouts.left_out": "Il selettore di layout della scheda non include {layout}, quindi lì nessuno può passarci:",
+  "layouts.offer": "Offri {layout}",
   "start.opens_in": "{layout} si apre in {mode}, impostato insieme alle modalità a scelta di chi guarda:",
   "start.modes_link": "Modalità di {layout}",
   "start.same_layout": "Ora {start}",

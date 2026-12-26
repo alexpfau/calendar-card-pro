@@ -1943,6 +1943,8 @@
   "layouts.starts_full": "Rodinys visu dydžiu prasideda čia",
   "layouts.starts_full_in": "Rodinys visu dydžiu prasideda čia, režimu „{mode}“",
   "layouts.not_offered": "Nėra išdėstymo perjungiklyje",
+  "layouts.left_out": "Kortelės išdėstymo perjungiklyje nėra „{layout}“, todėl ten niekas negali į jį persijungti:",
+  "layouts.offer": "Siūlyti: {layout}",
   "start.opens_in": "„{layout}“ atsidaro režimu „{mode}“; tai nustatoma kartu su režimais, kuriuos galima pasirinkti:",
   "start.modes_link": "Išdėstymo „{layout}“ režimai",
   "start.same_layout": "Dabar {start}",

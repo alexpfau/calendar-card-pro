@@ -1944,6 +1944,8 @@
   "layouts.starts_full": "Tamaina osoa hemen hasten da",
   "layouts.starts_full_in": "Tamaina osoa hemen hasten da, modu honetan: {mode}",
   "layouts.not_offered": "Ez dago antolamendu-hautatzailean",
+  "layouts.left_out": "Txartelaren antolamendu-hautatzaileak ez du {layout} eskaintzen; beraz, inork ezin du hara aldatu:",
+  "layouts.offer": "Eskaini {layout}",
   "start.opens_in": "{layout} honela irekitzen da: {mode}. Aukeran dauden moduekin batera ezartzen da:",
   "start.modes_link": "{layout}: moduak",
   "start.same_layout": "Orain: {start}",

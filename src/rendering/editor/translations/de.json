@@ -1943,6 +1943,8 @@
   "layouts.starts_full": "Hier startet die Großansicht",
   "layouts.starts_full_in": "Hier startet die Großansicht, in {mode}",
   "layouts.not_offered": "Nicht im Layout-Umschalter",
+  "layouts.left_out": "{layout} fehlt im Layout-Umschalter der Karte, deshalb kann dort niemand dazu wechseln:",
+  "layouts.offer": "{layout} anbieten",
   "start.opens_in": "{layout} öffnet sich in {mode}. Das stellst du zusammen mit den Modi zur Auswahl ein:",
   "start.modes_link": "Modi von „{layout}“",
   "start.same_layout": "Derzeit {start}",

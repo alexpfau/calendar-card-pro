@@ -1943,6 +1943,8 @@
   "layouts.starts_full": "Full storlek startar här",
   "layouts.starts_full_in": "Full storlek startar här, i {mode}",
   "layouts.not_offered": "Inte i layoutväljaren",
+  "layouts.left_out": "{layout} saknas i kortets layoutväljare, så ingen kan byta till den där:",
+  "layouts.offer": "Erbjud {layout}",
   "start.opens_in": "{layout} öppnas i {mode}, som ställs in tillsammans med lägena tittare kan välja:",
   "start.modes_link": "Lägen för {layout}",
   "start.same_layout": "Nu {start}",

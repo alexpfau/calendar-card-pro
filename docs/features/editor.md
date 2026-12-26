@@ -132,6 +132,8 @@ agenda:
 
 Where the two differ, a switch at the top shows either in the preview.
 
+A layout the switcher leaves out says so at the top of its page, with the way to **Layouts in Switcher**.
+
 ## 🧭 Options for the Selected View
 
 Each layout has its settings on a few pages:

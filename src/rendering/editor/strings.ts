@@ -269,6 +269,10 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'layouts.from_wide': '{fact} (from a wide card)',
   'layouts.from_narrow': '{fact} (from a narrow card)',
   'layouts.not_offered': 'Not in the layout switcher',
+  // The line a layout's page leads with there, and its link, which opens Layouts in Switcher.
+  'layouts.left_out':
+    'The card’s layout switcher leaves {layout} out, so nobody can switch to it there:',
+  'layouts.offer': 'Offer {layout}',
   'layouts.offered_narrow': 'In the layout switcher on narrow cards only',
   'layouts.offered_wide': 'In the layout switcher on wide cards only',
   // Start & Layout Switcher. A start in a sentence: "Agenda (Day Cards)".

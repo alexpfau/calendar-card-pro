@@ -94,6 +94,47 @@ describe('the two starts, in words', () => {
     expect(notes(alone)).toContain('A narrow card offers Grid too');
   });
 
+  it('leads a layout’s page with the way to offer it, where nobody can switch to it', async () => {
+    const line = (editor: EditorElement) =>
+      clean(editor.shadowRoot!.querySelector('[data-focus="xlink:offer"]')?.closest('.page-line'));
+    const open = async (editor: EditorElement, focus: string) => {
+      await goOverview(editor);
+      editor.shadowRoot!.querySelector<HTMLElement>(`[data-focus="${focus}"]`)!.click();
+      await editor.updateComplete;
+      return line(editor);
+    };
+    const said = (layout: string) =>
+      `The card’s layout switcher leaves ${layout} out, so nobody can switch to it there: Offer ${layout}`;
+    const editor = await mountEditor(card({ view: 'month', views: ['agenda', 'month'] }));
+    expect(await open(editor, 'nav:year')).toBe(said('Year'));
+    expect(await open(editor, 'layout:grid')).toBe(said('Grid'));
+    // Not on a layout it offers, nor on Layout Defaults.
+    expect(await open(editor, 'layout:agenda')).toBe('');
+    expect(await open(editor, 'layout:month')).toBe('');
+    expect(await open(editor, 'layout:shared')).toBe('');
+
+    // It leads to the switcher's layouts, which hold the answer.
+    await open(editor, 'nav:year');
+    editor.shadowRoot!.querySelector<HTMLElement>('[data-focus="xlink:offer"]')!.click();
+    await editor.updateComplete;
+    expect(editor.shadowRoot!.querySelector('.page')!.getAttribute('data-page')).toBe('start');
+    const offered = 'card:toolbar.view_switcher_layouts' as FieldId;
+    await changeField(editor, offered, ['agenda', 'month', 'year']);
+    expect(await open(editor, 'nav:year')).toBe('');
+  });
+
+  it('says nothing on a layout’s page where one card offers it, or no switcher is there', async () => {
+    const line = async (rest: Record<string, unknown>) => {
+      const editor = await mountEditor(card(rest));
+      await goPage(editor, 'year');
+      return editor.shadowRoot!.querySelector('[data-focus="xlink:offer"]');
+    };
+    expect(await line({ views: ['agenda', 'month'], narrow: { view: 'year' } })).toBeNull();
+    expect(await line({ view: 'year', views: ['agenda', 'month'] })).toBeNull();
+    expect(await line({})).toBeNull();
+    expect(await line({ views: ['agenda', 'month'], toolbar: { show: false } })).toBeNull();
+  });
+
   it('keeps a narrow To-do start while Offered On keeps To-dos for full size', async () => {
     const editor = await mountEditor(
       card({ view: 'month', views: ['agenda', 'month', 'todos'] }, true),

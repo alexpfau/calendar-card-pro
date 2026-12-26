@@ -1948,6 +1948,8 @@
   "layouts.starts_full": "拡大表示は最初にここを開きます",
   "layouts.starts_full_in": "拡大表示は最初にここを{mode}で開きます",
   "layouts.not_offered": "レイアウト切り替えにありません",
+  "layouts.left_out": "カードのレイアウト切り替えに{layout}がないため、カード上では誰も切り替えられません：",
+  "layouts.offer": "{layout}を追加",
   "start.opens_in": "{layout}は{mode}で開きます。閲覧者が選べるモードと一緒に設定します：",
   "start.modes_link": "{layout}のモード",
   "start.same_layout": "現在は{start}",
