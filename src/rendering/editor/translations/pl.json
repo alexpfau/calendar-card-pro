@@ -506,6 +506,7 @@
   "width_table.month_under": "lista pod miesiącem",
   "width_table.month_beside_hysteresis": "Gdy lista znajdzie się pod miesiącem, wraca obok niego dopiero od {width} px, o ile karta jest dość wysoka.",
   "width_table.sidebar": "Gdy pasek boczny zadań jest otwarty, te szerokości dotyczą kalendarza, a nie karty.",
+  "hint.days_left_out": "Przy tej szerokości ({width} px) mieści się {count} z {total} dni i nic na karcie nie prowadzi do pozostałych. Włącz „{navigation}”, wybierz układ pokazujący wszystkie dni albo zmniejsz „{days}”:",
   "fit_summary.title": "Przy typowych szerokościach karty",
   "fit_summary.width_phone": "{width} px · telefon",
   "fit_summary.width_sections": "{width} px · kolumna sekcji",

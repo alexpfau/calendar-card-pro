@@ -506,6 +506,7 @@
   "width_table.month_under": "saraksts zem mēneša",
   "width_table.month_beside_hysteresis": "Kad saraksts nonācis zem mēneša, tas atgriežas blakus tikai no {width} px, ja karte ir pietiekami augsta.",
   "width_table.sidebar": "Ja uzdevumu sānjosla ir atvērta, šie platumi attiecas uz kalendāru, nevis karti.",
+  "hint.days_left_out": "Šajā platumā ({width} px) ietilpst {count} no {total} dienām, un nekas kartē neved pie pārējām. Ieslēdziet „{navigation}“, izvēlieties izkārtojumu, kas rāda visas dienas, vai samaziniet „{days}“:",
   "fit_summary.title": "Pie ierastiem kartes platumiem",
   "fit_summary.width_phone": "{width} px · tālrunis",
   "fit_summary.width_sections": "{width} px · sadaļu kolonna",

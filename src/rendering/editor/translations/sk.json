@@ -507,6 +507,7 @@
   "width_table.month_under": "zoznam pod mesiacom",
   "width_table.month_beside_hysteresis": "Keď je zoznam raz pod mesiacom, vráti sa vedľa neho až od {width} px, ak je karta dosť vysoká.",
   "width_table.sidebar": "Pri otvorenom bočnom paneli úloh platia tieto šírky pre kalendár, nie pre kartu.",
+  "hint.days_left_out": "Pri tejto šírke ({width} px) sa zmestí {count} z {total} dní a nič na karte nevedie k ostatným. Zapnite „{navigation}“, vyberte rozloženie, ktoré ukáže každý deň, alebo znížte „{days}“:",
   "fit_summary.title": "Pri bežných šírkach karty",
   "fit_summary.width_phone": "{width} px · telefón",
   "fit_summary.width_sections": "{width} px · stĺpec sekcií",

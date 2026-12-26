@@ -510,6 +510,7 @@
   "width_table.month_under": "月の下に一覧",
   "width_table.month_beside_hysteresis": "一覧が一度月の下に移ると、カードの高さが十分で {width} px以上になるまで横には戻りません。",
   "width_table.sidebar": "ToDoのサイドバーを開いているときは、カードの幅ではなくカレンダーの幅として読み替えてください。",
+  "hint.days_left_out": "この幅({width} px)では{total}日のうち{count}日しか入らず、残りの日に移動する手段がカードにありません。「{navigation}」をオンにするか、すべての日を表示するレイアウトを選ぶか、「{days}」を減らしてください:",
   "fit_summary.title": "一般的なカード幅での表示",
   "fit_summary.width_phone": "{width} px · スマートフォン",
   "fit_summary.width_sections": "{width} px · セクションの列",

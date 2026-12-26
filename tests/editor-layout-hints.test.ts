@@ -1,11 +1,13 @@
 /**
  * What a layout's pages in the editor say of settings that stand elsewhere (backlog item 764): what
- * pressing a day does, and how what is no person takes no lane of its own.
+ * pressing a day does, how what is no person takes no lane of its own, and which days the preview's
+ * card leaves out for good.
  */
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
   type EditorElement,
+  besidePreview,
   changeField,
   editLayout,
   goOverview,
@@ -72,6 +74,91 @@ describe('what pressing a day does', () => {
     expect(await said(card({ tap_action: { action: 'expand' } }))).toBe(
       'Pressing a day: Same as Card Tap Action, Else Open Day',
     );
+  });
+});
+
+describe('days the preview’s card leaves out for good', () => {
+  const HINT = '[data-hint="days-left-out"]';
+  const at = async (config: Raw, layout: string, px = 424, page = 'opening') => {
+    const editor = await mountEditor(config);
+    (editor as unknown as { _previewPx?: number })._previewPx = px;
+    await editLayout(editor, layout);
+    await goPage(editor, page);
+    return editor;
+  };
+  const week = (rest: Raw = {}) => card({ days_to_show: 7, toolbar: { show: false }, ...rest });
+
+  it('says how many fit, and leads to the ways out', async () => {
+    const editor = await at(week(), 'grid');
+    const said = text($(editor, HINT));
+    expect(said).toMatch(/^At this width \(424 px\), 3 of 7 days fit, and nothing on the card/);
+    expect(said).toContain('Turn on Date Navigation');
+    expect($(await at(week(), 'grid', 424, 'size_spacing'), HINT)).not.toBeNull();
+    $(editor, '[data-focus="days-left-out:content:days_to_show"]')!.click();
+    await editor.updateComplete;
+    expect($(editor, '.jump [data-field], .jump[data-field]')?.dataset.field).toBe(
+      'content:days_to_show',
+    );
+    // The toolbar is hidden, so what shows it comes first.
+    $(editor, '[data-focus="days-left-out:card:toolbar.navigation"]')!.click();
+    await editor.updateComplete;
+    expect(text($(editor, '.page-title'))).toBe('Card & Header');
+    expect($(editor, '.jump [data-field], .jump[data-field]')?.dataset.field).toBe(
+      'card:toolbar.show',
+    );
+  });
+
+  it('says so of Day Cards only where fewer are allowed, and of the mode that draws them', async () => {
+    const cards = (own: Raw = {}) => week({ agenda: { mode: 'day_cards', day_cards: own } });
+    // Without navigation Day Cards leaves none out by itself: it draws a list.
+    expect($(await at(cards(), 'agenda'), HINT)).toBeNull();
+    const fewer = await at(cards({ min_days_to_show: 1 }), 'agenda');
+    expect(text($(fewer, HINT))).toContain('2 of 7 days');
+    $(fewer, '[data-focus="mode:list"]')!.click();
+    await fewer.updateComplete;
+    expect($(fewer, HINT)).toBeNull();
+  });
+
+  it('says nothing where every day fits or can be reached, or no preview is found', async () => {
+    const hidden = async (config: Raw, layout = 'grid', px = 424, page = 'opening') =>
+      expect($(await at(config, layout, px, page), HINT)).toBeNull();
+    await hidden(week(), 'grid', 1280);
+    await hidden(week({ toolbar: { show: true, navigation: true } }));
+    await hidden(week({ time_grid: { mode: 'day' } }));
+    await hidden(week(), 'month');
+    await hidden(week(), 'grid', 424, 'day_header');
+    await hidden(week(), 'grid', 0);
+  });
+
+  it('follows the width of the preview’s card, until the editor closes', async () => {
+    const seen: Array<{ run: () => void; card?: Element; off: boolean }> = [];
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        private readonly _own: (typeof seen)[number];
+        constructor(run: () => void) {
+          seen.push((this._own = { run, off: false }));
+        }
+        observe(card: Element) {
+          this._own.card = card;
+        }
+        unobserve() {}
+        disconnect() {
+          this._own.off = true;
+        }
+      },
+    );
+    const editor = await mountEditor(week());
+    await besidePreview(editor);
+    const preview = seen.find(({ card }) => card?.localName.startsWith('calendar-card-pro'))!;
+    Object.defineProperty(preview.card!, 'offsetWidth', { value: 424 });
+    preview.run();
+    await editLayout(editor, 'grid');
+    await goPage(editor, 'opening');
+    expect(text($(editor, HINT))).toContain('3 of 7 days');
+    editor.remove();
+    expect(preview.off).toBe(true);
+    vi.unstubAllGlobals();
   });
 });
 

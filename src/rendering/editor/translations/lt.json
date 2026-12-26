@@ -507,6 +507,7 @@
   "width_table.month_under": "sąrašas po mėnesiu",
   "width_table.month_beside_hysteresis": "Kartą atsidūręs po mėnesiu, sąrašas grįžta šalia tik nuo {width} px, jei kortelė pakankamai aukšta.",
   "width_table.sidebar": "Kai užduočių šoninė juosta atidaryta, šie pločiai reiškia kalendoriaus, o ne kortelės plotį.",
+  "hint.days_left_out": "Esant šiam pločiui ({width} px) telpa {count} iš {total} dienų, ir niekas kortelėje neveda prie likusių. Įjunkite „{navigation}“, pasirinkite išdėstymą, rodantį visas dienas, arba sumažinkite „{days}“:",
   "fit_summary.title": "Esant įprastiems kortelės pločiams",
   "fit_summary.width_phone": "{width} px · telefonas",
   "fit_summary.width_sections": "{width} px · skyrių stulpelis",

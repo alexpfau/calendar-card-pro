@@ -135,7 +135,7 @@ import {
   labelFamily,
   labelFamilyFor,
 } from './schemas/entity';
-import { layoutName, startOptions } from './schemas/layout';
+import { daysLeftOut, layoutName, startOptions } from './schemas/layout';
 import {
   QUICK_SETUP_CALENDARS_SCHEMA,
   QUICK_SETUP_NAMED_SCHEMA,
@@ -886,6 +886,11 @@ export class CalendarCardProEditor extends LitElement {
 
   private _widthObserver?: ResizeObserver;
 
+  /** The width of the preview's card, once it is found, and what follows it (`_watchPreview`). */
+  @state() private _previewPx?: number;
+  private _previewObserver?: ResizeObserver;
+  private _previewWatched?: HTMLElement;
+
   constructor() {
     super();
     // The editor moves focus to a heading or a dialog's title as a page, a step or a dialog
@@ -967,6 +972,7 @@ export class CalendarCardProEditor extends LitElement {
     // The code editor keeps the preview, which goes back to the card as written: the layout it
     // opens in, and none of a Quick Setup still open, whose answers Home Assistant never held.
     this._scopePreview.stop();
+    this._unwatchPreview();
     this._pinnedBar.stop();
     // The last editor or card out closes the registry subscription (`entity-colors.ts`). What a
     // control asked for is kept, for when the editor comes back (`_holdRegistry`).
@@ -2946,6 +2952,7 @@ export class CalendarCardProEditor extends LitElement {
    * @param card - The card, where a look found it
    */
   private _syncPick(card: HTMLElement | undefined): void {
+    this._watchPreview(card);
     if (card !== undefined) {
       clearTimeout(this._pickRetry);
       this._pickRetry = undefined;
@@ -2968,6 +2975,28 @@ export class CalendarCardProEditor extends LitElement {
       this._pickRetry = undefined;
       this._syncPreview();
     }, 500);
+  }
+
+  /**
+   * Follows how wide the preview's card is, for what a page says of it (`_renderDaysLeftOut`).
+   *
+   * @param card - The card, where a look found it; the last one is kept while a stack swaps it
+   */
+  private _watchPreview(card: HTMLElement | undefined): void {
+    if (card === undefined || card === this._previewWatched) return;
+    if (typeof ResizeObserver === 'undefined') return;
+    this._previewObserver?.disconnect();
+    this._previewWatched = card;
+    this._previewObserver = new ResizeObserver(() => {
+      this._previewPx = card.offsetWidth;
+    });
+    this._previewObserver.observe(card);
+  }
+
+  /** Lets go of the preview's card. */
+  private _unwatchPreview(): void {
+    this._previewObserver?.disconnect();
+    this._previewObserver = this._previewWatched = this._previewPx = undefined;
   }
 
   /** The Pick From Preview button: turns a pick on, or off again. */
@@ -10618,7 +10647,7 @@ export class CalendarCardProEditor extends LitElement {
         sub,
       )}
       ${this._renderPickBanner(ctx)} ${this._jumpDrawn() ? nothing : this._renderReturn(ctx)}
-      ${lead} ${this._renderPreviewLine(ctx)}
+      ${lead} ${this._renderPreviewLine(ctx)} ${this._renderDaysLeftOut(page, scope, ctx)}
       ${page.noteKey ? PageView.pageLine(this._string(ctx, page.noteKey)) : nothing}
       ${this._renderLayoutNote(page, scope, ctx)} ${body}
       ${
@@ -10633,6 +10662,62 @@ export class CalendarCardProEditor extends LitElement {
       ${this._renderResetPage(page, ctx, whole ? undefined : scope)}
       ${PageView.footBack(t, this._back, docsUrl(page.id))}
     </div>`;
+  }
+
+  /**
+   * On How It Opens and Size & Spacing of Agenda and Grid, while the preview's card leaves days out and
+   * has no date navigation to reach them: how many fit, and the ways out. Only the editor says so, as
+   * nobody but its author could change it.
+   *
+   * @param page - The page
+   * @param scope - The layout it is open in
+   * @param ctx - Schema context
+   * @returns The hint, or nothing
+   */
+  private _renderDaysLeftOut(
+    page: PageDef,
+    scope: Workspace.Scope | undefined,
+    ctx: SchemaCtx,
+  ): TemplateResult | typeof nothing {
+    const isIts = page.id === 'opening' || page.id === 'size_spacing';
+    if (!isIts || (scope !== 'agenda' && scope !== 'grid') || !this._previewPx) return nothing;
+    const left = daysLeftOut(ctx, this._previewPx);
+    if (left === undefined) return nothing;
+    const { show } = Config.resolveToolbar(this._config!);
+    const link = (id: FieldId, opens: FieldId, to: PageId): CalendarView.TextButton => {
+      const labelOf = (each: FieldId): string => {
+        const field = Audit.anyField(each, ctx.language);
+        return field === undefined ? each : fieldLabel(field, ctx.language);
+      };
+      const focus = `days-left-out:${id}`;
+      const onPress = (): void =>
+        this._openResult(
+          { target: { kind: 'field', id: opens, page: to }, label: labelOf(opens) },
+          focus,
+          false,
+          undefined,
+          ctx.workspace,
+          ctx.place?.mode,
+        );
+      return { label: labelOf(id), focus, onPress };
+    };
+    const navigation: FieldId = 'card:toolbar.navigation';
+    // A hidden toolbar has no Date Navigation to turn on yet.
+    const links = [
+      link(navigation, show ? navigation : 'card:toolbar.show', 'card_header'),
+      link('content:days_to_show', 'content:days_to_show', 'opening'),
+    ];
+    return CalendarView.hintLine(
+      this._string(ctx, 'hint.days_left_out', {
+        ...left,
+        width: this._previewPx,
+        navigation: links[0].label,
+        days: links[1].label,
+      }),
+      false,
+      links,
+      'days-left-out',
+    );
   }
 
   /**

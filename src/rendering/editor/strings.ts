@@ -932,6 +932,10 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'width_table.month_beside_hysteresis':
     'Once under the month, the list comes back beside it only from {width} px, on a card tall enough for it.',
   // Under both tables, on a card with a calendar and to-do lists.
+  // On Agenda's and Grid's pages, while the preview's card has fewer days than it is asked for and no
+  // date navigation. The ways out follow as links, named as here.
+  'hint.days_left_out':
+    'At this width ({width} px), {count} of {total} days fit, and nothing on the card leads to the rest. Turn on {navigation}, choose a layout that shows every day, or lower {days}:',
   'width_table.sidebar':
     'Beside an open to-do sidebar, read these widths as the calendar’s, not the card’s.',
 

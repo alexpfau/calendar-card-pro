@@ -672,6 +672,33 @@ export function fitSummary(
 }
 
 /**
+ * How many days a card leaves out at a width with nothing on it that leads to them: Day Cards or Grid,
+ * in the mode the page edits or the layout opens in, fits fewer than it is asked for, and the card has
+ * no date navigation.
+ *
+ * @param ctx - Schema context of a page of Agenda or Grid
+ * @param cardPx - The card's width
+ * @returns The days drawn and the days asked for, or undefined where none is out of reach
+ */
+export function daysLeftOut(
+  ctx: SchemaCtx,
+  cardPx: number,
+): { readonly count: number; readonly total: number } | undefined {
+  const { layout } = OLD_BLOCKS[ctx.view as Types.BlockView].place;
+  const raw = (ctx.rawConfig ?? ctx.config) as unknown as Record<string, unknown>;
+  const place: Place = oneMode(ctx.edited) ?? { layout, mode: opensIn(layout, raw) };
+  const view = viewOf(place);
+  if (view !== 'column' && view !== 'grid') return undefined;
+  const config = asPlaced(cardConfig(ctx, place));
+  const { show, navigation } = Config.resolveToolbar(config);
+  if (show && navigation) return undefined;
+  const width = freshCalendarWidth(todoSetupOf(config, raw), view, config, cardPx);
+  const fit = ViewConfig.fitAtWidth(config, view, width);
+  const total = ViewConfig.layoutDays(config, view);
+  return fit.kind === 'days' && fit.days < total ? { count: fit.days, total } : undefined;
+}
+
+/**
  * Month's width table: the card widths below which it draws its narrow form, and the one-way margin
  * it keeps once narrow (`ViewConfig.monthWideLine`).
  *

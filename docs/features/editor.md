@@ -199,6 +199,9 @@ Also there: how narrow a day may be, and what happens where not all fit. **At Co
 on a phone, in a dashboard column, on a tablet and on a wide card, Year's months among it. It counts the
 [to-do sidebar](/features/todos) where the card opens it.
 
+Where the preview leaves days out and the card has no **Date Navigation** to reach them, both this page and **How It
+Opens** say how many fit.
+
 ### State in Words
 
 Under a setting's name stands where its value comes from:

@@ -506,6 +506,7 @@
   "width_table.month_under": "loend kuu all",
   "width_table.month_beside_hysteresis": "Kui loend on kord kuu all, tuleb see tagasi kõrvale alles alates {width} px, kui kaart on piisavalt kõrge.",
   "width_table.sidebar": "Avatud ülesannete külgriba kõrval käivad need laiused kalendri, mitte kaardi kohta.",
+  "hint.days_left_out": "Selle laiuse ({width} px) juures mahub {count} päeva {total}-st ja miski kaardil ei vii ülejäänuteni. Lülita sisse „{navigation}“, vali paigutus, mis näitab iga päeva, või vähenda sätet „{days}“:",
   "fit_summary.title": "Levinud kaardilaiustel",
   "fit_summary.width_phone": "{width} px · telefon",
   "fit_summary.width_sections": "{width} px · jaotiste veerg",

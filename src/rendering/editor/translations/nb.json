@@ -508,6 +508,7 @@
   "width_table.month_under": "listen under måneden",
   "width_table.month_beside_hysteresis": "Når listen først står under måneden, kommer den tilbake ved siden av først fra {width} px, på et kort som er høyt nok.",
   "width_table.sidebar": "Ved siden av et åpent sidepanel for gjøremål gjelder disse breddene kalenderen, ikke kortet.",
+  "hint.days_left_out": "Ved denne bredden ({width} px) er det plass til {count} av {total} dager, og ingenting på kortet fører til resten. Slå på «{navigation}», velg en layout som viser alle dagene, eller senk «{days}»:",
   "fit_summary.title": "Ved vanlige kortbredder",
   "fit_summary.width_phone": "{width} px · telefon",
   "fit_summary.width_sections": "{width} px · seksjonskolonne",
