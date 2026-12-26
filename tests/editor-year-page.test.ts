@@ -449,12 +449,14 @@ describe('one mode of Year', () => {
     const box = (id: string) => `[data-field="${field('sources')}"] input[value="${id}"]`;
     expect($(editor, box('calendar.anna'))!.matches(':checked')).toBe(false);
     await press(editor, box('calendar.anna'));
+    expect(text(lineOf(editor, field('sources')))).toContain('Reset to calendar.ben, as in Year');
     await press(editor, box('calendar.work'));
     expect(lastConfig(editor)!.year).toEqual({ sources: ['ben'], dates: { sources: [] } });
     expect(yearOptions(lastConfig(editor)!, 'dates').sources).toEqual([]);
     expect($(editor, box('calendar.work'))!.matches(':checked')).toBe(true);
     // Where Year leaves none out, no list says the same.
     const every = await ofMode(card({ year: { dates: { sources: ['anna'] } } }), 'dates');
+    expect(text(lineOf(every, field('sources')))).toContain('Reset (Every calendar)');
     await press(every, box('calendar.ben'));
     expect(lastConfig(every)).toEqual(card());
   });
