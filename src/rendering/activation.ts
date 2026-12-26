@@ -869,6 +869,20 @@ export interface DayAddButtons {
 export const HOLD_KEYS = 'Shift+Enter';
 
 /**
+ * Says on every event drawn under a root which keys hold it, or no longer does.
+ *
+ * @param root - What holds the events
+ * @param says - Whether a hold runs something beside the tap
+ */
+export function sayHoldKeys(root: ParentNode, says: boolean): void {
+  for (const button of root.querySelectorAll('[role="button"], button')) {
+    if (!tapTargetOn(button)) continue;
+    if (says) button.setAttribute('aria-keyshortcuts', HOLD_KEYS);
+    else button.removeAttribute('aria-keyshortcuts');
+  }
+}
+
+/**
  * A day's button's accessible name, or undefined where the date in it names it.
  *
  * @param button - How the buttons are drawn

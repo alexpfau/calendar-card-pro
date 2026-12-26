@@ -83,6 +83,46 @@ describe('a hold on the card', () => {
     expect(ran(card)).toEqual([['hold', HELD]]);
   });
 
+  it('runs once however long Enter is held, and is pressed by a pointer as what it says', async () => {
+    const card = await cardWithDays({
+      view: 'list',
+      toolbar: quiet,
+      tap_action: GO,
+      hold_action: HELD,
+    });
+    const control = card.root.querySelector<HTMLElement>('.key-control')!;
+    const sent = (event: Event) => {
+      control.dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+    const init = { bubbles: true, composed: true, cancelable: true };
+    // A browser clicks a button on each Enter it is not kept from, and never on a held Space.
+    expect(sent(new KeyboardEvent('keydown', { ...init, key: 'Enter' }))).toBe(false);
+    expect(sent(new KeyboardEvent('keydown', { ...init, key: 'Enter', repeat: true }))).toBe(true);
+    // Focus stays, so the button does, and the card's tap hears nothing.
+    expect(sent(new MouseEvent('mousedown', init))).toBe(true);
+    await card.clickOn(control);
+    expect(ran(card)).toEqual([['hold', HELD]]);
+  });
+
+  it('hands its focus to what the card still draws as it goes', async () => {
+    const over = { view: 'list', toolbar: quiet, hold_action: HELD };
+    const card = await cardWithDays(over);
+    card.root.querySelector<HTMLElement>('.key-control')!.focus();
+    card.element.setConfig({ ...card.config, hold_action: undefined, tap_action: GO });
+    await card.settle();
+    expect(controls(card)).toEqual([]);
+    expect(card.focused()).toBe('card-tap-control');
+  });
+
+  it('says it is a hold before Home Assistant has the word', async () => {
+    const card = await cardWithDays({ view: 'list', toolbar: quiet, hold_action: HELD });
+    card.element.hass = { ...card.element.hass, localize: () => '' };
+    card.element.requestUpdate();
+    await card.settle();
+    expect(controls(card)).toEqual(['Hold action: Anna']);
+  });
+
   it('is not offered while the card is edited', async () => {
     const card = await cardWithDays({ view: 'list', toolbar: quiet, hold_action: HELD });
     card.element.editMode = true;
@@ -120,6 +160,28 @@ describe('a hold on an event', () => {
     expect(ran(card)).toEqual([['hold', HELD]]);
   });
 
+  it.each(['list', 'column', 'grid'])(
+    'adds, and opens full size, on the day the event is drawn on: %s',
+    async (view) => {
+      const held = async (action: string) => {
+        const card = await cardWithDays({
+          view,
+          event_tap_action: GO,
+          event_hold_action: { action: 'none' },
+          hold_action: { action },
+        });
+        const dentist = [
+          ...card.root.querySelectorAll<HTMLElement>('[role="button"], button'),
+        ].find((each) => tapTargetOn(each)?.event.summary === 'Dentist')!;
+        await press(card, dentist, { key: 'Enter', shiftKey: true });
+        return card.dialogs().slice(-1)[0] as { times?: { start: Date }; day?: Date | number };
+      };
+      const day = (at: Date | number) => new Date(at).toDateString();
+      expect(day((await held('add-event')).times!.start)).toBe('Thu Mar 19 2026');
+      expect(day((await held('overlay')).day!)).toBe('Thu Mar 19 2026');
+    },
+  );
+
   it('runs from Shift+Enter in the Day Panel too', async () => {
     const card = await cardWithDays({
       view: 'month',
@@ -138,6 +200,7 @@ describe('a hold on an event', () => {
     const row = [
       ...panel.shadowRoot!.querySelectorAll<HTMLElement>('.day-panel-rows [role="button"]'),
     ].find((each) => tapTargetOn(each))!;
+    expect(row.getAttribute('aria-keyshortcuts')).toBe('Shift+Enter');
     row.dispatchEvent(
       new KeyboardEvent('keydown', {
         key: 'Enter',
@@ -156,6 +219,15 @@ describe('a hold on an event', () => {
     expect(event(card).hasAttribute('aria-keyshortcuts')).toBe(false);
     await press(card, event(card), { key: 'Enter', shiftKey: true });
     expect(ran(card)).toEqual([['tap', GO]]);
+  });
+
+  it('says them no more once the hold is taken away', async () => {
+    const over = { view: 'list', event_tap_action: GO, event_hold_action: HELD };
+    const card = await cardWithDays(over);
+    expect(event(card).hasAttribute('aria-keyshortcuts')).toBe(true);
+    card.element.setConfig({ ...card.config, event_hold_action: { action: 'none' } });
+    await card.settle();
+    expect(event(card).hasAttribute('aria-keyshortcuts')).toBe(false);
   });
 });
 
@@ -185,11 +257,13 @@ describe('an event on an opened day', () => {
     ['the toolbar has +', { ...adds, toolbar: { ...bare, add_event: true } }],
     ['the day draws its own date to press', { ...adds, toolbar: { show: false } }],
     ['a press on the day adds nothing', { toolbar: bare }],
-  ])('needs no button where %s', async (_name, over) => {
+    ['the card’s tap adds', { ...adds, toolbar: bare, tap_action: { action: 'add-event' } }],
+    ['its hold does', { ...adds, toolbar: bare, hold_action: { action: 'add-event' } }, 1],
+  ])('needs no button of its own where %s', async (_name, over, held = 0) => {
     const card = await cardWithDays({ view: 'grid', ...over });
     await card.pressDate(19);
     expect(card.day()).toBe('2026-03-19');
-    expect(controls(card)).toEqual([]);
+    expect(controls(card)).toHaveLength(held as number);
   });
 });
 

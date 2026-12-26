@@ -351,6 +351,15 @@ const TODOS_SLOT_PX = Constants.UI.TOOLBAR_COMMAND_WIDTH + Constants.UI.TOOLBAR_
  */
 const FOCUSABLE_EVENT = '[role="button"][tabindex]';
 
+/** What Tab stops at in the card. */
+const TAB_STOPS = 'button, a[href], [tabindex="0"]';
+
+/** Home Assistant's word for a hold, before it has said its own. */
+const UNLOCALIZED_HOLD = 'Hold action';
+
+/** Where on what a press is read from: a pointer's own event, or a key's stand-in for one. */
+type PressSpot = Pick<PointerEvent, 'clientX' | 'clientY' | 'currentTarget'>;
+
 /** No lists to judge: a card without lists. */
 const NO_LIST_ENTRIES: ReadonlyArray<Visibility.ListEntry> = Object.freeze([]);
 
@@ -1828,11 +1837,13 @@ class CalendarCardPro extends LitElement {
    * @param target - The event and the accent color it is drawn in
    * @param origin - Where the press was, for the cue while the dialog loads
    * @param day - The day the event was held on, which the card's `overlay` opens on
+   * @param context - Where it was held, which the card's `add-event` starts the new event on
    */
   private _runEventHold(
     target: Activation.EventTapTarget,
     origin?: Feedback.PressOrigin,
     day?: number,
+    context?: Activation.DayHit,
   ): void {
     if (this._eventHoldRuns) {
       this._runEventAction(target, 'hold', origin);
@@ -1842,7 +1853,7 @@ class CalendarCardPro extends LitElement {
         this,
         this.config,
         'hold',
-        this._cardActions(null, origin, day),
+        this._cardActions(context, origin, day),
         this._shownEntries,
       );
     }
@@ -3214,7 +3225,7 @@ class CalendarCardPro extends LitElement {
    * control standing in for it (`_tapControl`), which `_keepTapFocus` hands to whichever of the
    * two that render draws.
    */
-  private _tapFocusBefore: 'card' | 'control' | null = null;
+  private _tapFocusBefore: 'card' | 'control' | 'hold' | null = null;
 
   /**
    * Counts fonts finishing loading while the toolbar is shown, since a chip or the month may
@@ -6885,6 +6896,7 @@ class CalendarCardPro extends LitElement {
           ),
         stacks: (_target, gesture) => !EventActions.actionLeaves(this._eventPressAction(gesture)),
         holds: () => this._holdsEvents,
+        holdsBeside: () => this._holdsEvents && this._eventTapRuns,
         dayButton: () => {
           const press = only ? 'card' : this._dayPresses.space;
           return press === 'add' || press === 'forward' ? this._dayRunButton(press) : undefined;
@@ -9380,12 +9392,12 @@ class CalendarCardPro extends LitElement {
    * a tap on Thursday in a month opens Thursday, an event's line a wide month lays across the week
    * included (`Activation.monthDayAt`). A press on no day opens on the date in view.
    *
-   * @param ev - A pointer-down on `ha-card`
+   * @param ev - A pointer-down on `ha-card`, or a key's stand-in for one
    * @param path - The path the press is read from (`_pressPath`)
    * @returns The day's local midnight, or undefined
    */
   private _overlayDayAt(
-    ev: PointerEvent,
+    ev: PressSpot,
     path: ReadonlyArray<EventTarget> | undefined,
   ): number | undefined {
     const opens = (action: Types.ActionConfig | null | undefined) =>
@@ -9405,12 +9417,12 @@ class CalendarCardPro extends LitElement {
    * while `tap_action` or `hold_action` is `add-event`, so a hold on an event on Thursday adds
    * on Thursday, or a to-do due on it where only a list can take one.
    *
-   * @param ev - A pointer-down on `ha-card`
+   * @param ev - A pointer-down on `ha-card`, or a key's stand-in for one
    * @param path - The path the press is read from (`_pressPath`)
    * @returns Where the press landed, or undefined
    */
   private _addContextAt(
-    ev: PointerEvent,
+    ev: PressSpot,
     path: ReadonlyArray<EventTarget> | undefined,
   ): Activation.DayHit | undefined {
     const adds = (action: Types.ActionConfig | null | undefined) =>
@@ -9985,7 +9997,7 @@ class CalendarCardPro extends LitElement {
    *
    * @param target - What the button acts on
    * @param origin - Where the button is, for the cue while the dialog loads
-   * @param button - A day's button, which the Day Panel opens beside
+   * @param button - The button itself, which a day's panel opens beside and a hold is read from
    * @param held - Whether the key asks for the hold
    */
   private _activate(
@@ -9995,11 +10007,47 @@ class CalendarCardPro extends LitElement {
     held = false,
   ): void {
     if ('event' in target) {
-      if (held && this._holdsEvents) this._runEventHold(target.event, origin);
+      if (held && this._holdsEvents) this._holdEventByKey(target.event, origin, button);
       else this._runEventAction(target.event, this._eventTapRuns ? 'tap' : 'hold', origin);
     } else {
       this._runDayPress(this._dayPresses.date, undefined, origin, target.day, button);
     }
+  }
+
+  /**
+   * Holds an event as a finger on where it starts would, so what the card's hold opens or adds is on
+   * the day and in the lane this event is drawn in, a later part of a longer one included.
+   *
+   * @param target - The event
+   * @param origin - Where its button is
+   * @param button - The button
+   */
+  private _holdEventByKey(
+    target: Activation.EventTapTarget,
+    origin: Feedback.PressOrigin | undefined,
+    button?: EventTarget | null,
+  ): void {
+    const path: Element[] = [];
+    for (let at = button instanceof Element ? button : null; at; at = at.parentElement) {
+      path.push(at);
+    }
+    const currentTarget = path.find((each) => each.localName === 'ha-card') ?? null;
+    if (!currentTarget) {
+      this._runEventHold(target, origin);
+      return;
+    }
+    const box = path[0].getBoundingClientRect();
+    const spot = {
+      currentTarget,
+      clientX: this._cardRightToLeft ? box.right - 1 : box.left + 1,
+      clientY: box.top + 1,
+    };
+    this._runEventHold(
+      target,
+      origin,
+      this._overlayDayAt(spot, path),
+      this._addContextAt(spot, path),
+    );
   }
 
   /**
@@ -10170,12 +10218,13 @@ class CalendarCardPro extends LitElement {
    * Set here, after the draw, since every layout draws its events' buttons itself.
    */
   private _sayHoldKeys(): void {
-    if (!this._holdsEvents || !this._eventTapRuns) return;
-    for (const button of this.renderRoot.querySelectorAll('[role="button"], button')) {
-      if (Activation.tapTargetOn(button))
-        button.setAttribute('aria-keyshortcuts', Activation.HOLD_KEYS);
-    }
+    const says = this._holdsEvents && this._eventTapRuns;
+    if (says || this._saidHoldKeys) Activation.sayHoldKeys(this.renderRoot, says);
+    this._saidHoldKeys = says;
   }
+
+  /** Whether the last draw's events said them. */
+  private _saidHoldKeys = false;
 
   /**
    * Where a key's activation opens what it opens: an event's details beside its row
@@ -12419,15 +12468,16 @@ class CalendarCardPro extends LitElement {
   }
 
   /**
-   * Which of the card's two tap targets has focus: the card itself, or the control that stands
-   * in for it while the card hosts controls of its own.
+   * Which of the card's own buttons has focus: the card itself, the control that stands in for it
+   * while the card hosts controls of its own, or the one for its hold.
    *
-   * @returns The target with focus, or null for focus anywhere else
+   * @returns The one with focus, or null for focus anywhere else
    */
-  private _focusedTapTarget(): 'card' | 'control' | null {
+  private _focusedTapTarget(): 'card' | 'control' | 'hold' | null {
     const active = this._focusedInCard();
     if (!active) return null;
     if (active.matches('ha-card')) return 'card';
+    if (active.matches('ha-card > .key-control')) return 'hold';
     return active.matches('.card-tap-control') ? 'control' : null;
   }
 
@@ -12443,9 +12493,13 @@ class CalendarCardPro extends LitElement {
     const before = this._tapFocusBefore;
     this._tapFocusBefore = null;
     if (!before) return;
+    if (before === 'hold' && this.shadowRoot?.activeElement) return;
     const card = this.shadowRoot?.querySelector<HTMLElement>('ha-card');
     const control = card?.querySelector<HTMLElement>(':scope > .card-tap-control');
-    const target = control ?? (card?.hasAttribute('tabindex') ? card : null);
+    const tap = control ?? (card?.hasAttribute('tabindex') ? card : null);
+    // A hold taken away without a tap beside it: the first control the card still draws.
+    const stops = before === 'hold' && !tap ? card?.querySelectorAll<HTMLElement>(TAB_STOPS) : [];
+    const target = tap ?? Array.from(stops ?? []).find((each) => Helpers.isShown(each));
     if (!target || target === this.shadowRoot?.activeElement) return;
     // Only from one tap target to the other, or from one that went to nowhere: focus a render
     // left on anything else is not the tap's to move.
@@ -12512,7 +12566,7 @@ class CalendarCardPro extends LitElement {
     const first = this._shownEntries[0];
     const firstId = typeof first === 'string' ? first : first?.entity;
     const named = [
-      this._haString('ui.panel.lovelace.editor.card.generic.hold_action'),
+      this._haString('ui.panel.lovelace.editor.card.generic.hold_action') ?? UNLOCALIZED_HOLD,
       this.effectiveTitle?.trim() || (firstId ? this._calendarName(firstId) : ''),
     ];
     return {
@@ -12542,6 +12596,11 @@ class CalendarCardPro extends LitElement {
   ): TemplateResult | undefined {
     if (!this._day.dayIsOpen || toolbar.addEvent || this._dayPresses.date !== 'add')
       return undefined;
+    const { tap_action: tap, hold_action: hold } = this.config;
+    const adds = (action: Types.ActionConfig | null | undefined) =>
+      action?.action === Constants.ADD_EVENT_ACTION;
+    // The card's own button for the same stands before it.
+    if ((this._hasTapAction && adds(tap)) || (this._hasHoldAction && adds(hold))) return undefined;
     return Render.renderKeyControl({
       label: this._addName(this._listsTakeTodos) ?? AddEvent.UNLOCALIZED_ADD_EVENT_NAME,
       activate: (button) =>

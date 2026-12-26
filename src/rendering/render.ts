@@ -240,6 +240,14 @@ export interface TapControl {
   activate: (control: HTMLElement) => void;
 }
 
+/** Keeps a held Enter from pressing a native button again and again. */
+const pressOnce = (ev: KeyboardEvent): void => {
+  if (ev.repeat && ev.key === 'Enter') ev.preventDefault();
+};
+
+/** Leaves focus where it is as a pointer presses a button seen only while it has it. */
+const keepFocus = (ev: MouseEvent): void => ev.preventDefault();
+
 /**
  * A button for the keyboard and assistive technology alone, standing for something only a pointer
  * could do otherwise: seen while the keyboard is on it, over what it covers.
@@ -251,6 +259,9 @@ export function renderKeyControl({ label, activate }: TapControl): TemplateResul
   return html`<button
     class="key-control"
     type="button"
+    @keydown=${pressOnce}
+    @pointerdown=${Toolbar.stopCardGesture}
+    @mousedown=${keepFocus}
     @click=${(ev: MouseEvent) => {
       ev.stopPropagation();
       activate(ev.currentTarget as HTMLElement);
@@ -430,6 +441,7 @@ export function renderMainCardStructure(
           type="button"
           aria-label=${tapControl.label}
           aria-expanded=${tapControl.expanded === undefined ? nothing : String(tapControl.expanded)}
+          @keydown=${pressOnce}
           @click=${(ev: MouseEvent) => {
             ev.stopPropagation();
             tapControl.activate(ev.currentTarget as HTMLElement);
