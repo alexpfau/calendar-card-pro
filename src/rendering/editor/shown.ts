@@ -181,6 +181,7 @@ export function stateFacts(
       text: interpolate(t('search.only_in'), { layouts: list(state.onlyIn.map(layout)) }),
     });
   }
+  if (state?.oneDay) facts.push({ kind: 'layout', view: 'grid', text: t('state.one_day') });
   if (state?.fixed) facts.push({ kind: 'scope', text: t('state.lanes_fixed') });
   // On the page of all of a layout's modes, those that read a setting, where not every one does.
   if (state?.readBy !== undefined) {

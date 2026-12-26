@@ -1,0 +1,340 @@
+/**
+ * Grid's modes in the editor (backlog item 764): the bar over its topics, which mode it opens in,
+ * which viewers can pick and whether they can turn lanes on and off. What each mode's page reads and
+ * writes is held to the card in `editor-one-mode.test.ts`; this is what the pages say, above all where
+ * a count of one day leaves nothing to pick and where a setting is one mode's or both modes'.
+ */
+import { afterEach, describe, expect, it } from 'vitest';
+
+import {
+  type EditorElement,
+  changeField,
+  editLayout,
+  factsOf,
+  goOverview,
+  goPage,
+  lastConfig,
+  lineOf,
+  mountEditor,
+  openPageOf,
+  searchFor,
+  valueOf,
+} from './helpers/editor-host';
+import { layoutModes } from '../src/config/v8/resolve';
+import type { FieldId } from '../src/rendering/editor/field-index';
+import type { Route } from '../src/rendering/editor/navigation';
+import { PICK_PARTS } from '../src/rendering/editor/pick';
+import type { PickedPart } from '../src/rendering/editor/views/pick';
+
+type Raw = Record<string, unknown>;
+
+const START = 'layout:time_grid.start' as FieldId;
+const MODES = 'layout:time_grid.modes' as FieldId;
+const SWITCH = 'layout:time_grid.lanes_switch' as FieldId;
+const HEIGHT = 'layout:time_grid.hour_height' as FieldId;
+const DAYS = 'content:days_to_show' as FieldId;
+const LANES = 'layout:lanes' as FieldId;
+const LANE = 'layout:min_lane_width' as FieldId;
+const FIT = 'layout:narrow_fit' as FieldId;
+const WIDTH = 'layout:time_grid.min_day_width' as FieldId;
+const FULL_START = 'actions:overlay.mode' as FieldId;
+
+const ONE_DAY = 'Days To Show is 1, so Grid is always one day';
+
+const card = (time_grid?: Raw, rest: Raw = {}): Raw => ({
+  type: 'custom:calendar-card-pro',
+  config_version: 8,
+  profiles: [
+    { id: 'anna', calendars: ['calendar.anna'] },
+    { id: 'ben', calendars: ['calendar.ben'] },
+  ],
+  view: 'time_grid',
+  ...(time_grid && { time_grid }),
+  ...rest,
+});
+
+const $ = (editor: EditorElement, selector: string) =>
+  editor.shadowRoot!.querySelector<HTMLElement>(selector);
+const text = (node: Element | null | undefined) =>
+  (node?.textContent ?? '').replace(/\s+/g, ' ').trim();
+const focus = (key: string) => `[data-focus="${CSS.escape(key)}"]`;
+const setting = (id: FieldId) => `[data-setting="${CSS.escape(id)}"]`;
+
+async function press(editor: EditorElement, selector: string): Promise<void> {
+  const target = $(editor, selector);
+  expect(target, selector).not.toBeNull();
+  target!.click();
+  await editor.updateComplete;
+}
+
+/** Grid's page for a setting, turned to a mode. */
+async function on(config: Raw, id: FieldId, mode?: 'day' | 'days'): Promise<EditorElement> {
+  const editor = await mountEditor(config);
+  await editLayout(editor, 'grid');
+  await openPageOf(editor, id);
+  if (mode) await press(editor, focus(`mode:${mode}`));
+  return editor;
+}
+
+const bar = (editor: EditorElement) =>
+  [...editor.shadowRoot!.querySelectorAll('.mode-choice')].map(
+    (choice) => text(choice) + (choice.getAttribute('aria-pressed') === 'true' ? ' *' : ''),
+  );
+
+/** Each checkbox of Viewers Can Pick: its mode, whether it is checked, and why it is kept. */
+async function boxes(editor: EditorElement): Promise<unknown[]> {
+  const head = $(editor, `button[data-field="${CSS.escape(MODES)}"]`);
+  if (head) await press(editor, `button[data-field="${CSS.escape(MODES)}"]`);
+  return [
+    ...$(editor, setting(MODES))!.querySelectorAll<HTMLInputElement>('input[type="checkbox"]'),
+  ].map((box) => [box.dataset.value, box.checked, box.getAttribute('aria-label')]);
+}
+
+/** The modes Opens In has to choose from. */
+const choices = (editor: EditorElement, id: FieldId) => {
+  const form = $(editor, `[data-field="${CSS.escape(id)}"] ha-form, ha-form[data-field]`) as
+    (HTMLElement & { schema: unknown }) | null;
+  const found: string[] = [];
+  JSON.stringify(form?.schema, (key: string, value: unknown) => {
+    if (key === 'options') {
+      found.push(...(value as Array<{ value: string }>).map((option) => option.value));
+    }
+    return value;
+  });
+  return found;
+};
+
+afterEach(() => document.body.replaceChildren());
+
+describe('the bar', () => {
+  it('writes for all of Grid, or for the mode it is turned to', async () => {
+    const editor = await on(card({ hour_height: '52px', day: { hour_height: '64px' } }), HEIGHT);
+    expect(bar(editor)).toEqual(['All of Grid *', 'Day (1)', 'Several Days']);
+    expect(valueOf(editor, HEIGHT)).toBe('52px');
+    expect(text($(editor, setting(HEIGHT)))).toContain('Day: 64px');
+    await changeField(editor, HEIGHT, '50px');
+    expect(lastConfig(editor)!.time_grid).toEqual({
+      hour_height: '50px',
+      day: { hour_height: '64px' },
+    });
+    await press(editor, focus('mode:days'));
+    expect(factsOf(editor, HEIGHT)).toEqual(['From Grid']);
+    await changeField(editor, HEIGHT, '40px');
+    expect(lastConfig(editor)!.time_grid).toEqual({
+      hour_height: '50px',
+      day: { hour_height: '64px' },
+      days: { hour_height: '40px' },
+    });
+    expect(text(lineOf(editor, HEIGHT))).toContain('Reset to 50px, as in Grid');
+  });
+
+  it('shows a card that opens in Day what all of Grid has, too', async () => {
+    const editor = await on(card({ mode: 'day', day: { hour_height: '64px' } }), HEIGHT);
+    expect(bar(editor)[0]).toBe('All of Grid *');
+    expect(valueOf(editor, HEIGHT)).toBe('48px');
+    await changeField(editor, HEIGHT, '50px');
+    expect(lastConfig(editor)!.time_grid).toEqual({
+      mode: 'day',
+      day: { hour_height: '64px' },
+      hour_height: '50px',
+    });
+  });
+
+  it('keeps what one mode reads in one line, on both of its pages', async () => {
+    const editor = await on(card({ days: { days_to_show: 5 } }), DAYS);
+    expect(bar(editor)).toEqual(['All of Grid *', 'Day', 'Several Days']);
+    expect(valueOf(editor, DAYS)).toBe(5);
+    expect(factsOf(editor, DAYS)).toEqual(['Set', 'Several Days']);
+    await changeField(editor, DAYS, 4);
+    expect(lastConfig(editor)!.time_grid).toEqual({ days: { days_to_show: 4 } });
+    await press(editor, focus('mode:days'));
+    expect([valueOf(editor, DAYS), factsOf(editor, DAYS)]).toEqual([4, ['Set']]);
+    await press(editor, focus('mode:day'));
+    expect($(editor, setting(DAYS))).toBeNull();
+
+    const other = await on(card({ days_to_show: 5 }), DAYS, 'days');
+    await changeField(other, DAYS, 6);
+    expect(lastConfig(other)!.time_grid).toEqual({ days_to_show: 6 });
+  });
+
+  it('has how a Grid fits its width on the page of both modes alone, as both go by it', async () => {
+    const editor = await on(card({ days: { min_day_width: 120 } }), WIDTH);
+    expect(factsOf(editor, WIDTH)).toEqual(['Set']);
+    expect($(editor, setting(FIT))).not.toBeNull();
+    expect($(editor, '.width-table')).not.toBeNull();
+    for (const mode of ['day', 'days']) {
+      await press(editor, focus(`mode:${mode}`));
+      expect([mode, $(editor, setting(WIDTH)), $(editor, setting(FIT))]).toEqual([
+        mode,
+        null,
+        null,
+      ]);
+      expect($(editor, '.width-table')).toBeNull();
+    }
+  });
+
+  it('says what Day takes for a lane where no line does, and names no one value on Reset', async () => {
+    const editor = await on(card({ lanes: true }), LANE);
+    expect(factsOf(editor, LANE)).toEqual(['Day Default: 64px']);
+    await press(editor, focus('mode:day'));
+    expect(text($(editor, setting(LANE)))).toContain('64px');
+    await press(editor, focus('mode:all'));
+    await changeField(editor, LANE, 70);
+    expect(text(lineOf(editor, LANE))).toMatch(/Reset$/);
+    await press(editor, focus(`reset:${LANE}`));
+    expect(lastConfig(editor)!.time_grid).toEqual({ lanes: true });
+  });
+});
+
+describe('Opens In and Viewers Can Pick', () => {
+  it('write Grid’s mode and modes, and leave full size as it was', async () => {
+    const overlay = { time_grid: { mode: 'days' } };
+    const editor = await on(card(undefined, { overlay }), START);
+    expect(valueOf(editor, START)).toBe('days');
+    expect(await boxes(editor)).toEqual([
+      ['day', true, null],
+      ['days', true, 'Several Days, Opens In'],
+    ]);
+    await changeField(editor, START, 'day');
+    expect([lastConfig(editor)!.time_grid, lastConfig(editor)!.overlay]).toEqual([
+      { mode: 'day' },
+      overlay,
+    ]);
+    await changeField(editor, MODES, ['day']);
+    expect(lastConfig(editor)!.time_grid).toEqual({ mode: 'day', modes: ['day'] });
+    // Full size took the card's list until now, and goes on opening in the mode written for it.
+    expect(lastConfig(editor)!.overlay).toEqual({
+      time_grid: { mode: 'days', modes: ['day', 'days'] },
+    });
+    await press(editor, focus(`reset:${MODES}`));
+    await press(editor, focus(`reset:${START}`));
+    expect(lastConfig(editor)!.time_grid).toBeUndefined();
+  });
+
+  it.each<[string, Raw]>([
+    ['the card', card({ mode: 'days', modes: ['day', 'days'] }, { days_to_show: 1 })],
+    ['Grid', card({ mode: 'days', days_to_show: 1 })],
+    ['Several Days', card({ mode: 'days', days: { days_to_show: 1 } })],
+    ['the card, with no line for Grid', card(undefined, { days_to_show: 1 })],
+  ])('leave Day alone with one day to show, counted for %s', async (_, config) => {
+    const editor = await on(config, START);
+    expect(layoutModes(config, 'time_grid').offered).toEqual(['day']);
+    expect([valueOf(editor, START), choices(editor, START)]).toEqual(['day', ['day']]);
+    expect(factsOf(editor, START)).toContain(ONE_DAY);
+    expect(await boxes(editor)).toEqual([['day', true, 'Day, Opens In']]);
+
+    await changeField(editor, DAYS, 3);
+    const saved = lastConfig(editor)!;
+    expect(layoutModes(saved, 'time_grid').offered).toEqual(['day', 'days']);
+    expect(factsOf(editor, START)).not.toContain(ONE_DAY);
+    expect(valueOf(editor, START)).toBe(layoutModes(saved, 'time_grid').opens);
+    expect(await boxes(editor)).toHaveLength(2);
+    // No other line moved.
+    const { time_grid = {}, ...rest } = saved as { time_grid?: Raw };
+    const before = (config.time_grid ?? {}) as Raw;
+    expect([rest, time_grid.mode, time_grid.modes]).toEqual([
+      Object.fromEntries(Object.entries(config).filter(([key]) => key !== 'time_grid')),
+      before.mode,
+      before.modes,
+    ]);
+  });
+
+  it('says the same at full size', async () => {
+    const editor = await mountEditor(card(undefined, { overlay: { days_to_show: 1 } }));
+    await openPageOf(editor, FULL_START);
+    expect(factsOf(editor, FULL_START)).toContain(ONE_DAY);
+  });
+});
+
+describe('Lanes On and Off', () => {
+  it('writes only that viewers can’t, and Calendar Lanes says so', async () => {
+    const editor = await on(card({ lanes: true }), LANES);
+    expect(factsOf(editor, LANES)).toEqual(['Set']);
+    await openPageOf(editor, SWITCH);
+    expect(valueOf(editor, SWITCH)).toBe(true);
+    await changeField(editor, SWITCH, false);
+    expect(lastConfig(editor)!.time_grid).toEqual({ lanes: true, lanes_switch: false });
+    await openPageOf(editor, LANES);
+    expect(factsOf(editor, LANES)).toEqual(['Set', 'Viewers can’t change it']);
+    await openPageOf(editor, SWITCH);
+    await changeField(editor, SWITCH, true);
+    expect(lastConfig(editor)!.time_grid).toEqual({ lanes: true });
+  });
+
+  it('stands for the layout, so no mode’s page has it', async () => {
+    const editor = await on(card({ lanes_switch: true }), SWITCH);
+    await changeField(editor, 'card:title' as FieldId, 'Home');
+    expect(lastConfig(editor)!.time_grid).toEqual({ lanes_switch: true });
+    await editLayout(editor, 'grid');
+    await goPage(editor, 'which_events');
+    await press(editor, focus('mode:day'));
+    expect([$(editor, setting(SWITCH)), $(editor, setting(START))]).toEqual([null, null]);
+  });
+});
+
+describe('elsewhere in the editor', () => {
+  it('names no option as ignored for what a page says of a layout’s modes', async () => {
+    const editor = await mountEditor(
+      card(
+        { mode: 'day', modes: ['day'], lanes_switch: false },
+        { agenda: { mode: 'summary', modes: ['summary'] } },
+      ),
+    );
+    expect($(editor, focus('notices'))).toBeNull();
+    // One that is misplaced still is, by its own name.
+    const other = await mountEditor(card({ mode: 'day', columns: 2 }));
+    await press(other, focus('notices'));
+    expect(text($(other, '[data-misplaced]'))).toContain('time_grid.columns');
+  });
+
+  it('lists a mode’s own line in Stored Settings by its mode', async () => {
+    const editor = await mountEditor(
+      card({ mode: 'day', hour_height: '50px', day: { hour_height: '60px' } }),
+    );
+    await press(editor, focus('more:audit'));
+    const row = (path: string) => text($(editor, `[data-audit="${path}"]`));
+    expect(row('time_grid.mode')).toContain('Opens In');
+    expect(row('time_grid.hour_height')).toContain('Height Per Hour50px');
+    expect(row('time_grid.day.hour_height')).toContain('Height Per Hour in Day');
+  });
+
+  it.each([
+    ['time_grid.day.hour_height', 'day'],
+    ['time_grid.days.min_day_width', undefined],
+    ['time_grid.hour_height', undefined],
+  ])('opens %s, searched for, where it is changed', async (path, mode) => {
+    const editor = await mountEditor(card());
+    await goOverview(editor);
+    await searchFor(editor, path);
+    const result = editor.shadowRoot!.querySelector<HTMLElement>('.results [data-focus^="result"]');
+    expect(result, path).not.toBeNull();
+    result!.click();
+    await editor.updateComplete;
+    const { route } = (editor as unknown as { _nav: { route: Route } })._nav;
+    expect(route).toMatchObject({ kind: 'page', page: 'size_spacing', scope: 'grid' });
+    expect((route as { mode?: string }).mode).toBe(mode);
+  });
+
+  it.each<[string, number, Raw, string | undefined]>([
+    ['Day’s own', 1, { mode: 'day', day: { event_font_size: '20px' } }, 'day'],
+    ['Several Days’ own', 3, { days: { event_font_size: '20px' } }, 'days'],
+    ['another mode’s', 3, { day: { event_font_size: '20px' } }, undefined],
+    ['no mode’s', 1, { mode: 'day', event_font_size: '20px' }, undefined],
+  ])('opens a title picked in the mode whose size it is: %s', async (_, columns, lines, mode) => {
+    const editor = await mountEditor(card(lines));
+    const drawn = document.createElement('div').attachShadow({ mode: 'open' });
+    drawn.innerHTML = `${'<div class="grid-day-plane"></div>'.repeat(columns)}<p></p>`;
+    const part = PICK_PARTS.find(
+      ([, target]) =>
+        'page' in target && target.page === 'events' && target.heading === 'heading_title',
+    )!;
+    (editor as unknown as { _pickPart(part: PickedPart): void })._pickPart({
+      element: drawn.querySelector('p')!,
+      target: part[1],
+    });
+    await editor.updateComplete;
+    const { route } = (editor as unknown as { _nav: { route: Route } })._nav;
+    expect(route).toMatchObject({ kind: 'page', page: 'events', scope: 'grid' });
+    expect((route as { mode?: string }).mode).toBe(mode);
+  });
+});

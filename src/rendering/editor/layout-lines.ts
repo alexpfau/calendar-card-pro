@@ -1571,8 +1571,15 @@ export function seenOut<T extends object>(config: T): T {
   const layout = MODE_LAYOUTS.find((each) => each === seen.layout && seen.mode === undefined);
   const page = layout && block(from[MODE_PAGES[layout]]);
   const drawnBy = (lines: Raw) => lines;
-  const surface: Surface = { own, drawn: own, full: false };
-  const now = page ? withModes(own, surface, drawnBy, layout, page) : own;
+  // What the page says of the modes is read against the lines it was made from: a count of days changed
+  // since would read as another mode picked.
+  const held = from[HELD];
+  const was: Surface = {
+    own: only(block(held), LAYOUT_KEYS),
+    drawn: asRead(held),
+    full: false,
+  };
+  const now = page ? withModes(own, was, drawnBy, layout, page) : own;
   const read = toViews(now);
   const out: Block = {
     ...without(from, [...VIEW_BLOCK_KEYS, ...LIST_ONLY]),
@@ -1638,14 +1645,26 @@ export const writesForAll = (config: Raw, key: string): boolean =>
 export function writtenBefore(config: Raw, authored: Raw, view: Types.EffectiveView): unknown {
   const { key } = OLD_BLOCKS[view];
   const held = only(block(authored[HELD]), LAYOUT_KEYS);
-  // What Month opens in, and offers, is in other words there.
+  // What a layout opens in, and offers, is in other words there, which a count of days moves while the
+  // line stays as it was.
+  const { layout } = OLD_BLOCKS[view].place;
+  const now = asRead(config[HELD]);
+  const words = [
+    ['start', 'mode', startOf],
+    ['modes', 'modes', pickableOf],
+  ] as const;
+  const ofModes = words.flatMap(([word, line, read]) => {
+    const said = block(config[key])[word];
+    const written = at(held, [layout, line]);
+    const stands = written !== undefined && same(written, at(now, [layout, line]));
+    return stands && same(said ?? null, read(now, now, layout) ?? null) ? [[word, said]] : [];
+  });
   const lines = Object.keys(without(block(config[key]), OF_LAYOUT)).flatMap((option) => {
     const path = lineIn(config, [key, option]);
     return holds(held, path) ? [[option, at(held, path)]] : [];
   });
-  return lines.length === 0
-    ? authored[key]
-    : { ...block(authored[key]), ...Object.fromEntries(lines) };
+  const all = [...lines, ...ofModes];
+  return all.length === 0 ? authored[key] : { ...block(authored[key]), ...Object.fromEntries(all) };
 }
 
 /** The configurations {@link drawn} and {@link paged} made, which read as themselves. */
@@ -1791,7 +1810,8 @@ function answers(config: Raw, view: Types.EffectiveView, path: Path): unknown[] 
   const isShared = view === 'month' || seenAs(config)?.layout === layout;
   // Which mode opens and which are offered stand in the layout's block once the form is unseen.
   const from = OF_LAYOUT.includes(path[0]) ? seenOut(config) : config;
-  if (path[0] === LANES_SWITCH) return [block(config[OLD_BLOCKS[view].key])[LANES_SWITCH] !== false];
+  if (path[0] === LANES_SWITCH)
+    return [block(config[OLD_BLOCKS[view].key])[LANES_SWITCH] !== false];
   // A mode's own count of days, which a page of all of them leaves out, decides what Grid opens in.
   const every = layoutsOf(from);
   if (path[0] === 'start') return [layoutModes(every, layout).opens];

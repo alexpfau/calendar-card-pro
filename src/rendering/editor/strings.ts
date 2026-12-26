@@ -303,6 +303,8 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'state.set_mode': 'Set for {mode}',
   'state.same_as': '{state} · same as {layout}',
   'state.from_layout': 'From {layout}',
+  // Under Opens In, where a count of one day leaves Grid no other mode, on the card or at full size.
+  'state.one_day': 'Days To Show is 1, so Grid is always one day',
   // Under Calendar Lanes in Grid, where Lanes On and Off is off: it decides rather than starts them.
   'state.lanes_fixed': 'Viewers can’t change it',
   // Under a setting some layout draws nothing for: "Not in Grid". A whole-card one says it on
@@ -1716,7 +1718,6 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'time_grid.modes.aliases': 'mode menu, mode button, allowed modes, lock the mode',
   'time_grid.modes.helper':
     'What the button beside the date offers. Without Day, a pressed day still opens by the hour, unless Day Tap Action says otherwise.',
-  'time_grid.modes.one_day': 'With Days To Show at 1, Grid is always a single day.',
   'time_grid.lanes_switch': 'Lanes On and Off',
   'time_grid.lanes_switch.aliases': 'lanes switch, lock lanes, turn lanes off, toggle lanes',
   'time_grid.lanes_switch.helper':

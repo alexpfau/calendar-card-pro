@@ -868,7 +868,8 @@ export function timeGridFormBlock(config: Readonly<Types.Config>): Record<string
     ...(config.time_grid ?? {}),
     ...shownFloor(config, config.time_grid, 'grid'),
     // Anything but `false` leaves the switch to viewers.
-    lanes_switch: (config.time_grid as { lanes_switch?: unknown } | undefined)?.lanes_switch !== false,
+    lanes_switch:
+      (config.time_grid as { lanes_switch?: unknown } | undefined)?.lanes_switch !== false,
   };
 }
 

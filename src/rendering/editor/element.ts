@@ -9780,13 +9780,9 @@ export class CalendarCardProEditor extends LitElement {
               ? this._string(ctx, 'chip.kept_narrow')
               : undefined,
       })),
-      notes: [
-        ...every.filter(isNarrow).map((mode) => ({
-          text: this._string(ctx, 'month.modes.narrow', { mode: nameOf(mode) }),
-        })),
-        // A count of one day, wherever it stands, and no list of the author's.
-        ...(every.length === 1 ? [{ text: this._string(ctx, 'time_grid.modes.one_day') }] : []),
-      ],
+      notes: every.filter(isNarrow).map((mode) => ({
+        text: this._string(ctx, 'month.modes.narrow', { mode: nameOf(mode) }),
+      })),
       line: show?.line,
       onPick: (mode) => {
         const picked = modes.includes(mode)

@@ -262,6 +262,8 @@ export interface StateWords {
   readonly readBy?: ReadonlyArray<Place>;
   /** On Grid's pages, a start for its lanes that viewers can't turn on or off (`lanes_switch: false`). */
   readonly fixed?: true;
+  /** Where Grid opens, on a card that counts one day: nothing said there makes it several. */
+  readonly oneDay?: true;
   /** On Full-Size Settings, the mode it opens in where nothing names one and the card's own is not it. */
   readonly opensIn?: { readonly layout: Layout; readonly word: string };
   /** On Month's pages, a setting Month reads in the Day List and the Day Panel alone. */
@@ -1684,10 +1686,12 @@ function fullSizeState(path: ReadonlyArray<string>, ctx: PlanCtx): StateWords {
     stored: true,
   }));
   // The card's own mode where full size cannot open in it: its list, or its count, says another.
-  if (path.join() === 'mode' && source !== 'set') {
-    const { layout, mode, card } = LayoutLines.fullStart(
+  if (path.join() === 'mode') {
+    const { layout, mode, card, every } = LayoutLines.fullStart(
       ctx.config as unknown as Readonly<Record<string, unknown>>,
     );
+    if (every.length === 1) return { words, oneDay: true };
+    if (source === 'set') return { words };
     if (mode !== card) return { opensIn: { layout, word: mode } };
   }
   // Month draws its weeks and Year its months, whatever the count says.
@@ -1890,8 +1894,12 @@ export function stateOf(field: IndexedField, ctx: PlanCtx): StateWords | undefin
       ? LayoutLines.yearReaders(field.node.name).map((mode) => ({ layout: 'year', mode }) as const)
       : undefined;
   const fixed = view === 'grid' && field.id === LANES && keepsLanes(ctx);
+  const oneDay =
+    field.id === GRID_START &&
+    LayoutLines.everyMode('time_grid', ctx.raw as Record<string, unknown>).length === 1;
   if (
     !fixed &&
+    !oneDay &&
     words === undefined &&
     readers === undefined &&
     layoutsOwn === undefined &&
@@ -1908,12 +1916,16 @@ export function stateOf(field: IndexedField, ctx: PlanCtx): StateWords | undefin
     ...(notIn ? { notIn } : {}),
     ...(readers && { readBy: readers }),
     ...(fixed && { fixed: true as const }),
+    ...(oneDay && { oneDay: true as const }),
     ...monthMark,
   };
 }
 
 /** Calendar Lanes, which starts Grid's lanes, or decides them where viewers can't. */
 const LANES: FieldId = 'layout:lanes';
+
+/** Where Grid opens. */
+const GRID_START: FieldId = 'layout:time_grid.start';
 
 /** Whether the card keeps Grid's lanes from viewers, as the card reads it. */
 const keepsLanes = ({ raw }: PlanCtx): boolean =>

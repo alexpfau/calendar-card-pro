@@ -168,8 +168,17 @@ export function readsField(
   field: Pick<IndexedField, 'id' | 'node' | 'dataPath' | 'configKeys'>,
   place: Place,
 ): boolean {
-  return linesOf(field, place).some((key) => readsLine(key, place));
+  const lines = linesOf(field, place);
+  const ofAll = place.layout === 'time_grid' && lines.some((key) => READ_BY_ALL.includes(key));
+  return !ofAll && lines.some((key) => readsLine(key, place));
 }
+
+/**
+ * What stands in one mode's block and every mode reads: how a Grid of one day or several fits its
+ * width (`config/v8/runtime.ts` › `viewBlock`). Only the page of all modes has it, since a change made
+ * for one of them would reach the others.
+ */
+const READ_BY_ALL: ReadonlyArray<string> = ['min_day_width', 'min_days_fallback'];
 
 /**
  * Whether a mode reads an option, as its page draws it.
@@ -179,7 +188,10 @@ export function readsField(
  * @returns `true` where it does
  */
 export const readsLine = (key: string, place: Place): boolean =>
-  appliesToMode(key, place) && !UNREAD_IN_MODE[place.mode]?.includes(key);
+  appliesToMode(key, place) &&
+  !UNREAD_IN_MODE[place.mode]?.includes(key) &&
+  // Month's own Minimum Day Width is read by its wide modes alone.
+  !(place.layout === 'time_grid' && READ_BY_ALL.includes(key));
 
 /**
  * Whether a setting is one mode's alone, as Weeks' count is: it has one line, which the layout's
@@ -211,12 +223,6 @@ export function readersOf(
   layout: Layout,
 ): ReadonlyArray<Place> | undefined {
   const places = placesOf(layout);
-  const lines = linesOf(field, places[0]);
-  // Day takes how a Grid fits its width from Several Days, whose lines those are.
-  if (lines.some((key) => READ_BY_ALL.includes(key))) return undefined;
   const readers = places.filter((place) => readsField(field, place));
   return readers.length === 0 || readers.length === places.length ? undefined : readers;
 }
-
-/** What one mode's block holds and the others read as well (`config/v8/runtime.ts` › `viewBlock`). */
-const READ_BY_ALL: ReadonlyArray<string> = ['min_day_width', 'min_days_fallback'];

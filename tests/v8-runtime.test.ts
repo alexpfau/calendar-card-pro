@@ -268,7 +268,8 @@ describe('what each mode reads', () => {
 
 describe('one day of Grid beside several', () => {
   it('takes how a day fits from Several Days, and no other value of that mode', () => {
-    const day = (time_grid: Raw) => viewBlock({ time_grid }, 'grid', { layout: 'time_grid', mode: 'day' });
+    const day = (time_grid: Raw) =>
+      viewBlock({ time_grid }, 'grid', { layout: 'time_grid', mode: 'day' });
     const days = { min_day_width: 90, min_days_fallback: 'cramp', hour_height: '40px' };
     expect(day({ days })).toEqual({
       min_day_width: 90,

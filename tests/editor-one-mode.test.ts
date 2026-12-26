@@ -135,7 +135,8 @@ const fieldsOf = (place: Place): IndexedField[] =>
           configKeys[0] === node.name &&
           Routing.destination(node.name, viewOf(place)!) !== undefined
         : dataPath[0] === 'weather' ||
-          (dataPath[0] === blockOf(place) && !['start', 'modes', 'lanes_switch'].includes(node.name))) &&
+          (dataPath[0] === blockOf(place) &&
+            !['start', 'modes', 'lanes_switch'].includes(node.name))) &&
       appliesToMode(lineOf(place, { node, dataPath })[0], place) &&
       // One day is one day, whatever its block says, and has nothing between days.
       !(place.mode === 'day' && LayoutLines.readAlone(DAYS).includes(node.name)),
@@ -635,7 +636,9 @@ describe.each(LAYOUTS_TO_EDIT)('all of $layout, its modes edited together', (EDI
           const block = own ? blockFor(before, { layout, mode: own }, line[0]) : [layout];
           // A line only List reads may stand for the whole card, where an older card wrote it.
           const stood =
-            own === undefined && !hasOwn((before[layout] ?? {}) as object, line[0]) && hasOwn(before, line[0]);
+            own === undefined &&
+            !hasOwn((before[layout] ?? {}) as object, line[0]) &&
+            hasOwn(before, line[0]);
           const path =
             stood && VIEW_SCOPE[line[0]]?.size === 1
               ? line.join('.')
