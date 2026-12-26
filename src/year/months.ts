@@ -19,6 +19,18 @@ export interface YearMonth {
 
 const MONTHS = 12;
 
+/** A month's first day. */
+export const firstOf = ({ year, month }: YearMonth): Date => Zone.at(year, month, 1);
+
+/**
+ * A month as a number.
+ *
+ * @param month - The month
+ * @returns The months since year 0
+ */
+export const monthNumber = ({ year, month }: Pick<YearMonth, 'year' | 'month'>): number =>
+  year * MONTHS + month;
+
 /**
  * The month a year of the card's begins with, 0 for January, or null for the current one.
  *

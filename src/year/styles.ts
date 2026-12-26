@@ -35,6 +35,33 @@ export const yearStyles = css`
     color: var(--primary-text-color);
   }
 
+  /* The months of a Planner that scrolls, each at rest right under the dates. */
+  .year-track {
+    height: 100%;
+    overflow: hidden auto;
+    overscroll-behavior: contain;
+    scroll-padding-block-start: var(--year-dates);
+    scroll-snap-type: y mandatory;
+    scrollbar-width: none;
+  }
+
+  .year-track::-webkit-scrollbar {
+    display: none;
+  }
+
+  .year-track > .year-month {
+    scroll-snap-align: start;
+  }
+
+  /* The line under the last month where it ends at the foot, as the next one's is outside. */
+  .year-planner.whole::after {
+    position: absolute;
+    inset: auto 0 0;
+    border-bottom: 1px solid var(--divider-color);
+    content: '';
+    pointer-events: none;
+  }
+
   .year-dates,
   .year-month {
     display: grid;
@@ -539,6 +566,11 @@ export const yearStyles = css`
     justify-content: center;
     height: 0;
     pointer-events: none;
+  }
+
+  .year-planner.scrolls > .year-says {
+    position: absolute;
+    inset-inline: 0;
   }
 
   .year-says > span {
