@@ -307,6 +307,28 @@ describe('what the page says beside a setting', () => {
     expect($(without, '.mode-own')).toBeNull();
   });
 
+  it('counts what a narrow card opens in as reached, whatever the list offers', async () => {
+    const months = '[data-field="card:year.months"]';
+    const narrow = (mode: string, rest: Raw = {}) =>
+      yearPage(
+        card({ narrow: { view: 'year', mode }, year: { modes: ['month_columns'], ...rest } }),
+      );
+    const own = async (mode: string) =>
+      [
+        ...(await narrow(mode, { dates: { start_month: 9 } })).shadowRoot!.querySelectorAll(
+          '.mode-own button',
+        ),
+      ].map(text);
+    expect(await own('planner')).toEqual(['Dates: September']);
+    expect(await own('dates')).toEqual(['Dates: September']);
+    expect(await own('month_columns')).toEqual([]);
+    const only = (mode: string) =>
+      yearPage(card({ narrow: { view: 'year', mode }, year: { modes: ['planner'] } }));
+    expect($(await only('month_columns'), `.setting-gated${months}`)).toBeNull();
+    expect($(await only('month_columns'), months)).not.toBeNull();
+    expect($(await only('dates'), `.setting-gated${months}`)).not.toBeNull();
+  });
+
   it('names the modes that read a setting not all of them do', async () => {
     const editor = await yearPage(card());
     const facts = [...editor.shadowRoot!.querySelectorAll('.fact-layout')].map((each) =>

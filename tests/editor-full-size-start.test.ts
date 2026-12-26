@@ -270,15 +270,53 @@ describe('what the page lists besides', () => {
     for (const each of [...said, 'Layout Agenda', 'Opens In Summary']) expect(rows).toContain(each);
   });
 
-  it('is found by its path, with what it opens in', async () => {
-    const editor = await mountEditor(
-      card({ overlay: { view: 'month', month: { mode: 'weeks' } } }),
-    );
-    for (const path of ['overlay.month.mode', 'overlay.year.mode']) {
-      await searchFor(editor, path);
-      const [row] = resultRows(editor).filter((each) => JSON.stringify(each).includes('Opens In'));
-      expect(JSON.stringify(row), path).toContain('Weeks');
+  it('is found by its path, and leads to another layout’s line rather than its own setting', async () => {
+    const overlay = { view: 'agenda', agenda: { mode: 'list' }, month: { mode: 'weeks' } };
+    const editor = await mountEditor(card({ overlay }));
+    await searchFor(editor, 'overlay.agenda.mode');
+    expect(JSON.stringify(resultRows(editor))).toContain('List');
+    await searchFor(editor, 'overlay.month.mode');
+    const found = resultRows(editor);
+    expect(found).toHaveLength(1);
+    expect(JSON.stringify(found)).toContain('Opens In in Month');
+    expect(JSON.stringify(found)).toContain('Weeks');
+    // Nothing there edits the layout full size opens in.
+    expect($$(editor, `.result [data-field="${MODE}"]`)).toEqual([]);
+    await press(editor, '.result button.nav-row');
+    await new Promise((done) => setTimeout(done, 0));
+    await editor.updateComplete;
+    const focused = editor.shadowRoot!.activeElement as HTMLElement;
+    expect(focused.dataset.focus).toBe('full-size:remove:overlay.month.mode');
+    focused.click();
+    await editor.updateComplete;
+    expect(lastConfig(editor)!.overlay).toEqual({ view: 'agenda', agenda: { mode: 'list' } });
+  });
+
+  it('keeps a mode it doesn’t know as every other is checked', async () => {
+    const overlay = { view: 'month', month: { modes: ['weeks', 'future_mode'] } };
+    const editor = await page(card({ overlay }));
+    for (const [mode, checked] of boxes(editor)) {
+      if (!checked) await press(editor, `[data-field="${MODES}"] input[value="${String(mode)}"]`);
     }
+    const { modes } = (lastConfig(editor)!.overlay as { month: { modes: string[] } }).month;
+    expect(modes).toContain('future_mode');
+    expect(modes).toHaveLength(4);
+  });
+
+  it('blames the count, not the list, where one day leaves Grid a single mode', async () => {
+    const overlay = {
+      view: 'time_grid',
+      time_grid: { mode: 'days', modes: ['days', 'day'], days_to_show: 1 },
+    };
+    const editor = await mountEditor(card({ overlay }));
+    await press(editor, '[data-focus="more:audit"]');
+    const row = text($$(editor, '[data-audit="overlay.time_grid.mode"]')[0]);
+    expect(row).toContain('Several Days');
+    expect(row).toContain('With one day to show, Grid opens in Day');
+    expect(row).not.toContain('leaves it out');
+    const list = text($$(editor, '[data-audit="overlay.time_grid.modes"]')[0]);
+    expect(list).toContain('All Modes');
+    expect(list).not.toContain('Default');
   });
 
   it('is in Stored Settings by its line in the YAML, with a warning where the list leaves it out', async () => {
