@@ -107,6 +107,7 @@
   "reorderKeys": "Pfeiltasten verschieben sie, Leertaste legt sie ab, Esc legt sie zurück.",
   "reorderPutBack": "{title} zurückgelegt, Position {position} von {total}.",
   "resizeSidebar": "Breite der Seitenleiste ändern",
+  "sidebarClosed": "Seitenleiste geschlossen",
   "widthAutomatic": "Automatisch",
   "widthCardDefault": "Kartenvorgabe",
   "widthResetHint": "Zum Zurücksetzen doppelklicken",

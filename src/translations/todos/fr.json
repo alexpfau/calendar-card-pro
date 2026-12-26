@@ -107,6 +107,7 @@
   "reorderKeys": "Les flèches la déplacent, Espace la dépose, Échap la remet en place.",
   "reorderPutBack": "{title} remise en place, position {position} sur {total}.",
   "resizeSidebar": "Redimensionner le panneau latéral",
+  "sidebarClosed": "Panneau latéral fermé",
   "widthAutomatic": "Automatique",
   "widthCardDefault": "Valeur par défaut de la carte",
   "widthResetHint": "Double-cliquez pour réinitialiser",

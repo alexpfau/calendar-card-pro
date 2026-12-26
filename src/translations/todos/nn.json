@@ -107,6 +107,7 @@
   "reorderKeys": "Piltastane flyttar gjeremålet, mellomrom slepper det, Escape legg det tilbake.",
   "reorderPutBack": "{title} lagd tilbake, plassering {position} av {total}.",
   "resizeSidebar": "Endre breidda på sidepanelet",
+  "sidebarClosed": "Sidepanelet er lukka",
   "widthAutomatic": "Automatisk",
   "widthCardDefault": "Standard for kortet",
   "widthResetHint": "Dobbeltklikk for å nullstille",
