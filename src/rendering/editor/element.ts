@@ -10622,15 +10622,15 @@ export class CalendarCardProEditor extends LitElement {
         : whole
           ? t('overview.whole_card')
           : this._layoutPlace(scope, ctx);
+    const modeBar = () => this._renderModeBar(page, places, ctx);
     const lead = fullSize
       ? nothing
       : isYear
-        ? this._renderModeBar(page, places, ctx)
+        ? modeBar()
         : whole
           ? PageView.pageLine(this._string(ctx, 'value_source.card'))
           : modal
-            ? html`${this._renderAlsoFor(page, scope, ctx)}
-              ${this._renderModeBar(page, places, ctx)}`
+            ? html`${this._renderAlsoFor(page, scope, ctx)} ${modeBar()}`
             : this._renderAlsoFor(page, scope, ctx);
     const next = whole ? undefined : this._nextTopic(page.id, scope);
     const { place } = ctx;
@@ -10647,7 +10647,7 @@ export class CalendarCardProEditor extends LitElement {
         sub,
       )}
       ${this._renderPickBanner(ctx)} ${this._jumpDrawn() ? nothing : this._renderReturn(ctx)}
-      ${lead} ${this._renderPreviewLine(ctx)} ${this._renderDaysLeftOut(page, scope, ctx)}
+      ${lead} ${this._renderPreviewLines(page, scope, ctx)}
       ${page.noteKey ? PageView.pageLine(this._string(ctx, page.noteKey)) : nothing}
       ${this._renderLayoutNote(page, scope, ctx)} ${body}
       ${
@@ -10662,6 +10662,17 @@ export class CalendarCardProEditor extends LitElement {
       ${this._renderResetPage(page, ctx, whole ? undefined : scope)}
       ${PageView.footBack(t, this._back, docsUrl(page.id))}
     </div>`;
+  }
+
+  /** What a page says of the preview, in one binding, so a page saying nothing holds no more nodes. */
+  private _renderPreviewLines(
+    page: PageDef,
+    scope: Workspace.Scope | undefined,
+    ctx: SchemaCtx,
+  ): TemplateResult | typeof nothing {
+    const line = this._renderPreviewLine(ctx);
+    const left = this._renderDaysLeftOut(page, scope, ctx);
+    return left === nothing ? line : html`${line} ${left}`;
   }
 
   /**

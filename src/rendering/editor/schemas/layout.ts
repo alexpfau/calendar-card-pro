@@ -688,7 +688,7 @@ export function daysLeftOut(
   const raw = (ctx.rawConfig ?? ctx.config) as unknown as Record<string, unknown>;
   const place: Place = oneMode(ctx.edited) ?? { layout, mode: opensIn(layout, raw) };
   const view = viewOf(place);
-  if (view !== 'column' && view !== 'grid') return undefined;
+  if (view === undefined || !ViewConfig.VIEWS_WITH_WIDTH_FALLBACK.has(view)) return undefined;
   const config = asPlaced(cardConfig(ctx, place));
   const { show, navigation } = Config.resolveToolbar(config);
   if (show && navigation) return undefined;
