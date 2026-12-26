@@ -95,6 +95,8 @@
   "notAddedTo": "Không thêm được vào {calendars}: {reason}",
   "notConfirmedIn": "Chưa được xác nhận: {calendars}",
   "eventSeriesChanged": "Chuỗi này đã được thay đổi ở nơi khác. Thay đổi này chưa được lưu.",
+  "eventSeriesUnchecked": "Không thể kiểm tra chuỗi này nên chưa lưu gì. Hãy thử lại.",
+  "eventSeriesBound": "Không thể thay đổi tất cả sự kiện về sau của chuỗi kể từ ngày này. Chỉ có thể thay đổi sự kiện này.",
   "filterTotal": "Bộ lọc lịch, {count} lịch",
   "filterHidden": "Đang ẩn: {names}",
   "showAll": "Hiện tất cả",

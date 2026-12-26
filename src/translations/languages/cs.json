@@ -95,6 +95,8 @@
   "notAddedTo": "Nepřidáno – {calendars}: {reason}",
   "notConfirmedIn": "Zatím nepotvrzeno: {calendars}",
   "eventSeriesChanged": "Tato řada byla změněna jinde. Tato změna nebyla uložena.",
+  "eventSeriesUnchecked": "Tuto řadu se nepodařilo ověřit, proto nebylo nic uloženo. Zkuste to znovu.",
+  "eventSeriesBound": "Od tohoto dne nelze změnit všechny budoucí události řady. Změnit lze jen tuto událost.",
   "filterTotal": "Filtr kalendářů, kalendáře: {count}",
   "filterHidden": "Skryto: {names}",
   "showAll": "Zobrazit všechny",

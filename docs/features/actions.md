@@ -212,6 +212,8 @@ writes it. Everything else, such as **Cancel**, Escape or a press outside, drops
   press it. Only [`private: true`](/features/core-settings#keeping-a-calendar-private) keeps it to yourself.
 - **In Grid** you can [drag an event](/features/grid-view#moving-events-by-drag) to another time or day.
 - **Where Home Assistant refuses,** the details stay open and say why, and nothing you wrote is lost.
+- **A series changed elsewhere:** before it saves a change to all future events, the card asks Home Assistant whether the series is still as you opened it. If it was changed or deleted meanwhile, or no answer comes within 15 seconds, nothing is saved and the details say so. **Only this event** can always be saved.
+- **A series changed earlier:** from some days, Home Assistant's Local Calendar can't change all future events without deleting other days of the series: from the first day of a series you have since changed from a later day on or on single days, from the first day of such a change, and from a day you changed on its own. The card saves nothing then and says so, and you can change **Only this event**. It looks at 13 months before and after the day, and up to five years where the series ends later.
 - **Deleted is deleted.** The card asks first, and can't bring it back.
 
 ### What Each Integration Allows

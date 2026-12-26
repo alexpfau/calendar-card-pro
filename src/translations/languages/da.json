@@ -95,6 +95,8 @@
   "notAddedTo": "Ikke tilføjet til {calendars}: {reason}",
   "notConfirmedIn": "Endnu ikke bekræftet: {calendars}",
   "eventSeriesChanged": "Denne serie blev ændret et andet sted. Denne ændring blev ikke gemt.",
+  "eventSeriesUnchecked": "Denne serie kunne ikke kontrolleres, så intet blev gemt. Prøv igen.",
+  "eventSeriesBound": "Fra denne dag kan seriens fremtidige begivenheder ikke alle ændres. Kun denne begivenhed kan ændres.",
   "filterTotal": "Kalenderfilter, {count} kalendere",
   "filterHidden": "Skjult: {names}",
   "showAll": "Vis alle",

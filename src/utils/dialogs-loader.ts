@@ -12,7 +12,6 @@ import { Directive, directive } from 'lit/directive.js';
 import { styleMap } from 'lit/directives/style-map.js';
 
 import { addDaysKeepingTime, getCalendarDayDiff, getLocalDateKey, startOfDay } from './dates';
-import { fetchEvents } from './events';
 import { deepActiveElement } from './focus';
 import { endsAtNextMidnight, formatNameList, formatTime, isolateClockReadings } from './format';
 import { reserveScrollingLabelWidths } from './grid-title-fit';
@@ -64,6 +63,7 @@ import {
   writeTimes,
 } from '../interaction/event-times';
 import { detailsBox } from '../interaction/feedback';
+import { readEvents } from '../interaction/read-events';
 import { ROW_LINK_CLASS, findEventTap, sayHoldKeys, tapTargetOn } from '../rendering/activation';
 import { drawAvatarRun } from '../rendering/avatar';
 import { choiceStyles, renderChoice } from '../rendering/choice-menu';
@@ -125,7 +125,6 @@ const cardKit = () => ({
   getCalendarDayDiff,
   getLocalDateKey,
   startOfDay,
-  fetchEvents,
   deepActiveElement,
   followKey,
   endsAtNextMidnight,
@@ -165,6 +164,7 @@ const cardKit = () => ({
   createEvent,
   deleteEvent,
   invalidDurationMessage,
+  readEvents,
   updateEvent,
   writeErrorMessage,
   dayHistory,
@@ -234,6 +234,7 @@ const cardKit = () => ({
   intl: Zone.intl,
   month: Zone.month,
   onChange: Zone.onChange,
+  parse: Zone.parse,
   setFullYear: Zone.setFullYear,
   year: Zone.year,
 });
