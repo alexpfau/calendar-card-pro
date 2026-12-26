@@ -196,6 +196,8 @@ export interface DayPanelSource {
    * would; where it does not, a long press is a tap, as on the card.
    */
   holds?(): boolean;
+  /** Whether that is something beside its tap, so its button says which keys hold it. */
+  holdsBeside?(): boolean;
   /**
    * While a tap on a day runs something (`day_tap_action`), how the panel's title is drawn as the
    * button that runs it on its day, as the narrow month's day name is: named Home Assistant's "Add
@@ -804,6 +806,7 @@ export class DayPanel extends Shell.PopoverShell {
 
   protected updated(changed: PropertyValues): void {
     super.updated(changed);
+    Activation.sayHoldKeys(this.renderRoot, this._params?.source.holdsBeside?.() === true);
     this._syncTitleFits();
     this._handFocusFromShowAll();
     if (this._pageFocus !== undefined || this._pageScroll !== undefined) this._settlePage();

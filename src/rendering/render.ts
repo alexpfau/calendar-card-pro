@@ -407,6 +407,7 @@ export function renderMainCardStructure(
           type="button"
           aria-label=${tapControl.label}
           aria-expanded=${tapControl.expanded === undefined ? nothing : String(tapControl.expanded)}
+          @keydown=${Leaves.pressOnce}
           @click=${(ev: MouseEvent) => {
             ev.stopPropagation();
             tapControl.activate(ev.currentTarget as HTMLElement);

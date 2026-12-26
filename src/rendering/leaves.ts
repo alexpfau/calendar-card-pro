@@ -46,6 +46,17 @@ export interface KeyControl {
   activate: (control: HTMLElement) => void;
 }
 
+/** Keeps a held Enter from pressing a native button again and again. */
+export const pressOnce = (ev: KeyboardEvent): void => {
+  if (ev.repeat && ev.key === 'Enter') ev.preventDefault();
+};
+
+/** Keeps a press on a button off the card's own tap and hold. */
+const keepPress = (ev: PointerEvent): void => ev.stopPropagation();
+
+/** Leaves focus where it is as a pointer presses a button seen only while it has it. */
+const keepFocus = (ev: MouseEvent): void => ev.preventDefault();
+
 /**
  * A button for the keyboard and assistive technology alone, standing for something only a pointer
  * could do otherwise, or for a way past what is long to tab through: seen while the keyboard is on
@@ -59,6 +70,9 @@ export function renderKeyControl({ label, activate }: KeyControl, place?: string
   return html`<button
     class=${place ? `key-control ${place}` : 'key-control'}
     type="button"
+    @keydown=${pressOnce}
+    @pointerdown=${keepPress}
+    @mousedown=${keepFocus}
     @click=${(ev: MouseEvent) => {
       ev.stopPropagation();
       activate(ev.currentTarget as HTMLElement);

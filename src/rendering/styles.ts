@@ -1095,6 +1095,12 @@ const frameStyles = css`
     pointer-events: none;
   }
 
+  /* One drawn among the days stands over the header, where the days' own fade would take it too. */
+  :is(.content-container, .month-days):has(.key-control:focus-visible) {
+    -webkit-mask-image: none !important;
+    mask-image: none !important;
+  }
+
   .header-container,
   .content-container {
     width: 100%;
