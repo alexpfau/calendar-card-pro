@@ -293,18 +293,20 @@ describe('Quick Setup', () => {
     ).toEqual([
       'simple_agenda',
       'family_hub',
+      'year_on_the_wall',
       'small_card_big_picture',
       'now_and_next',
       'birthdays_and_holidays',
       'house_log',
     ]);
-    // Each link is named for its example, so a list of links reads as six different ones.
+    // Each link is named for its example, so a list of links reads as seven different ones.
     const links = [...root(editor).querySelectorAll<HTMLAnchorElement>('.story-link')];
     expect(links.map((link) => link.textContent!.trim())).toEqual([
       'Read about Simple Agenda',
       'Read about Family Hub',
+      'Read about Year on the Wall',
       'Read about Small Card, Big Picture',
-      'Read about Now & Next',
+      'Read about Compact Phone Agenda',
       'Read about Birthdays & Holidays',
       'Read about House Log',
     ]);
@@ -388,7 +390,9 @@ describe('Quick Setup', () => {
     await click(editor, '[data-story="now_and_next"]');
     await click(editor, '[data-quick-setup-next]');
     await changeField(editor, 'quick_setup:card_calendars', ['calendar.ben', 'calendar.anna']);
-    for (let i = 0; i < 4; i++) await click(editor, '[data-quick-setup-next]');
+    while (root(editor).querySelector('[data-quick-setup-next]') !== null) {
+      await click(editor, '[data-quick-setup-next]');
+    }
     await click(editor, '[data-quick-setup-apply]');
     const sent = reports[reports.length - 1];
     const held = (editor as unknown as { _config: { entities: Array<Record<string, unknown>> } })
@@ -452,7 +456,9 @@ describe('Quick Setup', () => {
     const again = (await mount(made)).editor;
     await press(again, '[data-quick-setup-open]');
     await press(again, '[data-story="family_hub"]');
-    for (let i = 0; i < 5; i++) await press(again, '[data-quick-setup-next]');
+    while (root(again).querySelector('[data-quick-setup-next]') !== null) {
+      await press(again, '[data-quick-setup-next]');
+    }
     await press(again, '[data-quick-setup-apply]');
     expect(step(again)).toBeUndefined();
     expect(lastYaml(again) ?? made).toEqual(made);
@@ -493,7 +499,9 @@ describe('Quick Setup', () => {
     expect(root(again).querySelector('[data-focus="more:example"]')).toBeNull();
     await press(again, '[data-quick-setup-open]');
     await press(again, '[data-story="family_hub"]');
-    for (let i = 0; i < 5; i++) await press(again, '[data-quick-setup-next]');
+    while (root(again).querySelector('[data-quick-setup-next]') !== null) {
+      await press(again, '[data-quick-setup-next]');
+    }
     await press(again, '[data-quick-setup-apply]');
     expect(step(again)).toBeUndefined();
     expect(root(again).querySelector('[data-quick-setup-open]')).toBeNull();
@@ -538,7 +546,9 @@ describe('Quick Setup', () => {
         (item) => item.textContent!.trim(),
       ),
     ).toEqual(['calendar.anna']);
-    for (let i = 0; i < 4; i++) await click(editor, '[data-quick-setup-next]');
+    while (root(editor).querySelector('[data-quick-setup-next]') !== null) {
+      await click(editor, '[data-quick-setup-next]');
+    }
     expect(step(editor)).toBe('review');
     expect(reviewRows(editor)).toEqual([
       'Example: Family Hub',
@@ -553,9 +563,11 @@ describe('Quick Setup', () => {
       // Show Toolbar turns on more than the switcher.
       'Toolbar: Date Navigation, Search, Add Event, View Switcher, Mode Button, Calendar Filter, Reset, and Refresh',
       'View Switcher offers: Agenda, Grid, Month, and Year',
+      'Now & Next: On',
       'Weather: weather.home',
       'Pressing an Event: Show Event Details',
       'Pressing a Day: Add Event',
+      'Return to Start: None',
     ]);
     // Each under the page it is changed on later.
     expect(reviewPlaces(editor)).toEqual([
@@ -564,9 +576,9 @@ describe('Quick Setup', () => {
       'Layouts: Wide Cards',
       'Layouts › Narrow Start: Narrow Cards',
       'Layouts › Which Events: Layouts',
-      'Whole Card › Card & Header: Title, Toolbar, View Switcher offers',
+      'Whole Card › Card & Header: Title, Toolbar, View Switcher offers, Now & Next',
       'Whole Card › Events, Weather & Language: Weather',
-      'Whole Card › Taps & Refresh: Pressing an Event, Pressing a Day',
+      'Whole Card › Taps & Refresh: Pressing an Event, Pressing a Day, Return to Start',
     ]);
     // Everything else it writes, folded: what the example brings beside the answers.
     const others = '[data-quick-setup-folded="others"]';
@@ -631,7 +643,9 @@ describe('Quick Setup', () => {
       await goOverview(editor);
       await click(editor, '[data-quick-setup-open]');
       await click(editor, '[data-story="family_hub"]');
-      for (let i = 0; i < 5; i++) await click(editor, '[data-quick-setup-next]');
+      while (root(editor).querySelector('[data-quick-setup-next]') !== null) {
+        await click(editor, '[data-quick-setup-next]');
+      }
       expect(step(editor)).toBe('review');
       await click(editor, '[data-quick-setup-apply]');
       const written = reports[reports.length - 1].profiles as Array<{ calendars: unknown[] }>;
@@ -688,7 +702,9 @@ describe('Quick Setup', () => {
     const { editor } = await mount();
     await click(editor, '[data-quick-setup-open]');
     await click(editor, '[data-story="simple_agenda"]');
-    for (let i = 0; i < 5; i++) await click(editor, '[data-quick-setup-next]');
+    while (root(editor).querySelector('[data-quick-setup-next]') !== null) {
+      await click(editor, '[data-quick-setup-next]');
+    }
 
     expect(reviewRows(editor).filter((row) => /^(Layout|Full Size)/.test(row))).toEqual([
       'Layout: List · 3 days',
@@ -715,7 +731,9 @@ describe('Quick Setup', () => {
     );
     await click(editor, '[data-quick-setup-open]');
     await click(editor, '[data-story="simple_agenda"]');
-    for (let i = 0; i < 5; i++) await click(editor, '[data-quick-setup-next]');
+    while (root(editor).querySelector('[data-quick-setup-next]') !== null) {
+      await click(editor, '[data-quick-setup-next]');
+    }
 
     // A tap opens full size, on the home's 24-hour clock.
     expect(reviewRows(editor).filter((row) => /^(Layout|Full Size)/.test(row))).toEqual([
@@ -726,14 +744,18 @@ describe('Quick Setup', () => {
     // The Family Hub's card opens nothing full size, and the review says nothing of it.
     for (let i = 0; i < 5; i++) await click(editor, '[data-quick-setup-back]');
     await click(editor, '[data-story="family_hub"]');
-    for (let i = 0; i < 5; i++) await click(editor, '[data-quick-setup-next]');
+    while (root(editor).querySelector('[data-quick-setup-next]') !== null) {
+      await click(editor, '[data-quick-setup-next]');
+    }
     expect(reviewRows(editor).some((row) => row.startsWith('Full Size'))).toBe(false);
     expect(hints(editor)).toEqual(['Grid leaves out events entirely outside its hours.']);
 
     // A List card that opens nothing has neither note.
-    for (let i = 0; i < 5; i++) await click(editor, '[data-quick-setup-back]');
+    for (let i = 0; i < 6; i++) await click(editor, '[data-quick-setup-back]');
     await click(editor, '[data-story="now_and_next"]');
-    for (let i = 0; i < 5; i++) await click(editor, '[data-quick-setup-next]');
+    while (root(editor).querySelector('[data-quick-setup-next]') !== null) {
+      await click(editor, '[data-quick-setup-next]');
+    }
     expect(hints(editor)).toEqual([]);
   });
 
@@ -743,7 +765,7 @@ describe('Quick Setup', () => {
     const { editor } = await mount();
     await click(editor, '[data-quick-setup-open]');
     const rows = [...root(editor).querySelectorAll<HTMLElement>('.story-option')];
-    expect(rows).toHaveLength(6);
+    expect(rows).toHaveLength(7);
     for (const row of rows) expect(getComputedStyle(row).flexDirection).toBe('row');
   });
 
@@ -752,7 +774,9 @@ describe('Quick Setup', () => {
     const { editor } = await mount({ ...OPENING, filter_duplicates: true });
     await click(editor, '[data-quick-setup-open]');
     await click(editor, '[data-story="simple_agenda"]');
-    for (let i = 0; i < 5; i++) await click(editor, '[data-quick-setup-next]');
+    while (root(editor).querySelector('[data-quick-setup-next]') !== null) {
+      await click(editor, '[data-quick-setup-next]');
+    }
     const items = [...root(editor).querySelectorAll('[data-quick-setup-replaced] li')].map((item) =>
       item.textContent!.replace(/\s+/g, ' ').trim(),
     );
@@ -774,7 +798,9 @@ describe('Quick Setup', () => {
     });
     await click(editor, '[data-quick-setup-open]');
     await click(editor, '[data-story="simple_agenda"]');
-    for (let i = 0; i < 5; i++) await click(editor, '[data-quick-setup-next]');
+    while (root(editor).querySelector('[data-quick-setup-next]') !== null) {
+      await click(editor, '[data-quick-setup-next]');
+    }
     const items = () =>
       [...root(editor).querySelectorAll('[data-quick-setup-replaced] li')].map((item) =>
         item.textContent!.trim(),
@@ -806,7 +832,9 @@ describe('Quick Setup', () => {
     });
     await click(editor, '[data-quick-setup-open]');
     await click(editor, '[data-story="simple_agenda"]');
-    for (let i = 0; i < 5; i++) await click(editor, '[data-quick-setup-next]');
+    while (root(editor).querySelector('[data-quick-setup-next]') !== null) {
+      await click(editor, '[data-quick-setup-next]');
+    }
     const items = [...root(editor).querySelectorAll('[data-quick-setup-replaced] li')].map((item) =>
       item.textContent!.trim(),
     );
@@ -829,7 +857,9 @@ describe('Quick Setup', () => {
     });
     await click(editor, '[data-quick-setup-open]');
     await click(editor, '[data-story="family_hub"]');
-    for (let i = 0; i < 5; i++) await click(editor, '[data-quick-setup-next]');
+    while (root(editor).querySelector('[data-quick-setup-next]') !== null) {
+      await click(editor, '[data-quick-setup-next]');
+    }
     const items = [...root(editor).querySelectorAll('[data-quick-setup-replaced] li')].map((item) =>
       item.textContent!.trim(),
     );
@@ -950,7 +980,7 @@ describe('Quick Setup', () => {
     await click(editor, '[data-story="family_hub"]');
 
     const drawn: Array<ReadonlyArray<HaFormSchema>> = [];
-    for (let i = 0; i < 5; i++) {
+    for (let i = 0; i < 6; i++) {
       // What a narrow card opens in is asked with its own page's fields, under their own strings.
       for (const form of formsOf(editor, CHASSIS)) {
         if (form.schema[0].name !== 'view') drawn.push(form.schema);
@@ -1053,7 +1083,9 @@ describe('Quick Setup', () => {
     await click(editor, '[data-quick-setup-next]');
     expect(shows()).toEqual(['○ Wide Cards', '✓ Narrow Cards']);
     await click(editor, '[data-quick-setup-back]');
-    for (let i = 0; i < 3; i++) await click(editor, '[data-quick-setup-next]');
+    while (root(editor).querySelector('[data-quick-setup-next]') !== null) {
+      await click(editor, '[data-quick-setup-next]');
+    }
     expect(reviewRows(editor)).toContain('Narrow Cards: Month · Day List');
     await click(editor, '[data-quick-setup-apply]');
     expect(lastYaml(editor)).toMatchObject({ narrow: { view: 'month', mode: 'day_list' } });
@@ -1107,7 +1139,9 @@ describe('Quick Setup', () => {
     // With a toolbar the switcher leads to the other layouts, and the first of them shows it.
     for (let i = 0; i < 3; i++) await click(editor, '[data-quick-setup-back]');
     await changeField(editor, 'quick_setup:show_toolbar', true);
-    for (let i = 0; i < 3; i++) await click(editor, '[data-quick-setup-next]');
+    while (root(editor).querySelector('[data-quick-setup-next]') !== null) {
+      await click(editor, '[data-quick-setup-next]');
+    }
     expect(hints()).toContain('Year draws no forecast; other layouts do.');
     expect(shownConfig(editor)).toMatchObject({
       agenda: { list: { weather: { position: 'date' } } },
@@ -1122,7 +1156,9 @@ describe('Quick Setup', () => {
     for (let i = 0; i < 2; i++) await click(editor, '[data-quick-setup-next]');
     await click(editor, '[data-qualifies="quick-setup-mode"] [value="day"]');
     await click(editor, '[data-qualifies="card:toolbar.view_switcher"] [value="month"]');
-    for (let i = 0; i < 3; i++) await click(editor, '[data-quick-setup-next]');
+    while (root(editor).querySelector('[data-quick-setup-next]') !== null) {
+      await click(editor, '[data-quick-setup-next]');
+    }
     const rows = reviewRows(editor);
     expect(rows.find((row) => row.startsWith('Layouts:'))).toMatch(/^Layouts: Grid · Day · 7:00/);
     expect(rows).toContain('View Switcher offers: Agenda, Grid, and Year');
@@ -1143,7 +1179,9 @@ describe('Quick Setup', () => {
       await click(editor, `${offers} [value="${layout}"]`);
     }
     expect(shownConfig(editor).views).toEqual(['time_grid', 'todos']);
-    for (let i = 0; i < 3; i++) await click(editor, '[data-quick-setup-next]');
+    while (root(editor).querySelector('[data-quick-setup-next]') !== null) {
+      await click(editor, '[data-quick-setup-next]');
+    }
     const rows = reviewRows(editor);
     expect(rows).toContain('View Switcher offers: Grid and To-do');
     expect(rows.find((row) => row.startsWith('Toolbar:'))).toContain('View Switcher');
@@ -1166,6 +1204,119 @@ describe('Quick Setup', () => {
     );
   });
 
+  it('asks a shared screen when it goes back, and names no device for anyone', async () => {
+    const { editor } = await mount();
+    await click(editor, '[data-quick-setup-open]');
+    await click(editor, '[data-story="simple_agenda"]');
+    const steps = () => root(editor).querySelectorAll('.quick-setup-progress > li').length;
+    expect(steps()).toBe(6);
+    await click(editor, '[data-story="family_hub"]');
+    expect(steps()).toBe(7);
+    for (let i = 0; i < 3; i++) await click(editor, '[data-quick-setup-next]');
+    expect(step(editor)).toBe('shared');
+    const devices = '[aria-label="Which Devices Go Back?"]';
+    expect(root(editor).querySelector(devices)).toBeNull();
+
+    // With nothing to fall back to, minutes the card can't go by hold the step.
+    const next = () => root(editor).querySelector<HTMLButtonElement>('[data-quick-setup-next]')!;
+    await changeField(editor, 'quick_setup:return_after', 1.5);
+    expect(next().disabled).toBe(true);
+    await changeField(editor, 'quick_setup:return_after', 5);
+    expect(next().disabled).toBe(false);
+    expect(choices(editor, devices)).toEqual(['○ Every Device', '○ Only the Ones You Name']);
+    expect(shownConfig(editor)).toMatchObject({ now_next: true, idle_return: { minutes: 5 } });
+    await click(editor, `${devices} [value="all"]`);
+    expect(shownConfig(editor).idle_return).toEqual({ minutes: 5, devices: 'all' });
+    const returns = async () => {
+      while (root(editor).querySelector('[data-quick-setup-next]') !== null) {
+        await click(editor, '[data-quick-setup-next]');
+      }
+      const row = reviewRows(editor).find((each) => each.startsWith('Return to Start'));
+      return row?.replace(/\s+/g, ' ');
+    };
+    expect(await returns()).toBe(
+      'Return to Start: After 5 minutes without a touch: View, Date, and Filter; On every device',
+    );
+
+    for (let i = 0; i < 3; i++) await click(editor, '[data-quick-setup-back]');
+    await click(editor, `${devices} [value="named"]`);
+    expect(shownConfig(editor).idle_return).toEqual({ minutes: 5 });
+    expect(root(editor).querySelector(devices)!.textContent).toContain(
+      'You name them by Home Assistant user or screen size, after Apply: on Taps & Refresh under On Which Devices. Until then no device goes back.',
+    );
+    // What the card can't go by is said, and leaves the last it could.
+    await changeField(editor, 'quick_setup:return_after', 1.5);
+    const note = () => root(editor).querySelector('.quick-setup-note')?.textContent!.trim();
+    expect(note()).toBe('Whole minutes only, at least 1. The card stays at 5.');
+    expect(shownConfig(editor).idle_return).toEqual({ minutes: 5 });
+    await changeField(editor, 'quick_setup:return_after', 5);
+    expect(note()).toBeUndefined();
+    await changeField(editor, 'quick_setup:say_now_next', false);
+    await changeField(editor, 'quick_setup:lock_lanes', true);
+    expect(await returns()).toContain('Nothing goes back yet: no device is named');
+    expect(shownConfig(editor)).not.toHaveProperty('now_next');
+    expect(shownConfig(editor)).toMatchObject({ time_grid: { lanes_switch: false } });
+  });
+
+  it('asks a year how the screen hangs, which months and which calendars', async () => {
+    const { editor } = await mount();
+    await click(editor, '[data-quick-setup-open]');
+    await click(editor, '[data-story="year_on_the_wall"]');
+    for (let i = 0; i < 2; i++) await click(editor, '[data-quick-setup-next]');
+    const hangs = '[aria-label="How Does the Screen Hang?"]';
+    expect(choices(editor, hangs)).toEqual(['✓ Across', '○ Upright']);
+    expect(root(editor).querySelector('[data-qualifies="quick-setup-mode"]')).toBeNull();
+    const calendars = '[data-qualifies="quick-setup-year-calendars"]';
+    expect(choices(editor, calendars)).toEqual(['✓ calendar.anna', '✓ calendar.ben']);
+
+    await click(editor, `${hangs} [value="month_columns"]`);
+    await click(editor, '[data-qualifies="quick-setup-first-month"] [value="january"]');
+    await click(editor, `${calendars} [value="calendar.ben"]`);
+    expect(choices(editor, calendars)[0]).toContain('The last one stays');
+    expect(shownConfig(editor)).toMatchObject({
+      view: 'year',
+      year: {
+        mode: 'month_columns',
+        month_columns: { months: 12 },
+        start_month: 'january',
+        sources: ['calendar.anna'],
+      },
+    });
+    await click(editor, '[data-quick-setup-next]');
+    // Nothing of days on the step of the shared screen: a year draws none.
+    expect(formsOf(editor, CHASSIS).map(({ schema }) => schema[0].name)).toEqual(['return_after']);
+    while (root(editor).querySelector('[data-quick-setup-next]') !== null) {
+      await click(editor, '[data-quick-setup-next]');
+    }
+    const rows = reviewRows(editor);
+    expect(rows).toContain('Wide Cards: Year · Month Columns');
+    expect(rows).toContain('Which Twelve Months?: Calendar year, January to December');
+    expect(rows).toContain('Calendars in Year: calendar.anna');
+
+    // Another example that opens in a year asks for its calendars alone.
+    for (let i = 0; i < 6; i++) await click(editor, '[data-quick-setup-back]');
+    await click(editor, '[data-story="simple_agenda"]');
+    for (let i = 0; i < 2; i++) await click(editor, '[data-quick-setup-next]');
+    expect(root(editor).querySelector(calendars)).toBeNull();
+    await click(editor, '[role="radiogroup"] [value="year"]');
+    expect(root(editor).querySelector(calendars)).not.toBeNull();
+    expect(root(editor).querySelector(hangs)).toBeNull();
+    expect(root(editor).querySelector('[data-qualifies="quick-setup-first-month"]')).toBeNull();
+  });
+
+  it('says in the review what a press on the card and a hold on an event do', async () => {
+    const { editor } = await mount();
+    await click(editor, '[data-quick-setup-open]');
+    await click(editor, '[data-story="now_and_next"]');
+    while (root(editor).querySelector('[data-quick-setup-next]') !== null) {
+      await click(editor, '[data-quick-setup-next]');
+    }
+    const rows = reviewRows(editor);
+    expect(rows).toContain('Pressing the Card: Toggle Compact/Expanded View');
+    expect(rows).toContain('Pressing an Event: None');
+    expect(rows).toContain('Holding an Event: Show Event Details');
+  });
+
   it('starts each step at its top, wherever Next was pressed', async () => {
     const { editor } = await mount();
     const shown: string[] = [];
@@ -1178,7 +1329,9 @@ describe('Quick Setup', () => {
     await click(editor, '[data-quick-setup-next]');
     // A pick on a step leaves the page where it is.
     await click(editor, '[role="radiogroup"] [value="agenda"]');
-    for (let i = 0; i < 3; i++) await click(editor, '[data-quick-setup-next]');
+    while (root(editor).querySelector('[data-quick-setup-next]') !== null) {
+      await click(editor, '[data-quick-setup-next]');
+    }
     await click(editor, '[data-quick-setup-apply]');
     await editor.updateComplete;
     keepInView.mockRestore();
@@ -1186,6 +1339,7 @@ describe('Quick Setup', () => {
       'story: quick-setup wizard',
       'calendars: quick-setup wizard',
       'layouts: quick-setup wizard',
+      'shared: quick-setup wizard',
       'weather: quick-setup wizard',
       'taps: quick-setup wizard',
       'review: quick-setup wizard',
@@ -1283,7 +1437,9 @@ describe('Quick Setup against Home Assistant’s echo', () => {
     expect(reports).toEqual([]);
     expect(step(editor)).toBe('story');
 
-    for (let i = 0; i < 5; i++) await click(editor, '[data-quick-setup-next]');
+    while (root(editor).querySelector('[data-quick-setup-next]') !== null) {
+      await click(editor, '[data-quick-setup-next]');
+    }
     await click(editor, '[data-quick-setup-apply]');
     await new Promise((resolve) => setTimeout(resolve, 0));
     await editor.updateComplete;

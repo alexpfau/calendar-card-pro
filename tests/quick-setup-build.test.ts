@@ -259,6 +259,7 @@ describe('buildQuickSetupConfig', () => {
       toolbar: { show: true, legend: 'chips', reset: true },
       // Events open their details by default, so a "yes" writes no line for it.
       day_tap_action: { action: 'add-event' },
+      now_next: true,
       // One profile per calendar, each block kept; the story's colors go on the profiles whose
       // calendar had none, and Ben keeps his own.
       profiles: [

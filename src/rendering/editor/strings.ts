@@ -620,6 +620,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'quick_setup.step.story': 'Starting Point',
   'quick_setup.step.calendars': 'Title & Calendars',
   'quick_setup.step.layouts': 'Layouts & Toolbar',
+  'quick_setup.step.shared': 'Shared Screen',
   'quick_setup.step.weather': 'Weather',
   'quick_setup.step.taps': 'Taps',
   'quick_setup.step.review': 'Review',
@@ -632,12 +633,16 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'quick_setup.story.family_hub.best_for':
     'The whole family’s week, with every control on the card',
   'quick_setup.story.family_hub.space': 'A wall tablet, and the same card on a phone',
+  'quick_setup.story.year_on_the_wall': 'Year on the Wall',
+  'quick_setup.story.year_on_the_wall.best_for':
+    'The year ahead: trips, birthdays and the next break',
+  'quick_setup.story.year_on_the_wall.space': 'A big screen in a hallway or an office',
   'quick_setup.story.small_card_big_picture': 'Small Card, Big Picture',
   'quick_setup.story.small_card_big_picture.best_for':
     'The next few days in a dashboard column, and the weeks ahead a tap away',
   'quick_setup.story.small_card_big_picture.space':
     'A column of a dashboard you have, and full size on any screen',
-  'quick_setup.story.now_and_next': 'Now & Next',
+  'quick_setup.story.now_and_next': 'Compact Phone Agenda',
   'quick_setup.story.now_and_next.best_for': 'What is on now and what comes next',
   'quick_setup.story.now_and_next.space': 'A small tile on a phone',
   'quick_setup.story.birthdays_and_holidays': 'Birthdays & Holidays',
@@ -663,6 +668,21 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'quick_setup.wide': 'Wide Cards',
   'quick_setup.wide_note': 'What the card opens in where it has room, such as on a tablet.',
   'quick_setup.opens_in': '{layout} Opens In',
+  // What tells Agenda's three modes apart, under them. The names are the modes' own.
+  'quick_setup.agenda_modes':
+    '{list} reads events in order, {summary} gives each day a short block, and {day_cards} compares days side by side.',
+  // Year on the Wall asks how the screen hangs in place of the mode Year opens in, which it decides.
+  'quick_setup.hangs': 'How Does the Screen Hang?',
+  'quick_setup.hangs.planner': 'Across',
+  'quick_setup.hangs.planner.line': 'Every month is a row, as on a year planner.',
+  'quick_setup.hangs.month_columns': 'Upright',
+  'quick_setup.hangs.month_columns.line':
+    'Every month is a column, as many side by side as fit, up to twelve.',
+  'quick_setup.hangs.preview':
+    'The preview has less room than your screen, so it shows a list of dates or fewer months.',
+  'quick_setup.first_month': 'Which Twelve Months?',
+  'quick_setup.first_month.current': 'Rolling 12 months, from this month',
+  'quick_setup.first_month.january': 'Calendar year, January to December',
   'quick_setup.narrow_note': 'Such as on a phone: whenever the card is narrower than {width} px.',
   'quick_setup.no_switcher': 'This example shows no view switcher. Add it later on {page}.',
   // Over the steps, by an eye: the one line, or the switch where the two starts differ.
@@ -674,6 +694,30 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'quick_setup.toolbar_controls': 'In this example: {controls}.',
   'quick_setup.event_details': 'Pressing an Event Opens It',
   'quick_setup.event_details.helper': 'Shows the event in the card’s own window.',
+  // The step only a story for a shared screen has.
+  'quick_setup.shared_note':
+    'For a screen several people use, such as a tablet on the kitchen wall. For a card of your own, just go on.',
+  'quick_setup.say_now_next': 'Say What Is On Now',
+  'quick_setup.say_now_next.helper':
+    'Two lines above the days, large enough to read across the room: what is on now, and what comes next.',
+  'quick_setup.lock_lanes': 'Prevent Viewers From Changing Lanes',
+  'quick_setup.lock_lanes.helper':
+    'Grid’s menu then no longer lets them split its days, a lane for each profile.',
+  'quick_setup.return_after': 'Return After',
+  'quick_setup.return_after.helper':
+    'Minutes without a touch until the card shows what it opened with again. Leave it empty to keep what was chosen last.',
+  // Under the field, where what was typed is no number of minutes the card can go by.
+  'quick_setup.whole_minutes': 'Whole minutes only, at least 1.',
+  'quick_setup.whole_minutes.kept': 'Whole minutes only, at least 1. The card stays at {count}.',
+  'quick_setup.devices': 'Which Devices Go Back?',
+  'quick_setup.devices.all': 'Every Device',
+  'quick_setup.devices.all.line':
+    'Every device that shows this card goes back to the start, phones included.',
+  'quick_setup.devices.named': 'Only the Ones You Name',
+  'quick_setup.devices.named.line':
+    'You name them by Home Assistant user or screen size, after Apply: on {page} under {setting}. Until then no device goes back.',
+  'quick_setup.devices.kept':
+    'The devices this card already names stay the only ones that go back.',
   // What a press on a day does. The answers are Day Tap Action's own names, each with its line here.
   'quick_setup.day': 'Pressing a Day',
   'quick_setup.day.open-day': 'Shows the day by the hour, inside the card.',
@@ -691,6 +735,14 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'quick_setup.review.layouts': 'Layouts',
   'quick_setup.review.places': 'Each heading is the page to change it on later.',
   'quick_setup.review.event': 'Pressing an Event',
+  'quick_setup.review.card': 'Pressing the Card',
+  'quick_setup.review.hold': 'Holding an Event',
+  // Return to Start in the review: "After 5 minutes without a touch: View, Date and Filter".
+  'quick_setup.review.returns': 'After {count} minutes without a touch: {parts}',
+  'quick_setup.review.returns_one': 'After 1 minute without a touch: {parts}',
+  'quick_setup.review.returns_all': 'On every device',
+  'quick_setup.review.returns_some': 'On the devices this card names',
+  'quick_setup.review.returns_none': 'Nothing goes back yet: no device is named',
   // The settings no row says, folded, and the whole configuration under them.
   'quick_setup.review.others': 'Everything Else Apply Writes ({count})',
   'quick_setup.review.yaml': 'The Whole Card as YAML',

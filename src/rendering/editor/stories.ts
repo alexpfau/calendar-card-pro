@@ -15,7 +15,7 @@
  * Simple Agenda comes first: not a story but the card Usage's Your First Card documents, for
  * someone who wants a short list of the next few days and nothing more.
  *
- * Only the five stories that work without per-calendar filters are here, and Today & Tomorrow,
+ * Only the stories that work without per-calendar filters are here, and Today & Tomorrow,
  * now a variation of the Family Hub's card, is not one of them. Bin Day splits one
  * calendar four ways by words in event titles, and Hallway Agenda separates work events by a tag
  * in their descriptions; neither can be guessed for someone else's calendars.
@@ -29,12 +29,14 @@
 import { toViews } from './layout-lines';
 import { simpleAgenda } from '../../config/starter-recipes';
 import { LAYOUT_NAMES } from '../../config/v8/layouts';
+import type { Mode } from '../../config/v8/types';
 import { isConfigBlock } from '../../utils/helpers';
 
 /** A story's id, which is also the stem of its editor strings: `quick_setup.story.<id>`. */
 export type StoryId =
   | 'simple_agenda'
   | 'family_hub'
+  | 'year_on_the_wall'
   | 'small_card_big_picture'
   | 'now_and_next'
   | 'birthdays_and_holidays'
@@ -49,6 +51,10 @@ export interface Story {
   /** Each calendar's accent color in the story, in the order its calendars are listed, but the
    * shared-plan color last. */
   readonly palette: ReadonlyArray<string>;
+  /** Whether it is for a screen several people share, which has questions of its own. */
+  readonly shared: boolean;
+  /** What a mode of Agenda's own block holds where the card is set to open in it, in place of the story's. */
+  readonly startingIn?: Partial<Readonly<Record<Mode, Readonly<Record<string, unknown>>>>>;
   /** A fresh copy of the story's card-wide options and its layouts, as its page's YAML has them. */
   yaml(): Record<string, unknown>;
   /**
@@ -82,6 +88,7 @@ export function shellOf(yaml: Record<string, unknown>, weather = true): Record<s
  * @param page - Docs page
  * @param palette - Calendar colors, in order
  * @param yaml - The story's card-wide options and its layouts, in the YAML's words
+ * @param more - Whether it is for a shared screen, and what a mode holds where the card opens in it
  * @returns The story
  */
 function story(
@@ -89,13 +96,14 @@ function story(
   page: string,
   palette: ReadonlyArray<string>,
   yaml: Readonly<Record<string, unknown>>,
+  more: Partial<Pick<Story, 'shared' | 'startingIn'>> = {},
 ): Story {
   const copy = () => structuredClone(yaml) as Record<string, unknown>;
   const shell = (weather = true) => shellOf(copy(), weather);
-  return { id, page, palette, yaml: copy, shell };
+  return { id, page, palette, shared: false, ...more, yaml: copy, shell };
 }
 
-/** The six starting points, in the order Quick Setup offers them. */
+/** The seven starting points, in the order Quick Setup offers them. */
 export const STORIES: ReadonlyArray<Story> = [
   // Not an Example Story: the card Usage starts everyone with, for a plain list of the next days.
   story('simple_agenda', '/guide/usage#your-first-card', [], simpleAgenda()),
@@ -113,6 +121,7 @@ export const STORIES: ReadonlyArray<Story> = [
       weather_entity: 'weather.home',
       toolbar: { show: true, legend: 'chips', reset: true },
       day_tap_action: { action: 'add-event' },
+      now_next: true,
       // A person per lane in Day Cards, and in List where four fit; a phone keeps the plain list.
       agenda: {
         lanes: true,
@@ -136,6 +145,21 @@ export const STORIES: ReadonlyArray<Story> = [
       },
       month: { mode: 'weeks' },
     },
+    // A wall that opens in List is read in order: the whole week in columns, which a lane per person
+    // would take the place of.
+    { shared: true, startingIn: { list: { columns: 'auto', lanes: false } } },
+  ),
+  story(
+    'year_on_the_wall',
+    '/guide/year-on-the-wall',
+    ['#03a9f4', '#f06292', '#b388ff', '#26a69a', '#ffb74d'],
+    {
+      title: 'Our Year',
+      view: 'year',
+      toolbar: { show: true, reset: true },
+      year: { mode: 'planner' },
+    },
+    { shared: true },
   ),
   story(
     'small_card_big_picture',

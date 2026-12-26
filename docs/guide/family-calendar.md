@@ -46,6 +46,7 @@ toolbar:
   reset: true
 day_tap_action:
   action: add-event
+now_next: true
 agenda:
   lanes: true
   lanes_fallback: list
@@ -150,6 +151,10 @@ What stands right under `agenda:` is for each of its modes, and what stands unde
 `event_background_opacity: 15` tints each event in its calendar's color, as Grid does. In Day Cards, `show_past_events: true` keeps today's finished events and `past_event_opacity: 40` fades them. `show_location: false` and `event_spacing: 2px`, a little less padding in each event, keep the week inside the wall's 800px; a tap still shows where an event is. `min_days_to_show: 3` keeps at least three days in Day Cards on a narrower screen, and where three do not fit, the card turns into a list. See [Showing Fewer Columns Instead](/features/column-view#showing-fewer-columns-on-narrow-cards).
 
 `event_gap: 4px` gives each event its own rounded box in List, in Day Cards and in Month's lists. In Month, `mode: weeks` shows the four weeks from this one on, so the wall never spends half the month on weeks already gone. See [The Coming Weeks](/features/month-view#the-coming-weeks).
+
+### What Is On Now
+
+`now_next: true` puts one or two lines above the days, large enough to read from across the kitchen: what is on now and until when, and what comes next. They stand in Agenda and in Grid, on a phone too. See [Now & Next](/features/event-content#now-next).
 
 ### The Toolbar
 

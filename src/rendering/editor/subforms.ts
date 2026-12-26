@@ -11,6 +11,8 @@ import { buildDisplayViewSchema } from './schemas/layout';
 import {
   QUICK_SETUP_CALENDARS_SCHEMA,
   QUICK_SETUP_PATH,
+  QUICK_SETUP_RETURN_SCHEMA,
+  QUICK_SETUP_SHARED_SCHEMA,
   QUICK_SETUP_TAPS_SCHEMA,
   QUICK_SETUP_TOOLBAR_SCHEMA,
   QUICK_SETUP_WEATHER_SCHEMA,
@@ -244,6 +246,8 @@ export function chassisSubforms(language = 'en', config?: Readonly<Types.Config>
     ...[
       QUICK_SETUP_CALENDARS_SCHEMA,
       QUICK_SETUP_TOOLBAR_SCHEMA,
+      QUICK_SETUP_SHARED_SCHEMA,
+      QUICK_SETUP_RETURN_SCHEMA,
       QUICK_SETUP_WEATHER_SCHEMA,
       QUICK_SETUP_TAPS_SCHEMA,
     ].map((schema) => ({ path: [...QUICK_SETUP_PATH], schema })),

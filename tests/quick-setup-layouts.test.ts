@@ -14,6 +14,7 @@ import { misplacedIn } from '../src/rendering/editor/misplaced';
 import * as Profiles from '../src/rendering/editor/profiles';
 import {
   type QuickSetupAnswers,
+  type SharedAnswers,
   asNarrow,
   buildQuickSetupConfig,
   dayTapsFor,
@@ -21,7 +22,10 @@ import {
   modesToOpenIn,
   narrowOpensIn,
   replacements,
+  settledMinutes,
+  withDevices,
   withLayout,
+  withMinutes,
   withNarrow,
 } from '../src/rendering/editor/quick-setup';
 import {
@@ -66,6 +70,7 @@ describe('what a wide card opens in', () => {
     expect(starts).toEqual([
       'simple_agenda: agenda · list',
       'family_hub: time_grid · days',
+      'year_on_the_wall: year · planner',
       'small_card_big_picture: agenda · list',
       'now_and_next: agenda · list',
       'birthdays_and_holidays: agenda · list',
@@ -134,6 +139,146 @@ describe('every start a story can be given', () => {
       }
     },
   );
+});
+
+describe('a wall', () => {
+  const YEAR: Raw = {
+    ...CARD,
+    profiles: [
+      { id: 'anna', calendars: ['calendar.anna'] },
+      { id: 'ben', calendars: ['calendar.ben'] },
+    ],
+    year: { sources: ['anna'], max_rows: 6, start_month: 1, dates: { show_countdown: true } },
+  };
+
+  it('reads in order where the Family Hub opens in List, and compares days in Day Cards', () => {
+    const agenda = (mode: 'list' | 'day_cards') =>
+      written(CARD, 'family_hub', (answers, opening) => ({
+        ...withLayout(opening, answers, 'agenda'),
+        mode,
+      })).agenda as Raw;
+    expect(agenda('list').list).toEqual({ columns: 'auto', lanes: false });
+    expect(agenda('day_cards')).toMatchObject({ lanes: true, list: { days_to_show: 3 } });
+    // The card's own seven days.
+    expect(written(CARD, 'family_hub').days_to_show).toBe(7);
+  });
+
+  it('writes the mode for how the screen hangs, and January only where it was picked', () => {
+    expect(written(CARD, 'year_on_the_wall')).toMatchObject({
+      view: 'year',
+      year: { mode: 'planner' },
+    });
+    expect(
+      written(CARD, 'year_on_the_wall', (answers) => ({
+        ...answers,
+        mode: 'month_columns',
+        firstMonth: 'january',
+      })).year,
+    ).toEqual({ mode: 'month_columns', month_columns: { months: 12 }, start_month: 'january' });
+  });
+
+  it('starts from the card’s own year, and lists what of it goes', () => {
+    const opening = open(YEAR);
+    const answers = initialAnswers(opening, 'year_on_the_wall', {});
+    expect([answers.sources, answers.firstMonth]).toEqual([['anna'], 'january']);
+    const built = buildQuickSetupConfig(opening, answers);
+    expect(Profiles.toNested(built).year).toEqual({
+      mode: 'planner',
+      sources: ['anna'],
+      start_month: 'january',
+      // A line no page shows stays.
+      dates: { show_countdown: true },
+    });
+    expect(replacements(opening, built).map(({ line }) => line.text)).toContain('year.max_rows');
+  });
+
+  it('leaves the year of every other story alone, but for the calendars it was asked for', () => {
+    expect(written(YEAR, 'family_hub').year).toEqual(YEAR.year);
+    expect(
+      written(YEAR, 'family_hub', (answers) => ({ ...answers, sources: ['calendar.ben'] })).year,
+    ).toEqual({ ...(YEAR.year as Raw), sources: ['calendar.ben'] });
+  });
+
+  it('drops a calendar from the year’s once it is taken off the card', () => {
+    const year = (sources: string[]) =>
+      written(YEAR, 'year_on_the_wall', (answers) => ({
+        ...answers,
+        calendars: ['calendar.ben'],
+        sources,
+      })).year as Raw;
+    expect(year(['anna', 'calendar.ben']).sources).toEqual(['calendar.ben']);
+    // None left is a year of every calendar, and a name the card never knew stays as written.
+    expect(year(['anna'])).not.toHaveProperty('sources');
+    expect(year(['anna', 'grandma', 'ben']).sources).toEqual(['grandma', 'ben']);
+  });
+
+  it('keeps the devices a card names, and lists a return that goes', () => {
+    const devices = [{ condition: 'user', users: ['wall'] }];
+    const card = { ...CARD, idle_return: { minutes: 5, to: ['today'], devices } };
+    const opening = open(card);
+    const answers = initialAnswers(opening, 'family_hub', {});
+    expect(answers.shared).toMatchObject({ everyDevice: false, idleReturn: card.idle_return });
+    const none = withDevices(opening, answers.shared!, true);
+    expect(none.idleReturn).toEqual({ minutes: 5, to: ['today'], devices: 'all' });
+    // Only those it names, after every device, brings the card's own conditions back.
+    expect(withDevices(opening, none, false).idleReturn).toEqual(card.idle_return);
+
+    const built = buildQuickSetupConfig(opening, {
+      ...answers,
+      shared: { ...answers.shared!, idleReturn: { to: ['today'], devices } },
+    });
+    expect(built).not.toHaveProperty('idle_return');
+    expect(replacements(opening, built).map(({ line }) => line.text)).toContain(
+      'idle_return.minutes',
+    );
+    // A story for no shared screen asks nothing of it, so it stays.
+    expect(written(card, 'simple_agenda').idle_return).toEqual(card.idle_return);
+  });
+
+  it('takes a lock on Grid’s lanes off where someone said so', () => {
+    const card = { ...CARD, time_grid: { lanes_switch: false } };
+    const grid = (locked: boolean) =>
+      written(card, 'family_hub', (answers) => ({
+        ...answers,
+        shared: { ...answers.shared!, lanesLocked: locked },
+      })).time_grid as Raw;
+    expect(initialAnswers(open(card), 'family_hub', {}).shared!.lanesLocked).toBe(true);
+    expect(grid(true).lanes_switch).toBe(false);
+    expect(grid(false)).not.toHaveProperty('lanes_switch');
+  });
+
+  it('keeps a lock on the lanes of Grid at full size, which nobody was asked about', () => {
+    const lock = { time_grid: { lanes_switch: false } };
+    for (const story of ['family_hub', 'year_on_the_wall'] as const) {
+      expect(written({ ...CARD, overlay: lock }, story).overlay, story).toEqual(lock);
+      // A year is not asked about lanes either, so its card keeps its own.
+      const both = written({ ...CARD, ...lock, overlay: lock }, story);
+      expect([both.overlay, (both.time_grid as Raw).lanes_switch], story).toEqual([lock, false]);
+    }
+    const unlocked = written({ ...CARD, ...lock, overlay: lock }, 'family_hub', (answers) => ({
+      ...answers,
+      shared: { ...answers.shared!, lanesLocked: false },
+    }));
+    expect(unlocked.overlay).toEqual(lock);
+    expect(unlocked.time_grid).not.toHaveProperty('lanes_switch');
+  });
+
+  it('goes back to the minutes from before the typing where the card can’t go by them', () => {
+    const { shared } = initialAnswers(
+      open({ ...CARD, idle_return: { minutes: 5, devices: 'all' } }),
+      'family_hub',
+      {},
+    );
+    const type = (from: SharedAnswers, ...typed: unknown[]) => typed.reduce(withMinutes, from);
+    // As a browser reports 1.5 typed over 5, key by key.
+    const refused = type(shared!, 1, undefined, 1.5);
+    expect(refused).toMatchObject({ refused: 1.5, idleReturn: { minutes: 5, devices: 'all' } });
+    expect(settledMinutes(refused)).toEqual(shared);
+    for (const each of [0, -3]) expect(type(shared!, each).idleReturn.minutes).toBe(5);
+    expect(settledMinutes(type(shared!, 1, 12)).idleReturn.minutes).toBe(12);
+    // Emptied, it is off, as asked.
+    expect(settledMinutes(type(refused, undefined)).idleReturn.minutes).toBeUndefined();
+  });
 });
 
 describe('what a narrow card opens in', () => {
@@ -311,7 +456,7 @@ describe('what the review lists', () => {
 
     // Every line of the YAML is one the review's rows say, or one listed under its page.
     const said =
-      /^(type|config_version|profiles|title|weather_entity|view|narrow|toolbar|event_tap_action|day_tap_action)\b/;
+      /^(type|config_version|profiles|title|weather_entity|view|narrow|toolbar|event_tap_action|day_tap_action|tap_action|event_hold_action)\b/;
     const lines = (value: unknown, path: string): string[] =>
       typeof value === 'object' && value !== null && !Array.isArray(value)
         ? Object.entries(value).flatMap(([key, inner]) =>
