@@ -693,6 +693,7 @@ function renderDayColumn(
         dayLabelId,
         dayAdd && { ...dayAdd, timestamp: day.timestamp },
         leaves?.dated(day.todos) ?? nothing,
+        Leaves.dayTitle(dayDate, language, dayAdd !== undefined),
       )}
       <div class=${eventsClass}>
         ${

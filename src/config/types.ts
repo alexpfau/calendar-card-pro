@@ -3005,6 +3005,15 @@ export interface Translations {
   /** Under a small month too low for its day's list: that a press on a date opens it. */
   tapDate: string;
 
+  /**
+   * A card's first stop, seen by the keyboard alone, which passes the toolbar and a sidebar: to the
+   * days, or in the To-dos view to the list shown.
+   */
+  skipToEvents: string;
+  skipToTodos: string;
+  /** Between a small month and the Day List beside it: to the way back behind the list. */
+  skipDays: string;
+
   /** From the Day List beside a small month back to its weeks, on a button only the keyboard sees. */
   backToMonth: string;
   /**

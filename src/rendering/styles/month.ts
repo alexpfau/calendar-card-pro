@@ -1942,34 +1942,11 @@ export const monthStyles: CSSResult = css`
     text-align: start;
   }
 
-  /* The way back to the weeks from anywhere in the list, after each day's rows: seen only while the
-     keyboard is on it. */
+  /* The way back to the weeks from anywhere in the list, right under each day's name, over its rows
+     while the keyboard is on it (KeyControl). */
   .month-days-back {
-    display: block;
-    padding: 6px 8px;
-    border: none;
-    border-radius: 6px;
-    background: none;
-    font: inherit;
-    font-size: var(--calendar-card-font-size-time);
-    color: var(--secondary-text-color);
-    cursor: pointer;
-  }
-
-  .month-days-back:focus-visible {
-    margin-block-end: 8px;
-    outline: 2px solid var(--calendar-card-focus-ring-color);
-    outline-offset: -2px;
-  }
-
-  .month-days-back:not(:focus-visible) {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    padding: 0;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
+    inset: 100% auto auto 0;
+    margin: 4px 8px;
   }
 
   /* The day read as the list scrolls is marked on its cell before the card draws itself again

@@ -462,7 +462,6 @@ const CUTS_INLINE_AXIS: Record<string, string[] | string> = {
   '.month-tall > .month-weeks': 'the small weeks beside that list, which hold no event’s text',
   '.key-control:not(:focus-visible)': 'a button for the keyboard, unseen until focus is on it',
   '.month-days': 'the days’ scrolling list, whose rows keep their own padding',
-  '.month-days-back:not(:focus-visible)': 'the way back to the weeks, unseen until focus is on it',
   '.month-hint': 'the card’s own words, which wrap',
   '.month-day-list-rows.scrolls':
     'the overlay’s scrolling day list, whose rows keep their own padding',

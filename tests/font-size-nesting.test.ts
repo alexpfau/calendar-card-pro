@@ -1059,6 +1059,7 @@ function monthForms(days: Types.EventsByDay[], rowsStart: Date, effective: Types
         scrolled: () => undefined,
         emptied: () => Render.renderCalendarsHidden('en', null, () => undefined),
         back: () => undefined,
+        past: () => undefined,
       },
     },
   })}`;
@@ -1476,7 +1477,7 @@ describe('every piece of text is sized by its own option', () => {
       'card-header in header-container': ['title_font_size'],
       'card-header in toolbar-identity': ['--ha-font-size-m', 'title_font_size'],
       'day in column-date-content': ['day_font_size'],
-      'day in date-column': ['day_font_size'],
+      'day in day-heading': ['day_font_size'],
       // A Summary's date, the same parts on one line.
       'day in summary-date': ['day_font_size'],
       'month in summary-date': ['month_font_size'],
@@ -1528,7 +1529,7 @@ describe('every piece of text is sized by its own option', () => {
       'mode-count-name in mode-count': ['--ha-font-size-m'],
       'mode-control in mode-count': ['--ha-font-size-m'],
       'month in column-date-content': ['month_font_size'],
-      'month in date-column': ['month_font_size'],
+      'month in day-heading': ['month_font_size'],
       'month-bar-title in grid-banner-title': ['event_font_size', 'month.cell_event_font_size'],
       // The month named on a month's first day, beside its number, in the month's size.
       'month-date-month in month-date': ['month_font_size'],
@@ -1543,7 +1544,9 @@ describe('every piece of text is sized by its own option', () => {
       'label-name in lane-header': ['event_font_size'],
       'label-name in month-day-list-empty': ['event_font_size'],
       'span in month-day-list-empty': ['event_font_size'],
-      'month-days-back in month-days-day': ['time_font_size'],
+      // What the keyboard alone sees, in the size of the toolbar's buttons.
+      'key-control in month-beside': ['--ha-font-size-m'],
+      'key-control in month-day-list-heading': ['--ha-font-size-m'],
       // The way back from weeks browsed to, its arrow and its words.
       'month-return in month-beside': ['time_font_size'],
       'span in month-return': ['time_font_size'],
@@ -1616,7 +1619,7 @@ describe('every piece of text is sized by its own option', () => {
       'week-number in lane-week-number': ['week_number_font_size'],
       'week-number in week-number-cell': ['week_number_font_size'],
       'weekday in column-date-content': ['weekday_font_size'],
-      'weekday in date-column': ['weekday_font_size'],
+      'weekday in day-heading': ['weekday_font_size'],
     });
   });
 });

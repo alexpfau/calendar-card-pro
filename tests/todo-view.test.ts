@@ -287,6 +287,11 @@ describe('the To-dos view', () => {
     expect(text($(card, '.todo-title-menu'))).toContain('All');
     // The month's button, its caret right after the words, under a heading pulled back for it.
     const menu = $(card, '.todo-title-menu')!;
+    // The card's first stop leads past the toolbar to it (backlog item 784).
+    const skip = $(card, 'button')!;
+    expect(text(skip)).toBe('Skip to to-dos');
+    skip.click();
+    expect(card.shadowRoot!.activeElement).toBe(menu);
     expect([...menu.classList]).toEqual(['todo-title-menu', 'toolbar-month-button']);
     expect([...menu.children].map((child) => child.getAttribute('class'))).toEqual([
       'todo-title-words',

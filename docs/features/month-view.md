@@ -338,6 +338,9 @@ Lists and the Day Panel take `event_font_size` and `time_font_size`, as List doe
 
 The month is one stop for Tab. The events in its days are reached through the panel.
 
+Where a list runs on under or beside a small month, Tab goes to **Skip the days**, which passes the list, and then into it.
+**Back to calendar** under each day's name returns to the month. Only the keyboard sees these buttons.
+
 ## 🔀 Options That Start From a Different Default
 
 Seven shared options start from a default of Month's own:

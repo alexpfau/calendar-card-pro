@@ -25,6 +25,7 @@ import * as EventUtils from '../utils/events';
 import * as FormatUtils from '../utils/format';
 import * as Helpers from '../utils/helpers';
 import * as Links from '../utils/links';
+import { longDayName } from '../utils/paging';
 import * as PersonPictures from '../utils/person-pictures';
 import * as Secondary from '../utils/secondary-date';
 import * as TemplateValues from '../utils/template-values';
@@ -36,6 +37,67 @@ import * as Zone from '../utils/zone';
 //-----------------------------------------------------------------------------
 // WEATHER LEAVES
 //-----------------------------------------------------------------------------
+
+/** A button that stands for something: its name, and what it runs. */
+export interface KeyControl {
+  /** Its accessible name: the action's own word where it has one, else the card's name. */
+  label: string;
+  /** Runs it, from the control. */
+  activate: (control: HTMLElement) => void;
+}
+
+/**
+ * A button for the keyboard and assistive technology alone, standing for something only a pointer
+ * could do otherwise, or for a way past what is long to tab through: seen while the keyboard is on
+ * it, over what it covers.
+ *
+ * @param control - Its name and what it runs
+ * @param place - A class of its own, for one placed or found apart
+ * @returns The button
+ */
+export function renderKeyControl({ label, activate }: KeyControl, place?: string): TemplateResult {
+  return html`<button
+    class=${place ? `key-control ${place}` : 'key-control'}
+    type="button"
+    @click=${(ev: MouseEvent) => {
+      ev.stopPropagation();
+      activate(ev.currentTarget as HTMLElement);
+    }}
+  >
+    ${label}
+  </button>`;
+}
+
+/** The id of a day's weather badge, by which a heading without a button in it says it (`dayTitle`). */
+const dateWeatherId = (date: Date): string => `${Activation.dayLabelId(date.getTime())}-weather`;
+
+/** What makes an element a day's heading, named by the full date. */
+export interface DayTitle {
+  /** Its name: the whole date, "Wednesday, June 17". */
+  readonly name: string;
+  /** Its own id and the weather's, which name it together; undefined around a button. */
+  readonly ids?: string;
+  /** Its id where nothing in it has it. */
+  readonly id?: string;
+}
+
+/**
+ * What names the heading over a day's events (backlog item 784): the whole date rather than the
+ * short one it shows. Around a date that is a button the name is all, as a button's own name is;
+ * around one that is not, the weather drawn beside the date is said after it. An id refers to a
+ * heading named so by the whole date, so an event it describes says that too.
+ *
+ * @param date - The day
+ * @param language - Language code for translations
+ * @param button - Whether the date is a button
+ * @returns The attributes' values
+ */
+export function dayTitle(date: Date, language: string, button: boolean): DayTitle {
+  const name = longDayName(date, language);
+  if (button) return { name };
+  const id = Activation.dayLabelId(date.getTime());
+  return { name, id, ids: `${id} ${dateWeatherId(date)}` };
+}
 
 /**
  * Render the weather badge that belongs to a date block.
@@ -76,7 +138,7 @@ export function renderDateWeather(
   // Keep the rendered parts adjacent; whitespace here becomes text nodes in column headers.
   // prettier-ignore
   return html`
-    <div class="weather">${
+    <div class="weather" id=${dateWeatherId(date)}>${
       showConditions
         ? html`<ha-icon .icon=${dailyForecast.icon}></ha-icon>`
         : nothing
@@ -226,8 +288,8 @@ export function dayName(date: Date, language: string): string {
  * @param after What a layout draws after the header and its rule, today's overdue entry on a
  *   card with to-do lists (backlog item 493); in the rule's part, so its coming and going
  *   replaces nothing of the header, a focused add button included. Nothing for none.
- * @param inHeading Whether the header stands in the heading drawn around it here: on a card whose
- *   dates are headings, one that is a button keeps being one, named by the date alone as List's is
+ * @param title What names it as a heading, in a layout whose days are headings (`dayTitle`); a
+ *   header that is a button stands in a heading of its own
  * @returns Rendered shared day header
  */
 export function renderSharedDayHeader(
@@ -241,12 +303,43 @@ export function renderSharedDayHeader(
   id?: string,
   dayAdd?: Activation.DayAddButtons & { timestamp: number },
   after: unknown = nothing,
-  inHeading = false,
+  title?: DayTitle,
 ): TemplateResult {
+  const headerSeparator = separator
+    ? html`<div
+        class="column-header-separator"
+        style=${styleMap({
+          borderTopWidth: separator.width,
+          '--calendar-card-column-header-separator-width': separator.width,
+          borderTopColor: ColorMix.floorColor(separator.color),
+          borderTopStyle: 'solid',
+        })}
+      ></div>`
+    : nothing;
+
+  // No box of its own (display: contents), so the header is laid out as the day's own child.
+  if (title && dayAdd) {
+    return html`
+      <div class="column-day-heading" role="heading" aria-level="2" aria-label=${title.name}>
+        ${renderSharedDayHeader(
+          date,
+          config,
+          language,
+          isToday,
+          weatherContent,
+          null,
+          hass,
+          id,
+          dayAdd,
+        )}
+      </div>
+      ${after === nothing ? headerSeparator : html`${headerSeparator}${after}`}
+    `;
+  }
+
   const todayIndicator = renderTodayIndicator(config, isToday, 'inline');
   const hasInlineIndicator = todayIndicator !== nothing;
-  const named = config._dayLine !== undefined && !inHeading;
-  const heading = named && !dayAdd;
+  const heading = dayAdd ? undefined : title;
   const button = dayAdd && {
     name: Activation.dayButtonName(dayAdd, dayAdd.timestamp) ?? nothing,
     describedBy: dayAdd.label && id ? id : nothing,
@@ -263,49 +356,11 @@ export function renderSharedDayHeader(
     hass,
     'header',
   );
-  const headerSeparator = separator
-    ? html`<div
-        class="column-header-separator"
-        style=${styleMap({
-          borderTopWidth: separator.width,
-          '--calendar-card-column-header-separator-width': separator.width,
-          borderTopColor: ColorMix.floorColor(separator.color),
-          borderTopStyle: 'solid',
-        })}
-      ></div>`
-    : nothing;
-
-  // No box of its own (display: contents), so the header is laid out as the day's own child.
-  if (named && dayAdd) {
-    return html`
-      <div
-        class="column-day-heading"
-        role="heading"
-        aria-level="2"
-        aria-labelledby=${id ?? nothing}
-      >
-        ${renderSharedDayHeader(
-          date,
-          config,
-          language,
-          isToday,
-          weatherContent,
-          null,
-          hass,
-          id,
-          dayAdd,
-          nothing,
-          true,
-        )}
-      </div>
-      ${after === nothing ? headerSeparator : html`${headerSeparator}${after}`}
-    `;
-  }
 
   return html`
     <div
       class=${whole ? 'column-day-header day-add-button' : 'column-day-header'}
-      id=${dayAdd ? nothing : (id ?? nothing)}
+      id=${dayAdd || heading ? nothing : (id ?? nothing)}
       role=${whole ? 'button' : nothing}
       tabindex=${whole ? stop : nothing}
       aria-label=${whole?.name ?? nothing}
@@ -319,10 +374,11 @@ export function renderSharedDayHeader(
           'with-today-tile': isTileIndicator(config),
           'day-opens-apart': apart !== undefined,
         })}
-        id=${whole && id ? id : nothing}
+        id=${heading?.id ?? (whole && id ? id : nothing)}
         role=${heading ? 'heading' : apart ? 'button' : nothing}
         tabindex=${apart ? stop : nothing}
-        aria-label=${apart?.name ?? nothing}
+        aria-label=${heading?.name ?? apart?.name ?? nothing}
+        aria-labelledby=${heading?.ids ?? nothing}
         aria-level=${heading ? '2' : nothing}
         .calendarCardDayAdd=${apart && dayAdd?.timestamp}
       >

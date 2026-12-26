@@ -1,5 +1,5 @@
 # columns-lanes
-<div class="content-container">
+<div class="content-container" role="region" aria-label="Day Cards">
   #comment "?lit$#$"
   #text "\n    "
   <div class="column-grid with-lanes" style="--calendar-card-column-gap: 10px; --calendar-card-column-header-gap: 8px; --calendar-card-lane-separator-color: color-mix(in srgb, var(--divider-color) 75%, transparent); --calendar-card-lane-separator-width: 1px; --todo-day-rule-width: 1px; column-gap: 10px; grid-template-columns: 72px repeat(3, minmax(0, 1fr)); grid-template-rows: auto auto repeat(3, auto)">
@@ -33,7 +33,7 @@
       #text "\n      "
       #comment "?lit$#$"
       #text "\n      "
-      <div class="column-day-heading" role="heading" aria-level="2" aria-labelledby="calendar-card-day-2026-06-17">
+      <div class="column-day-heading" role="heading" aria-level="2" aria-label="Wednesday, June 17">
         #text "\n        "
         #comment "?lit$#$"
         #text "\n    "
@@ -414,7 +414,7 @@
       #text "\n      "
       #comment "?lit$#$"
       #text "\n      "
-      <div class="column-day-heading" role="heading" aria-level="2" aria-labelledby="calendar-card-day-2026-06-18">
+      <div class="column-day-heading" role="heading" aria-level="2" aria-label="Thursday, June 18">
         #text "\n        "
         #comment "?lit$#$"
         #text "\n    "
@@ -1249,7 +1249,7 @@
       #text "\n      "
       #comment "?lit$#$"
       #text "\n      "
-      <div class="column-day-heading" role="heading" aria-level="2" aria-labelledby="calendar-card-day-2026-06-19">
+      <div class="column-day-heading" role="heading" aria-level="2" aria-label="Friday, June 19">
         #text "\n        "
         #comment "?lit$#$"
         #text "\n    "

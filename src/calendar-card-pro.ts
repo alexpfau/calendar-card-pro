@@ -88,6 +88,7 @@ import {
 import { IdleReturnController } from './rendering/idle-return-controller';
 import * as LaneRender from './rendering/lanes';
 import { type LaneFailures, LanesController, type LanesHost } from './rendering/lanes-controller';
+import * as Leaves from './rendering/leaves';
 import { isCssWideKeyword } from './rendering/leaves';
 import * as Legend from './rendering/legend';
 import { renderListColumns } from './rendering/list-columns';
@@ -12323,6 +12324,7 @@ class CalendarCardPro extends LitElement {
           more: (button) => this._openDayPanel(Dates.startOfDay(nowNext.now), button, false, true),
         }),
       holdControl,
+      this._skipControl(drawnToolbar),
     );
   }
 
@@ -12336,7 +12338,11 @@ class CalendarCardPro extends LitElement {
     const language = this.effectiveLanguage;
     const name =
       this.effectiveTitle ||
-      Localize.getTranslations(language)[Toolbar.VIEW_LABEL_KEYS[this.effectiveView]];
+      Localize.getTranslations(language)[
+        this.effectiveView === 'list' && ViewConfig.summaryLines(this.config) !== undefined
+          ? 'modeSummary'
+          : Toolbar.VIEW_LABEL_KEYS[this.effectiveView]
+      ];
     if (!this._listColumns?.scrolls) return name;
     const now = new Date();
     const page = this._pages.pageRange(this._pages.pageShown, now);
@@ -12488,6 +12494,35 @@ class CalendarCardPro extends LitElement {
   }
 
   /**
+   * The button that passes the toolbar, and a sidebar beside the days, for the keyboard (backlog item
+   * 784): the card's first stop, seen only while the keyboard is on it.
+   *
+   * @param toolbar - The toolbar this render draws
+   * @returns The button, or undefined on a card with nothing to pass
+   */
+  private _skipControl(toolbar: Toolbar.HeaderToolbar): Leaves.KeyControl | undefined {
+    if (!Toolbar.drawsToolbar(toolbar) && !this._drawsSidebar) return undefined;
+    const words = Localize.getTranslations(this.effectiveLanguage);
+    const todos = this._showsTodos;
+    return {
+      label: todos ? words.skipToTodos : words.skipToEvents,
+      activate: () => {
+        const root = this.renderRoot;
+        const to =
+          root.querySelector<HTMLElement>(todos ? '.todo-title-menu' : '.content-container') ??
+          root.querySelector<HTMLElement>('#todo-pane-title');
+        if (!to) return;
+        // Focusable only for as long as it is focused, so a press on it takes no focus.
+        if (to.tabIndex < 0 && !to.hasAttribute('tabindex')) {
+          to.tabIndex = -1;
+          to.addEventListener('blur', () => to.removeAttribute('tabindex'), { once: true });
+        }
+        to.focus();
+      },
+    };
+  }
+
+  /**
    * The button that runs the card's hold for the keyboard, which has no hold of its own, where
    * neither the card's tap nor a control in the toolbar does the same. Named as the tap's control
    * is, after Home Assistant's word for a hold where its action has no name of its own.
@@ -12495,7 +12530,7 @@ class CalendarCardPro extends LitElement {
    * @param toolbar - The toolbar this render draws
    * @returns The control, or undefined where none is needed
    */
-  private _holdControl(toolbar: Toolbar.HeaderToolbar): Render.TapControl | undefined {
+  private _holdControl(toolbar: Toolbar.HeaderToolbar): Leaves.KeyControl | undefined {
     if (!this._hasHoldAction || this._isBeingEdited) return undefined;
     const { hold_action: hold, tap_action: tap } = this.config;
     const action = hold?.action;
@@ -12542,7 +12577,7 @@ class CalendarCardPro extends LitElement {
   ): TemplateResult | undefined {
     if (!this._day.dayIsOpen || toolbar.addEvent || this._dayPresses.date !== 'add')
       return undefined;
-    return Render.renderKeyControl({
+    return Leaves.renderKeyControl({
       label: this._addName(this._listsTakeTodos) ?? AddEvent.UNLOCALIZED_ADD_EVENT_NAME,
       activate: (button) =>
         this._runDayPress('add', undefined, originOf(button), days[0]?.timestamp, button),
@@ -13278,6 +13313,13 @@ class CalendarCardPro extends LitElement {
       step ?? (this._monthFormShort() || this._wayBackName ? this._headingStep() : undefined);
     const form = chipsShown ? 'long' : (shared?.month ?? 'long');
     const range = Paging.rangeLabel(this._month.weeksSaid ?? page, language, now);
+    // A page of List's columns can open inside a day the page before began (backlog item 784).
+    const inside = this._listColumns?.opensInside;
+    const said = inside
+      ? [Render.goesOnName({ timestamp: inside.getTime() }, language), range].join(
+          Localize.getTranslations(language).separator,
+        )
+      : range;
 
     return {
       text: Paging.monthHeadingParts(this._headerMonth(page), language, form),
@@ -13291,7 +13333,7 @@ class CalendarCardPro extends LitElement {
         shorter: [Paging.monthHeadings(language, 'short'), Paging.monthHeadings(language, 'bare')],
       }),
       range,
-      said: this._day.dayReturned(range) ?? this._modes.sayRange(range),
+      said: this._day.dayReturned(range) ?? this._modes.sayRange(said),
       unsaid: this._pages.datesUnsaid,
       languageMark: TextDirection.languageMark(language, this.hass),
     };

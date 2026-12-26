@@ -1044,8 +1044,12 @@ describe('paging', () => {
       'Open Day, Wednesday, June 17 continues',
     );
     expect($(card, '[role="button"] .date-again')!.hasAttribute('aria-hidden')).toBe(false);
+    // The page's range, read out once a press turned to it, says so first (backlog item 784).
+    const said = () => $(card, '.toolbar-range-text')!.textContent!.trim().replace(/\s/g, ' ');
+    expect(said()).toMatch(/^Wednesday, June 17 continues, Jun 17/);
     await turn(card, 0);
     expect(columns(card)[0]).toBe('17:9');
+    expect(said()).toMatch(/^Jun 17/);
 
     // Where nothing is pressed there, a heading says it and what is drawn is not read again.
     const plain = await mount({ columns: 2 }, { day_tap_action: { action: 'none' } });

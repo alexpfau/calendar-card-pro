@@ -29,7 +29,7 @@ type Mounted = Awaited<ReturnType<typeof cardWithDays>>;
 const GO = { action: 'navigate', navigation_path: '/there' };
 const HELD = { action: 'navigate', navigation_path: '/held' };
 const controls = (card: Mounted) =>
-  [...card.root.querySelectorAll<HTMLElement>('.key-control')].map((each) =>
+  [...card.root.querySelectorAll<HTMLElement>('.key-control:not(.skip-control)')].map((each) =>
     each.textContent!.trim(),
   );
 const press = async (card: Mounted, target: HTMLElement, init: KeyboardEventInit) => {
@@ -76,7 +76,7 @@ describe('a hold on the card', () => {
       tap_action: GO,
       hold_action: HELD,
     });
-    const control = card.root.querySelector<HTMLElement>('.key-control')!;
+    const control = card.root.querySelector<HTMLElement>('.key-control:not(.skip-control)')!;
     expect(card.root.querySelector('ha-card')!.hasAttribute('role')).toBe(false);
     control.click();
     await card.settle();
@@ -173,7 +173,7 @@ describe('an event on an opened day', () => {
       await card.settle();
       expect(card.day()).toBe('2026-03-19');
       expect(controls(card)).toEqual(['Add event']);
-      card.root.querySelector<HTMLElement>('.key-control')!.click();
+      card.root.querySelector<HTMLElement>('.key-control:not(.skip-control)')!.click();
       await card.settle();
       expect(card.dialogTags()).toEqual(['calendar-card-pro-dev-event-popover']);
       const { event } = card.dialogs()[0] as { event?: { start?: Date } };

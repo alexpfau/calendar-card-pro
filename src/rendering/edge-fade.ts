@@ -129,6 +129,8 @@ export interface FadeOptions {
   readonly name?: string;
   /** Whether it is that group whether or not it scrolls. */
   readonly group?: boolean;
+  /** Whether it is a region of that name instead, always: a place to go to, as the events area. */
+  readonly region?: boolean;
   /** The named element around it that says what waits in its place, as the dialog it fills. */
   readonly says?: string;
 }
@@ -717,11 +719,12 @@ class Region {
 
   /** Makes a region without a role a named group while it has something to say (`FadeOptions.name`). */
   private _group(): void {
-    const { name, group } = this._options;
+    const { name, group, region } = this._options;
     if (name === undefined) return;
     const element = this._element;
-    if (group || this._said) {
-      if (element.getAttribute('role') !== 'group') element.setAttribute('role', 'group');
+    if (group || region || this._said) {
+      const role = region ? 'region' : 'group';
+      if (element.getAttribute('role') !== role) element.setAttribute('role', role);
       if (element.getAttribute('aria-label') !== name) element.setAttribute('aria-label', name);
     } else if (element.hasAttribute('role')) {
       element.removeAttribute('role');

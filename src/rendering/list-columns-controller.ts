@@ -1147,6 +1147,12 @@ export class ListColumnsController {
     if (this._leftOut.includes(day)) this.toDay(day);
   }
 
+  /** The day the page asked for opens inside of, after rows of it the page before listed; else null. */
+  get opensInside(): Date | null {
+    const at = this.active && this._opening;
+    return at && at.row > 0 ? Paging.pageStart(at.day) : null;
+  }
+
   /** The day the page is read from, `YYYY-MM-DD`, where that is not its first; else null. */
   get readFrom(): string | null {
     const first = this._leftOut.length > 0 ? this._drawn?.days[0] : undefined;
