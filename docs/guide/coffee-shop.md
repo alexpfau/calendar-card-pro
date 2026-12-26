@@ -100,60 +100,29 @@ and the jobs list. See [Adding a Profile](/features/people#adding-a-profile).
 
 ## 🧭 What It Adds
 
-| Editor                                                    | YAML                                   | What it adds                                                          |
-| --------------------------------------------------------- | -------------------------------------- | --------------------------------------------------------------------- |
-| Profiles › Sami, Kofi and Elif                            | `profiles` with `name`, `color`        | The staff, each with a chip, a lane and their initials                |
-| Profiles › each one's shifts                              | a calendar's `allowlist`               | One schedule, each shift under the person it names                    |
-| Profiles › the Café                                       | a profile's `calendars`, `todo_lists`  | The bookings and the jobs under one chip, color and coffee-cup avatar |
-| To-dos                                                    | nothing: it comes on with assigning    | Low, medium or high on any job, shown as one to three `!` before it   |
-| Agenda › Event Appearance › Calendar Lanes, for Day Cards | `agenda → day_cards → lanes: true`     | A lane each for Sami, Kofi, Elif and the Café across the week         |
-| To-dos › Sidebar                                          | `todos: sidebar_mode: today`           | The sidebar opens on Today: what is overdue, due today and coming up  |
-| Card & Header › Toolbar                                   | `show: true`, `legend: chips`, `reset` | The chips, the filter button with **Only** in its menu, and Reset     |
+| Editor                               | YAML                                   | What it adds                                                                |
+| ------------------------------------ | -------------------------------------- | --------------------------------------------------------------------------- |
+| Profiles › Sami, Kofi and Elif       | `profiles` with `name`, `color`        | The staff, each with a button in the filter, a lane and their initials      |
+| Profiles › each one's shifts         | a calendar's `allowlist`               | One schedule, each shift under the person it names                          |
+| Profiles › the Café                  | a profile's `calendars`, `todo_lists`  | The bookings and the jobs under one color and a coffee cup                  |
+| Agenda › How It Opens, for Day Cards | `agenda → day_cards → lanes: true`     | A lane each across the week                                                 |
+| To-do › Sidebar                      | `todos: sidebar_mode: today`           | The sidebar opens on what is overdue, due today and coming up               |
+| Card & Header › Toolbar              | `show: true`, `legend: chips`, `reset` | A button for each profile, the filter's menu with **Only** in it, and Reset |
 
-- **One schedule, a shift under each person.** The shifts are one calendar, as a shared schedule is, and each
-  person's profile holds it with `allowlist` set to their name, so Kofi's shifts stand in his lane,
-  carry his color and hide with his chip. Each shift's title has to name the person; see
-  [One Calendar in Two Profiles](/features/people#one-calendar-in-two-profiles) and
-  [Filtering by Event Name](/features/filtering#filtering-by-event-name).
-- **Initials for faces.** A profile with no picture shows the initials of its name, one letter for
-  a one-word name, on a disc tinted in its color. Three people with three colors and three letters
-  tell apart at a glance, and the Café's coffee cup on a solid disc is plainly not a person. See
-  [Name, Color & Avatar](/features/people#name-color-avatar).
-- **Assigning is on by itself.** A card with two or more profiles and a list that keeps notes
-  assigns without a setting. In a job's details, **Assigned to** offers None, Sami, Kofi, Elif and
-  the Café, each led by its avatar. A press assigns the job to that profile, or takes it back.
-  **Save** writes it. See [Assignees & Priority](/features/todos#assignees-priority).
-- **A job two people share.** Check both in **Assigned to**, and both faces show on the job, as
-  Kofi and Elif set up the party together. It is one job: either of them checking it off checks it
-  off for both, so give each their own job where each has to do it.
-- **Who does it, and where it lives.** A job keeps its list's color and stands in the Café lane,
-  with its people's faces after the title there and at the end of its row in the sidebar's Today.
-  In a layout without lanes, such as a phone's List, the faces lead the row.
-- **Filtering by person and by shop read differently.** Kofi's chip off hides his shifts and the
-  jobs that are his alone, and keeps the party's set-up, which Elif shares. The Café's chip off
-  hides the bookings and the whole list, whoever has its jobs.
-- **Only.** **Only** on a row of the filter's menu shows that profile alone, Kofi say: his shifts
-  and his jobs, and none of the bookings or the jobs nobody has taken. The next person picks
-  themselves from the same menu, and **Not assigned** at its end shows what is still free, the
-  specials board here. **Only** pressed again or the × on its line brings everyone back, with the
-  chips as they were, and Reset starts the whole card over. See
-  [Showing One Profile With Only](/features/header-toolbar#showing-one-profile-with-only).
-- **On a phone**, `days_to_show: 3` under `agenda` › `list` gives List three days once the
-  [mode button](/features/header-toolbar#choosing-how-a-layout-is-drawn) picks it, the chips fold into the filter menu, and each of its rows ends in **Only**.
+- **One schedule, a shift under each person.** Each shift's title has to name the person. See [One Calendar in Two Profiles](/features/people#one-calendar-in-two-profiles).
+- **Giving out a job.** In a job's details, **Assigned to** offers everybody, and needs no option. Check two, and both faces are on it. It is still one job: whoever checks it off checks it off for both. See [Assignees & Priority](/features/todos#assignees-priority).
+- **What is mine today?** [**Only**](/features/header-toolbar#showing-one-profile-with-only) on Kofi's row shows his shifts and his jobs. **Not assigned** shows what is still free.
+- **On a phone**, the [mode button](/features/header-toolbar#choosing-how-a-layout-is-drawn) switches to a List of three days.
 
 ::: tip Where the Names Are Kept
-Who a job is for is written as a line at the end of its notes, such as
-`CCP-META/1: assignee=kofi,elif; priority=high`, naming each profile by its `id`. The card hides
-that line; other apps that show the list's notes show it as text, and leaving it there keeps the
-job assigned. None of this changes whose calendars and lists the card draws for each viewer;
-that is each profile's own [Who Sees It](/features/people#who-sees-a-profile).
+Who has a job is a line at the end of its notes, such as `CCP-META/1: assignee=kofi,elif`. The card hides it. If somebody deletes it in another app, nobody has the job.
 :::
 
 ## 🔀 Adapt It
 
-- **A shared schedule instead.** A profile of its own for the shifts, with no `allowlist`, is
-  shorter to write, but **Only** on a staff member's row then hides every shift, their own
-  included, since the schedule is nobody's:
+- **One name inside another**, as Sami in Samira: `filter_match: whole_words` on each schedule matches the whole name. See [Matching Whole Words](/features/filtering#matching-whole-words).
+- **Pictures.** `person: person.kofi` on Kofi's profile gives him his picture from Home Assistant.
+- **A shared schedule instead.** A profile of its own for all shifts is shorter to write, but then **Only** hides every shift, one's own too:
 
   ```yaml
   profiles:
@@ -163,31 +132,21 @@ that is each profile's own [Who Sees It](/features/people#who-sees-a-profile).
         - calendar.cafe_shifts
   ```
 
-- **One name inside another.** Where a name sits inside another, as Sami does in Samira,
-  `filter_match: whole_words` on each schedule entry matches it as a whole word only; see
-  [Matching Whole Words](/features/filtering#matching-whole-words).
-- **Link the staff to Home Assistant people.** `person: person.kofi` on Kofi's profile gives him
-  his picture from Home Assistant in place of his initial, where the person has one, and his name
-  there too where the profile writes no `name`. A job names its people by their
-  profile's `id`, so another card in the building that gives Kofi the profile `id: kofi` reads his
-  jobs as his too.
-- **A list each instead.** Each person can have a list of their own under their profile, with
-  their face and color. Giving a job to someone else is then a move to another list, and unassigned work needs
-  a list of its own; one shared list keeps that to one list.
-- **Lock the tablet.** `allow_delete: false` under `todos:` keeps jobs from being deleted by
-  accident, while checking off, adding and assigning still work. `allow_edit: false` also stops
-  renaming, and assigning with it, since who does a job is part of its details. See
-  [Locking a Wall Tablet](/features/todos#locking-a-wall-tablet).
-- **No priority.** `todos: priority: false` turns it off, and only who does what is kept.
-  `todos: assignees: false` turns assigning off, and priority with it unless `priority: true` is
-  written.
+- **A phone that starts as a List.** Add [`narrow`](/features/header-toolbar#starting-another-way-on-a-narrow-card):
+
+  ```yaml
+  narrow:
+    view: agenda
+    mode: list
+  ```
+
+- **Back by itself.** The tablet can go back to everybody after some minutes without a touch. See [Returning to the Start by Itself](/features/header-toolbar#returning-to-the-start-by-itself).
+- **Lock the tablet.** `allow_delete: false` under `todos:` keeps jobs from being deleted. `allow_edit: false` stops changing them, and with it giving them out.
+- **No priority.** `priority: false` under `todos:` leaves it out.
 
 ## 📚 Next Steps
 
-- [Profiles](/features/people) — profiles, their avatars, and what they give their calendars and
-  lists
-- [Assignees & Priority](/features/todos#assignees-priority) — how assignments are stored and read
-- [Showing One Profile With Only](/features/header-toolbar#showing-one-profile-with-only) — every rule
-  of Only
+- [Profiles](/features/people) — profiles, their avatars, and what they give their calendars and lists
+- [Assignees & Priority](/features/todos#assignees-priority) — who does what
 - [Chores & Shopping](/guide/chores-and-shopping) — a card of to-do lists alone, for a home
 - [Configuration Reference](/reference/configuration#profiles) — every option

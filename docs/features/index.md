@@ -1,7 +1,7 @@
 # Features
 
 The pages below follow the visual editor's overview: the calendars a card reads, what the whole
-card shares, and its four layouts. Each section names the editor pages it documents, so you can
+card shares, and its layouts. Each section names the editor pages it documents, so you can
 read about a setting where the editor puts it.
 
 ## 🗂️ Calendars
@@ -31,22 +31,23 @@ The editor's **Whole Card** pages: **Card & Header**, **Events, Weather & Langua
 
 ## 🗺️ Layouts
 
-The editor's **Layouts** rows and their topics: **Which Events**, **Days**, **Event Appearance**,
+The editor's **Layouts** rows and their topics: **How It Opens**, **Which Events**, **Days**, **Event Appearance**,
 **Size & Spacing** and **Weather**.
 
-| Page                                                 | What it covers                                                                 |
-| ---------------------------------------------------- | ------------------------------------------------------------------------------ |
-| [Choose a Layout](/features/layouts)                 | The four layouts and how each one's block shares options with the others       |
-| [List View](/features/list-view)                     | The default layout, compact mode, event limits and event order                 |
-| [Summary View](/features/summary-view)               | Each day in a line or a few, and "+N" for the rest                             |
-| [Column View](/features/column-view)                 | Days side by side, and how a narrow card sheds columns                         |
-| [Grid View](/features/grid-view)                     | Days on a time axis: hours, all-day events, overlaps and dragging              |
-| [Month View](/features/month-view)                   | Six weeks at a glance, and the narrow month on a phone                         |
-| [Year View](/features/year-view)                     | Twelve months on one card, a row each                                          |
-| [Event Content & Display](/features/event-content)   | What each event shows: times, locations, countdowns, badges, past events       |
-| [Split Multi-Day Events](/features/multi-day-events) | Events that run over several days                                              |
-| [Dynamic Start Date](/features/start-date-offset)    | Starting the card on another day than today                                    |
-| [Layout & Appearance](/features/layout-appearance)   | Height, colors, spacing, the date column, week numbers and the today indicator |
+| Page                                                 | What it covers                                                                  |
+| ---------------------------------------------------- | ------------------------------------------------------------------------------- |
+| [Choose a Layout](/features/layouts)                 | What each layout is for, and options for one of them                            |
+| [Agenda](/features/agenda)                           | The days in order: a list, a summary, or a card for each day                    |
+| [List](/features/list-view)                          | Days under each other, in columns on a wide card; compact mode and event limits |
+| [Summary](/features/summary-view)                    | Each day in a line or a few, and "+N" for the rest                              |
+| [Day Cards](/features/column-view)                   | Days side by side, in one row or two                                            |
+| [Grid](/features/grid-view)                          | Days on an hour axis: all-day events, overlaps, dragging                        |
+| [Month](/features/month-view)                        | A whole month, the coming weeks, or a small month with a list                   |
+| [Year](/features/year-view)                          | A row or a column for each month, or the year's dates as a list                 |
+| [Event Content & Display](/features/event-content)   | What each event shows: times, locations, countdowns, badges, past events        |
+| [Split Multi-Day Events](/features/multi-day-events) | Events that run over several days                                               |
+| [Dynamic Start Date](/features/start-date-offset)    | Starting the card on another day than today                                     |
+| [Layout & Appearance](/features/layout-appearance)   | Height, colors, spacing, the date column, week numbers and the today indicator  |
 
 ## 🛠️ Advanced
 

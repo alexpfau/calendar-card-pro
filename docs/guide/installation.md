@@ -2,8 +2,8 @@
 
 Calendar Card Pro is in the catalog Home Assistant installs custom cards from, so it installs and
 updates like any other. On Home Assistant 2026.11 or later that catalog is **Settings →
-Marketplace**; on older versions it is HACS. Manual installation is available too. Coming from
-v5? Read [Upgrading & Going Back](/guide/upgrading) first.
+Marketplace**; on older versions it is HACS. Manual installation is available too. Coming from an
+older version? Read [Upgrading & Going Back](/guide/upgrading) first.
 
 ## 🛒 Marketplace Installation (Recommended)
 
@@ -134,7 +134,7 @@ minimum versions are:
   confirmed on a Shelly Wall Display, an Android 7 panel whose WebView stops at Chrome 119, and
   in the headless Chromium 119 of a screenshot add-on.
 - **The visual editor** needs Chrome 98 or later.
-- **Calendar lanes** in list and column view need Chrome 117 or Safari 16. An older browser
+- **Calendar lanes** in List and Day Cards need Chrome 117 or Safari 16. An older browser
   draws those layouts without lanes.
 
 ::: details Colors in Older Browsers

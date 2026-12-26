@@ -16,9 +16,9 @@ import { build } from 'esbuild';
  * @returns The bundled module's exports
  */
 export async function loadEditorModule(root) {
-  const result = await build({
-    stdin: {
-      contents: `
+  return load(
+    root,
+    `
         export { PANELS, walkSchema } from './src/rendering/editor/panels.js';
         export { panelSubforms, chassisSubforms, CHASSIS_STRINGS, REFERENCED_STRINGS } from './src/rendering/editor/subforms.js';
         export { PAGES, OVERVIEW_FIELDS, ENTRY_GROUPS, TODO_LIST_GROUPS, TODO_LIST_PAGE, FAMILIES, CALENDARS_BLOCK } from './src/rendering/editor/pages.js';
@@ -42,8 +42,41 @@ export async function loadEditorModule(root) {
         export { VIEWS, VIEW_SCOPE, ENTITY_VIEW_SCOPE } from './src/config/view.js';
         export { CARD_LANGUAGES } from './src/translations/language-codes.js';
       `,
+  );
+}
+
+/**
+ * The card's own tables of v8's layouts and their defaults, for `check-docs.mjs` to hold the reference
+ * to. DOM-free as the editor's.
+ *
+ * @param root - Repository root
+ * @returns The bundled module's exports
+ */
+export function loadConfigTables(root) {
+  return load(
+    root,
+    `
+        export { LAYOUTS, appliesToMode, displayOptions, isDisplayOption } from './src/config/v8/layouts.js';
+        export { V8_KEYS } from './src/config/v8/types.js';
+        export { NARROW_BELOW } from './src/config/v8/resolve.js';
+        export { WEEKS_SHOWN, YEAR_ROWS } from './src/config/v8/runtime.js';
+        export { OVERLAY_DEFAULTS } from './src/config/overlay.js';
+        export {
+          COLUMN_DEFAULTS, COLUMN_DEFAULT_OVERRIDES, COLUMN_MIN_DAYS_DEFAULT,
+          MONTH_DEFAULTS, MONTH_DEFAULT_OVERRIDES,
+          TIME_GRID_DEFAULTS, TIME_GRID_DEFAULT_OVERRIDES,
+        } from './src/config/view.js';
+      `,
+  );
+}
+
+/** Bundles an entry written here and imports it. */
+async function load(root, contents) {
+  const result = await build({
+    stdin: {
+      contents,
       resolveDir: root,
-      sourcefile: 'check-i18n-entry.ts',
+      sourcefile: 'docs-and-i18n-entry.ts',
       loader: 'ts',
     },
     bundle: true,

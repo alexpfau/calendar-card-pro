@@ -120,9 +120,10 @@ const EXAMPLE_STORIES_MATCH = `^(${EXAMPLE_STORIES.map((story) => story.link).jo
 /** The Layouts group, in sidebar order: the chooser, then each layout's page. */
 const LAYOUTS = [
   { text: 'Choose a Layout', link: '/features/layouts' },
+  { text: 'Agenda', link: '/features/agenda' },
   { text: 'List', link: '/features/list-view' },
   { text: 'Summary', link: '/features/summary-view' },
-  { text: 'Columns', link: '/features/column-view' },
+  { text: 'Day Cards', link: '/features/column-view' },
   { text: 'Grid', link: '/features/grid-view' },
   { text: 'Month', link: '/features/month-view' },
   { text: 'Year', link: '/features/year-view' },
@@ -164,6 +165,8 @@ export default defineConfig({
     // already v-pre'd by VitePress; this extends the same treatment to inline
     // code so `{{` can be written in prose without escaping.
     config(md) {
+      // Vue drops a line break between two elements, which would glue a bold lead-in to a link.
+      md.renderer.rules.softbreak = () => ' ';
       const defaultRender =
         md.renderer.rules.code_inline ??
         ((tokens, idx, _o, _e, self) => self.renderToken(tokens, idx, _o));
@@ -205,6 +208,19 @@ export default defineConfig({
           const html = md.render(src, env);
           return UNSEARCHED.test(env.relativePath) ? '' : html;
         },
+        // What's New and the upgrades to older versions stay findable, below every page that says
+        // how things are now. VitePress ships this function to the browser as text, so it must
+        // name nothing outside itself.
+        miniSearch: {
+          searchOptions: {
+            boostDocument: (id: string, _term: string, stored?: Record<string, unknown>) => {
+              const under = [stored?.title, ...((stored?.titles as string[] | undefined) ?? [])];
+              const old = /Upgrading (From v[56]|to Profiles in v7)/;
+              const isOld = under.some((title) => old.test(String(title)));
+              return id.startsWith('/guide/whats-new') || isOld ? 0.1 : 1;
+            },
+          },
+        },
       },
     },
 
@@ -236,6 +252,7 @@ export default defineConfig({
         activeMatch: '^/(contributing|architecture(-[a-z]+)?|RELEASE_NOTES)$',
       },
       { text: "What's New", link: '/guide/whats-new' },
+      { text: 'Help', link: '/guide/troubleshooting' },
     ],
 
     // The groups follow the visual editor's overview, so a reader finds a setting under the word
@@ -248,6 +265,7 @@ export default defineConfig({
           { text: 'Installation', link: '/guide/installation' },
           { text: 'Usage', link: '/guide/usage' },
           { text: 'Upgrading & Going Back', link: '/guide/upgrading' },
+          { text: 'Something Isn’t Right', link: '/guide/troubleshooting' },
           { text: "What's New", link: '/guide/whats-new' },
         ],
       },
