@@ -852,15 +852,20 @@ function linesBesideTime(
   const wrapped = Math.max(...reads.map((rect) => rect.bottom)) - reads[0].bottom;
   const ends = time.getBoundingClientRect().bottom - wrapped;
   const under = ends - (drawn[drawn.length - 1]?.bottom ?? row.bottom);
-  const bottom =
-    normalClip(target).bottom + (TITLE_GAP + GRID_FIT_TOLERANCE_PX) * blockScale(target.block);
+  const clip = normalClip(target);
+  const scale = blockScale(target.block);
+  // In whole pixels, as the pass after this one reads the same heights (`gridContentOverflows`): by
+  // fractions, a title lost a line to a time that had room.
+  const room = Math.round((clip.bottom - clip.top) / scale) + GRID_FIT_TOLERANCE_PX;
+  const fits = (line: Bounds): boolean =>
+    Math.round((line.bottom + under - clip.top) / scale - TITLE_GAP) <= room;
   let kept = lines;
-  while (kept > LINES_BEFORE_TIME && bands[kept - 1].bottom + under > bottom) kept -= 1;
+  while (kept > LINES_BEFORE_TIME && !fits(bands[kept - 1])) kept -= 1;
   const last = bands[kept - 1];
   const holdsTitle = items.some(
     (item) => item.kind !== 'label' && item.rects.some((rect) => onLine(rect, last)),
   );
-  return holdsTitle && last.bottom + under <= bottom ? kept : lines;
+  return holdsTitle && fits(last) ? kept : lines;
 }
 
 /**

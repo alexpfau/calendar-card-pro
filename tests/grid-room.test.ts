@@ -577,6 +577,51 @@ describe('the all-day band’s share', () => {
     vi.setSystemTime(new Date(2026, 2, 17, 0, 5));
     await redraw(card);
     expect(drawn(card)).toBe(4);
+    // Nor does one that something has gone from, which may have been the tall row.
+    track = 40;
+    await redraw(card);
+    expect(drawn(card)).toBe(2);
+    track = 20;
+    card.element.events = card.element.events.slice(1);
+    await card.settle();
+    expect(drawn(card)).toBe(4);
+  });
+
+  it('settles with a banner taller than its own row that comes and goes with the rows', async () => {
+    const card = await cardWithDays(day({ time_grid: { allday_band_max_rows: 3 } }), 900, FAIRS);
+    const { size } = layOut(card, 90);
+    let draws = 0;
+    const update = card.element.requestUpdate.bind(card.element);
+    vi.spyOn(card.element, 'requestUpdate').mockImplementation((...args) => {
+      draws += 1;
+      return draws < 40 ? update(...args) : undefined;
+    });
+    const computed = window.getComputedStyle.bind(window);
+    vi.spyOn(window, 'getComputedStyle').mockImplementation((element, pseudo) => {
+      // Two rows of 16 fit, one of 25 over one of 16 don't; the banner's text is the card's 14 px,
+      // the count's 12.
+      const banner = element.classList.contains('grid-allday-band')
+        ? element.querySelector('.grid-banner')
+        : null;
+      if (element.classList.contains('grid-allday-band')) {
+        return {
+          gridTemplateRows: banner ? '25px 16px' : '16px',
+          rowGap: '2px',
+        } as CSSStyleDeclaration;
+      }
+      if (element.matches('.grid-banner, .grid-more')) {
+        const fontSize = element.matches('.grid-more') ? '12px' : '14px';
+        return { fontSize } as CSSStyleDeclaration;
+      }
+      return computed(element, pseudo);
+    });
+    size.visible = 90;
+    await redraw(card);
+    for (let i = 0; i < 6; i++) await card.settle();
+    expect(draws).toBeLessThan(8);
+    const rested = draws;
+    await card.settle();
+    expect(draws).toBe(rested);
   });
 
   it('keeps the button of a count as more events find room', async () => {
