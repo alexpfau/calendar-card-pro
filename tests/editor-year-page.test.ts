@@ -1,23 +1,30 @@
 /**
- * Year's page in the editor (backlog item 777): a start like any other layout's, one page of settings
- * with one value each for the card, and every line of `year:` it has no setting for as it was written.
+ * Year's page in the editor (backlog items 777, 764): a start like any other layout's, one page of
+ * settings for all of Year or for one of its modes, and every line of `year:` it has no setting for as
+ * it was written.
  */
 import { afterEach, describe, expect, it } from 'vitest';
 
 import {
   type EditorElement,
   changeField,
+  factsOf,
   goEntry,
   goOverview,
   goPage,
   lastConfig,
+  lineOf,
   mountEditor,
   openPageOf,
   resultRows,
+  savedAs,
   searchFor,
   unfoldAll,
   valueOf,
 } from './helpers/editor-host';
+import { openingMode } from '../src/config/v8/modes';
+import { yearOptions } from '../src/config/v8/runtime';
+import type { Mode } from '../src/config/v8/types';
 import type { FieldId } from '../src/rendering/editor/field-index';
 import {
   showsEverything,
@@ -57,6 +64,24 @@ async function yearPage(config: Raw): Promise<EditorElement> {
 afterEach(() => document.body.replaceChildren());
 
 const START = 'card:starting_layout' as FieldId;
+const bar = (editor: EditorElement) =>
+  [...editor.shadowRoot!.querySelectorAll('.mode-choice')].map(
+    (choice) => text(choice) + (choice.getAttribute('aria-pressed') === 'true' ? ' *' : ''),
+  );
+const ofMode = async (config: Raw, mode: string): Promise<EditorElement> => {
+  const editor = await yearPage(config);
+  await press(editor, `[data-focus="mode:${mode}"]`);
+  await unfoldAll(editor);
+  return editor;
+};
+/** The settings a page draws, by their names in the working form. */
+const drawnOn = (editor: EditorElement) => [
+  ...new Set(
+    [...editor.shadowRoot!.querySelectorAll('[data-setting^="card:year."]')].map((each) =>
+      each.getAttribute('data-setting')!.slice('card:year.'.length),
+    ),
+  ),
+];
 
 describe('Year under Layouts', () => {
   it('is a start like the others, and its row opens its page', async () => {
@@ -279,52 +304,27 @@ describe('what the page says beside a setting', () => {
     dates: { show_countdown: false, sources: ['ben'], start_month: 9 },
   };
 
-  it('names the mode that has a value of its own, and leads to its line', async () => {
+  it('names the mode that has a value of its own, and leads to the setting there', async () => {
     const editor = await yearPage(card({ year: dates }));
     const links = () =>
       [...editor.shadowRoot!.querySelectorAll('.mode-own button')].map((each) => text(each));
-    expect(links()).toEqual(['Dates: ben', 'Dates: September', 'Dates: Off']);
+    expect(links()).toEqual(['Dates: calendar.ben', 'Dates: September']);
     await press(editor, '[data-focus="mode-own:year.dates.start_month"]');
-    expect(text($(editor, '.page-title'))).toBe('Stored Settings');
-    expect(text($(editor, '[data-audit="year.dates.start_month"]'))).toContain('9');
+    expect(text($(editor, '.page-title'))).toBe('Year · Dates');
+    expect(valueOf(editor, field('start_month'))).toBe('9');
     expect(lastConfig(editor)).toBeUndefined();
+    await press(editor, '[data-focus="back-top"]');
+    expect(text($(editor, '.page-title'))).toBe('Year');
   });
 
-  it('says nothing of a mode viewers cannot pick, or of a line it does not read', async () => {
-    const editor = await yearPage(
-      card({ year: { ...dates, mode: 'planner', modes: ['planner'], dates: { max_rows: 3 } } }),
-    );
+  it('says nothing of a line its mode does not read', async () => {
+    const editor = await yearPage(card({ year: { dates: { max_rows: 3 } } }));
     expect($(editor, '.mode-own')).toBeNull();
-    expect($(await yearPage(card({ year: { dates: { max_rows: 3 } } })), '.mode-own')).toBeNull();
+    expect(bar(editor)).toEqual(['All of Year *', 'Planner', 'Month Columns', 'Dates']);
   });
 
-  it('names Dates’ lines where only the Planner is offered: a narrow card draws Dates for it', async () => {
-    const editor = await yearPage(
-      card({ year: { modes: ['planner'], dates: { start_month: 9, show_countdown: false } } }),
-    );
-    const links = [...editor.shadowRoot!.querySelectorAll('.mode-own button')].map(text);
-    expect(links).toEqual(['Dates: September', 'Dates: Off']);
-    const without = await yearPage(
-      card({ year: { modes: ['month_columns'], dates: { start_month: 9 } } }),
-    );
-    expect($(without, '.mode-own')).toBeNull();
-  });
-
-  it('counts what a narrow card opens in as reached, whatever the list offers', async () => {
+  it('has what a narrow card opens in, whatever the list offers', async () => {
     const months = '[data-field="card:year.months"]';
-    const narrow = (mode: string, rest: Raw = {}) =>
-      yearPage(
-        card({ narrow: { view: 'year', mode }, year: { modes: ['month_columns'], ...rest } }),
-      );
-    const own = async (mode: string) =>
-      [
-        ...(await narrow(mode, { dates: { start_month: 9 } })).shadowRoot!.querySelectorAll(
-          '.mode-own button',
-        ),
-      ].map(text);
-    expect(await own('planner')).toEqual(['Dates: September']);
-    expect(await own('dates')).toEqual(['Dates: September']);
-    expect(await own('month_columns')).toEqual([]);
     const only = (mode: string) =>
       yearPage(card({ narrow: { view: 'year', mode }, year: { modes: ['planner'] } }));
     expect($(await only('month_columns'), `.setting-gated${months}`)).toBeNull();
@@ -374,7 +374,133 @@ describe('what the page says beside a setting', () => {
   });
 });
 
+describe('one mode of Year', () => {
+  it.each([
+    ['planner', ['sources', 'scroll', 'start_month', 'max_rows']],
+    ['month_columns', ['sources', 'months', 'start_month', 'max_rows']],
+    ['dates', ['sources', 'start_month', 'countdown', 'countdown_allday']],
+  ])('%s has what it reads, whoever can pick it', async (mode, settings) => {
+    const other = mode === 'dates' ? 'planner' : 'dates';
+    const editor = await ofMode(card({ year: { mode: other, modes: [other] } }), mode);
+    expect(drawnOn(editor)).toEqual(settings);
+    expect(editor.shadowRoot!.querySelector('.setting-gated')).toBeNull();
+  });
+
+  it.each<[string, string, unknown, Raw]>([
+    ['planner', 'start_month', 'january', { planner: { start_month: 'january' } }],
+    ['planner', 'max_rows', 'all', { planner: { max_rows: 0 } }],
+    ['planner', 'scroll', 'off', { planner: { scroll: 'off' } }],
+    ['month_columns', 'max_rows', '6', { month_columns: { max_rows: 6 } }],
+    ['month_columns', 'months', '3', { month_columns: { months: 3 } }],
+    ['dates', 'start_month', '9', { dates: { start_month: 9 } }],
+    // What Dates alone draws is one line, on its page and on the page of all of Year.
+    ['dates', 'countdown', true, { show_countdown: true }],
+  ])('%s: %s is a line of that mode, which Reset takes out', async (mode, name, value, own) => {
+    const year = { sources: ['ben'], start_month: 4, max_rows: 3, glitter: 1 };
+    const merged = (over: Raw): Raw => ({ ...year, ...over });
+    const editor = await ofMode(card({ year }), mode);
+    await changeField(editor, field(name), value);
+    expect(lastConfig(editor)).toEqual(card({ year: merged(own) }));
+    expect(yearOptions(lastConfig(editor)!, mode as Mode)).toMatchObject(
+      yearOptions(card({ year: merged(own) }), mode as Mode),
+    );
+    expect(valueOf(editor, field(name))).toBe(value);
+
+    const again = await ofMode(card({ year: merged(own) }), mode);
+    expect(lastConfig(again)).toBeUndefined();
+    await press(again, `[data-focus="reset:${field(name)}"]`);
+    expect(lastConfig(again)).toEqual(card({ year }));
+  });
+
+  it('shows what it takes from all of Year, says so, and names it on Reset', async () => {
+    const editor = await ofMode(card({ year: { start_month: 4 } }), 'dates');
+    const line = field('start_month');
+    expect([valueOf(editor, line), factsOf(editor, line)]).toEqual(['4', ['From Year']]);
+    await changeField(editor, line, '9');
+    expect(factsOf(editor, line)[0]).toBe('Set for Dates');
+    expect(text(lineOf(editor, line))).toContain('Reset to April, as in Year');
+    expect(bar(editor)).toEqual(['All of Year', 'Planner', 'Month Columns', 'Dates (1) *']);
+    // The page of all of them goes on editing its own line.
+    await press(editor, '[data-focus="mode:all"]');
+    expect(valueOf(editor, line)).toBe('4');
+    await changeField(editor, line, '5');
+    expect(lastConfig(editor)!.year).toEqual({ start_month: 5, dates: { start_month: 9 } });
+  });
+
+  it('changes the countdown where it stands, on both pages', async () => {
+    const year = { show_countdown: true, dates: { show_countdown: false } };
+    const editor = await yearPage(card({ year }));
+    expect(valueOf(editor, field('countdown'))).toBe(false);
+    await changeField(editor, field('countdown_allday'), false);
+    await changeField(editor, field('countdown'), true);
+    expect(lastConfig(editor)!.year).toEqual({
+      show_countdown: true,
+      show_countdown_allday: false,
+      dates: { show_countdown: true },
+    });
+    // The line Dates' own overrules is said on Stored Settings alone.
+    await press(editor, '[data-focus="back-top"]');
+    await press(editor, '[data-focus="more:audit"]');
+    expect(text($(editor, '[data-audit="year.show_countdown"]'))).toContain('Dates Has Its Own');
+  });
+
+  it('can show every calendar where Year leaves some out', async () => {
+    const editor = await ofMode(card({ year: { sources: ['ben'] } }), 'dates');
+    const box = (id: string) => `[data-field="${field('sources')}"] input[value="${id}"]`;
+    expect($(editor, box('calendar.anna'))!.matches(':checked')).toBe(false);
+    await press(editor, box('calendar.anna'));
+    await press(editor, box('calendar.work'));
+    expect(lastConfig(editor)!.year).toEqual({ sources: ['ben'], dates: { sources: [] } });
+    expect(yearOptions(lastConfig(editor)!, 'dates').sources).toEqual([]);
+    expect($(editor, box('calendar.work'))!.matches(':checked')).toBe(true);
+    // Where Year leaves none out, no list says the same.
+    const every = await ofMode(card({ year: { dates: { sources: ['anna'] } } }), 'dates');
+    await press(every, box('calendar.ben'));
+    expect(lastConfig(every)).toEqual(card());
+  });
+
+  it('is drawn by the preview, and says what a card too narrow for it draws', async () => {
+    const editor = await ofMode(card({ view: 'year' }), 'month_columns');
+    const wanted = () =>
+      (editor as unknown as { _previewedScope(): { config: Raw } | undefined })._previewedScope()
+        ?.config;
+    expect(openingMode(savedAs(wanted()!), 'year')).toBe('month_columns');
+    await press(editor, '[data-focus="mode:planner"]');
+    expect(wanted()).toBeUndefined();
+    expect(text($(editor, '.page'))).toContain('A card too narrow for Planner draws Dates instead');
+  });
+
+  it('is found by its value, and Reset This Page takes its lines alone', async () => {
+    const year = { start_month: 4, dates: { start_month: 9, sources: ['ben'] } };
+    const editor = await mountEditor(card({ year }));
+    await searchFor(editor, 'year.dates.start_month');
+    const row = resultRows(editor).find(({ key }) => key.endsWith('@dates'))!;
+    await press(editor, `[data-focus="${CSS.escape(row.key)}"]`);
+    expect(text($(editor, '.page-title'))).toBe('Year · Dates');
+    await press(editor, '[data-focus="reset-page"]');
+    expect(lastConfig(editor)).toEqual(card({ year: { start_month: 4 } }));
+  });
+});
+
 describe('Year on Stored Settings', () => {
+  it('has a mode’s own line under its name, which changes and opens there', async () => {
+    const year = { start_month: 4, dates: { start_month: 9, max_rows: 3 } };
+    const editor = await mountEditor(card({ year }));
+    await press(editor, '[data-focus="more:audit"]');
+    const own = '[data-audit="year.dates.start_month"]';
+    expect(text($(editor, own))).toBe('First Month in DatesSeptember');
+    // Dates stacks no trips, so nothing in the editor stands for that line.
+    const kept = $(editor, '[data-heading="audit:kept"]');
+    expect(text(kept)).toContain('year.dates.max_rows');
+    expect(text(kept)).not.toContain('start_month');
+    await press(editor, '[data-focus="more:audit:year.dates.start_month"]');
+    const strip = [...editor.shadowRoot!.querySelectorAll<HTMLElement>(`${own} .strip button`)];
+    strip.find((button) => /^Change/.test(text(button)))!.click();
+    await editor.updateComplete;
+    await changeField(editor, field('start_month'), '2');
+    expect(lastConfig(editor)!.year).toEqual({ ...year, dates: { start_month: 2, max_rows: 3 } });
+  });
+
   const row = async (config: Raw, line: string) => {
     const editor = await mountEditor(config);
     await goOverview(editor);

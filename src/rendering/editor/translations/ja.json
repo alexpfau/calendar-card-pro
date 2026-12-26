@@ -1965,6 +1965,7 @@
   "modes.one_help": "ここでの変更は{mode}だけに適用されます。",
   "modes.home_help": "ここでの変更は{mode}だけに適用されます。このカードは{mode}で開き、{layout}全体よりもこのモードに多くの設定があるため、このページはここから開きます。",
   "modes.narrow_form": "カードの幅が{mode}には狭すぎる場合は、代わりに予定一覧をその設定で表示します。",
+  "modes.narrow_form_year": "カードの幅が{mode}には狭すぎる場合は、代わりに「日付」をその設定で表示します。",
   "modes.now": "{name}を編集しています。",
   "modes.only": "ここで設定したものだけを表示",
   "modes.only_none": "このページには{mode}だけの設定はありません。",

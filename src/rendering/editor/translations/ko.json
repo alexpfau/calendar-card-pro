@@ -1959,6 +1959,7 @@
   "modes.one_help": "여기서 바꾸면 {mode}에만 적용됩니다.",
   "modes.home_help": "여기서 바꾸면 {mode}에만 적용됩니다. 이 카드는 {mode}(으)로 열리고 {layout} 전체보다 이 모드에 더 많은 설정이 있어 페이지가 여기서 열립니다.",
   "modes.narrow_form": "{mode}을(를) 표시하기에 너무 좁은 카드는 대신 하루 목록을 하루 목록의 설정으로 표시합니다.",
+  "modes.narrow_form_year": "{mode}을(를) 표시하기에 너무 좁은 카드는 대신 ‘날짜’를 ‘날짜’의 설정으로 표시합니다.",
   "modes.now": "{name} 편집 중.",
   "modes.only": "여기서 설정한 것만 표시",
   "modes.only_none": "이 페이지에는 {mode}에만 설정된 것이 없습니다.",

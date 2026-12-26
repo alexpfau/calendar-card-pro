@@ -444,6 +444,13 @@ export interface DrawnMode {
   readonly asked: Mode;
 }
 
+/** What Year draws each of its modes in. */
+const YEAR_ROOTS: ReadonlyArray<readonly [Mode, string]> = [
+  ['planner', '.year-planner'],
+  ['month_columns', '.year-columns'],
+  ['dates', '.year-list'],
+];
+
 /**
  * The mode a part's card draws at the moment, which its mode button, its width or a count of one day
  * may have chosen: the configuration it draws from says (`config/v8/runtime.ts` › `viewBlock`; a Day
@@ -454,9 +461,13 @@ export interface DrawnMode {
  * @returns The mode, or undefined where the card doesn't say, or draws a layout no page edits
  */
 export function drawnMode(element: Element): DrawnMode | undefined {
+  const root = element.getRootNode() as ShadowRoot;
+  const ofYear = YEAR_ROOTS.find(([, selector]) => element.closest(selector) !== null);
+  if (ofYear !== undefined) {
+    return { place: { layout: 'year', mode: ofYear[0] }, asked: ofYear[0] };
+  }
   const view = drawnView(element);
   if (view === undefined) return undefined;
-  const root = element.getRootNode() as ShadowRoot;
   const { config } = root.host as {
     config?: Readonly<Record<string, unknown>> & Pick<Types.Config, '_shown'>;
   };

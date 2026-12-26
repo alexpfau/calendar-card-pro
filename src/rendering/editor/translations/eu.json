@@ -1960,6 +1960,7 @@
   "modes.one_help": "Hemengo aldaketa bat modu honetan bakarrik aplikatzen da: {mode}.",
   "modes.home_help": "Hemengo aldaketa bat modu honetan bakarrik aplikatzen da: {mode}. Orria hemen irekitzen da, txartel hau {mode} moduan irekitzen delako eta harentzat gehiago ezartzen duelako {layout} osoarentzat baino.",
   "modes.narrow_form": "{mode} modurako estuegia den txartel batek Eguneko zerrenda erakusten du haren ordez, haren ezarpenekin.",
+  "modes.narrow_form_year": "{mode} modurako estuegia den txartel batek Datak erakusten du haren ordez, haren ezarpenekin.",
   "modes.now": "Editatzen: {name}.",
   "modes.only": "Erakutsi hemen ezarritakoa bakarrik",
   "modes.only_none": "Orri honetan ez dago ezer modu honetarako bakarrik ezarrita: {mode}.",

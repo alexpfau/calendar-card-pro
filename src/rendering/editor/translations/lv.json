@@ -1959,6 +1959,7 @@
   "modes.one_help": "Izmaiņa šeit attiecas tikai uz režīmu „{mode}“.",
   "modes.home_help": "Izmaiņa šeit attiecas tikai uz režīmu „{mode}“. Lapa atveras šeit, jo šī karte atveras režīmā „{mode}“ un tam iestata vairāk nekā visam izkārtojumam „{layout}“.",
   "modes.narrow_form": "Karte, kas režīmam „{mode}“ ir par šauru, tā vietā rāda dienas sarakstu ar tā iestatījumiem.",
+  "modes.narrow_form_year": "Karte, kas režīmam „{mode}“ ir par šauru, tā vietā rāda „Datumi“ ar šī režīma iestatījumiem.",
   "modes.now": "Rediģē: {name}.",
   "modes.only": "Rādīt tikai šeit iestatīto",
   "modes.only_none": "Šajā lapā nekas nav iestatīts tikai režīmam „{mode}“.",

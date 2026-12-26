@@ -1957,6 +1957,7 @@
   "modes.one_help": "Una modifica qui vale solo in {mode}.",
   "modes.home_help": "Una modifica qui vale solo in {mode}. La pagina si apre qui perché questa scheda si apre in {mode} e imposta più cose per questa modalità che per {layout} in generale.",
   "modes.narrow_form": "Una scheda troppo stretta per {mode} mostra al suo posto l’Elenco del giorno, con le impostazioni di quest’ultimo.",
+  "modes.narrow_form_year": "Una scheda troppo stretta per {mode} mostra al suo posto Date, con le impostazioni di Date.",
   "modes.now": "Modifica di: {name}.",
   "modes.only": "Mostra solo ciò che è impostato qui",
   "modes.only_none": "In questa pagina non c’è nulla impostato solo per {mode}.",

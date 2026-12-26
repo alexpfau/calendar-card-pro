@@ -2944,9 +2944,11 @@ workspace: it takes so little of what the other layouts do that its settings are
 `year` block of the working form as Narrow Start's are in `narrow` (`schemas/year.ts`, `value.ts` ›
 `yearFormBlock`). `layout-lines.ts` › `YEAR_LINES` says where each stands in the YAML; `start` is
 `year.mode` there, and `countdown` is `year.show_countdown`, named apart from the card's own option,
-which half the editor looks up by name. A line under one of its modes has no setting and is kept as
-written, and the setting it hides for that mode names it with a link to it (`layout-lines.ts` ›
-`yearModeLines`). A calendar's option counts Year among its layouts only where `ENTITY_VIEW_SCOPE` names
+which half the editor looks up by name. Its page has the bar as a layout's topics have it, with the mode
+in the route and no scope (`modes.ts` › `placeOn`, `placesOn`): seen in a mode, the `year` block holds
+that mode's lines alone, and `layout-lines.ts` › `yearBlock` says what it draws. Name such a mode's
+workspace through `Modes.workspaceOf`, never `pageViewOf`, which has none for it. The countdowns, which
+Dates alone draws, are one line on both pages, wherever it stands. A calendar's option counts Year among its layouts only where `ENTITY_VIEW_SCOPE` names
 it, which `tests/year-calendar-options.test.ts` holds to what Year draws.
 `config.view` can be `year`: ask `routing.ts` › `switcherStart` for the start, and `startingView` for the
 layout whose pages stand in for it.

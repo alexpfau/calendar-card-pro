@@ -1958,6 +1958,7 @@
   "modes.one_help": "Zmiana tutaj działa tylko w trybie „{mode}”.",
   "modes.home_help": "Zmiana tutaj działa tylko w trybie „{mode}”. Strona otwiera się tutaj, bo ta karta otwiera się w trybie „{mode}” i ustawia dla niego więcej niż dla całego układu „{layout}”.",
   "modes.narrow_form": "Karta zbyt wąska na tryb „{mode}” pokazuje zamiast niego Listę dnia z jej ustawieniami.",
+  "modes.narrow_form_year": "Karta zbyt wąska na tryb „{mode}” pokazuje zamiast niego Daty z ich ustawieniami.",
   "modes.now": "Edytujesz: {name}.",
   "modes.only": "Pokaż tylko to, co ustawiono tutaj",
   "modes.only_none": "Na tej stronie nic nie jest ustawione tylko dla trybu „{mode}”.",

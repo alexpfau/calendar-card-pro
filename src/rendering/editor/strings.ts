@@ -304,6 +304,9 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   // Under it for Full Month and Weeks, which give way to the small month on a narrow card.
   'modes.narrow_form':
     'A card too narrow for {mode} draws the Day List instead, with the Day List’s settings.',
+  // The same for Year's Planner, which gives way to Dates.
+  'modes.narrow_form_year':
+    'A card too narrow for {mode} draws Dates instead, with the settings of Dates.',
   'modes.now': 'Editing {name}.',
   // Hides what the mode takes from its layout, and what it says where the mode sets nothing. The
   // number the bar gives the mode follows it: "Show Only What's Set Here (2)".

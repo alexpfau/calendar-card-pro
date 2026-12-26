@@ -1960,6 +1960,7 @@
   "modes.one_help": "En endring her gjelder bare i {mode}.",
   "modes.home_help": "En endring her gjelder bare i {mode}. Siden åpnes her fordi dette kortet åpnes i {mode} og angir mer for den enn for {layout} som helhet.",
   "modes.narrow_form": "Et kort som er for smalt for {mode}, viser Dagsliste i stedet, med innstillingene for Dagsliste.",
+  "modes.narrow_form_year": "Et kort som er for smalt for {mode}, viser Datoer i stedet, med innstillingene for Datoer.",
   "modes.now": "Redigerer: {name}.",
   "modes.only": "Vis bare det som er angitt her",
   "modes.only_none": "Ingenting på denne siden er angitt bare for {mode}.",

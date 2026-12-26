@@ -1959,6 +1959,7 @@
   "modes.one_help": "Zmena tu platí iba v režime „{mode}“.",
   "modes.home_help": "Zmena tu platí iba v režime „{mode}“. Stránka sa otvára tu, pretože táto karta sa otvára v režime „{mode}“ a nastavuje preň viac než pre celé rozloženie „{layout}“.",
   "modes.narrow_form": "Karta príliš úzka na režim „{mode}“ namiesto neho zobrazí Zoznam dňa s jeho nastaveniami.",
+  "modes.narrow_form_year": "Karta príliš úzka na režim „{mode}“ namiesto neho zobrazí Dátumy s ich nastaveniami.",
   "modes.now": "Upravuje sa: {name}.",
   "modes.only": "Zobraziť iba to, čo je nastavené tu",
   "modes.only_none": "Na tejto stránke nie je nič nastavené iba pre režim „{mode}“.",

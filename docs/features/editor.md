@@ -174,6 +174,8 @@ A bar at the top of a layout's pages says what you are editing:
   List: 10px".
 - **One mode,** such as Day List, changes that one alone. The number says how many settings it has of its own here.
 
+Year's page has the bar too: its Dates can begin in another month than its Planner, or show other calendars.
+
 ```yaml
 month:
   event_gap: 6px # All of Month

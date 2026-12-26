@@ -1959,6 +1959,7 @@
   "modes.one_help": "Siinne muudatus kehtib ainult režiimis {mode}.",
   "modes.home_help": "Siinne muudatus kehtib ainult režiimis {mode}. Leht avaneb siin, sest see kaart avaneb režiimis {mode} ja määrab selle jaoks rohkem kui kogu paigutusele {layout}.",
   "modes.narrow_form": "Kaart, mis on režiimi {mode} jaoks liiga kitsas, näitab selle asemel päeva loendit selle enda seadetega.",
+  "modes.narrow_form_year": "Kaart, mis on režiimi {mode} jaoks liiga kitsas, näitab selle asemel režiimi Kuupäevad selle enda seadetega.",
   "modes.now": "Muudad: {name}.",
   "modes.only": "Näita ainult siin määratut",
   "modes.only_none": "Sellel lehel pole midagi määratud ainult režiimile {mode}.",

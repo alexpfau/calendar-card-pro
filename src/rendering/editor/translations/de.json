@@ -1959,6 +1959,7 @@
   "modes.one_help": "Eine Änderung hier gilt nur in {mode}.",
   "modes.home_help": "Eine Änderung hier gilt nur in {mode}. Die Seite öffnet sich hier, weil diese Karte sich in {mode} öffnet und dafür mehr festlegt als für „{layout}“ insgesamt.",
   "modes.narrow_form": "Ist eine Karte für {mode} zu schmal, zeigt sie stattdessen die Tagesliste mit deren Einstellungen.",
+  "modes.narrow_form_year": "Ist eine Karte für {mode} zu schmal, zeigt sie stattdessen Termine mit deren Einstellungen.",
   "modes.now": "Bearbeitet wird: {name}.",
   "modes.only": "Nur hier Festgelegtes zeigen",
   "modes.only_none": "Auf dieser Seite ist nichts nur für {mode} festgelegt.",

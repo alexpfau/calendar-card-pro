@@ -1957,6 +1957,7 @@
   "modes.one_help": "Un cambio aquí vale solo en {mode}.",
   "modes.home_help": "Un cambio aquí vale solo en {mode}. La página se abre aquí porque esta tarjeta se abre en {mode} y ajusta más para ese modo que para {layout} en general.",
   "modes.narrow_form": "Una tarjeta demasiado estrecha para {mode} muestra en su lugar la Lista del día, con los ajustes de esta.",
+  "modes.narrow_form_year": "Una tarjeta demasiado estrecha para {mode} muestra en su lugar Fechas, con los ajustes de Fechas.",
   "modes.now": "Editando: {name}.",
   "modes.only": "Mostrar solo lo ajustado aquí",
   "modes.only_none": "En esta página no hay nada ajustado solo para {mode}.",

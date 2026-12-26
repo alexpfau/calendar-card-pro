@@ -589,7 +589,7 @@ export function toStoredConfig(
   }
 
   if (!holdsLine(authored, LayoutLines.YEAR_KEY, draft[LayoutLines.YEAR_KEY])) {
-    const year = stripYearDefaults(config, authored?.[LayoutLines.YEAR_KEY]);
+    const year = storedYear(config, authored?.[LayoutLines.YEAR_KEY]);
     if (year === undefined) delete draft[LayoutLines.YEAR_KEY];
     else draft[LayoutLines.YEAR_KEY] = year;
   }
@@ -1149,14 +1149,14 @@ export const ROWS_ALL = 'all';
 
 /**
  * Builds the `year` block as Year's page shows it: what its dropdowns name, each at what the card draws
- * where nothing is written. The countdowns are the card's own there.
+ * where nothing is written. The countdowns are the card's own there. Of a card seen as one mode, what
+ * that mode draws.
  *
  * @param config - Merged configuration
  * @returns The block, every member but the calendars filled in
  */
 export function yearFormBlock(config: Readonly<Types.Config>): Record<string, unknown> {
-  const held = asRaw(config)[LayoutLines.YEAR_KEY];
-  const block = Helpers.isConfigBlock(held) ? held : {};
+  const block = LayoutLines.yearBlock(asRaw(config));
   const shows = (word: string, key: 'show_countdown' | 'show_countdown_allday') => {
     const value = block[word] ?? config[key];
     return value === true || (value as unknown) === 'once_per_day';
@@ -1171,6 +1171,8 @@ export function yearFormBlock(config: Readonly<Types.Config>): Record<string, un
     months: String(block.months ?? 'auto'),
     start_month: Number(month) === 1 ? 'january' : String(month),
     max_rows: block.max_rows === 0 ? ROWS_ALL : String(block.max_rows ?? YEAR_ROWS),
+    // A list of none is every calendar, which one mode can say over its layout's.
+    sources: Array.isArray(block.sources) ? block.sources : [],
     countdown: shows('countdown', 'show_countdown'),
     countdown_allday: shows('countdown_allday', 'show_countdown_allday'),
   };
@@ -1188,14 +1190,13 @@ const yearWritten = (value: unknown): unknown =>
  * @param authored - The block as the YAML holds it
  * @returns The block, or undefined where nothing is left
  */
-function stripYearDefaults(config: Readonly<Types.Config>, authored?: unknown): unknown {
+export function storedYear(config: Readonly<Types.Config>, authored?: unknown): unknown {
   const block = asRaw(config)[LayoutLines.YEAR_KEY];
   if (!Helpers.isConfigBlock(block)) return block;
   const shown = yearFormBlock(config);
   const kept = Object.entries(block).flatMap(([key, value]): Array<[string, unknown]> => {
     if (value === undefined) return [];
     if (holdsLine(authored, key, value)) return [[key, value]];
-    if (key === 'sources') return Array.isArray(value) && value.length > 0 ? [[key, value]] : [];
     const without = yearFormBlock({
       ...config,
       [LayoutLines.YEAR_KEY]: Object.fromEntries(
