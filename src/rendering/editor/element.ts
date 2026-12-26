@@ -5413,8 +5413,8 @@ export class CalendarCardProEditor extends LitElement {
    *
    * @returns Whether the card's today indicator is the tile
    */
-  private _todayTile(): boolean {
-    const indicator = this._config?.today_indicator;
+  private _todayTile(config: Readonly<Types.Config> | undefined = this._config): boolean {
+    const indicator = config?.today_indicator;
     return (
       indicator !== undefined &&
       Boolean(indicator) &&
@@ -20926,7 +20926,7 @@ export class CalendarCardProEditor extends LitElement {
               </p>
               <ul aria-labelledby="quick-setup-replaces" tabindex="-1">
                 ${replaced.map((each) => {
-                  const [setting, change] = this._replacementParts(each, ctx);
+                  const [setting, change] = this._replacementParts(each, built, ctx);
                   // The hidden ": " keeps the row one phrase to assistive technology.
                   return html`<li>
                     <span>${setting}</span><span class="visually-hidden">: </span
@@ -20960,28 +20960,82 @@ export class CalendarCardProEditor extends LitElement {
 
   /**
    * One setting Apply replaces, as its name and its change: "Days To Show" and "7 → 3", "Title: Everything → None" or "Day
-   * Spacing in List: 10px → Default", its values worded as its control words them.
+   * Spacing in List: 12px → 10px", its values worded as its control words them. Where Apply leaves no
+   * line, the change names what applies then.
    *
    * @param replacement - The setting
+   * @param built - What Apply writes
    * @param ctx - Schema context
    * @returns The setting's name, and its change
    */
   private _replacementParts(
     replacement: QuickSetup.Replacement,
+    built: Readonly<Record<string, unknown>>,
     ctx: SchemaCtx,
   ): readonly [string, string] {
     const { line, next } = replacement;
     const { setting, word } = this._lineWords(replacement, ctx);
+    const from = word(line.value);
+    if (next !== undefined && next !== null && next !== '') {
+      return [setting, `${from} → ${word(next)}`];
+    }
+    if (line.path[line.path.length - 1] === 'title') {
+      return [setting, `${from} → ${this._string(ctx, 'quick_setup.review.none')}`];
+    }
+    const applies = this._defaultWord(replacement, built, ctx);
+    // Written out at its default, it says the same after: that the line goes is all that changes.
     const to =
-      next === undefined || next === null || next === ''
-        ? this._string(
-            ctx,
-            line.path[line.path.length - 1] === 'title'
-              ? 'quick_setup.review.none'
-              : 'quick_setup.review.default',
-          )
-        : word(next);
-    return [setting, `${word(line.value)} → ${to}`];
+      applies === undefined || applies === from
+        ? this._string(ctx, 'quick_setup.review.default')
+        : applies;
+    return [setting, `${from} → ${to}`];
+  }
+
+  /**
+   * What a setting is once Apply leaves no line of it, in the words its folded row would have.
+   *
+   * @param replacement - The setting
+   * @param built - What Apply writes
+   * @param ctx - Schema context
+   * @returns The words, or undefined where no field words it: a full-size line, or the toolbar's own
+   *   buttons
+   */
+  private _defaultWord(
+    { line, group }: QuickSetup.Replacement,
+    built: Readonly<Record<string, unknown>>,
+    ctx: SchemaCtx,
+  ): string | undefined {
+    if (line.path[0] === FullSize.FULL_SIZE_KEY || line.field === undefined) return undefined;
+    const field = Audit.anyField(line.field, ctx.language);
+    if (field === undefined) return undefined;
+    const { edited, workspace = group.kind === 'agenda' ? 'list' : group.workspace } = line;
+    const whole = {
+      ...Config.DEFAULT_CONFIG,
+      ...Value.dayTapShown(built),
+      ...built,
+    } as unknown as Types.Config;
+    const { config } =
+      edited === undefined
+        ? { config: whole }
+        : seenState(whole, { ...built }, {}, edited.layout, edited.mode);
+    const value = Routing.atPath(
+      Routing.workspaceFormData(config, workspace),
+      field.dataPath,
+      field.node.name,
+    );
+    if (value === undefined || value === null || value === '') {
+      return Unset.unsetWord(
+        field.id,
+        (key, values) => this._string(ctx, key, values),
+        (name) => this._string(ctx, name),
+        this._todayTile(config),
+        { workspace, config },
+      );
+    }
+    return (
+      Summary.wordValue(field, value, ctx.language, this._describe) ??
+      (typeof value === 'object' ? undefined : String(value))
+    );
   }
 
   /**
