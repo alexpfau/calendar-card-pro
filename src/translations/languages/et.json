@@ -83,6 +83,7 @@
   "widerCard": "Vajab laiemat kaarti: {modes}",
   "tallerCard": "Vajab kõrgemat kaarti: {modes}",
   "modeNow": "Režiim: {mode}",
+  "listsOver": "Loendid on avatud · Sulge loendid, et naasta režiimi {mode}",
   "openFullSize": "Ava täissuuruses",
   "openDay": "Ava päev",
   "moreEvents": "Veel +{count}",

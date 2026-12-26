@@ -75,6 +75,7 @@
   "widerCard": "ต้องใช้การ์ดที่กว้างกว่านี้: {modes}",
   "tallerCard": "ต้องใช้การ์ดที่สูงกว่านี้: {modes}",
   "modeNow": "โหมด: {mode}",
+  "listsOver": "เปิดรายการอยู่ · ปิดรายการเพื่อกลับไปที่ {mode}",
   "openFullSize": "เปิดแบบเต็มขนาด",
   "openDay": "เปิดวัน",
   "moreEvents": "อีก {count} รายการ",

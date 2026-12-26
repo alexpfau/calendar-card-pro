@@ -62,6 +62,7 @@
   "widerCard": "Potřebuje širší kartu: {modes}",
   "tallerCard": "Potřebuje vyšší kartu: {modes}",
   "modeNow": "Režim: {mode}",
+  "listsOver": "Seznamy jsou otevřené · Zavřete je a vrátíte se do režimu {mode}",
   "openFullSize": "Otevřít v plné velikosti",
   "openDay": "Otevřít den",
   "moreEvents": "+{count} navíc",

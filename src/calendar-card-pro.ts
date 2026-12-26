@@ -4762,6 +4762,8 @@ class CalendarCardPro extends LitElement {
     if (this._isBeingEdited) return;
     // Measured before it changes, so it slides from where it is (backlog item 459).
     this._todos?.slideLeft?.(this._todoHost);
+    // Before it changes too, since a year tells its form from the width it is left.
+    this._modes.listsPressed(this._docked && !this._sidebarShown && !this._showsTodos);
     this._sidebarShown = this._storedSidebar = !this._sidebarShown;
     this._storeTodoChoice({ sidebarOpen: this._sidebarShown });
     this._reconcileLeft();
@@ -8136,6 +8138,8 @@ class CalendarCardPro extends LitElement {
     // Where that move is still to come, focus waits for it, and goes there once.
     if (!this.isUpdatePending) this._day.settleBack();
     this._pages.datesWereDrawn(!this.isUpdatePending);
+    const leftToLists = this.isUpdatePending ? undefined : this._modes.modeLeftToLists();
+    if (leftToLists) this._notify(leftToLists);
     // The fold plan is the calendar body's, which the To-dos body reuses unchanged (spec §7.10).
     if (calendarShown) this._syncStartFoldFit();
     // After the fit check, which may fold the row again and bring the menu back.

@@ -62,6 +62,7 @@
   "widerCard": "Serve una scheda più larga: {modes}",
   "tallerCard": "Serve una scheda più alta: {modes}",
   "modeNow": "Modalità: {mode}",
+  "listsOver": "Liste aperte · Chiudi le liste per tornare a {mode}",
   "openFullSize": "Apri a dimensione intera",
   "openDay": "Apri il giorno",
   "moreEvents": "+{count} in più",

@@ -70,6 +70,7 @@
   "widerCard": "Braucht eine breitere Karte: {modes}",
   "tallerCard": "Braucht eine höhere Karte: {modes}",
   "modeNow": "Modus: {mode}",
+  "listsOver": "Listen geöffnet · Listen schließen, um zu „{mode}“ zurückzukehren",
   "openFullSize": "In voller Größe öffnen",
   "openDay": "Tag öffnen",
   "moreEvents": "+{count} mehr",

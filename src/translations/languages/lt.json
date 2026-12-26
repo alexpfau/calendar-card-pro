@@ -70,6 +70,7 @@
   "widerCard": "Reikia platesnės kortelės: {modes}",
   "tallerCard": "Reikia aukštesnės kortelės: {modes}",
   "modeNow": "Režimas: {mode}",
+  "listsOver": "Sąrašai atverti · Užverkite sąrašus, kad grįžtumėte į režimą „{mode}“",
   "openFullSize": "Atidaryti visu dydžiu",
   "openDay": "Atidaryti dieną",
   "moreEvents": "Dar +{count}",

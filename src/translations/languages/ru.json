@@ -70,6 +70,7 @@
   "widerCard": "Нужна карточка шире: {modes}",
   "tallerCard": "Нужна карточка выше: {modes}",
   "modeNow": "Режим: {mode}",
+  "listsOver": "Списки открыты · Закройте списки, чтобы вернуться в режим «{mode}»",
   "openFullSize": "Открыть в полном размере",
   "openDay": "Открыть день",
   "moreEvents": "Ещё +{count}",

@@ -62,6 +62,7 @@
   "widerCard": "Kræver et bredere kort: {modes}",
   "tallerCard": "Kræver et højere kort: {modes}",
   "modeNow": "Tilstand: {mode}",
+  "listsOver": "Lister åbne · Luk listerne for at vende tilbage til {mode}",
   "openFullSize": "Åbn i fuld størrelse",
   "openDay": "Åbn dagen",
   "moreEvents": "+{count} mere",

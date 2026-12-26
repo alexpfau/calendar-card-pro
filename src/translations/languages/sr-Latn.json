@@ -62,6 +62,7 @@
   "widerCard": "Potrebna je šira kartica: {modes}",
   "tallerCard": "Potrebna je viša kartica: {modes}",
   "modeNow": "Režim: {mode}",
+  "listsOver": "Liste su otvorene · Zatvorite liste da se vratite u režim {mode}",
   "openFullSize": "Otvori u punoj veličini",
   "openDay": "Otvori dan",
   "moreEvents": "Još +{count}",

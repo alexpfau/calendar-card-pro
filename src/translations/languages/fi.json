@@ -83,6 +83,7 @@
   "widerCard": "Vaatii leveämmän kortin: {modes}",
   "tallerCard": "Vaatii korkeamman kortin: {modes}",
   "modeNow": "Tila: {mode}",
+  "listsOver": "Listat auki · Sulje listat, niin palaat tilaan {mode}",
   "openFullSize": "Avaa täysikokoisena",
   "openDay": "Avaa päivä",
   "moreEvents": "+{count} lisää",
