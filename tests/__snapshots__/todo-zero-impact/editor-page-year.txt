@@ -474,7 +474,7 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
               #comment "?lit$#$"
               <p class="hint setting-help" id="help-card_year_start_month" hidden="">
                 #comment "?lit$#$"
-                #text "With a month of its own, the year shown is the one that holds today."
+                #text "With a month of its own, the year shown is the one that holds today. Fewer than twelve months side by side stay inside it, with this month in view."
               #text "\n            "
             #comment ""
             #text " "
