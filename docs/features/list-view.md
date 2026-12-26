@@ -52,15 +52,13 @@ line. A written `columns: 1` takes that switch away.
 - **Every column is filled to its end.** A day that isn't through there goes on at the top of the next,
   under its date again, in gray. Its first two events stay with its date, and a column ends a little
   early rather than leave the day's last event on its own.
-- **A card as tall as its events** is as low as they allow. With a height of your own, the first column
-  fills first, so a quiet week may stand in one.
+- **The card is as low as its events allow,** and at most as tall as a month or the screen. With a
+  [`card_height`](/features/layout-appearance#card-dimensions-scrolling) of your own, the first column fills first, so a quiet
+  week may stand in one.
 - **Where more days wait,** the columns scroll sideways, and a line at the foot says so, such as
   "Fri continues ›". The arrows turn to the first day you haven't seen in full.
 - **`auto` keeps columns from 250 to 400 pixels wide:** two on a tablet held upright, three or more on a
   wider card.
-
-The card is as tall as its tallest column, and at most as tall as a month or the screen, unless you set
-[`card_height`](/features/layout-appearance#card-dimensions-scrolling).
 
 ### When the List Keeps One Column
 

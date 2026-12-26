@@ -160,7 +160,7 @@ The preview shows the layout you are editing, even if the card opens in another;
 - **Date Range:** **Days To Show**, and **Start Date**: today, tomorrow, the start of the week, a date, or some days from
   today.
 - **Hours,** in Grid: the first and the last one shown.
-- **Calendars Side by Side:** [lanes](/features/lanes), and **Viewers Can Turn Lanes On & Off** in Grid.
+- **Calendars Side by Side:** [lanes](/features/lanes), and in Grid **Viewers Can Turn Lanes On & Off**, which counts for every layout.
 
 A setting that the mode it opens in has no use for says so: "Only in Weeks. Month opens in Full Month."
 

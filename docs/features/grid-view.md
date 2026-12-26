@@ -28,9 +28,9 @@ Grid has two ways to be drawn, and viewers can switch between them.
 
 | Option                     | Type    | Default | Description                                                                                                                                                          |
 | -------------------------- | ------- | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `time_grid → mode`         | string  | `days`  | The one Grid opens in. With `days_to_show: 1` it is always one day                                                                                                   |
+| `time_grid → mode`         | string  | `days`  | The one Grid opens in. With `days_to_show: 1`, or no room for two days, it is one day                                                                                |
 | `time_grid → modes`        | list    | all     | The ones viewers can pick with the [mode button](/features/header-toolbar#choosing-how-a-layout-is-drawn). Where the list leaves `mode` out, Grid opens in its first |
-| `time_grid → lanes_switch` | boolean | `true`  | Let viewers turn [lanes](/features/lanes) on and off, and choose who has one, in every layout                                                                        |
+| `time_grid → lanes_switch` | boolean | `true`  | Let viewers turn [lanes](/features/lanes) on and off, and [choose who has one](/features/header-toolbar#choosing-who-has-a-lane), in every layout                    |
 
 In the visual editor these are under **Modes**, on Grid's **How It Opens**. A
 [pressed day](/features/actions#opening-a-day) opens by the hour even where `modes` leaves `day` out.
