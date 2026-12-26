@@ -137,6 +137,8 @@
   "datePickerCancel": "إلغاء",
   "tapDate": "اضغط على تاريخ لعرض أحداثه",
   "backToMonth": "العودة إلى التقويم",
+  "showMonth": "إظهار الشهر",
+  "showWeek": "إظهار الأسبوع",
   "dayList": "الأيام",
   "endedCount": "منها انتهت: {count}",
   "moreAbove": "المزيد في الأعلى",

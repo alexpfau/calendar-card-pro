@@ -124,6 +124,8 @@
   "datePickerCancel": "Annulla",
   "tapDate": "Tocca una data per vedere i suoi eventi",
   "backToMonth": "Torna al calendario",
+  "showMonth": "Mostra mese",
+  "showWeek": "Mostra settimana",
   "dayList": "Giorni",
   "endedCount": "di cui terminati: {count}",
   "moreAbove": "Altro sopra",

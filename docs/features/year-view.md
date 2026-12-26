@@ -206,7 +206,8 @@ shrink to fill it, down to 16 px, and below that they scroll under the months' n
 
 The toolbar's [view switcher](/features/header-toolbar#switching-between-layouts) offers Year beside the
 other layouts by default, so a card that opens in another layout has the year one press away. Its
-file and its events load the first time someone presses it. To leave it out, uncheck **Year** under
+file and its events load the first time someone presses it. It opens on the year of the date you were on,
+with that month in view, and the next layout opens where you scrolled or turned the year to, or on the date you picked there. To leave it out, uncheck **Year** under
 **View Switcher offers** on Card & Header in the visual editor, or name the other layouts:
 
 ```yaml

@@ -1047,6 +1047,7 @@ function monthForms(days: Types.EventsByDay[], rowsStart: Date, effective: Types
           named: rowsStart,
           back: '↑',
           scrolls: true,
+          shown: 6,
           from: 0,
           weeks: [run(0), run(7)],
           months: [{ first: rowsStart, days: [...run(0), ...run(7)] }],

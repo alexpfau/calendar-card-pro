@@ -145,6 +145,8 @@
   "datePickerCancel": "Peruuta",
   "tapDate": "Näytä päivän tapahtumat napauttamalla päivää",
   "backToMonth": "Takaisin kalenteriin",
+  "showMonth": "Näytä kuukausi",
+  "showWeek": "Näytä viikko",
   "dayList": "Päivät",
   "endedCount": "joista päättyneitä: {count}",
   "moreAbove": "Lisää ylempänä",

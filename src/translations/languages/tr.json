@@ -124,6 +124,8 @@
   "datePickerCancel": "İptal",
   "tapDate": "Etkinliklerini görmek için bir tarihe dokunun",
   "backToMonth": "Takvime dön",
+  "showMonth": "Ayı göster",
+  "showWeek": "Haftayı göster",
   "dayList": "Günler",
   "endedCount": "biten: {count}",
   "moreAbove": "Yukarıda devamı var",

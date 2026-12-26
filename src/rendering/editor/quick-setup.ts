@@ -4,7 +4,8 @@
  * Quick Setup starts a card from one of the Example Stories (`stories.ts`) and asks the few
  * things a story cannot know: the title, the calendars, the weather entity, what a wide and a narrow
  * card open in, which layouts the switcher offers, whether the toolbar is wanted, and what a press on
- * an event and on a day does. The story replaces the card's look; the answers replace only the
+ * an event and on a day does; of a year which calendars it shows, and of a shared screen when it goes
+ * back to its start. The story replaces the card's look; the answers replace only the
  * leaves they name, so a story's toolbar and weather settings survive a "yes".
  * Whether an event may be edited or deleted is the card's, not the story's, and stays as it was.
  *
@@ -22,6 +23,7 @@
 
 import { type AuditGroup, type AuditLine, auditGroups } from './audit';
 import * as Days from './calendar-days';
+import { holdsConditions, returnsAfter } from './idle-return';
 import {
   HELD,
   YEAR_KEY,
@@ -43,7 +45,7 @@ import { objectIdOf } from '../../config/profiles';
 import { resolveTodoSetup, viewFullSizeOnly } from '../../config/todo-config';
 import * as Types from '../../config/types';
 import { LAYOUT_NAMES } from '../../config/v8/layouts';
-import { layoutModes, narrowStart } from '../../config/v8/resolve';
+import { layoutModes, narrowStart, readStarts } from '../../config/v8/resolve';
 import type { Layout, Mode, View } from '../../config/v8/types';
 import * as ViewConfig from '../../config/view';
 import { DRAWN_VIEWS } from '../../config/views';
@@ -60,6 +62,48 @@ export type DayTap =
   | typeof Constants.DAY_PANEL_ACTION
   | typeof Constants.ADD_EVENT_ACTION
   | 'card';
+
+/** Quick Setup's steps. */
+export type QuickSetupStep =
+  'story' | 'calendars' | 'layouts' | 'shared' | 'weather' | 'taps' | 'review';
+
+/**
+ * The steps Quick Setup takes, in order. Only a story for a shared screen asks about one.
+ *
+ * @param storyId - The story, once one is picked
+ * @returns The steps
+ */
+export function stepsFor(storyId: StoryId | undefined): ReadonlyArray<QuickSetupStep> {
+  const shared = storyId !== undefined && storyById(storyId).shared;
+  return [
+    'story',
+    'calendars',
+    'layouts',
+    ...(shared ? (['shared'] as const) : []),
+    'weather',
+    'taps',
+    'review',
+  ];
+}
+
+/** Where a year on the wall begins: with this month, or with January. */
+export type FirstMonth = 'current' | 'january';
+
+/** What a shared screen is told beside the rest. */
+export interface SharedAnswers {
+  /** Now & Next above the days, in a story that has them. */
+  readonly nowNext: boolean;
+  /** Whether viewers may not split Grid's days among the profiles, or undo it. */
+  readonly lanesLocked: boolean;
+  /** `idle_return:` as the YAML writes it. */
+  readonly idleReturn: Readonly<Record<string, unknown>>;
+  /** What was typed for its minutes where the card can't go by it. */
+  readonly refused?: number;
+  /** Its minutes before the typing began, which stand where the card can't go by what is typed. */
+  readonly before?: unknown;
+  /** Whether every device goes back, or only those the card names; unset until someone says so. */
+  readonly everyDevice?: boolean;
+}
 
 /** What Quick Setup has been told. */
 export interface QuickSetupAnswers {
@@ -84,6 +128,12 @@ export interface QuickSetupAnswers {
   /** A tap on an event opens it in the card's popover. */
   readonly eventDetails: boolean;
   readonly dayTap: DayTap;
+  /** `year.sources` as the YAML writes it; unset for a year of every calendar. */
+  readonly sources?: ReadonlyArray<unknown>;
+  /** Where the year begins, in the story that asks. */
+  readonly firstMonth?: FirstMonth;
+  /** Only in a story for a shared screen. */
+  readonly shared?: SharedAnswers;
 }
 
 /**
@@ -102,7 +152,7 @@ function ownedByCard(key: string): boolean {
     key === 'config_version' ||
     key === 'views' ||
     key === Value.NARROW_KEY ||
-    // No story draws Year or asks about it, so its settings are the user's.
+    // Year's settings are the user's but in the story that draws one (`storyYaml`).
     (key !== YEAR_KEY && (LAYOUT_NAMES as ReadonlyArray<string>).includes(key)) ||
     Value.VIEW_BLOCK_KEYS.includes(key) ||
     Helpers.hasOwn(Config.DEFAULT_CONFIG, key) ||
@@ -367,7 +417,152 @@ export function initialAnswers(
           : Config.DEFAULT_CONFIG.event_tap_action,
       ) === 'details',
     dayTap: dayTapOf(storyId),
+    ...yearAnswers(opening, storyId),
+    ...(storyById(storyId).shared && { shared: sharedAnswers(opening, yaml) }),
   };
+}
+
+/** The card's own year, as its title is: which calendars it shows, and where it begins. */
+function yearAnswers(
+  opening: Readonly<Record<string, unknown>>,
+  storyId: StoryId,
+): Pick<QuickSetupAnswers, 'sources' | 'firstMonth'> {
+  const written = valueAt(opening, [HELD, YEAR_KEY]);
+  const year = Helpers.isConfigBlock(written) ? written : {};
+  const first = year.start_month;
+  return {
+    ...(Array.isArray(year.sources) && { sources: structuredClone(year.sources as unknown[]) }),
+    ...(asksOfYear(storyId) && {
+      firstMonth: first === 'january' || Number(first) === 1 ? 'january' : 'current',
+    }),
+  };
+}
+
+/**
+ * Whether a story is of a year, so it asks how the screen hangs and where the year begins.
+ *
+ * @param storyId - The story
+ * @returns True for Year on the Wall
+ */
+export const asksOfYear = (storyId: StoryId): boolean =>
+  storyById(storyId).yaml()[YEAR_KEY] !== undefined;
+
+/** What a shared screen starts from: the story's Now & Next, and the card's own return and lanes. */
+function sharedAnswers(
+  opening: Readonly<Record<string, unknown>>,
+  yaml: Readonly<Record<string, unknown>>,
+): SharedAnswers {
+  const block = opening.idle_return;
+  const idleReturn = Helpers.isConfigBlock(block) ? structuredClone(block) : {};
+  const { devices } = idleReturn;
+  return {
+    nowNext: yaml.now_next === true,
+    lanesLocked: valueAt(opening, [HELD, ...LANES_SWITCH]) === false,
+    idleReturn,
+    ...(devices === 'all' && { everyDevice: true }),
+    ...(holdsConditions(devices) && { everyDevice: false }),
+  };
+}
+
+/** Where Grid says whether viewers may change its lanes, which no page of the editor shows. */
+const LANES_SWITCH = ['time_grid', 'lanes_switch'] as const;
+
+/** Whether a story asks about them: one for a shared screen that shows days. */
+const asksLanes = ({ story, shared }: QuickSetupAnswers): boolean =>
+  shared !== undefined && !asksOfYear(story);
+
+/**
+ * What is answered once someone says which devices go back to the start: every one, or only those the
+ * card names. None is named for the author: the conditions the card had stay.
+ *
+ * @param opening - The configuration as Quick Setup found it
+ * @param shared - The answers so far
+ * @param everyDevice - Whether every device does
+ * @returns The answers
+ */
+export function withDevices(
+  opening: Readonly<Record<string, unknown>>,
+  shared: SharedAnswers,
+  everyDevice: boolean,
+): SharedAnswers {
+  const idleReturn: Record<string, unknown> = { ...shared.idleReturn };
+  delete idleReturn.devices;
+  const devices = everyDevice ? 'all' : namedDevices(opening);
+  return {
+    ...settledMinutes(shared),
+    everyDevice,
+    idleReturn: { ...idleReturn, ...(devices !== undefined && { devices }) },
+  };
+}
+
+/**
+ * What is answered once minutes were typed: ones the card can go by, or none. Anything else leaves
+ * those the field held before the typing, not one of the keystrokes on the way: 1.5 over 5 passes 1
+ * and an empty field.
+ *
+ * @param shared - The answers so far
+ * @param typed - What the field holds
+ * @returns The answers
+ */
+export function withMinutes(shared: SharedAnswers, typed: unknown): SharedAnswers {
+  const { idleReturn } = shared;
+  const before = Helpers.hasOwn(shared, 'before') ? shared.before : idleReturn.minutes;
+  const isRefused = typeof typed === 'number' && !returnsAfter(typed);
+  return {
+    ...settledMinutes(shared),
+    before,
+    ...(isRefused && { refused: typed }),
+    idleReturn: { ...idleReturn, minutes: isRefused ? before : typed },
+  };
+}
+
+/**
+ * The answers once the minutes are no longer being typed: those that stand are the field's.
+ *
+ * @param shared - The answers so far
+ * @returns The answers
+ */
+export function settledMinutes(shared: SharedAnswers): SharedAnswers {
+  const settled: { -readonly [K in keyof SharedAnswers]: SharedAnswers[K] } = { ...shared };
+  delete settled.refused;
+  delete settled.before;
+  return settled;
+}
+
+/**
+ * The conditions that name the devices a card goes back to its start on.
+ *
+ * @param opening - The configuration as Quick Setup found it
+ * @returns The conditions, or undefined where it names none
+ */
+export function namedDevices(opening: Readonly<Record<string, unknown>>): unknown {
+  const block = opening.idle_return;
+  const devices = Helpers.isConfigBlock(block) ? block.devices : undefined;
+  return holdsConditions(devices) ? structuredClone(devices) : undefined;
+}
+
+/**
+ * `year.sources` without the calendars and profiles that left the card with a calendar taken off in
+ * Quick Setup. A name the card never knew stays as written.
+ */
+function liveSources(
+  opening: Readonly<Record<string, unknown>>,
+  { sources, calendars }: QuickSetupAnswers,
+): unknown[] | undefined {
+  const entries = Array.isArray(opening.entities) ? (opening.entities as unknown[]) : [];
+  const known = new Set<unknown>();
+  const live = new Set<unknown>(calendars);
+  for (const entry of entries) {
+    const entity = Profiles.entityOf(entry);
+    const names = [entity, Profiles.ownerOf(entry)].filter((name) => name !== undefined);
+    for (const name of names) known.add(name);
+    if (entity !== undefined && calendars.includes(entity))
+      for (const name of names) live.add(name);
+  }
+  const kept = sources?.filter(
+    (name) => live.has(name) || !(known.has(name) || String(name).startsWith('calendar.')),
+  );
+  return kept !== undefined && kept.length > 0 ? structuredClone(kept) : undefined;
 }
 
 /** The layout a card opens in where nothing names one. */
@@ -379,15 +574,17 @@ function narrowOf(opening: Readonly<Record<string, unknown>>): Record<string, un
   return Helpers.isConfigBlock(narrow) ? narrow : undefined;
 }
 
-/** A story in the YAML's words, with Year as the card has it: no story says anything of Year. */
+/** A story in the YAML's words, with Year as the card has it unless the story is of a year. */
 function storyYaml(
   opening: Readonly<Record<string, unknown>>,
   storyId: StoryId,
 ): Record<string, unknown> {
   const year = valueAt(opening, [HELD, YEAR_KEY]);
+  const yaml = storyById(storyId).yaml();
   return {
-    ...storyById(storyId).yaml(),
-    ...(year !== undefined && { [YEAR_KEY]: structuredClone(year) }),
+    ...yaml,
+    ...(year !== undefined &&
+      yaml[YEAR_KEY] === undefined && { [YEAR_KEY]: structuredClone(year) }),
   };
 }
 
@@ -425,7 +622,49 @@ function answeredYaml(
     if (LAYOUT_NAMES.every((each) => answers.layouts!.includes(each))) delete yaml.views;
     else yaml.views = [...answers.layouts];
   }
+  const own = layout === 'agenda' ? storyById(answers.story).startingIn?.[mode] : undefined;
+  if (own !== undefined) {
+    yaml.agenda = { ...blockOf(yaml, 'agenda'), [mode]: structuredClone(own) };
+  }
+  answerYear(opening, answers, yaml);
+  answerShared(answers, yaml);
   return yaml;
+}
+
+const blockOf = (yaml: Readonly<Record<string, unknown>>, key: string): Record<string, unknown> => {
+  const block = yaml[key];
+  return Helpers.isConfigBlock(block) ? block : {};
+};
+
+/** Puts what was answered about a year on a story: its calendars, and in the story of one the rest. */
+function answerYear(
+  opening: Readonly<Record<string, unknown>>,
+  answers: QuickSetupAnswers,
+  yaml: Record<string, unknown>,
+): void {
+  const year = { ...blockOf(yaml, YEAR_KEY) };
+  const sources = liveSources(opening, answers);
+  if (sources === undefined) delete year.sources;
+  else year.sources = sources;
+  if (asksOfYear(answers.story)) {
+    if (answers.firstMonth === 'january') year.start_month = 'january';
+    // A screen that hangs upright has room for the whole year side by side.
+    if (answers.layout === 'year' && answers.mode === 'month_columns') {
+      year.month_columns = { months: 12 };
+    }
+  }
+  if (Object.keys(year).length > 0) yaml[YEAR_KEY] = year;
+  else delete yaml[YEAR_KEY];
+}
+
+/** Puts what a shared screen was told on its story. */
+function answerShared({ shared }: QuickSetupAnswers, yaml: Record<string, unknown>): void {
+  if (shared === undefined) return;
+  if (!shared.nowNext) delete yaml.now_next;
+  if (shared.lanesLocked) {
+    const [layout, key] = LANES_SWITCH;
+    yaml[layout] = { ...blockOf(yaml, layout), [key]: false };
+  }
 }
 
 /**
@@ -520,27 +759,25 @@ export function narrowOpensIn(
  * The layout a chosen weather entity's forecast goes in where the example draws none: the one the
  * card opens in, or for a year, which draws no forecast, the first other the card can show.
  *
+ * @param opening - The configuration as Quick Setup found it
  * @param answers - What Quick Setup has been told
  * @returns The layout, or undefined where the card shows nothing but a year
  */
-export function forecastLayout(answers: QuickSetupAnswers): Layout | undefined {
-  const { layout, layouts, narrow, story, toolbar } = answers;
-  if (layout !== 'year') return layout;
-  const switches =
-    toolbar &&
-    Config.resolveToolbar({
-      toolbar: { ...blockOf(storyById(story).yaml(), 'toolbar'), show: true },
-    }).viewSwitcher;
-  return LAYOUT_NAMES.find(
-    (each) =>
-      each !== 'year' && ((switches && (layouts?.includes(each) ?? true)) || narrow?.view === each),
-  );
+export function forecastLayout(
+  opening: Readonly<Record<string, unknown>>,
+  answers: QuickSetupAnswers,
+): Layout | undefined {
+  if (answers.layout !== 'year') return answers.layout;
+  const yaml = answeredYaml(opening, answers);
+  const toolbar = Config.resolveToolbar({
+    toolbar: { ...blockOf(yaml, 'toolbar'), show: answers.toolbar },
+  });
+  const shown = [
+    ...(toolbar.show && toolbar.viewSwitcher ? readStarts(yaml, 'none').offered : []),
+    narrowStart(yaml).config.view,
+  ];
+  return LAYOUT_NAMES.find((each) => each !== 'year' && shown.includes(each));
 }
-
-const blockOf = (yaml: Readonly<Record<string, unknown>>, key: string): Record<string, unknown> => {
-  const block = yaml[key];
-  return Helpers.isConfigBlock(block) ? block : {};
-};
 
 /**
  * What is answered once the Narrow Start fields changed: another layout opens in the mode it opens in
@@ -633,6 +870,11 @@ export function answersForStory(
     calendars: previous.calendars,
     weather: previous.weather === previousStory.weather ? fresh.weather : previous.weather,
     ...(!Value.deepEqual(previous.narrow, previousStory.narrow) && { narrow: previous.narrow }),
+    ...(previous.sources !== undefined && { sources: previous.sources }),
+    ...(fresh.shared !== undefined &&
+      previous.shared !== undefined && {
+        shared: { ...previous.shared, nowNext: fresh.shared.nowNext },
+      }),
   };
 }
 
@@ -782,7 +1024,7 @@ export function buildQuickSetupConfig(
   // A story that draws no forecast of its own shows the chosen entity's in the layout it starts
   // in, as choosing an entity on a layout's Weather page does: beside its days, or in Month,
   // which has none, beside its events.
-  const forecast = forecastLayout(answers);
+  const forecast = forecastLayout(opening, answers);
   if (weather !== '' && !storyWeather && forecast !== undefined) {
     const start = answers.layout === 'year' ? viewOfLayout(forecast) : shell.view;
     const view = ViewConfig.VIEWS.find((each) => each === start) ?? 'list';
@@ -797,8 +1039,13 @@ export function buildQuickSetupConfig(
   // `DEFAULT_CONFIG`, so the card does not own them here.
   for (const [key, value] of Object.entries(opening)) {
     // Year stands in what the story made of it, with the mode it was answered to open in.
-    if (key === YEAR_KEY && yaml[YEAR_KEY] !== undefined) continue;
+    if (key === YEAR_KEY) continue;
     if (key !== 'type' && !ownedByCard(key)) desired[key] = structuredClone(value);
+  }
+  if (answers.shared !== undefined) {
+    const { idleReturn } = answers.shared;
+    if (returnsAfter(idleReturn.minutes)) desired.idle_return = structuredClone(idleReturn);
+    else delete desired.idle_return;
   }
   carryTodoChoices(opening, desired, answers.layouts?.includes('todos'));
   nestCalendars(
@@ -807,7 +1054,7 @@ export function buildQuickSetupConfig(
     new Set(storyColors(opening, answers).map(({ calendar }) => calendar)),
   );
 
-  const whole = withUnshown(opening, desired);
+  const whole = withUnshown(opening, desired, asksLanes(answers) ? [[HELD, ...LANES_SWITCH]] : []);
   const merged = { ...Config.DEFAULT_CONFIG, ...whole } as unknown as Types.Config;
   return Value.toStoredConfig(merged, new Set(Object.keys(whole)), whole);
 }
@@ -827,6 +1074,9 @@ function viewOfLayout(layout: Layout): Types.EffectiveView {
 export const gridOpensIn = (built: Readonly<Record<string, unknown>>): Mode =>
   layoutModes(Profiles.toNested(built), 'time_grid').opens;
 
+/** Keys the card does not own that an answer can change all the same. */
+const ASKED_KEYS: ReadonlyArray<string> = [YEAR_KEY, 'idle_return'];
+
 /**
  * The lines a story may replace, on the card and under `overlay:`: those of the card's own options.
  *
@@ -844,7 +1094,8 @@ function ownedLines(
     .filter((group) => REPLACED_GROUPS.has(group.kind))
     .flatMap((group) => group.lines.map((line) => ({ line, group })))
     .filter(({ line: { path } }) => {
-      if (path[0] === 'entities' || !ownedByCard(path[0])) return false;
+      if (path[0] === 'entities') return false;
+      if (!ASKED_KEYS.includes(path[0]) && !ownedByCard(path[0])) return false;
       // The card picker's own annotations go without a word.
       return path[0] === HELD || !path[0].startsWith('_');
     });
@@ -868,16 +1119,20 @@ const saysScroll = (path: ReadonlyArray<string>): boolean => path[path.length - 
  *
  * @param opening - The configuration as Quick Setup found it
  * @param built - What the story, the answers and the user's keys make
+ * @param told - Lines Quick Setup asked about, by their whole path, so the answer stands. The same
+ *   line under another block, such as full size's, is one nobody was asked about
  * @returns The configuration, a new object
  */
 function withUnshown(
   opening: Readonly<Record<string, unknown>>,
   built: Readonly<Record<string, unknown>>,
+  told: ReadonlyArray<ReadonlyArray<string>> = [],
 ): Record<string, unknown> {
   const starts = (path: ReadonlyArray<string>) => ['mode', 'modes'].includes(path[path.length - 1]);
   const kept = ownedLines(opening)
     .map(({ line }) => line)
     .filter((line) => !isShown(line) && !starts(line.path))
+    .filter(({ path }) => !told.some((each) => path.join() === each.join()))
     .filter(({ path }) => valueAt(built, path) === undefined);
   const lay = (lines: ReadonlyArray<AuditLine>) =>
     lines.reduce<Record<string, unknown>>(

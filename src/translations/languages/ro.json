@@ -124,6 +124,8 @@
   "datePickerCancel": "Anulați",
   "tapDate": "Atinge o dată pentru a-i vedea evenimentele",
   "backToMonth": "Înapoi la calendar",
+  "showMonth": "Arată luna",
+  "showWeek": "Arată săptămâna",
   "dayList": "Zile",
   "endedCount": "dintre care încheiate: {count}",
   "moreAbove": "Mai multe mai sus",

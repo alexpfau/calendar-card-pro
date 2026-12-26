@@ -1496,6 +1496,7 @@ const frameStyles = css`
      .card-toolbar, so the chips and the filter's menu, inside them, take them too. */
   .card-toolbar,
   .day-way-back.in-row,
+  .month-fold,
   .calendars-hidden,
   .fetch-error,
   .lane-failed,
@@ -1514,6 +1515,7 @@ const frameStyles = css`
   @supports not (color: color-mix(in srgb, red, blue)) {
     .card-toolbar,
     .day-way-back.in-row,
+    .month-fold,
     .calendars-hidden,
     .fetch-error,
     .lane-failed,

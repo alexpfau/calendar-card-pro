@@ -56,10 +56,13 @@ the existing `start_date` option. Tomorrow writes `today+1`, Start of Week write
 `today-29` or `url+1`. Month's page offers Today, From the Page URL, A Fixed Date and Relative to
 Today. It shows Tomorrow and Start of Week as Today, since
 Month opens today's month for them, and names what the other layouts start on instead.
-Agenda's page and Month's start with **Modes**. On Agenda's, **Opens In** chooses List, Summary or Day
+Agenda's page, Grid's and Month's start with **Modes**. On Agenda's, **Opens In** chooses List, Summary or Day
 Cards, **Viewers Can Pick** which of them the
 [mode button](/features/header-toolbar#choosing-how-a-layout-is-drawn) offers, and **Lines per Day** how
-many [lines a day takes](/features/summary-view#how-many-lines-a-day-takes) in Summary. On Month's, **Opens In** chooses Full Month, Weeks or Day List, **Viewers Can
+many [lines a day takes](/features/summary-view#how-many-lines-a-day-takes) in Summary. On Grid's, **Opens In** chooses Day or
+Several Days, **Viewers Can Pick** which of the two viewers get, and **Lanes On and Off** whether they
+can switch [lanes](/features/lanes); see [One Day or Several](/features/grid-view#one-day-or-several).
+On Month's, **Opens In** chooses Full Month, Weeks or Day List, **Viewers Can
 Pick** which of them viewers get, **Weeks Shown** is how many [coming weeks](/features/month-view#the-coming-weeks) Weeks shows, and **Scroll Through
 Dates** whether the Day List [beside the month](/features/month-view#the-list-beside-the-month) runs
 through every day.
@@ -74,7 +77,7 @@ Month** where the year begins. Then come **Trips Stacked per Month** and, for Da
 A value set in YAML for one mode alone, as under `year: { dates: … }`, is named under its setting, with
 a link to it on Stored Settings.
 
-The topics of both open on what their modes share. To give one mode a value of its own, pick it in
+The topics of Agenda, Grid and Month open on what their modes share. To give one mode a value of its own, pick it in
 the bar at the top; see [One Mode at a Time](#one-mode-at-a-time).
 
 A tap on
@@ -219,7 +222,7 @@ what a story cannot know about your home: the title, your calendars, which layou
 in, your weather and how the card should answer a tap. Use it on a new card to get a finished-looking one in a few steps, or
 on an existing card to try a different look without retyping anything.
 
-Quick Setup offers six starting points: a Simple Agenda and five of the stories. Pick one and the
+Quick Setup offers seven starting points: a Simple Agenda and six of the stories. Pick one and the
 preview draws it at once, on your own calendars as soon as you name them.
 
 A fresh card offers Quick Setup in a banner at the top of the overview. A card that already holds
@@ -267,14 +270,15 @@ agenda:
     month_separator_label: true
 ```
 
-| Step                  | What it asks                                                                                                                                                                                                                                                             |
-| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| **Starting Point**    | [Simple Agenda](/guide/usage#your-first-card), [Family Hub](/guide/family-calendar), [Small Card, Big Picture](/guide/small-card-big-picture), [Now & Next](/guide/now-and-next), [Birthdays & Holidays](/guide/birthdays-and-holidays) or [House Log](/guide/house-log) |
-| **Title & Calendars** | The card's title, and its calendars; at least one                                                                                                                                                                                                                        |
-| **Layouts & Toolbar** | What the card opens in where it is wide, and what it opens in where it is narrow, such as on a phone; whether to show the toolbar, and which layouts its view switcher offers                                                                                            |
-| **Weather**           | A weather entity, or none                                                                                                                                                                                                                                                |
-| **Taps**              | Whether pressing an event opens it, and what pressing a day does: Open Day, Open Day Panel or Add Event                                                                                                                                                                  |
-| **Review**            | Every answer under the page of the editor where you change it later, each setting Apply replaces, everything else the example writes, and the whole card as YAML, then **Apply**                                                                                         |
+| Step                  | What it asks                                                                                                                                                                                                                                                                                                                    |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Starting Point**    | [Simple Agenda](/guide/usage#your-first-card), [Family Hub](/guide/family-calendar), [Year on the Wall](/guide/year-on-the-wall), [Small Card, Big Picture](/guide/small-card-big-picture), [Compact Phone Agenda](/guide/now-and-next), [Birthdays & Holidays](/guide/birthdays-and-holidays) or [House Log](/guide/house-log) |
+| **Title & Calendars** | The card's title, and its calendars; at least one                                                                                                                                                                                                                                                                               |
+| **Layouts & Toolbar** | What the card opens in where it is wide, and what it opens in where it is narrow, such as on a phone; whether to show the toolbar, and which layouts its view switcher offers                                                                                                                                                   |
+| **Shared Screen**     | For Family Hub and Year on the Wall only: when the card goes back to its start, and on which devices. Family Hub also asks whether two lines say what is on now, and whether viewers may change Grid's lanes                                                                                                                    |
+| **Weather**           | A weather entity, or none                                                                                                                                                                                                                                                                                                       |
+| **Taps**              | Whether pressing an event opens it, and what pressing a day does: Open Day, Open Day Panel or Add Event                                                                                                                                                                                                                         |
+| **Review**            | Every answer under the page of the editor where you change it later, each setting Apply replaces, everything else the example writes, and the whole card as YAML, then **Apply**                                                                                                                                                |
 
 - **Wide and narrow cards can open in different layouts**, such as a week in Grid on the wall tablet
   and a list on the phone. **Narrow Cards Open In** starts at **Same as Wide Cards**, and a card is
@@ -282,6 +286,16 @@ agenda:
   [Narrow Start](/features/header-toolbar#starting-another-way-on-a-narrow-card) page moves that line.
 - **The preview has one width, so a line over the step says which start it shows.** Where the two
   differ, that line is a switch: press **Wide Cards** or **Narrow Cards** to see either.
+- **A card that opens in a year** is asked which calendars the year shows, to leave out what fills every
+  week. [Year on the Wall](/guide/year-on-the-wall) also asks how the screen hangs, for rows or columns
+  of months, and whether the year begins with this month or in January.
+- **Family Hub set to open in List is read in order**: its seven days run on from column to column, in
+  place of a column for each person. Day Cards compares the days side by side.
+- **Return After brings a shared screen back to its start**, in whole minutes. **Which Devices Go
+  Back?** then asks for **Every Device**, phones included, or **Only the Ones You Name**. You name them
+  after **Apply**, by Home Assistant user or screen size, under **On Which Devices** on the Taps &
+  Refresh page, and until then none goes back. See
+  [Returning to the Start by Itself](/features/header-toolbar#returning-to-the-start-by-itself).
 - **A day opens when you press it**, unless you choose otherwise. With **Add Event**, a press on an
   empty part of the day adds one, and its date still opens the day. An example whose card opens full
   size or expands on a tap also offers **Same as Pressing the Card**, and starts there.
@@ -319,7 +333,7 @@ agenda:
 
 ::: details When Quick Setup Behaves Differently
 
-- Two of the eight stories are not offered. [Bin Day](/guide/bin-day) and
+- Not every story is offered. [Bin Day](/guide/bin-day) and
   [Hallway Agenda](/guide/one-calendar-many-purposes) sort events by words in their titles and
   descriptions, which no question can guess for your calendars; copy them from their pages.
 - A story's names and labels for each calendar are not carried over: they belong to the
@@ -420,13 +434,13 @@ empty_day_color: '#607d8b'
 
 ### One Mode at a Time
 
-Agenda and Month each have three modes, and each mode can look different: a tighter Day List on the
-phone, say, beside a roomy Full Month on the wall. The bar at the top of each of their topics says what
+Agenda and Month have three modes each and Grid has two, and each mode can look different: a tighter Day
+List on the phone, say, beside a roomy Full Month on the wall. The bar at the top of each of their topics says what
 an edit changes, and stays in view as you scroll:
 
 **Editing: All of Month · Full Month · Weeks · Day List (1)**
 
-- **All of Agenda or All of Month** changes every mode except one with a value of its own. Such
+- **All of Agenda, All of Grid or All of Month** changes every mode except one with a value of its own. Such
   a value stands under its setting, as in **Day List: 10px**, and a press on it opens that mode.
 - **A mode**, such as Day List, changes that mode alone, and the bar takes the primary color. The
   number beside a mode is how many settings it has of its own on this topic.
@@ -467,7 +481,9 @@ and Day Cards can turn into a List; both then use that mode's settings.
 - **Pick From Preview** opens the mode that draws the part you pick, if it has settings of its own. A
   small month is the Day List's, also where Full Month or Weeks gave way to it.
 - Only what a mode can hold is on its pages. Whole-card settings, and the ones that belong to the whole
-  layout, are under **All of Agenda** and **All of Month**.
+  layout, are under **All of Agenda**, **All of Grid** and **All of Month**.
+- What only Several Days reads in Grid, its count of days and the lines between them, is one setting for
+  both pages, so changing it on either changes the other.
 
 :::
 

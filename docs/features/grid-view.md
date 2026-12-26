@@ -42,6 +42,34 @@ theme variables; see [Theming](/features/theming) for the ones you can override.
 
 <img src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/example_grid_theme_dark.png" alt="Grid view on the default Home Assistant theme in dark mode"><br>
 
+## 🗓️ One Day or Several
+
+Grid draws several days side by side, or one day hour by hour. `time_grid → mode` says which it opens in:
+
+```yaml
+view: time_grid
+time_grid:
+  mode: day
+```
+
+| Option                     | Type    | Default | Description                                                                                                 |
+| -------------------------- | ------- | ------- | ----------------------------------------------------------------------------------------------------------- |
+| `time_grid → mode`         | string  | `days`  | `day`: one day by the hour. `days`: as many as `days_to_show` says, or as fit                               |
+| `time_grid → modes`        | list    | both    | The modes viewers can pick. Where the list leaves `mode` out, Grid opens in its first                       |
+| `time_grid → lanes_switch` | boolean | `true`  | Let viewers turn [lanes](/features/lanes) on and off in the mode button's menu, once the card has two lanes |
+
+In the visual editor these are **Opens In**, **Viewers Can Pick** and **Lanes On and Off**, under
+**Modes** at the top of Grid's Which Events.
+
+- **Viewers go from one to the other** with the
+  [mode button](/features/header-toolbar#choosing-how-a-layout-is-drawn) beside the date, which each
+  device remembers.
+- **A [pressed day](/features/actions#opening-a-day) still opens by the hour** where `modes` leaves
+  `day` out.
+- **Each mode can look different.** Write an option under `time_grid → day` or `time_grid → days`, or
+  pick the mode in the bar at the top of [Grid's pages](/features/editor#one-mode-at-a-time).
+- **With `days_to_show: 1`** Grid is always one day, whatever `mode` says.
+
 ## 🕒 Choosing the Hours the Card Shows
 
 `start_time` and `end_time` set the hours the axis draws, `07:00` to `22:00` by default.
@@ -147,14 +175,18 @@ card_height: 600px
 
 - **An hour is never shorter than `24px`**, or `hour_height` where that is smaller, so an hour-long
   event keeps a line of its title. Below that, the events area scrolls.
-- **The all-day band takes at most a third of the events area**, or one row where that is less than one, and never more than
+- **The all-day band takes at most a third of the events area**, and leaves the hours two of them, but has one row at least, and never more than
   [`allday_band_max_rows`](#all-day-events) rows. Its last row counts what has no room, and the band
   never scrolls on its own. The day headers stay at the top while the hours scroll, and the band
   with them while the two take at most two thirds of the events area; past that the band scrolls
   under the headers. See [Height in Grid View](/features/layout-appearance#height-in-grid-view).
+- **A low card keeps two hours in view.** Where less is left of them, each date takes one line, such as
+  "Mon 16", and the all-day band gives way to a count beside the date, which opens the Day Panel. Week
+  numbers and the dates' weather are left out there too.
 - **One day opens where it is worth reading.** Where its hours scroll, today opens an hour before now
   and moves on with the time, and any other day opens at its first event. Once you scroll, the hours
-  stay where you put them until you turn to another day, also through another layout. Several days open at `start_time`.
+  stay where you put them until you turn to another day, also through another layout. Coming from a
+  layout you scrolled, they open at the event you were reading there. Several days open at `start_time`.
 - **`card_height` counts the title and the toolbar**; `height` sizes the events area alone, and
   the header comes on top of it.
 
@@ -662,6 +694,8 @@ time_grid:
 
 - Raise it if you routinely have four or five things at once and would rather see them all
   narrow; lower it to keep blocks readable.
+- Where a column is too narrow for that many titles, fewer are drawn, from the first event on, and the
+  rest join the strip. A wider column shows them again.
 - It counts only events drawn beside each other, so in the default layout an event drawn on
   top of another is never collapsed into the strip.
 - A strip only gathers hidden events that overlap one another. Three separate errands hidden
@@ -673,7 +707,8 @@ time_grid:
 ::: details How Wide the Strip Is
 The events that are drawn share the rest of the width, so at a cap of `1` the first event keeps
 all of the column but the strip. The strip widens with a larger `time_font_size`, and never
-takes more than a quarter of the space it sits in.
+takes more than a quarter of the space it sits in, unless the count needs more. In a very narrow
+column the count is drawn smaller, so it never reaches into the next day.
 :::
 
 ### What a Block Shows
@@ -928,11 +963,15 @@ time_grid:
     fresh swipe past a settled scroll edge
     [turns the page](/features/header-toolbar#paging-through-dates). If the days fit without
     sideways scrolling, swipe either way to page. The arrows still page. Every new page opens at
-    its first day, and so does a switch to another layout that scrolls its days.
+    its first day. A switch to another layout that scrolls its days starts there too, unless you
+    scrolled: then it shows [what you were reading](/features/header-toolbar#switching-between-layouts).
 - The days that stay always include today, and they move on at midnight.
 - Beside a docked [to-do sidebar](/features/todos#the-sidebar), the days fit the room left beside
   it, so the grid may show fewer of them there. Where it would switch to the list layout or cram
-  its days, the sidebar stays out.
+  its days, the sidebar stays out. One day with [lanes](/features/lanes) scrolls sideways to
+  those that don't fit beside it: the sidebar opens by itself while more than half of the lanes, and two
+  at least, stay whole, and by its button while two do. A day opened from another layout leaves the
+  sidebar as it was.
 
 In the visual editor these sit under **Narrow Cards** on Grid's Size & Spacing, with the same
 **When Too Narrow** choices as

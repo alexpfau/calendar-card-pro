@@ -688,6 +688,9 @@ describe('editor: the grid block as the form shows it', () => {
     const block = timeGridFormBlock(gridConfig());
 
     expect(block).toEqual({
+      start: 'days',
+      modes: ['day', 'days'],
+      lanes_switch: true,
       min_day_width: 100,
       min_days_to_show: 1,
       min_days_fallback: 'list',

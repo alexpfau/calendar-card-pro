@@ -861,7 +861,8 @@ tap_action:
 
 - **It opens on the day you pressed,** where the press was on a day, and otherwise where the card
   is. Paged a month ahead, it opens a month ahead, as the layout switcher keeps your place, and on
-  the full month in Month. Calendars hidden with the
+  the full month in Month. A list or grid you scrolled inside the card shows what was at its top
+  first, and is where you left it when you close full size. Calendars hidden with the
   [calendar filter](/features/header-toolbar#showing-hiding-calendars) stay hidden in it. With
   fewer than seven days and a `start_date` relative to the week, such as `start_of_week`, it opens
   on that week's days instead of starting on the one you pressed.
@@ -902,10 +903,11 @@ tap_action:
   space, as before v8. With `day_tap_action: none`, a tap on a day and on an hour is a tap on the
   card, which runs `tap_action`, the card's own included; for neither to do anything, set both to
   `none`.
-- **A narrow month lists the whole day.** Where the full-size card draws Month's
-  [narrow form](/features/month-view#the-narrow-month), as on a phone, the day's list shows every
-  event and scrolls them, while the weeks stay put. A "+N more" with an arrow floats at its foot
-  while events are still below, and a tap on it scrolls down.
+- **A narrow month reads on.** Where the full-size card draws Month's
+  [narrow form](/features/month-view#the-narrow-month), as on a phone, the list under it goes on day
+  after day, the month follows it, and a button folds the month to one week. See
+  [Reading On Under the Month](/features/month-view#reading-on-under-the-month), also for one day at a
+  time.
 - **It is solid under any theme.** Where a theme makes its cards see-through, full size stands on
   the theme's page color, so the dashboard behind it does not show through.
 - **It remembers its own layout.** Each device opens it again in the layout last picked there, drawn

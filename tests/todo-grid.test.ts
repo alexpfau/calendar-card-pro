@@ -756,6 +756,33 @@ describe('Grid’s to-dos', { timeout: 30_000 }, () => {
     }
   });
 
+  it('counts a day’s to-dos and today’s overdue ones beside the date on a card too low for a band', async () => {
+    const own = (name: 'clientHeight' | 'offsetHeight', wanted: string, px: number) =>
+      vi.spyOn(HTMLElement.prototype, name, 'get').mockImplementation(function (this: HTMLElement) {
+        return this.classList.contains(wanted) ? px : 0;
+      });
+    own('clientHeight', 'content-container', 100);
+    own('offsetHeight', 'grid-head', 55);
+    lists = {
+      [CHORES]: [
+        pushed('a', 'Call the dentist', { due: '2026-06-17' }),
+        pushed('b', 'Return the library books', { due: '2026-06-15' }),
+        pushed('c', 'Pack the swim bag', { due: '2026-06-18' }),
+      ],
+    };
+    const card = await mount({ height: '100px' });
+    expect($(card, '.grid-low')).not.toBeNull();
+    expect($$(card, '.todo-grid-pill, .todo-grid-mark, .todo-grid-entry')).toEqual([]);
+    expect(
+      $$(card, '.grid-day-header .grid-more').map((more) => more.getAttribute('aria-label')),
+    ).toEqual([
+      expect.stringMatching(/^\+2 more, 2 to-dos, .*June 17/),
+      expect.stringMatching(/^\+1 more, 1 to-do, .*June 18/),
+      // Camp, on each of its days.
+      ...[19, 20, 21].map((day) => expect.stringMatching(new RegExp(`June ${day}`))),
+    ]);
+  });
+
   it('draws a timed one where no event is, collapses those that meet, counts the rest', async () => {
     unlayOut = layOutGrid();
     const card = await mount();

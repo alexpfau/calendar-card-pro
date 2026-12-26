@@ -548,11 +548,12 @@ describe('a card without a to-do list, against the same build', () => {
 
   /**
    * Callers a list card brings that work for more than to-dos: the hold on the first draw, which a
-   * language's and a time zone's file take too, and Grid watching the size of the blocks it draws
-   * again, whichever function and class does that.
+   * language's and a time zone's file take too, Grid watching the size of the blocks it draws
+   * again, whichever function and class does that, and the place being read, held while the sidebar
+   * comes in as it is through every change of view.
    */
   const SHARED =
-    /^(?:\(anonymous\)|release) @ src\/calendar-card-pro\.ts$|\b_(?:un)?observe\w* @ src\/(?!todos)/;
+    /^(?:\(anonymous\)|release) @ src\/calendar-card-pro\.ts$|\b_(?:un)?observe\w* @ src\/(?!todos)|^ReadingPlace\.(?:hold|_mark|_holdStill) @ /;
   const callers = ({ activity, elementListeners }: CardRecord) =>
     [...activity.timers, ...activity.observers, ...activity.listeners, ...elementListeners].filter(
       callerOf,

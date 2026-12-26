@@ -922,7 +922,9 @@ describe("the entries' keys", () => {
     // Until Apply the editor holds the card as it was; only the card beside it shows the answers.
     expect(keysOf(editor, 'entry')).toEqual([anna, ben, annaAllDay]);
 
-    for (let i = 0; i < 4; i++) await click('[data-quick-setup-next]');
+    while (editor.shadowRoot!.querySelector('[data-quick-setup-next]') !== null) {
+      await click('[data-quick-setup-next]');
+    }
     await click('[data-quick-setup-apply]');
     expect(keysOf(editor, 'entry')).toEqual([ben, anna, annaAllDay]);
 

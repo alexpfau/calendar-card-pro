@@ -26,7 +26,7 @@ import {
   nearest,
   readStarts,
 } from '../src/config/v8/resolve';
-import { placeOf, toRuntime } from '../src/config/v8/runtime';
+import { placeOf, toRuntime, viewBlock } from '../src/config/v8/runtime';
 import type { Layout, Mode, ModeOf } from '../src/config/v8/types';
 import {
   COLUMN_DEFAULTS,
@@ -263,6 +263,20 @@ describe('what each mode reads', () => {
     expect(nearest({ hour_height: '1px' }, at, 'hour_height')).toBeUndefined();
     expect(nearest({ time_grid: { hour_height: '1px' } }, at, 'hour_height')?.from).toBe('layout');
     expect(nearest({ weather: { position: 'date' } }, at, 'weather')).toBeUndefined();
+  });
+});
+
+describe('one day of Grid beside several', () => {
+  it('takes how a day fits from Several Days, and no other value of that mode', () => {
+    const day = (time_grid: Raw) =>
+      viewBlock({ time_grid }, 'grid', { layout: 'time_grid', mode: 'day' });
+    const days = { min_day_width: 90, min_days_fallback: 'cramp', hour_height: '40px' };
+    expect(day({ days })).toEqual({
+      min_day_width: 90,
+      min_days_fallback: 'cramp',
+      days_to_show: 1,
+    });
+    expect(day({ hour_height: '60px', days }).hour_height).toBe('60px');
   });
 });
 

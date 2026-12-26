@@ -1,4 +1,4 @@
-# Now & Next
+# Compact Phone Agenda
 
 A small tile with no title and no toolbar, for the top of a phone dashboard: what is on now, and what comes next? It shows today and tomorrow, four events at a time until you tap it.
 

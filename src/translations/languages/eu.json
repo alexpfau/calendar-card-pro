@@ -132,6 +132,8 @@
   "datePickerCancel": "Utzi",
   "tapDate": "Sakatu data bat haren gertaerak ikusteko",
   "backToMonth": "Itzuli egutegira",
+  "showMonth": "Erakutsi hilabetea",
+  "showWeek": "Erakutsi astea",
   "dayList": "Egunak",
   "endedCount": "horietatik amaituta: {count}",
   "moreAbove": "Gehiago gorago",
