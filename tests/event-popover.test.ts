@@ -5340,3 +5340,18 @@ describe('a change of the time zone (backlog item 900)', () => {
     expect((el as unknown as { _params?: unknown })._params).toBeDefined();
   });
 });
+
+describe('a panel in another language than its page', () => {
+  afterEach(() => document.documentElement.removeAttribute('lang'));
+
+  it.each([
+    ['the page’s, being the event’s title', {}, 'en'],
+    ['its own, being no title', { mode: 'new', entry: undefined, display: undefined }, 'de'],
+  ] as const)('is named in %s', async (_name, params, named) => {
+    document.documentElement.lang = 'en';
+    const { root } = await open({ language: 'de', ...params });
+    expect(
+      ['dialog', '#popover-title'].map((each) => root.querySelector(each)!.getAttribute('lang')),
+    ).toEqual(['de', named]);
+  });
+});

@@ -149,7 +149,7 @@ const marked = new WeakSet<Element>();
  * @param host - The card, or a panel of its own
  * @param language - The language it is drawn in, or '' where it has none of its own
  * @param own - What holds its own words, a selector
- * @param given - What holds the calendars', inside that
+ * @param given - What holds the calendars', which goes before
  */
 export function markLanguage(
   host: HTMLElement,
@@ -161,14 +161,13 @@ export function markLanguage(
   if (!page && !marked.has(host)) return;
   if (page) marked.add(host);
   else marked.delete(host);
-  const say = (selector: string, words: string) => {
-    for (const element of host.shadowRoot?.querySelectorAll(selector) ?? []) {
-      if (!page) element.removeAttribute('lang');
-      else if (element.getAttribute('lang') !== words) element.setAttribute('lang', words);
-    }
-  };
-  say(given, page);
-  say(own, language);
+  const root = host.shadowRoot;
+  const kept = new Set(root?.querySelectorAll(given));
+  for (const element of [...(root?.querySelectorAll(own) ?? []), ...kept]) {
+    const words = kept.has(element) ? page : language;
+    if (!page) element.removeAttribute('lang');
+    else if (element.getAttribute('lang') !== words) element.setAttribute('lang', words);
+  }
 }
 
 /** Marks a card: its toolbar and notices, and the days' headings among what the calendars gave. */

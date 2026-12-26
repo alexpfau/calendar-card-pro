@@ -2398,6 +2398,11 @@ export class MonthController {
     if (!keyboard) this._pressedLast = { day: timestamp, at, again };
     if (!this.weeksAlone && !again) {
       this.selectMonthDay(timestamp);
+      // A reader's press moves no focus of its own: the cell says what was chosen as it takes it.
+      if (keyboard && !key) {
+        this.monthCellFor(new Date(timestamp))?.focus({ preventScroll: true });
+        this.monthFocusPending = true;
+      }
       return;
     }
     const soon =

@@ -216,7 +216,7 @@ describe('the language it is in', () => {
   ])('is marked on a page in %j drawn in %j: %j', (page, own, mark) => {
     document.documentElement.lang = page;
     const card = host('<p><b></b></p>');
-    markLanguage(card, own, 'p', 'b');
+    markLanguage(card, own, 'p, b', 'b');
     expect(langs(card)).toEqual([mark, mark && page]);
   });
 
