@@ -2393,7 +2393,6 @@ class CalendarCardPro extends LitElement {
       inPanelView: () => this.layout === 'panel',
       leaveDatesUnsaid: () => this._pages.leaveUnsaid(),
       sayDates: () => this._pages.sayDates(),
-      quietDates: () => this._pages.quiet(),
       takeTurn: () => this._pages.takeTurn(),
       emptiedDay: (day, events) => this._filterEmptied(day, this.effectiveConfig, events),
       homeStale: () => this._homeStale,

@@ -63,9 +63,8 @@ export interface MonthHost {
   emptyDays(): MonthRender.EmptyDays;
   /** Draws the toolbar's dates anew without announcing them (`PagesController.leaveUnsaid`). */
   leaveDatesUnsaid(): void;
-  /** Says the dates the card comes to (`PagesController.sayDates`), or leaves them unsaid. */
+  /** Has the dates the card comes to said (`PagesController.sayDates`). */
   sayDates(): void;
-  quietDates(): void;
   /** Whether somebody turned the card since this was last asked. */
   takeTurn(): boolean;
   /** What a day the calendar filter emptied says in place of "No events", or undefined. */
@@ -1648,12 +1647,6 @@ export class MonthController {
     this._sayInMonth(says ? (cell?.calendarCardCellBrief ?? '') : '');
   }
 
-  /** Says the dates a key turns to, and leaves the day to the cell that key gives focus to. */
-  private _sayKeyed(): void {
-    this._host.sayDates();
-    this._host.takeTurn();
-  }
-
   private _sayInMonth(text: string): void {
     const status = this._host.renderRoot().querySelector('.month-days-status');
     if (status) status.textContent = text;
@@ -2162,7 +2155,7 @@ export class MonthController {
     const drawn = Paging.rangeContains(from, day);
     if (toItsMonth || !drawn) {
       if (this._host.wantsNavigation() && !this._host.isBeingEdited()) {
-        this._sayKeyed();
+        this._host.sayDates();
         this._host.goToPage(this._pageOfDay(day, from, toItsMonth));
       } else if (!drawn) {
         return;
@@ -2358,7 +2351,7 @@ export class MonthController {
   private _turnMonth(direction: -1 | 1): void {
     const named = this._headed;
     const { start, days } = this._host.pageRange(this._host.pageRequested());
-    this._sayKeyed();
+    this._host.sayDates();
     this._host.goToPage(
       this.monthStartsAtWeek
         ? Paging.stepPage(this.weekOnTop ?? start, days, direction)

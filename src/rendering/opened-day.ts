@@ -375,8 +375,6 @@ export class OpenedDayController {
     this._opening = true;
     hearEscape(this._opened);
     this._load(day);
-    // What takes focus says the day, or what opened it did.
-    this._pages.quiet();
     this._unguard?.();
     if (!keyboard) {
       const within = this._month.doubleTapped ? TIMING.DOUBLE_PRESS : undefined;
