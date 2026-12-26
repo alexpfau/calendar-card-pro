@@ -91,9 +91,13 @@ export const columnsStyles = css`
 
   .columns-name > .year-month-name > b {
     display: inline-block;
-    /* Its end keeps clear of the year, which follows on the line. */
-    margin-inline: -0.3em 0;
-    padding: 0.15em 0.3em;
+    /* No wider than the space before the year, which follows on the line and stays where it is. */
+    margin-inline: -0.2em;
+    padding: 0.15em 0.2em;
+  }
+
+  .columns-name > .year-month-name:focus-visible > b {
+    outline-offset: -1.5px;
   }
 
   .columns-name > .year-unnamed {
