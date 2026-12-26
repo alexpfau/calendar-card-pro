@@ -822,7 +822,7 @@
   "entity.day_tint.helper": "Mēnesī un gadā tā visas dienas notikumi iekrāso dienas, ko tie aptver, nevis katrā aizņem rindu. Paredzēts skolēnu brīvlaikam un svētku dienām.",
   "entity.private": "Privāts",
   "entity.private.aliases": "privātums, paslēpt virsrakstus, paslēpt informāciju, konfidenciāli, aizņemts, rādīt kā aizņemtu",
-  "entity.private.helper": "Šī kalendāra notikumi virsraksta, atrašanās vietas un apraksta vietā rāda „Privāts“, arī notikuma informācijā, un kartē tos nevar mainīt vai dzēst.",
+  "entity.private.helper": "Visi, arī jūs, notikumu virsraksta, atrašanās vietas un apraksta vietā redz „Privāts“, arī notikuma informācijā, un neviens tos šeit nevar mainīt vai dzēst. Lai redzētu savus virsrakstus, ievietojiet kalendāru divos profilos un katrā izvēlieties „Kas to redz“: vienu sev bez „Privāts“, otru pārējiem ar to.",
   "entity.event_type": "Notikuma veids",
   "entity.event_type.option.inherit.label": "Kā kartē",
   "entity.event_type.option.all.label": "Visi notikumi",

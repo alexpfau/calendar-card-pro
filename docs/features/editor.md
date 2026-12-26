@@ -982,7 +982,8 @@ on some days of the week, use **Days of the Week** under **Which Events**.
 **Never Show** under **Visible Event Parts** leaves a calendar's locations or descriptions out of its
 event rows only. The [event details](/features/actions#event-details) a tap opens still show them.
 To keep what a calendar's events say off the card, popover included, switch on **Private** under
-**Name & Look**; see [Keeping a Calendar Private](/features/core-settings#keeping-a-calendar-private)
+**Name & Look**. It hides them from everyone, you too; to see your own titles, put the calendar in two
+profiles and set **Who Sees It** on each, one for you without **Private** and one for the others with it. See [Keeping a Calendar Private](/features/core-settings#keeping-a-calendar-private)
 and [Hidden Fields Now Show in the Event Details](/guide/upgrading#hidden-fields-now-show-in-the-event-details).
 :::
 

@@ -822,7 +822,7 @@
   "entity.day_tint.helper": "Kuu- ja aastavaates värvivad selle terve päeva sündmused päevad, mida need hõlmavad, selle asemel et võtta igas päevas ühe rea. Mõeldud koolivaheaegadele ja pühadele.",
   "entity.private": "Privaatne",
   "entity.private.aliases": "privaatsus, isiklik, salajane, peida pealkirjad, peida üksikasjad, konfidentsiaalne, hõivatud, näita hõivatuna",
-  "entity.private.helper": "Selle kalendri sündmused näitavad pealkirja, asukoha ja kirjelduse asemel „Privaatne“, ka oma üksikasjades, ning neid ei saa siin muuta ega kustutada.",
+  "entity.private.helper": "Kõik näevad sündmuste pealkirja, asukoha ja kirjelduse asemel „Privaatne“, ka sina ja ka nende üksikasjades, ning keegi ei saa neid siin muuta ega kustutada. Et näha oma pealkirju, pane kalender kahte profiili ja vali mõlemas „Kes seda näeb“: üks sulle ilma valikuta „Privaatne“, teine teistele koos sellega.",
   "entity.event_type": "Sündmuse tüüp",
   "entity.event_type.option.inherit.label": "Järgi kaarti",
   "entity.event_type.option.all.label": "Kõik sündmused",

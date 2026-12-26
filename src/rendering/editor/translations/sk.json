@@ -823,7 +823,7 @@
   "entity.day_tint.helper": "V mesiaci a roku jeho celodenné udalosti zafarbia dni, ktoré pokrývajú, namiesto toho, aby v každom zabrali riadok. Určené pre školské prázdniny a sviatky.",
   "entity.private": "Súkromné",
   "entity.private.aliases": "súkromie, skryť názvy, skryť podrobnosti, dôverné, zaneprázdnený, obsadené, zobraziť ako zaneprázdnený",
-  "entity.private.helper": "Udalosti tohto kalendára zobrazujú „Súkromné“ namiesto názvu, miesta a popisu, aj vo svojich podrobnostiach, a tu ich nemožno zmeniť ani odstrániť.",
+  "entity.private.helper": "Všetci, aj vy, vidia „Súkromné“ namiesto názvu, miesta a popisu udalostí, aj v ich podrobnostiach, a nikto ich tu nemôže zmeniť ani odstrániť. Ak chcete vidieť svoje názvy, dajte kalendár do dvoch profilov a v každom vyberte „Kto ho vidí“: jeden pre seba bez „Súkromné“, druhý pre ostatných s ním.",
   "entity.event_type": "Typ udalosti",
   "entity.event_type.option.inherit.label": "Podľa karty",
   "entity.event_type.option.all.label": "Všetky udalosti",

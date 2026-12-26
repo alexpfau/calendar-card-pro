@@ -888,7 +888,7 @@
   "entity.day_tint.helper": "Hilabetean eta Urtean, haren egun osoko gertaerek hartzen dituzten egunak koloreztatzen dituzte, egun bakoitzean lerro bat hartu ordez. Eskola-oporretarako eta jaiegunetarako pentsatua.",
   "entity.private": "Pribatua",
   "entity.private.aliases": "pribatutasuna, ezkutatu izenburuak, ezkutatu xehetasunak, konfidentziala, okupatuta, erakutsi okupatuta gisa",
-  "entity.private.helper": "Haren gertaerek Pribatua erakusten dute izenburuaren, kokapenaren eta deskribapenaren ordez, xehetasunetan ere bai, eta ezin dira hemen aldatu edo ezabatu.",
+  "entity.private.helper": "Denek Pribatua ikusten dute gertaeren izenburuaren, kokapenaren eta deskribapenaren ordez, zuk ere bai, xehetasunetan ere bai, eta inork ezin ditu hemen aldatu edo ezabatu. Zure izenburuak ikusteko, jarri egutegia bi profiletan eta aukeratu bakoitzean Nork ikusten duen: bat zuretzat Pribatua gabe, eta beste bat besteentzat harekin.",
   "entity.event_type": "Gertaera mota",
   "entity.event_type.option.inherit.label": "Txartelari jarraitu",
   "entity.event_type.option.all.label": "Gertaera guztiak",

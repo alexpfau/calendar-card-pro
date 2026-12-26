@@ -1819,7 +1819,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'entity.private': 'Private',
   'entity.private.aliases': 'privacy, hide titles, hide details, confidential, busy, show as busy',
   'entity.private.helper':
-    'Its events show Private in place of their title, location and description, in their details too, and can’t be changed or deleted here.',
+    'Everyone sees Private in place of its events’ titles, locations and descriptions, you too, in their details as well, and nobody can change or delete them here. To see your own titles, put the calendar in two profiles and choose Who Sees It on each: one for you without Private, one for the others with it.',
 
   'entity.event_type': 'Event Type',
   'entity.event_type.option.inherit.label': 'Follow the card',

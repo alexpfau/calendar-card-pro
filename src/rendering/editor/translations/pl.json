@@ -821,7 +821,7 @@
   "entity.day_tint.helper": "W układach Miesiąc i Rok wydarzenia całodniowe z tego kalendarza kolorują dni, które obejmują, zamiast zajmować wiersz w każdym z nich. Z myślą o feriach i świętach.",
   "entity.private": "Prywatne",
   "entity.private.aliases": "prywatność, ukryj tytuły, ukryj szczegóły, poufne, zajęty, zajęte, pokaż jako zajęty",
-  "entity.private.helper": "Wydarzenia z tego kalendarza pokazują „Prywatne” zamiast tytułu, lokalizacji i opisu, także w swoich szczegółach, i nie można ich tu zmienić ani usunąć.",
+  "entity.private.helper": "Wszyscy, ty też, widzą „Prywatne” zamiast tytułu, lokalizacji i opisu wydarzeń, także w ich szczegółach, i nikt nie może ich tu zmienić ani usunąć. Aby widzieć własne tytuły, umieść kalendarz w dwóch profilach i w każdym wybierz „Kto go widzi”: jeden dla siebie bez „Prywatne”, drugi dla pozostałych z tą opcją.",
   "entity.event_type": "Typ wydarzenia",
   "entity.event_type.option.inherit.label": "Zgodnie z kartą",
   "entity.event_type.option.all.label": "Wszystkie wydarzenia",

@@ -820,7 +820,7 @@
   "entity.day_tint.helper": "In Mese e Anno, i suoi eventi di tutto il giorno colorano i giorni che coprono invece di occupare una riga in ciascuno. Pensato per vacanze scolastiche e festività.",
   "entity.private": "Privato",
   "entity.private.aliases": "privacy, nascondi titoli, nascondi dettagli, riservato, occupato, mostra come occupato",
-  "entity.private.helper": "Gli eventi di questo calendario mostrano «Privato» al posto di titolo, luogo e descrizione, anche nei loro dettagli, e qui non si possono modificare né eliminare.",
+  "entity.private.helper": "Tutti vedono «Privato» al posto di titolo, luogo e descrizione dei suoi eventi, anche tu e anche nei loro dettagli, e nessuno può modificarli o eliminarli qui. Per vedere i tuoi titoli, metti il calendario in due profili e scegli «Chi lo vede» in ciascuno: uno per te senza «Privato», uno per gli altri con «Privato».",
   "entity.event_type": "Tipo di evento",
   "entity.event_type.option.inherit.label": "Segui la scheda",
   "entity.event_type.option.all.label": "Tutti gli eventi",

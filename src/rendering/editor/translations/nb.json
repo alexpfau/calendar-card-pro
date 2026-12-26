@@ -824,7 +824,7 @@
   "entity.day_tint.helper": "I Måned og År fargelegger heldagshendelsene dagene de dekker, i stedet for å ta en linje i hver av dem. Ment for skoleferier og helligdager.",
   "entity.private": "Privat",
   "entity.private.aliases": "personvern, skjul titler, skjul detaljer, konfidensielt, opptatt, vis som opptatt",
-  "entity.private.helper": "Hendelsene i denne kalenderen viser «Privat» i stedet for tittel, sted og beskrivelse, også i detaljene, og kan ikke endres eller slettes her.",
+  "entity.private.helper": "Alle ser «Privat» i stedet for tittel, sted og beskrivelse på hendelsene, du også, og også i detaljene, og ingen kan endre eller slette dem her. For å se titlene dine selv, legg kalenderen i to profiler og velg «Hvem som ser den» i hver: én for deg uten «Privat», og én for de andre med.",
   "entity.event_type": "Hendelsestype",
   "entity.event_type.option.inherit.label": "Følg kortet",
   "entity.event_type.option.all.label": "Alle hendelser",

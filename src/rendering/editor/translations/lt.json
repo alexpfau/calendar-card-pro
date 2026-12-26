@@ -822,7 +822,7 @@
   "entity.day_tint.helper": "Mėnesyje ir metuose jo visos dienos įvykiai nuspalvina dienas, kurias apima, užuot užėmę po eilutę kiekvienoje. Skirta mokinių atostogoms ir šventėms.",
   "entity.private": "Privatus",
   "entity.private.aliases": "privatumas, slėpti pavadinimus, slėpti informaciją, konfidencialu, užimta, užimtas, rodyti kaip užimtą",
-  "entity.private.helper": "Šio kalendoriaus įvykiuose vietoj pavadinimo, vietos ir aprašymo rodoma „Privatus“, taip pat įvykio informacijoje, o čia jų negalima keisti ar ištrinti.",
+  "entity.private.helper": "Visi, taip pat ir jūs, vietoj įvykių pavadinimo, vietos ir aprašymo mato „Privatus“, net ir įvykio informacijoje, ir niekas čia jų negali keisti ar ištrinti. Kad matytumėte savo pavadinimus, įtraukite kalendorių į du profilius ir kiekviename pasirinkite „Kas mato“: vieną sau be „Privatus“, kitą kitiems su juo.",
   "entity.event_type": "Įvykio tipas",
   "entity.event_type.option.inherit.label": "Kaip kortelėje",
   "entity.event_type.option.all.label": "Visi įvykiai",

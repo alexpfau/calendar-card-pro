@@ -824,7 +824,7 @@
   "entity.day_tint.helper": "In Monat und Jahr färben seine ganztägigen Termine die Tage ein, die sie umfassen, statt in jedem eine Zeile zu belegen. Gedacht für Schulferien und Feiertage.",
   "entity.private": "Privat",
   "entity.private.aliases": "Privatsphäre, Titel ausblenden, Details ausblenden, vertraulich, beschäftigt, belegt, als beschäftigt anzeigen",
-  "entity.private.helper": "Die Termine dieses Eintrags zeigen „Privat“ statt Titel, Ort und Beschreibung, auch in ihren Details, und lassen sich auf der Karte weder ändern noch löschen.",
+  "entity.private.helper": "Alle sehen „Privat“ statt Titel, Ort und Beschreibung der Termine, auch du und auch in ihren Details, und niemand kann sie hier ändern oder löschen. Damit du deine Titel siehst, lege den Kalender in zwei Profile und stelle in jedem „Wer ihn sieht“ ein: eines für dich ohne „Privat“, eines für die anderen damit.",
   "entity.event_type": "Terminart",
   "entity.event_type.option.inherit.label": "Der Karte folgen",
   "entity.event_type.option.all.label": "Alle Termine",
