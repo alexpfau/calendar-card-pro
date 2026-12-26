@@ -37,7 +37,7 @@ Selecting a starter puts it straight on the dashboard. Use the card's **Edit** t
 
 ## 🚀 Your First Card
 
-If you prefer YAML — or want to see what the editor is producing — this is a **complete, working configuration**. Replace `calendar.family` with one of your own `calendar.*` entities, then paste it into the card's YAML editor:
+If you prefer YAML — or want to see what the editor is producing — this is a **complete, working configuration**. Replace `calendar.family` with one of your own `calendar.*` entities, then paste it into the card's YAML editor, which **Show code editor** opens at the bottom of the card's dialog:
 
 ```yaml
 type: custom:calendar-card-pro
@@ -57,7 +57,7 @@ agenda:
 
 <img src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/example_1_basic_native.png" alt="Basic Configuration" width="600">
 
-A tap on an event opens it, a tap on a date [opens that day](/features/actions#opening-a-day), and a tap anywhere else on the card opens it [full size](/features/actions#opening-the-card-full-size), on the week ahead. On a wide card, `columns: auto` lets the days run on in a [second column](/features/list-view#list-in-columns).
+A tap on an event opens it, and a tap anywhere else on the card, a date included, opens it [full size](/features/actions#opening-the-card-full-size), on the week ahead. On a wide card, `columns: auto` lets the days run on in a [second column](/features/list-view#list-in-columns).
 
 The calendar sits under a [profile](/features/people), the card's way of saying whose it is. On a card with two or more profiles, each event's title starts with its profile's avatar, its initials unless the profile has a `person` or an `avatar`; write `show_avatar: false` on a calendar to leave the avatar out there, and a [label](/features/core-settings#choosing-how-a-label-is-read) on the calendar still shows.
 

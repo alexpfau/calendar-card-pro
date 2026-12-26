@@ -4,7 +4,7 @@ Anna, Ben and their baby son Leo are an invented family with a tablet on the kit
 
 ## 🖼️ See It
 
-The kitchen wall in use, then three stills: the wall in Grid, the same card in Day Cards with a row per person, and the card on a phone and in a dashboard section.
+The kitchen wall in use, then three stills: the wall in Grid, the same card in Day Cards with a row per person, and the card on a phone and in a dashboard section. They show the card before version 8, when Day Cards was called Columns and had a place of its own in the switcher; now the [mode button](/features/header-toolbar#choosing-how-a-layout-is-drawn) picks it.
 
 <video class="clip" src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/journey_family_hub_wall.mp4" poster="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/journey_family_hub_wall_poster_v7.3.jpg" width="800" height="500" loop muted playsinline controls preload="metadata" aria-label="A wall tablet with the family's week in grid view beside a panel of to-dos: a finger taps Thursday's zoo trip, whose popover shows its time, that it repeats every 4 weeks, its location, London, on a small map, and Ben's and Leo's calendars; then it draws Bike repair into Tuesday at 17:00, drags it to Wednesday at 10:00, moves it to Ben's calendar so it turns blue with his face, switches to List, with a column for each of Anna, Ben, Leo and Home and each event tinted in its owner's color, then to Columns, with a row for each, and back to Grid, pages to the next week and swipes back, searches for ducks and picks Feed the ducks on Tuesday, October 20, hides Anna's and Ben's calendars, presses Reset, and deletes Bike repair"></video><br>
 
