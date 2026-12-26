@@ -1363,11 +1363,13 @@ describe('the passes that measure titles, on a month', () => {
   it('measure a narrow month’s list as they measure List’s rows, and nothing in its weeks', async () => {
     const card = await mount(MEASURED, 375);
     // The wide form aside, whose probes and weekday names the card watched while it drew that
-    // form before it knew its width (`_month.watchMonthProbes`, `_scroll.syncHeadPin`).
+    // form before it knew its width (`_month.watchMonthProbes`, `_scroll.syncHeadPin`), and the row
+    // of the weekdays, whose letters follow its size (`_month.syncWeekdays`).
     const inWeeks = RecordingResizeObserver.observed.filter(
       (element) =>
         element.closest('.month-container.month-narrow') &&
-        !element.classList.contains(MonthRender.MONTH_PROBE_CLASS),
+        !element.classList.contains(MonthRender.MONTH_PROBE_CLASS) &&
+        !element.classList.contains('month-weekdays'),
     );
     expect(inWeeks).toEqual([]);
     const inList = RecordingResizeObserver.observed.filter((element) =>
