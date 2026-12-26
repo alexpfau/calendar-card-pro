@@ -46,6 +46,8 @@
   "undo": "Anuliuoti",
   "notAddedTo": "Nepridėta – {calendars}: {reason}",
   "notConfirmedIn": "Dar nepatvirtinta: {calendars}",
+  "eventSeriesChanged": "Ši serija pakeista kitur. Šis pakeitimas neišsaugotas.",
+  "eventSeriesUnchecked": "Šios serijos nepavyko patikrinti, todėl niekas neišsaugota. Bandykite dar kartą.",
   "filterTotal": "Kalendorių filtras, kalendorių: {count}",
   "showAll": "Rodyti visus",
   "hideAll": "Slėpti visus",

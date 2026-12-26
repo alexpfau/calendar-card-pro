@@ -38,6 +38,8 @@
   "undo": "Anulează",
   "notAddedTo": "Nu s-a adăugat în {calendars}: {reason}",
   "notConfirmedIn": "Încă neconfirmat: {calendars}",
+  "eventSeriesChanged": "Această serie a fost modificată în altă parte. Această modificare nu a fost salvată.",
+  "eventSeriesUnchecked": "Această serie nu a putut fi verificată, așa că nu s-a salvat nimic. Încearcă din nou.",
   "filterTotal": "Filtru calendare, calendare: {count}",
   "showAll": "Arată toate",
   "hideAll": "Ascunde toate",

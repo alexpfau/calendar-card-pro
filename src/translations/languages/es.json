@@ -38,6 +38,8 @@
   "undo": "Deshacer",
   "notAddedTo": "No se añadió a {calendars}: {reason}",
   "notConfirmedIn": "Aún sin confirmar: {calendars}",
+  "eventSeriesChanged": "Esta serie se ha cambiado en otro lugar. Este cambio no se ha guardado.",
+  "eventSeriesUnchecked": "No se ha podido comprobar esta serie, así que no se ha guardado nada. Inténtalo de nuevo.",
   "filterTotal": "Filtro de calendarios, {count} calendarios",
   "showAll": "Mostrar todos",
   "hideAll": "Ocultar todos",

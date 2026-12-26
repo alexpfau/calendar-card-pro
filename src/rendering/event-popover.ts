@@ -43,6 +43,7 @@ import * as Writes from '../interaction/calendar-writes';
 import * as EventMap from '../interaction/event-map';
 import * as Times from '../interaction/event-times';
 import * as Model from '../interaction/popover-model';
+import { readEvents } from '../interaction/read-events';
 import * as RRule from '../interaction/rrule';
 import type { AvatarData } from '../todos/avatar';
 import * as Localize from '../translations/localize';
@@ -170,6 +171,9 @@ type StringKey = keyof typeof T;
  * these words, in English in every language, so the popover does too.
  */
 const UNKNOWN_ERROR = 'Unknown error';
+
+/** Why a change to a series is not saved, by the sentence that says so. */
+type SeriesProblem = 'eventSeriesChanged' | 'eventSeriesUnchecked';
 
 const FREQUENCIES = ['none', 'daily', 'weekly', 'monthly', 'yearly'] as const;
 const WEEKDAYS: RRule.Weekday[] = ['MO', 'TU', 'WE', 'TH', 'FR', 'SA', 'SU'];
@@ -824,6 +828,24 @@ export class EventPopover extends Shell.PopoverShell {
     this._phase = 'saving';
     this._editing = undefined;
     this._error = undefined;
+    if (original && Model.changesSeries(params.entry, range)) {
+      const revision = Zone.currentRevision();
+      const problem = await this._seriesProblem(hass, params, original);
+      // Outdated meanwhile, it closes without writing, as it would have before Save (`updated`).
+      if (this._outdated || Zone.currentRevision() !== revision) {
+        if (openId === this._openId) this._phase = 'edit';
+        return;
+      }
+      if (problem) {
+        // The card may not know either, and would open the event as it was once more.
+        if (problem === 'eventSeriesChanged') params.updated(params.calendarId);
+        if (openId !== this._openId) return;
+        this._phase = 'edit';
+        this._error = this._card(problem);
+        this._refocusAfterFailure(focused, openId);
+        return;
+      }
+    }
     if (params.mode === 'event' && draft.calendarId !== params.calendarId) {
       await this._move(hass, params, draft, original, range, openId, focused);
       return;
@@ -866,6 +888,36 @@ export class EventPopover extends Shell.PopoverShell {
     }
     params.updated(draft.calendarId);
     if (openId === this._openId) this._finish();
+  }
+
+  /**
+   * Asks Home Assistant whether a series still repeats as it did when the popover opened on it,
+   * before a write that covers more than one occurrence (backlog item 983). Changed from a later day
+   * on elsewhere, a series ends its rule there. Written over with the rule it had, those days came
+   * twice; written with the rule it has now, from its first day on, they were erased. So nothing is
+   * written over a series that changed, nor over one nobody could ask about: a day lost this way
+   * can't be brought back.
+   *
+   * @param hass - Home Assistant
+   * @param params - What the popover opened with
+   * @param original - The draft the popover opened with
+   * @returns Why nothing may be written, or undefined
+   */
+  private async _seriesProblem(
+    hass: Types.Hass,
+    { entry, calendarId }: Model.PopoverParams,
+    original: Model.Draft,
+  ): Promise<SeriesProblem | undefined> {
+    const rows = await readEvents(hass, calendarId, Model.seriesWindow(original));
+    if (!rows) return 'eventSeriesUnchecked';
+    // An integration may name several rows alike, of which one is the event.
+    const stands = rows.some(
+      (each) =>
+        each.uid === entry?.uid &&
+        (each.recurrence_id || undefined) === (entry?.recurrence_id || undefined) &&
+        (each.rrule || undefined) === original.storedRule,
+    );
+    return stands ? undefined : 'eventSeriesChanged';
   }
 
   /**
@@ -1596,7 +1648,7 @@ export class EventPopover extends Shell.PopoverShell {
    * card's language, as the to-do half's are.
    */
   private _card(
-    key: 'eventTitle' | 'eventNotes' | 'addEvent' | 'notAddedTo' | 'notConfirmedIn',
+    key: 'eventTitle' | 'eventNotes' | 'addEvent' | 'notAddedTo' | 'notConfirmedIn' | SeriesProblem,
   ): string {
     return Localize.getTranslations(this._cardLanguage)[key];
   }

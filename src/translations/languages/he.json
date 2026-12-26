@@ -38,6 +38,8 @@
   "undo": "ביטול",
   "notAddedTo": "לא נוסף – {calendars}: {reason}",
   "notConfirmedIn": "טרם אושר: {calendars}",
+  "eventSeriesChanged": "הסדרה הזו שונתה במקום אחר. השינוי הזה לא נשמר.",
+  "eventSeriesUnchecked": "לא ניתן היה לבדוק את הסדרה הזו, ולכן דבר לא נשמר. יש לנסות שוב.",
   "filterTotal": "מסנן לוחות שנה, {count} לוחות שנה",
   "showAll": "הצגת הכל",
   "hideAll": "הסתרת הכל",

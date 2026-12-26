@@ -59,6 +59,8 @@
   "undo": "Võta tagasi",
   "notAddedTo": "Ei lisatud – {calendars}: {reason}",
   "notConfirmedIn": "Pole veel kinnitatud: {calendars}",
+  "eventSeriesChanged": "Seda sarja muudeti mujal. Seda muudatust ei salvestatud.",
+  "eventSeriesUnchecked": "Seda sarja ei saanud kontrollida, seega ei salvestatud midagi. Proovi uuesti.",
   "filterTotal": "Kalendrite filter, {count} kalendrit",
   "showAll": "Näita kõiki",
   "hideAll": "Peida kõik",
