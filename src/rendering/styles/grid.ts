@@ -2482,6 +2482,11 @@ export const gridStyles: CSSResult = css`
     display: none;
   }
 
+  /* A private event's lock gives way to its title, in every mode of the one-line fallback. */
+  .grid-event .summary > .private-lock[data-grid-label-omitted] {
+    display: none;
+  }
+
   /* ----- Cascaded overlaps -----
 
      overlap_layout: cascade draws a later event over part of a longer one. Two things

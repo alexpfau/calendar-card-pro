@@ -428,6 +428,7 @@ layout engine.
   clock reading.
 - **`grid-title-fit.ts`** fits labels and titles after the grid's disclosure pass, in batched,
   bounded reads and writes, and compares text by line boxes rather than the font's content area.
+  A private event's lock gives way to a title without room beside it, so `leadEm` doesn't count it.
 - **`content-box.ts`** is how both read a box that cuts its text at its inline edges. Each such
   box keeps room there for marks and letters that lean past it, 0.125em rounded up to a whole
   pixel, padding given back by a negative margin, so its border box is wider than its text's

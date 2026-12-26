@@ -41,7 +41,8 @@ const LABEL_EM = { picture: 1.45, letter: 0.6, most: 2.5 } as const;
 
 /**
  * How much stands before an event's title on its line, in its font size. From the event and the
- * configuration alone, so an event nobody has drawn yet counts what it would draw.
+ * configuration alone, so an event nobody has drawn yet counts what it would draw. A private event's
+ * lock isn't counted: it gives way where its title needs the room (`fitCompactGridTitles`).
  *
  * @param event - The event
  * @param config - Card configuration, resolved for grid view

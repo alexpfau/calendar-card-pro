@@ -31,7 +31,10 @@ const LINES = 'data-grid-title-lines';
  * or one too wide to show alone in a lane even at the smallest size (fitCompactGridTitles).
  */
 const LABEL_CUT = 'data-grid-label-cut';
-/** A text label left out of a block showing its labels alone, beside a picture or an icon. */
+/**
+ * A label left out: a text one of a block showing its labels alone, beside a picture or an icon, or
+ * a private event's lock where its title has no room beside it.
+ */
 const LABEL_OMITTED = 'data-grid-label-omitted';
 /**
  * A blank block in a lane that shows its labels where it has no room for a title
@@ -1204,7 +1207,7 @@ function tryLabelsAlone(
  * where a picture, an icon or an emoji is among them, with the text labels left out. A block
  * whose labels fit none of these is blank, with the size and shift it was given.
  */
-export function fitCompactGridTitles(targets: GridTitleTarget[]): void {
+function fitOneLineTitles(targets: GridTitleTarget[]): void {
   if (!targets.length) return;
   const canvas = document.createElement('canvas').getContext('2d');
   for (const target of targets) {
@@ -1295,4 +1298,27 @@ export function fitCompactGridTitles(targets: GridTitleTarget[]): void {
       }
     }
   }
+}
+
+/** A private event's lock, before its title. */
+const lockOf = (target: GridTitleTarget): Element | null =>
+  target.summary.querySelector(':scope > .private-lock');
+
+/**
+ * Fit the titles that have no room as authored, each on one line ({@link fitOneLineTitles}). A
+ * private event's lock gives way to its title: left without room for one, the block is fitted again
+ * without the lock, and keeps the lock where that shows no title either.
+ */
+export function fitCompactGridTitles(targets: GridTitleTarget[]): void {
+  fitOneLineTitles(targets);
+  const blank = (target: GridTitleTarget) => target.block.dataset.gridTitleFit === 'blank';
+  const locked = targets.filter((target) => blank(target) && lockOf(target));
+  for (const target of locked) {
+    resetGridTitle(target);
+    lockOf(target)?.setAttribute(LABEL_OMITTED, '');
+  }
+  fitOneLineTitles(locked);
+  const still = locked.filter(blank);
+  still.forEach(resetGridTitle);
+  fitOneLineTitles(still);
 }
