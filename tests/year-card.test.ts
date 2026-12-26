@@ -955,8 +955,15 @@ describe('a press in the Planner', () => {
     target.dispatchEvent(new KeyboardEvent('keyup', init));
     await year.settle();
   };
-  const cell = ({ all }: Mounted, date: string) =>
-    all('.year-day, .columns-day').find((each) => each.getAttribute('aria-label')!.includes(date))!;
+  /** A day by its date; by the first from this month on where the year isn't named. */
+  const cell = ({ all }: Mounted, date: string) => {
+    const those = all('.year-day, .columns-day').filter((each) =>
+      each.getAttribute('aria-label')!.includes(date),
+    );
+    const isPast = (each: HTMLElement) =>
+      new Date(/\w+ \d+, \d{4}/.exec(each.getAttribute('aria-label')!)![0]) < new Date(2026, 11, 1);
+    return those.find((each) => !isPast(each)) ?? those[0];
+  };
   const mark = ({ all }: Mounted, title: string) =>
     all('.year-mark, .columns-on').find((each) => each.textContent!.includes(title))!;
 
@@ -1752,8 +1759,8 @@ describe('a press in the Planner', () => {
       const { month } = year.card._year._view._columns._lay();
       const days = (at: number) =>
         year.all('.columns-month')[at].querySelectorAll('.columns-day').length;
-      // From December, the 13th month of the track, six are in view and eight drawn on each side.
-      expect([days(12), days(25), days(26)]).toEqual([31, 31, 0]);
+      // From December, the 13th month of the track, six are in view and twelve drawn on each side.
+      expect([days(0), days(12), days(29), days(30)]).toEqual([31, 31, 31, 0]);
       const changed: MutationRecord[] = [];
       const watch = new MutationObserver((records) => changed.push(...records));
       watch.observe(track, {
@@ -1774,15 +1781,15 @@ describe('a press in the Planner', () => {
       const held = focused(year);
       changed.push(...watch.takeRecords());
       changed.length = 0;
-      for (const months of [1, 2, 5, 8]) await roll(months);
-      expect([heading(year), changed, focused(year)]).toEqual(['Aug 2027 – Jan 2028', [], held]);
+      for (const months of [1, 2, 5, 12]) await roll(months);
+      expect([heading(year), changed, focused(year)]).toEqual(['Dec 2027 – May 2028', [], held]);
       await vi.advanceTimersByTimeAsync(300);
       await year.settle();
-      expect([days(26), days(33), days(34)]).toEqual([29, 30, 0]);
-      expect(label(year)).toBe('August 1');
+      expect([days(30), days(41), days(42)]).toEqual([30, 31, 0]);
+      expect(label(year)).toBe('December 1');
       // Further than what is drawn, it doesn't wait.
-      await roll(17);
-      expect([heading(year), days(34)]).toEqual(['May – Oct 2028', 31]);
+      await roll(26);
+      expect([heading(year), days(42)]).toEqual(['Feb – Jul 2029', 30]);
       watch.disconnect();
     });
 
@@ -1848,7 +1855,7 @@ describe('a press in the Planner', () => {
           .all('.columns-month')
           .flatMap((each, at) => (each.querySelector('.columns-day') ? [at] : []));
       const ends = () => [Math.min(...drawn()), Math.max(...drawn())];
-      expect(ends()).toEqual([4, 25]);
+      expect(ends()).toEqual([0, 29]);
       // Opened again, as after another layout.
       columns.leave();
       year.card.requestUpdate();
@@ -1864,7 +1871,7 @@ describe('a press in the Planner', () => {
       }
       await vi.advanceTimersByTimeAsync(300);
       await year.settle();
-      expect(ends()).toEqual([6, 27]);
+      expect(ends()).toEqual([2, 31]);
     });
 
     it('does so after a new month began under a day that had focus', async () => {

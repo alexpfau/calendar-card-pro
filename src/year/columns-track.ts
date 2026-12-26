@@ -12,10 +12,10 @@ const YEAR = 12;
 
 /**
  * How many months on each side have their days before a scroll begins, since none is drawn on its way
- * (`YearColumns._monthsNow`): more than a turn of a mouse's wheel or a flick brings. A whole year goes
- * on to all of the next.
+ * (`YearColumns._monthsNow`): more than a strong turn of a mouse's wheel or a flick brings, and all of
+ * the next year where a whole one is in view.
  */
-const BESIDE = 8;
+const BESIDE = 12;
 
 /** How many of them come with the first picture and with a page turned: what one flick brings. */
 const NEAR = 4;
@@ -117,13 +117,12 @@ export class Track {
     const { count } = this._laid;
     const [from, to] = [this.first, this._from ?? this.first].sort((a, b) => a - b);
     const last = to + count - 1;
-    const most = count === YEAR ? YEAR : BESIDE;
-    if (this.isFilled) return [from - most, last + most];
+    if (this.isFilled) return [from - BESIDE, last + BESIDE];
     const near = [from - NEAR, last + NEAR] as const;
     if (!drawn || drawn[0] > near[1] || drawn[1] < near[0]) return near;
     return [
-      Math.min(near[0], Math.max(drawn[0], from - most)),
-      Math.max(near[1], Math.min(drawn[1], last + most)),
+      Math.min(near[0], Math.max(drawn[0], from - BESIDE)),
+      Math.max(near[1], Math.min(drawn[1], last + BESIDE)),
     ];
   }
 

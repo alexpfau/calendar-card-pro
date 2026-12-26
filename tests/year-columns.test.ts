@@ -163,11 +163,11 @@ describe('the track', () => {
     // Until it has come to rest it draws the nearest, and keeps what is there of the others.
     const [from, to] = [DECEMBER + 4, DECEMBER + 8 + 7 + 4];
     expect(track.reach()).toEqual([from, to]);
-    expect(track.reach([DECEMBER - 8, to - 2])).toEqual([DECEMBER, to]);
-    expect(track.reach([from + 2, to + 9])).toEqual([from, to + 4]);
+    expect(track.reach([DECEMBER - 12, to - 2])).toEqual([DECEMBER - 4, to]);
+    expect(track.reach([from + 2, to + 13])).toEqual([from, to + 8]);
     expect(track.reach([DECEMBER - 30, DECEMBER - 20])).toEqual([from, to]);
     track.isFilled = true;
-    expect(track.reach()).toEqual([DECEMBER, to + 4]);
+    expect(track.reach()).toEqual([DECEMBER - 4, to + 8]);
     for (let at = 0; at < 5; at++) track.turn(1);
     expect([track.first, track.turn(1), track.pageBeside(1)]).toEqual([
       DECEMBER + 28,
