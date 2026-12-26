@@ -1508,6 +1508,36 @@ describe('a press in the Planner', () => {
       expect(focused(year)).toBe(button);
     });
 
+    it('draws the months once a scroll has come to rest, or as one comes that isn’t drawn', async () => {
+      inRows(900);
+      const year = await mount(COLUMNS);
+      const track = year.one('.columns-track')!;
+      const { month } = year.card._year._view._columns._lay();
+      const days = (at: number) =>
+        year.all('.columns-month')[at].querySelectorAll('.columns-day').length;
+      // From December, the 13th month of the track, six are in view and four drawn on each side.
+      expect([days(12), days(21), days(22)]).toEqual([31, 30, 0]);
+      const changed: MutationRecord[] = [];
+      const watch = new MutationObserver((records) => changed.push(...records));
+      watch.observe(track, { childList: true, subtree: true, characterData: true });
+      const roll = async (months: number) => {
+        track.scrollLeft = (12 + months) * month;
+        track.dispatchEvent(new Event('scroll'));
+        await vi.advanceTimersByTimeAsync(50);
+        await year.card.updateComplete;
+        changed.push(...watch.takeRecords());
+      };
+      for (const months of [1, 2, 3]) await roll(months);
+      expect([heading(year), changed]).toEqual(['Mar – Aug 2027', []]);
+      await vi.advanceTimersByTimeAsync(300);
+      await year.settle();
+      expect([days(22), days(24)]).toEqual([31, 31]);
+      // Further than what is drawn, it doesn't wait.
+      await roll(8);
+      expect([heading(year), days(25)]).toEqual(['Aug 2027 – Jan 2028', 31]);
+      watch.disconnect();
+    });
+
     it('does so after a new month began under a day that had focus', async () => {
       inRows(300);
       vi.setSystemTime(new Date(2026, 11, 31, 23, 50));

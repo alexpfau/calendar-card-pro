@@ -143,6 +143,9 @@ export class YearColumns {
   constructor(private readonly _host: ColumnsHost) {}
 
   private _resting: ReturnType<typeof setTimeout> | undefined;
+  /** Whether somebody's scroll is under way, and what was drawn before it, for which size and months. */
+  private _rolls = false;
+  private _shown: { months: unknown; of: string; from: number; to: number } | undefined;
   /** The day that has focus, and how many months stood side by side as it was last drawn. */
   private _held: Date | undefined;
   private _count: number | undefined;
@@ -161,6 +164,7 @@ export class YearColumns {
   private _kept: Date | undefined;
   /** How far the days are scrolled, how far they were put, and for which height that was. */
   private _top = 0;
+  private _left = 0;
   private _put = 0;
   private _putFor = '';
 
@@ -196,7 +200,29 @@ export class YearColumns {
   /** Says so once nothing has moved for a while. */
   restSoon(): void {
     clearTimeout(this._resting);
-    this._resting = setTimeout(() => this._host.rested(), REST);
+    this._resting = setTimeout(() => {
+      const rolled = this._rolls;
+      this._rolls = false;
+      if (rolled) this._host.requestUpdate();
+      this._host.rested();
+    }, REST);
+  }
+
+  /**
+   * The months, as they were as long as a scroll is under way and brings in none that isn't drawn.
+   * WebKit snaps at once where anything in a scroller is laid out anew, and its own snapping then goes
+   * a month further than the scroll did.
+   */
+  private _monthsNow(fit: ColumnsFit, by: ColumnsDraw): unknown {
+    const { first, passing, glides } = this._track;
+    const of = [...Object.values(fit.sizes), fit.count, fit.month, this._track.ends[0]].join();
+    const was = this._shown;
+    const isThere = was?.of === of && first > was.from && first + fit.count <= was.to;
+    if (was && isThere && this._rolls && passing === undefined && !glides) return was.months;
+    const [from, to] = this._track.drawn;
+    const months = this._drawMonths(fit, by);
+    this._shown = { months, of, from, to };
+    return months;
   }
 
   /** How many months there are and how wide, with the track laid for them. */
@@ -357,6 +383,8 @@ export class YearColumns {
   leave(): void {
     this._track.leave();
     clearTimeout(this._resting);
+    this._rolls = false;
+    this._shown = undefined;
     this._seen = this._look = this._count = undefined;
   }
 
@@ -409,7 +437,7 @@ export class YearColumns {
         @keydown=${press.key}
         @focusin=${press.focus}
       >
-        ${this._drawMonths(fit, by)}
+        ${this._monthsNow(fit, by)}
       </div>
       ${first > begins ? html`<i class="columns-fade before"></i>` : nothing}${
         first + count <= ends ? html`<i class="columns-fade after"></i>` : nothing
@@ -576,6 +604,8 @@ export class YearColumns {
 
   private readonly _scrolled = ({ currentTarget }: Event): void => {
     const track = currentTarget as HTMLElement;
+    if (Math.abs(track.scrollLeft - this._left) >= 1 && !this._track.glides) this._rolls = true;
+    this._left = track.scrollLeft;
     this._top = track.scrollTop;
     this.restSoon();
     // Not what a browser moves because the height changed, nor what is on its way to where it was put.
