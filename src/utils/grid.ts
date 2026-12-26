@@ -24,6 +24,7 @@
 
 import { addDays, startOfDay } from './dates';
 import * as FormatUtils from './format';
+import * as Zone from './zone';
 import * as Types from '../config/types';
 
 //-----------------------------------------------------------------------------
@@ -255,7 +256,7 @@ export function isRuledMinute(minute: number, slotMinutes: number): boolean {
  * @returns Wall-clock minutes in `[0, 1440)`, including seconds and milliseconds
  */
 export function minutesFromMidnight(d: Date): number {
-  return d.getHours() * 60 + d.getMinutes() + d.getSeconds() / 60 + d.getMilliseconds() / 60000;
+  return Zone.hours(d) * 60 + Zone.minutes(d) + Zone.seconds(d) / 60 + Zone.milliseconds(d) / 60000;
 }
 
 //-----------------------------------------------------------------------------
@@ -1409,8 +1410,8 @@ export function splitTimedEventByDay(
     return [event];
   }
 
-  const start = new Date(event.start.dateTime);
-  const end = new Date(event.end.dateTime);
+  const start = Zone.parse(event.start.dateTime);
+  const end = Zone.parse(event.end.dateTime);
 
   if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime()) || end < start) {
     return [];
@@ -1483,8 +1484,8 @@ export function segmentMinutes(segment: Types.CalendarEventData): LaneInput | nu
     return null;
   }
 
-  const start = new Date(segment.start.dateTime);
-  const end = new Date(segment.end.dateTime);
+  const start = Zone.parse(segment.start.dateTime);
+  const end = Zone.parse(segment.end.dateTime);
 
   if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime()) || end < start) {
     return null;
@@ -1498,10 +1499,7 @@ export function segmentMinutes(segment: Types.CalendarEventData): LaneInput | nu
   // Midnight reads as 0 on the *following* day, which would invert the interval.
   let endMin = FormatUtils.getCalendarDayDiff(start, end) > 0 ? MINUTES_PER_DAY : rawEndMin;
 
-  if (
-    Math.floor(endMin) <= Math.floor(startMin) &&
-    end.getTimezoneOffset() > start.getTimezoneOffset()
-  ) {
+  if (Math.floor(endMin) <= Math.floor(startMin) && Zone.offset(end) > Zone.offset(start)) {
     endMin = startMin + (end.getTime() - start.getTime()) / 60000;
   }
 
@@ -1565,8 +1563,8 @@ export function computeBannerPlacement(
     // one day to reach the last day the event actually covers.
     lastDay = event.end.date ? addDays(FormatUtils.parseAllDayDate(event.end.date), -1) : start;
   } else if (event.start.dateTime && event.end.dateTime) {
-    const startInstant = new Date(event.start.dateTime);
-    const endInstant = new Date(event.end.dateTime);
+    const startInstant = Zone.parse(event.start.dateTime);
+    const endInstant = Zone.parse(event.end.dateTime);
     start = startOfDay(startInstant);
     lastDay = startOfDay(
       endInstant > startInstant ? new Date(endInstant.getTime() - 1) : startInstant,

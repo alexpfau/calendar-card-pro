@@ -108,10 +108,13 @@ function offered(editor: EditorHost, name: string): string[] {
   );
 }
 
+/** The card's one calendar, under a profile of its own, as the editor writes it. */
+const PROFILES = [{ id: 'anna', calendars: ['calendar.anna'] }];
+
 async function mount(overrides: Partial<Types.Config> = {}): Promise<EditorHost> {
   const editor = await mountEditor({
     config_version: Config.CURRENT_CONFIG_VERSION,
-    entities: [{ entity: 'calendar.anna' }],
+    profiles: PROFILES,
     ...overrides,
   });
   // A closed panel mounts no form: open every panel, as these tests read forms across the editor.
@@ -152,12 +155,17 @@ function reports(editor: EditorHost): Array<Record<string, unknown>> {
 function enabled(view: Types.EffectiveView): Partial<Types.Config> {
   return {
     view,
-    entities: [
+    profiles: [
       {
-        entity: 'calendar.anna',
-        label: 'Anna',
-        compact_events_to_show: 2,
-        split_multiday_events: false,
+        id: 'anna',
+        calendars: [
+          {
+            entity: 'calendar.anna',
+            label: 'Anna',
+            compact_events_to_show: 2,
+            split_multiday_events: false,
+          },
+        ],
       },
     ],
     // Off everywhere, with Show Today When Empty on: `show_empty_today`, scoped since Month draws
@@ -270,24 +278,12 @@ describe('the chassis draws exactly the forms subforms.ts declares', () => {
       chassisSubforms()
         .filter((subform) => subform.path.join('.') === path.join('.'))
         .map((subform) => subform.schema);
-    // Add Calendar's picker leaves out the calendars already on the card as it draws, so what it
-    // draws is the declared schema with that list added.
-    const withoutExcluded = (schema: ReadonlyArray<HaFormSchema>): unknown =>
-      schema.map((node) => {
-        if (!('selector' in node) || !('entity' in node.selector)) return node;
-        const { exclude_entities: excluded, ...picker } = node.selector.entity as Record<
-          string,
-          unknown
-        >;
-        expect(excluded).toEqual(['calendar.anna']);
-        return { ...node, selector: { ...node.selector, entity: picker } };
-      });
     for (const view of VIEWS) {
       // Mounted without `openPanels`, so the chassis forms read are only the ones drawn where the
       // editor is.
       const editor = (await mountEditor({
         config_version: Config.CURRENT_CONFIG_VERSION,
-        entities: [{ entity: 'calendar.anna' }],
+        profiles: PROFILES,
         view,
       })) as unknown as EditorHost;
       // Quick Setup's forms are drawn only while it is open, one step at a time; the test below
@@ -295,7 +291,9 @@ describe('the chassis draws exactly the forms subforms.ts declares', () => {
       // and nothing it never draws.
       expect(at([]), view).toHaveLength(2);
       const [display, filter] = at([]);
-      const [addCalendar] = at(ADD_CALENDAR_PATH);
+      // Add's picker, then a profile's fields Add and its page draw: its name, its person, its
+      // calendar filter switches (on its page only) and its Avatar.
+      const [addCalendar, peopleName, peoplePerson, , avatarKind] = at(ADD_CALENDAR_PATH);
       const [entryCalendar] = at(ENTRY_CALENDAR_PATH);
       // The filter bar is a form; Starting Layout is the editor's own radio group, drawn from the
       // options its declared schema holds.
@@ -303,13 +301,19 @@ describe('the chassis draws exactly the forms subforms.ts declares', () => {
         formsOf(editor, CHASSIS).map((form) => form.schema),
         view,
       ).toEqual([filter]);
-      // Add Calendar's picker is drawn only while Add Calendar is open, below the filter bar.
-      editor.shadowRoot!.querySelector<HTMLElement>('[data-focus="add-calendar"]')!.click();
+      // Add's fields are drawn only while Add is open, below the filter bar: the name, the
+      // person, the Avatar, Automatic as Add opens and so with no value of its own, then the
+      // picker.
+      editor.shadowRoot!.querySelector<HTMLElement>('[data-focus="add"]')!.click();
       await editor.updateComplete;
       const adding = formsOf(editor, CHASSIS).map((form) => form.schema);
-      expect(adding, view).toHaveLength(2);
+      expect(adding, view).toHaveLength(5);
       expect(adding[0], view).toBe(filter);
-      expect(withoutExcluded(adding[1]), view).toEqual(addCalendar);
+      expect(adding[1], view).toBe(peopleName);
+      expect(adding[2], view).toBe(peoplePerson);
+      expect(adding[3], view).toEqual(avatarKind);
+      // The picker is drawn as declared: a source Add already holds is ignored when picked again.
+      expect(adding[4], view).toEqual(addCalendar);
       editor.shadowRoot!.querySelector<HTMLElement>('[data-focus="add-cancel"]')!.click();
       await editor.updateComplete;
       expect(formsOf(editor, CHASSIS), view).toHaveLength(1);
@@ -420,7 +424,7 @@ describe('workspace transitions do not configure the card', () => {
     await choose(editor, 'list');
     expect(seen).toEqual([]);
     await changeField(editor, 'card:title', 'Example');
-    expect(seen).toEqual([{ entities: [{ entity: 'calendar.anna' }], title: 'Example' }]);
+    expect(seen).toEqual([{ profiles: PROFILES, title: 'Example' }]);
   });
 
   it('writes presentation values into the editing workspace without changing List', async () => {
@@ -428,9 +432,7 @@ describe('workspace transitions do not configure the card', () => {
     const seen = reports(editor);
     await choose(editor, 'grid');
     await changeField(editor, 'events:event_font_size', '27px');
-    expect(seen).toEqual([
-      { entities: [{ entity: 'calendar.anna' }], time_grid: { event_font_size: '27px' } },
-    ]);
+    expect(seen).toEqual([{ profiles: PROFILES, time_grid: { event_font_size: '27px' } }]);
     expect(workspace(editor)).toBe('grid');
   });
 
@@ -473,7 +475,7 @@ describe('workspace state survives echoes and pending edits', () => {
 
     editor.setConfig({
       config_version: Config.CURRENT_CONFIG_VERSION,
-      entities: ['calendar.ben'],
+      profiles: [{ id: 'ben', calendars: ['calendar.ben'] }],
       view: 'list',
     });
     await editor.updateComplete;
@@ -508,7 +510,7 @@ describe('workspace state survives echoes and pending edits', () => {
     expect(valueOf(editor, 'events:title_max_lines')).toBe(3);
     editor.setConfig({
       config_version: Config.CURRENT_CONFIG_VERSION,
-      entities: ['calendar.ben'],
+      profiles: [{ id: 'ben', calendars: ['calendar.ben'] }],
       view: 'grid',
     });
     await editor.updateComplete;
@@ -526,7 +528,7 @@ describe('workspace state survives echoes and pending edits', () => {
     await changeField(editor, 'events:event_font_size', '24px');
     expect(seen).toEqual([
       {
-        entities: [{ entity: 'calendar.anna' }],
+        profiles: PROFILES,
         view: 'list',
         time_grid: { event_font_size: '24px' },
       },
@@ -567,9 +569,7 @@ describe('the shared workspace', () => {
     await editLayout(editor, 'shared');
     await changeField(editor, 'events:event_font_size', '24px');
 
-    expect(seen).toEqual([
-      { entities: [{ entity: 'calendar.anna' }], view: 'list', event_font_size: '24px' },
-    ]);
+    expect(seen).toEqual([{ profiles: PROFILES, view: 'list', event_font_size: '24px' }]);
   });
 
   it('writes the same edit into the list block from the List workspace', async () => {
@@ -578,9 +578,7 @@ describe('the shared workspace', () => {
 
     await changeField(editor, 'events:event_font_size', '24px');
 
-    expect(seen).toEqual([
-      { entities: [{ entity: 'calendar.anna' }], view: 'list', list: { event_font_size: '24px' } },
-    ]);
+    expect(seen).toEqual([{ profiles: PROFILES, view: 'list', list: { event_font_size: '24px' } }]);
   });
 });
 

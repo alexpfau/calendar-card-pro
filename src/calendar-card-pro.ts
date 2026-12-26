@@ -36,7 +36,9 @@ import { styleMap } from 'lit/directives/style-map.js';
 import * as Config from './config/config';
 import * as Constants from './config/constants';
 import * as DayLine from './config/day-line';
+import * as Migrate from './config/migrate';
 import * as OverlayConfig from './config/overlay';
+import * as Profiles from './config/profiles';
 import * as TodoConfig from './config/todo-config';
 import * as Types from './config/types';
 import * as ViewConfig from './config/view';
@@ -57,17 +59,27 @@ import { RippleRelease } from './interaction/ripple-release';
 import * as ScrollEdge from './interaction/scroll-edge';
 import { type SearchHost, SearchSession } from './interaction/search-session';
 import * as Activation from './rendering/activation';
+import { drawAvatar, profileAvatar } from './rendering/avatar';
+import { avatarPerson } from './rendering/avatar-shape';
 import * as CardSize from './rendering/card-size';
+import * as ChipStrip from './rendering/chip-strip';
 import * as DayPanel from './rendering/day-panel';
 import type * as Editor from './rendering/editor/index';
 import * as EventPopover from './rendering/event-popover';
 import * as GridRender from './rendering/grid';
+import {
+  hasIdentityStyles,
+  mayDrawAvatar,
+  needsIdentityStyles,
+  syncIdentityStyles,
+} from './rendering/identity-styles';
 import * as LaneRender from './rendering/lanes';
 import { isCssWideKeyword } from './rendering/leaves';
 import * as Legend from './rendering/legend';
 import * as Menu from './rendering/menu';
 import * as MonthRender from './rendering/month';
 import * as Overlay from './rendering/overlay';
+import { holdPicture, settlePictures } from './rendering/picture';
 import * as PointerFeedback from './rendering/pointer-feedback';
 import * as Presentation from './rendering/presentation';
 import * as Render from './rendering/render';
@@ -77,13 +89,24 @@ import * as TextScale from './rendering/text-scale';
 import { setTodoLeaves, todoLeaves } from './rendering/todo-seam';
 import { adoptTodoSeams, releaseTodoSeams, todoSeamStyles } from './rendering/todo-styles';
 import * as Toolbar from './rendering/toolbar';
-import type { TodoCalendar, TodoHost, TodoPeek, TodoRuntime, TodoSurfaceHandle } from './todos/kit';
+import type { AvatarData } from './todos/avatar';
+import type {
+  TodoCalendar,
+  TodoHost,
+  TodoPeek,
+  TodoPeopleFilter,
+  TodoProfile,
+  TodoRoster,
+  TodoRuntime,
+  TodoSurfaceHandle,
+} from './todos/kit';
 import type { SidebarResize } from './todos/resize';
 import { SIDEBAR_MIN_WIDTH } from './todos/sidebar-width';
 import * as CardLanguageFiles from './translations/card-language-files';
 import { type IntlServiceName, loadIntlLocaleData } from './translations/intl-locale-data';
 import { LANGUAGE_FILE_TIMEOUT } from './translations/language-file';
 import * as Localize from './translations/localize';
+import { entitySuggestion } from './translations/starter-names';
 import * as CalendarNames from './utils/calendar-names';
 import { inlineContentWidth } from './utils/content-box';
 import { CoreConditions } from './utils/core-conditions';
@@ -105,8 +128,10 @@ import * as Lanes from './utils/lanes';
 import * as LiveCalendars from './utils/live-calendars';
 import * as Logger from './utils/logger';
 import * as MonthDay from './utils/month-day';
+import * as MonthLineFit from './utils/month-line-fit';
 import * as MonthListFit from './utils/month-list-fit';
 import * as Paging from './utils/paging';
+import * as PersonPictures from './utils/person-pictures';
 import * as PrivateEvents from './utils/private-events';
 import * as Search from './utils/search';
 import * as Sections from './utils/sections';
@@ -128,6 +153,11 @@ import * as ViewChoice from './utils/view-choice';
 import * as Visibility from './utils/visibility';
 import * as Weather from './utils/weather';
 import * as WeatherI18n from './utils/weather-i18n';
+import * as Zone from './utils/zone';
+import * as ZoneLoader from './utils/zone-loader';
+
+/** The feature bit of a to-do list that keeps notes, as `todos/writes.ts` › `FEATURE.notes`. */
+const TODO_NOTES_FEATURE = 64;
 
 //-----------------------------------------------------------------------------
 // GLOBAL TYPE DECLARATIONS
@@ -359,6 +389,9 @@ function clearInlineTransform(element: HTMLElement): void {
  */
 const GRID_FIT_TOLERANCE_PX = 1;
 
+/** The widest a lane fade is, in pixels (A26). */
+const LANE_FADE = 48;
+
 /**
  * Whether rendered event content exceeds its available height by more than rounding noise.
  *
@@ -505,6 +538,9 @@ const TODOS_SLOT_PX = Constants.UI.TOOLBAR_COMMAND_WIDTH + Constants.UI.TOOLBAR_
  */
 const FOCUSABLE_EVENT = '[role="button"][tabindex]';
 
+/** A sidebar width key no card reads, so the width a device choice brings is read again. */
+const IMPORTED_WIDTH = '\u0000imported';
+
 /** No calendar hidden: the one empty set, so an unchanged answer keeps its identity. */
 const NO_HIDDEN_CALENDARS: ReadonlySet<string> = new Set();
 
@@ -623,6 +659,18 @@ function countRealEvents(days: ReadonlyArray<Types.EventsByDay>): number {
   );
 }
 
+/**
+ * A page path's dashboard, its first segment: `/family/day` is on `family`. Home Assistant switches
+ * views of one dashboard without leaving it, and may rewrite a view's path in place, as it fills in
+ * a default view's, so the view is not compared.
+ *
+ * @param pathname - The page URL's path
+ * @returns The first segment
+ */
+function dashboardOf(pathname: string): string {
+  return pathname.split('/')[1] ?? '';
+}
+
 /** What the start group's menu held as drawn, and the configuration and width it was drawn for. */
 interface StartMenuDrawn {
   held: ReadonlyArray<ToolbarFold.StartControl>;
@@ -706,7 +754,13 @@ class CalendarCardPro extends LitElement {
       }
     }
 
-    return document.createElement('calendar-card-pro-dev-editor');
+    const element = document.createElement('calendar-card-pro-dev-editor') as HTMLElement & {
+      holdPicture?: typeof holdPicture;
+    };
+    // The card's one picture holder, so the editor's avatars are held with the card's
+    // (`rendering/picture.ts` › `holdPicture`); an editor of another release ignores it.
+    element.holdPicture = holdPicture;
+    return element;
   }
 
   static getStubConfig = Config.getStubConfig;
@@ -1023,6 +1077,12 @@ class CalendarCardPro extends LitElement {
    * read at pointer-down only while `tap_action` or `hold_action` is `add-event`.
    */
   private _pointerAddContext: Activation.DayHit | null = null;
+  /**
+   * The day the active press landed on, events walked past, which the card's own `overlay` action
+   * opens the card full size on (`_overlayDayAt`): read at pointer-down only while `tap_action` or
+   * `hold_action` is `overlay`.
+   */
+  private _pointerOverlayDay: number | null = null;
   /** The day's add button the active press began on, if any; see `_derivedClick`. */
   private _pointerDayAdd: EventTarget | null = null;
   /**
@@ -1199,6 +1259,17 @@ class CalendarCardPro extends LitElement {
     return this._cardActionRuns('hold');
   }
 
+  /**
+   * The calendars a new event is not preselected in: those the filter hides and those with no
+   * entry left that both the filter and the visibility conditions show.
+   */
+  private get _addEventHiddenIds(): ReadonlySet<string> {
+    const verdicts = this._visibility;
+    return Profiles.hiddenEntityIds(this.config.entities, this._activeHiddenCalendars, (entry) =>
+      Visibility.configEntryHidden(entry as Types.EntityConfig | string, verdicts),
+    );
+  }
+
   /** The card's calendars a new event can be written to now, in configuration order. */
   private get _writableCalendars(): string[] {
     const unwritable = this._visibility.calendars.size
@@ -1239,8 +1310,9 @@ class CalendarCardPro extends LitElement {
   }
 
   /**
-   * +'s name (spec §10.1): "Add event", "Add" where it adds a to-do too, "Add item" where it adds
-   * to-dos alone.
+   * +'s name (spec §10.1): "Add event", "Add" where it adds a to-do too, "Add to-do" where it adds
+   * to-dos alone, in `todos.js`'s words, as the form it opens names its title field. Home
+   * Assistant's "Add item" only until `todos.js` is in, which the card's first draw waits for.
    *
    * @param todos - Whether it adds to-dos
    * @returns The name
@@ -1249,7 +1321,9 @@ class CalendarCardPro extends LitElement {
     if (!todos) return AddEvent.addEventLabel(this.safeHass);
     return this._writableCalendars.length > 0
       ? (this._haString('ui.common.add') ?? 'Add')
-      : (this._haString('ui.components.todo.item.add') ?? 'Add item');
+      : (this._todos?.chrome?.(this._todoHost).addText ??
+          this._haString('ui.components.todo.item.add') ??
+          'Add item');
   }
 
   /**
@@ -1359,6 +1433,7 @@ class CalendarCardPro extends LitElement {
     if (detail.fingerprint !== this._configFingerprint) return;
 
     this._adoptHiddenCalendars(detail.hidden);
+    if (detail.only !== undefined) this._adoptOnly(detail.only);
     this._hiddenMatchesStorage = detail.stored;
     if (detail.listsStored !== undefined) this._listsMatchStorage = detail.listsStored;
   };
@@ -1387,6 +1462,11 @@ class CalendarCardPro extends LitElement {
       if (lists.size === 0) return;
       hidden = [...current.filter((id) => !lists.has(id)), ...this._storedHiddenLists()];
     } else {
+      // Only rides the same entry (backlog item 823).
+      const only = this._wantsOnly
+        ? ViewChoice.onlyChoiceChange(change, this._configFingerprint)
+        : undefined;
+      if (only !== undefined) this._adoptOnly(only.only ?? null);
       hidden = ViewChoice.hiddenCalendarsChange(
         change,
         this._configFingerprint,
@@ -1421,8 +1501,11 @@ class CalendarCardPro extends LitElement {
       this._startHiddenCalendars(),
     );
     if (stored === undefined) return;
+    if (this._wantsOnly) {
+      this._adoptOnly(ViewChoice.readOnlyChoice(this._configFingerprint) ?? null);
+    }
 
-    const calendars = new Set(this._filterIds);
+    const calendars = this._hideableIds();
     // Lists storage did not take stay as this card holds them, as the calendars would.
     const lists = new Set(this._todoSetup.lists);
     const heldLists = this._listsMatchStorage
@@ -1441,8 +1524,7 @@ class CalendarCardPro extends LitElement {
    * @param hidden - Entity ids of the calendars hidden now
    */
   private _adoptHiddenCalendars(hidden: ReadonlyArray<string>): void {
-    const calendars = new Set(this._filterIds);
-    const shown = hidden.filter((id) => calendars.has(id));
+    const shown = this._keptHidden(hidden);
     if (sameCalendars(this._hiddenCalendars, shown)) return;
     this._hiddenCalendars = shown.length > 0 ? new Set(shown) : NO_HIDDEN_CALENDARS;
     this._search?.visibilityChanged();
@@ -1536,22 +1618,28 @@ class CalendarCardPro extends LitElement {
         : [];
     // A merged duplicate names every calendar it was drawn for, each in the accent its own entry
     // gives it, as the row's labels do (`resolveMergedLabels`).
-    const merged =
-      event._mergedFrom && event._mergedFrom.length > 1
-        ? event._mergedFrom.map(({ entityId, config }) =>
-            this._popoverCalendar(
-              entityId,
-              EventUtils.getEntityAccentColorWithOpacity(
-                entityId,
-                this.config,
-                undefined,
-                { ...event, _entityId: entityId, _matchedConfig: config },
-                EntityColors.entityColors(),
-                this.hass,
-              ),
-            ),
-          )
-        : undefined;
+    const mergedFrom = event._mergedFrom && event._mergedFrom.length > 1 ? event._mergedFrom : null;
+    const merged = mergedFrom?.map(({ entityId, config }) =>
+      this._popoverCalendar(
+        entityId,
+        EventUtils.getEntityAccentColorWithOpacity(
+          entityId,
+          this.config,
+          undefined,
+          { ...event, _entityId: entityId, _matchedConfig: config },
+          EntityColors.entityColors(),
+          this.hass,
+        ),
+      ),
+    );
+    // Each calendar's own copy opens on its own, to change or delete as that calendar allows
+    // (backlog item 861).
+    const copy = mergedFrom
+      ? (id: string) =>
+          this._copyParams(id, mergedFrom, merged?.find((each) => each.id === id)?.color, origin)
+      : undefined;
+    // Who it is for, as its row draws them in the view on screen (A43); a copy's, its own alone.
+    const people = this._popoverPeople(event);
     return {
       mode: 'event',
       calendarId,
@@ -1559,13 +1647,132 @@ class CalendarCardPro extends LitElement {
       display,
       ...(locked && { private: { ...locked } }),
       color: calendar.color,
-      calendars: [calendar, ...moveTargets.map((id) => this._popoverCalendar(id))],
-      ...(merged && { merged }),
+      calendars: [
+        calendar,
+        ...moveTargets.map((id) => {
+          // Who the event would be for once moved there, as its row there would draw them.
+          const moved = this._popoverPeople(this._eventIn(event, id));
+          return { ...this._popoverCalendar(id), ...(moved && { people: moved }) };
+        }),
+      ],
+      ...(merged && { merged, copy }),
+      ...(people && { people }),
       ...(EventDetails.listsSeveralPlaces(event, language) && { severalPlaces: true }),
       ...permissions,
       anchor: origin,
       updated: (...ids) => this._refreshAfterWrite({ ids: ids.length ? ids : [calendarId] }),
     };
+  }
+
+  /**
+   * The avatars an event's row draws ahead of its title, for the popover (A43), their colors read
+   * out of the card's own custom properties as the popover's calendar colors are. Asked only of an
+   * event whose calendar draws its profile's avatar (`show_avatar`, `avatar: none`), so a card that
+   * draws none, an upgraded one among them, reads nothing more of Home Assistant.
+   *
+   * @param event - The event
+   * @returns The avatars, or undefined where its row draws none
+   */
+  private _popoverPeople(event: Types.CalendarEventData): AvatarData[] | undefined {
+    const drawsAvatar = [
+      event._matchedConfig,
+      ...(event._mergedFrom ?? []).map((each) => each.config),
+    ].some(
+      (each) =>
+        each?._ownerId !== undefined &&
+        each.show_avatar !== false &&
+        this.config._profiles?.profiles.find((profile) => profile.id === each._ownerId)?.avatar !==
+          'none',
+    );
+    if (!drawsAvatar) return undefined;
+    return Presentation.eventAvatars(
+      event,
+      this.effectiveConfig,
+      this.effectiveLanguage,
+      this.hass,
+    )?.map((each) => (each.color ? { ...each, color: this._resolvedColor(each.color) } : each));
+  }
+
+  /**
+   * An event as it would be once moved to another calendar: held by that calendar's first entry
+   * alone.
+   *
+   * @param event - The event
+   * @param calendarId - The calendar it would move to
+   * @returns The event there
+   */
+  private _eventIn(event: Types.CalendarEventData, calendarId: string): Types.CalendarEventData {
+    const entry = this.config.entities.find(
+      (each): each is Types.EntityConfig => typeof each !== 'string' && each.entity === calendarId,
+    );
+    return { ...event, _entityId: calendarId, _matchedConfig: entry, _mergedFrom: undefined };
+  }
+
+  /**
+   * One calendar's own copy of a merged duplicate, as a press on its name in the row's details
+   * opens it (backlog item 861).
+   *
+   * Looked up again in what the card holds now, by its calendar, uid and occurrence, so it opens
+   * with what the calendar holds since the row was drawn. Where it cannot be found there, or its
+   * calendar is failing to load now, it opens as the row was drawn, read-only, since saving that
+   * would write over whatever the calendar holds now. Its move targets leave out every calendar
+   * that holds the event already, in this row, another lane or behind the filter: a move there
+   * would leave that calendar two copies, which a merge then draws as one.
+   *
+   * @param calendarId - The calendar whose copy to open
+   * @param mergedFrom - The calendars the row was merged from, each with its copy
+   * @param color - The accent the row's details name the calendar in
+   * @param origin - Where the press was that opened the row's details
+   * @returns The copy's details, or undefined where the row holds no copy of that calendar
+   */
+  private _copyParams(
+    calendarId: string,
+    mergedFrom: ReadonlyArray<Types.MergedCalendar>,
+    color: string | undefined,
+    origin?: Feedback.PressOrigin,
+  ): PopoverModel.PopoverParams | undefined {
+    const drawn = mergedFrom.find((calendar) => calendar.entityId === calendarId)?.copy;
+    if (!drawn) return undefined;
+    const stored = (event: Types.CalendarEventData) => event._source ?? event;
+    const at = (edge: Types.CalendarEventData['start'] | undefined) =>
+      edge?.dateTime ? String(Zone.parse(edge.dateTime).getTime()) : (edge?.date ?? '');
+    const was = stored(drawn);
+    const candidates =
+      was.uid && !this._failedEntities.includes(calendarId)
+        ? this.events.filter((event) => {
+            const now = stored(event);
+            return (
+              event._entityId === calendarId &&
+              now.uid === was.uid &&
+              (now.recurrence_id ?? '') === (was.recurrence_id ?? '')
+            );
+          })
+        : [];
+    // An integration may return every occurrence of a series under one uid and no recurrence id,
+    // so where several answer, the start tells them apart; none that matches it opens read-only.
+    const fresh =
+      candidates.length === 1
+        ? candidates[0]
+        : candidates.find((event) => at(stored(event).start) === at(was.start));
+    const own = fresh ?? drawn;
+    const params = this._detailsParams(own, color, origin);
+    if (!params) return undefined;
+    const key = (event: Types.CalendarEventData) => {
+      const source = stored(event);
+      return JSON.stringify([source.summary ?? '', at(source.start), at(source.end)]);
+    };
+    const shared = key(own);
+    const holding = new Set([
+      ...mergedFrom.map((calendar) => calendar.entityId),
+      ...this.events.filter((event) => key(event) === shared).map((event) => event._entityId),
+    ]);
+    return this._dialogParams({
+      ...params,
+      ...(!fresh && { canEdit: false, canDelete: false }),
+      calendars: params.calendars.filter(
+        (calendar) => calendar.id === calendarId || !holding.has(calendar.id),
+      ),
+    });
   }
 
   /**
@@ -1594,23 +1801,39 @@ class CalendarCardPro extends LitElement {
    * @param params - The popover's parameters, without what every popover shares
    */
   private _openPopover(
-    params: Omit<PopoverModel.PopoverParams, 'language' | 'hour24' | 'dark'>,
+    params: Omit<PopoverModel.PopoverParams, 'language' | 'cardLanguage' | 'hour24' | 'dark'>,
   ): void {
-    const hass = this.safeHass;
     const above = this._openingAbove;
     this._openingAbove = undefined;
-    const dialogParams: PopoverModel.PopoverParams = {
+    const dialogParams = this._dialogParams({
       ...params,
       ...(above && { attach: (close: () => void) => above.opened(close) }),
+    });
+    this._refuseLiftingTouch();
+    this._showDialog(EventPopover.EVENT_POPOVER_TAG, dialogParams);
+    Logger.debug(`Opened the event popover for ${params.calendarId}`);
+  }
+
+  /**
+   * The popover's parameters with what every popover of this card shares: the languages, the
+   * clock, the minute step, light or dark, and the answers to the pointer.
+   *
+   * @param params - The popover's own parameters
+   * @returns Everything the popover opens with
+   */
+  private _dialogParams(
+    params: Omit<PopoverModel.PopoverParams, 'language' | 'cardLanguage' | 'hour24' | 'dark'>,
+  ): PopoverModel.PopoverParams {
+    const hass = this.safeHass;
+    return {
+      ...params,
       language: hass?.locale?.language ?? this._language ?? 'en',
+      cardLanguage: this.effectiveLanguage,
       hour24: FormatUtils.resolveTimeFormat24h(this.config, hass),
       minuteStep: this.config.minute_step,
       dark: this._panelsDark(),
       ...this._panelFeedback,
     };
-    this._refuseLiftingTouch();
-    this._showDialog(EventPopover.EVENT_POPOVER_TAG, dialogParams);
-    Logger.debug(`Opened the event popover for ${params.calendarId}`);
   }
 
   /**
@@ -1806,8 +2029,13 @@ class CalendarCardPro extends LitElement {
    *
    * @param target - The event and the accent color it is drawn in
    * @param origin - Where the press was, for the cue while the dialog loads
+   * @param day - The day the event was held on, which the card's `overlay` opens on
    */
-  private _runEventHold(target: Activation.EventTapTarget, origin?: Feedback.PressOrigin): void {
+  private _runEventHold(
+    target: Activation.EventTapTarget,
+    origin?: Feedback.PressOrigin,
+    day?: number,
+  ): void {
     if (this._eventHoldRuns) {
       this._runEventAction(target, 'hold', origin);
     } else if (this._hasHoldAction) {
@@ -1816,7 +2044,7 @@ class CalendarCardPro extends LitElement {
         this,
         this.config,
         'hold',
-        this._cardActions(null, origin),
+        this._cardActions(null, origin, day),
         this._shownEntries,
       );
     }
@@ -1944,6 +2172,8 @@ class CalendarCardPro extends LitElement {
    * in, which the overlay builds its card's from (`_openOverlay`).
    */
   private _rawConfig: Readonly<Record<string, unknown>> = {};
+  /** What reading the configuration as profiles did (`config/migrate.ts`). */
+  private _migration: Migrate.Migration | undefined;
   private _futureConfig?: Pick<Types.Config, 'language'>;
 
   /** `todos.js`'s runtime, once a card with lists has loaded it; `null` once it was refused. */
@@ -1962,7 +2192,7 @@ class CalendarCardPro extends LitElement {
   /** Ends `_firstPaintHold` at once, whatever it still waits for. */
   private _releaseFirstPaint?: () => void;
   /** The parts `_firstPaintHold` still waits for. */
-  private readonly _firstPaintWaits = new Set<'todos' | 'language'>();
+  private readonly _firstPaintWaits = new Set<'todos' | 'language' | 'zone'>();
   /**
    * When the first hold began plus `FIRST_PAINT_HOLD`: a hold begun again before the first draw,
    * for a language only a late `hass` named, waits no longer than the first would have.
@@ -2024,13 +2254,14 @@ class CalendarCardPro extends LitElement {
       },
       hass: () => this.hass,
       setup: () => this._todoSetup,
-      config: () => this.config,
+      config: () => this._todoConfig,
       frame: () => this.overlayFrame?.todos,
       templateColor: (value) => TemplateValues.colorOf(value, this.hass),
       templateVersion: () => this._templateVersion,
       language: () => this.effectiveLanguage,
       hour24: () => FormatUtils.resolveTimeFormat24h(this.config, this.safeHass),
       twoDigitHours: () => Boolean(this.effectiveConfig.time_two_digit_hours),
+      showLabels: () => this.effectiveConfig.show_labels !== false,
       width: () => this._cardWidthPx,
       inert: () => this._isBeingEdited,
       fillsHeight: () => this._todoFills,
@@ -2071,14 +2302,17 @@ class CalendarCardPro extends LitElement {
       weekendDays: () => FormatUtils.getWeekendDays(this.hass),
       hiddenLists: () => {
         const lists = new Set(this._todoSetup.lists);
-        return [...this._activeHiddenCalendars].filter((id) => lists.has(id));
+        return [...this._drawnHidden].filter((id) => lists.has(id));
       },
+      peopleFilter: () => this._peopleFilter(),
       // Judged now where the card has not drawn yet: `todos.js` subscribes the lists it is told
       // of as it installs, and that comes before the first update judges them.
       goneLists: () => {
         if (!this.hasUpdated && this.config) this._refreshVisibility();
         return this._visibility.lists;
       },
+      roster: () => this._todoRoster(),
+      profiles: () => this._todoProfiles(),
       openTodos: (destination, headline) =>
         this._showTodos(
           true,
@@ -2261,6 +2495,140 @@ class CalendarCardPro extends LitElement {
 
   /** This card as the to-do surfaces reach it. */
   private readonly _todoHost: TodoHost = this._makeTodoHost();
+  /** The roster `_todoRoster` last built, and the configuration it was built for. */
+  private _rosterMemo?: {
+    readonly from: Types.Config | undefined;
+    readonly hass: Types.Hass | undefined;
+    /** Home Assistant's calendar colors, a new map on every read, which an avatar may draw. */
+    readonly registry: ReadonlyMap<string, string>;
+    /** What this viewer sees of the profiles (`Profiles.seeProfiles`). */
+    readonly seen: object | undefined;
+    readonly key: string;
+    readonly roster: TodoRoster;
+  };
+
+  /**
+   * Whom the card's to-dos can be assigned to (backlog items 817, 821): every profile, once each,
+   * in profile order, its id the token, and every list where the card has two or more. The same
+   * object while the configuration and the names and pictures it reads stay, so `todos.js` builds
+   * its model again only when they move. The full-size card holds the card's profiles too
+   * (`overlayConfig`), so it assigns as its opener does.
+   *
+   * @returns The roster
+   */
+  private _todoRoster(): TodoRoster {
+    // Judged before anyone is named, also where `todos.js` asks before the card first draws.
+    if (!this.hasUpdated && this.config) this._refreshVisibility();
+    const config = this.config as Types.Config | undefined;
+    const memo = this._rosterMemo;
+    const registry = EntityColors.entityColors();
+    // Names, pictures and the lists' features come from `hass`, and a `home-assistant` color from
+    // the registry; read once per configuration, `hass` and registry read, so a render reads Home
+    // Assistant no more than it did before profiles.
+    const seen = config && Profiles.seenKey(config);
+    if (
+      memo &&
+      memo.from === config &&
+      memo.hass === this.hass &&
+      memo.registry === registry &&
+      memo.seen === seen
+    ) {
+      return memo.roster;
+    }
+    const projection = config?._profiles;
+    const profiles = projection?.profiles ?? [];
+    const namable = profiles.filter((profile) => !Profiles.isUnnamable(profile, config!));
+    const named = namable.map((profile) => {
+      const name = Profiles.profileNameOn(profile, config!, this.hass);
+      return {
+        profile,
+        name,
+        avatar: profileAvatar(profile, config!, this.safeHass, this.effectiveLanguage, name),
+      };
+    });
+    // A list's to-dos are handed out where its integration keeps notes, which hold the assignees
+    // (`todos/writes.ts` › `FEATURE.notes`).
+    const notes = new Set(
+      Object.keys(projection?.lists ?? {}).filter(
+        (id) =>
+          (Number(this.hass?.states?.[id]?.attributes?.supported_features) & TODO_NOTES_FEATURE) !==
+          0,
+      ),
+    );
+    const key = JSON.stringify([
+      named.map(({ profile, name, avatar }) => [profile.id, name, avatar]),
+      [...notes],
+    ]);
+    if (memo && memo.from === config && memo.key === key) {
+      this._rosterMemo = { ...memo, hass: this.hass, registry, seen };
+      return memo.roster;
+    }
+    const many = profiles.length > 1;
+    const roster: TodoRoster = {
+      people: named.map(({ profile, name, avatar }) => ({
+        token: profile.id,
+        profile: profile.id,
+        ...(profile.person !== undefined && { person: profile.person }),
+        name,
+        ...(avatar !== undefined && { avatar }),
+      })),
+      takesAssignees: (listId) => many && notes.has(listId),
+      ownerOf: (listId) => (config ? Profiles.listOwner(listId, config) : undefined),
+    };
+    this._rosterMemo = { from: config, hass: this.hass, registry, seen, key, roster };
+    return roster;
+  }
+
+  /** The configuration `_todoConfig` last built, and what from. */
+  private _todoConfigMemo?: { from: Types.Config; seen: object; config: Types.Config };
+
+  /**
+   * The configuration `todos.js` reads: the card's, or, where this viewer's conditions hide a part of
+   * a profile, one whose lists take their look from what they see of it.
+   */
+  private get _todoConfig(): Types.Config {
+    const { config } = this;
+    const seen = config && Profiles.seenKey(config);
+    if (!seen || !config._profiles) return config;
+    const memo = this._todoConfigMemo;
+    if (memo?.from === config && memo.seen === seen) return memo.config;
+    const lists = Profiles.listsAsSeen(config._profiles, config);
+    const built = { ...config, _profiles: { ...config._profiles, lists } };
+    this._todoConfigMemo = { from: config, seen, config: built };
+    return built;
+  }
+
+  /** The profiles `_todoProfiles` last built, and what they were built from. */
+  private _profilesMemo?: { readonly key: string; readonly profiles: ReadonlyArray<TodoProfile> };
+
+  /**
+   * The card's profiles as the to-do surfaces group by them (backlog item 821): each with its
+   * name, color, avatar and the lists under it this viewer's conditions show. The same array
+   * while they stay.
+   *
+   * @returns The profiles
+   */
+  private _todoProfiles(): ReadonlyArray<TodoProfile> {
+    const roster = this._todoRoster();
+    const gone = this._visibility.lists;
+    const lists = this._todoSetup.lists;
+    const byId = new Map(this.config?._profiles?.profiles.map((each) => [each.id, each]));
+    const profiles = roster.people.map(({ token, name, avatar }) => {
+      const profile = byId.get(token)!;
+      return {
+        id: profile.id,
+        name,
+        ...(profile.color !== undefined && { color: profile.color }),
+        lists: profile.lists.filter((list) => lists.includes(list) && !gone.has(list)),
+        ...(avatar !== undefined && { avatar }),
+        ...(profile.avatar_size !== undefined && { avatarSize: profile.avatar_size }),
+      };
+    });
+    const key = JSON.stringify(profiles);
+    if (this._profilesMemo?.key === key) return this._profilesMemo.profiles;
+    this._profilesMemo = { key, profiles };
+    return profiles;
+  }
 
   /** The card's own width, where `_measuredWidthPx` is its layout's beside a docked sidebar. */
   private _cardWidthPx: number | null = null;
@@ -2337,8 +2705,12 @@ class CalendarCardPro extends LitElement {
     lists: ReadonlyArray<Visibility.ListEntry>;
   };
 
-  /** Every id the visibility conditions take off the card (`_goneIds`), and from what judgment. */
-  private _goneIdsCache?: { visibility: Visibility.EntryVerdicts; ids: ReadonlySet<string> };
+  /** Every id the visibility conditions take off the card (`_goneIds`), and from what judgment and entries. */
+  private _goneIdsCache?: {
+    visibility: Visibility.EntryVerdicts;
+    entities: unknown;
+    ids: ReadonlySet<string>;
+  };
 
   /** The lists that make a lane their own (`_laneLists`), and what they were read from. */
   private _laneListsCache?: {
@@ -2438,6 +2810,47 @@ class CalendarCardPro extends LitElement {
    * and the card width from which they fit again. See `_syncLegendFit`.
    */
   private _legendFold: { signature: string; unfoldAtPx: number } | null = null;
+
+  /**
+   * Set while the legend's chips scroll in a strip rather than fit or fold: what they were drawn
+   * with, as `_legendFold` keeps it. See `_syncLegendFit`.
+   */
+  private _legendStrip: string | null = null;
+
+  /** The strip's listeners, handed to the legend while its chips scroll (`chip-strip.ts`). */
+  private readonly _chipStrip = new ChipStrip.ChipStrip();
+
+  /**
+   * What the filter's Only shows on this device (backlog item 823): a chip's key, the key of Not
+   * assigned (`ViewChoice.ONLY_UNASSIGNED`), or null for everyone the chips show. A selection of its
+   * own beside `_hiddenCalendars`, which it never changes, so leaving it brings the chips back as
+   * they were. Read and written beside them (`ViewChoice.readOnlyChoice`), reset with them, and
+   * taken up from another card or tab as they are. Read through `_onlyActive`, which drops one the
+   * card no longer offers.
+   */
+  private _only: string | null = null;
+
+  /** What Only last said in its picker's status region, after a press there. */
+  private _onlyStatus = '';
+
+  /** The hidden set Only makes for a key (`_onlyHidden`), and what it was made from. */
+  private _onlyHiddenMemo?: {
+    readonly key: string;
+    readonly from: unknown;
+    readonly setup: unknown;
+    readonly frame: unknown;
+    readonly hidden: ReadonlySet<string>;
+  };
+
+  /** The hidden set the card draws from (`_drawnHidden`), and the set it was made from. */
+  private _drawnHiddenMemo?: {
+    readonly hidden: ReadonlySet<string>;
+    readonly only: string | null;
+    readonly drawn: ReadonlySet<string>;
+  };
+
+  /** The people filter `_peopleFilter` last handed over, and its key. */
+  private _peopleFilterMemo?: { readonly key: string; readonly filter: TodoPeopleFilter };
 
   /**
    * The people whose split the viewer opened or closed in the filter's menu, by calendar id; one
@@ -2613,11 +3026,14 @@ class CalendarCardPro extends LitElement {
    * @param context - Where the press landed, which `add-event` starts the new event on; none
    *   for a press with no day under it, such as the keyboard on the card
    * @param origin - Where the press was, for the cue while the dialog loads
+   * @param overlayDay - The day the press landed on, which `overlay` opens the card full size on
+   *   (`_overlayDayAt`); none where it landed on no day, which opens on the date in view
    * @returns The callbacks
    */
   private _cardActions(
     context?: Activation.DayHit | null,
     origin?: Feedback.PressOrigin,
+    overlayDay?: number | null,
   ): Actions.CardActionCallbacks {
     return {
       expand: () => this.toggleExpanded(),
@@ -2628,7 +3044,7 @@ class CalendarCardPro extends LitElement {
         }
       },
       reset: () => this._resetFromAction(),
-      overlay: () => this._openOverlay(origin),
+      overlay: () => this._openOverlay(origin, overlayDay ?? undefined),
       back: (action) => this._goBack(action),
     };
   }
@@ -3120,10 +3536,259 @@ class CalendarCardPro extends LitElement {
 
   /**
    * The calendars the legend hides now: none while the card is being edited, which shows
-   * the card as configured, or while it has no legend.
+   * the card as configured, or while it has no legend. Under Only (backlog item 823), everything
+   * but what Only shows (`_onlyHidden`); the chips' own choices stay in `_hiddenCalendars`.
    */
   private get _activeHiddenCalendars(): ReadonlySet<string> {
+    if (!this._wantsLegend || this._isBeingEdited) return NO_HIDDEN_CALENDARS;
+    const only = this._onlyActive;
+    return only === null ? this._hiddenCalendars : this._onlyHidden(only);
+  }
+
+  /**
+   * The chips' own choices now, as `_activeHiddenCalendars` reads them without Only: what the
+   * full-size card starts from, beside Only itself.
+   */
+  private get _activeChipChoices(): ReadonlySet<string> {
     return this._wantsLegend && !this._isBeingEdited ? this._hiddenCalendars : NO_HIDDEN_CALENDARS;
+  }
+
+  /**
+   * What the card draws its lanes and to-dos from: `_activeHiddenCalendars`, less every list while
+   * Only reads assignments (`_onlyReadsLists`): its rule decides each to-do (`todos/only.ts`, DESIGN
+   * A4), a list that keeps no notes included, whose to-dos are nobody's and so its own profile's.
+   * The same set where Only reads none, and the same object while neither moved.
+   */
+  private get _drawnHidden(): ReadonlySet<string> {
+    const hidden = this._activeHiddenCalendars;
+    const only = this._onlyActive;
+    if (only === null || !this._onlyReadsLists(only)) return hidden;
+    const memo = this._drawnHiddenMemo;
+    if (memo?.hidden === hidden && memo.only === only) return memo.drawn;
+    const drawn = new Set([...hidden].filter((id) => !this._todoSetup.lists.includes(id)));
+    this._drawnHiddenMemo = { hidden, only, drawn };
+    return drawn;
+  }
+
+  /**
+   * Whether the card offers Only (backlog items 823, 821): on a card with a legend, to-do lists and
+   * two or more profiles, where it shows what chips cannot (Assigned To, Not assigned). A card of
+   * calendars alone keeps its strip and menu as they were, and so does a card of plain lists, which
+   * draws no filter to choose Only in (`_plainListsCard`).
+   */
+  private get _wantsOnly(): boolean {
+    return (
+      this._wantsLegend &&
+      this._todoSetup.lists.length > 0 &&
+      (this.config._profiles?.profiles.length ?? 0) > 1 &&
+      !this._plainListsCard
+    );
+  }
+
+  /**
+   * Whether the card is lists alone, each profile one list and no one else: what an older card of
+   * lists upgrades to. It draws no filter, as such a card drew none: the sidebar's own blocks
+   * already show them. A profile that groups lists, links a person, or holds none (someone to-dos
+   * are assigned to) needs one.
+   */
+  private get _plainListsCard(): boolean {
+    return (
+      this._todoSetup.kind === 'todo-only' &&
+      (this.config._profiles?.profiles.every(
+        (profile) => profile.lists.length === 1 && profile.person === undefined,
+      ) ??
+        false)
+    );
+  }
+
+  /**
+   * What Only shows now: its choice where the card offers Only and the choice is still one it
+   * offers; null for everyone, and always while the card is edited.
+   */
+  private get _onlyActive(): string | null {
+    const only = this._only;
+    if (only === null || this._isBeingEdited || !this._wantsOnly) return null;
+    if (only === ViewChoice.ONLY_UNASSIGNED) return this._offersUnassigned ? only : null;
+    // Only a chip the filter draws for this viewer: one its conditions took away shows everyone.
+    if (this._legendCalendarIds().includes(only)) return only;
+    // A profile whose lists are all it holds has a chip of theirs, keyed as the profile.
+    const identity = Profiles.profileOfKey(only, this.config);
+    const gone = this._goneIds;
+    const lists = Object.entries(this.config._profiles?.lists ?? {});
+    return identity !== undefined &&
+      identity.show_in_legend !== false &&
+      lists.some(([list, look]) => look.owner === identity.id && !gone.has(list))
+      ? only
+      : null;
+  }
+
+  /**
+   * Whether Only's picker offers Not assigned, the to-dos nobody took: on a card that assigns to-dos
+   * to its profiles, which has two or more and a list that takes assignees.
+   */
+  private get _offersUnassigned(): boolean {
+    const config = this.config;
+    if (Helpers.isConfigBlock(config.todos) && config.todos.assignees === false) return false;
+    const lists = this._todoSetup.lists;
+    return lists.length > 0 && lists.some((id) => this._todoRoster().takesAssignees(id));
+  }
+
+  /**
+   * Whether Only reads to-dos assigned to someone, or nobody, from the lists that take assignees:
+   * Only a person, and Not assigned, on a card that assigns.
+   *
+   * @param only - What Only shows
+   * @returns True where it does
+   */
+  private _onlyReadsLists(only: string): boolean {
+    if (!this._offersUnassigned) return false;
+    if (only === ViewChoice.ONLY_UNASSIGNED) return true;
+    return Profiles.profileOfKey(only, this.config) !== undefined;
+  }
+
+  /**
+   * What a chip shows and hides: its key, and the lists under its profile, as the legend draws
+   * them.
+   *
+   * @param key - A chip's key
+   * @returns The ids it holds
+   */
+  private _chipMembers(key: string): Set<string> {
+    const members = new Set([key]);
+    const projection = this.config._profiles;
+    if (Profiles.isProfileUnit(key)) {
+      const id = key.slice(Profiles.PROFILE_PREFIX.length);
+      for (const list of this._todoSetup.lists) {
+        if (projection?.lists[list]?.owner === id) members.add(list);
+      }
+    }
+    return members;
+  }
+
+  /**
+   * What the filter hides under Only (backlog item 823): every calendar, list and person but those
+   * its chip holds, whether or not the filter lists them, so a calendar left out of it hides too.
+   * Not assigned holds none. The same set while the key and the configuration stay.
+   *
+   * @param only - What Only shows
+   * @returns The ids hidden
+   */
+  private _onlyHidden(only: string): ReadonlySet<string> {
+    const memo = this._onlyHiddenMemo;
+    const frame = this.overlayFrame?.todos?.lists;
+    if (
+      memo?.key === only &&
+      memo.from === this.config &&
+      memo.setup === this._todoSetup &&
+      memo.frame === frame
+    ) {
+      return memo.hidden;
+    }
+    const members =
+      only === ViewChoice.ONLY_UNASSIGNED ? new Set<string>() : this._chipMembers(only);
+    const every = [
+      ...Profiles.filterUnits(this.config.entities).map((unit) => unit.key),
+      ...this._todoSetup.lists,
+      // A profile whose lists are all it holds: its chip is theirs.
+      ...Object.values(this.config._profiles?.lists ?? {}).map((look) =>
+        Profiles.profileKey(look.owner),
+      ),
+      ...this._sourcelessPeople(),
+    ];
+    const hidden = new Set(every.filter((id) => !members.has(id)));
+    this._onlyHiddenMemo = {
+      key: only,
+      from: this.config,
+      setup: this._todoSetup,
+      frame,
+      hidden,
+    };
+    return hidden;
+  }
+
+  /**
+   * The chips of the profiles that hold no calendar or list (concept §9): one each, on a card whose
+   * lists take assignees, so a café's staff can be shown and hidden as everyone else is. Never one
+   * left out with `show_in_legend: false`, or on a card that turns assigning off.
+   *
+   * @returns Their keys, in order
+   */
+  private _sourcelessPeople(): string[] {
+    const projection = this.config._profiles;
+    if (!projection) return [];
+    const todos = this.config.todos;
+    if (Helpers.isConfigBlock(todos) && todos.assignees === false) return [];
+    const lists = this._todoSetup.lists;
+    if (lists.length === 0 || !lists.some((id) => this._todoRoster().takesAssignees(id))) return [];
+    return projection.profiles
+      .filter(
+        (profile) =>
+          profile.calendars.length === 0 &&
+          profile.lists.length === 0 &&
+          profile.show_in_legend !== false,
+      )
+      .map((profile) => Profiles.profileKey(profile.id));
+  }
+
+  /**
+   * Whose to-dos the filter shows (backlog item 823), for `todos.js`: the people whose chips are
+   * off, by token, a person used by two identities off only while both are; and under Only, the
+   * lists it shows whole and whose to-dos it shows from the rest. Undefined on a card without
+   * people, while the filter hides none of them and Only is off, and while the card is edited. The
+   * same object while it stays the same, so the model's filtered rows keep their memo.
+   *
+   * @returns The filter, or undefined
+   */
+  private _peopleFilter(): TodoPeopleFilter | undefined {
+    if (!this._wantsLegend || this._isBeingEdited) return undefined;
+    const projection = this.config._profiles;
+    if (!projection) return undefined;
+    const only = this._onlyActive;
+    let filter: TodoPeopleFilter | undefined;
+    if (only !== null) {
+      const members = this._chipMembers(only);
+      const whole = new Set(
+        only === ViewChoice.ONLY_UNASSIGNED
+          ? []
+          : this._todoSetup.lists.filter((id) => members.has(id)),
+      );
+      const profile = Profiles.profileOfKey(only, this.config);
+      // Every profile's Only names its lists and its token, whether or not the card assigns, so
+      // one predicate reads both (`todos/only.ts`).
+      filter = {
+        off: NO_HIDDEN_CALENDARS,
+        only: {
+          whole,
+          ...(profile !== undefined && { assignedTo: profile.id }),
+          ...(only === ViewChoice.ONLY_UNASSIGNED && { unassigned: true }),
+        },
+      };
+    } else {
+      const hidden = this._hiddenCalendars;
+      const listed = new Set(this._filterIds);
+      const off: string[] = [];
+      for (const profile of projection.profiles) {
+        // Off while everything their chip holds is off: their calendars and lists, or a chip of
+        // lists alone, its lists. A chip the filter does not list is never off.
+        const members = [...this._chipMembers(Profiles.profileKey(profile.id))].filter((id) =>
+          listed.has(id),
+        );
+        if (members.length > 0 && members.every((id) => hidden.has(id))) off.push(profile.id);
+      }
+      if (off.length > 0) filter = { off: new Set(off) };
+    }
+    if (filter === undefined) {
+      this._peopleFilterMemo = undefined;
+      return undefined;
+    }
+    const chosen = filter.only;
+    const key = JSON.stringify([
+      [...filter.off],
+      chosen && [[...chosen.whole], chosen.assignedTo ?? '', chosen.unassigned === true],
+    ]);
+    if (this._peopleFilterMemo?.key === key) return this._peopleFilterMemo.filter;
+    this._peopleFilterMemo = { key, filter };
+    return filter;
   }
 
   /**
@@ -3167,7 +3832,10 @@ class CalendarCardPro extends LitElement {
     event: Types.CalendarEventData,
     hidden: ReadonlySet<string> = this._activeHiddenCalendars,
   ): boolean {
-    return !hidden.has(event._entityId ?? '') && !Visibility.entryHidden(event, this._visibility);
+    return (
+      !Profiles.entryFiltered(event._matchedConfig, hidden, event._entityId) &&
+      !Visibility.entryHidden(event, this._visibility)
+    );
   }
 
   /**
@@ -3182,7 +3850,7 @@ class CalendarCardPro extends LitElement {
     const next = this._isBeingEdited
       ? Visibility.NO_VERDICTS
       : Visibility.judgeEntries(
-          this.config.entities ?? [],
+          [...(this.config.entities ?? []), ...Profiles.chipConditions(this.config)],
           {
             hass: this.hass,
             now: Date.now(),
@@ -3202,7 +3870,25 @@ class CalendarCardPro extends LitElement {
       // A viewer who now sees a list, or no longer sees any, gains or loses the sidebar.
       if (this._listsShown !== listsShown && this._cardWidthPx !== null) this._reconcileDock();
     }
+    const { _profiles: projection } = this.config;
+    if (this._seenAs?.projection === projection && this._seenAs?.visibility === this._visibility) {
+      return;
+    }
+    const gone = this._visibility;
+    this._seenAs = { projection, visibility: gone };
+    Profiles.seeProfiles(
+      this.config,
+      gone === Visibility.NO_VERDICTS
+        ? undefined
+        : (source) =>
+            typeof source === 'string'
+              ? gone.lists.has(source)
+              : Visibility.configEntryHidden(source, gone),
+    );
   }
+
+  /** The profiles and the judgment `Profiles.seeProfiles` was last told of. */
+  private _seenAs?: { projection: unknown; visibility: Visibility.EntryVerdicts };
 
   /**
    * The card's lists as far as their visibility goes (backlog item 671): the opener's in the
@@ -3225,12 +3911,58 @@ class CalendarCardPro extends LitElement {
    */
   private get _goneIds(): ReadonlySet<string> {
     const visibility = this._visibility;
-    if (visibility.lists.size === 0) return visibility.calendars;
+    if (visibility.lists.size === 0 && visibility.hidden.size === 0) return visibility.calendars;
     const cache = this._goneIdsCache;
-    if (cache?.visibility === visibility) return cache.ids;
+    if (cache?.visibility === visibility && cache.entities === this.config?.entities) {
+      return cache.ids;
+    }
     const ids = new Set([...visibility.calendars, ...visibility.lists]);
-    this._goneIdsCache = { visibility, ids };
+    this._identitiesGone(visibility, ids);
+    this._goneIdsCache = { visibility, entities: this.config?.entities, ids };
     return ids;
+  }
+
+  /**
+   * Adjusts the gone ids to the filter's units: a profile's unit is gone once every entry in it is
+   * hidden by conditions, and back once one shows.
+   */
+  private _identitiesGone(visibility: Visibility.EntryVerdicts, ids: Set<string>): void {
+    const entities = this.config?.entities;
+    if (!Profiles.hasOwnedEntries(entities)) return;
+    for (const unit of Profiles.filterUnits(entities)) {
+      const visible = new Set(
+        unit.entries
+          .filter(
+            (entry) =>
+              !Visibility.configEntryHidden(entry as Types.EntityConfig | string, visibility),
+          )
+          .map((entry) =>
+            typeof entry === 'string' ? entry : (entry as Types.EntityConfig | null)?.entity,
+          ),
+      );
+      if (visible.size === 0) ids.add(unit.key);
+      else ids.delete(unit.key);
+      if (unit.profile !== undefined && unit.entityIds.length > 1) {
+        for (const entity of unit.entityIds) {
+          if (!visible.has(entity)) ids.add(Profiles.sourceKey(unit.key, entity));
+        }
+      }
+    }
+  }
+
+  /**
+   * Individual filter keys that are not hidden by visibility conditions.
+   *
+   * @param ids - Profile, calendar, list or source keys
+   * @param split - Individual sources for each split profile
+   * @returns The visible keys
+   */
+  private _visibleFilterKeys(
+    ids: Iterable<string>,
+    split: ReadonlyMap<string, readonly string[]>,
+  ): string[] {
+    const gone = this._goneIds;
+    return [...ids].flatMap((id) => (split.get(id) ?? [id]).filter((key) => !gone.has(key)));
   }
 
   /**
@@ -3350,8 +4082,38 @@ class CalendarCardPro extends LitElement {
         view,
       ),
       hidden,
+      this._identityLaneLists(visibility.lists),
     );
     this._shownLanesCache = { config, view, visibility, hidden, lanes };
+    return lanes;
+  }
+
+  /**
+   * The lists drawn into a profile's lane, by lane, without those this viewer's conditions hide or
+   * that stay off calendar days: what keeps the lane while its calendars are hidden. A list whose
+   * profile draws no lane (`lane: false`) keeps none.
+   *
+   * @param gone - The lists this viewer's conditions hide
+   * @returns The lists, by lane key
+   */
+  private _identityLaneLists(
+    gone: ReadonlySet<string>,
+  ): ReadonlyMap<string, ReadonlyArray<string>> | undefined {
+    const projection = this.config._profiles;
+    if (projection === undefined || this._todoSetup.kind === 'none') return undefined;
+    // Read as `normalizeTodoLists` reads it: the first entry naming a list decides.
+    const lanes = new Map<string, string[]>();
+    const seen = new Set<string>();
+    for (const item of [this.config.todo_lists ?? []].flat()) {
+      const entry = typeof item === 'string' ? { entity: item } : item;
+      const id = entry?.entity;
+      if (typeof id !== 'string' || seen.has(id)) continue;
+      seen.add(id);
+      const key = typeof entry.lane === 'string' ? entry.lane : undefined;
+      if (key === undefined || entry.show_in_calendar === false || gone.has(id)) continue;
+      if (projection.lists[id] === undefined || !this._todoSetup.lists.includes(id)) continue;
+      lanes.set(key, [...(lanes.get(key) ?? []), id]);
+    }
     return lanes;
   }
 
@@ -3362,7 +4124,7 @@ class CalendarCardPro extends LitElement {
    * without lists always is, and the same set while neither moved.
    */
   private get _laneHiddenIds(): ReadonlySet<string> {
-    const hidden = this._activeHiddenCalendars;
+    const hidden = this._drawnHidden;
     const veiled = this._todos?.veiledLists?.(this._todoHost);
     if (!veiled?.size) return hidden;
     const cache = this._laneHiddenCache;
@@ -3391,7 +4153,13 @@ class CalendarCardPro extends LitElement {
           lane.lists ? { ...lane, lists: lane.lists.filter((id) => !veiled.has(id)) } : lane,
         )
       : lanes;
-    return LaneRender.laneHeads(heads, this.effectiveConfig, this.safeHass, lists);
+    return LaneRender.laneHeads(
+      heads,
+      this.effectiveConfig,
+      this.safeHass,
+      lists,
+      this.effectiveLanguage,
+    );
   }
 
   /**
@@ -3422,7 +4190,17 @@ class CalendarCardPro extends LitElement {
    */
   private _laneCalendars(lane: string | undefined): ReadonlyArray<string> {
     if (lane === undefined) return [];
-    return this._shownLanes.find((candidate) => candidate.key === lane)?.entityIds ?? [];
+    const shown = this._shownLanes.find((candidate) => candidate.key === lane);
+    if (!shown) return [];
+    // A calendar visible elsewhere can still be hidden in the pressed lane.
+    const hidden = this._activeHiddenCalendars;
+    return [
+      ...new Set(
+        shown.entries
+          .filter((entry) => !Profiles.entryFiltered(entry, hidden))
+          .map((entry) => entry.entity),
+      ),
+    ];
   }
 
   /**
@@ -3474,8 +4252,9 @@ class CalendarCardPro extends LitElement {
 
   /**
    * Follows the events area's sideways scroll while a list's lanes scroll, and marks it
-   * `data-lanes-beyond` while more lanes lie past its inline end, which the stylesheet fades that
-   * edge for. Reconciled after every update, as the area or the mode may have changed.
+   * `data-lanes-beyond` while more lanes lie past its inline end and `data-lanes-before` while some
+   * lie scrolled under the dates, which the stylesheet fades those edges for (A26). Reconciled
+   * after every update, as the area or the mode may have changed.
    */
   private _syncLaneScroll(): void {
     const area = this._listLanesScroll
@@ -3484,6 +4263,7 @@ class CalendarCardPro extends LitElement {
     if (area !== this._laneScrollArea) {
       this._laneScrollArea?.removeEventListener('scroll', this._markLanesBeyond);
       this._laneScrollArea?.removeAttribute('data-lanes-beyond');
+      this._laneScrollArea?.removeAttribute('data-lanes-before');
       this._laneScrollArea = area;
       area?.addEventListener('scroll', this._markLanesBeyond, { passive: true });
     }
@@ -3494,7 +4274,8 @@ class CalendarCardPro extends LitElement {
   /**
    * Writes on a scrolling list's lane matrix where its dates end and how wide the events area
    * is, for the notice a day with nothing in any lane keeps beside its date while the lanes
-   * scroll under it (the stylesheet's `.lane-matrix-scrolls > .lane-day > .lane-over`). Read
+   * scroll under it (the stylesheet's `.lane-matrix-scrolls > .lane-day > .lane-over`), and on
+   * the area where the dates end within it, for the fade past them (A26). Read
    * after every update and resize, and as the date column changes size; written only when moved.
    */
   private _pinLaneNotice(): void {
@@ -3507,18 +4288,39 @@ class CalendarCardPro extends LitElement {
     if (matrix.style.getPropertyValue('--calendar-card-lane-date-end') !== end) {
       matrix.style.setProperty('--calendar-card-lane-date-end', end);
     }
+    // Where the dates end, measured from the area's inline start, for the fade its mask draws
+    // past them while lanes lie scrolled under them (A26).
+    const box = area.getBoundingClientRect();
+    const dates = corner.getBoundingClientRect();
+    const rtl = getComputedStyle(area).direction === 'rtl';
+    const from = Math.max(0, rtl ? box.right - dates.left : dates.right - box.left);
+    const start = `${from}px`;
+    if (area.style.getPropertyValue('--calendar-card-lane-fade-start') !== start) {
+      area.style.setProperty('--calendar-card-lane-fade-start', start);
+    }
+    // Each fade is 48px, or a third of what the dates leave where that is less, so both keep their
+    // ramp on a narrow card, and the notice keeps clear of the same width.
+    const fade = `${Math.max(0, Math.min(LANE_FADE, (area.clientWidth - from) / 3))}px`;
+    if (area.style.getPropertyValue('--calendar-card-lane-fade') !== fade) {
+      area.style.setProperty('--calendar-card-lane-fade', fade);
+    }
     if (matrix.style.getPropertyValue('--calendar-card-lane-room') !== room) {
       matrix.style.setProperty('--calendar-card-lane-room', room);
     }
   }
 
-  /** Marks whether more lanes lie past the events area's inline end (`_syncLaneScroll`). */
+  /**
+   * Marks whether more lanes lie past the events area's inline end, and whether some lie scrolled
+   * under the dates at its start (`_syncLaneScroll`).
+   */
   private readonly _markLanesBeyond = (): void => {
     const area = this._laneScrollArea;
     if (!area) return;
     // Right to left, scrollLeft runs from 0 down, so its size is how far the area has scrolled.
-    const beyond = Math.abs(area.scrollLeft) + area.clientWidth < area.scrollWidth - 1;
+    const scrolled = Math.abs(area.scrollLeft);
+    const beyond = scrolled + area.clientWidth < area.scrollWidth - 1;
     area.toggleAttribute('data-lanes-beyond', beyond);
+    area.toggleAttribute('data-lanes-before', scrolled > 1);
   };
 
   /**
@@ -3566,7 +4368,7 @@ class CalendarCardPro extends LitElement {
   /**
    * The calendars that could not be loaded and that the card shows: the failures a viewer is
    * told about, and the only ones that keep the card from hiding, or from drawing its empty days
-   * where no calendar it shows answered (`_shownCalendarAnswered`).
+   * where nothing it shows answered (`_drawsDaysBesideFailures`).
    * Fetching, the cache and the next attempt read every failure (`_failedEntities`).
    */
   private get _shownFailures(): string[] {
@@ -3576,31 +4378,89 @@ class CalendarCardPro extends LitElement {
   }
 
   /**
-   * Whether the card holds an event of an entry its visibility conditions show, whatever the
-   * legend hides: what keeps an empty day drawn where a calendar failed. Holding none, the
-   * card draws its days only where a calendar it shows answered (`_shownCalendarAnswered`), and
-   * otherwise nothing but the notice naming what failed, since an empty calendar would claim
-   * there was nothing to show.
+   * Whether the days are drawn beside the notice naming the calendars that failed, rather than the
+   * notice alone, when no shown calendar answered (`_shownCalendarAnswered`): they draw an
+   * event kept from an earlier load (`_drawsShownEvent`). One the filter hides or the days no
+   * longer draw, such as one that has ended, does not count (backlog items 863 and 877).
+   *
+   * Except where the days drawn hold to-dos: the lists answer apart from the calendars, so those
+   * days are drawn with the to-dos on them whatever the calendars did, even where none answered
+   * at all, and under Only Not Assigned too, which hides every calendar. The notice beside them
+   * still names what failed.
+   *
+   * @param grouped - The card's days, grouped once for this draw (`groupedEvents`)
+   * @param onScreen - The days the card would draw, to-dos composed in; asked only where the
+   *   answer turns on them, and then what the card draws
+   * @returns True to draw the days
    */
-  private get _holdsShownEvent(): boolean {
-    const visibility = this._visibility;
-    if (visibility.hidden.size === 0) return this.events.length > 0;
-    return this.events.some((event) => !Visibility.entryHidden(event, visibility));
+  private _drawsDaysBesideFailures(
+    grouped: () => Types.EventsByDay[],
+    onScreen: () => Types.EventsByDay[],
+  ): boolean {
+    if (this._drawsShownEvent(grouped)) return true;
+    return this._todoAxis && onScreen().some((day) => day.todos !== undefined);
+  }
+
+  /**
+   * Whether the days the card would draw show an event, by the render's own tests: one of an
+   * entry neither the filter nor its visibility conditions hide (`_shownEvents`), that has not
+   * ended where past events are hidden, on a day the card draws and, in Grid, within its hours
+   * (`Render.drawsEvent`), or Grid's "+N more" standing for such events (`Render.drawsMore`). A
+   * narrow Month draws its marks and Day List from a day model of its own over the whole page
+   * (`MonthDay.monthDayLists`), so it is asked that model.
+   * Folded, an event the compact limits hold back until the card is unfolded counts too, as the
+   * unfolded days would draw it, but only where a tap or hold can unfold the card
+   * (`_hasExpandAction`): elsewhere nothing reaches it. Asked of the days before to-dos join them, which add none.
+   *
+   * @param grouped - The card's days (`groupedEvents`)
+   * @returns True where they draw one
+   */
+  private _drawsShownEvent(grouped: () => Types.EventsByDay[]): boolean {
+    if (this._shownEvents.length === 0) return false;
+    const view = this.effectiveView;
+    const config = this.effectiveConfig;
+    const draws = (days: Types.EventsByDay[]): boolean => {
+      const onScreen = this._daysOnScreen(days, this._pageShown);
+      return Render.drawsEvent(view, onScreen, config) || Render.drawsMore(view, onScreen, config);
+    };
+    if (draws(grouped())) return true;
+    if (this._drawsNarrowMonth) {
+      const lists = MonthDay.monthDayLists(
+        this._shownEvents,
+        config,
+        this._monthRowsStart(this._pageShown),
+        this._monthPageDays,
+        this.effectiveLanguage,
+        this.hass,
+      );
+      if (lists.some((list) => list.length > 0)) return true;
+    }
+    if (this.isExpanded || !this._hasExpandAction || !this.hasCompactModeLimits()) return false;
+    const unfolded = EventUtils.groupEventsByDay(
+      this._shownEvents,
+      config,
+      true,
+      this.effectiveLanguage,
+      view,
+      this.hass,
+    );
+    return draws(unfolded);
   }
 
   /**
    * Whether a calendar the card shows did not fail its last load: it answered, empty or not, or
-   * its answer is still current. Then the days are drawn, empty ones included, beside the notice
-   * naming the calendars that failed, rather than the notice alone (backlog item 837): what the
-   * days say is true of every calendar but those the notice names. A calendar the legend hides
-   * does not count, since what it answered is not what the days show.
+   * its answer is still current. A calendar its visibility conditions hide does not count, and
+   * neither does one the filter hides, read through the calendars its keys hide, a profile's and
+   * one calendar of a profile's included (`_addEventHiddenIds`).
+   *
+   * @returns True where one answered
    */
-  private get _shownCalendarAnswered(): boolean {
+  private _shownCalendarAnswered(): boolean {
     const hidden = this._visibility.calendars;
-    const legendHides = this._activeHiddenCalendars;
+    const filterHides = this._addEventHiddenIds;
     const failed = new Set(this._failedEntities);
     return EventUtils.calendarEntityIds(this.config.entities).some(
-      (entityId) => !failed.has(entityId) && !hidden.has(entityId) && !legendHides.has(entityId),
+      (entityId) => !failed.has(entityId) && !hidden.has(entityId) && !filterHides.has(entityId),
     );
   }
 
@@ -3612,8 +4472,9 @@ class CalendarCardPro extends LitElement {
   private get _legendHidesAShownCalendar(): boolean {
     const hidden = this._activeHiddenCalendars;
     if (hidden.size === 0) return false;
-    const gone = this._goneIds;
-    return gone.size === 0 || [...hidden].some((id) => !gone.has(id));
+    return (
+      this._goneIds.size === 0 || this._visibleFilterKeys(hidden, this._splitSources).length > 0
+    );
   }
 
   /**
@@ -3624,11 +4485,12 @@ class CalendarCardPro extends LitElement {
    */
   private get _legendDiffersFromStart(): boolean {
     const hidden = this._activeHiddenCalendars;
-    const start = this._isBeingEdited ? [] : this._startHiddenCalendars();
-    const gone = this._goneIds;
-    return (
-      [...hidden].some((id) => !gone.has(id) && !start.includes(id)) ||
-      start.some((id) => !gone.has(id) && !hidden.has(id))
+    const start = new Set(
+      this._isBeingEdited ? [] : [...this._startHiddenCalendars(), ...this._startHiddenLists()],
+    );
+    if (sameCalendars(hidden, [...start])) return false;
+    return this._visibleFilterKeys(new Set([...hidden, ...start]), this._splitSources).some(
+      (key) => Profiles.keyHidden(hidden, key) !== Profiles.keyHidden(start, key),
     );
   }
 
@@ -3640,7 +4502,13 @@ class CalendarCardPro extends LitElement {
    * @returns Entity ids
    */
   private _startHiddenCalendars(): string[] {
-    return this._wantsLegend ? Legend.startHiddenCalendarIds(this.config.entities) : [];
+    if (!this._wantsLegend) return [];
+    const start = Legend.startHiddenCalendarIds(this.config.entities);
+    // A person who holds nothing starts hidden as their `hidden_by_default` says (backlog item 823).
+    const people = this._sourcelessPeople().filter(
+      (key) => Profiles.profileOfKey(key, this.config)?.hidden_by_default === true,
+    );
+    return people.length === 0 ? start : [...people, ...start];
   }
 
   /**
@@ -3652,7 +4520,14 @@ class CalendarCardPro extends LitElement {
   private _legendCalendarIds(): string[] {
     const ids = this._filterIds;
     const gone = this._goneIds;
-    return gone.size === 0 ? ids : ids.filter((id) => !gone.has(id));
+    if (gone.size === 0) return ids;
+    // A person who holds nothing has a chip while a list this viewer sees takes assignees.
+    const lists = this._todoSetup.lists;
+    const assigned =
+      lists.length > 0 &&
+      lists.some((id) => !gone.has(id) && this._todoRoster().takesAssignees(id));
+    const people = assigned ? undefined : new Set(this._sourcelessPeople());
+    return ids.filter((id) => !gone.has(id) && !people?.has(id));
   }
 
   /**
@@ -3661,10 +4536,64 @@ class CalendarCardPro extends LitElement {
    * hidden list would come back.
    */
   private get _filterIds(): string[] {
-    return TodoConfig.filterableIds(
+    const ids = TodoConfig.filterableIds(
       Legend.legendCalendarIds(this.config.entities),
       this._todoSetup,
     );
+    if (this.config._profiles === undefined) return ids;
+    // An identity left out of the filter leaves its lists out with its calendars. The people who
+    // hold nothing lead, in the order written (backlog item 823).
+    const out = new Set(Profiles.listsByFlag(this.config, 'left_out'));
+    const people = this._sourcelessPeople();
+    const kept = out.size === 0 ? ids : ids.filter((id) => !out.has(id));
+    return people.length === 0 ? kept : [...people, ...kept];
+  }
+
+  /**
+   * The calendars of each profile the filter lists that holds two or more, by the profile's unit:
+   * those its menu hides one at a time (A23, `Profiles.sourceKey`).
+   */
+  private get _splitSources(): Map<string, string[]> {
+    const listed = new Set(this._filterIds);
+    const split = Profiles.splitUnits(Profiles.filterUnits(this.config.entities));
+    for (const unit of [...split.keys()]) if (!listed.has(unit)) split.delete(unit);
+    return split;
+  }
+
+  /**
+   * Every key the filter's hidden set may hold: `_filterIds`, and the calendars of a profile that
+   * holds two or more (`_splitSources`).
+   *
+   * @returns The keys
+   */
+  private _hideableIds(): Set<string> {
+    const ids = new Set(this._filterIds);
+    for (const sources of this._splitSources.values()) for (const key of sources) ids.add(key);
+    return ids;
+  }
+
+  /**
+   * A hidden set as the card holds it: only keys the filter can hide, a profile whose every
+   * calendar is hidden by its unit's key (`Profiles.collapseSources`). A calendar hidden on its own
+   * where its profile holds it alone here, as the full-size card may hold one of its opener's
+   * several, is its profile hidden.
+   *
+   * @param hidden - Keys, as stored, announced or handed over
+   * @returns The set's keys
+   */
+  private _keptHidden(hidden: Iterable<string>): string[] {
+    const ids = this._hideableIds();
+    const alone = new Map(
+      Profiles.filterUnits(this.config.entities)
+        .filter((unit) => unit.profile !== undefined && unit.entityIds.length === 1)
+        .map((unit) => [Profiles.sourceKey(unit.key, unit.entityIds[0]), unit.key]),
+    );
+    return [
+      ...Profiles.collapseSources(
+        [...hidden].map((id) => alone.get(id) ?? id).filter((id) => ids.has(id)),
+        this._splitSources,
+      ),
+    ];
   }
 
   /**
@@ -3682,7 +4611,20 @@ class CalendarCardPro extends LitElement {
 
   /** The lists this device hides with the filter, which the to-do choice keeps. */
   private _storedHiddenLists(): string[] {
-    return this._todoChoice(this._configFingerprint).hiddenLists ?? [];
+    return this._todoChoice(this._configFingerprint).hiddenLists ?? this._startHiddenLists();
+  }
+
+  /**
+   * The lists the filter starts with hidden, on a device that has chosen nothing for this
+   * configuration's lists: those under an identity that sets `hidden_by_default`. None on a card
+   * without identities, or without a legend.
+   *
+   * @returns Entity ids
+   */
+  private _startHiddenLists(): string[] {
+    if (!this._wantsLegend || this.config._profiles === undefined) return [];
+    const lists = new Set(this._todoSetup.lists);
+    return Profiles.listsByFlag(this.config, 'hidden_by_default').filter((id) => lists.has(id));
   }
 
   /**
@@ -3961,22 +4903,20 @@ class CalendarCardPro extends LitElement {
     }
     // The day line's stylesheet, in `todos.js`, draws only under this class (`DayLine`), and its
     // stem form among tinted events under the next, which follows the tint the custom properties
-    // are written for.
+    // are written for; every card whose List or Columns events are tinted says so after both
+    // (`events-tinted`, renderMainCardStructure).
     if (this.effectiveConfig._dayLine) {
       classes.push('day-line');
       if (this.effectiveConfig.event_background_opacity > 0) {
-        classes.push(DayLine.DAY_STEMS_CLASS, 'events-tinted');
+        classes.push(DayLine.DAY_STEMS_CLASS);
       }
     }
     // Where the lists put to-dos on the days, a lane starts later by what a ring reaches past an
     // accent bar, which the to-do stylesheet reads off the event font as a length (backlog item
     // 619). An untinted event's washes there start where a to-do's do, and a tinted one keeps its
-    // tint's box (backlog item 864), which the stylesheet tells apart by the tint's class.
+    // tint's box (backlog item 864), which the stylesheet tells apart by `events-tinted`.
     if (this._todoDays && this._todoSetup.onCalendarDays) {
       classes.push(DayLine.TODO_DAYS_CLASS);
-      if (this.effectiveConfig.event_background_opacity > 0) {
-        classes.push(DayLine.TINTED_DAYS_CLASS);
-      }
       style[DayLine.DAY_AXIS_EVENT_SIZE] = DayLine.eventSizeLength(
         this.effectiveConfig.event_font_size,
       );
@@ -4105,7 +5045,7 @@ class CalendarCardPro extends LitElement {
   }
 
   /**
-   * A to-do-only card's +, "Add item": the add form, once a list can take a to-do (spec §8.5).
+   * A to-do-only card's +, "Add to-do": the add form, once a list can take a to-do (spec §8.5).
    *
    * @returns The button, or undefined for none
    */
@@ -4184,20 +5124,6 @@ class CalendarCardPro extends LitElement {
     return (
       toolbar.show && toolbar.addEvent && this._todos?.chrome?.(this._todoHost).canAdd !== false
     );
-  }
-
-  /**
-   * Whether the calendar body keeps the filter button's room (`filterSlot`): it draws the filter
-   * as chips alone, and the card's To-dos view, which draws its button in their place (backlog
-   * item 708), is reachable. So one fold plan serves both bodies and a switch moves nothing.
-   *
-   * @param legend - The legend this render draws
-   * @returns True to keep the room
-   */
-  private _keepsFilterRoom(legend: Legend.CalendarLegend | undefined): boolean {
-    if (!legend || Legend.drawsFilterButton(legend)) return false;
-    const setup = this._viewerSetup;
-    return setup.kind === 'mixed' && setup.reachable;
   }
 
   /** Whether the sidebar is drawn: docked and open, beside the calendar body. */
@@ -4962,6 +5888,8 @@ class CalendarCardPro extends LitElement {
       this.config.start_date ?? '',
       this.config.days_to_show,
       firstDayOfWeek,
+      // The same date is another moment in another zone.
+      Zone.key(),
     ].join('|');
     if (this._homeWindowCache?.key !== key) {
       const { start } = EventUtils.getTimeWindow(
@@ -4987,7 +5915,43 @@ class CalendarCardPro extends LitElement {
     if (this.effectiveView === 'month') {
       return { start: this._monthRowsStart(null, now), days: this._monthPageDays };
     }
+    if (this._pagesByWeek)
+      return Paging.homeWeekPage(this._weekWindow(now), this._weekColumns, now);
     return Paging.homeRange(this._homeWindowStart(now), this._viewDays, this._shedColumns, now);
+  }
+
+  /**
+   * Whether the layout on screen pages through weeks (`Paging.pagesByWeek`): a week-relative
+   * `start_date` and fewer than seven days, so its pages stay inside each week's window. Never
+   * Month, which pages by its own months or weeks.
+   */
+  private get _pagesByWeek(): boolean {
+    // The start date first: it reads nothing of Home Assistant, so a card without a week-relative
+    // start reads what it always did. Without the date navigation nothing pages, and home stays
+    // the slice the days drawn show (`Paging.homeRange`).
+    const startDate = this.config.start_date;
+    if (typeof startDate !== 'string' || !StartDate.isWeekRelative(startDate)) return false;
+    return (
+      this._wantsNavigation &&
+      this.effectiveView !== 'month' &&
+      Paging.pagesByWeek(startDate, this._viewDays, this._firstDayOfWeek)
+    );
+  }
+
+  /**
+   * The configured window of a layout that pages through weeks: its first day, and the days the
+   * layout on screen shows.
+   *
+   * @param now - The current moment
+   * @returns The window
+   */
+  private _weekWindow(now: Date = new Date()): Paging.PageRange {
+    return { start: this._homeWindowStart(now), days: this._viewDays };
+  }
+
+  /** Days a page of the weekly windows draws: every day, or the columns drawn while some drop. */
+  private get _weekColumns(): number {
+    return Paging.pageSpan(this._viewDays, this._shedColumns);
   }
 
   /**
@@ -5012,9 +5976,12 @@ class CalendarCardPro extends LitElement {
     if (this.effectiveView === 'month') {
       return { start: this._monthRowsStart(page, now), days: this._monthPageDays };
     }
+    const start = Paging.pageStart(page);
     return {
-      start: Paging.pageStart(page),
-      days: Paging.pageSpan(this._viewDays, this._shedColumns),
+      start,
+      days: this._pagesByWeek
+        ? Paging.weekPageDays(start, this._weekWindow(now), this._weekColumns, this._firstDayOfWeek)
+        : Paging.pageSpan(this._viewDays, this._shedColumns),
     };
   }
 
@@ -5247,7 +6214,7 @@ class CalendarCardPro extends LitElement {
    * @param settles - Settles once that part is in or refused
    */
   private _holdFirstPaint(
-    part: 'todos' | 'language',
+    part: 'todos' | 'language' | 'zone',
     settles: Promise<unknown>,
     current: () => boolean = () => true,
   ): void {
@@ -5287,7 +6254,10 @@ class CalendarCardPro extends LitElement {
    * @param part - The part no longer waited for
    * @param release - The hold the part joined; a later hold is left alone
    */
-  private _endFirstPaintWait(part: 'todos' | 'language', release = this._releaseFirstPaint): void {
+  private _endFirstPaintWait(
+    part: 'todos' | 'language' | 'zone',
+    release = this._releaseFirstPaint,
+  ): void {
     if (!release || release !== this._releaseFirstPaint) return;
     this._firstPaintWaits.delete(part);
     if (this._firstPaintWaits.size === 0) release();
@@ -5316,6 +6286,63 @@ class CalendarCardPro extends LitElement {
   }
 
   /**
+   * Asks for the time zone the card draws in (`zone-loader.ts`), on every `hass`: the browser's own,
+   * or, where Home Assistant's profile asks for the server's zone and it is not the browser's, that
+   * zone once `zone.js` is in. A first draw waits for it under the same hold as the language file.
+   * While `ZoneLoader.SERVER_ZONE` is off it reads nothing and asks for nothing.
+   */
+  private _askZone(): void {
+    const zone = ZoneLoader.cardZone(this.hass);
+    if (zone === null) return;
+    const load = ZoneLoader.wantZone(zone);
+    if (ZoneLoader.zoneReady()) {
+      this._endFirstPaintWait('zone');
+      return;
+    }
+    this._holdFirstPaint('zone', load, () => ZoneLoader.zoneWanted() === zone);
+  }
+
+  /** Stops drawing again whenever the card's zone changes (`Zone.onChange`). */
+  private _stopZoneWatch?: () => void;
+
+  /** The zone revision (`Zone.currentRevision`) the card's days were last worked out under. */
+  private _zoneRevision = Zone.currentRevision();
+
+  /**
+   * Lets go of everything worked out in the zone the card drew in before (backlog item 900), as a
+   * change of Home Assistant's first weekday does for its weeks: a move or a new event being
+   * drawn ends without writing, since their wall times were read in the old zone (an open
+   * popover closes itself the same way); an open search closes; the timers forget the day and
+   * the boundary they were set for; the forecast is asked for again, since its keys are days and
+   * hours; the to-do lists read their dues again from the snapshots they hold, in the store, without
+   * subscribing afresh, which would end a write under way (`todos/store.ts` › `inZone`); and the
+   * events are worked out again, from the cache under the new zone's key or
+   * the network, around the day on screen.
+   */
+  private _zoneMoved(): void {
+    this._endMove();
+    if (this._draft) this._endDraft();
+    this._search?.close();
+    // Its day is a midnight of the old zone, and its title, rows and Add all read it.
+    this._dayPanel?.close();
+    this._midnightArmedDay = null;
+    this._nowBoundaryEvents = null;
+    this.weatherForecasts = { daily: {}, hourly: {} };
+    this._weatherCurrentAt = {};
+    this._weatherSetupVersion++;
+    this._cleanupWeatherSubscriptions();
+    if (this.hass) this._scheduleWeatherSetup();
+    if (this._pageRequested !== null) {
+      this._openOnDate(Paging.pageStart(this._carriedDay ?? this._pageRequested));
+      // Loaded again whether or not the page's key moved: a request for the old zone's window
+      // still in flight must not be drawn, and every load supersedes the one before.
+      this.updateEvents('page');
+    } else if (!this._appearLoadPending) {
+      this.updateEvents('cache');
+    }
+  }
+
+  /**
    * Holds the card from drawing for the first time until what it waits for is in, or
    * `FIRST_PAINT_HOLD` has passed: its language's file, and `todos.js` on a card with lists. So the
    * card appears once, in its language, its events and, from the to-do cache, its to-dos in the
@@ -5331,6 +6358,7 @@ class CalendarCardPro extends LitElement {
   protected override scheduleUpdate(): void | Promise<unknown> {
     if (this.hasUpdated || !this.isConnected) return super.scheduleUpdate();
     this._askLanguage();
+    this._askZone();
     const hold = this._firstPaintHold;
     if (!hold) {
       this._beforeFirstPaint();
@@ -5377,6 +6405,10 @@ class CalendarCardPro extends LitElement {
 
   private _startCard(): void {
     Logger.debug('Component connected');
+    // Every card on the page shares one zone, so one that has not seen the new `hass` yet still
+    // draws again when another card's moves it.
+    this._stopZoneWatch ??= Zone.onChange(() => this.requestUpdate());
+    this._carryPendingChoice();
     // The overlay's card says so on itself, for the stylesheet: its foot keeps clear of the
     // device's home indicator, and a narrow month's list scrolls under it (`IN_OVERLAY_ATTRIBUTE`).
     this.toggleAttribute(Overlay.IN_OVERLAY_ATTRIBUTE, this.overlayFrame !== undefined);
@@ -5412,6 +6444,10 @@ class CalendarCardPro extends LitElement {
     const calendars = this._todoSetup.kind !== 'todo-only';
     // Provisional: the load below re-arms it for the data's own deadline once it lands.
     if (calendars) this.startRefreshTimer();
+
+    // The page URL may have moved while the card was away, unheard; read before the load below.
+    this._adoptUrlStartDate();
+    this._listenToUrl(this._urlStartDate !== null);
 
     this._appearLoadPending = calendars;
     if (calendars) this.updateEvents('navigate');
@@ -5461,12 +6497,15 @@ class CalendarCardPro extends LitElement {
   }
 
   private _stopCard(): void {
+    this._stopZoneWatch?.();
+    this._stopZoneWatch = undefined;
     // WebKit fires no blur on a card taken off the page while it holds focus, so the tab stop its
     // focus gave it is given up here (`focusCardItself`).
     Render.releaseCardItself(this.renderRoot.querySelector<HTMLElement>('ha-card'));
     this._stopAreaWatch();
     if (this._previewChoice !== undefined) this._setPreviewChoice(undefined);
     this.renderRoot.removeEventListener('focusout', this._forgetFoldedChip as EventListener);
+    this._listenToUrl(false);
 
     this._stopWidthObserver();
     this._sidebarResize?.cancel();
@@ -5590,6 +6629,8 @@ class CalendarCardPro extends LitElement {
         this._scheduleWidthMeasurement(width);
       }
 
+      // A Month line's tags and avatar give way to its title as the card narrows.
+      this._fitMonthLineLabels();
       // A resize can change the time body's height, or a day column's width, without any
       // width threshold moving, so the grid's scale is re-read on every resize rather than
       // only after a re-render.
@@ -5823,7 +6864,7 @@ class CalendarCardPro extends LitElement {
 
     // One second past, so the render it causes reads the new day even if the timer fires a
     // little early. Built from local fields, so a DST night is as long as it really is.
-    const nextMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 0, 0, 1);
+    const nextMidnight = Zone.at(Zone.year(now), Zone.month(now), Zone.date(now) + 1, 0, 0, 1);
     this._midnightTimerId = window.setTimeout(() => {
       this._midnightTimerId = null;
       this._midnightArmedDay = null;
@@ -6017,10 +7058,10 @@ class CalendarCardPro extends LitElement {
     const today = new Date(now);
     // One second past, so the render reads the new day even if the timer fires a little early.
     // Built from local fields, so a DST night is as long as it really is.
-    const midnight = new Date(
-      today.getFullYear(),
-      today.getMonth(),
-      today.getDate() + 1,
+    const midnight = Zone.at(
+      Zone.year(today),
+      Zone.month(today),
+      Zone.date(today) + 1,
       0,
       0,
       1,
@@ -6133,6 +7174,7 @@ class CalendarCardPro extends LitElement {
       this.isConnected && !this._isBeingEdited
         ? [
             ...(this.config?.entities ?? []),
+            ...Profiles.chipConditions(this.config),
             ...this._listEntries.filter((list) => list.visibility !== undefined),
           ]
         : [];
@@ -6244,6 +7286,7 @@ class CalendarCardPro extends LitElement {
     }
     super.requestUpdate(...args);
     if (args[0] === 'hass' && !this.hasUpdated) this._askLanguage();
+    if (args[0] === 'hass') this._askZone();
   }
 
   /**
@@ -7232,7 +8275,7 @@ class CalendarCardPro extends LitElement {
         this._goToPage(
           this._monthStartsAtWeek
             ? Paging.pageContaining(day, from, from.days)
-            : new Date(day.getFullYear(), day.getMonth(), 1),
+            : Zone.at(Zone.year(day), Zone.month(day), 1),
         );
       } else if (!drawn) {
         return;
@@ -7297,10 +8340,10 @@ class CalendarCardPro extends LitElement {
     const monthAway = (months: number): Date => {
       if (this._monthStartsAtWeek) return Dates.addDays(day, months * this._monthPageDays);
       const named = Paging.majorityMonth(this._pageRange(this._pageRequested));
-      const year = named.getFullYear();
-      const month = named.getMonth() + months;
-      const last = new Date(year, month + 1, 0).getDate();
-      return new Date(year, month, Math.min(day.getDate(), last));
+      const year = Zone.year(named);
+      const month = Zone.month(named) + months;
+      const last = Zone.date(Zone.at(year, month + 1, 0));
+      return Zone.at(year, month, Math.min(Zone.date(day), last));
     };
     const moves: Readonly<Record<string, () => Date>> = {
       ArrowLeft: () => Dates.addDays(day, -across),
@@ -7432,6 +8475,7 @@ class CalendarCardPro extends LitElement {
           // to-do axis, which the to-do stylesheet draws (`DayPanelSource.axis`).
           const root = this._todoDays ? this._dayPanel?.root() : null;
           if (root) this._todos?.attachStyles(root);
+          this._syncPanelIdentityStyles();
           return MonthRender.renderMonthDayRows(
             ring && ring.page === this._pageShown
               ? Search.ringRows(events, ring.target).rows
@@ -7502,7 +8546,7 @@ class CalendarCardPro extends LitElement {
         activate: (target, origin, gesture, stack) =>
           this._runAbove(stack, () =>
             gesture === 'hold'
-              ? this._runEventHold(target, origin)
+              ? this._runEventHold(target, origin, day.getTime())
               : this._activate({ event: target }, origin),
           ),
         stacks: (_target, gesture) => !EventActions.actionLeaves(this._eventPressAction(gesture)),
@@ -7600,6 +8644,7 @@ class CalendarCardPro extends LitElement {
       rows: () => {
         const root = this._dayPanel?.root();
         if (root) this._todos?.attachStyles(root);
+        this._syncPanelIdentityStyles();
         return peek.rows() as TemplateResult;
       },
       titleFit: () => ({ cutLines: 0, capped: false, oneLine: false }),
@@ -8181,15 +9226,24 @@ class CalendarCardPro extends LitElement {
    * @returns True when home now starts on another day of the week
    */
   private _homeWeekMoved(changedProps: PropertyValues): boolean {
-    const previous = changedProps.get('hass') as Types.Hass | undefined;
     const startDate = this.config?.start_date;
-    if (!previous || !this.hass || this._pageRequested !== null) return false;
+    if (this._pageRequested !== null) return false;
     // A month's weeks start on the first weekday whatever `start_date` is.
     const weekMovesHome =
       ViewConfig.reachesMonth(this.config) ||
       (typeof startDate === 'string' && StartDate.isWeekRelative(startDate));
-    if (!weekMovesHome) return false;
+    return weekMovesHome && this._firstWeekdayMoved(changedProps);
+  }
 
+  /**
+   * Whether this update's `hass` resolves the first day of the week to another weekday.
+   *
+   * @param changedProps - Properties changed in this update
+   * @returns True when the week now starts on another day
+   */
+  private _firstWeekdayMoved(changedProps: PropertyValues): boolean {
+    const previous = changedProps.get('hass') as Types.Hass | undefined;
+    if (!previous || !this.hass) return false;
     const setting = this.config.first_day_of_week;
     return (
       FormatUtils.getFirstDayOfWeek(setting, previous.locale) !==
@@ -8226,7 +9280,8 @@ class CalendarCardPro extends LitElement {
     }
     return this.config.entities.some((entry) => {
       const entity = typeof entry === 'string' ? entry : entry.entity;
-      const labels = typeof entry === 'string' ? [] : Helpers.labelParts(entry.label);
+      // Its rules' labels too, which can name a person the entry does not.
+      const labels = EventUtils.labelsOf(entry);
       return (
         previous.states[entity] !== this.hass?.states[entity] ||
         labels.some(
@@ -8327,10 +9382,16 @@ class CalendarCardPro extends LitElement {
     this.requestUpdate();
   }
 
-  /** Keeps a switch's carried day, or recognizes a page that now matches the resized home. */
+  /**
+   * Keeps a switch's carried day, or recognizes a page that now matches the resized home. A page
+   * of the weekly windows is cut again around the day it holds (`_pagesByWeek`), so its pages
+   * stay those the arrows walk at the new width.
+   */
   private _refitPage(): void {
     if (this._pageRequested === null) {
       if (this._carriedDay !== null) this._openOnDate(Paging.pageStart(this._carriedDay));
+    } else if (this._pagesByWeek) {
+      this._openOnDate(Paging.pageStart(this._carriedDay ?? this._pageRequested));
     } else if (
       this.effectiveView !== 'month' &&
       this._pageRequested === Paging.pageKey(this._homeRange().start)
@@ -8340,11 +9401,46 @@ class CalendarCardPro extends LitElement {
   }
 
   /** Resolve language before rendering so the current update uses the new strings. */
+  /**
+   * Lets go of the pictures Home Assistant no longer gives the people this card's profiles and
+   * labels name: a new picture, at a new address, or none (`rendering/picture.ts` ›
+   * `settlePictures`, backlog item 850). It reads only those people, whose pictures the card draws
+   * anyway, and only those whose state Home Assistant holds: a card handed none yet knows nothing
+   * of their pictures.
+   */
+  private _settlePictures(): void {
+    const named: string[] = [];
+    for (const profile of this.config?._profiles?.profiles ?? []) {
+      const person = avatarPerson(profile);
+      if (person !== undefined) named.push(person);
+    }
+    // A calendar's or a list's label written as a person draws that person's picture, and so
+    // does a calendar rule's.
+    const labels = [
+      ...(this.config?.entities ?? []).flatMap((entry) => EventUtils.labelsOf(entry)),
+      ...(this.config?.todo_lists ?? []).flatMap((entry) =>
+        typeof entry === 'string' ? [] : Helpers.labelParts(entry.label),
+      ),
+    ];
+    for (const part of labels) {
+      if (PersonPictures.isPersonEntityId(part)) named.push(part);
+    }
+    // A card whose profiles name nobody reads nothing of Home Assistant here.
+    if (named.length === 0) return;
+    const states = this.hass?.states;
+    if (!states) return;
+    const people = named.filter((person) => states[person] !== undefined);
+    if (people.length === 0) return;
+    settlePictures(people, (person) => PersonPictures.personPicture(person, this.hass));
+  }
+
   protected willUpdate(changedProps: PropertyValues): void {
     if (this._futureConfig) {
       this._adoptLanguage();
       return;
     }
+    this._readSourcelessChoices();
+    if (changedProps.has('hass') || changedProps.has('config')) this._settlePictures();
     if (this._previewSwitching && !this._previewCanSwitch) {
       // Home Assistant can change the flags without replacing the element.
       Menu.closeMenus(this.renderRoot, 'layout');
@@ -8520,10 +9616,13 @@ class CalendarCardPro extends LitElement {
 
   updated(changedProps: PropertyValues) {
     if (this._futureConfig) return;
+    // Before the pointer's answers, which rewrite every sheet the root has adopted.
+    this._syncIdentitySheet();
     this._drawPointerFeedback();
     this._syncNewShown();
     if (this._syncBodyArrival()) this._formFade = false;
     this._keepTapFocus();
+    this._fitMonthLineLabels();
     // A detached card's queued update syncs no session: `todos.js` makes none for it (`onPage`).
     if (this._todoSetup.kind !== 'none' && this._todos) {
       if (changedProps.has('hass') || changedProps.has('config')) {
@@ -8599,12 +9698,26 @@ class CalendarCardPro extends LitElement {
     if (
       (changedProps.has('editMode') || changedProps.has('preview')) &&
       !this._isBeingEdited &&
+      this._carryPendingChoice()
+    ) {
+      this._reconcileDock();
+      this.requestUpdate();
+    }
+    if (
+      (changedProps.has('editMode') || changedProps.has('preview')) &&
+      !this._isBeingEdited &&
       this._configFingerprint !== null
     ) {
       if (this._syncSidebarWidthChoice(this._configFingerprint)) {
         this._reconcileDock();
         this.requestUpdate();
       }
+    }
+
+    // The zone every card on the page shares moved: everything worked out in the old one goes.
+    if (this._zoneRevision !== Zone.currentRevision()) {
+      this._zoneRevision = Zone.currentRevision();
+      this._zoneMoved();
     }
 
     // Reconciled after every update rather than acquired once: the view can change after
@@ -8669,6 +9782,13 @@ class CalendarCardPro extends LitElement {
       this.updateEvents('navigate');
     } else if (!this._appearLoadPending && this._homeWeekMoved(changedProps)) {
       this.updateEvents('cache');
+    } else if (
+      this._pageRequested !== null &&
+      this._pagesByWeek &&
+      this._firstWeekdayMoved(changedProps)
+    ) {
+      // The weekly windows moved with the first weekday: the page is cut again around its day.
+      this._openOnDate(Paging.pageStart(this._carriedDay ?? this._pageRequested));
     }
 
     // The entity and the forecasts every view the card can show needs, together: a layout
@@ -9363,10 +10483,12 @@ class CalendarCardPro extends LitElement {
 
     // An overlay's linked list can follow its opener's calendar's registry color, a calendar its
     // own `entities` may not hold (backlog item 481).
-    const followsLinked = this.overlayFrame?.todos?.lists?.some(
-      ({ linked }) =>
-        EntityColors.isEntityColorSentinel(linked?.accent_color) ||
-        linked?.fallbackAccent !== undefined,
+    const followsLinked = this.overlayFrame?.todos?.lists?.some(({ linked, look }) =>
+      [linked, look].some(
+        (each) =>
+          EntityColors.isEntityColorSentinel(each?.accent_color) ||
+          each?.fallbackAccent !== undefined,
+      ),
     );
     if (EntityColors.usesEntityColor(this.config) || followsLinked) {
       EntityColors.ensureEntityColors(this.hass, this._onEntityColorsChanged);
@@ -9805,6 +10927,7 @@ class CalendarCardPro extends LitElement {
     this._pointerMonthPick = monthPick ?? null;
     this._pointerAmongRows = amongRows;
     this._pointerAddContext = addContext ?? null;
+    this._pointerOverlayDay = onLink ? null : (this._overlayDayAt(ev, path) ?? null);
     this._pointerDayAdd = onLink ? null : (this._dayAddAt(ev, path)?.element ?? null);
     this._pointerHandedTo = press?.handedTo ?? null;
     this._pointerSwipeable = swipeable;
@@ -10125,7 +11248,7 @@ class CalendarCardPro extends LitElement {
       );
       const showNowLine = ViewConfig.resolveTimeGridOption(config, 'show_now_line');
       const now = new Date();
-      now.setSeconds(0, 0);
+      Zone.setSeconds(now, 0, 0);
       // Where the grid draws lanes, the block keeps to its calendar's slice of each day.
       const lane = this._newLane(shown);
       for (const { element, slot, day } of bodies) {
@@ -10459,7 +11582,7 @@ class CalendarCardPro extends LitElement {
   private _draftCalendarId(lane?: string): string | undefined {
     return AddEvent.preselectedCalendarId(
       this._writableCalendars,
-      this._activeHiddenCalendars,
+      this._addEventHiddenIds,
       this._laneCalendars(lane),
     );
   }
@@ -10476,7 +11599,7 @@ class CalendarCardPro extends LitElement {
   ): Types.CalendarEventData {
     const { times } = shown;
     const dayAfter = (date: Date) =>
-      new Date(date.getFullYear(), date.getMonth(), date.getDate() + 1);
+      Zone.at(Zone.year(date), Zone.month(date), Zone.date(date) + 1);
     const span = {
       start: times.allDay
         ? { date: FormatUtils.getLocalDateKey(times.start) }
@@ -10534,11 +11657,14 @@ class CalendarCardPro extends LitElement {
     }
     if (!dayStarts.length) return byDay;
     // The entry it matched where one admits it, a private one included, which the first may not be.
+    const calendarEntry = config.entities.find(
+      (candidate) => typeof candidate === 'object' && candidate.entity === source._entityId,
+    );
     const entry =
       matched?._matchedConfig ??
-      config.entities.find(
-        (candidate) => typeof candidate === 'object' && candidate.entity === source._entityId,
-      );
+      (typeof calendarEntry === 'object'
+        ? EventUtils.entryForTitle(calendarEntry, (source._source ?? source).summary)
+        : calendarEntry);
     const asItStands: Types.CalendarEventData = {
       ...source,
       ...(typeof entry === 'object' && { _matchedConfig: entry }),
@@ -10558,11 +11684,11 @@ class CalendarCardPro extends LitElement {
     asItStands._entityLabel = EventUtils.getEntityLabel(source._entityId, config, asItStands);
     const first = new Date(Math.min(...dayStarts));
     const last = new Date(Math.max(...dayStarts));
-    const end = new Date(last.getFullYear(), last.getMonth(), last.getDate() + 1);
+    const end = Zone.at(Zone.year(last), Zone.month(last), Zone.date(last) + 1);
     const asBanner = EventUtils.drawsAsGridBanner(asItStands, config);
     for (const piece of GridUtils.splitGridEventByDay(asItStands, first, end)) {
       const day = piece.start.dateTime
-        ? new Date(piece.start.dateTime)
+        ? Zone.parse(piece.start.dateTime)
         : FormatUtils.parseAllDayDate(piece.start.date ?? '');
       byDay.set(GridDraft.dayOf(day.getTime()), asBanner ? { ...piece, _gridBanner: true } : piece);
     }
@@ -11066,7 +12192,7 @@ class CalendarCardPro extends LitElement {
     const lists = this._shownLanes.find((candidate) => candidate.key === hit.lane)?.lists;
     if (!lists) return false;
     const chrome = this._todos?.chrome?.(this._todoHost).lists ?? [];
-    const hidden = this._activeHiddenCalendars;
+    const hidden = this._drawnHidden;
     return chrome.some(
       (list) => list.canAdd === true && lists.includes(list.id) && !hidden.has(list.id),
     );
@@ -11086,6 +12212,32 @@ class CalendarCardPro extends LitElement {
   ): { element: EventTarget; timestamp: number } | undefined {
     if (!this._drawsNarrowMonth || this._isBeingEdited || !path) return undefined;
     return Activation.findMonthPick(path, ev.currentTarget);
+  }
+
+  /**
+   * The day a press landed on, events walked past, for the card's own `overlay` action, which opens
+   * the card full size on that day: read only while `tap_action` or `hold_action` is `overlay`, so
+   * a tap on Thursday in a month opens Thursday, an event's line a wide month lays across the week
+   * included (`Activation.monthDayAt`). A press on no day opens on the date in view.
+   *
+   * @param ev - A pointer-down on `ha-card`
+   * @param path - The path the press is read from (`_pressPath`)
+   * @returns The day's local midnight, or undefined
+   */
+  private _overlayDayAt(
+    ev: PointerEvent,
+    path: ReadonlyArray<EventTarget> | undefined,
+  ): number | undefined {
+    const opens = (action: Types.ActionConfig | null | undefined) =>
+      action?.action === Constants.OVERLAY_ACTION;
+    if (!path || (!opens(this.config.tap_action) && !opens(this.config.hold_action))) {
+      return undefined;
+    }
+    const at = { x: ev.clientX, y: ev.clientY };
+    return (
+      Activation.findDayHit(path, ev.currentTarget, at, true)?.timestamp ??
+      Activation.monthDayAt(path, ev.currentTarget, at)
+    );
   }
 
   /**
@@ -11306,7 +12458,7 @@ class CalendarCardPro extends LitElement {
       rect: row?.rect,
       ...(row?.words && { words: row.words }),
     };
-    const actions = this._cardActions(this._pointerAddContext, origin);
+    const actions = this._cardActions(this._pointerAddContext, origin, this._pointerOverlayDay);
     let ranOffEvents = false;
     // The days scrolled since the drag last placed its day: read it again where it is let go.
     const scrolled = this._dragScrollLeft;
@@ -11453,6 +12605,7 @@ class CalendarCardPro extends LitElement {
     this._pointerMonthPick = null;
     this._pointerAmongRows = false;
     this._pointerAddContext = null;
+    this._pointerOverlayDay = null;
     this._pointerDayAdd = null;
     this._pointerHandedTo = null;
     this._pointerSwipeable = false;
@@ -12081,7 +13234,8 @@ class CalendarCardPro extends LitElement {
    */
   setConfig(config: Partial<Types.Config>): void {
     const wasBlocked = this._futureConfig !== undefined;
-    if (Config.configVersionState(config).kind === 'future') {
+    // The card reads every shape up to the profile shape (`config_version: 7`, backlog item 821).
+    if (Migrate.shapeOf(config as Readonly<Record<string, unknown>>) === 'future') {
       if (!wasBlocked && this.isConnected) this._stopCard();
       this._futureConfig = { language: config.language };
       this._endFirstPaintWait('todos');
@@ -12096,11 +13250,20 @@ class CalendarCardPro extends LitElement {
     if (this._previewChoice !== undefined) this._setPreviewChoice(undefined);
     const previousConfig = this.config;
     const previousInstanceId = this._instanceId;
-    this._rawConfig = config as Readonly<Record<string, unknown>>;
 
     for (const message of Config.findDeprecatedKeys(config)) {
       Logger.deprecation(message);
     }
+    // Every shape is read as profiles (backlog item 821): an older card is migrated in memory, and
+    // from here on `config` is the profile shape, with its calendars and lists flattened into the
+    // `entities` and `todo_lists` every reader takes.
+    const written = config;
+    this._writtenConfig = written;
+    this._sourcelessRead = false;
+    const read = Config.readProfileConfig(config as Readonly<Record<string, unknown>>);
+    config = read.config as Partial<Types.Config>;
+    this._migration = read.migration;
+    this._rawConfig = config as Readonly<Record<string, unknown>>;
 
     // Deep rather than a plain spread: a nested block the user writes partly — a
     // `weather:` naming only `entity:` — must keep the defaults for everything it does
@@ -12112,7 +13275,15 @@ class CalendarCardPro extends LitElement {
     ) as unknown as Types.Config;
 
     this.config = mergedConfig;
+    // A start date read from the page URL is resolved before anything reads it (`_urlStartDate`).
+    this._urlStartDate = StartDate.isUrlAnchored(mergedConfig.start_date)
+      ? (mergedConfig.start_date as string)
+      : null;
+    if (this._urlStartDate !== null) {
+      mergedConfig.start_date = this._urlStartDateNow(this._urlStartDate);
+    }
     this.config.entities = Config.normalizeEntities(this.config.entities);
+    Config.applyProfiles(this.config, read.profiles);
     const todos = TodoConfig.resolveTodoSetup(config, mergedConfig, this.overlayFrame);
     const dropsTodos = this._todoSetup.kind !== 'none' && todos.kind === 'none';
     this._todoSetup = todos;
@@ -12223,7 +13394,7 @@ class CalendarCardPro extends LitElement {
     // measured column card back to the list view at an unchanged width and leave
     // it there until the next resize. Only seed from a fit that a real
     // measurement produced — the optimistic pre-measurement answer must not.
-    const replaced = this._syncDeviceChoice(config);
+    const replaced = this._syncDeviceChoice(written);
     // Any other configuration starts at home, as a reload does. The days on screen stay until
     // home's events are committed, so nothing is drawn under the wrong dates meanwhile.
     const leftPage = replaced && this._pageRequested !== null;
@@ -12286,6 +13457,126 @@ class CalendarCardPro extends LitElement {
     }
     // Once the configuration is whole: resolving it earlier would remember a half-normalized one.
     if (dropsTodos || todos.kind !== 'none') this._reconcileDock();
+    if (this.isConnected) this._listenToUrl(this._urlStartDate !== null);
+  }
+
+  //-----------------------------------------------------------------------------
+  // START DATE FROM THE PAGE URL
+  //-----------------------------------------------------------------------------
+
+  /**
+   * `start_date` as written where it reads the page URL (`start_date: url`, `url+1`), else null.
+   * `config.start_date` holds what it stands for now (`StartDate.resolveUrlStartDate`): the day in
+   * `?date=`, or the expression itself, read from today, where the URL names none.
+   */
+  private _urlStartDate: string | null = null;
+
+  /** The listener for the page URL changing, while the card listens (`_listenToUrl`). */
+  private _urlListener: (() => void) | null = null;
+
+  /** The dashboard the card listens under, as `dashboardOf` names it (`_listenToUrl`). */
+  private _urlDashboard = '';
+
+  /** The frame a URL change waits for, so a card the change takes off the page acts on nothing. */
+  private _urlFrame: number | null = null;
+
+  /** Every unreadable `?date=` reported, so each is reported once. */
+  private _urlDatesReported: Set<string> | null = null;
+
+  /**
+   * What a `url` start date stands for at the page URL now, reporting a `?date=` it cannot read.
+   *
+   * @param written - The start date as written, anchored on `url`
+   * @returns The start date to use
+   */
+  private _urlStartDateNow(written: string): string {
+    const { startDate, invalid } = StartDate.resolveUrlStartDate(written, window.location.search);
+    if (invalid !== undefined && !this._urlDatesReported?.has(invalid)) {
+      (this._urlDatesReported ??= new Set()).add(invalid);
+      Logger.warn(
+        `Ignoring "?${StartDate.URL_DATE_PARAM}=${invalid}" in the page URL: expected a date as ` +
+          `YYYY-MM-DD. Reading start_date "${written}" from today instead.`,
+      );
+    }
+    return startDate;
+  }
+
+  /**
+   * Starts or stops listening for the page URL to change: Home Assistant's own navigation
+   * (`location-changed`) and the browser's back and forward (`popstate`). Only a card whose start
+   * date reads the URL listens, and only while it is on the page; one put back reads the URL again
+   * itself (`_adoptUrlStartDate`), since Home Assistant keeps a view's cards while another view is
+   * shown and its `location-changed` comes before it puts them back.
+   *
+   * @param on - Whether to listen
+   */
+  private _listenToUrl(on: boolean): void {
+    if (on === (this._urlListener !== null)) return;
+    if (on) {
+      this._urlDashboard = dashboardOf(window.location.pathname);
+      this._urlListener = () => this._handleUrlChanged();
+      window.addEventListener('location-changed', this._urlListener);
+      window.addEventListener('popstate', this._urlListener);
+      return;
+    }
+    window.removeEventListener('location-changed', this._urlListener!);
+    window.removeEventListener('popstate', this._urlListener!);
+    this._urlListener = null;
+    if (this._urlFrame !== null) cancelAnimationFrame(this._urlFrame);
+    this._urlFrame = null;
+  }
+
+  /**
+   * Takes up what the page URL names now. Where the day moved, the card goes home on it and leaves
+   * any page, day carried or day selected behind, as after any change to `start_date`. Where the
+   * same day is named another way, a URL that names today where the card starts on today for want
+   * of one, or the other way round, the card takes the new form, which decides whether its start
+   * moves on at midnight, and keeps its page; at home it loads that day again under the new form,
+   * as after a configuration changed in place. Nothing happens where the URL stands for the same
+   * start date, which is most of the time: every dialog that closes goes back a history entry and
+   * fires `popstate` with the URL unchanged.
+   *
+   * @returns What home wants: `moved` to go home on a new day and load it, `reload` to load the
+   *   same day again under its new form, or `none`
+   */
+  private _adoptUrlStartDate(): 'moved' | 'reload' | 'none' {
+    if (this._urlStartDate === null) return 'none';
+    const startDate = this._urlStartDateNow(this._urlStartDate);
+    const current = String(this.config.start_date ?? '');
+    if (startDate === current) return 'none';
+    Logger.debug(`Start date from the page URL: ${startDate}`);
+    const now = new Date();
+    const moved = StartDate.startDayKey(startDate, now) !== StartDate.startDayKey(current, now);
+    // A new object, never an edit: a configuration is not changed once it has been resolved.
+    this.config = { ...this.config, start_date: startDate };
+    // A page's query names its own first day, so only home's moves with the form.
+    if (!moved) return this._pageRequested === null ? 'reload' : 'none';
+    if (this._pageRequested !== null) this._requestPage(null);
+    this._carriedDay = null;
+    this._monthSelection = null;
+    this._monthFocusDay = null;
+    return 'moved';
+  }
+
+  /**
+   * The page URL changed while the card is on the page: it loads the day it names now, a frame
+   * later. Home Assistant fires `location-changed` before it takes the view being left off the
+   * page, so a card on that view would otherwise start on today, and load it, on its way out.
+   * Taken off the page by then, it has stopped listening and the frame with it (`_listenToUrl`),
+   * and it reads the URL again if it is put back. A URL on another dashboard is not the card's
+   * either: Home Assistant can keep the dashboard on the page while the next one loads.
+   */
+  private _handleUrlChanged(): void {
+    if (this._urlFrame !== null) return;
+    this._urlFrame = requestAnimationFrame(() => {
+      this._urlFrame = null;
+      if (dashboardOf(window.location.pathname) !== this._urlDashboard) return;
+      const adopted = this._adoptUrlStartDate();
+      if (adopted === 'none' || this._todoSetup.kind === 'todo-only') return;
+      // A new day draws what is cached for it first, as one appearing; the same day keeps what it
+      // draws while it loads, as after a configuration changed in place.
+      void this.updateEvents(adopted === 'moved' ? 'navigate' : 'network');
+    });
   }
 
   /** Adopts a width from this dashboard view and configuration, only on the dashboard itself. */
@@ -12301,6 +13592,50 @@ class CalendarCardPro extends LitElement {
     this._sidebarWidthKey = widthKey;
     this._storedSidebarWidth =
       widthKey === undefined ? undefined : TodoChoice.readSidebarWidth(widthKey);
+    return true;
+  }
+
+  /** The configuration as Home Assistant last passed it, which `_syncDeviceChoice` reads. */
+  private _writtenConfig: unknown;
+
+  /** Whether the chips of the profiles that hold nothing were read for this configuration. */
+  private _sourcelessRead = false;
+
+  /**
+   * Reads this device's choices again once the first `hass` says the card has profiles that hold
+   * nothing, whose chips are drawn only where a list takes assignees, which only `hass` can say
+   * (`_sourcelessPeople`): read in `setConfig`, before it, their stored state and their
+   * `hidden_by_default` were left out, and the next press would have stored the set without them.
+   */
+  private _readSourcelessChoices(): void {
+    if (this._sourcelessRead || !this.hass || this._configFingerprint === null) return;
+    this._sourcelessRead = true;
+    if (this._sourcelessPeople().length === 0) return;
+    this._configFingerprint = null;
+    this._syncDeviceChoice(this._writtenConfig);
+  }
+
+  /**
+   * An older card's device choices, carried to its profile shape once it is connected and not
+   * being edited (`_carryPendingChoice`).
+   */
+  private _pendingImport: { rawConfig: unknown; migration: Migrate.Migration } | null = null;
+
+  /**
+   * Carries an older card's device choices to its profile shape, once it is connected and not being
+   * edited, and reads them again from there.
+   *
+   * @returns Whether it carried them
+   */
+  private _carryPendingChoice(): boolean {
+    const pending = this._pendingImport;
+    if (pending === null || !this.isConnected || this._isBeingEdited) return false;
+    // Connected and not edited, the sync carries them itself; a layout it brings is fitted at the
+    // width already measured.
+    this._configFingerprint = null;
+    this._syncDeviceChoice(pending.rawConfig);
+    if (this._cardWidthPx !== null) this._handleWidthMeasured(this._cardWidthPx);
+    this.requestUpdate();
     return true;
   }
 
@@ -12321,8 +13656,23 @@ class CalendarCardPro extends LitElement {
    * @returns True when the configuration is a different one from the last
    */
   private _syncDeviceChoice(rawConfig: unknown): boolean {
-    const fingerprint = ViewChoice.configFingerprint(rawConfig);
+    // Keyed by the profile shape, so a card keeps its device's choices across the save that
+    // writes that shape; an older card's first load carries them over once (backlog item 821).
+    const migration = this._migration;
+    const fingerprint = ViewChoice.configFingerprint(migration?.config ?? rawConfig);
     if (this.overlayFrame) return this._adoptOverlayChoice(fingerprint, this.overlayFrame);
+    // Only a card that reads the device's choices carries them, so one that reads none still
+    // touches no storage.
+    const reads = this._wantsViewSwitcher || this._wantsLegend || this._todoSetup.kind !== 'none';
+    this._pendingImport = null;
+    if (migration && migration.config !== rawConfig && reads) {
+      // Home Assistant says a card is the editor's preview only after it is configured, and a
+      // preview, configured anew on every keystroke, must never move them: carried once it is
+      // connected and known not to be one (`_startCard`).
+      if (!this.isConnected || this._isBeingEdited) this._pendingImport = { rawConfig, migration };
+      else
+        this._importDeviceChoice(ViewChoice.configFingerprint(rawConfig), fingerprint, migration);
+    }
     this._syncSidebarWidthChoice(fingerprint);
     if (fingerprint === this._configFingerprint) return false;
 
@@ -12349,20 +13699,50 @@ class CalendarCardPro extends LitElement {
     this._sidebarDecided = false;
     this._listsMatchStorage = true;
 
-    const calendars = new Set(this._filterIds);
     // A device that chose nothing for this configuration, or whose storage cannot be read, starts
     // with the calendars the configuration starts hidden.
     const start = this._startHiddenCalendars();
     const stored = this._wantsLegend
       ? ViewChoice.readStoredHiddenCalendars(fingerprint, ViewChoice.deviceStorage(), start)
       : undefined;
-    const hidden = [...(stored ?? start), ...(todo.hiddenLists ?? [])].filter((id) =>
-      calendars.has(id),
-    );
+    const hidden = this._keptHidden([
+      ...(stored ?? start),
+      ...(todo.hiddenLists ?? this._startHiddenLists()),
+    ]);
     this._hiddenCalendars = hidden.length > 0 ? new Set(hidden) : NO_HIDDEN_CALENDARS;
     this._hiddenMatchesStorage = stored !== undefined;
+    // What Only shows on this device, read beside the chips' choices (backlog item 823).
+    this._only = this._wantsOnly ? (ViewChoice.readOnlyChoice(fingerprint) ?? null) : null;
+    this._onlyStatus = '';
     this._legendFold = null;
+    this._legendStrip = null;
     return true;
+  }
+
+  /**
+   * Carries this device's choices for a card written in an older shape over to its profile shape,
+   * once: the layout, the hidden chips mapped to the profiles that hold them now, Only where its
+   * chip did not split, the to-do choices and the sidebar's width (`ViewChoice.importChoice`,
+   * `TodoChoice.importTodoChoice`). Nothing where the profile shape already has a choice.
+   *
+   * @param from - The fingerprint of the configuration as written
+   * @param to - The fingerprint of its profile shape
+   * @param migration - What reading it as profiles did
+   */
+  private _importDeviceChoice(from: string, to: string, migration: Migrate.Migration): void {
+    const successors = migration.receipt.successors;
+    if (this._wantsViewSwitcher || this._wantsLegend) {
+      // What it moved is read again, even under a fingerprint the card already reads.
+      if (ViewChoice.importChoice(from, to, successors)) this._configFingerprint = null;
+    }
+    if (this._todoSetup.kind === 'none') return;
+    this._sidebarWidthKey = IMPORTED_WIDTH;
+    const path = this.ownerDocument.location?.pathname;
+    TodoChoice.importTodoChoice(
+      { fingerprint: from, widthKey: JSON.stringify([path, from]) },
+      { fingerprint: to, widthKey: JSON.stringify([path, to]) },
+      successors,
+    );
   }
 
   /**
@@ -12386,11 +13766,14 @@ class CalendarCardPro extends LitElement {
     this._storedSidebar = frame.todos?.sidebarOpen;
     this._storedSidebarWidth = frame.todos?.sidebarWidth;
     this._heldSidebarMode = undefined;
-    const calendars = new Set(this._filterIds);
-    const hidden = frame.hidden.filter((id) => calendars.has(id));
+    const hidden = this._keptHidden(frame.hidden);
     this._hiddenCalendars = hidden.length > 0 ? new Set(hidden) : NO_HIDDEN_CALENDARS;
+    // The opener's Only, shown and never stored (backlog item 823).
+    this._only = frame.only ?? null;
+    this._onlyStatus = '';
     this._hiddenMatchesStorage = false;
     this._legendFold = null;
+    this._legendStrip = null;
     return true;
   }
 
@@ -12463,15 +13846,16 @@ class CalendarCardPro extends LitElement {
         sidebarOpen: this._sidebarShown,
       }),
       sidebarWidth: this._storedSidebarWidth,
-      hiddenLists: [...this._activeHiddenCalendars].filter((id) => lists.has(id)),
+      hiddenLists: [...this._activeChipChoices].filter((id) => lists.has(id)),
       ...this._todos?.overlayState?.(this._todoHost),
     };
   }
 
   /**
    * Opens the card full size in the overlay (`rendering/overlay.ts`): its configuration with its
-   * `overlay:` block on top (`OverlayConfig.overlayConfig`), on the date in view, the calendars
-   * its legend hides hidden there too. It grows out of the press, as a popover does, or out of
+   * `overlay:` block on top (`OverlayConfig.overlayConfig`), on the day pressed where a press on a
+   * day opened it and otherwise on the date in view, the calendars its legend hides hidden there
+   * too. It grows out of the press, as a popover does, or out of
    * the card's middle without one, and starts focus where a press leaves no ring
    * (`OverlayParams.pointer`). A finger or a pen whose lifting opens it lifts onto it: a finger's
    * `touchend` is refused (`_refuseLiftingTouch`), and the overlay swallows what either may still
@@ -12479,30 +13863,32 @@ class CalendarCardPro extends LitElement {
    * to send. Nothing opens while the card is being edited, nor from the overlay's own card.
    *
    * @param origin - Where the press was, and by what; none for one that came from no press
+   * @param dayTimestamp - The day pressed, as any moment of it; none where no day was pressed
    */
-  private _openOverlay(origin?: Feedback.PressOrigin): void {
+  private _openOverlay(origin?: Feedback.PressOrigin, dayTimestamp?: number): void {
     if (this._isBeingEdited || this.overlayFrame) {
       Logger.debug('Not opening the overlay while the card is being edited, or from inside one');
       return;
     }
-    const first = this._shownEntries[0];
-    const firstId = typeof first === 'string' ? first : first?.entity;
     const config = OverlayConfig.overlayConfig(this._rawConfig);
     const todos = this._todoSetup.kind === 'none' ? undefined : this._overlayTodos();
     if (todos && !todos.lists) {
-      // A cold overlay resolves the opener's lists and settings until the frame can carry them.
-      config.todo_lists = this._rawConfig.todo_lists;
+      // A cold overlay resolves the opener's lists and settings until the frame can carry them:
+      // its profiles hold the lists, and its `todos:` block the settings.
       if ('todos' in this._rawConfig) config.todos = this._rawConfig.todos;
       else delete config.todos;
     }
     const params: Overlay.OverlayParams = {
       cardTag: this.localName,
       config,
-      day: this._dateInView(),
-      hidden: [...this._activeHiddenCalendars],
+      day:
+        dayTimestamp === undefined ? this._dateInView() : Dates.startOfDay(new Date(dayTimestamp)),
+      hidden: [...this._activeChipChoices],
+      ...(this._onlyActive !== null && { only: this._onlyActive }),
       ...(todos && { todos }),
       ...(this._drawsSidebar && { dockWidth: this.getBoundingClientRect().width }),
-      label: this.effectiveTitle?.trim() || (firstId ? this._calendarName(firstId) : ''),
+      ...(OverlayConfig.overlaySize(this._rawConfig) === 'screen' && { screen: true }),
+      label: this.effectiveTitle?.trim() || this._untitledName(config),
       from: origin ?? originOf(this),
       pointer: origin?.pointerType !== undefined,
       lifted: this._lifting === 'touch' || this._lifting === 'pen',
@@ -12510,6 +13896,26 @@ class CalendarCardPro extends LitElement {
     this._refuseLiftingTouch();
     this._showDialog(Overlay.OVERLAY_TAG, params);
     Logger.debug(`Opened the overlay in ${String(params.config.view)}`);
+  }
+
+  /**
+   * What the overlay of a card without a title goes by: its first calendar, or, where the card or
+   * the overlay has any visibility condition, the full-size button's name. The overlay is named once,
+   * as it opens, and a condition may hide that calendar at any time.
+   *
+   * @param config - The overlay card's configuration, as written
+   * @returns The name, empty for a card without calendars
+   */
+  private _untitledName(config: Record<string, unknown>): string {
+    const conditioned = [this._rawConfig, config].some((raw) => {
+      const read = Config.readProfileConfig(raw);
+      const entries = read.config.entities as ReadonlyArray<Types.EntityConfig>;
+      return [...entries, ...read.profiles.profiles].some((each) => each.visibility);
+    });
+    if (conditioned) return Localize.getTranslations(this.effectiveLanguage).openFullSize;
+    const [first] = this.config.entities;
+    const id = typeof first === 'string' ? first : first?.entity;
+    return id ? this._calendarName(id) : '';
   }
 
   /**
@@ -13052,6 +14458,23 @@ class CalendarCardPro extends LitElement {
    * @returns The days drawn
    */
   private _daysOnScreen(days: Types.EventsByDay[], page: string | null): Types.EventsByDay[] {
+    // A layout that pages through weeks draws its page's days, which can be fewer than those
+    // loaded for it, and never a day between two windows. A page a change of first weekday left
+    // between windows, or across two, draws nothing of the old windows while its replacement
+    // loads: none of its days, where it starts between two.
+    if (this._pagesByWeek) {
+      const window = this._weekWindow();
+      const range = this._pageRange(page);
+      if (!Paging.inWeekWindow(range.start, window)) return [];
+      const from = range.start.getTime();
+      const until = Dates.addDays(range.start, range.days).getTime();
+      return days.filter(
+        (day) =>
+          day.timestamp >= from &&
+          day.timestamp < until &&
+          Paging.inWeekWindow(new Date(day.timestamp), window),
+      );
+    }
     if (this.effectiveView === 'list') return days;
 
     const count = this._shownColumnCount;
@@ -13303,6 +14726,13 @@ class CalendarCardPro extends LitElement {
 
     const shownDays = (days: Types.EventsByDay[]): Types.EventsByDay[] =>
       this._daysOnScreen(days, this._pageShown);
+    // The days drawn, to-dos composed in, where deciding whether to draw them asked for them first:
+    // composed once, as `todos.js` counts each composition as a draw (`_drawsDaysBesideFailures`).
+    let onScreen: Types.EventsByDay[] | undefined;
+    let groupedOnce: Types.EventsByDay[] | undefined;
+    const grouped = () => (groupedOnce ??= this.groupedEvents);
+    const noCalendarAnswered = this._shownFailures.length > 0 && !this._shownCalendarAnswered();
+    const unknownEmptyDays = noCalendarAnswered && this._todoAxis;
     // A narrow month's selected day and every day's list, decided once the events are in.
     let monthNarrow: MonthRender.MonthNarrow | undefined;
     this._monthListDrawn = null;
@@ -13346,6 +14776,7 @@ class CalendarCardPro extends LitElement {
             narrow: monthNarrow,
             focusDay: this._monthTabStop(rowsStart),
             scaleLines: this._monthScaleLines,
+            unknownEmptyDays,
           },
         );
       }
@@ -13381,16 +14812,21 @@ class CalendarCardPro extends LitElement {
       content = html``;
     } else if (this.isInitialLoad) {
       content = Render.renderCardContent('loading', this.effectiveLanguage, this.hass);
+    } else if (this.safeHass && !this.config.entities.length && this._todoSetup.kind === 'none') {
+      // A card with no calendar and no list yet says what to do, not that something failed.
+      content = Render.renderCardContent('setup', this.effectiveLanguage, this.hass);
     } else if (!this.safeHass || !this.config.entities.length) {
       content = Render.renderCardContent('error', this.effectiveLanguage, this.hass);
     } else if (
-      this._shownFailures.length > 0 &&
-      !this._holdsShownEvent &&
-      !this._shownCalendarAnswered
+      noCalendarAnswered &&
+      !this._drawsDaysBesideFailures(
+        grouped,
+        () => (onScreen ??= shownDays(this._composeTodoDays(grouped()))),
+      )
     ) {
       // Nothing loaded and nothing kept: the notice below names what failed, and an empty
       // calendar here would claim there was nothing to show. Where a calendar did answer, its
-      // empty days are drawn beside the notice (backlog item 837).
+      // empty days are drawn beside the notice (backlog item 837), and so are days holding to-dos.
       content = html``;
     } else {
       // No separate empty-events branch: `groupedEvents` groups `this.events`, which is
@@ -13401,10 +14837,8 @@ class CalendarCardPro extends LitElement {
       const ring = this._searchRing;
       const ringTarget = ring && this._pageShown === ring.page ? ring.target : null;
       // To-dos join the days before the width sheds any, so it sheds them alike (spec §4.1).
-      const ringed = Search.ringIn(
-        shownDays(this._composeTodoDays(this.groupedEvents)),
-        ringTarget,
-      );
+      const composed = onScreen ?? shownDays(this._composeTodoDays(grouped()));
+      const ringed = Search.ringIn(composed, ringTarget);
       this._searchRingDrawn = ringed.found;
       this._searchRingBehindMore = null;
       this._searchRingPending = false;
@@ -13429,7 +14863,13 @@ class CalendarCardPro extends LitElement {
           this.effectiveConfig,
           this._cascadeThresholds,
           this._overflowStripPct,
-          LaneRender.laneHeads(this._shownLanes, this.effectiveConfig, this.safeHass),
+          LaneRender.laneHeads(
+            this._shownLanes,
+            this.effectiveConfig,
+            this.safeHass,
+            undefined,
+            this.effectiveLanguage,
+          ),
         );
       }
       const month = this.effectiveView === 'month';
@@ -13497,6 +14937,7 @@ class CalendarCardPro extends LitElement {
         Localize.getTranslations(this.effectiveLanguage)[
           Toolbar.VIEW_LABEL_KEYS[this.effectiveView]
         ],
+      unknownEmptyDays,
     );
   }
 
@@ -13588,7 +15029,9 @@ class CalendarCardPro extends LitElement {
     // A to-do-only card has no calendar body: no month, dates or filter (spec §8.5). Its search
     // finds its to-dos (backlog item 530).
     const todoOnly = this._todoSetup.kind === 'todo-only';
-    const legend = todoOnly ? undefined : this._legend();
+    // A card with people or shared spaces draws its filter even with lists alone: its button, as
+    // the To-dos body does (backlog items 708, 823). A card of plain lists draws none.
+    const legend = this._plainListsCard ? undefined : this._legend();
     const controls: ToolbarControls = {
       heading: todoOnly ? undefined : this._monthHeading(legend !== undefined && !legend.folded),
       navigation: todoOnly ? undefined : this._dateNavigation(),
@@ -13608,7 +15051,6 @@ class CalendarCardPro extends LitElement {
       customButtons: this._customButtons(),
     };
     if (!controls.addEvent && this._keepsTodoAddRoom) controls.addSlot = true;
-    if (this._keepsFilterRoom(legend)) controls.filterSlot = true;
     // Last, because which of the start group's controls fold, and whether the switcher
     // collapses, depends on all the row holds.
     this._toolbarRow = this._actionRow(controls);
@@ -13711,9 +15153,7 @@ class CalendarCardPro extends LitElement {
       controls.search ? 'search' : '',
       controls.overlay ? 'overlay' : '',
       controls.close ? 'close' : '',
-      (controls.legend && Legend.drawsFilterButton(controls.legend)) || controls.filterSlot
-        ? 'filter'
-        : '',
+      controls.legend && Legend.drawsFilterButton(controls.legend) ? 'filter' : '',
       `buttons:${controls.customButtons?.length ?? 0}`,
     ].join('\u0000');
   }
@@ -13993,7 +15433,8 @@ class CalendarCardPro extends LitElement {
    * legend shows (`preselectedCalendarId`), read when pressed so it follows the legend.
    *
    * On a card with lists, + and a pressed day outside Grid open the form shared with a to-do
-   * (spec §10.3): the to-do half due on the event's day, on the list the press adds to, and the
+   * (spec §10.3): the to-do half due on a pressed day and undated from + (backlog item 844), on the
+   * list the press adds to, and the
    * Event | To-do switch where the card can add both; where it can add to-dos alone, the to-do
    * form. Grid's own presses and the card's `add-event` actions add events only, but for a press
    * in a list's own lane, which adds a to-do there (`_addTodoInLane`).
@@ -14023,7 +15464,7 @@ class CalendarCardPro extends LitElement {
     const add =
       shared && !inGrid && !this._isBeingEdited && this._listsTakeTodos
         ? this._todos?.sharedAdd?.(this._todoHost, {
-            // A pressed day's, else today: + seeds the to-do today wherever the event starts.
+            // A pressed day's, else today; only a pressed day dates the to-do (backlog item 844).
             day: hit !== undefined || dayTimestamp !== undefined ? times.start : new Date(),
             seeded: hit !== undefined || dayTimestamp !== undefined,
             events: this._canAddEvents,
@@ -14103,7 +15544,7 @@ class CalendarCardPro extends LitElement {
     const writable = this._writableCalendars;
     const calendarId = AddEvent.preselectedCalendarId(
       writable,
-      this._activeHiddenCalendars,
+      this._addEventHiddenIds,
       this._laneCalendars(lane),
     );
     if (!calendarId) {
@@ -14497,9 +15938,10 @@ class CalendarCardPro extends LitElement {
   }
 
   /**
-   * Moves one page back or forward, by exactly the days on screen; for month, to the weeks of
-   * the month before or after the one the heading names, or under `month → start: week` by its
-   * weeks, as the other layouts move.
+   * Moves one page back or forward, by exactly the days on screen, or through the weekly windows
+   * on a layout that pages through weeks (`_pagesByWeek`); for month, to the weeks of the month
+   * before or after the one the heading names, or under `month → start: week` by its weeks, as
+   * the other layouts move.
    *
    * From the page asked for rather than the one shown, so quick presses add up while a page
    * is still loading.
@@ -14510,7 +15952,19 @@ class CalendarCardPro extends LitElement {
     const from = this._pageRange(this._pageRequested);
     if (this.effectiveView === 'month' && !this._monthStartsAtWeek) {
       const month = Paging.majorityMonth(from);
-      this._goToPage(new Date(month.getFullYear(), month.getMonth() + direction, 1));
+      this._goToPage(Zone.at(Zone.year(month), Zone.month(month) + direction, 1));
+      return;
+    }
+    if (this._pagesByWeek) {
+      this._goToPage(
+        Paging.weekPageStep(
+          from.start,
+          this._weekWindow(),
+          this._weekColumns,
+          this._firstDayOfWeek,
+          direction,
+        ),
+      );
       return;
     }
     this._goToPage(Paging.stepPage(from.start, from.days, direction));
@@ -14518,7 +15972,8 @@ class CalendarCardPro extends LitElement {
 
   /**
    * Opens the page holding a day picked in the date picker, lined up with home, or home when
-   * the day is one of its own. For month, the weeks of the picked day's month, or home when
+   * the day is one of its own; on a layout that pages through weeks, the page of the day's
+   * week's window that holds it (`Paging.weekPageStart`). For month, the weeks of the picked day's month, or home when
    * those are home's; under `month → start: week`, the page lined up with home that holds the
    * day, as the other layouts open.
    *
@@ -14530,14 +15985,23 @@ class CalendarCardPro extends LitElement {
     if (isNaN(date.getTime())) return;
 
     if (this.effectiveView === 'month' && !this._monthStartsAtWeek) {
-      this._goToPage(new Date(date.getFullYear(), date.getMonth(), 1));
+      this._goToPage(Zone.at(Zone.year(date), Zone.month(date), 1));
       return;
     }
 
     const home = this._homeRange();
-    this._goToPage(
-      Paging.rangeContains(home, date) ? null : Paging.pageContaining(date, home, home.days),
-    );
+    const weekly = this._pagesByWeek;
+    if (Paging.rangeContains(home, date)) {
+      this._goToPage(null);
+    } else if (weekly) {
+      this._goToPage(
+        Paging.weekPageStart(date, this._weekWindow(), this._weekColumns, this._firstDayOfWeek),
+      );
+    } else {
+      this._goToPage(Paging.pageContaining(date, home, home.days));
+    }
+    // The day picked, for a change of width to cut the page again around (`_refitPage`).
+    if (weekly) this._carriedDay = this._pageRequested === value ? null : value;
   }
 
   /**
@@ -14853,6 +16317,11 @@ class CalendarCardPro extends LitElement {
               this.hass,
             ),
         ),
+      // Who each result is for, as its row draws them in the view on screen (A43).
+      peopleOf: (event) =>
+        Presentation.eventAvatars(event, this.effectiveConfig, this.effectiveLanguage, this.hass),
+      // The roster is a new object exactly when a profile's name or avatar moves, its picture too.
+      faces: this._todoRoster(),
       nameOf: (entityId) => this._calendarName(entityId),
       failedNameOf: (entityId) =>
         CalendarNames.failedCalendarName(entityId, this.config, this.hass),
@@ -14912,7 +16381,7 @@ class CalendarCardPro extends LitElement {
   private _openSearchPanel(key: string, anchor?: HTMLElement): boolean {
     if (this._isBeingEdited || this.isLoading) return false;
     const [year, month, date] = key.split('-').map(Number);
-    const day = new Date(year, month - 1, date);
+    const day = Zone.at(year, month - 1, date);
     if (this.effectiveView === 'grid') {
       if (!anchor?.isConnected) return false;
       // Where the panel opens beside, and focus goes back to: a crammed grid may have scrolled it
@@ -15168,10 +16637,14 @@ class CalendarCardPro extends LitElement {
   /**
    * Keeps an open search panel true to the to-dos, after every update: it reads its results again
    * where what it finds of them changed, as after a write, a push or a list renamed in Home
-   * Assistant (`SearchSession.todosChanged`). Both bodies find the same (backlog item 673).
+   * Assistant (`SearchSession.todosChanged`). Both bodies find the same (backlog item 673). The
+   * same for its events' faces, where a profile's name, color or picture changed
+   * (`SearchSession.facesChanged`, backlog item 850).
    */
   private _syncSearchBody(): void {
-    if (this._search?.isOpen) this._search.todosChanged();
+    if (!this._search?.isOpen) return;
+    this._search.todosChanged();
+    this._search.facesChanged();
   }
 
   /** Ends a ring wherever it stands: at its end, at another pick, and on disconnect. */
@@ -15249,13 +16722,9 @@ class CalendarCardPro extends LitElement {
     );
     const written = (value: unknown) =>
       typeof value === 'string' && value.trim() !== '' ? value : undefined;
-    // A list that belongs to a calendar the legend lists shares its chip, a person's; one whose
-    // calendar has no chip here, left out of the legend or hidden by its conditions, keeps its own
-    // (backlog item 563).
-    const links = new Map<string, string>();
-    // The overlay's lists are its opener's, links resolved as the opener read them, once the frame
-    // carries them: its own `todo_lists` is the opener's with the `overlay:` block's on top, which
-    // reaches nothing else.
+    // The overlay's lists are its opener's, as the opener read them, once the frame carries them:
+    // its own `todo_lists` is the opener's with the `overlay:` block's on top, which reaches
+    // nothing else.
     const resolved = this.overlayFrame?.todos?.lists;
     const entries: readonly unknown[] = resolved ?? [this.config.todo_lists].flat();
     const lists = ids
@@ -15268,11 +16737,6 @@ class CalendarCardPro extends LitElement {
         );
         const entry: Partial<Types.TodoListConfig> =
           typeof first === 'object' && first ? (first as Types.TodoListConfig) : {};
-        // Read as the lists' model reads it (`todos/config.ts` › `normalizeTodoLists`).
-        const link = resolved
-          ? (entry as Partial<Types.ResolvedTodoList>).linked?.entity
-          : written(entry.link_calendar)?.trim();
-        if (link !== undefined) links.set(id, link);
         return {
           id,
           name:
@@ -15283,10 +16747,21 @@ class CalendarCardPro extends LitElement {
           shown: !hidden.has(id),
         };
       });
-    const calendars = ids
+    const projection = this.config._profiles;
+    const units = new Map(
+      Profiles.filterUnits(this.config.entities).map((unit) => [unit.key, unit]),
+    );
+    // A list shares its profile's chip.
+    const owner = (listId: string) => projection?.lists[listId]?.owner;
+    const profileChip = (profile: Types.Profile, entries: ReadonlyArray<unknown>) =>
+      this._profileChip(profile, entries, lists, hidden, registryColors);
+    const calendars: Legend.LegendCalendar[] = ids
       .filter((id) => !listIds.has(id))
       .map((id) => {
-        const parts = lists.filter((list) => links.get(list.id) === id);
+        const unit = units.get(id);
+        // A profile's chip; one that holds nothing has one too (backlog item 823).
+        const profile = Profiles.profileOfKey(id, this.config);
+        if (profile) return profileChip(profile, unit?.entries ?? []);
         return {
           id,
           name: this._calendarName(id),
@@ -15299,29 +16774,83 @@ class CalendarCardPro extends LitElement {
             this.hass,
           ),
           shown: !hidden.has(id),
-          ...(parts.length > 0 && { parts }),
         };
       });
-    const own = lists.filter(
-      (list) => !calendars.some((calendar) => calendar.id === links.get(list.id)),
+    // An identity whose calendars this viewer's conditions hide keeps its chip, while a list of it
+    // shows; one with only lists draws one too. Drawn as a list's chip, as they always were.
+    const placed = new Set(calendars.map((calendar) => calendar.id));
+    const listed = new Set(
+      Profiles.listedUnits(this.config.entities).filter((key) => Profiles.isProfileUnit(key)),
     );
+    const own: Legend.LegendCalendar[] = [];
+    const loose: Legend.LegendCalendar[] = [];
+    for (const list of lists) {
+      const id = owner(list.id);
+      if (id !== undefined) {
+        const key = Profiles.profileKey(id);
+        if (placed.has(key)) continue;
+        const identity = Profiles.profileOfKey(key, this.config);
+        // Left out of the filter with `show_in_legend: false` on a calendar of its own, its lists
+        // keep their own chips, as a linked list does whose calendar is left out.
+        const leftOut = units.has(key) ? !listed.has(key) : identity?.show_in_legend === false;
+        if (identity && !leftOut) {
+          placed.add(key);
+          const chip = { ...profileChip(identity, []), bare: true as const };
+          own.push(listed.has(key) ? chip : { ...chip, listish: true });
+          continue;
+        }
+        if (identity?.show_in_legend === false) continue;
+        own.push({ ...list, listish: true });
+        continue;
+      }
+      loose.push(list);
+    }
+    // Every chip in the order the profiles are written, with no grouping by kind (A23): a list's
+    // chip at its profile's place, a person holding nothing at theirs.
+    const rank = new Map((projection?.profiles ?? []).map((profile, index) => [profile.id, index]));
+    const rankOf = (chip: Legend.LegendCalendar) => {
+      const profile = Profiles.isProfileUnit(chip.id)
+        ? chip.id.slice(Profiles.PROFILE_PREFIX.length)
+        : owner(chip.id);
+      return (profile === undefined ? undefined : rank.get(profile)) ?? rank.size;
+    };
+    const chips = projection
+      ? [...calendars, ...own].sort((a, b) => rankOf(a) - rankOf(b))
+      : [...calendars, ...own];
+    const signature = this._legendSignature(Legend.legendItems({ calendars: chips, lists: loose }));
+    const folded = !this._wantsLegendChips || this._legendFoldedFor(signature);
+    // A strip is judged for these chips at the width they were measured at (`_syncLegendFit`).
+    const scrolls = !folded && this._legendStrip === signature;
+    // Folded, or beside a strip, the button counts what it lists, since neither shows them all;
+    // one alone keeps the plain name, which "1 calendars" would read worse than.
+    const counts = chips.length + loose.length;
+    const counted = (folded || scrolls) && counts > 1;
 
     return {
-      calendars,
+      calendars: chips,
       ...(lists.length > 0 && {
-        lists: own,
+        lists: loose,
+        profilesName: translations.filterProfiles,
         listsName: this._haString('panel.todo') ?? 'To-do lists',
-        calendarLabel: this._haString('panel.calendar') ?? 'Calendar',
         todosLabel: translations.viewTodos,
-        opened: this._legendOpened,
       }),
+      // Read only where a profile opens to its calendars, so a card whose profiles hold one asks
+      // Home Assistant for nothing more.
+      ...(chips.some((chip) => chip.calendars) && {
+        calendarLabel: this._haString('panel.calendar') ?? 'Calendar',
+      }),
+      sourcesName: translations.filterSources,
+      opened: this._legendOpened,
       name: this._haString('ui.components.calendar.my_calendars'),
-      folded:
-        !this._wantsLegendChips ||
-        this._legendFoldedFor(this._legendSignature(Legend.legendItems({ calendars, lists: own }))),
+      folded,
+      ...(scrolls && { scrolls, strip: this._chipStrip }),
+      ...(counted && {
+        totalName: translations.filterTotal.replace('{count}', String(counts)),
+      }),
       inert: this._isBeingEdited,
       showAllLabel: translations.showAll,
       hideAllLabel: translations.hideAll,
+      ...(this._wantsOnly && { only: this._legendOnly(translations) }),
       onToggle: (id) => this._toggleCalendar(id),
       onSetMany: (many, shown) => this._showCalendars(many, shown),
       onDisclose: (id, open) => {
@@ -15330,6 +16859,205 @@ class CalendarCardPro extends LitElement {
       },
       onSetAll: (shown) => this._setAllCalendars(shown),
     };
+  }
+
+  /**
+   * The filter's Only, for the legend (backlog item 823): what it shows, whether its picker offers
+   * Not assigned, its words, and what a press does.
+   *
+   * @param translations - The card's strings
+   * @returns Only, for the legend
+   */
+  private _legendOnly(translations: Types.Translations): Legend.LegendOnly {
+    const chosen = this._onlyActive;
+    return {
+      ...(chosen !== null && { chosen }),
+      unassignedKey: ViewChoice.ONLY_UNASSIGNED,
+      unassigned: this._offersUnassigned,
+      label: translations.only,
+      heading: translations.showOnly,
+      notAssigned: translations.notAssigned,
+      onlyName: translations.onlyName,
+      showOnlyName: translations.showOnlyName,
+      everyoneName: translations.onlyEveryone,
+      chosenName: translations.onlyChosen,
+      status: this._onlyStatus,
+      onOnly: (key) => this._setOnly(key ?? null, true),
+    };
+  }
+
+  /**
+   * The chip of a profile: one for everything under it, its calendars and lists each a row of their
+   * own in the menu where it holds two or more (A23). Named as the profile, colored in its color
+   * (else its first calendar's, as a calendar's chip always was), and drawing its avatar.
+   *
+   * @param profile - The profile
+   * @param entries - Its calendar entries the filter lists, in order
+   * @param lists - The lists the legend lists
+   * @param hidden - The filter's hidden set
+   * @param registryColors - Colors Home Assistant holds
+   * @returns The chip
+   */
+  private _profileChip(
+    profile: Types.Profile,
+    entries: ReadonlyArray<unknown>,
+    lists: ReadonlyArray<Legend.LegendCalendar>,
+    hidden: ReadonlySet<string>,
+    registryColors: ReadonlyMap<string, string>,
+  ): Legend.LegendCalendar {
+    const id = Profiles.profileKey(profile.id);
+    const projection = this.config._profiles;
+    const parts = lists.filter((list) => projection?.lists[list.id]?.owner === profile.id);
+    const name = Profiles.profileNameOn(profile, this.config, this.hass);
+    const from = Profiles.firstSourceOf(profile, this.config) ?? '';
+    const first = entries[0] as Types.EntityConfig | undefined;
+    const look: Types.EntityConfig = {
+      entity: from,
+      accent_color: profile.color ?? first?.accent_color,
+      _lookFrom: from,
+    };
+    // A list's own color must not override the color written on its profile. Home Assistant's
+    // calendar registry has no list color, so keep the list's palette fallback in that case.
+    const color =
+      profile.calendars.length === 0 &&
+      parts.length > 0 &&
+      (profile.color === undefined || EntityColors.isEntityColorSentinel(profile.color))
+        ? parts[0].color
+        : EventUtils.getEntryAccentColor(look, this.effectiveConfig, registryColors, this.hass);
+    // Its calendars, each once, as rows of their own beside its lists: one alone keeps the profile's
+    // key, as its chip's row always toggled it; two or more are hidden one at a time.
+    // A calendar the viewer's conditions hide has no row, as a profile they hide has no chip; each
+    // keeps the key it has while they show it.
+    const verdicts = this._visibility;
+    const split = this._splitSources.has(id);
+    const entityIds = [
+      ...new Set(
+        entries
+          .filter(
+            (entry) =>
+              !Visibility.configEntryHidden(entry as Types.EntityConfig | string, verdicts),
+          )
+          .map((entry) => (entry as Types.EntityConfig | null)?.entity)
+          .filter((entity): entity is string => typeof entity === 'string'),
+      ),
+    ];
+    const calendars =
+      entityIds.length > 1 || (entityIds.length === 1 && (parts.length > 0 || split))
+        ? entityIds.map((entity) => {
+            const key = split ? Profiles.sourceKey(id, entity) : id;
+            const entry = entries.find(
+              (each) => (each as Types.EntityConfig | null)?.entity === entity,
+            ) as Types.EntityConfig;
+            return {
+              id: key,
+              name: CalendarNames.calendarName(
+                entity,
+                { entities: entries as Types.EntityConfig[] },
+                this.hass,
+              ),
+              color: EventUtils.getEntryAccentColor(
+                entry,
+                this.effectiveConfig,
+                registryColors,
+                this.hass,
+              ),
+              shown: !Profiles.keyHidden(hidden, key),
+            };
+          })
+        : undefined;
+    // Its split names each calendar, and each list, so no two of them read alike (backlog item 893),
+    // compared as the menu draws them: one named as the profile reads "Calendar" or "To-dos" there.
+    const named = <T extends Legend.LegendCalendar>(
+      rows: T[],
+      entity: (row: T, at: number) => string,
+      generic: string,
+    ) =>
+      CalendarNames.distinctNames(
+        rows.map((row, at) => ({ entity: entity(row, at), name: row.name })),
+        this.hass,
+        (each) => (each === name ? generic : each),
+      ).map((distinct, at) =>
+        distinct === rows[at].name ? rows[at] : { ...rows[at], name: distinct },
+      );
+    const ownCalendars =
+      calendars &&
+      named(calendars, (_, at) => entityIds[at], this._haString('panel.calendar') ?? 'Calendar');
+    const ownParts = named(
+      [...parts],
+      (part) => part.id,
+      Localize.getTranslations(this.effectiveLanguage).viewTodos,
+    );
+    return {
+      id,
+      name,
+      shown: !hidden.has(id),
+      ...(ownCalendars && { calendars: ownCalendars }),
+      ...(parts.length > 0 && { parts: ownParts }),
+      // A profile of lists alone is its lists: its key hides nothing of its own.
+      ...(parts.length > 0 && profile.calendars.length === 0 && { bare: true }),
+      color,
+      face: this._profileFace(profile, name),
+    };
+  }
+
+  /**
+   * The profiles' stylesheet, on a card that draws an avatar or a tag, or a one-line entry whose
+   * icon label gives way to its title: every card has profiles, so one that draws none of them
+   * adopts exactly the sheets it always did. Read after each render, before it paints, so what the
+   * render drew decides.
+   */
+  private _syncIdentitySheet(): void {
+    if (!this.shadowRoot) return;
+    // The sheet also holds Only's rules (backlog item 823), drawn whether or not a chip has a face,
+    // and the filter menu's profile rows with their disclosure buttons (backlog item 889).
+    const wanted =
+      needsIdentityStyles(this.config) ||
+      this._wantsOnly ||
+      this.shadowRoot.querySelector(
+        '.ccp-avatar, .label-tag, [data-gives-way], .legend-menu-kind, .legend-menu-disclose',
+      ) !== null;
+    syncIdentityStyles(this.shadowRoot, wanted, wanted && this._panelsDark());
+  }
+
+  /**
+   * The profiles' stylesheet in the Day Panel's root too, which draws the card's rows apart from
+   * its shadow root: their avatars and tags (backlog item 821).
+   */
+  private _syncPanelIdentityStyles(): void {
+    const root = this._dayPanel?.root();
+    if (!root) return;
+    // Decided before its rows are drawn, so from what the card can draw rather than from its DOM.
+    const wanted =
+      (this.shadowRoot !== null && hasIdentityStyles(this.shadowRoot)) ||
+      needsIdentityStyles(this.config) ||
+      mayDrawAvatar(this.config);
+    syncIdentityStyles(root, wanted, wanted && this._panelsDark());
+  }
+
+  /**
+   * Gives way on a one-line Month or Grid entry's tags, then its avatars and icon labels, where its
+   * title would keep fewer than six characters (`utils/month-line-fit.ts`); only where the card
+   * draws any, which adopts the profiles' sheet that hides them.
+   */
+  private _fitMonthLineLabels(): void {
+    const view = this.effectiveView;
+    if ((view !== 'month' && view !== 'grid') || !this.shadowRoot) return;
+    if (!hasIdentityStyles(this.shadowRoot)) {
+      return;
+    }
+    MonthLineFit.fitMonthLineLabels(this.renderRoot);
+  }
+
+  /**
+   * A profile's face on its chip: its avatar (`rendering/avatar.ts`), nothing for `avatar: none`.
+   *
+   * @param profile - The profile
+   * @param name - Its name as the chip shows it
+   * @returns The face, or undefined
+   */
+  private _profileFace(profile: Types.Profile, name: string): TemplateResult | undefined {
+    const data = profileAvatar(profile, this.config, this.safeHass, this.effectiveLanguage, name);
+    return data === undefined ? undefined : drawAvatar(data);
   }
 
   /**
@@ -15350,7 +17078,10 @@ class CalendarCardPro extends LitElement {
       String(this.config.title_font_size ?? ''),
       // The chips and the arrows beside them are larger under `large`.
       Config.resolveToolbar(this.config).size,
-      ...calendars.map((calendar) => `${calendar.id}\u0001${calendar.name}`),
+      ...calendars.map(
+        (calendar) =>
+          `${calendar.id}\u0001${calendar.name}${'sources' in calendar ? `\u0001${calendar.sources}` : ''}`,
+      ),
       // Beside a docked sidebar the heading row is the calendar column's, narrower than the card;
       // the calendar body's in the To-dos view too, so a fold holds there (backlog item 617).
       ...(this._todoSetup.kind === 'none' ? [] : [`dock:${this._calendarBodyWidth(1000)}`]),
@@ -15394,13 +17125,15 @@ class CalendarCardPro extends LitElement {
    * @param id - The calendar's entity id
    */
   private _toggleCalendar(id: string): void {
-    const next = new Set(this._hiddenCalendars);
-    if (next.has(id)) {
-      next.delete(id);
-    } else {
-      next.add(id);
-    }
-    this._hideCalendars(next, `${next.has(id) ? 'Hid' : 'Showed'} ${id}`);
+    // Under Only a chip turns from what it shows, and every other chip comes back as it was
+    // (backlog item 823): a press on a gray chip shows it. One calendar of a profile is hidden
+    // while it is, or while its profile is (A23).
+    const shown = !Profiles.keyHidden(
+      this._onlyActive === null ? this._hiddenCalendars : this._activeHiddenCalendars,
+      id,
+    );
+    const next = Profiles.withKeysShown(this._hiddenCalendars, [id], !shown, this._splitSources);
+    this._hideCalendars(next, `${shown ? 'Hid' : 'Showed'} ${id}`);
   }
 
   /**
@@ -15411,11 +17144,7 @@ class CalendarCardPro extends LitElement {
    * @param shown - True to show them, false to hide them
    */
   private _showCalendars(ids: ReadonlyArray<string>, shown: boolean): void {
-    const next = new Set(this._hiddenCalendars);
-    for (const id of ids) {
-      if (shown) next.delete(id);
-      else next.add(id);
-    }
+    const next = Profiles.withKeysShown(this._hiddenCalendars, ids, shown, this._splitSources);
     this._hideCalendars(next, `${shown ? 'Showed' : 'Hid'} ${ids.join(', ')}`);
   }
 
@@ -15429,21 +17158,36 @@ class CalendarCardPro extends LitElement {
    * @param shown - True to show every calendar, false to hide every one
    */
   private _setAllCalendars(shown: boolean): void {
-    const listed = this._legendCalendarIds();
-    // A calendar the legend does not list now, its conditions hiding it, keeps what it was set to.
-    const kept = [...this._hiddenCalendars].filter((id) => !listed.includes(id));
-    const next = new Set(shown ? kept : [...kept, ...listed]);
+    const split = this._splitSources;
+    const next = Profiles.withKeysShown(
+      this._hiddenCalendars,
+      this._visibleFilterKeys(this._legendCalendarIds(), split),
+      shown,
+      split,
+    );
     this._hideCalendars(next, shown ? 'Showed every calendar' : 'Hid every calendar');
   }
 
   /**
    * Shows every list the filter hides, and leaves hidden calendars hidden: the sidebar's Show
-   * Lists, where the filter hides every list (spec §6.8).
+   * Lists, where the filter hides every list (spec §6.8). A list shares its profile's chip, so it
+   * shows the profiles holding a list too, and those holding nothing whose chips hide their
+   * assigned to-dos (backlog item 823), whose calendars come back with their chips; and it leaves
+   * Only.
    */
   private _showLists(): void {
     const lists = new Set(this._todoSetup.lists);
+    const people = new Set(
+      (this.config._profiles?.profiles ?? [])
+        .filter(
+          (profile) =>
+            profile.lists.length > 0 ||
+            (profile.calendars.length === 0 && profile.lists.length === 0),
+        )
+        .map((profile) => Profiles.profileKey(profile.id)),
+    );
     this._hideCalendars(
-      new Set([...this._hiddenCalendars].filter((id) => !lists.has(id))),
+      new Set([...this._hiddenCalendars].filter((id) => !lists.has(id) && !people.has(id))),
       'Showed every list',
     );
   }
@@ -15464,7 +17208,17 @@ class CalendarCardPro extends LitElement {
     }
     if (!this._wantsLegend) return;
 
+    // Any choice made on the chips leaves Only, the chips' own choices coming back with it.
+    const leftOnly = this._only !== null;
+    if (leftOnly) {
+      this._only = null;
+      this._onlyStatus = '';
+      if (this._configFingerprint !== null) {
+        ViewChoice.writeOnlyChoice(this._configFingerprint, undefined);
+      }
+    }
     this._adoptHiddenCalendars([...next]);
+    if (leftOnly) this._onlyChanged();
     if (this._configFingerprint !== null) {
       // The configured start is forgotten rather than stored, so a reset and a choice that came
       // back to it read alike, and a card that starts nothing hidden stores no empty list.
@@ -15472,9 +17226,13 @@ class CalendarCardPro extends LitElement {
       const lists = new Set(this._todoSetup.lists);
       const calendars = new Set([...next].filter((id) => !lists.has(id)));
       if (lists.size > 0) {
+        // Forgotten at the configured start, as the calendars are; an identity's lists that start
+        // hidden are stored as shown, an empty list, once shown.
         const hidden = [...next].filter((id) => lists.has(id));
         this._listsMatchStorage = this._storeTodoChoice({
-          hiddenLists: hidden.length > 0 ? hidden : undefined,
+          hiddenLists: sameCalendars(new Set(hidden), this._startHiddenLists())
+            ? undefined
+            : hidden,
         });
       }
       this._hiddenMatchesStorage = ViewChoice.writeHiddenCalendars(
@@ -15484,6 +17242,55 @@ class CalendarCardPro extends LitElement {
     }
     this._announceHiddenCalendars([...next], this._hiddenMatchesStorage);
     Logger.debug(message);
+  }
+
+  /**
+   * Shows what Only shows on this device, or everyone for null, remembers it there and tells every
+   * other card with this configuration (backlog item 823). The chips' own choices stay as they
+   * are, for when it shows everyone again. Nothing while the card is edited.
+   *
+   * @param key - A chip's key, Not assigned's, or null for everyone
+   * @param said - Whether the picker's status says what it shows now, after a press there
+   */
+  private _setOnly(key: string | null, said = false): void {
+    if (this._isBeingEdited || !this._wantsOnly) return;
+    if (key === this._only) return;
+    this._only = key;
+    if (said) this._onlyStatus = this._onlyStatusText();
+    if (this._configFingerprint !== null) {
+      ViewChoice.writeOnlyChoice(this._configFingerprint, key ?? undefined);
+    }
+    this._announceHiddenCalendars([...this._hiddenCalendars], this._hiddenMatchesStorage);
+    Logger.debug(key === null ? 'Showed everyone' : `Showed only ${key}`);
+    this._onlyChanged();
+  }
+
+  /** What Only's status region says of what it shows now: "Only Anna shown.", "Everyone shown." */
+  private _onlyStatusText(): string {
+    const translations = Localize.getTranslations(this.effectiveLanguage);
+    const legend = this._legend();
+    const name = legend ? Legend.onlyChosenName(legend) : undefined;
+    return name === undefined
+      ? translations.everyoneShown
+      : translations.onlyStatus.replace('{name}', name);
+  }
+
+  /** Redraws for a change of Only, which changes what search and every surface show. */
+  private _onlyChanged(): void {
+    this._search?.visibilityChanged();
+    this.requestUpdate();
+  }
+
+  /**
+   * Takes up what Only shows from another card or tab with this configuration.
+   *
+   * @param only - What it shows there, or null for everyone
+   */
+  private _adoptOnly(only: string | null): void {
+    if (only === this._only) return;
+    this._only = only;
+    this._onlyStatus = '';
+    this._onlyChanged();
   }
 
   /**
@@ -15498,6 +17305,7 @@ class CalendarCardPro extends LitElement {
     const change: Legend.LegendChange = {
       fingerprint: this._configFingerprint,
       hidden,
+      only: this._only,
       stored,
       ...(this._todoSetup.lists.length > 0 && { listsStored: this._listsMatchStorage }),
       source: this,
@@ -15506,19 +17314,23 @@ class CalendarCardPro extends LitElement {
   }
 
   /**
-   * Under `legend: chips`, folds the chips into the filter button when they do not all fit in
-   * the heading row, and, after a resize, draws them again once they fit.
+   * Under `legend: chips`, scrolls the chips in a strip when they do not all fit in the heading
+   * row but three of them do, folds them into the filter button below that, and, after a resize,
+   * draws them again once they fit.
    *
    * Reads the chips the last render drew, laid out: their natural width against the room the
    * month, which keeps the room of its widest name in full, and the arrows leave them
-   * (`_legendChipsRoom`). When
-   * they overflow it, the card remembers what they were drawn with and the card width from
-   * which they would fit by a small margin, and draws exactly the `menu` layout instead until
-   * the card is that wide, or the calendars, their names, the language, the view, the fonts,
-   * the navigation or the title size change. Then the chips are drawn again and measured again.
-   * An unfold that still does not fit folds again from a wider width, so the two cannot
-   * alternate. Never a part of the chips, so the card never shows a filter that seems to list
-   * every calendar and does not.
+   * (`_legendChipsRoom`), and the first three chips' widths (`ToolbarFold.chipStripPlan`). Chips
+   * that fit are drawn as they always were. Chips that overflow while three complete ones fit
+   * the strip scroll in it, beside the filter button (`chip-strip.ts`), for what they were drawn
+   * with. Below that, the card remembers what they were drawn with and the card width from
+   * which they would fit, or scroll, by a small margin, and draws exactly the `menu` layout
+   * instead until the card is that wide, or the calendars, their names, the language, the view,
+   * the fonts, the navigation or the title size change. Then the chips are drawn again and
+   * measured again. An unfold that still does not fit folds again from a wider width, so the two
+   * cannot alternate. The strip reads the same numbers whichever form is drawn, so it cannot
+   * alternate with the chips either. Never a part of the chips without a strip, so the card never
+   * shows a filter that seems to list every calendar and does not.
    *
    * After a render (`updated`) this only folds, at the width the legend was last judged at,
    * and before anything is painted, so a card that cannot fit its chips never shows them cut
@@ -15564,34 +17376,72 @@ class CalendarCardPro extends LitElement {
 
     const needed = chips.getBoundingClientRect().width;
     const available = this._legendChipsRoom(lane);
-    if (needed <= 0 || available === null) return;
-    if (needed <= available + 0.5) {
+    if (needed <= 0 || available === null) {
+      ChipStrip.syncStripEdges(lane);
+      return;
+    }
+    // A strip's room is read off the strip, whose gaps are wider; the plan reasons from the room
+    // chips that fit have, so it reads the same whichever form is drawn.
+    const scrolling = lane.classList.contains('scrolls');
+    const fitRoom = scrolling ? ToolbarFold.fitRoomFromStrip(available) : available;
+    if (!scrolling && needed <= fitRoom + 0.5) {
+      // Chips that fit, drawn as they always were: nothing else is read.
       this._legendUnfoldedAtPx = null;
+      ChipStrip.syncStripEdges(lane);
+      return;
+    }
+    const plan = ToolbarFold.chipStripPlan({
+      neededPx: needed,
+      fitRoomPx: fitRoom,
+      firstChipsPx: [...chips.children]
+        .slice(0, 3)
+        .map((chip) => chip.getBoundingClientRect().width),
+      chipGapPx: parseFloat(getComputedStyle(chips).columnGap) || 0,
+    });
+    if (plan.mode === 'scroll' && scrolling) {
+      // A strip drawn for these chips and still right: nothing to change, nothing more to read.
+      this._legendUnfoldedAtPx = null;
+      ChipStrip.syncStripEdges(lane);
       return;
     }
 
     const legend = this._legend();
     if (!legend) return;
+    const signature = this._legendSignature(Legend.legendItems(legend));
 
-    const fitsFrom = Math.ceil(cardWidth + needed - available) + Constants.UI.LEGEND_UNFOLD_MARGIN;
+    if (plan.mode !== 'fold') {
+      this._legendUnfoldedAtPx = null;
+      const strip = plan.mode === 'scroll' ? signature : null;
+      if (this._legendStrip !== strip) {
+        this._legendStrip = strip;
+        Logger.debug(
+          strip ? `Legend chips need ${Math.ceil(needed)}px; they scroll` : 'Legend chips fit',
+        );
+        this.requestUpdate();
+      }
+      ChipStrip.syncStripEdges(lane);
+      return;
+    }
+
+    const fitsFrom = Math.ceil(cardWidth + plan.shortPx) + Constants.UI.LEGEND_UNFOLD_MARGIN;
     this._legendWidthPx = cardWidth;
     this._legendFold = {
-      signature: this._legendSignature(Legend.legendItems(legend)),
+      signature,
       unfoldAtPx: Math.max(fitsFrom, (this._legendUnfoldedAtPx ?? 0) + 1),
     };
     this._legendUnfoldedAtPx = null;
     Logger.debug(
-      `Legend chips need ${Math.ceil(needed)}px of ${Math.floor(available)}px; folded until ` +
+      `Legend chips need ${Math.ceil(needed)}px of ${Math.floor(fitRoom)}px; folded until ` +
         `${this._legendFold.unfoldAtPx}px`,
     );
     this.requestUpdate();
   }
 
   /**
-   * The room the heading row leaves the legend's chips, in CSS pixels: the row less every month
-   * in full, which the month keeps the room of while the chips show, and the arrows, with a gap
-   * on either side of the chips, and less the chips' box's own padding, which its negative
-   * margins give back. Read from the month's hidden copy and the arrows' group rather than from
+   * The room the heading row leaves the legend's chips, in CSS pixels, in the form drawn: the row
+   * less every month in full, which the month keeps the room of while the chips show, and the
+   * arrows, with a gap on either side of the chips, and less the chips' box's own padding, which
+   * its negative margins give back, all of it but a strip's end gutter. Read from the month's hidden copy and the arrows' group rather than from
    * the chips' box, which never shrinks below nothing: a month and arrows that already overflow
    * the row would otherwise read as no room at all, and say nothing about how much wider the card
    * must be. The same answer whichever layout is drawn. Negative while they overflow.
@@ -15623,6 +17473,10 @@ class CalendarCardPro extends LitElement {
       2 * px(rowStyle.columnGap) -
       px(laneStyle.paddingLeft) -
       px(laneStyle.paddingRight) -
+      // A strip's line in forced colors takes its width from the padding beside it, so the two
+      // together read the same whether it is drawn or not.
+      px(laneStyle.borderLeftWidth) -
+      px(laneStyle.borderRightWidth) -
       px(laneStyle.marginLeft) -
       px(laneStyle.marginRight)
     );
@@ -16445,7 +18299,8 @@ class CalendarCardPro extends LitElement {
    * else its 1st); on any other view its page's first day, in time order whichever way a list
    * reads, so List, Columns and Grid switch among themselves on the same days. At home it is the
    * day selected, or the day a switch carried there (`_carriedDay`), and otherwise null, where the
-   * next view opens on its own home.
+   * next view opens on its own home. A page of the weekly windows that a switch or a change of
+   * width opened around a day keeps that day too, so a round trip comes back to it.
    *
    * @param now - The current moment
    * @returns The day, at local midnight, or null
@@ -16463,15 +18318,16 @@ class CalendarCardPro extends LitElement {
       if (selected !== null) return selected;
       return page === null ? null : this._monthOwnDay(page, now);
     }
-    if (page !== null) return Paging.pageStart(page);
-    return this._carriedDay === null ? null : Paging.pageStart(this._carriedDay);
+    if (this._carriedDay !== null) return Paging.pageStart(this._carriedDay);
+    return page === null ? null : Paging.pageStart(page);
   }
 
   /**
    * Opens the view on screen on a day another view carried (`_dateInView`), or on its own home
    * for none. A month opens on the weeks of the month holding the day, with the day selected,
    * listed where the month is narrow and kept where it is wide, and its cell the tab stop either
-   * way. Any other view opens on the page starting that day. A page that draws what home does is
+   * way. Any other view opens on the page starting that day, or on a layout that pages through
+   * weeks on the page of its week's window that holds it. A page that draws what home does is
    * home (`_goToPage`), which keeps the day for the next switch (`_carriedDay`).
    *
    * The day is kept as a date, never as today's token, since the page it came from stays on its
@@ -16483,14 +18339,19 @@ class CalendarCardPro extends LitElement {
     this._monthSelection = null;
     this._monthFocusDay = null;
     this._carriedDay = null;
-    this._goToPage(day);
+    this._goToPage(
+      day !== null && this._pagesByWeek
+        ? Paging.weekPageStart(day, this._weekWindow(), this._weekColumns, this._firstDayOfWeek)
+        : day,
+    );
     if (day === null) return;
     const key = FormatUtils.getLocalDateKey(day);
     if (this.effectiveView === 'month') {
       // After the page, which lets go of a selection made on another.
       this._monthSelection = { page: this._pageRequested, day: key };
       this._monthFocusDay = key;
-    } else if (this._pageRequested === null) {
+    } else if (this._pageRequested !== key) {
+      // Home, or a page of the weekly windows that holds the day without starting on it.
       this._carriedDay = key;
     }
   }
@@ -16564,6 +18425,7 @@ class CalendarCardPro extends LitElement {
       this._pageRequested !== null ||
       this._viewChoiceShows ||
       this._legendDiffersFromStart ||
+      this._onlyActive !== null ||
       this._todosDiffer ||
       (this._todosShown && !!this._todos?.chrome?.(this._todoHost).sortDiffers) ||
       // A held width can be cleared even while a narrow card has no divider.
@@ -16739,11 +18601,16 @@ class CalendarCardPro extends LitElement {
     // layout fitted to the width the dock leaves it (spec §6.2).
     if (this._todoSetup.kind !== 'none') this._reconcileDock();
 
-    const start = this._startHiddenCalendars();
-    if (!sameCalendars(this._hiddenCalendars, start)) {
+    const start = [...this._startHiddenCalendars(), ...this._startHiddenLists()];
+    // Only goes with the chips' choices (backlog item 823), which `forgetChoice` forgot.
+    const leftOnly = this._only !== null;
+    this._only = null;
+    this._onlyStatus = '';
+    if (leftOnly || !sameCalendars(this._hiddenCalendars, start)) {
       this._hiddenCalendars = start.length > 0 ? new Set(start) : NO_HIDDEN_CALENDARS;
       this._announceHiddenCalendars(start, this._hiddenMatchesStorage);
     }
+    if (leftOnly) this._search?.visibilityChanged();
 
     this.isExpanded = false;
     this._monthSelection = null;
@@ -16803,8 +18670,9 @@ window.customCards.push({
   type: 'calendar-card-pro-dev',
   name: 'Calendar Card Pro',
   preview: true,
-  description: 'A calendar card that supports multiple calendars with individual styling.',
+  description:
+    'Events and to-dos in one card, grouped by person or purpose, as a list, columns, a time grid or a month.',
   // Home Assistant shows it as the help icon of its card editor dialog, so it opens on the docs.
   documentationURL: 'https://calendar-card-pro.alexpfau.com',
-  getEntitySuggestion: Config.getEntitySuggestion,
+  getEntitySuggestion: entitySuggestion,
 });

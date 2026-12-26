@@ -1,7 +1,7 @@
 /**
  * An event's start and end, as the popover edits them and as Home Assistant stores them.
  *
- * The popover shows and edits times in the browser's own zone, as the card's rows do. An
+ * The popover shows and edits times in the card's zone (`utils/zone.ts`), as the card's rows do. An
  * all-day event is two calendar dates there, its end the last day it covers; Home Assistant
  * stores the day after instead. A timed event goes back in UTC: see `EventWrite` in
  * `calendar-writes.ts` for why.
@@ -13,6 +13,7 @@ import {
   getLocalDateKey,
   startOfDay,
 } from '../utils/dates';
+import * as Zone from '../utils/zone';
 
 //-----------------------------------------------------------------------------
 // TYPES
@@ -55,8 +56,8 @@ const DATE_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/;
  * @returns The local time
  */
 function localTime(year: number, month: number, day: number, hours = 0, minutes = 0): Date {
-  const at = new Date(year, month, day, hours, minutes);
-  if (year < 100) at.setFullYear(year);
+  const at = Zone.at(year, month, day, hours, minutes);
+  if (year < 100) Zone.setFullYear(at, year);
   return at;
 }
 
@@ -92,8 +93,8 @@ export function timesFromEntry(dtstart: string, dtend: string): EventTimes | und
   }
 
   if (!DATE_TIME.test(dtstart)) return undefined;
-  const start = new Date(dtstart);
-  const end = new Date(dtend);
+  const start = Zone.parse(dtstart);
+  const end = Zone.parse(dtend);
   if (Number.isNaN(start.getTime())) return undefined;
   return { allDay, start, end: Number.isNaN(end.getTime()) ? new Date(start) : end };
 }
@@ -110,7 +111,7 @@ export function timesFromEntry(dtstart: string, dtend: string): EventTimes | und
  */
 export function timeValue(date: Date): string {
   const pad = (value: number) => String(value).padStart(2, '0');
-  return `${pad(date.getHours())}:${pad(date.getMinutes())}`;
+  return `${pad(Zone.hours(date))}:${pad(Zone.minutes(date))}`;
 }
 
 /**
@@ -122,7 +123,7 @@ export function timeValue(date: Date): string {
  */
 export function dateValue(date: Date): string {
   const pad = (value: number, size = 2) => String(value).padStart(size, '0');
-  return `${pad(date.getFullYear(), 4)}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+  return `${pad(Zone.year(date), 4)}-${pad(Zone.month(date) + 1)}-${pad(Zone.date(date))}`;
 }
 
 /**
@@ -158,11 +159,11 @@ export function withDate(date: Date, value: string): Date | undefined {
   const day = parseDate(value);
   if (!day) return undefined;
   return localTime(
-    day.getFullYear(),
-    day.getMonth(),
-    day.getDate(),
-    date.getHours(),
-    date.getMinutes(),
+    Zone.year(day),
+    Zone.month(day),
+    Zone.date(day),
+    Zone.hours(date),
+    Zone.minutes(date),
   );
 }
 
@@ -181,7 +182,7 @@ export function withTime(date: Date, value: string): Date | undefined {
   const hours = Number(match[1]);
   const minutes = Number(match[2]);
   if (hours > 23 || minutes > 59) return undefined;
-  return localTime(date.getFullYear(), date.getMonth(), date.getDate(), hours, minutes);
+  return localTime(Zone.year(date), Zone.month(date), Zone.date(date), hours, minutes);
 }
 
 /**
@@ -204,14 +205,14 @@ export function moveStart(times: EventTimes, start: Date, edit?: 'date'): EventT
   const elapsed = times.end.getTime() - times.start.getTime();
   let end = new Date(start.getTime() + elapsed);
   if (edit === 'date' && elapsed !== 0 && getCalendarDayDiff(times.start, start) !== 0) {
-    const wallDuration =
-      elapsed + (times.start.getTimezoneOffset() - times.end.getTimezoneOffset()) * 60_000;
+    const wallDuration = elapsed + (Zone.offset(times.start) - Zone.offset(times.end)) * 60_000;
     const wallEnd = new Date(start);
-    wallEnd.setHours(
-      start.getHours(),
-      start.getMinutes(),
-      start.getSeconds(),
-      start.getMilliseconds() + wallDuration,
+    Zone.setHours(
+      wallEnd,
+      Zone.hours(start),
+      Zone.minutes(start),
+      Zone.seconds(start),
+      Zone.milliseconds(start) + wallDuration,
     );
     // A skipped hour can reverse the bounds, and a repeated hour can give a valid original
     // span a nonpositive wall duration. Keep elapsed time when the wall span cannot be moved.
@@ -240,17 +241,17 @@ export function setAllDay(times: EventTimes, allDay: boolean, hour: number): Eve
     const endDay = startOfDay(endAtDayStart ? new Date(times.end.getTime() - 1) : times.end);
     return { allDay: true, start: startDay, end: endDay < startDay ? startDay : endDay };
   }
-  const start = new Date(
-    times.start.getFullYear(),
-    times.start.getMonth(),
-    times.start.getDate(),
+  const start = Zone.at(
+    Zone.year(times.start),
+    Zone.month(times.start),
+    Zone.date(times.start),
     hour,
   );
   if (getLocalDateKey(times.end) > getLocalDateKey(times.start)) {
-    const end = new Date(
-      times.end.getFullYear(),
-      times.end.getMonth(),
-      times.end.getDate(),
+    const end = Zone.at(
+      Zone.year(times.end),
+      Zone.month(times.end),
+      Zone.date(times.end),
       hour + 1,
     );
     return { allDay: false, start, end };

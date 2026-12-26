@@ -15,9 +15,11 @@ The card can carry a button for adding events, so a new appointment goes in from
 ```yaml
 type: custom:calendar-card-pro
 title: Family
-entities:
-  - calendar.anna
-  - calendar.holidays
+profiles:
+  - calendars:
+      - calendar.anna
+  - calendars:
+      - calendar.holidays
 toolbar:
   show: true
 ```
@@ -30,7 +32,7 @@ The button is `toolbar → add_event`, on by default once the toolbar is shown; 
 - **Adding.** Type a title and press **Add**, or Return. Before that you can change anything a saved event lets you change, the times, All day and Repeat included; see [Editing & Deleting Events](#editing-deleting-events). **Add** without a title keeps the popover open and asks for one, so a date or calendar you picked is not lost.
 - **Not confirmed yet.** If the connection drops after you press **Add**, Home Assistant might already have saved the event. Close the popover and check the calendar once it reconnects before adding it again.
 - **Not adding.** Press **Cancel** or Escape, press Back, or press outside the popover, and nothing is added, whatever you typed.
-- **The calendar** is a picker offering this card's calendars that accept new events, and only those; a calendar its [visibility conditions](/features/core-settings#showing-a-calendar-under-conditions) hide is left out while they hide it. It starts on the first of them in `entities`, `calendar.anna` above, passing over any the [calendar filter](/features/header-toolbar#showing-hiding-calendars) is hiding, so hiding a calendar never opens a new event in it, though it stays in the picker. If the filter hides all of them, the first is chosen anyway. On a card with only one, the popover names it.
+- **The calendar** is a picker offering this card's calendars that accept new events, and only those; a calendar its [visibility conditions](/features/core-settings#showing-a-calendar-under-conditions) hide is left out while they hide it. It starts on the first of them in `profiles`, `calendar.anna` above, passing over any the [calendar filter](/features/header-toolbar#showing-hiding-calendars) is hiding, so hiding a calendar never opens a new event in it, though it stays in the picker. If the filter hides all of them, the first is chosen anyway. Check more calendars in it to [add the event to each of them](#adding-to-several-calendars). On a card with only one, the popover names it.
 - **The time** is on the hour, for an hour: today at the current hour when the days on screen include today, and otherwise the start of the first of them, so a card looking at next week, or paged to it, does not suggest today. A month starts it on the day it opens with, its `start_date`, or today for Tomorrow, Start of Week or no `start_date`, and paged to another month on today where the month its heading names holds it, and otherwise on its 1st, never a day of the month before that its first week shows.
 
 ::: tip Pressing the Button Is Not a Tap on the Card
@@ -48,6 +50,35 @@ The button does not trigger the card's `tap_action` or `hold_action`, so it can 
 
 :::
 
+### Adding to Several Calendars
+
+Check more than one calendar in the new event's **Calendar** picker to add the same event to each of them, as for a parents' evening both parents go to. The picker stays open while you check calendars, and the row then names them all:
+
+```yaml
+type: custom:calendar-card-pro
+profiles:
+  - calendars:
+      - calendar.anna
+  - calendars:
+      - calendar.ben
+filter_duplicates: true # The copies show as one event
+toolbar:
+  show: true
+```
+
+- **One tap stays one calendar.** The picker opens with one calendar checked, chosen as [above](#add-event-button), so **Add** writes to that one alone unless you check another. A press on a checked calendar takes it off again; the last one stays checked. To pick another single calendar, check it and then take the first off.
+- **One copy per calendar.** Each calendar gets an event of its own, with the same title, times, location, notes and repeat, so each person's own calendar app shows it.
+- **Shown once.** With [`filter_duplicates`](/features/filtering#filtering-duplicate-events) on, copies that [match](/features/filtering#filtering-duplicate-events) are drawn as one event that names every calendar, though a timed event keeps a row in each [lane](/features/lanes#shared-events) that holds a copy. Its details name the calendars too, and a press on one opens that calendar's copy, which you change or delete there as that calendar [allows](#what-each-integration-allows). A copy you change so it no longer matches gets a row of its own; one you delete leaves the event to the calendars that still hold it.
+- **If a calendar refuses it,** the copies that were added stay, and the popover stays open on the calendars that refused it, saying why. **Add** then tries those alone again. The calendars it was added to stay checked in the picker and can't be picked again, so no calendar gets the event twice.
+
+::: details More About Adding to Several Calendars
+
+- A copy in a [private calendar](/features/core-settings#keeping-a-calendar-private) is drawn as its own Private event, beside the copy everyone can read, since an event the card shows as Private never merges with one it does not.
+- If the connection drops while adding, the popover says **Not confirmed yet** and names the calendars that did not answer, as for [one calendar](#add-event-button). They are refreshed with the calendars it was added to and can't be picked again in that popover; check them once it reconnects.
+- An event that already exists keeps a picker of one calendar: changing it there [moves the event](#moving-to-another-calendar).
+
+:::
+
 ## 📆 Tapping a Day to Add an Event
 
 A tap on a day can add an event on it, so a new event starts on the right day without picking a date. Set `day_tap_action` to `add-event`, and a tap where a day shows no event opens a new event on that day in the [event popover](#the-event-popover).
@@ -58,9 +89,11 @@ A tap on Thursday's date opens a new event that day at the hour it is now, and A
 
 ```yaml
 type: custom:calendar-card-pro
-entities:
-  - calendar.anna
-  - calendar.holidays
+profiles:
+  - calendars:
+      - calendar.anna
+  - calendars:
+      - calendar.holidays
 day_tap_action:
   action: add-event
 ```
@@ -111,7 +144,7 @@ all-day event on that day. A timed one lasts an hour. That is only a starting po
 lets you change the start, the end and All day before you add it.
 
 The calendar is the one [the add button](#add-event-button) would preselect: the first in
-`entities` that accepts new events and that the calendar filter shows. With
+`profiles` that accepts new events and that the calendar filter shows through an entry its visibility conditions leave visible. With
 [calendar lanes](/features/lanes#adding-moving-events) on, a tap in a lane preselects that
 lane's calendar instead.
 
@@ -121,7 +154,7 @@ In [grid view](/features/grid-view), `day_tap_action: add-event` also lets you d
 as in a calendar app: hold an empty spot, drag to set its start and end, and let go to give it a
 title. There is no option of its own.
 
-<video class="clip" src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/clip_grid_draw.mp4#t=0.001" width="740" height="742" loop muted playsinline controls preload="auto" aria-label="A finger holds an empty spot on Wednesday at 14:15 until a New event block appears, drags its end down to 15:30 and lets go; the popover opens beside the block, Playground is typed as the title and Add saves it"></video><br>
+<video class="clip" src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/clip_grid_draw.mp4#t=0.001" width="800" height="742" loop muted playsinline controls preload="auto" aria-label="A finger holds an empty spot on Wednesday at 14:15 until a New event block appears, drags its end down to 15:30 and lets go; the popover opens beside the block, Playground is typed as the title and Add saves it"></video><br>
 
 - **On a phone or tablet,** hold an empty spot of the time grid for half a second, until a block
   appears, then drag. The page does not scroll while you do.
@@ -188,6 +221,15 @@ day_tap_action:
 | `{end}`     | An hour after `{start}` in the time grid. Anywhere else the day after, as calendars store an all-day event's end                                |
 | `{all_day}` | `false` for a tap in the time grid, `true` anywhere else                                                                                        |
 
+To open a view of the day you tapped, navigate there with the date in the URL, and give the card
+on that view [`start_date: url`](/features/start-date-offset#starting-on-the-day-in-the-page-url):
+
+```yaml
+day_tap_action:
+  action: navigate
+  navigation_path: /family-calendar/day?date={date}
+```
+
 It runs from [the same places](#where-you-can-tap-a-day) Add Event does, the keyboard included,
 and the times are the ones Add Event would start a new event with there. They can only ever be
 dates and times, so they fill anywhere in the action, percent-encoded in `url_path` and
@@ -231,7 +273,7 @@ Use **×** to close Details, or **Back** to return to the Day Panel when you ope
 
 The title, location and description read as they do on the card, with the calendar's [text replacement](/features/filtering#text-replacement) applied, so a title you masked or reworded stays that way, and a [private calendar's](/features/core-settings#keeping-a-calendar-private) read Private. A [birthday age](/features/event-content#birthday-ages-anniversary-counts) the card appends is not part of the title there.
 
-An event [`filter_duplicates`](/features/filtering#filtering-duplicate-events) merged from several calendars names every one of them, each with its own color. Under `merge_locations` the popover lists every copy's location, each as its own calendar shows it, so a private calendar's reads Private. Such an event is [read-only](#when-the-card-leaves-them-out).
+An event [`filter_duplicates`](/features/filtering#filtering-duplicate-events) merged from several calendars names every one of them, each with its own color. Under `merge_locations` the popover lists every copy's location, each as its own calendar shows it, so a private calendar's reads Private. Such an event is [read-only](#when-the-card-leaves-them-out) as a whole: press a calendar it names to open that calendar's own copy, which you can change or delete as that calendar allows.
 
 ::: warning What the Popover Reveals
 Two things go further than the card itself:
@@ -358,14 +400,15 @@ Event Tap Action and Event Hold Action dropdowns take field names in braces as Y
 
 The popover that opens an event is also where you change it, wherever its calendar [allows it](#what-each-integration-allows). There is no Edit button: each part of the event is edited where it is shown, and the change is saved when you press **Save**.
 
-<video class="clip" src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/clip_popover_edit.mp4#t=0.001" width="740" height="760" loop muted playsinline controls preload="auto" aria-label="A tap on Grandpa visits on Saturday opens the popover beside it; a tap on its date line opens the start, the end, All day and Repeat, All day is switched on, and Save turns the event into an all-day banner"></video><br>
+<video class="clip" src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/clip_popover_edit.mp4#t=0.001" width="740" height="780" loop muted playsinline controls preload="auto" aria-label="A tap on Grandpa visits on Saturday opens the popover beside it; a tap on its date line opens the start, the end, All day and Repeat, All day is switched on, and Save turns the event into an all-day banner"></video><br>
 
 Tap the date line to open it, switch on All day, and save: the event moves into the all-day band.
 
-- **Title & location.** Tap either one to type. A long title wraps onto more lines as you type, so all of it stays in sight; it is still one line of words, so a line break you paste in becomes a space.
-- **Date & time.** Tap the date line to open the start and the end, All day and Repeat. Moving the start moves the end with it. Changing the start date of a timed event keeps its length on the local clock, even across a daylight saving change.
-- **Description.** Tap it to edit it. A tap on a link in it follows the link instead.
+- **Title.** Tap it to type. A long title wraps onto more lines as you type, so all of it stays in sight; it is still one line of words, so a line break you paste in becomes a space.
+- **Notes.** Tap them to edit them. A tap on a link in them follows the link instead.
+- **Date & time.** Tap the date line to open the start and the end, All day and Repeat, and the date range at the foot of what opens, with its arrow pointing up, to fold it again; folding saves nothing. Moving the start moves the end with it. Changing the start date of a timed event keeps its length on the local clock, even across a daylight saving change.
 - **Calendar.** Tap it to [move the event to another calendar](#moving-to-another-calendar).
+- **Location.** Tap it to type.
 
 Repeat offers what Home Assistant's own event editor offers: daily, weekly on the weekdays you pick, monthly on a day of the month or on an nth or last weekday, and yearly, ending never, after a number of occurrences, or on a date. A repeat rule outside that set, which another calendar app may have written, is shown as written and kept unless you pick another.
 
@@ -427,11 +470,11 @@ Whether a calendar's events can be added, changed or deleted at all is decided b
 **Changing** an event needs a calendar that allows changing, and so do [dragging it](#dragging-in-grid-view) and [moving it to another calendar](#moving-to-another-calendar). **Delete** needs one that allows deleting, and so does moving.
 
 ::: tip Changing & Deleting CalDAV Events
-The custom integration [CalDAV Complete](https://github.com/ivenos/ha_caldav) connects CalDAV calendars with adding, changing and deleting events, repeating ones included, so the card offers all three as it does for a Local Calendar. Its calendars are entities of their own, beside any from the built-in CalDAV integration, so the card needs those in `entities`. It is not part of Home Assistant or of this card; how to install and set it up is described in its repository.
+The custom integration [CalDAV Complete](https://github.com/ivenos/ha_caldav) connects CalDAV calendars with adding, changing and deleting events, repeating ones included, so the card offers all three as it does for a Local Calendar. Its calendars are entities of their own, beside any from the built-in CalDAV integration, so the card needs those under its `profiles`. It is not part of Home Assistant or of this card; how to install and set it up is described in its repository.
 :::
 
 ::: details When No Calendar Accepts New Events
-On a card without a calendar that accepts new events, the add button is not drawn even with the toolbar shown, a tap on a day stays a tap on the card, and `add-event` does nothing and offers no tap or hold. In a [to-do list's own lane](/features/todos#in-a-calendars-lane), a tap on a day with `day_tap_action: add-event` and the `add-event` action still add a to-do to that list. A calendar failing to load is left out of the new event's calendar picker; where it is the card's only one, the button returns once it loads again.
+On a card without a calendar that accepts new events, the add button is not drawn even with the toolbar shown, a tap on a day stays a tap on the card, and `add-event` does nothing and offers no tap or hold. In a [to-do list's own lane](/features/todos#in-a-profiles-lane), a tap on a day with `day_tap_action: add-event` and the `add-event` action still add a to-do to that list. A calendar failing to load is left out of the new event's calendar picker; where it is the card's only one, the button returns once it loads again.
 :::
 
 ::: details Checking What a Calendar Declares
@@ -454,16 +497,17 @@ On a card with to-do lists, `allow_edit` and `allow_delete` under `todos` narrow
 One calendar's events can be hidden in the popover too: [`private: true`](/features/core-settings#keeping-a-calendar-private) on the calendar shows each of its events as Private, in the popover as on the card. The popover still opens, read-only, with no map, no editing and no Delete. `show_location` and `show_description` only tidy the rows, wherever they are set, and the popover still shows what they leave out, since it is where you go to read it.
 
 ```yaml
-entities:
-  - entity: calendar.work
-    private: true # Private on the card and in the popover, and read-only
+profiles:
+  - calendars:
+      - entity: calendar.work
+        private: true # Private on the card and in the popover, and read-only
 ```
 
 ### When the Card Leaves Them Out
 
 The details still open, but the card makes the event read-only and leaves out Delete where changing it would go wrong, whatever the two options say:
 
-- **A row merged by [`filter_duplicates`](/features/filtering#filtering-duplicate-events).** The event exists in more than one calendar, so editing one copy is ambiguous, and deleting one brings the row straight back from the other.
+- **A row merged by [`filter_duplicates`](/features/filtering#filtering-duplicate-events).** The event exists in more than one calendar, so editing it as one row is ambiguous, and deleting one copy brings the row straight back from the other. Each calendar's own copy opens from the row's details instead, by a press on the calendar's name, and is changed or deleted there.
 - **An event from a calendar that is [failing to load](/features/performance#when-a-calendar-fails-to-load).** The card is drawing it from its cache, which can be up to a day old, and saving an edit would write those old values over the calendar's current ones.
 - **An event without an identifier.** Home Assistant finds the event to change by its unique ID, and some calendars do not send one.
 - **Editing only, an event its calendar stores without an end.** The popover shows it ending where it starts, and saving a change would write that end into the calendar.
@@ -473,23 +517,24 @@ The details still open, but the card makes the event read-only and leaves out De
 
 An event's details and a new event both open in the card's own popover: from an event whose [`event_tap_action` or `event_hold_action`](#tapping-an-event) is `details`, from the [add button](#add-event-button), and from a [tap on a day](#tapping-a-day-to-add-an-event) or an [`add-event` action](#adding-an-event-from-a-tap-or-hold). It shows:
 
-- the title, beside a bar in the color of the event's calendar;
+- the title, after the [avatars](/features/people#avatars-before-a-title) its row draws before it, and, under a hairline in the same tile, the event's description as its **Notes**, with its web addresses as [links](#links), beside a bar in the color of the event's calendar;
 - the date and the times, or All day, and for a repeating event how it repeats, in words;
-- the location, with a [map or a pin](#maps-locations);
 - the calendar's name, with its color: its [`name`](/features/core-settings#naming-a-calendar-in-the-card) on the card where it has one, else Home Assistant's, and the same for each calendar it can move to, or for each calendar a [merged duplicate](#event-details) came from;
-- the description, with its web addresses as [links](#links).
+- the location, with a [map or a pin](#maps-locations).
+
+That is the order a [to-do's details](/features/todos#checking-off-editing) take, the calendar in the place of the list, so the add form keeps its rows in place when it switches between Event and To-do. The title and notes read **Title** and **Notes** in the card's language, as a to-do's do; Home Assistant stores them as the event's summary and description. A new event's empty title reads **Add event**, as a new to-do's reads **Add to-do**.
 
 On a wide screen it opens beside the event you pressed, with its arrow pointing at it, to the right where there is room and to the left otherwise. It opens beside the event's whole row, its colored bar included: in Columns, Grid and Month, and in the Day List and the Day Panel. In List, whose rows run the card's full width, it opens beside the end of the event's text, or beside its whole row under `event_background_opacity`. Where nothing fits beside a row, it opens beside its text, on whichever side of the text has room. In a list that scrolls, it opens beside the part of the row you can see, below any day or weekday headers that stay at the top, and in the middle of the screen where none of the row can be seen. A to-do's details open the same way an event's do in the same place. A tap on a day, or on an empty slot of the grid, opens it right where you tapped, and the add button opens it below the button. On a screen narrower than 600 pixels it rises from the bottom as a sheet.
 
-When it grows while open, as when **Cancel** and **Save** or **Add** appear or the date opens, it stays on screen, moving up only as far as it has to. An on-screen keyboard pushes it up above the keys. Where there is too little room for all of it, its content scrolls and the row of buttons stays in sight at its foot.
+When it grows while open, as when **Cancel** and **Save** or **Add** appear or the date opens, it stays on screen, moving up only as far as it has to. An on-screen keyboard pushes it up above the keys. On a page you have zoomed into with two fingers, it opens inside the part of the page you see and stays in it as you zoom; as a sheet, it rises to the foot of that part. Where there is too little room for all of it, its content scrolls and the row of buttons stays in sight at its foot.
 
 While it is open, the page behind it does not scroll. It is light or dark as your Home Assistant theme is, and with reduced motion turned on in your system it appears and disappears without moving.
 
 ### Words & Language
 
-Every word in the popover is Home Assistant's own, from its calendar translations, so the popover follows the language of your Home Assistant profile rather than the card's `language` option, as the add button's tooltip does. Dates and weekday names follow that language too, and times follow the card's 12- or 24-hour format, `time_24h`.
+Nearly every word in the popover is Home Assistant's own, from its calendar translations, so the popover follows the language of your Home Assistant profile rather than the card's `language` option, as the add button's tooltip does. Dates and weekday names follow that language too, and times follow the card's 12- or 24-hour format, `time_24h`.
 
-The one exception is a [private calendar's](/features/core-settings#keeping-a-calendar-private) Private, which is the card's own word, as on the card: it follows the card's `language`, and [`replace_with`](/features/filtering#hiding-what-an-event-is-about) can put a word of your own in its place. The notification after [dragging an event](#dragging-in-grid-view) is the card's own too, and follows its `language`.
+The exceptions are the card's own words, which follow the card's `language`, as the add form's to-do half does: **Title**, **Notes** and **Add event**, and a [private calendar's](/features/core-settings#keeping-a-calendar-private) Private, which [`replace_with`](/features/filtering#hiding-what-an-event-is-about) can put a word of your own in place of. The notification after [dragging an event](#dragging-in-grid-view) is the card's own too, and follows its `language`.
 
 The card's `language` reaches only the card's own words. Wherever the card uses Home Assistant's, such as Search, Today and Close, they stay in the language of your Home Assistant profile.
 
@@ -563,7 +608,7 @@ Web addresses in the description are links, and so are those in a location you c
 
 ### Keyboard & Screen Readers
 
-The popover is a modal dialog, named by the event's title. It opens with focus on that title, so no field starts editing until you choose one. A new event added with a mouse or the keyboard opens in its title field instead, ready for you to type; one added by touch or pen does not, so a phone raises no keyboard until you tap the title. Letters you type in the popover stay in it rather than reaching Home Assistant's keyboard shortcuts. Tab moves through its fields, links and buttons. The description's text stays readable text with working links, and an Edit button, shown once Tab reaches it, starts editing it. A question, such as which occurrences you mean, takes focus onto its choices, and Escape there goes back to editing; anywhere else Escape throws the changes away and closes the popover. Pressing outside also discards changes and closes it. In the new event form, the Close button appears once Tab reaches it. Once the popover closes, Home Assistant gives focus back to where it was.
+The popover is a modal dialog, named by the event's title. It opens with focus on that title, so no field starts editing until you choose one. A new event added with a mouse or the keyboard opens in its title field instead, ready for you to type; one added by touch or pen does not, so a phone raises no keyboard until you tap the title. Letters you type in the popover stay in it rather than reaching Home Assistant's keyboard shortcuts. Tab moves through its fields, links and buttons. The notes stay readable text with working links, and an Edit button, shown once Tab reaches it, starts editing them. A question, such as which occurrences you mean, takes focus onto its choices, and Escape there goes back to editing; anywhere else Escape throws the changes away and closes the popover. Pressing outside also discards changes and closes it. In the new event form, the Close button appears once Tab reaches it. Once the popover closes, Home Assistant gives focus back to where it was.
 
 ### Changes Appear at Once
 
@@ -577,8 +622,9 @@ becomes one, opening in a new tab:
 
 ```yaml
 type: custom:calendar-card-pro
-entities:
-  - calendar.anna
+profiles:
+  - calendars:
+      - calendar.anna
 show_description: true
 event_tap_action:
   action: none
@@ -638,7 +684,7 @@ The commonly used ones:
 | `refresh`                         | Load the events again now                                                    | None                                                                                 |
 | `add-event`                       | Add an event on the day you pressed                                          | None                                                                                 |
 | `reset`                           | Undo this device's choices, as the reset button does                         | None                                                                                 |
-| `overlay`                         | Open the card full size over the dashboard                                   | None; the card's `overlay` option sets how it opens                                  |
+| `overlay`                         | Open the card full size over the dashboard, on the day pressed               | None; the card's `overlay` option sets how it opens                                  |
 | `back`                            | Go back to the page before this one, as Home Assistant's own back arrow does | `navigation_path` (optional, YAML only): where to go when no page is behind this one |
 | `more-info`                       | Open the Home Assistant entity dialog                                        | `entity` (optional): which entity; see below                                         |
 | `navigate`                        | Go to another Lovelace view                                                  | `navigation_path: /lovelace/view`                                                    |
@@ -654,7 +700,7 @@ Home Assistant renamed `call-service` to `perform-action` in 2024.8. Both names 
 :::
 
 ::: info Tap & Hold Act on the Whole Card
-`tap_action` and `hold_action` belong to the card, not to the event under your finger. So `more-info` opens the dialog of the **first** calendar in `entities` that its [visibility conditions](/features/core-settings#showing-a-calendar-under-conditions) show, whichever event you tapped. Name the entity on the action to open a different one:
+`tap_action` and `hold_action` belong to the card, not to the event under your finger. So `more-info` opens the dialog of the **first** calendar in `profiles` that its [visibility conditions](/features/core-settings#showing-a-calendar-under-conditions) show, whichever event you tapped. Name the entity on the action to open a different one:
 
 ```yaml
 tap_action:
@@ -715,7 +761,7 @@ A hold on an event starts it on the event's day, and one anywhere without a day,
 title, on the date the add button uses. Otherwise the day, the hour and the calendar follow
 [the rules for tapping a day](#which-day-hour-calendar), the grid's quarter hour and all-day band
 included. It needs a calendar that [accepts new events](#what-each-integration-allows), but in a
-[to-do list's own lane](/features/todos#in-a-calendars-lane), where it adds a to-do to that list.
+[to-do list's own lane](/features/todos#in-a-profiles-lane), where it adds a to-do to that list.
 
 To add with a tap on a day while a tap elsewhere on the card does something else, use
 [`day_tap_action`](#tapping-a-day-to-add-an-event) instead.
@@ -756,10 +802,14 @@ tap_action:
 | `overlay`                | object | -       | Options for the card the overlay shows, over the card's own, its size aside         |
 | `overlay → view`         | string | `grid`  | The layout it opens in: `list`, `column`, `grid` or `month`; `view` for the overlay |
 | `overlay → days_to_show` | number | `7`     | The days it shows in List, Columns and Grid, whatever the card shows                |
+| `overlay → size`         | string | `panel` | `panel` over the dimmed dashboard, or `screen` for the whole screen, edge to edge   |
 
-- **It opens where the card is.** Paged a month ahead, it opens a month ahead, as the layout
-  switcher keeps your place, and on the full month in Month. Calendars hidden with the
-  [calendar filter](/features/header-toolbar#showing-hiding-calendars) stay hidden in it.
+- **It opens on the day you pressed,** where the press was on a day, and otherwise where the card
+  is. Paged a month ahead, it opens a month ahead, as the layout switcher keeps your place, and on
+  the full month in Month. Calendars hidden with the
+  [calendar filter](/features/header-toolbar#showing-hiding-calendars) stay hidden in it. With
+  fewer than seven days and a `start_date` relative to the week, such as `start_of_week`, it opens
+  on that week's days instead of starting on the one you pressed.
 - **It shows a week** in List, Columns and Grid: seven days, whatever the card shows. Where
   Columns or Grid has no room for seven, as on a phone, it draws as many as fit and the arrows
   page by those, as on [a narrow Grid card](/features/grid-view#fitting-narrow-cards). Month
@@ -781,7 +831,7 @@ tap_action:
   ```
 
 - **Close it** with the red Close button at the end of its toolbar, Back, Escape, or a tap
-  outside it. It keeps Close however its toolbar is set.
+  outside it where the dashboard shows around it. It keeps Close however its toolbar is set.
 - **Inside, it works as the card does.** Events open, the Day Panel, search and adding an event
   all work, each closing before the overlay does on Back. `back` closes the overlay, and
   `overlay` does nothing there.
@@ -800,7 +850,10 @@ tap_action:
   92% of the screen, up to 1600 pixels wide, and never under 720 pixels where the screen is that
   wide, so a card that showed the To-dos sidebar keeps it, and no narrower than the card it opened from
   when that showed the sidebar docked. On a phone it keeps clear of the home indicator at
-  the bottom of the screen, and a month's list scrolls under it.
+  the bottom of the screen, and a month's list scrolls under it. `size: screen` under `overlay`
+  draws it as on a phone on every screen: the whole screen, edge to edge, over Home Assistant's
+  sidebar and header, with no corners or margin. The browser's own bars stay, and Close, Back and
+  Escape close it as before.
 
 The toolbar's own [Open Full Size button](/features/header-toolbar#opening-the-card-full-size)
 opens it too, as can a [button of your own](/features/header-toolbar#your-own-buttons). The
@@ -919,15 +972,17 @@ With both card-wide and per-calendar limits:
 - The expand/collapse state persists until manually toggled, the page is reloaded, or the toolbar's [reset button](/features/header-toolbar#resetting-the-card) is pressed.
 
 ```yaml
-entities:
-  - entity: calendar.family
-    # No limit for family calendar
-  - entity: calendar.work
-    compact_events_to_show: 2
-    # At most 2 work events while compact
-  - entity: calendar.holidays
-    compact_events_to_show: 1
-    # At most 1 holiday event while compact
+profiles:
+  - calendars:
+      - calendar.family # No limit for family calendar
+  - calendars:
+      - entity: calendar.work
+        compact_events_to_show: 2
+        # At most 2 work events while compact
+  - calendars:
+      - entity: calendar.holidays
+        compact_events_to_show: 1
+        # At most 1 holiday event while compact
 list:
   compact_events_to_show: 4
   # Show at most 4 events total in compact mode

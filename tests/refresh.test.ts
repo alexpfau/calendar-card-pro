@@ -266,7 +266,7 @@ describe('the refresh button', () => {
     // The start holds the filter and add, the heading row the month and the arrows.
     expect(kinds(row.querySelector('.toolbar-start')!)).toEqual([
       'toolbar-button legend-button',
-      'legend-menu',
+      'legend-menu checks',
       'toolbar-button add-event-button',
     ]);
     expect(root(card).querySelector('.toolbar-heading .refresh-button')).toBeNull();

@@ -5,7 +5,9 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
 <body>
   <calendar-card-pro-zero-impact-editor>
     #shadow-root
-      #adopted 57421 28096c1699f93c1c
+      #adopted 76943 aea280531ca3163f
+      #adopted 5632 b14d76a42d80e5a6
+      #adopted 831 a7023a8605d16640
       #comment ""
       #text "\n      "
       <div class="card-config">
@@ -273,6 +275,21 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
                     <span>
                       #comment "?lit$#$"
                       #text "Start of Week"
+                    #text "\n          "
+                  #comment ""
+                  #comment ""
+                  <label class="chip-choice">
+                    #text "\n            "
+                    <input type="radio" name="start_date_mode" value="url" data-focus="start_date_mode:url">
+                      @checked false
+                      @value "url"
+                      @indeterminate false
+                    #text "\n            "
+                    #comment "?lit$#$"
+                    #text "\n            "
+                    <span>
+                      #comment "?lit$#$"
+                      #text "From the Page URL"
                     #text "\n          "
                   #comment ""
                   #comment ""
@@ -1190,6 +1207,8 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
           #text "\n    "
         #comment ""
         #text "\n        "
+        #comment "?lit$#$"
+        #text "\n        "
         <div class="live-region" role="status" aria-live="polite">
           #comment "?lit$#$"
         #text "\n      "
@@ -1198,7 +1217,7 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
     <div inert="" aria-hidden="true">
       #text "\n            "
       <ha-form data-hass="live">
-        @schema [{"name":"day_spacing","selector":{"text":{"type":"text"}}},{"name":"height_mode","selector":{"select":{"mode":"dropdown","options":[{"value":"auto","label":"Fit content"},{"value":"fixed","label":"Fixed height"},{"value":"maximum","label":"Maximum height"}]}}},{"name":"lanes","selector":{"boolean":{}}},{"name":"days_to_show","selector":{"number":{"min":1,"unit_of_measurement":"«undefined»"}}},{"type":"grid","name":"toolbar","column_min_width":"100%","schema":[]},{"name":"weather_entity","titleKey":"entity","selector":{"entity":{"filter":{"domain":"weather"}}}},{"name":"ha-selector-ui_action {\"action\":\"none\"}","titleKey":"card_tap_action","selector":{"ui_action":{"actions":["expand","refresh","add-event","reset","overlay","back","more-info","toggle","navigate","url","perform-action","assist","none"]}}},{"name":"ha-selector-ui_action {\"action\":\"details\"}","selector":{"ui_action":{"actions":["details","more-info","navigate","url","perform-action","assist","none"]}}},{"name":"visibility","selector":{"object":{}}},{"name":"location_icon","selector":{"icon":{}}}]
+        @schema [{"name":"day_spacing","selector":{"text":{"type":"text"}}},{"name":"height_mode","selector":{"select":{"mode":"dropdown","options":[{"value":"auto","label":"Fit content"},{"value":"fixed","label":"Fixed height"},{"value":"maximum","label":"Maximum height"}]}}},{"name":"lanes","selector":{"boolean":{}}},{"name":"days_to_show","selector":{"number":{"min":1,"unit_of_measurement":"«undefined»"}}},{"type":"grid","name":"toolbar","column_min_width":"100%","schema":[]},{"name":"weather_entity","titleKey":"entity","selector":{"entity":{"filter":{"domain":"weather"}}}},{"name":"ha-selector-ui_action {\"action\":\"none\"}","titleKey":"card_tap_action","selector":{"ui_action":{"actions":["expand","refresh","add-event","reset","overlay","back","more-info","toggle","navigate","url","perform-action","assist","none"]}}},{"name":"ha-selector-ui_action {\"action\":\"details\"}","selector":{"ui_action":{"actions":["details","more-info","navigate","url","perform-action","assist","none"]}}},{"name":"location_icon","selector":{"icon":{}}},{"name":"visibility","titleKey":"profiles.who_sees_it","selector":{"object":{}}}]
         @data {"ha-selector-ui_action {\"action\":\"none\"}":{"action":"none"},"ha-selector-ui_action {\"action\":\"details\"}":{"action":"details"}}
       #text "\n            "
       #comment "?lit$#$"

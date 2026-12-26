@@ -28,6 +28,7 @@ export const ENTITY_TRISTATE_VALUES: Readonly<Record<string, ReadonlyArray<strin
   event_type: [INHERIT, 'all', 'timed', 'all_day'],
   days_of_week: [INHERIT, 'weekdays', 'weekends'],
   filter_field: ['title', 'location', 'description'],
+  filter_match: ['anywhere', 'whole_words', 'start'],
   replace_field: ['title', 'location', 'description'],
   year_field: ['description', 'title'],
 };
@@ -74,6 +75,9 @@ export const ENTITY_TRISTATE_STORED: Readonly<
   // The absent state is a *named field* here rather than an unfiltered one, so `title`
   // both stands for it and stores nothing — see `ENTITY_TRISTATE_DEFAULT` below.
   filter_field: { title: undefined, location: 'location', description: 'description' },
+  // `anywhere` is how the lists have always matched, so like `title` above it stands for the
+  // absent state and stores nothing.
+  filter_match: { anywhere: undefined, whole_words: 'whole_words', start: 'start' },
   // Its own entry rather than a share of `filter_field`'s, per the note above, even though
   // the two are identical today. They answer different questions about the same three
   // fields, and a shared table would make the next divergence a silent one.
@@ -104,6 +108,7 @@ export const ENTITY_TRISTATE_STORED: Readonly<
  */
 export const ENTITY_TRISTATE_DEFAULT: Readonly<Record<string, string>> = {
   filter_field: 'title',
+  filter_match: 'anywhere',
   replace_field: 'title',
   year_field: 'description',
 };
@@ -256,6 +261,7 @@ export function yearPatternModeOf(yearPattern: unknown): string {
 const LABEL_TYPES: ReadonlyArray<LabelType | typeof LABEL_PARTS> = [
   'none',
   'text',
+  'tag',
   'icon',
   'image',
   LABEL_PARTS,
@@ -417,10 +423,9 @@ function labelFields(
  * `Name & Appearance` leads, and is deliberately *outside* that spine rather than an
  * exception to it. It selects nothing, arranges nothing and populates nothing — it says
  * which calendar is being edited. Identity precedes configuration, which is also why the
- * card-level panel has no counterpart: a card is not one of several. Its accent color opens
- * it, because a calendar's color is what most people come to its page for; `name` follows,
- * the purest identity there is: it changes nothing about how an event looks, only what the
- * card calls the calendar it came from.
+ * card-level panel has no counterpart: a card is not one of several. `name` opens it, the
+ * purest identity there is, then its accent color, in the order a list's page keeps.
+ * `private` closes it: the last thing about how its events look is whether their titles show.
  *
  * `Text Replacement` is likewise outside it, and is the one category this panel carries
  * that the card-level one does not. It rewrites what a row says rather than deciding which
@@ -433,20 +438,13 @@ function labelFields(
  */
 export function buildEntitySchema(ctx: SchemaCtx): HaFormSchema[] {
   return [
-    // First, ahead of the name: a calendar's color is what most people open its page for.
+    // First, as on a list's page: which calendar this is, then its color. Its chip, its lane and
+    // who sees it are its profile's, set on the profile's page (DESIGN A28).
+    text('name'),
     accentColorMode(ctx.language),
     color('accent_color'),
-    text('name'),
-    // Beside `name` because both belong to the calendar rather than to this block, and both
-    // are about the calendar filter's entry for it: what it says, and whether there is one.
-    // Everything after them says how this calendar's events look.
-    bool(SHOW_IN_LEGEND),
-    // Right after it: the other half of how the filter treats this calendar, whether it starts
-    // hidden there.
-    bool(HIDDEN_BY_DEFAULT),
-    // Where this entry's events go while a layout draws lanes, before how they look: an entry's
-    // own, unlike the two above, so two entries of one calendar can take a lane each.
-    text('lane'),
+    // Before its own label: whether the profile's avatar leads this calendar's titles.
+    bool('show_avatar'),
     labelType(ctx.language),
     labelIconSource(ctx.language),
     labelImageSource(ctx.language),
@@ -458,6 +456,9 @@ export function buildEntitySchema(ctx: SchemaCtx): HaFormSchema[] {
     // which colors, how large. No ceiling, as YAML has none, and a box rather than a slider,
     // which Home Assistant draws only with both bounds.
     { name: 'text_scale', selector: { number: { min: 0.1, step: 'any', mode: 'box' } } },
+    // After how its events look, as the last thing about them: whether everyone who sees them
+    // reads their titles at all.
+    bool('private'),
 
     // Ordered coarse-to-fine by **scope**, per _Where a new option goes is a decision, not
     // a default_ in `AGENTS.md`: which days qualify at all → which class of event → when
@@ -479,17 +480,6 @@ export function buildEntitySchema(ctx: SchemaCtx): HaFormSchema[] {
     // The card-level group leads with `event_type` rather than diverging: it has no
     // `days_of_week` or `allday_expires_at` to precede it, so it too opens with the
     // coarsest option it actually carries.
-    //
-    // Visibility comes before all of them, coarser still: whether this entry shows at all,
-    // for this viewer and at this moment, before which of its events do. A section of its own
-    // rather than the first filter, because it judges Home Assistant rather than the events.
-    // Edited in Home Assistant's own Visibility editor where it is available (`element.ts` ›
-    // `_renderVisibility`), and as YAML where it is not: its conditions nest where no form here
-    // can follow.
-    { name: VISIBILITY, selector: { object: {} } },
-    // With the conditions, as the other half of who sees what: whether the events show, then
-    // what everyone who sees them reads of them.
-    bool('private'),
     choice(ctx.language, 'days_of_week'),
     choice(ctx.language, 'event_type'),
     // After the event type and before the all-day events' expiry: the hours a timed event has to
@@ -498,6 +488,9 @@ export function buildEntitySchema(ctx: SchemaCtx): HaFormSchema[] {
     { name: 'starts_before', selector: { text: { type: 'time' } } },
     { name: 'allday_expires_at', selector: { text: { type: 'time' } } },
     choice(ctx.language, 'filter_field'),
+    // After the field it qualifies, and before the two lists, for `filter_field`'s reason: how
+    // the words match is something a reader has to know before reading them.
+    choice(ctx.language, 'filter_match'),
     text('blocklist'),
     text('allowlist'),
     {
@@ -651,10 +644,7 @@ function labelIconSource(language: string): SelectorSchema {
  * @param iconSource - Where this calendar's icon label comes from
  * @param showsLocation - Whether this calendar's events draw a location row at all
  * @param imageSource - Where this calendar's image label comes from
- * @param hasLegend - Whether the card's toolbar shows a calendar filter at all
  * @param showsEventWeather - Whether the card draws weather beside its events at all
- * @param drawsLanes - Whether the layout draws lanes, which this entry's lane is drawn in
- * @param listedInFilter - Whether this calendar's filter setting lists it
  * @param countsDown - Whether this calendar's events show countdowns
  * @param yearMode - Whether this calendar reads its year with a pattern of its own
  * @returns The schema this calendar renders
@@ -666,10 +656,7 @@ export function entitySchemaFor(
   iconSource: string = 'custom',
   showsLocation: boolean = true,
   imageSource: string = 'custom',
-  hasLegend: boolean = true,
   showsEventWeather: boolean = true,
-  drawsLanes: boolean = false,
-  listedInFilter: boolean = true,
   countsDown: boolean = true,
   yearMode: string = 'custom',
 ): HaFormSchema[] {
@@ -705,22 +692,10 @@ export function entitySchemaFor(
     // hides it exactly when the card would draw no location either.
     if (node.name === 'location_icon') return showsLocation ? [node] : [];
 
-    // Nor does the filter switch, on a card whose toolbar shows no calendar filter: there is
-    // nothing to list the calendar in. Whether the filter is a menu or chips does not matter,
-    // since it leaves the calendar out of both.
-    if (node.name === SHOW_IN_LEGEND) return hasLegend ? [node] : [];
-
-    // Nor does starting hidden there, and not for a calendar the filter leaves out either: nothing
-    // could show its events again.
-    if (node.name === HIDDEN_BY_DEFAULT) return hasLegend && listedInFilter ? [node] : [];
-
     // Nor does the weather switch, on a card that draws no weather beside events: there is
     // none for this calendar to leave out. A stored `false` stays in the YAML meanwhile, as
     // the form data still carries it.
     if (node.name === 'show_weather') return showsEventWeather ? [node] : [];
-
-    // Nor does the lane, on a layout that draws none: there is no lane to put the events in.
-    if (node.name === 'lane') return drawsLanes ? [node] : [];
 
     // Nor does what a countdown does, while this calendar shows none: its own, or the card's for
     // the layout being edited while it follows the card, as the location icon reads it.

@@ -35,11 +35,16 @@ export function collect(
       const value = entity[key];
       if (isTemplate(value)) wanted.add(value);
     }
+    // A rule's color is read as the calendar's own (`events.ts` › `resolveAccentColor`).
+    for (const rule of entity.rules ?? []) if (isTemplate(rule.color)) wanted.add(rule.color);
   }
-  for (const { linked } of lists ?? []) {
+  // A profile's, which a chip, a lane or a list draws even with no calendar under it.
+  for (const profile of config._profiles?.profiles ?? []) {
+    if (isTemplate(profile.color)) wanted.add(profile.color);
+  }
+  for (const { linked, look } of lists ?? []) {
     for (const key of TEMPLATABLE_ENTITY_OPTIONS) {
-      const value = linked?.[key];
-      if (isTemplate(value)) wanted.add(value);
+      for (const value of [linked?.[key], look?.[key]]) if (isTemplate(value)) wanted.add(value);
     }
   }
   return wanted;

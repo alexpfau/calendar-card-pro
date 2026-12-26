@@ -1,0 +1,236 @@
+{
+  "chips": [
+    {
+      "id": "profile:anna",
+      "name": "Anna",
+      "color": "#e91e63",
+      "face": true,
+      "sources": null,
+      "state": "true"
+    },
+    {
+      "id": "profile:anna_work",
+      "name": "Anna · Work",
+      "color": "#757575",
+      "face": true,
+      "sources": null,
+      "state": "true"
+    },
+    {
+      "id": "profile:ben",
+      "name": "Ben",
+      "color": "#3f51b5",
+      "face": true,
+      "sources": null,
+      "state": "true"
+    },
+    {
+      "id": "profile:family",
+      "name": "Family",
+      "color": "#43a047",
+      "face": true,
+      "sources": null,
+      "state": "true"
+    },
+    {
+      "id": "profile:family_2",
+      "name": "Home",
+      "color": "#8d6e63",
+      "face": true,
+      "sources": null,
+      "state": "true"
+    },
+    {
+      "id": "profile:maya",
+      "name": "Maya",
+      "color": "#ff9800",
+      "face": true,
+      "sources": null,
+      "state": "true"
+    },
+    {
+      "id": "profile:household",
+      "name": "Household",
+      "color": "#8d6e63",
+      "face": true,
+      "sources": null,
+      "state": "true"
+    }
+  ],
+  "menu": [
+    {
+      "id": "profile:anna",
+      "label": "Anna",
+      "color": "#e91e63"
+    },
+    {
+      "id": "profile:anna_work",
+      "label": "Anna · Work",
+      "color": "#757575"
+    },
+    {
+      "id": "profile:ben",
+      "label": "Ben",
+      "color": "#3f51b5"
+    },
+    {
+      "id": "profile:family",
+      "label": "Family",
+      "color": "#43a047"
+    },
+    {
+      "id": "profile:family_2",
+      "label": "Home",
+      "color": "#8d6e63"
+    },
+    {
+      "id": "profile:maya",
+      "label": "Maya",
+      "color": "#ff9800"
+    },
+    {
+      "id": "todo.household",
+      "label": "Household",
+      "color": "#8d6e63"
+    },
+    {
+      "label": "Not assigned",
+      "color": ""
+    }
+  ],
+  "filter": [
+    "profile:anna",
+    "profile:anna_work",
+    "profile:ben",
+    "profile:family",
+    "profile:family_2",
+    "profile:maya",
+    "todo.anna",
+    "todo.ben",
+    "todo.maya",
+    "todo.household"
+  ],
+  "lanes": [
+    {
+      "key": "Anna",
+      "name": "Anna",
+      "accent": "#e91e63",
+      "marks": [],
+      "avatar": null
+    },
+    {
+      "key": "profile:ben",
+      "name": "Ben",
+      "accent": "#3f51b5",
+      "marks": [],
+      "avatar": "picture /api/image/person.ben.png #3f51b5"
+    },
+    {
+      "key": "Leo",
+      "name": "Leo",
+      "accent": "#43a047",
+      "marks": [],
+      "avatar": "initials F #43a047"
+    },
+    {
+      "key": "Home",
+      "name": "Home",
+      "accent": "#8d6e63",
+      "marks": [],
+      "avatar": null
+    },
+    {
+      "key": "profile:maya",
+      "name": "Maya",
+      "accent": "#ff9800",
+      "marks": [],
+      "avatar": "picture /api/image/person.maya.png #ff9800"
+    }
+  ],
+  "entries": [
+    {
+      "entity": "calendar.anna",
+      "accent": "#e91e63",
+      "marks": [],
+      "avatar": "picture /api/image/person.anna.png #e91e63",
+      "lane": "Anna",
+      "size": null,
+      "scale": null
+    },
+    {
+      "entity": "calendar.anna_work",
+      "accent": "#757575",
+      "marks": [],
+      "avatar": "picture /api/image/person.anna.png #757575",
+      "lane": "Anna",
+      "size": null,
+      "scale": null
+    },
+    {
+      "entity": "calendar.ben",
+      "accent": "#3f51b5",
+      "marks": [],
+      "avatar": "picture /api/image/person.ben.png #3f51b5",
+      "lane": "profile:ben",
+      "size": null,
+      "scale": null
+    },
+    {
+      "entity": "calendar.family",
+      "accent": "#43a047",
+      "marks": [],
+      "avatar": "initials F #43a047",
+      "lane": "Leo",
+      "size": null,
+      "scale": null
+    },
+    {
+      "entity": "calendar.family",
+      "accent": "#8d6e63",
+      "marks": [],
+      "avatar": "icon mdi:home #8d6e63",
+      "lane": "Home",
+      "size": null,
+      "scale": null
+    },
+    {
+      "entity": "calendar.maya",
+      "accent": "#ff9800",
+      "marks": [],
+      "avatar": "picture /api/image/person.maya.png #ff9800",
+      "lane": "profile:maya",
+      "size": null,
+      "scale": 1.2
+    }
+  ],
+  "lists": [
+    {
+      "id": "todo.anna",
+      "name": "Anna",
+      "color": "#e91e63",
+      "label": null,
+      "avatar": "picture /api/image/person.anna.png #e91e63"
+    },
+    {
+      "id": "todo.ben",
+      "name": "Ben",
+      "color": "#3f51b5",
+      "label": null,
+      "avatar": "picture /api/image/person.ben.png #3f51b5"
+    },
+    {
+      "id": "todo.maya",
+      "name": "Maya",
+      "color": "#ff9800",
+      "label": null,
+      "avatar": "picture /api/image/person.maya.png #ff9800"
+    },
+    {
+      "id": "todo.household",
+      "name": "Household",
+      "color": "#8d6e63",
+      "label": null,
+      "avatar": "icon mdi:home #8d6e63"
+    }
+  ]
+}

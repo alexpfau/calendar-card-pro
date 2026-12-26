@@ -1,10 +1,11 @@
 /**
  * Start Date on Month's page: Month opens the month holding the start date, fixed or relative to
  * today, except Tomorrow and Start of Week, which open today's month (`ViewConfig.monthHomeDay`).
- * So its page offers Today, A Fixed Date and Relative to Today, and reads a stored Tomorrow or
+ * So its page offers Today, From the Page URL, A Fixed Date and Relative to Today, and reads a
+ * stored Tomorrow or
  * Start of Week as Today. Those have no Reset there, which would change the other layouts alone,
  * and the line under the chips names what those layouts start on instead. Start Date's home and
- * the other layouts' pages keep all five choices. Names are invented.
+ * the other layouts' pages keep all six choices. Names are invented.
  */
 import { describe, expect, it } from 'vitest';
 
@@ -83,11 +84,11 @@ const expressionActions = (editor: Editor): string[] =>
   ].map(text);
 
 describe("Start Date on Month's page", () => {
-  it('offers Today, A Fixed Date and Relative to Today, as Whole Card', async () => {
+  it('offers Today, From the Page URL, A Fixed Date and Relative to Today, as Whole Card', async () => {
     const editor = await mountEditor(CARD);
     await openStartDate(editor, 'month');
     expect(startDate(editor)).toEqual({
-      choices: ['Today', 'A Fixed Date', 'Relative to Today'],
+      choices: ['Today', 'From the Page URL', 'A Fixed Date', 'Relative to Today'],
       chosen: 'default',
       helper: '',
       facts: ['Whole Card'],
@@ -105,7 +106,7 @@ describe("Start Date on Month's page", () => {
       const editor = await mountEditor({ ...CARD, start_date });
       await openStartDate(editor, 'month');
       expect(startDate(editor)).toEqual({
-        choices: ['Today', 'A Fixed Date', 'Relative to Today'],
+        choices: ['Today', 'From the Page URL', 'A Fixed Date', 'Relative to Today'],
         chosen: 'default',
         helper: '',
         facts: ['Whole Card', `${value} in List, Columns, and Grid`],
@@ -125,7 +126,7 @@ describe("Start Date on Month's page", () => {
       const editor = await mountEditor({ ...CARD, start_date });
       await openStartDate(editor, 'month');
       expect(startDate(editor)).toEqual({
-        choices: ['Today', 'A Fixed Date', 'Relative to Today'],
+        choices: ['Today', 'From the Page URL', 'A Fixed Date', 'Relative to Today'],
         chosen: 'offset',
         helper: '',
         facts: ['Set', 'Reset (Today)', 'Whole Card'],
@@ -226,7 +227,7 @@ describe("Start Date on Month's page, reached another way", () => {
 
     await openStartDate(editor, 'month');
     expect(startDate(editor)).toMatchObject({
-      choices: ['Today', 'A Fixed Date', 'Relative to Today'],
+      choices: ['Today', 'From the Page URL', 'A Fixed Date', 'Relative to Today'],
       chosen: 'offset',
       facts: ['Whole Card', 'Tomorrow in List, Columns, and Grid'],
       expression: true,
@@ -252,7 +253,7 @@ describe("Start Date on Month's page, reached another way", () => {
       [...group.querySelectorAll('input[type="radio"]')].map((input) =>
         text(input.closest('label')),
       ),
-    ).toEqual(['Today', 'A Fixed Date', 'Relative to Today']);
+    ).toEqual(['Today', 'From the Page URL', 'A Fixed Date', 'Relative to Today']);
     expect([...group.querySelectorAll('.fact, .line-button')].map(text)).toEqual([
       'Whole Card',
       'Tomorrow in List, Columns, and Grid',
@@ -284,13 +285,20 @@ describe("Start Date on Month's page, reached another way", () => {
 
 describe('Start Date everywhere else', () => {
   it.each(['shared', 'list'] as const)(
-    'keeps all five choices on %s, and the Expression an expression asks for',
+    'keeps all six choices on %s, and the Expression an expression asks for',
     async (scope) => {
       const editor = await mountEditor({ ...CARD, start_date: 'today-29' });
       await openStartDate(editor, scope);
       const drawn = startDate(editor);
       expect(drawn).toMatchObject({
-        choices: ['Today', 'Tomorrow', 'Start of Week', 'A Fixed Date', 'Relative to Today'],
+        choices: [
+          'Today',
+          'Tomorrow',
+          'Start of Week',
+          'From the Page URL',
+          'A Fixed Date',
+          'Relative to Today',
+        ],
         chosen: 'offset',
         helper: '',
         expression: true,
@@ -298,6 +306,54 @@ describe('Start Date everywhere else', () => {
       expect(drawn.facts.slice(0, 2)).toEqual(['Set', 'Reset (Today)']);
     },
   );
+});
+
+describe('From the Page URL', () => {
+  it.each(['shared', 'list', 'month'] as const)(
+    'writes start_date: url for the whole card on %s, and says where the day comes from',
+    async (scope) => {
+      const editor = await mountEditor({ ...CARD, start_date: 'today+7' });
+      await openStartDate(editor, scope);
+      expect(startDate(editor).helper).toBe('');
+      $(editor, '[data-focus="start_date_mode:url"]')!.click();
+      await editor.updateComplete;
+      const written = lastConfig(editor)!;
+      expect(written.start_date).toBe('url');
+      expect(written).not.toHaveProperty('month');
+      expect(written).not.toHaveProperty('list');
+      expect(startDate(editor)).toMatchObject({
+        chosen: 'url',
+        helper:
+          'Starts on the day the page URL names, as ?date=2026-12-22, and on today where it ' +
+          'names none. A Day Tap Action that navigates to this view can name the tapped day there.',
+        expression: false,
+      });
+    },
+  );
+
+  it('reads url as From the Page URL in any case and with spaces, and url+1 as an expression', async () => {
+    const editor = await mountEditor({ ...CARD, start_date: ' URL ' });
+    await openStartDate(editor, 'shared');
+    expect(startDate(editor).chosen).toBe('url');
+
+    const offset = await mountEditor({ ...CARD, start_date: 'url+1' });
+    await openStartDate(offset, 'shared');
+    expect(startDate(offset)).toMatchObject({ chosen: 'offset', expression: true });
+    expect(valueOf(offset, 'content:start_date_offset')).toBe('url+1');
+  });
+
+  it('keeps Relative to Today while url is typed on the way to url+1', async () => {
+    const editor = await mountEditor(CARD);
+    await openStartDate(editor, 'shared');
+    $(editor, '[data-focus="start_date_mode:offset"]')!.click();
+    await editor.updateComplete;
+    await changeField(editor, 'content:start_date_offset', 'url');
+    expect(lastConfig(editor)!.start_date).toBe('url');
+    expect(startDate(editor)).toMatchObject({ chosen: 'offset', expression: true });
+    await changeField(editor, 'content:start_date_offset', 'url+1');
+    expect(lastConfig(editor)!.start_date).toBe('url+1');
+    expect(startDate(editor)).toMatchObject({ chosen: 'offset', expression: true });
+  });
 });
 
 describe('the card and the editor', () => {

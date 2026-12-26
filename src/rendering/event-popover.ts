@@ -11,12 +11,28 @@
  * Assistant's own (`hass.localize`), so it needs no translation of its own.
  */
 
-import { mdiChevronLeft, mdiClose, mdiMapMarkerOutline } from '@mdi/js';
-import { PropertyValues, TemplateResult, css, html, nothing } from 'lit';
+import {
+  mdiCalendarBlankOutline,
+  mdiCalendarEnd,
+  mdiCalendarStart,
+  mdiChevronLeft,
+  mdiChevronRight,
+  mdiChevronUp,
+  mdiClockOutline,
+  mdiClose,
+  mdiMapMarkerOutline,
+  mdiRepeat,
+  mdiUnfoldMoreHorizontal,
+  mdiWeatherSunny,
+} from '@mdi/js';
+import { PropertyValues, TemplateResult, css, html, nothing, svg } from 'lit';
 import { state } from 'lit/decorators.js';
 
+import { drawAvatarRun } from './avatar';
+import { type ChoiceOption, choiceStyles, renderChoice } from './choice-menu';
+import { syncIdentityStyles } from './identity-styles';
 import { renderPicture } from './picture';
-import { FULL_FEEDBACK, type PointerFeedback } from './pointer-feedback';
+import { FULL_FEEDBACK, type PointerFeedback, originalOf } from './pointer-feedback';
 import * as Shell from './popover-shell';
 import * as PrivateLock from './private-lock';
 import { fieldStep } from '../config/minute-step';
@@ -26,10 +42,14 @@ import * as EventMap from '../interaction/event-map';
 import * as Times from '../interaction/event-times';
 import * as Model from '../interaction/popover-model';
 import * as RRule from '../interaction/rrule';
+import type { AvatarData } from '../todos/avatar';
+import * as Localize from '../translations/localize';
 import { getLocalDateKey } from '../utils/dates';
+import { formatNameList } from '../utils/format';
 import * as Links from '../utils/links';
 import * as Logger from '../utils/logger';
 import { connectionLost } from '../utils/websocket-errors';
+import * as Zone from '../utils/zone';
 
 //-----------------------------------------------------------------------------
 // CONSTANTS
@@ -40,6 +60,50 @@ export const EVENT_POPOVER_TAG = 'calendar-card-pro-dev-event-popover';
 
 export { BEAK_EDGE } from './popover-shell';
 
+/**
+ * The title's row of avatars (A43): a sheet of its own, adopted beside the profiles' only while the
+ * title draws one (`syncTitlePeopleStyles`), so an event nobody's avatar leads adopts exactly the
+ * sheets it always did.
+ */
+const titlePeopleStyles = css`
+  /* Who the event is for, before its title as its row draws them (A43): one avatar or the stack,
+     24px and centered on the title's first line, its 21px at the panel's 1.35. The title keeps its
+     field beside them, and the row takes the field's focus ring, so the ring holds the avatars too. */
+  .popover-title-row {
+    display: flex;
+    align-items: flex-start;
+    border-radius: 11px;
+  }
+
+  .popover-title-row > .ccp-avatar.row-avatar,
+  .popover-title-row > .ccp-avatar-stack {
+    --ccp-avatar-size: 24px;
+    flex: none;
+    margin-block: calc(12px + (21px * 1.35 - 24px) / 2) 0;
+    margin-inline: 14px 0;
+  }
+
+  .popover-title-row > .cell.title {
+    flex: 1 1 0;
+    width: auto;
+    padding-inline-start: 8px;
+    background: transparent;
+  }
+
+  .popover-title-row.editable {
+    cursor: text;
+  }
+
+  .popover-title-row:focus-within {
+    outline: 2px solid var(--accent-ink);
+    outline-offset: -1px;
+  }
+
+  .popover-title-row > textarea.title:focus-visible {
+    outline: none;
+  }
+`;
+
 /** The popover's width beside a press. */
 const POPOVER_WIDTH = 340;
 
@@ -49,9 +113,7 @@ const MAP_HEIGHT = 120;
 
 /** Home Assistant's strings, and the English each falls back to where a key is missing. */
 const T = {
-  summary: ['ui.components.calendar.event.summary', 'Summary'],
   location: ['ui.components.calendar.event.location', 'Location'],
-  description: ['ui.components.calendar.event.description', 'Description'],
   allDay: ['ui.components.calendar.event.all_day', 'All day'],
   start: ['ui.components.calendar.event.start', 'Start'],
   end: ['ui.components.calendar.event.end', 'End'],
@@ -147,6 +209,69 @@ function oneLine(box: HTMLTextAreaElement): string {
   return flat;
 }
 
+/**
+ * A field row's leading icon (backlog item 827), hidden from assistive technology, which reads the
+ * row's label; without a path, an empty slot of the same size, so a sub-row's label lines up.
+ *
+ * @param path - The icon's path data
+ * @returns The icon
+ */
+function fieldIcon(path?: string): TemplateResult {
+  return path
+    ? html`<svg class="field-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+        ${svg`<path d=${path}></path>`}
+      </svg>`
+    : html`<span class="field-icon blank" aria-hidden="true"></span>`;
+}
+
+/**
+ * A field row's end: the chevron of a row that opens something, or the up-and-down mark of one
+ * that opens a choice.
+ *
+ * @param path - The mark's path data
+ * @returns The mark
+ */
+function fieldEnd(path: string): TemplateResult {
+  return html`<svg class="field-end" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+    ${svg`<path d=${path}></path>`}
+  </svg>`;
+}
+
+/**
+ * The options a monthly repeat offers: each preset for its start, the one its rule holds checked.
+ * A rule that names no mode repeats on its start's day, the first preset, as the browser's list
+ * showed it; one whose mode is none of the presets is shown first as it is, and picking it changes
+ * nothing.
+ *
+ * @param labels - Each preset's words
+ * @param held - The preset the rule holds, or -1
+ * @param own - The rule's own mode in words, where it names one
+ * @returns The options
+ */
+export function monthlyChoices(
+  labels: readonly string[],
+  held: number,
+  own: string | undefined,
+): ChoiceOption[] {
+  const at = held >= 0 || own ? held : 0;
+  return [
+    ...(at < 0 && own ? [{ key: '', label: own, selected: true }] : []),
+    ...labels.map((label, index) => ({ key: String(index), label, selected: index === at })),
+  ];
+}
+
+/**
+ * The repeat rows: its choice, then the rows a rule adds. One template whatever the repeat is, so
+ * the choice keeps its button, and the focus a pick leaves on it, as the rows after it change.
+ *
+ * @param picker - The repeat row
+ * @param rest - The rows after it
+ * @returns The rows
+ */
+function repeatRows(picker: TemplateResult, rest: TemplateResult | typeof nothing): TemplateResult {
+  return html`${picker}${rest}`;
+}
+
 //-----------------------------------------------------------------------------
 // ELEMENT
 //-----------------------------------------------------------------------------
@@ -225,6 +350,19 @@ export class EventPopover extends Shell.PopoverShell {
   /** What the Day Panel below calls once the popover has closed (`PopoverParams.attach`). */
   private _detachAbove?: () => void;
 
+  /**
+   * The calendars a new event on several was added to, or may have been as the connection
+   * dropped, since it opened (`_addToSeveral`): never offered again, so a retry writes no second
+   * copy.
+   */
+  private _written: ReadonlySet<string> = new Set();
+
+  /** Of `_written`, the calendars whose write went unanswered, named until the popover closes. */
+  private _unanswered: readonly string[] = [];
+
+  /** The `attach` that `_detachAbove` came from, which a copy opened in place keeps. */
+  private _attachedWith?: Model.PopoverParams['attach'];
+
   /** The session handed this popover's root, so it is handed it once. */
   private _todoAttached: Model.PopoverParams['todo'];
 
@@ -286,6 +424,7 @@ export class EventPopover extends Shell.PopoverShell {
       this._touched = pressedWith === 'touch' || pressedWith === 'pen';
       this._ghostPossible = this._touched;
       this._phase = 'edit';
+      this._zoneMoved = false;
       this._error = undefined;
       this._place = undefined;
       this._openId++;
@@ -330,12 +469,17 @@ export class EventPopover extends Shell.PopoverShell {
     this._touched = pressedWith === 'touch' || pressedWith === 'pen';
     this._ghostPossible = this._touched;
     this._phase = this._recurring && this._dropped ? 'update' : 'edit';
+    this._zoneMoved = false;
     this._error = undefined;
+    this._written = new Set();
+    this._unanswered = [];
     this._map = undefined;
     this._place = undefined;
     this._openId++;
     this._wantOpen = true;
-    this._holdBelow(params);
+    // A copy opened from a merged row (`_openCopy`) stays above the Day Panel the row was in.
+    if (params.attach === undefined || params.attach !== this._attachedWith)
+      this._holdBelow(params);
     this.requestUpdate();
     void this._loadMap();
   }
@@ -348,6 +492,7 @@ export class EventPopover extends Shell.PopoverShell {
    */
   private _holdBelow(params: Model.PopoverParams): void {
     this._letGoBelow();
+    this._attachedWith = params.attach;
     this._detachAbove = params.attach?.(() => void this._requestClose('discard'));
   }
 
@@ -355,7 +500,23 @@ export class EventPopover extends Shell.PopoverShell {
   private _letGoBelow(): void {
     const detach = this._detachAbove;
     this._detachAbove = undefined;
+    this._attachedWith = undefined;
     detach?.();
+  }
+
+  /**
+   * Opens one calendar's own copy of a merged duplicate in place (backlog item 861), beside the
+   * same press and above the same Day Panel, where it can be changed or deleted as its calendar
+   * allows. Its changes are its alone: a copy changed apart from the others is no longer merged
+   * with them, and one deleted leaves the row to the calendars that still hold it.
+   *
+   * @param calendarId - The calendar whose copy to open
+   */
+  private _openCopy(calendarId: string): void {
+    const params = this._params;
+    const next = params?.copy?.(calendarId);
+    if (!params || !next || this._busy) return;
+    this.showDialog({ ...next, anchor: params.anchor, attach: params.attach });
   }
 
   /**
@@ -378,6 +539,17 @@ export class EventPopover extends Shell.PopoverShell {
   //---------------------------------------------------------------------------
 
   protected updated(changed: PropertyValues): void {
+    if (this._zoneMoved && this._params && !this._busy && !this._closing) {
+      this._requestClose('discard');
+    }
+    // The profiles' stylesheet while the title draws who the event is for, before the shell draws
+    // every sheet with the card's answers to the pointer, as the search panel takes it on; an
+    // event nobody's avatar leads adopts nothing.
+    if (this.shadowRoot) {
+      const people = (this._titlePeople?.length ?? 0) > 0;
+      syncIdentityStyles(this.shadowRoot, people, people && this._params?.dark === true);
+      syncTitlePeopleStyles(this.shadowRoot, people);
+    }
     // Opens the modal once it is attached and drawn (`PopoverShell`).
     super.updated(changed);
     // Once open, so the title is laid out: as tall as its words, which the panel is placed by.
@@ -524,6 +696,11 @@ export class EventPopover extends Shell.PopoverShell {
       await this._move(hass, params, draft, original, range, openId, focused);
       return;
     }
+    // A retry after an add to several goes the same way, so it still names what went unanswered.
+    if (params.mode === 'new' && (draft.alsoIn?.length || this._written.size)) {
+      await this._addToSeveral(hass, params, draft, openId, focused);
+      return;
+    }
     try {
       if (params.mode === 'new') {
         await Writes.createEvent(hass, draft.calendarId, Model.eventWrite(draft, undefined));
@@ -557,6 +734,91 @@ export class EventPopover extends Shell.PopoverShell {
     }
     params.updated(draft.calendarId);
     if (openId === this._openId) this._finish();
+  }
+
+  /**
+   * Adds a new event to every calendar picked (backlog item 861): one write each, all at once, each
+   * landing or failing on its own, since Home Assistant has no command that adds to several.
+   *
+   * Every calendar written to is refreshed. Where some were refused, the popover stays open on
+   * those alone and names them with Home Assistant's reason, so Add tries them again without
+   * writing a second copy where one landed: Home Assistant hands no identifier back to tell a copy
+   * already there. A calendar whose write went unanswered as the connection dropped is refreshed
+   * and left out of a retry, as a single add's is (`unconfirmed`), and named as not confirmed until
+   * the popover closes, a later try's success included; where nothing was refused, the popover
+   * then stays as a single add's does once unconfirmed.
+   *
+   * @param hass - Home Assistant
+   * @param params - What the popover opened with
+   * @param draft - The draft, naming its calendars
+   * @param openId - The open this add belongs to
+   * @param focused - What had the focus as the save began (`_refocusAfterFailure`)
+   */
+  private async _addToSeveral(
+    hass: Types.Hass,
+    params: Model.PopoverParams,
+    draft: Model.Draft,
+    openId: number,
+    focused: HTMLElement | null,
+  ): Promise<void> {
+    const ids = Model.draftCalendars(draft).filter((id) => !this._written.has(id));
+    const event = Model.eventWrite(draft, undefined);
+    const results = await Promise.allSettled(ids.map((id) => Writes.createEvent(hass, id, event)));
+    const added: string[] = [];
+    const unanswered: string[] = [];
+    const refused = new Map<string, string[]>();
+    results.forEach((result, at) => {
+      const id = ids[at];
+      if (result.status === 'fulfilled') {
+        added.push(id);
+        return;
+      }
+      Logger.warn(`Event popover: adding to ${id} failed`, result.reason);
+      if (connectionLost(result.reason)) {
+        unanswered.push(id);
+        return;
+      }
+      const reason = Writes.writeErrorMessage(result.reason) ?? UNKNOWN_ERROR;
+      refused.set(reason, [...(refused.get(reason) ?? []), id]);
+    });
+    this._written = new Set([...this._written, ...added, ...unanswered]);
+    this._unanswered = [...this._unanswered, ...unanswered];
+    if (added.length) params.updated(...added);
+    unanswered.forEach((id) => params.unconfirmed?.(id));
+    // A calendar an earlier try left unanswered is still named once the rest are added.
+    const doubts = params.calendars
+      .map((calendar) => calendar.id)
+      .filter((id) => this._unanswered.includes(id));
+    if (!doubts.length && !refused.size) {
+      if (openId === this._openId) this._finish();
+      return;
+    }
+    if (openId !== this._openId) return;
+    const uncertain = doubts.length
+      ? this._card('notConfirmedIn').replace('{calendars}', () => this._calendarNames(doubts))
+      : undefined;
+    if (!refused.size) {
+      this._phase = 'unconfirmed';
+      this._error = uncertain;
+      await this.updateComplete;
+      if (openId === this._openId && !this._closing) {
+        this.renderRoot.querySelector<HTMLButtonElement>('.foot button')?.focus();
+      }
+      return;
+    }
+    const left = ids.filter((id) => [...refused.values()].some((each) => each.includes(id)));
+    this._draft = { ...draft, calendarId: left[0], alsoIn: left.slice(1) };
+    this._phase = 'edit';
+    this._error = [
+      ...[...refused].map(([reason, each]) =>
+        this._card('notAddedTo')
+          .replace('{calendars}', () => this._calendarNames(each))
+          .replace('{reason}', () => reason),
+      ),
+      // A calendar whose write went unanswered may hold the event already, so it is named too.
+      ...(uncertain ? [uncertain] : []),
+    ].join(' ');
+    this._refocusAfterFailure(focused, openId);
   }
 
   /**
@@ -782,8 +1044,29 @@ export class EventPopover extends Shell.PopoverShell {
     }
   }
 
+  /** Stops closing the popover when the card's zone changes. */
+  private _stopZoneWatch?: () => void;
+
+  /** Whether the card's zone changed since the popover opened. */
+  private _zoneMoved = false;
+
+  connectedCallback(): void {
+    super.connectedCallback();
+    // Its fields hold wall times read in the zone it opened in; saved in another they would move
+    // the event. So a change of zone closes it without writing, a question about which events to
+    // change included. A write under way finishes; should it fail, the popover closes then
+    // rather than offer its fields again (`updated`).
+    this._stopZoneWatch ??= Zone.onChange(() => {
+      if (!this._params) return;
+      this._zoneMoved = true;
+      this._requestClose('discard');
+    });
+  }
+
   disconnectedCallback(): void {
     super.disconnectedCallback();
+    this._stopZoneWatch?.();
+    this._stopZoneWatch = undefined;
     this._followPress(false);
     this._endTodo();
   }
@@ -923,7 +1206,9 @@ export class EventPopover extends Shell.PopoverShell {
     void this.updateComplete.then(() => {
       if (this._editing !== 'time') return;
       this._focusOnPurpose(
-        this.renderRoot.querySelector<HTMLElement>('.cell.time.open input, .cell.time.open select'),
+        this.renderRoot.querySelector<HTMLElement>(
+          '.cell.time.open input, .cell.time.open .row-choice',
+        ),
       );
     });
   }
@@ -1029,7 +1314,7 @@ export class EventPopover extends Shell.PopoverShell {
     this._setTimes(
       !allDay && draft.times.allDay && before
         ? Times.restoreTimes(draft.times, before)
-        : Times.setAllDay(draft.times, allDay, new Date().getHours()),
+        : Times.setAllDay(draft.times, allDay, Zone.hours(new Date())),
     );
   }
 
@@ -1120,6 +1405,44 @@ export class EventPopover extends Shell.PopoverShell {
     return value && value !== id ? value : fallback;
   }
 
+  /**
+   * The card's own words for the title and the notes fields: Title and Notes, as a to-do's
+   * fields are named, where Home Assistant's own event dialog says Summary and Description. In the
+   * card's language, as the to-do half's are.
+   */
+  private _card(
+    key: 'eventTitle' | 'eventNotes' | 'addEvent' | 'notAddedTo' | 'notConfirmedIn',
+  ): string {
+    return Localize.getTranslations(this._cardLanguage)[key];
+  }
+
+  /** The card's language, for its own words and the lists of names it joins. */
+  private get _cardLanguage(): string {
+    const params = this._params;
+    return params?.cardLanguage ?? params?.language ?? '';
+  }
+
+  /**
+   * Calendars' names joined as a list in the card's language, "Anna and Ben".
+   *
+   * @param ids - The calendars, in order
+   * @returns Their names
+   */
+  private _calendarNames(ids: readonly string[]): string {
+    return formatNameList(
+      ids.map((id) => this._calendar(id)?.name ?? id),
+      this._cardLanguage,
+    );
+  }
+
+  /**
+   * The title field's name while it is empty, which also names the dialog: "Add event" for a new
+   * event, as the add form's to-do half says "Add to-do", and Title for an event that exists.
+   */
+  private get _titleName(): string {
+    return this._card(this._params?.mode === 'new' ? 'addEvent' : 'eventTitle');
+  }
+
   private _haKey(key: string, fallback: string): string {
     const value = this.hass?.localize?.(key);
     return value && value !== key ? value : fallback;
@@ -1159,7 +1482,7 @@ export class EventPopover extends Shell.PopoverShell {
 
     return html`
       <dialog
-        class="${params.dark ? 'dark' : 'light'} ${this._sheet ? 'sheet' : 'popover'}${this._lift > 0 ? ' lifted' : ''}"
+        class="${params.dark ? 'dark' : 'light'} ${this._sheet ? 'sheet' : 'popover'}${this._lifted ? ' lifted' : ''}"
         ?data-placed=${this._sheet || !!place}
         style=${Shell.placedStyle(this._sheet, place, this._lift)}
         aria-labelledby="popover-title"
@@ -1183,7 +1506,7 @@ export class EventPopover extends Shell.PopoverShell {
             tabindex="-1"
             ?autofocus=${!this._titleFirst}
           >
-            ${titleText || this._t('summary')}
+            ${titleText || this._titleName}
           </h2>
           <button
             class=${details ? this._detailsExitClass(back) : 'btn reveal'}
@@ -1194,13 +1517,8 @@ export class EventPopover extends Shell.PopoverShell {
           >
             ${details ? this._renderDetailsExitContent(back, exitLabel) : exitLabel}
           </button>
-          <div class="group">
-            <span class="bar"></span>
-            <div class="stack">${this._renderTitle()} ${this._renderTime()}</div>
-          </div>
-          ${this._renderLocation()} ${this._renderCalendar()} ${this._renderDescription()}
-          ${this._renderMap()} ${this._renderError()} ${this._renderQuestion()}
-          ${this._renderFoot()}
+          ${this._renderFields()} ${this._renderMap()} ${this._renderError()}
+          ${this._renderQuestion()} ${this._renderFoot()}
         </div>
         ${Shell.renderBeak(place?.arrow)}
       </dialog>
@@ -1223,7 +1541,7 @@ export class EventPopover extends Shell.PopoverShell {
     const place = this._place;
     return html`
       <dialog
-        class="${params.dark ? 'dark' : 'light'} ${this._sheet ? 'sheet' : 'popover'}${this._lift > 0 ? ' lifted' : ''}"
+        class="${params.dark ? 'dark' : 'light'} ${this._sheet ? 'sheet' : 'popover'}${this._lifted ? ' lifted' : ''}"
         ?data-placed=${this._sheet || !!place}
         style=${Shell.placedStyle(this._sheet, place, this._lift)}
         aria-label=${session.label ?? nothing}
@@ -1314,7 +1632,7 @@ export class EventPopover extends Shell.PopoverShell {
     const titleText = this._displayed('title');
     return html`
       <dialog
-        class="${params.dark ? 'dark' : 'light'} ${this._sheet ? 'sheet' : 'popover'}${this._lift > 0 ? ' lifted' : ''}"
+        class="${params.dark ? 'dark' : 'light'} ${this._sheet ? 'sheet' : 'popover'}${this._lifted ? ' lifted' : ''}"
         ?data-placed=${this._sheet || !!place}
         style=${Shell.placedStyle(this._sheet, place, this._lift)}
         aria-labelledby="popover-title"
@@ -1348,18 +1666,13 @@ export class EventPopover extends Shell.PopoverShell {
                     tabindex="-1"
                     ?autofocus=${!this._titleFirst}
                   >
-                    ${titleText || this._t('summary')}
+                    ${titleText || this._titleName}
                   </h2>
                   <button class="btn reveal" @click=${() => this._requestClose('discard')}>
                     ${this._t('close')}
                   </button>
-                  <div class="group">
-                    <span class="bar"></span>
-                    <div class="stack">${this._renderTitle()} ${this._renderTime()}</div>
-                  </div>
-                  ${this._renderLocation()} ${this._renderCalendar()} ${this._renderDescription()}
-                  ${this._renderMap()} ${this._renderError()} ${this._renderQuestion()}
-                  ${this._renderFoot()}`
+                  ${this._renderFields()} ${this._renderMap()} ${this._renderError()}
+                  ${this._renderQuestion()} ${this._renderFoot()}`
           }
         </div>
         ${Shell.renderBeak(place?.arrow)}
@@ -1370,8 +1683,9 @@ export class EventPopover extends Shell.PopoverShell {
   /**
    * Shows the other half of a shared add form, carrying the title, the notes and a day the viewer
    * chose: the event's start day becomes the to-do's due day and back, the times staying the
-   * event's own (spec §10.2). A day neither moved stays each half's seed, as + seeds the to-do
-   * today where the event starts on the page shown (§10.3). Each half keeps the rest of its draft.
+   * event's own (spec §10.2). A day neither moved stays each half's seed, as + leaves the to-do
+   * undated where the event starts on the page shown (backlog item 844). Each half keeps the rest
+   * of its draft.
    *
    * @param mode - The half to show
    */
@@ -1445,16 +1759,88 @@ export class EventPopover extends Shell.PopoverShell {
     return this._params?.private?.[field] ? PrivateLock.renderInlineLock() : nothing;
   }
 
+  /**
+   * The event's fields in a to-do's order: the title and the notes in one tile beside the
+   * calendar's color, a hairline between them, then the time, the calendar and the location, each
+   * a tile of its own. Calendar comes before Location as List does on a to-do, so switching the add
+   * form between Event and To-do keeps the rows in place. Notes the event lacks and cannot take
+   * leave the tile with its title alone.
+   */
+  private _renderFields(): TemplateResult {
+    const notes = this._renderDescription();
+    return html`<div class="group">
+        <span class="bar"></span>
+        <div class="stack">
+          <div class="cell joined">
+            ${this._renderTitle()}${
+              notes === nothing
+                ? nothing
+                : html`<div class="joined-rule"></div>
+                    ${notes}`
+            }
+          </div>
+        </div>
+      </div>
+      ${this._renderTime()} ${this._renderCalendar()} ${this._renderLocation()}`;
+  }
+
+  /**
+   * Who the event is for, as the title draws them: its row's (`PopoverParams.people`), or once
+   * it is moved to another calendar, that calendar's row's (`PopoverCalendar.people`).
+   */
+  private get _titlePeople(): readonly AvatarData[] | undefined {
+    const params = this._params;
+    if (params?.mode !== 'event' || params.todo) return undefined;
+    const calendarId = this._draft?.calendarId ?? params.calendarId;
+    return calendarId === params.calendarId ? params.people : this._calendar(calendarId)?.people;
+  }
+
+  /**
+   * The title, after who the event is for where its row draws them (`PopoverParams.people`, A43):
+   * the avatar run, stacked where there are several, in a row of its own with the title, which
+   * keeps its field. A tentative event's tag stays under them.
+   */
   private _renderTitle(): TemplateResult {
     const text = this._displayed('title');
+    const people = this._titlePeople;
+    const who = people?.length ? drawAvatarRun(people, { className: 'row-avatar' }) : undefined;
     if (!this._editable) {
+      const tentative =
+        this._params?.entry?.status === 'tentative'
+          ? html`<span class="badge">${this._t('tentative')}</span>`
+          : nothing;
+      if (who) {
+        return html`<div class="popover-title-row">
+            ${who}
+            <div class="cell title">${this._lock('title')}${text}</div>
+          </div>
+          ${tentative}`;
+      }
       return html`<div class="cell title">${this._lock('title')}${text}</div>
-        ${
-          this._params?.entry?.status === 'tentative'
-            ? html`<span class="badge">${this._t('tentative')}</span>`
-            : nothing
-        }`;
+        ${tentative}`;
     }
+    const field = this._renderTitleField(text);
+    // A press beside the field, on the avatars, goes into it, as it did on the field's own padding.
+    return who
+      ? html`<div class="popover-title-row editable" @click=${this._onTitleRowClick}>
+          ${who}${field}
+        </div>`
+      : field;
+  }
+
+  /** Takes a press beside the editable title, on its avatars, into its field. */
+  private readonly _onTitleRowClick = (ev: MouseEvent): void => {
+    const field = this.renderRoot.querySelector<HTMLElement>('textarea.title');
+    if (field && ev.target !== field) this._focusOnPurpose(field);
+  };
+
+  /**
+   * The editable title's field.
+   *
+   * @param text - The title it shows
+   * @returns The field
+   */
+  private _renderTitleField(text: string): TemplateResult {
     // A field of several lines, so a long title wraps and the field grows with it rather than
     // hiding its end, as a to-do's title does; it still holds one line of words (`oneLine`).
     return html`<textarea
@@ -1462,8 +1848,8 @@ export class EventPopover extends Shell.PopoverShell {
       rows="1"
       ?autofocus=${this._titleFirst}
       .value=${text}
-      placeholder=${this._t('summary')}
-      aria-label=${this._t('summary')}
+      placeholder=${this._titleName}
+      aria-label=${this._titleName}
       @focus=${() => this._enterCell('title')}
       @blur=${() => this._leaveCell('title')}
       @beforeinput=${(ev: InputEvent) => {
@@ -1499,18 +1885,20 @@ export class EventPopover extends Shell.PopoverShell {
     if (this._editing !== 'time') {
       const summary = html`<div class="when">${span}</div>
         ${draft.times.allDay ? html`<div class="sub">${this._t('allDay')}</div>` : nothing}
-        ${
-          ruleText
-            ? html`<div class="sub">${ruleText}</div>`
-            : this._editable
-              ? html`<div class="sub dim">${this._t('repeat')}</div>`
-              : nothing
-        }`;
+        ${ruleText ? html`<div class="sub">${ruleText}</div>` : nothing}`;
       return this._editable
-        ? html`<button class="cell time" aria-expanded="false" @click=${() => this._openTime()}>
-            ${summary}
+        ? html`<button
+            class="cell time field"
+            aria-expanded="false"
+            @click=${() => this._openTime()}
+          >
+            ${fieldIcon(mdiClockOutline)}<span class="field-label">${summary}</span>${fieldEnd(
+              mdiChevronRight,
+            )}
           </button>`
-        : html`<div class="cell time">${summary}</div>`;
+        : html`<div class="cell time field">
+            ${fieldIcon(mdiClockOutline)}<span class="field-label">${summary}</span>
+          </div>`;
     }
 
     const times = draft.times;
@@ -1574,7 +1962,7 @@ export class EventPopover extends Shell.PopoverShell {
     };
     return html`<div class="cell time open" role="group" aria-label=${span}>
       <label class="row">
-        <span class="key">${this._t('allDay')}</span>
+        ${fieldIcon(mdiWeatherSunny)}<span class="key">${this._t('allDay')}</span>
         <input
           type="checkbox"
           role="switch"
@@ -1584,7 +1972,7 @@ export class EventPopover extends Shell.PopoverShell {
         />
       </label>
       <div class="row">
-        <span class="key">${this._t('start')}</span>
+        ${fieldIcon(mdiCalendarStart)}<span class="key">${this._t('start')}</span>
         <span class="fields">
           <input
             type="date"
@@ -1615,7 +2003,7 @@ export class EventPopover extends Shell.PopoverShell {
         </span>
       </div>
       <div class="row">
-        <span class="key">${this._t('end')}</span>
+        ${fieldIcon(mdiCalendarEnd)}<span class="key">${this._t('end')}</span>
         <span class="fields">
           <input
             type="date"
@@ -1642,8 +2030,43 @@ export class EventPopover extends Shell.PopoverShell {
       </div>
       <div class="divider"></div>
       ${this._renderRepeat()}
-      <button class="done" @click=${() => this._closeTime()}>${span}</button>
+      <button class="done" aria-expanded="true" @click=${() => this._closeTime()}>
+        ${span}${fieldEnd(mdiChevronUp)}
+      </button>
     </div>`;
+  }
+
+  /**
+   * A repeat row's choice (backlog item 843): the value as a small button that opens the card's
+   * menu, in place of the browser's select.
+   *
+   * @param id - The menu's id
+   * @param name - What the row chooses
+   * @param options - Its options
+   * @param pick - Takes the option picked
+   * @returns The button and its menu
+   */
+  private _rowChoice(
+    id: string,
+    name: string,
+    options: readonly ChoiceOption[],
+    pick: (key: string) => void,
+  ): TemplateResult {
+    const held = options.find((option) => option.selected)?.label ?? '';
+    return renderChoice({
+      id,
+      name,
+      options,
+      pick,
+      align: 'end',
+      trigger: {
+        className: 'row-choice',
+        label: `${name}, ${held}`,
+        content: html`<span class="row-choice-value">${held}</span>${fieldEnd(
+            mdiUnfoldMoreHorizontal,
+          )}`,
+      },
+    });
   }
 
   private _renderRepeat(): TemplateResult {
@@ -1653,27 +2076,29 @@ export class EventPopover extends Shell.PopoverShell {
     const freqLabel = (value: string) =>
       this._haKey(`ui.components.calendar.event.repeat.freq.${value}`, value);
 
-    const picker = html`<label class="row">
-      <span class="key">${this._t('repeat')}</span>
-      <select
-        aria-label=${this._t('repeat')}
-        @change=${(ev: Event) =>
-          this._setFrequency(
-            (ev.target as HTMLSelectElement).value as (typeof FREQUENCIES)[number],
-          )}
+    const picker = html`<div class="row">
+      ${fieldIcon(mdiRepeat)}<span class="key">${this._t('repeat')}</span>
+      <span class="fields"
+        >${this._rowChoice(
+          'event-repeat-menu',
+          this._t('repeat'),
+          [
+            ...(repeat.kind === 'custom'
+              ? [{ key: '', label: this._ruleText(repeat.raw) ?? '', selected: true }]
+              : []),
+            ...FREQUENCIES.map((value) => ({
+              key: value,
+              label: freqLabel(value),
+              selected: value === freq,
+            })),
+          ],
+          (key) => {
+            if (key) this._setFrequency(key as (typeof FREQUENCIES)[number]);
+          },
+        )}</span
       >
-        ${
-          repeat.kind === 'custom'
-            ? html`<option value="" selected>${this._ruleText(repeat.raw)}</option>`
-            : nothing
-        }
-        ${FREQUENCIES.map(
-          (value) =>
-            html`<option value=${value} ?selected=${value === freq}>${freqLabel(value)}</option>`,
-        )}
-      </select>
-    </label>`;
-    if (repeat.kind !== 'rule') return picker;
+    </div>`;
+    if (repeat.kind !== 'rule') return repeatRows(picker, nothing);
 
     const rule = repeat.rule;
     const unit =
@@ -1697,112 +2122,115 @@ export class EventPopover extends Shell.PopoverShell {
     const sameMode = (a?: RRule.MonthlyMode, b?: RRule.MonthlyMode) =>
       JSON.stringify(a) === JSON.stringify(b);
 
-    return html`${picker}
-      ${
-        unit
-          ? html`<label class="row">
-              <span class="key">${this._t('interval')}</span>
-              <span class="fields">
-                <input
-                  type="number"
-                  min="1"
-                  class="short"
-                  aria-label=${this._t('interval')}
-                  .value=${String(rule.interval)}
-                  @change=${(ev: Event) => {
-                    const value = Math.max(
-                      1,
-                      Math.round(Number((ev.target as HTMLInputElement).value) || 1),
-                    );
-                    this._setRule({ interval: value });
-                  }}
-                />
-                ${unit}
-              </span>
-            </label>`
-          : nothing
-      }
-      ${
-        rule.freq === 'weekly'
-          ? html`<div class="days" role="group" aria-label=${this._t('repeat')}>
-              ${WEEKDAYS.map(
-                (day) =>
-                  html`<button
-                    class="day ${rule.weekdays.includes(day) ? 'on' : ''}"
-                    aria-pressed=${rule.weekdays.includes(day) ? 'true' : 'false'}
-                    @click=${() => this._toggleWeekday(day)}
-                  >
-                    ${this._haKey(`ui.components.calendar.event.repeat.weekly.weekday.${day.toLowerCase()}`, day)}
-                  </button>`,
-              )}
-            </div>`
-          : nothing
-      }
-      ${
-        monthly.length
-          ? html`<label class="row">
-              <span class="key">${this._t('monthly')}</span>
-              <select
-                aria-label=${this._t('monthly')}
-                @change=${(ev: Event) => this._setRule({ monthly: monthly[Number((ev.target as HTMLSelectElement).value)] })}
-              >
-                ${monthly.map(
-                  (mode, index) =>
-                    html`<option value=${index} ?selected=${sameMode(mode, rule.monthly)}>
-                      ${monthlyLabel(mode)}
-                    </option>`,
-                )}
-              </select>
-            </label>`
-          : nothing
-      }
-      <label class="row">
-        <span class="key">${this._t('endLabel')}</span>
-        <span class="fields">
-          <select
-            aria-label=${this._t('endLabel')}
-            @change=${(ev: Event) => this._setEnd((ev.target as HTMLSelectElement).value as RRule.RepeatEnd['kind'])}
-          >
-            <option value="never" ?selected=${rule.end.kind === 'never'}>
-              ${this._t('never')}
-            </option>
-            <option value="after" ?selected=${rule.end.kind === 'after'}>
-              ${this._t('after')}
-            </option>
-            <option value="on" ?selected=${rule.end.kind === 'on'}>${this._t('on')}</option>
-          </select>
-          ${
-            rule.end.kind === 'after'
-              ? html`<input
+    return repeatRows(
+      picker,
+      html` ${
+          unit
+            ? html`<label class="row">
+                ${fieldIcon()}<span class="key">${this._t('interval')}</span>
+                <span class="fields">
+                  <input
                     type="number"
                     min="1"
                     class="short"
-                    aria-label=${this._t('occurrences')}
-                    .value=${String(rule.end.count)}
-                    @change=${(ev: Event) =>
-                      this._setRule({
-                        end: {
-                          kind: 'after',
-                          count: Math.max(
-                            1,
-                            Math.round(Number((ev.target as HTMLInputElement).value) || 1),
-                          ),
-                        },
-                      })}
+                    aria-label=${this._t('interval')}
+                    .value=${String(rule.interval)}
+                    @change=${(ev: Event) => {
+                      const value = Math.max(
+                        1,
+                        Math.round(Number((ev.target as HTMLInputElement).value) || 1),
+                      );
+                      this._setRule({ interval: value });
+                    }}
                   />
-                  ${this._t('occurrences')}`
-              : rule.end.kind === 'on'
+                  ${unit}
+                </span>
+              </label>`
+            : nothing
+        }
+        ${
+          rule.freq === 'weekly'
+            ? html`<div class="days" role="group" aria-label=${this._t('repeat')}>
+                ${WEEKDAYS.map(
+                  (day) =>
+                    html`<button
+                      class="day ${rule.weekdays.includes(day) ? 'on' : ''}"
+                      aria-pressed=${rule.weekdays.includes(day) ? 'true' : 'false'}
+                      @click=${() => this._toggleWeekday(day)}
+                    >
+                      ${this._haKey(`ui.components.calendar.event.repeat.weekly.weekday.${day.toLowerCase()}`, day)}
+                    </button>`,
+                )}
+              </div>`
+            : nothing
+        }
+        ${
+          monthly.length
+            ? html`<div class="row">
+                ${fieldIcon()}<span class="key">${this._t('monthly')}</span>
+                <span class="fields"
+                  >${this._rowChoice(
+                    'event-monthly-menu',
+                    this._t('monthly'),
+                    monthlyChoices(
+                      monthly.map((mode) => monthlyLabel(mode) ?? ''),
+                      monthly.findIndex((mode) => sameMode(mode, rule.monthly)),
+                      rule.monthly && (monthlyLabel(rule.monthly) ?? ''),
+                    ),
+                    (key) => {
+                      if (key) this._setRule({ monthly: monthly[Number(key)] });
+                    },
+                  )}</span
+                >
+              </div>`
+            : nothing
+        }
+        <div class="row">
+          ${fieldIcon()}<span class="key">${this._t('endLabel')}</span>
+          <span class="fields">
+            ${this._rowChoice(
+              'event-repeat-end-menu',
+              this._t('endLabel'),
+              (['never', 'after', 'on'] as const).map((kind) => ({
+                key: kind,
+                label: this._t(kind),
+                selected: rule.end.kind === kind,
+              })),
+              (key) => this._setEnd(key as RRule.RepeatEnd['kind']),
+            )}
+            ${
+              rule.end.kind === 'after'
                 ? html`<input
-                    type="date"
-                    aria-label=${this._t('on')}
-                    .value=${rule.end.until}
-                    @input=${this._setUntil}
-                    @change=${this._setUntil}
-                  />`
-                : nothing
-          }
-        </span>
-      </label>`;
+                      type="number"
+                      min="1"
+                      class="short"
+                      aria-label=${this._t('occurrences')}
+                      .value=${String(rule.end.count)}
+                      @change=${(ev: Event) =>
+                        this._setRule({
+                          end: {
+                            kind: 'after',
+                            count: Math.max(
+                              1,
+                              Math.round(Number((ev.target as HTMLInputElement).value) || 1),
+                            ),
+                          },
+                        })}
+                    />
+                    ${this._t('occurrences')}`
+                : rule.end.kind === 'on'
+                  ? html`<input
+                      type="date"
+                      aria-label=${this._t('on')}
+                      .value=${rule.end.until}
+                      @input=${this._setUntil}
+                      @change=${this._setUntil}
+                    />`
+                  : nothing
+            }
+          </span>
+        </div>`,
+    );
   }
 
   private _renderLocation(): TemplateResult | typeof nothing {
@@ -1822,13 +2250,15 @@ export class EventPopover extends Shell.PopoverShell {
         : nothing;
     if (!this._editable) {
       return text
-        ? html`<div class="cell with-pin">
-            <span class="text">${this._lock('location')}${this._linked(text)}</span>${pin}
+        ? html`<div class="cell with-pin field">
+            ${fieldIcon(mdiMapMarkerOutline)}<span class="text"
+              >${this._lock('location')}${this._linked(text)}</span
+            >${pin}
           </div>`
         : nothing;
     }
-    return html`<div class="cell with-pin">
-      <input
+    return html`<div class="cell with-pin field">
+      ${fieldIcon(mdiMapMarkerOutline)}<input
         class="plain"
         .value=${text}
         placeholder=${this._t('location')}
@@ -1846,35 +2276,116 @@ export class EventPopover extends Shell.PopoverShell {
     const draft = this._draft!;
     const current = this._calendar(draft.calendarId);
     const dot = (color: string) => html`<span class="dot" style="background:${color}"></span>`;
-    // A merged duplicate is never editable, so its calendars are only ever named.
+    // A merged duplicate is never editable as one. Each calendar it names opens that calendar's
+    // own copy, which is (backlog item 861).
     if (params.merged && params.merged.length > 1) {
-      return html`<div class="cell calendar merged">
-        ${params.merged.map(
-          (calendar) =>
-            html`<span class="one">${dot(calendar.color)}<span>${calendar.name}</span></span>`,
-        )}
+      const opens = params.copy !== undefined && !this._busy;
+      return html`<div class="cell calendar merged field">
+        ${fieldIcon(mdiCalendarBlankOutline)}<span class="field-label">${this._t('calendar')}</span
+        ><span class="field-value"
+          >${params.merged.map((calendar) =>
+            opens
+              ? html`<button
+                  type="button"
+                  class="one copy"
+                  @click=${() => this._openCopy(calendar.id)}
+                >
+                  ${dot(calendar.color)}<span>${calendar.name}</span
+                  ><svg class="copy-mark" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                    ${svg`<path d=${mdiChevronRight}></path>`}
+                  </svg>
+                </button>`
+              : html`<span class="one">${dot(calendar.color)}<span>${calendar.name}</span></span>`,
+          )}</span
+        >
       </div>`;
     }
     if (!this._editable || params.calendars.length < 2) {
-      return html`<div class="cell calendar">
-        ${dot(current?.color ?? params.color ?? 'var(--primary-color)')}
-        <span>${current?.name ?? draft.calendarId}</span>
+      return html`<div class="cell calendar field">
+        ${fieldIcon(mdiCalendarBlankOutline)}<span class="field-label">${this._t('calendar')}</span
+        ><span class="field-value"
+          >${dot(current?.color ?? params.color ?? 'var(--primary-color)')}<span
+            >${current?.name ?? draft.calendarId}</span
+          ></span
+        >
       </div>`;
     }
-    return html`<label class="cell calendar popup">
-      ${dot(current?.color ?? 'var(--primary-color)')}
-      <select
-        aria-label=${this._t('calendar')}
-        @change=${(ev: Event) => this._update({ calendarId: (ev.target as HTMLSelectElement).value })}
-      >
-        ${params.calendars.map(
-          (calendar) =>
-            html`<option value=${calendar.id} ?selected=${calendar.id === draft.calendarId}>
-              ${calendar.name}
-            </option>`,
-        )}
-      </select>
-    </label>`;
+    const name = current?.name ?? draft.calendarId;
+    if (params.mode === 'new') return this._renderNewCalendars(dot);
+    return renderChoice({
+      id: 'event-calendar-menu',
+      name: this._t('calendar'),
+      align: 'end',
+      options: params.calendars.map((calendar) => ({
+        key: calendar.id,
+        label: calendar.name,
+        lead: dot(calendar.color),
+        selected: calendar.id === draft.calendarId,
+      })),
+      pick: (calendarId) => this._update({ calendarId }),
+      trigger: {
+        className: 'cell calendar popup field',
+        label: `${this._t('calendar')}, ${name}`,
+        content: html`${fieldIcon(mdiCalendarBlankOutline)}<span class="field-label"
+            >${this._t('calendar')}</span
+          ><span class="field-value"
+            >${dot(current?.color ?? 'var(--primary-color)')}<span>${name}</span></span
+          >${fieldEnd(mdiUnfoldMoreHorizontal)}`,
+      },
+    });
+  }
+
+  /**
+   * A new event's Calendar (backlog item 861): a choice of several, as a to-do's Assigned to is.
+   * It opens on the calendar preselected, so Add writes to that one alone, and a press on another
+   * adds it, the menu staying open, as a press on one held takes it off. The last calendar held
+   * cannot be taken off, since an event goes somewhere: a press on it closes the menu, as a pick
+   * of the one held does in a choice of one. Closed, it shows each calendar's dot and their names.
+   * A calendar the event was already added to (`_written`) stays checked and cannot be pressed.
+   *
+   * @param dot - Draws a calendar's dot
+   * @returns The row
+   */
+  private _renderNewCalendars(dot: (color: string) => TemplateResult): TemplateResult {
+    const params = this._params!;
+    const draft = this._draft!;
+    const held = Model.draftCalendars(draft);
+    const offered = params.calendars.map((calendar) => calendar.id);
+    const picked = params.calendars.filter((calendar) => held.includes(calendar.id));
+    const names = this._calendarNames(picked.map((calendar) => calendar.id));
+    const alone = held.length === 1;
+    return renderChoice({
+      id: 'event-calendar-menu',
+      name: this._t('calendar'),
+      align: 'end',
+      multiple: true,
+      options: params.calendars.map((calendar) => ({
+        key: calendar.id,
+        label: calendar.name,
+        lead: dot(calendar.color),
+        selected: held.includes(calendar.id) || this._written.has(calendar.id),
+        ...(this._written.has(calendar.id) && { disabled: true }),
+        ...(alone && held[0] === calendar.id && { closes: true }),
+      })),
+      pick: (calendarId) => {
+        const next = Model.toggleCalendar(draft, calendarId, offered);
+        if (next) this._update(next);
+      },
+      trigger: {
+        className: 'cell calendar popup field',
+        label: `${this._t('calendar')}, ${names}`,
+        ...(picked.length > 1 && { title: names }),
+        content: html`${fieldIcon(mdiCalendarBlankOutline)}<span class="field-label"
+            >${this._t('calendar')}</span
+          ><span class="field-value"
+            >${
+              picked.length > 1
+                ? html`<span class="dots">${picked.map((calendar) => dot(calendar.color))}</span>`
+                : dot(picked[0]?.color ?? 'var(--primary-color)')
+            }<span>${names}</span></span
+          >${fieldEnd(mdiUnfoldMoreHorizontal)}`,
+      },
+    });
   }
 
   private _renderDescription(): TemplateResult | typeof nothing {
@@ -1895,11 +2406,11 @@ export class EventPopover extends Shell.PopoverShell {
         ? html`<div class="cell notes ${text ? '' : 'dim'}" @click=${enter}>
             <button
               class="btn reveal"
-              aria-label=${`${this._t('edit')}: ${this._t('description')}`}
+              aria-label=${`${this._t('edit')}: ${this._card('eventNotes')}`}
             >
               ${this._t('edit')}
             </button>
-            <span class="lines">${text ? this._pieces(pieces) : this._t('description')}</span>
+            <span class="lines">${text ? this._pieces(pieces) : this._card('eventNotes')}</span>
           </div>`
         : html`<div class="cell notes">
             <span class="lines">${this._lock('description')}${this._pieces(pieces)}</span>
@@ -1908,9 +2419,9 @@ export class EventPopover extends Shell.PopoverShell {
     return html`<textarea
       class="cell notes"
       rows="3"
-      aria-label=${this._t('description')}
+      aria-label=${this._card('eventNotes')}
       .value=${text}
-      placeholder=${this._t('description')}
+      placeholder=${this._card('eventNotes')}
       @focus=${() => this._enterCell('description')}
       @blur=${() => this._leaveCell('description')}
       @input=${(ev: Event) => this._update({ description: (ev.target as HTMLTextAreaElement).value })}
@@ -2071,6 +2582,7 @@ export class EventPopover extends Shell.PopoverShell {
   static styles = css`
     ${Shell.shellStyles}
     ${Shell.cellStyles}
+    ${choiceStyles}
     /* The panel scrolls once its rows run past its height; no row shrinks to fit instead. A flex
        row keeps its content's height only through its automatic minimum, which .notes replaces
        with its own min-height and .map and the sheet's grabber do not have, so a long
@@ -2079,6 +2591,35 @@ export class EventPopover extends Shell.PopoverShell {
        stays here rather than in it. */
     .panel > * {
       flex-shrink: 0;
+    }
+    /* Every field tile in the popover is one height, whatever it holds (backlog item 843): a
+       value, a choice, a switch. 44px, a finger's press. A long name is cut short on its one line
+       rather than growing the tile; it is still read whole, and a choice's menu shows it whole.
+       The label keeps its room up to most of the row. The time tile, whose label is its summary
+       of several lines, keeps its own. Here, not in the shell's cells, which the search panel's
+       field shares. */
+    .cell.field {
+      min-block-size: 44px;
+    }
+    .cell.field:not(.time) > .field-label {
+      flex-shrink: 0;
+      max-inline-size: 60%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .cell.field:not(.merged, .time) > .field-value {
+      white-space: nowrap;
+    }
+    /* The label stops at 60%, so the value takes what is left before it: its chevron then ends
+       every row in one column, however short the value (a plain "None" left a gap after it). */
+    .cell.field:not(.time) > .field-value {
+      margin-inline-start: auto;
+    }
+    .cell.field:not(.merged, .time) > .field-value > span:last-child:not(.dot) {
+      min-inline-size: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
     .btn.details-exit {
       align-self: flex-end;
@@ -2148,26 +2689,31 @@ export class EventPopover extends Shell.PopoverShell {
       flex-direction: column;
       gap: 8px;
     }
+    /* An open editor's row is a field row too (backlog item 827): its icon, its label at the
+       start, and its control toward the end. */
     .row {
       display: grid;
-      grid-template-columns: 76px minmax(0, 1fr);
+      grid-template-columns: 20px minmax(0, auto) minmax(0, 1fr);
       align-items: center;
-      gap: 8px;
+      gap: 10px;
       font-size: 14px;
+    }
+    .row > :last-child {
+      justify-self: end;
     }
     .key {
       color: var(--dim-text);
-      text-align: end;
+      text-align: start;
     }
     .fields {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
+      justify-content: flex-end;
       gap: 6px;
     }
     .open input:not(.switch),
-    .open select,
-    .calendar select {
+    .row-choice {
       height: 28px;
       padding: 0 8px;
       border: 0;
@@ -2179,14 +2725,33 @@ export class EventPopover extends Shell.PopoverShell {
       font-variant-numeric: tabular-nums;
       min-width: 0;
     }
-    /* An open select's list is drawn by the browser outside the panel, where its glass does
-       not reach. Chrome on Windows and Linux copies the select's own background into that list
-       and lays it over white, and every select here is transparent or translucent, so a dark
-       panel's light text came out on white. The options draw on the color scheme's own canvas
-       instead, which the panel sets: dark under .dark, white under .light. */
-    option {
-      background-color: Canvas;
-      color: CanvasText;
+    /* A repeat row's choice (choice-menu.ts): its value and the up-and-down mark, in the field
+       a select drew here, opening the card's menu rather than the browser's. */
+    .row-choice {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      max-inline-size: 100%;
+      padding-inline: 8px 4px;
+      cursor: pointer;
+    }
+    .row-choice-value {
+      min-inline-size: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .row-choice > .field-end {
+      inline-size: 16px;
+      block-size: 16px;
+    }
+    @media (hover: hover) {
+      .row-choice:hover {
+        background-image: linear-gradient(var(--hover-wash), var(--hover-wash));
+      }
+    }
+    .row-choice:active {
+      background-image: linear-gradient(var(--press-wash), var(--press-wash));
     }
     .short {
       width: 56px;
@@ -2228,7 +2793,7 @@ export class EventPopover extends Shell.PopoverShell {
       display: flex;
       flex-wrap: wrap;
       gap: 4px;
-      padding-inline-start: 84px;
+      padding-inline-start: 30px;
     }
     .day {
       min-width: 32px;
@@ -2246,11 +2811,17 @@ export class EventPopover extends Shell.PopoverShell {
       background: var(--accent);
       color: var(--accent-on);
     }
-    .done {
+    /* The open time editor's fold: the range it folds back to, with a chevron pointing up, in the
+       dim ink of a field's label rather than a link's, since it closes the editor and saves
+       nothing. */
+    button.done {
       align-self: flex-end;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
       border: 0;
       background: transparent;
-      color: var(--accent-ink);
+      color: var(--dim-text);
       font: inherit;
       font-size: 13px;
       cursor: pointer;
@@ -2301,14 +2872,13 @@ export class EventPopover extends Shell.PopoverShell {
       align-items: center;
       gap: 10px;
     }
-    .calendar select {
-      flex: 1;
-      background: transparent;
-      padding: 0;
+    .calendar .field-value {
+      color: var(--text);
     }
     /* A merged duplicate's calendars, each with its own dot, wrapping as a row of names does. */
-    .calendar.merged {
+    .calendar.merged .field-value {
       flex-wrap: wrap;
+      justify-content: flex-end;
       gap: 6px 16px;
     }
     .calendar .one {
@@ -2317,15 +2887,103 @@ export class EventPopover extends Shell.PopoverShell {
       gap: 10px;
       min-width: 0;
     }
+    /* A merged duplicate's calendar that opens its own copy (backlog item 861): its name and a
+       small chevron, as a button that keeps the row's look until pointed at, then washes as a
+       repeat row's button does. */
+    .calendar .one.copy {
+      gap: 8px;
+      margin: -6px -8px;
+      padding: 6px 4px 6px 8px;
+      border: 0;
+      border-radius: 8px;
+      background: none;
+      color: inherit;
+      font: inherit;
+      cursor: pointer;
+    }
+    @media (hover: hover) {
+      .calendar .one.copy:hover {
+        background-image: linear-gradient(var(--hover-wash), var(--hover-wash));
+      }
+    }
+    .calendar .one.copy:active {
+      background-image: linear-gradient(var(--press-wash), var(--press-wash));
+    }
+    .copy-mark {
+      flex: none;
+      width: 16px;
+      height: 16px;
+      margin-inline-start: -4px;
+      fill: var(--dim-text);
+    }
+    /* A new event's calendars, each one's dot overlapping the one before it. The dot under the next
+       is cut away round it, rather than ringed in a color, since the cell it sits on is
+       translucent. */
+    .calendar .dots {
+      display: inline-flex;
+      flex: none;
+    }
+    .calendar .dots .dot + .dot {
+      margin-inline-start: -4px;
+    }
+    .calendar .dots .dot:not(:last-child) {
+      -webkit-mask: radial-gradient(circle at calc(100% + 2px) 50%, transparent 7.5px, #000 8px);
+      mask: radial-gradient(circle at calc(100% + 2px) 50%, transparent 7.5px, #000 8px);
+    }
+    .calendar .dots .dot:not(:last-child):dir(rtl) {
+      -webkit-mask: radial-gradient(circle at -2px 50%, transparent 7.5px, #000 8px);
+      mask: radial-gradient(circle at -2px 50%, transparent 7.5px, #000 8px);
+    }
     .dot {
       flex: none;
       width: 12px;
       height: 12px;
       border-radius: 50%;
     }
+    /* Forced colors drop a calendar's or list's dot with its fill, which its markup sets, leaving
+       a gap before its name: a disc in the system's text color stands in, as a list's dot does on
+       the card. */
+    @media (forced-colors: active) {
+      .dot {
+        position: relative;
+      }
+      .dot::after {
+        content: '';
+        position: absolute;
+        inset: 0;
+        border-radius: 50%;
+        forced-color-adjust: none;
+        background: CanvasText;
+      }
+    }
     .notes {
       min-height: 2.6em;
       resize: vertical;
+    }
+    /* The title and the notes in one tile, a hairline between them that runs from the tile's own
+       padding to its far edge, as a to-do's are drawn. Each keeps its own field; only the tile's
+       fill is theirs. */
+    .joined {
+      display: flex;
+      flex-direction: column;
+      padding: 0;
+    }
+    .joined > * {
+      flex-shrink: 0;
+    }
+    .joined > .cell {
+      background: transparent;
+    }
+    .joined > .cell.notes {
+      min-height: 0;
+    }
+    .joined > .badge {
+      margin-block: 0 10px;
+      margin-inline: 14px 0;
+    }
+    .joined-rule {
+      margin-inline-start: 14px;
+      border-block-start: 1px solid var(--divider-color, rgba(127, 127, 127, 0.25));
     }
     .lines {
       white-space: pre-line;
@@ -2335,9 +2993,11 @@ export class EventPopover extends Shell.PopoverShell {
       text-decoration: none;
     }
     @media (hover: hover) {
-      a:hover,
-      .done:hover {
+      a:hover {
         text-decoration: underline;
+      }
+      button.done:hover {
+        color: var(--text);
       }
     }
     .map {
@@ -2541,7 +3201,7 @@ export class EventPopover extends Shell.PopoverShell {
       background-image: linear-gradient(var(--danger-press), var(--danger-press));
     }
     /* Done, a word that is a button, and a link take the wash behind their words. */
-    .done:active,
+    button.done:active,
     a:not(.pin):not(.map-link):active {
       border-radius: 4px;
       background-image: linear-gradient(var(--press-wash), var(--press-wash));
@@ -2565,4 +3225,36 @@ export class EventPopover extends Shell.PopoverShell {
 
 if (!customElements.get(EVENT_POPOVER_TAG)) {
   customElements.define(EVENT_POPOVER_TAG, EventPopover);
+}
+
+/**
+ * Adds the title's row of avatars' stylesheet to the popover's root while it draws one, after the
+ * profiles' sheet, and takes it off again once it does not; as a `<style>` element where
+ * constructable style sheets are missing. The root may hold the pointer answers' copy of it
+ * (`pointer-feedback.ts`), which counts as it.
+ *
+ * @param root - The popover's shadow root
+ * @param wanted - Whether its title draws avatars
+ */
+function syncTitlePeopleStyles(root: ShadowRoot, wanted: boolean): void {
+  const sheet = titlePeopleStyles.styleSheet;
+  if (sheet) {
+    const held = root.adoptedStyleSheets.some((each) => originalOf(each) === sheet);
+    if (wanted && !held) root.adoptedStyleSheets = [...root.adoptedStyleSheets, sheet];
+    if (!wanted && held) {
+      root.adoptedStyleSheets = root.adoptedStyleSheets.filter(
+        (each) => originalOf(each) !== sheet,
+      );
+    }
+    return;
+  }
+  const style = root.querySelector('style[data-title-people]');
+  if (wanted && !style) {
+    const added = document.createElement('style');
+    added.textContent = titlePeopleStyles.cssText;
+    added.dataset.titlePeople = '';
+    root.appendChild(added);
+  } else if (!wanted) {
+    style?.remove();
+  }
 }

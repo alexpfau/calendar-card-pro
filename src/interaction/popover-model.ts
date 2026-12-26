@@ -13,9 +13,11 @@ import * as Writes from './calendar-writes';
 import * as Times from './event-times';
 import * as RRule from './rrule';
 import type { PointerFeedback } from '../rendering/pointer-feedback';
+import type { AvatarData } from '../todos/avatar';
 import { intlLocales } from '../translations/intl-locales';
 import { addDaysKeepingTime, getLocalDateKey } from '../utils/dates';
 import { endsAtNextMidnight } from '../utils/format';
+import * as Zone from '../utils/zone';
 
 //-----------------------------------------------------------------------------
 // TYPES
@@ -27,6 +29,11 @@ export interface PopoverCalendar {
   name: string;
   /** Its accent color, resolved to a value that means something outside the card. */
   color: string;
+  /**
+   * For a calendar an existing event may move to, who the event would be for there, as its row
+   * there would draw them ahead of its title (A43); absent where it would draw none.
+   */
+  people?: readonly AvatarData[];
 }
 
 /** An event as Home Assistant stores it, which the popover opens on. */
@@ -188,6 +195,20 @@ export interface PopoverParams {
    */
   merged?: PopoverCalendar[];
   /**
+   * Who the event is for, as its row draws them ahead of its title (backlog item 821, A43): its
+   * calendar's profile, then every other profile a merge drew it for, which the popover draws
+   * before its title as the row does, stacked where there are several. Absent where the row
+   * draws no avatar. Moved to another calendar, the popover draws that calendar's
+   * (`PopoverCalendar.people`).
+   */
+  people?: readonly AvatarData[];
+  /**
+   * The details of one calendar's own copy of a merged duplicate (backlog item 861), ready to
+   * open in this popover: a press on a calendar `merged` names opens them, to change or delete
+   * that copy as its calendar allows. Undefined for a calendar whose copy the card no longer has.
+   */
+  copy?: (calendarId: string) => PopoverParams | undefined;
+  /**
    * Set where `display` lists several places a `merge_locations` merge collected. The location is
    * drawn as text, with no map and no link to one, since a map search for the list finds none of
    * them.
@@ -204,6 +225,11 @@ export interface PopoverParams {
   moved?: Times.EventTimes;
   /** Home Assistant's language, for dates and day names. */
   language: string;
+  /**
+   * The card's language, for its own words (Title, Notes, Add event), so the event half reads as
+   * the to-do half does; Home Assistant's `language` where unset.
+   */
+  cardLanguage?: string;
   /** Whether times read on a 24-hour clock, as the card's rows read them. */
   hour24: boolean;
   /** How many minutes a step of the time fields moves (`minute_step`); unset, its default. */
@@ -244,6 +270,11 @@ export type RepeatState = ReturnType<typeof RRule.parseRRule>;
 /** Everything the popover lets you change. */
 export interface Draft {
   calendarId: string;
+  /**
+   * A new event's further calendars (backlog item 861): it is added to each of them as well as to
+   * `calendarId`, in the order the calendars are offered, `calendarId` first among them.
+   */
+  alsoIn?: readonly string[];
   summary: string;
   location: string;
   description: string;
@@ -268,7 +299,7 @@ export function draftFromParams(params: PopoverParams, now: Date = new Date()): 
   if (params.mode === 'new') {
     const start =
       params.times?.start ??
-      new Date(now.getFullYear(), now.getMonth(), now.getDate(), now.getHours());
+      Zone.at(Zone.year(now), Zone.month(now), Zone.date(now), Zone.hours(now));
     const times = params.times ?? {
       allDay: false,
       start,
@@ -343,8 +374,8 @@ export function rebaseRepeat(repeat: RepeatState, from: Date, to: Date): RepeatS
   if (repeat.kind !== 'rule') return repeat;
   const rule = repeat.rule;
   if (rule.freq === 'weekly') {
-    const before = WEEKDAY_OF[from.getDay()];
-    const after = WEEKDAY_OF[to.getDay()];
+    const before = WEEKDAY_OF[Zone.day(from)];
+    const after = WEEKDAY_OF[Zone.day(to)];
     return rule.weekdays.length === 1 && rule.weekdays[0] === before && before !== after
       ? { kind: 'rule', rule: { ...rule, weekdays: [after] } }
       : repeat;
@@ -371,6 +402,7 @@ export function rebaseRepeat(repeat: RepeatState, from: Date, to: Date): RepeatS
 export function isDirty(draft: Draft, original: Draft): boolean {
   return (
     draft.calendarId !== original.calendarId ||
+    (draft.alsoIn ?? []).join('\n') !== (original.alsoIn ?? []).join('\n') ||
     draft.summary !== original.summary ||
     draft.location !== original.location ||
     draft.description !== original.description ||
@@ -425,6 +457,43 @@ export function writtenRule(draft: Draft): string | undefined {
 
 /** Why Home Assistant would refuse a draft: no title, or an end that is not after the start. */
 export type DraftProblem = 'missing' | 'duration';
+
+/**
+ * The calendars a new event is added to (backlog item 861): `calendarId`, then `alsoIn`.
+ *
+ * @param draft - The draft
+ * @returns Their entity ids, in the order they are offered
+ */
+export function draftCalendars(draft: Draft): string[] {
+  return [draft.calendarId, ...(draft.alsoIn ?? [])];
+}
+
+/**
+ * A new event's calendars with one added, or taken off where it is held already, kept in the
+ * order the calendars are offered, as the Calendar menu's choice of several makes them.
+ *
+ * @param draft - The draft
+ * @param calendarId - The calendar pressed
+ * @param offered - The calendars offered, in order
+ * @returns The draft's new calendars, or undefined where taking it off would leave none
+ */
+export function toggleCalendar(
+  draft: Draft,
+  calendarId: string,
+  offered: readonly string[],
+): Pick<Draft, 'calendarId' | 'alsoIn'> | undefined {
+  const held = draftCalendars(draft);
+  const next = held.includes(calendarId)
+    ? held.filter((id) => id !== calendarId)
+    : [...held, calendarId];
+  if (!next.length) return undefined;
+  const at = (id: string) => {
+    const index = offered.indexOf(id);
+    return index < 0 ? offered.length : index;
+  };
+  next.sort((a, b) => at(a) - at(b));
+  return { calendarId: next[0], alsoIn: next.slice(1) };
+}
 
 /**
  * Whether Home Assistant would accept a draft, and if not why.
@@ -482,16 +551,14 @@ export function eventWrite(
  * @returns The line
  */
 export function spanText(times: Times.EventTimes, language: string, hour24: boolean): string {
-  const day = new Intl.DateTimeFormat(intlLocales(language), {
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
-  });
-  const time = new Intl.DateTimeFormat(intlLocales(language), {
-    hour: 'numeric',
-    minute: '2-digit',
-    hour12: !hour24,
-  });
+  const day = new Intl.DateTimeFormat(
+    intlLocales(language),
+    Zone.intl({ month: 'short', day: 'numeric', year: 'numeric' }),
+  );
+  const time = new Intl.DateTimeFormat(
+    intlLocales(language),
+    Zone.intl({ hour: 'numeric', minute: '2-digit', hour12: !hour24 }),
+  );
   const sameDay = getLocalDateKey(times.start) === getLocalDateKey(times.end);
 
   if (times.allDay) {

@@ -11,6 +11,7 @@
 import type { EventTimes } from './event-times';
 import * as Constants from '../config/constants';
 import { addDays, startOfDay } from '../utils/dates';
+import * as Zone from '../utils/zone';
 
 /**
  * A day's local midnight, from any moment of it.
@@ -48,7 +49,7 @@ export type DraftAnchor =
  */
 export function atMinute(timestamp: number, minute: number): Date {
   const date = new Date(dayOf(timestamp));
-  date.setHours(0, minute, 0, 0);
+  Zone.setHours(date, 0, minute, 0, 0);
   return date;
 }
 
@@ -114,7 +115,7 @@ export function pieceOnDay(
   const nextDay = addDays(dayStart, 1);
   if (times.end <= dayStart || times.start >= nextDay) return undefined;
 
-  const minutesOf = (date: Date) => date.getHours() * 60 + date.getMinutes();
+  const minutesOf = (date: Date) => Zone.hours(date) * 60 + Zone.minutes(date);
   return {
     fromMin: times.start <= dayStart ? 0 : minutesOf(times.start),
     untilMin: times.end >= nextDay ? 24 * 60 : minutesOf(times.end),

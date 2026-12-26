@@ -21,6 +21,7 @@ import {
   reportsOf,
 } from './helpers/editor-host';
 import * as Config from '../src/config/config';
+import * as CardProfiles from '../src/config/profiles';
 import { HA_CARD_KEYS } from '../src/config/constants';
 import type * as Types from '../src/config/types';
 import * as Audit from '../src/rendering/editor/audit';
@@ -47,14 +48,20 @@ const WALL = {
   time_grid: { start_time: '07:00', end_time: '21:00', show_location: true },
   grid_options: { columns: 12 },
   card_mod: { style: 'ha-card { color: red; }' },
-  entities: [
-    { entity: 'calendar.anna', label: '🎒', accent_color: '#F06292' },
-    'calendar.ben',
+  // Its calendars under profiles, as the editor writes them (backlog item 821).
+  profiles: [
+    { id: 'anna', calendars: [{ entity: 'calendar.anna', label: '🎒', color: '#F06292' }] },
+    { id: 'ben', calendars: ['calendar.ben'] },
     {
-      entity: 'calendar.bin_day',
-      event_type: 'all_day',
-      allday_expires_at: '09:00',
-      glitter: true,
+      id: 'bin_day',
+      calendars: [
+        {
+          entity: 'calendar.bin_day',
+          event_type: 'all_day',
+          allday_expires_at: '09:00',
+          glitter: true,
+        },
+      ],
     },
   ],
 };
@@ -62,19 +69,20 @@ const WALL = {
 afterEach(() => document.body.replaceChildren());
 
 /**
- * A card with to-do lists: Chores with options of its own, Groceries by its id alone, Chores
- * named again, and an entry naming no list.
+ * A card with to-do lists, as the editor writes it (backlog item 821): Anna's calendar, Chores
+ * with options of its own, and Groceries by its id alone, each under a profile.
  */
 const LISTED = {
   type: 'custom:calendar-card-pro',
   config_version: VERSION,
   view: 'list',
-  entities: ['calendar.anna'],
-  todo_lists: [
-    { entity: 'todo.chores', name: 'Chores', color: '#4CAF50', glitter: 1 },
-    'todo.groceries',
-    'todo.chores',
-    { name: 'Nobody' },
+  profiles: [
+    { id: 'anna', calendars: ['calendar.anna'] },
+    {
+      id: 'chores',
+      todo_lists: [{ entity: 'todo.chores', name: 'Chores', color: '#4CAF50', glitter: 1 }],
+    },
+    { id: 'groceries', todo_lists: ['todo.groceries'] },
   ],
 };
 
@@ -153,7 +161,7 @@ async function strip(
 async function act(
   editor: Editor,
   path: string,
-  action: 'change' | 'open' | 'reset',
+  action: 'change' | 'open' | 'reset' | 'remove',
 ): Promise<void> {
   await strip(editor, path);
   await click(editor, `[data-focus="${CSS.escape(`strip:audit:${path}:${action}`)}"]`);
@@ -253,17 +261,17 @@ describe('Stored Settings, its groups', () => {
       'audit:card': ['days_to_show'],
       'audit:list': ['list.show_past_events', 'list.description_font_size'],
       'audit:grid': ['time_grid.start_time', 'time_grid.end_time', 'time_grid.show_location'],
-      'audit:entry:0': ['entities[0].label', 'entities[0].accent_color'],
+      'audit:entry:0': ['profiles[0].calendars[0].label', 'profiles[0].calendars[0].color'],
       'audit:entry:2': [
-        'entities[2].event_type',
-        'entities[2].allday_expires_at',
-        'entities[2].glitter',
+        'profiles[2].calendars[0].event_type',
+        'profiles[2].calendars[0].allday_expires_at',
+        'profiles[2].calendars[0].glitter',
       ],
       'audit:kept': ['grid_options', 'card_mod'],
     });
-    // Calendars sit under their own heading, each titled as its row.
+    // Calendars sit under Profiles, each titled as its row (backlog item 821).
     const calendars = $(editor, '[data-heading="audit:calendars"]')!;
-    expect(text(calendars.querySelector('h3'))).toBe('Calendars');
+    expect(text(calendars.querySelector('h3'))).toBe('Profiles');
     expect([...calendars.querySelectorAll('h4')].map((title) => text(title))).toEqual([
       'calendar.anna',
       'calendar.bin_day',
@@ -271,7 +279,7 @@ describe('Stored Settings, its groups', () => {
     // Group titles in that order, and no counts anywhere: the scope chips have none to match.
     expect(
       [...editor.shadowRoot!.querySelectorAll('.audit h3')].map((title) => text(title)),
-    ).toEqual(['Whole Card', 'Layout Defaults', 'List', 'Grid', 'Calendars', 'Kept as Written']);
+    ).toEqual(['Whole Card', 'Layout Defaults', 'List', 'Grid', 'Profiles', 'Kept as Written']);
     expect(editor.shadowRoot!.querySelector('.audit-count')).toBeNull();
     expect(text($(editor, '.audit'))).not.toMatch(/Set: \d/);
   });
@@ -285,23 +293,27 @@ describe('Stored Settings, its groups', () => {
       const group = row.group.startsWith('audit:todo_list:') ? 'audit:todo_list' : row.group;
       (groups[group] ??= []).push(path);
     }
+    // Each list's lines sit under its profile, among the calendars' (backlog item 821).
     expect(groups).toEqual({
       'audit:whole': ['view'],
-      'audit:todo_list': ['todo_lists[0].name', 'todo_lists[0].color', 'todo_lists[0].glitter'],
-      'audit:kept': ['todo_lists[2]', 'todo_lists[3]'],
+      'audit:todo_list': [
+        'profiles[1].todo_lists[0].name',
+        'profiles[1].todo_lists[0].color',
+        'profiles[1].todo_lists[0].glitter',
+      ],
     });
-    const lists = $(editor, '[data-heading="audit:todo_lists"]')!;
-    expect(text(lists.querySelector('h3'))).toBe('To-do Lists');
+    const lists = $(editor, '[data-heading="audit:calendars"]')!;
+    expect(text(lists.querySelector('h3'))).toBe('Profiles');
     expect([...lists.querySelectorAll('h4')].map((title) => text(title))).toEqual(['Chores']);
     expect(
       [...editor.shadowRoot!.querySelectorAll('.audit h3')].map((title) => text(title)),
-    ).toEqual(['Whole Card', 'To-do Lists', 'Kept as Written']);
+    ).toEqual(['Whole Card', 'Profiles']);
     // Its own lines are worded as its page words them, each one stop; one it does not know is
     // read-only, as a calendar's is.
-    expect(all['todo_lists[0].name'].value).toBe('Chores');
-    expect(all['todo_lists[0].name'].buttons).toEqual(['Name on Chores: Chores']);
-    expect(all['todo_lists[0].glitter'].buttons).toEqual([]);
-    expect(await strip(editor, 'todo_lists[0].name')).toEqual([
+    expect(all['profiles[1].todo_lists[0].name'].value).toBe('Chores');
+    expect(all['profiles[1].todo_lists[0].name'].buttons).toEqual(['Name on Chores: Chores']);
+    expect(all['profiles[1].todo_lists[0].glitter'].buttons).toEqual([]);
+    expect(await strip(editor, 'profiles[1].todo_lists[0].name')).toEqual([
       { id: 'change', label: 'Change Here', name: 'Change Here: Name on Chores' },
       { id: 'open', label: 'Open in Chores', name: 'Open in Chores: Name on Chores' },
       { id: 'reset', label: 'Reset', name: 'Reset Name on Chores' },
@@ -314,37 +326,165 @@ describe('Stored Settings, its groups', () => {
     expect(text($(editor, '.page-title'))).toBe('Chores');
   });
 
-  it('says a list’s stored lane is not in use where no layout can place it, and keeps Change Here', async () => {
-    const stored = [{ entity: 'todo.chores', lane: 'Kids' }];
-    const meta = async (raw: Record<string, unknown>) => {
-      const editor = await mountEditor({ config_version: VERSION, ...raw });
-      await openAudit(editor);
-      return { editor, row: rows(editor)['todo_lists[0].lane'] };
-    };
-    // A card with lists alone has no calendar to carry a lane; a mixed one, no layout drawing lanes.
-    for (const raw of [
-      { todo_lists: stored },
-      { entities: ['calendar.anna'], view: 'list', todo_lists: stored },
-    ]) {
-      const { editor, row } = await meta(raw);
-      expect(row.meta).toMatch(/^Not in Use until /);
-      expect(await strip(editor, 'todo_lists[0].lane')).toMatchObject([
-        { id: 'change' },
-        { id: 'open' },
-        { id: 'reset' },
-      ]);
-      await act(editor, 'todo_lists[0].lane', 'open');
-      expect(
-        editor.shadowRoot!.querySelector('[data-focus="reset:todo_list:lane"]'),
-      ).not.toBeNull();
-    }
-    const { row } = await meta({
-      entities: ['calendar.anna'],
-      view: 'list',
-      lanes: true,
-      todo_lists: stored,
+  it('lists a lane, a profile’s own setting, under its profile, whose page edits it', async () => {
+    // A list's lane is its profile's now (backlog item 821): listed with the profile's own lines,
+    // which its group's Go to opens.
+    const editor = await mountEditor({
+      config_version: VERSION,
+      profiles: [{ id: 'chores', lane: 'Kids', todo_lists: ['todo.chores'] }],
     });
-    expect(row.meta).not.toMatch(/Not in Use/);
+    await openAudit(editor);
+    const row = rows(editor)['profiles[0].lane'];
+    expect(row.group).toBe('audit:profile:chores');
+    expect(row.buttons).toEqual([]);
+    await click(editor, '[data-focus="audit-profile:chores"]');
+    expect($(editor, '.page')!.dataset.page).toBe('profile:chores');
+  });
+
+  it('draws each group’s dot in its profile’s color, as All Calendars & Lists does', async () => {
+    // Anna writes her color; Ben takes his Automatic one (DESIGN A22). A calendar's own color, as
+    // Anna's second calendar writes, does not move its group's dot, as it does not move its row's.
+    const config = {
+      config_version: VERSION,
+      profiles: [
+        {
+          id: 'anna',
+          name: 'Anna',
+          color: '#e91e63',
+          lane: 'Kids',
+          calendars: [{ entity: 'calendar.anna', label: 'A', color: '#4caf50' }],
+        },
+        {
+          id: 'ben',
+          name: 'Ben',
+          lane: 'Kids',
+          calendars: [{ entity: 'calendar.ben', label: 'B' }],
+          todo_lists: [{ entity: 'todo.ben', name: 'Ben’s Jobs' }],
+        },
+        // Lists alone, so a palette swatch rather than the card's accent.
+        {
+          id: 'cleo',
+          name: 'Cleo',
+          lane: 'Kids',
+          todo_lists: [{ entity: 'todo.cleo', name: 'Pets' }],
+        },
+      ],
+    };
+    const resolved = CardProfiles.profileColors(
+      CardProfiles.readProfiles(config.profiles),
+      undefined,
+    );
+    const [ben, cleo] = [resolved.get('ben')!, resolved.get('cleo')!];
+    // The theme's color only by chance would not prove the dot reads the profile's.
+    expect(new Set(['#e91e63', ben, cleo]).size).toBe(3);
+    const editor = await mountEditor(config);
+    await openAudit(editor);
+    const dots: Record<string, string> = {};
+    for (const group of editor.shadowRoot!.querySelectorAll<HTMLElement>(
+      '[data-heading="audit:calendars"] .audit-group',
+    )) {
+      const dot = group.querySelector<HTMLElement>('.cal-dot')!;
+      dots[text(group.querySelector('h4'))] = dot.style.getPropertyValue('--cal-dot');
+    }
+    expect(dots).toEqual({
+      Anna: '#e91e63',
+      'calendar.anna': '#e91e63',
+      Ben: ben,
+      'calendar.ben': ben,
+      'Ben’s Jobs': ben,
+      Cleo: cleo,
+      Pets: cleo,
+    });
+  });
+
+  it('flags a profile’s key left on a calendar or a list, which the card ignores there', async () => {
+    // A calendar's lane and chip and a list's conditions are the profile's (DESIGN A28): written on
+    // the child in YAML they draw nothing, so the line says so, opens the profile and removes.
+    const editor = await mountEditor({
+      config_version: VERSION,
+      profiles: [
+        {
+          id: 'anna',
+          name: 'Anna',
+          calendars: [
+            { entity: 'calendar.anna', lane: 'Kids', show_in_legend: false },
+            { entity: 'calendar.school', link_calendar: 'calendar.anna' },
+          ],
+          todo_lists: [
+            { entity: 'todo.chores', visibility: [{ condition: 'user', users: ['a1'] }] },
+          ],
+        },
+        // Anna's calendar under Ben too, with its own stray chip switch.
+        { id: 'ben', name: 'Ben', calendars: [{ entity: 'calendar.anna', show_in_legend: false }] },
+      ],
+    });
+    await openAudit(editor);
+    const all = rows(editor);
+    const warning = (path: string) =>
+      text($(editor, `[data-audit="${CSS.escape(path)}"] .tag.warning`));
+    for (const path of [
+      'profiles[0].calendars[0].lane',
+      'profiles[0].calendars[0].show_in_legend',
+      'profiles[0].todo_lists[0].visibility',
+    ]) {
+      expect(all[path], path).toBeDefined();
+      expect(warning(path), path).toBe(
+        'Anna’s setting. The card ignores it here; set it on Anna’s page.',
+      );
+    }
+    expect((await strip(editor, 'profiles[0].calendars[0].lane')).map(({ id }) => id)).toEqual([
+      'open',
+      'remove',
+    ]);
+    // v7.1's link has no control anywhere: no page to open, only Remove.
+    expect(warning('profiles[0].calendars[1].link_calendar')).toBe(
+      'No longer read. The card ignores it.',
+    );
+    expect(
+      (await strip(editor, 'profiles[0].calendars[1].link_calendar')).map(({ id }) => id),
+    ).toEqual(['remove']);
+    await act(editor, 'profiles[0].calendars[0].lane', 'remove');
+    const after = (lastConfig(editor)!.profiles as Array<Record<string, unknown>>)[0];
+    expect((after.calendars as unknown[])[0]).toEqual({
+      entity: 'calendar.anna',
+      show_in_legend: false,
+    });
+
+    await act(editor, 'profiles[0].todo_lists[0].visibility', 'remove');
+    const lists = (lastConfig(editor)!.profiles as Array<Record<string, unknown>>)[0].todo_lists;
+    expect(lists).toEqual(['todo.chores']);
+    // Remove takes a chip switch off this calendar alone, never off Ben's entry of it.
+    await openAudit(editor);
+    await act(editor, 'profiles[0].calendars[0].show_in_legend', 'remove');
+    const profiles = lastConfig(editor)!.profiles as Array<Record<string, unknown>>;
+    expect((profiles[0].calendars as unknown[])[0]).toBe('calendar.anna');
+    expect(profiles[1].calendars).toEqual([{ entity: 'calendar.anna', show_in_legend: false }]);
+    // The control: a key the card reads on a calendar keeps its own row, not this one.
+    await openAudit(editor);
+    await act(editor, 'profiles[1].calendars[0].show_in_legend', 'open');
+    expect($(editor, '.page')!.dataset.page).toBe('profile:ben');
+  });
+
+  it('names the profile of each calendar it lists, one holding nothing of its own included', async () => {
+    // Two profiles show School, each with a label: each label is listed under its profile.
+    const editor = await mountEditor({
+      config_version: VERSION,
+      profiles: [
+        { id: 'anna', calendars: [{ entity: 'calendar.school', label: 'A' }] },
+        { id: 'ben', calendars: [{ entity: 'calendar.school', label: 'B' }] },
+      ],
+    });
+    await openAudit(editor);
+    const groups = [...editor.shadowRoot!.querySelectorAll<HTMLElement>('[data-heading^="audit:"]')]
+      .map((group) => group.dataset.heading)
+      .filter((key) => key !== 'audit:card' && key !== 'audit:calendars');
+    expect(groups.filter((key) => key!.startsWith('audit:profile:'))).toEqual([
+      'audit:profile:anna',
+      'audit:profile:ben',
+    ]);
+    const all = rows(editor);
+    expect(all['profiles[0].calendars[0].label'].value).toBe('A');
+    expect(all['profiles[1].calendars[0].label'].value).toBe('B');
   });
 
   it('opens Card Height and the to-dos’ text at Card & Header on a card of lists alone', async () => {
@@ -493,7 +633,7 @@ describe('Stored Settings, its groups', () => {
     for (const [path, row] of Object.entries(shown)) expect(row.meta, path).toMatch(/^\S+/);
     expect(shown.days_to_show.meta).toBe('days_to_show');
     expect(shown['time_grid.start_time'].meta).toBe('time_grid.start_time Same as the Default');
-    expect(shown['entities[2].glitter'].meta).toBe('entities[2].glitter');
+    expect(shown['profiles[2].calendars[0].glitter'].meta).toBe('profiles[2].calendars[0].glitter');
   });
 
   it('words a value a dropdown stands in for as that dropdown words it', async () => {
@@ -510,6 +650,21 @@ describe('Stored Settings, its groups', () => {
     expect(all.filter_duplicates.value).toBe('Same title, start, end and location');
     expect(all.remove_location_country.value).toBe('Remove Well-Known Ones');
     expect(all.day_tap_action.value).toBe('Add Event');
+  });
+
+  it('words a day’s `overlay`, which v7.2’s betas took, as from YAML, and resets it', async () => {
+    const editor = await mountEditor({
+      ...LISTED,
+      tap_action: { action: 'overlay' },
+      day_tap_action: { action: 'overlay' },
+    });
+    await openAudit(editor);
+    expect(rows(editor).tap_action.value).toBe('Open Full Size');
+    expect(rows(editor).day_tap_action.value).toBe('overlay (From YAML)');
+
+    await act(editor, 'day_tap_action', 'reset');
+    expect(lastConfig(editor)).not.toHaveProperty('day_tap_action');
+    expect(lastConfig(editor)!.tap_action).toEqual({ action: 'overlay' });
   });
 
   it('words a number with its box’s unit once, whether the YAML writes the unit or not', async () => {
@@ -556,8 +711,8 @@ describe('Stored Settings, its groups', () => {
 
     expect(all.card_mod.buttons).toEqual([]);
     expect(all.grid_options.buttons).toEqual([]);
-    expect(all['entities[2].glitter'].buttons).toEqual([]);
-    expect(all['entities[2].glitter'].meta).toBe('');
+    expect(all['profiles[2].calendars[0].glitter'].buttons).toEqual([]);
+    expect(all['profiles[2].calendars[0].glitter'].meta).toBe('');
   });
 
   it('makes an owned line one stop, whose strip says by ear what each action does', async () => {
@@ -583,21 +738,25 @@ describe('Stored Settings, its groups', () => {
     expect(group.getAttribute('role')).toBe('group');
     expect(group.getAttribute('aria-label')).toBe('Actions for Last Hour in Grid');
     // A calendar's line opens on its calendar's page, and says so.
-    expect((await strip(editor, 'entities[0].label')).map(({ name }) => name)).toEqual([
-      'Change Here: Label on calendar.anna',
-      'Open in calendar.anna: Label on calendar.anna',
-      // Its control leaves the page with its line, so the action is Remove.
-      'Remove Label on calendar.anna',
-    ]);
+    expect((await strip(editor, 'profiles[0].calendars[0].label')).map(({ name }) => name)).toEqual(
+      [
+        'Change Here: Label on calendar.anna',
+        'Open in calendar.anna: Label on calendar.anna',
+        // Its control leaves the page with its line, so the action is Remove.
+        'Remove Label on calendar.anna',
+      ],
+    );
     // Opening one strip closes the other; Escape closes it, focus back on its row.
     expect($(editor, '[data-audit="time_grid.end_time"] .strip')).toBeNull();
-    $(editor, '[data-focus="strip:audit:entities[0].label:open"]')!.dispatchEvent(
+    $(editor, '[data-focus="strip:audit:profiles[0].calendars[0].label:open"]')!.dispatchEvent(
       new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, composed: true }),
     );
     await editor.updateComplete;
     await editor.updateComplete;
-    expect($(editor, '[data-audit="entities[0].label"] .strip')).toBeNull();
-    expect(editor.shadowRoot!.activeElement).toBe($(editor, rowKey('entities[0].label')));
+    expect($(editor, '[data-audit="profiles[0].calendars[0].label"] .strip')).toBeNull();
+    expect(editor.shadowRoot!.activeElement).toBe(
+      $(editor, rowKey('profiles[0].calendars[0].label')),
+    );
   });
 
   it('names every button on the page uniquely, its strips open', async () => {
@@ -626,7 +785,11 @@ describe('Stored Settings, its groups', () => {
   });
 
   it('says so on a card that stores nothing', async () => {
-    const editor = await mountEditor({ config_version: VERSION, entities: ['calendar.anna'] });
+    // A calendar under a profile holding nothing but its id stores nothing (backlog item 821).
+    const editor = await mountEditor({
+      config_version: VERSION,
+      profiles: [{ id: 'anna', calendars: ['calendar.anna'] }],
+    });
     await openAudit(editor);
     expect(editor.shadowRoot!.querySelectorAll('.audit-group')).toHaveLength(0);
     expect(text(editor.shadowRoot!.querySelector('.audit .page-line'))).toBe('No Stored Settings');
@@ -816,11 +979,11 @@ describe('Stored Settings, its actions', () => {
   it('edits a calendar line on its own entry', async () => {
     const editor = await mountEditor(WALL);
     await openAudit(editor);
-    await act(editor, 'entities[2].allday_expires_at', 'change');
+    await act(editor, 'profiles[2].calendars[0].allday_expires_at', 'change');
 
     const form = $(
       editor,
-      '[data-audit="entities[2].allday_expires_at"] ha-form',
+      '[data-audit="profiles[2].calendars[0].allday_expires_at"] ha-form',
     ) as HTMLElement & {
       data: Record<string, unknown>;
     };
@@ -833,9 +996,11 @@ describe('Stored Settings, its actions', () => {
     );
     await editor.updateComplete;
 
-    const entities = lastConfig(editor)!.entities as Array<Record<string, unknown>>;
-    expect(entities[2].allday_expires_at).toBe('10:00');
-    expect(entities[0]).toEqual(WALL.entities[0]);
+    const profiles = lastConfig(editor)!.profiles as Array<{
+      calendars: Array<Record<string, unknown>>;
+    }>;
+    expect(profiles[2].calendars[0].allday_expires_at).toBe('10:00');
+    expect(profiles[0].calendars[0]).toEqual(WALL.profiles[0].calendars[0]);
   });
 
   it('lets go of a calendar line a configuration from outside takes away, and its late change writes nothing', async () => {
@@ -845,10 +1010,10 @@ describe('Stored Settings, its actions', () => {
       entities: [{ entity: 'calendar.anna', allday_expires_at: '09:00' }, ben],
     });
     await openAudit(editor);
-    await act(editor, 'entities[0].allday_expires_at', 'change');
+    await act(editor, 'profiles[0].calendars[0].allday_expires_at', 'change');
     const form = $(
       editor,
-      '[data-audit="entities[0].allday_expires_at"] ha-form',
+      '[data-audit="profiles[0].calendars[0].allday_expires_at"] ha-form',
     ) as HTMLElement & {
       data: Record<string, unknown>;
     };
@@ -857,8 +1022,10 @@ describe('Stored Settings, its actions', () => {
     // Ben's entry takes the place, and the path, Anna's had.
     editor.setConfig({ config_version: VERSION, entities: [ben] } as unknown as Types.Config);
     await editor.updateComplete;
-    expect($(editor, '[data-audit="entities[0].allday_expires_at"]')).not.toBeNull();
-    expect($(editor, '[data-audit="entities[0].allday_expires_at"] ha-form')).toBeNull();
+    expect($(editor, '[data-audit="profiles[0].calendars[0].allday_expires_at"]')).not.toBeNull();
+    expect(
+      $(editor, '[data-audit="profiles[0].calendars[0].allday_expires_at"] ha-form'),
+    ).toBeNull();
 
     form.dispatchEvent(
       new CustomEvent('value-changed', {
@@ -883,21 +1050,27 @@ describe('Stored Settings, its actions', () => {
       const stem = word(language);
       if (stem === undefined) continue;
       const editor = await mountEditor(
-        { ...LISTED, entities: [{ entity: 'calendar.anna', name: 'Anna' }] },
+        {
+          ...LISTED,
+          profiles: [
+            { id: 'anna', calendars: [{ entity: 'calendar.anna', name: 'Anna' }] },
+            ...LISTED.profiles.slice(1),
+          ],
+        },
         { hass: fakeHass({ language }) },
       );
       await openAudit(editor);
       const listed = [
-        ...rows(editor)['todo_lists[0].name'].buttons,
-        ...(await strip(editor, 'todo_lists[0].name')).map((action) => action.name),
+        ...rows(editor)['profiles[1].todo_lists[0].name'].buttons,
+        ...(await strip(editor, 'profiles[1].todo_lists[0].name')).map((action) => action.name),
         text($(editor, '[data-focus^="audit-list:"]')),
       ];
-      await act(editor, 'todo_lists[0].color', 'reset');
+      await act(editor, 'profiles[1].todo_lists[0].color', 'reset');
       listed.push(text($(editor, '.live-region')));
       for (const each of listed)
         expect(each.toLowerCase(), `${language}: ${each}`).not.toContain(stem);
       const own = [
-        ...rows(editor)['entities[0].name'].buttons,
+        ...rows(editor)['profiles[0].calendars[0].name'].buttons,
         text($(editor, '[data-focus^="audit-entry:"]')),
       ];
       if (own.some((each) => each.toLowerCase().includes(stem))) found.push(language);
@@ -910,8 +1083,11 @@ describe('Stored Settings, its actions', () => {
   it('changes, resets and opens a to-do list’s line on the list’s own entry', async () => {
     const editor = await mountEditor(LISTED);
     await openAudit(editor);
-    await act(editor, 'todo_lists[0].name', 'change');
-    const form = $(editor, '[data-audit="todo_lists[0].name"] ha-form') as HTMLElement & {
+    await act(editor, 'profiles[1].todo_lists[0].name', 'change');
+    const form = $(
+      editor,
+      '[data-audit="profiles[1].todo_lists[0].name"] ha-form',
+    ) as HTMLElement & {
       data: Record<string, unknown>;
     };
     form.dispatchEvent(
@@ -922,13 +1098,14 @@ describe('Stored Settings, its actions', () => {
       }),
     );
     await editor.updateComplete;
-    const written = () => lastConfig(editor)!.todo_lists as unknown[];
+    // Written on the list under its profile, as the YAML holds it.
+    const written = () =>
+      (lastConfig(editor)!.profiles as Array<{ todo_lists?: unknown[] }>)[1].todo_lists!;
     expect(written()).toEqual([
       { entity: 'todo.chores', name: 'House', color: '#4CAF50', glitter: 1 },
-      ...LISTED.todo_lists.slice(1),
     ]);
 
-    await act(editor, 'todo_lists[0].color', 'reset');
+    await act(editor, 'profiles[1].todo_lists[0].color', 'reset');
     expect(written()[0]).toEqual({ entity: 'todo.chores', name: 'House', glitter: 1 });
 
     // Still open on its new value, as any line is; Escape closes it, focus back on its row.
@@ -938,11 +1115,11 @@ describe('Stored Settings, its actions', () => {
     await editor.updateComplete;
     await editor.updateComplete;
     expect(editor.shadowRoot!.activeElement?.getAttribute('data-focus')).toBe(
-      'more:audit:todo_lists[0].name',
+      'more:audit:profiles[1].todo_lists[0].name',
     );
-    expect(rows(editor)['todo_lists[0].name'].value).toBe('House');
+    expect(rows(editor)['profiles[1].todo_lists[0].name'].value).toBe('House');
 
-    await act(editor, 'todo_lists[0].name', 'open');
+    await act(editor, 'profiles[1].todo_lists[0].name', 'open');
     expect($(editor, '.page')!.dataset.page).toMatch(/^todo_list:/);
     expect(
       editor.shadowRoot!.activeElement?.closest('[data-field]')?.getAttribute('data-field'),
@@ -987,11 +1164,14 @@ describe('Stored Settings, its actions', () => {
     const editor = await mountEditor(WALL);
     await openAudit(editor);
     await act(editor, 'time_grid.show_location', 'reset');
-    await act(editor, 'entities[0].accent_color', 'reset');
+    await act(editor, 'profiles[0].calendars[0].color', 'reset');
 
     const stored = lastConfig(editor)!;
     expect(stored.time_grid).toEqual({ start_time: '07:00', end_time: '21:00' });
-    expect((stored.entities as unknown[])[0]).toEqual({ entity: 'calendar.anna', label: '🎒' });
+    expect((stored.profiles as Array<{ calendars: unknown[] }>)[0].calendars[0]).toEqual({
+      entity: 'calendar.anna',
+      label: '🎒',
+    });
   });
 
   it('leaves a line saying what Reset did, with Undo, which takes focus and puts it back', async () => {
@@ -1015,7 +1195,7 @@ describe('Stored Settings, its actions', () => {
   it('keeps the line a reset leaves when it took its group’s last line', async () => {
     const editor = await mountEditor({
       config_version: VERSION,
-      entities: ['calendar.anna'],
+      profiles: [{ id: 'anna', calendars: ['calendar.anna'] }],
       title: 'Family',
     });
     await openAudit(editor);
@@ -1037,9 +1217,9 @@ describe('Stored Settings, its actions', () => {
     const editor = await mountEditor(WALL);
     await openAudit(editor);
     // A calendar's label leaves its page with its line, so the strip offers Remove.
-    const [, , reset] = await strip(editor, 'entities[0].label');
+    const [, , reset] = await strip(editor, 'profiles[0].calendars[0].label');
     expect(reset.label).toBe('Remove');
-    await act(editor, 'entities[0].label', 'reset');
+    await act(editor, 'profiles[0].calendars[0].label', 'reset');
 
     const bar = $(editor, '[data-status-bar]')!;
     expect(text(bar)).toBe('Removed Label on calendar.anna Undo');
@@ -1163,25 +1343,25 @@ describe('Stored Settings, the review’s findings', () => {
   it('edits a calendar’s color where its mode follows Home Assistant through its color control', async () => {
     const editor = await mountEditor({
       config_version: VERSION,
-      entities: [{ entity: 'calendar.anna', accent_color: 'home-assistant' }],
+      profiles: [{ id: 'anna', calendars: [{ entity: 'calendar.anna', color: 'home-assistant' }] }],
     });
     await openAudit(editor);
     expect(
-      (await strip(editor, 'entities[0].accent_color')).find(({ id }) => id === 'change')!.name,
-    ).toMatch(/^Change Here: Accent Color on /);
-    await act(editor, 'entities[0].accent_color', 'change');
+      (await strip(editor, 'profiles[0].calendars[0].color')).find(({ id }) => id === 'change')!
+        .name,
+    ).toMatch(/^Change Here: Own Color on /);
+    await act(editor, 'profiles[0].calendars[0].color', 'change');
     // Edit opens the control the line's setting is drawn as, its swatches there to pick.
-    const row = $(editor, '[data-audit="entities[0].accent_color"]')!;
+    const row = $(editor, '[data-audit="profiles[0].calendars[0].color"]')!;
     expect(row.querySelector('.color-toggle')?.getAttribute('aria-expanded')).toBe('true');
     const pink = row.querySelector<HTMLInputElement>('[data-swatch="pink"] input')!;
     pink.checked = true;
     pink.dispatchEvent(new Event('change', { bubbles: true }));
     await editor.updateComplete;
 
-    expect((lastConfig(editor)!.entities as Array<Record<string, unknown>>)[0]).toEqual({
-      entity: 'calendar.anna',
-      accent_color: 'var(--pink-color)',
-    });
+    // The calendar's own color, under its profile as the YAML holds it (backlog item 821).
+    const anna = (lastConfig(editor)!.profiles as Array<{ calendars: unknown[] }>)[0];
+    expect(anna.calendars[0]).toEqual({ entity: 'calendar.anna', color: 'var(--pink-color)' });
   });
 
   it('edits the card’s Title Color through its color control', async () => {
@@ -1236,7 +1416,9 @@ describe('Stored Settings, the review’s findings', () => {
       entities: [{ entity: 'calendar.anna', location_icon: 'mdi:pin' }],
     });
     await openAudit(editor);
-    expect(rows(editor)['entities[0].location_icon'].meta).toMatch(/^Not in Use until /);
+    expect(rows(editor)['profiles[0].calendars[0].location_icon'].meta).toMatch(
+      /^Not in Use until /,
+    );
     // On a List card, which shows locations, it is in use.
     const list = await mountEditor({
       config_version: VERSION,
@@ -1244,7 +1426,7 @@ describe('Stored Settings, the review’s findings', () => {
       entities: [{ entity: 'calendar.anna', location_icon: 'mdi:pin' }],
     });
     await openAudit(list);
-    expect(rows(list)['entities[0].location_icon'].meta).not.toMatch(/Not in Use/);
+    expect(rows(list)['profiles[0].calendars[0].location_icon'].meta).not.toMatch(/Not in Use/);
   });
 
   it('goes to a calendar’s setting in a scope that offers it', async () => {
@@ -1254,7 +1436,7 @@ describe('Stored Settings, the review’s findings', () => {
       entities: [{ entity: 'calendar.anna', multiday_banners: false }],
     });
     await openAudit(editor);
-    await act(editor, 'entities[0].multiday_banners', 'open');
+    await act(editor, 'profiles[0].calendars[0].multiday_banners', 'open');
 
     expect($(editor, '.page')!.dataset.page).toBe(`entry:${0}`);
     expect($(editor, '[data-field="calendar:multiday_banners"]')).not.toBeNull();
@@ -1315,7 +1497,8 @@ describe('Stored Settings, list and nested values', () => {
     await openAudit(editor);
     const all = rows(editor);
 
-    expect(all['entities[0].visibility'].value).toBe(
+    // Who Sees It is the profile's now (backlog item 821), worded the same way.
+    expect(all['profiles[0].visibility'].value).toBe(
       '{condition: screen, media_query: "(min-width: 600px)"}, {condition: user, users: [a1, b2]}',
     );
     expect(all.day_tap_action.value).toBe(

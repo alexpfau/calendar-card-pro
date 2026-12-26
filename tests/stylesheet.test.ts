@@ -3749,6 +3749,12 @@ describe('the legend and refresh', () => {
     );
   });
 
+  it('stops the refresh arrow when a load ends', () => {
+    expect(
+      declared('.refresh-button:not(.busy) .toolbar-button-icon', 'animation-play-state'),
+    ).toBe('paused');
+  });
+
   it('washes the button in the success or error color after a refresh, as strong as a press', () => {
     expect(flat(declared('.toolbar-button.refresh-button.refresh-done', 'background'))).toBe(
       'color-mix(in srgb, var(--success-color, #4caf50) 20%, var(--calendar-card-toolbar-fill))',
@@ -3770,6 +3776,23 @@ describe('the legend and refresh', () => {
 
   it('marks a folded legend that hides a calendar with a dot in the primary color', () => {
     expect(declared('.legend-button.filtered::after', 'background')).toBe('var(--primary-color)');
+  });
+
+  it('outlines the filtered dot in forced colors, which drop its fill and ring (DESIGN A45, N23)', () => {
+    const dot = declarations(cardStyles.cssText)
+      .filter((d) => d.selectors.includes('.legend-button.filtered::after'))
+      .map((d) => `${d.at.join(' ')} | ${d.property}: ${d.value}`.trim());
+    expect(dot).toContain('@media (forced-colors: active) | outline: 2px solid Highlight');
+    expect(dot.filter((each) => each.includes('outline'))).toHaveLength(1);
+  });
+
+  it('gives a filter menu with a profile’s chevron room for a name (DESIGN A46)', () => {
+    expect(declared('.legend-menu', 'min-width')).toBe('248px');
+    expect(declared('.legend-menu:has(.legend-menu-disclose)', 'min-width')).toBe(
+      'min(320px, calc(100vw - 16px))',
+    );
+    // Never wider than the screen leaves it.
+    expect(declared('.legend-menu', 'max-width')).toBe('calc(100vw - 16px)');
   });
 
   it("tints a chip from its calendar's accent, and grays a hidden one", () => {
@@ -4071,6 +4094,25 @@ describe('the toolbar layout', () => {
     ]) {
       expect(gap).toBe(`${Constants.UI.TOOLBAR_COMMAND_GAP}px`);
     }
+  });
+
+  it("works out the legend's strip from the gaps and gutter the stylesheet draws", () => {
+    // The strip's room is the room chips that fit have, less its wider gaps and its end gutter
+    // (`utils/toolbar-fold.ts` › `stripRoom`), so the card can judge either form from the other.
+    const { UI } = Constants;
+    expect(declared('.card-toolbar.toolbar-heading', 'gap')).toBe(`${UI.LEGEND_ROW_GAP}px`);
+    expect(declared('.card-toolbar.toolbar-heading.chips-scroll', 'column-gap')).toBe(
+      `${UI.LEGEND_STRIP_GAP}px`,
+    );
+    // Chips that fit give their box's inline padding back with a negative margin at both ends; a
+    // strip keeps it at its end.
+    expect(declared('.toolbar-legend', 'padding')).toBe(`10px ${UI.LEGEND_STRIP_GUTTER}px`);
+    expect(declared('.toolbar-legend', 'margin')).toBe(`-10px -${UI.LEGEND_STRIP_GUTTER}px`);
+    expect(declared('.toolbar-heading .toolbar-legend.scrolls', 'margin-inline-end')).toBe('0');
+    // A chip a key focuses scrolls past the fade: the strip's scroll padding is the fade's width.
+    expect(declared('.toolbar-heading .toolbar-legend.scrolls', 'scroll-padding-inline')).toBe(
+      `${UI.LEGEND_STRIP_FADE}px`,
+    );
   });
 
   it("works out the start group's room from the widths the stylesheet draws", () => {

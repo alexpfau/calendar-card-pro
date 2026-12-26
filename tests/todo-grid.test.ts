@@ -1460,7 +1460,7 @@ describe('a press on a Grid pill or marker', () => {
     expect(pills(card)).toEqual(['3/1 1 overdue', '4/1 Pack the swim bag']);
   });
 
-  it('marks a passed time in place without adding an overdue entry or toolbar dot', async () => {
+  it('says a passed time in its name, with no clock, without adding an overdue entry or toolbar dot (A33)', async () => {
     vi.setSystemTime(new Date('2026-06-17T08:59:00Z'));
     unlayOut = layOutGrid();
     lists = {
@@ -1476,7 +1476,6 @@ describe('a press on a Grid pill or marker', () => {
       markers().map((marker) => [text(marker.querySelector('.todo-grid-title')), topOf(marker)]);
     const before = positions();
     expect(before.map(([title]) => title)).toEqual(['Feed the cat', 'Walk the dog']);
-    expect($(card, '.todo-line-clock')).toBeNull();
 
     vi.advanceTimersByTime(60_000);
     await play(card, 100);
@@ -1484,9 +1483,12 @@ describe('a press on a Grid pill or marker', () => {
     expect(positions()).toEqual(before);
     const [early, late] = markers();
     expect(early.getAttribute('aria-label')).toContain('9:00 has passed');
-    expect(early.querySelector('svg.todo-line-clock path')).not.toBeNull();
-    expect(early.classList.contains('todo-overdue')).toBe(false);
-    expect(late.querySelector('.todo-line-clock')).toBeNull();
+    expect(late.getAttribute('aria-label')).not.toContain('has passed');
+    // Its place on the hours says when; a status mark beside its ring would be a third circle.
+    for (const marker of [early, late]) {
+      expect(marker.querySelector('svg')).toBeNull();
+      expect(marker.classList.contains('todo-overdue')).toBe(false);
+    }
     expect(pills(card)).toEqual([]);
     expect($(card, '.todos-button.overdue')).toBeNull();
   });
@@ -1843,7 +1845,7 @@ describe('a Grid pill’s and marker’s box and picture (backlog item 601)', ()
       ),
     ).toEqual([]);
     expect(of('.todo-grid-marker.todo-completed')).toEqual([
-      'color: var(--calendar-card-todo-completed-ink, var(--secondary-text-color))',
+      'color: var(--calendar-card-todo-completed-ink, var(--todo-done-ink))',
     ]);
   });
 
@@ -1869,10 +1871,16 @@ describe('a Grid pill’s and marker’s box and picture (backlog item 601)', ()
     // It reaches a pill's and a marker's picture, checked or not, and no label with words in it.
     const { card, pill, marker } = await checked();
     const open = $$(card, '.todo-grid-marker:not(.todo-completed)')[0]!;
+    // A list's picture is its profile's avatar now (backlog item 821): the row centers it as it
+    // centered a picture label, the row being a centered flex row already.
+    const AVATAR_ROW = '.todo-grid-label:has(> .ccp-avatar):not(:has(.calendar-label))';
+    expect(of(AVATAR_ROW)).toEqual([`${IN_LH} align-self: flex-start`, `${IN_LH} block-size: 1lh`]);
     for (const part of [pill, marker, open]) {
       const row = part.querySelector('.todo-grid-label')!;
-      expect(row.matches(ROWS.join(', ')), part.className).toBe(true);
-      expect(row.querySelector('.todo-label')!.matches(LABELS.join(', '))).toBe(true);
+      expect(row.matches([...ROWS, AVATAR_ROW].join(', ')), part.className).toBe(true);
+      const label = row.querySelector('.todo-label');
+      if (label) expect(label.matches(LABELS.join(', '))).toBe(true);
+      else expect(row.querySelector(':scope > .ccp-avatar .ccp-avatar-img')).not.toBeNull();
     }
     card.remove();
     const worded = await checked(['/local/anna.png', 'Chores']);
@@ -2356,9 +2364,9 @@ describe('Grid’s events beside its to-dos', () => {
     const before = {
       layer: thursday()!,
       marker: marker()!,
-      picture: marker()!.querySelector('.todo-label img')!,
+      picture: marker()!.querySelector('.todo-grid-label img')!,
     };
-    expect(text(before.marker)).toBe('Pick up the parcel');
+    expect(text(before.marker.querySelector('.todo-grid-title'))).toBe('Pick up the parcel');
     expect(before.picture.getAttribute('src')).toBe('/local/anna.png');
     expect($$(card, '.todo-grid-day')).toHaveLength(2);
     // Today keeps no timed to-do: its layer goes, and by place Thursday's took its element.
@@ -2370,6 +2378,6 @@ describe('Grid’s events beside its to-dos', () => {
     expect($$(card, '.todo-grid-day')).toHaveLength(1);
     expect(thursday()).toBe(before.layer);
     expect(marker()).toBe(before.marker);
-    expect(marker()!.querySelector('.todo-label img')).toBe(before.picture);
+    expect(marker()!.querySelector('.todo-grid-label img')).toBe(before.picture);
   });
 });

@@ -21,9 +21,14 @@ type Card = HTMLElementTagNameMap['calendar-card-pro-dev'];
 type Editor = CalendarCardProEditor & { updateComplete: Promise<boolean> };
 
 // Nothing a List-or-other-layout migration would ask about, so the editor opens on its overview.
+// A card the editor wrote (backlog item 821): its calendars under profiles, every id written.
 const CONFIG = {
   type: 'custom:calendar-card-pro-dev',
-  entities: ['calendar.anna', 'calendar.ben'],
+  config_version: 7,
+  profiles: [
+    { id: 'anna', calendars: ['calendar.anna'] },
+    { id: 'ben', calendars: ['calendar.ben'] },
+  ],
   days_to_show: 3,
   toolbar: { show: true, legend: 'chips' },
 };
@@ -395,14 +400,18 @@ describe('Pick From Preview', () => {
     expect(last()).toMatchObject({ toolbar: CONFIG.toolbar });
   });
 
-  it('opens a legend chip’s calendar on its own page', async () => {
+  it('opens a legend chip’s profile on its page', async () => {
     const { editor, card } = await dialog();
     pickButton(editor)!.click();
     await settle(editor, card);
-    const chip = card.shadowRoot!.querySelector('.legend-chip[data-calendar="calendar.ben"]')!;
+    const chip = card.shadowRoot!.querySelector('.legend-chip[data-calendar="profile:ben"]')!;
+    fire(chip, 'pointermove', { pointerType: 'mouse' });
+    expect(card.shadowRoot!.querySelector('.ccp-pick-label')!.textContent).toBe(
+      'calendar.ben · Click to Edit',
+    );
     fire(chip, 'click');
     await settle(editor, card);
-    expect($(editor, '.entry-page')?.getAttribute('data-entry-key')).toBe('1');
+    expect($(editor, '.profile-page')?.getAttribute('data-page')).toBe('profile:ben');
   });
 
   // A Whole Card page edits the shared scope, which is Layout Defaults' too, so a part that names

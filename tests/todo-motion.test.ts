@@ -831,14 +831,19 @@ describe('rows leave and arrive in place (backlog item 459)', () => {
     await opened(card, `list:${CHORES}`);
     await press(card, '.todo-rail [data-at="all"]');
     const header = $(card, '.todo-board-card .todo-card-head')!;
-    expect(header.querySelector('img.label-image')).not.toBeNull();
+    expect(header.querySelector('img.label-image, img.ccp-avatar-img')).not.toBeNull();
     expectArrival($(card, '.todo-pane'));
     expect(played[0].target.contains(header)).toBe(true);
     expect($(card, '[data-motion], [data-switch-exit]')).toBeNull();
 
     played.length = 0;
     await press(card, '.todo-board-card .todo-route');
-    expect($(card, '.todo-pane-title img.label-image')?.getAttribute('decoding')).toBe('sync');
+    expect(
+      $(
+        card,
+        '.todo-pane-title img.label-image, .todo-pane-title img.ccp-avatar-img',
+      )?.getAttribute('decoding'),
+    ).toBe('sync');
     expectArrival($(card, '.todo-pane'));
     played.length = 0;
     await press(card, '.todo-rail [data-at="completed"]');
@@ -1224,6 +1229,13 @@ describe('the left column slides, the body fades (backlog item 459)', () => {
   });
 
   it('fades chips with the sidebar push but not when a chip is toggled', async () => {
+    // Only's control, which a card of two or more profiles draws before the chips, the width of
+    // its word and chevron, and the three chips beside it, which fit the room it leaves them.
+    vi.mocked(Element.prototype.getBoundingClientRect).mockImplementation(function (this: Element) {
+      if (this.matches('.legend-only-control')) return new DOMRect(240, 64, 64, 32);
+      if (this.matches('.legend-chips')) return new DOMRect(312, 64, 260, 32);
+      return rectOf(this);
+    });
     const card = await mount(home(), {
       entities: [ANNA, 'calendar.ben'],
       toolbar: { show: true, legend: 'chips' },
@@ -1231,7 +1243,7 @@ describe('the left column slides, the body fades (backlog item 459)', () => {
     });
     expect($(card, '.toolbar-legend .legend-chip')).not.toBeNull();
     played.length = 0;
-    await pressFrame(card, '.legend-chip[data-calendar="calendar.ben"]');
+    await pressFrame(card, '.legend-chip[data-calendar="profile:ben"]');
     expect(played).toEqual([]);
     await pressFrame(card, '[aria-controls="todo-sidebar"]');
     const leaving = played.find((each) => each.target.matches('.toolbar-legend[data-motion]'));
@@ -1449,8 +1461,10 @@ describe('the to-do stylesheet under reduced motion (backlog item 459)', () => {
     const all = declarations(todoStyles(css).cssText);
     const reduced = (each: { at: readonly string[] }) =>
       each.at.some((at) => at.includes('prefers-reduced-motion: reduce'));
-    // Color washes change no place and no opacity; everything else moves or fades.
-    const moves = (value: string) => !/^(background-color|color) \d/.test(value);
+    // Color washes change no place and no opacity, and none moves nothing; everything else moves
+    // or fades.
+    const moves = (value: string) =>
+      value !== 'none' && !/^(background-color|color) \d/.test(value);
     const playing = all.filter(
       (each) =>
         !reduced(each) &&

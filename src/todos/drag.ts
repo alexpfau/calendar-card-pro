@@ -86,12 +86,15 @@ interface Gesture {
 /**
  * The list a target element names: a rail row of My Lists by `data-at`, a sidebar list's block by
  * `data-block-key`, each `list:` and the id, or a board card by `data-group`, `board:` and the id.
+ * A sidebar profile's block names its profile instead, `profile:` and the id (backlog item 821).
  *
  * @param target - A rail row, a sidebar block or a board card
- * @returns The list's id
+ * @returns The list's id, or the profile's key
  */
 export function targetList(target: Element): string {
   const at = target.getAttribute('data-at') ?? target.getAttribute('data-block-key');
+  // A sidebar profile's block names the profile (backlog item 821).
+  if (at?.startsWith('profile:')) return at;
   return at?.startsWith('list:') ? at.slice(5) : (target.getAttribute('data-group') ?? '').slice(6);
 }
 
@@ -130,6 +133,9 @@ export function attachDrag(
     }
     const run = g.source.run;
     if (!run) return undefined;
+    // A list's add row and the copies it sent sit in its group after the rows (backlog item 848):
+    // neither is a place to drop.
+    if (under?.closest?.('.todo-add-row, .todo-pending')) return undefined;
     const box = run.container.getBoundingClientRect();
     const first = run.rows[0].getBoundingClientRect();
     const last = run.rows[run.rows.length - 1].getBoundingClientRect();

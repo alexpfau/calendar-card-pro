@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import '../src/calendar-card-pro';
 import type { Hass } from '../src/config/types';
@@ -9,7 +9,9 @@ interface TestCard extends HTMLElement {
   hass: Hass;
   updateEvents(): Promise<void>;
   updated(changes: Map<string, unknown>): void;
+  shouldUpdate(changes: Map<string, unknown>): boolean;
   readonly updateComplete: Promise<boolean>;
+  readonly isUpdatePending: boolean;
   _gridDisclosureChanged(changes: Map<string, unknown>): boolean;
   _gridDisclosureObserver: ResizeObserver | null;
   _gridDisclosureRaf: number | null;
@@ -44,9 +46,43 @@ function hass(): Hass {
   };
 }
 
-afterEach(() => {
+/**
+ * Stands in for the card's drawn markup, for a test that drives `updated()` itself. Lit's markers
+ * go with what it replaces, so the card must never draw again: the now line repaints it as each
+ * minute begins, and an update then threw from Lit, outside any test. Its updates are skipped from
+ * here on, whatever asks for one, and not by a mock, which `afterEach` would restore while the card
+ * can still be asked.
+ */
+function replaceRoot(element: TestCard, markup: string): void {
+  element.shouldUpdate = () => false;
+  element.shadowRoot!.innerHTML = markup;
+}
+
+// Recorded while this file runs, a rejection no longer reaches Vitest's own report, so each one
+// fails the test it lands in, or the file.
+const rejections: unknown[] = [];
+const recordRejection = (reason: unknown) => rejections.push(reason);
+
+/** Gives a rejection from the task just ended time to be reported, and fails on any. */
+async function expectNoRejections(): Promise<void> {
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  expect(rejections.splice(0)).toEqual([]);
+}
+
+beforeAll(() => process.on('unhandledRejection', recordRejection));
+
+afterAll(async () => {
+  try {
+    await expectNoRejections();
+  } finally {
+    process.off('unhandledRejection', recordRejection);
+  }
+});
+
+afterEach(async () => {
   document.body.replaceChildren();
   vi.restoreAllMocks();
+  await expectNoRejections();
 });
 
 describe('Grid fitting invalidation', () => {
@@ -77,10 +113,12 @@ describe('Grid fitting invalidation', () => {
       vi.spyOn(element, 'updateEvents').mockResolvedValue(undefined);
       root.append(element);
       await element.updateComplete;
-      element.shadowRoot!.innerHTML =
+      replaceRoot(
+        element,
         '<div class="grid-event"><div class="grid-event-disclosure"><div class="event-content">' +
-        '<div class="summary-row"><div class="summary"><span class="event-title">Library pickup</span></div></div>' +
-        '</div></div></div>';
+          '<div class="summary-row"><div class="summary"><span class="event-title">Library pickup</span></div></div>' +
+          '</div></div></div>',
+      );
       const target =
         scope === 'card'
           ? element
@@ -132,10 +170,12 @@ describe('Grid fitting invalidation', () => {
     vi.spyOn(element, 'updateEvents').mockResolvedValue(undefined);
     document.body.append(element);
     await element.updateComplete;
-    element.shadowRoot!.innerHTML =
+    replaceRoot(
+      element,
       '<div class="grid-event"><div class="grid-event-disclosure"><div class="event-content">' +
-      '<div class="summary-row"><div class="summary"><span class="event-title">Library pickup</span></div></div>' +
-      '</div></div></div>';
+        '<div class="summary-row"><div class="summary"><span class="event-title">Library pickup</span></div></div>' +
+        '</div></div></div>',
+    );
     element.updated(new Map());
     const firstObserver = element._gridDisclosureObserver;
     expect(firstObserver).not.toBeNull();
@@ -143,6 +183,7 @@ describe('Grid fitting invalidation', () => {
     expect(element._gridDisclosureObserver).toBeNull();
     expect(element._gridDisclosureMutations).toBeNull();
     const render = vi.spyOn(element, 'updated');
+    expect(element.isUpdatePending).toBe(false);
 
     document.body.append(element);
     expect(element._gridDisclosureObserver).not.toBeNull();
@@ -150,6 +191,8 @@ describe('Grid fitting invalidation', () => {
     expect(element._gridDisclosureMutations).not.toBeNull();
     expect(element._gridDisclosureRaf).not.toBeNull();
     expect(render).not.toHaveBeenCalled();
+    // Lit marks a requested update at once and runs it later, when this card skips it.
+    expect(element.isUpdatePending).toBe(false);
   });
 
   it('cancels the suppression-release frame as well as the pending fitting frame', async () => {
@@ -249,7 +292,10 @@ describe('Grid structure changes outside a full refit', () => {
     vi.spyOn(element, 'updateEvents').mockResolvedValue(undefined);
     document.body.append(element);
     await element.updateComplete;
-    element.shadowRoot!.innerHTML = `<div class="grid-day-body"><div class="grid-day-plane">${block('Library pickup')}</div></div>`;
+    replaceRoot(
+      element,
+      `<div class="grid-day-body"><div class="grid-day-plane">${block('Library pickup')}</div></div>`,
+    );
     element.updated(new Map([['config', undefined]]));
     expect(element._gridDisclosureObserver).not.toBeNull();
     await new Promise((resolve) => setTimeout(resolve, 0));

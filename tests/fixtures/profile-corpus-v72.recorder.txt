@@ -1,0 +1,130 @@
+import { writeFileSync } from 'node:fs';
+import { it } from 'vitest';
+
+import corpus from './fixtures/profile-corpus.json';
+import {
+  type DrawnCard,
+  entryOptions,
+  holds,
+  labelSignature,
+  verdicts,
+  viewersOf,
+} from './helpers/profile-oracle';
+import * as Config from '../src/config/config';
+import * as Identities from '../src/config/identities';
+import type * as Types from '../src/config/types';
+import { calendarColors, linkedColor, listColors } from '../src/todos/colors';
+import {
+  listLabel,
+  listLane,
+  normalizeTodoLists,
+  resolveLinks,
+  withIdentityLooks,
+} from '../src/todos/config';
+import * as EventUtils from '../src/utils/events';
+import * as Helpers from '../src/utils/helpers';
+
+function read(raw: Record<string, unknown>): DrawnCard {
+  const config = Config.mergeConfig(
+    Config.DEFAULT_CONFIG as unknown as Record<string, unknown>,
+    raw,
+  ) as unknown as Types.Config;
+  config.entities = Config.normalizeEntities(config.entities);
+  Config.applyIdentities(config);
+  const viewers = viewersOf(raw);
+  const entries = config.entities as Types.EntityConfig[];
+  const listed = new Set(Identities.listedUnits(entries));
+  const start = new Set(Identities.startHiddenUnits(entries));
+  const count: Record<string, number> = {};
+  const drawnEntries = entries.map((entry) => {
+    const n = (count[entry.entity] = (count[entry.entity] ?? 0) + 1);
+    const unit = Identities.filterUnit(entry);
+    const label = EventUtils.getEntityLabel(entry.entity, config, {
+      _matchedConfig: entry,
+    } as Types.CalendarEventData);
+    return {
+      key: `${entry.entity}#${n}`,
+      label: labelSignature(
+        Helpers.labelParts(label),
+        entry.label_type,
+        entry.label_icon_color,
+        entry.label_image_size,
+        entry._lookFrom ?? entry.entity,
+      ),
+      accent: entry.accent_color ?? null,
+      title: entry.color ?? null,
+      private: entry.private === true,
+      scale: typeof entry.text_scale === 'number' ? entry.text_scale : 1,
+      options: entryOptions({ ...entry, name: entry.name } as Record<string, unknown>),
+      lane: entry.lane ?? entry.entity,
+      unit,
+      listed: listed.has(unit),
+      startHidden: start.has(unit),
+      visible: verdicts(viewers, (viewer) => holds(entry.visibility, viewer)),
+    };
+  });
+  const projection = config._identities;
+  const resolved = withIdentityLooks(
+    resolveLinks(normalizeTodoLists(config.todo_lists), config.entities, undefined, config.accent_color),
+    projection?.lists,
+  );
+  const registry = new Map<string, string>();
+  const own = resolved.map((list) => list.color ?? linkedColor(list.linked, registry));
+  const palette = projection
+    ? resolveLinks(
+        normalizeTodoLists(config.todo_lists),
+        projection.entities,
+        undefined,
+        config.accent_color,
+      ).map((list) => list.color ?? linkedColor(list.linked, registry))
+    : undefined;
+  const colors = listColors(
+    palette ?? own,
+    calendarColors(projection ? { ...config, entities: [...projection.entities] } : config),
+    true,
+  );
+  const drawnLists = resolved.map((list, at) => {
+    const owner = projection?.lists[list.entity]?.owner;
+    const linked = list.linked?.entity;
+    const drawnLabel = listLabel(list);
+    return {
+      key: list.entity,
+      label: labelSignature(
+        Helpers.labelParts(drawnLabel?.label.label),
+        drawnLabel?.label.label_type,
+        drawnLabel?.label.label_icon_color,
+        undefined,
+        drawnLabel?.from,
+      ),
+      color: (list.look && linkedColor(list.look, registry)) ?? colors[at],
+      scale: list.linked?.text_scale ?? 1,
+      lane: listLane(list.lane, config.entities) ?? 'none',
+      unit:
+        owner !== undefined
+          ? Identities.identityKey(owner)
+          : linked !== undefined && listed.has(linked)
+            ? linked
+            : list.entity,
+      visible: verdicts(viewers, (viewer) => {
+        if (list.visibility !== undefined) return holds(list.visibility, viewer);
+        if (linked === undefined) return true;
+        return entries.some((entry) => entry.entity === linked && holds(entry.visibility, viewer));
+      }),
+    };
+  });
+  return {
+    viewers,
+    entries: drawnEntries,
+    lists: drawnLists,
+    calendarOrder: [...listed],
+  };
+}
+
+it('records the v7.2 reading of the profile corpus', () => {
+  const out: Record<string, DrawnCard> = {};
+  for (const [name, raw] of Object.entries(corpus as Record<string, Record<string, unknown>>)) {
+    if (Array.isArray(raw.profiles)) continue;
+    out[name] = read(raw);
+  }
+  writeFileSync('/tmp/q1-record.json', JSON.stringify(out, null, 1));
+});

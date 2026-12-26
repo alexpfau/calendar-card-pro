@@ -43,6 +43,7 @@ import * as Grid from '../utils/grid';
 import * as CascadeThreshold from '../utils/grid-cascade-threshold';
 import * as Lanes from '../utils/lanes';
 import * as TextDirection from '../utils/text-direction';
+import * as Zone from '../utils/zone';
 
 //-----------------------------------------------------------------------------
 // EVENT SORTING
@@ -588,9 +589,9 @@ const NOW_PILL_SAMPLE = '22:58';
  * @returns The reading
  */
 export function nowPillReading(at: Date, use24h: boolean, twoDigitHours: boolean): string {
-  const hours = use24h ? at.getHours() : at.getHours() % 12 || 12;
+  const hours = use24h ? Zone.hours(at) : Zone.hours(at) % 12 || 12;
   const pad = (value: number) => String(value).padStart(2, '0');
-  return `${twoDigitHours ? pad(hours) : hours}:${pad(at.getMinutes())}`;
+  return `${twoDigitHours ? pad(hours) : hours}:${pad(Zone.minutes(at))}`;
 }
 
 /**
@@ -1085,6 +1086,7 @@ function renderTimedEvent(
           hass,
           splitTimeEnd: true,
           titleWords: true,
+          smallAvatar: true,
         })}
       </div>
     </div>
@@ -1179,8 +1181,8 @@ function gridTimedEventContentParts(
   // The event's own times. A split segment ends at midnight; `_gridSource` is what it was
   // split from, and an unsplit block is its own source.
   const source = event._gridSource ?? (event._isMultiDaySegment ? undefined : event);
-  const start = source?.start.dateTime ? new Date(source.start.dateTime) : undefined;
-  const end = source?.end.dateTime ? new Date(source.end.dateTime) : undefined;
+  const start = source?.start.dateTime ? Zone.parse(source.start.dateTime) : undefined;
+  const end = source?.end.dateTime ? Zone.parse(source.end.dateTime) : undefined;
   const spansDays =
     source !== undefined &&
     start !== undefined &&
@@ -1193,7 +1195,7 @@ function gridTimedEventContentParts(
 
     // A segment whose source cannot be read keeps its start, as every first block did
     // before it could say more.
-    const segmentStart = event.start.dateTime ? new Date(event.start.dateTime) : undefined;
+    const segmentStart = event.start.dateTime ? Zone.parse(event.start.dateTime) : undefined;
     if (!segmentStart || Number.isNaN(segmentStart.getTime())) return untimed;
     const use24h = FormatUtils.resolveTimeFormat24h(config, hass);
     return {
@@ -1411,6 +1413,7 @@ export function renderBanner(
         ...presentation.textScaleProperties,
       })}
       id=${layout.id ?? nothing}
+      data-gives-way=${Leaves.givesWay(presentation.contentParts, event._matchedConfig) ? '' : nothing}
       role=${tap ? 'button' : nothing}
       tabindex=${tap ? (layout.tabIndex ?? '0') : nothing}
       aria-describedby=${tap && dayLabelId ? dayLabelId : nothing}
@@ -1583,8 +1586,8 @@ function bannerTimes(
 ): BannerTimes {
   const none = { start: null, end: null, long: false };
   if (!parts.shouldShowTime || !event.start.dateTime || !event.end.dateTime) return none;
-  const start = new Date(event.start.dateTime);
-  const end = new Date(event.end.dateTime);
+  const start = Zone.parse(event.start.dateTime);
+  const end = Zone.parse(event.end.dateTime);
   if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) return none;
 
   const use24h = FormatUtils.resolveTimeFormat24h(config, hass);
@@ -2262,7 +2265,7 @@ export function renderGridGroupedEvents(
   // Placed to the minute, so the render that a state change causes rewrites nothing until the
   // minute does (`renderDayBody`).
   const nowMinute = new Date(now);
-  nowMinute.setSeconds(0, 0);
+  Zone.setSeconds(nowMinute, 0, 0);
   const holdsToday = gridDays.some((day) => Leaves.classifyDay(day.timestamp).isToday);
   const nowPct = showNowLine && holdsToday ? Grid.computeNowLinePct(nowMinute, band) : null;
   const nowLine: NowLine | null = nowPct === null ? null : { at: nowMinute, pct: nowPct };
@@ -2772,7 +2775,7 @@ function renderDayBody(
   // renders: about 150 times a minute each, measured live. Rounded, the value only changes
   // when the minute does, and Lit leaves an unchanged style alone.
   const nowMinute = new Date(now);
-  nowMinute.setSeconds(0, 0);
+  Zone.setSeconds(nowMinute, 0, 0);
   const nowPct = showNowLine && isToday ? Grid.computeNowLinePct(nowMinute, band) : null;
   const nowMin = nowPct === null ? null : Grid.minutesFromMidnight(nowMinute);
   const nowTop = styleMap({ top: `${nowPct}%` });

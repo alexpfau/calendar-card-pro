@@ -31,12 +31,11 @@ import {
   ICON_CHEVRON,
   ICON_COMPLETED,
   ICON_MENU,
-  ICON_PLUS,
   ICON_SCHEDULED,
   ICON_SORT,
   ICON_TODAY,
 } from './icons';
-import type { TodoSurfaceHandle } from './kit';
+import type { TodoHost, TodoSurfaceHandle } from './kit';
 import {
   type Destination,
   type KeptRow,
@@ -47,6 +46,7 @@ import {
   completedAt,
   completedRows,
   defaultList,
+  notesOf,
   offersDates,
   openRows,
   railCounts,
@@ -55,6 +55,8 @@ import {
 } from './model';
 import { createRowMotion, leaving } from './motion';
 import type { AddOperation } from './ops';
+import { peekWords } from './peek';
+import { assigneesShown, drawsPeople, whoseRow } from './people';
 import {
   type AddSeed,
   type ItemSeed,
@@ -64,15 +66,26 @@ import {
   itemSession,
   reasonText,
 } from './popover';
+import {
+  type GroupProfile,
+  avatarOf,
+  groupOf,
+  groupsOf,
+  ownMark,
+  sourceOf,
+  whichList,
+} from './profile-groups';
 import { encodeId, inFlight, rowTemplate, whenEnded } from './row';
 import { type RunMode, createRowDrag, findRow, inRun } from './row-drag';
 import type { Session } from './session';
+import { profileTotals } from './sidebar-model';
 import {
   completedDay,
   completedSection,
   countNumber,
   countText,
   dayHeading,
+  dayHeadingParts,
   dayKey,
   dueDay,
   dueText,
@@ -96,6 +109,7 @@ import {
 } from './today';
 import { WRITES_FROM, atLeast, parseVersion } from './version';
 import { type ClearProgress, FEATURE, clearCompleted } from './writes';
+import { Zone } from './zone';
 import type { TodoSortOrder } from '../config/types';
 import type { TodoPopoverSession } from '../interaction/popover-model';
 import type { MenuParts } from '../rendering/menu';
@@ -140,6 +154,14 @@ interface BoardReadings extends BoardMetrics {
 /** The most lines a to-do's notes take on All's list cards (backlog item 755). */
 const BOARD_NOTE_LINES = 2;
 
+/**
+ * Whether Completed's day headings set the weekday apart in bold and drop the comma, "Wed Dec 9"
+ * with "Wed" bold, as Reminders draws them (DESIGN A31), rather than Scheduled's "Wed, Dec 9". One
+ * switch for both forms; the parts come from Intl in every language (`text.ts` ›
+ * `dayHeadingParts`).
+ */
+export const BOLD_WEEKDAY_HEADINGS = true;
+
 /** The To-dos view's handle, with what `◧` and the toolbar's + reach. */
 export interface ViewSurface extends TodoSurfaceHandle {
   /** Where the pane is. */
@@ -177,6 +199,43 @@ const uncertain = (progress: ClearProgress) =>
   progress.unknown !== undefined || progress.unconfirmed.length > 0;
 
 /**
+ * The Sort by menu's keys: the arrows, Home and End move between its options, wrapping at either
+ * end, as the switcher's menu's do. Escape is the dialog's own and goes no further, so nothing
+ * around the heading also steps back; every other key keeps its meaning.
+ *
+ * @param ev - A key pressed in the menu
+ */
+function sortKeys(ev: KeyboardEvent): void {
+  if (ev.key === 'Escape') {
+    ev.stopPropagation();
+    return;
+  }
+  const rows = [
+    ...(ev.currentTarget as HTMLElement).querySelectorAll<HTMLElement>('.layout-menu-row'),
+  ];
+  if (rows.length === 0) return;
+  const at = rows.indexOf(ev.target as HTMLElement);
+  const next =
+    ev.key === 'ArrowDown'
+      ? at < 0
+        ? 0
+        : (at + 1) % rows.length
+      : ev.key === 'ArrowUp'
+        ? at < 0
+          ? rows.length - 1
+          : (at - 1 + rows.length) % rows.length
+        : ev.key === 'Home'
+          ? 0
+          : ev.key === 'End'
+            ? rows.length - 1
+            : undefined;
+  if (next === undefined) return;
+  ev.preventDefault();
+  ev.stopPropagation();
+  rows[next].focus();
+}
+
+/**
  * The heading of Scheduled's first section after today, which a handoff from Coming Up brings
  * into view: the section of the first day past today, never Overdue nor today's own. Every row
  * group is a day's (`day:YYYY-MM-DD`), a near day's alone in its section and a later day's under
@@ -189,7 +248,7 @@ const uncertain = (progress: ClearProgress) =>
 export function firstFutureHeading(surface: ParentNode, now: number): HTMLElement | null {
   const date = new Date(now);
   const pad = (n: number) => String(n).padStart(2, '0');
-  const today = `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+  const today = `${Zone.year(date)}-${pad(Zone.month(date) + 1)}-${pad(Zone.date(date))}`;
   for (const rows of surface.querySelectorAll<HTMLElement>('.todo-pane-body [data-group]')) {
     const key = (rows.dataset.group ?? '').replace(/^scheduled:/, '');
     if (key.startsWith('day:') && key.slice(4) > today) {
@@ -198,6 +257,12 @@ export function firstFutureHeading(surface: ParentNode, now: number): HTMLElemen
   }
   return null;
 }
+
+/**
+ * The profiles whose groups each card's rail has folded (backlog item 821), by profile id: kept by
+ * the card's host, so a view made again for the card keeps them, and never stored.
+ */
+const railFolds = new WeakMap<TodoHost, Set<string>>();
 
 /**
  * Makes the To-dos view for a host.
@@ -237,7 +302,7 @@ export function createView(
     value === 'scheduled' ||
     value === 'all' ||
     value === 'completed' ||
-    (typeof value === 'string' && value.startsWith('list:'));
+    (typeof value === 'string' && (value.startsWith('list:') || value.startsWith('profile:')));
   // The first time on a device, and in the editor's preview, All (spec §7.8, R2-4).
   let destination: Destination =
     !host.inert() && known(stored.destination) ? stored.destination : 'all';
@@ -257,6 +322,8 @@ export function createView(
         readonly lists: string;
         readonly columns: number;
         readonly counts: ReadonlyMap<string, number>;
+        /** Each tile's add row as the plan counted it, undefined where closed and alone. */
+        readonly adds: ReadonlyMap<string, number | undefined>;
       }
     | undefined;
   /** The sizes the board's observer last reported, by what each element measures. */
@@ -273,6 +340,30 @@ export function createView(
   /** Draws Today again at the next full hour (backlog item 546). */
   let hourly: ReturnType<typeof setTimeout> | undefined;
   let disposed = false;
+  /** The profiles whose groups the rail has folded (backlog item 821). */
+  const folds = railFolds.get(host) ?? new Set<string>();
+  railFolds.set(host, folds);
+  /**
+   * Folds a profile's group in the rail, or opens it. Focus on one of its lists, which folding
+   * takes away, goes to its fold control.
+   *
+   * @param id - The profile
+   */
+  const toggleFold = (id: string) => {
+    const control = root()?.querySelector<HTMLElement>(`[data-fold="${CSS.escape(id)}"]`);
+    const inside = !!control?.parentElement?.nextElementSibling?.contains(deepActive());
+    if (folds.has(id)) folds.delete(id);
+    else folds.add(id);
+    if (inside) railStop = `fold:${id}` as Destination;
+    host.requestUpdate();
+    if (inside) {
+      void Promise.resolve().then(() =>
+        root()
+          ?.querySelector<HTMLElement>(`[data-fold="${CSS.escape(id)}"]`)
+          ?.focus(),
+      );
+    }
+  };
   /** The rail's one Tab stop where the arrows left it; the selected choice until they move it. */
   let railStop: Destination | undefined;
   let confirming: { listId: string; uids: string[] } | undefined;
@@ -300,6 +391,13 @@ export function createView(
    * where a redraw takes it away, focus goes to the group's heading, else the pane's title.
    */
   let pagingFocus: { control: HTMLElement; group?: string } | undefined;
+  /**
+   * The add field that had focus and stood whole in the pane as a draw began: a draft's sent copies
+   * grow above it, now that its row follows its rows (backlog item 848), and `updated` keeps it in
+   * view.
+   */
+  let typingInView:
+    { readonly field: HTMLElement; readonly whole: boolean; readonly copies: number } | undefined;
   let restoreScroll = true;
   /** Where the new pane arrives from; a sidebar handoff animates the whole body instead. */
   type PaneDirection = { side: -1 | 1; axis: 'X' | 'Y' };
@@ -354,6 +452,7 @@ export function createView(
   session.watchers.add(watch);
 
   const strings = () => session.strings();
+  const { countsOf } = peekWords(session);
   const root = () => host.root()?.querySelector<HTMLElement>('.todo-view-surface') ?? null;
   /** Whether focus is on this view's Remove Completed Items controls, never another card's. */
   const focusOnClear = (selector: string) => {
@@ -362,6 +461,37 @@ export function createView(
   };
   /** The pane's scroller, whose rows leave and arrive in place (backlog item 459). */
   const paneBody = () => root()?.querySelector<HTMLElement>('.todo-pane-body') ?? null;
+
+  /**
+   * How many sent copies stand above a focused add field's row.
+   *
+   * @param field - The field
+   * @returns The copies
+   */
+  const copiesAbove = (field: Element) =>
+    field.closest('.todo-add-row')?.previousElementSibling?.querySelectorAll('.todo-pending-row')
+      .length ?? 0;
+
+  /**
+   * The add field holding focus, where it stands whole in the pane, whether its row does too, and
+   * how many sent copies stand above it.
+   *
+   * @returns The field, or undefined
+   */
+  const addFieldInView = (): { field: HTMLElement; whole: boolean; copies: number } | undefined => {
+    const active = deepActive();
+    const body = paneBody();
+    if (!active?.classList.contains('todo-add-field') || !body?.contains(active)) return undefined;
+    const pane = body.getBoundingClientRect();
+    const inside = (at: DOMRect) => at.top >= pane.top - 1 && at.bottom <= pane.bottom + 1;
+    if (!inside(active.getBoundingClientRect())) return undefined;
+    const row = active.closest('.todo-add-row');
+    return {
+      field: active as HTMLElement,
+      whole: !!row && inside(row.getBoundingClientRect()),
+      copies: copiesAbove(active),
+    };
+  };
   const motion = createRowMotion(() => host.inert());
 
   const railFits = () =>
@@ -482,10 +612,34 @@ export function createView(
     if (at === 'scheduled') return s.scheduled;
     if (at === 'all') return s.all;
     if (at === 'completed') return s.completed;
+    const overview = overviewOf(model, at);
+    if (overview) return overview.profile.name;
     return model.lists.find((list) => `list:${list.id}` === at)?.name ?? '';
   };
 
+  /**
+   * A profile's overview's profile and its lists drawn here (backlog item 821), where `at` names
+   * one whose lists group.
+   *
+   * @param model - The model
+   * @param at - The destination
+   * @returns The profile and its lists, or undefined
+   */
+  const overviewOf = (
+    model: Model,
+    at: Destination,
+  ): { readonly profile: GroupProfile; readonly lists: readonly ListModel[] } | undefined => {
+    if (!at.startsWith('profile:')) return undefined;
+    const groups = groupsOf(session);
+    const ids = groups.grouped.get(at.slice('profile:'.length));
+    if (!ids) return undefined;
+    const profile = groups.ownerOf.get(ids[0])!;
+    return { profile, lists: model.lists.filter((list) => ids.includes(list.id)) };
+  };
+
   const paneCount = (model: Model, at: Destination): number | undefined => {
+    const overview = overviewOf(model, at);
+    if (overview) return profileTotals(overview.lists).count;
     const counts = railCounts(model);
     if (at === 'today') return counts.today;
     if (at === 'scheduled') return counts.scheduled;
@@ -590,7 +744,21 @@ export function createView(
     const shown =
       list && editsInPlace(list, row, side) ? addRows.editStatus(row.key)?.shown : undefined;
     return shown
-      ? { ...row, item: { ...row.item, ...shown }, due: dueState(shown.due, !row.done, model.now) }
+      ? {
+          ...row,
+          // Its notes as stored stay, line and all; what it shows is what the edit sent.
+          item: { ...row.item, ...shown, ...(row.meta && { description: row.item.description }) },
+          // Whom it is assigned to and its priority too, as the edit sent them (backlog item 847).
+          ...(row.meta && {
+            meta: {
+              ...row.meta,
+              notes: shown.description,
+              ...(shown.assignees && { assignees: shown.assignees }),
+              ...(shown.priority && { priority: shown.priority.to }),
+            },
+          }),
+          due: dueState(shown.due, !row.done, model.now),
+        }
       : row;
   };
 
@@ -653,14 +821,23 @@ export function createView(
    */
   const addHere = (anchor?: Element) => {
     const model = session.shown();
-    const list = defaultList(model, destination, session.veiled());
+    // A profile's overview asks which of its lists (backlog item 821).
+    const overview = overviewOf(model, destination);
+    const among = overview?.lists.filter((each) => each.can.add).map((each) => each.id) ?? [];
+    if (overview && among.length !== 1) {
+      if (among.length && !host.inert()) openAdd(whichList(among), anchor);
+      return;
+    }
+    const list =
+      (among.length ? model.lists.find((each) => each.id === among[0]) : undefined) ??
+      defaultList(model, destination, session.veiled());
     if (!list) return;
     const now = new Date();
     const day = (offset: number) => ({
       kind: 'date' as const,
-      y: new Date(now.getFullYear(), now.getMonth(), now.getDate() + offset).getFullYear(),
-      m: new Date(now.getFullYear(), now.getMonth(), now.getDate() + offset).getMonth() + 1,
-      d: new Date(now.getFullYear(), now.getMonth(), now.getDate() + offset).getDate(),
+      y: Zone.year(Zone.at(Zone.year(now), Zone.month(now), Zone.date(now) + offset)),
+      m: Zone.month(Zone.at(Zone.year(now), Zone.month(now), Zone.date(now) + offset)) + 1,
+      d: Zone.date(Zone.at(Zone.year(now), Zone.month(now), Zone.date(now) + offset)),
     });
     const due =
       destination === 'today'
@@ -669,7 +846,7 @@ export function createView(
           ? day(1)
           : ({ kind: 'none' } as const);
     if (host.inert()) return;
-    const start = due.kind === 'date' ? new Date(due.y, due.m - 1, due.d) : now;
+    const start = due.kind === 'date' ? Zone.at(due.y, due.m - 1, due.d) : now;
     const shared = host.addsEvents()
       ? sharedAdd(
           session,
@@ -757,7 +934,7 @@ export function createView(
     // Whatever the press chose, All included: the plan held until then is made anew after.
     quiet = setTimeout(() => {
       quiet = undefined;
-      if (destination === 'all') host.requestUpdate();
+      if (destination === 'all' || overviewOf(session.shown(), destination)) host.requestUpdate();
     }, FOLD_IDLE_MS);
     clearTimeout(idle);
     if (!kept.size) return;
@@ -895,7 +1072,35 @@ export function createView(
       if (open) return open;
     }
     const status = inPlace ? addRows.editStatus(row.key) : undefined;
-    return rowTemplate(session, list, shownRow(model, row, side), meta, {
+    // Today, Scheduled and Completed by date gather every list's rows; a list's own page, a card on
+    // the board and Completed's groups by list are one list's.
+    const gathered =
+      destination === 'today' ||
+      destination === 'scheduled' ||
+      (destination === 'completed' && completedByDate);
+    // Who each row is for (backlog item 817), as the sidebar draws them: where lists meet, whose it
+    // is, the line under the title then naming the list alone; on one list's, a shared list's
+    // assigned rows only.
+    // Where the lists of several profiles meet, a row names its profile and list under its title
+    // (backlog item 821), so its faces are its assignees alone.
+    const groups = groupsOf(session);
+    // Rows gathered from two or more lists name their list on the line under the title, after its
+    // due (backlog item 821), and after its profile's avatar where profiles meet, which then names
+    // the owner.
+    const sourced = gathered && model.lists.length >= 2;
+    const people = drawsPeople(model);
+    // Drawn as an edit sent from it shows it, its assignees too (backlog item 847).
+    const drawn = shownRow(model, row, side);
+    const who = people
+      ? gathered && !(sourced && groups.meets)
+        ? whoseRow(session, model, list, drawn)
+        : assigneesShown(session, list, drawn)
+      : [];
+    return rowTemplate(session, list, drawn, meta, {
+      ...(sourced && {
+        source: sourceOf(session, list, groups.meets ? groups.ownerOf.get(list.id) : undefined),
+        sourceInMeta: true,
+      }),
       press: (ev) => press(ev, row, side),
       open: (anchor, ev) => {
         if (motion.moving(anchor, ev)) return;
@@ -916,18 +1121,14 @@ export function createView(
       info: true,
       infoOpen: popoverOpen?.rowKey === row.key,
       keys: moves ? 'Alt+ArrowUp Alt+ArrowDown' : undefined,
-      // Today, Scheduled and Completed by date gather every list's rows, so each names its list,
-      // its label beside its name under the title; a list's own page, a card on the board and
-      // Completed's groups by list are one list's.
-      label:
-        destination === 'today' ||
-        destination === 'scheduled' ||
-        (destination === 'completed' && completedByDate)
-          ? session.label(list)
-          : undefined,
+      // Rows gathered from several lists each name their list, its label beside its name under the
+      // title.
+      label: gathered && !sourced ? session.label(list) : undefined,
       labelInMeta: true,
+      people: who.length ? { tokens: who, at: 'end' } : undefined,
       notes,
-      noteLines: destination === 'all' ? BOARD_NOTE_LINES : undefined,
+      noteLines:
+        destination === 'all' || overviewOf(model, destination) ? BOARD_NOTE_LINES : undefined,
       edit: status?.text ? status : undefined,
     });
   };
@@ -941,6 +1142,8 @@ export function createView(
    * @param group - The group's key
    * @param meta - The meta line of a row
    * @param side - Open or completed rows
+   * @param add - The group's add row, drawn after the rows drawn and above the line mounting more
+   *   (backlog item 848)
    * @returns The rows, and the line mounting more
    */
   const renderRows = (
@@ -949,6 +1152,7 @@ export function createView(
     group: string,
     meta: (row: RowModel) => TemplateResult | string,
     side: 'open' | 'done' = 'open',
+    add?: TemplateResult,
   ): TemplateResult => {
     let shown = pages.get(group) ?? PAGE_ROWS;
     if (revealKey !== undefined) {
@@ -992,7 +1196,7 @@ export function createView(
             side,
             run > 1 && !!owner && rowDrag.reorderable(owner, row, group),
           ),
-      )}
+      )}${add ?? nothing}
       ${
         rest > 0
           ? html`<button
@@ -1025,6 +1229,8 @@ export function createView(
 
   /** A list's name and, where it says something, the due: "Chores · Overdue, Mon 23". */
   const listMeta = (model: Model, row: RowModel, due: TemplateResult | string) => {
+    // Its source names the list after the due where two or more lists meet (backlog item 821).
+    if (model.lists.length >= 2) return due;
     const name = model.lists.find((list) => list.id === row.listId)?.name ?? '';
     return due ? html`<bdi dir="auto">${name}</bdi> · ${due}` : html`<bdi dir="auto">${name}</bdi>`;
   };
@@ -1095,9 +1301,9 @@ export function createView(
     const today = new Date(now);
     const anyTimeAdd = addRow('today:anyTime', s.anyTime, false, {
       kind: 'date',
-      y: today.getFullYear(),
-      m: today.getMonth() + 1,
-      d: today.getDate(),
+      y: Zone.year(today),
+      m: Zone.month(today) + 1,
+      d: Zone.date(today),
     });
     const periods = PERIODS.map(({ id }) => {
       const name = periodName(id);
@@ -1136,7 +1342,7 @@ export function createView(
     ) =>
       html`<section class="todo-group todo-section" data-section=${key}>
         <h3 class=${heading}>${name}</h3>
-        ${rows.length ? renderRows(model, rows, `today:${key}`, meta) : nothing}${foot ?? nothing}${add ?? nothing}
+        ${rows.length || add ? renderRows(model, rows, `today:${key}`, meta, 'open', add) : nothing}${foot ?? nothing}
       </section>`;
     // Overdue starts folded to its first rows where today holds to-dos of its own, read from
     // Today's rows rather than any count, so the day's sections reach the first screen; open
@@ -1275,8 +1481,12 @@ export function createView(
     side: 'open' | 'done' = 'open',
   ): TemplateResult => {
     const language = host.language();
+    // Completed's sections take Reminders' look: a larger heading, a rule above each section after
+    // the first and above each day after a section's first (DESIGN A31).
+    const done = prefix === 'completed';
+    const group = done ? 'todo-group todo-done-group' : 'todo-group';
     if (key.startsWith('day:')) {
-      return html`<section class="todo-group">
+      return html`<section class=${group}>
         <h3 class="todo-group-heading">
           ${heading} <span class="todo-group-date">${headingDate(key, language)}</span>
         </h3>
@@ -1284,23 +1494,37 @@ export function createView(
       </section>`;
     }
     if (days.length === 1 && days[0][0] === key) {
-      return html`<section class="todo-group">
+      return html`<section class=${group}>
         <h3 class="todo-group-heading">${heading}</h3>
         ${renderRows(model, days[0][1], `${prefix}:${key}`, meta, side)}
       </section>`;
     }
-    return html`<section class="todo-group">
+    return html`<section class=${group}>
       <h3 class="todo-group-heading">${heading}</h3>
       ${repeat(
         days,
         ([day]) => day,
         ([day, rows]) =>
           html`<div class="todo-day">
-            <h4 class="todo-day-heading">${dayHeading(day, language)}</h4>
+            ${done && BOLD_WEEKDAY_HEADINGS ? weekdayHeading(day, language) : html`<h4 class="todo-day-heading">${dayHeading(day, language)}</h4>`}
             ${renderRows(model, rows, `${prefix}:${day}`, meta, side)}
           </div>`,
       )}
     </section>`;
+  };
+
+  /**
+   * A day's small heading with its weekday bold and its date regular, "Wed Dec 9", in the order
+   * and words of the card's language (DESIGN A31).
+   *
+   * @param day - `day:YYYY-MM-DD`
+   * @param language - The card's language
+   * @returns The heading
+   */
+  const weekdayHeading = (day: string, language: string): TemplateResult => {
+    const { before, weekday, after } = dayHeadingParts(day, language);
+    // prettier-ignore
+    return html`<h4 class="todo-day-heading todo-day-weekday">${before}<span class="todo-weekday">${weekday}</span>${after}</h4>`;
   };
 
   /**
@@ -1406,11 +1630,50 @@ export function createView(
     return '';
   };
 
+  /**
+   * A grouped list's name in its pane's title, after its profile's avatar: "Anna · Errands", the
+   * list's label, else its dot, before its name. Where the title has no room for both names, the
+   * profile's goes, with the separator and the dot, and the line reads as a tile's header on All
+   * does, the avatar, the list's label and its name (`Session.mark`, DESIGN A25). The two parts
+   * wrap onto a second line the title clips, so the profile's name goes whole rather than cut,
+   * with nothing measured; it is still read.
+   *
+   * @param list - The list
+   * @param profile - Its grouped profile
+   * @param name - The list's name as the pane says it
+   * @returns The names
+   */
+  const whoseList = (list: ListModel, profile: GroupProfile, name: string): TemplateResult => {
+    const ring = `--calendar-card-todo-ring:${list.color}`;
+    const label = session.label(list);
+    // The list's dot goes with the profile's name, as a tile's header draws none after an avatar;
+    // where the profile has no avatar and the list no label, the dot stays, as a tile's does.
+    const dot = label === nothing ? html`<span class="todo-dot" style=${ring}></span>` : nothing;
+    const bare = profile.avatar === undefined;
+    return html`<span class="todo-pane-fit"
+      ><span class="todo-pane-whose"
+        ><span class="todo-pane-name todo-pane-profile" dir="auto">${profile.name}</span
+        ><span class="todo-pane-sep" aria-hidden="true">·</span>${bare ? nothing : dot}</span
+      ><span class="todo-pane-own"
+        >${bare ? dot : nothing}${label === nothing ? nothing : html`<span class="todo-head-label" style=${ring}>${label}</span>`}<span
+          class="todo-pane-name todo-list-heading"
+          style=${ring}
+          dir="auto"
+          >${name}</span
+        ></span
+      ></span
+    >`;
+  };
+
   /** A Completed group's heading: its list's name, after its mark, its label or else its dot. */
   const completedName = (list: ListModel) => html`${session.mark(list)}${list.name}`;
 
-  /** A list's header on the board: its route, its overdue badge and count, and its +. */
-  const boardHeader = (list: ListModel): TemplateResult => {
+  /**
+   * A list's header on the board: its route, and its overdue badge and count at the header's end.
+   * A list adds in its tile's add row (backlog item 848), so no + stands after the count (DESIGN
+   * A30).
+   */
+  const boardHeader = (list: ListModel, grouped = false): TemplateResult => {
     const s = strings();
     const tag = listTag(list);
     const route = `${list.name}, ${countText(s.todoCount, host.language(), list.openCount)}${list.overdueCount ? `, ${countText(s.overdueCount, host.language(), list.overdueCount)}` : ''}${tag ? `, ${tag}` : ''}`;
@@ -1423,47 +1686,17 @@ export function createView(
           aria-label=${session.inDirection(route)}
           @click=${() => handoff(`list:${list.id}`)}
         >
-          ${session.mark(list)}
+          ${grouped ? ownMark(session, list) : session.mark(list)}
           <span class="todo-list-name todo-list-heading" dir="auto">${list.name}</span>
           ${tag ? html`<span class="todo-tag">· ${tag}</span>` : nothing}
           ${svg(ICON_CHEVRON, 'todo-icon todo-chevron todo-list-heading')}
         </button>
         ${
-          // Its counts at the inline end beside its +, as the sidebar's headers draw them, a dot
-          // between the two (backlog item 627); the route's label says them, and a zero draws
-          // nothing.
-          list.overdueCount || (list.available && list.openCount)
-            ? html`<span class="todo-counts" aria-hidden="true"
-                >${list.overdueCount ? html`<span class="todo-badge">⊙ ${list.overdueCount}</span>` : nothing}${
-                  list.overdueCount && list.available && list.openCount
-                    ? html`<span class="todo-count-sep" aria-hidden="true">·</span>`
-                    : nothing
-                }${
-                  list.available && list.openCount
-                    ? html`<span class="todo-count">${list.openCount}</span>`
-                    : nothing
-                }</span
-              >`
-            : nothing
+          // Its counts at the header's end, as the sidebar's headers draw them, a dot between the
+          // two (backlog item 627); the route's label says them, and a zero draws nothing.
+          countsOf(list.overdueCount, list.available ? list.openCount : 0)
         }
       </h3>
-      ${
-        list.can.add
-          ? html`<button
-              type="button"
-              class="todo-add-to"
-              style=${`--calendar-card-todo-ring:${list.color}`}
-              aria-label=${session.inDirection(fill(s.addToList, { list: list.name }))}
-              @click=${(ev: Event) =>
-                openAdd(
-                  { listId: list.id, due: { kind: 'none' }, seeded: false },
-                  ev.currentTarget as Element,
-                )}
-            >
-              ${svg(ICON_PLUS)}
-            </button>`
-          : nothing
-      }
     </header>`;
   };
 
@@ -1480,7 +1713,7 @@ export function createView(
     const notes = session.todos().show_notes
       ? Math.min(
           BOARD_NOTE_LINES,
-          (row.item.description ?? '').split('\n').filter((line) => line.trim()).length,
+          (notesOf(row) ?? '').split('\n').filter((line) => line.trim()).length,
         )
       : 0;
     const lines =
@@ -1491,6 +1724,52 @@ export function createView(
     return [measured.row1, measured.row2, measured.row3, measured.row4, measured.row5][
       Math.min(lines, 5) - 1
     ];
+  };
+
+  /**
+   * A tile's add row as last drawn, where it is drawn otherwise than closed: open, holding a draft
+   * it keeps open after focus leaves, or with sent copies above it (backlog item 848). The probe
+   * measures a closed row alone. Read off the last frame, which a plan made after the viewer's
+   * hold ends has settled.
+   *
+   * Layout sizes, as the probes' are, never a transform's: the Full Size overlay scales in.
+   *
+   * @param listId - The tile's list
+   * @returns Its height, its sent copies' and an open row's margin included; undefined where closed
+   *   and alone
+   */
+  const drawnAddHeight = (listId: string): number | undefined => {
+    const row = root()?.querySelector<HTMLElement>(
+      `.todo-add-row[data-row="${CSS.escape(`board:${listId}`)}"]`,
+    );
+    if (!row) return undefined;
+    // Its live copies only: one on its way out, put back for its motion, goes by itself.
+    const copies = row.previousElementSibling;
+    const sent = copies?.classList.contains('todo-pending')
+      ? [...copies.children]
+          .filter((copy): copy is HTMLElement => copy instanceof HTMLElement && !leaving(copy))
+          .reduce((sum, copy) => sum + copy.offsetHeight, 0)
+      : 0;
+    if (!row.classList.contains('open') && !sent) return undefined;
+    const margin = Number.parseFloat(getComputedStyle(row).marginBlockEnd) || 0;
+    return row.offsetHeight + margin + sent;
+  };
+
+  /**
+   * Plans the board again where a tile's add row is drawn at another height than its plan counted,
+   * as when an add Home Assistant confirmed took its sent copy away, once the plan may change.
+   */
+  const replanAdds = () => {
+    const plan = boardPlan;
+    // Only while the board it planned is drawn and measured, where the next draw plans it anew.
+    if (!plan || !boardReadings || !root()?.querySelector('.todo-board') || boardHeld()) return;
+    for (const [listId, counted] of plan.adds) {
+      const drawn = drawnAddHeight(listId);
+      if (Math.abs((drawn ?? 0) - (counted ?? 0)) > 1) {
+        host.requestUpdate();
+        return;
+      }
+    }
   };
 
   /**
@@ -1527,10 +1806,13 @@ export function createView(
     // The card's answer for this draw: the flex basis it writes is not committed until after it.
     const fixed = host.fillsHeight();
     const columns = boardColumns(model.lists.length, measured.width, measured.columnGap, fixed);
+    const tiles = model.lists.map((list, at) => ({
+      rows: listState(list) ? [] : orders[at].map((row) => boardRowHeight(row, measured)),
+      add: list.can.add,
+      addHeight: list.can.add ? drawnAddHeight(list.id) : undefined,
+    }));
     const counts = planBoard(
-      model.lists.map((list, at) => ({
-        rows: listState(list) ? [] : orders[at].map((row) => boardRowHeight(row, measured)),
-      })),
+      tiles,
       columns,
       fixed ? measured.room : null,
       measured,
@@ -1541,14 +1823,15 @@ export function createView(
       lists,
       columns,
       counts: new Map(model.lists.map((list, at) => [list.id, counts[at]])),
+      adds: new Map(tiles.map((tile, at) => [model.lists[at].id, tile.addHeight])),
     };
     return { columns, counts };
   };
 
   /**
-   * The hidden probes the board is measured by: a tile's header, a row of one, two and three
-   * lines, a "+N more" line and a state line, built of the elements the real ones are and never
-   * planned. A list with a label draws it in its header, so the header probe carries one where any
+   * The hidden probes the board is measured by: a tile's header, a row of one to five lines, a
+   * closed add row, a "+N more" line and a state line, built of the elements the real ones are and
+   * never planned. A list with a label draws it in its header, so the header probe carries one where any
    * list has one: a picture may stand taller than its text.
    *
    * @param model - The model
@@ -1583,6 +1866,10 @@ export function createView(
               </div>`,
           )}
         </div>
+        <div class="todo-add-row" data-measure="board-add">
+          <span class="todo-check"><span class="todo-ring dotted"></span></span>
+          <textarea class="todo-add-field" rows="1" tabindex="-1" placeholder="M"></textarea>
+        </div>
         <button type="button" class="todo-more todo-link" tabindex="-1" data-measure="board-more">
           M ${svg(ICON_CHEVRON, 'todo-icon todo-chevron')}
         </button>
@@ -1592,7 +1879,7 @@ export function createView(
   };
 
   /** All (spec §7.5): a board of list cards, in configuration order. */
-  const renderAll = (model: Model): TemplateResult => {
+  const renderAll = (model: Model, grouped = false): TemplateResult => {
     const s = strings();
     const orders = model.lists.map((list) => rowDrag.drawnOrder(list, openRows(list, kept)));
     const { columns, counts } = planAll(model, orders);
@@ -1606,17 +1893,28 @@ export function createView(
           (list, at) => {
             const state = listState(list);
             const { rows, more } = boardRows(orders[at], counts[at]);
+            // Its add row after its rows and above "+N more", else before its state line (backlog
+            // item 848).
+            const add = list.can.add
+              ? addRows.render(list, { key: `board:${list.id}` })
+              : undefined;
             return html`<section
               class="todo-board-card"
               aria-label=${list.name}
               data-group=${`board:${list.id}`}
             >
-              ${boardHeader(list)}
+              ${boardHeader(list, grouped)}
+              ${
+                // One pager in every state, so the add row keeps its place, and its focus, when
+                // the tile's first row arrives or its last one goes.
+                add || (!state && rows.length)
+                  ? renderRows(model, state ? [] : rows, `board:${list.id}`, dueMeta, 'open', add)
+                  : nothing
+              }
               ${
                 state ??
                 (rows.length
-                  ? html`${renderRows(model, rows, `board:${list.id}`, dueMeta)}
-                    ${
+                  ? html`${
                       more
                         ? html`<button
                             type="button"
@@ -1983,13 +2281,16 @@ export function createView(
     if (confirming?.listId === list.id && (!done.length || !list.can.delete)) {
       confirming = undefined;
     }
-    return html`${list.can.add ? addRows.render(list) : nothing}
-    ${
-      state ??
-      (open.length
-        ? renderRows(model, open, `list:${list.id}`, dueMeta)
-        : html`<p class="todo-empty">${s.allDone}</p>`)
+    // Its add row after its rows and above "+N more", else before its state line (backlog item
+    // 848), in one pager in every state, so it keeps its place, and its focus, when the first row
+    // arrives or the last one goes.
+    const add = list.can.add ? addRows.render(list) : undefined;
+    return html`${
+      add || (!state && open.length)
+        ? renderRows(model, state ? [] : open, `list:${list.id}`, dueMeta, 'open', add)
+        : nothing
     }
+    ${state ?? (open.length ? nothing : html`<p class="todo-empty">${s.allDone}</p>`)}
     ${
       done.length
         ? html`<section class="todo-group" data-group=${`fold:${list.id}`}>
@@ -2021,7 +2322,11 @@ export function createView(
     }`;
   };
 
-  /** The list heading's independent sort dialog, with the active order named on its button. */
+  /**
+   * The list heading's independent sort dialog, with the active order named on its button: a list
+   * of options, the active one selected, which the arrows, Home and End move through as the
+   * switcher's do.
+   */
   const renderSort = (list: ListModel): TemplateResult => {
     const s = strings();
     const labels: Record<TodoSortOrder, string> = {
@@ -2054,36 +2359,37 @@ export function createView(
         aria-label=${s.sortBy}
         @pointerdown=${(ev: Event) => ev.stopPropagation()}
         @click=${kit.menu.closeOnPressOutside}
-        @keydown=${(ev: KeyboardEvent) => {
-          if (ev.key === 'Escape') ev.stopPropagation();
-        }}
+        @keydown=${sortKeys}
       >
-        ${TODO_SORT_ORDERS.filter((order) => supportsSort(list, order)).map(
-          (order) =>
-            html`<button
-              type="button"
-              class=${order === current ? 'layout-menu-row selected' : 'layout-menu-row'}
-              aria-pressed=${order === current ? 'true' : 'false'}
-              ?autofocus=${order === current}
-              @click=${(ev: MouseEvent) => {
-                const dialog = (ev.currentTarget as HTMLElement).closest('dialog');
-                if (!dialog || host.inert() || rowDrag.busy()) return;
-                const live = display().lists.find((each) => each.id === list.id);
-                if (!live || !supportsSort(live, order)) return;
-                kit.menu.closeMenu(dialog, 'picked', ev.detail > 0);
-                if (ev.detail === 0 && dialog.previousElementSibling instanceof HTMLElement) {
-                  dialog.previousElementSibling.focus({ preventScroll: true });
-                }
-                pickedSorts[list.id] = order;
-                host.store({ listSorts: { ...session.stored().listSorts, [list.id]: order } });
-                session.announce(fill(s.sortChanged, { order: labels[order] }));
-                host.requestUpdate();
-              }}
-            >
-              <span class="layout-menu-label">${labels[order]}</span>
-              ${order === current ? svg(ICON_CHECK, 'todo-icon view-switcher-check') : nothing}
-            </button>`,
-        )}
+        <div class="layout-menu-list" role="listbox" aria-label=${s.sortBy}>
+          ${TODO_SORT_ORDERS.filter((order) => supportsSort(list, order)).map(
+            (order) =>
+              html`<button
+                type="button"
+                class=${order === current ? 'layout-menu-row selected' : 'layout-menu-row'}
+                role="option"
+                aria-selected=${order === current ? 'true' : 'false'}
+                ?autofocus=${order === current}
+                @click=${(ev: MouseEvent) => {
+                  const dialog = (ev.currentTarget as HTMLElement).closest('dialog');
+                  if (!dialog || host.inert() || rowDrag.busy()) return;
+                  const live = display().lists.find((each) => each.id === list.id);
+                  if (!live || !supportsSort(live, order)) return;
+                  kit.menu.closeMenu(dialog, 'picked', ev.detail > 0);
+                  if (ev.detail === 0 && dialog.previousElementSibling instanceof HTMLElement) {
+                    dialog.previousElementSibling.focus({ preventScroll: true });
+                  }
+                  pickedSorts[list.id] = order;
+                  host.store({ listSorts: { ...session.stored().listSorts, [list.id]: order } });
+                  session.announce(fill(s.sortChanged, { order: labels[order] }));
+                  host.requestUpdate();
+                }}
+              >
+                <span class="layout-menu-label">${labels[order]}</span>
+                ${order === current ? svg(ICON_CHECK, 'todo-icon view-switcher-check') : nothing}
+              </button>`,
+          )}
+        </div>
         <span class="layout-menu-surface" aria-hidden="true"></span>
         <span class="layout-menu-page" aria-hidden="true"></span>
       </dialog>`;
@@ -2180,15 +2486,144 @@ export function createView(
     // Where the arrows left the stop while it is still drawn, else the selected choice.
     const stop =
       railStop &&
-      [...tiles.map((tile) => tile.at), ...model.lists.map((list) => `list:${list.id}`)].includes(
-        railStop,
-      )
+      [
+        ...tiles.map((tile) => tile.at),
+        ...model.lists.map((list) => `list:${list.id}`),
+        ...[...groupsOf(session).grouped.keys()].flatMap((id) => [`profile:${id}`, `fold:${id}`]),
+      ].includes(railStop)
         ? railStop
         : destination;
     const selectedName = (name: string, count?: number, overdue?: boolean) =>
       session.inDirection(
         `${name}${count !== undefined ? `, ${count}` : ''}${overdue ? `, ${countText(s.overdueCount, language, counts.overdueCount)}` : ''}`,
       );
+    // A row of My Lists names its list as the sidebar's header does: its mark, its name in the
+    // list's ink, its overdue badge and its count (backlog items 559, 573). Under a profile's group
+    // it is indented, its own label or dot naming it (backlog item 821).
+    const listRow = (list: ListModel, child = false) => {
+      const at: Destination = `list:${list.id}`;
+      const selected = destination === at;
+      const ring = `--calendar-card-todo-ring:${list.color}`;
+      // A row names its list as the sidebar's header does: its mark, its name in the list's ink,
+      // its overdue badge and its count (backlog items 559, 573).
+      const failed = list.status === 'failed';
+      const overdue = list.available && !failed ? list.overdueCount : 0;
+      const label = failed
+        ? `${session.t().loadFailed} ${list.name}`
+        : [
+            list.name,
+            list.available ? String(list.openCount) : s.unavailable,
+            overdue ? countText(s.overdueCount, language, overdue) : '',
+          ]
+            .filter(Boolean)
+            .join(', ');
+      return html`<button
+        type="button"
+        class=${`todo-rail-row${child ? ' todo-rail-child' : ''}${selected ? ' selected' : ''}`}
+        style=${ring}
+        data-at=${at}
+        tabindex=${inMenu || at === stop ? '0' : '-1'}
+        aria-current=${selected ? 'true' : nothing}
+        aria-label=${session.inDirection(label)}
+        ?autofocus=${inMenu && selected}
+        @click=${pick(at)}
+      >
+        ${child ? ownMark(session, list) : session.mark(list)}
+        <span class="todo-list-name todo-list-heading" dir="auto">${list.name}</span>
+        ${
+          failed
+            ? nothing
+            : html`<span class="todo-counts" aria-hidden="true"
+                >${overdue ? html`<span class="todo-badge">⊙ ${overdue}</span><span class="todo-count-sep" aria-hidden="true">·</span>` : nothing}<span
+                  class="todo-count"
+                  >${list.available ? list.openCount : s.unavailable}</span
+                ></span
+              >`
+        }
+      </button>`;
+    };
+    /**
+     * A profile's group in My Lists (backlog item 821): a row opening its overview, its avatar and
+     * name and its lists' counts together; a fold control of its own beside it; and its lists,
+     * indented under it while it is open.
+     *
+     * @param profile - The profile
+     * @param lists - Its lists drawn here
+     * @returns The group
+     */
+    const groupRow = (profile: GroupProfile, lists: readonly ListModel[]) => {
+      const at: Destination = `profile:${profile.id}`;
+      const selected = destination === at;
+      const { count, overdue, partial } = profileTotals(lists);
+      const open = !folds.has(profile.id);
+      // Folded over the list shown, it says which, as holding it, never as the current place.
+      const holding = open ? undefined : lists.find((list) => `list:${list.id}` === destination);
+      const id = `todo-rail-lists-${encodeId(profile.id)}`;
+      const label = [
+        holding ? `${profile.name} · ${holding.name}` : profile.name,
+        partial ? `${count}+` : String(count),
+        overdue ? countText(s.overdueCount, language, overdue) : '',
+      ]
+        .filter(Boolean)
+        .join(', ');
+      return html`<div class="todo-rail-group">
+          <button
+            type="button"
+            class=${selected ? 'todo-rail-row todo-rail-group-row selected' : 'todo-rail-row todo-rail-group-row'}
+            data-at=${at}
+            tabindex=${inMenu || at === stop || (!open && lists.some((list) => `list:${list.id}` === stop)) ? '0' : '-1'}
+            aria-current=${selected ? 'true' : nothing}
+            aria-label=${session.inDirection(label)}
+            ?autofocus=${inMenu && selected}
+            @click=${pick(at)}
+          >
+            ${avatarOf(session, profile, 'todo-head-avatar')}
+            <span class="todo-list-name" dir="auto">${profile.name}</span>
+            ${holding ? html`<span class="todo-rail-holding" dir="auto">· ${holding.name}</span>` : nothing}
+            <span class="todo-counts" aria-hidden="true"
+              >${overdue ? html`<span class="todo-badge">⊙ ${overdue}</span><span class="todo-count-sep" aria-hidden="true">·</span>` : nothing}<span
+                class="todo-count"
+                >${partial ? `${count}+` : count}</span
+              ></span
+            >
+          </button>
+          <button
+            type="button"
+            class="todo-rail-fold"
+            data-fold=${profile.id}
+            data-at=${`fold:${profile.id}`}
+            tabindex=${inMenu || stop === `fold:${profile.id}` ? '0' : '-1'}
+            aria-expanded=${open ? 'true' : 'false'}
+            aria-controls=${open ? id : nothing}
+            aria-label=${session.inDirection(profile.name)}
+            @click=${() => toggleFold(profile.id)}
+          >
+            ${svg(ICON_CHEVRON, 'todo-icon todo-chevron')}
+          </button>
+        </div>
+        ${
+          open
+            ? html`<div
+                class="todo-rail-children"
+                role="group"
+                id=${id}
+                aria-label=${session.inDirection(profile.name)}
+              >
+                ${lists.map((list) => listRow(list, true))}
+              </div>`
+            : nothing
+        }`;
+    };
+
+    // My Lists in order, a profile whose lists group drawn as one group where its first list is.
+    const groups = groupsOf(session);
+    const myLists: Array<{ profile?: GroupProfile; lists: ListModel[] }> = [];
+    for (const list of model.lists) {
+      const profile = groupOf(groups, list.id);
+      const entry = profile && myLists.find((each) => each.profile?.id === profile.id);
+      if (entry) entry.lists.push(list);
+      else myLists.push({ profile, lists: [list] });
+    }
     return html`<div class="todo-tiles">
         ${tiles.map((tile) => {
           const selected = destination === tile.at;
@@ -2216,48 +2651,7 @@ export function createView(
         })}
       </div>
       ${model.lists.length ? html`<h3 class="todo-rail-heading">${s.myLists}</h3>` : nothing}
-      ${model.lists.map((list) => {
-        const at: Destination = `list:${list.id}`;
-        const selected = destination === at;
-        const ring = `--calendar-card-todo-ring:${list.color}`;
-        // A row names its list as the sidebar's header does: its mark, its name in the list's ink,
-        // its overdue badge and its count (backlog items 559, 573).
-        const failed = list.status === 'failed';
-        const overdue = list.available && !failed ? list.overdueCount : 0;
-        const label = failed
-          ? `${session.t().loadFailed} ${list.name}`
-          : [
-              list.name,
-              list.available ? String(list.openCount) : s.unavailable,
-              overdue ? countText(s.overdueCount, language, overdue) : '',
-            ]
-              .filter(Boolean)
-              .join(', ');
-        return html`<button
-          type="button"
-          class=${selected ? 'todo-rail-row selected' : 'todo-rail-row'}
-          style=${ring}
-          data-at=${at}
-          tabindex=${inMenu || at === stop ? '0' : '-1'}
-          aria-current=${selected ? 'true' : nothing}
-          aria-label=${session.inDirection(label)}
-          ?autofocus=${inMenu && selected}
-          @click=${pick(at)}
-        >
-          ${session.mark(list)}
-          <span class="todo-list-name todo-list-heading" dir="auto">${list.name}</span>
-          ${
-            failed
-              ? nothing
-              : html`<span class="todo-counts" aria-hidden="true"
-                  >${overdue ? html`<span class="todo-badge">⊙ ${overdue}</span><span class="todo-count-sep" aria-hidden="true">·</span>` : nothing}<span
-                    class="todo-count"
-                    >${list.available ? list.openCount : s.unavailable}</span
-                  ></span
-                >`
-          }
-        </button>`;
-      })}`;
+      ${myLists.map((entry) => (entry.profile ? groupRow(entry.profile, entry.lists) : listRow(entry.lists[0])))}`;
   };
 
   /**
@@ -2268,7 +2662,9 @@ export function createView(
    */
   const railKeys = (ev: KeyboardEvent) => {
     const nav = ev.currentTarget as HTMLElement;
-    const items = [...nav.querySelectorAll<HTMLElement>('.todo-tile, .todo-rail-row')];
+    const items = [
+      ...nav.querySelectorAll<HTMLElement>('.todo-tile, .todo-rail-row, .todo-rail-fold'),
+    ];
     const tiles = nav.querySelectorAll('.todo-tile').length;
     const at = items.indexOf(ev.target as HTMLElement);
     if (at < 0) return;
@@ -2355,11 +2751,12 @@ export function createView(
       probe('board-row3'),
       probe('board-row4'),
       probe('board-row5'),
+      probe('board-add'),
       probe('board-more'),
       probe('board-state'),
     ];
     if (values.some((value) => value === undefined || !(value > 0))) return;
-    const [room, width, head, row1, row2, row3, row4, row5, more, state] = values as number[];
+    const [room, width, head, row1, row2, row3, row4, row5, add, more, state] = values as number[];
     const board = surface.querySelector('.todo-board');
     const style = board ? getComputedStyle(board) : undefined;
     const px = (value: string | undefined) => {
@@ -2375,6 +2772,7 @@ export function createView(
       row3,
       row4,
       row5,
+      add,
       more,
       state,
       gap: px(style?.rowGap),
@@ -2478,6 +2876,7 @@ export function createView(
       // So may a paging control holding focus, a "+N more" or Overdue's fold toggle, once a push
       // leaves nothing to page. `updated` hands it on.
       pagingFocus = undefined;
+      typingInView = addFieldInView();
       const active = deepActive();
       if (active && root()?.contains(active) && active.classList.contains('todo-more')) {
         const group = active.closest<HTMLElement>('[data-group], [data-section]');
@@ -2501,6 +2900,7 @@ export function createView(
       if (
         (destination.startsWith('list:') &&
           !model.lists.some((list) => `list:${list.id}` === destination)) ||
+        (destination.startsWith('profile:') && !overviewOf(model, destination)?.lists.length) ||
         ((destination === 'today' || destination === 'scheduled') && !offersDates(session.model()))
       ) {
         leaveClear();
@@ -2511,9 +2911,53 @@ export function createView(
       // ones are still the viewer's to find or remove there.
       const completedModel = destination === 'completed' ? rowDrag.project(session.shown()) : model;
       const list = model.lists.find((each) => `list:${each.id}` === destination);
+      const overview = overviewOf(model, destination);
+      // A list of a grouped profile names its profile before it (backlog item 821).
+      const groupedUnder = list ? groupOf(groupsOf(session), list.id) : undefined;
       const name = destinationName(completedModel, destination);
       const count = paneCount(completedModel, destination);
       const tag = list ? listTag(list) : '';
+      // A list's counts as its rail row draws them: its open count, a zero included, after its
+      // overdue badge; none where it is unavailable, which its tag says, or failed.
+      const counted = !!list && list.available && list.status !== 'failed';
+      const listOverdue = counted ? list.overdueCount : 0;
+      const listSaid = counted
+        ? [
+            countText(s.todoCount, host.language(), list.openCount),
+            listOverdue ? countText(s.overdueCount, host.language(), listOverdue) : '',
+          ]
+            .filter(Boolean)
+            .join(', ')
+        : '';
+      // Every page's counts stand at its title row's end, as its rail row draws them: a list's and a
+      // profile's overdue badge and total, a tile's total (DESIGN A30, A44). Never beside the title,
+      // which says them in words instead.
+      const totals = overview ? profileTotals(overview.lists) : undefined;
+      const ends = list
+        ? counted
+          ? { overdue: listOverdue, total: String(list.openCount) }
+          : undefined
+        : totals
+          ? {
+              overdue: totals.overdue,
+              total: totals.partial ? `${totals.count}+` : String(totals.count),
+            }
+          : count !== undefined
+            ? { overdue: 0, total: String(count) }
+            : undefined;
+      const said = list
+        ? listSaid
+        : totals
+          ? [
+              // "12 to-dos+" while a list is still loading or failed, as the sidebar's header says it.
+              `${countText(s.todoCount, host.language(), totals.count)}${totals.partial ? '+' : ''}`,
+              totals.overdue ? countText(s.overdueCount, host.language(), totals.overdue) : '',
+            ]
+              .filter(Boolean)
+              .join(', ')
+          : count !== undefined
+            ? countText(s.todoCount, host.language(), count)
+            : '';
       const version = parseVersion(host.hass()?.config?.version);
       const old = version !== null && !atLeast(version, WRITES_FROM);
       const titled = (host.config().title ?? '').trim().toLocaleLowerCase();
@@ -2549,22 +2993,36 @@ export function createView(
               ? renderCompleted(completedModel)
               : list
                 ? renderList(model, list)
-                : renderAll(model);
+                : overview
+                  ? renderAll({ ...model, lists: overview.lists }, true)
+                  : renderAll(model);
       // A list's own pane names it as its rail row does: after its mark, its label or else its dot
       // (backlog item 559). Its rows carry none, so the pane is where the mark stays while the rail
       // is folded.
       const headingName = html`${
         nameless
           ? nothing
-          : list
-            ? html`${session.mark(list)}<span
-                  class="todo-pane-name todo-list-heading"
-                  style=${`--calendar-card-todo-ring:${list.color}`}
+          : overview
+            ? html`${avatarOf(session, overview.profile, 'todo-head-avatar')}<span
+                  class="todo-pane-name"
                   dir="auto"
                   >${name}</span
                 >`
-            : html`<span class="todo-pane-name" dir="auto">${name}</span>`
-      }${!nameless && tag ? html`<span class="todo-tag"> · ${tag}</span>` : nothing}${count !== undefined ? html`<span class="todo-count">${count}</span>` : nothing}`;
+            : list && groupedUnder
+              ? html`${avatarOf(session, groupedUnder, 'todo-head-avatar')}${whoseList(list, groupedUnder, name)}`
+              : list
+                ? html`${session.mark(list)}<span
+                      class="todo-pane-name todo-list-heading"
+                      style=${`--calendar-card-todo-ring:${list.color}`}
+                      dir="auto"
+                      >${name}</span
+                    >`
+                : html`<span class="todo-pane-name" dir="auto">${name}</span>`
+      }${!nameless && tag ? html`<span class="todo-tag"> · ${tag}</span>` : nothing}${
+        said
+          ? html`<span class="todo-visually-hidden">${session.inDirection(`, ${said}`)}</span>`
+          : nothing
+      }`;
       return html`<div
         class=${two ? 'todo-surface todo-view-surface two-panes' : 'todo-surface todo-view-surface'}
         @pointerdown=${(ev: Event) => {
@@ -2640,7 +3098,7 @@ export function createView(
                       style=${list ? `--calendar-card-todo-ring:${list.color}` : nothing}
                       aria-haspopup="dialog"
                       aria-expanded="false"
-                      aria-label=${session.inDirection(`${name}${count !== undefined ? `, ${count}` : ''}`)}
+                      aria-label=${session.inDirection(`${name}${said ? `, ${said}` : ''}`)}
                       @click=${(ev: MouseEvent) => {
                         const dialog = (ev.currentTarget as HTMLElement)
                           .closest('.todo-pane-title')
@@ -2669,6 +3127,16 @@ export function createView(
                     <span class="layout-menu-surface" aria-hidden="true"></span>
                     <span class="layout-menu-page" aria-hidden="true"></span>
                   </dialog>`
+            }
+            ${
+              ends
+                ? html`<span class="todo-counts" aria-hidden="true"
+                    >${ends.overdue ? html`<span class="todo-badge">⊙ ${ends.overdue}</span><span class="todo-count-sep">·</span>` : nothing}<span
+                      class="todo-count"
+                      >${ends.total}</span
+                    ></span
+                  >`
+                : nothing
             }
             ${list ? renderSort(list) : nothing}
           </div>
@@ -2708,6 +3176,32 @@ export function createView(
       }
       rowDrag.updated();
       addRows.updated();
+      // A field typed in stays in view as what it sent lands above it, its row whole where it was
+      // whole: the pane scrolls by what they now stand past its end, never so far that the field
+      // leaves at its top, and back by what the field rose past its top as a copy above it went,
+      // in one step with the copy's room, which then does not glide under a field held still.
+      const typed = typingInView;
+      typingInView = undefined;
+      const scroller = paneBody();
+      if (typed?.field.isConnected && scroller && typed.field === deepActive()) {
+        // A copy sent a moment before may still be opening its room, and would push the row on
+        // after this is measured: on a draw that sends or lands one, what plays ends first.
+        if (copiesAbove(typed.field) !== typed.copies) motion.settle();
+        const pane = scroller.getBoundingClientRect();
+        const field = typed.field.getBoundingClientRect();
+        const row = typed.field.closest('.todo-add-row')?.getBoundingClientRect() ?? field;
+        const needed = field.bottom - pane.bottom;
+        const past = Math.max(
+          needed,
+          typed.whole ? Math.min(row.bottom - pane.bottom, field.top - pane.top) : needed,
+        );
+        const risen = pane.top - field.top;
+        if (risen > 1 || past > 1) {
+          motion.skip();
+          scroller.scrollTop += risen > 1 ? -risen : past;
+        }
+      }
+      replanAdds();
       watchHours(!!surface && destination === 'today');
       motion.after(paneBody());
       if (paneArrival) {
@@ -2785,7 +3279,11 @@ export function createView(
           const target =
             button(memo.order.slice(at + 1).find((key) => button(key))) ??
             button([...memo.order.slice(0, at)].reverse().find((key) => button(key))) ??
-            group?.closest('section')?.querySelector<HTMLElement>('h3 button, h3') ??
+            // A group's own section's heading; never the pane's, which a list's group, kept for its
+            // add row once its last row left (backlog item 848), sits in directly.
+            group
+              ?.closest('section:not(.todo-pane)')
+              ?.querySelector<HTMLElement>('h3 button, h3') ??
             // The pane's title: in one pane the title menu's button, inside the heading, which a
             // selector list naming both would pass over for the heading; in two, the heading.
             surface.querySelector<HTMLElement>('.todo-title-menu') ??

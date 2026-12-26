@@ -16,11 +16,12 @@
  *
  * A record that differs is a stop, not something to update: the change has altered a card that
  * has no lists. Never run `vitest -u` on this file, and never delete a record to make it pass.
- * The editor's Add To-do List button, beside Add Calendar on every card (spec §18.1), is the one
- * approved difference: the editor's comparison leaves out exactly that element, the button whose
- * `data-focus` is `add-todo-list` and what it holds, before comparing (`withoutAddTodoList`), and
- * a plant below proves any other element added beside it still fails. The records were not
- * rewritten for it. The editor activity record drops one `states` read and one key enumeration
+ * The editor's Add To-do List button, beside Add Calendar on every card (spec §18.1), was for a
+ * while the one approved difference, left out before comparing. Backlog item 821 (D9) then put
+ * one Add in place of both on every card, which the editor records take: the overview's Add
+ * Calendar button became `data-focus="add"` with the text "Add", and nothing else in any record
+ * moved, so the leave-out is gone and a test below holds the overview to one Add. The editor
+ * activity record drops one `states` read and one key enumeration
  * per variant: the card picker's calendar is no longer looked up for an already-configured card.
  * The editor's switcher line is pinned function by function in
  * `tests/editor-switcher-todos.test.ts`. One record was taken later, on purpose: Full-Size
@@ -45,6 +46,8 @@
  * only the card's fingerprint.
  * List's scrolling lanes cutting both axes rather than the inline one alone (backlog item 730) also
  * changes only the card's fingerprint.
+ * The second line of a named group's row in the calendar filter (backlog item 735) also changes
+ * only the card's fingerprint; no card here has a group, so no row draws it.
  * Each calendar entry page also gained an Ages & Anniversaries group (`year_field` and
  * `year_pattern`, backlog item 736, issue #1275), inserted whole between Text Replacement and
  * Multi-Day Events; `editor-calendar-0.txt` and `editor-calendar-1.txt` differ in that section
@@ -85,11 +88,62 @@
  * in `grid`, `detached-and-reattached` and `overlay-open` the pill's anchor moved, unchanged, from
  * the end of the axis into that track, the grid container's next child. Nothing else moved.
  *
+ * Chips that do not all fit while three do scroll rather than fold since v7.2, the one change a
+ * card without lists takes from it: the card's stylesheet fingerprint changed in every record,
+ * and nothing else in them moved, since happy-dom measures every chip at nothing and a strip is
+ * offered only on chips it can measure. `legend-chips-scrolling` was taken later, on purpose, to
+ * pin that card: five chips that need 420px of the 344px chips that fit have, three of which fit
+ * the strip (`chipsScroll`). Recorded on the tree before, it differs in exactly these: the card's
+ * fingerprint; the filter button, which was there folded, named "Calendar filter, 5 calendars"
+ * where it was "My calendars"; the heading row's `chips-shown chips-scroll`; the five chips in
+ * their strip, `.toolbar-legend.scrolls`, where nothing was; and one read fewer of each
+ * calendar's state and of `localize`, since a folded card's frame pass asks the legend whether
+ * it may unfold and a strip already drawn asks nothing.
+ *
+ * The filter's button, folded, then took the name it had beside a strip, "Calendar filter, 2
+ * calendars" where it was "My calendars", since folded it shows none of what it lists. That is the
+ * one line that moved, in every record whose card draws the button folded, its title left as it
+ * was; nothing else in them moved.
+ *
+ * Profiles' avatars (backlog item 821) moved three things and nothing else. The profiles'
+ * stylesheet is adopted only by a card that draws an avatar or a tag, so every record whose card
+ * draws neither lost its `#adopted 9112` line. Each chip draws its profile's avatar (DESIGN-FINAL
+ * §5: chips draw the avatar), the neutral disc with the initial in it, where it drew
+ * `.legend-chip-initial`, in `legend-chips`, `legend-chips-folded`, `legend-chips-scrolling` and
+ * `legend-menu-open`, which also carry the new sheet's fingerprint. And `locale` and
+ * `locale.first_weekday` are read two to four times fewer, since the face no longer resolves a
+ * label to find its initial, while `themes.darkMode` is read once more per render of a card that
+ * draws an avatar, which its letters' contrast reads.
+ *
+ * The event popover's fields in a to-do's order (backlog item 827) moved, in `event-popover-open`
+ * alone, the read-only Dentist event's title into a tile of its own beside the bar, the time out
+ * of that group into a tile after it, and its location from before the calendar to after it; the
+ * event popover's and the Day Panel's stylesheet fingerprints changed with them, for the tile, its
+ * tentative badge's inset and text on a filled primary following the theme's
+ * `--text-primary-color`. Nothing else moved.
+ *
+ * A faced chip's ring, dimmed face and hairline, and an avatar's centered icon and its glyph chosen as
+ * APCA reads the disc, change two fingerprints and nothing else: the profiles' sheet in
+ * `legend-chips`, `legend-chips-scrolling`, `choices-then-reset` and `todo-key-stored`, and the
+ * avatar sheet in every editor record that draws one.
+ *
  * The paired List date's marker clearance (issue #155) changes only the card's stylesheet
  * fingerprint; these fixtures have no paired date beside a marker.
  *
+ * The card's one dropdown (backlog item 843) changes two fingerprints and nothing else: the event
+ * popover's in `event-popover-open`, which holds the menu's look in place of the browser select's
+ * and gives every field tile one height, and the shared cells' sheet in `day-panel-open`, which
+ * drops the select laid over a row. The read-only Dentist event draws no choice.
+ *
  * Aligning List lanes' countdown with Columns (backlog item 841) changes only the card's
  * stylesheet fingerprint; these fixtures leave `show_countdown` off.
+ *
+ * An untinted List or Columns event's washes and rings starting before its edge on every card,
+ * as they did on a card whose to-dos stand on its days (backlog item 870, with 866 and 867),
+ * change only the card's stylesheet fingerprint, in every record and in the rebuilt one
+ * (`reconfigured-from-a-list`) by hand. The rules moved from `todos.js` into the card's sheet;
+ * `events-tinted`, which a tinted List or Columns card now carries whether or not the day line
+ * is drawn, is on no card here, since none tints its events.
  *
  * The line naming the calendars a first load still waits for (backlog item 837), and List lanes'
  * lines starting a pixel up under the band's rule, change only the card's stylesheet fingerprint.
@@ -98,7 +152,98 @@
  * reads nothing of `hass` until then. A card whose calendar answered beside one that failed now
  * draws its days beside the notice; no fixture here has a failing calendar.
  *
+ * A lane header's picture and initials without their ring in the lane's color, and the header
+ * without the padding that held it (DESIGN A47), change only the card's stylesheet fingerprint, in
+ * every record and in the rebuilt one (`reconfigured-from-a-list`) by hand. The laned records'
+ * headers draw a name and its initials, whose box and place in the DOM are as they were.
+ *
  * Wednesday, June 17, 2026, 10:00 UTC; Mondays first. Every name is invented.
+ *
+ * Every profile has a color (DESIGN A22). The cards here write `entities: [calendar.anna,
+ * calendar.ben]` and no color, so Anna, the first profile without one, takes the card's accent and
+ * draws byte for byte as before, and Ben takes the swatch most distinct from it outside the lists'
+ * palette, red: his events' accent bars, banners, month lines and marks, and his filter row, chip
+ * and menu row, move from the card's accent to `var(--red-color)`, and the faces drawn neutral take
+ * their profile's color. Storage keys move with the configuration, whose upgrade now writes both
+ * colors. The editor records show the same upgrade: the profile page's Color reads "Automatic ·
+ * Home Assistant's primary color" where it read "None", its hint no longer says a profile without
+ * a color stays neutral, a swatch of one's own follows Home
+ * Assistant's, Own Color reads "Same as Anna", and the editor's sheet fingerprint changes with that
+ * swatch's rules. Ben's `#64b5f6` draws there as a swatch of its own, checked, where a line said it
+ * was kept from YAML, and the editor reads each calendar's name and Home Assistant's color names
+ * once more, for those words.
+ *
+ * A calendar's page offers no chip, lane or Who Sees It (DESIGN A28): its record loses the Lane's
+ * gate line and the Who Sees It heading with its line to Days of the Week, Name comes before Own
+ * Color, and Private closes Name & Look. The YAML box for a profile's conditions, now the only one
+ * the editor draws or warms, names its heading (`titleKey`), and the editor's sheet fingerprint
+ * changes with Own Color's field fill, the raised dark dialog, a phone's one-column row menu and
+ * All Calendars & Lists' counts.
+ *
+ * A profile's page then draws its own settings first, Calendar Filter & Lane and Who Sees It before
+ * Calendars & Lists (DESIGN §8): the profile records move those two sections up, unchanged.
+ *
+ * Every menu takes one look (DESIGN A37): the check first and tinted, no fill on the chosen row,
+ * one frame. That changes the card's stylesheet fingerprint in every record, the event popover's
+ * in `event-popover-open`, and the profiles' sheet's in every record that adopts it, which also
+ * gives initials on Grid's and Month's tinted blocks the chips' fixed-tone disc (A38). The
+ * collapsed switcher's menu reads as a list of options, `role="option"` and `aria-selected` where
+ * its rows were toggles, in `switcher-collapsed` and `overlay-open`, and the start group's as a
+ * menu of items, in `toolbar-folded-own-buttons`. `reconfigured-from-a-list` carries the card's
+ * and the profiles' new fingerprints by hand, as it is compared through `beyondRebuild`.
+ *
+ * The filter's menu draws checks (DESIGN A41): its dialog is `legend-menu checks` and each
+ * profile's name a `legend-menu-name`, in every record that draws the menu, and the card's
+ * stylesheet fingerprint changes with the names' bold and the colors kept behind their switch,
+ * FILTER_MENU_COLORED_NAMES, which no record turns on. `reconfigured-from-a-list` takes both by
+ * hand.
+ *
+ * The setup line on a card holding no calendar and no list (backlog item 896) changes only the
+ * card's stylesheet fingerprint, with its rule, in every record and in `reconfigured-from-a-list`
+ * by hand. Every card here holds calendars, so none draws the line.
+ *
+ * The hue wheel of the swatch of a color of one's own, sized to its border box so it no longer
+ * repeats under the swatch's translucent border, changes only the editor's stylesheet fingerprint,
+ * in every editor record.
+ *
+ * The ring system (DESIGN A42, backlog item 868) puts a profile's color on its avatar as a ring,
+ * and takes the colored names and their switch away. That changes four sheets and nothing drawn:
+ * the card's fingerprint, smaller by the colored names' rules; the profiles' sheet's, with the
+ * filter menu's ringed faces; the editor's, with All Calendars & Lists restyled; and every editor
+ * record adopts one sheet more, the ring on the editor's profile lists. `reconfigured-from-a-list`
+ * takes the card's and the profiles' by hand.
+ *
+ * The ring then became one 1px line in the profile's color on every kind (DESIGN A46), with no gap
+ * round a picture and no second edge. That changes three fingerprints and nothing drawn: the
+ * profiles' sheet's in every record that adopts it, `reconfigured-from-a-list` included, the
+ * editor's, without the ring widths its lists set, and the editor's ring sheet's.
+ *
+ * Forced colors' outline on the selected layout tab and on the filter's dot, a lane's initials in
+ * a wide script and the filter menu's width beside a profile's chevron (DESIGN A45 and A46) change
+ * the card's stylesheet fingerprint in every record, `reconfigured-from-a-list` by hand, and the
+ * 4 px between an editor page's title and its subtitle the editor's in every editor record. No
+ * line but a fingerprint moved.
+ *
+ * A profile's row in the filter menu, its chevron button and its split moved from the to-do seams'
+ * sheet into the profiles' (backlog item 889), since a card without lists draws them too. That
+ * changes the profiles' sheet's fingerprint in every record that adopts it,
+ * `reconfigured-from-a-list` included; no card here holds a profile of two calendars, so nothing
+ * drawn moved.
+ *
+ * That chevron's ink fallback and its hairline in forced colors, and Only's corners by logical
+ * side (backlog item 893), change the profiles' sheet's fingerprint again, in the same records and
+ * in no other line; so does cutting a profile's name in the menu after two lines.
+ *
+ * Forced colors' dots and chip states (backlog item 874) change four fingerprints and nothing
+ * drawn: the card's, for the chips' edges, and the profiles', for Only's dot, in every
+ * record that adopts them, `reconfigured-from-a-list` by hand; the event popover's, for a
+ * calendar's dot, in `event-popover-open`; and the editor's, for its swatches, dots and chosen
+ * chip, in every editor record.
+ *
+ * Stopping the refresh arrow when the load ends changes only the card's stylesheet fingerprint,
+ * including in `reconfigured-from-a-list`.
+ * Hiding the empty-day notice when no shown calendar answered on a card with to-dos changes that
+ * fingerprint again, without changing the DOM or activity recorded here.
  */
 
 import { readFileSync } from 'node:fs';
@@ -385,6 +530,71 @@ function chipsTooWide(width: number): () => void {
 }
 
 /**
+ * A heading row whose five legend chips, 80px each and 5px apart, need 420px of the 344px it leaves
+ * chips that fit, while the strip's 324px holds three of them and their gaps, 250px: the one card
+ * whose chips scroll rather than fold since v7.2. Laid out as `chipsTooWide`, with each chip
+ * measured and the stylesheet's gaps, as the browser would.
+ *
+ * @returns Removes the stand-in
+ */
+function chipsScroll(width: number): () => void {
+  const real = HTMLElement.prototype.getBoundingClientRect;
+  const box = (left: number, right: number) =>
+    ({
+      x: left,
+      y: 0,
+      left,
+      top: 0,
+      right,
+      bottom: 40,
+      width: right - left,
+      height: 40,
+    }) as DOMRect;
+  const rect = vi
+    .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+    .mockImplementation(function (this: HTMLElement) {
+      if (this.localName === 'calendar-card-pro-dev') return box(0, width);
+      if (!this.closest('.toolbar-heading')) return real.call(this);
+      const classes = this.classList;
+      if (classes.contains('toolbar-heading')) return box(0, width);
+      if (classes.contains('toolbar-month') || classes.contains('toolbar-month-probe')) {
+        return box(0, 20);
+      }
+      if (classes.contains('toolbar-legend')) return box(20, width);
+      if (classes.contains('legend-chips')) return box(20, 440);
+      if (classes.contains('legend-chip')) return box(0, 80);
+      return real.call(this);
+    });
+  const realStyle = window.getComputedStyle.bind(window);
+  const style = vi.spyOn(window, 'getComputedStyle').mockImplementation((element, pseudo) => {
+    const computed = realStyle(element, pseudo);
+    const classes = (element as HTMLElement).classList;
+    if (classes?.contains('toolbar-heading')) {
+      const gap = classes.contains('chips-scroll') ? '16px' : '8px';
+      return { ...computed, columnGap: gap } as CSSStyleDeclaration;
+    }
+    if (classes?.contains('legend-chips')) {
+      return { ...computed, columnGap: '5px' } as CSSStyleDeclaration;
+    }
+    if (classes?.contains('toolbar-legend')) {
+      const strip = classes.contains('scrolls');
+      return {
+        ...computed,
+        paddingLeft: '4px',
+        paddingRight: '4px',
+        marginLeft: '-4px',
+        marginRight: strip ? '0px' : '-4px',
+      } as CSSStyleDeclaration;
+    }
+    return computed;
+  });
+  return () => {
+    rect.mockRestore();
+    style.mockRestore();
+  };
+}
+
+/**
  * Home Assistant's dialog manager, as far as `show-dialog` goes: each dialog made once, handed
  * `hass` and shown, and attached to the document so the record holds it.
  */
@@ -484,6 +694,26 @@ const CASES: ReadonlyArray<Case> = [
     layout: chipsTooWide,
   },
   {
+    // Chips that do not all fit while three do: they scroll beside the filter button.
+    name: 'legend-chips-scrolling',
+    config: {
+      view: 'list',
+      days_to_show: 3,
+      title: 'Family',
+      entities: [ANNA, BEN, FAMILY, 'calendar.leo', 'calendar.mia'],
+      toolbar: {
+        show: true,
+        legend: 'chips',
+        refresh: true,
+        navigation: false,
+        reset: false,
+        view_switcher: false,
+      },
+    },
+    width: 380,
+    layout: chipsScroll,
+  },
+  {
     // A viewer's choices, then Reset: what is stored, and that the legacy map keeps its bytes.
     name: 'choices-then-reset',
     config: {
@@ -494,7 +724,7 @@ const CASES: ReadonlyArray<Case> = [
     width: 900,
     act: async (card, notes) => {
       await press(card, '.view-switcher [data-view="month"]', notes);
-      await press(card, '.legend-chips [data-calendar="calendar.ben"]', notes);
+      await press(card, '.legend-chips [data-calendar="profile:ben"]', notes);
       await press(card, '.reset-button', notes);
     },
   },
@@ -542,7 +772,7 @@ const CASES: ReadonlyArray<Case> = [
         choices: { abc123: { surface: 'todos', sidebarOpen: true, hiddenLists: ['todo.chores'] } },
       }),
     },
-    act: (card, notes) => press(card, '.legend-chips [data-calendar="calendar.ben"]', notes),
+    act: (card, notes) => press(card, '.legend-chips [data-calendar="profile:ben"]', notes),
   },
 ];
 
@@ -860,11 +1090,8 @@ const HAPPY_DOM_IN_PLACE: ReadonlyArray<readonly [string, string | undefined, st
   [
     ['opacity', 'null', undefined],
     ['height', '760px', undefined],
-    [
-      'background-color',
-      undefined,
-      'color-mix(in srgb, var(--primary-color, #03a9f4) 20%, transparent)',
-    ],
+    // Ben's bar, in his Automatic color, the card's second profile's (DESIGN A22).
+    ['background-color', undefined, 'color-mix(in srgb, var(--red-color) 20%, transparent)'],
   ];
 
 const OBSERVER_LINE =
@@ -1343,32 +1570,6 @@ describe('a card that dropped its lists', () => {
   });
 });
 
-/** The one element the editor of a card without lists may draw beyond its records (spec §21). */
-const ADD_TODO_LIST = /^<button\b[^>]* data-focus="add-todo-list"[ >]/;
-
-/**
- * A serialized document without the editor's Add To-do List button: its line and every line under
- * it, found by its `data-focus` alone, so nothing else drawn beside it is left out.
- *
- * @param dom - The document, one node to a line (`serializeDocument`)
- * @returns The document without that button
- */
-function withoutAddTodoList(dom: string): string {
-  const kept: string[] = [];
-  let inside: number | undefined;
-  for (const line of dom.split('\n')) {
-    const indent = line.length - line.trimStart().length;
-    if (inside !== undefined && indent > inside) continue;
-    inside = undefined;
-    if (ADD_TODO_LIST.test(line.trimStart())) {
-      inside = indent;
-      continue;
-    }
-    kept.push(line);
-  }
-  return kept.join('\n');
-}
-
 /**
  * A card's activity without what `live-calendars.ts` reads, once per connection, to find whether
  * this browser remembers that Home Assistant pushes calendar changes: `hass.auth` and
@@ -1448,7 +1649,7 @@ async function recordEditor(
   recorder.install(seededStorage());
   const places = new Map<string, string>();
   const take = (place: string) =>
-    places.set(place, withoutAddTodoList(serializeDocument({ 'ha-form': ['schema', 'data'] })));
+    places.set(place, serializeDocument({ 'ha-form': ['schema', 'data'] }));
   try {
     if (!customElements.get(EDITOR_TAG)) {
       customElements.define(EDITOR_TAG, class extends CalendarCardProEditor {});
@@ -1475,9 +1676,16 @@ async function recordEditor(
       }
       await editorOverview(editor);
     }
-    for (const row of rows(editor, 'row:')) {
+    // Each profile's page, and each calendar entry's from it, as the landing reaches them.
+    for (const row of rows(editor, 'profile-row:')) {
       await pressEditor(editor, row);
-      take(`calendar ${row.slice('row:'.length)}`);
+      take(`profile ${row.slice('profile-row:'.length)}`);
+      for (const child of rows(editor, 'child:entry:')) {
+        await pressEditor(editor, child);
+        take(`calendar ${child.slice('child:entry:'.length)}`);
+        await editorOverview(editor);
+        await pressEditor(editor, row);
+      }
       await editorOverview(editor);
     }
     // A few edits, as a user makes them, so what the editor writes is recorded too: the title, and
@@ -1551,39 +1759,8 @@ describe('the reads remembering calendar-subscription support', () => {
   });
 });
 
-describe('the editor’s one approved difference', () => {
-  /** The overview as recorded, a card without lists, before Add To-do List existed. */
-  const recorded = readFileSync(
-    `${process.cwd()}/tests/__snapshots__/todo-zero-impact/editor-overview.txt`,
-    'utf8',
-  )
-    .split('## dom 1\n')[1]
-    .split('\n## dom ')[0];
-  const lines = recorded.split('\n');
-  const at = lines.findIndex((line) => line.includes('data-focus="add-calendar"'));
-  const indent = lines[at].length - lines[at].trimStart().length;
-  let end = at + 1;
-  while (end < lines.length && lines[end].length - lines[end].trimStart().length > indent) end++;
-  /** The record with lines put in right after Add Calendar's button. */
-  const beside = (added: ReadonlyArray<string>): string =>
-    [...lines.slice(0, end), ...added, ...lines.slice(end)].join('\n');
-  /** Add Calendar's button, its `data-focus` given another value. */
-  const copy = (focus: string): string[] =>
-    lines.slice(at, end).map((line) => line.replace('"add-calendar"', `"${focus}"`));
-
-  it('leaves out Add To-do List, and only it, before comparing', () => {
-    expect(at).toBeGreaterThan(0);
-    expect(withoutAddTodoList(beside(copy('add-todo-list')))).toBe(recorded);
-    // Planted: any other element beside it, or a Lit marker with it, still differs.
-    expect(withoutAddTodoList(beside(copy('add-something-else')))).not.toBe(recorded);
-    const marker = `${' '.repeat(indent)}#comment "?lit$#$"`;
-    expect(withoutAddTodoList(beside([...copy('add-todo-list'), marker]))).not.toBe(recorded);
-    expect(withoutAddTodoList(beside([marker, ...copy('add-todo-list')]))).not.toBe(recorded);
-    // Add Calendar itself is never left out.
-    expect(withoutAddTodoList(recorded)).toBe(recorded);
-  });
-
-  it('is drawn on a card without lists, so leaving it out is not vacuous', async () => {
+describe('the editor’s one Add', () => {
+  it('is the only add button on the overview of a card without lists', async () => {
     if (!customElements.get(EDITOR_TAG)) {
       customElements.define(EDITOR_TAG, class extends CalendarCardProEditor {});
     }
@@ -1593,13 +1770,13 @@ describe('the editor’s one approved difference', () => {
     document.body.appendChild(editor);
     await editor.updateComplete;
     try {
-      const button = editor.shadowRoot!.querySelector('[data-focus="add-todo-list"]');
-      expect(button?.textContent?.trim()).toBe('Add To-do List');
-      // Right after Add Calendar, in the Calendars block.
-      expect(button?.previousElementSibling?.getAttribute('data-focus')).toBe('add-calendar');
+      const adds = [...editor.shadowRoot!.querySelectorAll('.add-action')];
+      expect(adds.map((add) => [add.getAttribute('data-focus'), add.textContent?.trim()])).toEqual([
+        ['add', 'Add'],
+      ]);
+      expect(adds[0].closest('[data-heading="calendars"]')).not.toBeNull();
       const dom = serializeDocument({ 'ha-form': ['schema', 'data'] });
-      expect(dom).toContain('data-focus="add-todo-list"');
-      expect(withoutAddTodoList(dom)).not.toContain('add-todo-list');
+      expect(dom).not.toContain('add-todo-list');
     } finally {
       editor.remove();
       document.body.replaceChildren();

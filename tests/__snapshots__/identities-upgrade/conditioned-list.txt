@@ -1,0 +1,48 @@
+{
+  "chips": [
+    {
+      "id": "profile:anna_2",
+      "name": "Anna",
+      "color": "#e91e63",
+      "face": true,
+      "sources": null,
+      "state": "true"
+    }
+  ],
+  "menu": [
+    {
+      "id": "todo.anna",
+      "label": "Anna",
+      "color": "#e91e63"
+    },
+    {
+      "label": "Not assigned",
+      "color": ""
+    }
+  ],
+  "filter": [
+    "profile:anna",
+    "todo.anna"
+  ],
+  "lanes": [],
+  "entries": [
+    {
+      "entity": "calendar.anna",
+      "accent": "#e91e63",
+      "marks": [],
+      "avatar": "picture /api/image/person.anna.png #e91e63",
+      "lane": "profile:anna",
+      "size": null,
+      "scale": null
+    }
+  ],
+  "lists": [
+    {
+      "id": "todo.anna",
+      "name": "Anna",
+      "color": "#e91e63",
+      "label": null,
+      "avatar": "picture /api/image/person.anna.png #e91e63"
+    }
+  ]
+}

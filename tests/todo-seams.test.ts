@@ -29,6 +29,7 @@ import type * as Types from '../src/config/types';
 import { TODO_TARGET_CLASS, startsOnRowLink } from '../src/rendering/activation';
 import { fullSizePreview } from '../src/rendering/editor/full-size';
 import { EVENT_POPOVER_TAG } from '../src/rendering/event-popover';
+import { identityStyles } from '../src/rendering/identity-styles';
 import * as MonthRender from '../src/rendering/month';
 import {
   EVENT_WASH_HOVER,
@@ -820,7 +821,7 @@ describe('a card with lists', () => {
     // After the folded filter, where + would be.
     expect($$(card, '.toolbar-start > *').map((each) => each.className)).toEqual([
       'toolbar-button legend-button',
-      'legend-menu',
+      'legend-menu checks',
       'todos-slot',
     ]);
     const writable = await mount({ ...LIST_CARD, view: 'month' }, 600);
@@ -942,7 +943,7 @@ describe('◧ and the sidebar', () => {
     document.body.appendChild(card);
     await settle([card]);
     expect(runtime.attachStyles).not.toHaveBeenCalled();
-    $<HTMLInputElement>(card, `.legend-menu-row[data-calendar="${ANNA}"] input`)!.click();
+    $<HTMLInputElement>(card, '.legend-menu-row[data-calendar="profile:anna"] input')!.click();
     await settle([card]);
     expect(localStorage.getItem(TODO_CHOICE_STORAGE_KEY)).toBeNull();
   });
@@ -1467,33 +1468,33 @@ describe('the seams’ stylesheet', () => {
       .map((decl) => [decl.selectors.join(', '), decl.property, decl.value]);
     expect(forced).toEqual([
       [
-        ".todos-button.pressed:not(:focus-visible), .view-switcher-segment.todos-entry.selected:not(:focus-visible), .view-switcher.split .view-switcher-pill[aria-pressed='true']:not(:focus-visible)",
+        ".todos-button.pressed:not(:focus-visible), .view-switcher.split .view-switcher-pill[aria-pressed='true']:not(:focus-visible)",
         'outline',
         '2px solid Highlight',
       ],
       [
-        ".todos-button.pressed:not(:focus-visible), .view-switcher-segment.todos-entry.selected:not(:focus-visible), .view-switcher.split .view-switcher-pill[aria-pressed='true']:not(:focus-visible)",
+        ".todos-button.pressed:not(:focus-visible), .view-switcher.split .view-switcher-pill[aria-pressed='true']:not(:focus-visible)",
         'outline-offset',
         '-2px',
       ],
       // Under the pointer and pressed they answer as every control does (backlog item 732).
       [
-        ".todos-button.pressed:hover:not(:focus-visible), .view-switcher-segment.todos-entry.selected:hover:not(:focus-visible), .view-switcher.split .view-switcher-pill[aria-pressed='true']:hover:not(:focus-visible)",
+        ".todos-button.pressed:hover:not(:focus-visible), .view-switcher.split .view-switcher-pill[aria-pressed='true']:hover:not(:focus-visible)",
         'outline',
         '1px dashed Highlight',
       ],
       [
-        ".todos-button.pressed:hover:not(:focus-visible), .view-switcher-segment.todos-entry.selected:hover:not(:focus-visible), .view-switcher.split .view-switcher-pill[aria-pressed='true']:hover:not(:focus-visible)",
+        ".todos-button.pressed:hover:not(:focus-visible), .view-switcher.split .view-switcher-pill[aria-pressed='true']:hover:not(:focus-visible)",
         'outline-offset',
         '-1px',
       ],
       [
-        ".todos-button.pressed:active:not(:focus-visible), .view-switcher-segment.todos-entry.selected:active:not(:focus-visible), .view-switcher.split .view-switcher-pill[aria-pressed='true']:active:not(:focus-visible)",
+        ".todos-button.pressed:active:not(:focus-visible), .view-switcher.split .view-switcher-pill[aria-pressed='true']:active:not(:focus-visible)",
         'outline',
         '3px double Highlight',
       ],
       [
-        ".todos-button.pressed:active:not(:focus-visible), .view-switcher-segment.todos-entry.selected:active:not(:focus-visible), .view-switcher.split .view-switcher-pill[aria-pressed='true']:active:not(:focus-visible)",
+        ".todos-button.pressed:active:not(:focus-visible), .view-switcher.split .view-switcher-pill[aria-pressed='true']:active:not(:focus-visible)",
         'outline-offset',
         '-3px',
       ],
@@ -1508,6 +1509,31 @@ describe('the seams’ stylesheet', () => {
       ['.todo-tile.selected .todo-tile-dot', 'box-shadow', '0 0 0 1px HighlightText'],
       // The sidebar's shown mode is underlined, not filled, and keeps its line.
       [".todo-sb-segment[aria-pressed='true']", 'text-decoration-color', 'ButtonText'],
+    ]);
+    // The To-dos entry is a selected segment as any layout's is, and takes the card's own outline,
+    // which a card without lists draws too: every selected layout tab says so in forced colors.
+    const segment = declarations(cardStyles.cssText)
+      .filter((decl) => decl.at.includes('@media (forced-colors: active)'))
+      .filter((decl) => decl.selectors.some((selector) => selector.includes('.selected')))
+      .filter((decl) =>
+        decl.selectors.some((selector) => selector.includes('view-switcher-segment')),
+      )
+      .map((decl) => [decl.selectors.join(', '), decl.property, decl.value]);
+    expect(segment).toEqual([
+      ['.view-switcher-segment.selected:not(:focus-visible)', 'outline', '2px solid Highlight'],
+      ['.view-switcher-segment.selected:not(:focus-visible)', 'outline-offset', '-2px'],
+      [
+        '.view-switcher-segment.selected:hover:not(:focus-visible)',
+        'outline',
+        '1px dashed Highlight',
+      ],
+      ['.view-switcher-segment.selected:hover:not(:focus-visible)', 'outline-offset', '-1px'],
+      [
+        '.view-switcher-segment.selected:active:not(:focus-visible)',
+        'outline',
+        '3px double Highlight',
+      ],
+      ['.view-switcher-segment.selected:active:not(:focus-visible)', 'outline-offset', '-3px'],
     ]);
   });
 
@@ -1741,15 +1767,11 @@ describe('the seams’ stylesheet', () => {
       'font-weight',
       'var(--ha-font-weight-bold, 700)',
     ]);
-    // Its count, and a list's tag, quieter: three quarters of the name's size, regular, in the
-    // secondary color, on its baseline.
+    // A list's tag, quieter: three quarters of the name's size, regular, in the secondary color,
+    // on its baseline. No count is drawn there; a page's stand at its row's end (DESIGN A44).
     expect(
       todo
-        .filter(
-          (decl) =>
-            decl.selectors.join(', ') ===
-            '.todo-pane-heading .todo-count, .todo-pane-heading .todo-tag',
-        )
+        .filter((decl) => decl.selectors.join(', ') === '.todo-pane-heading .todo-tag')
         .map((decl) => [decl.property, decl.value]),
     ).toEqual([
       ['font-size', '0.75em'],
@@ -1935,13 +1957,23 @@ describe('the seams’ stylesheet', () => {
     const sheets = card.shadowRoot!.adoptedStyleSheets;
     expect(sheets.filter((sheet) => sheet === todoSeamStyles.styleSheet)).toHaveLength(1);
     expect(sheets[sheets.length - 1]).toBe(todoSeamStyles.styleSheet);
+    // A card drawing avatars, as every chip does, adopts the profiles' sheet right after the
+    // card's own and ahead of the seams', so the seams' rules still win a tie (backlog item 821).
+    const chips = await mount({ ...LIST_CARD, toolbar: { show: true, legend: 'chips' } });
+    const drawn = chips.shadowRoot!.adoptedStyleSheets;
+    expect(drawn[drawn.length - 1]).toBe(todoSeamStyles.styleSheet);
+    expect(drawn.indexOf(identityStyles.styleSheet!)).toBe(1);
   });
 });
 
 describe('the filter with lists', () => {
   const MENU = { ...LIST_CARD, toolbar: { show: true, legend: 'menu' } };
+  // Every list is under a profile, and chips are keyed by it. Chores, with no calendar, is a
+  // profile of its own holding one list, so the menu draws it as that list, by the list's id.
+  const KEY: Record<string, string> = { [ANNA]: 'profile:anna', [CHORES]: 'profile:chores' };
+  const MENU_KEY: Record<string, string> = { [ANNA]: 'profile:anna', [CHORES]: CHORES };
   const row = (card: Card, id: string) =>
-    $<HTMLLabelElement>(card, `.legend-menu-row[data-calendar="${id}"]`)!;
+    $<HTMLLabelElement>(card, `.legend-menu-row[data-calendar="${MENU_KEY[id]}"]`)!;
   const checked = (card: Card, id: string) =>
     row(card, id).querySelector<HTMLInputElement>('input')!.checked;
   const toggle = async (card: Card, id: string) => {
@@ -1950,38 +1982,48 @@ describe('the filter with lists', () => {
   };
   const legacy = () => localStorage.getItem(VIEW_CHOICE_STORAGE_KEY) ?? '';
 
-  it('draws two named sections in the menu, and a ringed chip for each list', async () => {
+  it('draws one section, Profiles, in the order written, and a ringed chip for each list', async () => {
     const card = await mount(MENU);
     const sections = $$(card, '.legend-menu-list > .legend-menu-section');
+    // One heading over every profile, Chores' list among them where it is written; Not assigned
+    // stands on its own after it, set apart with no heading (A23).
     expect(sections.map((section) => section.getAttribute('aria-label'))).toEqual([
-      'Calendars',
-      'To-do lists',
+      'Profiles',
+      null,
     ]);
+    expect(sections[1].classList.contains('legend-menu-own')).toBe(true);
+    expect(sections[1].querySelector('.legend-menu-label')!.textContent).toBe('Not assigned');
     expect($(card, '.legend-menu-list')!.hasAttribute('role')).toBe(false);
-    expect(sections[1].querySelector('.legend-menu-label')!.textContent).toBe('Chores');
+    expect(
+      [...sections[0].querySelectorAll('.legend-menu-label')].map((label) => label.textContent),
+    ).toEqual(['Anna', 'Chores']);
     expect(row(card, CHORES).style.getPropertyValue('--calendar-card-legend-color')).toBe(
       'var(--primary-color)',
     );
     const chips = await mount({ ...LIST_CARD, toolbar: { show: true, legend: 'chips' } }, 1400);
-    const chip = $(chips, `.legend-chip[data-calendar="${CHORES}"]`);
+    const chip = $(chips, `.legend-chip[data-calendar="${KEY[CHORES]}"]`);
     expect(chip?.classList.contains('todo-list')).toBe(true);
     expect(chip?.getAttribute('aria-description')).toBe('To-do lists');
     expect(
-      $(chips, `.legend-chip[data-calendar="${ANNA}"]`)?.hasAttribute('aria-description'),
+      $(chips, `.legend-chip[data-calendar="${KEY[ANNA]}"]`)?.hasAttribute('aria-description'),
     ).toBe(false);
   });
 
   it('spaces the rows of each section as the menu spaces a card’s without lists', async () => {
     const card = await mount(MENU);
     // The sections hold the rows and the people, so the list's own gap spaced only the two of
-    // them, and the rows inside each touched.
+    // them, and the rows inside each touched. A card of two profiles offers Only, whose button
+    // shares each row; Chores, a profile holding one list alone, is drawn as that list.
     expect(
       $$(card, '.legend-menu-section').flatMap((section) =>
         [...section.children].map((child) => child.className),
       ),
-    ).toEqual(
-      expect.arrayContaining(['legend-menu-heading', expect.stringMatching(/^legend-menu-row/)]),
-    );
+    ).toEqual([
+      'legend-menu-heading',
+      'legend-menu-only-row',
+      'legend-menu-only-row',
+      'legend-menu-only-row legend-menu-unassigned',
+    ]);
     /** A rule's declarations, by its selector. */
     const of = (sheet: string, selector: string) =>
       declarations(sheet)
@@ -2006,13 +2048,13 @@ describe('the filter with lists', () => {
     expect(stored()).toEqual([expect.objectContaining({ hiddenLists: [CHORES] })]);
     expect(legacy()).not.toContain(CHORES);
     await toggle(card, ANNA);
-    expect(legacy()).toContain(ANNA);
+    expect(legacy()).toContain(KEY[ANNA]);
     card.remove();
     // Restored with the configuration, before the card is attached and reads storage again.
     const fresh = document.createElement('calendar-card-pro-dev') as Card;
     fresh.setConfig({ type: 'custom:calendar-card-pro', entities: [ANNA], ...MENU });
     expect([...(fresh as unknown as { _hiddenCalendars: Set<string> })._hiddenCalendars]).toEqual([
-      ANNA,
+      KEY[ANNA],
       CHORES,
     ]);
     const again = await mount(MENU);
@@ -2490,7 +2532,6 @@ describe('a to-do control’s hover and press (backlog item 511)', () => {
       '.todo-tile:not(.selected)',
       '.todo-rail-row:not(.selected)',
       '.todo-card-head button.todo-route',
-      '.todo-card-head .todo-add-to',
       '.todo-fold',
       '.todo-more',
       '.todo-button:not([disabled])',
@@ -2607,7 +2648,17 @@ describe('the To-dos view’s rail and scrolling (backlog items 541 and 544)', (
         .map((decl) => [decl.selectors.join(', '), decl.value]);
     expect(overscroll(todo)).toEqual([
       [':host([in-overlay]) .todo-rail, :host([in-overlay]) .todo-pane-body', 'contain'],
+      // The inline editor's pill bar scrolls sideways alone (backlog item 847): a swipe past its
+      // end goes no further, where it would turn into the browser's back gesture. Up and down
+      // still reach the page.
+      ['.todo-add-pickers', 'contain'],
     ]);
+    expect(
+      todo.find(
+        (decl) =>
+          decl.selectors.includes('.todo-add-pickers') && decl.property.startsWith('overscroll'),
+      )?.property,
+    ).toBe('overscroll-behavior-inline');
     expect(
       overscroll(card).filter(([selectors]) => selectors.includes('content-container')),
     ).toEqual([]);
@@ -2873,7 +2924,7 @@ describe('the To-dos view’s rail and scrolling (backlog items 541 and 544)', (
     expect(at('.todo-overdue-toggle', 'color')).toBeGreaterThan(at('.todo-more', 'color'));
   });
 
-  it('sets My Lists’ rows as the toolbar’s menus set theirs, so two never touch (544)', () => {
+  it('sets My Lists’ rows 40px tall and 4px apart, so two never touch (544)', () => {
     const value = (sheet: typeof todo, selector: string, property: string) =>
       sheet
         .filter(
@@ -2881,9 +2932,14 @@ describe('the To-dos view’s rail and scrolling (backlog items 541 and 544)', (
             decl.at.length === 0 && decl.selectors.includes(selector) && decl.property === property,
         )
         .map((decl) => decl.value);
-    const height = value(card, '.layout-menu-row', 'min-height');
-    const gap = value(card, '.layout-menu-list', 'gap');
-    expect([height, gap]).toEqual([['40px'], ['4px']]);
+    const height = ['40px'];
+    const gap = ['4px'];
+    // The toolbar's menus set theirs as the choice menu does instead: rows that touch, washed
+    // within their own 8px corners, 36px tall under a mouse (styles.ts, THE CARD'S MENUS).
+    expect([
+      value(card, '.layout-menu-row', 'min-height'),
+      value(card, '.layout-menu-list', 'gap'),
+    ]).toEqual([['36px'], []]);
     expect(value(todo, '.todo-rail-row', 'min-block-size')).toEqual(height);
     expect(value(todo, '.todo-rail .todo-rail-row + .todo-rail-row', 'margin-block-start')).toEqual(
       gap,

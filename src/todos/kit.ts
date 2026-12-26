@@ -15,10 +15,12 @@ import type { classMap } from 'lit/directives/class-map.js';
 import type { repeat } from 'lit/directives/repeat.js';
 import type { styleMap } from 'lit/directives/style-map.js';
 
+import type { AvatarData } from './avatar';
 import type { CompactBudget } from './project';
 import type { SidebarResize } from './resize';
 import type { TodoStore } from './store';
 import type { TodoStrings } from './strings';
+import type { ZoneLayer } from './zone';
 import type { OverlayTodos, TodoSetup } from '../config/todo-config';
 import type {
   Config,
@@ -29,7 +31,9 @@ import type {
   Translations,
 } from '../config/types';
 import type { AddMode, SharedAdd, TodoPopoverSession } from '../interaction/popover-model';
+import type { renderChoice } from '../rendering/choice-menu';
 import type { CloseReason, MenuKind, MenuParts } from '../rendering/menu';
+import type { holdPicture, renderPicture } from '../rendering/picture';
 import type { TodoLeaves } from '../rendering/todo-seam';
 import type { LabelType } from '../utils/helpers';
 import type { FoldedText, SearchRow } from '../utils/search';
@@ -37,7 +41,7 @@ import type { arriveFrom, switchSide } from '../utils/switch-motion';
 import type { ChoiceMembers, TodoChoice } from '../utils/todo-choice';
 
 /** The kit's shape; a change to it is a new version, which the card and module must share. */
-export const KIT_VERSION = 101;
+export const KIT_VERSION = 73;
 
 /**
  * What the card hands `todos.js`: the card's own Lit, and its logger. Only what the card already
@@ -67,6 +71,13 @@ export interface TodoKit {
     closeOnPressOutside(ev: MouseEvent): void;
     closeMenu(dialog: HTMLDialogElement, reason: CloseReason, pressed?: boolean): void;
     closeMenus(root: ParentNode, kind?: MenuKind): void;
+    /**
+     * The one dropdown every popover choice opens (`rendering/choice-menu.ts`, backlog item 843):
+     * a button and its listbox menu, drawn and answering keys as the card's own.
+     */
+    readonly choice: typeof renderChoice;
+    /** That menu's look, which the to-do stylesheet carries for the card's own surfaces. */
+    readonly choiceStyles: CSSResult;
   };
   /** The calendar switcher's motion and direction, shared with the sidebar. */
   readonly arriveFrom: typeof arriveFrom;
@@ -103,6 +114,11 @@ export interface TodoKit {
    */
   intlLocales(language: string): string[];
   /**
+   * The card's time-zone layer (`utils/zone.ts`), so a to-do's day and time are read in the zone
+   * the card draws in (`todos/zone.ts`).
+   */
+  zone: ZoneLayer;
+  /**
    * A clock reading as the card writes an event's (`utils/format.ts` › `formatTime`), so a to-do's
    * time follows `time_24h` and `time_two_digit_hours` on every surface, as an event's does.
    */
@@ -133,6 +149,16 @@ export interface TodoKit {
     omit?: LaneLabel,
   ): TemplateResult | typeof nothing;
   /**
+   * A picture as the card draws every picture, decoded as it paints (`rendering/picture.ts`):
+   * a person's face (backlog item 817).
+   */
+  readonly picture: typeof renderPicture;
+  /**
+   * The card's one holder of avatar pictures (`rendering/picture.ts` › `holdPicture`), so a
+   * picture the to-dos draw is held once for the page, beside the card's own (backlog item 850).
+   */
+  readonly holdPicture: typeof holdPicture;
+  /**
    * Words folded for matching as the card's search folds them (`utils/search.ts` › `foldText`), and
    * a month's heading as its results head a month (`utils/paging.ts` › `monthHeading`), so a to-do
    * found beside the events is matched and grouped as they are (backlog item 530).
@@ -140,6 +166,89 @@ export interface TodoKit {
   readonly search: {
     fold(text: string, language: string): FoldedText;
     monthHeading(date: Date, language: string): string;
+  };
+}
+
+/**
+ * Whom a card's to-dos can be assigned to (backlog items 817, 821): every profile, once each, in
+ * profile order, and which of its lists take assignees. Resolved by the card from its profiles.
+ */
+export interface TodoRoster {
+  /**
+   * Every profile, in the card's order, each with the token a to-do's notes store for it: the
+   * profile's id. One Home Assistant person linked by two profiles is two people here.
+   */
+  readonly people: ReadonlyArray<RosterPerson>;
+  /**
+   * Whether a list takes assignees: one whose integration keeps notes, which hold them, on a card
+   * with two or more profiles; none on a card with one, where there is nobody else to give a to-do
+   * to.
+   *
+   * @param listId - The list
+   */
+  takesAssignees(listId: string): boolean;
+  /**
+   * Whose list it is: the id of the profile it sits under, which is also that profile's token.
+   *
+   * @param listId - The list
+   */
+  ownerOf?(listId: string): string | undefined;
+}
+
+/** One profile a card's to-dos can be assigned to, as its roster names it (backlog item 817). */
+export interface RosterPerson {
+  /** What an assignment stores: the profile's id. */
+  readonly token: string;
+  /** The profile's id, the same as `token`. */
+  readonly profile: string;
+  /**
+   * The Home Assistant person the profile links, where it does: an older build stored this as the
+   * token, which reads as the first profile in order linking that person (`canonicalToken`).
+   */
+  readonly person?: string;
+  /** Its name as the card shows it: written, else its person's, else its first calendar's or list's. */
+  readonly name: string;
+  /** Its avatar, resolved by the card (`AvatarData`), where it has one to draw. */
+  readonly avatar?: AvatarData;
+}
+
+/**
+ * One profile as the to-do surfaces group by it (backlog item 821): its id, name, color, avatar
+ * and the lists under it that this viewer's visibility conditions show, in order, whatever the
+ * filter's chips or `hide_when_empty` say.
+ */
+export interface TodoProfile {
+  readonly id: string;
+  readonly name: string;
+  /** Its color as written; unset draws neutral chrome. */
+  readonly color?: string;
+  /** Its lists, in order, those Who Sees It hides left out. */
+  readonly lists: ReadonlyArray<string>;
+  readonly avatar?: AvatarData;
+  /** Its `avatar_size` as written, which a to-do row draws its avatar at as an event row does. */
+  readonly avatarSize?: string;
+}
+
+/**
+ * Whose to-dos the card's filter shows (backlog item 823), on a list the filter shows: one with
+ * assignees shows while one of their chips is on, and under Only, a list not Only's own shows the
+ * to-dos assigned to the person Only shows, or those nobody took. Resolved by the card; `todos.js`
+ * only applies it, to the rows of the lists that assign.
+ */
+export interface TodoPeopleFilter {
+  /**
+   * The people whose chips are off, by token: a to-do every one of whose assignees is among them
+   * is hidden. An assignee the card does not know is never among them.
+   */
+  readonly off: ReadonlySet<string>;
+  /** Under Only: what it shows of a list that is not its own. Undefined while Only is off. */
+  readonly only?: {
+    /** The lists Only shows whole: its own. */
+    readonly whole: ReadonlySet<string>;
+    /** The person whose to-dos it shows from every other list, by token. */
+    readonly assignedTo?: string;
+    /** Whether it shows the to-dos nobody is assigned, from every other list. */
+    readonly unassigned?: boolean;
   };
 }
 
@@ -188,6 +297,12 @@ export interface TodoHost {
    * to-do time follows, as the events beside it do (backlog item 594).
    */
   twoDigitHours(): boolean;
+  /**
+   * Whether the layout on screen leads a title with its labels and avatars (`show_labels`), which
+   * a search result's people follow as its row there does (A43); the card's own value where a host
+   * does not say.
+   */
+  showLabels?(): boolean;
   /** The card's width as last measured, or null before. */
   width(): number | null;
   /** Whether the card is being edited, when every to-do control is drawn and does nothing. */
@@ -261,6 +376,23 @@ export interface TodoHost {
    * while the card is edited, and none where a host does not say.
    */
   goneLists?(): ReadonlySet<string>;
+  /**
+   * Whom the card's to-dos can be assigned to, as the card resolves its people and shared spaces
+   * (backlog item 817): the same object while it stays the same, as the model is built again
+   * whenever it changes. No one where a host does not say, which leaves assigning off.
+   */
+  roster?(): TodoRoster;
+  /**
+   * The card's profiles, in order, each with the lists under it (backlog item 821): the same
+   * array while it stays the same. None where a host does not say.
+   */
+  profiles?(): ReadonlyArray<TodoProfile>;
+  /**
+   * Whose to-dos the filter shows (backlog item 823), the same object while it stays the same.
+   * Undefined while it hides no one and Only is off, and where a host does not say: every to-do of
+   * a list shown is then shown.
+   */
+  peopleFilter?(): TodoPeopleFilter | undefined;
   /**
    * Shows the To-dos view and remembers it with its destination in one write, as a handoff does
    * (spec §8.7, §8.8); the view itself is told the destination by `todos.js`.
@@ -401,6 +533,8 @@ export interface TodoChrome {
   shownCanAdd?: boolean;
   /** "2 overdue" over the shown lists, which `◧`'s name adds while its dot shows (spec §9.1). */
   overdueText: string;
+  /** "Add to-do" in the card's language: +'s name where it adds to-dos alone, as its form says. */
+  addText: string;
   /**
    * Whether the sidebar, where it is drawn, shows a mode other than the author's would draw now,
    * which lights Reset (spec §6.3). An author's Today that no list can offer draws Lists either way.

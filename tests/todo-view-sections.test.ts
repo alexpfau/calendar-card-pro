@@ -10,12 +10,15 @@ import { css } from 'lit';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import '../src/calendar-card-pro';
+import { declarations } from './helpers/css-declarations';
 import { fakeTodoHass, pushed } from './helpers/todo-fakes';
 import { Recorder, deliverWidth, settle } from './helpers/zero-impact';
 import * as Constants from '../src/config/constants';
 import type * as Types from '../src/config/types';
 import { todoStyles } from '../src/todos/styles';
+import { dayHeading, dayHeadingParts } from '../src/todos/text';
 import { PAGE_ROWS, firstFutureHeading } from '../src/todos/view';
+import { CARD_LANGUAGES } from '../src/translations/language-codes';
 import * as Loader from '../src/utils/todos-loader';
 
 vi.mock('../src/utils/todos-loader', async (importOriginal) => {
@@ -173,6 +176,18 @@ const text = (element: Element | null | undefined) =>
 const row = (card: Card, list: string, uid: string) =>
   $(card, `[data-key="${CSS.escape(`uid\n${list}\n${uid}`)}"]`);
 
+/**
+ * A gathered row's list and line: the list it names after its title (backlog item 821), then what
+ * the line under its title says.
+ */
+const lineOf = (element: Element) =>
+  [
+    text(element.querySelector('.todo-source')),
+    text(element.querySelector('.todo-meta-due, .todo-meta:not(.todo-meta-sourced)')),
+  ]
+    .filter(Boolean)
+    .join(' · ');
+
 /** Each section's heading, then its days' small headings, in order. */
 const outline = (card: Card) =>
   $$(card, '.todo-pane-body section.todo-group:not(.todo-clear-menu)').map((section) => [
@@ -187,8 +202,14 @@ describe('a to-do’s notes', () => {
     const notes = vacuum.querySelector('.todo-notes')!;
     // The writer's line breaks are kept: the stylesheet draws them (`pre-line`).
     expect(notes.textContent).toBe(NOTES);
+    // After the title, which has its line to itself (backlog item 821).
     expect(notes.previousElementSibling!.classList.contains('todo-title')).toBe(true);
-    expect(notes.nextElementSibling!.classList.contains('todo-meta')).toBe(true);
+    // Before the line that names its list: its day is the heading's, so the source is the line.
+    const line = notes.nextElementSibling!;
+    expect(line.classList.contains('todo-meta')).toBe(true);
+    expect(line.querySelector('.todo-meta-due')).toBeNull();
+    expect(text(line.querySelector(':scope > .todo-source .todo-source-name'))).toBe('Chores');
+    expect(line.nextElementSibling).toBeNull();
     // Read with the row: after its due and list, on both of its controls.
     for (const control of vacuum.querySelectorAll('.todo-ring, .todo-body')) {
       expect(control.getAttribute('aria-describedby')!.split(' ')).toContain(notes.id);
@@ -265,8 +286,8 @@ describe('Scheduled’s sections', () => {
       'scheduled:day:2029-03-01',
     ]);
     // The day is the heading's, so a row says its list and its time.
-    expect(text(row(card, CHORES, 'l2')!.querySelector('.todo-meta'))).toBe('Chores · 9:00');
-    expect(text(row(card, CHORES, 'm1')!.querySelector('.todo-meta'))).toBe('Chores');
+    expect(lineOf(row(card, CHORES, 'l2')!)).toBe('Chores · 9:00');
+    expect(lineOf(row(card, CHORES, 'm1')!)).toBe('Chores');
     expect(text(firstFutureHeading(card.shadowRoot!, Date.parse(NOW)))).toBe('Tuesday Nov 24');
   });
 
@@ -301,22 +322,132 @@ describe('Completed by date', () => {
     const card = await mount(home(), 'completed');
     expect(outline(card)).toEqual([
       ['Today Nov 20'],
-      ['Previous 7 Days', 'Wed, Nov 18'],
-      ['Previous 30 Days', 'Thu, Nov 5'],
-      ['October', 'Thu, Oct 1'],
-      ['2024', 'Sat, Jun 1'],
+      ['Previous 7 Days', 'Wed Nov 18'],
+      ['Previous 30 Days', 'Thu Nov 5'],
+      ['October', 'Thu Oct 1'],
+      ['2024', 'Sat Jun 1'],
       ['No Completion Date'],
     ]);
     // Several lists' rows meet, so each names its list, and its time where it has one; those
     // with no time keep the lists' order, then each list's own.
-    expect(text(row(card, CHORES, 'c2')!.querySelector('.todo-meta'))).toBe('Chores · 19:30');
+    expect(lineOf(row(card, CHORES, 'c2')!)).toBe('Chores · 19:30');
     const none = $(card, '[data-group="completed:none"]')!;
     expect(
       [...none.querySelectorAll<HTMLElement>('[data-key]')].map((each) =>
         text(each.querySelector('.todo-title')),
       ),
     ).toEqual(['Sort the photos', 'Butter', 'Coffee']);
-    expect(text(none.querySelector('.todo-meta'))).toBe('Chores');
+    expect(lineOf(none.querySelector('[data-key]')!)).toBe('Chores');
+  });
+
+  it('draws its sections as Reminders does: larger headings, a rule above each later section and day (DESIGN A31)', async () => {
+    const card = await mount(home(), 'completed');
+    const sections = $$(card, '.todo-pane-body section.todo-group:not(.todo-clear-menu)');
+    expect(sections.length).toBe(6);
+    for (const each of sections) expect(each.classList.contains('todo-done-group')).toBe(true);
+    // The look is Completed's; Scheduled keeps its own.
+    card.remove();
+    const scheduled = await mount(home(), 'scheduled');
+    expect($(scheduled, '.todo-done-group')).toBeNull();
+    const all = declarations(todoStyles(css).cssText);
+    const value = (selector: string, property: string) =>
+      all.find((each) => each.selectors.includes(selector) && each.property === property)?.value;
+    const px = (length: string | undefined) => Number(/^(\d+)px$/.exec(length ?? '')?.[1]);
+    // A section's heading larger than a day's, which keeps its size.
+    expect(px(value('.todo-done-group > .todo-group-heading', 'font-size'))).toBeGreaterThan(
+      px(value('.todo-group-heading', 'font-size')),
+    );
+    expect(value('.todo-day-heading', 'font-size')).toBe('13px');
+    // In the text's own color, where a day's heading keeps the quieter gray (DESIGN A44).
+    expect(value('.todo-done-group > .todo-group-heading', 'color')).toBe(
+      'var(--primary-text-color)',
+    );
+    expect(value('.todo-day-heading', 'color')).toBe('var(--secondary-text-color)');
+    // Its first day sits right under it, as Reminders' does.
+    expect(
+      value(
+        '.todo-done-group > .todo-group-heading + .todo-day > .todo-day-heading',
+        'padding-block-start',
+      ),
+    ).toBe('0');
+    // A thicker rule above a section after the first, a thin one above a day after a section's
+    // first, and none between a heading and its first day: only those two selectors draw one.
+    const section = '.todo-done-group + .todo-done-group::before';
+    const day = '.todo-done-group .todo-day + .todo-day::before';
+    expect(value(section, 'border-block-start-width')).toBe('2px');
+    expect(value(day, 'border-block-start-width')).toBeUndefined();
+    for (const rule of [section, day]) {
+      // A border, which forced colors draw, as they would not a background.
+      expect(value(rule, 'border-block-start')).toBe(
+        '1px solid var(--divider-color, rgba(0, 0, 0, 0.12))',
+      );
+      expect(value(rule, 'content')).toBe("''");
+      expect(value(rule, 'margin-inline-start')).toBe('var(--todo-edge)');
+    }
+    expect(
+      [
+        ...new Set(
+          all
+            .filter((each) => /todo-done-group/.test(each.selectors.join()))
+            .flatMap((each) => each.selectors),
+        ),
+      ]
+        .filter((each) => each.includes('::before'))
+        .sort(),
+    ).toEqual([section, day].sort());
+  });
+
+  it.each([
+    ['en', 'Wed', ' Nov 18', 'Wed Nov 18'],
+    ['de', 'Mi.', ' 18. Nov.', 'Mi. 18. Nov.'],
+    ['he', 'יום ד׳', ' 18 בנוב׳', 'יום ד׳ 18 בנוב׳'],
+  ])(
+    'draws a day heading in %s with its weekday bold, its date regular and no comma (DESIGN A31)',
+    async (language, weekday, after, whole) => {
+      const card = await mount(home(), 'completed', { config: { language } });
+      const heading = $(card, '.todo-done-group .todo-day > h4')!;
+      expect(heading.classList.contains('todo-day-weekday')).toBe(true);
+      // The weekday alone in its own element, the date after it as plain text, no comma between.
+      const bold = heading.querySelector(':scope > .todo-weekday')!;
+      expect(bold.textContent).toBe(weekday);
+      expect(heading.lastChild?.nodeType).toBe(Node.TEXT_NODE);
+      expect(
+        heading.textContent!.slice(heading.textContent!.indexOf(weekday) + weekday.length),
+      ).toBe(after);
+      expect(text(heading)).toBe(whole);
+      expect(heading.textContent).not.toMatch(/[,،]/u);
+      // Bold for the weekday, regular for the rest of the heading.
+      const all = declarations(todoStyles(css).cssText);
+      const weight = (selector: string) =>
+        all.find((each) => each.selectors.includes(selector) && each.property === 'font-weight')
+          ?.value;
+      expect(weight('.todo-day-weekday')).toBe('400');
+      expect(weight('.todo-weekday')).toBe('600');
+      // Scheduled keeps its own form.
+      card.remove();
+      const scheduled = await mount(home(), 'scheduled', { config: { language } });
+      expect($(scheduled, '.todo-weekday')).toBeNull();
+    },
+  );
+
+  it('sets a day heading’s weekday apart, its comma gone, in every card language (DESIGN A31)', () => {
+    const key = 'day:2026-12-09';
+    expect(dayHeadingParts(key, 'en')).toEqual({ before: '', weekday: 'Wed', after: ' Dec 9' });
+    expect(dayHeadingParts(key, 'en-gb')).toEqual({ before: '', weekday: 'Wed', after: ' 9 Dec' });
+    expect(dayHeadingParts(key, 'de')).toEqual({ before: '', weekday: 'Mi.', after: ' 9. Dez.' });
+    // The weekday last, and inside its brackets, where the language puts it there.
+    expect(dayHeadingParts(key, 'ja')).toEqual({ before: '12月9日(', weekday: '水', after: ')' });
+    // Lower case first letters go up as the whole heading's do.
+    expect(dayHeadingParts(key, 'fr').weekday).toBe('Mer.');
+    const bare = (words: string) => words.replace(/[\s,،，]/gu, '');
+    for (const language of CARD_LANGUAGES) {
+      const { before, weekday, after } = dayHeadingParts(key, language);
+      expect(weekday, language).not.toBe('');
+      // No comma left beside the weekday, and nothing else lost or added.
+      expect(before, language).not.toMatch(/[,،，]\s*$/u);
+      expect(after, language).not.toMatch(/^\s*[,،，]/u);
+      expect(bare(`${before}${weekday}${after}`), language).toBe(bare(dayHeading(key, language)));
+    }
   });
 
   it('keeps seven days back in Previous 7 Days and thirty in Previous 30 Days', async () => {
@@ -335,11 +466,11 @@ describe('Completed by date', () => {
       shopping: [],
     });
     expect(outline(card)).toEqual([
-      ['Previous 7 Days', 'Thu, Nov 19', 'Fri, Nov 13'],
-      ['Previous 30 Days', 'Thu, Nov 12', 'Wed, Oct 21'],
-      ['October', 'Tue, Oct 20'],
-      ['December 2025', 'Wed, Dec 31'],
-      ['2024', 'Tue, Dec 31'],
+      ['Previous 7 Days', 'Thu Nov 19', 'Fri Nov 13'],
+      ['Previous 30 Days', 'Thu Nov 12', 'Wed Oct 21'],
+      ['October', 'Tue Oct 20'],
+      ['December 2025', 'Wed Dec 31'],
+      ['2024', 'Tue Dec 31'],
     ]);
   });
 
@@ -423,9 +554,7 @@ describe('Completed by date', () => {
       shopping: [],
     });
     expect(outline(card)).toEqual([['Today Nov 20']]);
-    expect(text(row(card, CHORES, 'f1')!.querySelector('.todo-meta'))).toBe(
-      'Chores · Nov 21, 8:00',
-    );
+    expect(lineOf(row(card, CHORES, 'f1')!)).toBe('Chores · Nov 21, 8:00');
   });
 
   /** Chores with one to-do completed at a time, Shopping's with none, as many providers give. */

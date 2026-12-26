@@ -294,7 +294,12 @@ describe('leaving the open row', () => {
     at.fake.push(CHORES, [pushed('s1', 'Check the porch', { due: '2026-11-21T23:59:59Z' })]);
     await settle([card]);
     await tap(card, row(card, CHORES, 's1')!.querySelector('.todo-title')!);
-    expect(text($(card, '.todo-edit-row .todo-picker[data-picker="time"]'))).toBe('Add Time');
+    // No time: the pill is its icon alone, named by what it offers (backlog item 847).
+    const time = $(card, '.todo-edit-row .todo-picker[data-picker="time"]');
+    expect([
+      time?.classList.contains('todo-picker-bare'),
+      time?.getAttribute('aria-label'),
+    ]).toEqual([true, 'Add Time']);
 
     if (choice) {
       $(card, '.todo-edit-row .todo-picker[data-picker="date"]')!.click();

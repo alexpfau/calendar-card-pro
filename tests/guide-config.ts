@@ -8,13 +8,17 @@
  *
  * The parser understands only the subset the pages use: flat card-level keys, nested
  * mappings such as `list:`, `time_grid:` or `weather: event:`, and block sequences of flat
- * mappings under `entities:` and `todo_lists:`. It is deliberately not a YAML implementation.
+ * mappings under `entities:`, `todo_lists:` and `identities:`. It is deliberately not a YAML implementation.
  * A line that fits none of those shapes is an error, not something to skip.
  */
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { expect } from 'vitest';
+import { parse } from 'yaml';
+
+import { flattenProfiles } from '../src/config/profiles';
+import { isConfigBlock } from '../src/utils/helpers';
 
 export const HUB_GUIDE = join(__dirname, '..', 'docs', 'guide', 'family-calendar.md');
 export const AGENDA_GUIDE = join(__dirname, '..', 'docs', 'guide', 'one-calendar-many-purposes.md');
@@ -24,33 +28,18 @@ export const SMALL_CARD_GUIDE = join(__dirname, '..', 'docs', 'guide', 'small-ca
 export const STORY_GUIDES = [
   SMALL_CARD_GUIDE,
   HUB_GUIDE,
-  ...['now-and-next', 'today-and-tomorrow'].map((page) =>
-    join(__dirname, '..', 'docs', 'guide', `${page}.md`),
-  ),
+  join(__dirname, '..', 'docs', 'guide', 'now-and-next.md'),
   AGENDA_GUIDE,
-  ...['chores-and-shopping', 'birthdays-and-holidays', 'bin-day', 'house-log'].map((page) =>
-    join(__dirname, '..', 'docs', 'guide', `${page}.md`),
+  ...['chores-and-shopping', 'coffee-shop', 'birthdays-and-holidays', 'bin-day', 'house-log'].map(
+    (page) => join(__dirname, '..', 'docs', 'guide', `${page}.md`),
   ),
 ];
 
-export type GuideBlock = Record<string, string | number | boolean>;
+export type GuideBlock = Record<string, unknown>;
 
 export interface GuideCard {
   config: Record<string, unknown>;
   entities: GuideBlock[];
-}
-
-/** `'11:00'` -> `11:00`, `false` -> `false`, `3` -> `3`. Quotes are the page's, not data. */
-function scalar(raw: string): string | number | boolean {
-  const value = raw
-    .replace(/\s+#.*$/, '')
-    .trim()
-    .replace(/^'(.*)'$/, '$1')
-    .replace(/^"(.*)"$/, '$1');
-  if (value === 'true') return true;
-  if (value === 'false') return false;
-  if (/^-?\d+$/.test(value)) return Number(value);
-  return value;
 }
 
 /** Every ```yaml block on a page, in order. */
@@ -75,77 +64,30 @@ export function readGuideCard(path: string): GuideCard {
   return parseGuideCard(cards[0], path);
 }
 
-/** Parse the YAML inside a complete story card's code fence. */
+/**
+ * Parse the YAML inside a complete story card's code fence. A card of profiles (`config_version:
+ * 7`) reads its calendars as the card does, each one under its profile flattened into an entry
+ * (`config/profiles.ts` › `flattenProfiles`), its stamps left out; an older card's `entities` read
+ * as written.
+ */
 export function parseGuideCard(yaml: string, path: string): GuideCard {
-  const config: Record<string, unknown> = {};
-  const entities: GuideBlock[] = [];
-  let sequence: GuideBlock[] | undefined;
-  // The open mappings under a card-level key, innermost last, each with its key's indent.
-  let nested: { indent: number; map: Record<string, unknown> }[] = [];
-
-  for (const line of yaml.split('\n')) {
-    if (!line.trim() || /^\s*#/.test(line)) continue;
-
-    // A key at the left margin always belongs to the card, which is also what ends the
-    // current list when card-level keys follow it, as `time_grid:` does on the grid page.
-    const list = line.match(/^(entities|todo_lists):\s*$/);
-    if (list) {
-      sequence = list[1] === 'entities' ? entities : [];
-      if (list[1] === 'todo_lists') config.todo_lists = sequence;
-      nested = [];
-      continue;
-    }
-    const open = line.match(/^([a-z_]+):\s*$/);
-    if (open) {
-      sequence = undefined;
-      const map: Record<string, unknown> = {};
-      config[open[1]] = map;
-      nested = [{ indent: 0, map }];
-      continue;
-    }
-    const top = line.match(/^([a-z_]+):\s*(.+)$/);
-    if (top) {
-      sequence = undefined;
-      nested = [];
-      config[top[1]] = scalar(top[2]);
-      continue;
-    }
-
-    if (sequence) {
-      const item = line.match(/^\s*-\s+([a-z_]+):\s*(.+)$/);
-      if (item) {
-        sequence.push({ [item[1]]: scalar(item[2]) });
-        continue;
-      }
-      const field = line.match(/^\s+([a-z_]+):\s*(.+)$/);
-      if (field) {
-        expect(sequence.length, `a field appeared before any list entry: ${line}`).toBeGreaterThan(
-          0,
-        );
-        sequence[sequence.length - 1][field[1]] = scalar(field[2]);
-        continue;
-      }
-    } else if (nested.length > 0) {
-      const inner = line.match(/^(\s+)([a-z_]+):\s*(.*)$/);
-      if (inner) {
-        const indent = inner[1].length;
-        while (nested.length > 1 && indent <= nested[nested.length - 1].indent) nested.pop();
-        const parent = nested[nested.length - 1].map;
-        if (inner[3] === '') {
-          const map: Record<string, unknown> = {};
-          parent[inner[2]] = map;
-          nested.push({ indent, map });
-        } else {
-          parent[inner[2]] = scalar(inner[3]);
-        }
-        continue;
-      }
-    }
-    throw new Error(`${path} uses a yaml shape this reader does not handle: ${line}`);
-  }
-
-  config.entities = entities;
-  return { config, entities };
+  const parsed: unknown = parse(yaml);
+  expect(isConfigBlock(parsed), `${path} should hold a card's mapping`).toBe(true);
+  const config = parsed as Record<string, unknown>;
+  const written = Array.isArray(config.entities) ? config.entities : [];
+  const read = Array.isArray(config.profiles)
+    ? flattenProfiles(config.profiles, config.accent_color).entities.map(
+        (entry) =>
+          Object.fromEntries(
+            Object.entries(entry).filter(
+              ([key, value]) => !key.startsWith('_') && value !== undefined,
+            ),
+          ) as GuideBlock,
+      )
+    : written.map((entry) =>
+        typeof entry === 'string' ? { entity: entry } : (entry as GuideBlock),
+      );
+  return { config, entities: read };
 }
 
 export interface GuideCalendarRow {

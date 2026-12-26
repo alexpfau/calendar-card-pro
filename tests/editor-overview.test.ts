@@ -24,6 +24,7 @@ import {
   searchFor,
 } from './helpers/editor-host';
 import { CURRENT_CONFIG_VERSION } from '../src/config/config';
+import { migrate } from '../src/config/migrate';
 import { PAGES } from '../src/rendering/editor/pages';
 import { isFreshCard } from '../src/rendering/editor/quick-setup';
 import { EDITOR_STRINGS } from '../src/rendering/editor/strings';
@@ -167,10 +168,12 @@ describe('Layouts and the preview', () => {
 
   it('previews the layout To-dos returns to on its page, and says the card opens in To-dos', async () => {
     const editor = await mountEditor({
-      ...THREE,
+      config_version: CURRENT_CONFIG_VERSION,
       view: 'todos',
-      todo_lists: ['todo.chores'],
-      entities: [{ entity: 'calendar.anna', accent_color: '#F06292' }],
+      profiles: [
+        { id: 'anna', calendars: [{ entity: 'calendar.anna', color: '#F06292' }] },
+        { id: 'chores', todo_lists: ['todo.chores'] },
+      ],
       list: { show_past_events: true },
       toolbar: { show: true, view_switcher_layouts: ['list', 'grid', 'todos'] },
     });
@@ -178,14 +181,25 @@ describe('Layouts and the preview', () => {
       $(editor, `[data-focus^="${prefix}"]`)!.click();
       await editor.updateComplete;
     };
-    // Places that name no layout show the card as it opens, in To-dos: the overview, a calendar's
-    // page and a list's, though each is built in the layout To-dos returns to.
+    // Places that name no layout show the card as it opens, in To-dos: the overview, a profile's
+    // page, a calendar's and a list's, though each is built in the layout To-dos returns to.
     expect([previewed(editor), line(editor)]).toEqual([undefined, undefined]);
-    for (const row of ['row:', 'todo-row:']) {
+    for (const [row, kind] of [
+      ['child:entry:', 'calendar'],
+      ['child:list:', 'list'],
+    ]) {
+      // The calendar's page, and the list's, from the page of the profile holding it.
+      await goOverview(editor);
+      $(editor, `[data-child-kind="${kind}"]`)!
+        .closest('[data-profile]')!
+        .querySelector<HTMLElement>('[data-focus^="profile-row:"]')!
+        .click();
+      await editor.updateComplete;
+      expect([previewed(editor), line(editor)], 'profile').toEqual([undefined, undefined]);
       await open(row);
       expect([previewed(editor), line(editor)], row).toEqual([undefined, undefined]);
-      await press(editor, 'back-top');
     }
+    await goOverview(editor);
     // The card opens in To-dos, so List's page draws List, though To-dos returns to it.
     await press(editor, 'layout:list');
     expect([previewed(editor), line(editor)]).toEqual([
@@ -207,7 +221,14 @@ describe('Layouts and the preview', () => {
     };
     await change('list.show_past_events');
     expect(previewed(editor)).toBe('list');
-    await change('entities[0].accent_color');
+    // Anna's own color, however Stored Settings spells its path.
+    const color = [...editor.shadowRoot!.querySelectorAll<HTMLElement>('[data-audit]')]
+      .map((row) => row.dataset.audit!)
+      .filter((path) =>
+        ['entities[0].accent_color', 'profiles[0].calendars[0].color'].includes(path),
+      );
+    expect(color).toHaveLength(1);
+    await change(color[0]);
     expect(previewed(editor)).toBeUndefined();
   });
 
@@ -306,7 +327,7 @@ describe('Layouts and the preview', () => {
     expect($(grid, compact)).not.toBeNull();
     await goOverview(grid);
     await searchFor(grid, '');
-    expect($(grid, '[data-focus^="row:"]')).not.toBeNull();
+    expect($(grid, '[data-focus^="profile-row:"]')).not.toBeNull();
     expect(previewed(grid)).toBeUndefined();
     await goEntry(grid, keysOf(grid, 'entry')[0]);
     expect($(grid, '.entry-page')).not.toBeNull();
@@ -692,6 +713,36 @@ describe('Quick Setup banner', () => {
     expect(focused?.closest('ha-form.filter-form')).toBeTruthy();
   });
 
+  it('shows on a card the v7.1 picker started, saved untouched (backlog item 899)', async () => {
+    const v71 = {
+      type: 'custom:calendar-card-pro',
+      config_version: 6,
+      entities: [
+        { entity: 'calendar.anna', accent_color: '#1e88e5' },
+        { entity: 'calendar.ben', accent_color: '#f4511e' },
+      ],
+      days_to_show: 3,
+      toolbar: { show: true, refresh: false },
+      event_gap: '3px',
+      event_spacing: '3px',
+      event_background_opacity: 12,
+      vertical_line_width: '3px',
+      show_location: false,
+      day_font_size: '24px',
+      _ccp_picker_calendar: ['calendar.anna', 'calendar.ben'],
+    };
+    const banner = async (written: Record<string, unknown>) => {
+      const editor = await mountEditor(written);
+      const shown = editor.shadowRoot!.querySelector('.quick-setup-dismiss') !== null;
+      editor.remove();
+      return shown;
+    };
+    expect(await banner(v71)).toBe(true);
+    expect(await banner({ ...v71, event_gap: '4px' })).toBe(false);
+    // Saved back upgraded, it reads as a current starter told to hide its initials.
+    expect(await banner(migrate(v71).config)).toBe(false);
+  });
+
   it('shows on a card fresh from the card picker', () => {
     expect(
       isFreshCard({
@@ -762,6 +813,7 @@ describe('section row descriptions', () => {
     });
     expect(rows(busy)).toEqual(rows(plain));
     expect(rows(plain)).toEqual([
+      ['all-sources', 'Search, reorder, move and copy every calendar and list'],
       ['nav:card_header', 'Title, colors and toolbar controls'],
       ['nav:events_weather_language', 'Start date, week start and time format'],
       ['nav:taps_refresh', 'Tap and hold actions, editing and refresh'],

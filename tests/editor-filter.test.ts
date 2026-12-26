@@ -253,14 +253,17 @@ describe('editor filter: the per-calendar settings', () => {
     const config = buildConfig({ entities: ['calendar.birthdays'] });
     const schema = entitySchema(config);
 
-    // Whole as a list card's editor draws it, which withholds the time grid's own controls and
-    // keeps the lane, which List draws too. The
-    // accent color is one control with the mode choosing its source, so one row, the mode's.
-    expect(calendarHits(config, 'birthdays', schema)).toEqual(
+    // Whole as a list card's editor draws it, which withholds the time grid's own controls. The
+    // accent color is one control with the mode choosing its source, so one row, the mode's. Its
+    // profile's own settings are not among them, as the page builds none (DESIGN A28).
+    const profiles = ['show_in_legend', 'hidden_by_default', 'lane', 'visibility'];
+    const hits = calendarHits(config, 'birthdays', schema);
+    expect(hits).toEqual(
       essentialFirst(
         fieldNames(schema).filter((name) => name !== 'multiday_banners' && name !== 'accent_color'),
       ),
     );
+    expect(hits.filter((name) => profiles.includes(name))).toEqual([]);
   });
 
   it('lists a calendar’s fields that match, and no other', () => {
@@ -390,9 +393,9 @@ describe('editor filter: the chassis', () => {
    */
   it('writes the same configuration for an edit made from a result', async () => {
     const { element, dispatched } = await mount({
-      entities: ['calendar.a'],
+      profiles: [{ id: 'a', calendars: ['calendar.a'] }],
       days_to_show: 7,
-    });
+    } as Partial<Types.Config>);
 
     await changeField(element, `filter:${SEARCH_FIELD}`, 'days_to_show');
 
@@ -403,7 +406,7 @@ describe('editor filter: the chassis', () => {
     // shared count is left as it was — exactly what the unfiltered edit writes.
     expect(dispatched[0]).toEqual({
       config_version: CURRENT_CONFIG_VERSION,
-      entities: ['calendar.a'],
+      profiles: [{ id: 'a', calendars: ['calendar.a'] }],
       days_to_show: 7,
       list: { days_to_show: 10 },
     });
@@ -495,12 +498,10 @@ describe('editor: the order of the two panels', () => {
     );
     expect(headed(ENTRY_GROUPS)).toEqual([
       '# heading.name_and_look',
+      'name',
       'accent_color_mode',
       'accent_color',
-      'name',
-      'show_in_legend',
-      'hidden_by_default',
-      'lane',
+      'show_avatar',
       'label_type',
       'label_icon_source',
       'label_image_source',
@@ -509,8 +510,6 @@ describe('editor: the order of the two panels', () => {
       'label_image_size',
       'color',
       'text_scale',
-      '# heading.who_sees_it',
-      'visibility',
       'private',
       '# page.which_events',
       'days_of_week',
@@ -519,6 +518,7 @@ describe('editor: the order of the two panels', () => {
       'starts_before',
       'allday_expires_at',
       'filter_field',
+      'filter_match',
       'blocklist',
       'allowlist',
       'compact_events_to_show',
@@ -636,6 +636,7 @@ describe('editor: the order of the two panels', () => {
       'starts_before',
       'allday_expires_at',
       'filter_field',
+      'filter_match',
       'blocklist',
       'allowlist',
       'compact_events_to_show',

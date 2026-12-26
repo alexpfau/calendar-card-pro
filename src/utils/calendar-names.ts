@@ -18,6 +18,7 @@
  * name a calendar as the card does.
  */
 
+import { seenEntries } from '../config/profiles';
 import type * as Types from '../config/types';
 
 /**
@@ -68,19 +69,52 @@ export function homeAssistantName(
  * Assistant's, else its entity id.
  *
  * @param entityId - The calendar
- * @param config - The card's configuration; only its `entities` are read
+ * @param config - The card's configuration; only its entries this viewer sees are read
  * @param hass - Home Assistant state
  * @returns The name, never blank
  */
 export function calendarName(
   entityId: string,
-  config: Pick<Types.Config, 'entities'> | null | undefined,
+  config: Pick<Types.Config, 'entities' | '_profiles'> | null | undefined,
   hass: Types.Hass | null | undefined,
 ): string {
   return (
-    configuredCalendarName(config?.entities, entityId) ??
+    configuredCalendarName(config ? seenEntries(config) : undefined, entityId) ??
     homeAssistantName(entityId, hass) ??
     entityId
+  );
+}
+
+/**
+ * Names that tell apart things listed together, as a profile's calendars, or its lists, are in the
+ * filter's menu (backlog item 893). Each keeps its name unless another shares it; one that does
+ * takes Home Assistant's name where nothing else there ends up named that, else its entity id.
+ * Without this, two calendars named as their profile both read "Calendar" in its split. Names are
+ * compared as they are drawn, through `drawn`, so a name the menu draws as "Calendar" and one that
+ * is "Calendar" count as one.
+ *
+ * @param rows - Each one's entity id and its name as the card shows it; ids are distinct
+ * @param hass - Home Assistant state
+ * @param drawn - What the list draws for a name, itself by default
+ * @returns A name for each row, in order
+ */
+export function distinctNames(
+  rows: ReadonlyArray<{ entity: string; name: string }>,
+  hass: Types.Hass | null | undefined,
+  drawn: (name: string) => string = (name) => name,
+): string[] {
+  const tally = (names: ReadonlyArray<string>) => {
+    const counts = new Map<string, number>();
+    for (const name of names) counts.set(drawn(name), (counts.get(drawn(name)) ?? 0) + 1);
+    return (name: string) => (counts.get(drawn(name)) ?? 0) > 1;
+  };
+  const shared = tally(rows.map((row) => row.name));
+  const proposed = rows.map((row) =>
+    shared(row.name) ? (homeAssistantName(row.entity, hass) ?? row.entity) : row.name,
+  );
+  const still = tally(proposed);
+  return rows.map((row, index) =>
+    shared(row.name) && still(proposed[index]) ? row.entity : proposed[index],
   );
 }
 
@@ -95,16 +129,16 @@ export function calendarName(
  * everywhere else.
  *
  * @param entityId - The calendar
- * @param config - The card's configuration; only its `entities` are read
+ * @param config - The card's configuration; only its entries this viewer sees are read
  * @param hass - Home Assistant state
  * @returns The name to list, never blank
  */
 export function failedCalendarName(
   entityId: string,
-  config: Pick<Types.Config, 'entities'> | null | undefined,
+  config: Pick<Types.Config, 'entities' | '_profiles'> | null | undefined,
   hass: Types.Hass | null | undefined,
 ): string {
-  const configured = configuredCalendarName(config?.entities, entityId);
+  const configured = configuredCalendarName(config ? seenEntries(config) : undefined, entityId);
 
   if (configured !== undefined && hass?.states?.[entityId] === undefined) {
     return `${configured} (${entityId})`;

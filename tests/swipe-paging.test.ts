@@ -491,6 +491,34 @@ describe('a swipe across the days', () => {
     expect(range(card)).toBe(NEXT);
   });
 
+  it('walks a work week as the arrows do: Monday to Monday, or by the days a narrow grid draws (#1473)', async () => {
+    const card = await mount({ view: 'list', days_to_show: 5 });
+    expect(range(card)).toBe(`Jun 15${TO}19`);
+    swipe(content(card), ...LEFT);
+    await settle(card);
+    expect(range(card)).toBe(`Jun 22${TO}26`);
+    swipe(content(card), ...RIGHT);
+    swipe(content(card), ...RIGHT);
+    await settle(card);
+    expect(range(card)).toBe(`Jun 8${TO}12`);
+
+    document.body.innerHTML = '';
+    answerAllDay();
+    const grid = await mount({ view: 'grid', time_grid: { days_to_show: 5 } });
+    // Two of the five days drawn: home holds today, Wednesday.
+    await measure(grid, 340);
+    expect(range(grid)).toBe(`Jun 17${TO}18`);
+    swipe(content(grid), ...LEFT);
+    await settle(grid);
+    expect(range(grid)).toBe('Fri, Jun 19');
+    swipe(content(grid), ...LEFT);
+    await settle(grid);
+    expect(range(grid)).toBe(`Jun 22${TO}23`);
+    swipe(content(grid), ...RIGHT);
+    await settle(grid);
+    expect(range(grid)).toBe('Fri, Jun 19');
+  }, 30_000);
+
   it('adds quick swipes up, from the page asked for rather than the one still drawn', async () => {
     const card = await mount();
     holdAnswers();
@@ -1327,7 +1355,7 @@ describe('the motion of a swipe', () => {
     });
     await measure(card, 1400);
     root(card)
-      .querySelector<HTMLButtonElement>('.legend-chip[data-calendar="calendar.ben"]')!
+      .querySelector<HTMLButtonElement>('.legend-chip[data-calendar="profile:ben"]')!
       .click();
     await settle(card);
     expect(root(card).querySelector('.reset-button')).not.toBeNull();

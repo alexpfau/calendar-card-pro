@@ -27,10 +27,13 @@ import { foldText } from './search';
 import { arriveFrom, switchSide } from './switch-motion';
 import { dashboardDirection, languageMark } from './text-direction';
 import { titleDirection } from './title-words';
+import * as Zone from './zone';
 import { UI, VERSION } from '../config/constants';
 import type * as Types from '../config/types';
+import { choiceStyles, renderChoice } from '../rendering/choice-menu';
 import * as Leaves from '../rendering/leaves';
 import { closeMenu, closeMenus, closeOnPressOutside, pressMenuButton } from '../rendering/menu';
+import { holdPicture, renderPicture } from '../rendering/picture';
 import {
   KIT_VERSION,
   type LaneLabel,
@@ -91,7 +94,7 @@ export function todoListLabel(
   }
   return html`<span class="todo-label" aria-hidden="true"
     >${parts.map((part) =>
-      Leaves.renderLabel(part.value, part.iconColor, part.type, part.alt ?? ''),
+      Leaves.renderLabel(part.value, part.iconColor, part.type, part.alt ?? '', part.person),
     )}</span
   >`;
 }
@@ -130,7 +133,14 @@ const NO_CALENDARS = { entities: [] } as unknown as Types.Config;
 const cardKit = (): TodoKit => ({
   lit: { html, svg, css, nothing, repeat, classMap, styleMap, directive, Directive },
   Logger,
-  menu: { press: pressMenuButton, closeOnPressOutside, closeMenu, closeMenus },
+  menu: {
+    press: pressMenuButton,
+    closeOnPressOutside,
+    closeMenu,
+    closeMenus,
+    choice: renderChoice,
+    choiceStyles,
+  },
   arriveFrom,
   switchSide,
   swipe: {
@@ -146,11 +156,14 @@ const cardKit = (): TodoKit => ({
   keyFingerprint,
   linkText,
   intlLocales,
+  zone: Zone,
   formatTime,
   isolateClockReadings,
   supportsColorMix,
   entityColors,
   label: todoListLabel,
+  picture: renderPicture,
+  holdPicture,
   search: { fold: foldText, monthHeading },
 });
 

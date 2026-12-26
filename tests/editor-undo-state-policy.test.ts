@@ -25,6 +25,8 @@ const SNAPSHOT_FIELDS: Readonly<Record<keyof Snapshot, string>> = {
   entryKeys: '_entryKeys',
   buttonKeys: '_buttonKeys',
   todoListKeys: '_todoListKeys',
+  ruleKeys: '_ruleKeys',
+  ruleLabelModes: '_ruleLabelModes',
 };
 
 /** Every other field, by why Undo leaves it. */
@@ -35,6 +37,10 @@ const POLICY: Readonly<Record<string, ReadonlyArray<string>>> = {
   session: [
     // The toolbar buttons' rows open, Add Button's among them.
     '_openButtons',
+    // A calendar entry's rule rows open.
+    '_openRules',
+    // How often each rule row was removed, so a form drawn before cannot write once Undo returns it.
+    '_ruleRemovals',
     '_quickSetup',
     '_filter',
     '_banner',
@@ -43,16 +49,41 @@ const POLICY: Readonly<Record<string, ReadonlyArray<string>>> = {
     '_status',
     '_entryNotice',
     '_openStrip',
+    // The Add dialog, while open, and what it holds: nothing is written until Add.
     '_adding',
-    // Add To-do List, while open.
-    '_addingList',
+    // The line Add Here left on a profile's page.
+    '_attachNote',
+    // Move & Copy while open, and whether it stays on the page Move Here opened it from: nothing is
+    // written until Apply, one undo step.
+    '_moveCopy',
+    '_moveCopyStays',
+    // The profiles the last Move emptied, offered Remove and Keep; each is read against the YAML as
+    // it is drawn, so an Undo that fills one again takes its line away.
+    '_moveEmptied',
+    // All Calendars & Lists' search, type chips and selection.
+    '_sources',
+    // The create dialog, while open: nothing on the card changes until its entity joins Add.
+    '_creating',
+    // Whether the card was read from an older format, which the landing says; nothing it writes.
+    '_profilesUpgrade',
+    '_profilesLeftOut',
+    // The calendars whose `show_avatar: false` the upgrade wrote, which Quick Setup leaves behind.
+    // An Undo only ever takes calendars out of it, never back in: the line then stays, as before.
+    '_upgradeAvatars',
+    // The YAML as it opened, which an Undo back to it sends exactly.
+    '_opened',
+    // Reads which profile a calendar's or a list's page sits under, for Back; holds nothing.
+    '_routeOwner',
+    // An Avatar choice held until its value is given, as a word list's mode is.
+    '_avatarKinds',
     // What `todo_lists` held while this session saw the card without a list, which the last list's
     // removal puts back: the session's memory, which a configuration Undo restores refreshes.
     '_listsBefore',
-    '_calendarQuery',
     // The keyboard grab, and the click a Space or a drag also makes, which nothing writes.
     '_grab',
     '_swallowClick',
+    // All Calendars & Lists' pointer drag, which writes only as it drops.
+    '_sourceDrag',
     '_announcer',
     '_spoken',
     // A color draft is never written; Undo and Reset drop it, so the control reads what came back.
@@ -105,12 +136,20 @@ const POLICY: Readonly<Record<string, ReadonlyArray<string>>> = {
     // Calendar Filter's form last named this session, for its chip pressed on again, the card's
     // and the full-size card's: what pressing on writes, not what is stored.
     '_legendForms',
-    // Each list's Belongs To choice with nothing written for it yet, which its page forgets when
-    // left: what its page draws, not what is stored, so Undo leaves it and reads the YAML first.
-    '_laneModes',
   ],
   // Keys never go back, so a restored entry's key is never handed to another.
-  counters: ['_nextEntryKey', '_nextButtonKey', '_nextTodoListKey', '_reads'],
+  counters: [
+    '_nextEntryKey',
+    '_nextButtonKey',
+    '_nextRuleKey',
+    '_nextTodoListKey',
+    '_reads',
+    // A profile's reordering key, by its id, which a restored profile keeps.
+    '_profileKeys',
+    '_nextProfileKey',
+    // Each Create request's number, so a late answer finds the dialog that asked for it.
+    '_createRequests',
+  ],
   // Caches, compared by value or rebuilt as they are read.
   caches: [
     '_emittedConditions',
@@ -133,11 +172,16 @@ const POLICY: Readonly<Record<string, ReadonlyArray<string>>> = {
     '_audit',
     // Each calendar's forms across its layouts, made again once the configuration moves.
     '_entriesAcross',
+    // Every profile's color by configuration object, read again for each new one.
+    '_profileColorsRead',
   ],
   // Derived from what is snapshotted, or from the render in progress.
   derived: [
     '_config',
     '_lastDispatched',
+    // The element holding the editor, where a preview's restore goes once Home Assistant's code
+    // editor has taken the editor away.
+    '_host',
     '_drawing',
     '_bareUpdatePending',
     '_registryWanted',
@@ -185,10 +229,10 @@ const POLICY: Readonly<Record<string, ReadonlyArray<string>>> = {
     '_calendarColor',
     '_registryChanged',
     '_cancelAdd',
-    '_addCalendarChosen',
-    '_cancelAddList',
-    '_addTodoListChosen',
     '_shareUpgraded',
+    '_closeMoveCopy',
+    '_itemWords',
+    '_closeCreate',
   ],
 };
 
@@ -198,7 +242,8 @@ interface Internals {
 }
 
 /** A field as a snapshot holds it: a set as its members, in order. */
-const asHeld = (value: unknown): unknown => (value instanceof Set ? [...value] : value);
+const asHeld = (value: unknown): unknown =>
+  value instanceof Set || value instanceof Map ? [...value] : value;
 
 describe('the undo state policy', () => {
   it('classifies every field of the editor', async () => {
@@ -258,6 +303,8 @@ describe('the undo state policy', () => {
     state._migration = { kind: 'automatic' };
     state._entryKeys = [99];
     state._buttonKeys = [98];
+    state._ruleKeys = new Map([[97, [96]]]);
+    state._ruleLabelModes = new Map([['moved', 'icon']]);
     state._restore(snapshot);
     for (const [member, field] of Object.entries(SNAPSHOT_FIELDS)) {
       expect(asHeld(state[field]), member).toEqual(snapshot[member as keyof Snapshot]);

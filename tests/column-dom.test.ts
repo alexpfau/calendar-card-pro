@@ -7,6 +7,7 @@ import type * as Types from '../src/config/types';
 import { COLUMN_DEFAULTS } from '../src/config/view';
 import * as ViewConfig from '../src/config/view';
 import * as Column from '../src/rendering/column';
+import type * as LaneRender from '../src/rendering/lanes';
 import * as Render from '../src/rendering/render';
 import { cardStyles } from '../src/rendering/styles';
 import * as EventUtils from '../src/utils/events';
@@ -669,7 +670,7 @@ describe('column view DOM', () => {
       expect(new Set(rules.map((rule) => rule.color))).toEqual(new Set(['rgb(1, 2, 3)']));
     });
 
-    it('tells a to-do card’s day the room before the rule ahead of it (backlog item 864)', () => {
+    it('tells an untinted card’s day the room before the rule ahead of it (backlog items 864 and 870)', () => {
       const rooms = (config: Types.Config) =>
         Array.from(
           renderColumnContainer(EVENTS, config).querySelectorAll<HTMLElement>('.day-column'),
@@ -711,9 +712,201 @@ describe('column view DOM', () => {
           new Set(rooms(spanConfig({ ...rules, ...odd, _todoDays: todoDays })).slice(1)),
         ).toEqual(new Set(['-100px']));
       }
-      // A card without to-dos on its days, and one without rules, are drawn as they were.
-      expect(new Set(rooms(spanConfig(rules)))).toEqual(new Set(['']));
+      // Any untinted card's events wash before their edge, so its days are told the same (backlog
+      // item 870); a tinted card without to-dos on its days, and one without rules, are drawn as
+      // they were.
+      expect(rooms(spanConfig(rules))).toEqual(days);
+      expect(new Set(rooms(spanConfig({ ...rules, event_background_opacity: 20 })))).toEqual(
+        new Set(['']),
+      );
       expect(new Set(rooms(spanConfig({ _todoDays: todoDays })))).toEqual(new Set(['']));
+    });
+
+    it('reads a gutter or a line as CSS reads a length, and nothing else (backlog item 879)', () => {
+      // Each verdict here matches CSS.supports('column-gap', value), with calc() able to subtract it,
+      // in Chromium and WebKit; but a math function left open, which a browser closes for it.
+      for (const length of [
+        '12px',
+        '16PX',
+        '+16px',
+        '.5em',
+        '1e1px',
+        'calc(8px + 8px)',
+        'calc(2 * 8px)',
+        'calc(8px * 2)',
+        'max(8px, 1em)',
+        'min(8px,1em)',
+        'clamp(1px, 2px, 3px)',
+        'calc(calc(8px + 8px) + 8px)',
+        'calc(12px * (1 + 1))',
+        'calc(24px / max(1, 2))',
+        'calc(12px - -2px)',
+        'calc((12px - 1px) / 2)',
+        'calc(-1 * 8px)',
+      ]) {
+        expect(Column.roomLength(length), length).toBe(length);
+      }
+      for (const zero of ['0', '0.0', '-0', '+0', '0e0'])
+        expect(Column.roomLength(zero)).toBe('0px');
+      for (const odd of [
+        '5%',
+        'calc(5% + 2px)',
+        'var(--gap)',
+        'calc(var(--gap) + 2px)',
+        'env(safe-area-inset-left)',
+        'wide',
+        '12',
+        '12.px',
+        '12px 2px',
+        'calc(0 + 12px)',
+        'calc(12px 2px)',
+        'calc()',
+        'min()',
+        'calc(8px + )',
+        'calc(- 8px)',
+        'calc(8px, 8px)',
+        'min(8px,,8px)',
+        'clamp(1px, 2px)',
+        'calc(2 * 3)',
+        'calc(1px * 2px)',
+        'calc(1px / 2px)',
+        'calc(12px- 2px)',
+        'calc(8px+ 8px)',
+        'calc(8px +8px)',
+        'calc(8px',
+        'calc(8px))',
+        'calc(8px\u00a0+\u00a02px)',
+        'calc(8px\u000b+\u000b2px)',
+        'calc(8px\u2003+\u20032px)',
+      ]) {
+        expect(Column.roomLength(odd), odd).toBeUndefined();
+      }
+    });
+
+    it('leaves a day no room where a gutter or a line holds a variable, and reads a unitless zero as 0px (backlog item 879)', () => {
+      const rooms = (config: Types.Config) =>
+        Array.from(
+          renderColumnContainer(EVENTS, config).querySelectorAll<HTMLElement>('.day-column'),
+        )
+          .slice(1)
+          .map((day) => day.style.getPropertyValue('--todo-day-rule-room'));
+      const todoDays = { dayLine: { list: false, column: false }, scale: 1 };
+      const rules = {
+        day_separator_width: '1px',
+        week_separator_width: '0px',
+        day_spacing: '12px',
+      };
+      // A variable may hold a percentage, a unitless zero or nothing at all: no room, as for a
+      // percentage, with to-dos on the days or without.
+      for (const odd of [
+        { day_spacing: 'var(--gap)' },
+        { day_spacing: 'calc(var(--gap) + 2px)' },
+        { day_separator_width: 'var(--rule, 1px)' },
+        { day_spacing: 'env(safe-area-inset-left)' },
+        { day_spacing: 'wide' },
+        { day_spacing: '12' },
+        { day_spacing: 'calc(0 + 12px)' },
+        { day_spacing: 'calc(12px 2px)' },
+      ]) {
+        for (const extra of [{ _todoDays: todoDays }, {}]) {
+          expect(
+            new Set(rooms(spanConfig({ ...rules, ...odd, ...extra }))),
+            JSON.stringify(odd),
+          ).toEqual(new Set(['-100px']));
+        }
+      }
+      // A unitless zero is 0px, which calc() can subtract from, and the grid's gap says so too.
+      for (const zero of ['0', '+0', '0e0', '0.0']) {
+        expect(new Set(rooms(spanConfig({ ...rules, day_spacing: zero })))).toEqual(
+          new Set(['calc((0px - 1px) / 2 - 4px)']),
+        );
+      }
+      // Every other length the grid reads is written as given.
+      for (const length of [
+        '+16px',
+        '.5em',
+        '1e1px',
+        'calc(8px + 8px)',
+        'calc(2 * 8px)',
+        'max(8px, 1em)',
+      ]) {
+        expect(new Set(rooms(spanConfig({ ...rules, day_spacing: length })))).toEqual(
+          new Set([`calc((${length} - 1px) / 2 - 4px)`]),
+        );
+      }
+    });
+
+    it('tells a lane its room before the line is unknown where a gutter or a line may be a percentage, and reads a unitless zero (backlog items 878 and 879)', () => {
+      const head: LaneRender.LaneHead = {
+        key: 'calendar.family',
+        entityIds: ['calendar.family'],
+        name: 'Anna',
+        labels: [],
+        accent: 'red',
+      } as unknown as LaneRender.LaneHead;
+      const grid = (config: Types.Config) => {
+        const days = EventUtils.groupEventsByDay(EVENTS, config, false, 'en', 'column');
+        const container = document.createElement('div');
+        litRender(
+          Column.renderColumnGroupedEvents(days, config, 'en', undefined, null, false, undefined, [
+            head,
+          ]),
+          container,
+        );
+        const style = container.querySelector<HTMLElement>('.column-grid.with-lanes')!.style;
+        return [
+          style.getPropertyValue('--todo-day-rule-room'),
+          style.getPropertyValue('--todo-day-room-unknown'),
+        ];
+      };
+      const todoDays = { dayLine: { list: false, column: false }, scale: 1 };
+      for (const extra of [{ _todoDays: todoDays }, {}]) {
+        for (const odd of [
+          { day_spacing: '5%' },
+          { day_spacing: 'var(--gap)' },
+          { day_separator_width: '1%' },
+          { week_separator_width: 'var(--week)' },
+        ]) {
+          expect(grid(spanConfig({ ...odd, ...extra })), JSON.stringify(odd)).toEqual([
+            '-100px',
+            '1',
+          ]);
+        }
+        // Lengths the stylesheet reads as written leave the room to it, the grid as it was.
+        expect(grid(spanConfig({ day_spacing: '12px', ...extra }))).toEqual(['', '']);
+      }
+      // A unitless zero gutter is written as 0px wherever calc() reads it, the grid's gap, the lane
+      // padding's and a rule's margin, so the stylesheet reckons the room from it as from any length.
+      const zero = (() => {
+        const config = spanConfig({
+          day_spacing: '0',
+          day_separator_width: '1px',
+          _todoDays: todoDays,
+        });
+        const days = EventUtils.groupEventsByDay(EVENTS, config, false, 'en', 'column');
+        const container = document.createElement('div');
+        litRender(
+          Column.renderColumnGroupedEvents(days, config, 'en', undefined, null, false, undefined, [
+            head,
+          ]),
+          container,
+        );
+        return container;
+      })();
+      const zeroGrid = zero.querySelector<HTMLElement>('.column-grid.with-lanes')!.style;
+      expect([
+        zeroGrid.columnGap,
+        zeroGrid.getPropertyValue('--calendar-card-column-gap'),
+        zeroGrid.getPropertyValue('--todo-day-rule-room'),
+      ]).toEqual(['0px', '0px', '']);
+      expect(
+        zero.querySelector<HTMLElement>('.column-separator')!.style.marginInlineStart,
+      ).toContain('0px +');
+      // A tinted card without to-dos on its days draws no wash before the edge, and is told nothing.
+      expect(grid(spanConfig({ day_spacing: '5%', event_background_opacity: 20 }))).toEqual([
+        '',
+        '',
+      ]);
     });
 
     it('lets a week rule win over a day rule at a week boundary', () => {

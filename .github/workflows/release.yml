@@ -259,8 +259,8 @@ jobs:
       #
       # dist/*.js deliberately, not dist/* — the glob does not match *.js.map, so the
       # sourcemap decision (still off, see rollup.config.mjs) is unaffected by this. It
-      # matches exactly the card and its language files, the editor and its language files, and
-      # the to-do file, and
+      # matches exactly the card and its language files, the editor and its language files, the
+      # to-do file and the time-zone file, and
       # `check:bundle` above has already asserted that set.
       - name: Release
         if: steps.tag.outputs.kind == 'stable'
@@ -271,8 +271,8 @@ jobs:
           files: |
             dist/*.js
 
-      # The same assets as a draft marked prerelease, the card, the editor and the to-do file
-      # named so a missing one fails the job, and the card's and the editor's language files by
+      # The same assets as a draft marked prerelease, the card, the editor, the to-do file and
+      # the time-zone file named so a missing one fails the job, and the card's and the editor's language files by
       # the globs `check:bundle` checked. The
       # Marketplace never shows a draft, and shows a published prerelease only to users who
       # included pre-releases for this repository; `make_latest: false` keeps
@@ -292,3 +292,4 @@ jobs:
             dist/editor.js
             dist/editor-*.js
             dist/todos.js
+            dist/zone.js

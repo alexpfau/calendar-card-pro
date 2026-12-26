@@ -1,51 +1,65 @@
 # Calendar Lanes
 
-Calendar lanes give each calendar a fixed place in every day, so you can see whose plans are
-whose at a glance. List view draws a column for each calendar beside its dates, column view a row
-for each calendar across its days, and grid view a slice of every day's hours. A calendar's events
-stay in its place on every day, even when it has nothing on and the others are busy.
+Calendar lanes give each [profile](/features/people) a fixed place in every day, so you can see
+whose plans are whose at a glance. List view draws a column for each profile beside its dates,
+column view a row for each profile across its days, and grid view a slice of every day's hours. A
+profile's events stay in its place on every day, even when it has nothing on and the others are
+busy.
 
-## 🏊 A Lane per Calendar
+## 🏊 A Lane per Profile
 
-Turn lanes on with `lanes`. Each calendar under `entities` gets its own lane, in the order of
-the list. Give each calendar a label, such as a person's picture, and its lane shows whose it is:
+Turn lanes on with `lanes`. Each profile gets its own lane, holding all its calendars, in the order
+of `profiles`. Its header shows the profile's avatar, such as a person's picture, and its name, so
+the lane says whose it is:
 
 ```yaml
 type: custom:calendar-card-pro
 view: list
 days_to_show: 5
 lanes: true
-entities:
-  - entity: calendar.anna
-    label: person.anna
-  - entity: calendar.ben
-    label: person.ben
-  - entity: calendar.family
+config_version: 7
+profiles:
+  - name: Anna
+    person: person.anna
+    calendars:
+      - calendar.anna
+      - calendar.anna_work
+  - name: Ben
+    person: person.ben
+    calendars:
+      - calendar.ben
+  - name: Family
+    calendars:
+      - calendar.family
 ```
 
 | Option                  | Type    | Default  | Description                                                                                                                                 |
 | ----------------------- | ------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| `lanes`                 | boolean | `false`  | Give each calendar a fixed place in every day in list, column and grid view. Set it at the top level or in one layout's block               |
+| `lanes`                 | boolean | `false`  | Give each profile a fixed place in every day in list, column and grid view. Set it at the top level or in one layout's block                |
 | `min_lane_width`        | number  | `112`    | Narrowest a lane may be, in pixels, in list view; grid view's default is `40`. See [How Narrow a Lane May Be](#how-narrow-a-lane-may-be)    |
 | `list → lanes_fallback` | string  | `scroll` | What list view does once its lanes no longer fit: `scroll` scrolls them sideways under the dates, `list` draws the plain list without lanes |
 
 - Lanes are drawn in list, column and grid view. Month view draws none, and with `lanes` off,
   which is the default, every layout draws the card as it always has.
-- A lane's order is the order of the calendars on the editor's **Calendars** list.
+- A lane's order is the order of the profiles, on the editor's **Profiles**; a lane that
+  holds to-do lists and no calendar comes after the others.
+- Two profiles can share a lane, and a profile's to-do lists stand in its lane too; see
+  [One Lane for Several Calendars](#one-lane-for-several-calendars) and
+  [To-do Lists in a Lane](#to-do-lists-in-a-lane).
 - In the visual editor, open a layout's **Event Appearance** page and turn on **Calendar Lanes**
   under **Calendars Side by Side**.
 
-::: details Which Calendars Get a Lane
+::: details Which Profiles Get a Lane
 
-- Every calendar keeps its lane on every day, so lanes never move.
-- In grid view, a calendar that keeps only all-day events, through
-  [`event_type: all_day`](/features/filtering#separating-all-day-from-timed-events), gets no lane,
+- Every profile keeps its lane on every day, so lanes never move.
+- In grid view, a lane whose calendars keep only all-day events, through
+  [`event_type: all_day`](/features/filtering#separating-all-day-from-timed-events), is left out,
   since its events are all in the all-day band. List and column view draw all-day events in their
-  lane, so there it keeps one.
-- A calendar hidden by the [calendar filter](/features/header-toolbar#showing-hiding-calendars)
-  takes its lane with it, and the other lanes widen. A calendar its
-  [visibility conditions](/features/core-settings#showing-a-calendar-under-conditions) hide takes
-  its lane with it too, for the people who do not see it.
+  lane, so there it stays.
+- A profile hidden by the [calendar filter](/features/header-toolbar#showing-hiding-calendars)
+  takes its lane with it, and the other lanes widen. A profile its
+  [visibility conditions](/features/people#who-sees-a-profile) hide takes its lane with it too,
+  for the people who do not see it.
 
 :::
 
@@ -61,23 +75,23 @@ column:
   lanes: false
 ```
 
-This card draws a column per calendar in list view and in grid view, the plain columns in column
-view, and its month as always. In the visual editor, turn **Calendar Lanes** on or off on each
-layout's own **Event Appearance** page.
+This card draws a column per profile in list view, a slice per profile in grid view, the plain
+columns in column view, and its month as always. In the visual editor, turn **Calendar Lanes** on
+or off on each layout's own **Event Appearance** page.
 
 ## 📜 A Column per Lane in List View
 
 In list view, each lane is a column beside the dates, under a header naming it, so each day
-reads across as a row and each calendar down as a column:
+reads across as a row and each profile down as a column:
 
 ```yaml
 view: list
 lanes: true
 ```
 
-- Each header shows its lane's label, the picture, icon or text its events carry, ringed in its
-  accent color, or its initial in a circle of its color where it has none, then its name. A
-  header too narrow for the name shows the label alone.
+- Each header shows its profile's avatar, then its name; see
+  [Telling Lanes Apart](#telling-lanes-apart). A header too narrow for the name shows the avatar
+  alone.
 - A day with nothing on in any lane, under
   [`show_empty_days`](/features/event-content#calendar-events-display), shows its notice once,
   beside its date and across the lanes: its words alone, without the accent bar and tint an
@@ -104,8 +118,8 @@ days_to_show: 7
 lanes: true
 ```
 
-- The headers stand in a narrow track before the first day, each with its lane's label or
-  initial over its name, which takes two lines before it is shortened to fit.
+- The headers stand in a narrow track before the first day, each with its lane's avatar over its
+  name, which takes two lines before it is shortened to fit.
 - Each row is as tall as its fullest day, so a lane's events line up across the week.
 - A day with nothing on in any lane says so once, down its lanes, in the same quiet words as
   in list view.
@@ -144,7 +158,7 @@ lane_separator_color: '#03a9f440'
 - An event and its accent bar, and the dates beside the lanes, keep 8px from the line on either
   side of them. The last lane in list view, and the last day in column view, end where the band
   does.
-- On a card whose [to-do lists](/features/todos#in-a-calendars-lane) put to-dos on its days, every
+- On a card whose [to-do lists](/features/todos#in-a-profiles-lane) put to-dos on its days, every
   list lane and every column day starts 4px farther from the leading rule so the hover highlight
   clears it. A large check ring can add more room, and in list view with untinted events so can a wide line. To-do and event titles stay aligned, and
   `min_lane_width` and `min_day_width` still apply to the space left for content.
@@ -190,54 +204,69 @@ lanes: true
 
 ## 👥 One Lane for Several Calendars
 
-An entry's `lane` names the lane its events go into. Entries with the same `lane` share one,
-so a person with two calendars gets one lane:
+A profile's calendars share its lane, so a person with two calendars gets one lane by being one
+profile. `lane` on a profile puts it in another lane: another profile's `id` shares that profile's
+lane, and the same name written on several profiles gives them one lane between them.
 
 ```yaml
 lanes: true
-entities:
-  - entity: calendar.anna
-    lane: Anna
-    label: person.anna
-  - entity: calendar.anna_work
-    lane: Anna
-  - entity: calendar.ben
-    label: person.ben
+config_version: 7
+profiles:
+  - id: anna
+    name: Anna
+    person: person.anna
+    calendars:
+      - calendar.anna
+  - id: anna_work
+    name: Anna Work
+    avatar: mdi:briefcase
+    lane: anna
+    calendars:
+      - calendar.anna_work
+  - name: Ben
+    lane: Kids
+    calendars:
+      - calendar.ben
+  - name: Mia
+    lane: Kids
+    calendars:
+      - calendar.mia
 ```
 
-Listing one calendar twice, each entry with its own filter and its own `lane`, splits it into
-lanes, such as work and home:
+| Option            | Type            | Default      | Description                                                                                                        |
+| ----------------- | --------------- | ------------ | ------------------------------------------------------------------------------------------------------------------ |
+| `profiles → lane` | string or false | its own lane | Another profile's `id` to share its lane, a name several profiles share, or `false` to keep its lists out of lanes |
 
-```yaml
-lanes: true
-entities:
-  - entity: calendar.family
-    lane: Work
-    allowlist: meeting|call
-  - entity: calendar.family
-    lane: Home
-    blocklist: meeting|call
-```
-
-Left unset, an entry draws into its calendar's lane, and two entries of one calendar share it.
-In the visual editor, `lane` is **Lane** on a calendar's page, under **Name & Look**, once
-**Calendar Lanes** is on in a layout. **Split This Calendar** copies it to the new entry, so give one of the
-two a lane of its own to draw them apart.
+- Here Anna Work's events stand in Anna's lane, under Anna's avatar and name, and Ben and Mia share
+  a lane headed **Kids**. Each keeps a chip of its own in the filter.
+- A name one profile alone writes is that profile's lane under another name: its header shows the
+  profile's avatar and the name written.
+- `lane: false` keeps a profile's to-do lists out of the lanes, and its calendars in a lane of
+  their own; see [In a Profile's Lane](/features/todos#in-a-profiles-lane).
+- One calendar splits into lanes, such as work and home, by sitting under two profiles, each
+  keeping its own events with a filter; see
+  [One Calendar in Two Profiles](/features/people#one-calendar-in-two-profiles).
+- In the visual editor it is **Lane** on a profile's page, under **Calendar Filter & Lane**: **Its
+  Own Lane**, **Share a Lane** with another profile, or **No Lane**. See
+  [One Lane per Profile](/features/people#one-lane-per-profile).
 
 ## 🖼️ Telling Lanes Apart
 
-List and column view name each lane in a header. Grid view draws none: each event in a slice
-shows its calendar's [label](/features/core-settings#choosing-how-a-label-is-read), such as a
-person's [picture](/features/core-settings#showing-a-persons-picture), and its accent color, so
-give each calendar both, and a slice is recognized by what it holds.
+List and column view name each lane in a header. Grid view draws none: each event in a slice shows
+its profile's [avatar](/features/people#name-color-avatar) and its calendar's
+[label](/features/core-settings#choosing-how-a-label-is-read), in its accent color, so give each
+profile an avatar and a color, and a slice is recognized by what it holds.
 
-- A lane's header shows the label of its first calendar with one to draw, and its name: the lane's
-  `lane`, else the calendar's [`name`](/features/core-settings#naming-a-calendar-in-the-card),
-  else its name in Home Assistant.
-- Under a header, an event leaves out the label the header already shows, drawn the same way. An
-  entry with a label of its own keeps it, so in a shared lane an icon still tells Anna's work
-  events from her own.
-  Grid view keeps every label, since it draws no header.
+- A lane's header shows its profile's avatar and name. A lane several profiles share shows the
+  avatar and name of the one the others name by `id`, or, for a name several profiles write, that
+  name alone.
+- Under a header, an event in a lane its profile holds alone leaves its avatar to the header, and
+  keeps its calendar's own label, so an icon still tells Anna's work events from her own. In a
+  lane several profiles share, each event keeps its avatar and label, so Ben's events there still
+  read as Ben's. Grid view keeps every avatar and label, since it draws no header.
+- A profile whose calendars and lists all write `show_avatar: false` heads its lane with its first
+  calendar's label instead, or its initials in a circle of its color, the same letters its chip
+  shows: **SB** for Shifts & Bookings.
 - In grid view, an event with no room for any of its title, such as a quarter hour in a narrow
   slice, shows its label alone, down to 10px. A text label too wide even then is cut short with
   "…", or left out beside a picture or an icon where not even its first letter fits. Where
@@ -264,8 +293,8 @@ time_grid:
 
 - **List view**, `112` by default, which keeps a time range such as 12:00 - 13:30 on one line
   beside its clock: where the lanes no longer fit side by side, they scroll
-  sideways under the dates, which stay where they are, and a fade at the edge says more lanes
-  follow. Tab to the events area to scroll the lanes with the keyboard, or swipe to scroll them.
+  sideways under the dates, which stay where they are. A fade at the far edge says more lanes
+  follow, and once you scroll, a fade beside the dates says some lie under them. Tab to the events area to scroll the lanes with the keyboard, or swipe to scroll them.
   Once scrolling settles at an edge, a fresh swipe past that
   edge [turns the page](/features/header-toolbar#paging-through-dates). Every new page opens at
   the first lane, however you turn to it, and so does a switch from another layout. With
@@ -299,11 +328,11 @@ time_grid:
 
 With [`day_tap_action: add-event`](/features/actions#tapping-a-day-to-add-an-event), a tap in a
 lane's empty part of a day, or an event drawn in a grid's slice, starts the new event in that
-lane's calendar: its first calendar that takes new events and is not hidden by the calendar
-filter. A lane with none starts it in the card's first calendar, as
-a tap anywhere else would, and the event popover names it either way. A tap in a
-[list's own lane](/features/todos#in-a-calendars-lane) adds a to-do to that list instead. In grid
-view, the block
+lane: in its first calendar that takes new events and is not hidden by the calendar filter. A lane
+with none starts it in the card's first calendar, as
+a tap anywhere else would, and the event popover names it either way. A tap in a lane that
+[holds to-do lists and no calendar](/features/todos#in-a-profiles-lane) adds a to-do to its list
+instead. In grid view, the block
 drawn for a new event sits in its calendar's slice, and moves to another slice when you pick
 another calendar.
 
@@ -312,30 +341,35 @@ someone else's slice, it goes back to its own.
 
 ## ☑️ To-do Lists in a Lane
 
-A [to-do list](/features/todos#in-a-calendars-lane) stands in a lane one of two ways. A list
-[linked to a calendar](/features/todos#linking-a-list-to-a-calendar) takes that calendar's lane, so
-a person's to-dos stand beside their events. A list no calendar fits names a lane of its own with
-`lane`, after the calendars', headed by that name, so a household list can stand beside the family
-without a calendar of its own.
+A [to-do list](/features/todos#in-a-profiles-lane) stands in its profile's lane, so a person's
+to-dos stand beside their events. A profile of lists alone, such as the household's, has a lane of
+its own after the calendars' lanes, headed by its avatar and name, so a household list can stand
+beside the family without a calendar of its own.
 
 ```yaml
 type: custom:calendar-card-pro
-entities:
-  - calendar.anna
-  - calendar.ben
 lanes: true
-todo_lists:
-  - entity: todo.anna_chores
-    link_calendar: calendar.anna
-  - entity: todo.household
-    lane: Household
+config_version: 7
+profiles:
+  - name: Anna
+    calendars:
+      - calendar.anna
+    todo_lists:
+      - todo.anna_chores
+  - name: Ben
+    calendars:
+      - calendar.ben
+  - name: Household
+    avatar: mdi:home
+    todo_lists:
+      - todo.household
 ```
 
-`lane` also takes a calendar's lane, by the lane's name or the calendar's ID. A list in no lane is on
-no day while the lanes are drawn, and stays in the sidebar and the To-dos view. A list's
-[label](/features/todos#showing-whose-list-it-is) follows an event's there: left out under a header
-that shows the same one, kept in Grid. A to-do with a date alone stays in Grid's
-all-day band, which the lanes share.
+`lane: false` on a profile keeps its lists in no lane: they are on no day while the lanes are
+drawn, and stay in the sidebar and the To-dos view. A to-do's
+[avatar and label](/features/todos#showing-whose-list-it-is) follow an event's there: the avatar
+left to the header of a lane its profile holds alone, kept in a lane several share and in Grid. A
+to-do with a date alone stays in Grid's all-day band, which the lanes share.
 
 ## 📋 Shared Events
 
@@ -345,4 +379,4 @@ Anna's and Ben's calendars is in both their lanes. Copies within one lane are sh
 always, and so is an all-day event in a grid's all-day band.
 
 Every lane option is in the [configuration reference](/reference/configuration#core-settings),
-and an entry's `lane` with the [per-calendar options](/features/core-settings#available-options-for-entity-configuration-objects).
+and a profile's `lane` with the [profile options](/reference/configuration#profiles).

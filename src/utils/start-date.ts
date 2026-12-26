@@ -9,6 +9,7 @@
 
 import { addDays, getLocalDateKey, startOfDay } from './dates';
 import * as Logger from './logger';
+import * as Zone from './zone';
 
 const MAX_OPERATORS = 8;
 
@@ -35,6 +36,16 @@ const WEEKDAYS: Readonly<Record<string, number>> = {
 
 const ANCHOR_TODAY = 'today';
 const ANCHOR_START_OF_WEEK = 'start_of_week';
+const ANCHOR_URL = 'url';
+
+/** What the editor's From the Page URL writes: the anchor itself. */
+export const URL_ANCHOR = ANCHOR_URL;
+
+/** The page URL's query parameter a `url` start date reads: `?date=2026-12-22`. */
+export const URL_DATE_PARAM = 'date';
+
+/** The one form `?date=` takes, as `{date}` in a day action writes it. */
+const URL_DATE_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/;
 
 /** What the editor's Tomorrow writes; `+1` reads as Tomorrow too (`startDateShortcut`). */
 export const TOMORROW = 'today+1';
@@ -62,12 +73,12 @@ export function startDateShortcut(value: string): 'tomorrow' | 'start_of_week' |
 }
 
 function forwardToWeekday(date: Date, weekday: number): Date {
-  const delta = (weekday - date.getDay() + 7) % 7;
+  const delta = (weekday - Zone.day(date) + 7) % 7;
   return addDays(date, delta);
 }
 
 function backwardToWeekday(date: Date, weekday: number): Date {
-  const delta = (date.getDay() - weekday + 7) % 7;
+  const delta = (Zone.day(date) - weekday + 7) % 7;
   return addDays(date, -delta);
 }
 
@@ -125,7 +136,83 @@ export function isWeekRelative(input: string): boolean {
 }
 
 /**
- * Parse a start date expression such as `start_of_week+7`, `today+sat` or `monday-1w`.
+ * Whether a start date reads the page URL: its anchor is `url` (`start_date: url`, `url+1`,
+ * `url-mon`). Spaces and capitals do not count, as they do not where the date is resolved.
+ *
+ * @param input - Raw `start_date` config value, of any type
+ * @returns `true` when the card resolves it against the page URL (`resolveUrlStartDate`)
+ */
+export function isUrlAnchored(input: unknown): boolean {
+  if (typeof input !== 'string') return false;
+  const normalized = input.replace(/\s+/g, '').toLowerCase();
+  return normalized !== '' && tokenize(normalized)[0] === ANCHOR_URL;
+}
+
+/**
+ * A `url` start date as it stands for one page URL: with a date in `?date=`, that date with the
+ * expression's operators applied, as a fixed `YYYY-MM-DD`; without one, the expression as written,
+ * whose `url` anchor reads as today (`parseStartDateExpression`), so it moves on at midnight as
+ * `today` does. A date that is not `YYYY-MM-DD`, or names no real day (`2026-02-30`), is reported
+ * back as `invalid` and read as no date.
+ *
+ * Every reader of `start_date` then sees an ordinary value: the window, the cache key, the
+ * month Month opens and the midnight roll need nothing of their own for it.
+ *
+ * @param value - A `start_date` whose anchor is `url` (`isUrlAnchored`)
+ * @param search - The page URL's query string, `?date=2026-12-22` or empty
+ * @returns The start date to use, and the unreadable `?date=` value where there was one
+ */
+export function resolveUrlStartDate(
+  value: string,
+  search: string,
+): { startDate: string; invalid?: string } {
+  const raw = new URLSearchParams(search).get(URL_DATE_PARAM);
+  if (raw === null || raw === '') return { startDate: value };
+
+  const match = URL_DATE_PATTERN.exec(raw);
+  const [year, month, day] = match ? match.slice(1).map(Number) : [0, 0, 0];
+  // Noon, so a day that starts at 01:00, where a clock change skips midnight, is still this day.
+  // Reading the fields back tells a real day from one `Date` moved: a day its month lacks rolls
+  // into the next, a year below 100 reads as 19xx, and a day a zone skipped whole, as Pacific/Apia
+  // skipped December 30, 2011, lands on the next.
+  const date = Zone.at(year, month - 1, day, 12);
+  if (
+    !match ||
+    Zone.year(date) !== year ||
+    Zone.month(date) !== month - 1 ||
+    Zone.date(date) !== day
+  ) {
+    return { startDate: value, invalid: raw };
+  }
+
+  const parsed = parseStartDateExpression(value, 1, date);
+  // A malformed expression is left as written, for `getTimeWindow` to report.
+  if (parsed.kind !== 'ok' || isNaN(parsed.date.getTime())) return { startDate: value };
+  return { startDate: getLocalDateKey(parsed.date) };
+}
+
+/**
+ * The day a start date stands for, as `YYYY-MM-DD`, without logging: a fixed date as written, and
+ * an expression resolved against `now`. One the window would not read falls back to today, as
+ * `getTimeWindow` does.
+ *
+ * @param value - A start date, fixed or relative
+ * @param now - The moment a relative one is resolved against
+ * @returns The day
+ */
+export function startDayKey(value: string, now: Date = new Date()): string {
+  const fixed = URL_DATE_PATTERN.exec(value.trim());
+  if (fixed) return value.trim();
+  const parsed = parseStartDateExpression(value, 1, now);
+  return getLocalDateKey(
+    parsed.kind === 'ok' && !isNaN(parsed.date.getTime()) ? parsed.date : startOfDay(now),
+  );
+}
+
+/**
+ * Parse a start date expression such as `start_of_week+7`, `today+sat` or `monday-1w`. `url`
+ * anchors on `now`'s day, which is today unless the caller hands in the page URL's day
+ * (`resolveUrlStartDate`).
  *
  * @param input - Raw `start_date` config value
  * @param firstDayOfWeek - Resolved first day of week (0 = Sunday, 1 = Monday)
@@ -152,7 +239,8 @@ export function parseStartDateExpression(
     cursor = startOfWeek(now, firstDayOfWeek);
   } else if (anchor in WEEKDAYS) {
     cursor = forwardToWeekday(startOfDay(now), WEEKDAYS[anchor]);
-  } else if (anchor === '') {
+  } else if (anchor === '' || anchor === ANCHOR_URL) {
+    // `url` with no date from the page reads as today (`resolveUrlStartDate`).
     cursor = startOfDay(now);
   } else {
     return { kind: 'nomatch' };
@@ -207,7 +295,8 @@ export function parseStartDateExpression(
  *
  * @param daysToShow - Number of days to show in the calendar
  * @param startDate - Optional start date: a relative expression (`today+7`,
- *   `start_of_week`, `monday+1w`, …), an ISO string, or `YYYY-MM-DD`
+ *   `start_of_week`, `monday+1w`, …), an ISO string, or `YYYY-MM-DD`. A `url` anchor reads as
+ *   today here; the card resolves it against the page URL first (`resolveUrlStartDate`)
  * @param firstDayOfWeek - Resolved first day of week (0 = Sunday, 1 = Monday),
  *   required by week-relative expressions such as `start_of_week`
  * @param now - The moment a relative start date is resolved against
@@ -221,7 +310,7 @@ export function getTimeWindow(
 ): { start: Date; end: Date } {
   let start: Date;
 
-  const today = (): Date => new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const today = (): Date => Zone.at(Zone.year(now), Zone.month(now), Zone.date(now));
 
   const rawStartDate = startDate === undefined || startDate === null ? '' : String(startDate);
 
@@ -246,7 +335,7 @@ export function getTimeWindow(
         Logger.warn(`Invalid start_date "${trimmed}": ${parsed.message}. Falling back to today.`);
         start = today();
       } else if (trimmed.includes('T')) {
-        start = new Date(trimmed);
+        start = Zone.parse(trimmed);
 
         if (isNaN(start.getTime())) {
           Logger.warn(`Invalid ISO date: ${trimmed}, falling back to today`);
@@ -256,16 +345,16 @@ export function getTimeWindow(
         const [year, month, day] = trimmed.split('-').map(Number);
 
         if (year && month && day && month >= 1 && month <= 12 && day >= 1 && day <= 31) {
-          start = new Date(year, month - 1, day);
+          start = Zone.at(year, month - 1, day);
 
           // `new Date(y, m - 1, d)` cannot fail on numbers this guard already bounded —
           // it rolls a day past the end of its month forward instead, so `2025-02-30`
           // becomes March 2 and an `isNaN` check here never fires. Reading the parts back
           // is the only way to tell a real date from one JavaScript quietly moved.
           if (
-            start.getFullYear() !== year ||
-            start.getMonth() !== month - 1 ||
-            start.getDate() !== day
+            Zone.year(start) !== year ||
+            Zone.month(start) !== month - 1 ||
+            Zone.date(start) !== day
           ) {
             Logger.warn(`Impossible date: ${trimmed}, falling back to today`);
             start = today();
@@ -283,7 +372,7 @@ export function getTimeWindow(
     start = today();
   }
 
-  start.setHours(0, 0, 0, 0);
+  Zone.setHours(start, 0, 0, 0, 0);
 
   const days = parseInt(daysToShow.toString()) || 3;
   return { start, end: addDays(start, days) };
@@ -306,7 +395,7 @@ export function startDateFollowsToday(
   startDate: string | undefined,
   now: Date = new Date(),
 ): boolean {
-  const weekLater = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 7, 12);
+  const weekLater = Zone.at(Zone.year(now), Zone.month(now), Zone.date(now) + 7, 12);
   return (
     getTimeWindow(1, startDate, 1, now).start.getTime() !==
     getTimeWindow(1, startDate, 1, weekLater).start.getTime()

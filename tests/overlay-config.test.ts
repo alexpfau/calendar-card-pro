@@ -5,7 +5,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { buildConfig } from './fixtures';
-import { OVERLAY_DEFAULTS, overlayConfig, overlayView } from '../src/config/overlay';
+import { OVERLAY_DEFAULTS, overlayConfig, overlaySize, overlayView } from '../src/config/overlay';
 import type * as Types from '../src/config/types';
 import { resolveViewOption } from '../src/config/view';
 
@@ -45,15 +45,19 @@ describe('the overlay card’s configuration', () => {
       null,
       {},
       { action: 'expand' },
+      { action: 'overlay' },
       { action: 'details' },
     ]) {
       expect(overlayConfig({ ...BASE, day_tap_action: action }).day_tap_action).toEqual({
         action: 'add-event',
       });
     }
-    expect(
-      overlayConfig({ ...BASE, overlay: { day_tap_action: { action: 'none' } } }).day_tap_action,
-    ).toEqual({ action: 'none' });
+    // The overlay's own is taken as written, one that is nothing on a day included.
+    for (const action of [{ action: 'none' }, { action: 'overlay' }]) {
+      expect(
+        overlayConfig({ ...BASE, overlay: { day_tap_action: action } }).day_tap_action,
+      ).toEqual(action);
+    }
   });
 
   it('keeps a day tap that runs one of Home Assistant’s actions, whole', () => {
@@ -325,5 +329,18 @@ describe('the layout the overlay opens in', () => {
     [{ view: 'agenda' }, 'grid'],
   ])('reads %j as %s', (overlay, view) => {
     expect(overlayView({ overlay } as Parameters<typeof overlayView>[0])).toBe(view);
+  });
+});
+
+describe('how large the overlay is drawn', () => {
+  it('reads `size: screen`, else the panel, and keeps it from the overlay’s card', () => {
+    expect(overlaySize({})).toBe('panel');
+    expect(overlaySize({ overlay: { size: 'screen' } })).toBe('screen');
+    expect(overlaySize({ overlay: { size: 'huge' } as unknown as Types.OverlayConfig })).toBe(
+      'panel',
+    );
+    expect(
+      'size' in overlayConfig({ entities: ['calendar.anna'], overlay: { size: 'screen' } }),
+    ).toBe(false);
   });
 });

@@ -27,6 +27,7 @@
  */
 
 import type * as Types from '../../../config/types';
+import { toNested } from '../profiles';
 
 /** A card that takes a configuration. */
 type ConfigurableCard = HTMLElement & {
@@ -106,7 +107,7 @@ export class ScopePreview {
     // A card Home Assistant has already replaced is gone, and its replacement was never touched.
     // As written, not as laid under the layout: that may have left out the view switcher.
     if (card?.isConnected && shown !== undefined) {
-      card.setConfig?.(this._written ?? shown.authored);
+      card.setConfig?.(toNested(this._written ?? shown.authored));
       if (this._resizedAway) resized(card);
     }
     this._resizedAway = false;
@@ -133,7 +134,7 @@ export class ScopePreview {
     const shown = sameCard ? this._shown : undefined;
     if (want === undefined) {
       if (shown !== undefined) {
-        card.setConfig(this._written ?? shown.authored);
+        card.setConfig(toNested(this._written ?? shown.authored));
         if (this._resizedAway) resized(card);
         this._resizedAway = false;
       }
@@ -145,7 +146,9 @@ export class ScopePreview {
       shown.start !== want.start
     ) {
       card.setConfig(
-        want.view === undefined ? want.config : { ...want.config, view: want.start ?? want.view },
+        toNested(
+          want.view === undefined ? want.config : { ...want.config, view: want.start ?? want.view },
+        ),
       );
       if (want.view === undefined || this._resizedAway) {
         resized(card);

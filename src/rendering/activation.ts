@@ -723,6 +723,37 @@ export function monthCellOn(node: EventTarget | null | undefined): number | unde
 }
 
 /**
+ * The month day a press landed on: the cell on its path, as on a narrow month, or, for a press on
+ * what a wide month lays across a week rather than inside a cell, such as an event's line, the
+ * cell of that week under the pointer.
+ *
+ * @param path - The press's composed path, innermost first
+ * @param boundary - Where to stop looking: the card
+ * @param point - Where the press was, in viewport pixels
+ * @returns The day's local midnight, or undefined off any month day
+ */
+export function monthDayAt(
+  path: ReadonlyArray<EventTarget>,
+  boundary: EventTarget | null,
+  point: ViewportPoint,
+): number | undefined {
+  for (const node of path) {
+    if (node === boundary) return undefined;
+    const cell = monthCellOn(node);
+    if (cell !== undefined) return cell;
+    if (!(node instanceof Element) || !node.classList.contains('month-week')) continue;
+    for (const child of node.children) {
+      const day = monthCellOn(child);
+      if (day === undefined) continue;
+      const rect = child.getBoundingClientRect();
+      if (point.x >= rect.left && point.x < rect.right) return day;
+    }
+    return undefined;
+  }
+  return undefined;
+}
+
+/**
  * What a render needs to draw each day as a button that runs `day_tap_action` on it, or
  * undefined while a tap on a day runs nothing.
  */

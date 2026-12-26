@@ -23,6 +23,7 @@ import { templateConnection } from './helpers/template-connection';
 import { withoutComments } from './helpers/without-comments';
 import { homeAssistantFiles, installPolyfill, removePolyfill } from './intl-polyfill';
 import * as Constants from '../src/config/constants';
+import { migrate } from '../src/config/migrate';
 import type * as Types from '../src/config/types';
 import * as CalendarChanges from '../src/interaction/calendar-changes';
 import { DAY_PANEL_TAG, type DayPanelParams } from '../src/rendering/day-panel';
@@ -911,7 +912,10 @@ describe('what a term finds', () => {
 
   it('leaves out a calendar the filter hides', async () => {
     const card = await mount(configFor({}, { ...SEARCH_ON, legend: 'chips' }));
-    root(card).querySelector<HTMLButtonElement>(`.legend-chip[data-calendar="${BEN}"]`)!.click();
+    // Ben's calendar's profile, named for its object id.
+    root(card)
+      .querySelector<HTMLButtonElement>('.legend-chip[data-calendar="profile:ben"]')!
+      .click();
     await settle(card);
     await openSearch(card);
 
@@ -927,7 +931,11 @@ describe('what a term finds', () => {
     expect(drawnResults()).toHaveLength(1);
     const before = wideRequests();
 
-    writeHiddenCalendars(configFingerprint(config), [BEN], localStorage);
+    // Keyed by the configuration's profile shape, as the card keys it, and by Ben's profile.
+    const fingerprint = configFingerprint(
+      migrate(config as unknown as Record<string, unknown>).config,
+    );
+    writeHiddenCalendars(fingerprint, ['profile:ben'], localStorage);
     window.dispatchEvent(
       new StorageEvent('storage', {
         key: VIEW_CHOICE_STORAGE_KEY,

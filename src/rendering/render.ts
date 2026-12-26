@@ -12,6 +12,7 @@ import { gridDrawsEvent, gridDrawsMore } from './grid';
 import * as LaneRender from './lanes';
 import * as Leaves from './leaves';
 import * as Presentation from './presentation';
+import * as Styles from './styles';
 import * as TextScale from './text-scale';
 import { type EventRun, todoLeaves } from './todo-seam';
 import * as Toolbar from './toolbar';
@@ -25,6 +26,7 @@ import * as Helpers from '../utils/helpers';
 import * as Links from '../utils/links';
 import * as Paging from '../utils/paging';
 import * as TextDirection from '../utils/text-direction';
+import * as Zone from '../utils/zone';
 
 /**
  * Re-exported so the card can dispatch between views through a single import namespace. Keeping every renderer reachable as `Render.*` means the call sites in the card's view dispatch read as a set rather than pulling from different modules.
@@ -294,6 +296,7 @@ export function releaseCardItself(card: HTMLElement | null): void {
  * focus, which gives it a tab stop as scrolling sideways does
  * @param areaName What the events area is called where it takes a tab stop: the card's title, or
  * else the layout's name
+ * @param unknownEmptyDays Whether to hide empty-day notices while keeping their space
  * @returns TemplateResult for the complete card
  */
 export function renderMainCardStructure(
@@ -344,6 +347,7 @@ export function renderMainCardStructure(
   daysScroll: boolean = false,
   scrollsAlone: boolean = false,
   areaName?: string,
+  unknownEmptyDays: boolean = false,
 ): TemplateResult {
   const isPointerInteractive = hasTapAction || hasHoldAction;
   // A button may not contain another. While the card hosts controls of its own it stops
@@ -387,7 +391,7 @@ export function renderMainCardStructure(
   const headerClass = toolbarBlock ? 'header-container has-toolbar' : 'header-container';
   // Days about to give way to another page's are dimmed until its events arrive. A class
   // only while that is so, so the container reads as it always has otherwise.
-  const contentClass = contentPending ? 'content-container page-pending' : 'content-container';
+  const contentClass = `content-container${contentPending ? ' page-pending' : ''}${unknownEmptyDays ? ' unknown-empty-days' : ''}`;
   // The area takes a tab stop of its own where a keyboard user could otherwise not scroll it, as
   // WebKit gives a scroller none: where days or lanes scroll sideways in it (backlog item 663), and
   // where it scrolls up and down with nothing in it that takes focus (backlog item 759). Named as a
@@ -410,6 +414,15 @@ export function renderMainCardStructure(
   ]
     .filter((cls) => cls !== '')
     .join(' ');
+  // Whether List's or Columns' events are tinted, which keeps their washes and rings to the event's
+  // own box; untinted, they start before its edge, the accent bar inside them (backlog items 864
+  // and 870). Read off the inset a tint writes for its bars, so the layout's configuration is not
+  // resolved again. Last, after a card with lists' own classes, so those keep their order.
+  const tintClass =
+    (effectiveView === 'list' || effectiveView === 'column') &&
+    customStyles[Styles.TINTED_BAR_INSET] !== undefined
+      ? ' events-tinted'
+      : '';
 
   if (todo) {
     // A card with to-do lists draws through a template of its own, so a card without keeps this
@@ -429,7 +442,7 @@ export function renderMainCardStructure(
     // Focusable from script on a card with lists, the end of every focus chain (spec §13.3), through
     // its own focus rather than a tabindex (`focusCardItself`).
     return html`<ha-card
-      class=${todo.className ? `${cardClasses} ${todo.className}` : cardClasses}
+      class=${`${todo.className ? `${cardClasses} ${todo.className}` : cardClasses}${tintClass}`}
       style=${styleMap({ ...customStyles, ...todo.style })}
       tabindex=${hasTapAction && tapButton === nothing ? '0' : nothing}
       .focus=${focusCardItself}
@@ -481,7 +494,7 @@ export function renderMainCardStructure(
   // prettier-ignore
   return html`
     <ha-card
-      class=${cardClasses}
+      class=${cardClasses + tintClass}
       style=${styleMap(customStyles)}
       tabindex=${hasTapAction && tapButton === nothing ? '0' : nothing}
       role=${isCardButton ? 'button' : nothing}
@@ -590,18 +603,21 @@ export function renderWaitingNotice(
 /**
  * Render card content based on state
  *
- * Both messages are marked where the card's language runs against the dashboard
+ * Every message is marked where the card's language runs against the dashboard
  * (`TextDirection.languageMark`): the loading message ends in punctuation in every card
  * language, which a line running the other way moves to its start, and two languages end the
  * error message so.
  *
- * @param state Card state (loading, error, or unsupported configuration)
+ * Setup guidance, for a card holding no calendar and no to-do list yet, is no error: a plain
+ * paragraph in the primary text color, which announces nothing.
+ *
+ * @param state Card state (loading, setup, error, or unsupported configuration)
  * @param language Language code for translations
  * @param hass Home Assistant instance, which says which way the dashboard runs
  * @returns Template result for card content
  */
 export function renderCardContent(
-  state: 'loading' | 'error' | 'futureConfig',
+  state: 'loading' | 'setup' | 'error' | 'futureConfig',
   language: string,
   hass?: Types.Hass | null,
 ): TemplateResult {
@@ -612,6 +628,14 @@ export function renderCardContent(
     return html`
       <div class="calendar-card">
         <div class="loading">${TextDirection.inLanguageDirection(translations.loading, mark)}</div>
+      </div>
+    `;
+  }
+
+  if (state === 'setup') {
+    return html`
+      <div class="calendar-card">
+        <p class="setup">${TextDirection.inLanguageDirection(translations.setup, mark)}</p>
       </div>
     `;
   }
@@ -1595,7 +1619,7 @@ function renderLaneWeekNumber(weekNumber: number): TemplateResult {
 function namesMonthOf(heading: Date | undefined, timestamp: number): boolean {
   if (!heading) return false;
   const day = new Date(timestamp);
-  return day.getFullYear() === heading.getFullYear() && day.getMonth() === heading.getMonth();
+  return Zone.year(day) === Zone.year(heading) && Zone.month(day) === Zone.month(heading);
 }
 
 /**
@@ -1837,7 +1861,13 @@ function renderEvent(
 ): TemplateResult {
   const built = Presentation.buildEventPresentation(event, config, language, hass);
   const presented = lane
-    ? Presentation.withoutLaneLabel(built, lane.label, event._matchedConfig?.label_type)
+    ? Presentation.withoutLaneLabel(
+        built,
+        lane.label,
+        event._matchedConfig?.label_type,
+        lane.avatarProfile,
+        event._matchedConfig?._ownerId,
+      )
     : built;
   const presentation = countdownRepeated ? Presentation.withoutCountdown(presented) : presented;
   const tap = Activation.eventTapTarget(event, presentation.entityAccentColor, eventsTappable);

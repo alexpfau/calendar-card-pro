@@ -23,6 +23,7 @@ import { fakeTodoHass } from './helpers/todo-fakes';
 import type * as Types from '../src/config/types';
 import { DAY_PANEL_TAG } from '../src/rendering/day-panel';
 import { EVENT_POPOVER_TAG } from '../src/rendering/event-popover';
+import { identityStyles } from '../src/rendering/identity-styles';
 import { OVERLAY_TAG } from '../src/rendering/overlay';
 import {
   FULL_FEEDBACK,
@@ -72,6 +73,8 @@ const PANEL_TAGS = [EVENT_POPOVER_TAG, DAY_PANEL_TAG, SEARCH_PANEL_TAG, OVERLAY_
 /** Every stylesheet the card, its to-do seams, `todos.js` and its panels adopt, by name. */
 const SHEETS: ReadonlyArray<readonly [string, string]> = [
   ['card', cardStyles.cssText],
+  // The filter's faces and Only, which every card drawing the filter adopts.
+  ['identities', identityStyles.cssText],
   ['seams', todoSeamStyles.cssText],
   ['todos', todoStyles(css).cssText],
   ...PANEL_TAGS.flatMap((tag) =>
@@ -209,17 +212,26 @@ describe('the rewrite', () => {
       // A toggle's state, pressed on or off, not a press in progress.
       'aria-pressed',
       'aria-selected',
+      // An avatar whose picture failed to load, which shows its letters instead.
+      'data-avatar-failed',
+      // A one-line entry's tags and avatar giving way to its title (utils/month-line-fit.ts).
+      'data-given',
+      'data-gives-way',
       // An event being drawn by a drag in Grid, which a drag needs to see.
       'data-add-draft',
       'data-at',
       'data-block-key',
       'data-can-add',
+      // How many avatars overlap in a list avatar's place, for a wrapped title's indent (849).
+      'data-count',
       'data-custom',
       'data-docks',
       'data-drag',
       'data-dragging',
       'data-drop',
       'data-drop-over',
+      // The inline editor's pill bar, by the sides that have more pills past them (847).
+      'data-fade',
       'data-grabbed',
       'data-grid-label-cut',
       'data-grid-label-omitted',
@@ -232,8 +244,15 @@ describe('the rewrite', () => {
       'data-grid-weather-fit',
       // Keeps a popover's revealed control in place until a press on it ends.
       'data-held',
+      // A pointer come to rest on a row's faces, which keeps its (i) out of reach (DESIGN A35).
+      'data-info-held',
+      // A row the keyboard's focus left, which takes its (i) away without motion (DESIGN A35).
+      'data-info-still',
       'data-label-failed',
+      'data-lanes-before',
       'data-lanes-beyond',
+      // The sides of the chips' strip with more chips beyond them, which it fades.
+      'data-left',
       'data-list-head',
       'data-month',
       'data-more-below',
@@ -246,6 +265,9 @@ describe('the rewrite', () => {
       // Keeps text unselected while a finger holds a row to lift it.
       'data-press',
       'data-probe',
+      'data-right',
+      // Full size drawn edge to edge, as on a phone (`overlay: { size: screen }`).
+      'data-screen',
       'data-scroll-labels',
       'data-sheet-drag',
       'data-stacked',
@@ -504,9 +526,15 @@ afterEach(() => {
 });
 
 describe('the card', () => {
+  // Chips draw each profile's avatar, which adopts the profiles' sheet (backlog item 821).
+  const CHIPS = { toolbar: { show: true, search: true, legend: 'chips' } } as Partial<Types.Config>;
+
   it('adopts its stylesheets as written while both answers are on', async () => {
-    const card = await mount({});
-    expect(card.shadowRoot!.adoptedStyleSheets).toEqual([cardStyles.styleSheet]);
+    const card = await mount(CHIPS);
+    expect(card.shadowRoot!.adoptedStyleSheets).toEqual([
+      cardStyles.styleSheet,
+      identityStyles.styleSheet,
+    ]);
     expect(drawsStates(card.shadowRoot!)).toEqual({ hover: true, press: true });
   });
 
@@ -515,10 +543,11 @@ describe('the card', () => {
     ['press_animation', { press_animation: false }, { hover: true, press: false }],
     ['both', { hover_highlight: false, press_animation: false }, { hover: false, press: false }],
   ] as const)('draws no state %s turns off, and again once it is on', async (_name, off, drawn) => {
-    const card = await mount(off);
+    const card = await mount({ ...CHIPS, ...off });
     const root = card.shadowRoot!;
-    expect(root.adoptedStyleSheets).toHaveLength(1);
+    expect(root.adoptedStyleSheets).toHaveLength(2);
     expect(root.adoptedStyleSheets[0]).not.toBe(cardStyles.styleSheet);
+    expect(root.adoptedStyleSheets[1]).not.toBe(identityStyles.styleSheet);
     expect(drawsStates(root)).toEqual(drawn);
 
     card.setConfig(buildConfig({ entities: [ANNA], days_to_show: 3 }));
@@ -564,6 +593,25 @@ describe('the card', () => {
       expect(drawsStates(panel.shadowRoot!)).toEqual({ hover: true, press: true });
     },
   );
+
+  it("draws the profiles' sheet after the Day Panel's own, so the card's rows there keep their avatars", async () => {
+    // The panel draws the card's rows with the card's sheet among its own; ahead of it, the
+    // summary's hanging indent for an avatar lost to the card's padding and clipped the avatar.
+    const card = await mount({
+      view: 'month',
+      tap_action: { action: 'none' },
+      entities: undefined,
+      config_version: 7,
+      profiles: [{ id: 'anna', name: 'Anna', color: '#e91e63', calendars: [ANNA] }],
+    } as Partial<Types.Config>);
+    const panel = await open(card, '.month-more');
+    const sheets = panel.shadowRoot!.adoptedStyleSheets;
+    const type = customElements.get(panel.localName) as unknown as { elementStyles: CSSResult[] };
+    expect(sheets.indexOf(identityStyles.styleSheet!)).toBe(type.elementStyles.length);
+    expect(sheets.indexOf(identityStyles.styleSheet!)).toBeGreaterThan(
+      sheets.indexOf(cardStyles.styleSheet!),
+    );
+  });
 
   it("draws the to-dos' stylesheets with its answers, and lets them go with its lists", async () => {
     const lists = fakeTodoHass({ lists: { [CHORES]: '1' } });

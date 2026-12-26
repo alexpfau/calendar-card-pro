@@ -32,6 +32,7 @@ import {
   pressReset,
   resetButton,
   resultRows,
+  storedEntries,
   valueOf,
 } from './helpers/editor-host';
 import * as Config from '../src/config/config';
@@ -133,7 +134,7 @@ describe('editor panel option forms', () => {
     ),
   )('keeps a delayed $from form event in $from after selecting $to', async ({ from, to }) => {
     const config = {
-      entities: ['calendar.anna'],
+      profiles: [{ id: 'anna', calendars: ['calendar.anna'] }],
       view: 'grid',
       event_font_size: '17px',
       list: { event_font_size: '19px' },
@@ -170,9 +171,11 @@ describe('editor panel option forms', () => {
   });
 
   it('reports the changed option and preserves the configured calendars', async () => {
-    const element = await mount({
-      entities: [{ entity: 'calendar.a', label: 'A' }, 'calendar.b'],
-    });
+    const profiles = [
+      { id: 'a', calendars: [{ entity: 'calendar.a', label: 'A' }] },
+      { id: 'b', calendars: ['calendar.b'] },
+    ];
+    const element = await mount({ profiles });
     const seen = reported(element);
 
     await changeField(element, 'content:days_to_show', 7);
@@ -181,7 +184,7 @@ describe('editor panel option forms', () => {
     expect(seen).toHaveLength(1);
     expect(seen[0].list).toMatchObject({ days_to_show: 7 });
     expect(seen[0].days_to_show).toBeUndefined();
-    expect(seen[0].entities).toEqual([{ entity: 'calendar.a', label: 'A' }, 'calendar.b']);
+    expect(seen[0].profiles).toEqual(profiles);
   });
 
   it('keeps a separate diff baseline per panel so edits accumulate', async () => {
@@ -263,7 +266,7 @@ describe('editor per-calendar forms', () => {
     await changeField(element, 'calendar:label', 'CHANGED', entry(1));
 
     expect(seen).toHaveLength(1);
-    expect(seen[0].entities).toEqual([
+    expect(storedEntries(seen[0])).toEqual([
       { entity: 'calendar.a', label: 'A' },
       { entity: 'calendar.b', label: 'CHANGED' },
     ]);

@@ -18,6 +18,42 @@ function styleOf(element: Element): CSSStyleDeclaration {
 }
 
 /**
+ * A laid-out box's border-box width in its own CSS pixels, which no transform changes.
+ *
+ * @param style - Its computed style
+ * @param inline - Its inline padding and border, both sides together
+ * @returns The width; 0 where it reports none in pixels
+ */
+function ownBorderBox(style: CSSStyleDeclaration, inline: number): number {
+  const width = Number.parseFloat(style.width);
+  if (!Number.isFinite(width)) return 0;
+  return style.boxSizing === 'border-box' ? width : width + inline;
+}
+
+/**
+ * How many of the page's pixels one of a box's own takes along the inline axis: less than 1 while
+ * an ancestor scales it down, as a panel growing in from a press does, and 1 where nothing scales
+ * it or it is not laid out.
+ *
+ * @param element - The box
+ * @param rect - Its border box, where the caller has read it already
+ * @returns The scale
+ */
+export function pageScale(
+  element: Element,
+  rect: DOMRect = element.getBoundingClientRect(),
+): number {
+  const style = styleOf(element);
+  const inline =
+    px(style.borderLeftWidth) +
+    px(style.paddingLeft) +
+    px(style.borderRightWidth) +
+    px(style.paddingRight);
+  const borderBox = ownBorderBox(style, inline);
+  return borderBox > 0 && rect.width > 0 ? rect.width / borderBox : 1;
+}
+
+/**
  * A box's border box with its inline sides brought in to its content box.
  *
  * In the page's pixels, as the rectangle is: lengths come in the card's own and are scaled to
@@ -37,12 +73,7 @@ export function inlineContentBox(
   const right = px(style.borderRightWidth) + px(style.paddingRight);
   if (left === 0 && right === 0) return rect;
   // An unlaid-out box reports no width in pixels, and is read at the scale of 1.
-  const width = Number.parseFloat(style.width);
-  const borderBox = !Number.isFinite(width)
-    ? 0
-    : style.boxSizing === 'border-box'
-      ? width
-      : width + left + right;
+  const borderBox = ownBorderBox(style, left + right);
   const scale = borderBox > 0 && rect.width > 0 ? rect.width / borderBox : 1;
   return new DOMRect(
     rect.left + left * scale,

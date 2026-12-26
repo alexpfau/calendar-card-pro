@@ -10,7 +10,7 @@ import { mdiAlertOutline, mdiCallSplit, mdiCheckCircleOutline, mdiChevronRight }
 import { type TemplateResult, html, nothing } from 'lit';
 import { styleMap } from 'lit/directives/style-map.js';
 
-import { type TextButton, textButton } from './calendars';
+import { type TextButton, rowLabel, textButton } from './calendars';
 import { icon } from './icon';
 import { wizardHead, wizardNote, wizardProgress } from './wizard';
 
@@ -210,7 +210,7 @@ export function partCard(head: PartHead, body: unknown): TemplateResult {
         aria-hidden="true"
         style=${styleMap(head.color ? { '--cal-dot': head.color } : {})}
       ></span>
-      ${head.badge ? html`<span class="cal-badge" aria-hidden="true">${head.badge}</span>` : nothing}
+      ${rowLabel(head.badge ? { type: 'text', value: head.badge } : undefined, false)}
       <span class="cal-text">
         <span class="cal-title">${head.title}</span>
         <span class="cal-summary">${head.sub}</span>
@@ -293,7 +293,7 @@ export function done(
             aria-hidden="true"
             style=${styleMap(row.color ? { '--cal-dot': row.color } : {})}
           ></span>
-          ${row.badge ? html`<span class="cal-badge" aria-hidden="true">${row.badge}</span>` : nothing}
+          ${rowLabel(row.badge ? { type: 'text', value: row.badge } : undefined, false)}
           <span class="cal-text">
             <span class="cal-title">${row.title} <span class="tag">${row.tag}</span></span>
             ${row.summary === '' ? nothing : html`<span class="cal-summary">${row.summary}</span>`}

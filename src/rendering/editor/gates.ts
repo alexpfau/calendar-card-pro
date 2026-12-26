@@ -606,6 +606,7 @@ export const ENTRY_GATES: Readonly<Record<string, Gate>> = {
     requires: [],
     anyOf: [
       [oneOf('calendar:label_type', 'text')],
+      [oneOf('calendar:label_type', 'tag')],
       [oneOf('calendar:label_type', 'icon'), oneOf('calendar:label_icon_source', 'custom')],
       [oneOf('calendar:label_type', 'image')],
       [oneOf('calendar:label_type', 'parts')],
@@ -643,34 +644,6 @@ export const ENTRY_GATES: Readonly<Record<string, Gate>> = {
     kind: 'gate',
     whenKey: 'gate.when.countdown_shown',
   },
-  show_in_legend: {
-    fields: ['calendar:show_in_legend'],
-    requires: [on('card:toolbar.show'), noneOf('card:toolbar.legend', 'menu', LEGEND_OFF)],
-    kind: 'gate',
-    needsKey: 'gate.needs.calendar_filter',
-    whenKey: 'gate.when.calendar_filter',
-  },
-  // Starting hidden in the filter, while the toolbar shows one and it lists this calendar.
-  hidden_by_default: {
-    fields: ['calendar:hidden_by_default'],
-    requires: [
-      phrased(on('card:toolbar.show'), 'gate.needs.calendar_filter', 'gate.when.calendar_filter'),
-      phrased(
-        noneOf('card:toolbar.legend', 'menu', LEGEND_OFF),
-        'gate.needs.calendar_filter',
-        'gate.when.calendar_filter',
-      ),
-      on('calendar:show_in_legend'),
-    ],
-    kind: 'gate',
-  },
-  // Read in the scope the calendar's page is open in, as the weather switch below is: the lane
-  // this entry's events are drawn in, while that layout draws lanes.
-  lane: {
-    fields: ['calendar:lane'],
-    requires: [on('layout:lanes')],
-    kind: 'gate',
-  },
   // Read in the scope the calendar's page is open in: the layout's own forecast beside events.
   show_weather: {
     fields: ['calendar:show_weather'],
@@ -700,21 +673,6 @@ export const HAS_CALENDAR: Prereq = {
 export const CALENDAR_GATE: Gate = { fields: [], requires: [HAS_CALENDAR], kind: 'gate' };
 
 /**
- * What a to-do list's Lane waits on (spec §5): a layout of the card's drawing lanes. Read for the
- * card as a whole by the list's page, which belongs to no layout (`plan.ts` › `planTodoList`).
- */
-export const LANES_DRAWN: Prereq = {
-  field: 'layout:lanes',
-  opens: [true],
-  holds: (value) => value === true,
-  needsKey: 'gate.needs.lanes_drawn',
-  whenKey: 'gate.when.lanes_drawn',
-};
-
-/** The gate {@link LANES_DRAWN} is the one condition of. */
-export const LANE_GATE: Gate = { fields: [], requires: [LANES_DRAWN], kind: 'gate' };
-
-/**
  * The condition a card with to-do lists leaves unmet: what Hide The Card When Empty waits on,
  * since the card ignores `hide_when_empty` while it has a list (spec §2.2). Read from the card's
  * lists, which no control of a page writes, so it is no gate of `GATES`: removing the last list
@@ -731,10 +689,27 @@ export const NO_TODO_LIST: Prereq = {
 /** The gate {@link NO_TODO_LIST} is the one condition of. */
 export const NO_LIST_GATE: Gate = { fields: [], requires: [NO_TODO_LIST], kind: 'gate' };
 
-/** The gates outside `GATES` and `ENTRY_GATES`, which the kind of card opens, by name. */
+/**
+ * What a profile's Show in Calendar Filter and Hidden by Default wait on: a calendar filter in the
+ * toolbar. No calendar's page draws either (DESIGN A28), so it is no gate of `ENTRY_GATES`; the
+ * profile's page draws them while it holds, and search sends their rows to the toolbar while it
+ * does not (`search.ts` › `profileSettingRows`).
+ */
+export const CALENDAR_FILTER_GATE: Gate = {
+  fields: [],
+  requires: [on('card:toolbar.show'), noneOf('card:toolbar.legend', 'menu', LEGEND_OFF)],
+  kind: 'gate',
+  needsKey: 'gate.needs.calendar_filter',
+  whenKey: 'gate.when.calendar_filter',
+};
+
+/**
+ * The gates outside `GATES` and `ENTRY_GATES`, by name: those the kind of card opens, and the
+ * profile's calendar filter's.
+ */
 export const KIND_GATES: Readonly<Record<string, Gate>> = {
   calendar: CALENDAR_GATE,
-  lanes: LANE_GATE,
+  calendar_filter: CALENDAR_FILTER_GATE,
   no_list: NO_LIST_GATE,
 };
 
@@ -867,7 +842,7 @@ export function whenText(
 
 /**
  * The clause `whenText` words for a condition already known to be unmet, where the card's own kind
- * decides it and no form data holds it (`HAS_CALENDAR`, `LANES_DRAWN`).
+ * decides it and no form data holds it (`HAS_CALENDAR`, `NO_TODO_LIST`).
  *
  * @param gate - Gate
  * @param unmet - The unmet condition

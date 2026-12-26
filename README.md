@@ -28,7 +28,7 @@ One column of a Sections dashboard, or a phone.
 <table>
 <tr>
 <td valign="top" width="50%">
-<picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/showcase_list_narrow_dark.png"><img src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/showcase_list_narrow.png" alt="A narrow list card for Wednesday, October 21: Ben's business trip and the compost collection all day, Anna at the office now, Leo's nap at 12:30 and coffee with Jana at 16:00, each with the face of whose it is" width="380"></picture><br>
+<picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/showcase_list_narrow_dark.png"><img src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/showcase_list_narrow.png" alt="A narrow list card for Wednesday, October 21: Ben's business trip and the compost collection all day, Anna at the office now, coffee with Jana at 16:00 and Pilates at 19:00, each with the face of whose it is" width="380"></picture><br>
 <a href="https://calendar-card-pro.alexpfau.com/features/list-view"><b>List</b></a> · what is next, in a few lines
 </td>
 <td valign="top" width="50%">
@@ -87,6 +87,11 @@ Two columns, a full-width section or a wall tablet.
 <a href="https://calendar-card-pro.alexpfau.com/features/todos#the-to-dos-view"><b>To-dos</b></a> · the lists, with a rail beside them
 </p>
 
+<p>
+<picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/showcase_profiles_wide_dark.png"><img src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/showcase_profiles_wide.png" alt="The coffee shop's tablet after a press on Only beside Elif in the calendar filter: Wednesday to Sunday with just her shifts and the party set-up she shares with Kofi, both their initials on it, every name button but hers gray, and that one to-do in the sidebar" width="100%"></picture><br>
+<a href="https://calendar-card-pro.alexpfau.com/features/people"><b>Profiles</b></a> · who does what, and <b>Only</b> in the calendar filter shows one person's part
+</p>
+
 <a href="https://calendar-card-pro.alexpfau.com/#see-it-move"><img src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/showcase_tour_poster.jpg" alt="Watch the tour: the same card on a phone and on a wall tablet, with to-dos on the day line, in the To-dos view and in the sidebar beside the week, paging, switching layouts, opening an event and a day's +N more" width="100%"></a>
 
 **▶️ [Watch the 30-second tour](https://calendar-card-pro.alexpfau.com/#see-it-move)** on the documentation site.
@@ -130,7 +135,8 @@ This motivated me to build a **dedicated calendar card**, fast by design. It has
 - ☑️ **To-do Lists Beside Your Events** – Home Assistant's [to-do lists](https://calendar-card-pro.alexpfau.com/features/todos), the dated ones on their days, and in [a sidebar](https://calendar-card-pro.alexpfau.com/features/todos#the-sidebar), to add, check off, edit and move as each list allows.
 - 🧰 **A Toolbar on the Card** – [Page through the dates, switch layouts and show or hide calendars and lists](https://calendar-card-pro.alexpfau.com/features/header-toolbar).
 - ✏️ **Add & Edit Events** – Right on the card, in [its own event popover](https://calendar-card-pro.alexpfau.com/features/actions#the-event-popover), as far as each calendar allows.
-- ✅ **Many Calendars, One Card** – Each with its own color, label or [a person's photo](https://calendar-card-pro.alexpfau.com/features/core-settings#showing-a-persons-picture), and its own filters.
+- 🪪 **Profiles & Who Does What** – Put each person's or place's [calendars and lists under a profile](https://calendar-card-pro.alexpfau.com/features/people), for one color, one face and one button that shows or hides them all, [assign to-dos to one or several people](https://calendar-card-pro.alexpfau.com/features/todos#assignees-priority), and press [Only](https://calendar-card-pro.alexpfau.com/features/header-toolbar#showing-one-profile-with-only) beside a name in the calendar filter to see that person's part alone.
+- ✅ **Many Calendars, One Card** – Each with its own filters, and an event on several calendars [merged into one](https://calendar-card-pro.alexpfau.com/features/filtering#labeling-coloring-shared-events) with its profiles' faces on it.
 - ⚙️ **Visual Editor** – Set the card up in the UI, with a [search box](https://calendar-card-pro.alexpfau.com/features/editor#search) for any setting.
 - 🌦️ **Weather** – [Forecasts](https://calendar-card-pro.alexpfau.com/features/weather) beside the date or each event.
 - 🎨 **Fits Your Theme** – Follows your theme's colors, with [custom properties](https://calendar-card-pro.alexpfau.com/features/theming) for finer styling.
@@ -141,7 +147,7 @@ This motivated me to build a **dedicated calendar card**, fast by design. It has
 
 **Calendar Card Pro** needs at least one **calendar entity** or **to-do list** in Home Assistant. Calendars come from any integration that creates `calendar.*` entities, such as Local Calendar, Google Calendar or CalDAV. Whether you can add, edit and delete events from the card depends on the calendar's integration and on the event itself; [Editing & Deleting Events](https://calendar-card-pro.alexpfau.com/features/actions#editing-deleting-events) has the details.
 
-**To-do lists** come from any integration that creates `todo.*` entities, such as Local To-do or Shopping List, and show beside the calendars or on a card of their own from Home Assistant 2023.12. From 2024.1 you can change them from the card, as far as each list's integration allows. [To-dos](https://calendar-card-pro.alexpfau.com/features/todos) has the details.
+**To-do lists** come from any integration that creates `todo.*` entities, such as Local To-do or Shopping List, and show beside the calendars or on a card of their own from Home Assistant 2023.12. From 2024.1 you can change them from the card, as far as each list's integration allows. Assigning a to-do to someone needs a list whose integration keeps notes, such as Local To-do, Google Tasks or Todoist; a Shopping List keeps none. [To-dos](https://calendar-card-pro.alexpfau.com/features/todos) has the details.
 
 <p align="right"><a href="#top">⬆️ back to top</a></p>
 
@@ -186,23 +192,29 @@ On Home Assistant 2026.10 or earlier, install the card through **[HACS (Home Ass
    [latest release](https://github.com/alexpfau/calendar-card-pro/releases/latest), such as
    `calendar-card-pro-de.js` for German. Without it, the card is in English.
 
-   If you use the visual editor in German, Estonian, Italian, Japanese, Korean, Latvian,
-   Lithuanian, Norwegian, Polish, Slovak or Swedish, also download that language's file from the
+   If you use the visual editor in German, Basque, Estonian, Italian, Japanese, Korean,
+   Latvian, Lithuanian, Norwegian, Polish, Slovak, Spanish or Swedish, also download that
+   language's file from the
    [latest release](https://github.com/alexpfau/calendar-card-pro/releases/latest), such as
    `editor-de.js` for German. In any other language the editor is in English.
 
    If the card shows to-do lists, also download [todos.js](https://github.com/alexpfau/calendar-card-pro/releases/latest/download/todos.js).
    Without it, those lists say they couldn't load, and the rest of the card works.
 
+   Also download [zone.js](https://github.com/alexpfau/calendar-card-pro/releases/latest/download/zone.js),
+   which the card loads only when it shows a time zone other than the device's. Without it, that
+   card shows the device's time zone.
+
 2. **Put the files** into a folder of their own: in the folder that holds `configuration.yaml`,
    create `www/calendar-card-pro/` and copy them there. If you just created `www`, restart Home
    Assistant once; it serves that folder only if it was there at startup.
 
    The card is `calendar-card-pro.js`, plus a file per card language, and its visual editor is
-   `editor.js`, plus a file per editor language; to-do lists are `todos.js`. All of them must sit
-   in the same folder, and `calendar-card-pro.js` is the only one you name as a resource — the
+   `editor.js`, plus a file per editor language; to-do lists are `todos.js`, and
+   a time zone other than the device's is `zone.js`. All of them must sit in the same folder, and `calendar-card-pro.js` is the only one you name as a resource — the
    card loads its language and, when you open it, the editor itself, the editor loads its
-   language, and a card with to-do lists loads `todos.js`. Without a language's file the card
+   language, a card with to-do lists loads `todos.js`, and one that shows another time zone loads
+   `zone.js`. Without a language's file the card
    draws in English and the editor opens in English.
    Use a subfolder rather than `/config/www/` directly: that folder is shared by every
    hand-installed card, and `editor.js` is a common enough name that another file can take
@@ -241,8 +253,10 @@ on your own calendars. To change the card later, edit the dashboard and choose t
 
 ```yaml
 type: custom:calendar-card-pro
-entities:
-  - calendar.family
+config_version: 7
+profiles:
+  - calendars:
+      - calendar.family
 days_to_show: 3
 show_location: false
 show_month: false
@@ -250,7 +264,9 @@ tap_action:
   action: overlay
 ```
 
-Swap `calendar.family` for one of your own `calendar.*` entities and you have a working card.
+Swap `calendar.family` for one of your own `calendar.*` entities and you have a working card. The
+calendar sits under a [profile](https://calendar-card-pro.alexpfau.com/features/people); add more
+profiles for more people, and each one's avatar leads its events.
 
 </details>
 
@@ -262,7 +278,16 @@ Swap `calendar.family` for one of your own `calendar.*` entities and you have a 
 
 **➡️ View the [Full Release Notes](https://calendar-card-pro.alexpfau.com/RELEASE_NOTES) for a complete list of features.**
 
-### Latest Release: v7.1
+### Latest Release: v7.2
+
+- 🪪 **Profiles**: put Anna's calendars and her to-do list [under her name](https://calendar-card-pro.alexpfau.com/features/people), and they share one color, one button in the calendar filter and [her face before each title](https://calendar-card-pro.alexpfau.com/features/people#avatars-before-a-title)
+- ☑️ **Who Does What**: [assign a to-do to one or several people](https://calendar-card-pro.alexpfau.com/features/todos#assignees-priority), with a priority. Press [**Only**](https://calendar-card-pro.alexpfau.com/features/header-toolbar#showing-one-profile-with-only) beside a name in the calendar filter's menu to see just that person's calendars and to-dos
+- 🏷️ **Labels & Colors by Words**: give swim practice a swimmer and collection day a bin, [by the words in an event's title](https://calendar-card-pro.alexpfau.com/features/filtering#labels-colors-by-words)
+- 🔍 **A Page for the Day You Tap**: you can set up a [dashboard page that opens on the day you tap](https://calendar-card-pro.alexpfau.com/features/start-date-offset#starting-on-the-day-in-the-page-url), and full size can [cover the whole screen](https://calendar-card-pro.alexpfau.com/features/actions#opening-the-card-full-size)
+- 📆 **Week by Week, & Everyone's Calendar**: the arrows of a Monday-to-Friday card [go to the next Monday](https://calendar-card-pro.alexpfau.com/features/header-toolbar#paging-through-dates), a new event goes to [several calendars at once](https://calendar-card-pro.alexpfau.com/features/actions#adding-to-several-calendars), and the card can show [your home's time](https://calendar-card-pro.alexpfau.com/features/start-date-offset#which-time-zone-the-card-uses) while you travel
+- ⚠️ **Before You Edit a Card**: your cards keep working, but the first change you save in the visual editor stores the card in a format v7.1 can't read, so [copy your whole dashboard first](https://calendar-card-pro.alexpfau.com/guide/upgrading#upgrading-to-profiles-in-v72). Calendars without a color of their own now get one
+
+### v7.1
 
 - ☑️ **To-dos You Edit Where They Are**: in the To-dos view an open, editable to-do [opens for editing in place](https://calendar-card-pro.alexpfau.com/features/todos#editing-in-place), each list's page can be [sorted](https://calendar-card-pro.alexpfau.com/features/todos#sorting-a-list), the sidebar takes [the width you drag it to](https://calendar-card-pro.alexpfau.com/features/todos#sidebar-width), and [`hide_when_empty`](https://calendar-card-pro.alexpfau.com/features/todos#hiding-an-empty-list) keeps an empty list out of sight but in the toolbar's **+** form
 - 🎨 **Calendars Your Way**: a calendar's colors take [a template](https://calendar-card-pro.alexpfau.com/features/title-templates#dynamic-calendar-colors), [`show_labels`](https://calendar-card-pro.alexpfau.com/features/event-content#hiding-calendar-labels) keeps labels out of a layout, and [`year_pattern`](https://calendar-card-pro.alexpfau.com/features/event-content#reading-birth-years-from-a-read-only-calendar) reads ages from birthday calendars you cannot edit
@@ -275,7 +300,7 @@ Swap `calendar.family` for one of your own `calendar.*` entities and you have a 
 
 <img src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/clip_todos.webp" alt="A family wall card with a lane for each person: a to-do is checked off in the sidebar and shows as done on its day, a new one is added on Thursday, Anna's to-do is dragged into Home's lane, and the card switches to Grid and then to the To-dos view" width="600">
 
-- ☑️ **To-do Lists Beside Your Events**: [`todo_lists`](https://calendar-card-pro.alexpfau.com/features/todos) puts your Home Assistant to-do lists on the card, each to-do [on its day](https://calendar-card-pro.alexpfau.com/features/todos#on-calendar-days), in [a sidebar](https://calendar-card-pro.alexpfau.com/features/todos#the-sidebar) and in [a To-dos layout](https://calendar-card-pro.alexpfau.com/features/todos#the-to-dos-view), to add, check off, edit and move, and [`link_calendar`](https://calendar-card-pro.alexpfau.com/features/todos#linking-a-list-to-a-calendar) gives a list its calendar's face, color and [lane](https://calendar-card-pro.alexpfau.com/features/lanes#to-do-lists-in-a-lane), so each person's to-dos stand beside their events
+- ☑️ **To-do Lists Beside Your Events**: [`todo_lists`](https://calendar-card-pro.alexpfau.com/features/todos) puts your Home Assistant to-do lists on the card, each to-do [on its day](https://calendar-card-pro.alexpfau.com/features/todos#on-calendar-days), in [a sidebar](https://calendar-card-pro.alexpfau.com/features/todos#the-sidebar) and in [a To-dos layout](https://calendar-card-pro.alexpfau.com/features/todos#the-to-dos-view), to add, check off, edit and move, and [`link_calendar`](https://calendar-card-pro.alexpfau.com/features/todos#putting-a-list-with-a-calendar) gives a list its calendar's face, color and [lane](https://calendar-card-pro.alexpfau.com/features/lanes#to-do-lists-in-a-lane), so each person's to-dos stand beside their events
 - 🎬 **Motion That Says Where You Went**: a [layout](https://calendar-card-pro.alexpfau.com/features/header-toolbar#switching-between-layouts) or [page](https://calendar-card-pro.alexpfau.com/features/header-toolbar#paging-through-dates) you turn to slides in from the side you chose, a swipe across the view switcher turns to the next layout, and Month's [Day Panel](https://calendar-card-pro.alexpfau.com/features/month-view#the-day-panel) stays open while you look at its events
 - 📱 **Columns Stay Columns on a Phone**: with date navigation, Columns [drops down to one day](https://calendar-card-pro.alexpfau.com/features/column-view#showing-fewer-columns-on-narrow-cards) before it draws a list, and [`cramp`](https://calendar-card-pro.alexpfau.com/features/column-view#when-even-the-fewest-columns-will-not-fit) keeps each day readable and scrolls the days sideways
 - ⏱️ **Minute Steps**: the popover's time fields step by 5 minutes; [`minute_step`](https://calendar-card-pro.alexpfau.com/features/actions#minute-steps) sets another step, and `minute_step: 1` keeps the old one
@@ -287,13 +312,6 @@ Swap `calendar.family` for one of your own `calendar.*` entities and you have a 
 - 💤 **A Calendar That Starts Hidden**: [`hidden_by_default`](https://calendar-card-pro.alexpfau.com/features/header-toolbar#starting-a-calendar-hidden) keeps a calendar in the calendar filter but off the card until someone shows it
 - ⏳ **Countdowns for One Calendar & Time Left**: a calendar can set [its own countdowns](https://calendar-card-pro.alexpfau.com/features/event-content#countdowns-for-one-calendar), and [`show_time_left`](https://calendar-card-pro.alexpfau.com/features/event-content#time-left-on-a-running-event) says how long an event under way has left
 - 🏷️ **A Calendar's Label Inside the All-Day Pill**: with `allday_badge: title`, a calendar's [icon, picture or name](https://calendar-card-pro.alexpfau.com/features/event-content#a-calendars-label-inside-the-pill) sits inside the pill, ahead of the title
-
-### v6.1
-
-- 🖥️ **The Card, Full Size**: [`tap_action: { action: overlay }`](https://calendar-card-pro.alexpfau.com/features/actions#opening-the-card-full-size) or the toolbar's [Open Full Size button](https://calendar-card-pro.alexpfau.com/features/header-toolbar#opening-the-card-full-size) opens a small card full size over the dashboard, with every layout a press away
-- ⏩ **Month Shows the Coming Weeks**: [`month: { start: week }`](https://calendar-card-pro.alexpfau.com/features/month-view#the-coming-weeks) starts Month on this week rather than the week of the 1st
-- 🏷️ **Larger Pictures & Labels of Several Parts**: [`label_image_size`](https://calendar-card-pro.alexpfau.com/features/core-settings#sizing-a-picture-label) draws a face larger, and [`label` as a list](https://calendar-card-pro.alexpfau.com/features/core-settings#combining-a-picture-an-icon-text) puts a face and an icon before one event
-- 👆 **A Tap on a Day Runs Your Own Action**: [`day_tap_action`](https://calendar-card-pro.alexpfau.com/features/actions#running-another-action-from-a-day) takes Home Assistant's own actions, with the day you tapped filled in
 
 _Older releases are covered in the [Full Release Notes](https://calendar-card-pro.alexpfau.com/RELEASE_NOTES)._
 

@@ -7,7 +7,9 @@
  * `Entities.pasteSettings` could be deleted from their click handlers, and the full
  * suite stayed green.
  *
- * The buttons sit in each calendar row's action strip, opened from the row's ⋮. The chain
+ * The buttons sit in each calendar entry page's action strip, opened from the page's ⋮ (the
+ * card holds its calendars under profiles since backlog item 821, and an entry's page is reached
+ * through its profile's). The chain
  * being pinned here is longer than "a click calls a function". Copy writes to a module-level
  * clipboard, so the Paste button on *every* row has to re-render to become enabled — which
  * only happens because the copy handler asks for an update. Paste then rebuilds the config
@@ -21,12 +23,18 @@
 
 import { beforeEach, describe, expect, it } from 'vitest';
 
-import { keysOf } from './helpers/editor-host';
+import { type EditorElement, keysOf, openEntryMenu } from './helpers/editor-host';
 import * as Config from '../src/config/config';
 import { CalendarCardProEditor } from '../src/rendering/editor/element';
 import * as Entities from '../src/rendering/editor/entities';
 
 customElements.define('editor-copy-paste-probe', CalendarCardProEditor);
+
+/** A calendar with settings of its own: a label, and its events' title color. */
+const A_SET = { entity: 'calendar.a', label: 'A', event_color: '#ff0000' };
+
+/** One profile holding it and a bare calendar. */
+const HOME_AB = [{ id: 'home', calendars: [A_SET, 'calendar.b'] }];
 
 interface EditorHost extends HTMLElement {
   hass: unknown;
@@ -38,8 +46,8 @@ interface EditorHost extends HTMLElement {
 interface Harness {
   element: EditorHost;
   /**
-   * One calendar row's strip buttons, in document order, opening that row's strip first:
-   * only one strip is open at a time, so reading a row closes any other.
+   * One calendar entry's strip buttons, in document order: its page opened, and the page's strip
+   * opened where it is closed.
    *
    * @param calendar - Which calendar's row, counting from zero
    * @returns Its strip's buttons
@@ -77,16 +85,16 @@ function labelOf(button: HTMLButtonElement): string {
 }
 
 /**
- * Builds a rendered editor over the given calendars.
+ * Builds a rendered editor over the given profiles.
  *
- * @param entities - Calendars as they would be stored in the card config
+ * @param profiles - Profiles as they would be stored in the card config
  * @returns Handles for driving and observing the rendered editor
  */
-async function renderEditor(entities: ReadonlyArray<unknown>): Promise<Harness> {
+async function renderEditor(profiles: ReadonlyArray<unknown>): Promise<Harness> {
   const element = document.createElement('editor-copy-paste-probe') as EditorHost;
   element.hass = { states: {}, locale: { language: 'en' } };
   document.body.appendChild(element);
-  element.setConfig({ config_version: Config.CURRENT_CONFIG_VERSION, entities });
+  element.setConfig({ config_version: Config.CURRENT_CONFIG_VERSION, profiles });
   await element.updateComplete;
 
   const emitted: Array<Record<string, unknown>> = [];
@@ -95,18 +103,14 @@ async function renderEditor(entities: ReadonlyArray<unknown>): Promise<Harness> 
   });
 
   const root = element.shadowRoot!;
-  // One row's strip, and nothing outside it: the chassis has buttons of its own, such as Quick
-  // Setup's, that are no part of what this file pins.
+  // One row's strip on its profile's page, and nothing outside it: the chassis has buttons of its
+  // own, such as Quick Setup's, that are no part of what this file pins.
   const strip = async (calendar: number) => {
-    const key = keysOf(element, 'entry')[calendar];
-    const selector = `[data-focus^="strip:entry:${key}:"]`;
-    if (root.querySelector(selector) === null) {
-      const more = root.querySelector<HTMLButtonElement>(`[data-focus="more:entry:${key}"]`);
-      if (more === null) throw new Error(`no row for calendar ${calendar}`);
-      more.click();
-      await element.updateComplete;
-    }
-    return Array.from(root.querySelectorAll<HTMLButtonElement>(selector));
+    const key = keysOf(element as unknown as EditorElement, 'entry')[calendar];
+    await openEntryMenu(element as unknown as EditorElement, key);
+    return Array.from(
+      root.querySelectorAll<HTMLButtonElement>(`[data-focus^="strip:child:entry:${key}:"]`),
+    );
   };
 
   return {
@@ -120,7 +124,8 @@ async function renderEditor(entities: ReadonlyArray<unknown>): Promise<Harness> 
     },
     states: async () => {
       const states: string[] = [];
-      for (let calendar = 0; calendar < keysOf(element, 'entry').length; calendar++) {
+      const count = keysOf(element as unknown as EditorElement, 'entry').length;
+      for (let calendar = 0; calendar < count; calendar++) {
         for (const button of await strip(calendar)) {
           states.push(`${labelOf(button)}:${button.hasAttribute('disabled') ? 'off' : 'on'}`);
         }
@@ -138,36 +143,26 @@ describe('editor copy/paste buttons', () => {
   });
 
   it('offers Copy only for a calendar that has settings of its own', async () => {
-    const harness = await renderEditor([
-      { entity: 'calendar.a', label: 'A', color: '#ff0000' },
-      'calendar.b',
-    ]);
+    const harness = await renderEditor(HOME_AB);
 
     // Each row's whole strip, both calendars, so a button appearing or disappearing shows up
     // here rather than silently shifting the offsets the rest of this file used to read.
     expect(await harness.states()).toEqual([
-      'Move Up:off',
-      'Move Down:on',
-      'Move to Top:off',
-      'Duplicate:on',
+      'Split This Calendar:on',
+      'Show Twice Here:on',
+      'Move To…:on',
       'Copy Settings:on',
       'Paste Settings:off',
-      'Remove:on',
-      'Move Up:on',
-      'Move Down:off',
-      'Move to Top:on',
-      'Duplicate:on',
+      'Split This Calendar:on',
+      'Show Twice Here:on',
+      'Move To…:on',
       'Copy Settings:off',
       'Paste Settings:off',
-      'Remove:on',
     ]);
   });
 
   it('enables every Paste button once something has been copied', async () => {
-    const harness = await renderEditor([
-      { entity: 'calendar.a', label: 'A', color: '#ff0000' },
-      'calendar.b',
-    ]);
+    const harness = await renderEditor(HOME_AB);
 
     (await harness.action(0, 'Copy Settings')).click();
     await harness.element.updateComplete;
@@ -180,10 +175,7 @@ describe('editor copy/paste buttons', () => {
   });
 
   it('reports a config in which the pasted-into calendar keeps its own entity', async () => {
-    const harness = await renderEditor([
-      { entity: 'calendar.a', label: 'A', color: '#ff0000' },
-      'calendar.b',
-    ]);
+    const harness = await renderEditor(HOME_AB);
 
     (await harness.action(0, 'Copy Settings')).click();
     await harness.element.updateComplete;
@@ -191,17 +183,16 @@ describe('editor copy/paste buttons', () => {
     await harness.element.updateComplete;
 
     expect(harness.emitted).toHaveLength(1);
-    expect(harness.emitted[0].entities).toEqual([
-      { entity: 'calendar.a', label: 'A', color: '#ff0000' },
-      { entity: 'calendar.b', label: 'A', color: '#ff0000' },
+    expect(harness.emitted[0].profiles).toEqual([
+      {
+        id: 'home',
+        calendars: [A_SET, { entity: 'calendar.b', label: 'A', event_color: '#ff0000' }],
+      },
     ]);
   });
 
   it('turns on the pasted-into calendar’s own Copy button', async () => {
-    const harness = await renderEditor([
-      { entity: 'calendar.a', label: 'A', color: '#ff0000' },
-      'calendar.b',
-    ]);
+    const harness = await renderEditor(HOME_AB);
 
     (await harness.action(0, 'Copy Settings')).click();
     await harness.element.updateComplete;
@@ -216,8 +207,7 @@ describe('editor copy/paste buttons', () => {
 
   it('leaves the calendar that was copied from untouched', async () => {
     const harness = await renderEditor([
-      { entity: 'calendar.a', label: 'A', color: '#ff0000' },
-      { entity: 'calendar.b', label: 'B' },
+      { id: 'home', calendars: [A_SET, { entity: 'calendar.b', label: 'B' }] },
     ]);
 
     (await harness.action(0, 'Copy Settings')).click();
@@ -225,8 +215,26 @@ describe('editor copy/paste buttons', () => {
     (await harness.action(1, 'Paste Settings')).click();
     await harness.element.updateComplete;
 
-    const entities = harness.emitted[0].entities as Array<Record<string, unknown>>;
-    expect(entities[0]).toEqual({ entity: 'calendar.a', label: 'A', color: '#ff0000' });
-    expect(entities[1].entity).toBe('calendar.b');
+    const [home] = harness.emitted[0].profiles as Array<{ calendars: unknown[] }>;
+    expect(home.calendars[0]).toEqual(A_SET);
+    expect((home.calendars[1] as Record<string, unknown>).entity).toBe('calendar.b');
+  });
+
+  it('pastes into a calendar under another profile, which stays under its own', async () => {
+    const harness = await renderEditor([
+      { id: 'anna', calendars: [A_SET] },
+      { id: 'ben', calendars: ['calendar.b'] },
+    ]);
+
+    (await harness.action(0, 'Copy Settings')).click();
+    await harness.element.updateComplete;
+    (await harness.action(1, 'Paste Settings')).click();
+    await harness.element.updateComplete;
+
+    // What the editor keeps of whose an entry is never travels with its settings.
+    expect(harness.emitted[0].profiles).toEqual([
+      { id: 'anna', calendars: [A_SET] },
+      { id: 'ben', calendars: [{ entity: 'calendar.b', label: 'A', event_color: '#ff0000' }] },
+    ]);
   });
 });

@@ -76,9 +76,14 @@ the configuration.
 - **The page.** A page is a fixed first day (`_pageRequested`, null at home), fetched with
   `start_date` replaced by it and `show_past_events` forced on. List, Columns and Grid start on
   it; Month draws the weeks of the month holding it. Arrows and swipes step by the days on screen
-  (`pageSpan`). The heading answers at once; the days stay those of `_pageShown`, dimmed,
-  until the new page's events land, and the request generation discards the responses of pages
-  passed by. Storage is under [What the Browser Stores](/architecture-data#what-the-browser-stores).
+  (`pageSpan`), except where a week-relative `start_date` shows fewer than seven days
+  (`pagesByWeek`): those walk each week's window by the days drawn, cutting its last page short,
+  and leap the days between (`weekPageStep`), and home, the picker and a layout switch open the
+  window's page holding their day (`homeWeekPage`, `weekPageStart`), as a change of width or of
+  first weekday cuts the page again (`_refitPage`, `_firstWeekdayMoved`). The heading answers at
+  once; the days stay those of `_pageShown`, dimmed, until the new page's events land, and the
+  request generation discards the responses of pages passed by. Storage is under
+  [What the Browser Stores](/architecture-data#what-the-browser-stores).
 - **A month's pages.** Arrows, swipes, the picker and Page Up and Page Down step whole months, from
   the month the heading names, each keyed by its 1st.
 - **Arriving.** A page a swipe asked for slides in `UI.SWIPE_ARRIVAL_OFFSET` from the side the
@@ -143,10 +148,15 @@ device's choice, else `view`) and the effective view the width fit makes of it (
   them.
 - **Collapsed.** On a narrow card the switcher is one 60px button (`renderCollapsedSwitcher`):
   the pictogram of `ViewSwitcher.selected`, the layout drawn, and the month's caret, named
-  "Layout: Month" from the card strings `layout` and `layoutCurrent`. Its menu rows are toggles
-  with `aria-pressed`, as the segments are, and only this menu moves focus with the arrows, Home
-  and End (`moveInLayoutMenu`): the filter's holds checkboxes and two actions. A key's pick
-  focuses the button again. Where a width swaps the forms while one holds focus, the other takes
+  "Layout: Month" from the card strings `layout` and `layoutCurrent`. Its menu is a `listbox`
+  of options, the layout drawn `aria-selected`, since it picks one value, while the full-width
+  segments stay toggles with `aria-pressed`. The arrows, Home and End move focus through it
+  (`moveInLayoutMenu`), as they do through the start group's menu, a `menu` of items
+  (`moveInStartMenu`), and the to-do view's Sort by, a `listbox` too; the filter's holds
+  checkboxes and two actions. A key's pick focuses the button again. Every menu shares one frame
+  (`menu-look.ts`); the menus that pick a value, the switcher's, Sort by's, the add row's and the
+  choice menus, mark it as the choice menu does, a check first, tinted toward the primary color,
+  and the start group's rows mark nothing. The filter keeps its checkboxes. Where a width swaps the forms while one holds focus, the other takes
   it (`_handFocusAcrossSwitcher`).
 - **While editing**, the switcher shows `view` and ignores presses, and a width measured then never
   overwrites the dashboard's fit.
@@ -171,16 +181,50 @@ The filter (`legend`) changes what is drawn, never what is loaded.
   `hidden` (the start) from an empty one (every calendar shown). `_hideCalendars` forgets the
   entry whenever the set is the start, so a card that starts nothing hidden never stores an empty
   list, and reset and every reader pass the start in (`_startHiddenCalendars`).
-- **Chips fold by measurement.** `_syncLegendFit` folds the chips into the `menu` button after a
-  render, never inside a resize, since either can change the card's height; unfolding needs
-  `UI.LEGEND_UNFOLD_MARGIN` of room so the two cannot alternate. The fold is judged by
-  `Legend.legendItems`, in `_legend()` and `_syncLegendFit` alike: two readings of the chips that
-  disagreed would fold and unfold them on every render.
-- **A person's chip is a calendar with its lists.** A list whose `link_calendar` names a calendar
-  the legend lists is one of its `parts`, not a chip of its own; pressing it, or its menu row, hides
-  or shows them together (`_showCalendars`), and each id is stored where it always was. Its split
+- **Chips fit, scroll or fold by measurement.** `_syncLegendFit` reads the chips after a render
+  and asks `ToolbarFold.chipStripPlan`: chips that fit are drawn as always; chips that overflow
+  while the first three and their gaps fit the strip scroll in it (`_legendStrip`,
+  `chip-strip.ts`), its fades charged nothing since they mask its ends rather than take room from
+  it; below that they fold into the `menu` button, never inside a resize, since a fold can change
+  the card's height. Unfolding needs `UI.LEGEND_UNFOLD_MARGIN` of room past
+  whichever form comes back first, so the two cannot alternate. The plan reasons from the room
+  chips that fit have (`fitRoomFromStrip` converts a strip's), so drawing the strip, with its
+  wider gaps, never changes the answer. The fold and the strip are judged by `Legend.legendItems`,
+  in `_legend()` and `_syncLegendFit` alike: two readings of the chips that disagreed would fold
+  and unfold them on every render.
+- **The strip is the chips' own box.** `.toolbar-legend.scrolls` scrolls, so a card moving between
+  chips that fit and a strip keeps every chip element and its focus. Its listeners (wheel, mouse
+  drag, keyboard focus, fades) are bound only while it scrolls, so chips that fit listen for what
+  they always did; `syncStripEdges` sets `data-left` and `data-right` from its position after
+  every measurement and scroll, and clears them from chips that fit.
+- **A profile's chip holds its calendars and lists.** A list under a profile is one of its chip's
+  `parts`, not a chip of its own (`_profileChip`); pressing it, or its menu row, hides or shows them
+  together (`_showCalendars`), and each id is stored where it always was. Its split
   lives in the menu, so `drawsFilterButton` keeps the button beside chips that hold one, and the
   toolbar, the row's label signature and `_legendMenuMayStayOpen` all ask it, never `folded`.
+- **Only is a selection of its own (backlog item 823).** `_only` holds a chip's key, or
+  `ViewChoice.ONLY_UNASSIGNED` for Not assigned, beside `_hiddenCalendars`, which it never
+  changes; it is stored as `only` in the same `view-choice.ts` entry, travels in
+  `LEGEND_CHANGED_EVENT` and the overlay's frame, and Reset forgets it. It exists only on a card
+  with lists and two or more profiles that is not lists alone (`_wantsOnly`), and `_onlyActive`
+  drops a choice the card no longer offers. While it is on, `_activeHiddenCalendars` is
+  `_onlyHidden`: every unit, list and profile but the chip's members (`_chipMembers`: its key and
+  the lists under its profile), listed or not, so a calendar left out of the filter hides too.
+  `_drawnHidden` gives back every list when Only shows a profile or Not assigned on a card that
+  assigns (`_onlyReadsLists`), since their rows are then filtered one by one, and lanes and
+  `TodoHost.hiddenLists` read it.
+  Its control, picker and the line under the heading are drawn by `legend.ts` (`renderOnlyControl`,
+  `renderOnlyLine`), styled by `identity-styles.ts`, so a card that offers no Only draws and adopts
+  exactly what it did. The control's width is one more deduction in `_legendChipsRoom`.
+- **To-dos follow their profiles.** `TodoHost.peopleFilter` hands `todos.js` the ids of the
+  profiles whose chips are off (off only while everything the chip holds is), and under Only the
+  profile's own lists (`whole`) and the profile, or Not assigned. `Session.filtered()` applies one
+  predicate to the rows (`todos/only.ts` › `rowShown`): under Only a profile, a to-do assigned to
+  it on any list shown, or one on its own lists that no profile the card recognizes was given;
+  under Not assigned, every to-do no recognized profile was given. `Session.emptied()` names the
+  lists it emptied, which the display leaves out as it does a hidden list. Nothing reads a row's
+  assignees on a list that does not assign. A profile that holds nothing gets a chip
+  (`_sourcelessPeople`) on a card whose lists take assignees.
 
 ## 📋 Menus
 
@@ -281,12 +325,10 @@ fits (`railButton`).
 - **One plan for both bodies.** The To-dos body keeps the calendar body's controls and fold plan
   (`_todosBodyToolbar`), the filter included, since it hides lists there too. The To-dos body
   draws the filter as its button whatever `legend` says, never the chips, which crowded its
-  heading (backlog item 708, `foldedLegend` and `drawsLegendChips` in `toolbar.ts`). Where the
-  calendar body draws chips alone, it keeps the button's room (`filterSlot`, `_keepsFilterRoom`)
-  on a card whose To-dos view is reachable, so both bodies plan the same start group, and the
-  To-dos body draws the button in that room, at the group's end, so nothing before it moves. The
-  room counts toward the switcher's words in the calendar too, so such a card drops them one
-  control's width earlier than it did. The chips
+  heading (backlog item 708, `foldedLegend` and `drawsLegendChips` in `toolbar.ts`). A card whose
+  To-dos view is reachable has lists beside its calendars, so it offers Only, or one of its
+  profiles holds both and has a split: either way the calendar body draws the button beside the
+  chips too, before +, and both bodies plan the same start group. The chips
   are measured and folded on the calendar's heading row alone (`_syncLegendFit`), a frame after
   the card returns to it; a switch of bodies never folds or unfolds them. Focus on a chip that
   folds goes to the filter's button, and focus on the button when they unfold goes back to that
@@ -334,11 +376,28 @@ alone, with no month, dates or filter; its magnifier finds the lists' to-dos.
 ### Lists in the Filter
 
 The filter offers a card's lists after its calendars (`config/todo-config.ts` › `filterableIds`); a
-list also named under `entities:` is offered once, as a list. The menu then holds two sections, each a group named
-by its heading, and a list's chip and row carry the `todo-list` class: an 8px ring in the chip's
-start padding (`rendering/todo-styles.ts`), and the lists' heading as its description
-(`listsName`). Names and colors come from `todos.js` (`TodoChrome.lists`), the automatic palette
-included.
+list also named under `entities:` is offered once, as a list. The chips, and the menu's rows, follow
+the order the profiles are written (`_legend`, A23): the menu then holds one section, **Profiles**,
+a list no profile holds in a second, and Not assigned in a third with no heading. A list's chip and
+row carry the `todo-list` class: an 8px ring in the chip's start padding
+(`rendering/todo-styles.ts`), and the lists' heading as its description (`listsName`).
+
+A profile holding two or more calendars and lists opens in the menu to each of them: its row, the
+chevron button that opens it and its split are styled by the profiles' sheet
+(`rendering/identity-styles.ts`), which a card without lists adopts too. A calendar of a
+profile holding several is hidden on its own by a key of its own, `source:<profile>/<calendar>`
+(`config/profiles.ts` › `sourceKey`), stored with the calendars. The hidden set is held one way
+only (`collapseSources`): a profile whose every calendar is hidden holds its `profile:` key, so Only,
+lanes and the to-dos' people read it as before. Every reader of an entry's hidden state goes
+through `entryFiltered`. Names and colors come from `todos.js` (`TodoChrome.lists`), the automatic palette
+included. Two calendars or two lists of one profile that share a name are told apart by
+`utils/calendar-names.ts` › `distinctNames`. A profile its viewer's conditions leave one calendar of
+several, and no list, keeps that calendar's `source:` key but draws as a profile of one calendar,
+with no chevron (`rendering/legend.ts` › `sole`). The chevron's ink, the secondary text color, is
+tested on the menu and under its press wash as a check is (`menu.ts` › `paintMenu`), and takes the
+menu's text color where it would not hold 3:1. A profile's name is cut after two lines, and
+`paintMenu` gives a row whose name is cut its full name as a tooltip, since only the open menu has
+layout to tell, and the name `dir="auto"`, so its ellipsis ends it in either reading direction.
 
 The hidden set holds calendars and lists alike, but each half is stored under its own key, the
 lists' in the to-do choice's `hiddenLists`. A hidden list leaves the calendar's days, the sidebar,

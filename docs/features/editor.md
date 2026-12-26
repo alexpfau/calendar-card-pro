@@ -12,10 +12,10 @@ have not added a card yet, start with [Usage](/guide/usage).
 
 ## 🗺️ The Overview
 
-<img src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/example_editor_v6.1.png" alt="The visual editor in dark mode beside a live preview of a Family card: a search field with Undo, Redo and Pick From Preview, the four calendars with their colors, three with faces, and the Add Calendar and Add To-do List buttons, Whole Card's three pages, Layouts with List selected over Columns, Grid and Month, then Layout Defaults, Full Size with its Full-Size Settings row, and More with Stored Settings and Start From an Example" width="600"><br>
+<img src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/example_editor_v6.1.png" alt="The visual editor in dark mode beside a live preview of a Family card: a search field with Undo, Redo and Pick From Preview, Profiles with Anna, Ben, Leo and Family, three with faces and Family with its initial, each naming its calendar, an Add button and All Calendars & Lists, Whole Card's three pages, Layouts with List selected over Columns, Grid and Month, then Layout Defaults, Full Size with its Full-Size Settings row, and More with Stored Settings and Start From an Example" width="600"><br>
 
-The overview is the first thing the editor shows. It holds the card's calendars, the settings
-the whole card shares, and its layouts, each leading to pages of their own. Top to bottom:
+The overview is the first thing the editor shows. It holds the card's profiles, with their
+calendars and lists, the settings the whole card shares, and its layouts, each leading to pages of their own. Top to bottom:
 
 | Part                           | What it does                                                                                                                                                                     |
 | ------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -23,7 +23,7 @@ the whole card shares, and its layouts, each leading to pages of their own. Top 
 | **Quick Setup**                | On a fresh card, a banner offering [Quick Setup](#quick-setup), which takes focus as the editor opens                                                                            |
 | **Search**, **Undo**, **Redo** | [Search](#search) every setting; [Undo and Redo](#undo-redo) the last change                                                                                                     |
 | **⋯ Editor Preferences**       | Show YAML Option Names, at the end of the search row                                                                                                                             |
-| **Calendars**                  | The card's [calendars](#calendars), a row each                                                                                                                                   |
+| **Profiles**                   | The card's [profiles](#profiles), a row each with its calendars and lists, then Add and All Calendars & Lists                                                                    |
 | **Whole Card**                 | The pages whose settings are the same in every layout, a row each saying in one line what the page holds                                                                         |
 | **Layouts**                    | List, Columns, Grid and Month, a row each with its picture, then Layout Defaults; see [Options for the Selected View](#options-for-the-selected-view)                            |
 | **Full Size**                  | **Full-Size Settings**, what the card opens with full size; see [Full-Size Settings](#full-size-settings)                                                                        |
@@ -50,8 +50,9 @@ setting has a value for every layout:
 
 **Which Events** opens with **Date Range**: Days to Show, and Start Date's choices, which write
 the existing `start_date` option. Tomorrow writes `today+1`, Start of Week writes
-`start_of_week`, and Relative to Today takes any offset, such as `today-29`. Month's page offers
-Today, A Fixed Date and Relative to Today. It shows Tomorrow and Start of Week as Today, since
+`start_of_week`, From the Page URL writes `url`, and Relative to Today takes any offset, such as
+`today-29` or `url+1`. Month's page offers Today, From the Page URL, A Fixed Date and Relative to
+Today. It shows Tomorrow and Start of Week as Today, since
 Month opens today's month for them, and names what the other layouts start on instead.
 Month's page also holds **First Week** and **Weeks Shown**, which show
 [the coming weeks](/features/month-view#the-coming-weeks) rather than a calendar month. A tap on
@@ -102,7 +103,7 @@ with when the [`overlay` action](/features/actions#opening-the-card-full-size) o
 Open Full Size button opens it over the dashboard.
 
 The page holds **Layout** and **Days To Show**, which write `view` and `days_to_show` under
-`overlay`, then **Toolbar**: Show Toolbar, the toolbar's controls as chips, the Sidebar Button among
+`overlay`, and **Size**, Panel or Whole Screen, which writes `size`, then **Toolbar**: Show Toolbar, the toolbar's controls as chips, the Sidebar Button among
 them on a card with lists, with their lines and Arrow & Chip Size, as Card & Header draws the
 card's own, which write `toolbar` under `overlay`. Open Full Size is not among them, since the
 full-size card draws Close in its place. So a small card with a lean toolbar can open a full-size
@@ -145,8 +146,8 @@ on the To-dos page while Offered On reads Full Size Only.
 ### Pages & Back
 
 A row opens its page with focus on the page's title. **Back**, at the top and at the foot of
-every page, goes up one level: from a layout's topic to that layout's page, and from every other
-page to the overview. It lands on the row that opens the page you left, in view and focused, with
+every page, goes up one level: from a layout's topic to that layout's page, from a calendar's or a
+list's page to its profile's page, and from every other page to the overview. It lands on the row that opens the page you left, in view and focused, with
 the page scrolled as you left it on the way down. Nothing goes deeper than a layout's topic. At
 the top, Back and the title share the first row, and **Search Settings**, **Undo**, **Redo** and
 **Pick From Preview** sit on the row under it, at every width.
@@ -168,7 +169,7 @@ the top, Back and the title share the first row, and **Search Settings**, **Undo
 
 ## 🪄 Quick Setup
 
-<img src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/example_quick_setup_v6.png" alt="Home Assistant's card editor with Quick Setup open on Starting Point, Family Hub picked among a Simple Agenda and six Example Stories, and the preview already drawing the Family Hub's grid of three days with its toolbar" width="600"><br>
+<img src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/example_quick_setup_v6.png" alt="Home Assistant's card editor with Quick Setup open on Starting Point, Family Hub picked among a Simple Agenda and five Example Stories, and the preview already drawing the Family Hub's grid of three days with its toolbar and each person's initial on their events" width="600"><br>
 
 **Quick Setup** starts a card from a [Simple Agenda](/guide/usage#your-first-card) or one of the
 [Example Stories](/reference/examples) and asks only
@@ -186,7 +187,7 @@ Starting from Birthdays & Holidays on two calendars writes this:
 
 ```yaml
 type: custom:calendar-card-pro
-config_version: 6
+config_version: 7
 title: Coming Up
 days_to_show: 60
 show_countdown: true
@@ -207,22 +208,28 @@ toolbar:
   view_switcher: false
 overlay:
   view: month
-entities:
-  - entity: calendar.birthdays
-    accent_color: '#f06292'
-  - entity: calendar.holidays
-    accent_color: '#26a69a'
+profiles:
+  - id: birthdays
+    color: '#f06292'
+    calendars:
+      - entity: calendar.birthdays
+        show_avatar: false
+  - id: holidays
+    color: '#26a69a'
+    calendars:
+      - entity: calendar.holidays
+        show_avatar: false
 list:
   month_separator_label: true
 ```
 
-| Step                  | What it asks                                                                                                                                                                                                                                                                                                            |
-| --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Starting Point**    | [Simple Agenda](/guide/usage#your-first-card), [Family Hub](/guide/family-calendar), [Small Card, Big Picture](/guide/small-card-big-picture), [Now & Next](/guide/now-and-next), [Today & Tomorrow](/guide/today-and-tomorrow), [Birthdays & Holidays](/guide/birthdays-and-holidays) or [House Log](/guide/house-log) |
-| **Title & Calendars** | The card's title, and its calendars; at least one                                                                                                                                                                                                                                                                       |
-| **Weather**           | A weather entity, or none                                                                                                                                                                                                                                                                                               |
-| **Taps & Toolbar**    | Whether to show the toolbar, open an event on a tap, and add an event on a tap on a day                                                                                                                                                                                                                                 |
-| **Review**            | The example, calendars with their colors, every layout the card can show with its own days and Grid's hours, what the card opens full size with, the title, weather and the toolbar controls Apply turns on, each setting it replaces, then **Apply**                                                                   |
+| Step                  | What it asks                                                                                                                                                                                                                                                             |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Starting Point**    | [Simple Agenda](/guide/usage#your-first-card), [Family Hub](/guide/family-calendar), [Small Card, Big Picture](/guide/small-card-big-picture), [Now & Next](/guide/now-and-next), [Birthdays & Holidays](/guide/birthdays-and-holidays) or [House Log](/guide/house-log) |
+| **Title & Calendars** | The card's title, and its calendars; at least one                                                                                                                                                                                                                        |
+| **Weather**           | A weather entity, or none                                                                                                                                                                                                                                                |
+| **Taps & Toolbar**    | Whether to show the toolbar, open an event on a tap, and add an event on a tap on a day                                                                                                                                                                                  |
+| **Review**            | The example, calendars with their colors, every layout the card can show with its own days and Grid's hours, what the card opens full size with, the title, weather and the toolbar controls Apply turns on, each setting it replaces, then **Apply**                    |
 
 - **The preview follows every answer.** **Cancel** puts the card back exactly as it was, and
   after **Apply**, one **Undo** does.
@@ -237,9 +244,11 @@ list:
 - **Whether events can be changed is not part of the look.** **Allow Editing Events** and **Allow
   Deleting Events** keep your card's values, including any set for full size, so a shared screen
   that cannot delete events still cannot after **Apply**.
-- **Your calendars keep their own settings.** A calendar without a color of its own takes the
-  story's next color, until the story runs out of colors; the calendars step and the review draw
-  each color beside its calendar.
+- **Your calendars keep their own settings and their profiles.** A calendar new to the card gets a
+  profile of its own, after the others, and one you take off and pick again gets its profile back.
+  A calendar without a color takes the story's next color, until the story runs out of colors: on
+  its profile where it is the profile's only calendar, else on the calendar itself. The calendars
+  step and the review draw each color beside its calendar.
 - **The weather step starts from your card's weather entity.** Without one, a story that shows
   weather picks your home's weather entity when you have exactly one.
 - **Home Assistant's own settings for the card stay**, such as its size on the dashboard.
@@ -251,19 +260,27 @@ list:
   descriptions, which no question can guess for your calendars; copy them from their pages.
 - A story's names and labels for each calendar are not carried over: they belong to the
   story's family.
-- A calendar listed more than once keeps every one of its entries, together, in the order the
-  card first lists it.
+- On a card from before profiles, the `show_avatar: false` the card's upgrade gave each calendar
+  to keep its old look is left behind, so in a story of several profiles each one draws its
+  initials or picture before its events. A card already saved with `profiles:` keeps the line
+  where it is written.
+- A calendar listed more than once keeps every one of its entries, each under its profile, and
+  the profiles keep their order, whatever order you pick the calendars in.
+- A profile whose calendars you all take off stays where it holds a list, where the card has lists
+  and so could still assign it a to-do, or where it has settings of its own beside its color;
+  otherwise it goes with them.
 - Changing the card's YAML while Quick Setup is open closes it, keeping your YAML.
 - In a stack or grid card's editor, the editor cannot reach the card's preview beside it, so each
-  answer is a real edit of the card there: the code editor's YAML and **Save** keep what the
-  preview shows. Apply or cancel Quick Setup first there, and the same goes for Split This
-  Calendar.
+  answer is a real edit of the card there. The **{ }** button in the stack's own row of buttons
+  takes the preview back before it shows the YAML, but **Show code editor** at the bottom of the
+  dialog and **Save** keep what the preview shows. Apply or cancel Quick Setup before you press
+  either, and the same goes for Split This Calendar.
 - The preview runs no taps, so it never opens the card full size. The review names what full
   size opens with instead; try it on the dashboard once saved.
 - A new card from **By card** starts with a three-day List, the toolbar, and up to three
   color-coded calendars with current or upcoming events. If none report an event in that
   window, the picker suggests one available calendar. Use **Change Calendar** or **Change
-  Calendars** under **Calendars** to make your own choices, or **Start From an Example**
+  Calendars** under **Profiles** to make your own choices, or **Start From an Example**
   to start without the suggested calendars.
   Saving without editing may leave `_ccp_picker_calendar` in the YAML. It records which
   calendars the picker suggested. Removing it does not change the card, but Quick Setup
@@ -395,7 +412,7 @@ which layout they are about, and a calendar's page is about every layout the car
 | **Day List & Day Panel**                               | after Month's icon      | On Month's pages: a setting that acts on the narrow month's Day List and the Day Panel "+N more" opens in either form, never on the weeks, listed after the weeks' own |
 | **Wide Month**                                         | after Month's icon      | On Month's pages: a setting only the wide month's days draw, such as Show Month or the long-event banners                                                              |
 | **Only in List**                                       | after the layout's icon | On a calendar's page: a setting only some of the card's layouts use as they are set up, such as Compact Events to Show                                                 |
-| **Also Applies to Entry 2**                            | after a calendars icon  | A calendar's name or filter setting, shared by its entries                                                                                                             |
+| **Also Applies to Entry 2**                            | after a calendars icon  | A calendar's name, shared by its entries under every profile                                                                                                           |
 | **From Layout Defaults**, **From the Card**            | after ↳                 | Nothing is stored here; the value comes from Layout Defaults, or the card                                                                                              |
 | **Grid Has Its Own: 12px**                             | after the layout's icon | Under Layout Defaults: Grid stores a value of its own, which applies there                                                                                             |
 | **Grid Default: 12px**                                 | after the layout's icon | Under Layout Defaults: Grid stores nothing and uses its own default                                                                                                    |
@@ -489,7 +506,7 @@ do not need to add it by hand; see
 
 ```yaml
 # Written by the visual editor
-config_version: 6
+config_version: 7
 ```
 
 ::: details What the Upgrade Writes
@@ -499,11 +516,13 @@ config_version: 6
   `list:` either way. A List or Grid card with no ambiguous values opens normally and adopts the
   layered format (version 5 or later) on its first actual edit. A Column card's first edit moves
   only the List-only options and records the layered format (version 5 or later).
-- A card at `config_version: 5` only has its version raised to 6.
+- A card at `config_version: 5` or `6` has its version raised to 7 on its first edit, with its
+  calendars and lists written under `profiles:`; see [Upgrading to Profiles](#upgrading-to-profiles).
 - A configuration without `config_version` that already contains `list:` or `time_grid:` is
   treated as layered. It opens normally and adopts the marker on its first actual edit without
   reinterpreting shared values.
-- The upgrade moves only those values, and adds `config_version`.
+- The upgrade moves only those values, and adds `config_version`; its calendars and lists are
+  written under `profiles:`, as [Upgrading to Profiles](#upgrading-to-profiles) describes.
 - Every later save works the same way: the editor removes a line you wrote only when you change
   that option, so a card that spells out a default keeps it even if a later release changes the
   default. Setting an option back to its default in the editor still removes the line, except a
@@ -518,12 +537,12 @@ config_version: 6
 
 Two screens take the editor's place and change nothing, so the card's YAML stays as it is:
 
-- **This Card Uses a Newer Configuration**: the card's `config_version` is higher than 6, the
+- **This Card Uses a Newer Configuration**: the card's `config_version` is higher than 7, the
   version this editor writes, usually because a newer Calendar Card Pro saved it. Update Calendar
   Card Pro, or edit the card in Home Assistant's code editor.
 - **Configuration Version Is Invalid**: `config_version` is not a whole number, as with
-  `config_version: '6'` in quotes. Correct it in Home Assistant's code editor, here to
-  `config_version: 6`, and the visual editor opens.
+  `config_version: '7'` in quotes. Correct it in Home Assistant's code editor, here to
+  `config_version: 7`, and the visual editor opens.
 
 :::
 
@@ -604,53 +623,262 @@ Column's two substitutions are listed in
 and Month's three in
 [Month Options That Start From a Different Default](/features/month-view#options-that-start-from-a-different-default).
 
+## 👥 Profiles
+
+The overview's **Profiles** block holds everything the card shows, as
+[profiles](/features/people): a person, a place or anything else that holds calendars and to-do
+lists, with one color, avatar, chip, lane and Who Sees It for all of them. Each profile is a row, in
+the card's order, which is also the order of its chips, its lanes and Assigned To.
+
+A row shows the profile's drag handle, its avatar ringed in the profile's color, and its name in
+bold, and on a second line each calendar and list it holds, after the icon of its kind, with a lock
+after a private calendar, or **No calendars or lists**. An icon or an emoji avatar already sits on
+a disc of that color, so it takes a thin edge instead of the ring. Pressing the row opens [the profile's page](#a-profiles-page). **Add**
+sits at the end of the block's header, and **All Calendars & Lists** follows the rows, where
+[Move & Copy](#move-copy) is. On a card with nothing yet, the block says **Nothing on This Card
+Yet** and **Add a calendar or to-do list to start.**
+
+A row's ⋮ opens its actions:
+
+| Action                     | What it does                                                                                                                          |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| **Move Up**, **Move Down** | Moves the profile with its calendars and lists, so its chip, its lane and its place in Assigned To move too                           |
+| **Duplicate**              | Adds a copy after it under the next free name, such as **Anna 2**, with a copy of each of its calendars, and opens it; lists stay put |
+| **Remove**                 | Removes the profile with every calendar and list under it                                                                             |
+
+- **Reorder without dragging, too.** **Alt+↑** and **Alt+↓** move a focused row; Space on the
+  handle grabs the profile, the arrow keys move it, Space drops it and Escape puts it back. Every
+  move announces the new position, such as **Ben, position 2 of 4.**
+- **Remove asks nothing.** A line takes the row's place, such as **Removed Ben, with 1 calendar
+  and 1 list, from this card.**, and focus moves to the profile drawn in its place. **Undo** puts
+  Ben back and focuses his row. Nothing is deleted in Home Assistant.
+- **Duplicate leaves the lists alone**, since a list is on a card once; the copy's calendars are
+  second entries of the same calendars.
+
+On a card with to-do lists, the block also holds what the lists need saying, such as **Add To-dos to
+Switcher** where the layout switcher leaves the To-dos view out; see
+[The To-dos Page](#the-to-dos-page).
+
+### Adding a Profile
+
+**Add** opens the editor's own dialog for a new profile, with focus in **Name**. Nothing is
+written until its **Add** button, which puts the profile on the card with what it holds, as one
+undo step, and opens its page.
+
+| In the Dialog             | What it holds                                                                                                                    |
+| ------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| **Name**                  | What the card calls it. As you type, **Found in Home Assistant** offers matching people, calendars and lists, one press each     |
+| **Home Assistant Person** | Gives it their name and picture; it doesn't change who can see the card                                                          |
+| **Avatar**                | **Automatic**, **A Person’s Picture**, **Picture**, **Icon**, **Emoji**, **Letters** or **None**, and the value the choice needs |
+| **Color**                 | **Automatic**, which picks the color most unlike every other on the card, or one of Home Assistant's colors                      |
+| **Calendars & Lists**     | What it holds, chosen under **Add a calendar or list**, each with ✕ to take it out again: any number, or none                    |
+
+- **An offer is one press.** **Link Anna** links a person, **Add Groceries** picks a calendar or a
+  list, and **Use All 3** takes every offer at once. Typing never replaces the name.
+- **A blank name is filled from a pick**, the person's name first, else the first calendar's or
+  list's, as **From Anna, picked below.** says. So one plain calendar is pick and **Add**.
+- **A name already on the card** says **Anna is already on this card.** with **Open Anna**, which
+  opens her page, and **Add** stays off.
+- **A calendar already on the card can be added again**, under this profile as a second entry with
+  settings of its own; see [One Calendar in Two Profiles](/features/people#one-calendar-in-two-profiles).
+- **A list already on the card moves.** A list is on a card once, so one another profile holds says
+  **Under Family now. It moves here.**, and **Add** moves it.
+- **Cancel**, the ✕ in the dialog's header, or Escape closes the dialog and writes nothing. Escape
+  closes this dialog alone, never Home Assistant's around it.
+
+Under the picker, **Create a New To-do List in Home Assistant…** and **Create a New Calendar in
+Home Assistant…** make a Local To-do list or an empty Local Calendar in Home Assistant, with a name
+and an **Icon**, and a line such as **Becomes todo.groceries** naming the entity it becomes.
+**Create** runs Home Assistant's own setup and adds the new list or calendar to the dialog's picks,
+leaving **Add** open. Only a Home Assistant administrator can create lists and calendars: for
+anyone else both offers are off, with that reason under them.
+
+::: details When Creating Takes a Different Turn
+
+- Home Assistant already holding a list or calendar of that name says so, as in **Home Assistant
+  already has a list named Groceries.**, with **Use Groceries** to pick that one instead.
+- A new list Home Assistant has not listed yet reads **Created, but Home Assistant hasn’t listed it
+  yet. It will appear in the picker shortly.**
+- A list created without its icon says **Created Groceries, but its icon wasn’t set.**, with **Use
+  Groceries**.
+- Where Home Assistant refuses, its own message follows **Home Assistant couldn’t create the
+  list.**
+- The two offers are in **Add** only. To put a new list under a profile that already exists, create
+  it in Add, or in Home Assistant, then add it on the profile's page.
+
+:::
+
+### A Profile's Page
+
+A profile's row opens its page, with the profile's name as its title and **Profile** under it. Its
+settings apply to every calendar and list under it; see [Profiles](/features/people) for what each
+does on the card.
+
+| Heading                    | What it holds                                                                                                                                            |
+| -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Profile**                | Its avatar and name, then **Name**, **Home Assistant Person**, **Avatar** with the value its choice needs, **Picture Size** for a picture, and **Color** |
+| **Calendar Filter & Lane** | **Show in Calendar Filter** and **Hidden by Default**, then **Lane**                                                                                     |
+| **Who Sees It**            | Its [conditions](/features/people#who-sees-a-profile), in Home Assistant's own Visibility editor, for its calendars, its lists, its chip and its lane    |
+| **Calendars & Lists**      | Its calendars, then its lists, a row each with a drag handle and a ⋮, opening that one's page, then **Add a calendar or list**                           |
+
+At its foot, **Remove Anna** removes the profile and what it holds, as a line above it says, such as
+**Removes Anna and 2 calendars from this card. Nothing is deleted in Home Assistant.** **Move Them
+First** beside it opens [Move & Copy](#move-copy) with her calendars and lists chosen.
+
+- **Name** left empty takes its Home Assistant person's name, else its first calendar's or list's. A name another profile goes by is kept, with
+  **Ben already goes by this name on the card.** under it.
+- **Avatar** and **Color** are explained under [Name, Color & Avatar](/features/people#name-color-avatar).
+  **Picture Size** appears for **Picture** and **A Person’s Picture**.
+- **A calendar's row** names its entity id and what it shows, a lock for a private one, **New** for
+  an entry a split wrote, and **Same events as entry 1** for a copy that shows the same events. A
+  calendar listed twice under the profile draws its entries together.
+- **A handle** moves its calendar, with every entry of it under this profile, among the profile's
+  calendars, or its list among the profile's lists. Space on the handle grabs it, the arrow keys
+  move it, Space drops it and Escape puts it back; **Alt+↑** and **Alt+↓** move a focused row at
+  once. Another profile's order stays as it is, the same calendar's included.
+- **A row's ⋮** holds what acts on that one, as the table below says. A calendar's or a list's own
+  page has no ⋮: its actions are here, one level up, and **Remove** is at its page's foot.
+
+| Row          | Its ⋮                                                                                                                                           |
+| ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Calendar** | **Split This Calendar**, **Show Twice Here**, **Move To…**, **Copy Settings** and **Paste Settings**; see [Calendar Actions](#calendar-actions) |
+| **List**     | **Move To…** and **Copy Settings To…**, each opening [Move & Copy](#move-copy) with the list chosen                                             |
+
+- **Add a calendar or list** puts a calendar under the profile as an entry of its own, one already
+  on the card included, and a list not on the card yet. A list already under another profile says
+  **Chores is under Ben. A list can be on the card once.**, with **Move Here**, which opens Move &
+  Copy at its review.
+- **Show in Calendar Filter** appears while the toolbar shows a
+  [calendar filter](/features/header-toolbar#leaving-a-calendar-out-of-the-filter), and **Hidden by
+  Default** while that filter lists the profile.
+- **Lane** is **Its Own Lane**, **Share a Lane** with **Share With** naming another profile, or **No
+  Lane**; a lane name written by hand reads **Named in YAML**. See
+  [One Lane per Profile](/features/people#one-lane-per-profile).
+- **Who Sees It** shows a YAML box where Home Assistant's Visibility editor is missing, or where the
+  conditions hold something it cannot show.
+
+### Move & Copy
+
+**Move & Copy** moves calendars and lists to another profile, shows a calendar a second time, or
+copies one calendar's or list's settings onto others. Open it from
+[All Calendars & Lists](#all-calendars-lists), with a row chosen or with the search shown there;
+from a row's **Move To…** or **Copy Settings To…** on a profile's page, with that row chosen; or from
+a profile's **Move Them First**, with its calendars and lists chosen. Nothing is written until its last step, and that step is one undo step.
+
+| Step       | What it asks                                                                                                                                                                                                                  |
+| ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Action** | **What do you want to do?**: **Move calendars or lists to another profile**, **Show a calendar twice** or **Copy settings between calendars or lists**                                                                        |
+| **Choose** | What it acts on, from every calendar entry and list under its profile, with a search and the **Show** chips **All**, **Calendars** and **Lists**; to copy settings, the one to copy from                                      |
+| **Where**  | To move, a profile under **Move them to**, or **New Profile** with a name and a color, **Automatic** as in Add; to show twice, a profile under **Show it again under**, the same one included; to copy, the ones to copy onto |
+| **Review** | What changes, then **Move**, **Show Twice** or **Copy Settings**                                                                                                                                                              |
+
+A move's review starts with **Who Sees It**. Where a calendar or list leaves a profile with
+conditions for one whose conditions differ, the box turns to a warning, and **Move** waits for
+**I understand other people may see these events.** to be checked. For a list, it then says which
+of its to-dos count as the new profile's under **Only**.
+
+Below that, each calendar and list moved is drawn beside its new profile: **From** and **To**, each
+with the profile's avatar and name, and a row each for **Who Sees It**, **Color**, **Before
+Titles** (the avatar and label drawn before its titles), **Calendar Filter** and **Lane**, today's
+on the left and the new on the right. A calendar or list with a color of its own keeps it. Showing a
+calendar twice compares it the same way, under **Now** and **Also Under**. The review ends with what
+stays, which profile's color an event shared by a calendar under several profiles now takes, and a
+profile the move leaves empty.
+
+- **A move changes which profile holds a calendar or list, and nothing else.** Each keeps its own
+  settings, its label included, and no to-do changes.
+- **A row that cannot be chosen says why**, such as **A list can be on the card once.** for showing a
+  list twice, **Already under Ben.**, or **Settings copy between calendars, or between lists.**
+- **Show a calendar twice** starts the new entry with the first one's settings; both show the same
+  events until you change one.
+- **Copy settings** carries no calendar or list itself, no name and no profile, and lists each setting
+  it changes, as **Event Type: All events → Only all-day events**. A calendar copied onto keeps its
+  own **Private**, so a copy never makes a private calendar public.
+- **A line on the overview names what was done**, such as **Moved Chores to Ben**, with **Undo**. A
+  profile the move left empty stays, with **Anna holds no calendars or lists now.**, **Remove Anna**
+  and **Keep**.
+
+### All Calendars & Lists
+
+**All Calendars & Lists**, under the profiles' rows, lists every calendar and list on the card under
+the profile it is in, each profile's head with its ringed avatar and the rows indented under it, and
+moves them: drag a row by its ≡ handle to another place in its profile or
+into another profile. A search and the **Show** chips narrow the list, a row opens its page, a
+profile's head opens the profile's page, and Back returns here.
+
+- **A drag writes once, as one undo step**, and the line it leaves says where the row went, with
+  **Undo** and what it took from a new profile. Calendars stay among calendars and lists among
+  lists. In its own profile a calendar
+  shown twice moves with both its entries; into another profile one entry moves, and where that
+  profile shows the same calendar already, it goes after that calendar's entries.
+- **From the keyboard**, Space on a handle picks the row up, ↑ and ↓ walk every place it can go,
+  across profiles, and Space drops it; Escape puts it back. The line under it says where it would
+  land and what it takes from the new profile, such as its color and lane.
+- **A move that lets more people see a calendar or list asks first**, where its new profile has
+  other conditions in **Who Sees It**, or none: **Cancel** (or Escape) puts it back, writing
+  nothing, and **Move** moves it. Changing the search or a chip while it asks puts it back too.
+- **A row's ⋮** offers **Move Up** and **Move Down** within its profile, and **Move To…**, **Show
+  Twice** and **Copy Settings To…**, each opening [Move & Copy](#move-copy) with that row chosen.
+  **Move & Copy** beside the chips opens it with the search and chip shown here, to move several
+  at once.
+- **While a search or a chip narrows the list, the handles hide**, since a place among hidden
+  rows can't be shown; show all, with no search, to drag.
+
+### Upgrading to Profiles
+
+A card written before profiles, with its calendars under `entities:` and its lists under
+`todo_lists:`, opens read as profiles, and the card looks the same. A line at the top of Profiles
+says **This card was written in an older format. It looks the same, and Save writes the new
+one.**, with **What Changed**, which opens
+[Older Configurations](/features/people#older-configurations).
+
+- **Opening writes nothing.** Your first change sends the card in the new format, with every
+  calendar and list under `profiles:` and `config_version: 7`, and Home Assistant's **Save** keeps
+  it. **Cancel**, or closing without a change, leaves the YAML as it was. A card that also needs
+  the [layout format](#adopting-the-layout-format) or the weather upgrade is sent in the new format
+  as it opens; **Cancel** still leaves its YAML as it was.
+- **Undo all the way back** sends the card exactly as it opened, in its older format.
+- **What the upgrade leaves out is named.** An entry that drew nothing on the card, such as one
+  naming no calendar, is listed in a second line, **Saving leaves out what drew nothing on this
+  card: …**, so you can copy it out of the YAML first.
+
 ## 📅 Calendars
 
-The overview's **Calendars** block lists the calendars on the card, a row each, and opens a page
-for each one. A row shows the calendar's color, [its label](#per-calendar-labels), its name and
-what it shows, such as **All-day events** or **Events with a time · Without: Private**, then how
-many of its settings it sets. Every kind of label shows, text, emoji, icon and picture alike, as
-the card draws it, and once any calendar has one, every row keeps room for it so the names line
-up. From eight calendars on, **Filter Calendars** above the list narrows it by name.
-
-**+ Add Calendar** offers Home Assistant's calendar picker, with focus in it, ready to type a
-calendar's name. Choosing a calendar does nothing yet;
-**Add** puts it on the card and opens its page. The picker leaves out the calendars already on
-the card; where a Home Assistant release still offers one, the editor says **Anna is already on
-the card.** and offers **Open Anna** instead.
-
-A calendar listed more than once in `entities:` is one calendar with several **entries**, each
-with its own settings. Its calendar row heads the group, counting its entries, with a row for each
-entry indented under it, numbered and told apart by what each one shows, as in **2 · Events with
-a time**. An entry that keeps exactly the events an earlier one keeps says so, as in **Same events
-as entry 1**: each of those events then shows twice. That is how one calendar can show its all-day
-events in one color and its timed events in another; [Split This Calendar](#split-this-calendar)
-builds it in one step.
+Each calendar under a profile has a page of its own, opened from its row on the profile's page,
+from All Calendars & Lists, or by search. A calendar can sit under several profiles, or twice under
+one, each time as an **entry** with settings of its own. Entries that keep the same events say so,
+as in **Same events as entry 1**: each of those events then shows twice. That is how one calendar
+can show its all-day events in one color and its timed events in another;
+[Split This Calendar](#split-this-calendar) builds it in one step.
 
 ### Entry Pages
 
-A calendar's row opens its page; for a calendar with several entries, each entry's row opens
-that entry's page. Its heading names the calendar; where there are several, the line under it
-says which entry it is, as in **Entry 2 of 3 · calendar.anna**. **Previous Calendar** and
-**Next Calendar** step through the list without going Back. The page holds these headings:
+A calendar's page is titled with its name; where it has several entries, the line under it says
+which entry it is, as in **Entry 2 of 3 · calendar.anna**. **Previous Calendar** and **Next
+Calendar** step through every entry on the card without going Back, and **Calendar** points the
+entry at another calendar, keeping its settings. Then **From Anna** names the profile it is under,
+**Takes Anna’s avatar, color, chip, lane and who sees it.**, with **Edit Anna**, which opens her
+page. **Back** goes to her page, on the row that opened this one.
 
-| Heading                 | What it holds                                                                                                                                                                                                          |
-| ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Name & Look**         | Its Accent Color first, then the calendar's Name on the card, Show in Calendar Filter, Hidden by Default, [its label](#per-calendar-labels) with Label Icon Color, Event Color and Text Scale                          |
-| **Who Sees It**         | [Visibility conditions](/features/core-settings#showing-a-calendar-under-conditions), in Home Assistant's own Visibility editor, then [Private](/features/core-settings#keeping-a-calendar-private)                    |
-| **Which Events**        | [Split This Calendar](#split-this-calendar), Days of the Week, Event Type, Starts At or After, Starts Before, All-Day Events Expire At, Hide Events Containing, Only Show Events Containing and Compact Events to Show |
-| **Text Replacement**    | Find and Replace With, rewriting the event's title, location or description                                                                                                                                            |
-| **Multi-Day Events**    | Whether this calendar's long events split across days, and how Grid draws them                                                                                                                                         |
-| **Visible Event Parts** | Whether this calendar's events show their time, location, description, countdowns, time left and weather on the card, its Location Icon, and what its countdowns do                                                    |
+| Heading                    | What it holds                                                                                                                                                                                                                                                   |
+| -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Name & Look**            | The calendar's **Name** on the card first, then **Own Color**, **Show Avatar**, [its label](#per-calendar-labels) with Label Icon Color and Image Size, **Event Title Color**, **Text Scale** and [Private](/features/core-settings#keeping-a-calendar-private) |
+| **Label & Color by Words** | [Rules](#label-color-by-words) that give events a label and a color by the words in their titles                                                                                                                                                                |
+| **Which Events**           | [Split This Calendar](#split-this-calendar), Days of the Week, Event Type, Starts At or After, Starts Before, All-Day Events Expire At, Hide Events Containing, Only Show Events Containing and Compact Events to Show                                          |
+| **Text Replacement**       | Find and Replace With, rewriting the event's title, location or description                                                                                                                                                                                     |
+| **Ages & Anniversaries**   | Year Pattern and Read Year From, where an event's year is read for [ages and anniversary counts](/features/event-content#birthday-ages-anniversary-counts)                                                                                                      |
+| **Multi-Day Events**       | Whether this calendar's long events split across days, and how Grid draws them                                                                                                                                                                                  |
+| **Visible Event Parts**    | Whether this calendar's events show their time, location, description, countdowns, time left and weather on the card, its Location Icon, and what its countdowns do                                                                                             |
 
-To show a calendar only on some days of the week, use **Days of the Week** under **Which
-Events**; the line under **Who Sees It** leads there.
+Who sees the calendar at all, its chip in the calendar filter and its lane are its profile's, on
+[the profile's page](#a-profiles-page), so its own page offers none of them. To show a calendar only
+on some days of the week, use **Days of the Week** under **Which Events**.
 
 ::: warning Changed in v6: Never Show Is Not Private
 **Never Show** under **Visible Event Parts** leaves a calendar's locations or descriptions out of its
 event rows only. The [event details](/features/actions#event-details) a tap opens still show them.
 To keep what a calendar's events say off the card, popover included, switch on **Private** under
-**Who Sees It**; see [Keeping a Calendar Private](/features/core-settings#keeping-a-calendar-private)
+**Name & Look**; see [Keeping a Calendar Private](/features/core-settings#keeping-a-calendar-private)
 and [Hidden Fields Now Show in the Event Details](/guide/upgrading#hidden-fields-now-show-in-the-event-details).
 :::
 
@@ -659,8 +887,8 @@ Each takes one word or phrase at a time, matched as written, so punctuation need
 each is ready to type in the moment it is added. They check the event title unless **Match
 Against** names another field.
 
-The calendar's name, **Show in Calendar Filter** and **Hidden by Default** belong to the calendar,
-not to one entry: changing them on one entry changes every entry, and the page says so.
+The calendar's name belongs to the calendar, not to one entry: changing it on one entry changes
+every entry, under any profile, and the page says so.
 
 A calendar's settings are stored once and apply wherever a layout uses them, so its page shows
 those any of the card's layouts use, and a setting only some of them use says which, as in
@@ -683,45 +911,70 @@ filtering events.
 
 **→ [Entity configuration options](/features/core-settings#available-options-for-entity-configuration-objects)** — everything an entry page can set.
 
+### Label & Color by Words
+
+Under **Name & Look**, a calendar's page lists its [rules](/features/filtering#labels-colors-by-words):
+each row shows the rule's label as the card draws it, its words, and how they match and its color
+where it sets them. A row opens in place to **Move Up**, **Move Down** and **Remove**, then
+**Words**, **Match Words**, **Label Type**, **Label** and **Color**; **Add Rule** after the last adds
+one, open and ready for its words. The first rule whose words an event's title holds gives the event
+its look, so the order of the rows is the order the rules are tried in. Each change is one step
+**Undo** takes back, and searching for words such as _keyword_ or _label by word_ finds the section.
+
+**Words** are matched in the title in any capitalization, with `|` between alternatives. **Label
+Type** chooses an icon or text, such as an emoji; a picture, a person or a label of several parts is
+kept as written in YAML. **Color** takes any CSS color, and left empty keeps the calendar's color.
+A rule whose words the card cannot read says so on its row. On a private calendar the list says
+its rules do nothing, since a private event keeps the calendar's look.
+
+**Fold Into Rules.** A calendar listed once per keyword, each entry with **Only Show Events
+Containing** and its own label or color, and a last entry for everything else, is the way cards
+gave events a look by their words before rules existed. Where such a calendar's events would draw
+exactly the same as rules, its group on the profile's page offers **Fold Into Rules**, which turns
+the entries into one entry with a rule each, in their order, as one step **Undo** takes back. The
+heading of its lane and its dot in the calendar filter then show the calendar's own label and
+color, rather than the first keyword's. Nothing is folded until you press it.
+
 ### Calendar Actions
 
-Each row's ⋮ opens its actions, and an entry page's ⋮ holds that entry's. A calendar with one
-entry offers them all on its row. A calendar with several splits them: its calendar row moves or
-removes the whole calendar, and each entry row duplicates, copies, pastes or removes that entry.
+A calendar entry's row on [its profile's page](#a-profiles-page) has a ⋮, which acts on that
+entry, within the profile it is under. Its own page has none.
 
-| Action                                      | What it does                                                                                                                       |
-| ------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| **Move Up**, **Move Down**, **Move to Top** | Moves the calendar, with all its entries; see [Reordering](#reordering)                                                            |
-| **Duplicate**                               | Adds a second entry for the calendar, carrying this one's settings                                                                 |
-| **Copy Settings**                           | Takes this entry's settings, without the calendar itself, its name, Show in Calendar Filter or Hidden by Default                   |
-| **Paste Settings**                          | Applies them to this entry, keeping the calendar it reads, its name, Show in Calendar Filter and Hidden by Default                 |
-| **Remove**                                  | On an entry, drops that entry; on a calendar's own row, removes the calendar with every entry, as **Remove Anna (2 entries)** says |
+| Action                  | What it does                                                                                     |
+| ----------------------- | ------------------------------------------------------------------------------------------------ |
+| **Split This Calendar** | Opens the entry's page at [Split This Calendar](#split-this-calendar)                            |
+| **Show Twice Here**     | Adds a second entry for the calendar right after it, under the same profile, and opens the copy  |
+| **Move To…**            | Opens [Move & Copy](#move-copy) at its Where step, with this entry chosen                        |
+| **Copy Settings**       | Takes this entry's settings, without the calendar itself, its name, its profile or **Private**   |
+| **Paste Settings**      | Applies them to this entry, keeping the calendar it reads, its name, its profile and **Private** |
 
-- **Remove asks nothing.** A line takes the row's place, such as **Removed Ben · Undo**, and
-  **Undo** puts it back exactly.
+- **Remove** is at the foot of the entry's page: **Remove Ben**, or **Remove This Entry** where the
+  profile holds the calendar more than once, which leaves the profile and the rest. It asks
+  nothing: a line on the overview names what went, such as **Removed Ben**, and **Undo** puts it
+  back exactly.
 - **The copied settings outlive the dialog**, so settings copied while editing one card can be
   pasted into another; **Paste Settings** names where they came from.
-- **A duplicated entry shows the same events as the first** until one of the two sets Event Type
+- **A second entry shows the same events as the first** until one of the two sets Event Type
   or a word list, so until then every event shows twice, unless Filter Duplicates is on; the page
   says so.
 - **The calendar an entry reads can change**: its page's **Calendar** field points it at another
-  calendar and keeps its settings, except its Name, Show in Calendar Filter and Hidden by Default. Those belong to
-  the calendar, so an entry pointed at a calendar already on the card takes that calendar's, and
-  its page says so.
+  calendar and keeps its settings, except its Name, which belongs to the calendar, so an entry
+  pointed at a calendar already on the card takes that calendar's, and its page says so.
+- **To show it under a second profile**, use **Show Twice** on
+  [All Calendars & Lists](#all-calendars-lists), or [Move & Copy](#move-copy).
 
 ### Reordering
 
-The order of the calendars decides which one keeps an event several of them hold, under
-[Filter Duplicates](/features/filtering#filtering-duplicate-events), and which is the card's
-first calendar. Drag a calendar by the handle on its row, or move it without dragging:
+A profile's calendars keep the order they are written in, which decides which of them keeps an
+event several of them hold, under [Filter Duplicates](/features/filtering#filtering-duplicate-events),
+together with the order of the profiles themselves. Move a calendar among its profile's calendars,
+or a list among its lists, by its handle on [the profile's page](#a-profiles-page): drag it, or
+grab it with Space and move it with the arrow keys, or press **Alt+↑** or **Alt+↓** on its row.
+[All Calendars & Lists](#all-calendars-lists) moves them too, there with **Move Up** and **Move
+Down** in a row's ⋮ as well, and into another profile.
 
-- **Move Up**, **Move Down** and **Move to Top** in the row's actions;
-- **Alt+↑** and **Alt+↓** on a focused row;
-- Space on the handle grabs the calendar, the arrow keys move it, Space drops it and Escape puts
-  it back. Every move announces the new position, such as **Ben, position 2 of 4.**
-
-A move takes the whole calendar, every entry with it, and an entry keeps its place among its
-calendar's other entries, because the first entry decides how a duplicated event looks.
+To reorder the profiles, see [Profiles](#profiles). An entry keeps its place among its calendar's
+other entries, because the first entry decides how a duplicated event looks.
 
 ### Split This Calendar
 
@@ -730,69 +983,70 @@ both in one step that **Undo** takes back. From its Colors step on, the preview 
 parts, which reach the YAML only once you split, except in a stack or grid card's editor, as with
 [Quick Setup](#quick-setup); **Cancel** or Escape puts the entry back as it was. Use it to show a calendar's all-day events apart from
 its timed ones, or the events mentioning certain words apart from the rest. It is the first
-row under an entry page's **Which Events**, and the first action in its ⋮.
+row under an entry page's **Which Events**, and the first action in its row's ⋮ on its profile's
+page. Both parts stay under
+the entry's profile, and its page lists them with **New**.
 
 It takes three steps:
 
-| Step       | What it asks                                                                                                                        |
-| ---------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| **How**    | **All-Day vs. With a Time**, or **By Words**: the words, and whether to look for them in the event's title, location or description |
-| **Colors** | A color and a label for each part; the first keeps the entry's color                                                                |
-| **Review** | Where the entry's upcoming events land, part by part, over the days the card shows                                                  |
+| Step       | What it asks                                                                                                                                                                                                                        |
+| ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **How**    | **All-Day vs. With a Time**, or **By Words**: the words, whether to look for them in the event's title, location or description, and whether they match anywhere or only as [whole words](/features/filtering#matching-whole-words) |
+| **Colors** | A color and a label for each part; the first keeps the entry's color. If the entry follows its profile's color, the first part previews that color and keeps following the profile unless you pick another source.                  |
+| **Review** | Where the entry's upcoming events land, part by part, over the days the card shows                                                                                                                                                  |
 
 Splitting all-day from timed events writes `event_type` on each part. Splitting by words writes
-the words as `allowlist` on the first part and adds them to the second part's `blocklist`. Both
-parts keep every other setting the entry had, its visibility conditions included.
+the words as `allowlist` on the first part and adds them to the second part's `blocklist`, with
+`filter_match` on both where they match as whole words. Both
+parts keep every other setting the entry had.
 
 Every event the entry shows lands in exactly one part, so nothing shows twice and nothing goes
 missing. Where two entries could not promise that, Split refuses and says why, with a way
 forward:
 
 - an entry that already shows only all-day events, or only timed ones, cannot split on that;
-  **Duplicate** it and change the copy's Event Type instead;
+  use **Show Twice Here** on it and change the copy's Event Type instead;
 - an entry with its own Only Show Events Containing cannot split by words, since one entry holds
   one list;
-- an entry with its own Hide Events Containing can split by words, but **Match Against** is locked
-  to the field that list already reads, since one entry holds one Match Against;
+- an entry with its own Hide Events Containing can split by words, but **Match Against** and
+  **Match Words** are locked to what that list already uses, since one entry holds one of each;
 - an entry whose word list the card cannot read cannot split by words until it is fixed;
 - an entry with its own **Compact Events to Show** clears it first, since two entries would
   double it.
 
 ## ☑️ To-do Lists
 
-**Add To-do List**, beside **+ Add Calendar**, puts one of Home Assistant's to-do lists on the
-card, writing `todo_lists` as Add Calendar writes `entities`. [To-dos](/features/todos) says what
-the lists then do on the card.
+A to-do list sits under one profile, as a calendar does, and is added the same way: in
+[Add](#adding-a-profile), or with **Add a calendar or list** on a profile's page, which writes it
+under that profile's `todo_lists:`. [To-dos](/features/todos) says what the lists then do on the
+card. On a card of lists alone, the Layouts block waits for a calendar; **Card Height** is then
+under **Card & Header**'s **General**, where search finds it too, since such a card keeps its size
+without a layout.
 
-It works as Add Calendar does: choosing a list does nothing yet, and **Add** puts it on the card and
-opens its page. Once the card has a list, a **To-do Lists** block sits under Calendars, with a row
-per list: its color, its label where any list has one, its name and whether its dated to-dos show
-on calendar days. **Add To-do List**
-then moves to the block's foot. On a card of lists alone the block comes first, and the Layouts
-block waits for a calendar; **Card Height** is then under **Card & Header**'s **General**, where
-search finds it too, since such a card keeps its size without a layout.
+A list's row on its profile's page opens the list's page, titled with its name and its entity id.
+It opens with **From Anna**, as a calendar's page does, and **Back** goes to her page.
 
-- **Reordering** works as it does for calendars: drag a row by its handle, use **Move Up** and
-  **Move Down** in its ⋮, or **Alt+↑** and **Alt+↓** on a focused row.
-- **Remove**, in the row's ⋮ or at the foot of the list's page, asks nothing; **Undo** on the line
-  it leaves puts the list back.
-- **A list missing from Home Assistant** reads **Not found in Home Assistant** on its row.
+| Heading                   | What it holds                                                                                                                                                               |
+| ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Name & Look**           | **Name**, **Own Color**, **Show Avatar**, its [label](/features/todos#showing-whose-list-it-is) as a calendar's page offers one, with Label Icon Color, then **Text Scale** |
+| **Where It Appears**      | **Hide When Empty**, which [takes the list off](/features/todos#hiding-an-empty-list) while it has no open to-dos, and **Show on Calendar Days**                            |
+| **What This List Can Do** | What its integration lets the card do with it, such as **Add · Check off · Rename · Delete · Due dates**                                                                    |
 
-A list's page holds its **Name**; once the card has a calendar, **Belongs To**: **A calendar**
-asks for the **Calendar** whose label, color and lane the list
-[takes](/features/todos#linking-a-list-to-a-calendar), **A lane of its own** for the **Lane Name**
-once a layout draws [lanes](/features/lanes), and **Neither** for nothing. **Calendar** offers
-only the card's own calendars; one written in YAML that the card doesn't show stays chosen, with a
-note under it that the list takes nothing from it. Then its **Color**, its
-[label](/features/todos#showing-whose-list-it-is) as a calendar's page offers one, **Who Sees It**
-with the list's [conditions](/features/todos#showing-a-list-under-conditions) in Home Assistant's
-own Visibility editor, **Hide When Empty** to [take the list off](/features/todos#hiding-an-empty-list)
-while it has no open to-dos, and **Show on Calendar Days**. Color reads
-**Automatic** with the color the card picks for it until you choose one. **Label Type** picks the
-label's shape, and the fields after it follow it, as on a calendar's page: **Icon Source** with
-**Follow Home Assistant** takes the list's own icon. Under them, **What This
-List Can Do** names what its integration lets the card do with it, such as **Add · Check off ·
-Rename · Delete · Due dates**.
+- **Own Color** reads **Same as Anna**, with its profile's name, until you choose one.
+- **Show Avatar** puts the profile's avatar before its to-dos' titles, ahead of the list's own
+  label.
+- **Text Scale** sizes its to-dos on calendar days; 1 is the day's own size.
+- **Label Type** picks the label's shape, and the fields after it follow it, as on a calendar's
+  page: **Icon Source** with **Follow Home Assistant** takes the icon of the profile's first
+  calendar, else its first list.
+- **Show on Calendar Days** on a layout that draws lanes needs a lane, which is the profile's
+  **Lane**; where the profile has none, the line under it says so.
+- **Remove**, at the page's foot, asks nothing; **Undo** on the line it leaves puts the
+  list back.
+- **A list missing from Home Assistant** reads **Not found in Home Assistant** on its page.
+
+Who sees a list, its chip and its lane are its profile's. To put a list under another profile, use
+[Move & Copy](#move-copy).
 
 **→ [To-do list options](/features/todos#adding-to-do-lists)** — what each list can set.
 
@@ -811,26 +1065,26 @@ headings they leave out.
 
 Card & Header gains a **Sidebar Button** chip, first among the toolbar's controls, and Full-Size
 Settings one for the card opened full size. Where a layout switcher written without To-dos leaves
-the card no To-dos view, the To-dos page and the To-do Lists block say so and offer **Add To-dos to
+the card no To-dos view, the To-dos page and Profiles say so and offer **Add To-dos to
 Switcher**.
 
 Under **Full Size Only** the card leaves the view out by choice, and the To-dos row's radio cannot be
 picked. Card & Header keeps its To-dos checkbox, unchecked and reading **Full Size Only**;
 Full-Size Settings shows the setting as **To-dos View** beside its own switcher; and To-dos View
 leads to Full-Size Settings. Where the full-size card offers no To-dos view either, the To-dos page
-and the To-do Lists block say so: nothing opens the card full size, with **Card Tap Action** and the
+and Profiles say so: nothing opens the card full size, with **Card Tap Action** and the
 **Open Full Size Button** to open it, or its own switcher leaves To-dos out, with **Add To-dos to
 Full-Size Switcher**.
 
 ::: details What the Editor Points Out
 
 - A `todo.*` list among the calendars, where the card cannot read it, with **Move to To-do
-  Lists**, under Calendars on a card that has no list yet.
+  Lists**, under Profiles.
 - A `todo_lists` written as something other than a list, which the card reads as none.
 - A list and a calendar from one integration that puts its tasks on calendars too, with **Hide
   From Calendar**; see [On Calendar Days](/features/todos#on-calendar-days).
 - A list named twice, which the card reads from its first entry, and entries that name no to-do
-  list, which it skips. Both are named under the To-do Lists block, once the card has a list.
+  list, which it skips. Both are named under Profiles, once the card has a list.
 - A lock written as something other than on or off, which reads as on.
 - A Home Assistant too old to show to-do lists, before 2023.12, or to change them, before 2024.1.
 
@@ -839,9 +1093,10 @@ Full-Size Switcher**.
 ### The First List & the Last
 
 Adding the card's first list also adds To-dos to a layout switcher written out under **Layouts in
-Switcher**, in the same step, so **Undo** takes both back. Removing the last list takes the card
-back to how it was before: To-dos leaves the switcher, a card that opened in To-dos opens in the
-layout it returned to, and the `todos:` block and the Sidebar Button's line go.
+Switcher**, in the same step, so **Undo** takes both back. Removing the last list, or the profile
+that holds the card's last lists, takes the card back to how it was before: To-dos leaves the
+switcher, a card that opened in To-dos opens in the layout it returned to, and the `todos:` block
+and the Sidebar Button's line go.
 
 ::: details What Removing the Last List Does Not Restore
 
@@ -857,31 +1112,32 @@ layout it returned to, and the `todos:` block and the Sidebar Button's line go.
 
 ## 🏷️ Per-Calendar Labels
 
-An entry page's **Name & Look** opens with **Accent Color**, then **Name**, the
-calendar's [name on the card](/features/core-settings#naming-a-calendar-in-the-card), then
-**Show in Calendar Filter** and **Hidden by Default** while the toolbar shows a
-[calendar filter](/features/header-toolbar#leaving-a-calendar-out-of-the-filter), and the
-control after them is **Label Type**. **Event Color** and **Text Scale** close the heading. A label is the mark shown before every event from
-that calendar, and it can be four things — nothing, text or an emoji, an icon, or an image — or
-several of them together.
+A calendar's page opens **Name & Look** with **Name**, the
+calendar's [name on the card](/features/core-settings#naming-a-calendar-in-the-card), then **Own
+Color**, then **Show Avatar**, which draws the profile's avatar before each event's title, ahead of
+the calendar's own label. The control after it is **Label Type**. **Event Title Color**, **Text
+Scale** and **Private** close the heading. A label is the mark shown before every event from that calendar, after the avatar, and it
+can be five things — nothing, text or an emoji, a tag, an icon, or an image — or several of them
+together.
 
 The editor reads the type from the value: `mdi:home` is an icon, `/local/work.png` is an
 image, and anything else is text. So a calendar configured in YAML opens with the right
 control already selected, without a `label_type` option anywhere in it. Only when the
 value alone would give the wrong answer — picking **Text or Emoji** and then typing `mdi:home`,
-for example, or picking **An Icon** before choosing one — does the editor store `label_type`
-alongside `label`, and then it takes precedence over the value.
+for example, picking **A Tag**, or picking **An Icon** before choosing one — does the editor store
+`label_type` alongside `label`, and then it takes precedence over the value.
 
 Choosing **An Icon** or **An Image** first shows an **Icon Source** or **Image Source**
 dropdown, which says where the label comes from. With **Custom icon** as the source you get
 Home Assistant's icon picker. **Label Icon Color** appears for **An Icon**, and **Image Size**
 for **An Image**, the types they affect.
 
-**Several Parts** takes a line per part, each read as a label of its own: text or an emoji,
-`mdi:` and an icon's name, an image path, `person.` and a person's name, or `home-assistant`.
-Choosing it starts from the label the calendar has; leaving it keeps the first part of the type
-you choose. **Label Icon Color** and **Image Size** both appear for it; see
-[Combining a Picture, an Icon & Text](/features/core-settings#combining-a-picture-an-icon-text).
+**Several Parts** takes a line per part, each read as a label of its own: text or an emoji, a tag
+in square brackets such as `[Work]`, `mdi:` and an icon's name, an image path, `person.` and a
+person's name, or `home-assistant`. A line typed as `[Work]` is written as the tag part
+`{ tag: Work }`. Choosing Several Parts starts from the label the calendar has; leaving it keeps
+the first part of the type you choose. **Label Icon Color** and **Image Size** both appear for it;
+see [Combining a Picture, an Icon & Text](/features/core-settings#combining-a-picture-an-icon-text).
 
 ::: tip Your Choice Wins Over the Value
 Type `mdi:calendar` into the text box and the card renders it as the literal text
@@ -902,11 +1158,23 @@ Home Assistant** or **Calendar Color**, then Home Assistant's named colors as sw
 - **Custom…** takes any color the card can draw: a hex value such as `#e91e63`, a CSS color name,
   or a theme variable such as `var(--primary-color)`. Text the card cannot draw is flagged and
   not written; the color in use stays until the text is a color.
-- **Follow Home Assistant** on a calendar's Accent Color uses the color Home Assistant holds for
-  that calendar, under Settings › Devices & Services › Entities, and names it. A calendar Home
-  Assistant holds no color for falls back to the card.
+- **Own Color** on a calendar or a list reads **Same as Anna**, with its profile's name, until you
+  choose one: it draws in its profile's color. **Follow Home Assistant** on a calendar uses the
+  color Home Assistant holds for that calendar, under Settings › Devices & Services › Entities,
+  and names it; a calendar Home Assistant holds no color for falls back to the card.
 - **A named swatch** writes Home Assistant's theme variable for that color, such as
-  `var(--pink-color)`, so the color follows the theme.
+  `var(--pink-color)`, so the color follows the theme. A hex value equal to a swatch's color, such
+  as `#e91e63`, is shown as that swatch.
+- **The last swatch** is a color of your own: pressing it opens your browser's color picker, and
+  pressing it again closes the picker. The color you pick is written as a hex value. A color
+  written in YAML that no swatch is shows there, chosen.
+- **A profile's Color** in Add is **Automatic** or one of the named swatches. **Automatic** names
+  the swatch it picks, such as **Automatic · Teal**: the one farthest from every color the card
+  already draws, those it takes from Home Assistant included, leaving out the grays and the palest
+  yellows. Add writes that color, and a calendar or list new to the card writes none, so it draws in
+  it; a list Add moves here keeps a color of its own. On the profile's page, **Automatic** names
+  the color a profile written without one draws, such as **Automatic · Teal**, and choosing it
+  removes the profile's `color`. There is no choice without a color: every profile has one.
 
 **→ [Using the Colors From Home Assistant](/features/core-settings#using-the-colors-from-home-assistant)**
 — what Follow Home Assistant reads.
@@ -960,9 +1228,12 @@ opens in. Where layouts hold different values, a result names the layout, as in 
 in it, clears the search. On a very narrow screen, Undo, Redo and the other buttons sit on a line
 under the field, so the field keeps room to type in.
 
-A to-do list's own settings are found too, each under To-do Lists and the list's name. One that
-waits on a calendar, as Show on Calendar Days does on a card with lists alone, opens the Calendars
-block, where Add Calendar is.
+Profiles are found by name, and so is each of a profile's own settings, under the profile's name,
+such as **Lane** under **Anna**. A calendar's or a to-do list's settings are found under its
+profile and its own name, or under Profiles where the two names are the same. With Show
+YAML Option Names on, each shows where it is written, as `profiles[0].calendars[1].label`. A list
+setting that waits on a calendar, as Show on Calendar Days does on a card with lists alone, opens
+Profiles, where **Add** is.
 
 Results that match alike list a page's main settings first, so `past` leads with **Show Past
 Events**. Choosing a result opens its page at the setting, under the layout it belongs to,
@@ -999,7 +1270,8 @@ are: `full width` finds **Card Width**, in Home Assistant's **Layout** tab above
 - Words match in any order, whatever their case or accents, so `wochennummern` finds the week
   numbers in a German editor.
 - A setting found only by the sentence explaining it comes last, with the phrase that matched.
-- A calendar's name, or its entity id, finds every setting of that calendar's entries.
+- A calendar's name, or its entity id, finds every setting of that calendar's entries, and a
+  profile's name finds its page and its settings.
 - A translated editor also finds every setting by its English name, so a name read in these docs
   works in any language.
 - Where nothing matches, three or more letters still find a setting whose name holds them in
@@ -1025,8 +1297,10 @@ a search result opens one.
   anywhere else in the editor. Picked from another page, its page says **Back to** and that
   page's name under its header, which returns there.
 - The preview's own taps, holds and Grid's drag do nothing while it is on.
-- A legend chip opens its calendar's page, and the filter's button or row of chips the
-  **Calendar Filter** chip. The view switcher opens **View Switcher offers**, its layouts, just
+- A profile's chip, its row in the filter's menu, the row heading its split there, and the header
+  of its lane open the profile's page; a list's row in that split opens the list's page. A lane
+  several profiles share by name opens **Calendar Lanes** on Event Appearance. The filter's button or row of chips,
+  and **Only** in its menu, open the **Calendar Filter** chip. The view switcher opens **View Switcher offers**, its layouts, just
   under the chips. A part only one layout has, such as
   the Grid's hour labels, opens on that layout's page; any other opens under the layout the
   preview shows. On Full-Size Settings, where the preview shows the full-size card, a part of its
@@ -1048,8 +1322,8 @@ Keyboard and screen reader users keep those too: Pick From Preview adds no tab s
 ## ↩️ Undo & Redo
 
 **Undo** and **Redo** sit beside the search field and at the top of every page. They cover
-every change the editor makes: a value typed or picked, a reset, a calendar added, moved or
-removed, a split, and Quick Setup's **Apply**. Each puts the card back exactly as it was before
+every change the editor makes: a value typed or picked, a reset, a profile, calendar or list added,
+moved or removed, Move & Copy's last step, a split, and Quick Setup's **Apply**. Each puts the card back exactly as it was before
 that step, so an option written at its default or a line the editor would otherwise tidy away
 comes back as it was.
 
@@ -1065,7 +1339,7 @@ Assistant's code editor, ends what Undo can reach.
 **Stored Settings**, under **More** on the overview, lists every value this card stores, in
 words, grouped by where it lives: **Whole Card** for settings with one value for every layout,
 **Layout Defaults** for the values every layout uses unless it has its own, then each layout,
-each calendar entry, each to-do list, and **Full Size** for what `overlay` holds. It lists a value written equal to its default, one stored but not in
+**Profiles**, and **Full Size** for what `overlay` holds. It lists a value written equal to its default, one stored but not in
 use, and a line written as `null` or empty, too; an action written as `null` reads **Nothing**. Anything not listed uses its default; a card that stores nothing says **No Stored
 Settings**.
 
@@ -1085,8 +1359,15 @@ says, a line per layout, which layouts keep a value of their own (**Grid Has Its
 default of their own (**Grid Default**). Under **Full Size**, Full-Size Settings' own settings
 open their actions as any line does; the other lines are named and tagged as
 [Also Set for Full Size](#full-size-settings) names and tags them, and **Go to Full-Size Settings**
-removes them there. Lines the editor does not own, such as options it does not know or a to-do
-list named a second time, are listed under **Kept as Written**, and the editor keeps them exactly
+removes them there.
+
+**Profiles** holds each profile in card order: its own settings, such as its color and
+lane, with **Its calendars and lists follow. Change these on its page.** and **Go to Anna**, then
+each of its calendar entries and lists, with **Go to** and the name of each. A profile that stores
+nothing of its own is named, with **Go to**, where it holds a calendar another profile holds too.
+
+Lines the editor does not own, such as options it does not know or a to-do list named a second
+time, are listed under **Kept as Written**, and the editor keeps them exactly
 as written.
 
 ## ⚖️ View Exceptions
@@ -1158,8 +1439,9 @@ The editor lists five kinds:
   in `list:`.
 - **A layout's own option at the top level**, such as `hour_height`, which works only inside
   `time_grid:`.
-- **A calendar's own option outside `entities:`**, such as `show_in_legend` at the top level
-  or `name` in a layout's block. It has no Move button; set it on the calendar it is for.
+- **A profile's or a calendar's own option outside it**, such as `show_in_legend`, a
+  profile's, at the top level, or `name` in a layout's block. It has no Move button; set it on
+  the profile or the calendar it is for.
 - **A name the card does not know inside a layout's block**, often a typo. It has no Move
   button; fix it in YAML.
 
@@ -1183,7 +1465,7 @@ Five options were removed in v3.0.0. They are **inert**, so a configuration stil
 | `horizontal_line_color` | `day_separator_color`    |
 | `row_spacing`           | `day_spacing`            |
 
-`max_events_to_show` is also recognized on an individual entry under `entities:`.
+`max_events_to_show` is also recognized on a calendar under `entities:` or `calendars:`.
 
 **The editor's next change removes them.** The overview counts them on the same row as the
 [options the card ignores](#options-the-card-ignores), as in **Old Options: 2**, and its page
@@ -1215,11 +1497,12 @@ A string not yet translated appears in English, so a partial translation is usef
 Before v6 the editor was nine collapsible panels, with switches that narrowed them. Each of
 those controls has a new home. Searching for a panel's old name, such as `day header` or
 `separators`, finds the page that took its place; **Editing Settings For** and the switches find
-nothing, and are explained below.
+nothing, and are explained below. What moved when profiles arrived is under
+[Calendars, To-do Lists & Belongs To](#calendars-to-do-lists-belongs-to).
 
 | Before v6                | Now                                                                                                 |
 | ------------------------ | --------------------------------------------------------------------------------------------------- |
-| **Calendars**            | The overview's calendar list, and a page per entry                                                  |
+| **Calendars**            | The overview's Profiles, a page per profile, and a page per calendar entry                          |
 | **Layout**               | The layouts' rows under Layouts; Size & Spacing; Grid's settings on Grid's topic pages              |
 | **Time Range & Content** | Which Events, with Days to Show; Start Date, Time Format and Language on Events, Weather & Language |
 | **Card & Header**        | Card & Header                                                                                       |
@@ -1253,11 +1536,33 @@ place, each with Change Here and Reset.
 
 ### Per-Calendar Panels & Actions
 
-The calendar picker and the panel per calendar under it became one
-[calendar list](#calendars), with a [page per entry](#entry-pages). Copy Settings, Paste
-Settings, Duplicate and Remove are in the rows' [actions](#calendar-actions), Remove no longer
-needs care because Undo takes it back, and splitting a calendar by event type is one step:
+The calendar picker and the panel per calendar under it became
+[Profiles](#profiles), with a [page per entry](#entry-pages). Copy Settings, Paste Settings and
+Show Twice Here (once Duplicate) are a calendar's [actions](#calendar-actions) on its profile's page,
+and Remove is at the foot of its own page. Remove no longer needs care because Undo takes it back, and splitting a calendar by event type is one step:
 [Split This Calendar](#split-this-calendar).
+
+### Calendars, To-do Lists & Belongs To
+
+Up to v7.1 the overview listed calendars and to-do lists in blocks of their own, and a list's
+page chose what it **Belongs To**. With [profiles](/features/people), each of those controls has
+another home:
+
+| Up to v7.1                                                         | Now                                                                                                           |
+| ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------- |
+| **+ Add Calendar** and **Add To-do List**                          | **Add**, which adds a profile with its calendars and lists; or **Add a calendar or list** on a profile's page |
+| The **Calendars** block and **Filter Calendars**                   | [Profiles](#profiles), a row per profile, and [All Calendars & Lists](#all-calendars-lists) with its search   |
+| The **To-do Lists** block                                          | Each list on its profile's page, under **Calendars & Lists**                                                  |
+| A list's **Belongs To**: **A calendar** and its **Calendar**       | The profile the list is under, which gives it its avatar, color, chip and lane                                |
+| A list's **Belongs To**: **A lane of its own** and **Lane Name**   | The profile's **Lane**; a list can share a lane through its profile's **Share a Lane**                        |
+| A calendar's **Show in Calendar Filter** and **Hidden by Default** | **Calendar Filter & Lane** on the profile's page                                                              |
+| A calendar's or a list's **Who Sees It** conditions                | **Who Sees It** on the profile's page; a calendar keeps **Private**                                           |
+| A calendar's **Lane**                                              | The profile's **Lane**                                                                                        |
+| A calendar's **Accent Color** and **Event Color**                  | **Own Color**, unset **Same as** its profile, and **Event Title Color**                                       |
+
+To put a calendar or a list under another profile, use [Move & Copy](#move-copy). How the card
+reads a configuration written for the old blocks is on
+[Older Configurations](/features/people#older-configurations).
 
 **→ [Configuration Options reference](/reference/configuration)** — every option the editor
 writes, with its YAML name.

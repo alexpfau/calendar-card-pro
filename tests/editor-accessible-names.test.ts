@@ -16,6 +16,7 @@ import {
   goEntry,
   keysOf,
   mountEditor,
+  openEntryMenu,
   resultRows,
   searchFor,
 } from './helpers/editor-host';
@@ -87,36 +88,67 @@ function words(text: string | null | undefined): string {
   return (text ?? '').replace(/\s+/g, ' ').trim();
 }
 
+/** Anna, Ben and Family, listed twice, under one profile. */
 const FAMILY_TWICE = {
-  entities: [
-    ANNA,
-    BEN,
-    { entity: FAMILY, event_type: 'all_day' },
-    { entity: FAMILY, event_type: 'timed' },
+  profiles: [
+    {
+      id: 'home',
+      calendars: [
+        ANNA,
+        BEN,
+        { entity: FAMILY, event_type: 'all_day' },
+        { entity: FAMILY, event_type: 'timed' },
+      ],
+    },
   ],
 };
 
+/**
+ * Every button of the strip open, checked to be named by the words it shows first.
+ *
+ * @param editor - The editor
+ * @returns Their accessible names
+ */
+function checkStrip(editor: Editor): string[] {
+  const checked: string[] = [];
+  for (const button of editor.shadowRoot!.querySelectorAll('.strip .strip-button')) {
+    const shown = words(button.querySelector('.strip-label')?.textContent);
+    const name = button.getAttribute('aria-label') ?? '';
+    // Speech input matches words, not case.
+    expect(name.toLowerCase().startsWith(shown.toLowerCase()), `"${name}" shows "${shown}"`).toBe(
+      true,
+    );
+    checked.push(name);
+  }
+  return checked;
+}
+
 describe('a row action is named by the words it shows, then whose it is', () => {
-  it('in the strip of a calendar with one entry and of an entry of a calendar with two', async () => {
+  it('in the menu of a calendar with one entry and of an entry of a calendar with two', async () => {
     const editor = await mount(FAMILY_TWICE);
     const [, ben, family] = keysOf(editor, 'entry');
     const checked: string[] = [];
     for (const key of [ben, family]) {
-      await press(editor, `more:entry:${key}`);
-      for (const button of editor.shadowRoot!.querySelectorAll('.strip .strip-button')) {
-        const shown = words(button.querySelector('.strip-label')?.textContent);
-        const name = button.getAttribute('aria-label') ?? '';
-        // Speech input matches words, not case.
-        expect(
-          name.toLowerCase().startsWith(shown.toLowerCase()),
-          `"${name}" shows "${shown}"`,
-        ).toBe(true);
-        checked.push(name);
-      }
+      await openEntryMenu(editor, key);
+      checked.push(...checkStrip(editor));
     }
+    expect(checked).toContain('Show Twice Here: Ben');
+    expect(checked).toContain('Move To…: Ben');
+    expect(checked).toContain('Move To…: Family, entry 1, All-day events');
+  });
+
+  it('in the strip of a profile’s row', async () => {
+    const editor = await mount({
+      profiles: [
+        { id: 'anna', calendars: [ANNA] },
+        { id: 'ben', name: 'Ben', calendars: [BEN] },
+      ],
+    });
+    await press(editor, 'more:profile:ben');
+    const checked = checkStrip(editor);
     expect(checked).toContain('Move Up: Ben');
-    expect(checked).toContain('Move to Top: Ben');
-    expect(checked).toContain('Remove This Entry: Family, entry 1, All-day events');
+    expect(checked).toContain('Duplicate Ben');
+    expect(checked).toContain('Remove Ben');
   });
 
   it('at the foot of an entry page', async () => {
@@ -132,7 +164,7 @@ describe('a row action is named by the words it shows, then whose it is', () => 
 
 describe('a settings row', () => {
   it('is named by its title and described by its summary', async () => {
-    const editor = await mount({ entities: [ANNA] });
+    const editor = await mount({ profiles: [{ id: 'anna', calendars: [ANNA] }] });
     const rows = [...editor.shadowRoot!.querySelectorAll<HTMLElement>('.nav-row')];
     expect(rows.length).toBeGreaterThan(5);
     let summaries = 0;
@@ -169,7 +201,7 @@ describe('Quick Setup’s banner', () => {
 
 describe('Escape on a search result', () => {
   it('clears the search and leaves focus on the overview, not on the document', async () => {
-    const editor = await mount({ entities: [ANNA] });
+    const editor = await mount({ profiles: [{ id: 'anna', calendars: [ANNA] }] });
     await searchFor(editor, 'font size');
     const [first] = resultRows(editor);
     const row = control(editor, first.key);

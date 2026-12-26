@@ -4,7 +4,7 @@
  * Four things are pinned here, and each fails in a way the others cannot see.
  *
  * **Where the field sits and what it says.** It opens a calendar's fields, first under the entry
- * page's first heading, which names it.
+ * page's first heading, which names it, as a list's name opens a list's page.
  *
  * **That the name belongs to the calendar.** A calendar listed twice — the pattern
  * `event_type` needs, and what Duplicate creates — has one name. So each block's form shows
@@ -32,6 +32,7 @@ import {
   goOverview,
   keysOf,
   mountEditor,
+  openEntryMenu,
   openPanels,
   valueOf,
 } from './helpers/editor-host';
@@ -41,7 +42,7 @@ import type * as Types from '../src/config/types';
 import * as Entities from '../src/rendering/editor/entities';
 import type { HaFormSchema } from '../src/rendering/editor/ha-form';
 import { lookup } from '../src/rendering/editor/localize';
-import { ENTRY_GROUPS } from '../src/rendering/editor/pages';
+import { ENTRY_GROUPS, TODO_LIST_GROUPS } from '../src/rendering/editor/pages';
 import { walkSchema } from '../src/rendering/editor/panels';
 import { keepsControl } from '../src/rendering/editor/plan';
 import { buildEntitySchema, entitySchemaFor } from '../src/rendering/editor/schemas/entity';
@@ -88,15 +89,15 @@ function essentialFirst(names: ReadonlyArray<string>): string[] {
 }
 
 describe('the Name field', () => {
-  it("follows the accent color under the entry page's first heading, as plain text", () => {
+  it("opens the entry page's first heading, before the accent color, as plain text", () => {
     const schema = entitySchema();
 
-    // Accent Color leads the page: a calendar's color is what most people open it for.
+    // Name first, then the color, in a list's page's order (DESIGN A28).
     expect(sequence(schema).slice(0, 4)).toEqual([
+      'name',
       'accent_color_mode',
       'accent_color',
-      'name',
-      'show_in_legend',
+      'show_avatar',
     ]);
     expect(schema.find((node) => node.name === 'name')).toEqual({
       name: 'name',
@@ -104,19 +105,24 @@ describe('the Name field', () => {
     });
     expect([ENTRY_GROUPS[0].key, ...ENTRY_GROUPS[0].fields.slice(0, 3).map(([id]) => id)]).toEqual([
       'heading.name_and_look',
+      'calendar:name',
       'calendar:accent_color_mode',
       'calendar:accent_color',
-      'calendar:name',
+    ]);
+    // A list's page keeps the same order.
+    expect(TODO_LIST_GROUPS[0].fields.slice(0, 2).map(([id]) => id)).toEqual([
+      'todo_list:name',
+      'todo_list:color',
     ]);
   });
 
   it.each(['none', 'text', 'icon', 'image'])(
-    'comes right after the accent color whatever shape the label holds (%s)',
+    'comes first, then the accent color, whatever shape the label holds (%s)',
     (type) => {
       const names = sequence(entitySchemaFor(entitySchema(), type)).filter(
         (name) => name !== 'accent_color',
       );
-      expect(names.slice(0, 2)).toEqual(['accent_color_mode', 'name']);
+      expect(names.slice(0, 2)).toEqual(['name', 'accent_color_mode']);
     },
   );
 
@@ -321,12 +327,14 @@ describe('searching the editor for a calendar by its name', () => {
       { entity: ANNA, event_type: 'all_day', name: 'Anna at work' },
       BEN,
     ];
-    // Everything a list card's editor draws, which withholds the time grid's own controls, the
-    // lane among them now that List draws lanes too. The
-    // accent color is one control with the mode choosing its source, so one row, the mode's.
+    // Everything a list card's editor draws, which withholds the time grid's own controls. The
+    // accent color is one control with the mode choosing its source, so one row, the mode's. The
+    // lane, the chip's two switches and Who Sees It are the profile's (backlog item 821), set on
+    // its page, so a calendar's page withholds them.
+    const profiles = new Set(['lane', 'show_in_legend', 'hidden_by_default', 'visibility']);
     const everything = essentialFirst(
       fieldNames(entitySchema()).filter(
-        (name) => name !== 'multiday_banners' && name !== 'accent_color',
+        (name) => name !== 'multiday_banners' && name !== 'accent_color' && !profiles.has(name),
       ),
     );
 
@@ -390,7 +398,10 @@ describe('the Name field in the rendered editor', () => {
    */
   async function render(entities: ReadonlyArray<unknown>) {
     const element = await mountEditor(
-      { config_version: Config.CURRENT_CONFIG_VERSION, entities },
+      {
+        config_version: Config.CURRENT_CONFIG_VERSION,
+        profiles: [{ id: 'home', calendars: entities }],
+      },
       {
         hass: fakeHass({
           states: {
@@ -415,23 +426,23 @@ describe('the Name field in the rendered editor', () => {
     return {
       element,
       emitted,
-      /** The row's title on the overview, then the entry page's heading, for one entry. */
+      /** The row's title on its profile's page, then the entry page's heading, for one entry. */
       headings: async (calendar: number) => {
         const key = keysOf(element, 'entry')[calendar];
         await goOverview(element);
-        const row = root.querySelector(`[data-focus="row:${key}"] .cal-title`)?.textContent;
+        root.querySelector<HTMLButtonElement>('[data-focus="profile-row:home"]')!.click();
+        await element.updateComplete;
+        const row = root.querySelector(`[data-focus="child:entry:${key}"] .cal-title`)?.textContent;
         await goEntry(element, key);
         const page = root.querySelector('.entry-page h2.page-title')?.textContent;
         await goOverview(element);
         return [row?.trim(), page?.trim()];
       },
-      /** Whether the Copy Settings button in one entry's row strip is enabled. */
+      /** Whether the Copy Settings button in one entry's row ⋮ is enabled. */
       copy: async (calendar: number) => {
         const key = keysOf(element, 'entry')[calendar];
-        await goOverview(element);
-        root.querySelector<HTMLButtonElement>(`[data-focus="more:entry:${key}"]`)!.click();
-        await element.updateComplete;
-        const copy = root.querySelector(`[data-focus="strip:entry:${key}:copy"]`);
+        await openEntryMenu(element, key);
+        const copy = root.querySelector(`[data-focus="strip:child:entry:${key}:copy"]`);
         if (copy === null) throw new Error(`no Copy Settings on calendar ${calendar}`);
         return copy.hasAttribute('disabled') ? 'off' : 'on';
       },
@@ -474,9 +485,14 @@ describe('the Name field in the rendered editor', () => {
     await changeField(editor.element, 'calendar:name', 'Anna at home', entry(1));
 
     expect(editor.emitted).toHaveLength(1);
-    expect(editor.emitted[0].entities).toEqual([
-      { entity: ANNA, name: 'Anna at home' },
-      { entity: ANNA, name: 'Anna at home', event_type: 'all_day' },
+    expect(editor.emitted[0].profiles).toEqual([
+      {
+        id: 'home',
+        calendars: [
+          { entity: ANNA, name: 'Anna at home' },
+          { entity: ANNA, name: 'Anna at home', event_type: 'all_day' },
+        ],
+      },
     ]);
   });
 });

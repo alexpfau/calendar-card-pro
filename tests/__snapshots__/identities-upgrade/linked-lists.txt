@@ -1,0 +1,141 @@
+{
+  "chips": [
+    {
+      "id": "profile:anna",
+      "name": "Anna",
+      "color": "#e91e63",
+      "face": true,
+      "sources": null,
+      "state": "true"
+    },
+    {
+      "id": "profile:ben",
+      "name": "Ben",
+      "color": "var(--primary-color, #03a9f4)",
+      "face": true,
+      "sources": null,
+      "state": "true"
+    },
+    {
+      "id": "profile:homework",
+      "name": "Homework",
+      "color": "color-mix(in srgb, var(--deep-orange-color) 68%, var(--primary-text-color))",
+      "face": true,
+      "sources": null,
+      "state": "true"
+    },
+    {
+      "id": "profile:shopping",
+      "name": "Shopping",
+      "color": "var(--purple-color)",
+      "face": true,
+      "sources": null,
+      "state": "true"
+    }
+  ],
+  "menu": [
+    {
+      "id": "profile:anna",
+      "label": "Anna",
+      "color": "#e91e63"
+    },
+    {
+      "id": "profile:ben",
+      "label": "Ben",
+      "color": "var(--primary-color, #03a9f4)"
+    },
+    {
+      "id": "todo.homework",
+      "label": "Homework",
+      "color": "color-mix(in srgb, var(--deep-orange-color) 68%, var(--primary-text-color))"
+    },
+    {
+      "id": "todo.shopping",
+      "label": "Shopping",
+      "color": "var(--purple-color)"
+    },
+    {
+      "label": "Not assigned",
+      "color": ""
+    }
+  ],
+  "filter": [
+    "profile:anna",
+    "profile:ben",
+    "todo.anna",
+    "todo.ben",
+    "todo.homework",
+    "todo.shopping"
+  ],
+  "lanes": [],
+  "entries": [
+    {
+      "entity": "calendar.anna",
+      "accent": "#e91e63",
+      "marks": [],
+      "avatar": "picture /api/image/person.anna.png #e91e63",
+      "lane": "profile:anna",
+      "size": null,
+      "scale": 1.2
+    },
+    {
+      "entity": "calendar.ben",
+      "accent": "purple",
+      "marks": [
+        [
+          "/api/image/person.ben.png",
+          null,
+          null
+        ]
+      ],
+      "avatar": null,
+      "lane": "profile:ben",
+      "size": null,
+      "scale": null
+    },
+    {
+      "entity": "calendar.school",
+      "accent": "var(--primary-color, #03a9f4)",
+      "marks": [],
+      "avatar": null,
+      "lane": "profile:school",
+      "size": null,
+      "scale": null
+    }
+  ],
+  "lists": [
+    {
+      "id": "todo.anna",
+      "name": "Anna",
+      "color": "#e91e63",
+      "label": null,
+      "avatar": "picture /api/image/person.anna.png #e91e63"
+    },
+    {
+      "id": "todo.ben",
+      "name": "Ben",
+      "color": "color-mix(in srgb, var(--teal-color) 82%, var(--primary-text-color))",
+      "label": {
+        "members": {
+          "label": "mdi:soccer"
+        },
+        "entity": "calendar.ben"
+      },
+      "avatar": null
+    },
+    {
+      "id": "todo.homework",
+      "name": "Homework",
+      "color": "color-mix(in srgb, var(--deep-orange-color) 68%, var(--primary-text-color))",
+      "label": null,
+      "avatar": null
+    },
+    {
+      "id": "todo.shopping",
+      "name": "Shopping",
+      "color": "var(--purple-color)",
+      "label": null,
+      "avatar": null
+    }
+  ]
+}

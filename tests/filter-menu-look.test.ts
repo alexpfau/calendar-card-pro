@@ -8,6 +8,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { type Declaration, declarations } from './helpers/css-declarations';
+import { identityStyles } from '../src/rendering/identity-styles';
 import { cardStyles } from '../src/rendering/styles';
 import { todoSeamStyles } from '../src/rendering/todo-styles';
 
@@ -15,6 +16,7 @@ type Rgb = [number, number, number];
 
 const CARD = declarations(cardStyles.cssText);
 const SEAMS = declarations(todoSeamStyles.cssText);
+const IDENTITY = declarations(identityStyles.cssText);
 const flat = (value: string): string => value.replace(/\s+/g, ' ').trim();
 
 /** Home Assistant's default themes: the text the menu mixes toward, and the menu's surface. */
@@ -298,9 +300,64 @@ describe('the filter menu draws a calendar’s color in its checkbox (backlog it
   it('keeps every target 44px tall, and the system’s checkbox under forced colors', () => {
     expect(find(CARD, '.legend-menu-row', 'min-height').map((d) => d.value)).toEqual(['44px']);
     expect(find(CARD, '.legend-menu-action', 'min-height').map((d) => d.value)).toEqual(['44px']);
-    expect(find(SEAMS, '.legend-menu-disclose', 'width').map((d) => d.value)).toEqual(['44px']);
+    expect(find(IDENTITY, '.legend-menu-disclose', 'width').map((d) => d.value)).toEqual(['44px']);
     expect(
       find(CARD, '.legend-menu-check', 'appearance', /forced-colors: active/).map((d) => d.value),
     ).toEqual(['auto']);
+  });
+});
+
+describe('a profile’s chevron and Only in the filter menu (backlog item 893)', () => {
+  it('draws the chevron in the secondary text color, its fallback first, both carried for the test', () => {
+    expect(find(IDENTITY, '.legend-menu-disclose', 'color').map((d) => d.value)).toEqual([
+      'var(--calendar-card-menu-disclose-fallback, var(--secondary-text-color))',
+    ]);
+    // What paintMenu tests (menu.ts): the ink alone, and the wash a press lays under it.
+    expect(
+      find(IDENTITY, '.legend-menu-disclose', 'text-decoration-color').map((d) => d.value),
+    ).toEqual(['var(--secondary-text-color)']);
+    expect(
+      find(IDENTITY, '.legend-menu-disclose', 'column-rule-color').map((d) => d.value),
+    ).toEqual(['var(--calendar-card-toolbar-step-pressed)']);
+  });
+
+  it('draws the hairline before the chevron in the system’s text color under forced colors', () => {
+    const forced = find(IDENTITY, '.legend-menu-disclose::before', 'background', /forced-colors/);
+    expect(forced.map((d) => d.value)).toEqual(['CanvasText']);
+    expect(
+      find(IDENTITY, '.legend-menu-disclose::before', 'forced-color-adjust', /forced-colors/).map(
+        (d) => d.value,
+      ),
+    ).toEqual(['none']);
+  });
+
+  it('cuts a profile’s name after two lines, and leaves a shared space’s second line alone', () => {
+    const NAME = '.legend-menu-name:not(:has(.legend-menu-sources))';
+    expect(
+      ['display', '-webkit-box-orient', '-webkit-line-clamp', 'overflow'].map((property) =>
+        find(IDENTITY, NAME, property).map((d) => d.value),
+      ),
+    ).toEqual([['-webkit-box'], ['vertical'], ['2'], ['hidden']]);
+    // A cut name keeps the menu's side, and in a right-to-left menu room for its ellipsis.
+    const CUT = ".legend-menu-name[dir='auto']";
+    const RTL = ".legend-menu-row:dir(rtl) > .legend-menu-name[dir='auto']";
+    expect(find(IDENTITY, CUT, 'text-align').map((d) => d.value)).toEqual(['left']);
+    expect(
+      ['text-align', 'padding-inline-end'].map((property) =>
+        find(IDENTITY, RTL, property).map((d) => d.value),
+      ),
+    ).toEqual([['right'], ['0.3em']]);
+  });
+
+  it('rounds Only at the row’s end by logical side, so a right-to-left menu mirrors it', () => {
+    expect(find(IDENTITY, '.legend-menu-only', 'border-radius')).toEqual([]);
+    expect(
+      [
+        'border-start-start-radius',
+        'border-start-end-radius',
+        'border-end-end-radius',
+        'border-end-start-radius',
+      ].map((property) => find(IDENTITY, '.legend-menu-only', property).map((d) => d.value)),
+    ).toEqual([['0'], ['8px'], ['8px'], ['0']]);
   });
 });

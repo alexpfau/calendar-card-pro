@@ -6,14 +6,15 @@ read about a setting where the editor puts it.
 
 ## 🗂️ Calendars
 
-The editor's **Calendars** rows, a page for each calendar entry.
+The editor's **Profiles** rows: a page for each profile, and one for each of its calendars and lists.
 
-| Page                                                | What it covers                                                                                |
-| --------------------------------------------------- | --------------------------------------------------------------------------------------------- |
-| [Calendars](/features/core-settings)                | Names, colors, labels and pictures, visibility conditions, private calendars, text size       |
-| [Calendar Lanes](/features/lanes)                   | A fixed place in every day for each calendar or person                                        |
-| [To-dos](/features/todos)                           | Home Assistant to-do lists beside the calendars, or a card of lists alone                     |
-| [Filtering & Text Replacement](/features/filtering) | Which of a calendar's events show, by text, type, weekday or hour; duplicates; rewriting text |
+| Page                                                | What it covers                                                                                   |
+| --------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| [Calendars](/features/core-settings)                | Names, colors, labels and pictures, visibility conditions, private calendars, text size          |
+| [Profiles](/features/people)                        | The people, places and things calendars and lists belong to, their avatars, and assigning to-dos |
+| [Calendar Lanes](/features/lanes)                   | A fixed place in every day for each profile                                                      |
+| [To-dos](/features/todos)                           | Home Assistant to-do lists beside the calendars, or a card of lists alone                        |
+| [Filtering & Text Replacement](/features/filtering) | Which of a calendar's events show, by text, type, weekday or hour; duplicates; rewriting text    |
 
 ## 🧩 Whole Card
 

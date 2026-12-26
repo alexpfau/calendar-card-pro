@@ -4,15 +4,17 @@ Month view draws six whole weeks, a row each, so a household can read its calend
 traditional way: the month at a glance, with every event on its day. It is the same agenda the
 other layouts show, laid out as a wall calendar.
 
-<img src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/showcase_month_wide.png" alt="A wide month card: October 2026 in six weeks under a toolbar with the layout switcher and a chip for each calendar, multi-day plans such as a business trip and a weekend at the lake as bars across the days, the other events as lines with their time, today's date filled, and +N more where a day is full" width="1100"><br>
+<img src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/showcase_month_wide_v7.png" alt="A wide month card beside the to-do sidebar: October 2026 in six weeks under a toolbar with the layout switcher, multi-day plans such as a business trip and a weekend at the lake as bars across the days, the other events as lines, today's date filled with a count of 2 overdue to-dos beside it, and +N more where a day is full" width="1100"><br>
 
 Set it with `view`:
 
 ```yaml
 type: custom:calendar-card-pro
-entities:
-  - calendar.anna
-  - calendar.ben
+profiles:
+  - calendars:
+      - calendar.anna
+  - calendars:
+      - calendar.ben
 view: month
 toolbar:
   show: true # the month's heading, and paging by month
@@ -80,6 +82,38 @@ while that month is today's, and otherwise by the month it goes to, such as "Jan
   card opens with is home again.
 - **Search** pages to the month of the event you pick, and opens the day's list where the
   event is behind "+N more", or selects its day on a [narrow month](#the-narrow-month).
+
+### Opening a Day on a Page of Its Own
+
+A tap on a day can open a page of your dashboard that shows that day large, hour by hour with a lane
+per person, which reads better on a wall tablet than a month's small lines. On the month, let a tap
+on a day go there with its date in the address:
+
+```yaml
+view: month
+day_tap_action:
+  action: navigate
+  navigation_path: /family-calendar/day?date={date}
+```
+
+The page is a second card with your calendars on a view of the same dashboard, here a subview whose
+path is `day`:
+
+```yaml
+view: grid
+start_date: url
+days_to_show: 1
+lanes: true
+```
+
+- **Back returns to the month,** with the browser's Back or the arrow Home Assistant draws on a
+  subview.
+- **Its arrows page a day at a time** once its toolbar shows the
+  [date navigation](/features/header-toolbar#paging-through-dates).
+- **On a narrow month,** a tap selects the day, and a tap on its name over the list opens the page.
+
+See [Starting on the Day in the Page URL](/features/start-date-offset#starting-on-the-day-in-the-page-url)
+for what the second card does with the address, and [Lanes](/features/lanes) for who gets one.
 
 ## ⏩ The Coming Weeks
 
@@ -197,8 +231,9 @@ last of a busy day being "+N more".
 ```yaml
 # On a Sections dashboard: the month fills its rows
 type: custom:calendar-card-pro
-entities:
-  - calendar.anna
+profiles:
+  - calendars:
+      - calendar.anna
 view: month
 grid_options:
   rows: 10
@@ -272,7 +307,7 @@ month:
 
 ### The Day Panel
 
-<img src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/example_month_day_panel.png" alt="The wide month with Saturday, October 17 open in the Day Panel over it: Grandma's birthday and the grandparents' visit all day, then a bike ride, a birthday lunch and grocery shopping with their times, each with its calendar's color and faces" width="1100"><br>
+<img src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/example_month_day_panel.png" alt="The wide month with Monday, October 19 open in the Day Panel over it: Anna's invoice to send, the boarding pass already checked off and the oven to clean, then the office, baby gym and book club with their times, each with its calendar's color and faces" width="1100"><br>
 
 Where a day has more events than its week holds, its last line reads "+2 more", and a press
 opens the day in the Day Panel: every event that day, drawn as in [the Day List](#the-day-list) of a
@@ -292,7 +327,7 @@ the compact limits, `event_order` and `show_empty_days` shape a list card, not a
 
 ## 📱 The Narrow Month
 
-<img src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/showcase_month_narrow.png" alt="A narrow month card: six weeks of October 2026 with a colored capsule under each day's number, a segment for each event, today highlighted, and Wednesday's six events listed under the weeks with their times" width="380"><br>
+<img src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/showcase_month_narrow_v7.png" alt="A narrow month card: six weeks of October 2026 with a colored capsule under each day's number, a segment for each event and to-do, today highlighted, and Wednesday's events and to-dos listed under the weeks with their times" width="380"><br>
 
 Where a day is too narrow for titles, as on a phone, the month draws its narrow form:
 under each day's number a small capsule with a segment per event in its calendar's color, or a
@@ -513,8 +548,8 @@ in Wide Month** on Month's Event Appearance, beside the sizes the Day List and t
   set larger stays as compact as its text allows.
 - **`text_scale`** on a calendar multiplies the cell sizes in its days: at `1.5` its lines are
   `18px` where the others are `12px`. Each of its lines gets the room it needs, and what no longer
-  fits goes behind "+N more". A to-do list [linked to the calendar](/features/todos#linking-a-list-to-a-calendar)
-  draws its to-do lines at the same scale, with the same room.
+  fits goes behind "+N more". A to-do list's own
+  [`text_scale`](/features/people#a-profiles-lists) does the same for its to-do lines.
 
 ## 🧰 Month in the View Switcher
 
@@ -554,7 +589,7 @@ the days take [their own sizes](#text-sizes).
 
 Anything the block does not mention keeps its top-level value, except the seven options below and
 the bars' [tint and text colors](#bars-lines).
-Options that decide which events the card loads, such as `start_date` and `entities`, and others
+Options that decide which events the card loads, such as `start_date` and `profiles`, and others
 that act on the card as a whole, such as the actions and the `toolbar`, are card-wide and ignored
 inside `month:`; see
 [Options That Cannot Be Overridden](/features/column-view#options-that-cannot-be-overridden).

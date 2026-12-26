@@ -29,9 +29,11 @@ import {
 } from './helpers/editor-host';
 import * as Config from '../src/config/config';
 import type { HaFormSchema } from '../src/rendering/editor/ha-form';
+import * as Profiles from '../src/rendering/editor/profiles';
 import * as QuickSetup from '../src/rendering/editor/quick-setup';
 import { storyById } from '../src/rendering/editor/stories';
 import { chassisSubforms } from '../src/rendering/editor/subforms';
+import { entitySuggestion } from '../src/translations/starter-names';
 
 interface EditorHost extends HTMLElement {
   hass: unknown;
@@ -39,18 +41,45 @@ interface EditorHost extends HTMLElement {
   readonly updateComplete: Promise<unknown>;
 }
 
+// A card the editor wrote (backlog item 821): its calendars under profiles, every id written.
 const OPENING = {
   type: 'custom:calendar-card-pro',
   config_version: Config.CURRENT_CONFIG_VERSION,
   title: 'Our Week',
   show_empty_days: false,
-  entities: [
-    'calendar.anna',
-    { entity: 'calendar.ben', accent_color: '#123456' },
-    { entity: 'calendar.anna', event_type: 'all_day' },
+  profiles: [
+    {
+      id: 'anna',
+      calendars: ['calendar.anna', { entity: 'calendar.anna', event_type: 'all_day' }],
+    },
+    { id: 'ben', color: '#123456', calendars: ['calendar.ben'] },
   ],
   grid_options: { columns: 'full', rows: 'auto' },
 };
+
+/** What a story writes for Anna and Ben: the story's color on Anna, who had none. */
+const STORY_PROFILES = [
+  {
+    id: 'anna',
+    color: '#ff6c92',
+    calendars: ['calendar.anna', { entity: 'calendar.anna', event_type: 'all_day' }],
+  },
+  { id: 'ben', color: '#123456', calendars: ['calendar.ben'] },
+];
+
+/** Quick Setup's result for a card, as the YAML holds it, built as the editor builds it. */
+function storyFor(
+  config: Record<string, unknown>,
+  id: Parameters<typeof QuickSetup.initialAnswers>[1],
+): Record<string, unknown> {
+  const opening = Profiles.open(config).working;
+  return Profiles.toNested(
+    QuickSetup.buildQuickSetupConfig(
+      opening,
+      QuickSetup.initialAnswers(opening, id, PICKER_STATES),
+    ),
+  );
+}
 
 const PICKER_STATES = {
   'calendar.ben': { state: 'off' },
@@ -120,7 +149,7 @@ describe('Quick Setup', () => {
     const fresh = {
       type: 'custom:calendar-card-pro',
       config_version: Config.CURRENT_CONFIG_VERSION,
-      entities: ['calendar.anna'],
+      profiles: [{ id: 'anna', calendars: ['calendar.anna'] }],
       days_to_show: 3,
     };
     const { editor } = await mount(fresh);
@@ -136,11 +165,19 @@ describe('Quick Setup', () => {
     expect(dismiss.getAttribute('aria-label')).toBe('Dismiss Quick Setup');
 
     // Kept after adding a calendar: the session started fresh. Added as a user adds one, with
-    // Add Calendar, which opens the new calendar's page; the banner is the overview's.
-    await click(editor, '[data-focus="add-calendar"]');
-    await changeField(editor, 'add_calendar:pick', 'calendar.ben');
+    // Add, which opens the new profile's page; the banner is the overview's.
+    (editor as unknown as { _openAdd(opener: string, sources: string[]): void })._openAdd('add', [
+      'calendar.ben',
+    ]);
+    await editor.updateComplete;
     await click(editor, '[data-focus="add-confirm"]');
-    expect(lastConfig(editor)?.entities).toEqual(['calendar.anna', 'calendar.ben']);
+    expect(lastConfig(editor)?.profiles).toEqual([
+      { id: 'anna', calendars: ['calendar.anna'] },
+      // Home Assistant names no calendar here, so its id is the name Add shows, slugged.
+      // Automatic: Anna draws the card's accent, so the swatch farthest from it outside the lists'
+      // palette (DESIGN A22).
+      { id: 'calendar_ben', color: 'var(--red-color)', calendars: ['calendar.ben'] },
+    ]);
     await goOverview(editor);
     const kept = root(editor).querySelector<HTMLElement>('.quick-setup-entry');
     expect(kept).not.toBeNull();
@@ -171,7 +208,7 @@ describe('Quick Setup', () => {
     );
 
     // Once the card holds a calendar someone chose, nothing is said.
-    editor.setConfig({ ...fresh, entities: ['calendar.ben'] });
+    editor.setConfig({ ...fresh, profiles: [{ id: 'ben', calendars: ['calendar.ben'] }] });
     await goOverview(editor);
     expect(line()).toBeNull();
   });
@@ -183,13 +220,14 @@ describe('Quick Setup', () => {
     expect(line()?.textContent).toContain('Home Assistant selected the calendars below.');
     await click(editor, '[data-focus="started-with"]');
     await new Promise((resolve) => setTimeout(resolve));
-    expect(root(editor).activeElement?.getAttribute('data-focus')).toMatch(/^row:/);
+    // The first calendar's profile, whose page changes it.
+    expect(root(editor).activeElement?.getAttribute('data-focus')).toBe('profile-row:anna');
 
     editor.setConfig({
       ...fresh,
-      entities: [
-        { entity: 'calendar.anna', accent_color: '#123456' },
-        { entity: 'calendar.ben', accent_color: '#f4511e' },
+      profiles: [
+        { calendars: [{ entity: 'calendar.anna', color: '#123456' }] },
+        { calendars: [{ entity: 'calendar.ben', color: '#f4511e' }] },
       ],
     });
     await editor.updateComplete;
@@ -222,18 +260,16 @@ describe('Quick Setup', () => {
       'family_hub',
       'small_card_big_picture',
       'now_and_next',
-      'today_and_tomorrow',
       'birthdays_and_holidays',
       'house_log',
     ]);
-    // Each link is named for its example, so a list of links reads as seven different ones.
+    // Each link is named for its example, so a list of links reads as six different ones.
     const links = [...root(editor).querySelectorAll<HTMLAnchorElement>('.story-link')];
     expect(links.map((link) => link.textContent!.trim())).toEqual([
       'Read about Simple Agenda',
       'Read about Family Hub',
       'Read about Small Card, Big Picture',
       'Read about Now & Next',
-      'Read about Today & Tomorrow',
       'Read about Birthdays & Holidays',
       'Read about House Log',
     ]);
@@ -259,11 +295,7 @@ describe('Quick Setup', () => {
       weather_entity: 'weather.home',
       time_grid: { weather: { position: 'date' } },
       grid_options: { columns: 'full', rows: 'auto' },
-      entities: [
-        { entity: 'calendar.anna', accent_color: '#ff6c92' },
-        { entity: 'calendar.anna', event_type: 'all_day', accent_color: '#ff6c92' },
-        { entity: 'calendar.ben', accent_color: '#123456' },
-      ],
+      profiles: STORY_PROFILES,
     });
     // The echo of its own preview leaves Quick Setup where it was.
     expect(step(editor)).toBe('story');
@@ -286,15 +318,9 @@ describe('Quick Setup', () => {
       'quick_setup:card_title': 'Hall',
       'quick_setup:card_calendars': ['calendar.ben', 'calendar.anna'],
     });
-    // Ben keeps his own color; Anna, with none, takes the story's first, on both her blocks.
-    expect(lastConfig(editor)).toMatchObject({
-      title: 'Hall',
-      entities: [
-        { entity: 'calendar.ben', accent_color: '#123456' },
-        { entity: 'calendar.anna', accent_color: '#ff6c92' },
-        { entity: 'calendar.anna', event_type: 'all_day', accent_color: '#ff6c92' },
-      ],
-    });
+    // Ben keeps his own color; Anna, with none, takes the story's first, on her profile. The
+    // profiles keep their order, which is their chips', whatever order the calendars are picked.
+    expect(lastConfig(editor)).toMatchObject({ title: 'Hall', profiles: STORY_PROFILES });
 
     await click(editor, '[data-quick-setup-next]');
     await changeField(editor, 'quick_setup:weather_entity', 'weather.home');
@@ -320,11 +346,31 @@ describe('Quick Setup', () => {
     expect(lastConfig(editor)).not.toHaveProperty('day_tap_action');
   });
 
+  it('holds after Apply what it sent, before any echo comes back', async () => {
+    // Picked Ben first: the profiles keep their order, so Anna's entries still come first. Apply
+    // adopts the working form of the very payload it sends, so the two cannot drift apart.
+    const { editor, reports } = await mount(OPENING, false);
+    await click(editor, '[data-quick-setup-open]');
+    await click(editor, '[data-story="now_and_next"]');
+    await click(editor, '[data-quick-setup-next]');
+    await changeField(editor, 'quick_setup:card_calendars', ['calendar.ben', 'calendar.anna']);
+    for (let i = 0; i < 3; i++) await click(editor, '[data-quick-setup-next]');
+    await click(editor, '[data-quick-setup-apply]');
+    const sent = reports[reports.length - 1];
+    const held = (editor as unknown as { _config: { entities: Array<Record<string, unknown>> } })
+      ._config.entities;
+    const order = (sent.profiles as Array<{ id: string; calendars: unknown[] }>).flatMap(
+      (profile) => profile.calendars.map(() => profile.id),
+    );
+    expect(held.map((entry) => entry._ownerId)).toEqual(order);
+    expect(order).toEqual(['anna', 'anna', 'ben']);
+  });
+
   it('cancels back to the card as it was, authorship included', async () => {
     const { editor } = await mount();
     await click(editor, '[data-quick-setup-open]');
     await click(editor, '[data-story="family_hub"]');
-    await click(editor, '[data-story="today_and_tomorrow"]');
+    await click(editor, '[data-story="now_and_next"]');
     await click(editor, '[data-quick-setup-cancel]');
 
     expect(step(editor)).toBeUndefined();
@@ -367,10 +413,7 @@ describe('Quick Setup', () => {
 
     // Applied on a card it already made, the story changes nothing, so no status line takes
     // focus.
-    const made = QuickSetup.buildQuickSetupConfig(
-      OPENING,
-      QuickSetup.initialAnswers(OPENING, 'family_hub', PICKER_STATES),
-    );
+    const made = storyFor(OPENING, 'family_hub');
     const again = (await mount(made)).editor;
     await press(again, '[data-quick-setup-open]');
     await press(again, '[data-story="family_hub"]');
@@ -405,12 +448,9 @@ describe('Quick Setup', () => {
     const fresh = {
       type: 'custom:calendar-card-pro',
       config_version: Config.CURRENT_CONFIG_VERSION,
-      entities: ['calendar.anna'],
+      profiles: [{ id: 'anna', calendars: ['calendar.anna'] }],
     };
-    const made = QuickSetup.buildQuickSetupConfig(
-      fresh,
-      QuickSetup.initialAnswers(fresh, 'family_hub', PICKER_STATES),
-    );
+    const made = storyFor(fresh, 'family_hub');
     const again = (await mount(fresh)).editor;
     again.setConfig(structuredClone(made));
     await again.updateComplete;
@@ -489,6 +529,69 @@ describe('Quick Setup', () => {
     }
   });
 
+  it('leaves the upgrade’s show_avatar: false behind on a card the upgrade read, and only there', async () => {
+    // Backlog item 895: the editor tells Quick Setup the profile upgrade read the card.
+    const apply = async (
+      config: Record<string, unknown>,
+      before?: (editor: EditorHost) => Promise<void>,
+    ) => {
+      const { editor, reports } = await mount(config);
+      await before?.(editor);
+      await goOverview(editor);
+      await click(editor, '[data-quick-setup-open]');
+      await click(editor, '[data-story="family_hub"]');
+      for (let i = 0; i < 4; i++) await click(editor, '[data-quick-setup-next]');
+      expect(step(editor)).toBe('review');
+      await click(editor, '[data-quick-setup-apply]');
+      const written = reports[reports.length - 1].profiles as Array<{ calendars: unknown[] }>;
+      editor.remove();
+      return written.map((profile) => profile.calendars);
+    };
+    expect(
+      await apply({ type: 'custom:calendar-card-pro', entities: ['calendar.family'] }),
+    ).toEqual([['calendar.family']]);
+    expect(
+      await apply({
+        type: 'custom:calendar-card-pro',
+        config_version: 7,
+        profiles: [{ calendars: [{ entity: 'calendar.family', show_avatar: false }] }],
+      }),
+    ).toEqual([[{ entity: 'calendar.family', show_avatar: false }]]);
+    // Written by a change that is no field's, as Move & Copy writes, the line is the user's too.
+    expect(
+      await apply(
+        {
+          type: 'custom:calendar-card-pro',
+          entities: [{ entity: 'calendar.family', label: 'mdi:home' }],
+        },
+        async (editor) => {
+          const raw = editor as unknown as {
+            _writeYaml(make: (raw: Record<string, unknown>) => Record<string, unknown>): void;
+          };
+          raw._writeYaml((yaml) => ({
+            ...yaml,
+            entities: (yaml.entities as Array<Record<string, unknown>>).map((entry) => ({
+              ...entry,
+              show_avatar: false,
+            })),
+          }));
+          await editor.updateComplete;
+        },
+      ),
+    ).toEqual([[{ entity: 'calendar.family', show_avatar: false }]]);
+    // Turned on and off again in the editor, the line is the user's.
+    expect(
+      await apply(
+        { type: 'custom:calendar-card-pro', entities: ['calendar.family'] },
+        async (editor) => {
+          const entry = { kind: 'entry', index: 0 } as const;
+          await changeField(editor, 'calendar:show_avatar', true, entry);
+          await changeField(editor, 'calendar:show_avatar', false, entry);
+        },
+      ),
+    ).toEqual([[{ entity: 'calendar.family', show_avatar: false }]]);
+  });
+
   it('says what the card opens full size with, and that the preview does not open it', async () => {
     // Backlog item 438. Simple Agenda's tap opens full size, which the editor's preview refuses.
     const { editor } = await mount();
@@ -520,21 +623,24 @@ describe('Quick Setup', () => {
       ),
     );
     await click(editor, '[data-quick-setup-open]');
-    await click(editor, '[data-story="today_and_tomorrow"]');
+    await click(editor, '[data-story="simple_agenda"]');
     for (let i = 0; i < 4; i++) await click(editor, '[data-quick-setup-next]');
 
-    // The toolbar's Open Full Size; full size keeps the story's own hours.
+    // A tap opens full size, on the home's 24-hour clock.
     expect(reviewRows(editor).filter((row) => /^(Layout|Full Size)/.test(row))).toEqual([
-      'Layouts: Grid · 2 days · 7:00–21:00; List · 2 days',
-      'Full Size: Grid · 7 days · 7:00–21:00',
+      'Layout: List · 3 days',
+      'Full Size: Grid · 7 days · 7:00–22:00',
     ]);
 
-    // Without the toolbar nothing opens full size, and the review says nothing of it.
-    await click(editor, '[data-quick-setup-back]');
-    await changeField(editor, 'quick_setup:show_toolbar', false);
-    await click(editor, '[data-quick-setup-next]');
+    // The Family Hub's card opens nothing full size, and the review says nothing of it.
+    for (let i = 0; i < 4; i++) await click(editor, '[data-quick-setup-back]');
+    await click(editor, '[data-story="family_hub"]');
+    for (let i = 0; i < 4; i++) await click(editor, '[data-quick-setup-next]');
     expect(reviewRows(editor).some((row) => row.startsWith('Full Size'))).toBe(false);
-    expect(hints(editor)).toEqual(['Grid leaves out events entirely outside its hours.']);
+    expect(hints(editor)).toEqual([
+      'Each layout keeps its own number of days. Change one on that layout’s Which Events page once applied.',
+      'Grid leaves out events entirely outside its hours.',
+    ]);
 
     // A List card that opens nothing has neither note.
     for (let i = 0; i < 4; i++) await click(editor, '[data-quick-setup-back]');
@@ -549,7 +655,7 @@ describe('Quick Setup', () => {
     const { editor } = await mount();
     await click(editor, '[data-quick-setup-open]');
     const rows = [...root(editor).querySelectorAll<HTMLElement>('.story-option')];
-    expect(rows).toHaveLength(7);
+    expect(rows).toHaveLength(6);
     for (const row of rows) expect(getComputedStyle(row).flexDirection).toBe('row');
   });
 
@@ -668,8 +774,8 @@ describe('Quick Setup', () => {
 
   it('keeps the calendar the user picked in By entity even when By card would pick it too', async () => {
     const hass = fakeHass({ states: PICKER_STATES });
-    const [plain] = Config.getEntitySuggestion(hass, 'calendar.anna')!;
-    expect(plain.config.entities).toEqual(['calendar.anna']);
+    const [plain] = entitySuggestion(hass, 'calendar.anna')!;
+    expect(plain.config.profiles).toEqual([{ calendars: ['calendar.anna'] }]);
     const { editor } = await mount(plain.config);
     expect(root(editor).querySelector('[data-started-with]')).toBeNull();
     await click(editor, '[data-quick-setup-open]');
@@ -681,13 +787,31 @@ describe('Quick Setup', () => {
     );
   });
 
+  it('offers its banner on the picker’s card of up to three calendars, and not on one of lists', async () => {
+    const banner = async (config: Record<string, unknown>) => {
+      const { editor } = await mount(config);
+      const shown = root(editor).querySelector('.quick-setup-banner') !== null;
+      document.body.replaceChildren();
+      return shown;
+    };
+    for (const calendars of [
+      ['calendar.anna'],
+      ['calendar.anna', 'calendar.ben', 'calendar.leo'],
+    ]) {
+      expect(await banner(Config.pickerStarter(calendars))).toBe(true);
+    }
+    // A home without calendars starts from its lists, which Quick Setup, needing one, cannot take.
+    const lists = Config.getStubConfig({ states: { 'todo.shopping': { state: '2' } } });
+    expect(await banner(lists)).toBe(false);
+  });
+
   it('drops the picker metadata when the editor writes an edit', async () => {
     const fresh = Config.pickerStarter(['calendar.anna']);
     const { editor } = await mount(fresh);
     await changeField(editor, 'card:title', 'Family');
     expect(lastConfig(editor)).toMatchObject({
       title: 'Family',
-      entities: [{ entity: 'calendar.anna', accent_color: '#1e88e5' }],
+      profiles: [{ id: 'anna', color: '#1e88e5', calendars: ['calendar.anna'] }],
     });
     expect(lastConfig(editor)).not.toHaveProperty(Config.PICKER_CALENDAR_KEY);
   });
@@ -809,13 +933,13 @@ describe('Quick Setup', () => {
     await click(editor, '[data-story="family_hub"]');
     expect(lastConfig(editor)!.title).toBe('Family');
 
-    await click(editor, '[data-story="today_and_tomorrow"]');
-    expect(lastConfig(editor)!.title).toBe('Today & Tomorrow');
+    await click(editor, '[data-story="birthdays_and_holidays"]');
+    expect(lastConfig(editor)!.title).toBe('Coming Up');
 
     await click(editor, '[data-quick-setup-next]');
     await changeField(editor, 'quick_setup:card_title', 'Hall');
     await click(editor, '[data-quick-setup-back]');
-    await click(editor, '[data-story="birthdays_and_holidays"]');
+    await click(editor, '[data-story="house_log"]');
     expect(lastConfig(editor)!.title).toBe('Hall');
   });
 });
@@ -872,7 +996,7 @@ describe('Quick Setup against Home Assistant’s echo', () => {
     const { editor, current } = await mountLikeHomeAssistant();
     await click(editor, '[data-quick-setup-open]');
     root(editor).querySelector<HTMLButtonElement>('[data-story="family_hub"]')!.click();
-    root(editor).querySelector<HTMLButtonElement>('[data-story="today_and_tomorrow"]')!.click();
+    root(editor).querySelector<HTMLButtonElement>('[data-story="now_and_next"]')!.click();
     root(editor).querySelector<HTMLButtonElement>('[data-quick-setup-cancel]')!.click();
     await new Promise((resolve) => setTimeout(resolve, 0));
     await editor.updateComplete;

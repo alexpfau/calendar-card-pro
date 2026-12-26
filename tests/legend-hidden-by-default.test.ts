@@ -12,6 +12,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { buildConfig } from './fixtures';
+import { migrate } from '../src/config/migrate';
 import type * as Types from '../src/config/types';
 import * as EventUtils from '../src/utils/events';
 import {
@@ -37,6 +38,10 @@ const NOW = new Date(Date.UTC(2026, 5, 17, 10, 0));
 
 const ANNA = 'calendar.anna';
 const BEN = 'calendar.ben';
+
+/** The filter's key for each calendar's profile, named for the calendar's object id. */
+const ANNA_KEY = 'profile:anna';
+const BEN_KEY = 'profile:ben';
 
 const HELD: Record<string, Types.CalendarEventData[]> = {
   [ANNA]: [
@@ -118,6 +123,13 @@ function configFor(overrides: Partial<Types.Config> = {}): Types.Config {
   return buildConfig({ ...BEN_HIDDEN, ...overrides });
 }
 
+/** What the card keys its device's choices by: its configuration's profile shape. */
+function fingerprintFor(overrides: Partial<Types.Config> = {}): string {
+  return configFingerprint(
+    migrate(configFor(overrides) as unknown as Record<string, unknown>).config,
+  );
+}
+
 async function settle(card: CardUnderTest): Promise<void> {
   for (let round = 0; round < 4; round += 1) {
     await new Promise((resolve) => setImmediate(resolve));
@@ -178,7 +190,7 @@ async function pressReset(card: CardUnderTest): Promise<void> {
 function stored(): string[] | null {
   const text = localStorage.getItem(VIEW_CHOICE_STORAGE_KEY);
   if (text === null) return null;
-  const choice = JSON.parse(text).choices[configFingerprint(configFor())];
+  const choice = JSON.parse(text).choices[fingerprintFor()];
   return choice?.hidden ?? null;
 }
 
@@ -223,14 +235,14 @@ describe('a calendar hidden by default', () => {
     const card = await mount();
 
     expect(titles(card)).toEqual(['Dentist']);
-    expect(chips(card)).toEqual({ [ANNA]: 'true', [BEN]: 'false' });
+    expect(chips(card)).toEqual({ [ANNA_KEY]: 'true', [BEN_KEY]: 'false' });
     expect(resetLit(card)).toBe(false);
     expect(stored()).toBeNull();
   });
 
   it('shows on a press, and the device remembers it for the next visit', async () => {
     const card = await mount();
-    await press(card, BEN);
+    await press(card, BEN_KEY);
 
     expect(titles(card)).toEqual(['Dentist', 'Sprinkler']);
     // Every calendar shown, which differs from the start, so it is stored as an empty list.
@@ -244,8 +256,8 @@ describe('a calendar hidden by default', () => {
 
   it('forgets the choice once a press brings it back to the start', async () => {
     const card = await mount();
-    await press(card, BEN);
-    await press(card, BEN);
+    await press(card, BEN_KEY);
+    await press(card, BEN_KEY);
 
     expect(titles(card)).toEqual(['Dentist']);
     expect(stored()).toBeNull();
@@ -254,18 +266,18 @@ describe('a calendar hidden by default', () => {
 
   it('remembers a calendar hidden beside it, and Reset brings back the start', async () => {
     const card = await mount();
-    await press(card, ANNA);
-    expect(stored()).toEqual([BEN, ANNA]);
+    await press(card, ANNA_KEY);
+    expect(stored()).toEqual([BEN_KEY, ANNA_KEY]);
     expect(titles(card)).toEqual(EMPTIED);
 
-    await press(card, BEN);
-    await press(card, ANNA);
+    await press(card, BEN_KEY);
+    await press(card, ANNA_KEY);
     expect(titles(card)).toEqual(['Dentist', 'Sprinkler']);
     expect(resetLit(card)).toBe(true);
 
     await pressReset(card);
     expect(titles(card)).toEqual(['Dentist']);
-    expect(chips(card)).toEqual({ [ANNA]: 'true', [BEN]: 'false' });
+    expect(chips(card)).toEqual({ [ANNA_KEY]: 'true', [BEN_KEY]: 'false' });
     expect(stored()).toBeNull();
   });
 
@@ -283,7 +295,7 @@ describe('a calendar hidden by default', () => {
     const first = await mount();
     const second = await mount();
 
-    await press(first, BEN);
+    await press(first, BEN_KEY);
     expect(titles(second)).toEqual(['Dentist', 'Sprinkler']);
 
     // Another tab presses Reset: its entry goes, which reads as the start here.
@@ -292,9 +304,7 @@ describe('a calendar hidden by default', () => {
     await settle(second);
     expect(titles(first)).toEqual(['Dentist']);
     expect(titles(second)).toEqual(['Dentist']);
-    expect(readStoredHiddenCalendars(configFingerprint(configFor()), localStorage, [BEN])).toEqual([
-      BEN,
-    ]);
+    expect(readStoredHiddenCalendars(fingerprintFor(), localStorage, [BEN_KEY])).toEqual([BEN_KEY]);
   });
 
   it.each([

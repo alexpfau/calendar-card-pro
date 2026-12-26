@@ -16,6 +16,7 @@ import { declarations } from './helpers/css-declarations';
 import { fakeTodoHass } from './helpers/todo-fakes';
 import { Recorder, deliverWidth, settle } from './helpers/zero-impact';
 import * as Constants from '../src/config/constants';
+import { migrate } from '../src/config/migrate';
 import * as TodoConfig from '../src/config/todo-config';
 import type * as Types from '../src/config/types';
 import { HOLD_MS } from '../src/todos/drag';
@@ -140,6 +141,10 @@ async function resizeKey(card: Card, key: string, shiftKey = false) {
   await settle([card]);
 }
 
+/** The fingerprint a card keys its device's choices by: its configuration's profile shape's. */
+const cardFingerprint = (config: unknown): string =>
+  configFingerprint(migrate(config as Record<string, unknown>).config);
+
 describe('the sidebar width', () => {
   it('does not activate storage or render a divider on a card without lists', async () => {
     const card = await mount({ view: 'list', todos: { sidebar_width: 340 } }, home());
@@ -150,7 +155,7 @@ describe('the sidebar width', () => {
 
   it('uses the YAML default, previews mouse moves, snaps to the baseline, and resets', async () => {
     const config = { ...WIDTH_CARD, todos: { sidebar_width: 301 } };
-    const key = JSON.stringify([location.pathname, configFingerprint(config)]);
+    const key = JSON.stringify([location.pathname, cardFingerprint(config)]);
     const card = await mount(config, home());
     await widen([card], 1040);
     expect(displayedWidth(card)).toBe('301px');
@@ -199,7 +204,7 @@ describe('the sidebar width', () => {
 
   it('uses logical arrow directions in RTL, batches keyboard changes, and returns to Automatic', async () => {
     const config = { ...WIDTH_CARD, language: 'he' };
-    const key = JSON.stringify([location.pathname, configFingerprint(config)]);
+    const key = JSON.stringify([location.pathname, cardFingerprint(config)]);
     const card = await mount(config, home());
     await widen([card], 1040);
     divider(card)!.style.direction = 'rtl';
@@ -290,7 +295,7 @@ describe('the sidebar width', () => {
       await settle([same]);
       await widen([same], 1040);
       expect(displayedWidth(same)).toBe('310px');
-      expect(readSidebarWidth(JSON.stringify([path, configFingerprint(config)]))).toBeUndefined();
+      expect(readSidebarWidth(JSON.stringify([path, cardFingerprint(config)]))).toBeUndefined();
     } finally {
       history.replaceState(null, '', path);
     }
@@ -406,7 +411,7 @@ describe('the sidebar’s own edge', () => {
     await settle([card]);
   };
   const config = { ...WIDTH_CARD, todos: { sidebar_width: 301 } };
-  const key = () => JSON.stringify([location.pathname, configFingerprint(config)]);
+  const key = () => JSON.stringify([location.pathname, cardFingerprint(config)]);
 
   it('sits on the sidebar’s edge in both reading directions', () => {
     const rules = declarations(todoStyles(css).cssText).filter((decl) =>

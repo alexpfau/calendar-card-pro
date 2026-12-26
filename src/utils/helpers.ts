@@ -10,7 +10,19 @@ import * as ColorMix from './color-mix';
 import * as EntityIcons from './entity-icons';
 import * as PersonPictures from './person-pictures';
 import { isWeekRelative } from './start-date';
+import * as Zone from './zone';
+import { labelPartsOf } from '../todos/label-parts';
 import { intlLocales } from '../translations/intl-locales';
+
+export {
+  isTagPart,
+  labelPartsOf,
+  readLabel,
+  type LabelPart,
+  type TagPart,
+  type WrittenLabel,
+  type WrittenLabelPart,
+} from '../todos/label-parts';
 
 //-----------------------------------------------------------------------------
 // COLOR UTILITIES
@@ -250,18 +262,51 @@ export function getTodayIndicatorType(value: string | boolean): string {
 }
 
 /**
- * The four shapes a calendar's label can take
+ * A pictographic character: emoji (as a surrogate pair) or a symbol/dingbat.
+ *
+ * The `\u2000-\u3300` range is deliberately coarse and overlaps several scripts
+ * (Hiragana, Katakana, Bopomofo, Hangul Jamo). `PROSE_CHAR` is what vetoes those,
+ * so the two constants have to be read together.
  */
-export type LabelType = 'none' | 'icon' | 'image' | 'text';
+const GLYPH_CHAR =
+  /[\u2000-\u3300]|\uD83C[\uDC00-\uDFFF]|\uD83D[\uDC00-\uDFFF]|\uD83E[\uDC00-\uDFFF]/;
+
+/**
+ * A character that makes a label prose rather than ornament: any letter, in any
+ * script, plus whitespace.
+ *
+ * This must stay `\p{L}` and not `A-Za-z`. Matching only Latin letters classified
+ * every non-Latin label as a glyph -- either when an emoji was joined directly to
+ * a word (`🎉Отпуск`), or, because `GLYPH_CHAR` covers kana, for plain Japanese
+ * labels with no emoji at all (`やすみ`). Those then got the single-glyph hanging
+ * indent below sized for their full width. Digits are excluded on purpose: `①`
+ * and other numeric glyphs are ornament, not prose.
+ */
+const PROSE_CHAR = /[\s\p{L}]/u;
+
+/**
+ * Whether a text label is a compact glyph (emoji, symbol) rather than prose.
+ */
+export function isGlyphLabel(label: string): boolean {
+  return GLYPH_CHAR.test(label) && !PROSE_CHAR.test(label);
+}
+
+/**
+ * The five shapes a calendar's or a list's label can take: a tag is text drawn in a neutral gray
+ * tag, and only ever by name, never by its value (backlog item 821).
+ */
+export type LabelType = 'none' | 'icon' | 'image' | 'text' | 'tag';
 
 /**
  * Narrow an unknown configuration value to a supported label shape.
  *
  * @param value Value read from the configuration
- * @returns True when the value names one of the four label shapes
+ * @returns True when the value names one of the five label shapes
  */
 export function isLabelType(value: unknown): value is LabelType {
-  return value === 'none' || value === 'icon' || value === 'image' || value === 'text';
+  return (
+    value === 'none' || value === 'icon' || value === 'image' || value === 'text' || value === 'tag'
+  );
 }
 
 /**
@@ -366,17 +411,16 @@ export function resolveLabelType(label: unknown, labelType?: unknown): LabelType
 }
 
 /**
- * The parts of a calendar's label, in the order they are drawn: a single value is one part, and
- * a list is each of its entries that is a word to read. Anything else, an empty string or a
- * number included, draws nothing, as it does as a single value.
+ * The parts of a calendar's label, in the order they are drawn, each as its value: a single value
+ * is one part, and a list is each of its entries that draws, a tag part (`{ tag: Work }`) by its
+ * text. Anything else, an empty string or a number included, draws nothing, as it does as a
+ * single value. {@link labelPartsOf} says which part is a tag.
  *
  * @param label - `label` as a calendar's entry holds it
  * @returns The parts, empty where there is nothing to draw
  */
 export function labelParts(label: unknown): string[] {
-  if (typeof label === 'string') return label === '' ? [] : [label];
-  if (!Array.isArray(label)) return [];
-  return label.filter((part): part is string => typeof part === 'string' && part !== '');
+  return labelPartsOf(label).map((part) => part.value);
 }
 
 /**
@@ -483,7 +527,7 @@ export function hashString(str: string): string {
  * 13:00 is the only hour that renders unambiguously: a 12-hour locale must emit
  * a day period to distinguish it from 01:00, while a 24-hour locale never does.
  */
-const HOUR_CYCLE_PROBE = new Date(2000, 0, 1, 13, 0, 0);
+const HOUR_CYCLE_PROBE = Zone.at(2000, 0, 1, 13, 0, 0);
 
 /**
  * Resolve whether a locale uses a 24-hour clock, using the platform's CLDR data
@@ -499,9 +543,10 @@ const HOUR_CYCLE_PROBE = new Date(2000, 0, 1, 13, 0, 0);
  */
 function resolveIs24Hour(locale: string): boolean | undefined {
   try {
-    const parts = new Intl.DateTimeFormat(intlLocales(locale), { hour: 'numeric' }).formatToParts(
-      HOUR_CYCLE_PROBE,
-    );
+    const parts = new Intl.DateTimeFormat(
+      intlLocales(locale),
+      Zone.intl({ hour: 'numeric' }),
+    ).formatToParts(HOUR_CYCLE_PROBE);
 
     return !parts.some((part) => part.type === 'dayPeriod');
   } catch {

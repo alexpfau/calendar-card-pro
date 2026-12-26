@@ -4,6 +4,7 @@ import { FROZEN_NOW } from './fixtures';
 import { parseGuideCard } from './guide-config';
 import { pushed } from './helpers/todo-fakes';
 import { mountStory, readStoryCard, shadow, text, withOptions } from './story-card';
+import * as Config from '../src/config/config';
 
 // The Family Hub proposal's four lists, with explicit display options to exercise the parser.
 const YAML = `
@@ -99,12 +100,12 @@ it(
     const expected = expect.arrayContaining([
       {
         title: 'Pack the music folder',
-        lane: 'calendar.anna',
+        lane: 'profile:anna',
         day: 'calendar-card-day-2026-06-17',
       },
       {
         title: 'Bring the camera',
-        lane: 'calendar.ben',
+        lane: 'profile:ben',
         day: 'calendar-card-day-2026-06-17',
       },
       { title: 'Water the plants', lane: 'Home', day: 'calendar-card-day-2026-06-17' },
@@ -132,12 +133,7 @@ const STORIES_WITH_LISTS: Record<
   { lists: string[]; onDays: string[]; keepsChecked: boolean }
 > = {
   'family-calendar': { lists: [...PEOPLE, 'todo.shopping'], onDays: PEOPLE, keepsChecked: true },
-  'small-card-big-picture': {
-    lists: [...PEOPLE, 'todo.shopping'],
-    onDays: PEOPLE,
-    keepsChecked: false,
-  },
-  'today-and-tomorrow': { lists: PEOPLE, onDays: PEOPLE, keepsChecked: false },
+  'small-card-big-picture': { lists: PEOPLE, onDays: PEOPLE, keepsChecked: false },
   'one-calendar-many-purposes': {
     lists: ['todo.errands'],
     onDays: ['todo.errands'],
@@ -152,9 +148,9 @@ it.each(Object.keys(STORIES_WITH_LISTS))(
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(FROZEN_NOW);
     const { config } = readStoryCard(page);
-    const lists = (config.todo_lists as Array<Record<string, unknown>>).map((l) =>
-      String(l.entity),
-    );
+    // Its lists under their profiles, read in the order the card reads them (backlog item 821).
+    const read = Config.readProfileConfig(config).config;
+    const lists = (read.todo_lists as Array<Record<string, unknown>>).map((l) => String(l.entity));
     expect(lists, `${page} prints its lists`).toEqual(STORIES_WITH_LISTS[page].lists);
     const todoItems = Object.fromEntries(
       lists.map((id) => [
@@ -178,9 +174,20 @@ it.each(Object.keys(STORIES_WITH_LISTS))(
     ]);
     await vi.waitFor(
       () => {
-        // A text label, such as the hallway's 👜, leads the title it stands in.
+        // A text label, such as the hallway's 👜, leads the title it stands in, and so does a
+        // profile's avatar (backlog item 821), here its initials: the test's Home Assistant holds no
+        // picture for the person a linked list's label names.
         const drawn = [...root.querySelectorAll('.todo-cell .todo-title')].map((t) =>
-          (text(t) ?? '').replace(/^\P{L}+/u, ''),
+          [...t.childNodes]
+            .filter((node) =>
+              node instanceof Element
+                ? !node.matches('.todo-avatar-lead')
+                : node.nodeType === Node.TEXT_NODE,
+            )
+            .map((node) => node.textContent ?? '')
+            .join('')
+            .trim()
+            .replace(/^\P{L}+/u, ''),
         );
         expect([...drawn].sort()).toEqual([...expected].sort());
       },
@@ -192,12 +199,12 @@ it.each(Object.keys(STORIES_WITH_LISTS))(
 // Grid places a timed to-do by measuring the hours, which happy-dom cannot, so this case draws
 // a dated one in the all-day band; tests/todo-grid.test.ts covers placement at a time.
 it(
-  'today-and-tomorrow: draws a dated to-do in Grid’s all-day band, with its calendar’s face',
+  'family-calendar: draws a dated to-do in Grid’s all-day band, with its calendar’s face',
   { timeout: 10_000 },
   async () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(FROZEN_NOW);
-    const { config } = readStoryCard('today-and-tomorrow');
+    const { config } = readStoryCard('family-calendar');
     expect(config.view).toBe('grid');
     const card = await mountStory(config, {
       payload: {},
@@ -212,6 +219,7 @@ it(
         'todo.anna': [pushed('a1', 'Call the garage', { due: '2026-06-17' })],
         'todo.ben': [],
         'todo.household': [],
+        'todo.shopping': [],
       },
     });
     const root = shadow(card);

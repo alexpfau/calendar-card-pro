@@ -65,6 +65,7 @@ import * as MonthListFit from '../utils/month-list-fit';
 import * as Paging from '../utils/paging';
 import * as Secondary from '../utils/secondary-date';
 import * as TextDirection from '../utils/text-direction';
+import * as Zone from '../utils/zone';
 
 /**
  * Lines a month day is laid out for before the card has measured how many fit under its date:
@@ -99,6 +100,8 @@ export interface MonthOptions {
    * (`measureMonthScaleLines`); a scale not measured yet is estimated (`monthLinesOf`).
    */
   readonly scaleLines?: MonthScaleLines;
+  /** Omit empty-day notices when none of the calendars shown could be loaded. */
+  readonly unknownEmptyDays?: boolean;
 }
 
 /** The lines an event set at a `text_scale` other than 1 takes, by scale. */
@@ -336,7 +339,11 @@ function promoteMonthTodos(
           !placement.item.placement.continuesBefore &&
           !placement.item.placement.continuesAfter,
       ) ||
-      !leaves.monthPromotes(todos, { column, capacity, layout, linesAt }, Date.parse(start))
+      !leaves.monthPromotes(
+        todos,
+        { column, capacity, layout, linesAt },
+        Zone.parse(start).getTime(),
+      )
     )
       continue;
 
@@ -475,7 +482,7 @@ function weekdayName(date: Date, language: string): string {
   }
   return format
     ? format.format(utcCalendarDay(date))
-    : Localize.getTranslations(language).daysOfWeek[date.getDay()];
+    : Localize.getTranslations(language).daysOfWeek[Zone.day(date)];
 }
 
 /**
@@ -511,8 +518,8 @@ function firstOfMonthParts(
   }
   if (!format) {
     return [
-      { day: true, text: String(date.getDate()) },
-      { day: false, text: ` ${translations.months[date.getMonth()]}` },
+      { day: true, text: String(Zone.date(date)) },
+      { day: false, text: ` ${translations.months[Zone.month(date)]}` },
     ];
   }
   // The month and the literals around it are one part, so a space or a dot stays with its word.
@@ -565,21 +572,22 @@ export function eventCountText(count: number, language: string): string {
  * says the day in that calendar after it, in full: "…, 3 Tevet 5787, 5 events".
  *
  * @param date - The day
- * @param count - Events it holds
+ * @param count - Events it holds, or undefined when an empty count is not known
  * @param language - Card language
  * @param config - Card configuration, for its second calendar
  * @returns The name
  */
 export function monthCellName(
   date: Date,
-  count: number,
+  count: number | undefined,
   language: string,
   config?: Pick<Types.Config, 'secondary_calendar'>,
 ): string {
   const separator = Localize.getTranslations(language).separator;
   const secondary = config ? monthDaySecondary(date, language, config) : null;
   const alternate = secondary ? `${separator}${secondary.spoken ?? secondary.text}` : '';
-  return `${monthDayTitle(date, language)}${alternate}${separator}${eventCountText(count, language)}`;
+  const events = count === undefined ? '' : `${separator}${eventCountText(count, language)}`;
+  return `${monthDayTitle(date, language)}${alternate}${events}`;
 }
 
 /**
@@ -759,7 +767,7 @@ export function monthDayTitles(date: Date, language: string): string[] {
 function isOtherMonth(date: Date, headerMonth: Date | null): boolean {
   return (
     headerMonth !== null &&
-    (date.getMonth() !== headerMonth.getMonth() || date.getFullYear() !== headerMonth.getFullYear())
+    (Zone.month(date) !== Zone.month(headerMonth) || Zone.year(date) !== Zone.year(headerMonth))
   );
 }
 
@@ -797,7 +805,7 @@ function renderDay(
   config: Types.Config,
   language: string,
   cell: {
-    count: number;
+    count: number | undefined;
     focused: boolean;
     owns: readonly string[];
     todos?: string;
@@ -814,7 +822,7 @@ function renderDay(
   const { weight, opacity } = Leaves.dateEmphasis(config, isToday, isPast);
   const otherMonth = isOtherMonth(date, headerMonth);
   const translations = Localize.getTranslations(language);
-  const showsMonth = date.getDate() === 1 && config.show_month;
+  const showsMonth = Zone.date(date) === 1 && config.show_month;
   const dashboardDirection = TextDirection.dashboardDirection(hass);
   const direction = languageDirection(language);
   // When the text runs the other way, the date's flex-start is the dashboard's inline end.
@@ -833,7 +841,7 @@ function renderDay(
   const number = html`<span
     class=${todayTile ? 'day today-tile' : 'day'}
     style=${ink(own.day ?? Leaves.inlineCardValue(config.day_color))}
-    >${date.getDate()}</span
+    >${Zone.date(date)}</span
   >`;
   const parts = showsMonth
     ? firstOfMonthParts(date, language, translations).map((part) =>
@@ -925,7 +933,7 @@ function dayLabelText(
     ? firstOfMonthParts(date, language, translations)
         .map((part) => part.text)
         .join('')
-    : String(date.getDate());
+    : String(Zone.date(date));
   const secondary = monthDaySecondary(date, language, config);
   return secondary === null
     ? drawn
@@ -1078,8 +1086,8 @@ function lineTime(
     FormatUtils.isolateClockReadings(
       FormatUtils.formatTime(date, use24h, config.time_two_digit_hours, language),
     );
-  if (!placement.continuesBefore) return reading(new Date(event.start.dateTime));
-  const end = new Date(event.end.dateTime);
+  if (!placement.continuesBefore) return reading(Zone.parse(event.start.dateTime));
+  const end = Zone.parse(event.end.dateTime);
   return end.getTime() === Dates.startOfDay(end).getTime()
     ? null
     : Localize.getTranslations(language).untilTime.replace('{time}', () => reading(end));
@@ -1167,6 +1175,7 @@ function renderLine(
       role=${tap ? 'button' : nothing}
       tabindex=${tap ? '-1' : nothing}
       aria-describedby=${tap && dayLabelId ? dayLabelId : nothing}
+      data-gives-way=${Leaves.givesWay(parts, event._matchedConfig) ? '' : nothing}
       .calendarCardEventTap=${tap}
       .calendarCardDaySlot=${Activation.COVERED}
     >
@@ -1254,6 +1263,7 @@ function renderMore(
  * @param focusKey - The date of the month's tab stop, `YYYY-MM-DD`
  * @param more - Opens a day's panel from its "+N more"
  * @param linesAt - How many lines a to-do set at a scale takes (`monthLinesAt`)
+ * @param unknownEmptyDays - Whether to omit empty event counts
  * @returns The row
  */
 function renderWeek(
@@ -1268,6 +1278,7 @@ function renderWeek(
   focusKey = '',
   more?: MonthOptions['more'],
   linesAt: (scale: number) => number = monthLinesAt(),
+  unknownEmptyDays = false,
 ): TemplateResult {
   const lines = Math.max(0, capacity);
   const dayLabelIds = week.starts.map((start) =>
@@ -1293,7 +1304,7 @@ function renderWeek(
       linesAt,
       weekNumber,
       monthText:
-        date.getDate() === 1 && config.show_month
+        Zone.date(date) === 1 && config.show_month
           ? firstOfMonthParts(date, language, Localize.getTranslations(language))
               .filter((part) => !part.day)
               .map((part) => part.text)
@@ -1328,6 +1339,9 @@ function renderWeek(
       })}
     >
       ${week.starts.map((start, column) => {
+        const count = (week.days[column]?.events ?? []).filter(
+          (event) => !event._isEmptyDay,
+        ).length;
         const day = renderDay(
           start,
           column,
@@ -1335,7 +1349,7 @@ function renderWeek(
           config,
           language,
           {
-            count: (week.days[column]?.events ?? []).filter((event) => !event._isEmptyDay).length,
+            count: count || (unknownEmptyDays ? undefined : 0),
             focused: FormatUtils.getLocalDateKey(start) === focusKey,
             owns: owns[column],
             todos: todos[column]?.name,
@@ -1426,7 +1440,7 @@ function renderWeek(
  */
 function monthWeekNumber(weekStart: Date, index: number, config: Types.Config): number | null {
   return config.show_week_numbers !== null && (index > 0 || config.show_current_week_number)
-    ? EventUtils.calculateWeekNumberWithMajorityRule(weekStart, config, weekStart.getDay())
+    ? EventUtils.calculateWeekNumberWithMajorityRule(weekStart, config, Zone.day(weekStart))
     : null;
 }
 
@@ -1478,7 +1492,7 @@ function renderWeekdays(
           role="columnheader"
           aria-label=${weekdayName(start, language)}
         >
-          ${TextDirection.inLanguageDirection(translations.daysOfWeek[start.getDay()], mark)}
+          ${TextDirection.inLanguageDirection(translations.daysOfWeek[Zone.day(start)], mark)}
         </div>`,
     )}
   </div>`;
@@ -1680,6 +1694,7 @@ export function renderMonthGroupedEvents(
       focusKey,
       hass,
       eventsTappable,
+      options.unknownEmptyDays,
     );
   }
   const weeks = monthWeeks(
@@ -1717,6 +1732,7 @@ export function renderMonthGroupedEvents(
           focusKey,
           options.more,
           monthLinesAt(options.scaleLines),
+          options.unknownEmptyDays,
         ),
       )}
       <div
@@ -1850,6 +1866,7 @@ const NARROW_FIRST_MONTH_CAP = '0.75em';
  * @param language - Card language
  * @param hass - Home Assistant, whose country or language decides the weekend
  * @param todo - The day's to-dos: its capsule's segments, and its name's to-dos
+ * @param unknownEmptyDays - Whether to omit empty event counts
  * @returns The day
  */
 function renderNarrowDay(
@@ -1862,6 +1879,7 @@ function renderNarrowDay(
   language: string,
   hass?: Types.Hass | null,
   todo?: { readonly name: string; readonly marks: ReadonlyArray<TodoNarrowMark> },
+  unknownEmptyDays = false,
 ): TemplateResult {
   const { isToday, isTomorrow, isPast } = Leaves.classifyDay(date.getTime());
   const isWeekendDay = FormatUtils.isWeekendDate(date, hass);
@@ -1892,9 +1910,9 @@ function renderNarrowDay(
   // does; elsewhere the month's color, stepping back on a weekend as the number does. Its size
   // comes from month_font_size (NARROW_FIRST_MONTH_SCALE).
   const monthName =
-    headerMonth === null && date.getDate() === 1 && config.show_month
+    headerMonth === null && Zone.date(date) === 1 && config.show_month
       ? TextDirection.inLanguageDirection(
-          Localize.getTranslations(language).months[date.getMonth()],
+          Localize.getTranslations(language).months[Zone.month(date)],
           TextDirection.languageMark(language, hass),
         )
       : null;
@@ -1907,7 +1925,7 @@ function renderNarrowDay(
   const dayClass = monthName === null ? tileClass : `${tileClass} month-first`;
   const number =
     monthName === null
-      ? date.getDate()
+      ? Zone.date(date)
       : html`<span
             class="month-date-month"
             style=${Leaves.datePartStyle({
@@ -1915,7 +1933,7 @@ function renderNarrowDay(
               'font-size': `min(${ViewConfig.scaleFontSize(config.month_font_size, NARROW_FIRST_MONTH_SCALE)}, ${NARROW_FIRST_MONTH_CAP})`,
             })}
             >${monthName}</span
-          ><span>${date.getDate()}</span>`;
+          ><span>${Zone.date(date)}</span>`;
 
   return html`<div
     class=${classMap({
@@ -1929,7 +1947,10 @@ function renderNarrowDay(
     })}
     role="gridcell"
     tabindex=${focused ? '0' : '-1'}
-    aria-label=${monthCellName(date, events.length, language, config) + (todo?.name ?? '')}
+    aria-label=${
+      monthCellName(date, events.length || (unknownEmptyDays ? undefined : 0), language, config) +
+      (todo?.name ?? '')
+    }
     aria-selected=${selected ? 'true' : 'false'}
     aria-current=${isToday ? 'date' : nothing}
     .calendarCardMonthPick=${date.getTime()}
@@ -1958,6 +1979,7 @@ function renderNarrowDay(
  * @param focusKey - The date of the month's tab stop, `YYYY-MM-DD`
  * @param hass - Home Assistant instance
  * @param eventsTappable - Whether each of the list's rows is a tap target of its own
+ * @param unknownEmptyDays - Whether to omit empty event counts and the Day List's empty notice
  * @returns The month and its list
  */
 function renderNarrowMonth(
@@ -1968,6 +1990,7 @@ function renderNarrowMonth(
   focusKey: string,
   hass?: Types.Hass | null,
   eventsTappable = false,
+  unknownEmptyDays = false,
 ): TemplateResult {
   const page = monthPage(rowsStart, config, language);
   const weekNumbers = config.show_week_numbers !== null;
@@ -2020,6 +2043,7 @@ function renderNarrowMonth(
               language,
               hass,
               todoLeaves(todos)?.narrow(todos, events),
+              unknownEmptyDays,
             );
           })}
         </div>`;
@@ -2039,6 +2063,7 @@ function renderNarrowMonth(
       narrow.scroll,
       selectedTodos,
       narrow.todoRows,
+      unknownEmptyDays,
     )}
     ${
       (selectedEvents.length > 0 || todoLeaves(selectedTodos)?.count(selectedTodos)) &&
@@ -2461,6 +2486,7 @@ function renderDayTitleFit(
  * @param todos - The day's to-dos, where it holds any: listed after its events by one fit, the
  *   overdue entry beside its title (`besideHeader`)
  * @param todoRows - How its rows stand, on the to-do axis (`MonthNarrow.todoRows`)
+ * @param unknownEmptyDays - Whether to omit the empty notice
  * @returns The list
  */
 export function renderMonthDayList(
@@ -2477,6 +2503,7 @@ export function renderMonthDayList(
   scroll?: MonthListScroll,
   todos?: unknown,
   todoRows?: MonthDayRows,
+  unknownEmptyDays = false,
 ): TemplateResult {
   const timestamp = day.getTime();
   const labelId = eventsTappable || dayAdd ? Activation.dayLabelId(timestamp) : undefined;
@@ -2533,9 +2560,11 @@ export function renderMonthDayList(
               )
             : nothing
         }`
-      : html`<div class="month-day-list-empty">
-          ${TextDirection.inLanguageDirection(Localize.getTranslations(language).noEvents, mark)}
-        </div>`;
+      : unknownEmptyDays
+        ? nothing
+        : html`<div class="month-day-list-empty">
+            ${TextDirection.inLanguageDirection(Localize.getTranslations(language).noEvents, mark)}
+          </div>`;
 
   const alternate = withSecondaryLine(name, day, config, language, mark);
   const header = dayAdd

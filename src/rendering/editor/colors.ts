@@ -29,7 +29,9 @@ import { interpolate } from './strings';
 import * as Synthetic from './synthetic';
 import type { WriteOwner } from './write-frames';
 import * as Config from '../../config/config';
+import { SWATCH_TOKENS, swatchValue } from '../../config/profile-colors';
 import type * as Types from '../../config/types';
+import { parseColor } from '../../todos/colors';
 import {
   ACCENT_TEXT_SENTINEL,
   ENTITY_COLOR_SENTINEL,
@@ -41,6 +43,12 @@ import { isTemplate } from '../../utils/templates';
 import { ACCENT_TEXT_KEYS } from '../accent-text';
 
 export { isColorNode };
+export {
+  DEFAULT_ACCENT_COLOR,
+  SWATCH_TOKENS,
+  mostDistinctSwatch,
+  swatchValue,
+} from '../../config/profile-colors';
 
 /**
  * Where a color comes from, when it is not one the user picked. `automatic` is a to-do list's: the
@@ -73,45 +81,8 @@ export function acceptsTemplate(spec: ColorSpec, value: unknown): value is strin
   );
 }
 
-/**
- * The 19 hues of Home Assistant's color picker the control offers as swatches (D13), in its order:
- * every token of `entity-colors.ts` › `THEME_COLOR_TOKENS` that is a hue, without `light-grey` and
- * `dark-grey`. A swatch writes `var(--<token>-color)`, which follows the theme.
- */
-export const SWATCH_TOKENS: ReadonlyArray<string> = [
-  'red',
-  'pink',
-  'purple',
-  'deep-purple',
-  'indigo',
-  'blue',
-  'light-blue',
-  'cyan',
-  'teal',
-  'green',
-  'light-green',
-  'lime',
-  'yellow',
-  'amber',
-  'orange',
-  'deep-orange',
-  'brown',
-  'grey',
-  'blue-grey',
-];
-
 /** Home Assistant's own string for a theme color's name, its color picker's. */
 export const HA_COLOR_NAME_PREFIX = 'ui.components.color-picker.colors.';
-
-/**
- * What a swatch writes.
- *
- * @param token - One of `SWATCH_TOKENS`
- * @returns The CSS value
- */
-export function swatchValue(token: string): string {
-  return `var(--${token}-color)`;
-}
 
 /**
  * The English fallback key for a swatch's name, read when Home Assistant has none.
@@ -368,9 +339,64 @@ export function choiceOf(value: unknown, spec: ColorSpec, fallback?: unknown): C
   for (const { source } of spec.sources) {
     if (isSource(source, value, spec, fallback)) return { kind: 'source', source };
   }
+  const token = swatchOf(value);
+  return token === undefined ? { kind: 'custom' } : { kind: 'swatch', token };
+}
+
+/** A hex color: `#rgb`, `#rrggbb`, or either with an alpha that is opaque. */
+const HEX = /^#(?:[0-9a-f]{3}f?|[0-9a-f]{6}(?:ff)?)$/i;
+
+/**
+ * An opaque hex color as `#rrggbb`.
+ *
+ * @param text - A hex color {@link HEX} reads
+ * @returns The six-digit form
+ */
+function sixDigits(text: string): string {
+  const digits = text.slice(1);
+  return digits.length <= 4
+    ? `#${[...digits.slice(0, 3)].map((digit) => digit + digit).join('')}`
+    : `#${digits.slice(0, 6)}`;
+}
+
+/**
+ * The swatch a value is (DESIGN A28): the one it writes (`var(--pink-color)`), or an opaque hex
+ * code equal to the swatch's color at Home Assistant's default, `#e91e63` or `#E91E63FF` for Pink.
+ *
+ * @param value - A stored value
+ * @returns The swatch's token, or undefined
+ */
+export function swatchOf(value: unknown): string | undefined {
   const text = typeof value === 'string' ? value.trim() : '';
   const token = SWATCH_TOKENS.find((each) => swatchValue(each) === text);
-  return token === undefined ? { kind: 'custom' } : { kind: 'swatch', token };
+  if (token !== undefined || !HEX.test(text)) return token;
+  const rgb = parseColor(sixDigits(text))!;
+  return SWATCH_TOKENS.find((each) => {
+    const own = parseColor(swatchValue(each));
+    return (
+      own !== null &&
+      own.every((channel, at) => Math.round(channel * 255) === Math.round(rgb[at] * 255))
+    );
+  });
+}
+
+/**
+ * A color as the browser's color picker holds it, `#rrggbb`, where it can be read so: a hex code,
+ * `rgb()`, or a theme color at its default.
+ *
+ * @param value - A color
+ * @returns The hex code, or undefined
+ */
+export function hexOf(value: unknown): string | undefined {
+  const rgb = typeof value === 'string' ? parseColor(value) : null;
+  if (rgb === null) return undefined;
+  return `#${rgb
+    .map((channel) =>
+      Math.round(channel * 255)
+        .toString(16)
+        .padStart(2, '0'),
+    )
+    .join('')}`;
 }
 
 /**
@@ -521,6 +547,9 @@ function describeText(
       percent: mix[2],
     });
   }
+  // A hex code a swatch draws reads as the swatch.
+  const swatch = HEX.test(text) ? swatchOf(text) : undefined;
+  if (swatch !== undefined) return swatchName(swatch, language, options.haName);
   const variable = VARIABLE.exec(text);
   if (variable) {
     const name = variable[1].toLowerCase();

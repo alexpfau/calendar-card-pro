@@ -97,6 +97,17 @@ export function isCalendarOption(key: string): boolean {
   return Helpers.hasOwn(CALENDAR_OPTIONS, key);
 }
 
+/** Whether a calendar's events hide their titles, which no copy carries (DESIGN A36). */
+export const PRIVATE = 'private';
+
+/**
+ * A calendar entry's keys its profile holds, and v7.1's link, written on an entry only in YAML,
+ * which no page shows and the card ignores there (DESIGN A28): a paste never carries them, nor takes
+ * the target's, as Copy Settings To… does not (`move-copy.ts` › `NOT_COPIED`). Who sees a calendar
+ * never changes by a paste, and a calendar holding only these offers nothing to copy.
+ */
+const PROFILE_HELD: ReadonlyArray<string> = ['lane', 'visibility', 'link_calendar'];
+
 /**
  * Keys that never travel through Copy and Paste: the id, and every option the calendar has once.
  *
@@ -108,6 +119,13 @@ export function isCalendarOption(key: string): boolean {
  */
 const NON_TRANSFERABLE_KEYS: ReadonlySet<string> = new Set([
   'entity',
+  // The profile an entry is under, in the editor's working form (`profiles.ts` › `OWNER`): a
+  // paste never moves the calendar to another profile, which would change who sees it.
+  '_ownerId',
+  // Whether its events' titles are hidden: a paste never makes a private calendar public, nor a
+  // public one private (DESIGN A36). The target keeps its own.
+  PRIVATE,
+  ...PROFILE_HELD,
   ...Object.keys(CALENDAR_OPTIONS),
 ]);
 
@@ -289,17 +307,20 @@ export function removeEntity(
  * @param entities - The list as stored
  * @param index - Position of the block being reset
  * @param keys - Configuration keys to delete
+ * @param alone - Delete them from this block alone, every one of them its own: a profile's key left
+ *   on one calendar in YAML, which no other block shares (`audit.ts` › `profileHeld`)
  * @returns A new list; a block that held none of the keys is the same object
  */
 export function resetEntry(
   entities: ReadonlyArray<string | Types.EntityConfig>,
   index: number,
   keys: ReadonlyArray<string>,
+  alone = false,
 ): Array<string | Types.EntityConfig> {
   if (index < 0 || index >= entities.length) return [...entities];
 
   const id = entityIdOf(entities[index]);
-  const shared = keys.filter(isCalendarOption);
+  const shared = alone ? [] : keys.filter(isCalendarOption);
   return entities.map((entry, at) => {
     const own = at === index ? keys : id !== '' && entityIdOf(entry) === id ? shared : [];
     if (typeof entry !== 'object' || entry === null || !own.some((key) => key in entry)) {
@@ -454,7 +475,14 @@ export function showsHelper(name: string, data: Readonly<Record<string, unknown>
 export function resolvedLabel(
   entry: string | Types.EntityConfig,
   hass?: Types.Hass | null,
-): { readonly value: string; readonly type: 'text' | 'icon' | 'image' } | undefined {
+):
+  | {
+      readonly value: string;
+      readonly type: 'text' | 'icon' | 'image';
+      /** The person whose picture it is, where it is one. */
+      readonly person?: string;
+    }
+  | undefined {
   const config = asEntityConfig(entry);
   const declared = config.label_type;
   for (const label of Helpers.labelParts(config.label)) {
@@ -469,7 +497,9 @@ export function resolvedLabel(
           : entityIcon(config.entity, hass);
     if (!value) continue;
     const type = Helpers.resolveLabelType(value, declared);
-    return type === 'none' ? undefined : { value, type };
+    if (type === 'none') return undefined;
+    if (type === 'image' && followsPerson && value !== label) return { value, type, person: label };
+    return { value, type: type === 'tag' ? 'text' : type };
   }
   return undefined;
 }
@@ -523,6 +553,7 @@ export function toEntityFormData(
   const config = asEntityConfig(entry) as unknown as Record<string, unknown>;
   const data: Record<string, unknown> = {
     ...config,
+    ...(Array.isArray(config.label) && { label: config.label.map(tagPartToLine) }),
     [LABEL_TYPE]: labelTypeOf(entry),
     [ACCENT_COLOR_MODE]: accentColorModeOf(config.accent_color),
     [LABEL_ICON_SOURCE]: labelIconSourceOf(config.label),
@@ -822,7 +853,54 @@ export function fromEntityFormData(
     if (held !== undefined) entry.label_type = held;
   }
 
+  // A tag part is written as the object the card reads (A8), from the line its form shows. A line
+  // the edit left as it was keeps its part as written, so a text part that reads `[Work]` stays
+  // text through an unrelated edit.
+  if (Array.isArray(entry.label)) {
+    const before = asEntityConfig(previous).label;
+    // Each line the edit left as it was keeps its part as written, matched by what it reads, so a
+    // text part reading `[Work]` stays text however the lines around it move.
+    const unused = (Array.isArray(before) ? before : []).map((part) => ({
+      part,
+      line: tagPartToLine(part),
+    }));
+    entry.label = entry.label.map((line) => {
+      const at = unused.findIndex((each) => deepEqual(each.line, line));
+      if (at < 0) return tagPartFromLine(line);
+      const [{ part }] = unused.splice(at, 1);
+      return structuredClone(part);
+    });
+  }
+
   return Object.keys(entry).length === 1 ? entityId : (entry as unknown as Types.EntityConfig);
+}
+
+/** How Several Parts shows a tag part on its line: the tag's words in square brackets. */
+const TAG_LINE = /^\[(.+)\]$/;
+
+/**
+ * A label part as Several Parts shows it on a line: a tag part (`{ tag: Work }`) as `[Work]`,
+ * any other part as written.
+ *
+ * @param part - A part as written
+ * @returns The line
+ */
+export function tagPartToLine(part: unknown): unknown {
+  if (part === null || typeof part !== 'object' || Array.isArray(part)) return part;
+  const tag = (part as { tag?: unknown }).tag;
+  return typeof tag === 'string' ? `[${tag}]` : part;
+}
+
+/**
+ * A line of Several Parts as the part it writes: `[Work]` a tag part (A8), any other as typed.
+ *
+ * @param line - The line
+ * @returns The part
+ */
+export function tagPartFromLine(line: unknown): unknown {
+  if (typeof line !== 'string') return line;
+  const match = TAG_LINE.exec(line.trim());
+  return match === null ? line : { tag: match[1].trim() };
 }
 
 /** The members a label stores, on a calendar's entry and a to-do list's alike. */
@@ -1100,7 +1178,8 @@ export function clearCopiedSettings(): void {
  *
  * The target keeps the options the calendar has once ({@link CALENDAR_OPTIONS}): its name, which
  * says which calendar it is rather than how it is shown, and whether the filter lists it, which
- * every block of the calendar shares. Everything else is replaced by what was copied.
+ * every block of the calendar shares. It keeps `private`, a lane and conditions written on it
+ * too, so a paste never changes who sees it or reads its titles. Everything else is replaced by what was copied.
  *
  * @param entities - The list as stored
  * @param index - Position of the calendar being pasted into
@@ -1119,7 +1198,7 @@ export function pasteSettings(
   const entityId = entityIdOf(entities[index]);
   const target = asEntityConfig(entities[index]) as unknown as Record<string, unknown>;
   const own = Object.fromEntries(
-    Object.keys(CALENDAR_OPTIONS)
+    [...Object.keys(CALENDAR_OPTIONS), '_ownerId', PRIVATE, ...PROFILE_HELD]
       .filter((key) => target[key] !== undefined)
       .map((key) => [key, target[key]]),
   );

@@ -7,8 +7,8 @@ agent-facing summary plus the things that are easy to get wrong.
 ## Project
 
 Calendar Card Pro is a custom Lovelace card for Home Assistant, written in TypeScript
-with Lit 3 and bundled with Rollup into three ES modules — the card, its editor, and the to-do
-lists' file. It is distributed via HACS.
+with Lit 3 and bundled with Rollup into four ES modules — the card, its editor, the to-do
+lists' file and the time-zone engine. It is distributed via HACS.
 
 There is **no runtime framework beyond Lit** — no React, no state library. Keep it that
 way; bundle size is a design constraint.
@@ -60,10 +60,12 @@ Three further scripts build the documentation site (see _Documenting a change_):
 `docs:dev` (dev server), `docs:build` (static build into `docs/.vitepress/dist/`, the
 command Cloudflare runs), and `docs:preview` (serve the built output).
 
-**The card ships as three bundles and a file per language.** `rollup.config.mjs`
-exports an **array of three configs**, so each build emits the files named in the table above.
-The editor is fetched only when someone opens it — which keeps it off every dashboard load —
-and `todos.js` only by a card with to-do lists (see _The to-do file_ below). The editor build also writes each editor translation but British English into a file
+**The card ships as three bundles, a time-zone engine and a file per language.**
+`rollup.config.mjs` exports an **array of four configs**, so each build emits the files named in
+the table above and `zone.js` (`zone-dev.js` in a dev build). The editor is fetched only when
+someone opens it — which keeps it off every dashboard load — `todos.js` only by a card with to-do
+lists (see _The to-do file_ below), and `zone.js` only by a card drawing in a time zone other than
+the browser's (see _Time zones_ below). The editor build also writes each editor translation but British English into a file
 of its own, `editor-de.js` and so on (`editor-dev-de.js` in a dev build), and the editor
 fetches only the language it is drawn in. The card build does the same for each card language
 but English and British English, `calendar-card-pro-de.js` and so on, holding the card's strings
@@ -94,7 +96,10 @@ Lit runtime and defines no element. The build fails if anything outside `src/tod
 the card's own code comes through the kit too, as the very function: its `Intl` calls take their
 locales from `src/todos/intl-locales.ts`, which the kit fills with the card's `intlLocales`, and
 `tests/intl-fallback.test.ts` fails on a call that does not, or on a binding that is not the
-card's. It asks the card's `supportsColorMix` the same way before writing a mix into a style.
+card's. It asks the card's `supportsColorMix` the same way before writing a mix into a style, and reads
+every day and wall clock through the card's time-zone layer, which the kit hands
+`src/todos/zone.ts` (see _Time zones_); `tests/zone-todos.test.ts` fails on a binding that is not
+the card's.
 A card without lists never asks for it, and `tests/todo-zero-impact.test.ts` holds every such
 card's DOM and activity byte for byte.
 
@@ -155,8 +160,12 @@ shared modules, and exported symbols resist mangling and inlining, so collapsing
 into one self-contained file saved 1.1 KB gzip on the file everyone loads. And the
 duplicated module state is inert — the card never reads a string the editor registered,
 the editor resolves its own; `CURRENT_LOG_LEVEL` is a build-time constant and identical in
-both; and the once-per-session banner flag is only ever touched card-side. Check that
-this still holds before moving anything shared and mutable across the boundary.
+both; and the once-per-session banner flag is only ever touched card-side. One piece of
+mutable state is shared on purpose: the avatar picture holder (`rendering/picture.ts` ›
+`holdPicture`, backlog item 850) is the card's, and `getConfigElement` hands it to the editor
+element it makes, as the kit hands it to `todos.js`. The editor's own copy stays as the fallback
+for an editor no card handed one, so a stale pairing holds a picture twice rather than not at all.
+Check that this still holds before moving anything shared and mutable across the boundary.
 
 🚨 **Quote the compression level with any gzip figure, or the number is not comparable.**
 Two sessions reported the eager chunk at 56,792 and 56,932 bytes gzip and both were right —
@@ -400,14 +409,14 @@ for.
 `vitest.config.mjs` defines a `projects` array, so `npm test` runs the same files under
 more than one timezone:
 
-| Project        | `TZ`               | Files                                               |
-| -------------- | ------------------ | --------------------------------------------------- |
-| `unit`         | `UTC`              | `tests/**/*.test.ts`, **excluding** `*.dst.test.ts` |
-| `dst-berlin`   | `Europe/Berlin`    | `tests/**/*.dst.test.ts`                            |
-| `dst-sydney`   | `Australia/Sydney` | `tests/**/*.dst.test.ts`                            |
-| `dst-new_york` | `America/New_York` | `tests/**/*.dst.test.ts`                            |
-| `dst-azores`   | `Atlantic/Azores`  | `tests/**/*.dst.test.ts`                            |
-| `dst-santiago` | `America/Santiago` | `tests/list-repeated-evening.dst.test.ts` only      |
+| Project        | `TZ`               | Files                                                      |
+| -------------- | ------------------ | ---------------------------------------------------------- |
+| `unit`         | `UTC`              | `tests/**/*.test.ts`, **excluding** `*.dst.test.ts`        |
+| `dst-berlin`   | `Europe/Berlin`    | `tests/**/*.dst.test.ts`, `*.zone.test.ts`                 |
+| `dst-sydney`   | `Australia/Sydney` | `tests/**/*.dst.test.ts`, `*.zone.test.ts`                 |
+| `dst-new_york` | `America/New_York` | `tests/**/*.dst.test.ts`, `*.zone.test.ts`                 |
+| `dst-azores`   | `Atlantic/Azores`  | `tests/**/*.dst.test.ts`, `*.zone.test.ts`                 |
+| `dst-santiago` | `America/Santiago` | two `.dst` files of its own, named below, `*.zone.test.ts` |
 
 The UTC pin on `unit` is deliberate and must stay — without it a date renders one way
 locally and another in CI. But UTC is also the **only zone with no DST transitions**, so any
@@ -440,10 +449,15 @@ one as one, and an event running past the spring change lost its last day.
 `tests/all-day-multiday-split.dst.test.ts` pins them, and planting either fix's revert fails
 only `dst-azores`. When you add a zone, say which failure mode it is the only one able to see.
 
-**Santiago repeats 23:xx rather than an hour earlier in the day.** It runs only the List
-split regression: in the repeated hour, constructing the first day's end as local 23:59
-selects its first occurrence, before an event that started in the second. The other projects
-do not repeat that hour and cannot expose that defect.
+**Santiago repeats 23:xx rather than an hour earlier in the day.** Of the `.dst` files it runs
+only two, which the general projects exclude. `tests/list-repeated-evening.dst.test.ts` is the List split
+regression: in the repeated hour, constructing the first day's end as local 23:59 selects its
+first occurrence, before an event that started in the second.
+`tests/grid-move-midnight-change.dst.test.ts` is a grid drop late on the day the clocks go back:
+there a two-hour event dropped at 22:30 ends in the second 23:30, before the next midnight, which
+a drop measured against a 24-hour day clamps to 22:00 (backlog item 903). It runs each case in
+the browser's own zone and again on a card reading Santiago from a UTC browser. The other projects do
+not repeat that hour and cannot expose either defect.
 
 **Every general `.dst.test.ts` file runs under Azores, so write its zone tables and guards for it.**
 Its summer offset is zero, so a fixture meant to read differently from UTC belongs in January,
@@ -693,11 +707,14 @@ Three things make the split work, and each constrains new tests:
   `editor-warm-up-corpus-<n>.test.ts` (nine), `editor-reachability-<n>.test.ts` (three),
   `editor-field-index-walk-<n>.test.ts` and `editor-field-index-lift-<n>.test.ts` (five each,
   one per workspace, since a check of each needs a workspace whole), identical files that read
-  their shard from their own name (`tests/helpers/file-shards.ts`).
+  their shard from their own name (`tests/helpers/file-shards.ts`). A width sweep splits the
+  same way: `todo-dock-month-press-<n>.test.ts` (four) each press ◧ at every fourth width from
+  720 to 1,000 px, so each still grows the card across the whole range.
   Each walk's main file keeps what needs the whole corpus at once, and checks that every
   shard has its file and that the shards take each state once, so a deleted or renamed shard
   fails rather than leaving states unwalked. Split a new long walk the same way; shards as
-  tests of one file, as the warm-up's were, run one after another and save nothing.
+  tests of one file, as the warm-up's were, run one after another and save nothing. A test
+  nearing its time limit on a slow runner is split the same way, never given a longer limit.
 - **`lint-build` fails unless the shares add up to the suite.** Each job deals out the same
   files and keeps its own share, so a job missing from the matrix, or a deal that dropped a
   file, would leave files run nowhere while every job that ran is green.
@@ -1334,6 +1351,15 @@ vPLACEHOLDER` / `CURRENT: 'vPLACEHOLDER'` replacements.
    words against a 113-word high in v3.5/v3.6. A fix needing 300 words is carrying its own
    post-mortem; that belongs in the commit message, not the notes.
 
+   **Write the notes for a reader who has never seen the feature.** Explain a thing by what
+   the reader sees on screen, and where to find it, before using the card's own word for it:
+   chip, lane, profile and every button name mean nothing at first mention. Give the visual
+   editor's way before the YAML, and put anything a reader must do in numbered steps. Before
+   review, have readers who see only the rendered notes retell them in their own words, and
+   rewrite what they get wrong, and any guess that could make someone do the wrong thing or
+   miss something on their own card. Compare the rewrite with the old text and the code, since
+   readers cannot report what went missing.
+
    `check:docs` now reads `package.json` and requires all three to name that exact
    version: a `# Calendar Card Pro vX.Y.Z` section in the release notes, a `## vX.Y`
    entry in the archive, and `vX.Y` somewhere in the README's What's New. Before this
@@ -1343,15 +1369,29 @@ vPLACEHOLDER` / `CURRENT: 'vPLACEHOLDER'` replacements.
    already pushed. So step 1 and step 2 are now a single commit whether you like it or
    not; bumping the version alone fails the PR.
 
-3. **Review every Example Story against the release's new features.** The stories show what
-   the card can do for one audience each, so a new feature belongs in a story only where it
-   means something there, and leaving it out is as valid an answer as adding it. Go through the
-   stories one at a time and decide, for each feature the release adds, to add it or leave it
-   out, with a reason. Record the result in the release PR body, one short list per story. A
-   story that gains a feature changes its YAML, prose and stills in a PR into `dev` before the
-   release PR opens. Then go through every published clip and journey video the same way: one
-   whose frames or steps the release changes is recaptured in a PR into `dev` before the release
-   PR opens, and the PR body says which were recaptured and which are still current.
+3. **Review every Example Story against the release's new features.** First ask whether a
+   headline feature needs a story built around it, new or reshaped, whose stills show it at
+   work; a new story has to serve an audience no other one serves. Then go through the stories
+   one at a time. A story shows a realistic setup for its audience, never an overstuffed card:
+   breadth comes from the set of stories, so a new feature belongs in a story only where it
+   means something there, an addition should replace something, and leaving it out is as valid
+   an answer as adding it. Decide for each feature the release adds, with a reason, and record
+   the result in the release PR body, one short list per story.
+
+   Get every story a blind realism-and-relevance check on another model family, with the story
+   pages, their YAML and stills and that principle, never your verdicts, and turn what it finds
+   into trim proposals: fewer profiles, calendars, demo items or options. A Quick Setup story is
+   code too (`stories.ts` and `tests/quick-setup-stories.test.ts`), and a dropped section breaks
+   the links other pages make to it. When the release changes how a card is written, as profiles
+   replaced `entities:`, also audit the docs: parse every YAML block for the old shape, search the
+   prose for the old model's words, and look hardest at keys that change meaning or are silently
+   ignored in the new shape.
+
+   Story and docs changes land in PRs into `dev` first, and recaptures after them, since a story
+   change can change what a still or a journey must show. Then go through every published clip
+   and journey video the same way: one whose frames or steps the release changes is recaptured in
+   a PR into `dev` before the release PR opens, and the PR body says which were recaptured and
+   which are still current.
 
    Then the landing surfaces, every release, whatever the diff touched: the README hero and its
    docs `og` crop, the _Every Layout, One Card_ gallery with its switcher WebP and tour poster,
@@ -1466,6 +1506,8 @@ does, invited or not:
    body.
 3. Put the notes in the draft with `gh release edit vX.Y.Z-beta.N --notes-file <file>`, then
    publish it. Beta notes stay out of `docs/RELEASE_NOTES.md`, which records what shipped.
+   Write them for a reader who has never seen the feature, as step 2 of _Release process_ asks,
+   and have one such reader retell them before the draft is published.
 
 Any other tag shape fails the job at its first step; delete such a tag with
 `git push origin :refs/tags/<tag>`. Stable tags take the path described above, unchanged.
@@ -1980,6 +2022,54 @@ getEffectiveLanguage('lv', undefined); // -> 'lv'
 getRelativeTimeString(futureDate, 'lv'); // -> 'pēc 2 dienām', not 'in 2 days'
 ```
 
+## Time zones
+
+Home Assistant's profile can ask for the server's time zone instead of the browser's (#1496,
+backlog item 900), and the card draws in whichever zone it resolves to. `SERVER_ZONE.enabled` in
+`src/utils/zone-loader.ts` can switch that off, back to the browser's zone whatever the profile
+says, and `tests/zone-lint.test.ts` requires `ZONE_PENDING` to be empty while it is on. What binds
+new code:
+
+- **Every wall-clock reading and calendar day goes through `src/utils/zone.ts`**: `Zone.hours(d)`
+  for `d.getHours()`, `Zone.at(y, m, d)` for `new Date(y, m, d)`, `Zone.setDate(d, n)` for
+  `d.setDate(n)`, `Zone.parse(text)` for `new Date(text)`, `Zone.sameDay(a, b)` for comparing
+  `toDateString()`s, and `Zone.intl(options)` for the options of an `Intl.DateTimeFormat` that reads
+  the wall clock. On the browser's zone each is the native call with the same arguments, so the
+  card's output is unchanged byte for byte, which `tests/zone-local-identity.dst.test.ts` holds to
+  records taken before the layer existed. Instants (`Date.now()`, `getTime()`, `toISOString()`,
+  `getUTC*`, `Date.UTC`) are zone-free and stay as they are.
+- **The `zone/local-time` lint rule enforces it by type**, in `eslint.config.mjs`: a local getter,
+  setter or `toLocale*String` on anything typed `Date`, the local constructor or a string parse
+  through anything typed `DateConstructor`, `Date.parse`, and an `Intl.DateTimeFormat` with no
+  `timeZone`. `ZONE_PENDING` lists the files not yet moved onto the layer; it only shrinks, and
+  `tests/zone-lint.test.ts` requires it empty once the switch is on. A deliberate exception takes
+  `// eslint-disable-next-line zone/local-time -- zone: <why>`, and that test fails on one without
+  the reason.
+- **`zone.js` is the engine**, `src/zone/`, imported by nothing in the card's graph: the card loads
+  it by URL beside its own (`zone-loader.ts` › `zoneModuleUrl`), only for a zone other than the
+  browser's. It imports nothing (`zoneGraph`), and `check:bundle` holds it to that, to its version
+  and to the card naming the right variant.
+- **`*.zone.test.ts` files run under `unit` and every DST project, Santiago included**, so each
+  is read from six browser zones. Inside, `tests/helpers/zone-pairs.ts` › `differential` runs a
+  function natively in each server zone (`process.env.TZ`, which Node reads at once) and through
+  the engine from the browser's zone, each in a fresh module graph, and compares. That suits pure
+  functions; a mounted card cannot be re-imported, since its element would be defined twice.
+  Before trusting a new zone file, plant a native read in a site it covers and watch it fail.
+- **A change of zone is a transition**, run once per card in `updated()` when
+  `Zone.currentRevision()` moves (`_zoneMoved`), as a change of the first weekday is: a move or a
+  draft ends without writing, the event popover closes itself without writing (a write under way
+  finishes first), search and the Day Panel close, the timers forget their day and boundary, the
+  forecast is asked for again, the to-do lists read their dues again from the snapshots they hold
+  (`todos/store.ts` › `inZone`; subscribing again would end a write under way), and the events are
+  worked out again, a paged card's page loaded again though its day key stays. Anything new
+  that keeps a day, an hour or a wall-clock reading across updates belongs in that list, or keyed
+  by `Zone.key()`, which is empty on the browser's zone so existing keys stay as they were;
+  `tests/zone-switch.test.ts` follows a card from one setting to the other and back.
+- **Mirror, don't improve, Home Assistant's resolver.** `resolveTimeZone` is Home Assistant's,
+  line for line, so the card's days agree with every other card. `isKnownTimeZone` stands in for
+  `@vvo/tzdb`'s name list, and `tests/zone-resolver.test.ts` holds it to that list, vendored in
+  `tests/fixtures/`.
+
 ## Event classification and cache invalidation
 
 Two facts about `src/utils/events.ts` that no gate protects, and that have cost a defect
@@ -2181,17 +2271,18 @@ row of the editor's own in v6.
 **Never name an HA input element in a schema.** If a panel seems to need one, that is the
 signal to stop, not to reach for `static-html`.
 
-**The one exception: `ha-card-conditions-editor`, and only behind a guard.** A calendar's
+**The one exception: `ha-card-conditions-editor`, and only behind a guard.** A profile's
 visibility conditions are edited in Home Assistant's own Visibility editor, the element under
 every card's Visibility tab, because no selector reaches it: the `condition` selector edits an
-automation's conditions, which have no `user`, `screen`, `time` or `location`. It is named in
-`element.ts` alone, outside every schema, in an entry page's Who Sees It in place of the
-`calendar:visibility` field, and only where `customElements.get()` finds it **and** Lit's
-`elementProperties` on it declare the `hass` and `conditions` the editor sets. Anywhere else,
-including a Home Assistant that renames or removes it, the page keeps the `object` selector, a
-YAML box, which is how the conditions were edited before. So a rename costs the nicer editor and
-never a dead page; `tests/editor-visibility.test.ts` pins both sides. The page also tells the
-element which calendar it edits against, answering Lit's `context-request` for Home Assistant's
+automation's conditions, which have no `user`, `screen`, `time` or `location`. A calendar's page
+and a list's draw none: who sees them is their profile's. It is named in `element.ts` alone,
+outside every schema, under a profile's page's Who Sees It, and only where
+`customElements.get()` finds it **and** Lit's `elementProperties` on it declare the `hass` and
+`conditions` the editor sets. Anywhere else, including a Home Assistant that renames or removes
+it, the page keeps the `object` selector, a YAML box (`subforms.ts` ›
+`PROFILE_VISIBILITY_SCHEMA`). So a rename costs the nicer editor and never a dead page;
+`tests/editor-visibility.test.ts` pins both sides. The page also tells the element which calendar
+it edits against, where the profile holds one, answering Lit's `context-request` for Home Assistant's
 key `conditions-entity-context` as Home Assistant's own card dialog does for a card with one
 entity; should that key be renamed, nothing answers and the element works without an entity, as
 on a card that has none. Two facts it relies on:
@@ -2245,7 +2336,7 @@ Five things are easy to get wrong:
   keyed `repeat` by it, so a removal above either cannot hand it another's forms and listeners.
   Where a configuration from outside the editor changes either list, nothing says which member is
   which, so every key of that list retires instead (`write-frames.ts` › `keysFromOutside`).
-  What Home Assistant's Visibility editor last sent is kept by entry key too
+  What Home Assistant's Visibility editor last sent is kept by profile id
   (`_emittedConditions`), so a move keeps an open condition open. Its forms write through a frame
   (`write-frames.ts` › `OwnedFrame`) that resolves the key when the change arrives, re-reads the
   owner whole and lays over it only what that form changed. A control the editor draws itself
@@ -2349,7 +2440,7 @@ the card's rule above, with four consequences for new code and tests:
   `warmSchema`) holding a node for each element its schemas need that is not defined yet, and a node
   for each value its forms hold in a field whose element draws what that value picks, holding the
   value: a `navigate` or `assist` action draws a form of its own, a `perform-action` a service's
-  controls. Beside it, Home Assistant's Visibility editor holds every calendar's conditions, whose
+  controls. Beside it, Home Assistant's Visibility editor holds every profile's conditions, whose
   forms load the same way. It is drawn away once a search of everything below it finds no element
   left undefined, or after ten searches or ten seconds. It takes the live feed while it is drawn,
   and holds a value again once Home Assistant's services, or the attributes of an entity the value
@@ -2444,16 +2535,34 @@ takes each layout's value, so its Reset names one only where those agree (`reset
 `hidden_by_default` (`entities.ts` › `CALENDAR_OPTIONS`), which the card reads from a calendar's
 first entry that sets them. So Remove leaves them on the entries that remain, Copy Settings does
 not carry them, and a re-pointed entry takes the new calendar's where that calendar already has
-entries, saying so on its page.
+entries, saying so on its page. The page offers only `name` of the three: the chip's two switches
+are the profile's, as are a calendar's lane and who sees it (DESIGN A28). Nor does a paste or Copy
+Settings To… carry `private`, or a `lane` or `visibility` written on an entry in YAML: the target
+keeps its own either way, so a copy never makes a private calendar public or changes who sees it.
 
 **Removal splits along the same seam.** **Remove** on an entry, from its strip or its page's foot,
 drops that entry alone; **Remove** on a calendar row drops every entry the calendar has. Neither
 asks for confirmation: the line it leaves where the row was carries Undo, and takes focus.
 
-**Add Calendar adds a calendar only once.** Home Assistant's entity selector is handed the
-calendars already on the card as `exclude_entities`; where a Home Assistant does not honor it,
-choosing one already on the card shows "Anna is already on the card." with Open Anna instead of
-enabling Add. A second entry of one calendar comes only from Duplicate.
+**Add is one button and one panel, and adds a calendar only once** (backlog item 821, D9). One
+**Add** (`data-focus="add"`) replaces Add Calendar and Add To-do List on every card, at the foot
+of People & Shared Spaces on a card that has one, else at the foot of Calendars, and opens the
+panel in its place. That is the one change the zero-impact records took for it. Its picker finds calendars and lists and leaves out only what the panel holds, since one on
+the card can be moved under a person or a shared space. A shared space with exactly one source and
+no name or look writes that source alone, as the old Add Calendar and Add To-do List did; there,
+a source already on the card shows "Anna is already on the card." with Open Anna instead of enabling
+Add. A second entry of one calendar comes only from Duplicate.
+
+**People and shared spaces are written by `people.ts`, never reordered.** It puts an entry or a
+list under an identity with `belongs_to` where it stands and appends what joins, so the calendar
+list's order rules hold; a calendar with several entries moves an entry at a time, from each
+entry's page. An identity's page is routed by its `id` (`{ kind: 'identity', id }`), which the
+editor writes once and keeps through renames, so it needs no keys of its own: an outside change
+that takes the id away closes the page. A calendar's or a list's page under someone leaves out
+the fields its owner gives (`plan.ts` › `PlanCtx.resting`, gated ones too) and keeps their keys
+written. The block, the facts and the owner choice draw nothing on a card without identities, and
+each sits in a binding the page already had, so beyond Add the zero-impact records move only by
+the editor's stylesheet fingerprint.
 
 **Reordering never moves a row in the DOM until it writes.** A calendar has one drag handle, on its
 own row (`reorder.ts` decides the order; `views/reorder.ts` draws the handle and follows the

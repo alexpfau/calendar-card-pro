@@ -3,8 +3,10 @@
  */
 
 import * as Constants from './constants';
+import * as Migrate from './migrate';
 import { toMinuteStep } from './minute-step';
-import { simpleAgenda, todayTomorrowGrid } from './starter-recipes';
+import * as Profiles from './profiles';
+import { simpleAgenda, twoDayGrid } from './starter-recipes';
 import { NO_TODOS, type TodoSetup, resolveTodoSetup } from './todo-config';
 import * as Types from './types';
 import { VIEWS } from './views';
@@ -12,17 +14,19 @@ import { isTodoListId } from '../todos/id';
 import * as Helpers from '../utils/helpers';
 import * as Logger from '../utils/logger';
 import { normalizeVisibility } from '../utils/visibility';
+import { filterMatchOf } from '../utils/word-match';
 
 //-----------------------------------------------------------------------------
 // CORE CONFIGURATION
 //-----------------------------------------------------------------------------
 
 /**
- * The configuration format the editor writes. Version 6 changed no option's shape: it marks a
- * card whose calendars the editor has checked for the event details v6 shows (`hidden-details.ts`
- * in the editor), so a card saved by the v5 editor is told once.
+ * The configuration format the editor writes. Version 7 nests calendars and lists under
+ * `profiles:` (backlog item 821, `config/migrate.ts`). Version 6 changed no option's shape: it
+ * marks a card whose calendars the editor has checked for the event details v6 shows
+ * (`hidden-details.ts` in the editor), so a card saved by the v5 editor is told once.
  */
-export const CURRENT_CONFIG_VERSION = 6;
+export const CURRENT_CONFIG_VERSION = 7;
 
 /** The first format with layout blocks: a card at this version or later needs no list migration. */
 export const LAYERED_CONFIG_VERSION = 5;
@@ -1691,6 +1695,37 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
 }
 
 /**
+ * A calendar's `rules` as the card reads them: each an object whose `words` hold something other
+ * than whitespace, with a `match` the card knows (`anywhere` stored as nothing), a label written as
+ * a value or a list, and a color as a string. Anything else in a rule is left out, and a rule
+ * without words is dropped, since it could match every title. No rules is `undefined`, so an entry
+ * that writes none reads as it did before rules existed.
+ *
+ * @param value - `rules` as written
+ * @returns The rules, or `undefined`
+ */
+export function normalizeRules(value: unknown): ReadonlyArray<Types.TitleRule> | undefined {
+  if (!Array.isArray(value)) return undefined;
+  const rules: Types.TitleRule[] = [];
+  for (const item of value) {
+    if (!isPlainObject(item)) continue;
+    const { words, match, label, color } = item;
+    if (typeof words !== 'string' || words.trim() === '') continue;
+    const mode = filterMatchOf(match);
+    rules.push({
+      words,
+      ...(mode !== 'anywhere' && { match: mode }),
+      // An empty list is a label too: it draws none, so a rule can take the calendar's away.
+      ...(((typeof label === 'string' && label.trim() !== '') || Array.isArray(label)) && {
+        label: label as Types.TitleRule['label'],
+      }),
+      ...(typeof color === 'string' && color.trim() !== '' && { color: color.trim() }),
+    });
+  }
+  return rules.length > 0 ? rules : undefined;
+}
+
+/**
  * Normalizes entity configuration to ensure consistent format.
  *
  * The entries come from YAML, so their types are what the card expects rather than what it is
@@ -1735,6 +1770,15 @@ export function normalizeEntities(
           // Trimmed, and blank or not a string is no lane: the entry draws into its calendar's.
           lane:
             typeof item.lane === 'string' && item.lane.trim() !== '' ? item.lane.trim() : undefined,
+          // The editor's legacy reading only (`rendering/editor/legacy-identities.ts`).
+          belongs_to:
+            typeof item.belongs_to === 'string' && item.belongs_to.trim() !== ''
+              ? item.belongs_to.trim()
+              : undefined,
+          // Stamped by `config/profiles.ts` › `flattenProfiles`, which wrote these entries.
+          show_avatar: typeof item.show_avatar === 'boolean' ? item.show_avatar : undefined,
+          _ownerId: typeof item._ownerId === 'string' ? item._ownerId : undefined,
+          _lookFrom: typeof item._lookFrom === 'string' ? item._lookFrom : undefined,
           label: item.label,
           // Unknown label types fall back to the legacy value-label behavior.
           label_type: Helpers.isLabelType(item.label_type) ? item.label_type : undefined,
@@ -1775,6 +1819,7 @@ export function normalizeEntities(
           blocklist: item.blocklist,
           allowlist: item.allowlist,
           filter_field: item.filter_field,
+          filter_match: item.filter_match,
           replace_field: item.replace_field,
           replace_pattern: item.replace_pattern,
           replace_with: item.replace_with,
@@ -1791,11 +1836,61 @@ export function normalizeEntities(
           visibility: normalizeVisibility(item.visibility),
           // Only `true` makes an entry private; anything else shows its events as usual.
           private: item.private === true ? true : undefined,
+          rules: normalizeRules(item.rules),
+          // Stamps `events.ts` › `entryForTitle` puts on its copies; never read from YAML.
+          _matchedRule: undefined,
+          _baseEntry: undefined,
         } satisfies Types.EveryMember<Types.EntityConfig>;
       }
       return null;
     })
     .filter(Boolean) as Array<Types.EntityConfig>;
+}
+
+/**
+ * The card's configuration as its runtime reads it (backlog item 821): migrated into profiles
+ * (`config/migrate.ts`), whatever shape it was written in, with the profiles flattened into
+ * `entities` and `todo_lists` in the shape every reader takes (`config/profiles.ts`). The
+ * profiles themselves come beside it, for {@link applyProfiles} to stamp once defaults are merged.
+ *
+ * @param raw - The configuration as written
+ * @returns The configuration to read, the profiles, and what the upgrade did
+ */
+export function readProfileConfig(raw: Readonly<Record<string, unknown>>): {
+  readonly config: Record<string, unknown>;
+  readonly profiles: Types.ProfileProjection;
+  readonly migration: Migrate.Migration;
+} {
+  // A configuration the card already read, handed back whole, carries its flattened children
+  // beside its profiles: they are the profiles', and read again from them.
+  if (Object.prototype.hasOwnProperty.call(raw, '_profiles')) {
+    const rest: Record<string, unknown> = { ...raw };
+    for (const key of ['entities', 'todo_lists', '_profiles']) delete rest[key];
+    raw = rest;
+  }
+  const migration = Migrate.migrate(raw);
+  const flat = Profiles.flattenProfiles(
+    migration.config.profiles,
+    migration.config.accent_color,
+    toValidRowHeight,
+    migration.config.duplicate_accent_color,
+  );
+  return {
+    config: { ...migration.config, entities: flat.entities, todo_lists: flat.todo_lists },
+    profiles: flat.projection,
+    migration,
+  };
+}
+
+/**
+ * Stamps the card's profiles on its configuration (`Config._profiles`), for everything that reads
+ * them, `todos.js` among them. Call it once, after `normalizeEntities`.
+ *
+ * @param config - The card's configuration, its entries normalized; changed in place
+ * @param profiles - The profiles, from {@link readProfileConfig}
+ */
+export function applyProfiles(config: Types.Config, profiles: Types.ProfileProjection): void {
+  Object.assign(config, { _profiles: profiles });
 }
 
 /**
@@ -2012,6 +2107,7 @@ function findPickerCalendars(states: unknown, timeZone?: string): string[] {
   // Home Assistant formats both bounds as YYYY-MM-DD HH:mm:ss, with no offset.
   const timestamp = /^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d$/;
   const now = pickerWallTime(timeZone);
+  // eslint-disable-next-line zone/local-time -- zone: a UTC instant, written with its Z
   const windowEnd = new Date(`${now.slice(0, 10)}T00:00:00Z`);
   windowEnd.setUTCDate(windowEnd.getUTCDate() + PICKER_DAYS);
   const exclusiveEnd = `${windowEnd.toISOString().slice(0, 10)} 00:00:00`;
@@ -2040,6 +2136,7 @@ function findPickerCalendars(states: unknown, timeZone?: string): string[] {
 function pickerWallTime(timeZone?: string): string {
   const now = new Date();
   const format = (zone?: string): string =>
+    // eslint-disable-next-line zone/local-time -- zone: Home Assistant's own zone, as its states are written
     now.toLocaleString('sv-SE', { dateStyle: 'short', timeStyle: 'medium', timeZone: zone });
   try {
     return format(timeZone);
@@ -2051,18 +2148,24 @@ function pickerWallTime(timeZone?: string): string {
 }
 
 /**
- * The home's weather entity, when there is exactly one.
+ * The home's weather entity, when there is exactly one that works.
  *
  * Several mean a choice this code cannot make for the user, such as a second home or a provider
  * kept for comparison, and the first one listed is an accident of setup order. So with two or
- * more it answers nothing, and the caller leaves weather out.
+ * more it answers nothing, and the caller leaves weather out. One that is `unavailable` or
+ * `unknown` gives no forecast and is no choice, so it is not counted.
  *
  * @param states - Home Assistant's `hass.states`, treated as possibly malformed
- * @returns The only `weather.*` entity id, or `undefined`
+ * @returns The only working `weather.*` entity id, or `undefined`
  */
 export function findWeatherEntity(states: unknown): string | undefined {
-  if (!states || typeof states !== 'object') return undefined;
-  const weather = Object.keys(states).filter((entityId) => entityId.startsWith('weather.'));
+  if (!Helpers.isConfigBlock(states)) return undefined;
+  const weather = Object.keys(states).filter((entityId) => {
+    if (!entityId.startsWith('weather.')) return false;
+    const entity = states[entityId];
+    const state = Helpers.isConfigBlock(entity) ? entity.state : undefined;
+    return state !== 'unavailable' && state !== 'unknown';
+  });
   return weather.length === 1 ? weather[0] : undefined;
 }
 
@@ -2089,7 +2192,7 @@ function suggestionLists(states: Types.Hass['states']): string[] {
   return [...withItems, ...empty].slice(0, 3);
 }
 
-function todayTomorrowOptions(weatherEntity: string | undefined): Record<string, unknown> {
+function twoDayOptions(weatherEntity: string | undefined): Record<string, unknown> {
   const forecast = () => ({ position: 'both', event: { show_conditions: false } });
   return {
     view: 'grid',
@@ -2097,7 +2200,7 @@ function todayTomorrowOptions(weatherEntity: string | undefined): Record<string,
     toolbar: { show: true, overlay: true },
     day_tap_action: { action: Constants.ADD_EVENT_ACTION },
     show_progress_bar: true,
-    time_grid: { ...todayTomorrowGrid(), ...(weatherEntity ? { weather: forecast() } : {}) },
+    time_grid: { ...twoDayGrid(), ...(weatherEntity ? { weather: forecast() } : {}) },
     ...(weatherEntity
       ? {
           weather_entity: weatherEntity,
@@ -2126,8 +2229,33 @@ function everythingOptions(
     time_grid: { lanes: true, ...dateWeather() },
     month: { narrow_card_max_height: '520px', weekday_font_size: '14px' },
     ...(weatherEntity ? { weather_entity: weatherEntity } : {}),
-    ...(lists.length ? { todo_lists: lists, todos: { sidebar: 'open' } } : {}),
+    ...(lists.length ? { todos: { sidebar: 'open' } } : {}),
   };
+}
+
+/**
+ * A profile for each to-do list, the list alone under it (backlog item 895), kept out of the lanes
+ * where a calendar's lanes should stay the calendars'. A profile that is one list under the list's own name
+ * draws no avatar before its to-dos (`todos/list-avatar.ts` › `standsForList`).
+ *
+ * @param lists - `todo.*` entity ids
+ * @param lane - Whether each profile takes a lane of its own, where a layout draws lanes
+ * @returns The profiles
+ */
+function listProfiles(lists: ReadonlyArray<string>, lane: boolean): Record<string, unknown>[] {
+  return lists.map((entity) => ({ ...(lane ? {} : { lane: false }), todo_lists: [entity] }));
+}
+
+/**
+ * The card's type and configuration version, which every starter opens with.
+ *
+ * The `-dev` suffix must stay a plain string literal; the build rewrites that exact
+ * literal to the production element name.
+ *
+ * @returns A new object each call
+ */
+function cardShell(): Record<string, unknown> {
+  return { type: 'custom:calendar-card-pro-dev', config_version: CURRENT_CONFIG_VERSION };
 }
 
 /**
@@ -2136,17 +2264,13 @@ function everythingOptions(
  * Shared by the card picker and the entity suggestion. An entity suggestion keeps the
  * selected calendar in the simplest valid form, an entity ID.
  *
- * The `-dev` suffix must stay a plain string literal; the build rewrites that exact
- * literal to the production element name.
- *
  * @param entities - Calendar entity IDs to pre-fill
  * @returns A ready-to-use card configuration
  */
 function buildDefaultCardConfig(entities: ReadonlyArray<string>): Record<string, unknown> {
   return {
-    type: 'custom:calendar-card-pro-dev',
-    config_version: CURRENT_CONFIG_VERSION,
-    entities: [...entities],
+    ...cardShell(),
+    profiles: entities.map((entity) => ({ calendars: [entity] })),
     days_to_show: PICKER_DAYS,
   };
 }
@@ -2155,19 +2279,23 @@ function buildDefaultCardConfig(entities: ReadonlyArray<string>): Record<string,
 export const PICKER_DAYS = 3;
 const PICKER_ACCENTS = ['#1e88e5', '#f4511e', '#0b8f6a'] as const;
 
-/** Rebuild the picker starter from its recorded calendar IDs, without looking at live states. */
+/**
+ * Rebuild the picker starter from its recorded calendar IDs, without looking at live states. Each
+ * calendar is a profile of its own, in the picker's color for it, written on the profile as a card
+ * of profiles writes a color.
+ *
+ * @param calendars - The calendars the picker chose
+ * @returns The starter; without calendars, a card of none
+ */
 export function pickerStarter(calendars: readonly string[]): Record<string, unknown> {
   const plain = buildDefaultCardConfig(calendars);
-  if (!calendars.length) {
-    return {
-      ...plain,
-      _description:
-        'A calendar card that displays events from multiple calendars with individual styling. Add a calendar integration to Home Assistant to use this card.',
-    };
-  }
+  if (!calendars.length) return plain;
   return {
     ...plain,
-    entities: calendars.map((entity, index) => ({ entity, accent_color: PICKER_ACCENTS[index] })),
+    profiles: calendars.map((entity, index) => ({
+      color: PICKER_ACCENTS[index],
+      calendars: [entity],
+    })),
     toolbar: { show: true, refresh: false },
     event_gap: '3px',
     event_spacing: '3px',
@@ -2179,25 +2307,104 @@ export function pickerStarter(calendars: readonly string[]): Record<string, unkn
   };
 }
 
-/** Generate the By card picker's preview and the configuration it opens in the editor. */
+/**
+ * Generate the By card picker's preview and the configuration it opens in the editor: up to three
+ * calendars, or, in a home without one, up to three of its to-do lists, each under a profile of
+ * its own, so the preview shows the lists rather than an empty card.
+ *
+ * @param hass - Home Assistant, or its states
+ * @returns The starter
+ */
 export function getStubConfig(hass: unknown): Record<string, unknown> {
   const input = Helpers.isConfigBlock(hass) ? hass : {};
   const timeZone = Helpers.isConfigBlock(input.config) ? input.config.time_zone : undefined;
-  return pickerStarter(
-    findPickerCalendars(input.states ?? input, typeof timeZone === 'string' ? timeZone : undefined),
+  const states = input.states ?? input;
+  const starter = pickerStarter(
+    findPickerCalendars(states, typeof timeZone === 'string' ? timeZone : undefined),
   );
+  if (Array.isArray(starter.profiles) && starter.profiles.length > 0) return starter;
+  const lists = Helpers.isConfigBlock(states)
+    ? suggestionLists(states as Types.Hass['states'])
+    : [];
+  return lists.length ? { ...starter, profiles: listProfiles(lists, true) } : starter;
+}
+
+/** A By entity starter's name, as the key of its words among the card's strings. */
+export type StarterName =
+  | 'starterSimpleAgenda'
+  | 'starterTwoDays'
+  | 'starterEverything'
+  | 'starterTodos'
+  | 'starterTodosCalendars';
+
+/**
+ * The starters offered on a to-do list (backlog item 898): the list alone, which a card of lists
+ * alone draws as its To-dos view, and, where the home has an available calendar, the list beside
+ * up to three calendars, chosen as the card picker chooses them (`findPickerCalendars`). The list
+ * is a profile of its own, after the calendars' and out of their lanes, as Everything writes its
+ * lists; every profile takes the card's Automatic color.
+ *
+ * @param hass - Home Assistant, whose states hold the list
+ * @param entityId - The list picked
+ * @param name - Each starter's name, by the key of its words
+ * @returns One or two starters
+ */
+function todoStarters(
+  hass: Types.Hass,
+  entityId: string,
+  name: (key: StarterName) => string,
+): Types.EntitySuggestion[] {
+  const timeZone = Helpers.isConfigBlock(hass.config) ? hass.config.time_zone : undefined;
+  const calendars = findPickerCalendars(
+    hass.states,
+    typeof timeZone === 'string' ? timeZone : undefined,
+  );
+  const grid_options = { ...SUGGESTION_GRID_OPTIONS };
+  const toolbar = () => ({ show: true });
+  const alone: Types.EntitySuggestion = {
+    label: name('starterTodos'),
+    config: {
+      ...cardShell(),
+      profiles: listProfiles([entityId], true),
+      toolbar: toolbar(),
+      grid_options,
+    },
+  };
+  if (!calendars.length) return [alone];
+  const beside = buildDefaultCardConfig(calendars);
+  return [
+    alone,
+    {
+      label: name('starterTodosCalendars'),
+      config: {
+        ...beside,
+        profiles: [...(beside.profiles as unknown[]), ...listProfiles([entityId], false)],
+        toolbar: toolbar(),
+        grid_options: { ...SUGGESTION_GRID_OPTIONS },
+      },
+    },
+  ];
 }
 
 /**
- * Offer three dashboard starters on the selected calendar. Home Assistant mounts and saves the
+ * Offer three dashboard starters on the selected calendar, or those `todoStarters` offers on a
+ * to-do list. Home Assistant mounts and saves the
  * same recipes, so each keeps its own date span rather than sharing a preview-only one.
- * Home Assistant prefixes these labels with the registered card name and displays them verbatim.
+ * Home Assistant prefixes these labels with the registered card name and displays them verbatim,
+ * so each is named through `name`, in the user's language (`translations/starter-names.ts`).
+ *
+ * @param hass - Home Assistant, treated as possibly malformed
+ * @param entityId - The entity picked
+ * @param name - Each starter's name, by the key of its words
+ * @returns The starters, or `null` for an entity they do not start from
  */
 export function getEntitySuggestion(
   hass: Types.Hass | null | undefined,
   entityId: string,
+  name: (key: StarterName) => string,
 ): Types.EntitySuggestion[] | null {
-  if (typeof entityId !== 'string' || entityId.split('.')[0] !== 'calendar') {
+  const calendar = typeof entityId === 'string' && entityId.split('.')[0] === 'calendar';
+  if (!calendar && !isTodoListId(entityId)) {
     return null;
   }
 
@@ -2210,25 +2417,36 @@ export function getEntitySuggestion(
     return null;
   }
 
+  if (!calendar) return todoStarters(hass, entityId, name);
+
   const weatherEntity = findWeatherEntity(states);
   const config = (options: Record<string, unknown>) => ({
     ...buildDefaultCardConfig([entityId]),
     ...options,
     grid_options: { ...SUGGESTION_GRID_OPTIONS },
   });
+  // Its lists each under a profile of their own, after the calendar's, as a card of profiles
+  // writes them: at the top level they would read as an older card's.
+  const everything = (lists: string[]) => {
+    const built: Record<string, unknown> = config(everythingOptions(weatherEntity, lists));
+    return {
+      ...built,
+      profiles: [...(built.profiles as unknown[]), ...listProfiles(lists, false)],
+    };
+  };
 
   return [
     {
-      label: 'Simple Agenda',
+      label: name('starterSimpleAgenda'),
       config: config(simpleAgenda()),
     },
     {
-      label: 'Today & Tomorrow',
-      config: config(todayTomorrowOptions(weatherEntity)),
+      label: name('starterTwoDays'),
+      config: config(twoDayOptions(weatherEntity)),
     },
     {
-      label: 'Everything',
-      config: config(everythingOptions(weatherEntity, suggestionLists(states))),
+      label: name('starterEverything'),
+      config: everything(suggestionLists(states)),
     },
   ];
 }

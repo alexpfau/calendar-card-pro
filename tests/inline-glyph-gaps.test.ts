@@ -72,6 +72,10 @@ describe('inline glyph gaps in either text direction', () => {
     // they too were written by inline side, so a right-to-left list mirrors; their values are
     // pinned in rtl-mirroring.test.ts.
     expect(physical).toEqual([
+      // The chips' strip in forced colors gives back the width of the line on a side with more
+      // chips, a physical side: see rtl-mirroring.test.ts.
+      '.toolbar-legend.scrolls[data-left] { padding-left: 3px }',
+      '.toolbar-legend.scrolls[data-right] { padding-right: 3px }',
       // The UV index right after a temperature, inline, in a run of digits and Latin letters:
       // see the file's comment. Each rule cancels its inline-start margin before this.
       '.column-date-content .weather .weather-temp-high + .weather-uv-index { margin-left: 2px }',

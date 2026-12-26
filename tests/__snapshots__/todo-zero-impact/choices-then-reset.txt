@@ -1,26 +1,27 @@
 # choices-then-reset
 no key: dom 1, activity 1
-todo_lists: []: dom 1, activity 2
-todo_lists: null: dom 1, activity 3
-todo_lists: [calendar.family]: dom 1, activity 4
-todo_lists: [{ name }]: dom 1, activity 5
-todos: block: dom 1, activity 6
-toolbar.todos: dom 1, activity 7
-overlay.todo_lists: dom 1, activity 8
-overlay.todos: dom 1, activity 9
-overlay.toolbar.todos: dom 1, activity 10
-view: todos: dom 1, activity 11
-switcher names todos: dom 1, activity 12
-todos: policy and lock: dom 1, activity 13
+todo_lists: []: dom 1, activity 1
+todo_lists: null: dom 1, activity 1
+todo_lists: [calendar.family]: dom 1, activity 1
+todo_lists: [{ name }]: dom 1, activity 1
+todos: block: dom 1, activity 2
+toolbar.todos: dom 1, activity 3
+overlay.todo_lists: dom 1, activity 4
+overlay.todos: dom 1, activity 5
+overlay.toolbar.todos: dom 1, activity 6
+view: todos: dom 1, activity 7
+switcher names todos: dom 1, activity 8
+todos: policy and lock: dom 1, activity 9
 ## dom 1
 #act pressed .view-switcher [data-view="month"]
-#act pressed .legend-chips [data-calendar="calendar.ben"]
+#act pressed .legend-chips [data-calendar="profile:ben"]
 #act pressed .reset-button
 <head>
 <body>
   <calendar-card-pro-dev class="">
     #shadow-root
-      #adopted 171882 fb27b11cb9e0c72f
+      #adopted 185715 e7a35d5edd4e62db
+      #adopted 17621 0b50a4cdbf7a136e
       #comment ""
       #text "\n    "
       <ha-card class="calendar-card-pro swipe-paging" style="--calendar-card-background-color: var(--ha-card-background); --calendar-card-font-size-weekday: 14px; --calendar-card-font-size-day: 26px; --calendar-card-font-size-month: 12px; --calendar-card-font-size-event: 14px; --calendar-card-font-size-time: 12px; --calendar-card-font-size-location: 12px; --calendar-card-font-size-description: 12px; --calendar-card-color-event: var(--primary-text-color); --calendar-card-color-time: var(--secondary-text-color); --calendar-card-color-location: var(--secondary-text-color); --calendar-card-color-description: var(--secondary-text-color); --calendar-card-line-color-vertical: var(--primary-color, #03a9f4); --calendar-card-line-width-vertical: 2px; --calendar-card-day-spacing: 10px; --calendar-card-event-spacing: 4px; --calendar-card-past-event-opacity: 0.6; --calendar-card-spacing-additional: 0px; --calendar-card-height: auto; --calendar-card-max-height: none; --calendar-card-progress-bar-color: var(--secondary-text-color); --calendar-card-now-color: #34d399; --calendar-card-progress-bar-height: 0.75em; --calendar-card-icon-size-time: 14px; --calendar-card-icon-size-location: 14px; --calendar-card-icon-size-description: 14px; --calendar-card-description-max-lines: none; --calendar-card-title-max-lines: none; --calendar-card-grid-title-lines-compact: none; --calendar-card-grid-title-lines-medium: none; --calendar-card-grid-title-lines-expanded: none; --calendar-card-time-max-lines: none; --calendar-card-location-max-lines: none; --calendar-card-title-display: inline; --calendar-card-time-display: inline; --calendar-card-title-overflow: visible; --calendar-card-time-overflow: visible; --calendar-card-location-overflow: visible; --calendar-card-description-overflow: visible; --calendar-card-title-ink-room: 0px; --calendar-card-time-ink-room: 0px; --calendar-card-title-inline-room: 0px; --calendar-card-time-inline-room: 0px; --calendar-card-event-inline-room: 1.75px; --calendar-card-grid-text-inline-room: max(1.75px, 1.5px, 1.5px, 1.5px); --calendar-card-summary-end-margin: 0px; --calendar-card-title-end-margin: 0px; --calendar-card-date-column-width: 45.5px; --calendar-card-date-column-vertical-alignment: middle; --calendar-card-event-icon-vertical-alignment: flex-start; --calendar-card-event-border-radius: calc(var(--ha-card-border-radius, 10px) / 2); --ha-ripple-hover-opacity: 0.04; --ha-ripple-hover-color: var(--primary-color, #03a9f4); --ha-ripple-pressed-opacity: 0.12; --ha-ripple-pressed-color: var(--primary-color, #03a9f4); --calendar-card-today-indicator-color: var(--primary-color, #03a9f4); --calendar-card-today-indicator-size: 6px; --calendar-card-week-number-font-size: 12px; --calendar-card-month-separator-label-font-size: 12px; --calendar-card-empty-day-color: color-mix(in srgb, var(--primary-text-color) 60%, transparent); --calendar-card-weather-date-icon-size: 14px; --calendar-card-weather-date-font-size: 12px; --calendar-card-weather-date-color: var(--primary-text-color); --calendar-card-weather-event-icon-size: 14px; --calendar-card-weather-event-font-size: 12px; --calendar-card-weather-event-max-lines: none; --calendar-card-weather-event-condition-display: inline; --calendar-card-weather-condition-inline-room: 0px; height: 760px;" aria-busy="false">
@@ -476,16 +477,32 @@ todos: policy and lock: dom 1, activity 13
                 #text "\n      "
                 #comment "?lit$#$"
                 #comment ""
-                <button type="button" class="legend-chip" style="--calendar-card-legend-color: var(--primary-color, #03a9f4);" data-calendar="calendar.anna" aria-pressed="true">
+                <button type="button" class="legend-chip faced" style="--calendar-card-legend-color: var(--primary-color, #03a9f4);" data-calendar="profile:anna" aria-pressed="true">
                   #text "\n            "
+                  <span class="legend-chip-face" aria-hidden="true">
+                    #comment "?lit$#$"
+                    <span aria-hidden="true" class="ccp-avatar ccp-avatar-initials" style="--ccp-avatar-color: var(--primary-color, #03a9f4)">
+                      #comment "?lit$#$"
+                      <svg viewBox="0 0 100 100" focusable="false" class="ccp-avatar-letters">
+                        <text x="50" y="50" text-anchor="middle" dominant-baseline="central" font-size="56">
+                          #comment "?lit$#$"
+                          #text "A"
                   <span class="legend-chip-label">
                     #comment "?lit$#$"
                     #text "Anna"
                   #text "\n          "
                 #comment ""
                 #comment ""
-                <button type="button" class="legend-chip" style="--calendar-card-legend-color: var(--primary-color, #03a9f4);" data-calendar="calendar.ben" aria-pressed="true">
+                <button type="button" class="legend-chip faced" style="--calendar-card-legend-color: var(--red-color);" data-calendar="profile:ben" aria-pressed="true">
                   #text "\n            "
+                  <span class="legend-chip-face" aria-hidden="true">
+                    #comment "?lit$#$"
+                    <span aria-hidden="true" class="ccp-avatar ccp-avatar-initials" style="--ccp-avatar-color: var(--red-color)">
+                      #comment "?lit$#$"
+                      <svg viewBox="0 0 100 100" focusable="false" class="ccp-avatar-letters">
+                        <text x="50" y="50" text-anchor="middle" dominant-baseline="central" font-size="56">
+                          #comment "?lit$#$"
+                          #text "B"
                   <span class="legend-chip-label">
                     #comment "?lit$#$"
                     #text "Ben"
@@ -669,7 +686,7 @@ todos: policy and lock: dom 1, activity 13
               #text "\n      "
               #comment "?lit$#$"
               #text "\n      "
-              <td class=" event event-last event-tappable " style="--calendar-card-event-accent-bar-color: var(--primary-color, #03a9f4); background-color: ;">
+              <td class=" event event-last event-tappable " style="--calendar-card-event-accent-bar-color: var(--red-color); background-color: ;">
                 #text "\n        "
                 #comment "?lit$#$"
                 <span class="event-accent-bar">
@@ -935,7 +952,7 @@ todos: policy and lock: dom 1, activity 13
               #text "\n      "
               #comment "?lit$#$"
               #text "\n      "
-              <td class=" event event-middle event-tappable " style="--calendar-card-event-accent-bar-color: var(--primary-color, #03a9f4); background-color: ;">
+              <td class=" event event-middle event-tappable " style="--calendar-card-event-accent-bar-color: var(--red-color); background-color: ;">
                 #text "\n        "
                 #comment "?lit$#$"
                 <span class="event-accent-bar">
@@ -1008,7 +1025,7 @@ todos: policy and lock: dom 1, activity 13
               #text "\n      "
               #comment "?lit$#$"
               #text "\n      "
-              <td class=" event event-middle event-tappable " style="--calendar-card-event-accent-bar-color: var(--primary-color, #03a9f4); background-color: ;">
+              <td class=" event event-middle event-tappable " style="--calendar-card-event-accent-bar-color: var(--red-color); background-color: ;">
                 #text "\n        "
                 #comment "?lit$#$"
                 <span class="event-accent-bar">
@@ -1201,7 +1218,7 @@ todos: policy and lock: dom 1, activity 13
                 #text "\n            "
               #text "\n          "
               #text "\n      "
-              <td class=" event event-first event-last event-tappable " style="--calendar-card-event-accent-bar-color: var(--primary-color, #03a9f4); background-color: ;">
+              <td class=" event event-first event-last event-tappable " style="--calendar-card-event-accent-bar-color: var(--red-color); background-color: ;">
                 #text "\n        "
                 #comment "?lit$#$"
                 <span class="event-accent-bar">
@@ -1281,18 +1298,19 @@ todos: policy and lock: dom 1, activity 13
 {
   "hassReads": {
     "callApi": 2,
-    "config": 170,
+    "config": 172,
     "config.country": 168,
-    "config.time_zone": 2,
+    "config.time_zone": 4,
     "connection": 11,
     "connection.addEventListener": 1,
     "connection.connected": 5,
     "connection.subscribeMessage": 10,
     "language": 160,
-    "locale": 211,
+    "locale": 213,
     "locale.first_weekday": 156,
     "locale.language": 1,
     "locale.time_format": 54,
+    "locale.time_zone": 2,
     "localize": 49,
     "states": 35,
     "states.calendar.anna": 14,
@@ -1303,8 +1321,8 @@ todos: policy and lock: dom 1, activity 13
     "states.calendar.ben.attributes": 14,
     "states.calendar.ben.attributes.friendly_name": 7,
     "states.calendar.ben.attributes.supported_features": 7,
-    "themes": 7,
-    "themes.darkMode": 7,
+    "themes": 14,
+    "themes.darkMode": 14,
     "translationMetadata": 160
   },
   "messages": [
@@ -1412,6 +1430,9 @@ todos: policy and lock: dom 1, activity 13
   "storage": [
     "getItem calendar_card_pro_view_choice",
     "getItem calendar_card_pro_view_choice",
+    "getItem calendar_card_pro_view_choice",
+    "getItem calendar_card_pro_view_choice",
+    "getItem calendar_card_pro_view_choice",
     "getItem cache_data_wc4v7z_calendar.anna_calendar.ben_3_month1vPLACEHOLDER",
     "getItem calendar_card_pro_view_choice",
     "getItem cache_data_wc4v7z_calendar.anna_calendar.ben_3_month1vPLACEHOLDER",
@@ -1419,9 +1440,9 @@ todos: policy and lock: dom 1, activity 13
     "getItem cache_data_wc4v7z_calendar.anna_calendar.ben_3_month1vPLACEHOLDER",
     "getItem cache_data_wc4v7z_calendar.anna_calendar.ben_3_month1vPLACEHOLDER",
     "getItem calendar_card_pro_view_choice",
-    "setItem calendar_card_pro_view_choice {\"version\":1,\"choices\":{\"a7847i4k\":{\"view\":\"month\",\"at\":1781690401100}}}",
+    "setItem calendar_card_pro_view_choice {\"version\":1,\"choices\":{\"p5hsi9a7\":{\"view\":\"month\",\"at\":1781690401100}}}",
     "getItem calendar_card_pro_view_choice",
-    "setItem calendar_card_pro_view_choice {\"version\":1,\"choices\":{\"a7847i4k\":{\"view\":\"month\",\"at\":1781690402100,\"hidden\":[\"calendar.ben\"]}}}",
+    "setItem calendar_card_pro_view_choice {\"version\":1,\"choices\":{\"p5hsi9a7\":{\"view\":\"month\",\"at\":1781690402100,\"hidden\":[\"profile:ben\"]}}}",
     "getItem calendar_card_pro_view_choice",
     "removeItem calendar_card_pro_view_choice"
   ],
@@ -1433,18 +1454,19 @@ todos: policy and lock: dom 1, activity 13
 {
   "hassReads": {
     "callApi": 2,
-    "config": 170,
+    "config": 172,
     "config.country": 168,
-    "config.time_zone": 2,
+    "config.time_zone": 4,
     "connection": 11,
     "connection.addEventListener": 1,
     "connection.connected": 5,
     "connection.subscribeMessage": 10,
     "language": 160,
-    "locale": 211,
+    "locale": 213,
     "locale.first_weekday": 156,
     "locale.language": 1,
     "locale.time_format": 54,
+    "locale.time_zone": 2,
     "localize": 49,
     "states": 35,
     "states.calendar.anna": 14,
@@ -1455,8 +1477,8 @@ todos: policy and lock: dom 1, activity 13
     "states.calendar.ben.attributes": 14,
     "states.calendar.ben.attributes.friendly_name": 7,
     "states.calendar.ben.attributes.supported_features": 7,
-    "themes": 7,
-    "themes.darkMode": 7,
+    "themes": 14,
+    "themes.darkMode": 14,
     "translationMetadata": 160
   },
   "messages": [
@@ -1564,6 +1586,9 @@ todos: policy and lock: dom 1, activity 13
   "storage": [
     "getItem calendar_card_pro_view_choice",
     "getItem calendar_card_pro_view_choice",
+    "getItem calendar_card_pro_view_choice",
+    "getItem calendar_card_pro_view_choice",
+    "getItem calendar_card_pro_view_choice",
     "getItem cache_data_wc4v7z_calendar.anna_calendar.ben_3_month1vPLACEHOLDER",
     "getItem calendar_card_pro_view_choice",
     "getItem cache_data_wc4v7z_calendar.anna_calendar.ben_3_month1vPLACEHOLDER",
@@ -1571,9 +1596,9 @@ todos: policy and lock: dom 1, activity 13
     "getItem cache_data_wc4v7z_calendar.anna_calendar.ben_3_month1vPLACEHOLDER",
     "getItem cache_data_wc4v7z_calendar.anna_calendar.ben_3_month1vPLACEHOLDER",
     "getItem calendar_card_pro_view_choice",
-    "setItem calendar_card_pro_view_choice {\"version\":1,\"choices\":{\"quogxu50\":{\"view\":\"month\",\"at\":1781690401100}}}",
+    "setItem calendar_card_pro_view_choice {\"version\":1,\"choices\":{\"a0oooqb4\":{\"view\":\"month\",\"at\":1781690401100}}}",
     "getItem calendar_card_pro_view_choice",
-    "setItem calendar_card_pro_view_choice {\"version\":1,\"choices\":{\"quogxu50\":{\"view\":\"month\",\"at\":1781690402100,\"hidden\":[\"calendar.ben\"]}}}",
+    "setItem calendar_card_pro_view_choice {\"version\":1,\"choices\":{\"a0oooqb4\":{\"view\":\"month\",\"at\":1781690402100,\"hidden\":[\"profile:ben\"]}}}",
     "getItem calendar_card_pro_view_choice",
     "removeItem calendar_card_pro_view_choice"
   ],
@@ -1585,18 +1610,19 @@ todos: policy and lock: dom 1, activity 13
 {
   "hassReads": {
     "callApi": 2,
-    "config": 170,
+    "config": 172,
     "config.country": 168,
-    "config.time_zone": 2,
+    "config.time_zone": 4,
     "connection": 11,
     "connection.addEventListener": 1,
     "connection.connected": 5,
     "connection.subscribeMessage": 10,
     "language": 160,
-    "locale": 211,
+    "locale": 213,
     "locale.first_weekday": 156,
     "locale.language": 1,
     "locale.time_format": 54,
+    "locale.time_zone": 2,
     "localize": 49,
     "states": 35,
     "states.calendar.anna": 14,
@@ -1607,8 +1633,8 @@ todos: policy and lock: dom 1, activity 13
     "states.calendar.ben.attributes": 14,
     "states.calendar.ben.attributes.friendly_name": 7,
     "states.calendar.ben.attributes.supported_features": 7,
-    "themes": 7,
-    "themes.darkMode": 7,
+    "themes": 14,
+    "themes.darkMode": 14,
     "translationMetadata": 160
   },
   "messages": [
@@ -1716,6 +1742,9 @@ todos: policy and lock: dom 1, activity 13
   "storage": [
     "getItem calendar_card_pro_view_choice",
     "getItem calendar_card_pro_view_choice",
+    "getItem calendar_card_pro_view_choice",
+    "getItem calendar_card_pro_view_choice",
+    "getItem calendar_card_pro_view_choice",
     "getItem cache_data_wc4v7z_calendar.anna_calendar.ben_3_month1vPLACEHOLDER",
     "getItem calendar_card_pro_view_choice",
     "getItem cache_data_wc4v7z_calendar.anna_calendar.ben_3_month1vPLACEHOLDER",
@@ -1723,9 +1752,9 @@ todos: policy and lock: dom 1, activity 13
     "getItem cache_data_wc4v7z_calendar.anna_calendar.ben_3_month1vPLACEHOLDER",
     "getItem cache_data_wc4v7z_calendar.anna_calendar.ben_3_month1vPLACEHOLDER",
     "getItem calendar_card_pro_view_choice",
-    "setItem calendar_card_pro_view_choice {\"version\":1,\"choices\":{\"x2b7st52\":{\"view\":\"month\",\"at\":1781690401100}}}",
+    "setItem calendar_card_pro_view_choice {\"version\":1,\"choices\":{\"2at1k0ak\":{\"view\":\"month\",\"at\":1781690401100}}}",
     "getItem calendar_card_pro_view_choice",
-    "setItem calendar_card_pro_view_choice {\"version\":1,\"choices\":{\"x2b7st52\":{\"view\":\"month\",\"at\":1781690402100,\"hidden\":[\"calendar.ben\"]}}}",
+    "setItem calendar_card_pro_view_choice {\"version\":1,\"choices\":{\"2at1k0ak\":{\"view\":\"month\",\"at\":1781690402100,\"hidden\":[\"profile:ben\"]}}}",
     "getItem calendar_card_pro_view_choice",
     "removeItem calendar_card_pro_view_choice"
   ],
@@ -1737,18 +1766,19 @@ todos: policy and lock: dom 1, activity 13
 {
   "hassReads": {
     "callApi": 2,
-    "config": 170,
+    "config": 172,
     "config.country": 168,
-    "config.time_zone": 2,
+    "config.time_zone": 4,
     "connection": 11,
     "connection.addEventListener": 1,
     "connection.connected": 5,
     "connection.subscribeMessage": 10,
     "language": 160,
-    "locale": 211,
+    "locale": 213,
     "locale.first_weekday": 156,
     "locale.language": 1,
     "locale.time_format": 54,
+    "locale.time_zone": 2,
     "localize": 49,
     "states": 35,
     "states.calendar.anna": 14,
@@ -1759,8 +1789,8 @@ todos: policy and lock: dom 1, activity 13
     "states.calendar.ben.attributes": 14,
     "states.calendar.ben.attributes.friendly_name": 7,
     "states.calendar.ben.attributes.supported_features": 7,
-    "themes": 7,
-    "themes.darkMode": 7,
+    "themes": 14,
+    "themes.darkMode": 14,
     "translationMetadata": 160
   },
   "messages": [
@@ -1868,6 +1898,9 @@ todos: policy and lock: dom 1, activity 13
   "storage": [
     "getItem calendar_card_pro_view_choice",
     "getItem calendar_card_pro_view_choice",
+    "getItem calendar_card_pro_view_choice",
+    "getItem calendar_card_pro_view_choice",
+    "getItem calendar_card_pro_view_choice",
     "getItem cache_data_wc4v7z_calendar.anna_calendar.ben_3_month1vPLACEHOLDER",
     "getItem calendar_card_pro_view_choice",
     "getItem cache_data_wc4v7z_calendar.anna_calendar.ben_3_month1vPLACEHOLDER",
@@ -1875,9 +1908,9 @@ todos: policy and lock: dom 1, activity 13
     "getItem cache_data_wc4v7z_calendar.anna_calendar.ben_3_month1vPLACEHOLDER",
     "getItem cache_data_wc4v7z_calendar.anna_calendar.ben_3_month1vPLACEHOLDER",
     "getItem calendar_card_pro_view_choice",
-    "setItem calendar_card_pro_view_choice {\"version\":1,\"choices\":{\"wllfma5h\":{\"view\":\"month\",\"at\":1781690401100}}}",
+    "setItem calendar_card_pro_view_choice {\"version\":1,\"choices\":{\"r3dwd1bc\":{\"view\":\"month\",\"at\":1781690401100}}}",
     "getItem calendar_card_pro_view_choice",
-    "setItem calendar_card_pro_view_choice {\"version\":1,\"choices\":{\"wllfma5h\":{\"view\":\"month\",\"at\":1781690402100,\"hidden\":[\"calendar.ben\"]}}}",
+    "setItem calendar_card_pro_view_choice {\"version\":1,\"choices\":{\"r3dwd1bc\":{\"view\":\"month\",\"at\":1781690402100,\"hidden\":[\"profile:ben\"]}}}",
     "getItem calendar_card_pro_view_choice",
     "removeItem calendar_card_pro_view_choice"
   ],
@@ -1889,18 +1922,19 @@ todos: policy and lock: dom 1, activity 13
 {
   "hassReads": {
     "callApi": 2,
-    "config": 170,
+    "config": 172,
     "config.country": 168,
-    "config.time_zone": 2,
+    "config.time_zone": 4,
     "connection": 11,
     "connection.addEventListener": 1,
     "connection.connected": 5,
     "connection.subscribeMessage": 10,
     "language": 160,
-    "locale": 211,
+    "locale": 213,
     "locale.first_weekday": 156,
     "locale.language": 1,
     "locale.time_format": 54,
+    "locale.time_zone": 2,
     "localize": 49,
     "states": 35,
     "states.calendar.anna": 14,
@@ -1911,8 +1945,8 @@ todos: policy and lock: dom 1, activity 13
     "states.calendar.ben.attributes": 14,
     "states.calendar.ben.attributes.friendly_name": 7,
     "states.calendar.ben.attributes.supported_features": 7,
-    "themes": 7,
-    "themes.darkMode": 7,
+    "themes": 14,
+    "themes.darkMode": 14,
     "translationMetadata": 160
   },
   "messages": [
@@ -2020,6 +2054,9 @@ todos: policy and lock: dom 1, activity 13
   "storage": [
     "getItem calendar_card_pro_view_choice",
     "getItem calendar_card_pro_view_choice",
+    "getItem calendar_card_pro_view_choice",
+    "getItem calendar_card_pro_view_choice",
+    "getItem calendar_card_pro_view_choice",
     "getItem cache_data_wc4v7z_calendar.anna_calendar.ben_3_month1vPLACEHOLDER",
     "getItem calendar_card_pro_view_choice",
     "getItem cache_data_wc4v7z_calendar.anna_calendar.ben_3_month1vPLACEHOLDER",
@@ -2027,9 +2064,9 @@ todos: policy and lock: dom 1, activity 13
     "getItem cache_data_wc4v7z_calendar.anna_calendar.ben_3_month1vPLACEHOLDER",
     "getItem cache_data_wc4v7z_calendar.anna_calendar.ben_3_month1vPLACEHOLDER",
     "getItem calendar_card_pro_view_choice",
-    "setItem calendar_card_pro_view_choice {\"version\":1,\"choices\":{\"rolf375c\":{\"view\":\"month\",\"at\":1781690401100}}}",
+    "setItem calendar_card_pro_view_choice {\"version\":1,\"choices\":{\"lmm2uube\":{\"view\":\"month\",\"at\":1781690401100}}}",
     "getItem calendar_card_pro_view_choice",
-    "setItem calendar_card_pro_view_choice {\"version\":1,\"choices\":{\"rolf375c\":{\"view\":\"month\",\"at\":1781690402100,\"hidden\":[\"calendar.ben\"]}}}",
+    "setItem calendar_card_pro_view_choice {\"version\":1,\"choices\":{\"lmm2uube\":{\"view\":\"month\",\"at\":1781690402100,\"hidden\":[\"profile:ben\"]}}}",
     "getItem calendar_card_pro_view_choice",
     "removeItem calendar_card_pro_view_choice"
   ],
@@ -2041,18 +2078,19 @@ todos: policy and lock: dom 1, activity 13
 {
   "hassReads": {
     "callApi": 2,
-    "config": 170,
+    "config": 172,
     "config.country": 168,
-    "config.time_zone": 2,
+    "config.time_zone": 4,
     "connection": 11,
     "connection.addEventListener": 1,
     "connection.connected": 5,
     "connection.subscribeMessage": 10,
     "language": 160,
-    "locale": 211,
+    "locale": 213,
     "locale.first_weekday": 156,
     "locale.language": 1,
     "locale.time_format": 54,
+    "locale.time_zone": 2,
     "localize": 49,
     "states": 35,
     "states.calendar.anna": 14,
@@ -2063,8 +2101,8 @@ todos: policy and lock: dom 1, activity 13
     "states.calendar.ben.attributes": 14,
     "states.calendar.ben.attributes.friendly_name": 7,
     "states.calendar.ben.attributes.supported_features": 7,
-    "themes": 7,
-    "themes.darkMode": 7,
+    "themes": 14,
+    "themes.darkMode": 14,
     "translationMetadata": 160
   },
   "messages": [
@@ -2172,6 +2210,9 @@ todos: policy and lock: dom 1, activity 13
   "storage": [
     "getItem calendar_card_pro_view_choice",
     "getItem calendar_card_pro_view_choice",
+    "getItem calendar_card_pro_view_choice",
+    "getItem calendar_card_pro_view_choice",
+    "getItem calendar_card_pro_view_choice",
     "getItem cache_data_wc4v7z_calendar.anna_calendar.ben_3_month1vPLACEHOLDER",
     "getItem calendar_card_pro_view_choice",
     "getItem cache_data_wc4v7z_calendar.anna_calendar.ben_3_month1vPLACEHOLDER",
@@ -2179,9 +2220,9 @@ todos: policy and lock: dom 1, activity 13
     "getItem cache_data_wc4v7z_calendar.anna_calendar.ben_3_month1vPLACEHOLDER",
     "getItem cache_data_wc4v7z_calendar.anna_calendar.ben_3_month1vPLACEHOLDER",
     "getItem calendar_card_pro_view_choice",
-    "setItem calendar_card_pro_view_choice {\"version\":1,\"choices\":{\"kf0b5h\":{\"view\":\"month\",\"at\":1781690401100}}}",
+    "setItem calendar_card_pro_view_choice {\"version\":1,\"choices\":{\"dvos0rb8\":{\"view\":\"month\",\"at\":1781690401100}}}",
     "getItem calendar_card_pro_view_choice",
-    "setItem calendar_card_pro_view_choice {\"version\":1,\"choices\":{\"kf0b5h\":{\"view\":\"month\",\"at\":1781690402100,\"hidden\":[\"calendar.ben\"]}}}",
+    "setItem calendar_card_pro_view_choice {\"version\":1,\"choices\":{\"dvos0rb8\":{\"view\":\"month\",\"at\":1781690402100,\"hidden\":[\"profile:ben\"]}}}",
     "getItem calendar_card_pro_view_choice",
     "removeItem calendar_card_pro_view_choice"
   ],
@@ -2193,18 +2234,19 @@ todos: policy and lock: dom 1, activity 13
 {
   "hassReads": {
     "callApi": 2,
-    "config": 170,
+    "config": 172,
     "config.country": 168,
-    "config.time_zone": 2,
+    "config.time_zone": 4,
     "connection": 11,
     "connection.addEventListener": 1,
     "connection.connected": 5,
     "connection.subscribeMessage": 10,
     "language": 160,
-    "locale": 211,
+    "locale": 213,
     "locale.first_weekday": 156,
     "locale.language": 1,
     "locale.time_format": 54,
+    "locale.time_zone": 2,
     "localize": 49,
     "states": 35,
     "states.calendar.anna": 14,
@@ -2215,8 +2257,8 @@ todos: policy and lock: dom 1, activity 13
     "states.calendar.ben.attributes": 14,
     "states.calendar.ben.attributes.friendly_name": 7,
     "states.calendar.ben.attributes.supported_features": 7,
-    "themes": 7,
-    "themes.darkMode": 7,
+    "themes": 14,
+    "themes.darkMode": 14,
     "translationMetadata": 160
   },
   "messages": [
@@ -2324,6 +2366,9 @@ todos: policy and lock: dom 1, activity 13
   "storage": [
     "getItem calendar_card_pro_view_choice",
     "getItem calendar_card_pro_view_choice",
+    "getItem calendar_card_pro_view_choice",
+    "getItem calendar_card_pro_view_choice",
+    "getItem calendar_card_pro_view_choice",
     "getItem cache_data_wc4v7z_calendar.anna_calendar.ben_3_month1vPLACEHOLDER",
     "getItem calendar_card_pro_view_choice",
     "getItem cache_data_wc4v7z_calendar.anna_calendar.ben_3_month1vPLACEHOLDER",
@@ -2331,9 +2376,9 @@ todos: policy and lock: dom 1, activity 13
     "getItem cache_data_wc4v7z_calendar.anna_calendar.ben_3_month1vPLACEHOLDER",
     "getItem cache_data_wc4v7z_calendar.anna_calendar.ben_3_month1vPLACEHOLDER",
     "getItem calendar_card_pro_view_choice",
-    "setItem calendar_card_pro_view_choice {\"version\":1,\"choices\":{\"3g9aht4x\":{\"view\":\"month\",\"at\":1781690401100}}}",
+    "setItem calendar_card_pro_view_choice {\"version\":1,\"choices\":{\"kf5jn2a8\":{\"view\":\"month\",\"at\":1781690401100}}}",
     "getItem calendar_card_pro_view_choice",
-    "setItem calendar_card_pro_view_choice {\"version\":1,\"choices\":{\"3g9aht4x\":{\"view\":\"month\",\"at\":1781690402100,\"hidden\":[\"calendar.ben\"]}}}",
+    "setItem calendar_card_pro_view_choice {\"version\":1,\"choices\":{\"kf5jn2a8\":{\"view\":\"month\",\"at\":1781690402100,\"hidden\":[\"profile:ben\"]}}}",
     "getItem calendar_card_pro_view_choice",
     "removeItem calendar_card_pro_view_choice"
   ],
@@ -2345,18 +2390,19 @@ todos: policy and lock: dom 1, activity 13
 {
   "hassReads": {
     "callApi": 2,
-    "config": 170,
+    "config": 172,
     "config.country": 168,
-    "config.time_zone": 2,
+    "config.time_zone": 4,
     "connection": 11,
     "connection.addEventListener": 1,
     "connection.connected": 5,
     "connection.subscribeMessage": 10,
     "language": 160,
-    "locale": 211,
+    "locale": 213,
     "locale.first_weekday": 156,
     "locale.language": 1,
     "locale.time_format": 54,
+    "locale.time_zone": 2,
     "localize": 49,
     "states": 35,
     "states.calendar.anna": 14,
@@ -2367,8 +2413,8 @@ todos: policy and lock: dom 1, activity 13
     "states.calendar.ben.attributes": 14,
     "states.calendar.ben.attributes.friendly_name": 7,
     "states.calendar.ben.attributes.supported_features": 7,
-    "themes": 7,
-    "themes.darkMode": 7,
+    "themes": 14,
+    "themes.darkMode": 14,
     "translationMetadata": 160
   },
   "messages": [
@@ -2476,6 +2522,9 @@ todos: policy and lock: dom 1, activity 13
   "storage": [
     "getItem calendar_card_pro_view_choice",
     "getItem calendar_card_pro_view_choice",
+    "getItem calendar_card_pro_view_choice",
+    "getItem calendar_card_pro_view_choice",
+    "getItem calendar_card_pro_view_choice",
     "getItem cache_data_wc4v7z_calendar.anna_calendar.ben_3_month1vPLACEHOLDER",
     "getItem calendar_card_pro_view_choice",
     "getItem cache_data_wc4v7z_calendar.anna_calendar.ben_3_month1vPLACEHOLDER",
@@ -2483,9 +2532,9 @@ todos: policy and lock: dom 1, activity 13
     "getItem cache_data_wc4v7z_calendar.anna_calendar.ben_3_month1vPLACEHOLDER",
     "getItem cache_data_wc4v7z_calendar.anna_calendar.ben_3_month1vPLACEHOLDER",
     "getItem calendar_card_pro_view_choice",
-    "setItem calendar_card_pro_view_choice {\"version\":1,\"choices\":{\"g0ksr05p\":{\"view\":\"month\",\"at\":1781690401100}}}",
+    "setItem calendar_card_pro_view_choice {\"version\":1,\"choices\":{\"uzi10pc0\":{\"view\":\"month\",\"at\":1781690401100}}}",
     "getItem calendar_card_pro_view_choice",
-    "setItem calendar_card_pro_view_choice {\"version\":1,\"choices\":{\"g0ksr05p\":{\"view\":\"month\",\"at\":1781690402100,\"hidden\":[\"calendar.ben\"]}}}",
+    "setItem calendar_card_pro_view_choice {\"version\":1,\"choices\":{\"uzi10pc0\":{\"view\":\"month\",\"at\":1781690402100,\"hidden\":[\"profile:ben\"]}}}",
     "getItem calendar_card_pro_view_choice",
     "removeItem calendar_card_pro_view_choice"
   ],
@@ -2497,18 +2546,19 @@ todos: policy and lock: dom 1, activity 13
 {
   "hassReads": {
     "callApi": 2,
-    "config": 170,
+    "config": 172,
     "config.country": 168,
-    "config.time_zone": 2,
+    "config.time_zone": 4,
     "connection": 11,
     "connection.addEventListener": 1,
     "connection.connected": 5,
     "connection.subscribeMessage": 10,
     "language": 160,
-    "locale": 211,
+    "locale": 213,
     "locale.first_weekday": 156,
     "locale.language": 1,
     "locale.time_format": 54,
+    "locale.time_zone": 2,
     "localize": 49,
     "states": 35,
     "states.calendar.anna": 14,
@@ -2519,8 +2569,8 @@ todos: policy and lock: dom 1, activity 13
     "states.calendar.ben.attributes": 14,
     "states.calendar.ben.attributes.friendly_name": 7,
     "states.calendar.ben.attributes.supported_features": 7,
-    "themes": 7,
-    "themes.darkMode": 7,
+    "themes": 14,
+    "themes.darkMode": 14,
     "translationMetadata": 160
   },
   "messages": [
@@ -2628,156 +2678,7 @@ todos: policy and lock: dom 1, activity 13
   "storage": [
     "getItem calendar_card_pro_view_choice",
     "getItem calendar_card_pro_view_choice",
-    "getItem cache_data_wc4v7z_calendar.anna_calendar.ben_3_month1vPLACEHOLDER",
     "getItem calendar_card_pro_view_choice",
-    "getItem cache_data_wc4v7z_calendar.anna_calendar.ben_3_month1vPLACEHOLDER",
-    "setItem cache_data_wc4v7z_calendar.anna_calendar.ben_3_month1vPLACEHOLDER {\"events\":[{\"summary\":\"Standup\",\"start\":{\"dateTime\":\"2026-06-17T08:00:00Z\"},\"end\":{\"dateTime\":\"2026-06-17T08:15:00Z\"},\"_entityId\":\"calendar.anna\"},{\"summary\":\"Dentist\",\"start\":{\"dateTime\":\"2026-06-17T15:00:00Z\"},\"end\":{\"dateTime\":\"2026-06-17T16:00:00Z\"},\"location\":\"Main Street 1\",\"_entityId\":\"calendar.anna\"},{\"summary\":\"Review\",\"start\":{\"dateTime\":\"2026-06-18T09:00:00Z\"},\"end\":{\"dateTime\":\"2026-06-18T10:00:00Z\"},\"_entityId\":\"calendar.anna\"},{\"summary\":\"Lunch with David\",\"start\":{\"dateTime\":\"2026-06-18T12:00:00Z\"},\"end\":{\"dateTime\":\"2026-06-18T13:00:00Z\"},\"_entityId\":\"calendar.anna\"},{\"summary\":\"Book club\",\"start\":{\"dateTime\":\"2026-06-18T19:00:00Z\"},\"end\":{\"dateTime\":\"2026-06-18T21:00:00Z\"},\"_entityId\":\"calendar.anna\"},{\"summary\":\"Haircut\",\"start\":{\"dateTime\":\"2026-06-24T11:00:00Z\"},\"end\":{\"dateTime\":\"2026-06-24T11:30:00Z\"},\"_entityId\":\"calendar.anna\"},{\"summary\":\"Football\",\"start\":{\"dateTime\":\"2026-06-17T18:00:00Z\"},\"end\":{\"dateTime\":\"2026-06-17T19:30:00Z\"},\"_entityId\":\"calendar.ben\"},{\"summary\":\"Swimming\",\"start\":{\"dateTime\":\"2026-06-18T16:00:00Z\"},\"end\":{\"dateTime\":\"2026-06-18T17:00:00Z\"},\"_entityId\":\"calendar.ben\"},{\"summary\":\"Piano\",\"start\":{\"dateTime\":\"2026-06-18T17:30:00Z\"},\"end\":{\"dateTime\":\"2026-06-18T18:15:00Z\"},\"_entityId\":\"calendar.ben\"},{\"summary\":\"Camp\",\"start\":{\"date\":\"2026-06-19\"},\"end\":{\"date\":\"2026-06-22\"},\"_entityId\":\"calendar.ben\"}],\"timestamp\":1781690400000,\"window\":{\"start\":\"2026-06-01T00:00:00.000Z\",\"end\":\"2026-07-13T00:00:00.000Z\"},\"lastSuccess\":{\"calendar.anna\":1781690400000,\"calendar.ben\":1781690400000}}",
-    "getItem cache_data_wc4v7z_calendar.anna_calendar.ben_3_month1vPLACEHOLDER",
-    "getItem cache_data_wc4v7z_calendar.anna_calendar.ben_3_month1vPLACEHOLDER",
-    "getItem calendar_card_pro_view_choice",
-    "setItem calendar_card_pro_view_choice {\"version\":1,\"choices\":{\"aqby6t5r\":{\"view\":\"month\",\"at\":1781690401100}}}",
-    "getItem calendar_card_pro_view_choice",
-    "setItem calendar_card_pro_view_choice {\"version\":1,\"choices\":{\"aqby6t5r\":{\"view\":\"month\",\"at\":1781690402100,\"hidden\":[\"calendar.ben\"]}}}",
-    "getItem calendar_card_pro_view_choice",
-    "removeItem calendar_card_pro_view_choice"
-  ],
-  "storageAfter": {
-    "cache_data_wc4v7z_calendar.anna_calendar.ben_3_month1vPLACEHOLDER": "{\"events\":[{\"summary\":\"Standup\",\"start\":{\"dateTime\":\"2026-06-17T08:00:00Z\"},\"end\":{\"dateTime\":\"2026-06-17T08:15:00Z\"},\"_entityId\":\"calendar.anna\"},{\"summary\":\"Dentist\",\"start\":{\"dateTime\":\"2026-06-17T15:00:00Z\"},\"end\":{\"dateTime\":\"2026-06-17T16:00:00Z\"},\"location\":\"Main Street 1\",\"_entityId\":\"calendar.anna\"},{\"summary\":\"Review\",\"start\":{\"dateTime\":\"2026-06-18T09:00:00Z\"},\"end\":{\"dateTime\":\"2026-06-18T10:00:00Z\"},\"_entityId\":\"calendar.anna\"},{\"summary\":\"Lunch with David\",\"start\":{\"dateTime\":\"2026-06-18T12:00:00Z\"},\"end\":{\"dateTime\":\"2026-06-18T13:00:00Z\"},\"_entityId\":\"calendar.anna\"},{\"summary\":\"Book club\",\"start\":{\"dateTime\":\"2026-06-18T19:00:00Z\"},\"end\":{\"dateTime\":\"2026-06-18T21:00:00Z\"},\"_entityId\":\"calendar.anna\"},{\"summary\":\"Haircut\",\"start\":{\"dateTime\":\"2026-06-24T11:00:00Z\"},\"end\":{\"dateTime\":\"2026-06-24T11:30:00Z\"},\"_entityId\":\"calendar.anna\"},{\"summary\":\"Football\",\"start\":{\"dateTime\":\"2026-06-17T18:00:00Z\"},\"end\":{\"dateTime\":\"2026-06-17T19:30:00Z\"},\"_entityId\":\"calendar.ben\"},{\"summary\":\"Swimming\",\"start\":{\"dateTime\":\"2026-06-18T16:00:00Z\"},\"end\":{\"dateTime\":\"2026-06-18T17:00:00Z\"},\"_entityId\":\"calendar.ben\"},{\"summary\":\"Piano\",\"start\":{\"dateTime\":\"2026-06-18T17:30:00Z\"},\"end\":{\"dateTime\":\"2026-06-18T18:15:00Z\"},\"_entityId\":\"calendar.ben\"},{\"summary\":\"Camp\",\"start\":{\"date\":\"2026-06-19\"},\"end\":{\"date\":\"2026-06-22\"},\"_entityId\":\"calendar.ben\"}],\"timestamp\":1781690400000,\"window\":{\"start\":\"2026-06-01T00:00:00.000Z\",\"end\":\"2026-07-13T00:00:00.000Z\"},\"lastSuccess\":{\"calendar.anna\":1781690400000,\"calendar.ben\":1781690400000}}"
-  }
-}
-## activity 10
-{
-  "hassReads": {
-    "callApi": 2,
-    "config": 170,
-    "config.country": 168,
-    "config.time_zone": 2,
-    "connection": 11,
-    "connection.addEventListener": 1,
-    "connection.connected": 5,
-    "connection.subscribeMessage": 10,
-    "language": 160,
-    "locale": 211,
-    "locale.first_weekday": 156,
-    "locale.language": 1,
-    "locale.time_format": 54,
-    "localize": 49,
-    "states": 35,
-    "states.calendar.anna": 14,
-    "states.calendar.anna.attributes": 14,
-    "states.calendar.anna.attributes.friendly_name": 7,
-    "states.calendar.anna.attributes.supported_features": 7,
-    "states.calendar.ben": 14,
-    "states.calendar.ben.attributes": 14,
-    "states.calendar.ben.attributes.friendly_name": 7,
-    "states.calendar.ben.attributes.supported_features": 7,
-    "themes": 7,
-    "themes.darkMode": 7,
-    "translationMetadata": 160
-  },
-  "messages": [
-    "connection.addEventListener \"ready\"",
-    "subscribeMessage {\"type\":\"calendar/event/subscribe\",\"entity_id\":\"calendar.anna\",\"start\":\"2026-06-01T00:00:00.000Z\",\"end\":\"2026-07-13T00:00:00.000Z\"}",
-    "callApi [\"GET\",\"calendars/calendar.anna?start=2026-06-01T00:00:00.000Z&end=2026-07-13T00:00:00.000Z\"]",
-    "callApi [\"GET\",\"calendars/calendar.ben?start=2026-06-01T00:00:00.000Z&end=2026-07-13T00:00:00.000Z\"]"
-  ],
-  "requests": [],
-  "timers": [
-    "#0 setTimeout(1800000) by CalendarCardPro._scheduleRefresh @ src/calendar-card-pro.ts",
-    "#1 setTimeout(50401000) by CalendarCardPro._syncMidnightTimer @ src/calendar-card-pro.ts",
-    "#2 setTimeout(50401000) by CalendarCardPro._syncClockTimer @ src/calendar-card-pro.ts",
-    "#3 setTimeout(5000) by send @ src/utils/live-calendars.ts",
-    "#4 setTimeout(25000) by (anonymous) @ src/utils/live-calendars.ts",
-    "#5 setTimeout(25000) by (anonymous) @ src/utils/live-calendars.ts",
-    "clearTimeout(#4) by done @ src/utils/live-calendars.ts",
-    "clearTimeout(#3) by (anonymous) @ src/utils/live-calendars.ts",
-    "#6 setTimeout(30000) by (anonymous) @ src/utils/events.ts",
-    "clearTimeout(#5) by done @ src/utils/live-calendars.ts",
-    "clearTimeout(#6) by (anonymous) @ src/utils/events.ts",
-    "#7 setTimeout(30000) by (anonymous) @ src/utils/events.ts",
-    "clearTimeout(#7) by (anonymous) @ src/utils/events.ts",
-    "#8 setTimeout(0) by CalendarCardPro._schedulePartialCommit @ src/calendar-card-pro.ts",
-    "#9 setTimeout(5000) by release @ src/utils/live-calendars.ts",
-    "#10 setTimeout(5000) by release @ src/utils/live-calendars.ts",
-    "clearTimeout(#8) by CalendarCardPro._cancelPartialCommit @ src/calendar-card-pro.ts",
-    "clearTimeout(#0) by CalendarCardPro._scheduleRefresh @ src/calendar-card-pro.ts",
-    "#11 setTimeout(1800000) by CalendarCardPro._scheduleRefresh @ src/calendar-card-pro.ts",
-    "clearTimeout(#1) by CalendarCardPro._stopMidnightTimer @ src/calendar-card-pro.ts",
-    "#12 setTimeout(50401000) by CalendarCardPro._syncMidnightTimer @ src/calendar-card-pro.ts",
-    "#13 setTimeout(18001000) by CalendarCardPro._syncNowBoundaryTimer @ src/calendar-card-pro.ts",
-    "clearTimeout(#2) by CalendarCardPro._stopClockTimer @ src/calendar-card-pro.ts",
-    "#14 setTimeout(50401000) by CalendarCardPro._syncClockTimer @ src/calendar-card-pro.ts",
-    "#15 requestAnimationFrame(\"-\") by CalendarCardPro._scheduleLegendFit @ src/calendar-card-pro.ts",
-    "#16 setTimeout(100) by CalendarCardPro._scheduleWidthMeasurement @ src/calendar-card-pro.ts",
-    "#17 requestAnimationFrame(\"-\") by CalendarCardPro._scheduleGridScaleSync @ src/calendar-card-pro.ts",
-    "clearTimeout(#12) by CalendarCardPro._stopMidnightTimer @ src/calendar-card-pro.ts",
-    "#18 setTimeout(50400900) by CalendarCardPro._syncMidnightTimer @ src/calendar-card-pro.ts",
-    "clearTimeout(#13) by CalendarCardPro._stopNowBoundaryTimer @ src/calendar-card-pro.ts",
-    "#19 setTimeout(18000900) by CalendarCardPro._syncNowBoundaryTimer @ src/calendar-card-pro.ts",
-    "clearTimeout(#14) by CalendarCardPro._stopClockTimer @ src/calendar-card-pro.ts",
-    "#20 setTimeout(50400900) by CalendarCardPro._syncClockTimer @ src/calendar-card-pro.ts",
-    "clearTimeout(#18) by CalendarCardPro._stopMidnightTimer @ src/calendar-card-pro.ts",
-    "#21 setTimeout(50399900) by CalendarCardPro._syncMidnightTimer @ src/calendar-card-pro.ts",
-    "clearTimeout(#19) by CalendarCardPro._stopNowBoundaryTimer @ src/calendar-card-pro.ts",
-    "#22 setTimeout(17999900) by CalendarCardPro._syncNowBoundaryTimer @ src/calendar-card-pro.ts",
-    "clearTimeout(#20) by CalendarCardPro._stopClockTimer @ src/calendar-card-pro.ts",
-    "#23 setTimeout(50399900) by CalendarCardPro._syncClockTimer @ src/calendar-card-pro.ts",
-    "clearTimeout(#21) by CalendarCardPro._stopMidnightTimer @ src/calendar-card-pro.ts",
-    "#24 setTimeout(50398900) by CalendarCardPro._syncMidnightTimer @ src/calendar-card-pro.ts",
-    "clearTimeout(#22) by CalendarCardPro._stopNowBoundaryTimer @ src/calendar-card-pro.ts",
-    "#25 setTimeout(17998900) by CalendarCardPro._syncNowBoundaryTimer @ src/calendar-card-pro.ts",
-    "clearTimeout(#23) by CalendarCardPro._stopClockTimer @ src/calendar-card-pro.ts",
-    "#26 setTimeout(50398900) by CalendarCardPro._syncClockTimer @ src/calendar-card-pro.ts",
-    "#27 setTimeout(1000) by CalendarCardPro._confirmReset @ src/calendar-card-pro.ts",
-    "clearTimeout(#24) by CalendarCardPro._stopMidnightTimer @ src/calendar-card-pro.ts",
-    "#28 setTimeout(50397900) by CalendarCardPro._syncMidnightTimer @ src/calendar-card-pro.ts",
-    "clearTimeout(#25) by CalendarCardPro._stopNowBoundaryTimer @ src/calendar-card-pro.ts",
-    "#29 setTimeout(17997900) by CalendarCardPro._syncNowBoundaryTimer @ src/calendar-card-pro.ts",
-    "clearTimeout(#26) by CalendarCardPro._stopClockTimer @ src/calendar-card-pro.ts",
-    "#30 setTimeout(50397900) by CalendarCardPro._syncClockTimer @ src/calendar-card-pro.ts",
-    "#31 setTimeout(200) by (anonymous) @ src/calendar-card-pro.ts",
-    "clearTimeout(#28) by CalendarCardPro._stopMidnightTimer @ src/calendar-card-pro.ts",
-    "#32 setTimeout(50396900) by CalendarCardPro._syncMidnightTimer @ src/calendar-card-pro.ts",
-    "clearTimeout(#29) by CalendarCardPro._stopNowBoundaryTimer @ src/calendar-card-pro.ts",
-    "#33 setTimeout(17996900) by CalendarCardPro._syncNowBoundaryTimer @ src/calendar-card-pro.ts",
-    "clearTimeout(#30) by CalendarCardPro._stopClockTimer @ src/calendar-card-pro.ts",
-    "#34 setTimeout(50396900) by CalendarCardPro._syncClockTimer @ src/calendar-card-pro.ts",
-    "clearTimeout(#31) by CalendarCardPro._settleResetConfirmation @ src/calendar-card-pro.ts",
-    "clearTimeout(#11) by CalendarCardPro.disconnectedCallback @ src/calendar-card-pro.ts",
-    "clearTimeout(#32) by CalendarCardPro._stopMidnightTimer @ src/calendar-card-pro.ts",
-    "clearTimeout(#33) by CalendarCardPro._stopNowBoundaryTimer @ src/calendar-card-pro.ts",
-    "clearTimeout(#34) by CalendarCardPro._stopClockTimer @ src/calendar-card-pro.ts",
-    "clearTimeout(#9) by close @ src/utils/live-calendars.ts",
-    "clearTimeout(#10) by close @ src/utils/live-calendars.ts"
-  ],
-  "observers": [
-    "ResizeObserver #0 created by CalendarCardPro._startWidthObserver @ src/calendar-card-pro.ts",
-    "ResizeObserver #0 observe calendar-card-pro-dev by CalendarCardPro._startWidthObserver @ src/calendar-card-pro.ts",
-    "ResizeObserver #1 created by CalendarCardPro._syncHeadPin @ src/calendar-card-pro.ts",
-    "ResizeObserver #1 observe div.month-weekdays by CalendarCardPro._syncHeadPin @ src/calendar-card-pro.ts",
-    "ResizeObserver #1 observe div.month-container by CalendarCardPro._syncHeadPin @ src/calendar-card-pro.ts",
-    "ResizeObserver #1 observe div.content-container by CalendarCardPro._syncHeadPin @ src/calendar-card-pro.ts",
-    "ResizeObserver #2 created by CalendarCardPro._watchMonthProbes @ src/calendar-card-pro.ts",
-    "ResizeObserver #2 observe div.month-probe by CalendarCardPro._watchMonthProbes @ src/calendar-card-pro.ts",
-    "ResizeObserver #2 observe div.month-probe by CalendarCardPro._watchMonthProbes @ src/calendar-card-pro.ts",
-    "ResizeObserver #2 observe div.month-probe by CalendarCardPro._watchMonthProbes @ src/calendar-card-pro.ts",
-    "ResizeObserver #1 disconnect by CalendarCardPro._stopHeadPinObserver @ src/calendar-card-pro.ts",
-    "ResizeObserver #2 disconnect by CalendarCardPro._stopMonthProbes @ src/calendar-card-pro.ts",
-    "ResizeObserver #0 disconnect by CalendarCardPro._stopWidthObserver @ src/calendar-card-pro.ts"
-  ],
-  "listeners": [
-    "document add visibilitychange by CalendarCardPro.connectedCallback @ src/calendar-card-pro.ts",
-    "window add calendar-card-pro-calendars-changed by CalendarCardPro.connectedCallback @ src/calendar-card-pro.ts",
-    "window add calendar-card-pro-legend-changed by CalendarCardPro.connectedCallback @ src/calendar-card-pro.ts",
-    "window add storage by CalendarCardPro.connectedCallback @ src/calendar-card-pro.ts",
-    "matchMedia (prefers-reduced-motion: reduce) by arrive @ src/utils/switch-motion.ts",
-    "matchMedia (prefers-reduced-motion: reduce) by arrive @ src/utils/switch-motion.ts",
-    "document remove visibilitychange by CalendarCardPro.disconnectedCallback @ src/calendar-card-pro.ts",
-    "window remove calendar-card-pro-calendars-changed by CalendarCardPro.disconnectedCallback @ src/calendar-card-pro.ts",
-    "window remove calendar-card-pro-legend-changed by CalendarCardPro.disconnectedCallback @ src/calendar-card-pro.ts",
-    "window remove storage by CalendarCardPro.disconnectedCallback @ src/calendar-card-pro.ts"
-  ],
-  "storage": [
     "getItem calendar_card_pro_view_choice",
     "getItem calendar_card_pro_view_choice",
     "getItem cache_data_wc4v7z_calendar.anna_calendar.ben_3_month1vPLACEHOLDER",
@@ -2787,465 +2688,9 @@ todos: policy and lock: dom 1, activity 13
     "getItem cache_data_wc4v7z_calendar.anna_calendar.ben_3_month1vPLACEHOLDER",
     "getItem cache_data_wc4v7z_calendar.anna_calendar.ben_3_month1vPLACEHOLDER",
     "getItem calendar_card_pro_view_choice",
-    "setItem calendar_card_pro_view_choice {\"version\":1,\"choices\":{\"uaen965l\":{\"view\":\"month\",\"at\":1781690401100}}}",
+    "setItem calendar_card_pro_view_choice {\"version\":1,\"choices\":{\"cmuzvmc4\":{\"view\":\"month\",\"at\":1781690401100}}}",
     "getItem calendar_card_pro_view_choice",
-    "setItem calendar_card_pro_view_choice {\"version\":1,\"choices\":{\"uaen965l\":{\"view\":\"month\",\"at\":1781690402100,\"hidden\":[\"calendar.ben\"]}}}",
-    "getItem calendar_card_pro_view_choice",
-    "removeItem calendar_card_pro_view_choice"
-  ],
-  "storageAfter": {
-    "cache_data_wc4v7z_calendar.anna_calendar.ben_3_month1vPLACEHOLDER": "{\"events\":[{\"summary\":\"Standup\",\"start\":{\"dateTime\":\"2026-06-17T08:00:00Z\"},\"end\":{\"dateTime\":\"2026-06-17T08:15:00Z\"},\"_entityId\":\"calendar.anna\"},{\"summary\":\"Dentist\",\"start\":{\"dateTime\":\"2026-06-17T15:00:00Z\"},\"end\":{\"dateTime\":\"2026-06-17T16:00:00Z\"},\"location\":\"Main Street 1\",\"_entityId\":\"calendar.anna\"},{\"summary\":\"Review\",\"start\":{\"dateTime\":\"2026-06-18T09:00:00Z\"},\"end\":{\"dateTime\":\"2026-06-18T10:00:00Z\"},\"_entityId\":\"calendar.anna\"},{\"summary\":\"Lunch with David\",\"start\":{\"dateTime\":\"2026-06-18T12:00:00Z\"},\"end\":{\"dateTime\":\"2026-06-18T13:00:00Z\"},\"_entityId\":\"calendar.anna\"},{\"summary\":\"Book club\",\"start\":{\"dateTime\":\"2026-06-18T19:00:00Z\"},\"end\":{\"dateTime\":\"2026-06-18T21:00:00Z\"},\"_entityId\":\"calendar.anna\"},{\"summary\":\"Haircut\",\"start\":{\"dateTime\":\"2026-06-24T11:00:00Z\"},\"end\":{\"dateTime\":\"2026-06-24T11:30:00Z\"},\"_entityId\":\"calendar.anna\"},{\"summary\":\"Football\",\"start\":{\"dateTime\":\"2026-06-17T18:00:00Z\"},\"end\":{\"dateTime\":\"2026-06-17T19:30:00Z\"},\"_entityId\":\"calendar.ben\"},{\"summary\":\"Swimming\",\"start\":{\"dateTime\":\"2026-06-18T16:00:00Z\"},\"end\":{\"dateTime\":\"2026-06-18T17:00:00Z\"},\"_entityId\":\"calendar.ben\"},{\"summary\":\"Piano\",\"start\":{\"dateTime\":\"2026-06-18T17:30:00Z\"},\"end\":{\"dateTime\":\"2026-06-18T18:15:00Z\"},\"_entityId\":\"calendar.ben\"},{\"summary\":\"Camp\",\"start\":{\"date\":\"2026-06-19\"},\"end\":{\"date\":\"2026-06-22\"},\"_entityId\":\"calendar.ben\"}],\"timestamp\":1781690400000,\"window\":{\"start\":\"2026-06-01T00:00:00.000Z\",\"end\":\"2026-07-13T00:00:00.000Z\"},\"lastSuccess\":{\"calendar.anna\":1781690400000,\"calendar.ben\":1781690400000}}"
-  }
-}
-## activity 11
-{
-  "hassReads": {
-    "callApi": 2,
-    "config": 170,
-    "config.country": 168,
-    "config.time_zone": 2,
-    "connection": 11,
-    "connection.addEventListener": 1,
-    "connection.connected": 5,
-    "connection.subscribeMessage": 10,
-    "language": 160,
-    "locale": 211,
-    "locale.first_weekday": 156,
-    "locale.language": 1,
-    "locale.time_format": 54,
-    "localize": 49,
-    "states": 35,
-    "states.calendar.anna": 14,
-    "states.calendar.anna.attributes": 14,
-    "states.calendar.anna.attributes.friendly_name": 7,
-    "states.calendar.anna.attributes.supported_features": 7,
-    "states.calendar.ben": 14,
-    "states.calendar.ben.attributes": 14,
-    "states.calendar.ben.attributes.friendly_name": 7,
-    "states.calendar.ben.attributes.supported_features": 7,
-    "themes": 7,
-    "themes.darkMode": 7,
-    "translationMetadata": 160
-  },
-  "messages": [
-    "connection.addEventListener \"ready\"",
-    "subscribeMessage {\"type\":\"calendar/event/subscribe\",\"entity_id\":\"calendar.anna\",\"start\":\"2026-06-01T00:00:00.000Z\",\"end\":\"2026-07-13T00:00:00.000Z\"}",
-    "callApi [\"GET\",\"calendars/calendar.anna?start=2026-06-01T00:00:00.000Z&end=2026-07-13T00:00:00.000Z\"]",
-    "callApi [\"GET\",\"calendars/calendar.ben?start=2026-06-01T00:00:00.000Z&end=2026-07-13T00:00:00.000Z\"]"
-  ],
-  "requests": [],
-  "timers": [
-    "#0 setTimeout(1800000) by CalendarCardPro._scheduleRefresh @ src/calendar-card-pro.ts",
-    "#1 setTimeout(50401000) by CalendarCardPro._syncMidnightTimer @ src/calendar-card-pro.ts",
-    "#2 setTimeout(50401000) by CalendarCardPro._syncClockTimer @ src/calendar-card-pro.ts",
-    "#3 setTimeout(5000) by send @ src/utils/live-calendars.ts",
-    "#4 setTimeout(25000) by (anonymous) @ src/utils/live-calendars.ts",
-    "#5 setTimeout(25000) by (anonymous) @ src/utils/live-calendars.ts",
-    "clearTimeout(#4) by done @ src/utils/live-calendars.ts",
-    "clearTimeout(#3) by (anonymous) @ src/utils/live-calendars.ts",
-    "#6 setTimeout(30000) by (anonymous) @ src/utils/events.ts",
-    "clearTimeout(#5) by done @ src/utils/live-calendars.ts",
-    "clearTimeout(#6) by (anonymous) @ src/utils/events.ts",
-    "#7 setTimeout(30000) by (anonymous) @ src/utils/events.ts",
-    "clearTimeout(#7) by (anonymous) @ src/utils/events.ts",
-    "#8 setTimeout(0) by CalendarCardPro._schedulePartialCommit @ src/calendar-card-pro.ts",
-    "#9 setTimeout(5000) by release @ src/utils/live-calendars.ts",
-    "#10 setTimeout(5000) by release @ src/utils/live-calendars.ts",
-    "clearTimeout(#8) by CalendarCardPro._cancelPartialCommit @ src/calendar-card-pro.ts",
-    "clearTimeout(#0) by CalendarCardPro._scheduleRefresh @ src/calendar-card-pro.ts",
-    "#11 setTimeout(1800000) by CalendarCardPro._scheduleRefresh @ src/calendar-card-pro.ts",
-    "clearTimeout(#1) by CalendarCardPro._stopMidnightTimer @ src/calendar-card-pro.ts",
-    "#12 setTimeout(50401000) by CalendarCardPro._syncMidnightTimer @ src/calendar-card-pro.ts",
-    "#13 setTimeout(18001000) by CalendarCardPro._syncNowBoundaryTimer @ src/calendar-card-pro.ts",
-    "clearTimeout(#2) by CalendarCardPro._stopClockTimer @ src/calendar-card-pro.ts",
-    "#14 setTimeout(50401000) by CalendarCardPro._syncClockTimer @ src/calendar-card-pro.ts",
-    "#15 requestAnimationFrame(\"-\") by CalendarCardPro._scheduleLegendFit @ src/calendar-card-pro.ts",
-    "#16 setTimeout(100) by CalendarCardPro._scheduleWidthMeasurement @ src/calendar-card-pro.ts",
-    "#17 requestAnimationFrame(\"-\") by CalendarCardPro._scheduleGridScaleSync @ src/calendar-card-pro.ts",
-    "clearTimeout(#12) by CalendarCardPro._stopMidnightTimer @ src/calendar-card-pro.ts",
-    "#18 setTimeout(50400900) by CalendarCardPro._syncMidnightTimer @ src/calendar-card-pro.ts",
-    "clearTimeout(#13) by CalendarCardPro._stopNowBoundaryTimer @ src/calendar-card-pro.ts",
-    "#19 setTimeout(18000900) by CalendarCardPro._syncNowBoundaryTimer @ src/calendar-card-pro.ts",
-    "clearTimeout(#14) by CalendarCardPro._stopClockTimer @ src/calendar-card-pro.ts",
-    "#20 setTimeout(50400900) by CalendarCardPro._syncClockTimer @ src/calendar-card-pro.ts",
-    "clearTimeout(#18) by CalendarCardPro._stopMidnightTimer @ src/calendar-card-pro.ts",
-    "#21 setTimeout(50399900) by CalendarCardPro._syncMidnightTimer @ src/calendar-card-pro.ts",
-    "clearTimeout(#19) by CalendarCardPro._stopNowBoundaryTimer @ src/calendar-card-pro.ts",
-    "#22 setTimeout(17999900) by CalendarCardPro._syncNowBoundaryTimer @ src/calendar-card-pro.ts",
-    "clearTimeout(#20) by CalendarCardPro._stopClockTimer @ src/calendar-card-pro.ts",
-    "#23 setTimeout(50399900) by CalendarCardPro._syncClockTimer @ src/calendar-card-pro.ts",
-    "clearTimeout(#21) by CalendarCardPro._stopMidnightTimer @ src/calendar-card-pro.ts",
-    "#24 setTimeout(50398900) by CalendarCardPro._syncMidnightTimer @ src/calendar-card-pro.ts",
-    "clearTimeout(#22) by CalendarCardPro._stopNowBoundaryTimer @ src/calendar-card-pro.ts",
-    "#25 setTimeout(17998900) by CalendarCardPro._syncNowBoundaryTimer @ src/calendar-card-pro.ts",
-    "clearTimeout(#23) by CalendarCardPro._stopClockTimer @ src/calendar-card-pro.ts",
-    "#26 setTimeout(50398900) by CalendarCardPro._syncClockTimer @ src/calendar-card-pro.ts",
-    "#27 setTimeout(1000) by CalendarCardPro._confirmReset @ src/calendar-card-pro.ts",
-    "clearTimeout(#24) by CalendarCardPro._stopMidnightTimer @ src/calendar-card-pro.ts",
-    "#28 setTimeout(50397900) by CalendarCardPro._syncMidnightTimer @ src/calendar-card-pro.ts",
-    "clearTimeout(#25) by CalendarCardPro._stopNowBoundaryTimer @ src/calendar-card-pro.ts",
-    "#29 setTimeout(17997900) by CalendarCardPro._syncNowBoundaryTimer @ src/calendar-card-pro.ts",
-    "clearTimeout(#26) by CalendarCardPro._stopClockTimer @ src/calendar-card-pro.ts",
-    "#30 setTimeout(50397900) by CalendarCardPro._syncClockTimer @ src/calendar-card-pro.ts",
-    "#31 setTimeout(200) by (anonymous) @ src/calendar-card-pro.ts",
-    "clearTimeout(#28) by CalendarCardPro._stopMidnightTimer @ src/calendar-card-pro.ts",
-    "#32 setTimeout(50396900) by CalendarCardPro._syncMidnightTimer @ src/calendar-card-pro.ts",
-    "clearTimeout(#29) by CalendarCardPro._stopNowBoundaryTimer @ src/calendar-card-pro.ts",
-    "#33 setTimeout(17996900) by CalendarCardPro._syncNowBoundaryTimer @ src/calendar-card-pro.ts",
-    "clearTimeout(#30) by CalendarCardPro._stopClockTimer @ src/calendar-card-pro.ts",
-    "#34 setTimeout(50396900) by CalendarCardPro._syncClockTimer @ src/calendar-card-pro.ts",
-    "clearTimeout(#31) by CalendarCardPro._settleResetConfirmation @ src/calendar-card-pro.ts",
-    "clearTimeout(#11) by CalendarCardPro.disconnectedCallback @ src/calendar-card-pro.ts",
-    "clearTimeout(#32) by CalendarCardPro._stopMidnightTimer @ src/calendar-card-pro.ts",
-    "clearTimeout(#33) by CalendarCardPro._stopNowBoundaryTimer @ src/calendar-card-pro.ts",
-    "clearTimeout(#34) by CalendarCardPro._stopClockTimer @ src/calendar-card-pro.ts",
-    "clearTimeout(#9) by close @ src/utils/live-calendars.ts",
-    "clearTimeout(#10) by close @ src/utils/live-calendars.ts"
-  ],
-  "observers": [
-    "ResizeObserver #0 created by CalendarCardPro._startWidthObserver @ src/calendar-card-pro.ts",
-    "ResizeObserver #0 observe calendar-card-pro-dev by CalendarCardPro._startWidthObserver @ src/calendar-card-pro.ts",
-    "ResizeObserver #1 created by CalendarCardPro._syncHeadPin @ src/calendar-card-pro.ts",
-    "ResizeObserver #1 observe div.month-weekdays by CalendarCardPro._syncHeadPin @ src/calendar-card-pro.ts",
-    "ResizeObserver #1 observe div.month-container by CalendarCardPro._syncHeadPin @ src/calendar-card-pro.ts",
-    "ResizeObserver #1 observe div.content-container by CalendarCardPro._syncHeadPin @ src/calendar-card-pro.ts",
-    "ResizeObserver #2 created by CalendarCardPro._watchMonthProbes @ src/calendar-card-pro.ts",
-    "ResizeObserver #2 observe div.month-probe by CalendarCardPro._watchMonthProbes @ src/calendar-card-pro.ts",
-    "ResizeObserver #2 observe div.month-probe by CalendarCardPro._watchMonthProbes @ src/calendar-card-pro.ts",
-    "ResizeObserver #2 observe div.month-probe by CalendarCardPro._watchMonthProbes @ src/calendar-card-pro.ts",
-    "ResizeObserver #1 disconnect by CalendarCardPro._stopHeadPinObserver @ src/calendar-card-pro.ts",
-    "ResizeObserver #2 disconnect by CalendarCardPro._stopMonthProbes @ src/calendar-card-pro.ts",
-    "ResizeObserver #0 disconnect by CalendarCardPro._stopWidthObserver @ src/calendar-card-pro.ts"
-  ],
-  "listeners": [
-    "document add visibilitychange by CalendarCardPro.connectedCallback @ src/calendar-card-pro.ts",
-    "window add calendar-card-pro-calendars-changed by CalendarCardPro.connectedCallback @ src/calendar-card-pro.ts",
-    "window add calendar-card-pro-legend-changed by CalendarCardPro.connectedCallback @ src/calendar-card-pro.ts",
-    "window add storage by CalendarCardPro.connectedCallback @ src/calendar-card-pro.ts",
-    "matchMedia (prefers-reduced-motion: reduce) by arrive @ src/utils/switch-motion.ts",
-    "matchMedia (prefers-reduced-motion: reduce) by arrive @ src/utils/switch-motion.ts",
-    "document remove visibilitychange by CalendarCardPro.disconnectedCallback @ src/calendar-card-pro.ts",
-    "window remove calendar-card-pro-calendars-changed by CalendarCardPro.disconnectedCallback @ src/calendar-card-pro.ts",
-    "window remove calendar-card-pro-legend-changed by CalendarCardPro.disconnectedCallback @ src/calendar-card-pro.ts",
-    "window remove storage by CalendarCardPro.disconnectedCallback @ src/calendar-card-pro.ts"
-  ],
-  "storage": [
-    "getItem calendar_card_pro_view_choice",
-    "getItem calendar_card_pro_view_choice",
-    "getItem cache_data_wc4v7z_calendar.anna_calendar.ben_3_month1vPLACEHOLDER",
-    "getItem calendar_card_pro_view_choice",
-    "getItem cache_data_wc4v7z_calendar.anna_calendar.ben_3_month1vPLACEHOLDER",
-    "setItem cache_data_wc4v7z_calendar.anna_calendar.ben_3_month1vPLACEHOLDER {\"events\":[{\"summary\":\"Standup\",\"start\":{\"dateTime\":\"2026-06-17T08:00:00Z\"},\"end\":{\"dateTime\":\"2026-06-17T08:15:00Z\"},\"_entityId\":\"calendar.anna\"},{\"summary\":\"Dentist\",\"start\":{\"dateTime\":\"2026-06-17T15:00:00Z\"},\"end\":{\"dateTime\":\"2026-06-17T16:00:00Z\"},\"location\":\"Main Street 1\",\"_entityId\":\"calendar.anna\"},{\"summary\":\"Review\",\"start\":{\"dateTime\":\"2026-06-18T09:00:00Z\"},\"end\":{\"dateTime\":\"2026-06-18T10:00:00Z\"},\"_entityId\":\"calendar.anna\"},{\"summary\":\"Lunch with David\",\"start\":{\"dateTime\":\"2026-06-18T12:00:00Z\"},\"end\":{\"dateTime\":\"2026-06-18T13:00:00Z\"},\"_entityId\":\"calendar.anna\"},{\"summary\":\"Book club\",\"start\":{\"dateTime\":\"2026-06-18T19:00:00Z\"},\"end\":{\"dateTime\":\"2026-06-18T21:00:00Z\"},\"_entityId\":\"calendar.anna\"},{\"summary\":\"Haircut\",\"start\":{\"dateTime\":\"2026-06-24T11:00:00Z\"},\"end\":{\"dateTime\":\"2026-06-24T11:30:00Z\"},\"_entityId\":\"calendar.anna\"},{\"summary\":\"Football\",\"start\":{\"dateTime\":\"2026-06-17T18:00:00Z\"},\"end\":{\"dateTime\":\"2026-06-17T19:30:00Z\"},\"_entityId\":\"calendar.ben\"},{\"summary\":\"Swimming\",\"start\":{\"dateTime\":\"2026-06-18T16:00:00Z\"},\"end\":{\"dateTime\":\"2026-06-18T17:00:00Z\"},\"_entityId\":\"calendar.ben\"},{\"summary\":\"Piano\",\"start\":{\"dateTime\":\"2026-06-18T17:30:00Z\"},\"end\":{\"dateTime\":\"2026-06-18T18:15:00Z\"},\"_entityId\":\"calendar.ben\"},{\"summary\":\"Camp\",\"start\":{\"date\":\"2026-06-19\"},\"end\":{\"date\":\"2026-06-22\"},\"_entityId\":\"calendar.ben\"}],\"timestamp\":1781690400000,\"window\":{\"start\":\"2026-06-01T00:00:00.000Z\",\"end\":\"2026-07-13T00:00:00.000Z\"},\"lastSuccess\":{\"calendar.anna\":1781690400000,\"calendar.ben\":1781690400000}}",
-    "getItem cache_data_wc4v7z_calendar.anna_calendar.ben_3_month1vPLACEHOLDER",
-    "getItem cache_data_wc4v7z_calendar.anna_calendar.ben_3_month1vPLACEHOLDER",
-    "getItem calendar_card_pro_view_choice",
-    "setItem calendar_card_pro_view_choice {\"version\":1,\"choices\":{\"a2gswj4l\":{\"view\":\"month\",\"at\":1781690401100}}}",
-    "getItem calendar_card_pro_view_choice",
-    "setItem calendar_card_pro_view_choice {\"version\":1,\"choices\":{\"a2gswj4l\":{\"view\":\"month\",\"at\":1781690402100,\"hidden\":[\"calendar.ben\"]}}}",
-    "getItem calendar_card_pro_view_choice",
-    "removeItem calendar_card_pro_view_choice"
-  ],
-  "storageAfter": {
-    "cache_data_wc4v7z_calendar.anna_calendar.ben_3_month1vPLACEHOLDER": "{\"events\":[{\"summary\":\"Standup\",\"start\":{\"dateTime\":\"2026-06-17T08:00:00Z\"},\"end\":{\"dateTime\":\"2026-06-17T08:15:00Z\"},\"_entityId\":\"calendar.anna\"},{\"summary\":\"Dentist\",\"start\":{\"dateTime\":\"2026-06-17T15:00:00Z\"},\"end\":{\"dateTime\":\"2026-06-17T16:00:00Z\"},\"location\":\"Main Street 1\",\"_entityId\":\"calendar.anna\"},{\"summary\":\"Review\",\"start\":{\"dateTime\":\"2026-06-18T09:00:00Z\"},\"end\":{\"dateTime\":\"2026-06-18T10:00:00Z\"},\"_entityId\":\"calendar.anna\"},{\"summary\":\"Lunch with David\",\"start\":{\"dateTime\":\"2026-06-18T12:00:00Z\"},\"end\":{\"dateTime\":\"2026-06-18T13:00:00Z\"},\"_entityId\":\"calendar.anna\"},{\"summary\":\"Book club\",\"start\":{\"dateTime\":\"2026-06-18T19:00:00Z\"},\"end\":{\"dateTime\":\"2026-06-18T21:00:00Z\"},\"_entityId\":\"calendar.anna\"},{\"summary\":\"Haircut\",\"start\":{\"dateTime\":\"2026-06-24T11:00:00Z\"},\"end\":{\"dateTime\":\"2026-06-24T11:30:00Z\"},\"_entityId\":\"calendar.anna\"},{\"summary\":\"Football\",\"start\":{\"dateTime\":\"2026-06-17T18:00:00Z\"},\"end\":{\"dateTime\":\"2026-06-17T19:30:00Z\"},\"_entityId\":\"calendar.ben\"},{\"summary\":\"Swimming\",\"start\":{\"dateTime\":\"2026-06-18T16:00:00Z\"},\"end\":{\"dateTime\":\"2026-06-18T17:00:00Z\"},\"_entityId\":\"calendar.ben\"},{\"summary\":\"Piano\",\"start\":{\"dateTime\":\"2026-06-18T17:30:00Z\"},\"end\":{\"dateTime\":\"2026-06-18T18:15:00Z\"},\"_entityId\":\"calendar.ben\"},{\"summary\":\"Camp\",\"start\":{\"date\":\"2026-06-19\"},\"end\":{\"date\":\"2026-06-22\"},\"_entityId\":\"calendar.ben\"}],\"timestamp\":1781690400000,\"window\":{\"start\":\"2026-06-01T00:00:00.000Z\",\"end\":\"2026-07-13T00:00:00.000Z\"},\"lastSuccess\":{\"calendar.anna\":1781690400000,\"calendar.ben\":1781690400000}}"
-  }
-}
-## activity 12
-{
-  "hassReads": {
-    "callApi": 2,
-    "config": 170,
-    "config.country": 168,
-    "config.time_zone": 2,
-    "connection": 11,
-    "connection.addEventListener": 1,
-    "connection.connected": 5,
-    "connection.subscribeMessage": 10,
-    "language": 160,
-    "locale": 211,
-    "locale.first_weekday": 156,
-    "locale.language": 1,
-    "locale.time_format": 54,
-    "localize": 49,
-    "states": 35,
-    "states.calendar.anna": 14,
-    "states.calendar.anna.attributes": 14,
-    "states.calendar.anna.attributes.friendly_name": 7,
-    "states.calendar.anna.attributes.supported_features": 7,
-    "states.calendar.ben": 14,
-    "states.calendar.ben.attributes": 14,
-    "states.calendar.ben.attributes.friendly_name": 7,
-    "states.calendar.ben.attributes.supported_features": 7,
-    "themes": 7,
-    "themes.darkMode": 7,
-    "translationMetadata": 160
-  },
-  "messages": [
-    "connection.addEventListener \"ready\"",
-    "subscribeMessage {\"type\":\"calendar/event/subscribe\",\"entity_id\":\"calendar.anna\",\"start\":\"2026-06-01T00:00:00.000Z\",\"end\":\"2026-07-13T00:00:00.000Z\"}",
-    "callApi [\"GET\",\"calendars/calendar.anna?start=2026-06-01T00:00:00.000Z&end=2026-07-13T00:00:00.000Z\"]",
-    "callApi [\"GET\",\"calendars/calendar.ben?start=2026-06-01T00:00:00.000Z&end=2026-07-13T00:00:00.000Z\"]"
-  ],
-  "requests": [],
-  "timers": [
-    "#0 setTimeout(1800000) by CalendarCardPro._scheduleRefresh @ src/calendar-card-pro.ts",
-    "#1 setTimeout(50401000) by CalendarCardPro._syncMidnightTimer @ src/calendar-card-pro.ts",
-    "#2 setTimeout(50401000) by CalendarCardPro._syncClockTimer @ src/calendar-card-pro.ts",
-    "#3 setTimeout(5000) by send @ src/utils/live-calendars.ts",
-    "#4 setTimeout(25000) by (anonymous) @ src/utils/live-calendars.ts",
-    "#5 setTimeout(25000) by (anonymous) @ src/utils/live-calendars.ts",
-    "clearTimeout(#4) by done @ src/utils/live-calendars.ts",
-    "clearTimeout(#3) by (anonymous) @ src/utils/live-calendars.ts",
-    "#6 setTimeout(30000) by (anonymous) @ src/utils/events.ts",
-    "clearTimeout(#5) by done @ src/utils/live-calendars.ts",
-    "clearTimeout(#6) by (anonymous) @ src/utils/events.ts",
-    "#7 setTimeout(30000) by (anonymous) @ src/utils/events.ts",
-    "clearTimeout(#7) by (anonymous) @ src/utils/events.ts",
-    "#8 setTimeout(0) by CalendarCardPro._schedulePartialCommit @ src/calendar-card-pro.ts",
-    "#9 setTimeout(5000) by release @ src/utils/live-calendars.ts",
-    "#10 setTimeout(5000) by release @ src/utils/live-calendars.ts",
-    "clearTimeout(#8) by CalendarCardPro._cancelPartialCommit @ src/calendar-card-pro.ts",
-    "clearTimeout(#0) by CalendarCardPro._scheduleRefresh @ src/calendar-card-pro.ts",
-    "#11 setTimeout(1800000) by CalendarCardPro._scheduleRefresh @ src/calendar-card-pro.ts",
-    "clearTimeout(#1) by CalendarCardPro._stopMidnightTimer @ src/calendar-card-pro.ts",
-    "#12 setTimeout(50401000) by CalendarCardPro._syncMidnightTimer @ src/calendar-card-pro.ts",
-    "#13 setTimeout(18001000) by CalendarCardPro._syncNowBoundaryTimer @ src/calendar-card-pro.ts",
-    "clearTimeout(#2) by CalendarCardPro._stopClockTimer @ src/calendar-card-pro.ts",
-    "#14 setTimeout(50401000) by CalendarCardPro._syncClockTimer @ src/calendar-card-pro.ts",
-    "#15 requestAnimationFrame(\"-\") by CalendarCardPro._scheduleLegendFit @ src/calendar-card-pro.ts",
-    "#16 setTimeout(100) by CalendarCardPro._scheduleWidthMeasurement @ src/calendar-card-pro.ts",
-    "#17 requestAnimationFrame(\"-\") by CalendarCardPro._scheduleGridScaleSync @ src/calendar-card-pro.ts",
-    "clearTimeout(#12) by CalendarCardPro._stopMidnightTimer @ src/calendar-card-pro.ts",
-    "#18 setTimeout(50400900) by CalendarCardPro._syncMidnightTimer @ src/calendar-card-pro.ts",
-    "clearTimeout(#13) by CalendarCardPro._stopNowBoundaryTimer @ src/calendar-card-pro.ts",
-    "#19 setTimeout(18000900) by CalendarCardPro._syncNowBoundaryTimer @ src/calendar-card-pro.ts",
-    "clearTimeout(#14) by CalendarCardPro._stopClockTimer @ src/calendar-card-pro.ts",
-    "#20 setTimeout(50400900) by CalendarCardPro._syncClockTimer @ src/calendar-card-pro.ts",
-    "clearTimeout(#18) by CalendarCardPro._stopMidnightTimer @ src/calendar-card-pro.ts",
-    "#21 setTimeout(50399900) by CalendarCardPro._syncMidnightTimer @ src/calendar-card-pro.ts",
-    "clearTimeout(#19) by CalendarCardPro._stopNowBoundaryTimer @ src/calendar-card-pro.ts",
-    "#22 setTimeout(17999900) by CalendarCardPro._syncNowBoundaryTimer @ src/calendar-card-pro.ts",
-    "clearTimeout(#20) by CalendarCardPro._stopClockTimer @ src/calendar-card-pro.ts",
-    "#23 setTimeout(50399900) by CalendarCardPro._syncClockTimer @ src/calendar-card-pro.ts",
-    "clearTimeout(#21) by CalendarCardPro._stopMidnightTimer @ src/calendar-card-pro.ts",
-    "#24 setTimeout(50398900) by CalendarCardPro._syncMidnightTimer @ src/calendar-card-pro.ts",
-    "clearTimeout(#22) by CalendarCardPro._stopNowBoundaryTimer @ src/calendar-card-pro.ts",
-    "#25 setTimeout(17998900) by CalendarCardPro._syncNowBoundaryTimer @ src/calendar-card-pro.ts",
-    "clearTimeout(#23) by CalendarCardPro._stopClockTimer @ src/calendar-card-pro.ts",
-    "#26 setTimeout(50398900) by CalendarCardPro._syncClockTimer @ src/calendar-card-pro.ts",
-    "#27 setTimeout(1000) by CalendarCardPro._confirmReset @ src/calendar-card-pro.ts",
-    "clearTimeout(#24) by CalendarCardPro._stopMidnightTimer @ src/calendar-card-pro.ts",
-    "#28 setTimeout(50397900) by CalendarCardPro._syncMidnightTimer @ src/calendar-card-pro.ts",
-    "clearTimeout(#25) by CalendarCardPro._stopNowBoundaryTimer @ src/calendar-card-pro.ts",
-    "#29 setTimeout(17997900) by CalendarCardPro._syncNowBoundaryTimer @ src/calendar-card-pro.ts",
-    "clearTimeout(#26) by CalendarCardPro._stopClockTimer @ src/calendar-card-pro.ts",
-    "#30 setTimeout(50397900) by CalendarCardPro._syncClockTimer @ src/calendar-card-pro.ts",
-    "#31 setTimeout(200) by (anonymous) @ src/calendar-card-pro.ts",
-    "clearTimeout(#28) by CalendarCardPro._stopMidnightTimer @ src/calendar-card-pro.ts",
-    "#32 setTimeout(50396900) by CalendarCardPro._syncMidnightTimer @ src/calendar-card-pro.ts",
-    "clearTimeout(#29) by CalendarCardPro._stopNowBoundaryTimer @ src/calendar-card-pro.ts",
-    "#33 setTimeout(17996900) by CalendarCardPro._syncNowBoundaryTimer @ src/calendar-card-pro.ts",
-    "clearTimeout(#30) by CalendarCardPro._stopClockTimer @ src/calendar-card-pro.ts",
-    "#34 setTimeout(50396900) by CalendarCardPro._syncClockTimer @ src/calendar-card-pro.ts",
-    "clearTimeout(#31) by CalendarCardPro._settleResetConfirmation @ src/calendar-card-pro.ts",
-    "clearTimeout(#11) by CalendarCardPro.disconnectedCallback @ src/calendar-card-pro.ts",
-    "clearTimeout(#32) by CalendarCardPro._stopMidnightTimer @ src/calendar-card-pro.ts",
-    "clearTimeout(#33) by CalendarCardPro._stopNowBoundaryTimer @ src/calendar-card-pro.ts",
-    "clearTimeout(#34) by CalendarCardPro._stopClockTimer @ src/calendar-card-pro.ts",
-    "clearTimeout(#9) by close @ src/utils/live-calendars.ts",
-    "clearTimeout(#10) by close @ src/utils/live-calendars.ts"
-  ],
-  "observers": [
-    "ResizeObserver #0 created by CalendarCardPro._startWidthObserver @ src/calendar-card-pro.ts",
-    "ResizeObserver #0 observe calendar-card-pro-dev by CalendarCardPro._startWidthObserver @ src/calendar-card-pro.ts",
-    "ResizeObserver #1 created by CalendarCardPro._syncHeadPin @ src/calendar-card-pro.ts",
-    "ResizeObserver #1 observe div.month-weekdays by CalendarCardPro._syncHeadPin @ src/calendar-card-pro.ts",
-    "ResizeObserver #1 observe div.month-container by CalendarCardPro._syncHeadPin @ src/calendar-card-pro.ts",
-    "ResizeObserver #1 observe div.content-container by CalendarCardPro._syncHeadPin @ src/calendar-card-pro.ts",
-    "ResizeObserver #2 created by CalendarCardPro._watchMonthProbes @ src/calendar-card-pro.ts",
-    "ResizeObserver #2 observe div.month-probe by CalendarCardPro._watchMonthProbes @ src/calendar-card-pro.ts",
-    "ResizeObserver #2 observe div.month-probe by CalendarCardPro._watchMonthProbes @ src/calendar-card-pro.ts",
-    "ResizeObserver #2 observe div.month-probe by CalendarCardPro._watchMonthProbes @ src/calendar-card-pro.ts",
-    "ResizeObserver #1 disconnect by CalendarCardPro._stopHeadPinObserver @ src/calendar-card-pro.ts",
-    "ResizeObserver #2 disconnect by CalendarCardPro._stopMonthProbes @ src/calendar-card-pro.ts",
-    "ResizeObserver #0 disconnect by CalendarCardPro._stopWidthObserver @ src/calendar-card-pro.ts"
-  ],
-  "listeners": [
-    "document add visibilitychange by CalendarCardPro.connectedCallback @ src/calendar-card-pro.ts",
-    "window add calendar-card-pro-calendars-changed by CalendarCardPro.connectedCallback @ src/calendar-card-pro.ts",
-    "window add calendar-card-pro-legend-changed by CalendarCardPro.connectedCallback @ src/calendar-card-pro.ts",
-    "window add storage by CalendarCardPro.connectedCallback @ src/calendar-card-pro.ts",
-    "matchMedia (prefers-reduced-motion: reduce) by arrive @ src/utils/switch-motion.ts",
-    "matchMedia (prefers-reduced-motion: reduce) by arrive @ src/utils/switch-motion.ts",
-    "document remove visibilitychange by CalendarCardPro.disconnectedCallback @ src/calendar-card-pro.ts",
-    "window remove calendar-card-pro-calendars-changed by CalendarCardPro.disconnectedCallback @ src/calendar-card-pro.ts",
-    "window remove calendar-card-pro-legend-changed by CalendarCardPro.disconnectedCallback @ src/calendar-card-pro.ts",
-    "window remove storage by CalendarCardPro.disconnectedCallback @ src/calendar-card-pro.ts"
-  ],
-  "storage": [
-    "getItem calendar_card_pro_view_choice",
-    "getItem calendar_card_pro_view_choice",
-    "getItem cache_data_wc4v7z_calendar.anna_calendar.ben_3_month1vPLACEHOLDER",
-    "getItem calendar_card_pro_view_choice",
-    "getItem cache_data_wc4v7z_calendar.anna_calendar.ben_3_month1vPLACEHOLDER",
-    "setItem cache_data_wc4v7z_calendar.anna_calendar.ben_3_month1vPLACEHOLDER {\"events\":[{\"summary\":\"Standup\",\"start\":{\"dateTime\":\"2026-06-17T08:00:00Z\"},\"end\":{\"dateTime\":\"2026-06-17T08:15:00Z\"},\"_entityId\":\"calendar.anna\"},{\"summary\":\"Dentist\",\"start\":{\"dateTime\":\"2026-06-17T15:00:00Z\"},\"end\":{\"dateTime\":\"2026-06-17T16:00:00Z\"},\"location\":\"Main Street 1\",\"_entityId\":\"calendar.anna\"},{\"summary\":\"Review\",\"start\":{\"dateTime\":\"2026-06-18T09:00:00Z\"},\"end\":{\"dateTime\":\"2026-06-18T10:00:00Z\"},\"_entityId\":\"calendar.anna\"},{\"summary\":\"Lunch with David\",\"start\":{\"dateTime\":\"2026-06-18T12:00:00Z\"},\"end\":{\"dateTime\":\"2026-06-18T13:00:00Z\"},\"_entityId\":\"calendar.anna\"},{\"summary\":\"Book club\",\"start\":{\"dateTime\":\"2026-06-18T19:00:00Z\"},\"end\":{\"dateTime\":\"2026-06-18T21:00:00Z\"},\"_entityId\":\"calendar.anna\"},{\"summary\":\"Haircut\",\"start\":{\"dateTime\":\"2026-06-24T11:00:00Z\"},\"end\":{\"dateTime\":\"2026-06-24T11:30:00Z\"},\"_entityId\":\"calendar.anna\"},{\"summary\":\"Football\",\"start\":{\"dateTime\":\"2026-06-17T18:00:00Z\"},\"end\":{\"dateTime\":\"2026-06-17T19:30:00Z\"},\"_entityId\":\"calendar.ben\"},{\"summary\":\"Swimming\",\"start\":{\"dateTime\":\"2026-06-18T16:00:00Z\"},\"end\":{\"dateTime\":\"2026-06-18T17:00:00Z\"},\"_entityId\":\"calendar.ben\"},{\"summary\":\"Piano\",\"start\":{\"dateTime\":\"2026-06-18T17:30:00Z\"},\"end\":{\"dateTime\":\"2026-06-18T18:15:00Z\"},\"_entityId\":\"calendar.ben\"},{\"summary\":\"Camp\",\"start\":{\"date\":\"2026-06-19\"},\"end\":{\"date\":\"2026-06-22\"},\"_entityId\":\"calendar.ben\"}],\"timestamp\":1781690400000,\"window\":{\"start\":\"2026-06-01T00:00:00.000Z\",\"end\":\"2026-07-13T00:00:00.000Z\"},\"lastSuccess\":{\"calendar.anna\":1781690400000,\"calendar.ben\":1781690400000}}",
-    "getItem cache_data_wc4v7z_calendar.anna_calendar.ben_3_month1vPLACEHOLDER",
-    "getItem cache_data_wc4v7z_calendar.anna_calendar.ben_3_month1vPLACEHOLDER",
-    "getItem calendar_card_pro_view_choice",
-    "setItem calendar_card_pro_view_choice {\"version\":1,\"choices\":{\"l73brs6d\":{\"view\":\"month\",\"at\":1781690401100}}}",
-    "getItem calendar_card_pro_view_choice",
-    "setItem calendar_card_pro_view_choice {\"version\":1,\"choices\":{\"l73brs6d\":{\"view\":\"month\",\"at\":1781690402100,\"hidden\":[\"calendar.ben\"]}}}",
-    "getItem calendar_card_pro_view_choice",
-    "removeItem calendar_card_pro_view_choice"
-  ],
-  "storageAfter": {
-    "cache_data_wc4v7z_calendar.anna_calendar.ben_3_month1vPLACEHOLDER": "{\"events\":[{\"summary\":\"Standup\",\"start\":{\"dateTime\":\"2026-06-17T08:00:00Z\"},\"end\":{\"dateTime\":\"2026-06-17T08:15:00Z\"},\"_entityId\":\"calendar.anna\"},{\"summary\":\"Dentist\",\"start\":{\"dateTime\":\"2026-06-17T15:00:00Z\"},\"end\":{\"dateTime\":\"2026-06-17T16:00:00Z\"},\"location\":\"Main Street 1\",\"_entityId\":\"calendar.anna\"},{\"summary\":\"Review\",\"start\":{\"dateTime\":\"2026-06-18T09:00:00Z\"},\"end\":{\"dateTime\":\"2026-06-18T10:00:00Z\"},\"_entityId\":\"calendar.anna\"},{\"summary\":\"Lunch with David\",\"start\":{\"dateTime\":\"2026-06-18T12:00:00Z\"},\"end\":{\"dateTime\":\"2026-06-18T13:00:00Z\"},\"_entityId\":\"calendar.anna\"},{\"summary\":\"Book club\",\"start\":{\"dateTime\":\"2026-06-18T19:00:00Z\"},\"end\":{\"dateTime\":\"2026-06-18T21:00:00Z\"},\"_entityId\":\"calendar.anna\"},{\"summary\":\"Haircut\",\"start\":{\"dateTime\":\"2026-06-24T11:00:00Z\"},\"end\":{\"dateTime\":\"2026-06-24T11:30:00Z\"},\"_entityId\":\"calendar.anna\"},{\"summary\":\"Football\",\"start\":{\"dateTime\":\"2026-06-17T18:00:00Z\"},\"end\":{\"dateTime\":\"2026-06-17T19:30:00Z\"},\"_entityId\":\"calendar.ben\"},{\"summary\":\"Swimming\",\"start\":{\"dateTime\":\"2026-06-18T16:00:00Z\"},\"end\":{\"dateTime\":\"2026-06-18T17:00:00Z\"},\"_entityId\":\"calendar.ben\"},{\"summary\":\"Piano\",\"start\":{\"dateTime\":\"2026-06-18T17:30:00Z\"},\"end\":{\"dateTime\":\"2026-06-18T18:15:00Z\"},\"_entityId\":\"calendar.ben\"},{\"summary\":\"Camp\",\"start\":{\"date\":\"2026-06-19\"},\"end\":{\"date\":\"2026-06-22\"},\"_entityId\":\"calendar.ben\"}],\"timestamp\":1781690400000,\"window\":{\"start\":\"2026-06-01T00:00:00.000Z\",\"end\":\"2026-07-13T00:00:00.000Z\"},\"lastSuccess\":{\"calendar.anna\":1781690400000,\"calendar.ben\":1781690400000}}"
-  }
-}
-## activity 13
-{
-  "hassReads": {
-    "callApi": 2,
-    "config": 170,
-    "config.country": 168,
-    "config.time_zone": 2,
-    "connection": 11,
-    "connection.addEventListener": 1,
-    "connection.connected": 5,
-    "connection.subscribeMessage": 10,
-    "language": 160,
-    "locale": 211,
-    "locale.first_weekday": 156,
-    "locale.language": 1,
-    "locale.time_format": 54,
-    "localize": 49,
-    "states": 35,
-    "states.calendar.anna": 14,
-    "states.calendar.anna.attributes": 14,
-    "states.calendar.anna.attributes.friendly_name": 7,
-    "states.calendar.anna.attributes.supported_features": 7,
-    "states.calendar.ben": 14,
-    "states.calendar.ben.attributes": 14,
-    "states.calendar.ben.attributes.friendly_name": 7,
-    "states.calendar.ben.attributes.supported_features": 7,
-    "themes": 7,
-    "themes.darkMode": 7,
-    "translationMetadata": 160
-  },
-  "messages": [
-    "connection.addEventListener \"ready\"",
-    "subscribeMessage {\"type\":\"calendar/event/subscribe\",\"entity_id\":\"calendar.anna\",\"start\":\"2026-06-01T00:00:00.000Z\",\"end\":\"2026-07-13T00:00:00.000Z\"}",
-    "callApi [\"GET\",\"calendars/calendar.anna?start=2026-06-01T00:00:00.000Z&end=2026-07-13T00:00:00.000Z\"]",
-    "callApi [\"GET\",\"calendars/calendar.ben?start=2026-06-01T00:00:00.000Z&end=2026-07-13T00:00:00.000Z\"]"
-  ],
-  "requests": [],
-  "timers": [
-    "#0 setTimeout(1800000) by CalendarCardPro._scheduleRefresh @ src/calendar-card-pro.ts",
-    "#1 setTimeout(50401000) by CalendarCardPro._syncMidnightTimer @ src/calendar-card-pro.ts",
-    "#2 setTimeout(50401000) by CalendarCardPro._syncClockTimer @ src/calendar-card-pro.ts",
-    "#3 setTimeout(5000) by send @ src/utils/live-calendars.ts",
-    "#4 setTimeout(25000) by (anonymous) @ src/utils/live-calendars.ts",
-    "#5 setTimeout(25000) by (anonymous) @ src/utils/live-calendars.ts",
-    "clearTimeout(#4) by done @ src/utils/live-calendars.ts",
-    "clearTimeout(#3) by (anonymous) @ src/utils/live-calendars.ts",
-    "#6 setTimeout(30000) by (anonymous) @ src/utils/events.ts",
-    "clearTimeout(#5) by done @ src/utils/live-calendars.ts",
-    "clearTimeout(#6) by (anonymous) @ src/utils/events.ts",
-    "#7 setTimeout(30000) by (anonymous) @ src/utils/events.ts",
-    "clearTimeout(#7) by (anonymous) @ src/utils/events.ts",
-    "#8 setTimeout(0) by CalendarCardPro._schedulePartialCommit @ src/calendar-card-pro.ts",
-    "#9 setTimeout(5000) by release @ src/utils/live-calendars.ts",
-    "#10 setTimeout(5000) by release @ src/utils/live-calendars.ts",
-    "clearTimeout(#8) by CalendarCardPro._cancelPartialCommit @ src/calendar-card-pro.ts",
-    "clearTimeout(#0) by CalendarCardPro._scheduleRefresh @ src/calendar-card-pro.ts",
-    "#11 setTimeout(1800000) by CalendarCardPro._scheduleRefresh @ src/calendar-card-pro.ts",
-    "clearTimeout(#1) by CalendarCardPro._stopMidnightTimer @ src/calendar-card-pro.ts",
-    "#12 setTimeout(50401000) by CalendarCardPro._syncMidnightTimer @ src/calendar-card-pro.ts",
-    "#13 setTimeout(18001000) by CalendarCardPro._syncNowBoundaryTimer @ src/calendar-card-pro.ts",
-    "clearTimeout(#2) by CalendarCardPro._stopClockTimer @ src/calendar-card-pro.ts",
-    "#14 setTimeout(50401000) by CalendarCardPro._syncClockTimer @ src/calendar-card-pro.ts",
-    "#15 requestAnimationFrame(\"-\") by CalendarCardPro._scheduleLegendFit @ src/calendar-card-pro.ts",
-    "#16 setTimeout(100) by CalendarCardPro._scheduleWidthMeasurement @ src/calendar-card-pro.ts",
-    "#17 requestAnimationFrame(\"-\") by CalendarCardPro._scheduleGridScaleSync @ src/calendar-card-pro.ts",
-    "clearTimeout(#12) by CalendarCardPro._stopMidnightTimer @ src/calendar-card-pro.ts",
-    "#18 setTimeout(50400900) by CalendarCardPro._syncMidnightTimer @ src/calendar-card-pro.ts",
-    "clearTimeout(#13) by CalendarCardPro._stopNowBoundaryTimer @ src/calendar-card-pro.ts",
-    "#19 setTimeout(18000900) by CalendarCardPro._syncNowBoundaryTimer @ src/calendar-card-pro.ts",
-    "clearTimeout(#14) by CalendarCardPro._stopClockTimer @ src/calendar-card-pro.ts",
-    "#20 setTimeout(50400900) by CalendarCardPro._syncClockTimer @ src/calendar-card-pro.ts",
-    "clearTimeout(#18) by CalendarCardPro._stopMidnightTimer @ src/calendar-card-pro.ts",
-    "#21 setTimeout(50399900) by CalendarCardPro._syncMidnightTimer @ src/calendar-card-pro.ts",
-    "clearTimeout(#19) by CalendarCardPro._stopNowBoundaryTimer @ src/calendar-card-pro.ts",
-    "#22 setTimeout(17999900) by CalendarCardPro._syncNowBoundaryTimer @ src/calendar-card-pro.ts",
-    "clearTimeout(#20) by CalendarCardPro._stopClockTimer @ src/calendar-card-pro.ts",
-    "#23 setTimeout(50399900) by CalendarCardPro._syncClockTimer @ src/calendar-card-pro.ts",
-    "clearTimeout(#21) by CalendarCardPro._stopMidnightTimer @ src/calendar-card-pro.ts",
-    "#24 setTimeout(50398900) by CalendarCardPro._syncMidnightTimer @ src/calendar-card-pro.ts",
-    "clearTimeout(#22) by CalendarCardPro._stopNowBoundaryTimer @ src/calendar-card-pro.ts",
-    "#25 setTimeout(17998900) by CalendarCardPro._syncNowBoundaryTimer @ src/calendar-card-pro.ts",
-    "clearTimeout(#23) by CalendarCardPro._stopClockTimer @ src/calendar-card-pro.ts",
-    "#26 setTimeout(50398900) by CalendarCardPro._syncClockTimer @ src/calendar-card-pro.ts",
-    "#27 setTimeout(1000) by CalendarCardPro._confirmReset @ src/calendar-card-pro.ts",
-    "clearTimeout(#24) by CalendarCardPro._stopMidnightTimer @ src/calendar-card-pro.ts",
-    "#28 setTimeout(50397900) by CalendarCardPro._syncMidnightTimer @ src/calendar-card-pro.ts",
-    "clearTimeout(#25) by CalendarCardPro._stopNowBoundaryTimer @ src/calendar-card-pro.ts",
-    "#29 setTimeout(17997900) by CalendarCardPro._syncNowBoundaryTimer @ src/calendar-card-pro.ts",
-    "clearTimeout(#26) by CalendarCardPro._stopClockTimer @ src/calendar-card-pro.ts",
-    "#30 setTimeout(50397900) by CalendarCardPro._syncClockTimer @ src/calendar-card-pro.ts",
-    "#31 setTimeout(200) by (anonymous) @ src/calendar-card-pro.ts",
-    "clearTimeout(#28) by CalendarCardPro._stopMidnightTimer @ src/calendar-card-pro.ts",
-    "#32 setTimeout(50396900) by CalendarCardPro._syncMidnightTimer @ src/calendar-card-pro.ts",
-    "clearTimeout(#29) by CalendarCardPro._stopNowBoundaryTimer @ src/calendar-card-pro.ts",
-    "#33 setTimeout(17996900) by CalendarCardPro._syncNowBoundaryTimer @ src/calendar-card-pro.ts",
-    "clearTimeout(#30) by CalendarCardPro._stopClockTimer @ src/calendar-card-pro.ts",
-    "#34 setTimeout(50396900) by CalendarCardPro._syncClockTimer @ src/calendar-card-pro.ts",
-    "clearTimeout(#31) by CalendarCardPro._settleResetConfirmation @ src/calendar-card-pro.ts",
-    "clearTimeout(#11) by CalendarCardPro.disconnectedCallback @ src/calendar-card-pro.ts",
-    "clearTimeout(#32) by CalendarCardPro._stopMidnightTimer @ src/calendar-card-pro.ts",
-    "clearTimeout(#33) by CalendarCardPro._stopNowBoundaryTimer @ src/calendar-card-pro.ts",
-    "clearTimeout(#34) by CalendarCardPro._stopClockTimer @ src/calendar-card-pro.ts",
-    "clearTimeout(#9) by close @ src/utils/live-calendars.ts",
-    "clearTimeout(#10) by close @ src/utils/live-calendars.ts"
-  ],
-  "observers": [
-    "ResizeObserver #0 created by CalendarCardPro._startWidthObserver @ src/calendar-card-pro.ts",
-    "ResizeObserver #0 observe calendar-card-pro-dev by CalendarCardPro._startWidthObserver @ src/calendar-card-pro.ts",
-    "ResizeObserver #1 created by CalendarCardPro._syncHeadPin @ src/calendar-card-pro.ts",
-    "ResizeObserver #1 observe div.month-weekdays by CalendarCardPro._syncHeadPin @ src/calendar-card-pro.ts",
-    "ResizeObserver #1 observe div.month-container by CalendarCardPro._syncHeadPin @ src/calendar-card-pro.ts",
-    "ResizeObserver #1 observe div.content-container by CalendarCardPro._syncHeadPin @ src/calendar-card-pro.ts",
-    "ResizeObserver #2 created by CalendarCardPro._watchMonthProbes @ src/calendar-card-pro.ts",
-    "ResizeObserver #2 observe div.month-probe by CalendarCardPro._watchMonthProbes @ src/calendar-card-pro.ts",
-    "ResizeObserver #2 observe div.month-probe by CalendarCardPro._watchMonthProbes @ src/calendar-card-pro.ts",
-    "ResizeObserver #2 observe div.month-probe by CalendarCardPro._watchMonthProbes @ src/calendar-card-pro.ts",
-    "ResizeObserver #1 disconnect by CalendarCardPro._stopHeadPinObserver @ src/calendar-card-pro.ts",
-    "ResizeObserver #2 disconnect by CalendarCardPro._stopMonthProbes @ src/calendar-card-pro.ts",
-    "ResizeObserver #0 disconnect by CalendarCardPro._stopWidthObserver @ src/calendar-card-pro.ts"
-  ],
-  "listeners": [
-    "document add visibilitychange by CalendarCardPro.connectedCallback @ src/calendar-card-pro.ts",
-    "window add calendar-card-pro-calendars-changed by CalendarCardPro.connectedCallback @ src/calendar-card-pro.ts",
-    "window add calendar-card-pro-legend-changed by CalendarCardPro.connectedCallback @ src/calendar-card-pro.ts",
-    "window add storage by CalendarCardPro.connectedCallback @ src/calendar-card-pro.ts",
-    "matchMedia (prefers-reduced-motion: reduce) by arrive @ src/utils/switch-motion.ts",
-    "matchMedia (prefers-reduced-motion: reduce) by arrive @ src/utils/switch-motion.ts",
-    "document remove visibilitychange by CalendarCardPro.disconnectedCallback @ src/calendar-card-pro.ts",
-    "window remove calendar-card-pro-calendars-changed by CalendarCardPro.disconnectedCallback @ src/calendar-card-pro.ts",
-    "window remove calendar-card-pro-legend-changed by CalendarCardPro.disconnectedCallback @ src/calendar-card-pro.ts",
-    "window remove storage by CalendarCardPro.disconnectedCallback @ src/calendar-card-pro.ts"
-  ],
-  "storage": [
-    "getItem calendar_card_pro_view_choice",
-    "getItem calendar_card_pro_view_choice",
-    "getItem cache_data_wc4v7z_calendar.anna_calendar.ben_3_month1vPLACEHOLDER",
-    "getItem calendar_card_pro_view_choice",
-    "getItem cache_data_wc4v7z_calendar.anna_calendar.ben_3_month1vPLACEHOLDER",
-    "setItem cache_data_wc4v7z_calendar.anna_calendar.ben_3_month1vPLACEHOLDER {\"events\":[{\"summary\":\"Standup\",\"start\":{\"dateTime\":\"2026-06-17T08:00:00Z\"},\"end\":{\"dateTime\":\"2026-06-17T08:15:00Z\"},\"_entityId\":\"calendar.anna\"},{\"summary\":\"Dentist\",\"start\":{\"dateTime\":\"2026-06-17T15:00:00Z\"},\"end\":{\"dateTime\":\"2026-06-17T16:00:00Z\"},\"location\":\"Main Street 1\",\"_entityId\":\"calendar.anna\"},{\"summary\":\"Review\",\"start\":{\"dateTime\":\"2026-06-18T09:00:00Z\"},\"end\":{\"dateTime\":\"2026-06-18T10:00:00Z\"},\"_entityId\":\"calendar.anna\"},{\"summary\":\"Lunch with David\",\"start\":{\"dateTime\":\"2026-06-18T12:00:00Z\"},\"end\":{\"dateTime\":\"2026-06-18T13:00:00Z\"},\"_entityId\":\"calendar.anna\"},{\"summary\":\"Book club\",\"start\":{\"dateTime\":\"2026-06-18T19:00:00Z\"},\"end\":{\"dateTime\":\"2026-06-18T21:00:00Z\"},\"_entityId\":\"calendar.anna\"},{\"summary\":\"Haircut\",\"start\":{\"dateTime\":\"2026-06-24T11:00:00Z\"},\"end\":{\"dateTime\":\"2026-06-24T11:30:00Z\"},\"_entityId\":\"calendar.anna\"},{\"summary\":\"Football\",\"start\":{\"dateTime\":\"2026-06-17T18:00:00Z\"},\"end\":{\"dateTime\":\"2026-06-17T19:30:00Z\"},\"_entityId\":\"calendar.ben\"},{\"summary\":\"Swimming\",\"start\":{\"dateTime\":\"2026-06-18T16:00:00Z\"},\"end\":{\"dateTime\":\"2026-06-18T17:00:00Z\"},\"_entityId\":\"calendar.ben\"},{\"summary\":\"Piano\",\"start\":{\"dateTime\":\"2026-06-18T17:30:00Z\"},\"end\":{\"dateTime\":\"2026-06-18T18:15:00Z\"},\"_entityId\":\"calendar.ben\"},{\"summary\":\"Camp\",\"start\":{\"date\":\"2026-06-19\"},\"end\":{\"date\":\"2026-06-22\"},\"_entityId\":\"calendar.ben\"}],\"timestamp\":1781690400000,\"window\":{\"start\":\"2026-06-01T00:00:00.000Z\",\"end\":\"2026-07-13T00:00:00.000Z\"},\"lastSuccess\":{\"calendar.anna\":1781690400000,\"calendar.ben\":1781690400000}}",
-    "getItem cache_data_wc4v7z_calendar.anna_calendar.ben_3_month1vPLACEHOLDER",
-    "getItem cache_data_wc4v7z_calendar.anna_calendar.ben_3_month1vPLACEHOLDER",
-    "getItem calendar_card_pro_view_choice",
-    "setItem calendar_card_pro_view_choice {\"version\":1,\"choices\":{\"k304m76h\":{\"view\":\"month\",\"at\":1781690401100}}}",
-    "getItem calendar_card_pro_view_choice",
-    "setItem calendar_card_pro_view_choice {\"version\":1,\"choices\":{\"k304m76h\":{\"view\":\"month\",\"at\":1781690402100,\"hidden\":[\"calendar.ben\"]}}}",
+    "setItem calendar_card_pro_view_choice {\"version\":1,\"choices\":{\"cmuzvmc4\":{\"view\":\"month\",\"at\":1781690402100,\"hidden\":[\"profile:ben\"]}}}",
     "getItem calendar_card_pro_view_choice",
     "removeItem calendar_card_pro_view_choice"
   ],

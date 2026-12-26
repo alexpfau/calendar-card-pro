@@ -26,7 +26,7 @@ const value = (selector: string, property: string): string[] =>
     .map((decl) => decl.value);
 
 const NARROW = '.todo-sidebar[data-narrow]';
-const LIST = `${NARROW} .todo-sb-block[data-block-key^='list:']`;
+const LIST = `${NARROW} .todo-sb-block[data-block-key*=':']`;
 const HEAD = `${LIST} > .todo-sb-head[data-list-head]`;
 const HEADING = `${NARROW} .todo-sb-head[data-list-head] > .todo-sb-heading`;
 const ROUTE = `${LIST} .todo-sb-head .todo-route`;

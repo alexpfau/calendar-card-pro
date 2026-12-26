@@ -1,0 +1,62 @@
+{
+  "chips": [
+    {
+      "id": "profile:anna",
+      "name": "Anna",
+      "color": "#e91e63",
+      "face": true,
+      "sources": null,
+      "state": "true"
+    },
+    {
+      "id": "profile:ben",
+      "name": "Ben",
+      "color": "var(--primary-color, #03a9f4)",
+      "face": true,
+      "sources": null,
+      "state": "true"
+    }
+  ],
+  "menu": [],
+  "filter": [
+    "profile:anna",
+    "profile:ben"
+  ],
+  "lanes": [
+    {
+      "key": "Work",
+      "name": "Work",
+      "accent": "#e91e63",
+      "marks": [],
+      "avatar": "picture /api/image/person.anna.png #e91e63"
+    },
+    {
+      "key": "profile:ben",
+      "name": "Ben",
+      "accent": "var(--primary-color, #03a9f4)",
+      "marks": [],
+      "avatar": "picture /api/image/person.ben.png var(--primary-color, #03a9f4)"
+    }
+  ],
+  "entries": [
+    {
+      "entity": "calendar.anna",
+      "accent": "#e91e63",
+      "marks": [],
+      "avatar": "picture /api/image/person.anna.png #e91e63",
+      "lane": "Work",
+      "size": null,
+      "scale": null
+    },
+    {
+      "entity": "calendar.ben",
+      "accent": "var(--primary-color, #03a9f4)",
+      "marks": [],
+      "avatar": "picture /api/image/person.ben.png var(--primary-color, #03a9f4)",
+      "lane": "profile:ben",
+      "size": null,
+      "scale": null
+    }
+  ],
+  "lists": []
+}

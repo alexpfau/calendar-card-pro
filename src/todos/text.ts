@@ -10,6 +10,7 @@ import { cardReadings, cardTime } from './card-time';
 import { type Due, type DueState } from './due';
 import { intlLocales } from './intl-locales';
 import type { TodoStrings } from './strings';
+import { Zone } from './zone';
 
 /** A count string as `todos/<code>.json` holds it: one text, or a set keyed by plural category. */
 export type CountText = string | Readonly<Record<string, string>>;
@@ -125,7 +126,7 @@ function format(language: string, options: Intl.DateTimeFormatOptions): Intl.Dat
 
 /** Reads the local calendar day afresh without rebuilding its formatter after a zone change. */
 function calendarDay(day: Date): number {
-  return Date.UTC(day.getFullYear(), day.getMonth(), day.getDate(), 12);
+  return Date.UTC(Zone.year(day), Zone.month(day), Zone.date(day), 12);
 }
 
 /**
@@ -156,7 +157,7 @@ export function shortDate(day: Date, language: string, now: number): string {
       weekday: 'short',
       month: 'short',
       day: 'numeric',
-      ...(day.getFullYear() !== new Date(now).getFullYear() && { year: 'numeric' }),
+      ...(Zone.year(day) !== Zone.year(new Date(now)) && { year: 'numeric' }),
     }).format(calendarDay(day)),
     language,
   );
@@ -170,6 +171,11 @@ export function shortDate(day: Date, language: string, now: number): string {
  * @returns The word
  */
 export function relativeDay(language: string, days: -1 | 0 | 1): string {
+  return upperFirst(relativeWord(language, days), language);
+}
+
+/** "today", "yesterday" or "tomorrow" in the language's own case, as it reads inside a sentence. */
+function relativeWord(language: string, days: -1 | 0 | 1): string {
   let made = relatives.get(language);
   if (!made) {
     try {
@@ -179,7 +185,7 @@ export function relativeDay(language: string, days: -1 | 0 | 1): string {
     }
     relatives.set(language, made);
   }
-  return upperFirst(made.format(days, 'day'), language);
+  return made.format(days, 'day');
 }
 
 /**
@@ -214,10 +220,10 @@ export function laidOut(text: string): string {
  * @returns Its date at local noon, which every format reads as that day
  */
 export function dueDay(due: Due): Date | null {
-  if (due.kind === 'date') return new Date(due.y, due.m - 1, due.d, 12);
+  if (due.kind === 'date') return Zone.at(due.y, due.m - 1, due.d, 12);
   if (due.kind === 'datetime') {
     const at = new Date(due.at);
-    return new Date(at.getFullYear(), at.getMonth(), at.getDate(), 12);
+    return Zone.at(Zone.year(at), Zone.month(at), Zone.date(at), 12);
   }
   return null;
 }
@@ -234,8 +240,8 @@ export function daysFrom(day: Date, now: number): number {
   const today = new Date(now);
   const civil = (y: number, m: number, d: number) => Math.round(Date.UTC(y, m, d) / 86_400_000);
   return (
-    civil(day.getFullYear(), day.getMonth(), day.getDate()) -
-    civil(today.getFullYear(), today.getMonth(), today.getDate())
+    civil(Zone.year(day), Zone.month(day), Zone.date(day)) -
+    civil(Zone.year(today), Zone.month(today), Zone.date(today))
   );
 }
 
@@ -257,11 +263,11 @@ export function daysFrom(day: Date, now: number): number {
 export function weekdayDay(day: Date, language: string, now?: number): string {
   if (now !== undefined) {
     const today = new Date(now);
-    if (day.getFullYear() !== today.getFullYear() || day.getMonth() !== today.getMonth()) {
+    if (Zone.year(day) !== Zone.year(today) || Zone.month(day) !== Zone.month(today)) {
       return format(language, {
         month: 'short',
         day: 'numeric',
-        ...(day.getFullYear() !== today.getFullYear() && { year: 'numeric' }),
+        ...(Zone.year(day) !== Zone.year(today) && { year: 'numeric' }),
       }).format(calendarDay(day));
     }
   }
@@ -317,7 +323,7 @@ export function dueText(due: Due, state: DueState, clock: Clock, words: DueWords
         : format(language, {
             month: 'short',
             day: 'numeric',
-            ...(day.getFullYear() !== new Date(now).getFullYear() && { year: 'numeric' }),
+            ...(Zone.year(day) !== Zone.year(new Date(now)) && { year: 'numeric' }),
           }).format(calendarDay(day));
   return time ? `${date}${days === 1 ? clock.separator : ' '}${time}` : date;
 }
@@ -364,7 +370,7 @@ export function shortDue(
     );
     return time ? `${weekday} ${time}` : weekday;
   }
-  if (day.getFullYear() === new Date(now).getFullYear()) {
+  if (Zone.year(day) === Zone.year(new Date(now))) {
     return format(language, { month: 'short', day: 'numeric' }).format(calendarDay(day));
   }
   return format(
@@ -393,7 +399,7 @@ export function dueLong(due: Due, clock: Clock): string {
           weekday: 'short',
           month: 'short',
           day: 'numeric',
-          ...(day.getFullYear() !== new Date(clock.now).getFullYear() && { year: 'numeric' }),
+          ...(Zone.year(day) !== Zone.year(new Date(clock.now)) && { year: 'numeric' }),
         }).format(calendarDay(day));
   return due.kind === 'datetime' ? `${date}${clock.separator}${timeText(due.at, clock)}` : date;
 }
@@ -411,6 +417,25 @@ export function completedText(at: number, clock: Clock): string {
 }
 
 /**
+ * When a to-do was completed, as the line under its details' title says it: "today, 9:12" or
+ * "yesterday, 18:40" in the language's own words and case, else the day as `completedText`
+ * writes it, "Wed, Nov 25, 08:04".
+ *
+ * @param at - Epoch milliseconds
+ * @param clock - The card's language, hour cycle and moment
+ * @returns The words
+ */
+export function completedWhen(at: number, clock: Clock): string {
+  const key = dayKey(new Date(at));
+  const today = new Date(clock.now);
+  const yesterday = Zone.at(Zone.year(today), Zone.month(today), Zone.date(today) - 1, 12);
+  const days = key === dayKey(today) ? 0 : key === dayKey(yesterday) ? -1 : undefined;
+  return days === undefined
+    ? completedText(at, clock)
+    : `${relativeWord(clock.language, days)}${clock.separator}${timeText(at, clock)}`;
+}
+
+/**
  * A day's key in Scheduled's and Completed's groups: `day:YYYY-MM-DD`.
  *
  * @param day - The day
@@ -418,13 +443,13 @@ export function completedText(at: number, clock: Clock): string {
  */
 export function dayKey(day: Date): string {
   const pad = (n: number) => String(n).padStart(2, '0');
-  return `day:${day.getFullYear()}-${pad(day.getMonth() + 1)}-${pad(day.getDate())}`;
+  return `day:${Zone.year(day)}-${pad(Zone.month(day) + 1)}-${pad(Zone.date(day))}`;
 }
 
 /** The day a `day:YYYY-MM-DD` key names, at noon. */
 function keyDay(key: string): Date {
   const [y, m, d] = key.slice(4).split('-').map(Number);
-  return new Date(y, m - 1, d, 12);
+  return Zone.at(y, m - 1, d, 12);
 }
 
 /**
@@ -443,12 +468,12 @@ function sectionOf(day: Date, now: number, back: boolean): string {
   const away = Math.max(0, back ? -daysFrom(day, now) : daysFrom(day, now));
   if (away <= 6) return dayKey(day);
   const today = new Date(now);
-  const month = `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, '0')}`;
-  if (day.getFullYear() === today.getFullYear() && day.getMonth() === today.getMonth()) {
+  const month = `${Zone.year(day)}-${String(Zone.month(day) + 1).padStart(2, '0')}`;
+  if (Zone.year(day) === Zone.year(today) && Zone.month(day) === Zone.month(today)) {
     return `rest:${month}`;
   }
-  const years = Math.abs(day.getFullYear() - today.getFullYear());
-  return years <= 1 ? `month:${month}` : `year:${day.getFullYear()}`;
+  const years = Math.abs(Zone.year(day) - Zone.year(today));
+  return years <= 1 ? `month:${month}` : `year:${Zone.year(day)}`;
 }
 
 /**
@@ -477,7 +502,7 @@ export function scheduledSection(due: Due, now: number): string {
  */
 export function completedSection(at: number, now: number): string {
   const when = new Date(Math.min(at, now));
-  const day = new Date(when.getFullYear(), when.getMonth(), when.getDate(), 12);
+  const day = Zone.at(Zone.year(when), Zone.month(when), Zone.date(when), 12);
   const back = -daysFrom(day, now);
   if (back <= 0) return dayKey(day);
   if (back <= 7) return 'previous7';
@@ -512,10 +537,10 @@ export function sectionHeading(key: string, clock: Clock): string {
   }
   if (key.startsWith('month:')) {
     const [y, m] = key.slice(6).split('-').map(Number);
-    const thisYear = y === new Date(now).getFullYear();
+    const thisYear = y === Zone.year(new Date(now));
     return upperFirst(
       format(language, { month: 'long', ...(!thisYear && { year: 'numeric' }) }).format(
-        calendarDay(new Date(y, m - 1, 1, 12)),
+        calendarDay(Zone.at(y, m - 1, 1, 12)),
       ),
       language,
     );
@@ -552,6 +577,47 @@ export function dayHeading(key: string, language: string): string {
     ),
     language,
   );
+}
+
+/** A day's small heading in three parts, its weekday apart from what comes before and after it. */
+export interface DayHeadingParts {
+  readonly before: string;
+  readonly weekday: string;
+  readonly after: string;
+}
+
+/** The comma, and the spaces around it, that join a weekday to the date after it: ", ", "، ". */
+const COMMA_AFTER_WEEKDAY = /^\s*[,،，]\s*/u;
+
+/** The comma, and the spaces around it, that join a date to the weekday after it: "., ", ", ". */
+const COMMA_BEFORE_WEEKDAY = /\s*[,،，]\s*$/u;
+
+/**
+ * A day's small heading as Completed draws it, its weekday set apart so it can be drawn bold:
+ * "Wed" and "Dec 16", "Mi." and "16. Dez.", "dec. 16." and "Sze", in each language's own order.
+ * The comma that joins the weekday to its date becomes a space; any other mark stays, as the
+ * brackets round Japanese and Korean weekdays do.
+ *
+ * @param key - `day:YYYY-MM-DD`
+ * @param language - The card's language
+ * @returns The heading's parts, the whole in `after` where its format names no weekday
+ */
+export function dayHeadingParts(key: string, language: string): DayHeadingParts {
+  const parts = format(language, {
+    weekday: 'short',
+    month: 'short',
+    day: 'numeric',
+  }).formatToParts(calendarDay(keyDay(key)));
+  const at = parts.findIndex((part) => part.type === 'weekday');
+  if (at < 0) return { before: '', weekday: '', after: dayHeading(key, language) };
+  const join = (each: readonly Intl.DateTimeFormatPart[]) =>
+    each.map((part) => part.value).join('');
+  const before = join(parts.slice(0, at)).replace(COMMA_BEFORE_WEEKDAY, ' ');
+  const after = join(parts.slice(at + 1)).replace(COMMA_AFTER_WEEKDAY, ' ');
+  const weekday = parts[at].value;
+  return before
+    ? { before: upperFirst(before, language), weekday, after }
+    : { before, weekday: upperFirst(weekday, language), after };
 }
 
 /**

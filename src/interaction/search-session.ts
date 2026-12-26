@@ -25,8 +25,10 @@
  */
 
 import * as EventDetails from './event-details';
+import * as Profiles from '../config/profiles';
 import * as Types from '../config/types';
 import type { SearchPanelHandle, SearchSource } from '../rendering/search-panel';
+import type { AvatarData } from '../todos/avatar';
 import type { TodoSearch } from '../todos/kit';
 import { intlGeneration } from '../translations/intl-locales';
 import * as EventUtils from '../utils/events';
@@ -38,6 +40,7 @@ import * as Paging from '../utils/paging';
 import { isPrivate } from '../utils/private-events';
 import * as Search from '../utils/search';
 import * as Visibility from '../utils/visibility';
+import * as Zone from '../utils/zone';
 
 //-----------------------------------------------------------------------------
 // TYPES
@@ -70,6 +73,16 @@ export interface SearchHost {
    * accent where the card sets one.
    */
   colorOf(event: Types.CalendarEventData): string;
+  /**
+   * The avatars an event's row draws ahead of its title, a merged row's stacked (A43); undefined
+   * where it draws none.
+   */
+  peopleOf?(event: Types.CalendarEventData): readonly AvatarData[] | undefined;
+  /**
+   * What `peopleOf` draws from, the same object while every profile's name, color and avatar stay:
+   * a person's new picture in Home Assistant is a new one, so the rows draw it (backlog item 850).
+   */
+  faces?: unknown;
   /** A calendar's name on this card. */
   nameOf(entityId: string): string;
   /** A calendar's name where it could not be loaded. */
@@ -145,6 +158,9 @@ export class SearchSession implements SearchSource {
   private _rows?: { key: unknown[]; rows: Search.SearchRow[] };
   /** The to-dos the panel last read (`todosChanged`). */
   private _todoRows?: ReadonlyArray<Search.SearchRow>;
+
+  /** The faces the events' rows were last described with (`facesChanged`). */
+  private _faces?: unknown;
 
   /**
    * @param _host - Reads what the search needs of the card
@@ -229,6 +245,19 @@ export class SearchSession implements SearchSource {
     const panel = this._panel;
     const rows = this._host().todos?.()?.rows ?? NO_TODOS;
     if (panel && this._todoRows && rows !== this._todoRows) panel.changed();
+  }
+
+  /**
+   * After the card updates: while the panel is open, it reads its results again where a profile's
+   * name, color or avatar changed since its events' rows were described, so a person's new picture
+   * reaches the results on screen, the term kept (backlog item 850).
+   */
+  facesChanged(): void {
+    const faces = this._host().faces;
+    if (this._panel && this._faces !== undefined && faces !== this._faces) {
+      this._faces = faces;
+      this._panel.changed();
+    }
   }
 
   /**
@@ -399,10 +428,13 @@ export class SearchSession implements SearchSource {
       host.today,
       host.hass?.locale,
       host.templateVersion,
+      host.faces,
       today,
       // The months and days the rows are dated with come from `Intl`, which can learn the card's
       // language while the page is open (`intl-locale-data.ts`).
       intlGeneration(),
+      // And from the zone the card draws in.
+      Zone.key(),
     ];
     const memo = this._rows;
     if (memo && memo.key.every((part, index) => part === key[index])) return memo.rows;
@@ -415,7 +447,8 @@ export class SearchSession implements SearchSource {
       ...(answered.length > 0 ? EventUtils.processEvents(answered, host.config) : []),
     ].filter(
       (event) =>
-        !host.hidden.has(event._entityId ?? '') && !Visibility.entryHidden(event, host.visibility),
+        !Profiles.entryFiltered(event._matchedConfig, host.hidden, event._entityId) &&
+        !Visibility.entryHidden(event, host.visibility),
     );
 
     let rows: Search.SearchRow[] = [];
@@ -432,6 +465,7 @@ export class SearchSession implements SearchSource {
     }
 
     this._rows = { key, rows };
+    this._faces = host.faces;
     return rows;
   }
 
@@ -466,6 +500,7 @@ export class SearchSession implements SearchSource {
       // What the popover shows of a location and a description, whatever the rows draw of them.
       // A private entry's event shows Private there, which is no word of its own to find.
       const shown = isPrivate(event) ? null : EventDetails.displayText(event, language);
+      const people = host.peopleOf?.(event);
       return {
         id: JSON.stringify([
           entityId,
@@ -513,6 +548,7 @@ export class SearchSession implements SearchSource {
               )
               .join(', ')
           : cached(names, entityId, () => host.nameOf(entityId)),
+        ...(people !== undefined && people.length > 0 && { people }),
         target: Search.ringTargetOf(event),
       };
     };

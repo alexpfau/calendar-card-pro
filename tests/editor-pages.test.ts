@@ -249,11 +249,26 @@ describe('Quick Setup’s banner', () => {
 
   it('stays once a calendar is added, and goes on Dismiss', async () => {
     const editor = await mountEditor(FRESH);
-    // Added as a user adds one: Add Calendar, a calendar chosen, Add; Add opens its page.
-    await click(editor, '[data-focus="add-calendar"]');
-    await changeField(editor, 'add_calendar:pick', 'calendar.anna');
+    // Added as a user adds one: Add, a calendar chosen in it, Add; Add opens its profile's page.
+    await click(editor, '[data-focus="add"]');
+    $(editor, '[data-add-dialog] [data-focus="add-picker"] ha-form')!.dispatchEvent(
+      new CustomEvent('value-changed', {
+        detail: { value: { pick: 'calendar.anna' } },
+        bubbles: true,
+        composed: true,
+      }),
+    );
+    await editor.updateComplete;
     await click(editor, '[data-focus="add-confirm"]');
-    expect(lastConfig(editor)?.entities).toEqual(['calendar.anna']);
+    // Home Assistant names no calendar here, so the profile's name, and its id, are the id's.
+    expect(lastConfig(editor)?.profiles).toEqual([
+      // Automatic: the card's accent, which no other profile holding a calendar draws (DESIGN A22).
+      {
+        id: 'calendar_anna',
+        color: 'var(--primary-color, #03a9f4)',
+        calendars: ['calendar.anna'],
+      },
+    ]);
     await goOverview(editor);
     expect($(editor, '.quick-setup-banner')).not.toBeNull();
 
@@ -547,7 +562,7 @@ describe('a setting a gate withholds', () => {
 describe('add actions', () => {
   it('draw Add Calendar and Add Button as the same tonal pill', async () => {
     const editor = await mountEditor({ ...CARD, toolbar: { show: true } });
-    expect($(editor, '[data-focus="add-calendar"]')!.classList.contains('add-action')).toBe(true);
+    expect($(editor, '[data-focus="add"]')!.classList.contains('add-action')).toBe(true);
     await goPage(editor, 'card_header');
     const add = $(editor, 'button.add-button');
     expect(add, 'Add Button').not.toBeNull();

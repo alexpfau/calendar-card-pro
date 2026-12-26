@@ -164,7 +164,12 @@ first [live update](#live-updates) included. The card then:
 - draws the days of the calendars that did answer, empty ones included, so the days say what
   every calendar but the one named holds. Where no calendar answered, or only one the
   [calendar filter](/features/header-toolbar#showing-hiding-calendars) hides, the card shows the
-  line alone;
+  line alone, unless the days would still show an event it kept: one that has not ended yet, one
+  that has where past events are shown, as Grid and Month show them by default, or one only
+  unfolding the card shows. Days holding a [to-do](/features/todos#on-calendar-days) are drawn
+  beside the line too, since the card's to-do lists load apart from its calendars. If dated
+  to-dos keep the days visible when no shown calendar answered, the dates and their controls
+  stay visible without a "No events" notice;
 - lets no one change or delete those events, which may be a day out of date, and never
   preselects that calendar for a [new event](/features/actions#add-event-button) (see
   [Editing & Deleting Events](/features/actions#when-the-card-leaves-them-out));
@@ -181,7 +186,7 @@ through the `.fetch-error` class.
 1. **Does Home Assistant know the calendar?** An entity id in parentheses after the calendar's
    name, as in "Ben (calendar.bne)", means it does not. A bare entity id says less: Home
    Assistant may not know the calendar, or know it without a name. Compare the id with the
-   calendar's entity in Home Assistant and correct it in the card's `entities`.
+   calendar's entity in Home Assistant and correct it under the card's `profiles`.
 2. **Is the calendar working in Home Assistant?** The card knows only that the calendar failed to
    load, not why. Check the calendar's entity, and its integration under
    **Settings → Devices & services**. If the cause is not shown there, look in

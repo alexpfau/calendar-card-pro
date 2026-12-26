@@ -11,6 +11,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import '../src/calendar-card-pro';
+import { choiceAt, choose } from './helpers/choice';
 import { fakeTodoHass, pushed } from './helpers/todo-fakes';
 import { Recorder, deliverWidth, settle } from './helpers/zero-impact';
 import * as Constants from '../src/config/constants';
@@ -233,7 +234,8 @@ describe('a list that hides while empty (#1365)', () => {
   it('stays in + and in the filter, + preferring a list on show, and its first to-do brings it back', async () => {
     const at = home();
     const card = await mount(LIST_CARD, at);
-    // The filter still lists it, so a manual exclusion stays visible and reversible.
+    // The filter still lists it, so a manual exclusion stays visible and reversible: its
+    // row, its profile holding it alone and so drawn as the list.
     await press(card, '.toolbar-start .legend-button');
     expect($(card, `.legend-menu-row[data-calendar="${GROCERIES}"]`)).not.toBeNull();
     $<HTMLDialogElement>(card, '.toolbar-start dialog.legend-menu')!.close();
@@ -243,16 +245,11 @@ describe('a list that hides while empty (#1365)', () => {
     await press(card, '.todo-tile[data-at="all"]');
     await press(card, '.add-event-button');
     const root = await popover(card, at);
-    const select = root.querySelector<HTMLSelectElement>('select')!;
-    expect([...select.options].map((option) => option.value)).toEqual([
-      GROCERIES,
-      CHORES,
-      SHOPPING,
-    ]);
+    const select = choiceAt(root, '.cell.calendar')!;
+    expect(select.keys).toEqual([GROCERIES, CHORES, SHOPPING]);
     // Groceries comes first in the configuration, but is off the display: + starts on Chores.
     expect(select.value).toBe(CHORES);
-    select.value = GROCERIES;
-    select.dispatchEvent(new Event('change', { bubbles: true }));
+    choose(root, '.cell.calendar', GROCERIES);
     await settle([card]);
     const title = root.querySelector<HTMLTextAreaElement>('textarea.cell.title')!;
     title.value = 'Bread';
@@ -293,7 +290,7 @@ describe('a list that hides while empty (#1365)', () => {
     expect(text($(card, '.todo-pane-body'))).toContain('Milk');
     expect($(card, '.todo-pane-body .todo-sb-hidden')).toBeNull();
     await press(card, '.add-event-button');
-    const select = (await popover(card, at)).querySelector<HTMLSelectElement>('select')!;
+    const select = choiceAt(await popover(card, at), '.cell.calendar')!;
     expect(select.value).toBe(GROCERIES);
   });
 
@@ -430,12 +427,8 @@ describe('a list that hides while empty (#1365)', () => {
     const at = home();
     const card = await mount(LIST_CARD, at);
     await press(card, '.add-event-button');
-    const select = (await popover(card, at)).querySelector<HTMLSelectElement>('select')!;
-    expect([...select.options].map((option) => option.value)).toEqual([
-      GROCERIES,
-      CHORES,
-      SHOPPING,
-    ]);
+    const select = choiceAt(await popover(card, at), '.cell.calendar')!;
+    expect(select.keys).toEqual([GROCERIES, CHORES, SHOPPING]);
     expect(select.value).toBe(CHORES);
   });
 
@@ -448,7 +441,7 @@ describe('a list that hides while empty (#1365)', () => {
     const at = home({ [CHORES]: undated('Chores', '2'), [SHOPPING]: undated('Shopping', '0') });
     const card = await mount(LIST_CARD, at);
     await press(card, '.add-event-button');
-    const select = (await popover(card, at)).querySelector<HTMLSelectElement>('select')!;
+    const select = choiceAt(await popover(card, at), '.cell.calendar')!;
     expect(select.value).toBe(CHORES);
   });
 
@@ -471,9 +464,12 @@ describe('a list that hides while empty (#1365)', () => {
     const head = () => $(card, '.lane-header[data-lane="Errands"]');
     expect(head()).not.toBeNull();
     expect(text(head())).not.toContain('🛒');
+    // Each list is a profile of its own, so the lane is shared: it is named alone, and the hiding
+    // list's label stays on its rows rather than heading the lane (backlog item 821, A12).
     at.fake.push(GROCERIES, [...BOUGHT, pushed('g2', 'Bread', { due: '2026-11-21' })]);
     await settle([card]);
-    expect(text(head())).toContain('🛒');
+    expect(text(head())).not.toContain('🛒');
+    expect(text(head()?.querySelector('.lane-name'))).toBe('Errands');
   });
 
   it('makes no to-do session again for its lanes once the lists are taken off', async () => {
@@ -511,14 +507,9 @@ describe('a list that hides while empty (#1365)', () => {
     await press(card, '.todo-tile[data-at="all"]');
     await press(card, '.add-event-button');
     const root = await popover(card, at);
-    const select = root.querySelector<HTMLSelectElement>('select')!;
-    expect([...select.options].map((option) => option.value)).toEqual([
-      GROCERIES,
-      CHORES,
-      SHOPPING,
-    ]);
-    select.value = GROCERIES;
-    select.dispatchEvent(new Event('change', { bubbles: true }));
+    const select = choiceAt(root, '.cell.calendar')!;
+    expect(select.keys).toEqual([GROCERIES, CHORES, SHOPPING]);
+    choose(root, '.cell.calendar', GROCERIES);
     await settle([card]);
     const title = root.querySelector<HTMLTextAreaElement>('textarea.cell.title')!;
     title.value = 'Eggs';
@@ -531,7 +522,7 @@ describe('a list that hides while empty (#1365)', () => {
     expect(at.fake.calls).toEqual([]);
 
     await press(card, '.add-event-button');
-    const again = (await popover(card, at)).querySelector<HTMLSelectElement>('select')!;
-    expect([...again.options].map((option) => option.value)).toEqual([CHORES, SHOPPING]);
+    const again = choiceAt(await popover(card, at), '.cell.calendar')!;
+    expect(again.keys).toEqual([CHORES, SHOPPING]);
   });
 });

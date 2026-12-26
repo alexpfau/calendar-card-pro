@@ -82,7 +82,7 @@ function houseStates(): Record<string, Types.HassEntity> {
     'calendar.anna': state('calendar.anna', { friendly_name: 'Anna', supported_features: 7 }),
     'calendar.ben': state('calendar.ben', { friendly_name: 'Ben', icon: 'mdi:soccer' }),
     'person.anna': state('person.anna', {
-      entity_picture: '/api/image/serve/anna/512x512',
+      entity_picture: '/api/image/serve/anna/256x256',
       user_id: 'u-anna',
       in_zones: ['zone.home'],
     }),
@@ -242,7 +242,10 @@ describe('which hass changes can change what is drawn', () => {
 
   it.each([
     ['locale', { language: 'de', first_weekday: 'monday', time_format: '24' }],
+    // The profile's time zone setting and Home Assistant's zone decide the card's days (item 900).
+    ['locale', { language: 'en', first_weekday: 'monday', time_format: '24', time_zone: 'server' }],
     ['config', { country: 'US' }],
+    ['config', { country: 'DE', time_zone: 'Pacific/Honolulu' }],
     ['themes', { darkMode: true }],
     ['entities', {}],
     ['localize', (key: string) => `${key}!`],

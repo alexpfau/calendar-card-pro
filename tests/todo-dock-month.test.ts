@@ -8,13 +8,38 @@
  * Every width is delivered once and nothing measures the card again, as on a card whose height
  * stays put: a browser measures a card again when its height changes, which hid a month left in
  * the form of a width it no longer has.
+ *
+ * The harness is `helpers/dock-month.ts`, and the ◧ press sweep runs from it in four identical
+ * files, `todo-dock-month-press-<n>.test.ts`, so that no file outlasts a CI job's share; this one
+ * checks that they take every width once.
  */
 
-import { setImmediate as nodeImmediate } from 'node:timers';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-
-import '../src/calendar-card-pro';
+import {
+  $,
+  CHORES,
+  type Card,
+  MONTH,
+  PRESS_PREFIX,
+  PRESS_SHARDS,
+  PRESS_WIDTHS,
+  SWITCHER,
+  WEEKS,
+  deliverWidth,
+  drawn,
+  formOf,
+  home,
+  macrotask,
+  mount,
+  pressShardWidths,
+  shape,
+  sweep,
+  toggle,
+  useDockMonthHarness,
+  widen,
+} from './helpers/dock-month';
+import { expectedShardFiles, shardFiles } from './helpers/file-shards';
 import { fakeTodoHass, pushed } from './helpers/todo-fakes';
 import { withoutComments } from './helpers/without-comments';
 import { settle } from './helpers/zero-impact';
@@ -32,176 +57,7 @@ vi.mock('../src/utils/todos-loader', async (importOriginal) => {
   };
 });
 
-type Card = HTMLElement & {
-  setConfig(config: Record<string, unknown>): void;
-  setLayoutPreviewSwitching(enabled: boolean): void;
-  hass?: Types.Hass;
-  preview: boolean;
-  editMode: boolean;
-  effectiveView: string;
-  updateComplete: Promise<unknown>;
-};
-
-const ANNA = 'calendar.anna';
-const CHORES = 'todo.chores';
-const MONTH = { view: 'month', toolbar: { show: true } };
-const WEEKS = { ...MONTH, show_week_numbers: 'iso' };
-const SWITCHER = { show: true, view_switcher_layouts: ['list', 'month'] };
-
-/**
- * A ResizeObserver the test drives, which forgets what it stops watching. The zero-impact
- * recorder's keeps every element ever observed, which over a sweep's thousands of renders held
- * every tree they let go of.
- */
-class DrivenResizeObserver {
-  static readonly live = new Set<DrivenResizeObserver>();
-  readonly observed = new Set<Element>();
-  constructor(readonly callback: (entries: unknown[], observer: unknown) => void) {
-    DrivenResizeObserver.live.add(this);
-  }
-  observe(target: Element): void {
-    this.observed.add(target);
-  }
-  unobserve(target: Element): void {
-    this.observed.delete(target);
-  }
-  disconnect(): void {
-    this.observed.clear();
-    DrivenResizeObserver.live.delete(this);
-  }
-}
-
-/** Tells every observer watching an element that it is this wide, as a browser would. */
-function deliverWidth(element: Element, width: number, height = 600): void {
-  const box = [{ inlineSize: width, blockSize: height }];
-  for (const observer of [...DrivenResizeObserver.live]) {
-    if (!observer.observed.has(element)) continue;
-    const contentRect = { width, height, top: 0, left: 0, right: width, bottom: height };
-    observer.callback(
-      [{ target: element, contentRect, borderBoxSize: box, contentBoxSize: box }],
-      observer,
-    );
-  }
-}
-
-const activeElement = Object.getOwnPropertyDescriptor(ShadowRoot.prototype, 'activeElement')!;
-
-beforeEach(() => {
-  vi.useFakeTimers();
-  vi.setSystemTime(new Date('2026-11-20T10:00:00Z'));
-  vi.stubGlobal('ResizeObserver', DrivenResizeObserver);
-  // happy-dom's throws while focus is in another shadow tree, where a browser answers null.
-  Object.defineProperty(ShadowRoot.prototype, 'activeElement', {
-    ...activeElement,
-    get(this: ShadowRoot) {
-      try {
-        return activeElement.get!.call(this);
-      } catch {
-        return null;
-      }
-    },
-  });
-  localStorage.clear();
-});
-
-afterEach(() => {
-  document.body.replaceChildren();
-  DrivenResizeObserver.live.clear();
-  Object.defineProperty(ShadowRoot.prototype, 'activeElement', activeElement);
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
-});
-
-/** Home Assistant with one calendar and one list. */
-function home(): Types.Hass {
-  const fake = fakeTodoHass({
-    lists: { [CHORES]: { state: '0', attributes: { supported_features: 127 } } },
-  });
-  return {
-    ...fake.hass,
-    states: {
-      ...fake.hass.states,
-      [ANNA]: { entity_id: ANNA, state: 'off', attributes: { friendly_name: 'Anna' } },
-    },
-    locale: { language: 'en', time_format: '24' },
-    language: 'en',
-    config: { time_zone: 'UTC', version: '2026.11.0' },
-    entities: {},
-    callApi: () => Promise.resolve([]),
-    callService: () => {},
-  } as unknown as Types.Hass;
-}
-
-/** Mounts a card, unmeasured. */
-async function mount(
-  config: Record<string, unknown>,
-  hass: Types.Hass,
-  preview = false,
-): Promise<Card> {
-  const card = document.createElement('calendar-card-pro-dev') as Card;
-  if (preview) card.preview = card.editMode = true;
-  card.setConfig({ type: 'custom:calendar-card-pro', entities: [ANNA], ...config });
-  card.hass = hass;
-  document.body.appendChild(card);
-  await settle([card]);
-  if (preview) card.setLayoutPreviewSwitching(true);
-  return card;
-}
-
-/** Gives cards a width, and waits for it to settle and `todos.js` to land. */
-async function widen(cards: Card[], width: number): Promise<void> {
-  for (const card of cards) deliverWidth(card, width);
-  await vi.advanceTimersByTimeAsync(Constants.TIMING.WIDTH_SETTLE_DELAY);
-  await Promise.allSettled(vi.mocked(Loader.loadTodos).mock.results.map((result) => result.value));
-  await settle(cards);
-}
-
-/**
- * Gives a month without lists a width. Its form is decided as the width arrives, so it needs no
- * settling, only a render.
- */
-async function shape(mirror: Card, width: number): Promise<void> {
-  deliverWidth(mirror, width);
-  await settle([mirror]);
-}
-
-const $ = (card: Card, selector: string) => card.shadowRoot!.querySelector<HTMLElement>(selector);
-
-/** What a card draws: its layout, its month's form, `◧` and whether it is pressed, the sidebar. */
-function drawn(card: Card) {
-  const button = $(card, '.todos-button');
-  return {
-    view: card.effectiveView,
-    form: $(card, '.month-container.month-narrow')
-      ? 'narrow'
-      : $(card, '.month-container') && 'wide',
-    button: button ? button.getAttribute('aria-expanded') : null,
-    sidebar: !!$(card, '.todo-sidebar'),
-  };
-}
-
-/** The form a month without lists draws at the width it was last given. */
-const formOf = (card: Card) => drawn(card).form;
-
-/** Presses `◧`. */
-async function toggle(card: Card): Promise<void> {
-  $(card, '.todos-button')!.click();
-  await settle([card]);
-}
-
-/**
- * Ends the job, so happy-dom lets go of the nodes earlier renders left: it keeps every `WeakRef`
- * target reached in a job until the job ends, and a sweep of awaits that are all microtasks is
- * one job, which ran a sweep out of memory.
- */
-const macrotask = () => new Promise<void>((resolve) => nodeImmediate(resolve));
-
-/** Widths from `from` to `to` and back, a pixel at a time. */
-function sweep(from: number, to: number): number[] {
-  const up: number[] = [];
-  for (let width = from; width <= to; width += 1) up.push(width);
-  return [...up, ...[...up].reverse().slice(1)];
-}
+useDockMonthHarness();
 
 describe('Month beside the sidebar (backlog item 607)', () => {
   it('matches dashboard events, navigation, and to-do dock when switching a Columns preview', async () => {
@@ -317,55 +173,19 @@ describe('Month beside the sidebar (backlog item 607)', () => {
     120_000,
   );
 
-  it.each([
-    ['auto', 'false'],
-    ['open', 'true'],
-  ])(
-    'narrows and widens as ◧ opens and closes it at every width from 720 to 1,000 px, under %s',
-    async (policy, starts) => {
-      const hass = home();
-      const card = await mount(
-        { ...MONTH, todo_lists: [CHORES], todos: { sidebar: policy } },
-        hass,
-      );
-      // A month without lists, given each width the card's month has, in the same order: across
-      // the card while the sidebar is closed, the calendar column's while it is open.
-      const mirror = await mount(MONTH, hass);
-      const step = async (width: number, open: boolean, at: string) => {
-        await shape(mirror, open ? TodoConfig.calendarWidth(width) : width);
-        const now = drawn(card);
-        expect(now, at).toEqual({
-          view: 'month',
-          form: formOf(mirror),
-          button: String(open),
-          sidebar: open,
-        });
-        return now.form;
-      };
-      const opensAt = starts === 'true';
-      const narrowed: number[] = [];
-      // Each width once, growing: the sweep above shrinks and grows the card with the sidebar open.
-      const widths = Array.from({ length: 281 }, (_, index) => 720 + index);
-      for (const width of widths) {
-        // Automatic opens the sidebar from 1,000 px on a Month card; two presses leave it as found.
-        if (width === 1000 && policy === 'auto') continue;
-        await macrotask();
-        await widen([card], width);
-        const first = await step(width, opensAt, `at ${width} px`);
-        await toggle(card);
-        const second = await step(width, !opensAt, `at ${width} px, pressed once`);
-        await toggle(card);
-        await step(width, opensAt, `at ${width} px, pressed twice`);
-        // Across the card, a month this wide is always wide.
-        expect(opensAt ? second : first, `${width}`).toBe('wide');
-        if ((opensAt ? first : second) === 'narrow') narrowed.push(width);
-      }
-      // Proves the presses narrowed Month somewhere, and not everywhere.
-      expect(narrowed.length).toBeGreaterThan(0);
-      expect(narrowed.length).toBeLessThan(widths.length - 1);
-    },
-    120_000,
-  );
+  it('narrows and widens as ◧ opens and closes it at every width from 720 to 1,000 px, in shard files that take each width once', () => {
+    // The sweep itself runs in `todo-dock-month-press-<n>.test.ts` (`helpers/dock-month.ts` ›
+    // `pressShard`): one file took longer than a CI job's share, and each press sweep came within a
+    // second of its limit on a slow runner.
+    expect(shardFiles(PRESS_PREFIX)).toEqual(expectedShardFiles(PRESS_PREFIX, PRESS_SHARDS));
+    const taken = Array.from({ length: PRESS_SHARDS }, (_, at) => pressShardWidths(at + 1)).flat();
+    expect([...taken].sort((a, b) => a - b)).toEqual(PRESS_WIDTHS);
+    expect(PRESS_WIDTHS).toEqual(Array.from({ length: 281 }, (_, index) => 720 + index));
+    for (let shard = 1; shard <= PRESS_SHARDS; shard += 1) {
+      const widths = pressShardWidths(shard);
+      expect(widths, `shard ${shard}`).toEqual([...widths].sort((a, b) => a - b));
+    }
+  });
 
   it('keeps the day selected beside the sidebar, and ◧ the focus, as it narrows and widens', async () => {
     const hass = home();

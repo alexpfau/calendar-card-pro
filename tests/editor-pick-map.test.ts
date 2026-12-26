@@ -98,9 +98,20 @@ function config(view: Types.EffectiveView): Record<string, unknown> {
     // The list runs into July, a Wednesday, so it draws a plain month rule and its label.
     days_to_show: view === 'list' ? 15 : 5,
     show_empty_days: true,
-    entities: [
-      { entity: 'calendar.anna', label: '🎒' },
-      { entity: 'calendar.ben', label: 'mdi:soccer' },
+    // Each profile's avatar on its chip, and each calendar's own label on its rows, so both are
+    // drawn: an older card's lone label would become the avatar alone (backlog item 845).
+    config_version: 7,
+    profiles: [
+      {
+        id: 'anna',
+        avatar: '🎒',
+        calendars: [{ entity: 'calendar.anna', label: '🎒', show_avatar: false }],
+      },
+      {
+        id: 'ben',
+        avatar: 'mdi:soccer',
+        calendars: [{ entity: 'calendar.ben', label: 'mdi:soccer', show_avatar: false }],
+      },
     ],
     toolbar: {
       show: true,
@@ -330,14 +341,20 @@ describe('Pick From Preview part map', () => {
       // A lane with nothing on that day in Columns: its empty stack of events.
       '.lane-cell ⊃ div.column-events.with-event-gap',
       '.legend-button ⊃ svg.toolbar-button-icon',
-      '.legend-chip ⊃ span.legend-chip-label',
-      // The filter's menu: its two buttons, each calendar's row, and its frame.
+      // Every chip is a profile's, which opens the profile (backlog item 821), its face, the
+      // profile's emoji or icon, included: the chip, never the labels' page.
+      '.legend-chip[data-calendar^="profile:"] ⊃ ha-icon.ccp-avatar-mdi',
+      '.legend-chip[data-calendar^="profile:"] ⊃ span.legend-chip-label',
+      '.legend-chip[data-calendar^="profile:"] ⊃ svg.ccp-avatar-glyph',
+      // The filter's menu: its two buttons and its frame.
       '.legend-menu ⊃ button.legend-menu-action',
       '.legend-menu ⊃ button.legend-menu-action.unavailable',
-      '.legend-menu ⊃ input.legend-menu-check',
-      '.legend-menu ⊃ span.legend-menu-label',
       '.legend-menu ⊃ span.legend-menu-page',
       '.legend-menu ⊃ span.legend-menu-surface',
+      '.legend-menu-row[data-calendar^="profile:"] ⊃ ha-icon.ccp-avatar-mdi',
+      '.legend-menu-row[data-calendar^="profile:"] ⊃ input.legend-menu-check',
+      '.legend-menu-row[data-calendar^="profile:"] ⊃ span.legend-menu-label.legend-menu-name',
+      '.legend-menu-row[data-calendar^="profile:"] ⊃ svg.ccp-avatar-glyph',
       '.location ⊃ ha-icon',
       '.location ⊃ span',
       '.month-bar .grid-banner-title ⊃ span.month-bar-title',

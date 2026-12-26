@@ -5,7 +5,15 @@
  * (`colors.ts`, `element.ts`).
  */
 
-import { mdiCheck, mdiClose, mdiHomeAssistant, mdiMenuDown, mdiMenuUp, mdiPalette } from '@mdi/js';
+import {
+  mdiCheck,
+  mdiClose,
+  mdiHomeAssistant,
+  mdiMenuDown,
+  mdiMenuUp,
+  mdiPalette,
+  mdiPlus,
+} from '@mdi/js';
 import { type TemplateResult, html, nothing } from 'lit';
 
 import { icon } from './icon';
@@ -30,6 +38,172 @@ export interface ColorSwatch {
   readonly onPick: () => void;
 }
 
+/**
+ * The swatch after Home Assistant's (DESIGN A28): a color of the user's own. Where one is chosen it
+ * draws it, checked; otherwise it is a plus. Either way pressing it opens the browser's own color
+ * picker, starting at the color shown, and the color picked is written.
+ */
+export interface CustomSwatch {
+  /** Its name, for the tip and the picker's label: "Custom color". */
+  readonly name: string;
+  /** The color it shows: the one chosen, where it is the user's own and the browser can draw it. */
+  readonly color?: string;
+  readonly checked: boolean;
+  /** Where the picker starts, `#rrggbb`. */
+  readonly hex: string;
+  readonly onPick: (hex: string) => void;
+}
+
+/** The swatches pressed while their picker was open, whose press closed it (`customSwatch`). */
+const closingPress = new WeakSet<Element>();
+
+/** The pickers `:open` matched at the last frame, watched while they show (`watchPicker`). */
+const seenOpen = new WeakSet<HTMLInputElement>();
+
+/** The pickers a press or a key opened and nothing has closed since, where `:open` is unknown. */
+const pickerOpened = new WeakSet<HTMLInputElement>();
+
+/** How many frames a picker may take to show after the input's activation. */
+const OPENING_FRAMES = 10;
+
+/**
+ * Whether `:open` matches a color input, or undefined where the browser does not know it.
+ *
+ * @param input - The swatch's color input
+ * @returns True while its picker shows, by the browser's own account
+ */
+function matchesOpen(input: HTMLInputElement): boolean | undefined {
+  try {
+    return input.matches(':open');
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Follows a picker the input's activation opened, a frame at a time, for as long as it shows.
+ * Chrome closes its picker as a press reaches the page, before the press's first event, so
+ * `:open` no longer matches there: what the last frame saw is what tells a press that closed it.
+ * A picker closed any other way, as Escape closes it, is seen closed one frame later. Where
+ * `:open` is unknown, the picker counts as open until the input loses focus or a value or key
+ * says it closed.
+ *
+ * @param input - The swatch's color input, just activated
+ */
+function watchPicker(input: HTMLInputElement): void {
+  if (matchesOpen(input) === undefined) {
+    pickerOpened.add(input);
+    return;
+  }
+  let frames = 0;
+  const look = () => {
+    frames += 1;
+    if (input.isConnected && matchesOpen(input) === true) seenOpen.add(input);
+    else if (seenOpen.has(input) || frames > OPENING_FRAMES || !input.isConnected) {
+      seenOpen.delete(input);
+      return;
+    }
+    requestAnimationFrame(look);
+  };
+  requestAnimationFrame(look);
+}
+
+/**
+ * Whether a color input's picker shows, or showed until the press now starting closed it.
+ *
+ * @param input - The swatch's color input
+ * @returns True where a press on the swatch closes the picker
+ */
+function pickerShowing(input: HTMLInputElement): boolean {
+  const open = matchesOpen(input);
+  if (open !== undefined) return open || seenOpen.has(input);
+  const root = input.getRootNode() as Document | ShadowRoot;
+  return pickerOpened.has(input) && root.activeElement === input;
+}
+
+/**
+ * Notes, as a press starts, whether it lands on the swatch while its picker shows. The browser
+ * closes the picker at that press, and the label's click would then open it again at once.
+ *
+ * @param event - The label's `pointerdown`
+ */
+function notePress(event: PointerEvent): void {
+  const label = event.currentTarget as HTMLLabelElement;
+  const input = label.querySelector('input');
+  if (input !== null && pickerShowing(input)) closingPress.add(label);
+  else closingPress.delete(label);
+}
+
+/**
+ * Keeps a press that closed the picker from opening it again: the label's click is not passed on
+ * to the input, so pressing the swatch while its picker shows closes it, as a press anywhere
+ * else does. Only the click of that press: one no pointer made (a script's) goes through.
+ *
+ * @param event - The label's `click`
+ */
+function closeOnly(event: MouseEvent): void {
+  if (event.target instanceof HTMLInputElement) return;
+  const label = event.currentTarget as HTMLLabelElement;
+  if (closingPress.delete(label) && event.detail > 0) event.preventDefault();
+}
+
+/**
+ * Escape while the picker shows is the picker's: the editor would otherwise also take it, and close
+ * what holds the swatch or go Back. Where `:open` is unknown, Escape and Enter close the picker.
+ *
+ * @param event - The input's `keydown`
+ */
+function pickerKey(event: KeyboardEvent): void {
+  const input = event.currentTarget as HTMLInputElement;
+  if (event.key === 'Escape' && matchesOpen(input) === true) event.stopPropagation();
+  if (event.key === 'Escape' || event.key === 'Enter') pickerOpened.delete(input);
+}
+
+/**
+ * Forgets a picker opened where `:open` is unknown, once a value or the loss of focus closes it.
+ *
+ * @param event - The input's `blur` or `change`
+ */
+function pickerClosed(event: Event): void {
+  pickerOpened.delete(event.currentTarget as HTMLInputElement);
+}
+
+/**
+ * The swatch of a color of the user's own, opening the browser's color picker; pressed again while
+ * the picker shows, it closes it.
+ *
+ * @param swatch - What it shows
+ * @param focusKey - Its `data-focus`, where the caller keys focus by it
+ * @returns The swatch
+ */
+export function customSwatch(swatch: CustomSwatch, focusKey?: string): TemplateResult {
+  return html`<label
+    class="color-swatch custom-swatch${swatch.color === undefined ? ' add' : ''}"
+    data-swatch="custom"
+    style=${swatch.color === undefined ? nothing : `--dot: ${swatch.color}`}
+    @pointerdown=${notePress}
+    @click=${closeOnly}
+  >
+    <input
+      type="color"
+      aria-label=${swatch.name}
+      data-focus=${focusKey ?? nothing}
+      .value=${swatch.hex}
+      @click=${(event: Event) => watchPicker(event.currentTarget as HTMLInputElement)}
+      @keydown=${pickerKey}
+      @blur=${pickerClosed}
+      @change=${(event: Event) => {
+        pickerClosed(event);
+        swatch.onPick((event.target as HTMLInputElement).value);
+      }}
+    />
+    <span class="color-dot" aria-hidden="true">
+      ${swatch.checked ? icon(mdiCheck) : swatch.color === undefined ? icon(mdiPlus) : nothing}
+    </span>
+    <span class="color-tip" aria-hidden="true">${swatch.name}</span>
+  </label>`;
+}
+
 /** Everything the control shows. */
 export interface ColorControlView {
   /** The radio group's name and the base of its ids, unique on the page. */
@@ -51,6 +225,8 @@ export interface ColorControlView {
   readonly rows: ReadonlyArray<ColorRow>;
   readonly swatchesLabel: string;
   readonly swatches: ReadonlyArray<ColorSwatch>;
+  /** The swatch of a color of the user's own, after Home Assistant's. */
+  readonly customSwatch?: CustomSwatch;
   readonly custom: {
     readonly label: string;
     readonly description: string;
@@ -169,6 +345,7 @@ export function colorControl(view: ColorControlView): TemplateResult {
                     <span class="color-tip" aria-hidden="true">${swatch.name}</span>
                   </label>`,
               )}
+              ${view.customSwatch ? customSwatch(view.customSwatch) : nothing}
             </fieldset>
             <label class="color-row" data-color-row="custom">
               ${radio(view.custom.checked, view.custom.onPick)}

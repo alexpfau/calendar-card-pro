@@ -19,6 +19,7 @@ import {
   lineOf,
   mountEditor,
   openPageOf,
+  storedEntries,
   valueOf,
 } from './helpers/editor-host';
 import * as Config from '../src/config/config';
@@ -149,7 +150,7 @@ describe('Start Date’s Expression', () => {
 });
 
 describe('Start Date on Which Events', () => {
-  it('offers the five chips in order', async () => {
+  it('offers the six chips in order', async () => {
     const editor = await mountEditor({ config_version: VERSION, entities: ['calendar.anna'] });
     await openPageOf(editor, 'content:start_date_mode');
     const chips = [
@@ -159,6 +160,7 @@ describe('Start Date on Which Events', () => {
       'Today',
       'Tomorrow',
       'Start of Week',
+      'From the Page URL',
       'A Fixed Date',
       'Relative to Today',
     ]);
@@ -288,14 +290,14 @@ describe('a word list', () => {
   async function onAnnasPage(blocklist: string): Promise<MountedEditor> {
     const editor = await mountEditor({
       config_version: VERSION,
-      entities: [{ entity: 'calendar.anna', blocklist }],
+      profiles: [{ id: 'anna', calendars: [{ entity: 'calendar.anna', blocklist }] }],
     });
     await openPageOf(editor, 'calendar:blocklist', entry(0));
     return editor;
   }
 
   const annas = (editor: MountedEditor): Record<string, unknown> =>
-    (lastConfig(editor)!.entities as Array<Record<string, unknown>>)[0];
+    storedEntries(lastConfig(editor))[0] as Record<string, unknown>;
 
   it('shows plain terms one at a time, and writes them as one pattern', async () => {
     const editor = await onAnnasPage('Soccer|School');
@@ -313,7 +315,10 @@ describe('a word list', () => {
   });
 
   it('holds one empty box once added, and puts focus in it, writing nothing', async () => {
-    const editor = await mountEditor({ config_version: VERSION, entities: ['calendar.anna'] });
+    const editor = await mountEditor({
+      config_version: VERSION,
+      profiles: [{ id: 'anna', calendars: ['calendar.anna'] }],
+    });
     await goEntry(editor, keysOf(editor, 'entry')[0]);
     // Folded to its head: no form until it is opened.
     expect(root(editor).querySelector('.field[data-field="calendar:blocklist"]')).toBeNull();
@@ -338,7 +343,7 @@ describe('a word list', () => {
     const editor = await onAnnasPage('Soccer');
     await sendTerms(editor, []);
     // With nothing else set, Anna is a bare id again.
-    expect(lastConfig(editor)!.entities).toEqual(['calendar.anna']);
+    expect(lastConfig(editor)!.profiles).toEqual([{ id: 'anna', calendars: ['calendar.anna'] }]);
     // Still words, now with none, where it was: edited this session, as any field keeps its place.
     expect(listForm(editor).data).toEqual({ blocklist: [] });
   });
@@ -555,14 +560,18 @@ describe('with the shown set and Stored Settings', () => {
   it('edits a word list in Stored Settings as words, written where the line lives', async () => {
     const editor = await mountEditor({
       config_version: VERSION,
-      entities: [{ entity: 'calendar.anna', blocklist: 'Soccer' }],
+      profiles: [{ id: 'anna', calendars: [{ entity: 'calendar.anna', blocklist: 'Soccer' }] }],
     });
     await press(editor, 'more:audit');
+    // Anna's blocklist's line, by the end of its path into the YAML.
+    const lines = [...root(editor).querySelectorAll<HTMLElement>('[data-audit$=".blocklist"]')];
+    expect(lines).toHaveLength(1);
+    const path = lines[0].dataset.audit!;
     // The row opens its strip; Change Here mounts the control in place.
-    await press(editor, 'more:audit:entities[0].blocklist');
-    await press(editor, 'strip:audit:entities[0].blocklist:change');
+    await press(editor, `more:audit:${path}`);
+    await press(editor, `strip:audit:${path}:change`);
     const form = root(editor).querySelector(
-      '[data-audit="entities[0].blocklist"] [data-composed="words"] ha-form',
+      `[data-audit="${path}"] [data-composed="words"] ha-form`,
     ) as never as HTMLElement & { data: Record<string, unknown> };
     expect(form.data).toEqual({ blocklist: ['Soccer'] });
     form.dispatchEvent(
@@ -573,8 +582,8 @@ describe('with the shown set and Stored Settings', () => {
       }),
     );
     await editor.updateComplete;
-    expect(lastConfig(editor)!.entities).toEqual([
-      { entity: 'calendar.anna', blocklist: 'Soccer|Piano' },
+    expect(lastConfig(editor)!.profiles).toEqual([
+      { id: 'anna', calendars: [{ entity: 'calendar.anna', blocklist: 'Soccer|Piano' }] },
     ]);
   });
 });

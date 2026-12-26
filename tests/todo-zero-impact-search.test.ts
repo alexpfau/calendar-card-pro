@@ -21,6 +21,12 @@
  * each workspace's hash moved again and that row reads as it did before the indicator. Its color
  * then became the card's now ink, and Now Color's helper says so, which moves each workspace's hash
  * and that row's words once more; the counts are unchanged.
+ * A calendar's page then left its chip, lane and conditions to its profile (DESIGN A28), which search
+ * already found on the profile's page alone: Private moves under Name & Look and its trail with it,
+ * and an unset Own Color reads "Same as Anna" as its page does, which moves each workspace's hash;
+ * the counts are unchanged.
+ * Full-Size Settings then gained Size, Panel or Whole Screen (backlog item 891), adding one row per
+ * workspace and updating each workspace's count and hash; every prior row is unchanged.
  *
  * Every name is invented.
  */
@@ -32,6 +38,7 @@ import { describe, expect, it } from 'vitest';
 import { searchIndex } from './helpers/search-index';
 import * as Config from '../src/config/config';
 import type * as Types from '../src/config/types';
+import * as Profiles from '../src/rendering/editor/profiles';
 import type { SearchEntry } from '../src/rendering/editor/search';
 import type { EditorWorkspace } from '../src/rendering/editor/workspace';
 
@@ -102,6 +109,15 @@ const HASS = {
 } as unknown as Types.Hass;
 
 /** A configuration the way the editor merges it, defaults applied. */
+/**
+ * What the editor hands its search: the configuration in its working form (`profiles.ts` ›
+ * `open`), as `_rawConfig` holds it once a card is opened, merged with the defaults. A to-do key
+ * naming no list is left out there, as the editor leaves it out (backlog item 821).
+ */
+function working(raw: Record<string, unknown>): Record<string, unknown> {
+  return Profiles.open(raw).working;
+}
+
 function merged(raw: Record<string, unknown>): Types.Config {
   const config = Config.mergeConfig(
     Config.DEFAULT_CONFIG as unknown as Record<string, unknown>,
@@ -164,7 +180,7 @@ describe('the editor’s search, for a card without a to-do list', () => {
   // the 5 s default.
   it('finds the same rows in every workspace', async () => {
     const rowsOf = (workspace: EditorWorkspace, variant: (typeof VARIANTS)[number][1]) => {
-      const raw = variant(structuredClone(EDITOR_CONFIG));
+      const raw = working(variant(structuredClone(EDITOR_CONFIG)));
       return searchIndex(merged(raw), { workspace, raw, hass: HASS }).map(row);
     };
     // Each workspace's rows are written in full once, as a card without the key finds them, and

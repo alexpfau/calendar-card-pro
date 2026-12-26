@@ -125,12 +125,14 @@ src/
 │   ├── card-size.ts              # The whole card's height in every layout
 │   ├── toolbar.ts                # Header toolbar and its controls
 │   ├── legend.ts                 # The calendar filter: its chips, its button and menu
+│   ├── chip-strip.ts             # The filter's chips scrolling sideways: fades, wheel, drag
 │   ├── menu.ts                   # The toolbar's menus: placed, painted, opened and closed
 │   ├── surface.ts                # Opaque menu and switcher surfaces under see-through themes
 │   ├── view-pictograms.ts        # The picture of each view, for editor and toolbar
 │   ├── activation.ts             # Marks rendered events and days as tap targets
 │   ├── event-popover.ts          # The event popover: details, editing in place, new events
 │   ├── popover-shell.ts          # The popover's shell: opening, placing, its look, closing
+│   ├── pinch-zoom.ts             # The part of a pinch-zoomed page in sight, for placing
 │   ├── search-panel.ts           # The search panel: its field, its results, the keyboard
 │   ├── day-panel.ts              # The day panel a month's "+N more" opens: List's rows
 │   ├── column.ts                 # The column view
@@ -226,7 +228,7 @@ src/
     ├── title-words.ts            # Splits grid titles so they wrap only at spaces
     ├── view-choice.ts            # Per-device view choice and hidden calendars
     ├── todo-choice.ts            # Per-device to-do choices, in a key of their own
-    ├── toolbar-fold.ts           # Which start controls fold into the menu
+    ├── toolbar-fold.ts           # Which start controls fold into the menu; chips fit, scroll or fold
     ├── search.ts                 # Searching events: the window, folding, matching, order
     ├── editor-url.ts             # Where the editor file lives, relative to the card
     ├── todos-loader.ts           # Loads `todos.js` beside the card, with the card's kit
@@ -352,19 +354,38 @@ See [Per-View Options](/features/layouts#per-view-options) and the
 
 The build emits self-contained files into a flat `dist/`: the card, `calendar-card-pro.js`, one
 file per card language, `calendar-card-pro-de.js` and so on, the editor, `editor.js`, one file per
-editor language, `editor-de.js` and so on, and the to-do file, `todos.js` (each `-dev` suffixed in
-development builds). The card fetches only the language it is drawn in, and the editor only when
+editor language, `editor-de.js` and so on, the to-do file, `todos.js`, and the time-zone file,
+`zone.js` (each `-dev` suffixed in development builds). The card fetches only the language it is drawn in, and the editor only when
 someone opens it, which keeps the editor off every dashboard load; the editor fetches only the
-language it is drawn in, and only a card with to-do lists fetches `todos.js`.
+language it is drawn in, only a card with to-do lists fetches `todos.js`, and only a card that
+shows a time zone other than the browser's fetches `zone.js`.
 
 No file imports another. The card computes the editor's URL at runtime (`utils/editor-url.ts`),
 carrying its own cache-busting query onto it, where neither module graph sees it. A plain dynamic
 `import()` would make Rollup emit a shared chunk that the editor imports back from the card, and the
 query HACS appends to the card's URL would make the browser load that as a second copy of the card.
 The editor finds a language file the same way (`translations/files.ts`), carrying on the query it
-was given, and the card finds its language file and `todos.js` the same way
-(`translations/card-language-files.ts`, `utils/todos-loader.ts`).
+was given, and the card finds its language file, `todos.js` and `zone.js` the same way
+(`translations/card-language-files.ts`, `utils/todos-loader.ts`, `utils/zone-loader.ts`).
 `npm run check:bundle` asserts the result after every build.
+
+One thing crosses between them at runtime: the holder of avatar pictures and picture labels
+(`rendering/picture.ts` › `holdPicture`, backlog item 850). The browser itself shares a picture between every `<img>` that
+draws its address, at any size: Chromium and WebKit asked the server for each once per session, and
+Chromium's memory held one copy of each. The holder keeps a reference no view owns, so a view drawn
+anew finds the picture still in memory. The card owns the holder, `todos.js` reaches it through the
+kit, and the editor through the property `getConfigElement` sets on the element it makes, so a page
+holds each address once. A draw only keeps a picture and notes whose it is; what lets it go is
+Home Assistant: each card, as it is handed a new state, settles the people its profiles and labels
+name (`settlePictures`), and a picture that is no longer its person's, replaced at a new address or
+taken away, goes once it is nobody's. A surface still drawing older data therefore cannot undo that.
+An editor made without that property holds with its own copy of the module, which costs a second
+reference to the same picture and nothing more. A person's picture is asked for at 256 × 256
+(`utils/person-pictures.ts` › `personPicture`), the smaller of the two sizes Home Assistant serves an
+upload at and still more than the 48 pixels the card draws one at, so every surface asks for the
+same address. A panel opened through Home Assistant's dialog manager, the Day Panel, an event's
+popover, search and full size, shows once the pictures it has loaded are decoded, or after 120 ms
+(`picturesDecoded`), so its first paint draws them.
 
 ### Editor Languages
 

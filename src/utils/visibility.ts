@@ -27,6 +27,7 @@
  * condition reads the viewer's person and the zones: `locationEntityIds` lists those, so the card
  * can still skip renders for every other state (`utils/hass-relevance.ts`).
  */
+import { resolveTimeZone } from './zone-loader';
 import type * as Types from '../config/types';
 
 /** One condition as written: Home Assistant's shape, read loosely because it comes from YAML. */
@@ -484,10 +485,11 @@ function coreBound(written: unknown, context: VisibilityContext): number | undef
  */
 export function conditionTimeZone(hass: Types.Hass | null | undefined): string {
   const browser = Intl.DateTimeFormat().resolvedOptions().timeZone;
-  if (hass?.locale?.time_zone === 'server' && hass.config?.time_zone) {
-    return wallFormat(hass.config.time_zone) ? hass.config.time_zone : browser;
-  }
-  return browser;
+  const server = hass?.config?.time_zone;
+  if (!server) return browser;
+  // Home Assistant's own rule, the one the card's days follow (`zone-loader.ts`).
+  const zone = resolveTimeZone(hass?.locale?.time_zone ?? 'local', server);
+  return wallFormat(zone) ? zone : browser;
 }
 
 const WALL_FORMATS = new Map<string, Intl.DateTimeFormat | null>();
