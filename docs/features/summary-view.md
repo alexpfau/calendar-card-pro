@@ -1,4 +1,4 @@
-# Summary View
+# Summary
 
 A summary shows each day of the week ahead in a line or a few: who has what, when, and "+N" for
 whatever has no room. It suits a small card, or a corner of a bigger dashboard, where a glance
@@ -115,25 +115,5 @@ to the summary.
 Each event and to-do is pressed on its own, as everywhere on the card, and opens its
 [details](/features/actions#event-details) unless `event_tap_action` says otherwise.
 
-## 🚫 Options That Do Nothing in Summary View
-
-A line has room for whose, when and what. These options have no effect in a summary, and count again
-once the card draws another layout:
-
-| Options                                                                                                                                                | In Summary View                                                                              |
-| ------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------- |
-| `weather`                                                                                                                                              | A summary draws no forecast; List, Columns and Grid do                                       |
-| `lanes`, `lane_separator_width`, `lane_separator_color`, `min_lane_width`, `lanes_fallback`                                                            | Everyone shares the day's line, each event led by its avatars                                |
-| `compact_days_to_show`, `compact_events_to_show`, `compact_events_complete_days`, `compact_card_height`, `compact_card_max_height`                     | `lines` keeps a day short, and "+N" opens the rest. A calendar's own limit still counts      |
-| `show_location`, `show_location_allday`, `remove_location_country`, `location_color`, `location_font_size`, `location_icon_size`, `location_max_lines` | An event's details show its place                                                            |
-| `show_description`, `show_description_allday`, `description_color`, `description_font_size`, `description_icon_size`, `description_max_lines`          | An event's details show its description                                                      |
-| `time_position`, `time_icon_size`, `time_max_lines`, `show_end_time`, `show_duration`, `show_single_allday_time`                                       | The time is the start, before the title                                                      |
-| `allday_badge`                                                                                                                                         | An all-day event is always a pill; `allday_badge_style` and `allday_badge_color` still apply |
-| `show_countdown`, `show_countdown_allday`, `countdown_max_days`, `countdown_exact_days`, `show_time_left`                                              | There is no room for a countdown                                                             |
-| `show_progress_bar`, `progress_bar_color`, `progress_bar_height`, `progress_bar_width`                                                                 | **Now** marks what is running                                                                |
-| `title_max_lines`, `scroll_long_titles`, `event_icon_vertical_alignment`                                                                               | A title is one line, cut where it has to be                                                  |
-| `today_indicator_position`                                                                                                                             | The indicator stands between the weekday and the number                                      |
-| `day_line`                                                                                                                                             | To-dos stand on the line, among the events                                                   |
-
-Both options of a summary are under
-[Agenda](/reference/configuration#agenda) in the reference.
+**→ [Agenda in the configuration reference](/reference/configuration#agenda)** — both options, and
+[what a summary leaves out](/reference/configuration#in-summary).

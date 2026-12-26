@@ -216,7 +216,7 @@ does not see the colors well has nothing else to go by until an event is opened.
   [`label`](/features/core-settings#choosing-how-a-label-is-read).
 
 A screen reader hears whose each event and to-do is either way, in every layout, the Day Panel,
-search and the To-dos view:
+search and the To-do view:
 
 - **The profile's name**, whoever its picture shows, and the calendar's or list's own name too
   where the profile holds several: "Anna, Yoga, Class at noon". A calendar named "Anna Work" says
@@ -261,7 +261,7 @@ profiles:
   so Ben's rows in a shared lane still read as Ben's.
 - **`lane: false`** keeps the profile's lists out of the lanes, and its calendars in a lane of
   their own. While a layout draws lanes, such a list's to-dos are on no day; they stay in the
-  sidebar and the To-dos view. See [In a Profile's Lane](/features/todos#in-a-profiles-lane).
+  sidebar and the To-do view. See [In a Profile's Lane](/features/todos#in-a-profiles-lane).
 
 ## 👯 One Calendar in Two Profiles
 
@@ -446,11 +446,11 @@ What changes on screen:
   even where the card draws no filter. `todos → assignees: false` turns both off, unless
   `todos → priority: true` keeps Priority.
 - **Lists of one calendar group.** Two or more lists linked to one calendar usually become one
-  profile, so they can draw as one block in the sidebar and the To-dos view wherever another profile has a list
+  profile, so they can draw as one block in the sidebar and the To-do view wherever another profile has a list
   too.
 - **A list's `label: home-assistant`** reads the icon of its profile's first calendar, where a
   linked list read its own.
-- **Rows name their list** in the sidebar's Today and the To-dos view's sections wherever two lists
+- **Rows name their list** in the sidebar's Today and the To-do view's sections wherever two lists
   meet, after the due on the line under the title, rather than before it.
 - **Full size.** `overlay:` is kept as written, and each calendar its `entities` names that the
   card itself holds is read under the first profile holding that calendar: a `lane`, `show_in_legend` or

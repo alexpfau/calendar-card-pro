@@ -133,7 +133,7 @@ card_mod:
 | Custom Property                       | Default                                                   | Affects                                                                                                                                         |
 | ------------------------------------- | --------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
 | `--calendar-card-todo-overdue`        | Home Assistant's `--warning-color`, mixed toward the text | The overdue word, count and headings, an overdue to-do's title on calendar days, the sidebar button's dot, and the hover on what is drawn in it |
-| `--calendar-card-todo-completed-ink`  | `--secondary-text-color` at 60%                           | A completed to-do's title in every row: the sidebar, the To-dos view, calendar days, a month's line and grid view                               |
+| `--calendar-card-todo-completed-ink`  | `--secondary-text-color` at 60%                           | A completed to-do's title in every row: the sidebar, the To-do view, calendar days, a month's line and grid view                                |
 | `--calendar-card-todo-marker`         | a light wash of `--secondary-text-color`                  | The background of an open to-do's pill or marker in grid view                                                                                   |
 | `--calendar-card-todo-priority-color` | a blue mixed toward `--primary-text-color`                | A to-do's [priority](/features/todos#assignees-priority) marks                                                                                  |
 | `--calendar-card-day-line-color`      | `--primary-text-color` at 20%                             | The [day line](/features/todos#the-day-line) through List and Columns days                                                                      |
@@ -384,7 +384,7 @@ events, its now line and its tints with classes of their own:
 | `.grid-now-pill`       | the current time on the hour axis, in `.grid-now-pill-track`, which lies over `.grid-axis`                                                               | —                                                                                                                                                              |
 | `.grid-now-rail`       | the faint now line across every day, over events                                                                                                         | —                                                                                                                                                              |
 | `.grid-weekend`        | the weekend tint behind a run of neighboring weekend days, unless [`weekend_background_color`](/features/grid-view#shading-the-weekend) is `transparent` | —                                                                                                                                                              |
-| `.grid-today`          | today's tint behind today's column, once [`today_background_color`](/features/grid-view#shading-today) is set to a color                                 | —                                                                                                                                                              |
+| `.grid-today`          | today's tint behind today's column, once [`today_background_color`](/features/grid-view#shading-the-weekend) is set to a color                           | —                                                                                                                                                              |
 
 The `+N` block is a `.grid-event` too, so `.grid-event:not(.grid-event-overflow)` selects real
 events only. While the grid draws lanes, each event's block carries `data-lane` with its lane's
@@ -394,7 +394,7 @@ day's `.grid-day-body`, and a day selector does not reach it; select it as `.gri
 
 `.grid-now-line` is the whole of today's now line, drawn over the events as a top border. While
 the line is drawn, an event under way carries `.grid-event-now`. To recolor the now line, set
-[`now_color`](/features/grid-view#coloring-the-now-line) rather than styling its classes, or the
+[`now_color`](/features/grid-view#the-now-line) rather than styling its classes, or the
 parts will not match.
 
 `.grid-weekend` and `.grid-today` are stripes of their own, hidden from screen readers. They run
@@ -538,21 +538,21 @@ card_mod:
 ### To-do Classes
 
 A card with [to-do lists](/features/todos) draws them with classes of its own. Its sidebar and its
-To-dos view are drawn inside the card, so card-mod reaches them as it reaches the events:
+To-do view are drawn inside the card, so card-mod reaches them as it reaches the events:
 
 | Class                | Element                                                                                                                                          |
 | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `.todo-sidebar`      | the sidebar beside the calendar, holding a `.todo-sb-block` per list or Today heading                                                            |
-| `.todo-view`         | the To-dos view, in the calendar's place: its `.todo-rail` of `.todo-tile` destinations and its `.todo-pane`                                     |
+| `.todo-view`         | the To-do view, in the calendar's place: its `.todo-rail` of `.todo-tile` destinations and its `.todo-pane`                                      |
 | `.todo-board`        | All's cards, one `.todo-board-card` per list                                                                                                     |
-| `.todo-row`          | one to-do in the sidebar or the To-dos view: also `.todo-completed` once checked, `.todo-overdue` while overdue                                  |
+| `.todo-row`          | one to-do in the sidebar or the To-do view: also `.todo-completed` once checked, `.todo-overdue` while overdue                                   |
 | `.todo-ring`         | a to-do's circle; with `.locked`, the lock of one that can't be checked off                                                                      |
 | `.todo-title`        | a to-do's title in a row                                                                                                                         |
 | `.todo-list-heading` | a list's name, in its color                                                                                                                      |
 | `.todo-counts`       | a list header's counts, in the sidebar and on All's cards: `.todo-badge` for the overdue ones, `.todo-count` for the open ones                   |
 | `.todo-sb-choice`    | an avatar in the [List Switcher](/features/todos#the-list-switcher)'s row, `.todo-sb-switcher`                                                   |
 | `.todo-sb-more`      | the **+N more** line under a list or Today heading the sidebar cuts short, or **Open in To-dos** under a list it shows alone, `.todo-sb-open`    |
-| `.todo-sb-tile`      | a list's small title where a [profile shown alone](/features/todos#each-list-on-its-own) draws each of its lists as a tile                       |
+| `.todo-sb-tile`      | a list's small title where a [profile shown alone](/features/todos#a-profile-with-several-lists) draws each of its lists as a tile               |
 | `.todo-entry-date`   | today's overdue count on its date in list and column view, and on its line in a summary, a `.todo-entry`                                         |
 | `.day-line`          | `ha-card` while it draws the [day line](/features/todos#the-day-line), as `::before` and `::after` on each `.event` and to-do row                |
 | `.day-axis`          | the day's panel rows and a narrow month's list while the lists put to-dos on calendar days: bars and circles on one line                         |
@@ -606,7 +606,7 @@ them alike and the heading keeps the right room.
 Make today's events stand out in List, Columns and Grid: larger, bold titles in the theme's
 accent color, and wider accent bars that pulse between two colors. In grid view this reaches
 today's timed events only, not its [all-day banners](#grid-view-classes). To tint today's whole
-grid column instead, use [`time_grid.today_background_color`](/features/grid-view#shading-today).
+grid column instead, use [`time_grid.today_background_color`](/features/grid-view#shading-the-weekend).
 The recipe reaches none of Month's events; to mark today there, use Month's
 [shading options](/features/month-view#shading-the-weekend-today).
 
@@ -695,7 +695,7 @@ card_mod:
 For Grid, use [`time_grid.weekend_background_color`](/features/grid-view#shading-the-weekend)
 instead. Its tint spans the time axis and all-day band, which a rule on
 `.grid-day-body.weekend` cannot reach. Today's column has an option of its own there,
-[`time_grid.today_background_color`](/features/grid-view#shading-today), off by default. Month
+[`time_grid.today_background_color`](/features/grid-view#shading-the-weekend), off by default. Month
 has the same two in its own block,
 [`month.weekend_background_color` and `month.today_background_color`](/features/month-view#shading-the-weekend-today),
 which shade a day's whole cell.

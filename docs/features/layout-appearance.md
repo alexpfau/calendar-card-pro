@@ -128,7 +128,7 @@ height: 300px
 ### Where More Waits
 
 Whatever scrolls inside the card fades out at each edge where more waits: the events in any layout,
-lanes and days that scroll sideways, the to-do sidebar and the To-dos view, menus and popovers. No
+lanes and days that scroll sideways, the to-do sidebar and the To-do view, menus and popovers. No
 option turns it on or off.
 
 - **The fade is 32 px long**, 24 px on the rows of small buttons, such as the filter's chips. It
@@ -245,7 +245,7 @@ event_background_opacity: 15
 
 Each event then becomes a block of its own, with an accent bar of its own, the way grid view draws an event. `event_gap: 1px` is the smallest way to have that: you will hardly see the gap without a background, but each event has its own bar. Each is also a tap and hover target of its own, and a press in the gap between two reaches neither event: it is a press on the day, which [adds an event there](/features/actions#where-you-can-tap-a-day) when `day_tap_action` is `add-event`.
 
-`event_gap` takes any CSS length, such as `6px`, `0.5em` or a `calc()`. The default, `0px`, keeps the joined block, and a negative length counts as `0px`. It applies in list and column view, and each of the two can set its own inside `list:` or `column:`. A month's [day list](/features/month-view#the-day-list) starts from `6px` and takes another only from `month:`. Grid view places every event by its time and ignores it:
+`event_gap` takes any CSS length, such as `6px`, `0.5em` or a `calc()`. The default, `0px`, keeps the joined block, and a negative length counts as `0px`. It applies in list and column view, and each of the two can set its own inside `list:` or `column:`. A month's [day list](/features/month-view#day-list) starts from `6px` and takes another only from `month:`. Grid view places every event by its time and ignores it:
 
 ```yaml
 column:
@@ -624,7 +624,7 @@ offers only **None** and **Date Tile**.
 :::
 
 ::: info Month Draws the Tile Only
-In [month view](/features/month-view#the-six-weeks) today is marked by the tile or not at all:
+In [month view](/features/month-view#full-month) today is marked by the tile or not at all:
 any other style is read as `false`, and today's number is drawn as any other day's, as the other
 layouts draw it beside a dot. `today_day_color` and `today_date_font_weight` still apply, and
 `today_indicator_size` does nothing there. The wide month [fills its tile](#the-date-tile) rather
@@ -667,7 +667,7 @@ for them with `today_day_color` or, on a weekend, `weekend_day_color`. A see-thr
 such as `'#e67c7380'` makes a fainter tile, while its digits keep the color's full shade. The
 [week number pills](#week-numbers-visual-separators) take the tile's colors unless you set theirs.
 
-A wide [month](/features/month-view#the-six-weeks) fills the tile instead, with rounder corners,
+A wide [month](/features/month-view#full-month) fills the tile instead, with rounder corners,
 so today stands out among the colored events: `today_indicator_color` itself, or a deeper shade of
 it where the color is too light for white digits to read, with the digits in white. A browser too
 old for that fills the color as it is, with the digits in your theme's `--text-primary-color`,

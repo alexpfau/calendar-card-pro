@@ -37,7 +37,7 @@ default applies only where none of them says anything. Here List shows 14 days, 
 | Grid   | `time_grid` | `time_grid` | `day`, `days`                       |
 | Month  | `month`     | `month`     | `full_month`, `weeks`, `day_list`   |
 | Year   | `year`      | `year`      | `planner`, `month_columns`, `dates` |
-| To-dos | `todos`     | `todos`     | none                                |
+| To-do  | `todos`     | `todos`     | none                                |
 
 An option written as `agenda → list → columns` is `columns:` inside `list:` inside `agenda:`. One without
 an arrow goes at the top level. Where a table says **per layout**, its options may also go in a layout's
@@ -45,6 +45,26 @@ or a mode's block. The others are for the whole card, and inside a block they do
 
 A font size may be any CSS font size, such as `14px`, `1.2em` or `120%`. An icon size is a length, never
 a percentage. A size the card can't read counts as not written.
+
+### For the Whole Card Alone
+
+These hold for every layout, and do nothing in a layout's block.
+
+What the card loads:
+
+`profiles` · `entities` · `todo_lists` · `start_date` · `first_day_of_week` · `weather_entity` · `refresh_interval` · `refresh_on_navigate`
+
+How it answers a press, its toolbar and full size:
+
+`tap_action` · `hold_action` · `day_tap_action` · `event_tap_action` · `event_hold_action` · `open_links` · `allow_event_edit` · `allow_event_delete` · `hover_highlight` · `press_animation` · `minute_step` · `toolbar` · `overlay`
+
+Its title, its colors, and how it writes dates:
+
+`title` · `title_font_size` · `title_color` · `now_next` · `now_next_font_size` · `background_color` · `accent_color` · `weekday_color` · `day_color` · `month_color` · `weekend_weekday_color` · `weekend_day_color` · `weekend_month_color` · `today_weekday_color` · `today_day_color` · `today_month_color` · `time_24h` · `language` · `secondary_calendar`
+
+Which kind of event it shows, and whether it hides when there is none:
+
+`event_type` · `hide_when_empty`
 
 **→ [Choose a Layout](/features/layouts)**
 
@@ -168,18 +188,18 @@ These do for one calendar what the card's option of the same name does: `show_ti
 
 Options for one to-do list, inside its entry under `todo_lists`.
 
-| Option                          | Type           | Default               | Description                                                                                                                                                    |
-| ------------------------------- | -------------- | --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `todo_lists → entity`           | string         | -                     | The list's `todo.*` entity ID. Required in an entry                                                                                                            |
-| `todo_lists → name`             | string         | Home Assistant's name | Its name on this card                                                                                                                                          |
-| `todo_lists → color`            | string         | the profile's color   | The color of its rings and heading, mixed toward the text color where it would be hard to see                                                                  |
-| `todo_lists → label`            | string or list | -                     | What [stands for the list](/features/todos#showing-whose-list-it-is) beside its to-dos, in the same forms as a calendar's `label`, `home-assistant` among them |
-| `todo_lists → label_type`       | string         | derived from `label`  | How `label` is read: `none`, `text`, `icon`, `image` or `tag`                                                                                                  |
-| `todo_lists → label_icon_color` | string         | -                     | Color of an icon label                                                                                                                                         |
-| `todo_lists → show_avatar`      | boolean        | `true`                | Whether the profile's avatar leads its to-dos' titles                                                                                                          |
-| `todo_lists → text_scale`       | number         | `1`                   | Size of its to-dos on calendar days, as a multiple of the card's                                                                                               |
-| `todo_lists → show_in_calendar` | boolean        | `true`                | Whether its dated to-dos stand on calendar days                                                                                                                |
-| `todo_lists → hide_when_empty`  | boolean        | `false`               | Whether it [leaves the card](/features/todos#hiding-an-empty-list) while it has no open to-do                                                                  |
+| Option                          | Type           | Default               | Description                                                                                                                                                          |
+| ------------------------------- | -------------- | --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `todo_lists → entity`           | string         | -                     | The list's `todo.*` entity ID. Required in an entry                                                                                                                  |
+| `todo_lists → name`             | string         | Home Assistant's name | Its name on this card                                                                                                                                                |
+| `todo_lists → color`            | string         | the profile's color   | The color of its rings and heading, mixed toward the text color where it would be hard to see                                                                        |
+| `todo_lists → label`            | string or list | -                     | What [stands for the list](/features/todos#putting-a-list-with-a-calendar) beside its to-dos, in the same forms as a calendar's `label`, `home-assistant` among them |
+| `todo_lists → label_type`       | string         | derived from `label`  | How `label` is read: `none`, `text`, `icon`, `image` or `tag`                                                                                                        |
+| `todo_lists → label_icon_color` | string         | -                     | Color of an icon label                                                                                                                                               |
+| `todo_lists → show_avatar`      | boolean        | `true`                | Whether the profile's avatar leads its to-dos' titles                                                                                                                |
+| `todo_lists → text_scale`       | number         | `1`                   | Size of its to-dos on calendar days, as a multiple of the card's                                                                                                     |
+| `todo_lists → show_in_calendar` | boolean        | `true`                | Whether its dated to-dos stand on calendar days                                                                                                                      |
+| `todo_lists → hide_when_empty`  | boolean        | `false`               | Whether it [leaves the card](/features/todos#hiding-an-empty-list) while it has no open to-do                                                                        |
 
 **→ [Profiles](/features/people)**, [Calendars](/features/core-settings) and [Filtering & Text Replacement](/features/filtering)
 
@@ -216,7 +236,7 @@ time_grid:
 
 ## 📰 Agenda
 
-[Agenda](/features/layouts) reads the days in order. `list` stacks them, `summary` gives each a line or
+[Agenda](/features/agenda) reads the days in order. `list` stacks them, `summary` gives each a line or
 two, and `day_cards` sets them side by side.
 
 ```yaml
@@ -231,7 +251,7 @@ agenda:
 | ------------------------------------------------- | ---------------- | ---------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `agenda`                                          | object           | -                                                                | Agenda's own lines: the options below, and any marked per layout                                                                                                              |
 | `agenda → mode`                                   | string           | `list`                                                           | What Agenda opens in: `list`, `summary` or `day_cards`                                                                                                                        |
-| `agenda → modes`                                  | list             | all                                                              | The modes viewers can pick with the [mode button](/features/header-toolbar#choosing-how-a-layout-is-drawn). The one Agenda opens in is always offered                         |
+| `agenda → modes`                                  | list             | all                                                              | The modes viewers can pick with the [mode button](/features/header-toolbar#choosing-how-a-layout-is-drawn). Where the list leaves `mode` out, Agenda opens in its first       |
 | `agenda → compact_days_to_show`                   | number           | -                                                                | List: most days shown while it is [compact](/features/list-view#compact-mode-event-limits)                                                                                    |
 | `agenda → compact_events_to_show`                 | number           | -                                                                | List: most events shown while it is compact, to-dos counted with them                                                                                                         |
 | `agenda → compact_events_complete_days`           | boolean          | `false`                                                          | List: never cut a day off part-way while it is compact                                                                                                                        |
@@ -322,7 +342,7 @@ month:
 | ------------------------------------------- | ------ | --------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `month`                                     | object | -                                                               | Month's own lines: the options below, and any marked per layout                                                                                                                                                                                           |
 | `month → mode`                              | string | `full_month`                                                    | What Month opens in: `full_month`, `weeks` or `day_list`. A narrow card draws the small month in each                                                                                                                                                     |
-| `month → modes`                             | list   | all                                                             | The modes viewers can pick with the [mode button](/features/header-toolbar#choosing-how-a-layout-is-drawn). The one Month opens in is always offered                                                                                                      |
+| `month → modes`                             | list   | all                                                             | The modes viewers can pick with the [mode button](/features/header-toolbar#choosing-how-a-layout-is-drawn). Where the list leaves `mode` out, Month opens in its first                                                                                    |
 | `month → scroll`                            | string | `auto`                                                          | Whether [the weeks](/features/month-view#scrolling-through-the-weeks) and [the list beside the month](/features/month-view#the-list-beside-the-month) run on inside the card: `auto` where it is tall enough, `on` a little lower too, `off` page by page |
 | `month → weeks → count`                     | number | `4`                                                             | Weeks shown in `weeks`, `1` to `6`                                                                                                                                                                                                                        |
 | `month → day_list → narrow_scroll`          | string | `auto`                                                          | Whether the list [under a small month](/features/month-view#reading-on-under-the-month) runs on: `auto` at full size alone, `on` on a dashboard too, `off` one day at a time                                                                              |
@@ -352,15 +372,15 @@ year:
   start_month: january
 ```
 
-| Option                          | Type             | Default   | Description                                                                                                                          |
-| ------------------------------- | ---------------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| `year`                          | object           | -         | Year's own lines: the options below                                                                                                  |
-| `year → mode`                   | string           | `planner` | What Year opens in: `planner`, `month_columns` or `dates`. A card too narrow for the first two draws `dates`                         |
-| `year → modes`                  | list             | all       | The modes viewers can pick. The one Year opens in is always offered. On a wide card `dates` is offered only where this list names it |
-| `year → start_month`            | string or number | `current` | The month a year begins with: `current` for this one, `january`, or a month's number                                                 |
-| `year → sources`                | list             | all       | The calendars and profiles a year shows, by entity or by profile `id`                                                                |
-| `year → max_rows`               | number           | `4`       | Most trips shown at the same time in a month, at least `2`; `0` for as many as it needs. Not in `dates`                              |
-| `year → month_columns → months` | string or number | `auto`    | Months side by side: `auto` for as many as stay readable, or `1` to `12`, no more than fit                                           |
+| Option                          | Type             | Default   | Description                                                                                                                                            |
+| ------------------------------- | ---------------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `year`                          | object           | -         | Year's own lines: the options below                                                                                                                    |
+| `year → mode`                   | string           | `planner` | What Year opens in: `planner`, `month_columns` or `dates`. A card too narrow for the first two draws `dates`                                           |
+| `year → modes`                  | list             | all       | The modes viewers can pick. Where the list leaves `mode` out, Year opens in its first. On a wide card `dates` is offered only where this list names it |
+| `year → start_month`            | string or number | `current` | The month a year begins with: `current` for this one, `january`, or a month's number                                                                   |
+| `year → sources`                | list             | all       | The calendars and profiles a year shows, by entity or by profile `id`                                                                                  |
+| `year → max_rows`               | number           | `4`       | Most trips shown at the same time in a month, at least `2`; `0` for as many as it needs. Not in `dates`                                                |
+| `year → month_columns → months` | string or number | `auto`    | Months side by side: `auto` for as many as stay readable, or `1` to `12`, no more than fit                                                             |
 
 `show_countdown` and `show_countdown_allday` may go in this block too, for the list of dates.
 
@@ -396,14 +416,14 @@ todos:
 | `todos → sidebar_row_height`          | string            | from `sidebar_density`        | Height of a row there, at least 24px                                                                                                                                                          |
 | `todos → default_sort`                | string            | `due_date`                    | [Order](/features/todos#sorting-a-list) on a list's own page: `due_date`, `alphabetical` or `custom`                                                                                          |
 | `todos → show_completed`              | boolean           | `true`                        | Keep completed to-dos on their day, dimmed                                                                                                                                                    |
-| `todos → show_notes`                  | boolean           | `true`                        | Show a to-do's notes under its title in the To-dos view                                                                                                                                       |
+| `todos → show_notes`                  | boolean           | `true`                        | Show a to-do's notes under its title in the To-do view                                                                                                                                        |
 | `todos → all_min_rows`                | number            | `5`                           | Fewest to-dos per list [under All](/features/todos#to-dos-per-list-in-all), `1` to `10`                                                                                                       |
 | `todos → allow_edit`                  | boolean           | `true`                        | Whether a to-do can be changed. Checking off and adding stay. It only narrows what the list allows                                                                                            |
 | `todos → allow_delete`                | boolean           | `true`                        | Whether a to-do can be deleted or moved to another list                                                                                                                                       |
 | `todos → assignees`                   | boolean           | `true`                        | Whether to-dos can be [assigned](/features/todos#assignees-priority) to the card's profiles, from two on                                                                                      |
 | `todos → priority`                    | boolean           | from `assignees`              | Whether to-dos take a priority. Unset, wherever the card assigns them                                                                                                                         |
 
-The To-dos view is offered as `todos` in [`views`](#opening-switching); to have it at full size alone, leave
+The To-do view is offered as `todos` in [`views`](#opening-switching); to have it at full size alone, leave
 it out there and name it in `overlay → views`.
 
 **→ [To-dos](/features/todos)**

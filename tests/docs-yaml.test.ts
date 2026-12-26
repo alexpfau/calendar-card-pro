@@ -47,21 +47,14 @@ const OLDER = '\n## 🪪 Upgrading to Profiles in v7.2';
  */
 const NOT_YET_MOVED: ReadonlyArray<string> = [
   'docs/features/actions.md',
-  'docs/features/column-view.md',
   'docs/features/editor.md',
   'docs/features/event-content.md',
-  'docs/features/grid-view.md',
   'docs/features/header-toolbar.md',
   'docs/features/lanes.md',
   'docs/features/layout-appearance.md',
-  'docs/features/layouts.md',
-  'docs/features/list-view.md',
-  'docs/features/month-view.md',
   'docs/features/multi-day-events.md',
   'docs/features/theming.md',
-  'docs/features/todos.md',
   'docs/features/weather.md',
-  'docs/features/year-view.md',
 ];
 
 interface Block {

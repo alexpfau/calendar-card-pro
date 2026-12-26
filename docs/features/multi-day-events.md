@@ -129,7 +129,7 @@ dates, so Monday 18:00 to Wednesday 10:00 runs three days.
   their days, and its blocks keep their progress bars.
 - [Month view](/features/month-view) draws no progress bar, and names an event's day only in its
   Day List and Day Panel; see
-  [Options That Do Nothing in Month View](/features/month-view#options-that-do-nothing-in-month-view).
+  [Options That Do Nothing in Month View](/reference/configuration#in-month).
 - On an unsplit row the counter takes the countdown's place, including
   [beside the title](/features/event-content#time-beside-the-title), and its look. A theme can
   tell the two apart by the counter's `day-counter` class. On a day of a split event it is part of
@@ -167,7 +167,7 @@ all-day event, or a timed one a full day or longer, is one banner across its day
 timed event gets a block on every day it touches. A
 day's part of an event still shows when the event's first day is left off the card, by a
 weekday or weekend filter or because empty days are hidden. See
-[Options That Do Nothing in Grid View](/features/grid-view#options-that-do-nothing-in-grid-view).
+[Options That Do Nothing in Grid View](/reference/configuration#in-grid).
 
 ## 📅 Month View
 

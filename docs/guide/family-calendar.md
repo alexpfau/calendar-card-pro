@@ -150,7 +150,7 @@ What stands right under `agenda:` is for each of its modes, and what stands unde
 
 `event_background_opacity: 15` tints each event in its calendar's color, as Grid does. In Day Cards, `show_past_events: true` keeps today's finished events and `past_event_opacity: 40` fades them. `show_location: false` and `event_spacing: 2px`, a little less padding in each event, keep the week inside the wall's 800px; a tap still shows where an event is. `min_days_to_show: 3` keeps at least three days in Day Cards on a narrower screen, and where three do not fit, the card turns into a list. See [Showing Fewer Columns Instead](/features/column-view#showing-fewer-columns-on-narrow-cards).
 
-`event_gap: 4px` gives each event its own rounded box in List, in Day Cards and in Month's lists. In Month, `mode: weeks` shows the four weeks from this one on, so the wall never spends half the month on weeks already gone. See [The Coming Weeks](/features/month-view#the-coming-weeks).
+`event_gap: 4px` gives each event its own rounded box in List, in Day Cards and in Month's lists. In Month, `mode: weeks` shows the four weeks from this one on, so the wall never spends half the month on weeks already gone. See [The Coming Weeks](/features/month-view#weeks).
 
 ### What Is On Now
 
@@ -204,7 +204,7 @@ A to-do with a due date stands on its day in every layout: Grid puts one with a 
 
 A to-do's details offer **Assigned to**, one profile or several, and their faces join the row: a household chore for Anna and Ben both carries both faces, and checking it off checks it off for both. See [Assigning To-dos](/features/people#assigning-to-dos).
 
-On the wall the [sidebar](/features/todos#the-sidebar) docks beside the calendar: **Today** with what is overdue, due today and coming up, and **Lists** with every list's next to-dos, the shopping list among them. On the 1280px wall, Grid keeps its whole week beside it and Day Cards five of its seven days. To keep the week whole, add `sidebar: closed` under a `todos:` block, and the sidebar waits for its button. **To-dos** in the switcher gives the lists the whole card. See [The To-dos View](/features/todos#the-to-dos-view).
+On the wall the [sidebar](/features/todos#the-sidebar) docks beside the calendar: **Today** with what is overdue, due today and coming up, and **Lists** with every list's next to-dos, the shopping list among them. On the 1280px wall, Grid keeps its whole week beside it and Day Cards five of its seven days. To keep the week whole, add `sidebar: closed` under a `todos:` block, and the sidebar waits for its button. **To-dos** in the switcher gives the lists the whole card. See [The To-do View](/features/todos#the-to-do-view).
 
 ## 🧩 How It Works
 
@@ -278,7 +278,7 @@ time_grid:
     min_days_to_show: 7
 ```
 
-`start_date: start_of_week` holds the current week, and `first_day_of_week: monday` starts it on Monday rather than wherever Home Assistant does. `past_event_opacity: 100` keeps the week's finished events at full strength, and `min_days_to_show: 7` never shows fewer than seven days, turning the card into a list where they do not fit. Without the toolbar there is room for 40px hours and 13px type. The `today_*` colors paint today's date in emerald, `today_background_color` tints today's column in the same green, which finds it from across the room, and `past_date_opacity: 50` fades the dates already behind it. See [A Full Week Without Dimming](/features/grid-view#a-full-week-without-dimming), [Shading Today](/features/grid-view#shading-today) and [Today & Past Days](/features/layout-appearance#today-past-days).
+`start_date: start_of_week` holds the current week, and `first_day_of_week: monday` starts it on Monday rather than wherever Home Assistant does. `past_event_opacity: 100` keeps the week's finished events at full strength, and `min_days_to_show: 7` never shows fewer than seven days, turning the card into a list where they do not fit. Without the toolbar there is room for 40px hours and 13px type. The `today_*` colors paint today's date in emerald, `today_background_color` tints today's column in the same green, which finds it from across the room, and `past_date_opacity: 50` fades the dates already behind it. See [A Full Week Without Dimming](/features/grid-view#options-that-start-from-a-different-default), [Shading Today](/features/grid-view#shading-the-weekend) and [Today & Past Days](/features/layout-appearance#today-past-days).
 
 ### Today & Tomorrow by the Hour
 
@@ -349,7 +349,7 @@ To let some work events keep their real title, such as a late finish the family 
 - [Hallway Agenda](/guide/one-calendar-many-purposes) — the same family on a short hallway list
 - [Small Card, Big Picture](/guide/small-card-big-picture) — the same family in a dashboard column, opening full size on the weeks ahead
 - [Header Toolbar](/features/header-toolbar) — the switcher, the chips, paging and Reset in full
-- [To-dos](/features/todos) — the lists on the days, the sidebar and the To-dos view in full
+- [To-dos](/features/todos) — the lists on the days, the sidebar and the To-do view in full
 - [Chores & Shopping](/guide/chores-and-shopping) — the same lists on a card of their own
 - [Grid View](/features/grid-view) — every grid option, from the hours to overlapping events
 - [Day Cards](/features/column-view) — what Day Cards overrides, and how it falls back on narrow screens

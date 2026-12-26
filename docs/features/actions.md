@@ -29,7 +29,7 @@ The button is `toolbar → add_event`, on by default once the toolbar is shown; 
 
 - **Without the toolbar** there is no button. To add events from a card without one, set
   [`day_tap_action: add-event`](#tapping-a-day-to-add-an-event), as before v7.0; a card's
-  [to-do lists](/features/todos#the-to-dos-view) add from their own cards and pages.
+  [to-do lists](/features/todos#the-to-do-view) add from their own cards and pages.
 - **Adding.** Type a title and press **Add**, or Return. Before that you can change anything a saved event lets you change, the times, All day and Repeat included; see [Editing & Deleting Events](#editing-deleting-events). **Add** without a title keeps the popover open and asks for one, so a date or calendar you picked is not lost.
 - **Not confirmed yet.** If the connection drops after you press **Add**, Home Assistant might already have saved the event. Close the popover and check the calendar once it reconnects before adding it again.
 - **Not adding.** Press **Cancel** or Escape, press Back, or press outside the popover, and nothing is added, whatever you typed.
@@ -351,7 +351,7 @@ Before v6, a calendar's `show_location: false` and `show_description: false`, **
 
 While events open, every event is a tap target, in every layout: a list row, a column event, a grid block or all-day banner, and a month's line or bar. In list view the whole colored block answers, not only its text.
 
-Two things on the card are not events, so a tap on them is a tap on the card: the "No events" line of an empty day, and a grid `+N` block, which stands for several events. [Raise `max_simultaneous_events`](/features/grid-view#how-many-fit-side-by-side) to tap those one by one.
+Two things on the card are not events, so a tap on them is a tap on the card: the "No events" line of an empty day, and a grid `+N` block, which stands for several events. [Raise `max_simultaneous_events`](/features/grid-view#overlapping-events) to tap those one by one.
 
 Keyboard users reach each event with Tab and open it with Enter or Space, and screen readers announce each event as a button, named with [whose it is](/features/people#telling-profiles-apart-without-avatars) and described by its day, so two events with the same title can be told apart.
 
@@ -697,10 +697,10 @@ open_links: true
   card with links sets `event_tap_action: none`. With either set to `details`, the links are in
   the [popover](#links) instead. In the visual editor, Open Links in Events sits under Event Hold
   Action, shown while both event actions are Nothing.
-- **In list and column view, and in Month's day list.** A month's [day list](/features/month-view#the-day-list)
+- **In list and column view, and in Month's day list.** A month's [day list](/features/month-view#day-list)
   and its panel of one day link the addresses in locations; they draw no descriptions. Grid blocks
   draw no links; a grid card draws them only when it falls back to a list. See
-  [Options That Do Nothing in Grid View](/features/grid-view#options-that-do-nothing-in-grid-view).
+  [Options That Do Nothing in Grid View](/reference/configuration#in-grid).
 - **Apart from the card's actions.** A tap on a link follows it rather than running the card's
   `tap_action`, and a hold on it is the browser's, never `hold_action`, so a card that expands
   when tapped still expands from anywhere but its links.
@@ -1000,7 +1000,7 @@ press_animation: false
 
 - A To-dos row's (i) still appears under the mouse, since it is how a mouse opens a to-do's details, and so does the events area's scrollbar in Firefox.
 - A hold still shows its circle once the hold has taken, so you know you can let go; with `press_animation: false` it appears at full size and goes at once, rather than growing and fading.
-- Motion that is not an answer to a press stays: the To-dos view sliding in, a panel opening, a checked-off to-do leaving its list, and a dragged row or the sidebar's edge while a finger holds it. The device's reduced-motion setting stills those.
+- Motion that is not an answer to a press stays: the To-do view sliding in, a panel opening, a checked-off to-do leaving its list, and a dragged row or the sidebar's edge while a finger holds it. The device's reduced-motion setting stills those.
 
 :::
 

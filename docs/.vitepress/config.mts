@@ -120,9 +120,10 @@ const EXAMPLE_STORIES_MATCH = `^(${EXAMPLE_STORIES.map((story) => story.link).jo
 /** The Layouts group, in sidebar order: the chooser, then each layout's page. */
 const LAYOUTS = [
   { text: 'Choose a Layout', link: '/features/layouts' },
+  { text: 'Agenda', link: '/features/agenda' },
   { text: 'List', link: '/features/list-view' },
   { text: 'Summary', link: '/features/summary-view' },
-  { text: 'Columns', link: '/features/column-view' },
+  { text: 'Day Cards', link: '/features/column-view' },
   { text: 'Grid', link: '/features/grid-view' },
   { text: 'Month', link: '/features/month-view' },
   { text: 'Year', link: '/features/year-view' },

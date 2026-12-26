@@ -111,7 +111,7 @@ toolbar:
 - **The arrows** move by as many days as the card shows, a week here. Where Columns or Grid
   draw fewer days on a narrow card, they move by the days drawn, so no day is skipped. A layout
   with its own `days_to_show` pages by its own count, and Month moves a whole month, or a page of
-  [the coming weeks](/features/month-view#the-coming-weeks); see
+  [the coming weeks](/features/month-view#weeks); see
   [Paging Through Months](/features/month-view#paging-through-months). A card starting
   `start_of_week` that shows fewer than seven days pages within each week: Monday to Friday is
   followed by the next Monday to Friday, and a narrow one walks the week by the days it draws and
@@ -169,7 +169,7 @@ Switching layouts keeps the date in view; see [Switching Between Layouts](#switc
   day, and in scrolling list lanes at the first lane. Where one day of a grid
   [scrolls its lanes](/features/lanes#how-narrow-a-lane-may-be), a swipe over the hours never turns
   the day; one on the date does.
-- The [To-dos view](/features/todos) takes no swipe: a flick on it, its heading included, leaves
+- The [To-do view](/features/todos) takes no swipe: a flick on it, its heading included, leaves
   the calendar behind it on the page it was on.
 - At midnight a paged card stays on its dates while its own days move on.
 - A list in [latest-first order](/features/list-view#event-order) is named by the day at its
@@ -259,9 +259,9 @@ See [What Else Changes on an Existing Card](/guide/upgrading#what-else-changes-o
   pictogram and name, the one on screen checked. It folds only once the add button and your own
   buttons have moved into their menu, and comes back as the card widens.
 - **To-do joins the layouts on a card with to-do lists.** It comes last, after a thin rule, and
-  opens the [To-dos view](/features/todos#the-to-dos-view) in the card's place. A
+  opens the [To-do view](/features/todos#the-to-do-view) in the card's place. A
   `view_switcher_layouts` you write offers it where it names `todos`; one without `todos` leaves
-  the card [without a To-dos view](/features/todos#without-a-to-dos-view), unless `view: todos`
+  the card [without a To-do view](/features/todos#without-a-to-do-view), unless `view: todos`
   starts the card there.
 - **In the visual editor** the Layout Switcher chip on Card & Header turns it on and off, and **Layouts in
   Switcher**, on [Start & Layout Switcher](/features/editor#where-the-card-opens), has a checkbox per layout.
@@ -541,9 +541,9 @@ while the editor is open, else as a menu.
   exactly what `legend: menu` draws, and the chips come back once the card is wide enough again,
   as when a tablet is turned. Whether three chips fit depends on their names, so a card with
   long names folds where one with short names scrolls.
-- **The To-dos view draws the menu's button**, never the chips, so they never crowd the view's
+- **The To-do view draws the menu's button**, never the chips, so they never crowd the view's
   heading. The calendar's layouts keep the chips; see
-  [The To-dos View](/features/todos#the-to-dos-view).
+  [The To-do View](/features/todos#the-to-do-view).
 - **The filter button carries a dot** while this device hides a calendar or list the card doesn't
   [start hidden](#starting-a-calendar-hidden), so a card filtered behind a closed menu still says
   so. Beside chips, which gray out themselves, it carries none. Its tooltip names who is hidden, and
@@ -660,7 +660,7 @@ toolbar:
 - **The filter's button stays beside the chips**, so Only is one press away at every width: on a card
   with to-do lists always, on one without from three chips on. With two, a press on the other chip
   does the same. Under Only every chip but the one shown is gray; where the chips fold
-  into the button, as on most phones, and in the To-dos view, a line under the heading says so,
+  into the button, as on most phones, and in the To-do view, a line under the heading says so,
   **Only Kofi**, and its **×** shows everyone again.
 - **Only Kofi shows Kofi's calendars, every to-do assigned to him on any list, and the to-dos
   nobody took on his own lists**, and hides the rest: other profiles' calendars, the Café's
@@ -799,7 +799,7 @@ presses it.
 What someone chooses on the card, the layout and
 [how it is drawn](#choosing-how-a-layout-is-drawn), what the filter hides, Only and the
 [to-do sidebar](/features/todos#the-sidebar), is remembered in that browser. Other devices don't
-see it, and your YAML never changes. What a search opens to show its result, the To-dos view or the
+see it, and your YAML never changes. What a search opens to show its result, the To-do view or the
 sidebar for example, is not a choice: the next time, the card starts where it did.
 
 **Editing the card keeps these choices.** Give the card a new title, add a calendar or change a
@@ -1131,7 +1131,7 @@ toolbar:
   in the card and the ring is there.
 - **To-dos** are found by their title and their notes, among the upcoming events by due date,
   then those without one and those checked off. Picking one closes search and highlights the
-  to-do in its list or on its calendar day, or opens its details where the card shows neither. The To-dos view finds the same as a layout, and an
+  to-do in its list or on its calendar day, or opens its details where the card shows neither. The To-do view finds the same as a layout, and an
   event picked there returns the card to its layout first. See
   [Searching To-dos](/features/todos#searching-to-dos).
 - **Each result shows who it is for,** as its row does: an event's
@@ -1165,7 +1165,7 @@ calendar answers, the search finds the events the card already holds.
 - **A title is searched as `replace_pattern` rewrites it,** and the location and the description
   as the event's popover shows them, the text replacement applied: in full, with the country
   `remove_location_country` takes off the rows, and even where the rows leave them out, with
-  `show_location` or `show_description` off, in [Month](/features/month-view#options-that-do-nothing-in-month-view),
+  `show_location` or `show_description` off, in [Month](/reference/configuration#in-month),
   which draws no description, and in the grid, which draws no location unless its `time_grid`
   block turns `show_location` on. A match the result does not draw is found but not marked.
 - **A [private calendar's](/features/core-settings#keeping-a-calendar-private) events read

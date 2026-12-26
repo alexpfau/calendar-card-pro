@@ -181,7 +181,7 @@ A hallway is where the house is left, so the card carries one to-do list, **Erra
 
 - [`show_completed: false`](/features/todos#on-calendar-days) lets a checked errand leave its day after the 3 seconds it can be taken back, as collection day leaves at 11:00.
 - An overdue errand's title shows in the overdue color, and today counts them, such as **⊙ 1**, opening a panel of them.
-- `views:` leaves out `todos`, which [keeps the To-dos view](/features/todos#the-to-dos-view-full-size-only) for the card opened full size, so the hallway list draws no switcher of its own. The tablet is too narrow for the sidebar, which docks full size wherever there is room.
+- `views:` leaves out `todos`, which [keeps the To-do view](/features/todos#the-to-do-view-full-size-only) for the card opened full size, so the hallway list draws no switcher of its own. The tablet is too narrow for the sidebar, which docks full size wherever there is room.
 
 ### Three People, One Card
 
@@ -325,7 +325,7 @@ Every block on this page also works in Grid, apart from the all-day layer, so th
 - [Calendars](/features/core-settings) and [Filtering & Text Replacement](/features/filtering): every per-calendar option
 - [Event Content & Display](/features/event-content): the all-day badge and birthday ages
 - [Header Toolbar](/features/header-toolbar): the filter, paging, search and refresh
-- [To-dos](/features/todos): lists on the days, checking off and the To-dos view
+- [To-dos](/features/todos): lists on the days, checking off and the To-do view
 - [Tapping an Event](/features/actions#tapping-an-event): the event popover
 - [Configuration Reference](/reference/configuration): every option
 - [Example Stories](/reference/examples): every story

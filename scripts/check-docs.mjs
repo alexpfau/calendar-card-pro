@@ -2457,7 +2457,7 @@ function checkGridDefaultOverrides(overrides) {
 
   const word = NUMBER_WORDS[overrides.size];
   const claim = table.match(
-    new RegExp(`\\b(${NUMBER_WORDS.join('|')})\\s+shared options do not inherit`, 'i'),
+    new RegExp(`\\b(${NUMBER_WORDS.join('|')})\\s+shared options start from`, 'i'),
   );
   if (!claim) {
     error(
@@ -2472,7 +2472,7 @@ function checkGridDefaultOverrides(overrides) {
   } else if (claim[1].toLowerCase() !== word.toLowerCase()) {
     error(
       `docs/features/grid-view.md: says "${claim[0]}", but TIME_GRID_DEFAULT_OVERRIDES has ` +
-        `${overrides.size}. Write "${word} shared options do not inherit".`,
+        `${overrides.size}. Write "${word} shared options start from".`,
     );
   }
 

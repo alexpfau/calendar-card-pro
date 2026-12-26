@@ -130,11 +130,11 @@ card then reaches layouts that kept their own.
   "+7", not "+8 more" alone.
 - **A narrow month names each 1st,** such as "Dec 1". `month → day_list → show_month: false` leaves the name out.
   Its weekend dates are as dark as the others, and a long event says "Day 1 of 3" in the day's list.
-- **[Coming weeks](/features/month-view#the-coming-weeks) scroll inside the card** where it is tall enough, one after the
+- **[Coming weeks](/features/month-view#weeks) scroll inside the card** where it is tall enough, one after the
   other. `month → scroll: 'off'` turns pages again. Their heading is the month the first week ends in, so
   a week from November 30 reads December.
 - **A month too low for its days** in a Sections dashboard, a panel view or full size is drawn small, with
-  [the list of its days](/features/month-view#the-day-list) beside or under it.
+  [the list of its days](/features/month-view#day-list) beside or under it.
 - **[Week numbers](/features/month-view#week-numbers)** no longer make the month narrow sooner: it is wide from
   594 pixels, with or without them. `month → min_day_width: 84` keeps it narrow up to 622.
 

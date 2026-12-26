@@ -422,8 +422,8 @@ profiles:
 ```
 
 `lane: false` on a profile keeps its lists in no lane: they are on no day while the lanes are
-drawn, and stay in the sidebar and the To-dos view. A to-do's
-[avatar and label](/features/todos#showing-whose-list-it-is) follow an event's there: the avatar
+drawn, and stay in the sidebar and the To-do view. A to-do's
+[avatar and label](/features/todos#putting-a-list-with-a-calendar) follow an event's there: the avatar
 left to the header of a lane its profile holds alone, kept in a lane several share and in Grid. A
 to-do with a date alone stays in Grid's all-day band, which the lanes share, or on one day alone in
 its lane's part of it.

@@ -63,7 +63,7 @@ many [lines a day takes](/features/summary-view#how-many-lines-a-day-takes) in S
 Several Days, **Viewers Can Pick** which of the two viewers get, and **Lanes On and Off** whether they
 can switch [lanes](/features/lanes); see [One Day or Several](/features/grid-view#one-day-or-several).
 On Month's, **Opens In** chooses Full Month, Weeks or Day List, **Viewers Can
-Pick** which of them viewers get, **Weeks Shown** is how many [coming weeks](/features/month-view#the-coming-weeks) Weeks shows, and **Scroll Through
+Pick** which of them viewers get, **Weeks Shown** is how many [coming weeks](/features/month-view#weeks) Weeks shows, and **Scroll Through
 Dates** whether the Day List [beside the month](/features/month-view#the-list-beside-the-month) runs
 through every day and Weeks [scroll on](/features/month-view#scrolling-through-the-weeks). **Day List
 Under the Month** says the same for the list [under a small month](/features/month-view#reading-on-under-the-month).
@@ -137,8 +137,8 @@ card's own, which write `toolbar` under `overlay`. Open Full Size is not among t
 full-size card draws Close in its place. So a small card with a lean toolbar can open a full-size
 view with search, the calendar filter and adding events, and its own toolbar stays as it is.
 
-On a card with lists and a calendar, a **To-dos View** row under the toolbar names where the card
-offers its To-dos view, **Offered On** on the [To-dos page](#the-to-dos-page), and opens it there.
+On a card with lists and a calendar, a **To-do View** row under the toolbar names where the card
+offers its To-do view, **Offered On** on the [To-do page](#the-to-do-page), and opens it there.
 It is the card's setting rather than full size's, since Full Size Only takes the view off the card
 itself; while it reads Full Size Only, the To-dos box of the full-size layout switcher is what
 offers the view.
@@ -171,8 +171,8 @@ takes its lists and their settings from the card it opens from.
 
 On Taps & Refresh, while the card's tap or hold opens it full size, a line under Taps leads to the
 page and says what the card opens with, such as **Opens full size in Grid, 7 days**. So does one
-under the toolbar's controls on Card & Header while Open Full Size is on, and one under To-dos View
-on the To-dos page while Offered On reads Full Size Only.
+under the toolbar's controls on Card & Header while Open Full Size is on, and one under To-do View
+on the To-do page while Offered On reads Full Size Only.
 
 ### Return to Start
 
@@ -715,7 +715,7 @@ that layout under **Layouts**; Month always draws every day of its weeks. Grid a
 set a different top-level value. All fourteen are listed in
 [Grid Options That Start From a Different Default](/features/grid-view#options-that-start-from-a-different-default).
 Column's two substitutions are listed in
-[Column Options That Start From a Different Default](/features/column-view#options-that-start-from-a-different-default),
+[Column Options That Start From a Different Default](/reference/configuration#agenda),
 and Month's three in
 [Month Options That Start From a Different Default](/features/month-view#options-that-start-from-a-different-default).
 
@@ -752,8 +752,8 @@ A row's ⋮ opens its actions:
   second entries of the same calendars.
 
 On a card with to-do lists, the block also holds what the lists need saying, such as **Add To-dos to
-Switcher** where the layout switcher leaves the To-dos view out; see
-[The To-dos Page](#the-to-dos-page).
+Switcher** where the layout switcher leaves the To-do view out; see
+[The To-do Page](#the-to-do-page).
 
 ### Adding a Profile
 
@@ -1136,11 +1136,11 @@ without a layout.
 A list's row on its profile's page opens the list's page, titled with its name and its entity id.
 It opens with **From Anna**, as a calendar's page does, and **Back** goes to her page.
 
-| Heading                   | What it holds                                                                                                                                                               |
-| ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Name & Look**           | **Name**, **Own Color**, **Show Avatar**, its [label](/features/todos#showing-whose-list-it-is) as a calendar's page offers one, with Label Icon Color, then **Text Scale** |
-| **Where It Appears**      | **Hide When Empty**, which [takes the list off](/features/todos#hiding-an-empty-list) while it has no open to-dos, and **Show on Calendar Days**                            |
-| **What This List Can Do** | What its integration lets the card do with it, such as **Add · Check off · Rename · Delete · Due dates**                                                                    |
+| Heading                   | What it holds                                                                                                                                                                     |
+| ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Name & Look**           | **Name**, **Own Color**, **Show Avatar**, its [label](/features/todos#putting-a-list-with-a-calendar) as a calendar's page offers one, with Label Icon Color, then **Text Scale** |
+| **Where It Appears**      | **Hide When Empty**, which [takes the list off](/features/todos#hiding-an-empty-list) while it has no open to-dos, and **Show on Calendar Days**                                  |
+| **What This List Can Do** | What its integration lets the card do with it, such as **Add · Check off · Rename · Delete · Due dates**                                                                          |
 
 - **Own Color** reads **Same as Anna**, with its profile's name, until you choose one.
 - **Show Avatar** puts the profile's avatar before its to-dos' titles, ahead of the list's own
@@ -1160,10 +1160,10 @@ Who sees a list, its chip and its lane are its profile's. To put a list under an
 
 **→ [To-do list options](/features/todos#adding-to-do-lists)** — what each list can set.
 
-### The To-dos Page
+### The To-do Page
 
-The **To-dos** page holds what applies to every list: how the sidebar starts (**Sidebar**,
-**Show** and **Minimum Rows**), where the To-dos view is offered (**Offered On**), how the sidebar
+The **To-do** page holds what applies to every list: how the sidebar starts (**Sidebar**,
+**Show** and **Minimum Rows**), where the To-do view is offered (**Offered On**), how the sidebar
 and the list rail look (**Density** and its text, under **Text & Spacing**), **Show Completed
 To-dos** on calendar days, and the lock, **Allow Editing To-dos** and **Allow Deleting To-dos**. It
 is under **Layouts** on every card with [to-do lists](/features/todos). On a card with a calendar, To-do
@@ -1174,14 +1174,14 @@ headings they leave out.
 
 Card & Header gains a **Sidebar Button** chip, first among the toolbar's controls, and Full-Size
 Settings one for the card opened full size. Where a layout switcher written without To-dos leaves
-the card no To-dos view, the To-dos page and Profiles say so and offer **Add To-dos to
+the card no To-do view, the To-do page and Profiles say so and offer **Add To-dos to
 Switcher**.
 
 Under **Full Size Only** the card leaves the view out by choice, and To-do cannot be picked as Starting
 Layout. Layouts in Switcher shows its To-do checkbox unchecked, and checking it offers the view on the card
 again; unchecking it while full size offers the view reads as Full Size Only. Full-Size Settings
-shows the setting as **To-dos View** beside its own switcher, and To-dos View leads to Full-Size
-Settings. Where nothing opens the card full size, the To-dos page and Profiles say so, with **Card
+shows the setting as **To-do View** beside its own switcher, and To-do View leads to Full-Size
+Settings. Where nothing opens the card full size, the To-do page and Profiles say so, with **Card
 Tap Action** and the **Open Full Size Button** to open it.
 
 ::: details What the Editor Points Out
@@ -1544,7 +1544,7 @@ The editor lists five kinds:
 
 - **A whole-card option in a layout's block**, such as `toolbar` or `event_tap_action` under
   `time_grid:`. It works only at the top level; see
-  [Options That Cannot Be Overridden](/features/column-view#options-that-cannot-be-overridden).
+  [Options That Cannot Be Overridden](/reference/configuration#for-the-whole-card-alone).
 - **A layout's own option in another layout's block**, such as `start_time` under `column:`,
   which belongs in `time_grid:`, or `compact_events_to_show` under `time_grid:`, which belongs
   in `list:`.

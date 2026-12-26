@@ -203,7 +203,7 @@ allday_badge_color: accent # accent, text, or any CSS color
 All three are card-level, so a card shows pills for every calendar on it or for none. The pill is
 drawn in List and Columns. Grid draws an all-day event as a banner holding its label and title alone, and
 Month writes _All day_ in a row's time, so neither draws a pill; see
-[Options That Do Nothing in Month View](/features/month-view#options-that-do-nothing-in-month-view).
+[Options That Do Nothing in Month View](/reference/configuration#in-month).
 
 ### Where The Pill Goes
 
@@ -364,7 +364,7 @@ The switch also hides the list labels beside to-dos on calendar days, and their 
 avatars; a to-do's [assignees](/features/people#assigning-to-dos) keep their faces, unless it is
 given only to its list's own profile, when it looks as one given to nobody. Screen readers
 still identify the list for individual to-dos, and the switch does not change labels in the
-sidebar or the To-dos view. The
+sidebar or the To-do view. The
 Day Panel follows Month's setting even when it opens from another layout.
 
 | Option        | Type    | Default | Description                                                                                          |
@@ -542,7 +542,7 @@ column:
   time_position: below # the columns stay as they are
 ```
 
-[Month view](/features/month-view#the-day-list) always lists a day this way, whatever
+[Month view](/features/month-view#day-list) always lists a day this way, whatever
 `time_position` says.
 
 ::: warning One Line Needs a Wide Event Row
@@ -644,7 +644,7 @@ profiles:
 
 `show_description` shows each event's description below its title, in list, column and grid
 view. Month draws no description in its rows and leaves it to the event details; see
-[Options That Do Nothing in Month View](/features/month-view#options-that-do-nothing-in-month-view).
+[Options That Do Nothing in Month View](/reference/configuration#in-month).
 
 ```yaml
 # Description display options
@@ -813,7 +813,7 @@ description_max_lines: 3 # Allow descriptions up to three lines
   does nothing there.
 - Month ignores all four: its lines and a narrow month's day list keep each field to one line,
   and the panel **+N more** opens shows it in full. See
-  [Options That Do Nothing in Month View](/features/month-view#options-that-do-nothing-in-month-view).
+  [Options That Do Nothing in Month View](/reference/configuration#in-month).
 
 Each option can be overridden inside a `list:` or `column:` block to clamp differently per view, and the title, location and description limits inside a `time_grid:` block too:
 
@@ -843,7 +843,7 @@ column:
   title keeps its hyphens.
 - In grid view a title also stops at the last line its block shows whole, ending in "…" when
   more follows. A block too short for a complete first label and title line uses the
-  [short timed title fallback](/features/grid-view#short-timed-titles) instead: one line that
+  [short timed title fallback](/features/grid-view#what-a-block-shows) instead: one line that
   keeps every label. A later line that does not fit never triggers it.
 
 :::
@@ -898,7 +898,7 @@ time_grid:
   When the whole card is scrolled off screen its titles pause in place, and they resume when it
   comes back.
 - A grid block too short for its normal title uses the
-  [short timed title fallback](/features/grid-view#short-timed-titles): one line, smaller if it
+  [short timed title fallback](/features/grid-view#what-a-block-shows): one line, smaller if it
   has to be, that scrolls like any other title and keeps every label still beside it. A block
   too short even for that line shows no text.
 
@@ -910,7 +910,7 @@ time_grid:
 minutes" or "tomorrow", in list, column and grid view. An event that has ended
 [counts up](#counting-up-from-past-events) instead, such as "13 days ago". Month draws no
 countdown; see
-[Options That Do Nothing in Month View](/features/month-view#options-that-do-nothing-in-month-view).
+[Options That Do Nothing in Month View](/reference/configuration#in-month).
 
 ```yaml
 # Enable countdown display for events
@@ -1551,7 +1551,7 @@ progress_bar_width: '80px'
 | Grid                                                                                            | Across the block       | `100%`                   |
 
 A top-level `progress_bar_width` replaces the list and column widths alike, and a
-[column exception](/features/column-view#overriding-options-in-column-view) gives the two views
+[column exception](/features/layouts#per-view-options) gives the two views
 different ones:
 
 ```yaml
