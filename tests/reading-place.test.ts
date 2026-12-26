@@ -59,7 +59,12 @@ interface Card extends HTMLElement {
     goToPickedDate(day: string): void;
     keepHeadingDay(day: Date): void;
   };
-  _reading: { readonly row: { readonly day: string } | null; hold(): unknown; aim(): void };
+  _reading: {
+    readonly row: { readonly day: string; readonly key?: string } | null;
+    hold(): unknown;
+    aim(): void;
+    settle(): void;
+  };
   _day: {
     readonly dayIsOpen: boolean;
     openDay(day: Date, keyboard: boolean): void;
@@ -228,10 +233,15 @@ const show = async (card: Card, view: string) => {
   card._switcher.chooseLayout(view);
   await settle([card]);
 };
-/** Scrolls the area as a hand does, an event to so far under its top. */
-const scrollTo = (card: Card, title: string, px = 0) => {
-  areaOf(card).scrollTop = standsAt(titled(card, title)) - px;
+/** Scrolls the area as a hand does. */
+const drag = (card: Card, top: number) => {
+  areaOf(card).dispatchEvent(new Event('wheel'));
+  areaOf(card).scrollTop = top;
+  areaOf(card).dispatchEvent(new Event('scroll'));
 };
+/** The same, an event to so far under its top. */
+const scrollTo = (card: Card, title: string, px = 0) =>
+  drag(card, standsAt(titled(card, title)) - px);
 const press = async (card: Card, selector: string) => {
   card.shadowRoot!.querySelector<HTMLElement>(selector)!.click();
   await settle([card]);
@@ -307,7 +317,8 @@ describe('the row read', () => {
       await settle([card]);
       expect(areaOf(card).scrollTop).toBeGreaterThan(50);
       tall = height;
-      areaOf(card).scrollTop = 50;
+      if (back === undefined) drag(card, 50);
+      else areaOf(card).scrollTop = 50;
       card._switcher.chooseLayout('list', undefined, 'list');
       tall = 40 * ROW;
       await settle([card]);
@@ -332,7 +343,7 @@ describe('the row read', () => {
     }
     // Grid's hours, whatever is on them.
     await show(card, 'grid');
-    areaOf(card).scrollTop = 555;
+    drag(card, 555);
     await press(card, '.todos-button');
     expect(areaOf(card).scrollTop).toBe(555);
   });
@@ -417,7 +428,7 @@ describe('the row read', () => {
     const card = await mount();
     await show(card, 'grid');
     expect(titled(card, 'Trip')?.closest('.grid-allday-row')).toBeTruthy();
-    areaOf(card).scrollTop = 450;
+    drag(card, 450);
     await show(card, 'list');
     expect(under(card, 'Dec 9 b')).toBe(0);
   });
@@ -430,7 +441,7 @@ describe('the row read', () => {
       const at = days().indexOf(this as HTMLElement);
       return at < 0 ? rect(TOP, ROOM) : rect(TOP + at * 200 - areaOf(card).scrollTop, 200);
     });
-    areaOf(card).scrollTop = 470;
+    drag(card, 470);
     await press(card, '.todos-button');
     expect(areaOf(card).scrollTop).toBe(470);
   });
@@ -538,6 +549,7 @@ it('reads Grid’s day off its heads where no event can be pressed', async () =>
     const left = at * 200 - areaOf(card).scrollLeft;
     return { ...rect(TOP, 40), left, right: left + 200, width: 200 } as DOMRect;
   });
+  areaOf(card).dispatchEvent(new Event('wheel'));
   areaOf(card).scrollLeft = 420;
   expect(card._reading.row?.day).toBe('2026-12-11');
 });
@@ -554,32 +566,29 @@ describe('the scroll', () => {
     expect(areaOf(card).scrollTop).toBe(0);
 
     await show(card, 'grid');
-    areaOf(card).scrollTop = 400;
+    drag(card, 400);
     await turn(card, -1);
     expect(areaOf(card).scrollTop).toBe(400);
   });
 
-  it('goes sideways only where a hand could take it', async () => {
+  it.each([
+    ['hidden', 0],
+    ['auto', 16],
+  ])('goes sideways only where a hand could take it: %s', async (overflow, left) => {
     const card = await mount();
     vi.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockReturnValue(816);
     vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(800);
     over = 16;
-    for (const [overflow, left] of [
-      ['hidden', 0],
-      ['auto', 16],
-    ] as const) {
-      scrollTo(card, 'Dec 14 c');
-      areaOf(card).style.overflowX = overflow;
-      await show(card, 'grid');
-      expect(areaOf(card).scrollLeft, overflow).toBe(left);
-      await show(card, 'list');
-    }
+    scrollTo(card, 'Dec 14 c');
+    areaOf(card).style.overflowX = overflow;
+    await show(card, 'grid');
+    expect(areaOf(card).scrollLeft).toBe(left);
   });
 
   it('is not left behind for the view after', async () => {
     const card = await mount();
     await show(card, 'grid');
-    areaOf(card).scrollTop = 450;
+    drag(card, 450);
     // The first event wholly in view, at 12:00 on the first day, is the list's second.
     await show(card, 'list');
     expect(under(card, 'Dec 9 b')).toBe(0);
@@ -593,9 +602,7 @@ describe('one day’s hours in Grid', () => {
   const both = () => mount({ ...times('day'), height: '400px' });
   /** Scrolls the hours as a hand does. */
   const wheel = async (card: Card, top: number) => {
-    areaOf(card).dispatchEvent(new Event('wheel'));
-    areaOf(card).scrollTop = top;
-    areaOf(card).dispatchEvent(new Event('scroll'));
+    drag(card, top);
     await settle([card]);
   };
   const shown = (card: Card, title: string) => {
@@ -643,7 +650,7 @@ describe('one day’s hours in Grid', () => {
     const card = await mount({ height: '400px', ...times('days') });
     await show(card, 'grid');
     expect(card.shadowRoot!.querySelectorAll('.grid-day-body').length).toBeGreaterThan(1);
-    areaOf(card).scrollTop = 14 * ROW;
+    drag(card, 14 * ROW);
     const { day } = card._reading.row!;
     deliverWidth(card, 200);
     await vi.advanceTimersByTimeAsync(Constants.TIMING.WIDTH_SETTLE_DELAY);
@@ -674,6 +681,157 @@ describe('one day’s hours in Grid', () => {
     await show(card, 'list');
     expect([card._pages.pageRequested, areaOf(card).scrollTop]).toEqual([null, 0]);
   });
+});
+
+describe('the way back', () => {
+  /** What covers the top of the area: rows measured there, and the fade under them. */
+  const cover = (card: Card, pinned: number, fade: number) => {
+    areaOf(card).style.setProperty('--calendar-card-pinned-head-height', `${pinned}px`);
+    areaOf(card).style.setProperty('scroll-padding-top', `${fade}px`);
+  };
+
+  it('is exact, wherever the row stood', async () => {
+    const card = await mount();
+    for (const view of ['column', 'grid', 'month']) {
+      scrollTo(card, 'Dec 14 c', 60);
+      const { scrollTop } = areaOf(card);
+      await show(card, view);
+      await show(card, 'list');
+      expect(areaOf(card).scrollTop, view).toBe(scrollTop);
+    }
+    // Between the modes of one layout too, on the page it was on.
+    await show(card, 'grid');
+    drag(card, 450);
+    for (const mode of ['summary', 'list']) {
+      card._switcher.chooseLayout('list', undefined, mode);
+      await settle([card]);
+    }
+    await show(card, 'grid');
+    expect([card._pages.pageRequested, areaOf(card).scrollTop]).toEqual([null, 450]);
+  });
+
+  it('is kept from the browser, which would move the days on for the rows that stay over them', async () => {
+    const card = await mount();
+    const anchor = () => areaOf(card).style.getPropertyValue('overflow-anchor');
+    scrollTo(card, 'Dec 14 c');
+    await show(card, 'grid');
+    expect(anchor()).toBe('none');
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(anchor()).toBe('');
+  });
+
+  it('goes by the row where the layout has another size by then', async () => {
+    const card = await mount();
+    scrollTo(card, 'Dec 14 c', 40);
+    await show(card, 'month');
+    tall += 100;
+    await show(card, 'list');
+    expect(under(card, 'Dec 14 c')).toBe(0);
+  });
+
+  it('is over once somebody goes on anywhere', async () => {
+    for (const go of [
+      (card: Card) => turn(card, -1),
+      async (card: Card) => drag(card, 450),
+      async (card: Card) => card._pages.goToDay(new Date('2026-12-20T00:00:00')),
+      // A result picked in a search goes there by itself.
+      async (card: Card) => {
+        card._searchRing = { day: '2026-12-11', page: null, until: Date.now() + 1000, target: {} };
+        card.requestUpdate();
+      },
+    ]) {
+      const card = await mount();
+      scrollTo(card, 'Dec 14 c', 60);
+      const { scrollTop } = areaOf(card);
+      await show(card, 'grid');
+      await go(card);
+      await settle([card]);
+      card._searchRing = null;
+      await show(card, 'list');
+      expect(areaOf(card).scrollTop, String(go)).not.toBe(scrollTop);
+    }
+  });
+
+  it('puts a row clear of what stays at the top, which is measured once it is drawn', async () => {
+    const card = await mount();
+    scrollTo(card, 'Dec 14 c');
+    await show(card, 'grid');
+    drag(card, 750);
+    cover(card, 68, 36);
+    await show(card, 'list');
+    const title = card._reading.row!.key!.split(',')[2];
+    expect(under(card, title)).toBe(36);
+    // The row naming the lanes.
+    cover(card, 68, 36);
+    card._reading.settle();
+    expect(under(card, title)).toBe(104);
+    // Never under a reader who has gone on.
+    drag(card, 100);
+    cover(card, 20, 36);
+    card._reading.settle();
+    expect(areaOf(card).scrollTop).toBe(100);
+  });
+
+  it('keeps the day read where the days change under it, by no hand', async () => {
+    const card = await mount();
+    scrollTo(card, 'Dec 14 c');
+    await show(card, 'grid');
+    await vi.advanceTimersByTimeAsync(5000);
+    const { scrollTop } = areaOf(card);
+    // A calendar hidden: fewer rows, and the browser moves what is left.
+    tall -= 50;
+    areaOf(card).scrollTop = scrollTop - 24;
+    areaOf(card).dispatchEvent(new Event('scroll'));
+    expect(card._reading.row?.key).toContain('Dec 14 c');
+    // And a little later, which is the same change still.
+    areaOf(card).scrollTop = scrollTop - 30;
+    areaOf(card).dispatchEvent(new Event('scroll'));
+    expect(card._reading.row?.key).toContain('Dec 14 c');
+    // Long after it, a scroll is a reader's, though no hand made it, as with a screen reader.
+    await vi.advanceTimersByTimeAsync(5000);
+    areaOf(card).scrollTop = 400;
+    areaOf(card).dispatchEvent(new Event('scroll'));
+    expect(card._reading.row?.key).not.toContain('Dec 14 c');
+  });
+
+  it('marks the day in a wide month, and never over one that was picked there', async () => {
+    const marked = (card: Card) =>
+      [...card.shadowRoot!.querySelectorAll('.month-picked')].map((each) =>
+        each.textContent?.trim(),
+      );
+    const card = await mount();
+    scrollTo(card, 'Dec 14 c');
+    await show(card, 'month');
+    expect(marked(card)).toEqual(['14']);
+    await show(card, 'list');
+    card._pages.keepHeadingDay(new Date('2026-12-12T00:00:00'));
+    card.requestUpdate();
+    await settle([card]);
+    scrollTo(card, 'Dec 14 d');
+    await show(card, 'month');
+    expect(marked(card)).toEqual(['12']);
+  });
+});
+
+it('is the uppermost in sight where days stand side by side, and the earliest day’s of those', async () => {
+  const card = await mount();
+  await show(card, 'grid');
+  const at = {
+    hour: (title: string) => new Date(tapTargetOn(titled(card, title))!.event.start.dateTime!),
+  };
+  expect(at.hour('Dec 9 b').getHours()).toBe(at.hour('Dec 10 b').getHours());
+  // Half an hour of the first day's is cut off, while a later day has one that is whole.
+  more = [];
+  const box = vi.mocked(Element.prototype.getBoundingClientRect).getMockImplementation()!;
+  vi.mocked(Element.prototype.getBoundingClientRect).mockImplementation(function (this: Element) {
+    const is = this.matches('.event-interactive') && tapTargetOn(this)?.event.summary;
+    const { top, height } = box.call(this);
+    return is === 'Dec 11 b' ? rect(top - 20, height) : box.call(this);
+  });
+  drag(card, 450);
+  expect(card._reading.row).toMatchObject({ day: '2026-12-11' });
+  drag(card, 590);
+  expect(card._reading.row).toMatchObject({ day: '2026-12-09' });
 });
 
 it('is nothing any more once home was pressed, though nothing was scrolled there', async () => {

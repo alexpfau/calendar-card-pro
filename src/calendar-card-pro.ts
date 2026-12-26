@@ -105,7 +105,12 @@ import { type LoadedWindow, PagesController, type PagesHost } from './rendering/
 import { holdPicture, settlePictures } from './rendering/picture';
 import * as PointerFeedback from './rendering/pointer-feedback';
 import * as Presentation from './rendering/presentation';
-import { ReadingPlace, type ReadingPlaceHost, type ReadingRow } from './rendering/reading-place';
+import {
+  type PageStand,
+  ReadingPlace,
+  type ReadingPlaceHost,
+  type ReadingRow,
+} from './rendering/reading-place';
 import * as Render from './rendering/render';
 import { ScrollController, type ScrollHost } from './rendering/scroll-controller';
 import type * as SearchPanel from './rendering/search-panel';
@@ -2298,6 +2303,7 @@ class CalendarCardPro extends LitElement {
         if (!this._day.dayPending) this._gridRoom.placeHours();
         this._lanes.settleNotes();
       },
+      headPinned: () => this._reading.settle(),
       gridLanesToHave: () => this._lanes.gridLanesToHave,
       focusedInCard: () => this._focusedInCard(),
       goneIds: () => this._goneIds,
@@ -2420,8 +2426,8 @@ class CalendarCardPro extends LitElement {
         else this._gridRoom.bringItem(item);
       },
       hours: () => {
-        const { hourRead: read, hourScrolled: scrolled, placesHours } = this._gridRoom;
-        return placesHours ? { read, scrolled } : null;
+        const { hourScrolled: scrolled, placesHours } = this._gridRoom;
+        return placesHours ? { scrolled } : null;
       },
       wentTo: () => {
         if (this.effectiveView === 'month') return this._month.dayRead();
@@ -2429,6 +2435,15 @@ class CalendarCardPro extends LitElement {
         return day && { day };
       },
       form: () => `${this.effectiveView} ${ViewConfig.summaryLines(this.config) !== undefined}`,
+      layoutShown: () => `${this._layoutView} ${this._modes.modeOf(this._layoutView)}`,
+      pageStand: () => ({
+        page: this._pages.pageRequested,
+        carried: this._pages.carriedDay,
+        selected: this._month.monthSelection,
+        picked: this._month.headingSelection,
+      }),
+      openStand: (on) => this._openStand(on),
+      goBackToPlace: () => this._reading.standAgain(),
       aimPlace: () => this._reading.aim(),
       holdPlace: (opened) => this._reading.hold(opened),
       keepDayRead: (day) => this._keepDayRead(day),
@@ -3924,12 +3939,31 @@ class CalendarCardPro extends LitElement {
     if (view === 'year') this._year.yearToDay(at);
     else if (!holds) {
       this._pages.openOnDate(at);
+      // A wide month marks it as a narrow one does.
+      if (view === 'month') this._month.headingSelection = this._month.monthSelection;
       return;
     }
     this._month.monthSelection = null;
     this._month.monthFocusDay = null;
     this._pages.carriedDay = null;
     this._pages.goToPage(page === null ? null : Paging.pageStart(page));
+  }
+
+  /**
+   * Opens the page a layout was on as another took its place, with what was selected on it.
+   *
+   * @param on - The page and the selection
+   * @returns Whether it is that page still, and not home by now
+   */
+  private _openStand(on: PageStand): boolean {
+    const page = on.page === null ? null : Paging.pageStart(on.page);
+    this._takeRingAlong(() => this._pages.goToPage(page));
+    if (this._pages.pageRequested !== on.page) return false;
+    this._pages.carriedDay = on.carried;
+    this._month.monthSelection = on.selected;
+    this._month.headingSelection = on.picked;
+    this._month.monthFocusDay = null;
+    return true;
   }
 
   /** Draws Day Cards again, or List in their place, as the height for them came or went. */

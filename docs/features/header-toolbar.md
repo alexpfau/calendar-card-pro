@@ -246,8 +246,8 @@ See [What Else Changes on an Existing Card](/guide/upgrading#what-else-changes-o
   Options set in a layout's own `list:`, `column:`, `time_grid:` or `month:` block come with it.
 - **What you were reading comes along.** On a card whose events scroll inside it, List, Columns and
   Grid show the event that was at the top, and stay on the page they were on where that holds its
-  day. Switch back without scrolling, turning the page or choosing a day in between, and it is where
-  you left it. The same holds for To-do and back, and for opening or closing the
+  day. Switch back without scrolling, turning the page or choosing a day in between, and every layout
+  is exactly where you left it. The same holds for To-do and back, and for opening or closing the
   [sidebar](/features/todos#the-sidebar).
 - **Columns and Grid need room.** On a card too narrow for even their fewest days, one by
   default, they draw as a list until the card is wide enough again, and the switcher marks Agenda

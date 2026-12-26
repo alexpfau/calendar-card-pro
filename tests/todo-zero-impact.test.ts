@@ -536,7 +536,7 @@ describe('a card without a to-do list, against the same build', () => {
    * comes in as it is through every change of view.
    */
   const SHARED =
-    /^(?:\(anonymous\)|release) @ src\/calendar-card-pro\.ts$|\b_(?:un)?observe\w* @ src\/(?!todos)|^ReadingPlace\.hold @ /;
+    /^(?:\(anonymous\)|release) @ src\/calendar-card-pro\.ts$|\b_(?:un)?observe\w* @ src\/(?!todos)|^ReadingPlace\.(?:hold|_mark|_holdStill) @ /;
   const callers = ({ activity, elementListeners }: CardRecord) =>
     [...activity.timers, ...activity.observers, ...activity.listeners, ...elementListeners].filter(
       callerOf,

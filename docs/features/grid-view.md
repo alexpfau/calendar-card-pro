@@ -929,7 +929,8 @@ time_grid:
     fresh swipe past a settled scroll edge
     [turns the page](/features/header-toolbar#paging-through-dates). If the days fit without
     sideways scrolling, swipe either way to page. The arrows still page. Every new page opens at
-    its first day, and so does a switch to another layout that scrolls its days.
+    its first day. A switch to another layout that scrolls its days starts there too, unless you
+    scrolled: then it shows [what you were reading](/features/header-toolbar#switching-between-layouts).
 - The days that stay always include today, and they move on at midnight.
 - Beside a docked [to-do sidebar](/features/todos#the-sidebar), the days fit the room left beside
   it, so the grid may show fewer of them there. Where it would switch to the list layout or cram

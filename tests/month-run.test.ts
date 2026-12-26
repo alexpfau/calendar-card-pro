@@ -1075,6 +1075,7 @@ describe('where a reader stands, for another layout', () => {
 describe('a day read in the list, through another layout', () => {
   type Reads = CardUnderTest & {
     readonly effectiveView: string;
+    openOn(day: null, heading: undefined, opened: boolean, read: unknown): void;
     readonly _reading: { readonly row: { readonly day: string } | null };
     readonly _switcher: { chooseLayout(view: string): void };
     readonly _month: { monthSelectedDay(): Date };
@@ -1111,11 +1112,29 @@ describe('a day read in the list, through another layout', () => {
     await show(card, 'list');
     // The page it is on holds the day, so today stays on it.
     expect([reads(card), card._pages.pageShown]).toEqual(['2026-11-24', null]);
+    const read = (card as Reads)._reading.row;
     await show(card, 'month');
-    expect(list(card).scrollTop).toBe(dayOf(card, '2026-11-24').offsetTop + 5);
-    // It was brought there, and still is what was read in the list.
-    expect(card._month.dayRead()).toBeNull();
+    // To the pixel where it stood.
+    expect(list(card).scrollTop).toBe(dayOf(card, '2026-11-24').offsetTop + 2);
     expect(reads(card)).toBe('2026-11-24');
+
+    // A list that never stood anywhere has it right under the day's name, which is no reading.
+    const full = document.createElement('calendar-card-pro-dev') as unknown as Reads;
+    full.setConfig({
+      ...CONFIG,
+      ...both,
+      month: { mode: 'day_list' },
+      profiles: [{ id: 'anna', name: 'Anna', calendars }],
+    });
+    full.hass = hass();
+    full.openOn(null, undefined, false, read);
+    document.body.appendChild(full);
+    await settle(full);
+    for (const heard of widths) heard(900);
+    await settle(full, REST);
+    expect(list(full).scrollTop).toBe(dayOf(full, '2026-11-24').offsetTop + 5);
+    expect(full._month.dayRead()).toBeNull();
+    expect(reads(full)).toBe('2026-11-24');
   });
 
   it('is the one the way back leads to, whatever weeks were browsed to', async () => {

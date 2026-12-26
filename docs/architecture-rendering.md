@@ -297,21 +297,30 @@ column as on a narrow card, so the row read stays where it was.
   also counts as one width, whatever its columns take (`_write`).
   The room is read by `form-room.ts` › `FormRoom`, which Day Cards' floor uses too
   (`day-cards-fit.ts` › `DayCardsFit`).
-- **The row being read is one for the card** (`reading-place.ts` › `ReadingPlace`), so List, Day Cards,
-  Summary and Grid need no memory each. `hold` notes it before the days are drawn another way: the
-  first item wholly in view where somebody has scrolled the events area, by its calendar, owner, uid
-  and occurrence (`utils/event-key.ts`) or a to-do's list and uid, and what has focus. `give` brings
-  it back once the days stand: where it stood in the same form, first in another. It stays the row
-  read as long as the page, the selection and the scroll are what the card left them at (`anchors`,
-  `_left`), so nothing has to end it but a return to the start (`forget`). A switch asks for it itself
-  (`SwitcherController.redraw`); the sidebar and To-do, which build the events area anew, are told
-  apart before each draw (`beforeDraw`). List's columns, the Day List, one day's hours in Grid and the
-  Planner know their own geometry and keep places of their own. Each says what was read there
-  (`wentTo`, `hours`), and the first three show an item read elsewhere (`columnFirst`, `bringItem`):
-  the reading place never scrolls them itself. `GridRoom.placeHours` runs before `give`, so the hours
-  stand already, and are moved only where the row is another than they stand at (`_hoursAt`); the Day
-  List is placed after it, so its item waits for that (`_itemToBring`). The day read in it is the one
-  its weeks go back to from wherever they were browsed to, and so the one another layout opens at.
+- **The way back is exact, and the way on goes by the row being read** (`reading-place.ts` ›
+  `ReadingPlace`). Each layout and mode keeps where it stood last (`_stands`): its page, what was
+  selected, by identity, and how far it was scrolled, with the size it had then. `standAgain` returns it
+  there to the pixel, until somebody scrolls, turns the page or selects a day anywhere, which clears
+  them all. Year and the Day List put themselves back, once nobody sends them to a day. A layout nobody
+  has been in yet, or one whose size or content is another by then, goes by the row.
+- **The row is one for the card**: the uppermost item wholly in sight where somebody scrolled the
+  events area, the earliest day's where several are level. It is told by its calendar, owner, uid and
+  occurrence (`utils/event-key.ts`), or by a to-do's list and uid. In sight is what neither the rows
+  that stay at the top, as measured, nor the fade under them cover (`covered`). They are measured only
+  once the layout is drawn, so `settle` places it once more then. WebKit would move the area on by their
+  height as they begin to stay, so it is kept from anchoring the scroll for a second (`_holdStill`).
+- **Whose scroll it was** decides whether anybody went anywhere (`_scrolled`). A hand on the area makes
+  it a reader's. A scroll that comes with another size of the days is the browser's, as when the
+  calendar filter hides some of them, and the row stays, or its day while anything is left of it.
+- `hold` notes the place before the days are drawn another way, with what has focus, and `give` brings
+  it back once they stand. A switch asks for it itself (`SwitcherController.redraw`); the sidebar and
+  To-do, which build the events area anew, are told apart before each draw (`beforeDraw`). A return to
+  the start ends it all (`forget`).
+- List's columns, the Day List, one day's hours in Grid and the Planner scroll by themselves. Each says
+  what was read there (`wentTo`, `hours`), and the first three show an item read elsewhere
+  (`columnFirst`, `bringItem`). `GridRoom.placeHours` runs before `give`, and the Day List is placed
+  after it, so its item waits for that (`_itemToBring`). The day read in the Day List is the one its
+  weeks go back to from wherever they were browsed to, and so the one another layout opens at.
 - **Measured before the paint.** `sync` runs in the card's `updated`. A row is as tall in any column
   as in another, so one reading at the columns' width is enough. Where the plan differs from what was
   drawn, the days are drawn once more in the same frame. A width measured before is not laid out

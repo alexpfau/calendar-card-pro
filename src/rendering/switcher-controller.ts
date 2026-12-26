@@ -32,6 +32,8 @@ export interface SwitcherHost {
    */
   holdPlace(opened?: Date): ReadingRow | null;
   aimPlace(): void;
+  /** Has the layout asked for stand where it stood last (`ReadingPlace.standAgain`). */
+  goBackToPlace(): boolean;
   /** Opens the page on a day read, where the one asked for would leave it out. */
   keepDayRead(day: string | null): void;
   /** Opens the view about to be drawn on what is read. */
@@ -431,16 +433,21 @@ export class SwitcherController {
     const other =
       after.view !== before.view ||
       (after.view === 'month' && byWeeks !== this._month.monthStartsAtWeek);
-    if (other) {
+    const back = !motion.day && this._host.goBackToPlace();
+    if (other && !back) {
+      const picked = this._month.headingSelection;
       this._month.headingSelection = null;
-      if (read) this._host.openOnRead(read);
-      else {
+      if (read) {
+        this._host.openOnRead(read);
+        // A date somebody picked keeps its mark, where the month still shows it.
+        if (picked && after.view === 'month') this._month.keepPick(picked);
+      } else {
         this._pages.openOnDate(carried);
         // The year has no page: it shows the day carried, or its home.
         if (after.view === 'year') this._host.yearToDay(carried ?? now);
         if (headingDay !== null) this._pages.keepHeadingDay(headingDay);
       }
-    } else if (after.columns !== before.columns) {
+    } else if (!back && after.columns !== before.columns) {
       this._host.refitPage();
       this._host.keepDayRead(read?.day ?? null);
     }
