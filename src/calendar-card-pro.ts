@@ -840,6 +840,8 @@ class CalendarCardPro extends LitElement {
    * derives at the pointer-down's target aims it here, so the click is owed by this event.
    */
   private _pointerHandedTo: EventTarget | null = null;
+  /** When a finger last came down on a day's heading, its lanes' names included. */
+  private _headingTouched = -Infinity;
   /**
    * Whether the active press began on a link in an event's row (`open_links`). Such a press is
    * armed only to page, by a touch or pen swipe: it captures nothing, and ends in no tap and no
@@ -1861,6 +1863,8 @@ class CalendarCardPro extends LitElement {
   ): { path: ReadonlyArray<EventTarget>; lifts: boolean; handedTo?: EventTarget } | undefined {
     const path = this._pathOf(ev);
     if (path && ev.pointerType === 'touch' && this._yearDays) return this._yearPressPath(ev, path);
+    const beside = path && ev.pointerType === 'touch' && this._besideDatePath(ev, path);
+    if (beside) return beside;
     if (!path || ev.pointerType !== 'touch' || this.effectiveView !== 'grid') {
       return path && { path, lifts: true };
     }
@@ -1883,6 +1887,37 @@ class CalendarCardPro extends LitElement {
       `A touch reached an event it is not on; ${targetUnder ? 'reading it from under the finger' : 'it lifts nothing'}`,
     );
     return targetUnder ? { path: own, lifts: true, handedTo: hit.element } : { path, lifts: false };
+  }
+
+  /**
+   * The same around a day's date, where that opens the day and the rest of it adds: a finger beside
+   * the date that a browser hands to an event under the heading, or to another day's date, adds on
+   * the day it is on. One handed to its own day's date opens it still, since a date is small.
+   *
+   * @param ev - A finger's pointer-down on `ha-card`
+   * @param path - Its composed path
+   * @returns Where to read it from, or undefined where the browser's choice stands
+   */
+  private _besideDatePath(
+    ev: PointerEvent,
+    path: ReadonlyArray<EventTarget>,
+  ): { path: ReadonlyArray<EventTarget>; lifts: boolean; handedTo: EventTarget } | undefined {
+    if (this._dayPresses.space !== 'add') return undefined;
+    const card = ev.currentTarget;
+    const event = Activation.findEventTap(path, card);
+    const date = event ? undefined : Activation.findDayAdd(path, card);
+    const handedTo = event?.element ?? date?.element;
+    if (!handedTo) return undefined;
+    const point = { x: ev.clientX, y: ev.clientY };
+    const under = Activation.elementUnder(this.renderRoot, point);
+    if (!under || (handedTo as Node).contains(under)) return undefined;
+    const own = Activation.composedPathOf(under);
+    const day = Activation.findDayHit(own, card, point);
+    if (!day || Activation.findDayAdd(own, card)) return undefined;
+    const another = date
+      ? date.timestamp !== day.timestamp
+      : Activation.startsOnDate(own, card, true);
+    return another ? { path: own, lifts: true, handedTo } : undefined;
   }
 
   /**
@@ -2348,7 +2383,17 @@ class CalendarCardPro extends LitElement {
       columnsShow: (day) => this._listColumns?.bringBack(day),
       columnsToStart: () => this._listColumns?.toStart(),
       daysToStart: (smooth) => {
-        if (this.effectiveView === 'month' || this._yearDrawn) return;
+        if (this._yearDrawn) return;
+        if (this.effectiveView === 'month') {
+          this._month.monthToStart();
+          this.requestUpdate();
+        }
+        // One day of Grid opens at an hour of its own.
+        if (this._gridRoom.placesHours) {
+          this._gridRoom.placeAgain();
+          this.requestUpdate();
+          return;
+        }
         this.renderRoot.querySelector('.content-container')?.scrollTo?.({
           top: 0,
           // Lanes that scroll are people, not days.
@@ -2386,7 +2431,15 @@ class CalendarCardPro extends LitElement {
       newLane: (shown) => this._lanes.newLane(shown),
       noteView: (view, mode) => this._modes.noteView(view, mode),
       notifyUser: (message, action) => this._notify(message, action),
-      openPageDatePicker: (button, pressed) => this._openDatePicker(button, pressed),
+      openPageDatePicker: (button, pressed) => {
+        // WebKit can aim the click of a finger on a day's heading at the picker over it, where no
+        // press began (`pressPageDatePicker`). A longer touch than a tap's derives none.
+        const since = performance.now() - this._headingTouched;
+        this._headingTouched = -Infinity;
+        if (pressed && since < Constants.TIMING.HOLD_THRESHOLD) return;
+        this._openDatePicker(button, pressed);
+      },
+      pressPageDatePicker: () => (this._headingTouched = -Infinity),
       openDayPanel: (day, anchor, focusRinged, returnToAnchor) =>
         this._openDayPanel(day, anchor, focusRinged, returnToAnchor),
       monthHeightMoved: () => {
@@ -8744,6 +8797,12 @@ class CalendarCardPro extends LitElement {
     // The last gesture's click has had its chance, whatever this press lands on: an opened day may
     // have kept that click to itself (`press-focus.ts` › `guardPress`).
     if (this._activePointerId === null) this._derivedClick = null;
+    if (
+      ev.pointerType === 'touch' &&
+      Activation.startsOnDate(this._pathOf(ev) ?? [], ev.currentTarget, true)
+    ) {
+      this._headingTouched = performance.now();
+    }
     // A press on a link in an event's row is the link's: the browser follows it, so it is no
     // tap or hold on anything of the card's, and arms only for a swipe, which a finger may
     // start anywhere on the days.
@@ -11851,7 +11910,7 @@ class CalendarCardPro extends LitElement {
       this._areaName(),
       emptyDays === 'unknown',
       this._scroll.areaPins,
-      toolbarNow().wayBack
+      toolbarNow().wayBack && toolbarNow().wayBack !== nothing
         ? undefined
         : this._wayBack(this._wayBackBesideTitle && !Toolbar.drawsToolbar(toolbarNow())),
       this._listColumns?.scrolls ? 'scroll' : this._listColumns?.beside ? 'beside' : undefined,
@@ -12045,7 +12104,7 @@ class CalendarCardPro extends LitElement {
     this._modeWord = menu?.label ?? '';
     this._chipsBeside = chipsShown;
     const inRow = this._wayBackInRow;
-    const wayBack = inRow && !this._showsTodos ? this._wayBack(true) : undefined;
+    const wayBack = this._wayBackName && (inRow ? this._wayBack(true) : nothing);
     const fitted = menu && this._headingStep();
     // An opened day's own name comes first: with no room for both on its line, Grid's menu has the
     // switch.

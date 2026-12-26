@@ -3,7 +3,7 @@
  * moving between days, the names of months and pages. What Enter and Space run is the card's.
  */
 
-import { gridMove, monthsOn } from './grid-keys';
+import { gridMove } from './grid-keys';
 import type { YearMonth } from './months';
 import { monthCellOn } from '../rendering/activation';
 import * as Zone from '../utils/zone';
@@ -24,6 +24,10 @@ export interface GridFocusHost {
   turn(by: -1 | 1, from: Date): Date | undefined;
   /** Brings a day or a month's name into view, where focus doesn't by itself; false for none there. */
   reach?(day: Date, onName: boolean): boolean;
+  /** Which days of a month in view are in sight, first and last; undefined while anything moves. */
+  sight?(): readonly [first: number, last: number] | undefined;
+  /** Focus came: once nothing moves any more, {@link GridFocus.keep} is to be called. */
+  came?(): void;
 }
 
 /** The name of a month, with the month it opens. */
@@ -67,18 +71,14 @@ export class GridFocus {
     return day ? midnight(day) : Zone.at(year, month, 1).getTime();
   }
 
-  /** The day focus was on last, which stays drawn for what opened from it to come back to. */
+  /** Where focus was last, a month's name too: it stays drawn for what opened from it to come back to. */
+  private _last: number | undefined;
   get last(): Date | undefined {
-    return this._day;
+    return this._last === undefined ? undefined : new Date(this._last);
   }
 
   /** The day that has focus now, or the first of the month whose name has it. */
-  get held(): Date | undefined {
-    const at = this._holding?.at;
-    return at === undefined ? undefined : new Date(at);
-  }
-
-  private get _holding(): { readonly at: number; readonly onName: boolean } | undefined {
+  get held(): { readonly at: number; readonly onName: boolean } | undefined {
     const root = this._host.area()?.getRootNode();
     const active = root instanceof ShadowRoot ? root.activeElement : null;
     if (!active) return undefined;
@@ -89,38 +89,48 @@ export class GridFocus {
   }
 
   /**
-   * Has focus stay on what is in sight: from a day whose month has gone out of view it moves to today,
-   * else to the same date of the nearest month there. A key pressed next is meant for what is seen.
+   * Has focus stay on what is in sight, since the next key is meant for what is seen: from a day out of
+   * sight it goes to the nearest one there is, in its own month where that is in view. Nothing is
+   * scrolled for it, and focus elsewhere is left alone.
    */
   keep(): void {
-    const { reach } = this._host;
-    const held = this._holding;
-    if (!reach || !held || this._pending) return;
-    const months = this._host.months();
+    const { held } = this;
+    if (!held || this._pending) return;
+    const sight = this._host.sight?.();
+    if (!sight) return;
+    const [first, last] = sight;
     const day = new Date(held.at);
-    if (isIn(months, day)) return;
-    const now = new Date();
-    const [first, last] = [months[0], months[months.length - 1]].map(({ year, month }) =>
-      Zone.at(year, month, 1),
-    );
-    const near = day < first ? first : last;
-    const apart = (Zone.year(near) - Zone.year(day)) * 12 + Zone.month(near) - Zone.month(day);
-    const to = isIn(months, now) ? now : monthsOn(day, apart);
-    reach(to, held.onName);
-    this._focus(held.onName ? this.name(to) : this.cell(to));
+    const months = this._host.months();
+    const isHere = isIn(months, day);
+    const date = Zone.date(day);
+    if (isHere && (held.onName || (first <= date && date <= last))) return;
+    const wanted = isHere ? date : day < Zone.at(months[0].year, months[0].month, 1) ? first : last;
+    const apart = ({ year, month }: YearMonth) =>
+      Math.abs((year - Zone.year(day)) * 12 + month - Zone.month(day));
+    for (const { year, month, days } of [...months].sort((a, b) => apart(a) - apart(b))) {
+      const start = Zone.at(year, month, 1);
+      const name = held.onName ? this.name(start) : undefined;
+      // A short month may end above what is in sight.
+      const to = Math.min(days, Math.max(first, Math.min(last, wanted)));
+      const next = name ?? (to >= first ? this.cell(Zone.at(year, month, to)) : undefined);
+      if (!next) continue;
+      this._focus(next);
+      return;
+    }
   }
 
   /** A day took focus, on a press too: Tab comes back to it. */
   readonly taken = (ev: FocusEvent): void => {
     const cell = ev.target as HTMLElement;
+    // What opened from it gives focus back, wherever it is by then.
+    this._host.came?.();
     const day = monthCellOn(cell);
+    this._last = day ?? (cell as MonthNameElement).calendarCardYearMonth ?? this._last;
     if (day === undefined) return;
     for (const other of this._cells)
       if (other !== cell && other.tabIndex === 0) other.tabIndex = -1;
     cell.tabIndex = 0;
     this._day = new Date(day);
-    // What opened from it gives focus back, whatever the size of the card is by then.
-    if (!isIn(this._host.months(), this._day)) this._host.reach?.(this._day, false);
   };
 
   /** Takes a key on a day or on a month's name. */

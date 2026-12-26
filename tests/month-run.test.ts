@@ -812,29 +812,37 @@ describe('the weeks browsed by hand', () => {
     expect(words($(card, '.toolbar-range-text'))).toContain('Feb 15');
   });
 
+  /** The date with focus. */
+  const focusedDay = (card: CardUnderTest) => {
+    const active = card.shadowRoot!.activeElement;
+    return active && keyOf(active);
+  };
+
   it('give focus to the day read on the way back from weeks far away', async () => {
     const card = await mount();
-    const day = () => {
-      const active = card.shadowRoot!.activeElement;
-      return active && keyOf(active);
-    };
     await browse(card, 30);
     chip(card)!.focus();
     chip(card)!.click();
     await settle(card, REST);
-    expect([day(), seen(card)[2]]).toEqual(['2026-11-18', '2026-10-26']);
-    // By the keyboard, from a date that goes with its week.
+    expect([focusedDay(card), seen(card)[2]]).toEqual(['2026-11-18', '2026-10-26']);
+  });
+
+  it('give focus to the day read from a date that went far away with the keyboard', async () => {
+    const card = await mount();
+    cellOf(card, '2026-11-18').focus();
     for (let week = 0; week < 20; week += 1) await key(card, 'ArrowDown');
-    expect(day()).toBe('2027-04-07');
+    expect(focusedDay(card)).toBe('2027-04-07');
     await key(card, 'Escape');
     await settle(card, REST);
-    expect([day(), seen(card)[2]]).toEqual(['2026-11-18', '2026-10-26']);
-    // One that had no focus is given none.
-    (card.shadowRoot!.activeElement as HTMLElement).blur();
+    expect([focusedDay(card), seen(card)[2]]).toEqual(['2026-11-18', '2026-10-26']);
+  });
+
+  it('give no focus on the way back where nothing had it', async () => {
+    const card = await mount();
     await browse(card, 30);
     chip(card)!.click();
     await settle(card, REST);
-    expect(day()).toBeNull();
+    expect(focusedDay(card)).toBeNull();
   });
 
   it('keep the lines at their feet clear of it too, where calendars tint their days', async () => {

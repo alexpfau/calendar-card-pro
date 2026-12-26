@@ -148,6 +148,11 @@ export const columnsStyles = css`
     outline: none;
   }
 
+  /* Where a browser scrolls to it, as for Tab. */
+  .columns-day {
+    scroll-margin: var(--columns-head) 16px 32px;
+  }
+
   /* Over the trips at the month's edge, which would hide a side of it, and in no press's way. */
   .columns-day:focus-visible::after {
     content: '';

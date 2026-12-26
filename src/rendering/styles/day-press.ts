@@ -384,6 +384,55 @@ export const dayPressStyles: CSSResult = css`
       --calendar-card-day-add-wash: ${EVENT_WASH_PRESSED};
     }
 
+    /* A day in named lanes answers with its names as its date does, so the two light up as one, from
+       the date's top to the line under the names, which stand over the layer. A count or a Retry in
+       a name is pressed for itself, and lights nothing else. */
+    .grid-day-named:has(> .grid-day-header > .column-day-header.day-add-button) {
+      position: relative;
+      cursor: pointer;
+    }
+
+    .grid-day-named > .grid-day-header:has(> .column-day-header.day-add-button) {
+      position: static;
+    }
+
+    .grid-day-named > .grid-day-header:has(> .column-day-header.day-add-button) + .grid-lane-heads {
+      position: relative;
+    }
+
+    @media (hover: hover) {
+      .grid-day-named:has(> .grid-day-header > .day-add-button):has(> :hover):where(
+          :not(:has(.grid-lane-heads :is(button, [role='button']):hover))
+        ) {
+        --calendar-card-day-add-wash: ${EVENT_WASH_HOVER};
+      }
+    }
+
+    .grid-day-named:has(> .grid-day-header[data-add-pressed] > .day-add-button) {
+      --calendar-card-day-add-wash: ${EVENT_WASH_PRESSED};
+    }
+
+    /* Where the lanes scroll under a date that stays in view, the layer stays with the date, and the
+       names have one of their own. */
+    ha-card.days-scroll
+      .grid-container.lanes-across
+      .grid-day-header:has(> .column-day-header.day-add-button)
+      + .grid-lane-heads {
+      z-index: 0;
+    }
+
+    ha-card.days-scroll
+      .grid-container.lanes-across
+      .grid-day-header:has(> .column-day-header.day-add-button)
+      + .grid-lane-heads::before {
+      content: '';
+      position: absolute;
+      z-index: -1;
+      inset: 0;
+      background-color: var(--calendar-card-day-add-wash, transparent);
+      pointer-events: none;
+    }
+
     @supports not (color: color-mix(in srgb, red, blue)) {
       @media (hover: hover) {
         .grid-day-header:has(> .column-day-header.day-add-button:hover) {
@@ -392,6 +441,18 @@ export const dayPressStyles: CSSResult = css`
       }
 
       .grid-day-header[data-add-pressed]:has(> .column-day-header.day-add-button) {
+        --calendar-card-day-add-wash: rgba(128, 128, 128, 0.16);
+      }
+
+      @media (hover: hover) {
+        .grid-day-named:has(> .grid-day-header > .day-add-button):has(> :hover):where(
+            :not(:has(.grid-lane-heads :is(button, [role='button']):hover))
+          ) {
+          --calendar-card-day-add-wash: rgba(128, 128, 128, 0.08);
+        }
+      }
+
+      .grid-day-named:has(> .grid-day-header[data-add-pressed] > .day-add-button) {
         --calendar-card-day-add-wash: rgba(128, 128, 128, 0.16);
       }
     }

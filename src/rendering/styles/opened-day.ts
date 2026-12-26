@@ -11,6 +11,7 @@ import {
   EVENT_WASH_PRESSED,
   EVENT_WASH_PRESSED_WITHOUT_COLOR_MIX,
 } from './wash';
+import { selectedDayInk } from '../month-marks';
 
 /**
  * The ink of a way to somewhere, as a link has: the theme's primary color, deep enough to read as
@@ -318,6 +319,110 @@ export const openedDayStyles: CSSResult = css`
     pointer-events: none;
   }
 
+  /* The name over a day's list is drawn in the longest form its line has room for, and only the form
+     shown is the date's own box: the button around the forms, as wide as the longest of them up to
+     the line, takes no press and draws nothing itself, and what the line has to spare is the day's.
+     The form's box is as tall as the wash of a name that is one button whole, and has no greatest
+     width, which would keep one too long on its line. */
+  .month-day-list-header > .day-opens-apart {
+    width: max-content;
+    max-width: 100%;
+    pointer-events: none;
+  }
+
+  @media (hover: hover) {
+    .month-day-list-header > .day-opens-apart:hover {
+      outline: none;
+      background: none;
+    }
+  }
+
+  .month-day-list-header > .day-opens-apart:active,
+  .month-day-list-header > .day-opens-apart:focus-visible {
+    outline: none;
+    background: none;
+  }
+
+  .day-opens-apart .month-day-list-rest {
+    width: 0;
+  }
+
+  .day-opens-apart .month-day-list-room {
+    flex: 1000000 0 0;
+    min-width: 0;
+  }
+
+  .day-opens-apart .month-day-list-form,
+  .month-day-list-header .day-opens-apart > .secondary-date {
+    box-sizing: border-box;
+    flex: none;
+    width: max-content;
+    margin-block-end: -4px;
+    padding-block-end: 4px;
+    border-radius: 6px;
+    pointer-events: auto;
+  }
+
+  .day-opens-apart .month-day-list-form {
+    margin-block-start: -2px;
+    padding-block-start: 2px;
+  }
+
+  .day-opens-apart:has(> .secondary-date) .month-day-list-form {
+    margin-block-end: -2px;
+    padding-block-end: 2px;
+  }
+
+  .month-side .day-opens-apart .month-day-list-form {
+    margin-block: 0 -2px;
+    padding-block: 0 2px;
+  }
+
+  @media (hover: hover) {
+    .month-day-list-header .day-opens-apart:hover :is(.month-day-list-form, .secondary-date) {
+      background-image: linear-gradient(${EVENT_WASH_HOVER}, ${EVENT_WASH_HOVER});
+    }
+  }
+
+  .month-day-list-header .day-opens-apart:active :is(.month-day-list-form, .secondary-date) {
+    background-image: linear-gradient(${EVENT_WASH_PRESSED}, ${EVENT_WASH_PRESSED});
+  }
+
+  /* The ring inside the box, off the words, since the line would cut one around it. */
+  .day-opens-apart:focus-visible .month-day-list-form {
+    padding-inline: 6px;
+    outline: 2px solid var(--calendar-card-focus-ring-color);
+    outline-offset: -2px;
+  }
+
+  /* A number on a fill of its own, today's or the day picked in the heading, whose rules replace the
+     wash above: a tint of the ink the card's text or the number's digits have, over the fill. */
+  @media (hover: hover) {
+    .month-date > .day.day-opens-apart:is(.today-tile, .month-picked):hover {
+      background-image: linear-gradient(
+        var(--calendar-card-filled-day-hover),
+        var(--calendar-card-filled-day-hover)
+      );
+    }
+  }
+
+  .month-date > .day.day-opens-apart:is(.today-tile, .month-picked):active {
+    background-image: linear-gradient(
+      var(--calendar-card-filled-day-pressed),
+      var(--calendar-card-filled-day-pressed)
+    );
+  }
+
+  .month-date > .day.today-tile {
+    --calendar-card-filled-day-hover: var(--calendar-card-day-mark-hover);
+    --calendar-card-filled-day-pressed: var(--calendar-card-day-mark-pressed);
+  }
+
+  .month-date > .day.month-picked {
+    --calendar-card-filled-day-hover: color-mix(in srgb, ${selectedDayInk} 15%, transparent);
+    --calendar-card-filled-day-pressed: color-mix(in srgb, ${selectedDayInk} 30%, transparent);
+  }
+
   /* The 1st names its month, and its button holds both: a date row in the date's row, so the rules
      for a number in one reach it. */
   .month-date > .month-date {
@@ -352,6 +457,26 @@ export const openedDayStyles: CSSResult = css`
       outline: 3px double Highlight;
       outline-offset: -3px;
     }
+
+    @media (hover: hover) {
+      .month-day-list-header > .day-opens-apart:hover:not(:focus-visible) {
+        outline: none;
+      }
+
+      .day-opens-apart:not(:focus-visible) .month-day-list-form:hover:not(:focus-visible) {
+        outline: 1px dashed Highlight;
+        outline-offset: -1px;
+      }
+    }
+
+    .month-day-list-header > .day-opens-apart:active:not(:focus-visible) {
+      outline: none;
+    }
+
+    .day-opens-apart:not(:focus-visible) .month-day-list-form:active:not(:focus-visible) {
+      outline: 3px double Highlight;
+      outline-offset: -3px;
+    }
   }
 
   @supports not (color: color-mix(in srgb, red, blue)) {
@@ -373,6 +498,27 @@ export const openedDayStyles: CSSResult = css`
         ${EVENT_WASH_PRESSED_WITHOUT_COLOR_MIX},
         ${EVENT_WASH_PRESSED_WITHOUT_COLOR_MIX}
       );
+    }
+
+    @media (hover: hover) {
+      .month-day-list-header .day-opens-apart:hover :is(.month-day-list-form, .secondary-date) {
+        background-image: linear-gradient(
+          ${EVENT_WASH_HOVER_WITHOUT_COLOR_MIX},
+          ${EVENT_WASH_HOVER_WITHOUT_COLOR_MIX}
+        );
+      }
+    }
+
+    .month-day-list-header .day-opens-apart:active :is(.month-day-list-form, .secondary-date) {
+      background-image: linear-gradient(
+        ${EVENT_WASH_PRESSED_WITHOUT_COLOR_MIX},
+        ${EVENT_WASH_PRESSED_WITHOUT_COLOR_MIX}
+      );
+    }
+
+    .month-date > .day.month-picked {
+      --calendar-card-filled-day-hover: var(--calendar-card-day-mark-hover);
+      --calendar-card-filled-day-pressed: var(--calendar-card-day-mark-pressed);
     }
   }
 `;
