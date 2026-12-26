@@ -96,12 +96,32 @@ export const openedDayStyles: CSSResult = css`
     pointer-events: none;
   }
 
+  /* On a phone it takes the mode button's place, as far from ‹ ⌂ › as that stands: nothing beside it
+     belongs to the view it leaves but them. */
+  .day-way-back.in-row.alone {
+    margin-inline-end: 8px;
+  }
+
+  /* As tight as the mode button's pictogram stands on a narrower one still (styles/mode-menu.ts),
+     and no control answers a press meant for its neighbor. */
+  .tight .day-way-back.in-row.alone {
+    margin-inline-end: 4px;
+  }
+
+  .tight .day-way-back.in-row.alone::before {
+    inset-inline: 0 -2px;
+  }
+
+  .tight .day-way-back.alone + .date-navigation > .date-navigation-segment:first-child::before {
+    inset-inline-start: -2px;
+  }
+
   /* Nothing after it to be set off from. */
   .day-way-back.in-row:last-child {
     margin-inline-end: 0;
   }
 
-  .day-way-back.in-row:last-child::after {
+  .day-way-back.in-row:is(.alone, :last-child)::after {
     content: none;
   }
 
