@@ -63,7 +63,7 @@ agenda:
 | -------------------------- | ------ | ------- | ------------------------------------------------------------------------------------ |
 | `agenda → summary → lines` | number | `1`     | The most lines a day takes: `1`, `2`, `3`, or `0` for as many as all its events need |
 
-In the visual editor it is **Lines per Day**, on Agenda's Which Events under **Modes**.
+In the visual editor it is **Lines per Day**, on Agenda's **How It Opens**, under **Modes**.
 
 - **What stays when there is no room.** A birthday first, then the appointment that is on or comes
   next, then the rest of the day in its order: trips, the bins, later events. Whatever

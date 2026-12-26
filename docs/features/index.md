@@ -31,7 +31,7 @@ The editor's **Whole Card** pages: **Card & Header**, **Events, Weather & Langua
 
 ## 🗺️ Layouts
 
-The editor's **Layouts** rows and their topics: **Which Events**, **Days**, **Event Appearance**,
+The editor's **Layouts** rows and their topics: **How It Opens**, **Which Events**, **Days**, **Event Appearance**,
 **Size & Spacing** and **Weather**.
 
 | Page                                                 | What it covers                                                                  |

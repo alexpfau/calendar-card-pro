@@ -36,7 +36,7 @@ month:
 | `month → mode`  | string | `full_month` | The one Month opens in                                                                                                                                                |
 | `month → modes` | list   | all          | The ones viewers can pick with the [mode button](/features/header-toolbar#choosing-how-a-layout-is-drawn). Where the list leaves `mode` out, Month opens in its first |
 
-In the visual editor these are under **Modes**, at the top of Month's **Which Events**.
+In the visual editor these are under **Modes**, on Month's **How It Opens**.
 
 Full Month and Weeks need room for titles. On a narrow card, every mode draws the [small month](#the-narrow-month).
 
@@ -129,7 +129,7 @@ Dec 25", leads back to where you were.
 | --------------------------- | ------ | ------- | ----------------------------------------------------------------------------------------------------------------------------- |
 | `month → day_list → scroll` | string | `auto`  | `auto` goes on where the card is tall enough, `'on'` a little lower too. `'off'` shows the chosen day alone, beside the month |
 
-In the visual editor it is **Scroll Through Dates**, under **Modes** on Month's **Which Events**.
+In the visual editor it is **Scroll Through Dates**, under **Modes** on Month's **How It Opens**.
 
 ::: details When the List Goes Under the Month
 

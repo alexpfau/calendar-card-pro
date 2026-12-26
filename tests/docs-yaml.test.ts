@@ -42,11 +42,6 @@ const NOT_READ = /^(RELEASE_NOTES|guide\/whats-new|architecture)/;
 /** Where the upgrade page leaves v8 for the releases before it. */
 const OLDER = '\n## 🪪 Upgrading to Profiles in v7.2';
 
-/**
- * Pages still written in v7's lines. It only shrinks: a page that reads clean has to leave it.
- */
-const NOT_YET_MOVED: ReadonlyArray<string> = [];
-
 interface Block {
   readonly page: string;
   readonly line: number;
@@ -160,14 +155,9 @@ describe('the YAML in the docs', () => {
 
   it('reads every example as it stands', () => {
     const wrong = about
-      .filter(({ page, wrong }) => wrong!.length > 0 && !NOT_YET_MOVED.includes(page))
+      .filter(({ wrong }) => wrong!.length > 0)
       .map(({ page, line, wrong }) => `${page}:${line} ${wrong!.join('; ')}`);
     expect(wrong).toEqual([]);
-  });
-
-  it('leaves no page on the list that reads clean', () => {
-    const unclean = new Set(about.filter(({ wrong }) => wrong!.length > 0).map(({ page }) => page));
-    expect(NOT_YET_MOVED.filter((page) => !unclean.has(page))).toEqual([]);
   });
 });
 

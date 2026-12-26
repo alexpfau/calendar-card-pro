@@ -30,8 +30,8 @@ agenda:
 | `agenda → modes` | list   | all     | The ones viewers can pick. Where the list leaves `mode` out, Agenda opens in its first |
 
 Viewers change it with the [mode button](/features/header-toolbar#choosing-how-a-layout-is-drawn) beside
-the arrows, and each device remembers. In the visual editor both are under **Modes**, at the top of Agenda's
-**Which Events**.
+the arrows, and each device remembers. In the visual editor both are under **Modes**, on Agenda's
+**How It Opens**.
 
 To offer the List alone:
 

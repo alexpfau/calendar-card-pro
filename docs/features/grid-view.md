@@ -30,7 +30,7 @@ It is called Grid everywhere, and `time_grid` in the YAML.
 | `time_grid → modes`        | list    | all     | The ones viewers can pick with the [mode button](/features/header-toolbar#choosing-how-a-layout-is-drawn). Where the list leaves `mode` out, Grid opens in its first |
 | `time_grid → lanes_switch` | boolean | `true`  | Let viewers turn [lanes](/features/lanes) on and off there                                                                                                           |
 
-In the visual editor these are under **Modes**, at the top of Grid's **Which Events**. A
+In the visual editor these are under **Modes**, on Grid's **How It Opens**. A
 [pressed day](/features/actions#opening-a-day) opens by the hour even where `modes` leaves `day` out.
 
 A value for one mode goes in its block:
