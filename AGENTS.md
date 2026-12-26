@@ -1136,10 +1136,15 @@ videos there: name any whose frames or steps a change alters.
 - a **prose section** on the relevant `docs/features/*.md` page, or a sentence in the
   nearest existing one, with a real YAML snippet. A table row alone is not documentation:
   `show_countdown_allday` shipped in v3.4 as a table row only, and was undiscoverable.
-- for an option a view ignores, its `VIEW_SCOPE` entry **and** its name in two lists: the
-  reference's _Options With No Effect in Column/Grid View_ and the view page's _Options That
-  Do Nothing_ section. Seven grid-inert options were missing from both before `check:docs`
-  grew Check 32, which reconciles them against `VIEW_SCOPE`.
+- for an option a layout does nothing with, its `VIEW_SCOPE` entry (or its row in
+  `config/v8/layouts.ts`) **and** its name in the reference's _What Each Layout Leaves Out_. Check 32
+  reconciles the two, a list per layout.
+- **a layout's own option has its row at the path the card reads it at**, `agenda → day_cards →
+arrange`, and Check 16 holds every such row to `config/v8/layouts.ts` in both directions.
+- **every YAML example is one the card reads as it stands**, and a whole card says
+  `config_version: 8`: `tests/docs-yaml.test.ts` parses each block in `docs/` and the README, lays a
+  part on a small card, and fails on an option the card doesn't have there or a line from v7. An
+  example of a line that does nothing says `# ignored here`.
 - for a new language: the supported-languages list in `docs/contributing.md` **and all
   three hardcoded counts**. Derive them rather than incrementing by hand — they were wrong
   for four consecutive releases before `check:docs` grew a gate for them, which reconciles

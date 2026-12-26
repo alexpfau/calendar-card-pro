@@ -180,18 +180,14 @@ describe('the two family stories describe one family', () => {
       time_grid: { start_time: '07:00', end_time: '22:00', hour_height: '36px' },
     });
     expect(CARDS.hub.config.start_date).toBeUndefined();
-    expect(hub).toContain('The axis runs from 07:00 to 22:00');
-    expect(hub).toContain('With no `start_date`, the seven days start today');
-    expect(hub).toContain(
-      "`days_to_show: 3` under `agenda → list` gives a phone's List today and the next two days",
-    );
+    expect(hub).toContain('The hours from 07:00 to 22:00 fit an 800px high tablet');
+    expect(hub).toContain('A week from today in Grid and Day Cards');
+    expect(hub).toContain('and three days in a List');
     // A lane per person in Day Cards and the wall's List, and the plain list where they don't fit.
-    expect(hub).toContain('`lanes_fallback: list` draws the plain list instead');
+    expect(hub).toContain('a plain List');
     // Lanes in Day Cards (#1176) add 26px on the wall: without the event padding the 800px screen
     // scrolls, so the sentence that promises the fit names both options.
-    expect(hub).toContain(
-      '`show_location: false` and `event_spacing: 2px`, a little less padding in each event, keep the week inside the wall',
-    );
+    expect(hub).toContain('`show_location: false` and `event_spacing: 2px` under `day_cards`');
     // "`lane: Home` on the Family and Trash pickup profiles": the household's own lane, and every
     // other calendar in its profile's lane of its own (backlog item 821).
     expect(CARDS.hub.entities.map((b) => [b.entity, b.lane])).toEqual([

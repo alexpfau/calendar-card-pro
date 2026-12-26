@@ -4,7 +4,7 @@ layout: home
 hero:
   name: Calendar Card Pro
   text: A calendar card for Home Assistant
-  tagline: Four layouts and your to-do lists, from a few lines on a phone to the whole family's week on a wall tablet, set up in the visual editor.
+  tagline: Days, weeks, months and your to-do lists, from a few lines on a phone to the whole family's week on a wall tablet, set up in the visual editor.
   image:
     light: https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/header_landing.png
     dark: https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/header_landing_dark.png
@@ -37,8 +37,8 @@ onMounted(() => {
 ## 🗓️ Every Layout, One Card
 
 The same calendars and [to-do lists](/features/todos) in every layout. Pick one, or let the
-[toolbar](/features/header-toolbar) switch between them and the To-dos view: on a narrow card, in one column of a Sections dashboard or on a phone, and on a wide
-one, from two columns to a wall tablet.
+[toolbar](/features/header-toolbar) switch between them. A narrow card is a phone or one column of a dashboard, a wide one
+two columns up to a wall tablet.
 
 <div class="showcase">
 <div class="showcase-tabs" role="tablist" aria-label="Card size">
@@ -68,8 +68,8 @@ one, from two columns to a wall tablet.
 <figcaption><b>Month</b> · the month, and the day beneath</figcaption>
 </figure>
 <figure>
-<img class="light-only" src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/showcase_todos_narrow.png" alt="The same narrow card in the To-dos view: All, with a card for each list, Anna's with her face and an overdue invoice, Ben's, the household's and the shopping list, each to-do with a circle to check it off and its due day where it has one" width="380">
-<img class="dark-only" src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/showcase_todos_narrow_dark.png" alt="The same narrow card in the To-dos view: All, with a card for each list, Anna's with her face and an overdue invoice, Ben's, the household's and the shopping list, each to-do with a circle to check it off and its due day where it has one" width="380">
+<img class="light-only" src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/showcase_todos_narrow.png" alt="The same narrow card in the To-do view: All, with a card for each list, Anna's with her face and an overdue invoice, Ben's, the household's and the shopping list, each to-do with a circle to check it off and its due day where it has one" width="380">
+<img class="dark-only" src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/showcase_todos_narrow_dark.png" alt="The same narrow card in the To-do view: All, with a card for each list, Anna's with her face and an overdue invoice, Ben's, the household's and the shopping list, each to-do with a circle to check it off and its due day where it has one" width="380">
 <figcaption><b>To-dos</b> · every list, ready to check off</figcaption>
 </figure>
 </div>
@@ -77,7 +77,7 @@ one, from two columns to a wall tablet.
 <figure>
 <img class="light-only" src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/showcase_columns_medium.png" alt="Columns on a card two sections wide: Wednesday to Saturday side by side, each day's events and to-dos on a line down its column under its date and forecast, with a count of 2 overdue to-dos on Wednesday" width="1100">
 <img class="dark-only" src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/showcase_columns_medium_dark.png" alt="Columns on a card two sections wide: Wednesday to Saturday side by side, each day's events and to-dos on a line down its column under its date and forecast, with a count of 2 overdue to-dos on Wednesday" width="1100">
-<figcaption><b>Columns</b> · the days side by side, a line through each</figcaption>
+<figcaption><b>Day Cards</b> · the days side by side, a line through each</figcaption>
 </figure>
 <figure>
 <img class="light-only" src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/showcase_columns_sidebar_wide.png" alt="A wide card with the to-do sidebar open beside Columns: under Lists, a row of avatars for All, Anna, Ben, Household and Shopping, with Shopping pressed, the others gray and its five to-dos listed below, and Wednesday to Friday beside them, each day's to-dos among its events on the line down its column" width="1100">
@@ -100,26 +100,25 @@ one, from two columns to a wall tablet.
 <figcaption><b>Month</b> · six weeks at a glance</figcaption>
 </figure>
 <figure>
-<img class="light-only" src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/showcase_todos_wide.png" alt="The To-dos view on a wide card: a rail with the Today, Scheduled, All and Completed tiles above My Lists, and a card for each list, Anna's with an overdue invoice, Ben's, the household's and the shopping list" width="1100">
-<img class="dark-only" src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/showcase_todos_wide_dark.png" alt="The To-dos view on a wide card: a rail with the Today, Scheduled, All and Completed tiles above My Lists, and a card for each list, Anna's with an overdue invoice, Ben's, the household's and the shopping list" width="1100">
+<img class="light-only" src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/showcase_todos_wide.png" alt="The To-do view on a wide card: a rail with the Today, Scheduled, All and Completed tiles above My Lists, and a card for each list, Anna's with an overdue invoice, Ben's, the household's and the shopping list" width="1100">
+<img class="dark-only" src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/showcase_todos_wide_dark.png" alt="The To-do view on a wide card: a rail with the Today, Scheduled, All and Completed tiles above My Lists, and a card for each list, Anna's with an overdue invoice, Ben's, the household's and the shopping list" width="1100">
 <figcaption><b>To-dos</b> · the lists, with a rail beside them</figcaption>
 </figure>
 </div>
 </div>
 
-Each layout has a page of its own: [List](/features/list-view), [Columns](/features/column-view),
-[Grid](/features/grid-view) and [Month](/features/month-view), with its
-[narrow form](/features/month-view#the-narrow-month). [To-dos](/features/todos) covers the lists, the
-sidebar and the To-dos view, and [Profiles](/features/people) who owns each calendar and list, and who is assigned each
+Each layout has a page of its own: [Agenda](/features/agenda) with its List, Summary
+and Day Cards, [Grid](/features/grid-view), [Month](/features/month-view) and [Year](/features/year-view). [To-dos](/features/todos) covers the lists, the
+sidebar and the To-do view, and [Profiles](/features/people) who owns each calendar and list, and who is assigned each
 to-do.
 
 ## 🎬 See It Move
 
-The same card on a phone and on a wall tablet: to-dos on the day line and in the To-dos view,
+The same card on a phone and on a wall tablet: to-dos on the day line and in the To-do view,
 paging through the days, switching layouts, the to-do sidebar swiped to Today, an event and a
 day's "+N more", in 30 seconds.
 
-<video class="clip" src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/showcase_tour.mp4" poster="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/showcase_tour_poster.jpg" width="800" height="612" loop muted playsinline controls preload="metadata" aria-label="The narrow card shows List with the day's to-dos on its line, opens the To-dos view on All and goes back, pages ahead and back to today, switches to Grid and to Month from the Layout menu and picks Friday to list its events and to-dos, then Wednesday again, and goes back to List; then the wide card, with the to-do sidebar on Lists beside the week, swipes the sidebar to Today, opens Party at Tom's in its popover, switches from Grid to Columns and to Month, opens Thursday's +5 more with its events and to-dos, and goes back to Grid and the sidebar's Lists"></video>
+<video class="clip" src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/showcase_tour.mp4" poster="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/showcase_tour_poster.jpg" width="800" height="612" loop muted playsinline controls preload="metadata" aria-label="The narrow card shows List with the day's to-dos on its line, opens the To-do view on All and goes back, pages ahead and back to today, switches to Grid and to Month from the Layout menu and picks Friday to list its events and to-dos, then Wednesday again, and goes back to List; then the wide card, with the to-do sidebar on Lists beside the week, swipes the sidebar to Today, opens Party at Tom's in its popover, switches from Grid to Columns and to Month, opens Thursday's +5 more with its events and to-dos, and goes back to Grid and the sidebar's Lists"></video>
 
 <style>
 .showcase-tabs {
@@ -171,7 +170,7 @@ This motivated me to create a **dedicated calendar card**.
 
 ## ✨ Features
 
-- 🗓️ **[Four Layouts & a To-dos View](/features/layouts)** – Stack the days as an agenda, lay them [side by side](/features/column-view), draw them [hour by hour](/features/grid-view), each event sized by how long it runs, show [the whole month](/features/month-view), or work through [your to-do lists](/features/todos#the-to-dos-view).
+- 🗓️ **[Four Layouts & a To-do View](/features/layouts)** – Stack the days as an agenda, lay them [side by side](/features/column-view), draw them [hour by hour](/features/grid-view), each event sized by how long it runs, show [the whole month](/features/month-view), or work through [your to-do lists](/features/todos#the-to-do-view).
 - ☑️ **To-do Lists Beside Your Events** – Put Home Assistant's [to-do lists](/features/todos) on the card, each dated to-do [on its day](/features/todos#on-calendar-days) and in [a sidebar](/features/todos#the-sidebar), to add, check off, edit and move as each list allows, with [a list under a person's profile](/features/todos#putting-a-list-with-a-calendar) taking their face and color.
 - 🧰 **A Toolbar on the Card** – [Page through the dates, switch layouts, show or hide each calendar and list, and refresh](/features/header-toolbar), each device remembering its layout and which calendars it shows.
 - ✏️ **Add & Edit Events** – Open, add, edit and delete events from the card in [its own popover](/features/actions#the-event-popover), as far as each calendar allows.
