@@ -955,7 +955,7 @@ describe('the selected day', () => {
     expect(dayList(card).rows).toEqual([]);
     expect(text(root(card).querySelector('.month-day-list-empty'))).toBe('No events');
 
-    const header = root(card).querySelector<HTMLElement>('.month-day-list-header')!;
+    const header = root(card).querySelector<HTMLElement>('.month-day-list-header > *')!;
     expect(header.getAttribute('role')).toBe('button');
     expect(header.getAttribute('aria-label')).toBe('Open Day, Thursday, November 19, 2026');
     await tap(card, root(card).querySelector('.month-day-list-empty')!);
@@ -990,7 +990,7 @@ describe('the selected day', () => {
     }
     expect(added()).toEqual([]);
     // The day's name opens the day.
-    await tap(card, list.querySelector('.month-day-list-header')!);
+    await tap(card, list.querySelector('.month-day-list-header > .day-opens-apart')!);
     expect(added()).toEqual([]);
     expect(root(card).querySelector('.day-way-back')).not.toBeNull();
   });
@@ -1020,7 +1020,7 @@ describe('the selected day', () => {
     expect(added()).toEqual([]);
     expect(hassActions).toEqual([]);
     // The day's name opens the day; the title, outside the days, is the card's.
-    await tap(card, list.querySelector('.month-day-list-header')!);
+    await tap(card, list.querySelector('.month-day-list-header > .day-opens-apart')!);
     expect(root(card).querySelector('.day-way-back')).not.toBeNull();
     expect(added()).toEqual([]);
     expect(hassActions).toEqual([]);

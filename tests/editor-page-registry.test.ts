@@ -165,6 +165,9 @@ const APPROVED_MAP: ReadonlyArray<
     'Modes',
     '',
     [
+      'layout:list.start E L',
+      'layout:list.modes A L',
+      'layout:list.lines A L',
       'layout:month.start E M',
       'layout:month.modes A M',
       'layout:month.weeks A M',
@@ -710,9 +713,21 @@ const APPROVED_MAP: ReadonlyArray<
   ],
   [
     'Taps & Refresh',
+    'Return to Start',
+    '',
+    ['actions:idle_return.minutes A', 'actions:idle_return.to A', 'actions:idle_return.devices E'],
+  ],
+  [
+    'Taps & Refresh',
     'Refresh',
     '',
     ['actions:refresh_interval A', 'actions:refresh_on_navigate A'],
+  ],
+  [
+    'Narrow Start',
+    'Start',
+    '',
+    ['card:narrow.view E', 'card:narrow.mode E', 'card:narrow.below E'],
   ],
   [
     'Full-Size Settings',
@@ -884,8 +899,11 @@ describe('the page registry places every built field exactly once', () => {
     // Then Now & Next and its font size (backlog item 785), the names of Grid's lanes (773) and Day
     // Cards' rows (770).
     // Then a calendar's Shade Its Days, in Month and Year (backlog item 781).
-    expect(BUILT.size).toBe(321);
-    expect(PLACED).toHaveLength(321);
+    // Then a narrow card's start: its layout, mode and width (item 788).
+    // Then Return to Start's three (backlog item 786).
+    // Then which mode Agenda opens in, which viewers can pick, and Summary's Lines per Day (764).
+    expect(BUILT.size).toBe(330);
+    expect(PLACED).toHaveLength(330);
   });
 
   it('has no field built but unplaced', () => {
@@ -1096,6 +1114,7 @@ describe('the page registry is consistent with itself', () => {
       'weather',
       'todos',
       'taps_refresh',
+      'narrow_cards',
       'full_size',
     ]);
   });
@@ -1251,6 +1270,7 @@ describe('the page registry is consistent with itself', () => {
       'card_header',
       'events_weather_language',
       'todos',
+      'narrow_cards',
       'full_size',
     ]);
     expect(isWholeCard({ headings: ENTRY_GROUPS })).toBe(false);

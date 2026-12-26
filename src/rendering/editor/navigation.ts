@@ -15,7 +15,7 @@
  */
 
 import type { PageId } from './pages';
-import type { EditorWorkspace } from './workspace';
+import { type EditorWorkspace, type Scope, scopeOf } from './workspace';
 import type { Mode } from '../../config/v8/types';
 
 /**
@@ -38,11 +38,11 @@ export type Route =
   | {
       readonly kind: 'page';
       readonly page: PageId;
-      readonly scope?: EditorWorkspace;
+      readonly scope?: Scope;
       /** The one mode of the layout it edits (`modes.ts`), as the YAML names it; all without. */
       readonly mode?: Mode;
     }
-  | { readonly kind: 'layout'; readonly layout: EditorWorkspace }
+  | { readonly kind: 'layout'; readonly layout: Scope }
   | { readonly kind: 'entry'; readonly key: number; readonly scope?: EditorWorkspace }
   /** A to-do list's page, by its first entry's key (spec §18.2). */
   | { readonly kind: 'todo_list'; readonly key: number }
@@ -143,9 +143,10 @@ export function routeKey(route: Route): string {
  * @param route - The place
  * @returns The layout, `shared` for Layout Defaults, or `undefined` for a place of no layout
  */
-export function routeScope(route: Route): EditorWorkspace | undefined {
+export function routeScope(route: Route): Scope | undefined {
   if (route.kind === 'layout') return route.layout;
-  if (route.kind === 'page' || route.kind === 'entry') return route.scope;
+  if (route.kind === 'page') return route.scope;
+  if (route.kind === 'entry') return route.scope && scopeOf(route.scope);
   return undefined;
 }
 

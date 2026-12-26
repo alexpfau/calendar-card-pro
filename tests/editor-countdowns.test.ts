@@ -108,9 +108,9 @@ describe("a calendar's countdowns", () => {
 describe('Show Time Left', () => {
   it('is written by the part on Event Appearance, and by each calendar', async () => {
     const editor = await mountEditor({ entities: [ANNA, BEN] });
-    // Written where Countdown is: in the layout being edited, List.
+    // Written where Countdown is: in the layout being edited, Agenda.
     await changeField(editor, 'events:show_time_left', true);
-    expect(lastConfig(editor)?.list).toEqual({ show_time_left: true });
+    expect(lastConfig(editor)?.agenda).toEqual({ show_time_left: true });
 
     await changeField(editor, 'calendar:show_time_left', 'hide', entry(1));
     expect(storedEntries(lastConfig(editor))).toEqual([

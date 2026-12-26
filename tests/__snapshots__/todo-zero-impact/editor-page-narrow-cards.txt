@@ -1,4 +1,4 @@
-# editor: layout list / weather
+# editor: page narrow_cards
 dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], todo_lists: [{ name }], todos: block, toolbar.todos, overlay.todo_lists, overlay.todos, overlay.toolbar.todos, view: todos, switcher names todos, todos: policy and lock
 ## dom 1
 <head>
@@ -14,7 +14,7 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
         #text "\n        "
         #comment "?lit$#$"
         #comment ""
-        <div class="page" data-page="weather">
+        <div class="page" data-page="narrow_cards">
           #text "\n      "
           #comment "?lit$#$"
           <div class="page-head">
@@ -30,13 +30,13 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
             #text "\n    "
             <div class="page-titles">
               #text "\n      "
-              <h2 class="page-title" tabindex="-1" aria-label="Weather, Agenda · List">
+              <h2 class="page-title" tabindex="-1" aria-label="Narrow Start, Whole Card">
                 #comment "?lit$#$"
-                #text "Weather"
+                #text "Narrow Start"
               #text "\n      "
               <span class="page-sub" aria-hidden="true">
                 #comment "?lit$#$"
-                #text "Agenda · List"
+                #text "Whole Card"
               #text "\n    "
             #text "\n    "
             #comment "?lit$#$"
@@ -81,57 +81,29 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
           #comment "?lit$#$"
           #text "\n      "
           #comment "?lit$#$"
-          <p class="page-line also-for">
-            #text "\n    "
+          <p class="page-line">
             <span>
               #comment "?lit$#$"
-              #text "Also for:"
-              #text "\n      "
-              #comment "?lit$#$"
-              #comment ""
-              #comment "?lit$#$"
-              <button type="button" class="link" data-focus="also:column">
-                #text "\n              "
-                #comment "?lit$#$"
-                #text "Day Cards"
-                #text "\n            "
-              #comment ""
-              #comment ""
-              #comment "?lit$#$"
-              <span aria-hidden="true">
-                #text " · "
-              <button type="button" class="link" data-focus="also:grid">
-                #text "\n              "
-                #comment "?lit$#$"
-                #text "Grid"
-                #text "\n            "
-              #comment ""
-              #comment ""
-              #comment "?lit$#$"
-              <span aria-hidden="true">
-                #text " · "
-              <button type="button" class="link" data-focus="also:month">
-                #text "\n              "
-                #comment "?lit$#$"
-                #text "Month"
-                #text "\n            "
-              #comment ""
-            #text "\n  "
+              #text "Applies to the whole card."
           #text " "
           #comment "?lit$#$"
           #text "\n      "
           #comment "?lit$#$"
+          <p class="page-line">
+            <span>
+              #comment "?lit$#$"
+              #text "What the card opens in where it is narrow, as on a phone or in a narrow dashboard column. It is decided once, as the card loads: turning the device or resizing the window changes nothing. A layout someone picked on their device goes before it, until they reset the card."
           #text "\n      "
           #comment "?lit$#$"
           #text " "
           #comment "?lit$#$"
           #comment ""
-          <section class="page-group" data-heading="heading.forecast">
+          <section class="page-group" data-heading="heading.narrow_cards_open">
             #text "\n    "
             #comment "?lit$#$"
             <h3 class="heading" tabindex="-1">
               #comment "?lit$#$"
-              #text "Forecast"
+              #text "Start"
             #text "\n    "
             #comment "?lit$#$"
             #text "\n    "
@@ -142,7 +114,7 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
             #comment "?lit$#$"
             #comment "?lit$#$"
             #comment ""
-            <div class="setting open" data-setting="weather:weather_entity" data-copy="">
+            <div class="setting open" data-setting="card:narrow.view">
               #text "\n              "
               #comment "?lit$#$"
               <div class="setting-head has-facts">
@@ -153,7 +125,7 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
                   <span class="setting-name">
                     <span class="setting-label" lang="en">
                       #comment "?lit$#$"
-                      #text "Weather Entity"
+                      #text "Narrow Cards Open In"
                   #comment "?lit$#$"
                   #comment "?"
                 #text "\n    "
@@ -163,7 +135,7 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
                     #comment "?lit$#$"
                   #text "\n      "
                   #comment "?lit$#$"
-                  <button type="button" class="setting-target setting-info" aria-expanded="false" aria-controls="help-weather_weather_entity" aria-label="About Weather Entity">
+                  <button type="button" class="setting-target setting-info" aria-expanded="false" aria-controls="help-card_narrow_view" aria-label="About Narrow Cards Open In">
                     #text "\n              "
                     #comment "?lit$#$"
                     <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
@@ -199,12 +171,12 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
                 #text "\n  "
               #text "\n              "
               #comment "?lit$#$"
-              <div class="field" tabindex="-1" role="group" data-field="weather:weather_entity" aria-label="Weather Entity, Whole Card, Default" aria-describedby="help-weather_weather_entity">
+              <div class="field" tabindex="-1" role="group" data-field="card:narrow.view" aria-label="Narrow Cards Open In, Whole Card, Default" aria-describedby="help-card_narrow_view">
                 #text "\n      "
                 #comment "?lit$#$"
-                <ha-form class="field-form" data-hass="live">
-                  @schema [{"name":"weather_entity","titleKey":"entity","selector":{"entity":{"filter":{"domain":"weather"}}}}]
-                  @data {"weather_entity":"«undefined»"}
+                <ha-form class="field-form" data-hass="steady">
+                  @schema [{"type":"grid","name":"narrow","column_min_width":"100%","schema":[{"name":"view","selector":{"select":{"mode":"dropdown","options":[{"value":"same","label":"Same as Wide Cards"},{"value":"agenda","label":"Agenda"},{"value":"grid","label":"Grid"},{"value":"month","label":"Month"},{"value":"year","label":"Year"}]}},"titleKey":"narrow.view"}]}]
+                  @data {"narrow":{"view":"same"}}
                 #text "\n      "
                 #comment "?lit$#$"
                 #text "\n      "
@@ -214,22 +186,35 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
                 #text "\n    "
               #text "\n              "
               #comment "?lit$#$"
-              <p class="hint setting-help" id="help-weather_weather_entity" hidden="">
+              <p class="hint setting-help" id="help-card_narrow_view" hidden="">
                 #comment "?lit$#$"
-                #text "Shared by every layout. Choosing one in a layout turns its forecast on there; clearing it removes the forecast everywhere."
+                #text "A narrow card offers it in its layout switcher too, even where the switcher’s list leaves it out."
               #text "\n            "
             #comment ""
             #comment ""
-            <div class="setting-gated" tabindex="-1" role="group" data-field="weather:weather.position" aria-label="Show The Forecast. Appears once a Weather Entity is chosen.">
+            <div class="setting-gated" tabindex="-1" role="group" data-field="card:narrow.mode" aria-label="Mode on Narrow Cards. Appears once narrow cards open in Agenda, Grid or Month.">
               #text "\n    "
               #comment "?lit$#$"
               <span class="setting-label">
                 #comment "?lit$#$"
-                #text "Show The Forecast"
+                #text "Mode on Narrow Cards"
               #text "\n    "
               <span class="setting-gated-when">
                 #comment "?lit$#$"
-                #text "Appears once a Weather Entity is chosen."
+                #text "Appears once narrow cards open in Agenda, Grid or Month."
+              #text "\n  "
+            #comment ""
+            #comment ""
+            <div class="setting-gated" tabindex="-1" role="group" data-field="card:narrow.below" aria-label="Narrower Than. Appears once narrow cards open in a layout of their own.">
+              #text "\n    "
+              #comment "?lit$#$"
+              <span class="setting-label">
+                #comment "?lit$#$"
+                #text "Narrower Than"
+              #text "\n    "
+              <span class="setting-gated-when">
+                #comment "?lit$#$"
+                #text "Appears once narrow cards open in a layout of their own."
               #text "\n  "
             #comment ""
             #text " "
@@ -240,116 +225,9 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
             #text "\n  "
           #comment ""
           #comment ""
-          <section class="page-group off-group" data-heading="weather.date">
-            #text "\n    "
-            #comment "?lit$#$"
-            <div class="heading-row">
-              #text "\n            "
-              #comment "?lit$#$"
-              <h3 class="heading" tabindex="-1">
-                #comment "?lit$#$"
-                #text "In the Day Header"
-              <span class="heading-state">
-                #comment "?lit$#$"
-                #text "No Entity"
-              #comment "?lit$#$"
-              #comment ""
-              <button type="button" class="text-button line-button" data-focus="choose:weather.date" aria-label="Choose Weather Entity for In the Day Header">
-                #text "\n    "
-                #comment "?lit$#$"
-                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
-                  #text "\n    "
-                  <path d="M13,20H11V8L5.5,13.5L4.08,12.08L12,4.16L19.92,12.08L18.5,13.5L13,8V20Z">
-                  #text "\n  "
-                <span class="line-text">
-                  #comment "?lit$#$"
-                  #text "Choose Weather Entity"
-                #text "\n  "
-              #comment ""
-              #text "\n          "
-            #text "\n    "
-            #comment "?lit$#$"
-            #text "\n    "
-            #comment "?lit$#$"
-            #text "\n    "
-            #comment "?lit$#$"
-            #text " "
-            #comment "?lit$#$"
-            #comment "?lit$#$"
-            <p class="hint gate-summary">
-              #comment "?lit$#$"
-              #text "Show Conditions Beside Days · Show High Temperature · Show Low Temperature · Show UV Index Beside Days · Icon Size Beside Days · Font Size Beside Days · Color Beside Days"
-            #text "\n            "
-            #comment "?lit$#$"
-            #comment "?"
-            #text "\n  "
-          #comment ""
-          #comment ""
-          <section class="page-group off-group" data-heading="weather.event">
-            #text "\n    "
-            #comment "?lit$#$"
-            <div class="heading-row">
-              #text "\n            "
-              #comment "?lit$#$"
-              <h3 class="heading" tabindex="-1">
-                #comment "?lit$#$"
-                #text "Beside Each Event"
-              <span class="heading-state">
-                #comment "?lit$#$"
-                #text "No Entity"
-              #comment "?lit$#$"
-              #comment ""
-              <button type="button" class="text-button line-button" data-focus="choose:weather.event" aria-label="Choose Weather Entity for Beside Each Event">
-                #text "\n    "
-                #comment "?lit$#$"
-                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
-                  #text "\n    "
-                  <path d="M13,20H11V8L5.5,13.5L4.08,12.08L12,4.16L19.92,12.08L18.5,13.5L13,8V20Z">
-                  #text "\n  "
-                <span class="line-text">
-                  #comment "?lit$#$"
-                  #text "Choose Weather Entity"
-                #text "\n  "
-              #comment ""
-              #text "\n          "
-            #text "\n    "
-            #comment "?lit$#$"
-            #text "\n    "
-            #comment "?lit$#$"
-            #text "\n    "
-            #comment "?lit$#$"
-            #text " "
-            #comment "?lit$#$"
-            #comment "?lit$#$"
-            <p class="hint gate-summary">
-              #comment "?lit$#$"
-              #text "Show Conditions Beside Events · Show Temperature · Show UV Index Beside Events · Fall Back to the Daily Forecast · On a Line of Its Own · Icon Size Beside Events · Font Size Beside Events · Color Beside Events · Weather Line Limit"
-            #text "\n            "
-            #comment "?lit$#$"
-            #comment "?"
-            #text "\n  "
           #comment ""
           #text "\n      "
           #comment "?lit$#$"
-          <button type="button" class="nav-row continue-row" data-focus="continue">
-            #text "\n    "
-            <span class="nav-text">
-              #text "\n      "
-              <span class="nav-summary">
-                #comment "?lit$#$"
-                #text "Continue with"
-              #text "\n      "
-              <span class="nav-title">
-                #comment "?lit$#$"
-                #text "Agenda · Day Cards · Which Events"
-              #text "\n    "
-            #text "\n    "
-            #comment "?lit$#$"
-            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon nav-chevron">
-              #text "\n    "
-              <path d="M8.59,16.58L13.17,12L8.59,7.41L10,6L16,12L10,18L8.59,16.58Z">
-              #text "\n  "
-            #text "\n  "
           #text "\n      "
           #comment "?lit$#$"
           <div class="page-foot">
@@ -367,7 +245,7 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
               #text "\n    "
             #text "\n    "
             #comment "?lit$#$"
-            <a class="docs-link" target="_blank" rel="noopener noreferrer" href="https://calendar-card-pro.alexpfau.com/features/weather">
+            <a class="docs-link" target="_blank" rel="noopener noreferrer" href="https://calendar-card-pro.alexpfau.com/features/header-toolbar#starting-another-way-on-a-narrow-card">
               #comment "?lit$#$"
               <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
                 #text "\n    "

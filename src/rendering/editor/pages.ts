@@ -13,6 +13,7 @@ import {
   mdiCalendarToday,
   mdiCalendarWeekBegin,
   mdiCardTextOutline,
+  mdiCellphone,
   mdiCheckboxMultipleMarkedOutline,
   mdiFullscreen,
   mdiGestureTapButton,
@@ -25,7 +26,7 @@ import { destination } from './routing';
 import { entityConfigKeys } from './schemas/entity';
 import { configKeysForField } from './synthetic';
 import { WEATHER_ENTITY } from './weather-fields';
-import { type EditorWorkspace, isLayoutCopyPath } from './workspace';
+import { type Scope, isLayoutCopyPath } from './workspace';
 import type * as Types from '../../config/types';
 import { VIEWS, appliesToView, entityScopeFor } from '../../config/view';
 
@@ -39,6 +40,7 @@ export type PageId =
   | 'weather'
   | 'taps_refresh'
   | 'full_size'
+  | 'narrow_cards'
   | 'todos';
 
 export type FamilyId = 'compact_mode' | 'past_days' | 'weekend_colors' | 'replace';
@@ -232,10 +234,13 @@ export const PAGES: ReadonlyArray<PageDef> = [
     descriptionKey: 'page.which_events.description',
     headings: [
       {
-        // Month's modes before anything else its page asks: which of the three it opens in, which
-        // viewers can pick, then what Weeks and the Day List each have of their own. Weeks Shown is Month's Days To Show.
+        // A layout's modes before anything else its page asks: which it opens in, which viewers can
+        // pick, then what Weeks and the Day List each have of their own. Weeks Shown is Month's Days To Show.
         key: 'heading_month_modes',
         fields: [
+          ['layout:list.start', E],
+          ['layout:list.modes', A],
+          ['layout:list.lines', A],
           ['layout:month.start', E],
           ['layout:month.modes', A],
           ['layout:month.weeks', A],
@@ -958,10 +963,39 @@ export const PAGES: ReadonlyArray<PageDef> = [
         ],
       },
       {
+        // After what a press does, what happens once nobody presses any more. On Which Devices is
+        // always drawn once there are minutes, since nothing returns until it is answered.
+        key: 'heading.idle_return',
+        fields: [
+          ['actions:idle_return.minutes', A],
+          ['actions:idle_return.to', A],
+          ['actions:idle_return.devices', E],
+        ],
+      },
+      {
         key: 'heading.refresh',
         fields: [
           ['actions:refresh_interval', A],
           ['actions:refresh_on_navigate', A],
+        ],
+      },
+    ],
+  },
+  {
+    // What a narrow card opens in, a row of its own under Layouts: the layout, then its mode there
+    // and the width that makes a card a narrow one, both only once a layout is picked.
+    id: 'narrow_cards',
+    titleKey: 'page.narrow_cards',
+    iconPath: mdiCellphone,
+    noteKey: 'page.narrow_cards.note',
+    descriptionKey: 'page.narrow_cards.description',
+    headings: [
+      {
+        key: 'heading.narrow_cards_open',
+        fields: [
+          ['card:narrow.view', E],
+          ['card:narrow.mode', E],
+          ['card:narrow.below', E],
         ],
       },
     ],
@@ -1276,15 +1310,20 @@ export const FULL_SIZE_PAGES: ReadonlySet<PageId> = new Set(['full_size']);
  */
 export const TODO_PAGES: ReadonlySet<PageId> = new Set(['todos']);
 
+/** The page of what a narrow card opens in, one value for the whole card. It opens from Layouts. */
+export const NARROW_PAGES: ReadonlySet<PageId> = new Set(['narrow_cards']);
+
 /**
- * Whether a page edits outside any layout: a Whole Card page, Full Size or To-dos. Such a page
+ * Whether a page edits outside any layout: a Whole Card page, Full Size, Narrow Cards or To-dos. Such a page
  * edits in the shared scope, and Back takes it to the overview.
  *
  * @param page - A page
  * @returns `true` for a page no layout owns
  */
 export function isUnscopedPage(page: PageId): boolean {
-  return WHOLE_CARD_PAGES.has(page) || FULL_SIZE_PAGES.has(page) || TODO_PAGES.has(page);
+  return [WHOLE_CARD_PAGES, FULL_SIZE_PAGES, NARROW_PAGES, TODO_PAGES].some((pages) =>
+    pages.has(page),
+  );
 }
 
 /**
@@ -1323,6 +1362,6 @@ export function keepsNoLayoutCopy(id: FieldId): boolean {
  * @param scope - A layout, or `shared` for Layout Defaults
  * @returns The topics
  */
-export function topicsFor(scope: EditorWorkspace): ReadonlyArray<PageDef> {
+export function topicsFor(scope: Scope): ReadonlyArray<PageDef> {
   return scope === 'shared' ? TOPIC_PAGES.filter((page) => page.id !== 'weather') : TOPIC_PAGES;
 }

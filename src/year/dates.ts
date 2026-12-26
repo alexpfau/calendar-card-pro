@@ -164,6 +164,8 @@ export class YearDates {
   private _open = false;
   /** The day still to be brought into view. */
   private _reveal: Date | undefined;
+  /** The day last brought into view. */
+  private _to: Date | undefined;
   /** Whether that may scroll the page, where nothing in the card scrolls the list. */
   private _movesPage = true;
   private _place: Place | undefined;
@@ -200,7 +202,7 @@ export class YearDates {
    * @param movesPage - Whether the page may be scrolled to it, where the list grows with the page
    */
   show(day: Date, movesPage = true): void {
-    this._reveal = day;
+    this._reveal = this._to = day;
     this._isRead = false;
     this._movesPage = movesPage;
   }
@@ -224,6 +226,11 @@ export class YearDates {
   /** The day somebody scrolled to, or undefined where nobody did since one was brought into view. */
   get dayRead(): Date | undefined {
     return this._isRead ? this.dayInView() : undefined;
+  }
+
+  /** The day the list is at: where somebody scrolled it to, else the one it was brought to. */
+  get day(): Date | undefined {
+    return this.dayRead ?? this._to;
   }
 
   /**
@@ -313,9 +320,12 @@ export class YearDates {
     this._loading = draw.loading;
     if (list.months.length === 0) {
       const says = draw.loading ? draw.says : draw.empty;
-      return says === undefined
-        ? renderCardContent('loading', language, hass)
-        : html`<p class="year-dates-says" role="status">${says}</p>`;
+      // What the text's size is read from, as from the list where there is one.
+      return html`<i class="year-size" hidden></i>${
+          says === undefined
+            ? renderCardContent('loading', language, hass)
+            : html`<p class="year-dates-says" role="status">${says}</p>`
+        }`;
     }
     const reveal = this._reveal && this._rowFor(list, this._reveal);
     if (list.current && reveal?.row.over) this._open = true;

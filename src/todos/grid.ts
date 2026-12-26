@@ -40,7 +40,7 @@ import { labelPartsOf } from './label-parts';
 import { listAvatar } from './list-avatar';
 import { assigneesShown, drawsPeople, priorityMarks, priorityShown, slotAvatar } from './people';
 import type { DayTodo } from './project';
-import { ringChecks, ringClicked, ringDown, ringHover } from './ring';
+import { ringChecks, ringClicked, ringDown, ringHover, ringMarks } from './ring';
 import type { Session } from './session';
 import { countNumber, dayName, timePassedText } from './text';
 import type { TodoGridInput, TodoGridParts } from '../rendering/todo-seam';
@@ -140,6 +140,8 @@ interface GridState {
   entries: ReadonlySet<string>;
   /** The band's plan the leaf last drew: which date-only to-dos have a pill there. */
   band?: GridBandPlan;
+  /** The to-dos that end a short band's busy columns, by key, which the card draws. */
+  nexts: ReadonlySet<string>;
   /** Each day's "+N more" row as the leaf last planned it, and as the page last drew it. */
   moreRows?: string;
   moreRowsDrawn?: string;
@@ -190,6 +192,7 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
         observed: new Set(),
         shown: [],
         entries: new Set(),
+        nexts: new Set(),
       };
       states.set(session, state);
       session.onRelease(() => stop(state!));
@@ -254,7 +257,8 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
 
   /**
    * A to-do's ring and title, as a pill and a marker draw them, its list's label between them as an
-   * event's calendar label leads its title. In a lane whose header is drawn, what the header shows is
+   * event's calendar label leads its title. A marker that stands for several has a list's lines for a
+   * ring, since a press on it opens them all and checks none off. In a lane whose header is drawn, what the header shows is
    * left out, as an event there leaves it out.
    */
   const face = (
@@ -283,7 +287,8 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
     // place on the hours (decision A33).
     const lead = label === nothing ? nothing : html`<span class="todo-grid-label">${label}</span>`;
     // One binding after the ring, so a pill or marker without a label keeps its markup.
-    return html`<span class=${todo.row.done ? 'todo-line-ring done' : 'todo-line-ring'}></span>${
+    const mark = single ? ringMarks(todo.row) : ' group';
+    return html`<span class=${`todo-line-ring${mark}`}></span>${
         priority === undefined ? lead : html`${lead}${priorityMarks(session, priority)}`
       }<span class="todo-grid-title" dir="auto">${todo.row.item.summary}</span
       >${extra ? html`<span class="todo-grid-extra">${extra}</span>` : nothing}`;
@@ -514,7 +519,8 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
       type="button"
       class=${classesOf('todo-grid-marker todo-grid-group', first.todo, false)}
       style=${style}
-      aria-label=${`${title} · ${more}${h.moreParts(session, 0, placed.ids.length)}${h.separator(session)}${dayName(day.date, session.host.language())}`}
+      aria-haspopup="dialog"
+      aria-label=${`${title} · ${more}${h.moreParts(session, 0, placed.ids.length)}${h.separator(session)}${dayName(day.date, session.host.language())}${h.separator(session)}${session.t().showAll}`}
       data-todo-day=${day.key}
       data-todo-focus="grid"
       data-gives-way=${givesWay(session, first.todo, labeled, head?.lane) ? '' : nothing}
@@ -615,6 +621,14 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
     state.band = band;
     state.moreRows = band.columns.map((column) => column?.more?.row ?? 0).join();
     state.moreMoved = state.moreRowsDrawn !== undefined && state.moreRows !== state.moreRowsDrawn;
+    // A short band ends a busy column with its next item: an event where one is left, else a to-do,
+    // which the card draws with the count.
+    const nexts = band.columns.map((plan, column) =>
+      input.short && plan?.more && plan.left > 0 && !input.events[column]
+        ? asks[column]!.todos[plan.pills.length]
+        : undefined,
+    );
+    state.nexts = new Set(nexts.flatMap((todo) => (todo ? [todo.row.key] : [])));
     const bandItems: Array<readonly [string, TemplateResult]> = [];
     const marks: TemplateResult[] = [];
     const layers: Array<readonly [string, TemplateResult]> = [];
@@ -701,7 +715,14 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
         ([key]) => key,
         ([, layer]) => layer,
       ),
-      more: band.columns.map((column) => column?.more),
+      more: band.columns.map((plan, column) => {
+        const next = nexts[column];
+        if (!plan?.more || !next) return plan?.more;
+        const { row, todos } = plan.more;
+        const day = input.bandInLanes ? first : days[column]!;
+        const head = input.bandInLanes ? headOf(input, column) : undefined;
+        return { row, todos: todos - 1, item: pill(day, next, column, row, input, head) };
+      }),
       reserve: band.columns.flatMap((column, index) => (column?.reserve ? [index] : [])),
     };
   };
@@ -1032,6 +1053,7 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
       };
       if (todo.minute === null) {
         const pills = state.band.columns[inBand]?.pills ?? [];
+        if (state.nexts.has(key)) return 'wait';
         return pills.some((pill) => pill.todo.row.key === key) ? 'wait' : more();
       }
       const times = state.timed[column];

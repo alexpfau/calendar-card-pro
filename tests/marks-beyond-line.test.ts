@@ -412,11 +412,11 @@ const CUTS_INLINE_AXIS: Record<string, string[] | string> = {
     'a calendar’s label in words on a Summary’s line, cut after a short one, no event text',
   '.now-next .now-next-title': ['.now-next .now-next-title'],
   '.now-next-word::after': 'the other word of Now & Next, unseen, for its width alone',
-  '.now-next-label > .calendar-label:not(.label-emoji)':
+  '.now-next:not([data-one-line]) .now-next-line:not([data-whole]) .now-next-label > .calendar-label:not(.label-emoji)':
     'a calendar’s label in words in Now & Next, cut after a short one, no event text',
   '.day-facts': 'an opened day’s forecast, week and second date, no event text',
-  '.toolbar-range-text, .month-days-status, .label-name':
-    'the dates and the calendar names read out, never drawn',
+  '.toolbar-range-text, .month-days-status, .lane-failed-status, .label-name':
+    'the dates, a failed lane and the calendar names read out, never drawn',
   '.toolbar-legend': "the chips' box, whose padding and the chips' own keep their names off it",
   '.toolbar-heading .toolbar-legend.scrolls':
     "the chips' box as a strip that scrolls, padded as the box always is",
@@ -466,8 +466,10 @@ const CUTS_INLINE_AXIS: Record<string, string[] | string> = {
   '.month-day-list-fit': [OUTSIDE_TEXT],
   '.lane-header': "a lane's header, which cuts only a label or a name too wide for it",
   '.lane-name': [OUTSIDE_TEXT],
+  // A name over a failed lane's note, where a card draws no names over its lanes.
+  '.grid-lane-says .lane-name': [OUTSIDE_TEXT],
   // A name in Columns' track, which takes two lines before it is cut.
-  '.column-grid.with-lanes > .lane-header > .lane-name': [OUTSIDE_TEXT],
+  '.column-grid.with-lanes > .lane-header .lane-name': [OUTSIDE_TEXT],
   '.lane-matrix-scrolls':
     'a list’s scrolling lanes, cut where the last ends, whose rows keep their own padding',
   '.grid-event-disclosure .summary-row': ['.grid-event-disclosure .summary-row'],
@@ -873,7 +875,9 @@ describe('text outside the event fields (backlog item 266)', () => {
     // cut at an edge with no room.
     expect(
       RULES.find(
-        (rule) => rule.selectors === '.toolbar-range-text, .month-days-status, .label-name',
+        (rule) =>
+          rule.selectors ===
+          '.toolbar-range-text, .month-days-status, .lane-failed-status, .label-name',
       )?.declarations,
     ).toEqual({
       position: 'absolute',

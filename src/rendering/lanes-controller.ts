@@ -5,6 +5,7 @@
  */
 
 import { html, nothing } from 'lit';
+import type { TemplateResult } from 'lit';
 
 import * as Activation from './activation';
 import { FADE, drawnScale } from './edge-fade';
@@ -36,7 +37,7 @@ const NONE_HIDDEN: ReadonlySet<string> = new Set();
  * @param gone - The lists the conditions hide
  * @returns The lists shown
  */
-export function shownLaneLists(
+function shownLaneLists(
   lists: Types.Config['todo_lists'],
   gone: ReadonlySet<string>,
 ): Types.Config['todo_lists'] {
@@ -61,6 +62,11 @@ export interface LanesHost {
   fitConfig(): Types.Config;
   isBeingEdited(): boolean;
   isConnected(): boolean;
+  /**
+   * What a lane may say of a calendar that failed: none where nothing did, or everything, which the
+   * notice at the card's foot says once.
+   */
+  laneFailures(): LaneFailures | null;
   measuredWidthPx(): number | null;
   overlayFrame(): Overlay.OverlayFrame | undefined;
   renderRoot(): HTMLElement | DocumentFragment;
@@ -70,6 +76,21 @@ export interface LanesHost {
   todos(): TodoRuntime | null | undefined;
   todoSetup(): TodoConfig.TodoSetup;
   visibility(): Visibility.EntryVerdicts;
+}
+
+/**
+ * Where a failed lane's words start, in pixels: below where the hours fade out under the pinned rows
+ * (`.grid-lane-says` in the stylesheet).
+ */
+const NOTE_FROM = 24;
+
+/** The calendars that failed on a card where another answered. */
+export interface LaneFailures {
+  readonly failed: ReadonlySet<string>;
+  /** Whether an earlier load of a calendar is still what the card draws of it. */
+  known(id: string): boolean;
+  /** What a lane says of it, by its name and calendars (`Render.renderLaneFailure`). */
+  note(name: string, ids: ReadonlyArray<string>, aloud: boolean): TemplateResult;
 }
 
 /**
@@ -167,6 +188,26 @@ export class LanesController {
   }
 
   /**
+   * The lists that make a lane their own for this viewer, for the fit and the lanes drawn alike:
+   * `laneLists` without those hidden from them, and with a profile's lists where another profile's
+   * lane, which they are drawn in, holds only calendars hidden from them: its to-dos keep the lane,
+   * under a name they see. A lane named by text goes with its calendars, whose name it is.
+   *
+   * @param config - The card's configuration
+   * @returns `{ entity, lane }` per list, or the configuration's own `todo_lists`
+   */
+  seenLaneLists(config: Types.Config): Types.Config['todo_lists'] {
+    const { hidden, lists: gone } = this._host.visibility();
+    const own = shownLaneLists(this.laneLists(config), gone);
+    if (hidden.size === 0 || !Array.isArray(own)) return own;
+    // `Lanes.listLanes` leaves out those whose lane a calendar they see still draws in.
+    const drawn = [...(this._identityLaneLists(gone) ?? [])].flatMap(([lane, ids]) =>
+      Profiles.isProfileUnit(lane) ? ids.map((entity) => ({ entity, lane })) : [],
+    );
+    return drawn.length > 0 ? [...own, ...drawn] : own;
+  }
+
+  /**
    * The lanes the layout on screen draws, in order (`lanes`): those of the entries shown to this
    * viewer, less those whose every calendar the calendar filter hides. None where the layout
    * draws none.
@@ -210,7 +251,7 @@ export class LanesController {
         {
           ...config,
           entities,
-          todo_lists: shownLaneLists(this.laneLists(config), visibility.lists),
+          todo_lists: this.seenLaneLists(config),
         },
         view,
       ),
@@ -340,9 +381,110 @@ export class LanesController {
     );
   }
 
+  /** Whether Grid shades a lane as last drawn. */
+  private _untold = false;
+
+  /** The shaded lanes that leave it to the card's foot to say why, by place. */
+  private _quiet: ReadonlySet<number> = new Set();
+
+  /** What each lane's words took when they were last drawn, at this width: their height, and if cut. */
+  private _notes: { readonly key: string; readonly took: Map<number, number> } | null = null;
+
+  /**
+   * Has a failed lane in Grid say why in its hours only where the words and their Retry fit there
+   * whole, and no timed to-do of the first day stands in the lane, which they would cover. Elsewhere it
+   * is shaded alone, and the card's foot says it.
+   *
+   * After every update, and whenever the events area or what is over the hours changes its size.
+   */
+  settleNotes(): void {
+    if (!this._untold) {
+      this._quiet = new Set();
+      return;
+    }
+    const root = this._host.renderRoot();
+    const area = root.querySelector<HTMLElement>('.content-container');
+    const day = root.querySelector<HTMLElement>('.grid-day-body');
+    if (!area || !day || area.clientHeight <= 0) return;
+    const shades = [...day.querySelectorAll<HTMLElement>('.grid-lane-untold')];
+    const key = [area.clientWidth, shades.length, getComputedStyle(day).fontSize].join();
+    if (this._notes?.key !== key) this._notes = { key, took: new Map() };
+    const { took } = this._notes;
+    for (const says of day.querySelectorAll<HTMLElement>('.grid-lane-says')) {
+      const note = says.firstElementChild as HTMLElement;
+      const cut = note.scrollWidth > note.clientWidth + 1;
+      took.set(Number(says.dataset.lane), cut ? Infinity : note.offsetHeight);
+    }
+    const scale = drawnScale(area);
+    const over =
+      (day.getBoundingClientRect().top - area.getBoundingClientRect().top) / scale + area.scrollTop;
+    const room = Math.min(area.clientHeight - over, day.offsetHeight) - NOTE_FROM;
+    const marks = [
+      ...root.querySelectorAll('.todo-grid-day[data-column="0"] .todo-grid-marker'),
+    ].map((mark) => mark.getBoundingClientRect());
+    const quiet = new Set(
+      shades.flatMap((shade) => {
+        const lane = Number(shade.dataset.lane);
+        const { left, right } = shade.getBoundingClientRect();
+        const covers = marks.some((mark) => mark.left < right && mark.right > left);
+        return covers || (took.get(lane) ?? 0) > room ? [lane] : [];
+      }),
+    );
+    if (quiet.size === this._quiet.size && [...quiet].every((lane) => this._quiet.has(lane)))
+      return;
+    this._quiet = quiet;
+    this._host.requestUpdate();
+  }
+
+  /** The calendars whose failure their lane says as last drawn, which the card's notice leaves out. */
+  toldInLanes: ReadonlySet<string> = new Set();
+
+  /**
+   * Has each lane whose every calendar failed say so in its header. One that shares its lane with a
+   * calendar that loaded is left to the notice at the card's foot, which names it, and so is one of
+   * another profile than the header names, who would be taken for the one it concerns.
+   *
+   * @param heads - The lanes drawn, as `laneHeadings` heads them
+   * @param inHours - Whether they are Grid's, which says it in the lane's hours: only of calendars
+   *   nothing is known of, as an earlier load's events need the hours, and only where it has room there
+   *   (`settleNotes`)
+   * @returns Them, and what they say
+   */
+  tellFailures(
+    heads: ReadonlyArray<LaneRender.LaneHead>,
+    inHours = false,
+  ): ReadonlyArray<LaneRender.LaneHead> {
+    const failures = this._host.laneFailures();
+    const failed = (head: LaneRender.LaneHead) =>
+      failures &&
+      !head.holdsOthers &&
+      head.entityIds.length > 0 &&
+      head.entityIds.every((id) => failures.failed.has(id) && !(inHours && failures.known(id)));
+    const told = heads.filter(failed);
+    this._untold = inHours && told.length > 0;
+    const quiet = (head: LaneRender.LaneHead) => inHours && this._quiet.has(heads.indexOf(head));
+    this.toldInLanes = new Set(
+      told.filter((head) => !quiet(head)).flatMap((head) => head.entityIds),
+    );
+    if (!failures || told.length === 0) return heads;
+    return heads.map((head) =>
+      failed(head)
+        ? {
+            ...head,
+            failed: {
+              note: (aloud) => failures.note(head.name, head.entityIds, aloud),
+              known: head.entityIds.every((id) => failures.known(id)),
+              ...(quiet(head) && { quiet: true }),
+            },
+          }
+        : head,
+    );
+  }
+
   /**
    * How Grid names its lanes under each date, unless `lane_headers: never` leaves them unnamed. One
-   * that holds nothing all day says so (`_laneAnswered`).
+   * that holds nothing all day says so to a screen reader (`_laneAnswered`): shown, the words took a
+   * line of every lane, and its empty hours say it.
    *
    * @param heads - The lanes drawn, as `laneHeadings` heads them
    * @returns The names, or undefined for none
@@ -358,7 +500,7 @@ export class LanesController {
         LaneRender.renderGridLaneHeader(
           heads[index],
           empty && this._laneAnswered(heads[index])
-            ? html`<span class="lane-note">${words.laneEmpty}</span>`
+            ? html`<span class="label-name">${words.laneEmpty}</span>`
             : nothing,
           overdue,
         ),

@@ -40,7 +40,7 @@ export interface PlaceWords {
   more(count: number): string;
 }
 
-/** A title beside a bar or a mark, or inside one. */
+/** A title in a bar or beside a mark. */
 export interface PlacedTitle {
   readonly text: string;
   /** The room it may take. */
@@ -53,12 +53,11 @@ export interface PlacedBar {
   readonly row: number;
   readonly x: number;
   readonly width: number;
-  /** Its title inside, or after its end. */
+  /** Its title, where that says something in it. */
   readonly inside?: PlacedTitle;
-  readonly after?: PlacedTitle;
   /** Whether it has room to say that it goes on. */
   readonly arrows: boolean;
-  /** How many of its faces are drawn, and what is left on either side of them. */
+  /** How many of its faces are drawn, none where its title needs their room, and what is beside them. */
   readonly faces: number;
   readonly pad: number;
 }
@@ -148,9 +147,9 @@ const ARROW = 11;
 /** How much of a face the next one leaves in sight, where an event is several people's. */
 const FACE_STEP = 0.77;
 
-/** The least a cut title is left with after a bar, and beside a mark; a whole one may be shorter. */
-const LEAST_AFTER = 56;
-const LEAST_BESIDE = 34;
+/** The least the cut name of shaded days is left with, and a title beside a mark; a whole one may be shorter. */
+const LEAST_SHADE = 48;
+const LEAST_BESIDE = 30;
 
 /** The most faces drawn at once. */
 const MOST_FACES = 3;
@@ -177,7 +176,7 @@ export function rowsOf(runs: ReadonlyArray<YearRun>): number {
 }
 
 /** Runs in as few rows as they need, each in the first with room; what has none is in the last. */
-function stack(runs: ReadonlyArray<YearRun>, most: number): YearRun[][] {
+export function stack(runs: ReadonlyArray<YearRun>, most: number): YearRun[][] {
   const rows: YearRun[][] = [];
   for (const run of runs) {
     const free = rows.findIndex((row) => row[row.length - 1].to < run.from);
@@ -189,7 +188,9 @@ function stack(runs: ReadonlyArray<YearRun>, most: number): YearRun[][] {
 }
 
 /** Runs that share days with one another, each group with the days it covers. */
-function groups(runs: ReadonlyArray<YearRun>): { from: number; to: number; runs: YearRun[] }[] {
+export function groups(
+  runs: ReadonlyArray<YearRun>,
+): { from: number; to: number; runs: YearRun[] }[] {
   const out: { from: number; to: number; runs: YearRun[] }[] = [];
   for (const run of [...runs].sort((a, b) => a.from - b.from)) {
     const last = out[out.length - 1];
@@ -201,8 +202,28 @@ function groups(runs: ReadonlyArray<YearRun>): { from: number; to: number; runs:
   return out;
 }
 
-/** The first letters of a title: what a cut one is left with at the least. */
-const start = (title: string) => `${[...title].slice(0, 3).join('')}…`;
+/** How many letters of a title say what it is about, and how many are still better than none. */
+export const SAYS = 7;
+export const HINTS = 4;
+
+/** What a title's first word begins with: an emoji before it is no word, however many signs it has. */
+const LETTER = /[\p{L}\p{N}]/u;
+
+/**
+ * The start of a title, as it is drawn cut: its first word, or so many letters of a longer one, with
+ * what stands before it.
+ *
+ * @param title - The title
+ * @param letters - How many letters
+ * @returns The start; all of a title without a letter
+ */
+export function start(title: string, letters: number): string {
+  const at = title.search(LETTER);
+  if (at < 0) return title;
+  const [word] = title.slice(at).split(' ', 1);
+  const cut = title.slice(0, at) + [...word].slice(0, letters).join('');
+  return cut === title ? title : `${cut}…`;
+}
 
 /**
  * Places a month.
@@ -266,7 +287,7 @@ function placeTints(
     const faces = Math.min(MOST_FACES, words.faces(tint.event));
     const besideTitle = (count: number) => facesWidth(count, barFace) + GAP * scale;
     const whole = besideTitle(faces) + words.title(text);
-    const least = besideTitle(1) + Math.min(words.title(text), LEAST_AFTER * scale);
+    const least = besideTitle(1) + Math.min(words.title(text), LEAST_SHADE * scale);
     const find = (needs: number, until: number): PlacedTintName | undefined => {
       const drawn = needs === least ? 1 : faces;
       const face = besideTitle(drawn);
@@ -323,44 +344,37 @@ function placeRuns(
     });
   }
 
-  const bars = rows.flatMap((row, at) => {
-    const starts = [
-      ...row.map((run) => (run.from - 1) * day),
-      ...(at === cap - 1 ? pills.map(({ x }) => x) : []),
-    ];
-    return row.map((run): PlacedBar => {
+  const bars = rows.flatMap((row, at) =>
+    row.map((run): PlacedBar => {
       const x = (run.from - 1) * day + (run.before ? 0 : 1);
       const width = run.to * day - (run.after ? 0 : 1) - x;
       const text = run.event.summary ?? '';
       const needs = words.title(text);
       const arrows = [run.before, run.after].filter(Boolean).length * ARROW * scale;
       const all = Math.min(MOST_FACES, words.faces(run.event));
-      const faces = facesWidth(all, barFace) + 2 * BAR_PAD * scale <= width ? all : 1;
-      const face = facesWidth(faces, barFace);
-      const pad = Math.max(0, Math.min(BAR_PAD * scale, (width - face) / 2));
-      const bare = width - face - 2 * pad;
-      const drawn = { run, row: at, x, width, faces, pad, arrows: arrows > 0 && bare >= arrows };
-      const inside = bare - (drawn.arrows ? arrows : 0) - GAP * scale;
-      if (text === '') return drawn;
-      if (needs <= inside) return { ...drawn, inside: { text, width: inside } };
-      const next = Math.min(end, ...starts.filter((each) => each > x));
-      const after = run.after ? 0 : next - (x + width) - 2 * GAP * scale;
-      if (after >= Math.min(needs, LEAST_AFTER * scale)) {
-        return { ...drawn, after: { text, width: after } };
-      }
-      return inside >= words.title(start(text))
-        ? { ...drawn, inside: { text, width: inside } }
-        : drawn;
-    });
-  });
-  // What each row holds, a title after its bar included.
+      /** The bar with so many of its faces, and what they leave a title in it. */
+      const withFaces = (faces: number) => {
+        const face = faces > 0 ? facesWidth(faces, barFace) : 0;
+        const pad = Math.max(0, Math.min(BAR_PAD * scale, (width - face) / 2));
+        const bare = width - face - 2 * pad;
+        const hasArrows = arrows > 0 && bare >= arrows;
+        const room = bare - (hasArrows ? arrows : 0) - (faces > 0 ? GAP * scale : 0);
+        return { drawn: { run, row: at, x, width, faces, pad, arrows: hasArrows }, room };
+      };
+      // By the bar alone, never by what stands beside it, so an event looks the same wherever it is:
+      // its title is in it as soon as it says something there, and its faces give way to that.
+      const least = (signs: number) => Math.min(needs, words.title(start(text, signs)));
+      const ways = text === '' ? [] : [...new Set([all, 1, 0])].map(withFaces);
+      const inside =
+        ways.find(({ room }) => room >= least(SAYS)) ??
+        ways.slice(-1).find(({ room }) => room >= least(HINTS));
+      if (inside) return { ...inside.drawn, inside: { text, width: inside.room } };
+      return withFaces(facesWidth(all, barFace) + 2 * BAR_PAD * scale <= width ? all : 1).drawn;
+    }),
+  );
+  // What each row holds.
   const taken = Array.from({ length: Math.max(1, rows.length) }, (_, row): Taken[] => [
-    ...bars
-      .filter((bar) => bar.row === row)
-      .map(({ x, width, after }): Taken => {
-        const title = after ? GAP * scale + Math.min(after.width, words.title(after.text)) : 0;
-        return [x, x + width + title];
-      }),
+    ...bars.filter((bar) => bar.row === row).map(({ x, width }): Taken => [x, x + width]),
     ...(row === cap - 1 ? pills.map(({ x, width }): Taken => [x, x + width]) : []),
   ]);
   return { bars, pills, rows: taken };
@@ -448,6 +462,20 @@ function placeMarks(
   return { marks, icons, taken };
 }
 
+/**
+ * The titles said so far, by the calendar's entry they come from, as what repeats was counted: a rule
+ * may give one of them another icon.
+ */
+export function titlesByEntry(): (event: CalendarEventData) => Set<string> {
+  const said = new Map<EntityConfig | string, Set<string>>();
+  return ({ _matchedConfig, _entityId = '' }) => {
+    const from = _matchedConfig ? entryOf(_matchedConfig) : _entityId;
+    const titles = said.get(from) ?? new Set();
+    said.set(from, titles);
+    return titles;
+  };
+}
+
 /** The names of what repeats, each once a month, where nothing else wants the room. */
 function placeNames(
   { days }: MonthPlan,
@@ -461,14 +489,11 @@ function placeNames(
   const free = (from: number, to: number) =>
     from >= 0 && to <= end && !taken.some(([a, b]) => from < b && to > a);
   const names: PlacedName[] = [];
-  const named = new Map<EntityConfig | string, Set<string>>();
+  const titles = titlesByEntry();
   days.forEach(({ repeats }, index) => {
     for (const event of repeats) {
       const text = event.summary ?? '';
-      // By its calendar's entry, as it was counted: a rule may give one of them another icon.
-      const from = event._matchedConfig ? entryOf(event._matchedConfig) : (event._entityId ?? '');
-      const said = named.get(from) ?? new Set();
-      named.set(from, said);
+      const said = titles(event);
       if (text === '' || said.has(text)) continue;
       const own = at === 'line' ? icon + gap / 2 : 0;
       const x = middle(index + 1) - icon / 2 + own;

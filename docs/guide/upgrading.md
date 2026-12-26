@@ -60,6 +60,12 @@ overlay:
     action: add-event
 ```
 
+### Full Size Opens the Way You Left It
+
+[Full size](/features/actions#opening-the-card-full-size) opens again in the layout last picked there
+on that device, with its number of days and its lanes. Before, it always opened as `overlay` says. It
+still does on a day you press, and on a device where nobody picked anything.
+
 ### Every "+N" Opens the Day Panel
 
 The "+N" among Grid's hours did nothing before; it opens the Day Panel now, as every "+N more" does.
@@ -122,7 +128,7 @@ time_grid:
 
 A Grid with [lanes](/features/lanes) now names each lane under every date, by its profile's avatar and
 name, and the events in it leave the avatar out. On one day, each lane also has its own all-day events,
-to-dos and overdue count, and one with nothing on says **Nothing scheduled**. To draw it as before:
+to-dos and overdue count. To draw it as before:
 
 ```yaml
 time_grid:
@@ -140,11 +146,29 @@ time_grid:
   min_lane_width: 40
 ```
 
+### A Busy Day in Grid Ends in "+N"
+
+Where a day has more all-day events than the band has rows, its last row said "+2 more". It now holds
+the next event and ends in "+1", as the days of a low month do, so one more event has a name on the
+card. A band you allow four rows or more keeps "+2 more" on a row of its own.
+
+### One Day in Grid Opens at Now
+
+A Grid with a height of its own that shows one day opened its hours at `start_time`. Today now opens
+an hour before now and moves on with the time, and any other day opens at its first event, so a card
+on the wall shows the evening without a press. A place you scroll to is kept while that day stays.
+
 ### Grid's All-Day Band Leaves the Hours Their Room
 
 In a Grid with a height of its own, the all-day band takes [at most a third](/features/grid-view#how-tall-an-hour-is)
 of the events area, so the hours keep their room. Where that leaves out an event, the band's last row
 counts it.
+
+### A To-do You Can't Check Off Has a Lock
+
+A to-do of a list that takes no changes showed a thin circle that did nothing. It now has
+[a lock](/features/todos#what-each-list-can-do) in its place, in every layout, the sidebar and the
+To-dos view. Pressing it still opens the to-do's details.
 
 ### A Low Card Keeps Its To-do Sidebar Inside
 
@@ -654,8 +678,8 @@ writes the whole card in the current format, and **Save** keeps it; see
 
 - **Weather** written before v6, a top-level `weather:` with an `entity`, becomes
   [weather per layout](/features/weather#weather-per-layout): the entity moves to
-  `weather_entity`, and List, Day Cards and Grid each take the old options as their own
-  `weather:`. The card looks the same.
+  `weather_entity`, and Agenda and Grid each take the old options as their own `weather:`,
+  Agenda's for List and Day Cards alike. The card looks the same.
 - **A calendar with `show_location: false` or `show_description: false`**, on a card saved before
   v6, is named as the editor opens, with **Make It Private**.
 

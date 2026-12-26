@@ -17,7 +17,7 @@ import { DRAWN_VIEWS } from '../views';
 /** A card string by its key. */
 type Word = keyof Types.Translations;
 
-/** How a mode's number is counted: in days across, or in weeks down. */
+/** How a mode's number is counted: in days or months across, or in weeks down. */
 export interface ModeCount {
   /** The number's line in the menu, and what its two buttons are called. */
   readonly words: { readonly name: Word; readonly fewer: Word; readonly more: Word };
@@ -41,6 +41,7 @@ export interface ModeRow {
 }
 
 const DAYS = { name: 'days', fewer: 'fewerDays', more: 'moreDays' } as const;
+const MONTHS = { name: 'modeMonths', fewer: 'fewerMonths', more: 'moreMonths' } as const;
 const WEEKS = { name: 'modeWeeks', fewer: 'fewerWeeks', more: 'moreWeeks' } as const;
 
 /** Seven days a row, a title in each. */
@@ -188,6 +189,22 @@ export const MODES = {
       ['17', '3', '12', '4.5', '1.5', '.7'],
       ['30', '10.25', '16', '4.5', '1.5', '.7'],
       ['13', '24.75', '9', '4.5', '1.5', '.7'],
+    ],
+  },
+  month_columns: {
+    layout: 'year',
+    name: 'modeMonthColumns',
+    line: 'lineMonthColumns',
+    counted: 'modeMonthCount',
+    count: { words: MONTHS, least: 1, most: 12 },
+    // Months side by side, their days one under another, with a trip upright in two of them.
+    pictogram: [
+      ...[2, 17.5, 33].flatMap((x): PictogramRect[] => [
+        [`${x}`, '3', '13', '3.5', '1.5'],
+        [`${x}`, '9', '13', '20', '1', '.2'],
+      ]),
+      ['11', '12', '3', '9', '1.5', '.7'],
+      ['26.5', '17', '3', '12', '1.5', '.7'],
     ],
   },
   dates: {

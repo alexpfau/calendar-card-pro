@@ -351,6 +351,24 @@
  * hand, and Lane Headers is found by every workspace's search.
  *
  * So do one day's all-day items in their lanes, `reconfigured-from-a-list` by hand. Nothing else moved.
+ *
+ * The editor then has a page more, Narrow Start (backlog item 788): its row under Layouts in
+ * `editor-overview`, a record of its own, and in `editor-activity` what one page more reads and
+ * observes. No other page's record changed.
+ *
+ * Now & Next's tile and its one line (backlog item 785) change only the card's stylesheet
+ * fingerprint: no card here turns the option on.
+ *
+ * One page for Agenda in the editor (backlog item 764) moves editor records alone, each compared with
+ * the one before it. The overview has one Agenda row where it had List's and Day Cards'. Each switcher
+ * line has one Agenda box where it had two. A calendar's page says "Only in Agenda" where it said "List
+ * and Day Cards". `editor-layout-list-*` became `editor-layout-agenda-*`: the page is named Agenda, and
+ * holds the bar with its line, the fields only Day Cards reads, Agenda's modes with Lines per Day, the
+ * marks saying which modes read a setting, and one link fewer among Also for. Search has three rows
+ * more, those modes' settings. In `editor-activity` the bar follows the window's size while its page is
+ * open. Now & Next's help in `editor-page-card-header*` lost its "Two lines", and
+ * `editor-page-narrow-cards` offers Agenda where it had List and Day Cards. Nothing in a card's own
+ * record moved.
  */
 
 import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';

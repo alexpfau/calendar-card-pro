@@ -856,7 +856,6 @@ function nowNext(config: Types.Config) {
       next: at(2, 3),
       now: FROZEN_NOW,
       failed: [],
-      waits: false,
     },
     { config, language: 'en', eventsTappable: false, namesOne: false, more: () => undefined },
   );
@@ -909,7 +908,7 @@ function renderCard(view: (typeof VIEWS)[number], config: Types.Config): HTMLEle
                 head: (index) =>
                   LaneRender.renderGridLaneHeader(
                     heads[index],
-                    html`<span class="lane-note">Nothing scheduled</span>`,
+                    html`<span class="label-name">Nothing scheduled</span>`,
                   ),
               }
             : undefined,
@@ -1003,6 +1002,14 @@ function monthForms(days: Types.EventsByDay[], rowsStart: Date, effective: Types
   );
   // A list of all the days beside the weeks says no more than one of a week, the busiest day first.
   const oneWeek = { ...effective, month: { ...effective.month, start: 'week' as const, weeks: 1 } };
+  const run = (from: number) =>
+    dayLists.slice(busiest, busiest + 7).map((events, index) => ({
+      date: Dates.addDays(rowsStart, from + index),
+      events,
+      emptyDays: 'known' as const,
+      waits: from > 0,
+      held: false,
+    }));
   return html`${Render.renderMonthGroupedEvents(days, rowsStart, effective, 'en', 4, null)}
   ${Render.renderMonthGroupedEvents(days, rowsStart, effective, 'en', 4, null, false, {
     narrow: {
@@ -1035,10 +1042,19 @@ function monthForms(days: Types.EventsByDay[], rowsStart: Date, effective: Types
       selected: rowsStart,
       dayLists: dayLists.slice(busiest),
       beside: {
-        days: true,
+        run: {
+          spans: [{ start: rowsStart, count: 14 }],
+          named: rowsStart,
+          back: '↑',
+          scrolls: true,
+          from: 0,
+          weeks: [run(0), run(7)],
+          months: [{ first: rowsStart, days: [...run(0), ...run(7)] }],
+        },
+        opens: rowsStart,
+        todosOn: () => undefined,
         scrolled: () => undefined,
         emptied: () => Render.renderCalendarsHidden('en', null, () => undefined),
-        next: () => undefined,
         back: () => undefined,
       },
     },
@@ -1439,7 +1455,6 @@ describe('every piece of text is sized by its own option', () => {
       'calendar-label in grid-banner-label': ['event_font_size', 'month.cell_event_font_size'],
       'lane-initial in lane-label': ['event_font_size', 'weekday_font_size'],
       'lane-name in lane-header': ['event_font_size', 'weekday_font_size'],
-      'lane-note in lane-header': ['event_font_size'],
       'calendar-label in summary': ['event_font_size'],
       // A row of the menu the configuration's own buttons fold into, its name in words: a
       // control, at Home Assistant's control size, which the menu sets for itself as the filter's
@@ -1483,8 +1498,8 @@ describe('every piece of text is sized by its own option', () => {
       'grid-banner-title in event': ['event_font_size'],
       'grid-banner-title in grid-banner-content': ['event_font_size'],
       'grid-event-overflow-label in event': ['time_font_size'],
-      // A day's "+N more" in Grid's all-day band, in the size of the titles it stands for.
-      'grid-more in grid-allday-band': ['event_font_size'],
+      // A day's "+N" at the end of Grid's all-day band, in the size of the titles it stands for.
+      'bdi in grid-more': ['event_font_size'],
       'grid-now-pill in grid-now-pill-anchor': ['time_font_size'],
       // Whose an event is, read out where its row draws no face or label that says it: a box of
       // one pixel, clipped, so no size of it is ever drawn.
@@ -1518,9 +1533,14 @@ describe('every piece of text is sized by its own option', () => {
       'span in month-hint': ['time_font_size'],
       // The Day List beside a small month: the way on at its end in the event font, the way back in the time's
       // size, and a day the filter emptied in the event font, its button in the toolbar's own.
-      'month-day-list-more in month-days-day': ['event_font_size'],
-      'span in month-day-list-more': ['event_font_size'],
+      'label-name in lane-header': ['event_font_size'],
+      'label-name in month-day-list-empty': ['event_font_size'],
+      'span in month-day-list-empty': ['event_font_size'],
       'month-days-back in month-days-day': ['time_font_size'],
+      // The way back from weeks browsed to, its arrow and its words.
+      'month-return in month-beside': ['time_font_size'],
+      'span in month-return': ['time_font_size'],
+      'label-name in month-return': ['time_font_size'],
       'p in calendars-hidden': ['event_font_size'],
       'toolbar-button in calendars-hidden': ['--ha-font-size-m'],
       // A month day's list: the day named as the weekday names are, in the form shown and in

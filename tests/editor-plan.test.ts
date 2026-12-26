@@ -471,7 +471,12 @@ describe('state words: every row of the stateOf table', () => {
     ).toEqual({
       words: { kind: 'set-all-layouts' },
       layoutsOwn: [
-        { view: 'list', value: '16px', stored: true },
+        {
+          view: 'list',
+          place: { layout: 'agenda', mode: 'list' },
+          value: '16px',
+          stored: true,
+        },
         { view: 'grid', value: '20px', stored: true },
       ],
     });

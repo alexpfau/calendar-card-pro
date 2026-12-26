@@ -57,7 +57,7 @@ agenda:
 | `agenda → list → columns`            | string or number | -                      | `auto` for as many columns as the card is wide enough for, or `2`, `3` or `4` for that many at most. `1`, or no line, keeps the list in one |
 | `agenda → list → narrow_card_height` | string           | inherits `card_height` | The card's height while the list has one column, whatever `columns` says. `auto` lets the card be as tall as its events                     |
 
-In the visual editor it is **Columns Side by Side**, on List's Size & Spacing. Cards you add from Home
+In the visual editor it is **Columns Side by Side**, on Agenda's Size & Spacing. Cards you add from Home
 Assistant's card picker, or set up with Quick Setup, start with `auto`.
 
 Viewers can turn the columns on and off for their own device, with the switch **List in Columns** in
@@ -323,7 +323,7 @@ tap_action:
 - **They take what `card_height` takes**: any CSS length, a viewport unit such as `dvh`, or a
   `calc()`. A bare number is read in pixels.
 - **In the visual editor** they are **Compact Height** and **Compact Maximum Height**, under
-  **Compact Mode** on List's Size & Spacing.
+  **Compact Mode** on Agenda's Size & Spacing.
 
 ::: details Where the Compact Heights Change Nothing
 

@@ -13,6 +13,7 @@ import {
   EVENT_WASH_PRESSED_WITHOUT_COLOR_MIX,
   WASH_GROUND,
 } from './wash';
+import { TRACK_WEEKS } from '../../utils/month-follow';
 import { selectedDayFill, selectedDayInk, todayTileFill, todayTileInk } from '../month-marks';
 
 /** The foot of a narrow month at full size, whose day list runs to the screen's edge. */
@@ -1614,6 +1615,86 @@ export const monthStyles: CSSResult = css`
     scroll-snap-type: none;
   }
 
+  /* Weeks that follow a list which runs on (month-track.ts): a box over years of weeks of one height,
+     a sixth of it, which the card writes in whole pixels. Those drawn stand at their number. The box is
+     scrolled by the card alone, and rests on whole weeks. */
+  .month-tall > .month-track {
+    position: relative;
+    display: block;
+    --calendar-card-month-week-px: var(--calendar-card-month-week, 40px);
+    /* To its six weeks, a pixel up as they are, without the rule over the seventh; to five where the
+       way back needs the last one's room (MonthRun._makeRoom). A press goes by the same line. */
+    clip-path: inset(
+      0 0 calc(100% - var(--calendar-card-month-week-px) * var(--calendar-card-month-rows, 6) + 1px)
+    );
+  }
+
+  /* By hand as well; the weeks come to rest on whole ones by the card (month-track.ts). */
+  .month-tall > .month-browses {
+    overflow-y: auto;
+    scrollbar-width: none;
+  }
+
+  .month-browses::-webkit-scrollbar {
+    display: none;
+  }
+
+  /* In their columns whatever else stands over them. */
+  .month-beside > .month-container {
+    grid-area: 1 / 1;
+  }
+
+  .month-beside > .month-side {
+    grid-area: 1 / 2;
+  }
+
+  /* The way back to the day being read, at the foot of the weeks someone scrolled away from it: under
+     the last week's marks where there is room, else in that week's place (MonthRun._makeRoom). */
+  .month-return {
+    grid-area: 1 / 1;
+    place-self: end start;
+    z-index: 2;
+    min-height: 32px;
+    margin: 0 6px 1px;
+    padding-inline: 12px;
+    border: 1px solid var(--divider-color);
+    border-radius: 16px;
+    background: var(--ha-card-background, var(--card-background-color));
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.2);
+    font: inherit;
+    font-size: var(--calendar-card-font-size-time);
+    color: var(--primary-text-color);
+    cursor: pointer;
+  }
+
+  /* Over the lines of tinted days, two at most, and what whole pixels leave under the weeks. */
+  .month-container[data-tints] + .month-return {
+    margin-block-end: 13px;
+  }
+
+  .month-return:focus-visible {
+    outline: 2px solid var(--calendar-card-focus-ring-color);
+    outline-offset: -4px;
+  }
+
+  .month-track::before {
+    content: '';
+    display: block;
+    height: calc(var(--calendar-card-month-week-px) * ${TRACK_WEEKS});
+  }
+
+  /* A pixel up, so the rule over the first week in view is not drawn under the one of the names. */
+  .month-track-weeks {
+    position: absolute;
+    inset-inline: 0;
+    top: calc(var(--calendar-card-month-week-px) * var(--calendar-card-month-from) - 1px);
+  }
+
+  .month-track-weeks > .month-week {
+    box-sizing: border-box;
+    height: var(--calendar-card-month-week-px);
+  }
+
   /* In as low a card as holds them, a week is its number and its marks, close; where there is more, they stand as far from the rule as under the list's weeks. */
   .month-tall .month-day {
     padding-block: 3px;
@@ -1642,6 +1723,7 @@ export const monthStyles: CSSResult = css`
   /* The name's rule in line with the one under the weekday names. */
   .month-side .month-day-list-header {
     padding-block: 0 4px;
+    line-height: 1.2;
   }
 
   .month-days {
@@ -1663,10 +1745,17 @@ export const monthStyles: CSSResult = css`
     outline-offset: -2px;
   }
 
-  /* The last day is as tall as the list, so it too can be read at the top. */
-  .month-days-day:last-child {
+  /* The room above the first day, which days added above take theirs from, so nothing a reader sees
+     moves and nothing is scrolled for it (month-days.ts). */
+  .month-days-run {
+    padding-block-start: max(0px, var(--calendar-card-month-days-lead, 0px));
+    margin-block-start: min(0px, var(--calendar-card-month-days-lead, 0px));
+  }
+
+  /* Where the list ends with its page, as tall as the list, so it too can be read at the top. */
+  .month-days-month:last-child > .month-days-day:last-child {
     box-sizing: border-box;
-    min-height: var(--calendar-card-month-days-room, 100%);
+    min-height: var(--calendar-card-month-days-room, 0);
   }
 
   .month-days .month-day-list {
@@ -1733,19 +1822,6 @@ export const monthStyles: CSSResult = css`
     overflow: hidden;
     clip-path: inset(50%);
     white-space: nowrap;
-  }
-
-  .month-days-next {
-    width: calc(100% - 4px);
-    margin-inline: 2px;
-    padding-block: 10px;
-    padding-inline: 8px;
-    font-size: var(--calendar-card-font-size-event);
-    color: var(--primary-text-color);
-  }
-
-  .month-days-next > span {
-    margin-inline-start: 0.4em;
   }
 
   /* The day read as the list scrolls is marked on its cell before the card draws itself again

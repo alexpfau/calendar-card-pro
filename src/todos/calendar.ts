@@ -57,7 +57,7 @@ import {
   settledOverdueCount,
   splitByLane,
 } from './project';
-import { ringChecks, ringClicked, ringDown, ringHover } from './ring';
+import { readOnly, ringChecks, ringClicked, ringDown, ringHover, ringMarks } from './ring';
 import { encodeId, rowTemplate, whenEnded } from './row';
 import type { Session } from './session';
 import {
@@ -121,6 +121,8 @@ export interface CalendarDay {
 /** The calendar to-do control focus was on after the card's last update (spec §13.3). */
 interface Focused {
   readonly day: string;
+  /** Its to-do, where it is a checkbox, which its row's details button follows. */
+  readonly key?: string;
   /** Its place among its day's to-do controls. */
   readonly index: number;
   readonly element: HTMLElement;
@@ -1152,6 +1154,7 @@ export function createCalendar(
         ...owners,
         saysList(owners, todo.list) ? '' : todo.list.name,
         state,
+        readOnly(row) ? s.readOnly : '',
         denseStatus(session, todo),
         passed,
       ]
@@ -1219,7 +1222,7 @@ export function createCalendar(
       }}
       .calendarCardDaySlot=${COVERED}
     >
-      <span class=${row.done ? 'todo-line-ring done' : 'todo-line-ring'}></span>${
+      <span class=${`todo-line-ring${ringMarks(row)}`}></span>${
         timeLeads ? html`${lead}${time}` : lead
       }<span class="month-line-title" dir="auto">${row.item.summary}</span>${
         timeLeads ? nothing : time
@@ -1610,6 +1613,9 @@ export function createCalendar(
    * "+N more" can be, else the last before it. Where none of them is, what holds its place now.
    */
   const nearest = (was: Focused, now: readonly HTMLElement[]) => {
+    // Its own row's button where the row was only drawn anew, as one whose list turned read-only.
+    const own = was.key && now.find((element) => keyOfRow(element) === was.key);
+    if (own) return own;
     const kept = (element: HTMLElement | undefined) => !!element && now.includes(element);
     for (let at = was.index; at < was.neighbors.length; at += 1) {
       if (was.neighbors[at] !== was.element && kept(was.neighbors[at])) return was.neighbors[at];
@@ -1656,6 +1662,10 @@ export function createCalendar(
       (element) => !element.closest('[inert], [hidden]'),
     );
 
+  /** The to-do a calendar to-do control's row is of. */
+  const keyOfRow = (element: HTMLElement) =>
+    element.closest<HTMLElement>('[data-key]')?.dataset.key;
+
   /** The day a calendar to-do control is on. */
   const dayOf = (element: HTMLElement) =>
     element.closest<HTMLElement>('[data-todo-day]')?.dataset.todoDay ?? '';
@@ -1690,6 +1700,7 @@ export function createCalendar(
       day,
       index: Math.max(0, at ? same.indexOf(at) : 0),
       element: active,
+      key: active.matches('input.todo-ring') ? keyOfRow(active) : undefined,
       neighbors: same,
       add: box?.querySelector<HTMLElement>(DAY_BUTTON) ?? undefined,
       itself: itself ?? undefined,

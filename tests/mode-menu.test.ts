@@ -13,6 +13,7 @@ import {
   writeRaw,
   writeView,
 } from './helpers/device-choice';
+import { pickView } from './helpers/pick-view';
 import { resolveToolbar } from '../src/config/config';
 import * as Constants from '../src/config/constants';
 import { overlayConfig } from '../src/config/overlay';
@@ -792,7 +793,7 @@ describe('over an opened day', () => {
     expect([back(card), button(card)]).toEqual(['Month', null]);
   });
 
-  it('names the way back as the switcher does, or by Grid’s days', async () => {
+  it('names the way back as the switcher does, Grid too', async () => {
     const card = await mount(config({ view: 'column' }));
     await openDay(card);
     expect(back(card)).toBe('Agenda');
@@ -801,7 +802,7 @@ describe('over an opened day', () => {
     expect([back(card), card.effectiveView]).toEqual([undefined, 'column']);
     await press(card, '.view-switcher-segment[data-view="time_grid"]');
     await openDay(card);
-    expect(back(card)).toBe('7 Days');
+    expect(back(card)).toBe('Grid');
     await press(card, '.view-switcher-segment[data-view="month"]');
     expect([back(card), card.effectiveView]).toEqual([undefined, 'month']);
   });
@@ -1103,6 +1104,69 @@ describe('what a device keeps', () => {
   });
 });
 
+/** What a card opens full size with: by its button, or on a day pressed. */
+function openedWith(card: CardUnderTest, day?: number): OverlayParams {
+  let params: OverlayParams | undefined;
+  const hear = (event: Event) => {
+    params = (event as CustomEvent<{ dialogParams: OverlayParams }>).detail.dialogParams;
+  };
+  card.addEventListener('show-dialog', hear);
+  (card as unknown as { _openOverlay(from: undefined, day?: number): void })._openOverlay(
+    undefined,
+    day,
+  );
+  card.removeEventListener('show-dialog', hear);
+  return params!;
+}
+const fullSizeOf = (card: CardUnderTest) => {
+  const params = openedWith(card);
+  return mount(params.config as Raw, { width: 1600, frame: { ...params, close: () => {} } });
+};
+
+it('opens full size in the layout, mode, number and lanes last chosen there, a reload later too', async () => {
+  const raw = config({ view: 'list', toolbar: { show: true, view_switcher: true } });
+  const drawn = (card: CardUnderTest) => [card.effectiveView, label(card)];
+  let card = await mount(raw);
+  let full = await fullSizeOf(card);
+  expect(drawn(full)).toEqual(['grid', '7 Days']);
+  await press(full, fewer);
+  await press(full, '.mode-switch');
+  await pickView(full, 'month');
+  await pick(full, 'weeks');
+  const kept = {
+    'full.count.days': 6,
+    'full.lanes': true,
+    'full.view': 'month',
+    'full.mode.month': 'weeks',
+  };
+  expect(stored(raw)).toEqual(kept);
+  document.body.replaceChildren();
+
+  // The page loaded anew, and the card as it was left.
+  card = await mount(raw);
+  expect(drawn(card)).toEqual(['list', 'List']);
+  full = await fullSizeOf(card);
+  expect(drawn(full)).toEqual(['month', '4 Weeks']);
+  await pickView(full, 'grid');
+  expect(label(full)).toBe('6 Days · Lanes');
+  expect(find(full, '.mode-switch')!.getAttribute('aria-checked')).toBe('true');
+});
+
+it('opens full size there over a day open on the card, and as set up on a day pressed', async () => {
+  const raw = config({ view: 'grid' });
+  writeRaw(choiceKey(raw), 'full.view', 'month');
+  const card = await mount(raw);
+  (card as unknown as { _day: { openDay(day: Date): void } })._day.openDay(NOW);
+  const over = openedWith(card);
+  expect([over.opened, over.choices?.read, over.day?.getDate()]).toEqual([
+    true,
+    true,
+    NOW.getDate(),
+  ]);
+  const pressed = openedWith(card, NOW.getTime());
+  expect([pressed.opened, pressed.choices?.read]).toEqual([undefined, false]);
+});
+
 it('goes from full size with full size’s own Reset, which leaves the card’s', async () => {
   const raw = config({ view: 'grid', toolbar: { show: true, reset: true } });
   const card = await mount(raw);
@@ -1210,6 +1274,153 @@ describe('`narrow`', () => {
     await press(card, '.reset-button');
     expect([card.effectiveView, days(card)]).toEqual(['grid', 1]);
     expect(stored(reset)).toBeUndefined();
+  });
+
+  it.each([
+    [{ view: 'time_grid', mode: 'days' }, ['Agenda', 'Grid', 'Month'], 'days'],
+    [{ view: 'year' }, ['Agenda', 'Month', 'Year'], 'planner'],
+    [{ view: 'agenda', mode: 'summary' }, ['Agenda', 'Month'], 'summary'],
+    [{ view: 'month', mode: 'day_list' }, ['Agenda', 'Month'], 'day_list'],
+    [{ view: 'todos' }, ['Agenda', 'Month', 'To-do'], undefined],
+  ])('is offered though the lists leave it out, for %j', async (start, layouts, mode) => {
+    const lists = config({
+      config_version: 8,
+      profiles: [
+        ...PEOPLE,
+        ...(start.view === 'todos' ? [{ id: 'house', todo_lists: ['todo.house'] }] : []),
+      ],
+      view: 'agenda',
+      views: ['agenda', 'month'],
+      agenda: { modes: ['list'] },
+      time_grid: { modes: ['day'] },
+      month: { modes: ['full_month'] },
+      narrow: { ...start, below: 800 },
+    });
+    const entry = (view: string) => `.view-switcher-segment[data-view="${view}"]`;
+    /** What the card offers, seen from its start. */
+    const offers = async (card: CardUnderTest) => {
+      const names = entries(card);
+      await press(card, entry(start.view));
+      return [names, button(card) ? rows(card).map((row) => row.mode) : []];
+    };
+    const other = start.view === 'month' ? 'agenda' : 'month';
+    const card = await mount(lists, { width: 700 });
+    const first = await offers(card);
+    expect(first).toEqual([layouts, mode ? expect.arrayContaining([mode]) : []]);
+    // It stays the way back from another layout, on the next load as well.
+    await press(card, entry(other));
+    expect(await offers(card)).toEqual(first);
+    await press(card, entry(other));
+    const left = card.effectiveView;
+    document.body.replaceChildren();
+    const again = await mount(lists, { width: 700 });
+    expect(again.effectiveView).toBe(left);
+    expect(await offers(again)).toEqual(first);
+
+    localStorage.clear();
+    document.body.replaceChildren();
+    expect(entries(await mount(lists, { width: 1000 }))).toEqual(['Agenda', 'Month']);
+  });
+
+  const HOUSE = [...PEOPLE, { id: 'house', todo_lists: ['todo.house'] }];
+  const segment = (view: string) => `.view-switcher-segment[data-view="${view}"]`;
+  const pressed = (card: CardUnderTest) =>
+    find(card, '.view-switcher-segment[aria-pressed="true"]')?.dataset.view;
+
+  it.each([false, true])(
+    'keeps To-dos where the same configuration is set again, in the preview: %s',
+    async (preview) => {
+      const todos = config({
+        config_version: 8,
+        profiles: HOUSE,
+        view: 'agenda',
+        views: ['agenda', 'month'],
+        narrow: { view: 'todos', below: 800 },
+      });
+      const card = await mount(todos, { width: 690, preview });
+      const before = [entries(card), pressed(card)];
+      expect(before).toEqual([['Agenda', 'Month', 'To-do'], 'todos']);
+      card.setConfig(structuredClone(todos));
+      await settle(card);
+      expect([entries(card), pressed(card)]).toEqual(before);
+      if (preview) return;
+      await press(card, segment('month'));
+      card.setConfig(structuredClone(todos));
+      await settle(card);
+      expect([entries(card), pressed(card)]).toEqual([before[0], 'month']);
+    },
+  );
+
+  describe('and To-dos, on the next load', () => {
+    const lists = (extra: Raw) =>
+      config({ config_version: 8, profiles: HOUSE, views: ['agenda', 'month'], ...extra });
+    const load = async (raw: Raw, width: number) => {
+      document.body.replaceChildren();
+      return mount(raw, { width });
+    };
+
+    it('goes back to a wide start on To-dos somebody came back to', async () => {
+      const raw = lists({
+        view: 'todos',
+        narrow: { view: 'time_grid', mode: 'day', below: 800 },
+      });
+      const card = await mount(raw, { width: 690 });
+      expect(pressed(card)).toBe('time_grid');
+      card.fitToWidth(1050);
+      await settle(card);
+      await press(card, segment('month'));
+      await press(card, segment('todos'));
+      expect(pressed(card)).toBe('todos');
+      expect(pressed(await load(raw, 1050))).toBe('todos');
+    });
+
+    it('shows a layout picked on a narrow card, not the To-dos a wide one starts on', async () => {
+      const raw = lists({ view: 'todos', narrow: { view: 'time_grid', below: 800 } });
+      await press(await mount(raw, { width: 690 }), segment('month'));
+      expect(pressed(await load(raw, 690))).toBe('month');
+    });
+
+    it('keeps To-dos picked on a narrow card for it, and draws the wide one’s own start', async () => {
+      const raw = lists({ view: 'agenda', narrow: { view: 'todos', below: 800 } });
+      const card = await mount(raw, { width: 690 });
+      await press(card, segment('month'));
+      await press(card, segment('todos'));
+      const kept = stored(raw);
+      expect(kept).toMatchObject({ surface: 'todos' });
+
+      const wide = await load(raw, 1050);
+      expect([entries(wide), pressed(wide)]).toEqual([['Agenda', 'Month'], 'month']);
+      expect(stored(raw)).toEqual(kept);
+      const narrow = await load(raw, 690);
+      expect([entries(narrow), pressed(narrow)]).toEqual([['Agenda', 'Month', 'To-do'], 'todos']);
+    });
+  });
+
+  it.each([
+    [{ view: 'time_grid', mode: 'day' }, 'time_grid'],
+    [{ view: 'todos' }, 'todos'],
+  ])('is decided anew by Reset where only the date was changed, from %j', async (start, at) => {
+    const reset = config({
+      config_version: 8,
+      profiles: HOUSE,
+      toolbar: { show: true, reset: true },
+      view: 'agenda',
+      views: ['agenda', 'month'],
+      narrow: { ...start, below: 800 },
+    });
+    const card = await mount(reset, { width: 690 });
+    expect(pressed(card)).toBe(at);
+    card.fitToWidth(1050);
+    await settle(card);
+    // A turned tablet keeps what it opened with, until somebody asks for the start.
+    expect(pressed(card)).toBe(at);
+    (card as unknown as { _pages: { turnPage(by: 1): void } })._pages.turnPage(1);
+    await settle(card);
+    await press(card, '.reset-button');
+    expect([pressed(card), entries(card)]).toEqual(['agenda', ['Agenda', 'Month']]);
+    card.fitToWidth(690);
+    await settle(card);
+    expect(pressed(card)).toBe('agenda');
   });
 
   it('loads for either start at once', async () => {

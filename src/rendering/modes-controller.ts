@@ -55,6 +55,8 @@ export interface ModesHost {
   /** Whether Year is a list of dates here, and whether for want of width. */
   yearDrawsDates(): boolean;
   yearNarrow(): boolean;
+  /** How many months Year has side by side for a number asked for, and could; undefined before it can say. */
+  yearMonths(months: unknown): { readonly count: number; readonly most: number } | undefined;
   config(): Types.Config;
   /** Hands the card the configuration it draws. */
   setShownConfig(config: Types.Config): void;
@@ -79,7 +81,7 @@ export interface ModesHost {
   /** The layout on screen. */
   shownFit(): ViewConfig.ColumnFit;
   /** Starts the card on the To-dos view, or in the calendar, where nothing on this device says. */
-  startOnTodos(todos: boolean): void;
+  startOnTodos(todos: boolean, goes: boolean): void;
   todoSetup(): TodoConfig.TodoSetup;
 }
 
@@ -118,8 +120,11 @@ export class ModesController {
     readonly result: Types.Config;
   } | null = null;
 
-  /** Whether the narrow start was decided for this configuration, and how. */
+  /** Where the card starts: open until a width says, or in the layout this device picked. */
   private _start: 'open' | 'wide' | 'narrow' | 'picked' = 'open';
+
+  /** Whether the author's start for this card is `narrow`'s, once a width has said so. */
+  private _narrowHere: boolean | undefined;
 
   /** The mode whose number the open menu shows, which keeps its line until the menu closes. */
   private _countHeld: PickableMode | null = null;
@@ -160,6 +165,7 @@ export class ModesController {
     cardPx: number | null,
   ): Types.EffectiveView | undefined {
     this._start = 'open';
+    this._narrowHere = undefined;
     const stored = kept?.view;
     const view = stored !== undefined && this.offersView(stored) ? stored : undefined;
     this._picks = kept?.picks ?? NO_PICKS;
@@ -192,39 +198,58 @@ export class ModesController {
 
   /**
    * Decides, at the first width, whether the card starts as `narrow` says. Once per configuration:
-   * a turned tablet keeps what it opened with. A layout this device picked is never decided over.
+   * a turned tablet keeps what it opened with. A layout this device picked is never decided over, but
+   * the start it stands in for is offered beside it.
    *
    * @param cardPx - The card's own width, once the dashboard has settled at it
    * @returns Whether the card waited for it
    */
   decideStart(cardPx: number | null): boolean {
-    if (this._start !== 'open' || cardPx === null || cardPx <= 0) return false;
+    if (this._narrowHere !== undefined || cardPx === null || cardPx <= 0) return false;
     const narrow = this._narrow;
-    this._start = narrow && cardPx < narrow.below ? 'narrow' : 'wide';
+    this._narrowHere = narrow !== undefined && cardPx < narrow.below;
+    if (this._start !== 'picked') this._start = this._narrowHere ? 'narrow' : 'wide';
     if (!narrow) return false;
-    if (this._start === 'narrow') {
-      const { view } = narrow.config;
-      if (this._host.todoSetup().kind === 'mixed') this._host.startOnTodos(view === 'todos');
-      Logger.debug(`Starting as a card under ${narrow.below}px does, in ${String(view)}`);
+    this.startTodos(true);
+    if (this._narrowHere) {
+      Logger.debug(
+        `Starting as a card under ${narrow.below}px does, in ${String(this._authored.view)}`,
+      );
       this.settleShown();
     }
     return true;
   }
 
+  /**
+   * Hands the card's to-dos the start `narrow` left it with, once that is decided.
+   *
+   * @param goes - Whether the card's body follows, rather than only what it offers
+   */
+  startTodos(goes: boolean): void {
+    if (this._narrowHere === undefined || !this.hasNarrowStart) return;
+    if (this._host.todoSetup().kind !== 'mixed') return;
+    this._host.startOnTodos(this._authored.view === 'todos', goes);
+  }
+
   /** The author's configuration as the card starts from it, narrow or not, in v8's shape. */
   private get _authored(): Raw {
-    return (this._start === 'narrow' && this._narrow?.config) || this._config;
+    return (this._narrowHere && this._narrow?.config) || this._config;
   }
 
   /** What Year goes by, for the start the card took: a card too narrow for its mode draws Dates. */
   get yearOptions(): YearOptions {
-    return yearOptions(this._authored, this._host.yearNarrow() ? 'dates' : this.modeOf('year'));
+    const mode = this.modeOf('year');
+    // Only the Planner has a width it can't be drawn at.
+    const gives = mode === 'planner' && this._host.yearNarrow();
+    const options = yearOptions(this._authored, gives ? 'dates' : mode);
+    const months = this._activePicks.counts?.month_columns;
+    return months === undefined ? options : { ...options, months };
   }
 
   /** The same in the form the views read, which `narrow` starts in another layout or mode. */
   private get _startCard(): Types.Config | null {
     const card = this._card;
-    if (!card || this._start !== 'narrow') return card;
+    if (!card || !this._narrowHere) return card;
     if (this._narrowStartCard?.card !== card || this._narrowStartCard.config !== this._config) {
       const result = this._narrowCard(card, this._authored);
       this._narrowStartCard = { card, config: this._config, result };
@@ -247,7 +272,7 @@ export class ModesController {
     const card = this._card;
     if (!card) return false;
     const picks = this._activePicks;
-    const narrowed = this._start === 'narrow';
+    const narrowed = this._narrowHere === true;
     const narrowMonth = this._monthTooNarrow;
     const last = this._shown;
     const same =
@@ -312,9 +337,21 @@ export class ModesController {
     return show && modeButton && this._host.todoSetup().kind !== 'todo-only';
   }
 
-  /** Whether the card still waits for a width to say where it starts (`narrow`). */
+  /** Whether the author gave narrow cards a start of their own (`narrow`). */
+  get hasNarrowStart(): boolean {
+    return this._narrow !== undefined;
+  }
+
+  /**
+   * Whether the card still waits for a width to say where it starts (`narrow`). A layout this device
+   * picked needs none, but with To-dos beside the calendar the width says which of the two is drawn.
+   */
   get startOpen(): boolean {
-    return this._start === 'open' && this._narrow !== undefined;
+    return (
+      this._narrowHere === undefined &&
+      this._narrow !== undefined &&
+      (this._start === 'open' || this._host.todoSetup().kind === 'mixed')
+    );
   }
 
   /**
@@ -346,11 +383,7 @@ export class ModesController {
    * device stands in for it at that width.
    */
   get startsNarrow(): boolean {
-    const px = this._host.cardWidthPx();
-    return (
-      this._start === 'narrow' ||
-      (this._start === 'picked' && px !== null && px < (this._narrow?.below ?? 0))
-    );
+    return this._narrowHere === true;
   }
 
   /** Forgets every pick and lets the width decide the start again, for a reset. */
@@ -358,6 +391,7 @@ export class ModesController {
     this._picks = NO_PICKS;
     this._said = null;
     this._start = 'open';
+    this._narrowHere = undefined;
     this.decideStart(cardPx);
     this.settleShown();
   }
@@ -593,7 +627,7 @@ export class ModesController {
         ? mode === this._month.drawnMode
         : this._month.modeFits(mode as ViewConfig.MonthMode) === true;
     }
-    if (view === 'year') return mode === 'dates' || !this._host.yearNarrow();
+    if (view === 'year') return mode !== 'planner' || !this._host.yearNarrow();
     return view === 'list' || this._fitOf(mode).view === view;
   }
 
@@ -608,8 +642,15 @@ export class ModesController {
     );
   }
 
-  /** How many days or weeks a mode is drawn with, or would be. */
+  /** The months side by side, drawn now or not. */
+  private get _months(): { readonly count: number; readonly most: number } | undefined {
+    const asked = this._activePicks.counts?.month_columns;
+    return this._host.yearMonths(asked ?? yearOptions(this._authored, 'month_columns').months);
+  }
+
+  /** How many days, weeks or months a mode is drawn with, or would be. */
   private _numberOf(mode: PickableMode): number {
+    if (mode === 'month_columns') return this._months?.count ?? 1;
     if (mode === this._drawnMode && mode !== 'weeks') return this._host.shownColumnCount();
     if (mode !== 'weeks') return Math.max(1, this._fitOf(mode).columns);
     const asked = this._activePicks.counts?.weeks;
@@ -625,16 +666,16 @@ export class ModesController {
   /** The count's line for a mode, or undefined where there is one number to have. */
   private _count(mode: PickableMode): ModeMenu['count'] {
     const { count } = modeRow(mode);
-    if (!count) return undefined;
+    if (!count || !this._hasNumber(mode)) return undefined;
     const words = this._words;
     const value = this._numberOf(mode);
     const asked = this._activePicks.counts?.[mode];
     const view = viewOf({ layout: modeRow(mode).layout, mode })!;
-    const least = view === 'month' ? count.least : this._leastDays(view, count.least);
+    const least = count.most === undefined ? this._leastDays(view, count.least) : count.least;
     const more =
       count.most === undefined
         ? value < MOST_DAYS && this._fitOf(mode, value + 1).columns > value
-        : value < count.most;
+        : value < Math.min(count.most, (view === 'year' && this._months?.most) || count.most);
     const fewer = value > least;
     if (!fewer && !more && asked === undefined && this._countHeld !== mode) return undefined;
     return {
@@ -651,6 +692,11 @@ export class ModesController {
       ...(asked !== undefined &&
         asked > value && { room: words.whereRoom.replace('{count}', () => String(asked)) }),
     };
+  }
+
+  /** Whether a mode's number is known: Year says its own once its file is in. */
+  private _hasNumber(mode: PickableMode): boolean {
+    return mode !== 'month_columns' || this._months !== undefined;
   }
 
   /** The fewest days − goes down to: the author's own least, where one is written. */
@@ -670,7 +716,7 @@ export class ModesController {
   private _nameOf(mode: PickableMode): string {
     const words = this._words;
     const { name, counted } = modeRow(mode);
-    if (counted === undefined) return words[name] as string;
+    if (counted === undefined || !this._hasNumber(mode)) return words[name] as string;
     return countedText(
       words[counted] as string,
       this._numberOf(mode),
@@ -682,7 +728,9 @@ export class ModesController {
   private _spoken(mode: PickableMode): string {
     const { name, counted } = modeRow(mode);
     const own = this._words[name] as string;
-    return counted === undefined ? own : `${own}${this._words.separator}${this._nameOf(mode)}`;
+    return counted === undefined || !this._hasNumber(mode)
+      ? own
+      : `${own}${this._words.separator}${this._nameOf(mode)}`;
   }
 
   /** The day a press on Day opens, short: "Thu 10", or the language's own word for today. */
@@ -806,12 +854,11 @@ export class ModesController {
   }
 
   /**
-   * What the way back from an opened day calls the view it leads to: the switcher's name for it, or
-   * Grid's number of days, since the day is Grid too.
+   * What the way back from an opened day calls the view it leads to: the switcher's name for it, for
+   * Grid too, whose number of days would read as another mode beside the day's own.
    */
   get layoutName(): string {
     const view = this._host.effectiveView();
-    if (view === 'grid' && this._host.shownColumnCount() > 1) return this._nameOf('days');
     return this._words[ENTRY_LABEL_KEYS[LAYOUT_OF[view].layout]];
   }
 

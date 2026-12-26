@@ -5,7 +5,7 @@
 import { blockScope, bool, color, multiSelect, select, text } from './common';
 import * as Config from '../../../config/config';
 import * as Types from '../../../config/types';
-import { OLD_BLOCKS } from '../../../config/v8/layouts';
+import { OLD_BLOCKS, modesOf } from '../../../config/v8/layouts';
 import * as ViewConfig from '../../../config/view';
 import { intlLocales } from '../../../translations/intl-locales';
 import * as Helpers from '../../../utils/helpers';
@@ -57,7 +57,7 @@ const VIEWS_OF_AGENDA: ReadonlyArray<Types.SwitcherEntry> = ViewConfig.VIEWS.fil
 export function layoutName(language: string, view: Types.SwitcherEntry): string {
   const name = lookup(language, `view.option.${view}.label`) ?? humanize(view);
   return VIEWS_OF_AGENDA.includes(view)
-    ? `${lookup(language, 'layouts.agenda') ?? 'Agenda'}${SUMMARY_SEPARATOR}${name}`
+    ? `${lookup(language, 'view.option.agenda.label') ?? 'Agenda'}${SUMMARY_SEPARATOR}${name}`
     : name;
 }
 
@@ -198,8 +198,12 @@ function timeAxisFields(blockKey: string, language: string): HaFormSchema[] {
  */
 const LIST_COLUMNS = ['one', 'auto', '2', '3', '4', '1'] as const;
 
+/** What Summary's Lines per Day offers, `all` for the `0` that shows a whole day. */
+const DAY_LINES = ['1', '2', '3', 'all'] as const;
+
 /**
- * What v8's `agenda.list` alone writes: how many columns the days run in, and the card's height
+ * What Agenda alone writes: the mode it opens in and those viewers can pick, how many lines a day of
+ * its Summary takes, and `agenda.list`'s own: how many columns the days run in, and the card's height
  * while they stand in one, which a viewer may turn the columns of any card on and off for.
  *
  * @param blockKey - Config key holding this view's override block
@@ -207,8 +211,12 @@ const LIST_COLUMNS = ['one', 'auto', '2', '3', '4', '1'] as const;
  * @returns The fields, in the view's own block
  */
 function listFields(blockKey: string, language: string): HaFormSchema[] {
+  const modes = modesOf('agenda');
   return [
     blockScope(blockKey, [
+      select(language, 'start', modes, `${blockKey}.start`),
+      multiSelect(language, 'modes', modes, `${blockKey}.start`),
+      select(language, 'lines', [...DAY_LINES], `${blockKey}.lines`),
       select(language, 'columns', [...LIST_COLUMNS], `${blockKey}.columns`),
       text('narrow_card_height'),
     ]),

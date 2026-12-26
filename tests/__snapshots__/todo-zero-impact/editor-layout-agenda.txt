@@ -1,4 +1,4 @@
-# editor: layout list
+# editor: layout agenda
 dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], todo_lists: [{ name }], todos: block, toolbar.todos, overlay.todo_lists, overlay.todos, overlay.toolbar.todos, view: todos, switcher names todos, todos: policy and lock
 ## dom 1
 <head>
@@ -14,7 +14,7 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
         #text "\n        "
         #comment "?lit$#$"
         #comment ""
-        <div class="page layout-page" data-layout="list">
+        <div class="page layout-page" data-layout="agenda">
           #text "\n      "
           #comment "?lit$#$"
           <div class="page-head">
@@ -30,9 +30,9 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
             #text "\n    "
             <div class="page-titles">
               #text "\n      "
-              <h2 class="page-title" tabindex="-1" aria-label="Agenda · List, Layout">
+              <h2 class="page-title" tabindex="-1" aria-label="Agenda, Layout">
                 #comment "?lit$#$"
-                #text "Agenda · List"
+                #text "Agenda"
               #text "\n      "
               <span class="page-sub" aria-hidden="true">
                 #comment "?lit$#$"

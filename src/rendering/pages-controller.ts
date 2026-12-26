@@ -54,12 +54,16 @@ export interface PagesHost {
   isBeingEdited(): boolean;
   listLaneMode(): ViewConfig.ListLaneMode | null;
   openPageDatePicker(button: HTMLElement, pressed: Toolbar.ButtonPress | undefined): void;
+  /** Hears a press begin on the date picker's button, whose click is its own then. */
+  pressPageDatePicker(): void;
   writtenConfig(): Readonly<Record<string, unknown>>;
   requestUpdate(): void;
   /** Turns the page where List's days run in columns; false for any other view. */
   turnColumns(direction: -1 | 1): boolean;
   /** Brings List's columns back to the page's first. */
   columnsToStart(): void;
+  /** Scrolls the days to where they start, a year aside, which finds its day alone. */
+  daysToStart(smooth: boolean): void;
   /** Whether List's columns turn whole windows, whose limits count from their first day. */
   columnsReadWindows(): boolean;
   /** Puts the column of a day picked first in List's columns. */
@@ -597,6 +601,7 @@ export class PagesController {
       onHome: () => this.slidePage(() => this._pressHome()),
       onNext: () => this.slidePage(() => this.turnPage(1)),
       onOpenPicker: (button, pressed) => this._host.openPageDatePicker(button, pressed),
+      onPressPicker: () => this._host.pressPageDatePicker(),
     };
   }
 
@@ -623,15 +628,18 @@ export class PagesController {
 
   /**
    * Goes home from a press on the home button, and shows that it did for `HOME_CONFIRMATION`.
-   * A press with the card already home, or while it is being edited, moves nothing and shows
-   * nothing.
+   * A press with the card already home scrolls its days back to where they start, and shows
+   * nothing else; while the card is being edited it does nothing.
    */
   private _pressHome(): void {
     const away = this.pageRequested !== null;
     // Home lists Month's home day on a narrow month, whichever day was selected, on home's page
     // or not, and puts a month's tab stop back on its own day. Nor does a day a switch carried here
     // carry on from it.
-    if (!this._host.isBeingEdited()) this.carriedDay = null;
+    if (!this._host.isBeingEdited()) {
+      this.carriedDay = null;
+      this._month.leaveReading();
+    }
     if (
       (this._month.headingSelection || this._month.monthSelection || this._month.monthFocusDay) &&
       !this._host.isBeingEdited()
@@ -642,6 +650,7 @@ export class PagesController {
       this._host.requestUpdate();
     }
     this._host.columnsToStart();
+    if (!this._host.isBeingEdited()) this._host.daysToStart(!away);
     this.goToPage(null);
     if (!away || this.pageRequested !== null) return;
 
@@ -685,6 +694,7 @@ export class PagesController {
     const from = this.pageRange(this.pageRequested);
     if (this._host.effectiveView() === 'month' && !this._month.monthStartsAtWeek) {
       const month = this._month.namedMonth ?? Paging.majorityMonth(from);
+      this._month.leaveReading();
       this.goToPage(Zone.at(Zone.year(month), Zone.month(month) + direction, 1));
       return;
     }
@@ -845,7 +855,7 @@ export class PagesController {
     // Home after a write while away is due (`EventUtils.expireStoredCalendars`), and so asked again.
     if (page === null) this._host.setHomeStale(false);
     this._host.updateEvents('page');
-    this._leaveUnsaid();
+    this.leaveUnsaid();
     return this.pageShown === page;
   }
 
@@ -858,12 +868,13 @@ export class PagesController {
   }
 
   /**
-   * Leaves the dates of the page just taken over unsaid, and has them heard again from a draw of its
+   * Leaves the dates a reader scrolled to unsaid as they are drawn, and has them heard again from a draw of its
    * own on, well before anyone turns the page: a reader of the screen may miss a text that changes as
    * it starts to be heard.
    */
-  private _leaveUnsaid(): void {
+  leaveUnsaid(): void {
     const unsaid = (this._unsaid = {});
+    this._host.requestUpdate();
     void this._host
       .cardDrawn()
       .catch(() => undefined)
@@ -977,13 +988,7 @@ export class PagesController {
   dateInView(now: Date = new Date()): Date | null {
     const page = this.pageRequested;
     if (this._host.effectiveView() === 'month') {
-      const selected = MonthDay.selectionOnPage(
-        this._month.monthSelection,
-        page,
-        this._month.monthRowsStart(page, now),
-        now,
-        this._month.monthPageDays,
-      );
+      const selected = this._month.selectedDayOn(page, now);
       if (selected !== null) return selected;
       return page === null ? null : this._month.monthOwnDay(page, now);
     }

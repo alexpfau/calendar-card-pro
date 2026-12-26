@@ -7,6 +7,7 @@ import { buildConfig } from './fixtures';
 import {
   CARD,
   changeField,
+  editLayout,
   entry,
   formOf,
   formsOf,
@@ -1700,13 +1701,13 @@ describe('editor: the chassis', () => {
     await changeField(element, 'layout:height_mode', 'fixed');
 
     const stored = pagesOf(dispatched[0])!;
-    const block = (stored.list ?? {}) as Record<string, unknown>;
+    const block = (stored.agenda ?? {}) as Record<string, unknown>;
 
     expect(stored).not.toHaveProperty('height_mode');
     expect(block).not.toHaveProperty('height_mode');
 
-    // Asserted wherever the router put it rather than at root. The List workspace writes
-    // into `list:`, the same way Column and Grid write into theirs — pinning the location
+    // Asserted wherever the router put it rather than at root. Agenda's page writes
+    // into `agenda:`, the same way Column and Grid write into theirs — pinning the location
     // here would make this a test of the routing table rather than of the synthetic key.
     expect(block.card_height ?? stored.card_height).toBe('300px');
   });
@@ -2918,8 +2919,15 @@ describe('editor: the Card & Header panel', () => {
    */
   it('closes the panel with the toolbar', () => {
     const head = ['title', 'title_font_size', 'title_color', 'background_color', 'now_next'];
+    // Then what a narrow card opens in, drawn on a page of its own.
+    const narrow = ['narrow', 'view'];
     for (const view of VIEWS) {
-      expect(namesIn(buildConfig({ view })), `${view} view`).toEqual([...head, 'toolbar', 'show']);
+      expect(namesIn(buildConfig({ view })), `${view} view`).toEqual([
+        ...head,
+        'toolbar',
+        'show',
+        ...narrow,
+      ]);
       expect(
         namesIn(buildConfig({ view, toolbar: { show: true } })),
         `${view} view, toolbar on`,
@@ -2938,6 +2946,7 @@ describe('editor: the Card & Header panel', () => {
         'navigation',
         'view_switcher_layouts',
         'size',
+        ...narrow,
       ]);
       // Which layouts the switcher offers is offered only while it is on.
       expect(
@@ -3004,6 +3013,8 @@ describe('editor: the Actions & Refresh panel', () => {
       'toolbar',
       'show',
       ...FULL_SIZE_CONTROLS,
+      'idle_return',
+      'minutes',
       'refresh_interval',
       'refresh_on_navigate',
     ]);
@@ -3027,6 +3038,8 @@ describe('editor: the Actions & Refresh panel', () => {
       'toolbar',
       'show',
       ...FULL_SIZE_CONTROLS,
+      'idle_return',
+      'minutes',
       'refresh_interval',
       'refresh_on_navigate',
     ]);
@@ -3079,6 +3092,8 @@ describe('editor: the Actions & Refresh panel', () => {
       'toolbar',
       'show',
       ...FULL_SIZE_CONTROLS,
+      'idle_return',
+      'minutes',
       'refresh_interval',
       'refresh_on_navigate',
     ]);
@@ -3107,6 +3122,8 @@ describe('editor: the Actions & Refresh panel', () => {
       'toolbar',
       'show',
       ...FULL_SIZE_CONTROLS,
+      'idle_return',
+      'minutes',
       'refresh_interval',
       'refresh_on_navigate',
     ]);
@@ -3587,6 +3604,8 @@ describe('editor: the weather block', () => {
   /** Mounts the editor on a raw config and returns the panel form data holding `weather`. */
   async function weatherFormData(weather: unknown): Promise<Record<string, unknown>> {
     const element = await mountEditor({ entities: ['calendar.a'], weather });
+    // The upgrade writes a forecast for each of Agenda's views.
+    await editLayout(element, 'list');
     // A closed panel mounts no form: open every panel, as this reads forms behind them.
     await openPanels(element);
 
@@ -3598,6 +3617,7 @@ describe('editor: the weather block', () => {
       entities: ['calendar.a'],
       weather: { entity: 'weather.home', position: 'both' },
     });
+    await editLayout(element, 'list');
     await openPanels(element);
     const bound = valueOf(element, 'weather:weather') as Record<string, unknown>;
     const defaults = DEFAULT_CONFIG.weather as unknown as Record<string, Record<string, unknown>>;
@@ -5031,6 +5051,7 @@ describe('editor: removing view overrides', () => {
 describe('editor: direct view controls in the chassis', () => {
   async function mountColumn(config: Partial<Types.Config>) {
     const element = await mountEditor({ view: 'column', ...config });
+    await editLayout(element, 'column');
     // A closed panel mounts no form: open every panel, as this reads forms behind them.
     await openPanels(element);
 
@@ -5091,6 +5112,7 @@ describe('editor: direct view controls in the chassis', () => {
 
     element.setConfig({ ...config, view: 'column' });
     await element.updateComplete;
+    await editLayout(element, 'column');
 
     expect(current()).toBe('22px');
   });
@@ -5101,6 +5123,7 @@ describe('editor: direct view controls in the chassis', () => {
    */
   it('survives add, differ, revert and remove with Home Assistant echoing each write', async () => {
     const element = await mountEditor({ entities: ['calendar.a'], view: 'column' });
+    await editLayout(element, 'column');
     // A closed panel mounts no form: open every panel, as this reads forms behind them.
     await openPanels(element);
 
@@ -5167,6 +5190,7 @@ describe('editor: stored and rendered union values', () => {
       view: 'column',
       show_week_numbers: 'iso',
     });
+    await editLayout(element, 'column');
     // A closed panel mounts no form: open every panel, as this reads forms behind them.
     await openPanels(element);
 

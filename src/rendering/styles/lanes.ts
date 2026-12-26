@@ -145,6 +145,98 @@ export const laneStyles: CSSResult = css`
     }
   }
 
+  /* A lane whose calendar failed says so after its name, with a Retry (renderLaneFailure): under
+     it where a column or the track is narrow, else on one line with a dot between. */
+  .lane-says {
+    display: contents;
+  }
+
+  .lane-failed {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    max-width: 100%;
+    font-size: 12px;
+    font-weight: 400;
+    line-height: 16px;
+    color: var(--secondary-text-color);
+    text-align: center;
+  }
+
+  .lane-failed-word {
+    max-width: 100%;
+    overflow-wrap: anywhere;
+    hyphens: auto;
+  }
+
+  .lane-failed-dot {
+    display: none;
+    white-space: pre;
+  }
+
+  .lane-failed > .fetch-error-retry {
+    max-width: 100%;
+    height: auto;
+    min-height: 24px;
+    margin: 0;
+    padding: 4px 8px;
+    line-height: 1.3;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    hyphens: auto;
+  }
+
+  /* Inside its own edge, as the header cuts what reaches past its sides. */
+  .lane-failed > .fetch-error-retry:focus-visible {
+    outline-offset: -2px;
+  }
+
+  /* The track is 72px, and "versuchen" has to fit it whole. */
+  .column-grid.with-lanes > .lane-header .fetch-error-retry {
+    padding-inline: 4px;
+  }
+
+  .column-grid.names-over > .lane-header .fetch-error-retry {
+    padding-inline: 10px;
+  }
+
+  /* Every lane's picture on one line, however much stands under one of them. */
+  .lane-matrix > .lane-heads:has(.lane-failed) {
+    align-items: start;
+  }
+
+  @container (min-width: 200px) {
+    .lane-failed {
+      flex-direction: row;
+      gap: 0;
+    }
+
+    .lane-failed-dot {
+      display: inline;
+    }
+  }
+
+  /* Where nothing says what the calendar holds, its place in each day is shaded, under the to-dos a
+     list put there, so the day never reads as free. */
+  .lane-cell.lane-untold {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .lane-cell.lane-untold::after {
+    content: '';
+    flex: 1 0 36px;
+    border-radius: var(--calendar-card-event-border-radius);
+    background-color: color-mix(in srgb, var(--primary-text-color) 5%, transparent);
+  }
+
+  @supports not (color: color-mix(in srgb, red, blue)) {
+    .lane-cell.lane-untold::after {
+      background-color: rgba(128, 128, 128, 0.12);
+    }
+  }
+
   /* A press on a lane's part of a day, where it adds an event in the lane's calendar or runs the
      day's tap, washes that part, as a press on a day washes its date (THE DAY'S WASH). Laid as an
      image, over whatever ground the part has. */
@@ -532,7 +624,7 @@ export const laneStyles: CSSResult = css`
   /* The track is 72px, too narrow for many a name on one line, so a name takes two before it is
      cut short, broken between words where it can be: "Trash pickup" whole rather than
      "Trash pic…". */
-  .column-grid.with-lanes > .lane-header > .lane-name {
+  .column-grid.with-lanes > .lane-header .lane-name {
     display: -webkit-box;
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 2;
@@ -571,12 +663,39 @@ export const laneStyles: CSSResult = css`
     font-size: 0.8em;
   }
 
-  .column-grid.names-over > .lane-header > .lane-name {
-    position: sticky;
-    inset-inline-start: 32px;
+  .column-grid.names-over > .lane-header .lane-name {
     -webkit-line-clamp: 1;
     max-width: calc(100vw - 100px);
     text-align: start;
+  }
+
+  .column-grid.names-over > .lane-header > :is(.lane-name, .lane-says) {
+    position: sticky;
+    inset-inline-start: 32px;
+  }
+
+  /* The note goes under the name where the two have no room beside each other, and wraps in turn
+     where it has none for itself. */
+  .column-grid.names-over > .lane-header > .lane-says {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 2px 8px;
+    min-width: 0;
+  }
+
+  .column-grid.names-over .lane-says > .lane-name {
+    min-width: 0;
+  }
+
+  .column-grid.names-over .lane-failed {
+    flex-flow: row wrap;
+    gap: 0;
+    min-width: 0;
+  }
+
+  .column-grid.names-over .lane-failed-dot {
+    display: inline;
   }
 
   .column-grid.names-over .column-lanes > .lane-cell {
@@ -602,7 +721,8 @@ export const laneStyles: CSSResult = css`
     container-type: inline-size;
   }
 
-  ha-card.days-scroll .column-grid.names-over > .lane-header > .lane-name {
+  ha-card.days-scroll .column-grid.names-over > .lane-header > .lane-name,
+  ha-card.days-scroll .column-grid.names-over > .lane-header > .lane-says {
     max-width: calc(100cqi - 64px);
   }
 

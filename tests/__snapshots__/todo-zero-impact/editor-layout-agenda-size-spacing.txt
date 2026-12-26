@@ -1,4 +1,4 @@
-# editor: layout list / size_spacing
+# editor: layout agenda / size_spacing
 dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], todo_lists: [{ name }], todos: block, toolbar.todos, overlay.todo_lists, overlay.todos, overlay.toolbar.todos, view: todos, switcher names todos, todos: policy and lock
 ## dom 1
 <head>
@@ -30,13 +30,13 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
             #text "\n    "
             <div class="page-titles">
               #text "\n      "
-              <h2 class="page-title" tabindex="-1" aria-label="Size & Spacing, Agenda · List">
+              <h2 class="page-title" tabindex="-1" aria-label="Size & Spacing, Agenda">
                 #comment "?lit$#$"
                 #text "Size & Spacing"
               #text "\n      "
               <span class="page-sub" aria-hidden="true">
                 #comment "?lit$#$"
-                #text "Agenda · List"
+                #text "Agenda"
               #text "\n    "
             #text "\n    "
             #comment "?lit$#$"
@@ -81,6 +81,7 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
           #comment "?lit$#$"
           #text "\n      "
           #comment "?lit$#$"
+          #comment "?lit$#$"
           <p class="page-line also-for">
             #text "\n    "
             <span>
@@ -90,16 +91,6 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
               #comment "?lit$#$"
               #comment ""
               #comment "?lit$#$"
-              <button type="button" class="link" data-focus="also:column">
-                #text "\n              "
-                #comment "?lit$#$"
-                #text "Day Cards"
-                #text "\n            "
-              #comment ""
-              #comment ""
-              #comment "?lit$#$"
-              <span aria-hidden="true">
-                #text " · "
               <button type="button" class="link" data-focus="also:grid">
                 #text "\n              "
                 #comment "?lit$#$"
@@ -129,11 +120,66 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
             #text "\n  "
           #text " "
           #comment "?lit$#$"
+          #comment "?lit$#$"
+          <div class="mode-slot">
+            #text "\n    "
+            <div role="group" class="mode-bar" aria-label="Editing">
+              #text "\n      "
+              <span class="mode-lead" aria-hidden="true">
+                #comment "?lit$#$"
+                #text "Editing:"
+              #text "\n      "
+              #comment "?lit$#$"
+              #comment ""
+              <button type="button" class="mode-choice" data-focus="mode:all" aria-pressed="true">
+                #text "\n            "
+                #comment "?lit$#$"
+                #text "All of Agenda"
+                #text "\n          "
+              #comment ""
+              #comment ""
+              <button type="button" class="mode-choice" data-focus="mode:list" aria-pressed="false">
+                #text "\n            "
+                #comment "?lit$#$"
+                #text "List"
+                #text "\n          "
+              #comment ""
+              #comment ""
+              <button type="button" class="mode-choice" data-focus="mode:summary" aria-pressed="false">
+                #text "\n            "
+                #comment "?lit$#$"
+                #text "Summary"
+                #text "\n          "
+              #comment ""
+              #comment ""
+              <button type="button" class="mode-choice" data-focus="mode:day_cards" aria-pressed="false">
+                #text "\n            "
+                #comment "?lit$#$"
+                #text "Day Cards"
+                #text "\n          "
+              #comment ""
+              #text "\n    "
+            #text "\n  "
+          #comment "?lit$#$"
+          <div class="mode-line">
+            #text "\n    "
+            <p class="page-line">
+              <span>
+                #comment "?lit$#$"
+                #text "A change here applies in every mode, except where one has its own value."
+            #text "\n    "
+            #comment "?lit$#$"
+            #text "\n  "
+          #comment "?"
+          #comment "?"
+          #text " "
+          #comment "?lit$#$"
           #text "\n      "
           #comment "?lit$#$"
           #text "\n      "
           #comment "?lit$#$"
           #text " "
+          #comment "?lit$#$"
           #comment "?lit$#$"
           #comment ""
           <section class="page-group" data-heading="heading_card_size">
@@ -276,10 +322,10 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
             <div class="setting" data-setting="layout:list.columns">
               #text "\n              "
               #comment "?lit$#$"
-              <div class="setting-head folds">
+              <div class="setting-head folds has-facts">
                 #text "\n    "
                 #comment "?lit$#$"
-                <button type="button" class="setting-text setting-toggle" data-focus="fold:layout:list.columns" data-field="layout:list.columns" aria-expanded="false" aria-label="Columns Side by Side, One column">
+                <button type="button" class="setting-text setting-toggle" data-focus="fold:layout:list.columns" data-field="layout:list.columns" aria-expanded="false" aria-label="Columns Side by Side, List, One column">
                   #text "\n            "
                   #comment "?lit$#$"
                   <span class="setting-name">
@@ -314,6 +360,23 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
                   #text "\n    "
                 #text "\n    "
                 #comment "?lit$#$"
+                <div class="setting-facts">
+                  #text "\n    "
+                  #comment "?lit$#$"
+                  #comment "?lit$#$"
+                  #comment "?lit$#$"
+                  #comment ""
+                  <span class="fact fact-layout">
+                    #comment "?lit$#$"
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
+                      #text "\n    "
+                      <path d="M7,5H21V7H7V5M7,13V11H21V13H7M4,4.5A1.5,1.5 0 0,1 5.5,6A1.5,1.5 0 0,1 4,7.5A1.5,1.5 0 0,1 2.5,6A1.5,1.5 0 0,1 4,4.5M4,10.5A1.5,1.5 0 0,1 5.5,12A1.5,1.5 0 0,1 4,13.5A1.5,1.5 0 0,1 2.5,12A1.5,1.5 0 0,1 4,10.5M7,19V17H21V19H7M4,16.5A1.5,1.5 0 0,1 5.5,18A1.5,1.5 0 0,1 4,19.5A1.5,1.5 0 0,1 2.5,18A1.5,1.5 0 0,1 4,16.5Z">
+                      #text "\n  "
+                    <span>
+                      #comment "?lit$#$"
+                      #text "List"
+                  #comment ""
+                  #text "\n  "
                 #text "\n    "
                 #comment "?lit$#$"
                 <span class="setting-state visually-hidden">
@@ -333,10 +396,10 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
             <div class="setting" data-setting="layout:list.narrow_card_height">
               #text "\n              "
               #comment "?lit$#$"
-              <div class="setting-head folds">
+              <div class="setting-head folds has-facts">
                 #text "\n    "
                 #comment "?lit$#$"
-                <button type="button" class="setting-text setting-toggle" data-focus="fold:layout:list.narrow_card_height" data-field="layout:list.narrow_card_height" aria-expanded="false" aria-label="Height in One Column, Same as Card Height">
+                <button type="button" class="setting-text setting-toggle" data-focus="fold:layout:list.narrow_card_height" data-field="layout:list.narrow_card_height" aria-expanded="false" aria-label="Height in One Column, List, Same as Card Height">
                   #text "\n            "
                   #comment "?lit$#$"
                   <span class="setting-name">
@@ -371,6 +434,23 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
                   #text "\n    "
                 #text "\n    "
                 #comment "?lit$#$"
+                <div class="setting-facts">
+                  #text "\n    "
+                  #comment "?lit$#$"
+                  #comment "?lit$#$"
+                  #comment "?lit$#$"
+                  #comment ""
+                  <span class="fact fact-layout">
+                    #comment "?lit$#$"
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
+                      #text "\n    "
+                      <path d="M7,5H21V7H7V5M7,13V11H21V13H7M4,4.5A1.5,1.5 0 0,1 5.5,6A1.5,1.5 0 0,1 4,7.5A1.5,1.5 0 0,1 2.5,6A1.5,1.5 0 0,1 4,4.5M4,10.5A1.5,1.5 0 0,1 5.5,12A1.5,1.5 0 0,1 4,13.5A1.5,1.5 0 0,1 2.5,12A1.5,1.5 0 0,1 4,10.5M7,19V17H21V19H7M4,16.5A1.5,1.5 0 0,1 5.5,18A1.5,1.5 0 0,1 4,19.5A1.5,1.5 0 0,1 2.5,18A1.5,1.5 0 0,1 4,16.5Z">
+                      #text "\n  "
+                    <span>
+                      #comment "?lit$#$"
+                      #text "List"
+                  #comment ""
+                  #text "\n  "
                 #text "\n    "
                 #comment "?lit$#$"
                 <span class="setting-state visually-hidden">
@@ -413,10 +493,10 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
             <div class="setting" data-setting="layout:compact_card_height">
               #text "\n              "
               #comment "?lit$#$"
-              <div class="setting-head folds">
+              <div class="setting-head folds has-facts">
                 #text "\n    "
                 #comment "?lit$#$"
-                <button type="button" class="setting-text setting-toggle" data-focus="fold:layout:compact_card_height" data-field="layout:compact_card_height" aria-expanded="false" aria-label="Compact Height, Same as Card Height">
+                <button type="button" class="setting-text setting-toggle" data-focus="fold:layout:compact_card_height" data-field="layout:compact_card_height" aria-expanded="false" aria-label="Compact Height, List, Same as Card Height">
                   #text "\n            "
                   #comment "?lit$#$"
                   <span class="setting-name">
@@ -451,6 +531,23 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
                   #text "\n    "
                 #text "\n    "
                 #comment "?lit$#$"
+                <div class="setting-facts">
+                  #text "\n    "
+                  #comment "?lit$#$"
+                  #comment "?lit$#$"
+                  #comment "?lit$#$"
+                  #comment ""
+                  <span class="fact fact-layout">
+                    #comment "?lit$#$"
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
+                      #text "\n    "
+                      <path d="M7,5H21V7H7V5M7,13V11H21V13H7M4,4.5A1.5,1.5 0 0,1 5.5,6A1.5,1.5 0 0,1 4,7.5A1.5,1.5 0 0,1 2.5,6A1.5,1.5 0 0,1 4,4.5M4,10.5A1.5,1.5 0 0,1 5.5,12A1.5,1.5 0 0,1 4,13.5A1.5,1.5 0 0,1 2.5,12A1.5,1.5 0 0,1 4,10.5M7,19V17H21V19H7M4,16.5A1.5,1.5 0 0,1 5.5,18A1.5,1.5 0 0,1 4,19.5A1.5,1.5 0 0,1 2.5,18A1.5,1.5 0 0,1 4,16.5Z">
+                      #text "\n  "
+                    <span>
+                      #comment "?lit$#$"
+                      #text "List"
+                  #comment ""
+                  #text "\n  "
                 #text "\n    "
                 #comment "?lit$#$"
                 <span class="setting-state visually-hidden">
@@ -470,10 +567,10 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
             <div class="setting" data-setting="layout:compact_card_max_height">
               #text "\n              "
               #comment "?lit$#$"
-              <div class="setting-head folds">
+              <div class="setting-head folds has-facts">
                 #text "\n    "
                 #comment "?lit$#$"
-                <button type="button" class="setting-text setting-toggle" data-focus="fold:layout:compact_card_max_height" data-field="layout:compact_card_max_height" aria-expanded="false" aria-label="Compact Maximum Height, Same as Maximum Height">
+                <button type="button" class="setting-text setting-toggle" data-focus="fold:layout:compact_card_max_height" data-field="layout:compact_card_max_height" aria-expanded="false" aria-label="Compact Maximum Height, List, Same as Maximum Height">
                   #text "\n            "
                   #comment "?lit$#$"
                   <span class="setting-name">
@@ -508,6 +605,23 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
                   #text "\n    "
                 #text "\n    "
                 #comment "?lit$#$"
+                <div class="setting-facts">
+                  #text "\n    "
+                  #comment "?lit$#$"
+                  #comment "?lit$#$"
+                  #comment "?lit$#$"
+                  #comment ""
+                  <span class="fact fact-layout">
+                    #comment "?lit$#$"
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
+                      #text "\n    "
+                      <path d="M7,5H21V7H7V5M7,13V11H21V13H7M4,4.5A1.5,1.5 0 0,1 5.5,6A1.5,1.5 0 0,1 4,7.5A1.5,1.5 0 0,1 2.5,6A1.5,1.5 0 0,1 4,4.5M4,10.5A1.5,1.5 0 0,1 5.5,12A1.5,1.5 0 0,1 4,13.5A1.5,1.5 0 0,1 2.5,12A1.5,1.5 0 0,1 4,10.5M7,19V17H21V19H7M4,16.5A1.5,1.5 0 0,1 5.5,18A1.5,1.5 0 0,1 4,19.5A1.5,1.5 0 0,1 2.5,18A1.5,1.5 0 0,1 4,16.5Z">
+                      #text "\n  "
+                    <span>
+                      #comment "?lit$#$"
+                      #text "List"
+                  #comment ""
+                  #text "\n  "
                 #text "\n    "
                 #comment "?lit$#$"
                 <span class="setting-state visually-hidden">
@@ -683,6 +797,300 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
             #text " "
             #comment "?lit$#$"
             #comment "?lit$#$"
+            #comment ""
+            <div class="setting" data-setting="layout:column.arrange">
+              #text "\n              "
+              #comment "?lit$#$"
+              <div class="setting-head folds has-facts">
+                #text "\n    "
+                #comment "?lit$#$"
+                <button type="button" class="setting-text setting-toggle" data-focus="fold:layout:column.arrange" data-field="layout:column.arrange" aria-expanded="false" aria-label="Rows of Days, Day Cards, One row">
+                  #text "\n            "
+                  #comment "?lit$#$"
+                  <span class="setting-name">
+                    <span class="setting-label" lang="en">
+                      #comment "?lit$#$"
+                      #text "Rows of Days"
+                  #comment "?lit$#$"
+                  <bdi class="setting-value">
+                    #comment "?lit$#$"
+                    #text "One row"
+                  #comment "?"
+                  #text "\n          "
+                #text "\n    "
+                <span class="setting-tools">
+                  #text "\n      "
+                  <span class="setting-end" aria-hidden="true">
+                    #comment "?lit$#$"
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
+                      #text "\n    "
+                      <path d="M7.41,8.58L12,13.17L16.59,8.58L18,10L12,16L6,10L7.41,8.58Z">
+                      #text "\n  "
+                  #text "\n      "
+                  #comment "?lit$#$"
+                  <button type="button" class="setting-target setting-info" aria-expanded="false" aria-controls="help-layout_column_arrange" aria-label="About Rows of Days">
+                    #text "\n              "
+                    #comment "?lit$#$"
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
+                      #text "\n    "
+                      <path d="M11,9H13V7H11M12,20C7.59,20 4,16.41 4,12C4,7.59 7.59,4 12,4C16.41,4 20,7.59 20,12C20,16.41 16.41,20 12,20M12,2A10,10 0 0,0 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2M11,17H13V11H11V17Z">
+                      #text "\n  "
+                    #text "\n            "
+                  #text "\n    "
+                #text "\n    "
+                #comment "?lit$#$"
+                <div class="setting-facts">
+                  #text "\n    "
+                  #comment "?lit$#$"
+                  #comment "?lit$#$"
+                  #comment "?lit$#$"
+                  #comment ""
+                  <span class="fact fact-layout">
+                    #comment "?lit$#$"
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
+                      #text "\n    "
+                      <path d="M7,5H21V7H7V5M7,13V11H21V13H7M4,4.5A1.5,1.5 0 0,1 5.5,6A1.5,1.5 0 0,1 4,7.5A1.5,1.5 0 0,1 2.5,6A1.5,1.5 0 0,1 4,4.5M4,10.5A1.5,1.5 0 0,1 5.5,12A1.5,1.5 0 0,1 4,13.5A1.5,1.5 0 0,1 2.5,12A1.5,1.5 0 0,1 4,10.5M7,19V17H21V19H7M4,16.5A1.5,1.5 0 0,1 5.5,18A1.5,1.5 0 0,1 4,19.5A1.5,1.5 0 0,1 2.5,18A1.5,1.5 0 0,1 4,16.5Z">
+                      #text "\n  "
+                    <span>
+                      #comment "?lit$#$"
+                      #text "Day Cards"
+                  #comment ""
+                  #text "\n  "
+                #text "\n    "
+                #comment "?lit$#$"
+                <span class="setting-state visually-hidden">
+                  #comment "?lit$#$"
+                  #text "Default"
+                #text "\n  "
+              #text "\n              "
+              #comment "?lit$#$"
+              #text "\n              "
+              #comment "?lit$#$"
+              <p class="hint setting-help" id="help-layout_column_arrange" hidden="">
+                #comment "?lit$#$"
+                #text "Two rows hold twice as many days where one has no room for all of them. A card with a height of its own keeps one row, which scrolls."
+              #text "\n            "
+            #comment ""
+            #comment ""
+            <div class="setting open" data-setting="layout:narrow_fit">
+              #text "\n              "
+              #comment "?lit$#$"
+              <div class="setting-head has-facts">
+                #text "\n    "
+                #comment "?lit$#$"
+                <span class="setting-text">
+                  #comment "?lit$#$"
+                  <span class="setting-name">
+                    <span class="setting-label" lang="en">
+                      #comment "?lit$#$"
+                      #text "When Too Narrow"
+                  #comment "?lit$#$"
+                  #comment "?"
+                #text "\n    "
+                <span class="setting-tools">
+                  #text "\n      "
+                  <span class="setting-end" aria-hidden="true">
+                    #comment "?lit$#$"
+                  #text "\n      "
+                  #comment "?lit$#$"
+                  <button type="button" class="setting-target setting-info" aria-expanded="false" aria-controls="help-layout_narrow_fit" aria-label="About When Too Narrow">
+                    #text "\n              "
+                    #comment "?lit$#$"
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
+                      #text "\n    "
+                      <path d="M11,9H13V7H11M12,20C7.59,20 4,16.41 4,12C4,7.59 7.59,4 12,4C16.41,4 20,7.59 20,12C20,16.41 16.41,20 12,20M12,2A10,10 0 0,0 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2M11,17H13V11H11V17Z">
+                      #text "\n  "
+                    #text "\n            "
+                  #text "\n    "
+                #text "\n    "
+                #comment "?lit$#$"
+                <div class="setting-facts">
+                  #text "\n    "
+                  #comment "?lit$#$"
+                  #comment "?lit$#$"
+                  #comment "?lit$#$"
+                  #comment ""
+                  <span class="fact fact-layout">
+                    #comment "?lit$#$"
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
+                      #text "\n    "
+                      <path d="M7,5H21V7H7V5M7,13V11H21V13H7M4,4.5A1.5,1.5 0 0,1 5.5,6A1.5,1.5 0 0,1 4,7.5A1.5,1.5 0 0,1 2.5,6A1.5,1.5 0 0,1 4,4.5M4,10.5A1.5,1.5 0 0,1 5.5,12A1.5,1.5 0 0,1 4,13.5A1.5,1.5 0 0,1 2.5,12A1.5,1.5 0 0,1 4,10.5M7,19V17H21V19H7M4,16.5A1.5,1.5 0 0,1 5.5,18A1.5,1.5 0 0,1 4,19.5A1.5,1.5 0 0,1 2.5,18A1.5,1.5 0 0,1 4,16.5Z">
+                      #text "\n  "
+                    <span>
+                      #comment "?lit$#$"
+                      #text "Day Cards"
+                  #comment ""
+                  #text "\n  "
+                #text "\n    "
+                #comment "?lit$#$"
+                <span class="setting-state visually-hidden">
+                  #comment "?lit$#$"
+                  #text "Default"
+                #text "\n  "
+              #text "\n              "
+              #comment "?lit$#$"
+              <div class="field" tabindex="-1" role="group" data-field="layout:narrow_fit" aria-label="When Too Narrow, Day Cards, Default" aria-describedby="help-layout_narrow_fit">
+                #text "\n      "
+                #comment "?lit$#$"
+                <ha-form class="field-form" data-hass="steady">
+                  @schema [{"name":"narrow_fit","selector":{"select":{"mode":"dropdown","options":[{"value":"fewer","label":"Show fewer days, then a list"},{"value":"list","label":"Show a list"},{"value":"cramp","label":"Keep the days, scroll sideways"}]}}}]
+                  @data {"narrow_fit":"fewer"}
+                #text "\n      "
+                #comment "?lit$#$"
+                #text "\n      "
+                #comment "?lit$#$"
+                #text " "
+                #comment "?lit$#$"
+                #text "\n    "
+              #text "\n              "
+              #comment "?lit$#$"
+              <p class="hint setting-help" id="help-layout_narrow_fit" hidden="">
+                #comment "?lit$#$"
+                #text "The list uses List’s own settings."
+              #text "\n            "
+            #comment ""
+            #comment ""
+            <div class="setting open" data-setting="layout:column.min_days_to_show">
+              #text "\n              "
+              #comment "?lit$#$"
+              <div class="setting-head has-facts">
+                #text "\n    "
+                #comment "?lit$#$"
+                <span class="setting-text">
+                  #comment "?lit$#$"
+                  <span class="setting-name">
+                    <span class="setting-label" lang="en">
+                      #comment "?lit$#$"
+                      #text "Down To"
+                  #comment "?lit$#$"
+                  #comment "?"
+                #text "\n    "
+                <span class="setting-tools">
+                  #text "\n      "
+                  <span class="setting-end" aria-hidden="true">
+                    #comment "?lit$#$"
+                  #text "\n      "
+                  #comment "?lit$#$"
+                  <button type="button" class="setting-target setting-info" aria-expanded="false" aria-controls="help-layout_column_min_days_to_show" aria-label="About Down To">
+                    #text "\n              "
+                    #comment "?lit$#$"
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
+                      #text "\n    "
+                      <path d="M11,9H13V7H11M12,20C7.59,20 4,16.41 4,12C4,7.59 7.59,4 12,4C16.41,4 20,7.59 20,12C20,16.41 16.41,20 12,20M12,2A10,10 0 0,0 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2M11,17H13V11H11V17Z">
+                      #text "\n  "
+                    #text "\n            "
+                  #text "\n    "
+                #text "\n    "
+                #comment "?lit$#$"
+                <div class="setting-facts">
+                  #text "\n    "
+                  #comment "?lit$#$"
+                  #comment "?lit$#$"
+                  #comment "?lit$#$"
+                  #comment ""
+                  <span class="fact fact-layout">
+                    #comment "?lit$#$"
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
+                      #text "\n    "
+                      <path d="M7,5H21V7H7V5M7,13V11H21V13H7M4,4.5A1.5,1.5 0 0,1 5.5,6A1.5,1.5 0 0,1 4,7.5A1.5,1.5 0 0,1 2.5,6A1.5,1.5 0 0,1 4,4.5M4,10.5A1.5,1.5 0 0,1 5.5,12A1.5,1.5 0 0,1 4,13.5A1.5,1.5 0 0,1 2.5,12A1.5,1.5 0 0,1 4,10.5M7,19V17H21V19H7M4,16.5A1.5,1.5 0 0,1 5.5,18A1.5,1.5 0 0,1 4,19.5A1.5,1.5 0 0,1 2.5,18A1.5,1.5 0 0,1 4,16.5Z">
+                      #text "\n  "
+                    <span>
+                      #comment "?lit$#$"
+                      #text "Day Cards"
+                  #comment ""
+                  #text "\n  "
+                #text "\n    "
+                #comment "?lit$#$"
+                <span class="setting-state visually-hidden">
+                  #comment "?lit$#$"
+                  #text "Default"
+                #text "\n  "
+              #text "\n              "
+              #comment "?lit$#$"
+              <div class="field" tabindex="-1" role="group" data-field="layout:column.min_days_to_show" aria-label="Down To, Day Cards, Default" aria-describedby="help-layout_column_min_days_to_show">
+                #text "\n      "
+                #comment "?lit$#$"
+                <ha-form class="field-form" data-hass="steady">
+                  @schema [{"type":"grid","name":"column","column_min_width":"100%","schema":[{"name":"min_days_to_show","selector":{"number":{"min":1,"max":2,"step":1}},"titleKey":"column.min_days_to_show"}]}]
+                  @data {"column":{"min_days_to_show":1}}
+                #text "\n      "
+                #comment "?lit$#$"
+                #text "\n      "
+                #comment "?lit$#$"
+                #text " "
+                #comment "?lit$#$"
+                #text "\n    "
+              #text "\n              "
+              #comment "?lit$#$"
+              <p class="hint setting-help" id="help-layout_column_min_days_to_show" hidden="">
+                #comment "?lit$#$"
+                #text "The fewest days side by side."
+              #text "\n            "
+            #comment ""
+            #comment ""
+            <div class="setting" data-setting="layout:column.min_day_width">
+              #text "\n              "
+              #comment "?lit$#$"
+              <div class="setting-head folds has-facts">
+                #text "\n    "
+                #comment "?lit$#$"
+                <button type="button" class="setting-text setting-toggle" data-focus="fold:layout:column.min_day_width" data-field="layout:column.min_day_width" aria-expanded="false" aria-label="Minimum Day Width, Day Cards, 140px">
+                  #text "\n            "
+                  #comment "?lit$#$"
+                  <span class="setting-name">
+                    <span class="setting-label" lang="en">
+                      #comment "?lit$#$"
+                      #text "Minimum Day Width"
+                  #comment "?lit$#$"
+                  <bdi class="setting-value">
+                    #comment "?lit$#$"
+                    #text "140px"
+                  #comment "?"
+                  #text "\n          "
+                #text "\n    "
+                <span class="setting-tools">
+                  #text "\n      "
+                  <span class="setting-end" aria-hidden="true">
+                    #comment "?lit$#$"
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
+                      #text "\n    "
+                      <path d="M7.41,8.58L12,13.17L16.59,8.58L18,10L12,16L6,10L7.41,8.58Z">
+                      #text "\n  "
+                  #text "\n      "
+                  #comment "?lit$#$"
+                  <span class="setting-slot" aria-hidden="true">
+                  #text "\n    "
+                #text "\n    "
+                #comment "?lit$#$"
+                <div class="setting-facts">
+                  #text "\n    "
+                  #comment "?lit$#$"
+                  #comment "?lit$#$"
+                  #comment "?lit$#$"
+                  #comment ""
+                  <span class="fact fact-layout">
+                    #comment "?lit$#$"
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
+                      #text "\n    "
+                      <path d="M7,5H21V7H7V5M7,13V11H21V13H7M4,4.5A1.5,1.5 0 0,1 5.5,6A1.5,1.5 0 0,1 4,7.5A1.5,1.5 0 0,1 2.5,6A1.5,1.5 0 0,1 4,4.5M4,10.5A1.5,1.5 0 0,1 5.5,12A1.5,1.5 0 0,1 4,13.5A1.5,1.5 0 0,1 2.5,12A1.5,1.5 0 0,1 4,10.5M7,19V17H21V19H7M4,16.5A1.5,1.5 0 0,1 5.5,18A1.5,1.5 0 0,1 4,19.5A1.5,1.5 0 0,1 2.5,18A1.5,1.5 0 0,1 4,16.5Z">
+                      #text "\n  "
+                    <span>
+                      #comment "?lit$#$"
+                      #text "Day Cards"
+                  #comment ""
+                  #text "\n  "
+                #text "\n    "
+                #comment "?lit$#$"
+                <span class="setting-state visually-hidden">
+                  #comment "?lit$#$"
+                  #text "Default"
+                #text "\n  "
+              #text "\n              "
+              #comment "?lit$#$"
+              #text "\n              "
+              #comment "?lit$#$"
+              #text "\n            "
+            #comment ""
             #comment ""
             <div class="setting-gated" tabindex="-1" role="group" data-field="layout:min_lane_width" aria-label="Appears once Calendar Lanes is on: Minimum Lane Width, When Lanes Don’t Fit.">
               #text "\n    "
@@ -1290,6 +1698,7 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
             #text "\n        "
           #text "\n      "
           #comment ""
+          #comment "?"
           #text "\n      "
           #comment "?lit$#$"
           <button type="button" class="nav-row continue-row" data-focus="continue">
@@ -1302,7 +1711,7 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
               #text "\n      "
               <span class="nav-title">
                 #comment "?lit$#$"
-                #text "Agenda · List · Weather"
+                #text "Agenda · Weather"
               #text "\n    "
             #text "\n    "
             #comment "?lit$#$"

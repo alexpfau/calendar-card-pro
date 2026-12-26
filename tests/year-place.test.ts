@@ -6,7 +6,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { CalendarEventData } from '../src/config/types';
-import { type PlaceSizes, type PlacedMonth, placeMonth, rowsOf } from '../src/year/place';
+import { type PlaceSizes, type PlacedMonth, placeMonth, rowsOf, start } from '../src/year/place';
 import type { MonthPlan, YearRun, YearTint } from '../src/year/plan';
 
 const DAY = 40;
@@ -78,24 +78,44 @@ describe('trips', () => {
     expect([bar.x, bar.width, bar.arrows]).toEqual([22 * DAY + 1, 9 * DAY - 1, true]);
   });
 
-  it('have their title inside, else after their end, else cut to at least three letters', () => {
-    const titled = (runs: YearRun[]) =>
-      place(plan(runs)).bars.map(({ inside, after }) =>
-        inside
-          ? ['inside', Math.round(inside.width)]
-          : after
-            ? ['after', Math.round(after.width)]
-            : [],
-      );
-    // Two days hold a face and 43 px of words.
-    expect(titled([run('Skiing', 4, 5)])).toEqual([['inside', 51]]);
-    expect(titled([run('Weekend at the lake', 4, 5)])[0][0]).toBe('after');
-    // Too little after it for a title that can be read.
-    const close = titled([run('Weekend at the lake', 4, 5), run('Trip', 7, 9)]);
-    expect(close[0]).toEqual(['inside', 51]);
-    // Nothing follows a trip that goes on, in February either.
-    expect(titled([run('Weekend at the lake', 27, 28, { after: true })])[0][0]).toBe('inside');
-    expect(titled([run('Weekend at the lake', 31, 31, { after: true })])).toEqual([[]]);
+  it('have their title in them wherever it says something there, whatever stands beside them', () => {
+    const says = (runs: YearRun[]) =>
+      place(plan(runs)).bars.map(({ inside, faces }) => [
+        inside ? Math.round(inside.width) : null,
+        faces,
+      ]);
+    // Two days hold a face and 51 px of words, which is 8 letters.
+    const lake = run('Weekend at the lake', 4, 5);
+    expect(says([run('Skiing', 4, 5)])).toEqual([[51, 1]]);
+    expect(says([lake])).toEqual([[51, 1]]);
+    expect(says([lake, run('Trip', 7, 9)])[0]).toEqual([51, 1]);
+    expect(says([run('Weekend at the lake', 27, 28, { after: true })])[0][0]).not.toBeNull();
+  });
+
+  it('give their title the room of a face, and their face all of it where no title fits', () => {
+    const drawn = (summary: string, days: number, day: number, more: Partial<YearRun> = {}) => {
+      const [bar] = place(plan([run(summary, 1, days, more)]), 4, { day }).bars;
+      return [bar.inside !== undefined, bar.faces];
+    };
+    // At 28 px a day two of them are 54: seven letters and the dots, or a face and five letters.
+    expect(drawn('Conference', 2, 30)).toEqual([true, 0]);
+    // Four letters without it are better than a face alone, three are not.
+    expect(drawn('Conference', 2, 21)).toEqual([true, 0]);
+    expect(drawn('Conference', 2, 19)).toEqual([false, 1]);
+    // A short first word is enough, an emoji alone isn't.
+    expect(drawn('Ski weekend', 2, 27)).toEqual([true, 1]);
+    expect(drawn('🏔️ Weekend', 2, 19)).toEqual([false, 1]);
+    // Nor are the many signs of one emoji letters.
+    expect(start('👨‍👩‍👧‍👦 Familienurlaub', 7)).toBe('👨‍👩‍👧‍👦 Familie…');
+    expect(start('Ski weekend', 7)).toBe('Ski…');
+    expect(['🏖️', 'Trip'].map((each) => start(each, 7))).toEqual(['🏖️', 'Trip']);
+    expect(drawn('Trip', 1, 40)).toEqual([true, 0]);
+    expect(drawn('Weekend', 1, 36, { after: true })).toEqual([false, 1]);
+    const both = { event: event('Weekend', { _mergedFrom: [{}, {}] as never }) };
+    expect([drawn('Weekend', 2, 45, both), drawn('Weekend', 2, 40, both)]).toEqual([
+      [true, 2],
+      [true, 1],
+    ]);
   });
 
   it('that find no row are counted over their days, never one alone', () => {
@@ -129,9 +149,12 @@ describe('what stands in a narrow day', () => {
       barFace: 13,
     }).bars;
     expect(bar).toMatchObject({ faces: 1, arrows: false, pad: 1 });
-    const both = { ...run('Trip', 1, 1), event: event('Trip', { _mergedFrom: [{}, {}] as never }) };
+    const both = {
+      ...run('Conference', 1, 1),
+      event: event('Conference', { _mergedFrom: [{}, {}] as never }),
+    };
     const faces = (day: number) => place(plan([both]), 4, { day, barFace: 13 }).bars[0].faces;
-    expect([faces(40), faces(16)]).toEqual([2, 1]);
+    expect([faces(38), faces(16)]).toEqual([2, 1]);
   });
 
   it('is a number that is never cut', () => {
@@ -267,14 +290,14 @@ describe('days a calendar shades', () => {
     ]);
   });
 
-  it('go up a row, then to the marks’ line, and keep clear of a title after a bar', () => {
+  it('go up a row, then to the marks’ line, and keep clear of a bar', () => {
     const lower = plan([run('Up', 1, 2), run('Down', 1, 12)]);
     expect(names([tint('Break', 1, 12)], lower)[0]![0]).toBe(0);
     const full = plan([run('Over all of it', 1, 12)], { 1: ['Mia'] });
     expect(names([tint('Break', 1, 12)], full)[0]![0]).toBe('date');
-    // The bar ends at 79, its title 5 px on after 132 px of words.
-    const titled = plan([run('A title after its bar', 1, 2)]);
-    expect(names([tint('Break', 1, 12)], titled)).toEqual([[0, 79 + 5 + 126 + 8, 30]]);
+    // A bar ends at 79, with its title in it.
+    const titled = plan([run('A title in its bar', 1, 2)]);
+    expect(names([tint('Break', 1, 12)], titled)).toEqual([[0, 79 + 8, 30]]);
   });
 
   it('run on past their days where nothing is in the way, else are cut, else are counted', () => {

@@ -1,0 +1,327 @@
+/**
+ * Agenda as one layout in the editor (backlog item 764): one row on the overview, one page with five
+ * topics, and List, Summary and Day Cards as modes the bar turns a topic to. The bar itself, its words
+ * and its links are `editor-mode-bar.test.ts`'s; what each mode's page reads and writes is held to the
+ * card in `editor-one-mode.test.ts`.
+ */
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import {
+  type EditorElement,
+  changeField,
+  editLayout,
+  entry,
+  factsOf,
+  goOverview,
+  lastConfig,
+  mountEditor,
+  openPageOf,
+  valueOf,
+} from './helpers/editor-host';
+import type { FieldId } from '../src/rendering/editor/field-index';
+import type { Route } from '../src/rendering/editor/navigation';
+import { PICK_PARTS } from '../src/rendering/editor/pick';
+import type { PickedPart } from '../src/rendering/editor/views/pick';
+
+const GAP = 'layout:event_gap' as FieldId;
+const STARTS = 'layout:list.start' as FieldId;
+const PICKS = 'layout:list.modes' as FieldId;
+const LOCATION = 'events:show_location' as FieldId;
+
+const card = (agenda: Record<string, unknown> = {}, rest: Record<string, unknown> = {}) => ({
+  type: 'custom:calendar-card-pro',
+  config_version: 8,
+  profiles: [{ id: 'anna', calendars: ['calendar.anna'] }],
+  ...(Object.keys(agenda).length > 0 && { agenda }),
+  ...rest,
+});
+
+const $ = (editor: EditorElement, selector: string) =>
+  editor.shadowRoot!.querySelector<HTMLElement>(selector);
+const $$ = (editor: EditorElement, selector: string) => [
+  ...editor.shadowRoot!.querySelectorAll<HTMLElement>(selector),
+];
+const text = (node: Element | null | undefined) =>
+  (node?.textContent ?? '').replace(/\s+/g, ' ').trim();
+const focus = (key: string) => `[data-focus="${CSS.escape(key)}"]`;
+const setting = (id: FieldId) => $(editorOf, `[data-setting="${CSS.escape(id)}"]`);
+let editorOf: EditorElement;
+
+async function press(editor: EditorElement, key: string): Promise<void> {
+  const target = $(editor, focus(key));
+  expect(target, key).not.toBeNull();
+  target!.click();
+  await editor.updateComplete;
+}
+
+/** The bar's choices, the chosen one marked. */
+const bar = (editor: EditorElement) =>
+  $$(editor, '.mode-choice').map(
+    (each) => `${text(each)}${each.getAttribute('aria-pressed') === 'true' ? ' *' : ''}`,
+  );
+
+/** A topic of Agenda's, opened as a user does, from its page. */
+async function topic(config: unknown, page = 'size_spacing'): Promise<EditorElement> {
+  const editor = await mountEditor(config);
+  await press(editor, 'layout:agenda');
+  await press(editor, `nav:${page}`);
+  return (editorOf = editor);
+}
+
+afterEach(() => {
+  document.body.replaceChildren();
+  vi.restoreAllMocks();
+});
+
+describe('the mode a topic opens on', () => {
+  const lines = { event_gap: '9px', day_spacing: '12px' };
+
+  it.each<[string, Record<string, unknown>, Record<string, unknown>, number]>([
+    ['all of Agenda on a card that says nothing', {}, {}, 0],
+    [
+      'all of Agenda where its modes share what is said',
+      { ...lines, list: { lanes: true } },
+      {},
+      0,
+    ],
+    ['List, for which an earlier version wrote everything', { list: lines }, {}, 1],
+    ['Day Cards where the card opens in them', { mode: 'day_cards', day_cards: lines }, {}, 3],
+    [
+      'all of Agenda where another mode than it opens in has the lines',
+      { day_cards: lines },
+      {},
+      0,
+    ],
+    ['all of Agenda over what only List has at all', { list: { columns: 'auto' } }, {}, 0],
+    ['List on a card that opens in Grid', { list: lines }, { view: 'time_grid' }, 1],
+  ])('is %s', async (_, agenda, rest, at) => {
+    const editor = await topic(card(agenda, rest));
+    expect(bar(editor).findIndex((each) => each.endsWith('*'))).toBe(at);
+    // A page that opens on one mode says why.
+    const why =
+      /this card sets more for (List|Day Cards), which it opens in, than for all of Agenda\./;
+    expect(why.test(text($(editor, '.mode-line')))).toBe(at !== 0);
+    // The next topic and another layout's way back open alike.
+    await press(editor, 'also:grid');
+    await press(editor, 'also:agenda');
+    expect(bar(editor).findIndex((each) => each.endsWith('*'))).toBe(at);
+    expect(lastConfig(editor)).toBeUndefined();
+  });
+
+  it('is List’s for the card an earlier version of the editor saved, whose values show', async () => {
+    const editor = await topic({
+      type: 'custom:calendar-card-pro',
+      config_version: 7,
+      profiles: [{ id: 'anna', calendars: ['calendar.anna'] }],
+      list: { event_gap: '9px', day_spacing: '12px' },
+    });
+    expect(text($(editor, '.page-title'))).toBe('Size & Spacing · List');
+    expect(valueOf(editor, GAP)).toBe('9px');
+    await changeField(editor, GAP, '11px');
+    expect(lastConfig(editor)!.agenda).toEqual({
+      list: { event_gap: '11px', day_spacing: '12px' },
+    });
+  });
+});
+
+describe('the page of all of Agenda', () => {
+  it('has the few settings only Day Cards reads, which are written under them', async () => {
+    const editor = await topic(card());
+    await openPageOf(editor, 'layout:column.min_day_width');
+    await changeField(editor, 'layout:column.min_day_width', 150);
+    expect(lastConfig(editor)!.agenda).toEqual({ day_cards: { min_day_width: 150 } });
+    await changeField(editor, 'layout:list.columns', 'auto');
+    expect(lastConfig(editor)!.agenda).toEqual({
+      list: { columns: 'auto' },
+      day_cards: { min_day_width: 150 },
+    });
+  });
+
+  it('names the modes that read a setting where not every one does', async () => {
+    const editor = await topic(card(), 'events');
+    await openPageOf(editor, 'events:location_font_size');
+    expect(factsOf(editor, 'events:location_font_size')).toContain('List · Day Cards');
+    expect(factsOf(editor, 'events:event_font_size').join()).not.toContain('Day Cards');
+  });
+
+  it('says a mode’s built-in value where it is another, until a line for all of them beats it', async () => {
+    const EMPTY = 'content:show_empty_days' as FieldId;
+    const editor = await topic(card(), 'which_events');
+    expect(valueOf(editor, EMPTY)).toBe(false);
+    expect(factsOf(editor, EMPTY)).toContain('Day Cards Default: On');
+    await changeField(editor, EMPTY, true);
+    expect(lastConfig(editor)!.agenda).toEqual({ show_empty_days: true });
+    expect(factsOf(editor, EMPTY).join()).not.toContain('Day Cards');
+  });
+
+  it('writes a change for every mode, over none that has a line of its own', async () => {
+    const editor = await topic(card({ event_gap: '4px', day_cards: { event_gap: '9px' } }));
+    expect(bar(editor)).toEqual(['All of Agenda *', 'List', 'Summary', 'Day Cards (1)']);
+    expect(text(setting(GAP))).toContain('Day Cards: 9px');
+    await changeField(editor, GAP, '7px');
+    expect(lastConfig(editor)!.agenda).toEqual({
+      event_gap: '7px',
+      day_cards: { event_gap: '9px' },
+    });
+  });
+});
+
+describe('what Agenda opens in', () => {
+  it('is picked on its page, whatever the card opens in', async () => {
+    const editor = await topic(card({}, { view: 'time_grid' }), 'which_events');
+    await changeField(editor, STARTS, 'day_cards');
+    expect(lastConfig(editor)).toMatchObject({ view: 'time_grid', agenda: { mode: 'day_cards' } });
+    await changeField(editor, STARTS, 'list');
+    expect(lastConfig(editor)).not.toHaveProperty('agenda');
+  });
+
+  it('is always among those viewers can pick, and every one offered needs no list', async () => {
+    const editor = await topic(card({ modes: ['list', 'day_cards'] }), 'which_events');
+    expect(valueOf(editor, PICKS)).toEqual(['list', 'day_cards']);
+    await changeField(editor, STARTS, 'summary');
+    expect(lastConfig(editor)!.agenda).toEqual({
+      mode: 'summary',
+      modes: ['list', 'day_cards', 'summary'],
+    });
+    await changeField(editor, PICKS, ['list', 'summary']);
+    expect(lastConfig(editor)!.agenda).toEqual({ mode: 'summary', modes: ['list', 'summary'] });
+    await changeField(editor, PICKS, ['list', 'summary', 'day_cards']);
+    expect(lastConfig(editor)!.agenda).toEqual({ mode: 'summary' });
+  });
+
+  it('leaves a narrow card’s start as it is written, whichever mode is edited or opens', async () => {
+    const narrow = { view: 'agenda', below: 700 };
+    const editor = await topic(card({ mode: 'day_cards' }, { narrow }), 'which_events');
+    await changeField(editor, STARTS, 'summary');
+    expect(lastConfig(editor)?.narrow).toEqual(narrow);
+    expect(lastConfig(editor)?.agenda).toEqual({ mode: 'summary' });
+    await press(editor, 'mode:day_cards');
+    await changeField(editor, 'content:days_to_show', 4);
+    expect(lastConfig(editor)?.narrow).toEqual(narrow);
+    const { shadowRoot } = await topic(
+      card({}, { narrow: { ...narrow, mode: 'summary' } }),
+      'which_events',
+    );
+    shadowRoot!.querySelector<HTMLElement>(focus('fold:layout:list.modes'))!.click();
+    await editorOf.updateComplete;
+    expect(text(shadowRoot!.querySelector('[data-field="layout:list.modes"]'))).toMatch(
+      /Summary ?Narrow Start/,
+    );
+  });
+
+  it('keeps its mode as Starting Layout picks Agenda again', async () => {
+    const editor = await mountEditor(card({ mode: 'day_cards' }, { view: 'time_grid' }));
+    await changeField(editor, 'display:view', 'list');
+    expect(lastConfig(editor)).toEqual(card({ mode: 'day_cards' }, { view: 'agenda' }));
+  });
+});
+
+describe('Summary’s page', () => {
+  it('draws what a Summary reads, and writes it there', async () => {
+    const editor = await topic(card(), 'events');
+    await press(editor, 'mode:summary');
+    expect(text($(editor, '.page-title'))).toBe('Event Appearance · Summary');
+    expect($(editor, `[data-field="${LOCATION}"]`)).toBeNull();
+    const size = 'events:event_font_size' as FieldId;
+    await editLayout(editor, 'summary');
+    await changeField(editor, size, '13px');
+    expect(lastConfig(editor)!.agenda).toEqual({ summary: { event_font_size: '13px' } });
+  });
+});
+
+describe('Lines per Day', () => {
+  const LINES = 'layout:list.lines' as FieldId;
+
+  it('is Summary’s alone, a number under it, and one line where it says nothing', async () => {
+    const editor = await topic(card({ event_gap: '9px' }), 'which_events');
+    // Folded, its row says what applies.
+    expect(text($(editor, '[data-setting="layout:list.lines"]'))).toMatch(
+      /^Lines per Day ?One line Summary /,
+    );
+    await press(editor, 'mode:list');
+    expect($(editor, '[data-setting="layout:list.lines"]')).toBeNull();
+    await press(editor, 'mode:summary');
+    await changeField(editor, LINES, '3');
+    const wrote = (lines: number) => ({ event_gap: '9px', summary: { lines } });
+    expect(lastConfig(editor)?.agenda).toEqual(wrote(3));
+    expect(valueOf(editor, LINES)).toBe('3');
+    await changeField(editor, LINES, 'all');
+    expect(lastConfig(editor)?.agenda).toEqual(wrote(0));
+    expect(valueOf(editor, LINES)).toBe('all');
+    await changeField(editor, LINES, '1');
+    expect(lastConfig(editor)?.agenda).toEqual({ event_gap: '9px' });
+  });
+
+  it('writes the same line from all of Agenda, and keeps one it cannot read', async () => {
+    const editor = await topic(card({ event_gap: '9px' }), 'which_events');
+    await changeField(editor, LINES, '2');
+    expect(lastConfig(editor)?.agenda).toEqual({ event_gap: '9px', summary: { lines: 2 } });
+    const odd = await topic(card({ event_gap: '9px', summary: { lines: 7 } }), 'which_events');
+    await changeField(odd, 'content:days_to_show', 5);
+    expect(lastConfig(odd)?.agenda).toEqual({
+      event_gap: '9px',
+      days_to_show: 5,
+      summary: { lines: 7 },
+    });
+  });
+});
+
+describe('a calendar’s page', () => {
+  const offersIcon = (editor: EditorElement) =>
+    $(editor, '[data-setting="calendar:location_icon"]') !== null;
+
+  it('reads what the card draws, whichever mode’s line says it', async () => {
+    const without = await mountEditor(card({ list: { show_location: false } }));
+    await openPageOf(without, 'calendar:show_location' as FieldId, entry(0));
+    expect(offersIcon(without)).toBe(false);
+    // Said for Day Cards alone, which this card doesn't open in, it takes nothing away.
+    const beside = await mountEditor(card({ day_cards: { show_location: false } }));
+    await openPageOf(beside, 'calendar:show_location' as FieldId, entry(0));
+    expect(offersIcon(beside)).toBe(true);
+  });
+});
+
+describe('a part picked in the preview', () => {
+  /** Picks an event's title in a card that draws a layout. */
+  async function pick(config: unknown, effectiveView: string): Promise<[Route, string]> {
+    const editor = await mountEditor(config);
+    const host = Object.assign(document.createElement('div'), { effectiveView });
+    host.attachShadow({ mode: 'open' }).innerHTML = '<div class="event-title">Dentist</div>';
+    document.body.append(host);
+    const element = host.shadowRoot!.firstElementChild!;
+    const target = PICK_PARTS.find(([parts]) => parts.split(', ').includes('.event-title'))![1];
+    (editor as unknown as { _pickPart(part: PickedPart): void })._pickPart({
+      element,
+      target,
+    } as unknown as PickedPart);
+    await editor.updateComplete;
+    const { route } = (editor as unknown as { _nav: { route: Route } })._nav;
+    return [route, text($(editor, '.page-title'))];
+  }
+
+  it('opens under the layout a narrow card opens in instead', async () => {
+    const config = card({}, { view: 'month', narrow: { view: 'agenda' } });
+    expect((await pick(config, 'list'))[0]).toMatchObject({ page: 'events', scope: 'agenda' });
+    expect((await pick(config, 'month'))[0]).toMatchObject({ page: 'events', scope: 'month' });
+  });
+
+  it('opens in the mode whose lines draw it, else on all of Agenda', async () => {
+    const cards = card({ day_cards: { event_font_size: '20px' } });
+    expect((await pick(cards, 'column'))[1]).toBe('Event Appearance · Day Cards');
+    expect((await pick(cards, 'list'))[1]).toBe('Event Appearance');
+  });
+});
+
+describe('the overview', () => {
+  it('has one row for Agenda, whichever of its modes the card opens in', async () => {
+    for (const mode of ['list', 'summary', 'day_cards']) {
+      const editor = await mountEditor(card({ mode }));
+      await goOverview(editor);
+      const rows = $$(editor, '[data-focus^="layout:"]').map((row) => row.dataset.focus);
+      expect(rows).toEqual(['layout:agenda', 'layout:grid', 'layout:month', 'layout:shared']);
+      expect(
+        $$(editor, 'input[name="view"]').map((row) => (row as HTMLInputElement).checked),
+      ).toEqual([true, false, false]);
+    }
+  });
+});

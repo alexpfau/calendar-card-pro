@@ -179,9 +179,9 @@ describe('editor panel option forms', () => {
 
     await changeField(element, 'content:days_to_show', 7);
 
-    // A list card opens in the List workspace, so the count lands in `list:` since v5.
+    // A card that opens in Agenda edits all of it, so the count lands in `agenda:`.
     expect(seen).toHaveLength(1);
-    expect(seen[0].list).toMatchObject({ days_to_show: 7 });
+    expect(seen[0].agenda).toMatchObject({ days_to_show: 7 });
     expect(seen[0].days_to_show).toBeUndefined();
     expect(seen[0].profiles).toEqual(profiles);
   });
@@ -195,11 +195,11 @@ describe('editor panel option forms', () => {
     await changeField(element, 'events:title_max_lines', 3);
 
     // Located by name rather than by position: `first_day_of_week` is fetch-time and stays
-    // at the top level, `title_max_lines` is a list override and lands in `list:` in v5. The
+    // at the top level, `title_max_lines` is a layout's and lands in `agenda:`. The
     // subject is that both survive one report, not where either sits.
     expect(seen).toHaveLength(2);
     expect(seen[1].first_day_of_week).toBe('sunday');
-    expect(seen[1].list).toHaveProperty('title_max_lines', 3);
+    expect(seen[1].agenda).toHaveProperty('title_max_lines', 3);
     // Over a second in a full local run; the limit is set for CI's slower runner under load
     // rather than for a hang.
   }, 30_000);
@@ -227,8 +227,8 @@ describe('editor panel option forms', () => {
 
     const last = seen[seen.length - 1];
     expect(last).toBeDefined();
-    // Two destinations from one form: the count into `list:`, the week start at root.
-    expect(last.list).toMatchObject({ days_to_show: 7 });
+    // Two destinations from one form: the count into `agenda:`, the week start at root.
+    expect(last.agenda).toMatchObject({ days_to_show: 7 });
     expect(last.first_day_of_week).toBe('monday');
   });
 
@@ -297,6 +297,7 @@ describe('direct view forms and resets', () => {
       view: 'column',
       column: { day_spacing: '20px' },
     });
+    await editLayout(element, 'column');
     const reset = await resetButton(element, 'day_spacing');
     expect(reset).not.toBeNull();
     reset!.click();
@@ -310,6 +311,7 @@ describe('direct view forms and resets', () => {
 
   it('writes an override value into the view block', async () => {
     const element = await mount({ entities: ['calendar.a'], view: 'column' });
+    await editLayout(element, 'column');
     const seen = reported(element);
 
     const key = 'day_spacing';

@@ -24,7 +24,7 @@
 
 import * as Entities from './entities';
 import { type FieldId, type IndexedField, parseFieldId } from './field-index';
-import { HELD, withoutOther } from './layout-lines';
+import { type Edited, HELD, isLayoutLine, seenIn, withoutOther, yamlLine } from './layout-lines';
 import { ENTRY_GROUPS, type FamilyId, type HeadingDef, PAGES } from './pages';
 import * as Routing from './routing';
 import { entityConfigKeys } from './schemas/entity';
@@ -44,7 +44,12 @@ export type ResetTarget =
   /** Every member of a card family, in one step. */
   | { readonly kind: 'family'; readonly family: FamilyId; readonly workspace: EditorWorkspace }
   /** One line by its path in the configuration: an audit line, a misplaced line. */
-  | { readonly kind: 'path'; readonly path: ReadonlyArray<string> }
+  | {
+      readonly kind: 'path';
+      readonly path: ReadonlyArray<string>;
+      /** The mode, or the layout, whose page has that path (`one-mode.ts`); the caller runs it there. */
+      readonly edited?: Edited;
+    }
   /**
    * Options of one calendar entry, by its key; with `alone`, from that entry only, even an option
    * the calendar has once.
@@ -369,6 +374,56 @@ function entryFieldsWriting(key: number, keys: ReadonlyArray<string>): string[] 
   return ENTRY_GROUPS.flatMap((heading) => heading.fields)
     .filter(([id]) => entityConfigKeys(parseFieldId(id).name).some((each) => keys.includes(each)))
     .map(([id]) => `entry:${key}:${id}`);
+}
+
+/**
+ * What the pages hold in the views' words of the start, a layout's modes and the switcher's list, by
+ * its path in the working form. Each is read from more than one line, so a reset deletes the one it
+ * names in the YAML (`layout-lines.ts` › `withoutLines`).
+ */
+const SAID_BY_LAYOUTS: ReadonlySet<string> = new Set([
+  'view',
+  'list.start',
+  'list.modes',
+  'month.start',
+  'month.modes',
+  'toolbar.view_switcher_layouts',
+  'overlay.view',
+  'overlay.toolbar.view_switcher_layouts',
+]);
+
+/**
+ * The line of the layouts a reset deletes from the YAML itself.
+ *
+ * @param target - What is reset
+ * @param raw - The YAML as the editor holds it
+ * @param edited - What it is reset in, where the target doesn't say
+ * @returns The line's keys in the YAML, or undefined where the reset runs in the pages' own blocks
+ */
+export function layoutLine(
+  target: ResetTarget,
+  raw: Readonly<Record<string, unknown>>,
+  edited?: Edited | null,
+): ReadonlyArray<string> | undefined {
+  if (target.kind === 'path') {
+    // Offered On says one entry of the switcher's list, which has the rest of it to say.
+    if (target.path[0] === 'todos') return undefined;
+    const seen = target.edited ?? edited;
+    const line = yamlLine(seen ? seenIn({ ...raw }, seen) : raw, target.path);
+    return isLayoutLine(line) ? line : undefined;
+  }
+  if (target.kind !== 'field') return undefined;
+  const { field, workspace } = target;
+  if (field.configKeys.length !== 1) return undefined;
+  const [key] = field.configKeys;
+  const block = Routing.destination(key, workspace);
+  const path =
+    field.dataPath.length > 0
+      ? [...(storedPath(field.dataPath, workspace) ?? []), key]
+      : block === undefined
+        ? [key]
+        : [block, key];
+  return SAID_BY_LAYOUTS.has(path.join('.')) ? yamlLine(raw, path) : undefined;
 }
 
 /**

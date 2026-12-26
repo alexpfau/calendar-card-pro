@@ -105,6 +105,11 @@ const LIST_ONLY = [
   // Its days in columns, and the card's height while they stand in one.
   'layout:list.columns',
   'layout:list.narrow_card_height',
+  // Agenda's, which its page builds in its first view.
+  'layout:list.start',
+  'layout:list.modes',
+  // Summary's, which is drawn as its first view is.
+  'layout:list.lines',
 ];
 
 /** Offered only in Columns. */
@@ -414,6 +419,8 @@ const ACTIONS: ReadonlyArray<unknown> = [
  */
 const LEGAL: Readonly<Record<string, ReadonlyArray<unknown>>> = {
   now_next: [true, false],
+  // The card goes by whole minutes, and reads a number written as text.
+  'idle_return.minutes': [undefined, 0, 1, 2.5, 5, '5', 'soon'],
   show_time: [true, false],
   show_location: [true, false],
   show_description: [true, false],
@@ -446,6 +453,8 @@ const LEGAL: Readonly<Record<string, ReadonlyArray<unknown>>> = {
   'overlay.toolbar.show': [true, false],
   'overlay.toolbar.view_switcher': [true, false],
   'overlay.toolbar.mode_button': ['auto', true, false],
+  // In the pages' words, and a layout no page has yet.
+  'narrow.view': [undefined, 'agenda', 'grid', 'month', 'year'],
   weather_entity: [undefined, '', 'weather.home'],
   'weather.position': [undefined, 'none', 'date', 'event', 'both'],
   'weather.date.show_uv_index': [undefined, true, false],
@@ -471,6 +480,7 @@ const LEGAL: Readonly<Record<string, ReadonlyArray<unknown>>> = {
   // Anything but `week` reads as a calendar month, which draws no Weeks Shown.
   // A number as text counts, and what is none of them reads as one column.
   'list.columns': [undefined, 'auto', 1, 2, 3, 4, '3', 5],
+  'list.lines': [undefined, 0, 1, 2, 3, '2', 4],
   'column.arrange': [undefined, 'strip', 'two_rows', 'three_rows'],
   'month.start': [undefined, 'month', 'week', 'day_list', 'Week'],
   'month.modes': [undefined, ['week'], ['day_list', 'month'], [], 'week'],
@@ -1083,13 +1093,15 @@ describe('the universe', () => {
     // List gained its days in columns and the height a card too narrow for them takes (item 768).
     // Month gained the modes viewers can pick (backlog item 775).
     // Then Now & Next and its font size on the card's page (backlog item 785).
-    // Then a calendar gained Shade Its Days, in Month (backlog item 781).
+    // Then a calendar gained Shade Its Days, in Month (backlog item 781). Then every workspace the three
+    // settings of a narrow card's start (item 788).
+    // Then Return to Start's three, in every scope (backlog item 786).
     expect(sizes).toEqual({
-      shared: { card: 188, calendar: 40 },
-      list: { card: 221, calendar: 40 },
-      column: { card: 211, calendar: 39 },
-      grid: { card: 208, calendar: 38 },
-      month: { card: 154, calendar: 34 },
+      shared: { card: 194, calendar: 40 },
+      list: { card: 230, calendar: 40 },
+      column: { card: 217, calendar: 39 },
+      grid: { card: 214, calendar: 38 },
+      month: { card: 160, calendar: 34 },
     });
   });
 
@@ -1409,6 +1421,25 @@ describe('the gate table', () => {
           p('actions:overlay.toolbar.view_switcher', true, ON),
         ],
       },
+      narrow_mode: {
+        kind: 'gate',
+        fields: ['card:narrow.mode'],
+        requires: [
+          p('card:narrow.view', 'agenda', ['agenda', 'grid', 'month'], 'gate.needs.narrow_mode'),
+        ],
+      },
+      narrow_below: {
+        kind: 'gate',
+        fields: ['card:narrow.below'],
+        requires: [
+          p(
+            'card:narrow.view',
+            'agenda',
+            ['agenda', 'grid', 'month', 'year'],
+            'gate.needs.narrow_start',
+          ),
+        ],
+      },
       forecast: { kind: 'gate', fields: [`${W}position`], requires: [ENTITY] },
       forecast_by_day: {
         kind: 'gate',
@@ -1522,6 +1553,11 @@ describe('the gate table', () => {
         kind: 'gate',
         fields: ['card:now_next_font_size'],
         requires: [p('card:now_next', true, ON)],
+      },
+      idle_return: {
+        kind: 'gate',
+        fields: ['actions:idle_return.to', 'actions:idle_return.devices'],
+        requires: [p('actions:idle_return.minutes', 5, [3, 1, 5, '5'])],
       },
       open_links: {
         kind: 'gate',
@@ -1673,7 +1709,7 @@ describe('the gate table', () => {
       gate.needsKey,
       ...[...gate.requires, ...(gate.anyOf ?? []).flat()].map((prereq) => prereq.needsKey),
     ]).filter((key): key is string => key !== undefined);
-    expect(new Set(keys).size).toBe(9);
+    expect(new Set(keys).size).toBe(11);
     expect(keys.filter((key) => !(key in EDITOR_STRINGS))).toEqual([]);
   });
 });

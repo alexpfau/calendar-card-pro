@@ -537,6 +537,9 @@ function probeConfigs(defaults, views) {
     // built only while the toolbar itself is shown, and without this the checker reports
     // their strings and helpers as referenced by no panel.
     { toolbar: { ...defaults.toolbar, show: true } },
+    // A narrow card's modes, which only the layout picked for it brings.
+    { narrow: { view: 'grid' } },
+    { narrow: { view: 'month' } },
     // Weather is drawn per layout, from blocks no sweep reaches: the position opens the date
     // and event groups, and each UV switch its threshold.
     weatherInEveryLayout({ position: 'both' }, { position: 'event' }),
@@ -1583,15 +1586,19 @@ const IDENTICAL_TO_ENGLISH_ANY_LANGUAGE = new Set([
 const IDENTICAL_TO_ENGLISH_OK = new Set([
   // Match "Home-Assistant-Template" in the German title helper.
   'de:color.template',
+  // Start, the heading of what a narrow card opens in, a word of these languages too.
+  'de:heading.narrow_cards_open',
+  'nb:heading.narrow_cards_open',
+  'sv:heading.narrow_cards_open',
   // Agenda, the card's layout, whose name is the same word in these languages.
-  'de:layouts.agenda',
-  'es:layouts.agenda',
-  'eu:layouts.agenda',
-  'it:layouts.agenda',
-  'nb:layouts.agenda',
-  'pl:layouts.agenda',
-  'sk:layouts.agenda',
-  'sv:layouts.agenda',
+  'de:view.option.agenda.label',
+  'es:view.option.agenda.label',
+  'eu:view.option.agenda.label',
+  'it:view.option.agenda.label',
+  'nb:view.option.agenda.label',
+  'pl:view.option.agenda.label',
+  'sk:view.option.agenda.label',
+  'sv:view.option.agenda.label',
   // "Layout" is the glossary's decided word in these languages, and German's plural is the same.
   'de:overview.layouts',
   'de:quick_setup.review.layouts',

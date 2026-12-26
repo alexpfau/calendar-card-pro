@@ -280,13 +280,14 @@ describe('the Hallway Agenda card behaves as the page describes', () => {
     expect(GUIDE_CONFIG).not.toHaveProperty('event_tap_action');
 
     // The forecast is written per layout, as v6 writes it, and draws what the card's pre-v6 form
-    // did: List's block is exactly what the upgrade makes of a `weather:` naming the entity.
+    // did: List's block is exactly what the upgrade makes of a `weather:` naming the entity, for
+    // all of Agenda.
     expect(GUIDE_CONFIG).not.toHaveProperty('weather');
     const { weather_entity: entity, list, ...rest } = GUIDE_CONFIG as Record<string, unknown>;
     const { weather, ...listRest } = list as Record<string, unknown>;
     const converted = migrate({ ...rest, weather: { entity }, list: listRest });
     expect(converted.weather_entity).toBe('weather.home');
-    expect(converted.agenda).toMatchObject({ list: { weather } });
+    expect(converted.agenda).toMatchObject({ weather });
 
     // 🚨 The page's legend is the COLOR, not the shape: a gold capsule is the family's only
     // because each pill takes its own calendar's accent. `allday_badge_color` decides that,

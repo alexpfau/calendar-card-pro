@@ -43,10 +43,10 @@ describe.each(['list', 'column', 'grid', 'month'] as const)(
           view,
           [block]: { [option]: true },
         });
+        await editLayout(editor, view);
         await changeField(editor, id, false);
         const saved = reports.slice(-1)[0]!;
-        if (view === 'list') expect(saved).toHaveProperty(`list.${option}`, false);
-        else expect(saved).not.toHaveProperty(block);
+        expect(saved).not.toHaveProperty(block);
 
         if (echo) {
           editor.setConfig(lastConfig(editor));
@@ -58,11 +58,11 @@ describe.each(['list', 'column', 'grid', 'month'] as const)(
 
         const stored = reports.slice(-1)[0]!;
         expect(stored).toHaveProperty(option, true);
-        if (view === 'list') expect(stored).toHaveProperty(`list.${option}`, false);
-        else expect(stored).not.toHaveProperty(block);
-        expect(valueOf(editor, id)).toBe(view !== 'list');
+        expect(stored).not.toHaveProperty(block);
+        expect(valueOf(editor, id)).toBe(true);
 
         const reopened = await mount(stored);
+        await editLayout(reopened.editor, view);
         expect(valueOf(reopened.editor, id)).toBe(valueOf(editor, id));
         // Over a second in a full local run; the limit is set for CI's slower runner under load
         // rather than for a hang.

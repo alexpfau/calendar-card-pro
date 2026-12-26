@@ -83,7 +83,8 @@ async function run() {
   await import(pathToFileURL(resolve(join(dist, cardFile))).href);
   const start = new Date();
   start.setHours(23, 0, 0, 0);
-  const end = new Date(start.getTime() + 30 * 60_000);
+  // To the day's end, or the last half hour of it would find the event over and the card without it.
+  const end = new Date(start.getTime() + 60 * 60_000);
   const hass = {
     // A calendar that takes new events, so the card has an Add button.
     states: { 'calendar.anna': { attributes: { supported_features: 1 } } },

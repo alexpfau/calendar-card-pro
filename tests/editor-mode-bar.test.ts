@@ -101,7 +101,7 @@ describe('the bar', () => {
     expect(routeOf(editor)).toEqual({ kind: 'layout', layout: 'month' });
     await goPage(editor, 'size_spacing');
     expect(bar(editor)[0]).toBe('All of Month *');
-    for (const layout of ['list', 'grid', 'shared'] as const) {
+    for (const layout of ['grid', 'shared'] as const) {
       await editLayout(editor, layout);
       await goPage(editor, 'size_spacing');
       expect([layout, $(editor, '.mode-bar')]).toEqual([layout, null]);
@@ -235,12 +235,12 @@ describe('one mode’s page', () => {
       GAP,
       'weeks',
     );
-    expect(text($(editor, '.mode-only'))).toBe("Only What's Set Here");
+    expect(text($(editor, '.mode-only'))).toBe("Show Only What's Set Here");
     await press(editor, focus('mode-only'));
     expect($$(editor, '[data-setting]')).toEqual([]);
     expect(text($(editor, '.mode-none'))).toBe('Nothing on this page is set for Weeks alone.');
     await press(editor, focus('mode:day_list'));
-    expect(text($(editor, '.mode-only'))).toBe("Only What's Set Here (1)");
+    expect(text($(editor, '.mode-only'))).toBe("Show Only What's Set Here (1)");
     expect($$(editor, '[data-setting]').map((each) => each.dataset.setting)).toEqual([GAP]);
     // It goes with the page.
     await press(editor, focus('mode:all'));

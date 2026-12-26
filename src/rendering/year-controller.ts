@@ -46,7 +46,7 @@ export interface YearControllerHost {
     anchor: HTMLElement,
   ): void;
   /** Goes to a month in Month, or undefined where viewers can't. */
-  monthOpener(): ((first: Date) => void) | undefined;
+  monthOpener(): ((first: Date, keyboard: boolean) => void) | undefined;
   pressMonthCell(timestamp: number, cell: HTMLElement, keyboard: boolean): void;
   setSpaceArmedOn(target: EventTarget | null): void;
   holdsSectionsSlot(): boolean;
@@ -198,6 +198,11 @@ export class YearController {
     return height === 'auto' && config.height === 'auto' ? PANEL_HEIGHT : undefined;
   }
 
+  /** Whether the year is a track a finger scrolls sideways, so that no swipe turns it. */
+  get yearScrollsSideways(): boolean {
+    return this.yearShown && this._view?.scrollsSideways === true;
+  }
+
   /** Whether the card is too narrow for twelve rows of days. */
   get yearNarrow(): boolean {
     return this._view?.narrow === true;
@@ -229,8 +234,18 @@ export class YearController {
   }
 
   /** Focuses the day under a press on a trip or a mark. */
-  yearFocusUnder(pressed: Element, x: number): void {
-    this._view?.focusUnder(pressed, x);
+  yearFocusUnder(pressed: Element, at: Pick<MouseEvent, 'clientX' | 'clientY'>): void {
+    this._view?.focusUnder(pressed, at);
+  }
+
+  /**
+   * How many months stand side by side in Month Columns, and how many could.
+   *
+   * @param months - The number asked for, as `year.month_columns.months` has it
+   * @returns Both, or undefined before the file is here
+   */
+  yearMonths(months: unknown): { readonly count: number; readonly most: number } | undefined {
+    return this._view?.monthsSideBySide(months);
   }
 
   /** After a render: what the year reads of what was drawn. */
@@ -282,6 +297,7 @@ export class YearController {
       homeConfirming: false,
       // Before the file is here there is no year to turn.
       inert: nav.inert || !this._view,
+      ends: { previous: this._view?.leadsOn(-1) === false, next: this._view?.leadsOn(1) === false },
       onPrevious: () => this.turnYear(-1),
       onHome: () => this._slide(() => this._view?.showDay(new Date())),
       onNext: () => this.turnYear(1),
@@ -295,7 +311,7 @@ export class YearController {
 
   /** Shows the year that holds a day picked. */
   showYearOf(day: Date): void {
-    this._slide(() => this._view?.showDay(day));
+    this._slide(() => this._view?.pickDay(day));
   }
 
   /**
@@ -336,6 +352,11 @@ export class YearController {
     return this._view?.controlFor(day);
   }
 
+  /** The name of a month in the year drawn, which opens it, or undefined where it draws none. */
+  yearNameOf(first: Date): HTMLElement | undefined {
+    return this._view?.nameOf(first);
+  }
+
   /**
    * Shows the next year or the one before.
    *
@@ -345,8 +366,7 @@ export class YearController {
    */
   turnYear(direction: -1 | 1, slides = true): boolean {
     if (!this._view || this._host.isBeingEdited()) return false;
-    this._view.turn(direction);
-    if (slides) this._arrive(direction);
+    if (this._view.turn(direction) && slides) this._arrive(direction);
     return true;
   }
 

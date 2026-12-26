@@ -136,6 +136,7 @@ export function fieldLine(line: FieldLine): TemplateResult | typeof nothing {
 }
 
 const LAYOUT_ICONS: Readonly<Record<string, string>> = {
+  agenda: mdiFormatListBulleted,
   list: mdiFormatListBulleted,
   column: mdiViewColumnOutline,
   grid: mdiTimelineClockOutline,
