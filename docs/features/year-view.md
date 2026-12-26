@@ -121,7 +121,9 @@ the month, and Page Up and Page Down turn a year. With [months side by side](#mo
 and down move by a day, left and right by a month, and the Page keys turn the months you see. Space lists the day, and Enter does what a tap on a
 day does in the other layouts, so it opens the day unless you changed that. Before the 1st is the
 month's name, where Enter goes to the month and Space lists what "+3 more" stands for. A screen reader
-hears how much each day holds, and whose it is.
+hears how much each day holds and what, appointments and to-dos included, each person's after their
+name. Months side by side read as a table, a column for each month and a row for each date, ‹ and › say
+the months they lead to, and the home button, pressed with a key, goes on to today.
 :::
 
 ## 📃 A Year as a List of Dates

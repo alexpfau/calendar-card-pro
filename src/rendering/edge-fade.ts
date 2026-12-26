@@ -82,6 +82,8 @@ export interface FadePins {
    * the room before the first one in view, which what is scrolled into view keeps, and no more.
    */
   readonly lead?: number;
+  /** The same at its inline end: the room after the last whole column in view. */
+  readonly trail?: number;
   /**
    * The room what is scrolled into view keeps from the top besides the fade: `top`, unless what
    * scrolls keeps it by a scroll margin of its own.
@@ -104,6 +106,11 @@ export interface FadeOptions {
    * fade there covers no more, and a row comes to rest right under it, so its first line is whole.
    */
   readonly before?: number;
+  /**
+   * Whether what draws it brings what takes focus into view itself, as one on its way to another
+   * page does, which a scroll from here would stop.
+   */
+  readonly follows?: boolean;
   /** Reads what stays in place over it. */
   readonly pins?: (region: HTMLElement) => FadePins;
   /**
@@ -150,8 +157,9 @@ interface Measured {
   readonly longX: number;
   /** How far from its inline start nothing is drawn once it has scrolled. */
   readonly cut: number;
-  /** How long a fade is at most at its inline start, or Infinity where nothing says. */
+  /** How long a fade is at most at its inline start and end, or Infinity where nothing says. */
   readonly lead: number;
+  readonly trail: number;
   readonly footSays: boolean;
   /** The scroll bars it draws beside its content: the upright one's width, the level one's height. */
   readonly barX: number;
@@ -313,6 +321,7 @@ class Region {
       before: this._options.before,
       cut: stays.cut ?? 0,
       lead: stays.lead ?? Infinity,
+      trail: stays.trail ?? Infinity,
       footSays: stays.footSays ?? false,
       barX: Math.max(0, element.offsetWidth - element.clientWidth),
       barY: Math.max(0, element.offsetHeight - element.clientHeight),
@@ -360,12 +369,12 @@ class Region {
     if (m) {
       const y = m.maxY ? Math.min(m.longY, this._roomY) + RING : 0;
       const x = m.maxX ? Math.min(m.longX, this._roomX) + RING : 0;
-      const { pin, rtl, lead } = m;
+      const { pin, rtl, lead, trail } = m;
       padding = [
         m.maxY ? m.clearTop + (m.before ?? y) : 0,
-        pin.right + (rtl ? Math.min(x, lead) : x),
+        pin.right + Math.min(x, rtl ? lead : trail),
         m.maxY ? pin.bottom + y : 0,
-        pin.left + (rtl ? x : Math.min(x, lead)),
+        pin.left + Math.min(x, rtl ? trail : lead),
       ]
         .map(px)
         .join(' ');
@@ -425,6 +434,7 @@ class Region {
     this._roomX = left(element.clientWidth - pin.left - pin.right, target.offsetWidth);
     this._keepClear();
     this._draw();
+    if (this._options.follows) return;
     const scale = drawnScale(element);
     const region = element.getBoundingClientRect();
     const item = target.getBoundingClientRect();
@@ -491,9 +501,9 @@ class Region {
         const kept =
           side === 'top'
             ? (m.before ?? Infinity)
-            : side === (m.rtl ? 'right' : 'left')
-              ? m.lead
-              : Infinity;
+            : side === 'bottom'
+              ? Infinity
+              : m[(side === 'right') === m.rtl ? 'lead' : 'trail'];
         long[side] = Math.min(wait[side], most, kept);
       }
     }

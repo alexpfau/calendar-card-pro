@@ -143,9 +143,10 @@ export class Track {
     return this.first !== before;
   }
 
-  /** Whether a page can be turned that way. */
-  leadsOn(by: -1 | 1): boolean {
-    return this._aligned(this.first + by * this._laid.count) !== this.first;
+  /** The first month of the page that way, or undefined where there is none. */
+  pageBeside(by: -1 | 1): number | undefined {
+    const first = this._aligned(this.first + by * this._laid.count);
+    return first === this.first ? undefined : first;
   }
 
   /** Goes back to the months of today, the track with it. */

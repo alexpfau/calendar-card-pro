@@ -147,7 +147,11 @@ describe('the track', () => {
   it('turns by the months in view, up to its ends, and says so at once', () => {
     const track = trackOf();
     track.place(element);
-    expect([track.leadsOn(1), track.turn(1), track.first]).toEqual([true, true, DECEMBER + 8]);
+    expect([track.pageBeside(1), track.turn(1), track.first]).toEqual([
+      DECEMBER + 8,
+      true,
+      DECEMBER + 8,
+    ]);
     expect(moved).toHaveBeenCalledTimes(1);
     track.place(element);
     expect(glides).toEqual([2000]);
@@ -158,7 +162,11 @@ describe('the track', () => {
     arrive();
     expect(track.drawn).toEqual([DECEMBER + 4, DECEMBER + 8 + 7 + 4]);
     for (let at = 0; at < 5; at++) track.turn(1);
-    expect([track.first, track.turn(1), track.leadsOn(1)]).toEqual([DECEMBER + 28, false, false]);
+    expect([track.first, track.turn(1), track.pageBeside(1)]).toEqual([
+      DECEMBER + 28,
+      false,
+      undefined,
+    ]);
     track.goHome();
     expect([track.first, track.away]).toEqual([DECEMBER, false]);
     track.turn(-5);

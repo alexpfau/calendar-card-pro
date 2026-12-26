@@ -242,6 +242,17 @@ export class YearView {
     return yearHeading(this._months(), this._host.language());
   }
 
+  /**
+   * What ‹ or › leads to.
+   *
+   * @param by - -1 for ‹, 1 for ›
+   * @returns The months there in words, or undefined where there is no page that way
+   */
+  beside(by: -1 | 1): string | undefined {
+    if (this._as === 'columns') return this._columns.beside(by);
+    return yearHeading(this._months(this._turned + by), this._host.language()).range;
+  }
+
   /** The day a date picker opens on: today, else the year's first. */
   get day(): Date {
     if (this._as === 'columns') return this._columns.day;
@@ -281,6 +292,13 @@ export class YearView {
     if (asked) return;
     this._dates.fold();
     this._dates.show(this.day, false);
+  }
+
+  /** Has today take focus among months side by side, for a key that went back to them. */
+  focusToday(): void {
+    if (this._as !== 'columns' || !this._area?.querySelector('.columns-track')) return;
+    this._columnsFocus.go(new Date());
+    this._host.requestUpdate();
   }
 
   /** Whether another year is shown than the one holding today. */
@@ -698,14 +716,24 @@ export class YearView {
         ),
     };
     const said = (empty: boolean) => this._says(loading, asked && !loading && empty, words, says);
+    // As one thing among those a day is named with, it trails off into nothing.
+    const waits = words.loading.replace(/\s*(\.{3}|…)$/, '');
+    /** Said once as days of the year on screen begin to wait, by their names and by this. */
+    const status = (waiting: boolean, note: string | undefined) =>
+      html`<span class="label-name" role="status"
+        >${waiting && note === undefined ? says(words.loading) : ''}</span
+      >`;
+    const names = this._host.dark() ? 'year dark' : 'year';
     if (as === 'columns') {
       const empty = shown.every((by) => this._planOf(by).every(isEmpty));
-      return html`<div class=${this._host.dark() ? 'year dark' : 'year'}>
-        ${this._columns.draw({
+      const note = said(empty);
+      return html`<div class=${names} lang=${language}>
+        ${status(!shown.every((by) => this._isIn(by)), note)}${this._columns.draw({
           loading: loading || !asked,
-          says: said(empty),
+          says: note,
           more,
           separator: words.separator,
+          waits,
           sure,
           holds: (turned) => this._holdsOf(turned),
           stop,
@@ -718,7 +746,7 @@ export class YearView {
     if (as === 'dates') {
       const failed = this.failed.length > 0;
       const config = this._config;
-      return html`<div class=${this._host.dark() ? 'year dark' : 'year'}>
+      return html`<div class=${names} lang=${language}>
         ${this._dates.draw({
           months,
           events,
@@ -796,10 +824,11 @@ export class YearView {
     const firstDay = getFirstDayOfWeek(this._host.config().first_day_of_week, hass?.locale);
     const weekend = getWeekendDays(hass);
     return html`<div
-      class=${this._host.dark() ? 'year dark' : 'year'}
+      class=${names}
+      lang=${language}
       style=${`--year-scale:${look.scale};--year-weekday-size:${weekdaySize}px;--year-date-size:${dateSize.toFixed(1)}px`}
     >
-      ${guard(
+      ${status(!this.complete, note)}${guard(
         // A state that changes elsewhere draws no day again.
         [
           placed,
@@ -833,7 +862,8 @@ export class YearView {
             name,
             separator: words.separator,
             more,
-            loading,
+            busy: loading,
+            loading: waits,
             says: note,
             config,
             holds,

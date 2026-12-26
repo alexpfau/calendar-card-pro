@@ -12,6 +12,7 @@ import type { MonthPlan } from './plan';
 import type { CalendarEventData, Config } from '../config/types';
 import { monthCellName } from '../rendering/month';
 import { stopCardGesture } from '../rendering/toolbar';
+import { sayHeld } from '../utils/label-names';
 import { monthHeading } from '../utils/paging';
 import * as Zone from '../utils/zone';
 
@@ -21,6 +22,8 @@ export interface DayHolds {
   readonly todos: number;
   /** Its to-dos as the day's name says them: ", 2 to-dos". */
   readonly name: string;
+  /** All of it in words, each owner's after their name (`sayHeld`). */
+  readonly says: string;
 }
 
 /**
@@ -61,6 +64,8 @@ export interface GridWords {
   readonly config: Config;
   /** Whether no calendar failed, so that a day without events has none. */
   readonly sure: boolean;
+  /** What a day says of itself until its list is counted. */
+  readonly loading: string;
 }
 
 /** What found no room in a month, or is shaded there. */
@@ -187,7 +192,7 @@ export function renderUnnamed(
       stopCardGesture(ev);
       // The month's name lists them for a key, so focus comes back there.
       const badge = ev.currentTarget as HTMLElement;
-      const name = badge.closest('[role="rowheader"]')?.querySelector<HTMLElement>('button');
+      const name = badge.closest('.year-name, .columns-name')?.querySelector<HTMLElement>('button');
       press.more(unnamed, first, days, name ?? badge);
     }}
     >+${unnamed.length}</span
@@ -195,8 +200,8 @@ export function renderUnnamed(
 }
 
 /**
- * What a day is read with: its date, how much its list holds, and what the year draws of it, each
- * calendar's after its name.
+ * What a day is read with: its date, how much its list holds and what that is, each owner's after
+ * their name. Until the list is counted it says so, and what the year draws of the day.
  *
  * @param words - What it is read with
  * @param plan - Its month
@@ -205,31 +210,24 @@ export function renderUnnamed(
  * @returns The name
  */
 export function dayName(
-  { language, separator, config, sure, looks }: GridWords,
+  { language, separator, config, sure, loading, looks }: GridWords,
   { month, runs, tints, days }: MonthPlan,
   holds: ReadonlyArray<DayHolds> | undefined,
   day: number,
 ): string {
+  const listed = holds?.[day - 1];
+  const date = Zone.at(month.year, month.month, day);
+  // That nothing is on a day can be said only where every calendar answered.
+  const count = listed && (listed.events > 0 || sure) ? listed.events : undefined;
+  const name = monthCellName(date, count, language, config);
+  if (listed) return [name + listed.name, listed.says].filter(Boolean).join(separator);
   const { once, repeats } = days[day - 1] ?? { once: [], repeats: [] };
-  const events: CalendarEventData[] = [
+  const drawn = [
     ...[...tints, ...runs]
       .filter(({ from, to }) => from <= day && day <= to)
       .map(({ event }) => event),
     ...once,
     ...repeats,
-  ];
-  const listed = holds?.[day - 1];
-  const date = Zone.at(month.year, month.month, day);
-  // That nothing is on a day can be said only where every calendar answered.
-  const count = listed && (listed.events > 0 || sure) ? listed.events : undefined;
-  let last: string | undefined;
-  const said = events.map((event) => {
-    const { whose } = looks.of(event);
-    const named = whose && whose !== last ? `${whose}: ` : '';
-    last = whose;
-    return named + (event.summary ?? '');
-  });
-  return [monthCellName(date, count, language, config) + (listed?.name ?? ''), ...said]
-    .filter(Boolean)
-    .join(separator);
+  ].map((event) => ({ ...looks.of(event).by, title: event.summary ?? '' }));
+  return [name, loading, sayHeld(drawn, separator)].filter(Boolean).join(separator);
 }

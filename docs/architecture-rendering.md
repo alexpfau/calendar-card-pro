@@ -233,7 +233,10 @@ place over it.
 - **Focus.** The region's scroll padding is the pins, the fade and 4 px for a ring, so what takes focus
   or is scrolled into view lands clear. An item too tall for the room between both fades shortens
   them and the padding while a key holds it, and the region scrolls it between them itself. Code that
-  scrolls a region itself keeps the same distance.
+  scrolls a region itself keeps the same distance, and says so (`follows`) where a scroll from the
+  region would stop its own, as a page of Year's months on its way.
+- **Whole columns.** A region that rests on whole columns says how much room lies before the first one
+  in view (`lead`) and after the last (`trail`): the fade covers that and none of the column.
 - **Something held.** A mask pales whatever is drawn in the region, on top or not, so Grid draws no
   fade while a press moves or draws an event (`holdEdges`).
 - **A line instead.** Under forced colors, more contrast or less transparency, `.edge-line`, one box

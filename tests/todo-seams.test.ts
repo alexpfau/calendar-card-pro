@@ -2247,6 +2247,7 @@ describe('the renderers’ and the popover’s seams', () => {
     // The day's events, then one segment standing for its to-dos.
     narrow: (_todos, events) => ({
       name: '',
+      items: [],
       marks: [...events.map((_event, event) => ({ event })), { color: 'rgb(1, 2, 3)' }],
     }),
     beside: () => nothing,

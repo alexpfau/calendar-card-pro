@@ -239,6 +239,33 @@ describe('what a fade leaves alone', () => {
     expect(rtl.style.getPropertyValue('scroll-padding')).toBe('0px 8px 0px 36px');
   });
 
+  it('is no longer at the end than the room after whole columns either', () => {
+    const columns = { axis: 'x', pins: () => ({ lead: 16, trail: 16 }) } as const;
+    const across = { scroll: [900, 300] } as Sizes;
+    const element = region(columns, across);
+    scrollTo(element, 0, 300);
+    expect(mask(element)).toContain('#0000 0px, #000 16px, #000 calc(100% - 16px)');
+    expect(element.style.getPropertyValue('scroll-padding')).toBe('0px 16px 0px 16px');
+    const rtl = region({ axis: 'x', pins: () => ({ trail: 16 }) }, { ...across, rtl: true });
+    scrollTo(rtl, 0, -300);
+    expect(mask(rtl)).toContain('#0000 0px, #000 16px, #000 calc(100% - 32px)');
+    expect(rtl.style.getPropertyValue('scroll-padding')).toBe('0px 36px 0px 16px');
+  });
+
+  it('scrolls nothing for a key where what draws it does', () => {
+    for (const follows of [true, false]) {
+      const element = region({ axis: 'x', follows }, { scroll: [900, 300] });
+      scrollTo(element, 0, 300);
+      const button = element.querySelector('button')!;
+      vi.spyOn(button, 'matches').mockReturnValue(true);
+      vi.spyOn(element, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 300, 300));
+      vi.spyOn(button, 'getBoundingClientRect').mockReturnValue(new DOMRect(500, 0, 50, 20));
+      Object.defineProperty(button, 'offsetWidth', { value: 50 });
+      button.dispatchEvent(new Event('focusin', { bubbles: true }));
+      expect(element.scrollLeft, String(follows)).toBe(follows ? 300 : 586);
+    }
+  });
+
   it('never covers a scroll bar', () => {
     const element = region(DOWN, { offset: [312, 300] });
     expect(mask(element)).toMatch(/^linear-gradient\(#000 0 0\), linear-gradient\(to bottom/);

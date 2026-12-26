@@ -81,7 +81,7 @@ describe('the count of what each day holds', () => {
   const event = (summary: string) => ({ summary }) as Types.CalendarEventData;
   const months = yearMonths('current', at(2026, 12, 9));
   const count = vi.fn((events: ReadonlyArray<unknown>, _start: Date, days: number) =>
-    Array.from({ length: days }, () => ({ events: events.length, todos: 0, name: '' })),
+    Array.from({ length: days }, () => ({ events: events.length, todos: 0, name: '', says: '' })),
   );
   const counted = vi.fn();
   let holds: YearHolds;
