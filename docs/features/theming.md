@@ -13,17 +13,17 @@ The card takes its colors from your Home Assistant theme. To change more, try th
 
 Change one of these in your theme, and every card that has no color of its own there follows:
 
-| Theme Variable                                         | What It Colors                                                                                                                                                                               |
-| ------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `--primary-color`                                      | The accent: event bars and tints of profiles without a color, today's tile, week numbers and their line, buttons under the pointer, focus rings, and **Save** and links in the event popover |
-| `--primary-text-color`                                 | The title, the dates, and event titles outside Grid. Faintly, Grid's weekend and the lines under headers                                                                                     |
-| `--secondary-text-color`                               | An event's time, place, description and weather outside Grid; the hours beside Grid; the line between a List's days                                                                          |
-| `--text-primary-color`                                 | Today's number on Month's filled [tile](/features/layout-appearance#the-date-tile)                                                                                                           |
-| `--divider-color`                                      | The lines of Grid and Month                                                                                                                                                                  |
-| `--ha-card-background`, then `--card-background-color` | The card's background, and the calendar filter's menu                                                                                                                                        |
-| `--primary-background-color`                           | Behind what stays in place while events scroll under it, where the card is see-through, and the selected layout in the switcher                                                              |
-| `--ha-card-border-radius`                              | The corners of an event's box in a List and Day Cards, at half the card's                                                                                                                    |
-| `--error-color`                                        | Errors, a calendar that [failed to load](/features/performance#when-a-calendar-fails-to-load), and **Delete**                                                                                |
+| Theme Variable                                         | What It Colors                                                                                                                                                                                                                                                                     |
+| ------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--primary-color`                                      | The accent: event bars and tints of the first profile without a color (each further one gets another of the theme's colors, such as `--red-color`), today's tile, week numbers and their line, buttons under the pointer, focus rings, and **Save** and links in the event popover |
+| `--primary-text-color`                                 | The title, the dates, and event titles outside Grid. Faintly, Grid's weekend and the lines under headers                                                                                                                                                                           |
+| `--secondary-text-color`                               | An event's time, place, description and weather outside Grid; the hours beside Grid; the line between a List's days                                                                                                                                                                |
+| `--text-primary-color`                                 | Today's number on Month's filled [tile](/features/layout-appearance#the-date-tile)                                                                                                                                                                                                 |
+| `--divider-color`                                      | The lines of Grid and Month                                                                                                                                                                                                                                                        |
+| `--ha-card-background`, then `--card-background-color` | The card's background, and the calendar filter's menu                                                                                                                                                                                                                              |
+| `--primary-background-color`                           | Behind what stays in place while events scroll under it, where the card is see-through, and the selected layout in the switcher                                                                                                                                                    |
+| `--ha-card-border-radius`                              | The corners of an event's box in a List and Day Cards, at half the card's                                                                                                                                                                                                          |
+| `--error-color`                                        | Errors on the card, and a calendar that [failed to load](/features/performance#when-a-calendar-fails-to-load)                                                                                                                                                                      |
 
 Grid writes an event's text [in its calendar's color](/features/event-content#event-text-in-calendar-colors) instead.
 
@@ -116,7 +116,7 @@ card_mod:
 - **Circles** are a little darker than that on a light theme and lighter on a dark one, so that they can be seen. The overdue
   color too, unless you set it.
 - **A color the card can't read,** such as an `oklch()` or a see-through one, is drawn as you wrote it. So is a circle in a
-  browser without `color-mix()`, which draws the rest in the text color and the day line in a see-through gray.
+  browser without `color-mix()`, where what is overdue has the text color and the day line is a see-through gray.
 
 ## 🕒 Past Event Opacity
 
@@ -131,7 +131,8 @@ card_mod:
     }
 ```
 
-A theme doesn't reach it. That one line reaches every layout. For one kind of event alone, write `opacity` on what is dimmed:
+A theme doesn't reach it. That one line reaches every layout but Year's Planner and Month Columns, which fade by
+themselves. For one kind of event alone, write `opacity` on what is dimmed:
 
 | Selector                                                                                  | What it dims                                                                                                                              |
 | ----------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
@@ -140,7 +141,8 @@ A theme doesn't reach it. That one line reaches every layout. For one kind of ev
 | `.month-line.past-event > :not(.event-accent-bar)`                                        | Month's lines                                                                                                                             |
 | `.month-line.past-event > .month-line-time`                                               | The time there, a little less unless you set a `time_color`. Write `opacity` with `!important` here                                       |
 
-Backgrounds and bars aren't dimmed.
+In Day Cards on a card with to-do lists, write `.past-event .event-content > *` for the first, with `!important`. Backgrounds and
+bars aren't dimmed.
 
 **→ [Events in the configuration reference](/reference/configuration#events)**
 

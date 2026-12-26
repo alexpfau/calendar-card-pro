@@ -76,9 +76,9 @@ In the visual editor, open the calendar and paste the template into the color co
 
 Return a CSS color such as `red`, `#3f51b5`, or `var(--primary-color)`. An empty result, an invalid color, or a keyword such as `home-assistant` or `accent` counts as unset. To follow the calendar color stored in Home Assistant, write `home-assistant` as a fixed `color`, not as the output of a template.
 
-Until a color arrives, the calendar uses its normal fallback: the card's `accent_color` or the icon's surrounding text color. A calendar's own `color` reaches that calendar alone; a template in the profile's `color` reaches its chip, its avatar and every [calendar and list under it](/features/todos#putting-a-list-with-a-calendar) that sets no color of its own.
+Until a color arrives, the calendar uses its normal fallback: the card's `accent_color` or the icon's surrounding text color. A template in the profile's `color` reaches its chip, its avatar and every [calendar and list under it](/features/todos#putting-a-list-with-a-calendar) that sets no color of its own. A calendar's own `color` reaches that calendar alone, but the first calendar's counts for the whole profile where that has no `color`.
 
-Only a calendar's `color` and `label_icon_color`, and a profile's `color`, accept color templates. On a card written before profiles, the calendar's accent in `entities` is `accent_color`, which takes them too. Card-wide colors, filters, date ranges, layouts, and actions do not.
+Only a calendar's `color` and `label_icon_color`, the `color` of its [`rules`](/features/filtering#labels-colors-by-words), and a profile's `color` accept color templates. On a card written before profiles, the calendar's accent in `entities` is `accent_color`, which takes them too. Card-wide colors, filters, date ranges, layouts, and actions do not.
 
 ## 🔁 How Updates Work
 
