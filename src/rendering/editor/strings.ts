@@ -1236,6 +1236,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'profiles.color': 'Color',
   'profiles.color_note': 'Its chip, lane, avatar and the bar beside its events.',
   'profiles.lane': 'Lane',
+  'profiles.lane.aliases': 'column, column of its own, column for a person, side by side',
   'profile_form.lane_mode.option.own.label': 'Its Own Lane',
   'profile_form.lane_mode.option.share.label': 'Share a Lane',
   'profile_form.lane_mode.option.none.label': 'No Lane',
@@ -1245,7 +1246,8 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'profiles.lane.named': 'Its events share the lane {lane}, named in YAML.',
   // A profile's page's heading over its conditions, and the words search finds it by.
   'profiles.who_sees_it': 'Who Sees It',
-  'profiles.who_sees_it.aliases': 'conditions, visibility, specific users, per user, person',
+  'profiles.who_sees_it.aliases':
+    'conditions, visibility, specific users, per user, person, visitors, guests',
   'profiles.visibility_note': 'Who sees its calendars, its lists, its chip and its lane, and when.',
   'profiles.children.none': 'No calendars or lists yet.',
   'profiles.add_here': 'Add Here',
@@ -1324,6 +1326,8 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'todo_list.hide_when_empty.helper':
     'Takes the list off the card while it has no open to-dos. It stays in the filter and in Completed, + still offers it, and its first new to-do brings it back.',
   'todo_list.show_in_calendar': 'Show on Calendar Days',
+  'todo_list.show_in_calendar.aliases':
+    'to-dos under the days, to-dos under the calendar, to-dos below',
   'todo_list.show_in_calendar.helper':
     'Dated to-dos appear on calendar days, in a lane where a layout draws lanes. This doesn’t change the sidebar or the To-do view.',
   // Under Show on Calendar Days while a layout draws lanes and the list has none.
@@ -1813,7 +1817,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   // Last under Name & Look. The word is the one the card draws on the events (`private` in the
   // card's translations), so the switch and what it does read the same.
   'entity.private': 'Private',
-  'entity.private.aliases': 'privacy, hide titles, hide details, confidential',
+  'entity.private.aliases': 'privacy, hide titles, hide details, confidential, busy, show as busy',
   'entity.private.helper':
     'Its events show Private in place of their title, location and description, in their details too, and can’t be changed or deleted here.',
 
@@ -1924,9 +1928,11 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'time_grid.min_days_to_show': 'Down To',
   'time_grid.min_days_to_show.helper': 'The fewest days side by side; 1 while unset.',
   'time_grid.start_time': 'First Hour',
+  'time_grid.start_time.aliases': 'start hour, start time, opening hours, from',
   'time_grid.start_time.helper':
     'Choose a time to the minute. Clear it to use 07:00. Events entirely before it are not drawn.',
   'time_grid.end_time': 'Last Hour',
+  'time_grid.end_time.aliases': 'end hour, end time, opening hours, until',
   'time_grid.end_time.end_of_day': 'End of Day (24:00)',
   'time_grid.end_time.helper':
     'Choose a time to the minute or toggle End of Day (24:00). Clear the clock to use 22:00. An invalid or reversed range falls back to 07:00–22:00.',
@@ -2953,7 +2959,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'heading.idle_return': 'Return to Start',
   'idle_return.minutes': 'Return After',
   'idle_return.minutes.aliases':
-    'idle, inactivity, timeout, wall tablet, shared screen, kiosk, start over, reset by itself',
+    'idle, inactivity, timeout, wall tablet, shared screen, kiosk, start over, reset by itself, minutes, five minutes, visitors, guests, back to today',
   'idle_return.minutes.helper':
     'How long nobody touches the card before it goes back to how you set it up, in whole minutes. A reload starts it over too.',
   'idle_return.to': 'What Returns',

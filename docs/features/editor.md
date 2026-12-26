@@ -1385,6 +1385,10 @@ A translated editor searches by its own language's words for these, and by the E
 where it has none. Earlier names still lead somewhere, such as `separators` to **Size & Spacing** and `card displays` to the layout the card opens in, and the British
 spelling of color finds every color setting.
 
+Small words don't count, and nor do numbers: _font size of the day_ finds what _font size day_ does, and
+_after 5 minutes_ finds **Return After**. A stretch of the day, such as _8 to 18_ or _7 am – 9 pm_, finds
+Grid's **First Hour** and **Last Hour**.
+
 Two jobs belong to Home Assistant rather than to this card, and search names them where they
 are: `full width` finds **Card Width**, in Home Assistant's **Layout** tab above the editor, and
 `who sees` finds **Who Sees the Card**, in its **Visibility** tab.

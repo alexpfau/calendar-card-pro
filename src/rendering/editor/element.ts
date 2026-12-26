@@ -8683,7 +8683,7 @@ export class CalendarCardProEditor extends LitElement {
   ): TemplateResult {
     const query = this._filter.query.trim();
     const t = this._t(ctx);
-    const hits = Search.search(this._searchIndex(ctx, present), query);
+    const hits = Search.search(this._searchIndex(ctx, present), query, ctx.language);
     if (hits.length === 0) {
       this._resultStatus = `${t('filter.no_matches', { query })} ${t('search.hint')}`;
       return this._renderNoMatches(ctx);
@@ -8846,7 +8846,7 @@ export class CalendarCardProEditor extends LitElement {
     return {
       key,
       label: entry.label,
-      marks: Search.highlight(entry.label, query),
+      marks: Search.highlight(entry.label, query, ctx.language),
       crumbs: entry.crumbs,
       meta: this._resultMeta(entry, ctx, layout),
       tag: entry.tag,
@@ -8902,7 +8902,7 @@ export class CalendarCardProEditor extends LitElement {
       row: {
         key,
         label: first.entry.label,
-        marks: Search.highlight(first.entry.label, query),
+        marks: Search.highlight(first.entry.label, query, ctx.language),
         // Each calendar's trail opens with its profile and its own name (`search.ts`), which a
         // row for them all leaves to the rows it opens to.
         crumbs: [this._string(ctx, CALENDARS_BLOCK.titleKey), ...first.entry.crumbs.slice(2)],

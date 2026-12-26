@@ -63,6 +63,7 @@ import * as Profiles from './profiles';
 import * as Routing from './routing';
 import { LABELED_ACTIONS, cardActionLabelKey } from './schemas/actions';
 import * as Shown from './shown';
+import { isHours, tellingWords } from './small-words';
 import { interpolate } from './strings';
 import { type Describe, SUMMARY_SEPARATOR, wordValue } from './summary';
 import * as TodoList from './todo-list';
@@ -1525,7 +1526,12 @@ const PROFILE_SETTINGS: ReadonlyArray<{
   { label: 'profiles.color', focus: 'profile-color', key: 'color' },
   { label: 'profiles.show_in_legend', focus: 'profile-filter', key: 'show_in_legend' },
   { label: 'profiles.hidden_by_default', focus: 'profile-filter', key: 'hidden_by_default' },
-  { label: 'profiles.lane', focus: 'profile-lane', key: 'lane' },
+  {
+    label: 'profiles.lane',
+    focus: 'profile-lane',
+    key: 'lane',
+    aliases: 'profiles.lane.aliases',
+  },
   {
     label: 'profiles.who_sees_it',
     focus: 'profile-visibility',
@@ -2041,6 +2047,12 @@ function aliasIs(entry: SearchEntry, wanted: string): boolean {
   );
 }
 
+/** What a stretch of the day names: Grid's first and last hour. */
+const HOUR_FIELDS: ReadonlyArray<FieldId> = [
+  'layout:time_grid.start_time',
+  'layout:time_grid.end_time',
+];
+
 /** What a row is named by, which a mistyped query is matched against: never its helper. */
 const NAMED_BY: ReadonlySet<MatchSource> = new Set(['label', 'key', 'alias', 'heading']);
 
@@ -2122,19 +2134,40 @@ function holdsLetters(label: string, letters: string): boolean {
  * query of three letters or more whose words no row holds falls back to the labels holding its
  * letters in order.
  *
+ * Its small words count only while what names a row holds them: "opens in" finds Opens In, and "font
+ * size of the day" every row with a font size and a day (`small-words.ts`).
+ *
  * @param index - The index
  * @param query - As typed
+ * @param language - The editor's language, whose small words these are
  * @returns The hits; none for a query of nothing but space
  */
-export function search(index: ReadonlyArray<SearchEntry>, query: string): SearchHit[] {
+export function search(
+  index: ReadonlyArray<SearchEntry>,
+  query: string,
+  language = 'en',
+): SearchHit[] {
   const wanted = fold(query);
   if (wanted === '') return [];
-  const terms = wanted.split(' ');
   const order = new Map(index.map((entry, at) => [entry, at]));
-  let hits: SearchHit[] = index.flatMap((entry) => {
-    const found = match(entry, wanted, terms);
-    return found ? [{ entry, ...found }] : [];
-  });
+  const holding = (words: ReadonlyArray<string>): SearchHit[] =>
+    index.flatMap((entry) => {
+      const found = match(entry, words.join(' '), words);
+      return found ? [{ entry, ...found }] : [];
+    });
+  let terms: ReadonlyArray<string> = wanted.split(' ');
+  let hits = holding(terms);
+  if (!hits.some(({ score }) => score >= SCORE.keyOrAlias)) {
+    const telling = tellingWords(terms, language);
+    if (isHours(query)) {
+      hits = index
+        .filter(({ target }) => target.kind === 'field' && HOUR_FIELDS.includes(target.id))
+        .map((entry) => ({ entry, source: 'alias' as const, score: SCORE.keyOrAlias }));
+    } else if (telling.length < terms.length) {
+      terms = telling;
+      hits = holding(terms);
+    }
+  }
   const letters = wanted.replace(/ /g, '');
   if (hits.length === 0 && letters.length >= 3) {
     hits = index.flatMap((entry) =>
@@ -2215,17 +2248,23 @@ export const RULES_GROUP: FieldId = 'calendar:rules';
  *
  * @param label - The label
  * @param query - As typed
+ * @param language - The editor's language
  * @returns The ranges, in order and apart
  */
 export function highlight(
   label: string,
   query: string,
+  language = 'en',
 ): ReadonlyArray<readonly [start: number, end: number]> {
   const wanted = fold(query);
   if (wanted === '') return [];
   const { folded: text, from } = foldMapped(label);
+  const words = wanted.split(' ');
+  const terms = words.every((term) => holdsTerm(text, term))
+    ? words
+    : tellingWords(words, language);
   return merged(
-    wanted.split(' ').flatMap((term) => {
+    terms.flatMap((term) => {
       const at = termAt(text, term);
       return at < 0 ? [] : [[from[at][0], from[at + term.length - 1][1]] as const];
     }),

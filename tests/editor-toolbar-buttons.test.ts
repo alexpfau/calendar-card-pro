@@ -570,13 +570,17 @@ describe('searching the toolbar buttons', () => {
     ]);
   });
 
-  it('lists no button for the words of its heading alone', async () => {
+  it('lists a button by the setting that holds a heading’s words, never the heading itself', async () => {
     const editor = await mount({ show: true, buttons: [BACK, LIGHTS] });
 
-    // The heading's own words are no match: a heading is never a hit of its own.
+    // "Your" doesn't count, and Name's helper says what a button without its own name shows.
     await changeField(editor.element, `filter:${SEARCH_FIELD}`, 'your own buttons');
 
-    expect(resultRows(editor.element).filter((row) => row.ownerKey !== undefined)).toEqual([]);
+    expect(
+      resultRows(editor.element)
+        .filter((row) => row.ownerKey !== undefined)
+        .map(({ id }) => id),
+    ).toEqual(['button:name', 'button:name']);
   });
 });
 
