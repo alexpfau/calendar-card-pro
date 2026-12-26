@@ -141,7 +141,8 @@ Open Full Size button opens it over the dashboard.
 The page starts with **Layout**: Agenda, Grid, Month or Year. Under it, **Opens In** and **Viewers Can
 Pick** choose the mode full size opens in and the ones its switcher offers for that layout. Left at
 **Same as on the Card**, it opens as the card's own layout page says. **Days To Show** comes next,
-which Agenda and Grid read, and **Size**, Panel or Whole Screen, then **Toolbar**: Show Toolbar, the toolbar's controls as chips, the Sidebar Button among
+which Agenda and Grid read: where full size opens in Month or Year, it is folded and says **Only in Agenda
+and Grid**, and it is left out where the full-size switcher offers neither. Then **Size**, Panel or Whole Screen, then **Toolbar**: Show Toolbar, the toolbar's controls as chips, the Sidebar Button among
 them on a card with lists, with their lines and Arrow & Chip Size, as Card & Header draws the
 card's own, which write `toolbar` under `overlay`. Open Full Size is not among them, since the
 full-size card draws Close in its place. So a small card with a lean toolbar can open a full-size

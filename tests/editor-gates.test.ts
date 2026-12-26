@@ -457,6 +457,8 @@ const LEGAL: Readonly<Record<string, ReadonlyArray<unknown>>> = {
   'overlay.toolbar.show': [true, false],
   'overlay.toolbar.view_switcher': [true, false],
   'overlay.toolbar.mode_button': ['auto', true, false],
+  'overlay.view': [undefined, 'agenda', 'time_grid', 'month', 'year'],
+  'overlay.toolbar.view_switcher_layouts': [undefined, ['month'], ['list', 'month'], ['grid']],
   // In the pages' words, and a layout no page has yet.
   'narrow.view': [undefined, 'agenda', 'grid', 'month', 'year'],
   'year.modes': [undefined, ['planner', 'dates'], ['month_columns', 'dates']],
@@ -1430,6 +1432,31 @@ describe('the gate table', () => {
           p('actions:overlay.toolbar.view_switcher', true, ON),
         ],
       },
+      full_size_days: {
+        kind: 'gate',
+        fields: ['actions:overlay.days_to_show'],
+        requires: [],
+        anyOf: [
+          [p('actions:overlay.view', 'agenda', ['agenda', 'grid'])],
+          [
+            p('actions:overlay.toolbar.show', true, ON),
+            p('actions:overlay.toolbar.view_switcher', true, ON),
+            p(
+              'actions:overlay.toolbar.view_switcher_layouts',
+              ['grid'],
+              [
+                ['list', 'column', 'grid', 'month', 'year'],
+                ['list'],
+                ['column'],
+                ['grid'],
+                ['grid', 'month'],
+                ['list', 'grid', 'month'],
+              ],
+            ),
+          ],
+        ],
+        needsKey: 'gate.needs.full_size_days',
+      },
       narrow_mode: {
         kind: 'gate',
         fields: ['card:narrow.mode'],
@@ -1735,7 +1762,7 @@ describe('the gate table', () => {
       gate.needsKey,
       ...[...gate.requires, ...(gate.anyOf ?? []).flat()].map((prereq) => prereq.needsKey),
     ]).filter((key): key is string => key !== undefined);
-    expect(new Set(keys).size).toBe(12);
+    expect(new Set(keys).size).toBe(13);
     expect(keys.filter((key) => !(key in EDITOR_STRINGS))).toEqual([]);
   });
 });
@@ -1904,6 +1931,14 @@ describe('the universe against the gate table', () => {
       ...beyondFresh().map(({ id }) => id),
       ...WORKSPACES.flatMap((workspace) => freshChanges(workspace).withheld.map(({ id }) => id)),
     ]);
+    // Full size's days wait on two choices at once, its layout and its switcher, which no single
+    // change makes.
+    const monthAlone = { view: 'month', toolbar: { show: true, view_switcher: false } };
+    const present = presentFields(
+      { ...freshConfig('list'), overlay: monthAlone } as unknown as Types.Config,
+      'shared',
+    );
+    if (!present.has('actions:overlay.days_to_show')) absent.add('actions:overlay.days_to_show');
     const fields = ALL_GATES.flatMap(([, gate]) => gate.fields);
     expect(fields.filter((id) => !PLACED.includes(id))).toEqual([]);
     expect(

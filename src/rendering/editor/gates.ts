@@ -411,6 +411,28 @@ export const GATES: Readonly<Record<string, Gate>> = {
     requires: [on('actions:overlay.toolbar.show'), on('actions:overlay.toolbar.view_switcher')],
     kind: 'gate',
   },
+  // How many days full size shows, once it can show a layout that counts them: Month draws its weeks
+  // and Year its months (`full-size.ts` › `fullSizeCounts`).
+  full_size_days: {
+    fields: ['actions:overlay.days_to_show'],
+    requires: [],
+    anyOf: [
+      [oneOf('actions:overlay.view', 'agenda', 'grid')],
+      [
+        on('actions:overlay.toolbar.show'),
+        on('actions:overlay.toolbar.view_switcher'),
+        {
+          field: 'actions:overlay.toolbar.view_switcher_layouts',
+          opens: ['grid'],
+          holds: (value) =>
+            Array.isArray(value) && ['list', 'column', 'grid'].some((each) => value.includes(each)),
+        },
+      ],
+    ],
+    kind: 'gate',
+    needsKey: 'gate.needs.full_size_days',
+    whenKey: 'gate.when.full_size_days',
+  },
   // A narrow card's mode and width, once it opens in a layout of its own.
   narrow_mode: {
     fields: ['card:narrow.mode'],

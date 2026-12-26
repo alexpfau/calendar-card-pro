@@ -97,6 +97,10 @@ describe('the gate lines’ clauses', () => {
       'full_size_toolbar actions:overlay.toolbar.show': 'gate.when.on',
       'full_size_switcher_layouts actions:overlay.toolbar.show': 'gate.when.on',
       'full_size_switcher_layouts actions:overlay.toolbar.view_switcher': 'gate.when.pressed',
+      'full_size_days actions:overlay.view': 'gate.when.full_size_days',
+      'full_size_days actions:overlay.toolbar.show': 'gate.when.full_size_days',
+      'full_size_days actions:overlay.toolbar.view_switcher': 'gate.when.full_size_days',
+      'full_size_days actions:overlay.toolbar.view_switcher_layouts': 'gate.when.full_size_days',
       'forecast weather:weather_entity': 'gate.when.weather_entity',
       'forecast_by_day weather:weather_entity': 'gate.when.weather_entity',
       'forecast_by_day weather:weather.position': 'gate.when.forecast_by_day',
@@ -148,6 +152,8 @@ describe('the gate lines’ clauses', () => {
       'gate.when.label_image': 'the label is an image or has several parts',
       'gate.when.location_shown': 'this calendar shows locations',
       'gate.when.month_columns': 'viewers can pick Month Columns',
+      'gate.when.full_size_days':
+        'full size opens in Agenda or Grid, or its Layout Switcher offers one of them',
       'gate.when.month_rule': 'a month rule is drawn',
       'gate.when.narrow_mode': 'narrow cards open in Agenda, Grid or Month',
       'gate.when.narrow_start': 'narrow cards open in a layout of their own',
@@ -159,9 +165,9 @@ describe('the gate lines’ clauses', () => {
       'gate.when.week_numbers': 'week numbers are shown',
       'gate.when.year_custom': 'a custom year pattern is chosen',
     });
-    // The twenty-two clauses, the switch's template and the chip's, and the two whole lines around
+    // The twenty-three clauses, the switch's template and the chip's, and the two whole lines around
     // them.
-    expect(keys).toHaveLength(24);
+    expect(keys).toHaveLength(25);
     expect(EDITOR_STRINGS['gate.line']).toBe('Appears once {when}: {names}.');
     expect(EDITOR_STRINGS['gate.line_bare']).toBe('Appears once {when}.');
   });

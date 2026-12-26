@@ -5522,7 +5522,9 @@ export class CalendarCardProEditor extends LitElement {
       'id' in this._jump.target &&
       this._jump.target.id === field.id;
     const folds =
-      !isSwitch && atDefault && (why === 'every' || why === 'added' || (taken && why !== 'stored'));
+      !isSwitch &&
+      ((atDefault && (why === 'every' || why === 'added' || (taken && why !== 'stored'))) ||
+        (state?.aside === true && words?.kind !== 'set-full-size'));
     // Opened on its own key: a family's members are live together, but each opens and folds alone,
     // so opening one never moves the head of another.
     const open = isSwitch || !folds || this._added.has(key) || jumped;

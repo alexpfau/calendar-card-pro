@@ -579,6 +579,8 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'gate.when.narrow_start': 'narrow cards open in a layout of their own',
   'gate.when.narrow_mode': 'narrow cards open in Agenda, Grid or Month',
   'gate.when.month_columns': 'viewers can pick Month Columns',
+  'gate.when.full_size_days':
+    'full size opens in Agenda or Grid, or its Layout Switcher offers one of them',
   'gate.when.week_numbers': 'week numbers are shown',
   'gate.when.month_rule': 'a month rule is drawn',
   'gate.when.duplicates': 'duplicates are filtered',
@@ -608,6 +610,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'gate.needs.narrow_start': 'a layout for narrow cards',
   'gate.needs.narrow_mode': 'Agenda, Grid or Month for narrow cards',
   'gate.needs.month_columns': 'Month Columns among the modes viewers can pick',
+  'gate.needs.full_size_days': 'Agenda or Grid at full size',
   'gate.needs.calendar': 'a calendar on the card',
   'gate.needs.no_todo_list': 'a card without to-do lists',
 
