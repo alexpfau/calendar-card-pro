@@ -81,6 +81,12 @@ export interface GridHost {
   visibilityChanged(): boolean;
 }
 
+/** What one layout says of a grid's sizes. */
+interface GridScales {
+  readonly cascade: CascadeThreshold.CascadeScale | null;
+  readonly overlap: OverflowStrip.OverlapScale | null;
+}
+
 /** What was measured of a grid, which its next measurement is held against. */
 interface GridMeasures {
   thresholds: CascadeThreshold.CascadeThresholds;
@@ -115,13 +121,13 @@ export class GridController {
   /**
    * Minutes a later event must start below an earlier one for the grid's cascade to draw
    * it on top, for the scale this card is drawn at, by the `text_scale` of the event drawn
-   * over. The floor until a render has been measured; see `syncCascadeThreshold`.
+   * over. The floor until a render has been measured; see `_syncCascadeThreshold`.
    */
   get cascadeThresholds(): CascadeThreshold.CascadeThresholds {
     return this._measures.thresholds;
   }
 
-  /** What this grid's overlapping events are laid out by; see `syncOverflowStrip`. */
+  /** What this grid's overlapping events are laid out by; see `_syncOverflowStrip`. */
   get overlaps(): OverlapMeasures {
     return this._measures.overlaps;
   }
@@ -276,31 +282,40 @@ export class GridController {
   }
 
   /**
-   * Re-reads the scale the grid is drawn at and re-renders once if it moved the cascade's
-   * threshold.
+   * Reads the sizes the grid is drawn at, for its cascade and for its strip, with one layout: each
+   * has the browser lay the page out for the boxes it puts into it. Read again after every draw,
+   * since a theme's or a dashboard's styles change them without telling the card.
+   */
+  syncScales(): void {
+    if (!this._host.isConnected() || this._host.effectiveView() !== 'grid') return;
+    const cascades =
+      ViewConfig.resolveTimeGridOption(this._host.effectiveConfig(), 'overlap_layout') ===
+      'cascade';
+    const scales = this._scale(cascades);
+    if (cascades) this._syncCascadeThreshold(scales.cascade);
+    this._syncOverflowStrip(scales.overlap);
+  }
+
+  /**
+   * Holds the scale the grid is drawn at against the last and re-renders once if it moved the
+   * cascade's threshold.
    *
    * Stable by construction: the inputs are the time body's height, the event font size and
    * a block's vertical chrome, and none of them depends on how events are laid out, so the
    * render this triggers measures the same scale and stops. Raising takes effect at once;
    * lowering waits out a little hysteresis, so a resize across a step boundary cannot flip
    * the layout back and forth. See `grid-cascade-threshold.ts`.
+   *
+   * @param scale - The scale as measured
    */
-  syncCascadeThreshold(): void {
-    if (
-      !this._host.isConnected() ||
-      this._host.effectiveView() !== 'grid' ||
-      ViewConfig.resolveTimeGridOption(this._host.effectiveConfig(), 'overlap_layout') !== 'cascade'
-    ) {
-      return;
-    }
-
+  private _syncCascadeThreshold(scale: CascadeThreshold.CascadeScale | null): void {
     const band = GridUtils.resolveBand(
       ViewConfig.resolveTimeGridOption(this._host.effectiveConfig(), 'start_time'),
       ViewConfig.resolveTimeGridOption(this._host.effectiveConfig(), 'end_time'),
     );
     const previous = this.cascadeThresholds;
     const next = CascadeThreshold.cascadeThresholdsMin(
-      CascadeThreshold.measureCascadeThreshold(this._host.renderRoot()),
+      scale,
       band.endMin - band.startMin,
       TextScale.textScalesIn(this._host.effectiveConfig()),
       previous,
@@ -320,23 +335,40 @@ export class GridController {
   }
 
   /**
-   * Re-reads what overlapping events are laid out by, and re-renders once where that moved and any of
-   * them share a column.
+   * The sizes both of its measurements go by, read with one layout.
+   *
+   * @param cascades - Whether overlapping events are laid over one another, which goes by the first
+   * @returns Both sizes, each null where there is nothing to measure or nothing goes by it
+   */
+  private _scale(cascades: boolean): GridScales {
+    const root = this._host.renderRoot();
+    const body = root.querySelector<HTMLElement>('.grid-day-body');
+    const hours = Activation.daySlotOn(body);
+    // Nothing is put into a grid that has no size yet: a change of its elements is a change of the
+    // grid to what watches it.
+    const minutes = hours?.kind === 'time' && body?.clientWidth ? hours.endMin - hours.startMin : 0;
+    const cascade = cascades && body?.clientHeight ? CascadeThreshold.cascadeProbe(root) : null;
+    const overlap = OverflowStrip.overlapProbe(root, minutes);
+    try {
+      return { cascade: cascade?.read() ?? null, overlap: overlap?.read() ?? null };
+    } finally {
+      cascade?.remove();
+      overlap?.remove();
+    }
+  }
+
+  /**
+   * Holds what overlapping events are laid out by against the last, and re-renders once where that
+   * moved and any of them share a column.
    *
    * Both overlap layouts draw the strip, so unlike the threshold this is not gated on the
    * cascade. Stable for the same reason: nothing measured depends on which events are drawn or how
    * wide, so the render this triggers measures the same and stops. See `grid-overflow-strip.ts`.
+   *
+   * @param next - The scale as measured
    */
-  syncOverflowStrip(): void {
-    if (!this._host.isConnected() || this._host.effectiveView() !== 'grid') {
-      return;
-    }
-
-    const root = this._host.renderRoot();
-    const hours = Activation.daySlotOn(root.querySelector('.grid-day-body'));
-    if (hours?.kind !== 'time') return;
+  private _syncOverflowStrip(next: OverflowStrip.OverlapScale | null): void {
     const measures = this._measures.overlaps;
-    const next = OverflowStrip.measureOverlapScale(root, hours.endMin - hours.startMin);
     if (!next || JSON.stringify(next) === JSON.stringify(measures.scale)) return;
     measures.scale = next;
     if (measures.shares) this._host.requestUpdate();
