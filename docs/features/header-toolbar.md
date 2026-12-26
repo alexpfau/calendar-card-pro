@@ -110,10 +110,13 @@ this device:
 
 Under the modes, − and + show fewer or more days, weeks or months, and **Auto** goes back to the card's own number.
 
-**Lanes** turns [lanes](/features/lanes) on or off for the mode you are in, so Day can show who has what while several days
-stay an overview. List and Day Cards have a switch of their own too. A card too narrow for two days in lanes draws several
-days without them, and the switch says "Needs a wider card: Lanes". They come back once there is room. A card that starts on
-several days with lanes, and has room for one of them, opens as Day until somebody picks several days.
+**Lanes** turns [lanes](/features/lanes) on or off for the mode you are in: a List, Day Cards, Day or Several Days. So Day can
+show who has what while several days stay an overview.
+
+::: details When Several Days Have No Room for Lanes
+Where two days have no room in lanes, as on a phone, a card that starts on Several Days with lanes opens as Day. Pick
+**Several Days**, and they are drawn without lanes until there is room; the switch then says "Needs a wider card: Lanes".
+:::
 
 A layout's [`modes`](/features/layouts) says which it offers. The button comes with the layout switcher; `mode_button: true`
 has it without one. With `false` there is none, and
@@ -126,21 +129,24 @@ toolbar:
   mode_button: true
 ```
 
-There is no button where there is nothing to choose, as on a card too narrow for a second mode. Lanes alone bring one
-only where you write `lanes`, and never on a card from before v8.
+There is no button where there is nothing to choose, as on a card too narrow for a second mode. Where lanes would be the only choice, it is there only on a
+v8 card with a `lanes` line.
 
 ### Choosing Who Has a Lane
 
-With three [lanes](/features/lanes) or more, in a List, Day Cards or Grid, the menu has **Separate Lanes**, which says how
-many people have one, such as "2 of 4". Press it for the list:
+With three [lanes](/features/lanes) or more, the same menu has **Separate Lanes** under **Lanes**. It says how many have one of
+their own, such as "2 of 4", and a press lists them:
 
 - **Uncheck somebody,** and their events and to-dos move to one shared lane at the end, **Others**.
-- **Uncheck Others,** and that lane goes, with what is in it, from [search](#searching-the-card) too. A dot on the button says so. With lanes off, everything shows.
-- **Two lanes always stay,** Others counting as one. Where somebody leaves the card, the next one gets their lane back.
+- **Uncheck Others,** and that lane goes with what is in it, from [search](#searching-the-card) too. A dot on the mode button
+  says so. With lanes off, everything is there.
+- **Two lanes always stay,** and Others counts as one. If somebody's calendars leave the card, the next in Others gets a lane
+  back.
 
-The choice is the device's, one for all layouts and for full size. Somebody you add later starts as you write it, with
-[`lane: others`](/features/lanes#a-lane-for-everybody-else) for one who starts in Others.
-`time_grid → lanes_switch: false` takes this and **Lanes** out of the menu, in every layout.
+The choice counts on this device, for every layout and at full size. To have somebody start in Others on every device, write
+[`lane: others`](/features/lanes#a-lane-for-everybody-else).
+
+`time_grid → lanes_switch: false` takes **Lanes** and **Separate Lanes** out of the menu, in every layout and not in Grid alone.
 
 ## 📲 Starting Another Way on a Narrow Card
 

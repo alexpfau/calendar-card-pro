@@ -94,6 +94,7 @@
   "/features/lanes#a-lane-per-calendar": "/features/lanes#a-lane-per-profile",
   "/features/lanes#a-row-per-lane-in-column-view": "/features/lanes#a-row-per-lane-in-day-cards",
   "/features/lanes#a-slice-per-lane-in-grid-view": "/features/lanes#a-slice-per-lane-in-grid",
+  "/features/lanes#keeping-something-from-taking-a-lane": "/features/lanes#who-has-a-lane",
   "/features/layout-appearance#header-toolbar": "/features/header-toolbar",
   "/features/layout-appearance#height-in-column-view": "/features/layout-appearance#height-in-day-cards",
   "/features/layout-appearance#height-in-grid-view": "/features/layout-appearance#height-in-grid",

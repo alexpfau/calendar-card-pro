@@ -1,6 +1,6 @@
 # Year
 
-Year shows twelve months at once, for a big screen in a hallway or an office: when is the next break, and how
+Year shows the months ahead on one card, for a big screen in a hallway or an office: when is the next break, and how
 far off is it?
 
 ```yaml
@@ -50,7 +50,7 @@ Each row is a month and each column a date, 1 to 31, with the weekday in every d
   such as `mdi:recycle`, else the profile's avatar.
 - **Days that are over** are paler.
 - **Scroll or swipe up and down** to go on, from a year before this one to two after it. ‹ and › turn as many months as you
-  see, and the home button comes back.
+  see, and the home button comes back. A ring around the arrow says that it waits for a calendar.
 
 ### All Twelve Months at Once
 
@@ -137,7 +137,7 @@ press on a day then lists it.
 
 ::: details From the Keyboard
 The year is one stop for Tab. The arrows move by a day and by a month, Home and End go to the ends of the month, and
-Page Up and Page Down turn the year. With months side by side, up and down move by a day, left and right by a month.
+Page Up and Page Down turn the months you see. With months side by side, up and down move by a day, left and right by a month.
 Enter opens the day, and Space lists its events. Before the 1st is the month's name, where Enter goes to the month and
 Space lists what "+3 more" stands for.
 :::
