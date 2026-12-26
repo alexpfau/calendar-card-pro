@@ -49,6 +49,7 @@ export function clockReading(
  * @param presentation - What a row draws of it
  * @param hass - Home Assistant instance
  * @param quiet - Whether something else says its names
+ * @param inked - Whether the line gives all it says one color, which the lock then takes
  * @returns The labels, or `nothing`, and the color where the calendar sets one
  */
 export function lineLabels(
@@ -56,13 +57,16 @@ export function lineLabels(
   { contentParts: parts }: EventPresentation,
   hass: Types.Hass | null | undefined,
   quiet: boolean,
+  inked = false,
 ): { labels: unknown; titleColor: string | undefined } {
   const own = event._matchedConfig?.color;
   const titleColor =
     !parts.titlePill && own && !EntityColors.isAccentTextSentinel(own) ? own : undefined;
   const label = Leaves.renderLabelRun(parts, event._matchedConfig, hass, quiet);
   const lock = event._privateTitle
-    ? PrivateLock.renderRowLock(titleColor ?? (parts.titlePill ? undefined : EVENT_INK))
+    ? PrivateLock.renderRowLock(
+        inked ? undefined : (titleColor ?? (parts.titlePill ? undefined : EVENT_INK)),
+      )
     : nothing;
   return {
     labels: lock === nothing ? label : label === nothing ? lock : [label, lock],
