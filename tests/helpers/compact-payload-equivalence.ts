@@ -6,6 +6,7 @@ import { type OutputChunk, type Plugin, rollup } from 'rollup';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { createBuildPlugins } from '../../rollup.config.mjs';
+import { dayjsLocalePath, relativeGrammarSource } from '../../scripts/compact-payloads.mjs';
 import { EDITOR_STRINGS as SOURCE_EDITOR_STRINGS } from '../../src/rendering/editor/strings';
 
 type StringMap = Readonly<Record<string, string>>;
@@ -71,11 +72,28 @@ const languages = [
 ];
 const keys = [...Object.keys(SOURCE_EDITOR_STRINGS), 'missing.key', 'missing.key.helper', ''];
 
+/**
+ * Holds every language's relative times, which reach the card in the language's own file: Day.js's
+ * own locale in the control, the build's cut of it in the candidate.
+ */
+function holdGrammars(compactPayloads: boolean): string {
+  const codes = publishedLanguages.filter((code) => !code.startsWith('en'));
+  const grammar = (code: string, i: number) =>
+    compactPayloads
+      ? `const grammar${i} = ${relativeGrammarSource(code)};`
+      : `import grammar${i} from ${JSON.stringify(dayjsLocalePath(code))};`;
+  return [
+    `import { RELATIVE_GRAMMARS as grammars } from ${JSON.stringify(resolve('src/translations/relative-grammar.ts'))};`,
+    ...codes.map(grammar),
+    `Object.assign(grammars, {${codes.map((code, i) => `${JSON.stringify(code.toLowerCase())}: grammar${i}`)}});`,
+  ].join('\n');
+}
+
 async function emitLibrary(compactPayloads: boolean): Promise<EmittedLibrary> {
   const entry: Plugin = {
     name: 'equivalence-entry',
     resolveId: (id) => (id === ENTRY_ID ? ENTRY_ID : null),
-    load: (id) => (id === ENTRY_ID ? ENTRY : null),
+    load: (id) => (id === ENTRY_ID ? `${ENTRY}\n${holdGrammars(compactPayloads)}` : null),
   };
   const bundle = await rollup({
     input: ENTRY_ID,

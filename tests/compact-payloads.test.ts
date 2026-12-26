@@ -24,6 +24,7 @@ import {
   dropQuietLogs,
   editorDecoderSource,
   frontCodeKeys,
+  getterNames,
   guardDayjsUsage,
   parseEditorTranslation,
   parseEnglishStrings,
@@ -181,7 +182,7 @@ describe('a release without debug and info messages', () => {
   it('leaves everything around a call as it was, and warnings and errors in', () => {
     const code =
       "import * as Logger from './logger';\n" +
-      'if (a) Logger.info(`one ${a.b()}`);\nelse Logger.debug("two");\n' +
+      'if (a) Logger.info(`one ${a.join()}`);\nelse Logger.debug("two");\n' +
       'load().catch((e) => Logger.debug("three", e));\nLogger.warn("four");Logger.error("five");';
     expect(dropQuietLogs(code, 'x.ts')).toBe(
       "import * as Logger from './logger';\nif (a) ;\nelse ;\n" +
@@ -194,8 +195,40 @@ describe('a release without debug and info messages', () => {
     'Logger.info(count++)',
     'Logger.debug(`${(seen = true)}`)',
     'Logger.info(await load())',
+    'Logger.info(events.pop())',
+    'Logger.info(`${measure()} px`)',
+    'Logger.debug(new Probe())',
+    'Logger.debug(text`one`)',
+    'Logger.debug(() => delete seen.day)',
   ])('refuses to leave out a call that changes something: %s', (call) => {
     expect(() => dropQuietLogs(`async function f() { ${call}; }`, 'x.ts')).toThrow('x.ts');
+  });
+
+  it('refuses to leave out a call that reads a getter it does not know', () => {
+    const root = fixtures();
+    writeFileSync(
+      join(root, 'src/room.ts'),
+      'class Room {\n  private get _width() { return this.measure(); }\n  static get day() { return 1; }\n}',
+    );
+    const getters = getterNames(join(root, 'src'));
+    expect(getters).toEqual(new Set(['_width', 'day']));
+    const drop = (call: string) => dropQuietLogs(call, 'x.ts', getters);
+    expect(() => drop('Logger.info(`${this._width} px`)')).toThrow('getter');
+    expect(() => drop('Logger.info(other.day)')).toThrow('getter');
+    // Known to change nothing, and no getter of that name.
+    expect(drop('Logger.info(row.day, this.width, [1].map((n) => String(n)))')).toBe('');
+  });
+
+  it.each([
+    "import * as Log from './logger'; Log.info('one');",
+    "import { info } from './logger'; info('one');",
+    "import * as Logger from './logger'; const log = Logger; log.info('one');",
+    "import * as Logger from './logger'; const { info } = Logger; info('one');",
+    "import * as Logger from './logger'; const say = Logger.debug; say('one');",
+    "import * as Logger from './logger'; Logger['info']('one');",
+    "import * as Logger from './logger'; use({ Logger });",
+  ])('refuses a logger under another name, whose calls would stay: %s', (code) => {
+    expect(() => dropQuietLogs(code, 'x.ts')).toThrow('x.ts');
   });
 });
 

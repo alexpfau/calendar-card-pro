@@ -273,9 +273,9 @@ export function formatCondition(
 
   if (text === condition && !untranslatedConditions.has(condition)) {
     untranslatedConditions.add(condition);
-    Logger.debug(
-      `Weather condition "${condition}" came back untranslated from ${entityId}; ` +
-        'Home Assistant returned the raw token, so the row will show it as-is',
+    Logger.warn(
+      `Home Assistant has no translation for the weather condition "${condition}", so the card ` +
+        'shows it as it is',
     );
   }
 

@@ -10557,12 +10557,28 @@ class CalendarCardPro extends LitElement {
     written: Readonly<Record<string, unknown>>,
     hasLists: boolean,
   ): Promise<void> {
+    let why: string;
     try {
-      const { EDITOR_VERSION, reportConfig } = await CalendarCardPro.loadEditorFile();
-      if (EDITOR_VERSION === Constants.VERSION.CURRENT) reportConfig(written, hasLists);
+      const editor: Partial<typeof Editor> = await CalendarCardPro.loadEditorFile();
+      const { EDITOR_VERSION: version = 'unknown', reportConfig } = editor;
+      if (version !== Constants.VERSION.CURRENT) {
+        why = `it is v${version} and the card v${Constants.VERSION.CURRENT}`;
+      } else if (typeof reportConfig !== 'function') {
+        why = `it is another build of v${version} than the card`;
+      } else {
+        reportConfig(written, hasLists);
+        return;
+      }
     } catch (error) {
-      Logger.error(error, 'loading the editor file, which checks the configuration');
+      const detail = error instanceof Error ? error.message : String(error);
+      why = `the card is v${Constants.VERSION.CURRENT}, and it could not be loaded (${detail})`;
     }
+    const [file] = editorModuleUrl(import.meta.url).split('?');
+    const line =
+      `The configuration was not checked, as ${file} does not go with the card: ${why}. Reload the ` +
+      'page without its cache; if that does not help, reinstall the card in HACS.';
+    // Home Assistant's address is nobody's but its owner's, and a console is posted in public.
+    Logger.error(line.replace(/\b[a-z]+:\/\/[^/\s]*/g, ''));
   }
 
   /** The configuration as Home Assistant last passed it, which `_syncDeviceChoice` reads. */
@@ -14356,7 +14372,7 @@ class CalendarCardPro extends LitElement {
     const words = Helpers.iconWords(icon) || icon;
     if (!unnamedButtonsReported.has(icon)) {
       unnamedButtonsReported.add(icon);
-      Logger.debug(`Toolbar button ${icon} has no name; screen readers hear "${words}"`);
+      Logger.warn(`Toolbar button ${icon} has no "name"; screen readers hear "${words}"`);
     }
     return { label: words, tooltip: undefined };
   }

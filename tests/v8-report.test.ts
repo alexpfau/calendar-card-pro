@@ -60,11 +60,12 @@ const Card = customElements.get('calendar-card-pro-dev') as unknown as {
 
 describe('a card somebody asked for warnings', () => {
   const wrong: Raw = { ...V8, view: 'wrong' };
+  const { CURRENT } = Constants.VERSION;
 
   /** What the card says once it has drawn, by an editor file of this version. */
-  async function said(version = Constants.VERSION.CURRENT) {
+  async function said(editor: () => object = () => ({ EDITOR_VERSION: CURRENT, reportConfig })) {
     const load = vi.spyOn(Card, 'loadEditorFile');
-    load.mockResolvedValue({ EDITOR_VERSION: version, reportConfig });
+    load.mockImplementation(async () => editor());
     const card = document.createElement('calendar-card-pro-dev') as unknown as ReportingCard;
     card.setConfig(wrong);
     // As after every draw: once, for this configuration.
@@ -79,6 +80,7 @@ describe('a card somebody asked for warnings', () => {
   afterEach(() => {
     delete host.calendarCardProLogLevel;
     delete host.calendarCardProDebug;
+    vi.mocked(Logger.error).mockClear();
   });
 
   it('has the editor’s file check its configuration, and loads it for nobody else', async () => {
@@ -95,9 +97,34 @@ describe('a card somebody asked for warnings', () => {
     expect((await said()).texts).toEqual(texts);
   });
 
-  it('says nothing by a file of another version, which reads another configuration', async () => {
+  it.each<[string, () => object, string]>([
+    [
+      'is of another version, which reads another configuration',
+      () => ({ EDITOR_VERSION: '0.0.1', reportConfig }),
+      `it is v0.0.1 and the card v${CURRENT}`,
+    ],
+    ['says no version', () => ({ reportConfig }), `it is vunknown and the card v${CURRENT}`],
+    [
+      'is of this version and cannot check',
+      () => ({ EDITOR_VERSION: CURRENT }),
+      `it is another build of v${CURRENT} than the card`,
+    ],
+    [
+      'is missing',
+      () => {
+        throw new TypeError(`Failed to fetch http://ha.local:8123/local/editor-dev.js?v=7`);
+      },
+      `the card is v${CURRENT}, and it could not be loaded (Failed to fetch /local/editor-dev.js?v=7)`,
+    ],
+  ])('says in one line why nothing is checked where the file %s', async (_, editor, why) => {
     host.calendarCardProLogLevel = 1;
-    expect(await said('v0.0.1')).toEqual({ asked: 1, texts: [] });
+    expect(await said(editor)).toEqual({ asked: 1, texts: [] });
+    expect(vi.mocked(Logger.error).mock.calls).toEqual([[expect.stringContaining(why)]]);
+    const [[line]] = vi.mocked(Logger.error).mock.calls as [[string]];
+    expect(line).toMatch(/editor-dev\.js does not go with the card/);
+    expect(line).toMatch(/Reload the page .* reinstall the card/);
+    expect(line).not.toContain('\n');
+    expect(line).not.toContain('://');
   });
 });
 

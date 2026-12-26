@@ -16,6 +16,7 @@ import {
   emitCardLanguages,
   emitEditorLanguages,
   dropQuietLogs,
+  getterNames,
   guardDayjsUsage,
   preTextViolations,
   sourceWhiteSpacePreRules,
@@ -720,12 +721,18 @@ const refuseCardMemberReads = {
   },
 };
 
+/** Every getter's name in `src/`, for {@link withoutQuietLogs}. */
+let getters = new Set();
+
 /** A released build without the messages only a development build prints (`dropQuietLogs`). */
 const withoutQuietLogs = {
   name: 'without-quiet-logs',
+  buildStart() {
+    getters = getterNames(resolvePath('src'));
+  },
   transform(code, id) {
     if (!id.endsWith('.ts') || id.includes('node_modules')) return null;
-    const out = dropQuietLogs(code, id);
+    const out = dropQuietLogs(code, id, getters);
     return out === null ? null : { code: out, map: null };
   },
 };
