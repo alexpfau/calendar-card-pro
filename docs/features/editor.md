@@ -26,6 +26,10 @@ page. **Undo** takes back anything.
 **Back** goes up one page, and Escape does too. **Documentation**, at the foot of a page, opens the part of this site that
 explains it.
 
+**Reset This Page**, at the foot too once something is set there, takes back every setting of the page in one step and says how
+many: "Reset This Page (3 Settings)". Where a layout has a [bar of modes](#one-mode-at-a-time), it takes those of the chosen one.
+**Undo** brings them back.
+
 ### Events, Weather & Language
 
 What has one value for the whole card: **Start Date**, **Event Type**, **Hide The Card When Empty**, **Weather Entity**,
@@ -35,7 +39,8 @@ What has one value for the whole card: **Start Date**, **Event Type**, **Hide Th
 
 What the card opens with [over the whole dashboard](/features/actions#opening-the-card-full-size): its layout and mode, its
 days, its size and its toolbar. The preview shows it while you are there. **Full-Size Default** and **From the Card** say
-where a value comes from that you haven't set.
+where a value comes from that you haven't set. **Days To Show** is for Agenda and Grid alone, and says so where full size opens
+in another layout.
 
 ### Return to Start
 
