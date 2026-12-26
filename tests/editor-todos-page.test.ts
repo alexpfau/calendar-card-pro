@@ -115,7 +115,7 @@ describe('the To-dos page on a card with a list and a calendar', () => {
     const editor = await mountEditor(mixed());
     const root = editor.shadowRoot!;
     const radios = [...root.querySelectorAll<HTMLInputElement>('.layout-block input[type=radio]')];
-    expect(radios.map((radio) => radio.value)).toEqual(['list', 'grid', 'month', 'todos']);
+    expect(radios.map((radio) => radio.value)).toEqual(['list', 'grid', 'month', 'year', 'todos']);
     const links = root.querySelectorAll<HTMLElement>('[data-focus="nav:todos"]');
     expect(links).toHaveLength(1);
     const todoRadio = radios[radios.length - 1];
@@ -859,9 +859,9 @@ describe('what each surface offers to start on and to switch to', () => {
   // Checked per surface, since `check:i18n` reconciles the union of the keys every dropdown asks
   // for, not each control's own (spec §18.1).
   it.each([
-    ['without lists', { entities: ['calendar.anna'] }, VIEWS],
-    ['with a list and a calendar', mixed(), [...VIEWS, 'todos']],
-    ['with lists alone', todoOnly(), VIEWS],
+    ['without lists', { entities: ['calendar.anna'] }, DRAWN_VIEWS],
+    ['with a list and a calendar', mixed(), [...DRAWN_VIEWS, 'todos']],
+    ['with lists alone', todoOnly(), DRAWN_VIEWS],
   ] as const)('offers exactly its entries on a card %s', (_name, config, expected) => {
     const merged = { ...Config.DEFAULT_CONFIG, ...config } as Types.Config;
     expect(values(chassisSchemas('en', merged).displayView[0])).toEqual(expected);
@@ -869,7 +869,7 @@ describe('what each surface offers to start on and to switch to', () => {
     const switcher = nodeOf(shown, 'card:toolbar.view_switcher_layouts');
     // A card with lists alone has no switcher at all, on the card or full size.
     const alone = (config.entities as unknown[]).length === 0;
-    // Every layout the card draws, Year among them, which no card starts in from here.
+    // Every layout the card draws, Year among them.
     const offers = alone ? [] : [...DRAWN_VIEWS, ...expected.filter((each) => each === 'todos')];
     expect(values(switcher)).toEqual(offers);
     expect(values(nodeOf(shown, 'actions:overlay.toolbar.view_switcher_layouts'))).toEqual(offers);
@@ -1109,9 +1109,9 @@ describe('the card opened full size, and a card with lists alone (backlog item 6
     ]);
 
     await goPage(editor, 'full_size');
-    // Size stays, since a card with lists alone opens full size too; Layout and Days To Show wait.
+    // Size stays, since a card with lists alone opens full size too; what chooses a layout and its days waits.
     expect(gateLines(editor)[0]).toBe(
-      'Appears once the card has a calendar: Layout, Days To Show.',
+      'Appears once the card has a calendar: Layout, Opens In, Viewers Can Pick, Days To Show.',
     );
   });
 

@@ -42,6 +42,7 @@ import {
   LAYOUTS,
   LAYOUT_NAMES,
   LIST_READS_FOR_AGENDA,
+  type ModeDef,
   NARROW_CARD_KEYS,
   OLD_BLOCKS,
   type Place,
@@ -308,22 +309,26 @@ export function homeMode(raw: Raw, drawn?: Mode): Mode | undefined {
 /** The modes of Month in the word its page keeps for each, which names it (`month.start.option`). */
 export const START_OF = { full_month: 'month', weeks: 'week', day_list: 'day_list' } as const;
 
+/** Year's page, a block of its own beside the views', with everything `year:` says for all of its modes. */
+export const YEAR_KEY = 'year';
+
 /**
- * The layouts whose page says which mode they open in and which viewers can pick, each with the view
- * whose block holds the two, as `start` and `modes`.
+ * The layouts whose page says which mode they open in and which viewers can pick, each with the block
+ * of the working form that holds the two, as `start` and `modes`.
  */
-const MODE_PAGES = { agenda: 'list', month: 'month' } as const satisfies Partial<
-  Record<Layout, Types.BlockView>
->;
+const MODE_PAGES = {
+  agenda: OLD_BLOCKS.list.key,
+  month: OLD_BLOCKS.month.key,
+  year: YEAR_KEY,
+} as const satisfies Partial<Record<Layout, string>>;
 
 /** A layout whose page has the two. */
 export type ModePage = keyof typeof MODE_PAGES;
 const MODE_LAYOUTS = Object.keys(MODE_PAGES) as ReadonlyArray<ModePage>;
 const layoutWithModes = (view: Types.EffectiveView): ModePage | undefined =>
-  MODE_LAYOUTS.find((layout) => MODE_PAGES[layout] === view);
-/** The layouts whose modes a surface holds so. Full size's page says Agenda's as its layouts. */
-const modesHeldBy = (full: boolean) =>
-  full ? MODE_LAYOUTS.filter((layout) => layout !== 'agenda') : MODE_LAYOUTS;
+  MODE_LAYOUTS.find((layout) => MODE_PAGES[layout] === OLD_BLOCKS[view as Types.BlockView]?.key);
+/** The layouts whose modes a surface holds so. Full size's page says those of the layout it opens in ({@link fullModes}). */
+const modesHeldBy = (full: boolean) => (full ? [] : MODE_LAYOUTS);
 
 /**
  * A mode in the word its layout's page has for it: the YAML's own, but for two of Month's.
@@ -344,7 +349,7 @@ const modeOf = (layout: Layout, word: unknown): Mode | undefined =>
  * @param layout - The layout
  * @returns The start, or undefined where the surface leaves it as it is
  */
-function startOf(own: Raw, drawn: Raw, layout: ModePage): string | undefined {
+function startOf(own: Raw, drawn: Raw, layout: Layout): string | undefined {
   const mode = at(own, [layout, 'mode']);
   if (mode === undefined) return undefined;
   const { opens } = layoutModes(drawn, layout);
@@ -365,7 +370,7 @@ function startOf(own: Raw, drawn: Raw, layout: ModePage): string | undefined {
 export function unopenedStart(surface: Raw, layout: ModePage): unknown {
   const mode = at(surface[HELD], [layout, 'mode']);
   const written = wordOf(mode as Mode);
-  const { start } = block(surface[OLD_BLOCKS[MODE_PAGES[layout]].key]);
+  const { start } = block(surface[MODE_PAGES[layout]]);
   return mode === undefined || start === undefined || written === start ? undefined : written;
 }
 
@@ -392,9 +397,79 @@ export function narrowMode(raw: Raw, layout: ModePage): string | undefined {
  * @param layout - The layout
  * @returns The modes in the page's words and the menu's order, or undefined where it names none
  */
-function pickableOf(own: Raw, drawn: Raw, layout: ModePage): string[] | undefined {
+function pickableOf(own: Raw, drawn: Raw, layout: Layout): string[] | undefined {
   if (listOf(at(own, [layout, 'modes'])) === undefined) return undefined;
   return layoutModes(drawn, layout).offered.map(wordOf);
+}
+
+//-----------------------------------------------------------------------------
+// YEAR'S PAGE
+//-----------------------------------------------------------------------------
+
+/** The words Year's page has for its countdowns, which the card has under the same names for itself. */
+const YEAR_WORDS: Readonly<Record<string, string>> = {
+  show_countdown: 'countdown',
+  show_countdown_allday: 'countdown_allday',
+};
+
+/**
+ * The settings Year's page has, what it opens in and offers apart, each by its word there with its place
+ * in the YAML: what one mode alone reads under that mode, the rest for all of them.
+ */
+const YEAR_LINES: ReadonlyMap<string, Path> = new Map<string, Path>([
+  ...LAYOUTS.year.shared.map((key) => [key, ['year', key]] as const),
+  ...Object.entries(LAYOUTS.year.modes).flatMap(([mode, { own }]) =>
+    own.map((key) => [key, ['year', mode, key]] as const),
+  ),
+  ...LAYOUTS.year.modes.dates.reads!.map((key) => [YEAR_WORDS[key] ?? key, ['year', key]] as const),
+]);
+
+/** A card's lines for all of Year as its page holds them. */
+const yearLines = (surface: Raw): Block =>
+  Object.fromEntries(
+    [...YEAR_LINES].flatMap(([word, path]) =>
+      holds(surface, path) ? [[word, at(surface, path)]] : [],
+    ),
+  );
+
+/**
+ * The modes of Year that read a setting of its page.
+ *
+ * @param word - The setting, by its word on the page
+ * @returns The modes, in the menu's order
+ */
+export function yearReaders(word: string): ReadonlyArray<Mode> {
+  const [, ...path] = YEAR_LINES.get(word) ?? [];
+  const key = path[path.length - 1];
+  return modesOf('year').filter(
+    (mode) =>
+      (path.length < 2 || path[0] === mode) &&
+      !(LAYOUTS.year.modes as Readonly<Record<string, ModeDef>>)[mode].skips?.includes(key),
+  );
+}
+
+/**
+ * What the modes a year may be drawn in have for themselves where its page has one setting for all.
+ *
+ * @param raw - The card as the working form holds it
+ * @param word - The setting, by its word on the page
+ * @returns Each mode with its value and the line's keys under {@link HELD}
+ */
+export function yearModeLines(
+  raw: Raw,
+  word: string,
+): Array<{ readonly mode: Mode; readonly value: unknown; readonly path: Path }> {
+  const line = YEAR_LINES.get(word);
+  if (line === undefined || line.length !== 2) return [];
+  const { offered } = layoutModes(asRead(raw[HELD]), 'year');
+  // A card too narrow for the Planner draws Dates in its place, whoever can pick it.
+  const isDrawn = (mode: Mode) =>
+    offered.includes(mode) || (mode === 'dates' && offered.includes('planner'));
+  return yearReaders(word).flatMap((mode) => {
+    const path = ['year', mode, line[1]];
+    const value = at(raw[HELD], path);
+    return value === undefined || !isDrawn(mode) ? [] : [{ mode, value, path }];
+  });
 }
 
 //-----------------------------------------------------------------------------
@@ -425,26 +500,74 @@ interface Surface {
 function viewOfSurface({ own, drawn, full }: Surface): unknown {
   if (own.view === 'todos') return own.view;
   const view = openingView(drawn);
-  // No page shows Year, so a card that opens in it is edited as one that opens in List.
-  const opens = view === 'year' ? 'list' : view;
-  return own.view === undefined && (full || opens === 'list') ? undefined : opens;
+  return own.view === undefined && (full || view === 'list') ? undefined : view;
 }
 
 /**
- * Whether the card, or full size, opens in Year. Its pages edit such a surface as one that opens in
- * List ({@link viewOfSurface}), until somebody picks another layout there, but its switcher offers
- * Year, so the checkboxes read the start here.
+ * The mode full size opens its layout in and those viewers can pick there, as its page holds them
+ * beside the layout: where `overlay` says so, in the words of the layout's own page.
+ *
+ * @param surface - Full size
+ * @returns The two, each only where it is written
+ */
+function fullModes({ own, drawn }: Surface): Block {
+  const layout = placeOf(drawn, openingView(drawn)).layout;
+  const mode = startOf(own, drawn, layout);
+  const modes = pickableOf(own, drawn, layout);
+  return { ...(mode !== undefined && { mode }), ...(modes !== undefined && { modes }) };
+}
+
+/** The layout full size opens in, by its page's word for it: Grid where nothing names one. */
+const fullLayout = ({ view }: Raw): Layout =>
+  OLD_BLOCKS[view as Types.BlockView]?.place.layout ??
+  LAYOUT_NAMES.find((layout) => layout === view) ??
+  'time_grid';
+
+/** What full size opens in, as {@link fullStart} says it. */
+export interface FullStart {
+  readonly layout: Layout;
+  /** The mode it opens there and those viewers can pick, in the words of the layout's page. */
+  readonly mode: string;
+  readonly modes: ReadonlyArray<string>;
+  /** The mode the card itself opens the layout in. */
+  readonly card: string;
+  /** Every mode it can draw there: a count of one day leaves Grid no Several Days. */
+  readonly every: ReadonlyArray<Mode>;
+}
+
+/**
+ * The layout full size opens in, with the mode it opens there and those viewers can pick, whoever says
+ * so: asked of the YAML a save would write and composed as the card composes it, so the counts, the
+ * lists and the starts of the card and of `overlay` are all heard.
  *
  * @param config - The working form, as stored or merged with the defaults
- * @param full - Whether full size is asked about
- * @returns `true` where it does
+ * @returns What it opens in
  */
-export function startsInYear(config: Raw, full = false): boolean {
-  const surface = full ? block(config.overlay) : config;
-  const own = only(block(surface[HELD]), LAYOUT_KEYS);
-  const drawn = full ? composed(only(block(config[HELD]), LAYOUT_KEYS), own) : own;
-  return (surface.view ?? 'list') === 'list' && openingView(drawn) === 'year';
+export function fullStart(config: Raw): FullStart {
+  const known = fullStarts.get(config);
+  if (known) return known;
+  const yaml = toLayouts(config);
+  const layout = fullLayout(block(config.overlay));
+  const full = composeFullSize(yaml);
+  const { opens, offered } = layoutModes(full, layout);
+  // With no list and no start, all it can draw is what is offered.
+  const bare = ['mode', 'modes'].reduce<Raw>(
+    (from, key) => withLine(from, [layout, key], undefined),
+    full,
+  );
+  const start = {
+    layout,
+    mode: wordOf(opens),
+    modes: offered.map(wordOf),
+    card: wordOf(layoutModes(yaml, layout).opens),
+    every: layoutModes(bare, layout).offered,
+  };
+  fullStarts.set(config, start);
+  return start;
 }
+
+/** Each configuration's answer: a configuration is never changed once it is read. */
+const fullStarts = new WeakMap<Raw, FullStart>();
 
 const listOf = (value: unknown): ReadonlyArray<unknown> | undefined =>
   Array.isArray(value) ? (value as unknown[]) : undefined;
@@ -643,6 +766,17 @@ function surfaceToViews(from: Raw, surface: Surface, overlay: Raw, mixed: boolea
     if (modes !== undefined) own.modes = modes;
     if (Object.keys(own).length > 0) views[OLD_BLOCKS[view].key] = own;
   }
+  if (!surface.full) {
+    const start = startOf(surface.own, surface.drawn, 'year');
+    const modes = pickableOf(surface.own, surface.drawn, 'year');
+    const own = {
+      ...yearLines(surface.own),
+      ...(start !== undefined && { start }),
+      ...(modes !== undefined && { modes }),
+    };
+    if (Object.keys(own).length > 0) views[YEAR_KEY] = own;
+  }
+  if (surface.full) Object.assign(out, fullModes(surface));
   const opens = viewOfSurface(surface);
   const { list, fullOnly } = offersOf(surface, overlay, mixed);
   for (const [key, value] of Object.entries(from)) {
@@ -708,11 +842,16 @@ function alsoOffering(own: Raw, drawnBy: (own: Raw) => Raw, layout: Layout, mode
  * A layout's `modes` with those its page checks, in the author's order. The mode it opens in is always
  * among them and stays the one it opens in; every mode is what nothing written offers.
  */
-function picking(own: Raw, drawnBy: (own: Raw) => Raw, layout: ModePage, wanted: unknown): Block {
+function picking(own: Raw, drawnBy: (own: Raw) => Raw, layout: Layout, wanted: unknown): Block {
   const unwritten = withLine(own, [layout, 'modes'], undefined);
-  if (listOf(wanted) === undefined) return unwritten;
   const all = modesOf(layout);
   const { opens } = layoutModes(drawnBy(own), layout);
+  // A list that left out the mode it opens in by default said where it opens; it goes on there.
+  const opening = (out: Block): Block =>
+    layoutModes(drawnBy(out), layout).opens === opens
+      ? out
+      : withLine(out, [layout, 'mode'], opens);
+  if (listOf(wanted) === undefined) return opening(unwritten);
   const isPicked = (mode: Mode) => mode === opens || listOf(wanted)!.includes(wordOf(mode));
   const before = listOf(at(drawnBy(own), [layout, 'modes'])) ?? all;
   const isMode = (mode: unknown): mode is Mode => all.includes(mode as Mode);
@@ -725,11 +864,7 @@ function picking(own: Raw, drawnBy: (own: Raw) => Raw, layout: ModePage, wanted:
     all.every(isPicked) &&
     before.every(isMode) &&
     at(drawnBy(unwritten), [layout, 'modes']) === undefined;
-  const out = every ? unwritten : withLine(own, [layout, 'modes'], modes);
-  // A list that left out the mode it opens in by default said where it opens; it goes on there.
-  return layoutModes(drawnBy(out), layout).opens === opens
-    ? out
-    : withLine(out, [layout, 'mode'], opens);
+  return opening(every ? unwritten : withLine(own, [layout, 'modes'], modes));
 }
 
 /**
@@ -741,7 +876,7 @@ function withModes(
   own: Raw,
   before: Surface,
   drawnBy: (own: Raw) => Raw,
-  layout: ModePage,
+  layout: Layout,
   page: Raw,
 ): Block {
   let out: Block = { ...own };
@@ -879,14 +1014,26 @@ function linesOf(
       own = withLine(own, path ?? home, value);
     }
   }
+  if (!full) {
+    const lines = block(working[YEAR_KEY]);
+    const was = yearLines(held);
+    for (const [word, path] of YEAR_LINES) {
+      if (hasOwn(lines, word) === hasOwn(was, word) && same(lines[word], was[word])) continue;
+      own = withLine(own, path, lines[word]);
+    }
+  }
   for (const layout of modesHeldBy(full)) {
-    own = withModes(
-      own,
-      before,
-      drawnBy,
-      layout,
-      block(working[OLD_BLOCKS[MODE_PAGES[layout]].key]),
-    );
+    own = withModes(own, before, drawnBy, layout, block(working[MODE_PAGES[layout]]));
+  }
+
+  // What full size's page says of the modes of the layout it opened in.
+  const said = full ? fullModes(before) : {};
+  const { mode, modes } = working;
+  const isModed =
+    full && !(same(mode ?? null, said.mode ?? null) && same(modes ?? null, said.modes ?? null));
+  if (isModed) {
+    const { layout } = placeOf(before.drawn, openingView(before.drawn));
+    own = withModes(own, before, drawnBy, layout, { start: mode, modes });
   }
 
   // The mode Agenda opens in moves the view that draws it, which the write need not have said.
@@ -908,16 +1055,12 @@ function linesOf(
     full &&
     isAgendaView(view) &&
     view === opened &&
-    openingView(before.drawn) !== 'year' &&
     layoutModes(drawnBy(own), 'agenda').opens !== opens;
-  if (!started && (view !== viewOfSurface(surface()) || isMoved)) {
+  const isPicked = !isModed || view !== opened;
+  if (!started && isPicked && (view !== viewOfSurface(surface()) || isMoved)) {
     // Agenda stays the layout the card starts in, whichever of its modes it opens in now.
     const stays =
-      !full &&
-      isConfigBlock(working[HELD]) &&
-      isAgendaView(view) &&
-      isAgendaView(opened) &&
-      openingView(before.drawn) !== 'year';
+      !full && isConfigBlock(working[HELD]) && isAgendaView(view) && isAgendaView(opened);
     if (stays) {
       own = openIn(own, drawnBy, drawnAs((view as 'list' | 'column' | undefined) ?? 'list'));
     } else if (view === undefined) {
@@ -954,8 +1097,9 @@ function linesOf(
 }
 
 /** Everything of a surface but what the pages hold in the views' words. */
-function restOf(working: Raw): Block {
-  const out = without(working, [HELD, 'view', ...VIEW_BLOCK_KEYS]);
+function restOf(working: Raw, full = false): Block {
+  const ofModes = full ? ['mode', 'modes'] : [];
+  const out = without(working, [HELD, 'view', YEAR_KEY, ...ofModes, ...VIEW_BLOCK_KEYS]);
   for (const [key, gone] of [
     ['toolbar', 'view_switcher_layouts'],
     ['todos', 'view_in'],
@@ -1029,11 +1173,12 @@ export function toLayouts(working: Raw, beside = working.overlay): Block {
  * is written out where full size showed something else.
  */
 function fullSizeOf(card: Raw, own: Raw, working: Raw, cardHeld: Raw, mixed: boolean): Block {
-  const drawnOver = (over: Raw) => (lines: Raw) => composed(over, { ...restOf(working), ...lines });
+  const drawnOver = (over: Raw) => (lines: Raw) =>
+    composed(over, { ...restOf(working, true), ...lines });
   const was = isConfigBlock(cardHeld[WAS]) ? cardHeld[WAS] : cardHeld;
   const heldBy = (lines: Raw) =>
     composed(asRead({ ...without(cardHeld, LAYOUT_KEYS), ...was }), {
-      ...restOf(working),
+      ...restOf(working, true),
       ...countOf(working[HELD]),
       ...lines,
     });
@@ -1066,7 +1211,7 @@ function fullSizeOf(card: Raw, own: Raw, working: Raw, cardHeld: Raw, mixed: boo
       }
     }
   }
-  return inPlace(working, restOf(working), lines);
+  return inPlace(working, restOf(working, true), lines);
 }
 
 /**
@@ -1396,7 +1541,7 @@ export function seenOut<T extends object>(config: T): T {
   if (seen === undefined) return config;
   const own = linesSeen(from, seen);
   const layout = MODE_LAYOUTS.find((each) => each === seen.layout && seen.mode === undefined);
-  const page = layout && block(from[OLD_BLOCKS[MODE_PAGES[layout]].key]);
+  const page = layout && block(from[MODE_PAGES[layout]]);
   const drawnBy = (lines: Raw) => lines;
   const surface: Surface = { own, drawn: own, full: false };
   const now = page ? withModes(own, surface, drawnBy, layout, page) : own;
@@ -1721,6 +1866,9 @@ export function inheritedLine(
  * @returns Its keys in the YAML
  */
 export function yamlLine(raw: Raw, path: Path): Path {
+  if (path[0] === 'overlay' && path.length === 2 && (path[1] === 'mode' || path[1] === 'modes')) {
+    return ['overlay', fullLayout(block(raw.overlay)), path[1]];
+  }
   if (path[0] === 'overlay' && path.length > 1) {
     return ['overlay', ...lineIn(block(raw.overlay), path.slice(1), raw)];
   }
@@ -1732,6 +1880,10 @@ function lineIn(surface: Raw, path: Path, card?: Raw): Path {
   if (first === HELD) return path.slice(1);
   if (first === 'toolbar' && key === 'view_switcher_layouts') return ['views'];
   if (first === 'todos' && key === 'view_in' && card === undefined) return ['views'];
+  if (first === YEAR_KEY && key !== undefined) {
+    if (key === 'start') return ['year', 'mode'];
+    return [...(YEAR_LINES.get(key) ?? ['year', key]), ...deeper];
+  }
   const view = VIEWS.find((each) => OLD_BLOCKS[each].key === first);
   if (view === undefined) return path;
   const seen = seenAs(surface);
@@ -1788,6 +1940,12 @@ export function otherLines(
     if (pickableOf(held, drawnFrom, layout) !== undefined) shown.add(`${layout}.modes`);
   }
   for (const each of ['view', 'views']) shown.add(each);
+  // Full size's page says these of the layout it opens in, Grid where it names none.
+  if (full) {
+    const layout = fullLayout(surface);
+    for (const key of ['mode', 'modes']) if (key in surface) shown.add(`${layout}.${key}`);
+  }
+  if (!full) for (const path of YEAR_LINES.values()) shown.add(path.join('.'));
   const lines: Array<{ path: Path; value: unknown }> = [];
   const walk = (from: Raw, path: Path, blocks: ReadonlyArray<string>) => {
     for (const [key, value] of Object.entries(from)) {
@@ -1830,7 +1988,7 @@ export function monthModeOf(path: Path): Mode | undefined {
  * @returns A new working form
  */
 export function openingIn(raw: Raw, { layout, mode }: Place): Block {
-  const { key } = OLD_BLOCKS[MODE_PAGES[layout as ModePage]];
+  const key = MODE_PAGES[layout as ModePage];
   return { ...without(raw, ['narrow']), [key]: { ...block(raw[key]), start: wordOf(mode) } };
 }
 
@@ -1859,3 +2017,41 @@ export function opensIn(layout: ModePage, surface: Raw, card?: Raw): Mode {
  */
 export const offeredIn = (layout: ModePage, card: Raw): ReadonlyArray<Mode> =>
   layoutModes(asRead(card[HELD]), layout).offered;
+
+/**
+ * The mode a layout opens in where no line names one: its own first, or the first of those viewers can
+ * pick where that is not among them.
+ *
+ * @param layout - The layout
+ * @param card - The card as the working form holds it
+ * @returns The mode
+ */
+export const opensUnnamed = (layout: ModePage, card: Raw): Mode =>
+  layoutModes(withLine(asRead(card[HELD]), [layout, 'mode'], undefined), layout).opens;
+
+/**
+ * A mode's name in the editor's strings, the one the card's own menu has: "Day List".
+ *
+ * @param layout - The layout
+ * @param word - The mode, in the word its layout's page has for it
+ * @returns The string's key
+ */
+export const modeNameKey = (layout: Layout, word: string): string =>
+  layout === 'time_grid'
+    ? `narrow.mode.option.${word}.label`
+    : `${MODE_PAGES[layout]}.start.option.${word}.label`;
+
+/**
+ * The mode full size is written to open its layout in, in that layout's words, where its own `modes`
+ * leave it out ({@link unopenedStart}).
+ *
+ * @param raw - The working form
+ * @returns What is written, or undefined where full size opens in it, or nothing is
+ */
+export function unopenedFull(raw: Raw): unknown {
+  const { mode } = block(raw.overlay);
+  const written = at(raw.overlay, [HELD, fullLayout(block(raw.overlay)), 'mode']);
+  return mode === undefined || wordOf(written as Mode) === mode
+    ? undefined
+    : wordOf(written as Mode);
+}

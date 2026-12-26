@@ -214,6 +214,20 @@ const FAMILIES: Readonly<Record<string, Family>> = {
     scope: 'page',
     queries: ['phone', 'mobile', 'small screen'],
   },
+  'page.year.aliases': {
+    field: 'year',
+    scope: 'page',
+    queries: ['annual', 'twelve months', 'wall planner'],
+  },
+  'year.sources.aliases': { field: 'sources', scope: 'card', queries: ['birthdays', 'trips'] },
+  'year.start.aliases': { field: 'start', scope: 'card', queries: ['list of dates'] },
+  'year.modes.aliases': { field: 'modes', scope: 'card', queries: ['mode menu', 'allowed modes'] },
+  'year.months.aliases': { field: 'months', scope: 'card', queries: ['how many months'] },
+  'year.start_month.aliases': {
+    field: 'start_month',
+    scope: 'card',
+    queries: ['school year', 'fiscal year'],
+  },
   'narrow.view.aliases': { field: 'view', scope: 'card', queries: ['phone layout'] },
   'narrow.below.aliases': { field: 'below', scope: 'card', queries: ['breakpoint'] },
   // Starting Layout's name before v6.

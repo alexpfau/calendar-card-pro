@@ -27,8 +27,9 @@ const MONTHS = 12;
  */
 function firstMonth(startMonth: unknown): number | null {
   if (startMonth === 'january') return 0;
-  const isMonth = Number.isInteger(startMonth) && (startMonth as number) >= 1;
-  return isMonth && (startMonth as number) <= MONTHS ? (startMonth as number) - 1 : null;
+  const month = typeof startMonth === 'string' ? Number(startMonth) : startMonth;
+  const isMonth = Number.isInteger(month) && (month as number) >= 1;
+  return isMonth && (month as number) <= MONTHS ? (month as number) - 1 : null;
 }
 
 /**

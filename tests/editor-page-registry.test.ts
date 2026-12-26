@@ -729,11 +729,26 @@ const APPROVED_MAP: ReadonlyArray<
     '',
     ['card:narrow.view E', 'card:narrow.mode E', 'card:narrow.below E'],
   ],
+  ['Year', 'What a Year Shows', '', ['card:year.sources E']],
+  [
+    'Year',
+    'How It Opens',
+    '',
+    ['card:year.start E', 'card:year.modes A', 'card:year.months A', 'card:year.start_month E'],
+  ],
+  ['Year', 'Trips', '', ['card:year.max_rows A']],
+  ['Year', 'Countdown', '', ['card:year.countdown A', 'card:year.countdown_allday A']],
   [
     'Full-Size Settings',
     'Opens With',
     '',
-    ['actions:overlay.view E', 'actions:overlay.days_to_show E', 'actions:overlay.size A'],
+    [
+      'actions:overlay.view E',
+      'actions:overlay.mode E',
+      'actions:overlay.modes A',
+      'actions:overlay.days_to_show E',
+      'actions:overlay.size A',
+    ],
   ],
   [
     'Full-Size Settings',
@@ -902,8 +917,9 @@ describe('the page registry places every built field exactly once', () => {
     // Then a narrow card's start: its layout, mode and width (item 788).
     // Then Return to Start's three (backlog item 786).
     // Then which mode Agenda opens in, which viewers can pick, and Summary's Lines per Day (764).
-    expect(BUILT.size).toBe(330);
-    expect(PLACED).toHaveLength(330);
+    // Then Year's eight (777), and full size's mode and those viewers can pick (764).
+    expect(BUILT.size).toBe(340);
+    expect(PLACED).toHaveLength(340);
   });
 
   it('has no field built but unplaced', () => {
@@ -1115,6 +1131,7 @@ describe('the page registry is consistent with itself', () => {
       'todos',
       'taps_refresh',
       'narrow_cards',
+      'year',
       'full_size',
     ]);
   });
@@ -1271,6 +1288,7 @@ describe('the page registry is consistent with itself', () => {
       'events_weather_language',
       'todos',
       'narrow_cards',
+      'year',
       'full_size',
     ]);
     expect(isWholeCard({ headings: ENTRY_GROUPS })).toBe(false);

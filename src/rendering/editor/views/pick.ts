@@ -23,6 +23,7 @@ import { type TemplateResult, css, html } from 'lit';
 import { icon } from './icon';
 import type * as Types from '../../../config/types';
 import { VIEWS } from '../../../config/views';
+import type { YearSourced } from '../../../year/looks';
 import { PICK_ORDER, type PickTarget } from '../pick';
 import { equalConfigs } from '../value';
 
@@ -405,6 +406,21 @@ export interface PickerHooks {
   pick(part: PickedPart): void;
   /** Escape in the preview. */
   cancel(): void;
+}
+
+/**
+ * The calendar an event is from that a part of Year draws, which Year says on the part or on one
+ * around it (`year/looks.ts` › `YearSourced`).
+ *
+ * @param element - The part, in the card
+ * @returns The calendar, or undefined for a part that stands for no single event
+ */
+export function sourceOf(element: Element): string | undefined {
+  for (let each: Element | null = element; each; each = each.parentElement) {
+    const { calendarCardSource } = each as YearSourced;
+    if (calendarCardSource !== undefined) return calendarCardSource;
+  }
+  return undefined;
 }
 
 /**

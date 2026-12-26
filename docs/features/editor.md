@@ -25,7 +25,7 @@ calendars and lists, the settings the whole card shares, and its layouts, each l
 | **⋯ Editor Preferences**       | Show YAML Option Names, at the end of the search row                                                                                                                             |
 | **Profiles**                   | The card's [profiles](#profiles), a row each with its calendars and lists, then Add and All Calendars & Lists                                                                    |
 | **Whole Card**                 | The pages whose settings are the same in every layout, a row each saying in one line what the page holds                                                                         |
-| **Layouts**                    | Agenda, Grid and Month, a row each with its picture, then Layout Defaults and **Narrow Start**; see [Options for the Selected View](#options-for-the-selected-view)              |
+| **Layouts**                    | Agenda, Grid, Month and Year, a row each with its picture, then Layout Defaults and **Narrow Start**; see [Options for the Selected View](#options-for-the-selected-view)        |
 | **Full Size**                  | **Full-Size Settings**, what the card opens with full size; see [Full-Size Settings](#full-size-settings)                                                                        |
 | **More**                       | [Stored Settings](#stored-settings) and Start From an Example                                                                                                                    |
 
@@ -66,6 +66,13 @@ through every day.
 
 The mode a layout opens in always stays checked under Viewers Can Pick, and so does the one a
 narrow card opens in, marked **Narrow Start**.
+
+[Year](/features/year-view) has one page for all it has. **Calendars in Year** is a checkbox per calendar,
+to leave out what fills every week. **Opens In** chooses Planner, Month Columns or Dates, **Viewers Can
+Pick** which of them viewers get, **Months Side by Side** how many Month Columns shows, and **First
+Month** where the year begins. Then come **Trips Stacked per Month** and, for Dates, the countdowns.
+A value set in YAML for one mode alone, as under `year: { dates: … }`, is named under its setting, with
+a link to it on Stored Settings.
 
 The topics of both open on what their modes share. To give one mode a value of its own, pick it in
 the bar at the top; see [One Mode at a Time](#one-mode-at-a-time).
@@ -117,8 +124,10 @@ menu, Down Arrow opens it from the button, and Escape closes it.
 with when the [`overlay` action](/features/actions#opening-the-card-full-size) or the toolbar's
 Open Full Size button opens it over the dashboard.
 
-The page holds **Layout** and **Days To Show**, which write `view` and `days_to_show` under
-`overlay`, and **Size**, Panel or Whole Screen, which writes `size`, then **Toolbar**: Show Toolbar, the toolbar's controls as chips, the Sidebar Button among
+The page starts with **Layout**: Agenda, Grid, Month or Year. Under it, **Opens In** and **Viewers Can
+Pick** choose the mode full size opens in and the ones its switcher offers for that layout. Left at
+**Same as on the Card**, it opens as the card's own layout page says. **Days To Show** comes next,
+which Agenda and Grid read, and **Size**, Panel or Whole Screen, then **Toolbar**: Show Toolbar, the toolbar's controls as chips, the Sidebar Button among
 them on a card with lists, with their lines and Arrow & Chip Size, as Card & Header draws the
 card's own, which write `toolbar` under `overlay`. Open Full Size is not among them, since the
 full-size card draws Close in its place. So a small card with a lean toolbar can open a full-size
@@ -148,7 +157,8 @@ dashboard has it, and the line stays away.
 
 Below them, **Also Set for Full Size** lists whatever else `overlay` holds, set in YAML, each line
 with its value and **Remove**, after which the full-size card takes what it would without it, for
-most options the card's own. A count
+most options the card's own. Modes set for a layout full size doesn't open in are there too, such as
+**Opens In in Month**. A count
 of days `overlay` holds for one layout, as in `overlay: { time_grid: { days_to_show: 3 } }`, is
 listed there and named under Days To Show too, as **Grid Has Its Own: 3**. A line the full-size
 card never reads says so: a height, **Not in Use: full size fills the overlay**, and on a card with

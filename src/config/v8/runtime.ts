@@ -211,7 +211,7 @@ export interface YearOptions {
 }
 
 /** The rows a month of the Planner draws where nobody wrote a number. */
-const YEAR_ROWS = 4;
+export const YEAR_ROWS = 4;
 
 /**
  * Reads Year's lines for the mode it is drawn in.

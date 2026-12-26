@@ -9,6 +9,7 @@
 
 import {
   mdiCalendarFilterOutline,
+  mdiCalendarMultipleCheck,
   mdiCalendarText,
   mdiCalendarToday,
   mdiCalendarWeekBegin,
@@ -39,6 +40,7 @@ export type PageId =
   | 'size_spacing'
   | 'weather'
   | 'taps_refresh'
+  | 'year'
   | 'full_size'
   | 'narrow_cards'
   | 'todos';
@@ -1001,6 +1003,36 @@ export const PAGES: ReadonlyArray<PageDef> = [
     ],
   },
   {
+    // Year, a row of its own under Layouts. It takes little of what the other layouts do, so it has one
+    // page, in the order of what decides whether a year is worth opening: whose, how, how much.
+    id: 'year',
+    titleKey: 'page.year',
+    iconPath: mdiCalendarMultipleCheck,
+    descriptionKey: 'page.year.description',
+    noteKey: 'page.year.note',
+    headings: [
+      { key: 'heading.year_shows', fields: [['card:year.sources', E]] },
+      {
+        key: 'heading.year_opens',
+        fields: [
+          ['card:year.start', E],
+          ['card:year.modes', A],
+          ['card:year.months', A],
+          ['card:year.start_month', E],
+        ],
+      },
+      { key: 'heading.year_trips', fields: [['card:year.max_rows', A]] },
+      {
+        key: 'heading.year_countdown',
+        helperKey: 'heading.year_countdown.helper',
+        fields: [
+          ['card:year.countdown', A],
+          ['card:year.countdown_allday', A],
+        ],
+      },
+    ],
+  },
+  {
     // What the card opens full size with, a section of the overview of its own: what it opens in
     // and how many days, each always drawn, since each has a value of its own there
     // (`OVERLAY_DEFAULTS`). Then its toolbar, drawn as the card's own is on Card & Header, its
@@ -1017,6 +1049,8 @@ export const PAGES: ReadonlyArray<PageDef> = [
         key: 'heading.full_size_opens',
         fields: [
           ['actions:overlay.view', E],
+          ['actions:overlay.mode', E],
+          ['actions:overlay.modes', A],
           ['actions:overlay.days_to_show', E],
           ['actions:overlay.size', A],
         ],
@@ -1313,15 +1347,18 @@ export const TODO_PAGES: ReadonlySet<PageId> = new Set(['todos']);
 /** The page of what a narrow card opens in, one value for the whole card. It opens from Layouts. */
 export const NARROW_PAGES: ReadonlySet<PageId> = new Set(['narrow_cards']);
 
+/** Year's page, whose settings have one value for the whole card. It opens from Layouts. */
+export const YEAR_PAGES: ReadonlySet<PageId> = new Set(['year']);
+
 /**
- * Whether a page edits outside any layout: a Whole Card page, Full Size, Narrow Cards or To-dos. Such a page
+ * Whether a page edits outside any layout: a Whole Card page, Full Size, Narrow Cards, Year or To-dos. Such a page
  * edits in the shared scope, and Back takes it to the overview.
  *
  * @param page - A page
  * @returns `true` for a page no layout owns
  */
 export function isUnscopedPage(page: PageId): boolean {
-  return [WHOLE_CARD_PAGES, FULL_SIZE_PAGES, NARROW_PAGES, TODO_PAGES].some((pages) =>
+  return [WHOLE_CARD_PAGES, FULL_SIZE_PAGES, NARROW_PAGES, YEAR_PAGES, TODO_PAGES].some((pages) =>
     pages.has(page),
   );
 }

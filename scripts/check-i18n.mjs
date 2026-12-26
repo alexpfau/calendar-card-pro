@@ -1584,6 +1584,35 @@ const IDENTICAL_TO_ENGLISH_ANY_LANGUAGE = new Set([
  * Keyed `lang:key`. Each entry is a loanword the language genuinely uses, not a gap.
  */
 const IDENTICAL_TO_ENGLISH_OK = new Set([
+  // The same word there.
+  'es:overlay.size.option.panel.label',
+  'nb:overlay.size.option.panel.label',
+  'pl:overlay.size.option.panel.label',
+  'sk:overlay.size.option.panel.label',
+  'sv:overlay.size.option.panel.label',
+  // Months whose names are the same words there.
+  'de:year.start_month.option.4.label',
+  'de:year.start_month.option.8.label',
+  'de:year.start_month.option.9.label',
+  'de:year.start_month.option.11.label',
+  'et:year.start_month.option.8.label',
+  'et:year.start_month.option.9.label',
+  'et:year.start_month.option.11.label',
+  'nb:year.start_month.option.4.label',
+  'nb:year.start_month.option.8.label',
+  'nb:year.start_month.option.9.label',
+  'nb:year.start_month.option.11.label',
+  'sk:year.start_month.option.8.label',
+  'sk:year.start_month.option.9.label',
+  'sk:year.start_month.option.11.label',
+  'sk:year.start_month.option.12.label',
+  'sv:year.start_month.option.4.label',
+  'sv:year.start_month.option.9.label',
+  'sv:year.start_month.option.11.label',
+  'sv:year.start_month.option.12.label',
+  // Countdown is the German word too, and Planner what an Italian wall planner is called.
+  'de:heading.year_countdown',
+  'it:year.start.option.planner.label',
   // Match "Home-Assistant-Template" in the German title helper.
   'de:color.template',
   // Start, the heading of what a narrow card opens in, a word of these languages too.

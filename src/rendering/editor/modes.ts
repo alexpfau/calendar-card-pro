@@ -11,6 +11,7 @@
  */
 
 import { type IndexedField, parseFieldId } from './field-index';
+import * as LayoutLines from './layout-lines';
 import { type Edited, pageViewOf, wordOf } from './layout-lines';
 import { destination } from './routing';
 import { LAYOUT_GROUPS, type Scope } from './workspace';
@@ -110,7 +111,7 @@ export const editedIn = (scope: Scope | undefined, mode: Mode | undefined): Edit
  * @returns The string's key
  */
 export const modeNameKey = ({ layout, mode }: Place): string =>
-  `${layout === 'agenda' ? 'list' : layout}.start.option.${wordOf(mode)}.label`;
+  LayoutLines.modeNameKey(layout, wordOf(mode));
 
 /** Weeks' count has another name in Month's page, whatever mode the page edits. */
 const yamlKey = ({ layout }: Place, key: string) =>

@@ -690,6 +690,7 @@ function renderEvents(
               class=${classesOf('columns-shade-name', { ...is, two: name.second !== undefined })}
               style=${styleMap({ ...colored(event), ...top(name.day) })}
               .calendarCardEventTap=${tapOf(event)}
+              .calendarCardSource=${event._entityId}
               .calendarCardDaySlot=${COVERED}
               .calendarCardYearDays=${onDays(tint)}
               >${renderTitle(name)}</span
@@ -702,7 +703,8 @@ function renderEvents(
     const { day, event, repeats, aside, title, size, taken } = mark;
     // Beside the name of a shade, what repeats has its icon alone, at the end of the row.
     const alone = aside === event;
-    const tap = !repeats && marksOpen(holds?.[day - 1]) ? tapOf(event) : undefined;
+    const isOne = !repeats && marksOpen(holds?.[day - 1]);
+    const tap = isOne ? tapOf(event) : undefined;
     return html`<span
       class=${classesOf('columns-on', { over: day <= over, repeats, alone })}
       style=${styleMap({
@@ -712,6 +714,7 @@ function renderEvents(
         ...(alone && fromEdge(taken)),
       })}
       .calendarCardEventTap=${tap}
+      .calendarCardSource=${isOne ? event._entityId : undefined}
       .calendarCardDaySlot=${tap ? COVERED : daySlot(midnight(day))}
       .calendarCardYearDays=${onDays({ from: day, to: day })}
       >${alone ? nothing : repeats ? icon(event) : face(event)}${title ? renderTitle(title) : nothing}${
@@ -728,6 +731,7 @@ function renderEvents(
       class=${classesOf('columns-bar', is)}
       style=${styleMap({ ...colored(event), ...across(run), ...fromEdge(lane) })}
       .calendarCardEventTap=${tap}
+      .calendarCardSource=${event._entityId}
       .calendarCardDaySlot=${COVERED}
       .calendarCardYearDays=${onDays(run)}
       ><span class="columns-label"

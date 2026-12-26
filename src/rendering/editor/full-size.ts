@@ -9,7 +9,7 @@
  * are `audit.ts` › `fullSizeLines`, since Stored Settings already walks a card-shaped block.
  */
 
-import { HELD, fromAgenda, inheritedLayouts, startsInYear } from './layout-lines';
+import { HELD, fromAgenda, inheritedLayouts } from './layout-lines';
 import { toNested, toWorking } from './profiles';
 import { DEFAULT_CONFIG, mergeConfig, toValidNumber } from '../../config/config';
 import { overlayConfig, overlayView, pressActionReaches } from '../../config/overlay';
@@ -56,10 +56,25 @@ export const FULL_SIZE_TOOLBAR_KEYS: ReadonlyArray<string> = [
 /** The page's own settings, by their path inside `overlay:`. */
 export const FULL_SIZE_PATHS: ReadonlyArray<ReadonlyArray<string>> = [
   ['view'],
+  ['mode'],
+  ['modes'],
   ['days_to_show'],
   ['size'],
   ...FULL_SIZE_TOOLBAR_KEYS.map((key) => ['toolbar', key]),
 ];
+
+/**
+ * The view that draws what full size opens in: Grid where nothing names a layout, and Year, which v7
+ * never had (`config/overlay.ts` › `overlayView`).
+ *
+ * @param config - The configuration as the editor holds it
+ * @returns The view
+ */
+export function fullSizeView(config: { readonly [FULL_SIZE_KEY]?: unknown }): Types.EffectiveView {
+  const own = config[FULL_SIZE_KEY];
+  const isYear = isConfigBlock(own) && own.view === 'year';
+  return isYear ? 'year' : overlayView(config as Pick<Types.Config, 'overlay'>);
+}
 
 /**
  * What the full-size card's toolbar is read from: the configuration `overlayConfig` makes of the
@@ -91,9 +106,7 @@ const toolbarConfigOf = memoizeLast(
       ...(layouts && {
         toolbar: { ...(full.toolbar as object | undefined), view_switcher_layouts: layouts },
       }),
-      view: startsInYear({ overlay, [HELD]: held }, true)
-        ? 'year'
-        : overlayView({ overlay } as Pick<Types.Config, 'overlay'>),
+      view: fullSizeView({ overlay }),
     } as unknown as Types.Config;
   },
 );
@@ -187,7 +200,7 @@ export const fullSizePreview = memoizeLast(
     readonly config: Record<string, unknown>;
     readonly start?: 'todos';
   } => {
-    const view = overlayView(raw as Pick<Types.Config, 'overlay'>);
+    const view = fullSizeView(raw);
     const opener = mergeConfig(
       DEFAULT_CONFIG as unknown as Record<string, unknown>,
       raw as Record<string, unknown>,
@@ -315,7 +328,7 @@ export function fullSizeSummary(raw: Readonly<Record<string, unknown>>): FullSiz
   const config = overlayConfig(raw);
   // Read as the card reads it: a count below one, or none, is the card's default.
   const days = toValidNumber(config.days_to_show, 1) ?? DEFAULT_CONFIG.days_to_show;
-  const view = overlayView(raw as Pick<Types.Config, 'overlay'>);
+  const view = fullSizeView(raw);
   // One day is a mode of Grid's, whatever the count for every layout says.
   const oneDay =
     view === 'grid' &&

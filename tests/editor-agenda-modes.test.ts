@@ -403,7 +403,8 @@ describe('a Reset or a Remove', () => {
         removed += 1;
       }
     }
-    expect(removed).toBeGreaterThan(5);
+    // The mode and modes of the layout it opens in are settings of the page's own.
+    expect(removed).toBeGreaterThan(3);
   });
 
   it('is offered for a Starting Layout somebody wrote, and for no other', async () => {

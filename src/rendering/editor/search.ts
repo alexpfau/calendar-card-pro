@@ -44,7 +44,7 @@ import {
   HAS_CALENDAR,
   needsText,
 } from './gates';
-import { pageViewOf, yamlLine } from './layout-lines';
+import * as LayoutLines from './layout-lines';
 import * as EditorLocalize from './localize';
 import { modeNameKey, readersOf, readsField } from './modes';
 import { CALENDARS_BLOCK, STARTING_LAYOUT_BLOCK, TODO_LIST_GROUPS, TODO_LIST_PAGE } from './pages';
@@ -57,6 +57,7 @@ import {
   type PageDef,
   type PageId,
   TODO_PAGES,
+  YEAR_PAGES,
   isBorrowed,
   isUnscopedPage,
   keepsNoLayoutCopy,
@@ -78,9 +79,11 @@ import { type EditorWorkspace, type Scope, isAgendaView, scopeOf, storedPath } f
 import { yamlPathOf } from './yaml-paths';
 import * as Config from '../../config/config';
 import type * as Types from '../../config/types';
+import { LAYOUT_NAMES } from '../../config/v8/layouts';
 import { OLD_BLOCKS, type Place, modesOf } from '../../config/v8/layouts';
 import type { Mode } from '../../config/v8/types';
 import * as ViewConfig from '../../config/view';
+import { DRAWN_VIEWS } from '../../config/views';
 import { configuredCalendarName, homeAssistantName } from '../../utils/calendar-names';
 import * as Helpers from '../../utils/helpers';
 
@@ -497,6 +500,17 @@ function valueWords(field: IndexedField, value: unknown, ctx: SearchCtx): string
   if (field.id === 'card:narrow.mode' && typeof value === 'string') {
     return ctx.t(`narrow.mode.option.${value}.label`);
   }
+  // What full size opens in and offers, in the words of the layout it opens.
+  if (field.id === 'actions:overlay.mode' || field.id === 'actions:overlay.modes') {
+    const { layout, mode, modes, every } = LayoutLines.fullStart(
+      ctx.plan.config as unknown as Readonly<Record<string, unknown>>,
+    );
+    const name = (word: string) => ctx.t(LayoutLines.modeNameKey(layout, word));
+    if (field.id === 'actions:overlay.mode') return name(mode);
+    return modes.length === every.length && every.length > 1
+      ? ctx.t('summary.all_modes')
+      : modes.map(name).join(SUMMARY_SEPARATOR);
+  }
   // A word list reads as its terms, as its control shows them, while its pattern reads as terms.
   if (WORD_LIST_FIELDS.has(field.id) && typeof value === 'string' && value !== '') {
     const terms = fromPattern(value);
@@ -646,7 +660,8 @@ function stateWords(
 ): string | undefined {
   return Shown.stateText(state, ctx.t, {
     mode: (place) => ctx.t(modeNameKey(place)),
-    layout: (place) => ctx.t(`view.option.${scopeOf(pageViewOf(place) ?? 'list')}.label`),
+    layout: (place) =>
+      ctx.t(`view.option.${scopeOf(LayoutLines.pageViewOf(place) ?? 'list')}.label`),
   });
 }
 
@@ -918,10 +933,17 @@ function cardRow(place: Placed, ctx: SearchCtx): SearchEntry | undefined {
   const nested = storedPath(field.dataPath, scope as EditorWorkspace) ?? field.dataPath;
   // Version 7's path finds it too, as the YAML shown in a forum post may still write it.
   const working = [...(block ? [block] : nested), written];
-  const yamlPath = yamlLine(ctx.plan.raw, working).join('.');
+  const yamlPath = LayoutLines.yamlLine(ctx.plan.raw, working).join('.');
   const texts: Texts = [
     ...fieldTexts(field, ctx, 'card'),
     [yamlPath, 'key'],
+    // Each layout has a line of its own for these, which the page lists where it opens in another.
+    ...(/^overlay\.[a-z_]+\.modes?$/.test(yamlPath)
+      ? LAYOUT_NAMES.map((layout): Texts[number] => [
+          ['overlay', layout, working[1]].join('.'),
+          'key',
+        ])
+      : []),
     [working.join('.'), 'key'],
   ];
   const spec = absorbingSpec(place.id, ctx);
@@ -1282,14 +1304,12 @@ function startingLayoutRow(ctx: SearchCtx): SearchEntry {
   // To-dos is one of the starts on a card with to-do lists and a calendar, read with its YAML
   // (spec §18.1); a card without lists reads `view: todos` as List, as it always did.
   const todos = todosMixed(ctx.config);
-  const views: ReadonlyArray<Types.SwitcherEntry> = todos
-    ? [...ViewConfig.VIEWS, 'todos']
-    : ViewConfig.VIEWS;
+  const views: ReadonlyArray<Types.SwitcherEntry> = todos ? [...DRAWN_VIEWS, 'todos'] : DRAWN_VIEWS;
   // Else the layout the overview checks, `view: todos` read as the card reads it.
   const shown =
     todos && todoSetupOf(ctx.plan.config as Types.Config, ctx.plan.raw).startsOnTodos
       ? 'todos'
-      : Routing.startingView(ctx.config);
+      : Routing.switcherStart(ctx.config);
   const waits = todoOnly(ctx.config);
   const data: GateData = { card: ctx.data };
   return {
@@ -1372,7 +1392,11 @@ export function buildSearchIndex(ctx: SearchCtx): ReadonlyArray<SearchEntry> {
     if (TODO_PAGES.has(page.id) && !lists) continue;
     // A card with lists alone has no layout, so no layout's topic, whose values it never reads
     // (spec §18.1, backlog item 608); Card Height is found on Card & Header, as below.
-    if (listsAlone && (!isUnscopedPage(page.id) || NARROW_PAGES.has(page.id))) continue;
+    if (
+      listsAlone &&
+      (!isUnscopedPage(page.id) || NARROW_PAGES.has(page.id) || YEAR_PAGES.has(page.id))
+    )
+      continue;
     rows.push(pageRow(page, ctx));
     for (const heading of page.headings) {
       // A copy or a reference is found once, where its home is. But on a card of lists alone,

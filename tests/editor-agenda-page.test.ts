@@ -321,7 +321,7 @@ describe('the overview', () => {
       expect(rows).toEqual(['layout:agenda', 'layout:grid', 'layout:month', 'layout:shared']);
       expect(
         $$(editor, 'input[name="view"]').map((row) => (row as HTMLInputElement).checked),
-      ).toEqual([true, false, false]);
+      ).toEqual([true, false, false, false]);
     }
   });
 });

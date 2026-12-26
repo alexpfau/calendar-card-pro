@@ -154,8 +154,9 @@ describe('field ids', () => {
     // font size (785), the names of Grid's lanes (773) and Day Cards' rows (770). Then a calendar's
     // Shade Its Days (781). Then a narrow card's start: its layout, mode and width (788), and Return
     // to Start's three (786). Then which mode Agenda opens in, which viewers can pick, and Summary's
-    // Lines per Day (764).
-    expect(EVERY_FIELD.size).toBe(319);
+    // Lines per Day (764). Then Year's eight (777), and full size's mode and
+    // those viewers can pick (764).
+    expect(EVERY_FIELD.size).toBe(329);
   });
 
   it('do not depend on the editor language', () => {

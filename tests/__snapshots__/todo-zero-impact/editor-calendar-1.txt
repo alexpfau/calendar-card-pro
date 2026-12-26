@@ -593,7 +593,7 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
                 #comment "?lit$#$"
                 <div class="setting-control">
                   #comment "?lit$#$"
-                  <div class="field" tabindex="-1" role="group" data-field="calendar:day_tint" aria-label="Shade Its Days, Only in Month, Default" aria-describedby="help-entry_1_calendar_day_tint">
+                  <div class="field" tabindex="-1" role="group" data-field="calendar:day_tint" aria-label="Shade Its Days, Only in Month and Year, Default" aria-describedby="help-entry_1_calendar_day_tint">
                     #text "\n      "
                     #comment "?lit$#$"
                     <ha-form class="entity-form" data-hass="steady">
@@ -636,7 +636,7 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
                       #text "\n  "
                     <span>
                       #comment "?lit$#$"
-                      #text "Only in Month"
+                      #text "Only in Month and Year"
                   #comment ""
                   #text "\n  "
                 #text "\n    "
@@ -2101,7 +2101,7 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
               <div class="setting-head folds has-facts">
                 #text "\n    "
                 #comment "?lit$#$"
-                <button type="button" class="setting-text setting-toggle" data-focus="fold:entry:1:calendar:show_countdown" data-field="calendar:show_countdown" aria-expanded="false" aria-label="Event Countdowns, Only in Agenda and Grid, Follow the card">
+                <button type="button" class="setting-text setting-toggle" data-focus="fold:entry:1:calendar:show_countdown" data-field="calendar:show_countdown" aria-expanded="false" aria-label="Event Countdowns, Only in Agenda, Grid, and Year, Follow the card">
                   #text "\n            "
                   #comment "?lit$#$"
                   <span class="setting-name">
@@ -2143,7 +2143,7 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
                       #text "\n  "
                     <span>
                       #comment "?lit$#$"
-                      #text "Only in Agenda and Grid"
+                      #text "Only in Agenda, Grid, and Year"
                   #comment ""
                   #text "\n  "
                 #text "\n    "

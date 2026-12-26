@@ -2888,6 +2888,24 @@ outside `layout-lines.ts`. Its topics open on one mode where the card says more 
 than for all of Agenda (`layout-lines.ts` › `homeMode`), as every card from before v8 does: on All such
 a card's own values would stand under their settings as another mode's.
 
+**Year is a layout with one page of whole-card settings.** It has no block in `VIEW_BLOCKS` and no
+workspace: it takes so little of what the other layouts do that its settings are `card:year.*`, in a
+`year` block of the working form as Narrow Start's are in `narrow` (`schemas/year.ts`, `value.ts` ›
+`yearFormBlock`). `layout-lines.ts` › `YEAR_LINES` says where each stands in the YAML; `start` is
+`year.mode` there, and `countdown` is `year.show_countdown`, named apart from the card's own option,
+which half the editor looks up by name. A line under one of its modes has no setting and is kept as
+written, and the setting it hides for that mode names it with a link to it (`layout-lines.ts` ›
+`yearModeLines`). A calendar's option counts Year among its layouts only where `ENTITY_VIEW_SCOPE` names
+it, which `tests/year-calendar-options.test.ts` holds to what Year draws.
+`config.view` can be `year`: ask `routing.ts` › `switcherStart` for the start, and `startingView` for the
+layout whose pages stand in for it.
+
+**Full size's Layout speaks v8's words, the working form the card's.** `overlay.view` stays a view in
+the form; its field shows `agenda` for List and Day Cards (`value.ts` › `overlayFormBlock`), and choosing
+it writes `view: agenda` and no mode. Opens In and Viewers Can Pick there are for the layout full size
+opens in (`layout-lines.ts` › `fullStart`), resolved as the card resolves them; those written for other
+layouts stand under Also Set for Full Size (`audit.ts` › `fullSizeLines`).
+
 **The bar is the one thing in the editor that stays in view**, as `.mode-slot`, by `position: sticky`
 where Home Assistant's dialog lets it and by `views/pinned-bar.ts` where it does not: below 900 px the
 editor sits in a pane that could scroll and never does. Whatever scrolls to a setting leaves room for

@@ -62,6 +62,7 @@ import {
   TODO_ONLY_COPIES,
   TODO_PAGES,
   WHOLE_CARD_PAGES,
+  YEAR_PAGES,
   isBorrowed,
   placementOf,
 } from './pages';
@@ -89,7 +90,7 @@ import {
   todosMixed,
 } from './todos';
 import { universeIndex } from './universe';
-import { dayTapShown, deepEqual, storedBlock, toStoredConfig } from './value';
+import { dayTapShown, deepEqual, storedBlock, toStoredConfig, yearFormBlock } from './value';
 import {
   AGENDA_VIEWS,
   type EditorWorkspace,
@@ -103,7 +104,8 @@ import {
 import type { WriteState } from './write-frames';
 import * as Config from '../../config/config';
 import type * as Types from '../../config/types';
-import { OLD_BLOCKS, type Place } from '../../config/v8/layouts';
+import { OLD_BLOCKS, type Place, modesOf } from '../../config/v8/layouts';
+import type { Layout } from '../../config/v8/types';
 import * as ViewConfig from '../../config/view';
 import { hasOwn, isConfigBlock } from '../../utils/helpers';
 
@@ -258,8 +260,10 @@ export interface StateWords {
    * "Only in List".
    */
   readonly onlyIn?: ReadonlyArray<Named>;
-  /** On the page of all of Agenda, the modes that read the setting, where not every one does. */
+  /** On the page of all of Agenda, or Year's, the modes that read the setting, where not every one does. */
   readonly readBy?: ReadonlyArray<Place>;
+  /** On Full-Size Settings, the mode it opens in where nothing names one and the card's own is not it. */
+  readonly opensIn?: { readonly layout: Layout; readonly word: string };
   /** On Month's pages, a setting Month reads in the Day List and the Day Panel alone. */
   readonly dayList?: true;
   /** On Month's pages, a setting Month reads in the Wide Month's days alone. */
@@ -1522,7 +1526,9 @@ function entryLayouts(
   const place = entryPlace(ctx);
   if (place === undefined) return undefined;
   const across = acrossFor(place.entities[place.index], ctx);
-  return { of: across.layoutsOf.get(field.node.name) ?? across.views, all: across.views };
+  const of = across.layoutsOf.get(field.node.name) ?? across.views;
+  // Year is no layout an option is missing from, unless the option names it.
+  return { of, all: across.views.filter((view) => view !== 'year' || of.includes(view)) };
 }
 
 /**
@@ -1543,9 +1549,15 @@ function cardValuesBehind(
 ): unknown[] {
   const views = entryLayouts(field, ctx)?.of ?? [cardScope(ctx)];
   return views.map((view) =>
-    name in CARD_COUNTERPART
-      ? cardCounterpart(name, config, view)
-      : normalizeRootValue(name, Routing.workspaceConfig(config, view)[name as keyof Types.Config]),
+    // Year's page has countdowns of its own, the card's where it says nothing.
+    view === 'year' && name.startsWith('show_countdown')
+      ? yearFormBlock(config)[name.slice('show_'.length)]
+      : name in CARD_COUNTERPART
+        ? cardCounterpart(name, config, view)
+        : normalizeRootValue(
+            name,
+            Routing.workspaceConfig(config, view)[name as keyof Types.Config],
+          ),
   );
 }
 
@@ -1575,13 +1587,11 @@ export function planEntry(
  *
  * @param id - Field id
  * @param ctx - Plan context
- * @returns `true` on Card & Header, Events, Weather & Language and Taps & Refresh
+ * @returns `true` on Card & Header, Events, Weather & Language, Taps & Refresh, To-dos and Year
  */
 function onWholeCardPage(id: FieldId, ctx: PlanCtx): boolean {
   const page = ctx.page ?? placementOf(id)?.page;
-  return (
-    page !== undefined && (WHOLE_CARD_PAGES.has(page as never) || TODO_PAGES.has(page as never))
-  );
+  return [WHOLE_CARD_PAGES, TODO_PAGES, YEAR_PAGES].some((pages) => pages.has(page as never));
 }
 
 /**
@@ -1669,7 +1679,21 @@ function fullSizeState(path: ReadonlyArray<string>, ctx: PlanCtx): StateWords {
     value,
     stored: true,
   }));
-  return own.length > 0 ? { words, layoutsOwn: own } : { words };
+  // The card's own mode where full size cannot open in it: its list, or its count, says another.
+  if (path.join() === 'mode' && source !== 'set') {
+    const { layout, mode, card } = LayoutLines.fullStart(
+      ctx.config as unknown as Readonly<Record<string, unknown>>,
+    );
+    if (mode !== card) return { opensIn: { layout, word: mode } };
+  }
+  // Month draws its weeks and Year its months, whatever the count says.
+  const { view } = FullSize.fullSizePreview(ctx.raw);
+  const ignores = path.join() === 'days_to_show' && (view === 'month' || view === 'year');
+  return {
+    words,
+    ...(own.length > 0 && { layoutsOwn: own }),
+    ...(ignores && { notIn: [view] }),
+  };
 }
 
 /** The card as a page of Agenda sees it, kept with the configuration it was made from. */
@@ -1856,7 +1880,11 @@ export function stateOf(field: IndexedField, ctx: PlanCtx): StateWords | undefin
     if (own.length > 0) layoutsOwn = own;
   }
 
-  const readers = ofAll ? readersOf(field) : undefined;
+  const readers = ofAll
+    ? readersOf(field)
+    : field.dataPath[0] === LayoutLines.YEAR_KEY && isYearsPart(field)
+      ? LayoutLines.yearReaders(field.node.name).map((mode) => ({ layout: 'year', mode }) as const)
+      : undefined;
   if (
     words === undefined &&
     readers === undefined &&
@@ -1876,6 +1904,12 @@ export function stateOf(field: IndexedField, ctx: PlanCtx): StateWords | undefin
     ...monthMark,
   };
 }
+
+/** Whether a setting of Year's page is read by some of its modes alone. */
+const isYearsPart = (field: IndexedField): boolean => {
+  const { length } = LayoutLines.yearReaders(field.node.name);
+  return length > 0 && length < modesOf('year').length;
+};
 
 /**
  * The editor's write state as a context implies it, for a reset computed from the context alone:

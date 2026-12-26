@@ -39,6 +39,11 @@ export type PickTarget =
    */
   | { readonly calendar: true }
   /**
+   * The page of the calendar an event Year draws is from (`views/pick.ts` › `sourceOf`), else Calendars
+   * in Year, where a mark stands for several.
+   */
+  | { readonly source: true }
+  /**
    * The page of the profile a part names (backlog item 821): its chip in Calendar Filter and its
    * row in the filter's menu by `data-calendar`, its lane's header by `data-lane`, each
    * `profile:<id>` (`views/pick.ts` › `profileOf`).
@@ -288,6 +293,21 @@ export const PICK_PARTS: ReadonlyArray<readonly [selectors: string, target: Pick
     { page: 'size_spacing', heading: 'heading_card_size', scope: 'month' },
   ],
   ['.day-column', { page: 'size_spacing', heading: 'heading_narrow_cards', scope: 'column' }],
+  // Year's own parts: what it draws of an event opens the calendar it is from, the rest Year's page.
+  [
+    '.year-pill, .columns-pill',
+    { page: 'year', heading: 'heading.year_trips', field: 'card:year.max_rows' },
+  ],
+  ['.year-item-when', { page: 'year', heading: 'heading.year_countdown' }],
+  [
+    '.year-bar, .year-mark, .year-icons, .year-repeat, .year-item, .year-wash-name, .columns-bar, .columns-on, .columns-shade-name',
+    { source: true },
+  ],
+  [
+    '.year-name, .year-month-name, .columns-name',
+    { page: 'year', heading: 'heading.year_opens', field: 'card:year.start_month' },
+  ],
+  ['.year-planner, .year-columns, .year-list', { page: 'year', heading: 'heading.year_opens' }],
   ['.content-container', { page: 'size_spacing', heading: 'heading_card_size' }],
   ['.header-container, ha-card', { page: 'card_header', heading: 'heading.general' }],
 ];

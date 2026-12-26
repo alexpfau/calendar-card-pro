@@ -1,0 +1,766 @@
+# editor: page year
+dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], todo_lists: [{ name }], todos: block, toolbar.todos, overlay.todo_lists, overlay.todos, overlay.toolbar.todos, view: todos, switcher names todos, todos: policy and lock
+## dom 1
+<head>
+<body>
+  <calendar-card-pro-zero-impact-editor>
+    #shadow-root
+      #adopted 79022 b114160ab41c1b87
+      #adopted 5632 b14d76a42d80e5a6
+      #adopted 831 a7023a8605d16640
+      #comment ""
+      #text "\n      "
+      <div class="card-config">
+        #text "\n        "
+        #comment "?lit$#$"
+        #comment ""
+        <div class="page" data-page="year">
+          #text "\n      "
+          #comment "?lit$#$"
+          <div class="page-head">
+            #text "\n    "
+            <button type="button" class="icon-button" data-focus="back-top" aria-label="Back" title="Back">
+              #text "\n      "
+              #comment "?lit$#$"
+              <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
+                #text "\n    "
+                <path d="M15.41,16.58L10.83,12L15.41,7.41L14,6L8,12L14,18L15.41,16.58Z">
+                #text "\n  "
+              #text "\n    "
+            #text "\n    "
+            <div class="page-titles">
+              #text "\n      "
+              <h2 class="page-title" tabindex="-1" aria-label="Year, Layout">
+                #comment "?lit$#$"
+                #text "Year"
+              #text "\n      "
+              <span class="page-sub" aria-hidden="true">
+                #comment "?lit$#$"
+                #text "Layout"
+              #text "\n    "
+            #text "\n    "
+            #comment "?lit$#$"
+            <div class="head-actions">
+              #comment "?lit$#$"
+              #comment "?lit$#$"
+              <button type="button" class="icon-button head-search" data-focus="search-open" aria-label="Search Settings" title="Search Settings">
+                #text "\n    "
+                #comment "?lit$#$"
+                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
+                  #text "\n    "
+                  <path d="M9.5,3A6.5,6.5 0 0,1 16,9.5C16,11.11 15.41,12.59 14.44,13.73L14.71,14H15.5L20.5,19L19,20.5L14,15.5V14.71L13.73,14.44C12.59,15.41 11.11,16 9.5,16A6.5,6.5 0 0,1 3,9.5A6.5,6.5 0 0,1 9.5,3M9.5,5C7,5 5,7 5,9.5C5,12 7,14 9.5,14C12,14 14,12 14,9.5C14,7 12,5 9.5,5Z">
+                  #text "\n  "
+                #text "\n  "
+              #comment "?lit$#$"
+              <div class="history-controls">
+                #text "\n    "
+                #comment "?lit$#$"
+                <button type="button" class="icon-button history-button" data-focus="undo" aria-label="Undo" title="Undo" disabled="">
+                  #text "\n      "
+                  #comment "?lit$#$"
+                  <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
+                    #text "\n    "
+                    <path d="M12.5,8C9.85,8 7.45,9 5.6,10.6L2,7V16H11L7.38,12.38C8.77,11.22 10.54,10.5 12.5,10.5C16.04,10.5 19.05,12.81 20.1,16L22.47,15.22C21.08,11.03 17.15,8 12.5,8Z">
+                    #text "\n  "
+                  #text "\n    "
+                #comment "?lit$#$"
+                <button type="button" class="icon-button history-button" data-focus="redo" aria-label="Redo" title="Redo" disabled="">
+                  #text "\n      "
+                  #comment "?lit$#$"
+                  <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
+                    #text "\n    "
+                    <path d="M18.4,10.6C16.55,9 14.15,8 11.5,8C6.85,8 2.92,11.03 1.54,15.22L3.9,16C4.95,12.81 7.95,10.5 11.5,10.5C13.45,10.5 15.23,11.22 16.62,12.38L13,16H22V7L18.4,10.6Z">
+                    #text "\n  "
+                  #text "\n    "
+                #text "\n  "
+              #comment "?"
+            #text "\n  "
+          #text "\n      "
+          #comment "?lit$#$"
+          #text " "
+          #comment "?lit$#$"
+          #text "\n      "
+          #comment "?lit$#$"
+          #text " "
+          #comment "?lit$#$"
+          #text "\n      "
+          #comment "?lit$#$"
+          <p class="page-line">
+            <span>
+              #comment "?lit$#$"
+              #text "Year draws what lasts a day or longer. Its height and text size come from Layout Defaults."
+          #text "\n      "
+          #comment "?lit$#$"
+          #text " "
+          #comment "?lit$#$"
+          #comment ""
+          <section class="page-group" data-heading="heading.year_shows">
+            #text "\n    "
+            #comment "?lit$#$"
+            <h3 class="heading" tabindex="-1">
+              #comment "?lit$#$"
+              #text "What a Year Shows"
+            #text "\n    "
+            #comment "?lit$#$"
+            #text "\n    "
+            #comment "?lit$#$"
+            #text "\n    "
+            #comment "?lit$#$"
+            #text " "
+            #comment "?lit$#$"
+            #comment "?lit$#$"
+            #comment ""
+            <div class="setting open" data-setting="card:year.sources">
+              #text "\n              "
+              #comment "?lit$#$"
+              <div class="setting-head">
+                #text "\n    "
+                #comment "?lit$#$"
+                <span class="setting-text">
+                  #comment "?lit$#$"
+                  <span class="setting-name">
+                    <span class="setting-label" lang="en">
+                      #comment "?lit$#$"
+                      #text "Calendars in Year"
+                  #comment "?lit$#$"
+                  #comment "?"
+                #text "\n    "
+                <span class="setting-tools">
+                  #text "\n      "
+                  <span class="setting-end" aria-hidden="true">
+                    #comment "?lit$#$"
+                  #text "\n      "
+                  #comment "?lit$#$"
+                  <button type="button" class="setting-target setting-info" aria-expanded="false" aria-controls="help-card_year_sources" aria-label="About Calendars in Year">
+                    #text "\n              "
+                    #comment "?lit$#$"
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
+                      #text "\n    "
+                      <path d="M11,9H13V7H11M12,20C7.59,20 4,16.41 4,12C4,7.59 7.59,4 12,4C16.41,4 20,7.59 20,12C20,16.41 16.41,20 12,20M12,2A10,10 0 0,0 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2M11,17H13V11H11V17Z">
+                      #text "\n  "
+                    #text "\n            "
+                  #text "\n    "
+                #text "\n    "
+                #comment "?lit$#$"
+                #text "\n    "
+                #comment "?lit$#$"
+                <span class="setting-state visually-hidden">
+                  #comment "?lit$#$"
+                  #text "Default"
+                #text "\n  "
+              #text "\n              "
+              #comment "?lit$#$"
+              <fieldset class="qualifier" tabindex="-1" data-qualifies="card:year.sources" data-field="card:year.sources" data-composed="layouts" aria-describedby="help-card_year_sources">
+                #text "\n    "
+                <legend class="visually-hidden">
+                  #text "\n      "
+                  #comment "?lit$#$"
+                  #text "Calendars in Year, Default"
+                  #comment "?lit$#$"
+                  #text "\n    "
+                #text "\n    "
+                <div class="qualifier-choices">
+                  #text "\n      "
+                  #comment "?lit$#$"
+                  #comment ""
+                  <label class="qualifier-choice">
+                    #text "\n            "
+                    <input type="checkbox" name="qualifier-card-year-sources" value="calendar.anna" data-value="calendar.anna" data-focus="qualifier:card:year.sources:calendar.anna">
+                      @checked true
+                      @value "calendar.anna"
+                      @indeterminate false
+                    <span>
+                      #comment "?lit$#$"
+                      #text "Anna"
+                    #comment "?lit$#$"
+                    #text "\n          "
+                  #comment ""
+                  #comment ""
+                  <label class="qualifier-choice">
+                    #text "\n            "
+                    <input type="checkbox" name="qualifier-card-year-sources" value="calendar.ben" data-value="calendar.ben" data-focus="qualifier:card:year.sources:calendar.ben">
+                      @checked true
+                      @value "calendar.ben"
+                      @indeterminate false
+                    <span>
+                      #comment "?lit$#$"
+                      #text "Ben"
+                    #comment "?lit$#$"
+                    #text "\n          "
+                  #comment ""
+                  #text "\n    "
+                #text "\n    "
+                #comment "?lit$#$"
+                #text "\n    "
+                #comment "?lit$#$"
+                #text "\n  "
+              #text "\n              "
+              #comment "?lit$#$"
+              <p class="hint setting-help" id="help-card_year_sources" hidden="">
+                #comment "?lit$#$"
+                #text "Leave out what fills every week, such as an office day. The other layouts still show it."
+              #text "\n            "
+            #comment ""
+            #text " "
+            #comment "?lit$#$"
+            #text " "
+            #comment "?lit$#$"
+            #comment "?"
+            #text "\n  "
+          #comment ""
+          #comment ""
+          <section class="page-group" data-heading="heading.year_opens">
+            #text "\n    "
+            #comment "?lit$#$"
+            <h3 class="heading" tabindex="-1">
+              #comment "?lit$#$"
+              #text "How It Opens"
+            #text "\n    "
+            #comment "?lit$#$"
+            #text "\n    "
+            #comment "?lit$#$"
+            #text "\n    "
+            #comment "?lit$#$"
+            #text " "
+            #comment "?lit$#$"
+            #comment "?lit$#$"
+            #comment ""
+            <div class="setting open" data-setting="card:year.start">
+              #text "\n              "
+              #comment "?lit$#$"
+              <div class="setting-head">
+                #text "\n    "
+                #comment "?lit$#$"
+                <span class="setting-text">
+                  #comment "?lit$#$"
+                  <span class="setting-name">
+                    <span class="setting-label" lang="en">
+                      #comment "?lit$#$"
+                      #text "Opens In"
+                  #comment "?lit$#$"
+                  #comment "?"
+                #text "\n    "
+                <span class="setting-tools">
+                  #text "\n      "
+                  <span class="setting-end" aria-hidden="true">
+                    #comment "?lit$#$"
+                  #text "\n      "
+                  #comment "?lit$#$"
+                  <button type="button" class="setting-target setting-info" aria-expanded="false" aria-controls="help-card_year_start" aria-label="About Opens In">
+                    #text "\n              "
+                    #comment "?lit$#$"
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
+                      #text "\n    "
+                      <path d="M11,9H13V7H11M12,20C7.59,20 4,16.41 4,12C4,7.59 7.59,4 12,4C16.41,4 20,7.59 20,12C20,16.41 16.41,20 12,20M12,2A10,10 0 0,0 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2M11,17H13V11H11V17Z">
+                      #text "\n  "
+                    #text "\n            "
+                  #text "\n    "
+                #text "\n    "
+                #comment "?lit$#$"
+                #text "\n    "
+                #comment "?lit$#$"
+                <span class="setting-state visually-hidden">
+                  #comment "?lit$#$"
+                  #text "Default"
+                #text "\n  "
+              #text "\n              "
+              #comment "?lit$#$"
+              <div class="field" tabindex="-1" role="group" data-field="card:year.start" aria-label="Opens In, Default" aria-describedby="help-card_year_start">
+                #text "\n      "
+                #comment "?lit$#$"
+                <ha-form class="field-form" data-hass="steady">
+                  @schema [{"type":"grid","name":"year","column_min_width":"100%","schema":[{"name":"start","selector":{"select":{"mode":"dropdown","options":[{"value":"planner","label":"Planner"},{"value":"month_columns","label":"Month Columns"},{"value":"dates","label":"Dates"}]}},"titleKey":"year.start"}]}]
+                  @data {"year":{"start":"planner"}}
+                #text "\n      "
+                #comment "?lit$#$"
+                #text "\n      "
+                #comment "?lit$#$"
+                #text " "
+                #comment "?lit$#$"
+                #text "\n    "
+              #text "\n              "
+              #comment "?lit$#$"
+              <p class="hint setting-help" id="help-card_year_start" hidden="">
+                #comment "?lit$#$"
+                #text "Planner has a row per month and a column per date, and needs a wide card: a narrow one shows Dates. Month Columns has months side by side. Dates lists the year’s events."
+              #text "\n            "
+            #comment ""
+            #comment ""
+            <div class="setting" data-setting="card:year.modes">
+              #text "\n              "
+              #comment "?lit$#$"
+              <div class="setting-head folds">
+                #text "\n    "
+                #comment "?lit$#$"
+                <button type="button" class="setting-text setting-toggle" data-focus="fold:card:year.modes" data-field="card:year.modes" aria-expanded="false" aria-label="Viewers Can Pick, All Modes">
+                  #text "\n            "
+                  #comment "?lit$#$"
+                  <span class="setting-name">
+                    <span class="setting-label" lang="en">
+                      #comment "?lit$#$"
+                      #text "Viewers Can Pick"
+                  #comment "?lit$#$"
+                  <bdi class="setting-value">
+                    #comment "?lit$#$"
+                    #text "All Modes"
+                  #comment "?"
+                  #text "\n          "
+                #text "\n    "
+                <span class="setting-tools">
+                  #text "\n      "
+                  <span class="setting-end" aria-hidden="true">
+                    #comment "?lit$#$"
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
+                      #text "\n    "
+                      <path d="M7.41,8.58L12,13.17L16.59,8.58L18,10L12,16L6,10L7.41,8.58Z">
+                      #text "\n  "
+                  #text "\n      "
+                  #comment "?lit$#$"
+                  <button type="button" class="setting-target setting-info" aria-expanded="false" aria-controls="help-card_year_modes" aria-label="About Viewers Can Pick">
+                    #text "\n              "
+                    #comment "?lit$#$"
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
+                      #text "\n    "
+                      <path d="M11,9H13V7H11M12,20C7.59,20 4,16.41 4,12C4,7.59 7.59,4 12,4C16.41,4 20,7.59 20,12C20,16.41 16.41,20 12,20M12,2A10,10 0 0,0 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2M11,17H13V11H11V17Z">
+                      #text "\n  "
+                    #text "\n            "
+                  #text "\n    "
+                #text "\n    "
+                #comment "?lit$#$"
+                #text "\n    "
+                #comment "?lit$#$"
+                <span class="setting-state visually-hidden">
+                  #comment "?lit$#$"
+                  #text "Default"
+                #text "\n  "
+              #text "\n              "
+              #comment "?lit$#$"
+              #text "\n              "
+              #comment "?lit$#$"
+              <p class="hint setting-help" id="help-card_year_modes" hidden="">
+                #comment "?lit$#$"
+                #text "What the button beside the date offers. The mode the year opens in is always offered."
+              #text "\n            "
+            #comment ""
+            #comment ""
+            <div class="setting" data-setting="card:year.months">
+              #text "\n              "
+              #comment "?lit$#$"
+              <div class="setting-head folds has-facts">
+                #text "\n    "
+                #comment "?lit$#$"
+                <button type="button" class="setting-text setting-toggle" data-focus="fold:card:year.months" data-field="card:year.months" aria-expanded="false" aria-label="Months Side by Side, Month Columns, Automatic">
+                  #text "\n            "
+                  #comment "?lit$#$"
+                  <span class="setting-name">
+                    <span class="setting-label" lang="en">
+                      #comment "?lit$#$"
+                      #text "Months Side by Side"
+                  #comment "?lit$#$"
+                  <bdi class="setting-value">
+                    #comment "?lit$#$"
+                    #text "Automatic"
+                  #comment "?"
+                  #text "\n          "
+                #text "\n    "
+                <span class="setting-tools">
+                  #text "\n      "
+                  <span class="setting-end" aria-hidden="true">
+                    #comment "?lit$#$"
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
+                      #text "\n    "
+                      <path d="M7.41,8.58L12,13.17L16.59,8.58L18,10L12,16L6,10L7.41,8.58Z">
+                      #text "\n  "
+                  #text "\n      "
+                  #comment "?lit$#$"
+                  <button type="button" class="setting-target setting-info" aria-expanded="false" aria-controls="help-card_year_months" aria-label="About Months Side by Side">
+                    #text "\n              "
+                    #comment "?lit$#$"
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
+                      #text "\n    "
+                      <path d="M11,9H13V7H11M12,20C7.59,20 4,16.41 4,12C4,7.59 7.59,4 12,4C16.41,4 20,7.59 20,12C20,16.41 16.41,20 12,20M12,2A10,10 0 0,0 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2M11,17H13V11H11V17Z">
+                      #text "\n  "
+                    #text "\n            "
+                  #text "\n    "
+                #text "\n    "
+                #comment "?lit$#$"
+                <div class="setting-facts">
+                  #text "\n    "
+                  #comment "?lit$#$"
+                  #comment "?lit$#$"
+                  #comment "?lit$#$"
+                  #comment ""
+                  <span class="fact fact-layout">
+                    #comment "?lit$#$"
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
+                      #text "\n    "
+                      <path d="M21,17V8H7V17H21M21,3A2,2 0 0,1 23,5V17A2,2 0 0,1 21,19H7C5.89,19 5,18.1 5,17V5A2,2 0 0,1 7,3H8V1H10V3H18V1H20V3H21M17.53,11.06L13.09,15.5L10.41,12.82L11.47,11.76L13.09,13.38L16.47,10L17.53,11.06M3,21H17V23H3C1.89,23 1,22.1 1,21V9H3V21Z">
+                      #text "\n  "
+                    <span>
+                      #comment "?lit$#$"
+                      #text "Month Columns"
+                  #comment ""
+                  #text "\n  "
+                #text "\n    "
+                #comment "?lit$#$"
+                <span class="setting-state visually-hidden">
+                  #comment "?lit$#$"
+                  #text "Default"
+                #text "\n  "
+              #text "\n              "
+              #comment "?lit$#$"
+              #text "\n              "
+              #comment "?lit$#$"
+              <p class="hint setting-help" id="help-card_year_months" hidden="">
+                #comment "?lit$#$"
+                #text "In Month Columns. Automatic shows as many as keep their titles readable. Viewers can change it in the mode menu."
+              #text "\n            "
+            #comment ""
+            #comment ""
+            <div class="setting open" data-setting="card:year.start_month">
+              #text "\n              "
+              #comment "?lit$#$"
+              <div class="setting-head">
+                #text "\n    "
+                #comment "?lit$#$"
+                <span class="setting-text">
+                  #comment "?lit$#$"
+                  <span class="setting-name">
+                    <span class="setting-label" lang="en">
+                      #comment "?lit$#$"
+                      #text "First Month"
+                  #comment "?lit$#$"
+                  #comment "?"
+                #text "\n    "
+                <span class="setting-tools">
+                  #text "\n      "
+                  <span class="setting-end" aria-hidden="true">
+                    #comment "?lit$#$"
+                  #text "\n      "
+                  #comment "?lit$#$"
+                  <button type="button" class="setting-target setting-info" aria-expanded="false" aria-controls="help-card_year_start_month" aria-label="About First Month">
+                    #text "\n              "
+                    #comment "?lit$#$"
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
+                      #text "\n    "
+                      <path d="M11,9H13V7H11M12,20C7.59,20 4,16.41 4,12C4,7.59 7.59,4 12,4C16.41,4 20,7.59 20,12C20,16.41 16.41,20 12,20M12,2A10,10 0 0,0 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2M11,17H13V11H11V17Z">
+                      #text "\n  "
+                    #text "\n            "
+                  #text "\n    "
+                #text "\n    "
+                #comment "?lit$#$"
+                #text "\n    "
+                #comment "?lit$#$"
+                <span class="setting-state visually-hidden">
+                  #comment "?lit$#$"
+                  #text "Default"
+                #text "\n  "
+              #text "\n              "
+              #comment "?lit$#$"
+              <div class="field" tabindex="-1" role="group" data-field="card:year.start_month" aria-label="First Month, Default" aria-describedby="help-card_year_start_month">
+                #text "\n      "
+                #comment "?lit$#$"
+                <ha-form class="field-form" data-hass="steady">
+                  @schema [{"type":"grid","name":"year","column_min_width":"100%","schema":[{"name":"start_month","selector":{"select":{"mode":"dropdown","options":[{"value":"current","label":"This Month"},{"value":"january","label":"January"},{"value":"2","label":"February"},{"value":"3","label":"March"},{"value":"4","label":"April"},{"value":"5","label":"May"},{"value":"6","label":"June"},{"value":"7","label":"July"},{"value":"8","label":"August"},{"value":"9","label":"September"},{"value":"10","label":"October"},{"value":"11","label":"November"},{"value":"12","label":"December"}]}},"titleKey":"year.start_month"}]}]
+                  @data {"year":{"start_month":"current"}}
+                #text "\n      "
+                #comment "?lit$#$"
+                #text "\n      "
+                #comment "?lit$#$"
+                #text " "
+                #comment "?lit$#$"
+                #text "\n    "
+              #text "\n              "
+              #comment "?lit$#$"
+              <p class="hint setting-help" id="help-card_year_start_month" hidden="">
+                #comment "?lit$#$"
+                #text "With a month of its own, the year shown is the one that holds today."
+              #text "\n            "
+            #comment ""
+            #text " "
+            #comment "?lit$#$"
+            #text " "
+            #comment "?lit$#$"
+            #comment "?"
+            #text "\n  "
+          #comment ""
+          #comment ""
+          <section class="page-group" data-heading="heading.year_trips">
+            #text "\n    "
+            #comment "?lit$#$"
+            <h3 class="heading" tabindex="-1">
+              #comment "?lit$#$"
+              #text "Trips"
+            #text "\n    "
+            #comment "?lit$#$"
+            #text "\n    "
+            #comment "?lit$#$"
+            #text "\n    "
+            #comment "?lit$#$"
+            #text " "
+            #comment "?lit$#$"
+            #comment "?lit$#$"
+            #comment ""
+            <div class="setting" data-setting="card:year.max_rows">
+              #text "\n              "
+              #comment "?lit$#$"
+              <div class="setting-head folds has-facts">
+                #text "\n    "
+                #comment "?lit$#$"
+                <button type="button" class="setting-text setting-toggle" data-focus="fold:card:year.max_rows" data-field="card:year.max_rows" aria-expanded="false" aria-label="Trips Stacked per Month, Planner · Month Columns, Up to 4">
+                  #text "\n            "
+                  #comment "?lit$#$"
+                  <span class="setting-name">
+                    <span class="setting-label" lang="en">
+                      #comment "?lit$#$"
+                      #text "Trips Stacked per Month"
+                  #comment "?lit$#$"
+                  <bdi class="setting-value">
+                    #comment "?lit$#$"
+                    #text "Up to 4"
+                  #comment "?"
+                  #text "\n          "
+                #text "\n    "
+                <span class="setting-tools">
+                  #text "\n      "
+                  <span class="setting-end" aria-hidden="true">
+                    #comment "?lit$#$"
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
+                      #text "\n    "
+                      <path d="M7.41,8.58L12,13.17L16.59,8.58L18,10L12,16L6,10L7.41,8.58Z">
+                      #text "\n  "
+                  #text "\n      "
+                  #comment "?lit$#$"
+                  <button type="button" class="setting-target setting-info" aria-expanded="false" aria-controls="help-card_year_max_rows" aria-label="About Trips Stacked per Month">
+                    #text "\n              "
+                    #comment "?lit$#$"
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
+                      #text "\n    "
+                      <path d="M11,9H13V7H11M12,20C7.59,20 4,16.41 4,12C4,7.59 7.59,4 12,4C16.41,4 20,7.59 20,12C20,16.41 16.41,20 12,20M12,2A10,10 0 0,0 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2M11,17H13V11H11V17Z">
+                      #text "\n  "
+                    #text "\n            "
+                  #text "\n    "
+                #text "\n    "
+                #comment "?lit$#$"
+                <div class="setting-facts">
+                  #text "\n    "
+                  #comment "?lit$#$"
+                  #comment "?lit$#$"
+                  #comment "?lit$#$"
+                  #comment ""
+                  <span class="fact fact-layout">
+                    #comment "?lit$#$"
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
+                      #text "\n    "
+                      <path d="M21,17V8H7V17H21M21,3A2,2 0 0,1 23,5V17A2,2 0 0,1 21,19H7C5.89,19 5,18.1 5,17V5A2,2 0 0,1 7,3H8V1H10V3H18V1H20V3H21M17.53,11.06L13.09,15.5L10.41,12.82L11.47,11.76L13.09,13.38L16.47,10L17.53,11.06M3,21H17V23H3C1.89,23 1,22.1 1,21V9H3V21Z">
+                      #text "\n  "
+                    <span>
+                      #comment "?lit$#$"
+                      #text "Planner · Month Columns"
+                  #comment ""
+                  #text "\n  "
+                #text "\n    "
+                #comment "?lit$#$"
+                <span class="setting-state visually-hidden">
+                  #comment "?lit$#$"
+                  #text "Default"
+                #text "\n  "
+              #text "\n              "
+              #comment "?lit$#$"
+              #text "\n              "
+              #comment "?lit$#$"
+              <p class="hint setting-help" id="help-card_year_max_rows" hidden="">
+                #comment "?lit$#$"
+                #text "Trips at the same time stack in rows in Planner and stand side by side in Month Columns. Past this, “+3 more” counts the rest. Narrow months show two."
+              #text "\n            "
+            #comment ""
+            #text " "
+            #comment "?lit$#$"
+            #text " "
+            #comment "?lit$#$"
+            #comment "?"
+            #text "\n  "
+          #comment ""
+          #comment ""
+          <section class="page-group" data-heading="heading.year_countdown">
+            #text "\n    "
+            #comment "?lit$#$"
+            <h3 class="heading" tabindex="-1">
+              #comment "?lit$#$"
+              #text "Countdown"
+            #text "\n    "
+            #comment "?lit$#$"
+            #text "\n    "
+            #comment "?lit$#$"
+            <p class="hint">
+              #comment "?lit$#$"
+              #text "In Dates, beside each event."
+            #text "\n    "
+            #comment "?lit$#$"
+            #text " "
+            #comment "?lit$#$"
+            #comment "?lit$#$"
+            #comment ""
+            <div class="setting" data-setting="card:year.countdown">
+              #text "\n              "
+              #comment "?lit$#$"
+              <div class="setting-head switch">
+                #text "\n    "
+                #comment "?lit$#$"
+                <div class="setting-control">
+                  #comment "?lit$#$"
+                  <div class="field" tabindex="-1" role="group" data-field="card:year.countdown" aria-label="Show Countdown, Default" aria-describedby="help-card_year_countdown">
+                    #text "\n      "
+                    #comment "?lit$#$"
+                    <ha-form class="field-form" data-hass="steady">
+                      @schema [{"type":"grid","name":"year","column_min_width":"100%","schema":[{"name":"countdown","selector":{"boolean":{}},"titleKey":"year.countdown"}]}]
+                      @data {"year":{"countdown":false}}
+                    #text "\n      "
+                    #comment "?lit$#$"
+                    #text "\n      "
+                    #comment "?lit$#$"
+                    #text " "
+                    #comment "?lit$#$"
+                    #text "\n    "
+                #text "\n    "
+                <span class="setting-tools">
+                  #text "\n      "
+                  <span class="setting-end" aria-hidden="true">
+                    #comment "?lit$#$"
+                  #text "\n      "
+                  #comment "?lit$#$"
+                  <button type="button" class="setting-target setting-info" aria-expanded="false" aria-controls="help-card_year_countdown" aria-label="About Show Countdown">
+                    #text "\n              "
+                    #comment "?lit$#$"
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
+                      #text "\n    "
+                      <path d="M11,9H13V7H11M12,20C7.59,20 4,16.41 4,12C4,7.59 7.59,4 12,4C16.41,4 20,7.59 20,12C20,16.41 16.41,20 12,20M12,2A10,10 0 0,0 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2M11,17H13V11H11V17Z">
+                      #text "\n  "
+                    #text "\n            "
+                  #text "\n    "
+                #text "\n    "
+                #comment "?lit$#$"
+                #text "\n    "
+                #comment "?lit$#$"
+                <span class="setting-state visually-hidden">
+                  #comment "?lit$#$"
+                  #text "Default"
+                #text "\n  "
+              #text "\n              "
+              #comment "?lit$#$"
+              #text "\n              "
+              #comment "?lit$#$"
+              <p class="hint setting-help" id="help-card_year_countdown" hidden="">
+                #comment "?lit$#$"
+                #text "How long until an event starts."
+              #text "\n            "
+            #comment ""
+            #comment ""
+            <div class="setting" data-setting="card:year.countdown_allday">
+              #text "\n              "
+              #comment "?lit$#$"
+              <div class="setting-head switch">
+                #text "\n    "
+                #comment "?lit$#$"
+                <div class="setting-control">
+                  #comment "?lit$#$"
+                  <div class="field" tabindex="-1" role="group" data-field="card:year.countdown_allday" aria-label="Count Down To All-Day Events Too, Default" aria-describedby="help-card_year_countdown_allday">
+                    #text "\n      "
+                    #comment "?lit$#$"
+                    <ha-form class="field-form" data-hass="steady">
+                      @schema [{"type":"grid","name":"year","column_min_width":"100%","schema":[{"name":"countdown_allday","selector":{"boolean":{}},"titleKey":"year.countdown_allday"}]}]
+                      @data {"year":{"countdown_allday":true}}
+                    #text "\n      "
+                    #comment "?lit$#$"
+                    #text "\n      "
+                    #comment "?lit$#$"
+                    #text " "
+                    #comment "?lit$#$"
+                    #text "\n    "
+                #text "\n    "
+                <span class="setting-tools">
+                  #text "\n      "
+                  <span class="setting-end" aria-hidden="true">
+                    #comment "?lit$#$"
+                  #text "\n      "
+                  #comment "?lit$#$"
+                  <button type="button" class="setting-target setting-info" aria-expanded="false" aria-controls="help-card_year_countdown_allday" aria-label="About Count Down To All-Day Events Too">
+                    #text "\n              "
+                    #comment "?lit$#$"
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
+                      #text "\n    "
+                      <path d="M11,9H13V7H11M12,20C7.59,20 4,16.41 4,12C4,7.59 7.59,4 12,4C16.41,4 20,7.59 20,12C20,16.41 16.41,20 12,20M12,2A10,10 0 0,0 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2M11,17H13V11H11V17Z">
+                      #text "\n  "
+                    #text "\n            "
+                  #text "\n    "
+                #text "\n    "
+                #comment "?lit$#$"
+                #text "\n    "
+                #comment "?lit$#$"
+                <span class="setting-state visually-hidden">
+                  #comment "?lit$#$"
+                  #text "Default"
+                #text "\n  "
+              #text "\n              "
+              #comment "?lit$#$"
+              #text "\n              "
+              #comment "?lit$#$"
+              <p class="hint setting-help" id="help-card_year_countdown_allday" hidden="">
+                #comment "?lit$#$"
+                #text "While Show Countdown is on."
+              #text "\n            "
+            #comment ""
+            #text " "
+            #comment "?lit$#$"
+            #text " "
+            #comment "?lit$#$"
+            #comment "?"
+            #text "\n  "
+          #comment ""
+          #text "\n      "
+          #comment "?lit$#$"
+          #text "\n      "
+          #comment "?lit$#$"
+          <div class="page-foot">
+            #text "\n    "
+            <button type="button" class="text-button" data-focus="back-foot">
+              #text "\n      "
+              #comment "?lit$#$"
+              <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
+                #text "\n    "
+                <path d="M15.41,16.58L10.83,12L15.41,7.41L14,6L8,12L14,18L15.41,16.58Z">
+                #text "\n  "
+              #text " "
+              #comment "?lit$#$"
+              #text "Back"
+              #text "\n    "
+            #text "\n    "
+            #comment "?lit$#$"
+            <a class="docs-link" target="_blank" rel="noopener noreferrer" href="https://calendar-card-pro.alexpfau.com/features/year-view">
+              #comment "?lit$#$"
+              <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
+                #text "\n    "
+                <path d="M14,3V5H17.59L7.76,14.83L9.17,16.24L19,6.41V10H21V3M19,19H5V5H12V3H5C3.89,3 3,3.9 3,5V19A2,2 0 0,0 5,21H19A2,2 0 0,0 21,19V12H19V19Z">
+                #text "\n  "
+              #text " "
+              #comment "?lit$#$"
+              #text "Documentation"
+            #text "\n  "
+          #text "\n    "
+        #comment ""
+        #text "\n        "
+        #comment "?lit$#$"
+        #text "\n        "
+        <div class="live-region" role="status" aria-live="polite">
+          #comment "?lit$#$"
+        #text "\n      "
+      #text "\n    "
+    #comment ""
+    <div inert="" aria-hidden="true">
+      #text "\n            "
+      <ha-form data-hass="live">
+        @schema [{"name":"day_spacing","selector":{"text":{"type":"text"}}},{"name":"height_mode","selector":{"select":{"mode":"dropdown","options":[{"value":"auto","label":"Fit content"},{"value":"fixed","label":"Fixed height"},{"value":"maximum","label":"Maximum height"}]}}},{"type":"grid","name":"list","column_min_width":"100%","schema":[]},{"name":"lanes","selector":{"boolean":{}}},{"name":"days_to_show","selector":{"number":{"min":1,"unit_of_measurement":"«undefined»"}}},{"name":"weather_entity","titleKey":"entity","selector":{"entity":{"filter":{"domain":"weather"}}}},{"name":"ha-selector-ui_action {\"action\":\"none\"}","titleKey":"card_tap_action","selector":{"ui_action":{"actions":["expand","refresh","add-event","reset","overlay","back","more-info","toggle","navigate","url","perform-action","assist","none"]}}},{"name":"ha-selector-ui_action {\"action\":\"open-day\"}","selector":{"ui_action":{"actions":["open-day","day-panel","add-event","more-info","navigate","url","perform-action","assist","none"]}}},{"name":"ha-selector-ui_action {\"action\":\"details\"}","selector":{"ui_action":{"actions":["details","more-info","navigate","url","perform-action","assist","none"]}}},{"name":"location_icon","selector":{"icon":{}}},{"name":"visibility","titleKey":"profiles.who_sees_it","selector":{"object":{}}}]
+        @data {"ha-selector-ui_action {\"action\":\"none\"}":{"action":"none"},"ha-selector-ui_action {\"action\":\"open-day\"}":{"action":"open-day"},"ha-selector-ui_action {\"action\":\"details\"}":{"action":"details"}}
+      #text "\n            "
+      #comment "?lit$#$"
+      #text "\n          "

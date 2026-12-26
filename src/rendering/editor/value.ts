@@ -4,19 +4,25 @@
  * set, and a value the YAML already holds is kept unless the write changed it.
  */
 
-import { FULL_SIZE_KEY, FULL_SIZE_TOOLBAR_KEYS, fullSizeToolbarConfig } from './full-size';
+import {
+  FULL_SIZE_KEY,
+  FULL_SIZE_TOOLBAR_KEYS,
+  fullSizeToolbarConfig,
+  fullSizeView,
+} from './full-size';
 import { stripIdleReturn } from './idle-return';
 import * as LayoutLines from './layout-lines';
 import { LEGEND_OFF, normalizeRootValue } from './normalize';
 import { applySyntheticChange, isSyntheticKey } from './synthetic';
 import { todosApply } from './todos';
+import { switcherLayout } from './workspace';
 import * as Config from '../../config/config';
 import * as DayLine from '../../config/day-line';
-import { OVERLAY_DEFAULTS, overlaySize, overlayView } from '../../config/overlay';
+import { OVERLAY_DEFAULTS, overlaySize } from '../../config/overlay';
 import * as Types from '../../config/types';
 import { modesOf } from '../../config/v8/layouts';
 import { NARROW_BELOW } from '../../config/v8/resolve';
-import { WEEKS_SHOWN } from '../../config/v8/runtime';
+import { WEEKS_SHOWN, YEAR_ROWS } from '../../config/v8/runtime';
 import * as ViewConfig from '../../config/view';
 import { DRAWN_VIEWS } from '../../config/views';
 import { TODO_DEFAULTS, resolveTodos } from '../../todos/config';
@@ -396,9 +402,12 @@ function columnsWritten(value: string): unknown {
 /** What the form calls Summary's `lines: 0`, a day as long as its events need. */
 const ALL_LINES = 'all';
 
-/** A stored value as its dropdown names it: Summary's `lines: 0` is all of them. */
-export const asPicked = (name: string, value: unknown): unknown =>
-  name === 'lines' && value === 0 ? ALL_LINES : value;
+/** A stored value as its dropdown names it: Summary's `lines: 0` is all of them, Year's month 1 January. */
+export const asPicked = (name: string, value: unknown): unknown => {
+  if (value === 0 && name === 'lines') return ALL_LINES;
+  if (value === 0 && name === 'max_rows') return ROWS_ALL;
+  return value === 1 && name === 'start_month' ? 'january' : value;
+};
 
 /** Summary's `lines` as it is written: a number. */
 const linesWritten = (value: unknown): unknown =>
@@ -572,6 +581,12 @@ export function toStoredConfig(
   if (!holdsLine(authored, NARROW_KEY, draft[NARROW_KEY])) {
     draft[NARROW_KEY] = stripNarrowDefaults(draft[NARROW_KEY], authored?.[NARROW_KEY]);
     if (draft[NARROW_KEY] === undefined) delete draft[NARROW_KEY];
+  }
+
+  if (!holdsLine(authored, LayoutLines.YEAR_KEY, draft[LayoutLines.YEAR_KEY])) {
+    const year = stripYearDefaults(config, authored?.[LayoutLines.YEAR_KEY]);
+    if (year === undefined) delete draft[LayoutLines.YEAR_KEY];
+    else draft[LayoutLines.YEAR_KEY] = year;
   }
 
   const weather = unlessHeld('weather', () => stripWeatherDefaults(config, authored?.weather));
@@ -949,7 +964,7 @@ export function toolbarFormBlock(config: Readonly<Types.Config>): Record<string,
       }
       // The layouts the switcher offers, the starting one always among them, as its chips show.
       if (key === 'view_switcher_layouts') {
-        const start = LayoutLines.startsInYear(asRaw(config)) ? 'year' : config.view;
+        const start = config.view;
         const named = toolbar.switcherViews as ReadonlyArray<Types.EffectiveView>;
         return [key, DRAWN_VIEWS.filter((view) => view === start || named.includes(view))];
       }
@@ -1118,6 +1133,67 @@ function stripNarrowDefaults(block: unknown, authored?: unknown): unknown {
   return kept.length > 0 ? Object.fromEntries(kept) : undefined;
 }
 
+/** What the form calls `max_rows: 0`, as many trips as there are. */
+export const ROWS_ALL = 'all';
+
+/**
+ * Builds the `year` block as Year's page shows it: what its dropdowns name, each at what the card draws
+ * where nothing is written. The countdowns are the card's own there.
+ *
+ * @param config - Merged configuration
+ * @returns The block, every member but the calendars filled in
+ */
+export function yearFormBlock(config: Readonly<Types.Config>): Record<string, unknown> {
+  const held = asRaw(config)[LayoutLines.YEAR_KEY];
+  const block = Helpers.isConfigBlock(held) ? held : {};
+  const shows = (word: string, key: 'show_countdown' | 'show_countdown_allday') => {
+    const value = block[word] ?? config[key];
+    return value === true || (value as unknown) === 'once_per_day';
+  };
+  const month = block.start_month ?? 'current';
+  return {
+    ...block,
+    start: block.start ?? LayoutLines.opensUnnamed('year', asRaw(config)),
+    modes: block.modes ?? modesOf('year'),
+    months: String(block.months ?? 'auto'),
+    start_month: Number(month) === 1 ? 'january' : String(month),
+    max_rows: block.max_rows === 0 ? ROWS_ALL : String(block.max_rows ?? YEAR_ROWS),
+    countdown: shows('countdown', 'show_countdown'),
+    countdown_allday: shows('countdown_allday', 'show_countdown_allday'),
+  };
+}
+
+/** A setting of Year's page as it is written: a number where its dropdown answers in text. */
+const yearWritten = (value: unknown): unknown =>
+  value === ROWS_ALL ? 0 : typeof value === 'string' && /^\d+$/.test(value) ? Number(value) : value;
+
+/**
+ * The `year` block without what says nothing: every line that leaves the page as it would be without it,
+ * but for one the YAML holds already.
+ *
+ * @param config - Merged configuration
+ * @param authored - The block as the YAML holds it
+ * @returns The block, or undefined where nothing is left
+ */
+function stripYearDefaults(config: Readonly<Types.Config>, authored?: unknown): unknown {
+  const block = asRaw(config)[LayoutLines.YEAR_KEY];
+  if (!Helpers.isConfigBlock(block)) return block;
+  const shown = yearFormBlock(config);
+  const kept = Object.entries(block).flatMap(([key, value]): Array<[string, unknown]> => {
+    if (value === undefined) return [];
+    if (holdsLine(authored, key, value)) return [[key, value]];
+    if (key === 'sources') return Array.isArray(value) && value.length > 0 ? [[key, value]] : [];
+    const without = yearFormBlock({
+      ...config,
+      [LayoutLines.YEAR_KEY]: Object.fromEntries(
+        Object.entries(block).filter(([other]) => other !== key),
+      ),
+    } as Types.Config);
+    return deepEqual(without[key], shown[key]) ? [] : [[key, yearWritten(value)]];
+  });
+  return kept.length > 0 ? Object.fromEntries(kept) : undefined;
+}
+
 /** The Full Size page's settings inside `overlay:` that have a default of their own. */
 const OVERLAY_DEFAULTED: ReadonlyArray<readonly [string, ...string[]]> = [['days_to_show']];
 
@@ -1147,7 +1223,7 @@ function fullSizeToolbarForm(config: Readonly<Types.Config>): Record<string, unk
 /**
  * Builds the `overlay:` block as the form should show it: the block as written, with what the
  * full-size card opens with where it says nothing (`OVERLAY_DEFAULTS`): the layout, Grid where it
- * names none or one the card does not offer (`overlayView`), seven days, its size, the panel where
+ * names none or one the card does not offer (`full-size.ts` › `fullSizeView`), seven days, its size, the panel where
  * it names no other (`overlaySize`), and its toolbar, each
  * control as the full-size card draws it, the card's own where neither says otherwise.
  *
@@ -1155,11 +1231,16 @@ function fullSizeToolbarForm(config: Readonly<Types.Config>): Record<string, unk
  * @returns The block, the Full Size page's settings filled in
  */
 export function overlayFormBlock(config: Readonly<Types.Config>): Record<string, unknown> {
-  const block = Helpers.isConfigBlock(config.overlay) ? config.overlay : {};
+  const block: Record<string, unknown> = Helpers.isConfigBlock(config.overlay)
+    ? config.overlay
+    : {};
   const toolbar = Helpers.isConfigBlock(block.toolbar) ? block.toolbar : {};
   return {
     ...block,
-    view: overlayView(config),
+    // Agenda is one choice, whichever of its modes full size opens it in.
+    view: switcherLayout(fullSizeView(config)),
+    mode: block.mode ?? SAME_START,
+    modes: block.modes ?? LayoutLines.fullStart(asRaw(config)).modes,
     days_to_show: block.days_to_show ?? overlayDefault(['days_to_show']),
     size: overlaySize(config),
     toolbar: { ...toolbar, ...fullSizeToolbarForm(config) },
@@ -1269,7 +1350,18 @@ export function stripOverlayDefaults(config: Readonly<Types.Config>, authored?: 
     if (key === 'size' && value === 'panel' && !holdsLine(authored, key, value)) {
       continue;
     }
+    // The card's own mode, and the modes it offers, say nothing of full size.
+    if (key === 'mode' && value === SAME_START) continue;
     result[key] = value;
+  }
+  if ('modes' in result && !holdsLine(authored, 'modes', result.modes)) {
+    // The modes the card offers there anyway, with the start it has now, need no list.
+    const rest = { ...result };
+    delete rest.modes;
+    const [listed, bare] = [result, rest].map((overlay) =>
+      LayoutLines.fullStart({ ...asRaw(config), overlay }),
+    );
+    if (deepEqual([listed.mode, listed.modes], [bare.mode, bare.modes])) delete result.modes;
   }
   if (Helpers.isConfigBlock(result.toolbar)) {
     result.toolbar = stripOverlayToolbar(

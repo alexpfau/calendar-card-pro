@@ -142,7 +142,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'audit.on_list': '{label} on {name}',
   'audit.same': 'Same as the Default',
   'audit.start_left_out': 'Viewers Can Pick leaves it out, so Month opens in {mode}',
-  'audit.start_left_out_agenda': 'Viewers Can Pick leaves it out, so Agenda opens in {mode}',
+  'audit.start_left_out_in': 'Viewers Can Pick leaves it out, so {layout} opens in {mode}',
   'audit.inactive': 'Not in Use until {when}',
   'audit.full_size_note': 'What the card opened full size uses in place of the card’s own.',
   'audit.kept': 'Kept as Written',
@@ -308,6 +308,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'state.not_in': 'Not in {layouts}',
   // Under a Month setting that acts only on the rows of a day: the Day List under the Narrow Month's
   // weeks and the Day Panel "+N more" opens in either form, never the weeks.
+  'state.opens_in': 'Opens in {mode} at full size',
   'state.day_list': 'Day List & Day Panel',
   // The same on Full Month's or Weeks' own page, whose small month reads the Day List's settings.
   'state.day_panel': 'Day Panel',
@@ -521,6 +522,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'gate.when.calendar_filter': 'the toolbar shows a calendar filter',
   'gate.when.narrow_start': 'narrow cards open in a layout of their own',
   'gate.when.narrow_mode': 'narrow cards open in Agenda, Grid or Month',
+  'gate.when.month_columns': 'viewers can pick Month Columns',
   'gate.when.week_numbers': 'week numbers are shown',
   'gate.when.month_rule': 'a month rule is drawn',
   'gate.when.duplicates': 'duplicates are filtered',
@@ -549,6 +551,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'gate.needs.calendar_filter': 'a calendar filter in the toolbar',
   'gate.needs.narrow_start': 'a layout for narrow cards',
   'gate.needs.narrow_mode': 'Agenda, Grid or Month for narrow cards',
+  'gate.needs.month_columns': 'Month Columns among the modes viewers can pick',
   'gate.needs.calendar': 'a calendar on the card',
   'gate.needs.no_todo_list': 'a card without to-do lists',
 
@@ -570,6 +573,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'view.option.month.description': 'A whole month, a row per week',
   // Offered under Layouts in Switcher.
   'view.option.year.label': 'Year',
+  'view.option.year.description': 'Twelve months at once, or a list of the year’s dates',
   // On a card with to-do lists and a calendar: the To-do view, a sibling of the layouts in the
   // Layouts block and the switcher, never a layout of its own.
   'view.option.todos.label': 'To-do',
@@ -2059,6 +2063,12 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   // What the card opens full size with; Layout's options are the layouts' names (`view.option.*`).
   'overlay.view': 'Layout',
   'overlay.view.helper': 'The others are a press away on its toolbar.',
+  'overlay.mode': 'Opens In',
+  'overlay.mode.helper': 'Which mode of that layout. The mode button beside the date changes it.',
+  'overlay.mode.option.same.label': 'Same as on the Card',
+  'overlay.modes': 'Viewers Can Pick',
+  'overlay.modes.helper':
+    'What the mode button offers at full size. The mode it opens in is always offered.',
   'overlay.days_to_show': 'Days To Show',
   'overlay.days_to_show.helper':
     'In List, Day Cards and Grid. Where fewer fit, Day Cards and Grid show as many as fit.',
@@ -2084,6 +2094,82 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'narrow.below.aliases': 'breakpoint, width',
   'narrow.below.helper':
     'The card’s own width, not the screen’s. A phone in portrait is under 450 px, and a card in a wide dashboard column can be under 600 px too.',
+  // Year's page, a row under Layouts. What only one of its modes reads says so.
+  'page.year': 'Year',
+  'page.year.description': 'Calendars, how it opens and trips',
+  'page.year.note':
+    'Year draws what lasts a day or longer. Its height and text size come from Layout Defaults.',
+  'page.year.aliases': 'annual, twelve months, wall planner, year view',
+  'heading.year_shows': 'What a Year Shows',
+  'heading.year_opens': 'How It Opens',
+  'heading.year_trips': 'Trips',
+  'heading.year_countdown': 'Countdown',
+  'heading.year_countdown.helper': 'In Dates, beside each event.',
+  'year.sources': 'Calendars in Year',
+  'year.sources.aliases': 'birthdays, holidays, trips, sources',
+  'year.sources.helper':
+    'Leave out what fills every week, such as an office day. The other layouts still show it.',
+  'year.sources.every': 'Every calendar',
+  'year.sources.kept': 'The last one stays: a year without a calendar shows every one.',
+  'year.start': 'Opens In',
+  'year.start.aliases': 'planner, wall planner, list of dates',
+  'year.start.helper':
+    'Planner has a row per month and a column per date, and needs a wide card: a narrow one shows Dates. Month Columns has months side by side. Dates lists the year’s events.',
+  'year.start.option.planner.label': 'Planner',
+  'year.start.option.month_columns.label': 'Month Columns',
+  'year.start.option.dates.label': 'Dates',
+  'year.modes': 'Viewers Can Pick',
+  'year.modes.aliases': 'mode menu, mode button, allowed modes, lock the mode',
+  'year.modes.helper':
+    'What the button beside the date offers. The mode the year opens in is always offered.',
+  'year.months': 'Months Side by Side',
+  'year.months.aliases': 'columns, how many months, wall calendar',
+  'year.months.helper':
+    'In Month Columns. Automatic shows as many as keep their titles readable. Viewers can change it in the mode menu.',
+  'year.months.option.auto.label': 'Automatic',
+  'year.months.option.1.label': '1 month',
+  'year.months.option.2.label': '2 months',
+  'year.months.option.3.label': '3 months',
+  'year.months.option.4.label': '4 months',
+  'year.months.option.5.label': '5 months',
+  'year.months.option.6.label': '6 months',
+  'year.months.option.7.label': '7 months',
+  'year.months.option.8.label': '8 months',
+  'year.months.option.9.label': '9 months',
+  'year.months.option.10.label': '10 months',
+  'year.months.option.11.label': '11 months',
+  'year.months.option.12.label': 'All 12',
+  'year.start_month': 'First Month',
+  'year.start_month.aliases': 'school year, fiscal year, January',
+  'year.start_month.helper': 'With a month of its own, the year shown is the one that holds today.',
+  'year.start_month.option.current.label': 'This Month',
+  'year.start_month.option.january.label': 'January',
+  'year.start_month.option.2.label': 'February',
+  'year.start_month.option.3.label': 'March',
+  'year.start_month.option.4.label': 'April',
+  'year.start_month.option.5.label': 'May',
+  'year.start_month.option.6.label': 'June',
+  'year.start_month.option.7.label': 'July',
+  'year.start_month.option.8.label': 'August',
+  'year.start_month.option.9.label': 'September',
+  'year.start_month.option.10.label': 'October',
+  'year.start_month.option.11.label': 'November',
+  'year.start_month.option.12.label': 'December',
+  'year.max_rows': 'Trips Stacked per Month',
+  'year.max_rows.helper':
+    'Trips at the same time stack in rows in Planner and stand side by side in Month Columns. Past this, “+3 more” counts the rest. Narrow months show two.',
+  'year.max_rows.option.2.label': 'Up to 2',
+  'year.max_rows.option.3.label': 'Up to 3',
+  'year.max_rows.option.4.label': 'Up to 4',
+  'year.max_rows.option.5.label': 'Up to 5',
+  'year.max_rows.option.6.label': 'Up to 6',
+  'year.max_rows.option.7.label': 'Up to 7',
+  'year.max_rows.option.8.label': 'Up to 8',
+  'year.max_rows.option.all.label': 'As many as needed',
+  'year.countdown': 'Show Countdown',
+  'year.countdown.helper': 'How long until an event starts.',
+  'year.countdown_allday': 'Count Down To All-Day Events Too',
+  'year.countdown_allday.helper': 'While Show Countdown is on.',
   // How large it is drawn: a panel over the dimmed dashboard, or the whole screen edge to edge.
   'overlay.size': 'Size',
   'overlay.size.helper':
@@ -2685,6 +2771,8 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
     'Applies to every layout but the month, which always shows six whole weeks.',
   'scope.column_grid_list_only.show_empty_days':
     'Applies to every layout but the month, which always draws every day of its weeks.',
+  'scope.column_grid_list_year_only': 'Applies to every layout but the month.',
+  'scope.column_list_year_only': 'Applies to List, Day Cards and Year, not to Grid or Month.',
   'scope.grid_month_only': 'Applies to the time grid and month layouts.',
   'scope.month_year_only': 'Applies to the month and year layouts.',
   'scope.grid_list_only': 'Applies to the list and time grid layouts.',

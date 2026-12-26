@@ -548,7 +548,7 @@ describe('what a story does with a card written by hand', () => {
       weeks: { event_gap: '1px', scroll: 'off' },
       day_list: { event_gap: '2px', scroll: 'on', narrow_scroll: 'off' },
     },
-    year: { max_rows: 4 },
+    year: { mode: 'dates', max_rows: 6, dates: { show_countdown: true } },
     overlay: {
       external_tool: { on: true },
       month: { day_list: { scroll: 'auto', event_gap: '3px' } },
@@ -568,7 +568,7 @@ describe('what a story does with a card written by hand', () => {
     expect(Profiles.toNested(built)).toMatchObject({
       agenda: { summary: { lines: 2 }, list: { tomorrow: 1 } },
       time_grid: { lanes_switch: false },
-      year: { max_rows: 4 },
+      year: card.year,
       overlay: {
         month: { day_list: { scroll: 'auto', event_gap: '3px' } },
         external_tool: { on: true },
@@ -592,6 +592,21 @@ describe('what a story does with a card written by hand', () => {
         'overlay.event_font_size',
       ]),
     );
+  });
+
+  it.each([
+    { modes: ['dates'] },
+    { mode: 'dates', modes: ['dates'] },
+    { mode: 'month_columns', modes: ['month_columns', 'dates'] },
+    { mode: 'planner', modes: ['dates', 'planner'], start_month: 'january', planner: {} },
+  ])('leaves Year as it is written, on the card and full size: %j', (year) => {
+    const opening = opened({ ...card, year, overlay: { year } });
+    for (const story of ['simple_agenda', 'family_hub'] as const) {
+      const built = buildQuickSetupConfig(opening, initialAnswers(opening, story, {}));
+      const nested = Profiles.toNested(built) as { year: unknown; overlay: { year: unknown } };
+      expect(nested.year).toEqual(year);
+      expect(nested.overlay.year).toEqual(year);
+    }
   });
 
   it('keeps a forecast each mode of Month has for itself, whole, on the card and full size', () => {

@@ -7,6 +7,7 @@
  */
 
 import type { HaFormSchema } from './ha-form';
+import { modeNameKey } from './layout-lines';
 import type { ResetOutcome, StateWords } from './plan';
 import { interpolate } from './strings';
 import type { Named } from './workspace';
@@ -171,12 +172,20 @@ export function stateFacts(
       text: interpolate(t('search.only_in'), { layouts: list(state.onlyIn.map(layout)) }),
     });
   }
-  // On the page of all of Agenda, the modes that read a setting, where not every one does.
+  // On the page of all of Agenda, or Year's, the modes that read a setting, where not every one does.
   if (state?.readBy !== undefined) {
     facts.push({
       kind: 'layout',
-      view: 'list',
+      view: state.readBy[0]?.layout === 'year' ? 'year' : 'list',
       text: state.readBy.map((place) => names?.mode(place) ?? '').join(' · '),
+    });
+  }
+  if (state?.opensIn !== undefined) {
+    const { layout: at, word } = state.opensIn;
+    facts.push({
+      kind: 'layout',
+      view: at === 'time_grid' ? 'grid' : at,
+      text: interpolate(t('state.opens_in'), { mode: t(modeNameKey(at, word)) }),
     });
   }
   if (state?.dayList) facts.push({ kind: 'layout', view: 'month', text: t('state.day_list') });
