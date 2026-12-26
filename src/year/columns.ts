@@ -251,13 +251,15 @@ export class YearColumns {
     return [first, Math.max(first, Math.floor((room + 1) / sizes.row))];
   }
 
-  /** Says so once nothing has moved for a while. */
+  /** Says so once nothing has moved for a while, and has the months further out drawn by then. */
   restSoon(): void {
     clearTimeout(this._resting);
     this._resting = setTimeout(() => {
-      const rolled = this._rolls;
+      const isDue = this._rolls || !this._track.isFilled;
+      this._resting = undefined;
       this._rolls = false;
-      if (rolled) this._host.requestUpdate();
+      this._track.isFilled = true;
+      if (isDue) this._host.requestUpdate();
       this._host.rested();
     }, REST);
   }
@@ -473,6 +475,7 @@ export class YearColumns {
   leave(): void {
     this._track.leave();
     clearTimeout(this._resting);
+    this._resting = undefined;
     this._rolls = false;
     this._shown = undefined;
     this._seen = this._look = this._count = undefined;
@@ -799,6 +802,9 @@ export class YearColumns {
       top = Math.max(0, least, Math.min(top ?? track.scrollTop, most));
     }
     this._track.place(track, scrolls ? top : undefined);
+    // Where it was put is nobody's scroll.
+    if (!this._track.glides) this._left = track.scrollLeft;
+    if (!this._track.isFilled && this._resting === undefined) this.restSoon();
     this._putFor = heights;
     this._put = this._track.glides && top !== undefined ? top : track.scrollTop;
     if (!scrolls) {
