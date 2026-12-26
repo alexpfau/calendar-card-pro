@@ -27,6 +27,12 @@ interface Played {
   readonly over: 'day' | 'view';
 }
 
+/** The step last begun, 90 ms into it, and what ends it. */
+let step: { playState: string; currentTime: number } | null = null;
+let ends = () => {};
+/** How far the step was, each time something was measured. */
+let measured: Array<number | undefined> = [];
+
 let played: Played[] = [];
 let calm = false;
 
@@ -47,12 +53,21 @@ function animate(this: Element, frames: Keyframe[], options: { duration: number 
       over: this.querySelector('.grid-day-body') ? 'day' : 'view',
     });
   }
-  return { cancel: () => {}, finished: Promise.resolve() } as unknown as Animation;
+  const motion = {
+    cancel: () => {},
+    playState: 'running',
+    currentTime: 90,
+    finished: new Promise<void>((resolve) => (ends = resolve)),
+  };
+  if (holds(this, 'content-container')) step = motion;
+  return motion as unknown as Animation;
 }
 
 beforeEach(() => {
   startDays();
   played = [];
+  step = null;
+  measured = [];
   calm = false;
   vi.stubGlobal('matchMedia', () => ({
     matches: calm,
@@ -60,6 +75,7 @@ beforeEach(() => {
     removeEventListener: () => {},
   }));
   vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+    measured.push(step?.currentTime);
     return (holds(this, 'content-container') ? AREA : BOX) as DOMRect;
   });
   Object.defineProperty(Element.prototype, 'animate', { configurable: true, value: animate });
@@ -122,6 +138,82 @@ describe('an opened day', () => {
     await card.element.refreshEvents();
     await card.settle();
     expect(taken()).toEqual([IN]);
+  });
+
+  it('is out of the way while the card draws and measures, and goes on from where it was', async () => {
+    const card = await mount();
+    await press(card);
+    measured = [];
+    await card.element.refreshEvents();
+    await card.settle();
+    expect(measured.length).toBeGreaterThan(0);
+    expect([...new Set(measured)]).toEqual([TIMING.STEP]);
+    expect(step?.currentTime).toBe(90);
+  });
+
+  it('is out of the way as the rows over the hours change their size, which places the hours', async () => {
+    const watching: Array<{ hear: () => void; targets: Set<Element> }> = [];
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        readonly targets = new Set<Element>();
+        constructor(readonly hear: () => void) {
+          watching.push(this);
+        }
+        observe = (target: Element) => void this.targets.add(target);
+        unobserve = (target: Element) => void this.targets.delete(target);
+        disconnect = () => this.targets.clear();
+      },
+    );
+    const card = await mount();
+    await press(card);
+    await card.settle();
+    measured = [];
+    for (const { hear, targets } of watching) {
+      if ([...targets].some((target) => target.matches('.grid-container'))) hear();
+    }
+    expect([...new Set(measured)]).toEqual([TIMING.STEP]);
+  });
+
+  it('leaves a step that ended while the card drew as it is', async () => {
+    const card = await mount();
+    await press(card);
+    const motion = step!;
+    vi.spyOn(card.element, 'render').mockImplementationOnce(() => {
+      motion.playState = 'idle';
+      return undefined;
+    });
+    card.element.requestUpdate();
+    await card.element.updateComplete;
+    expect(motion.currentTime).toBe(TIMING.STEP);
+  });
+
+  it('has the card measure again once it is over, for a font that came in between', async () => {
+    const card = await mount();
+    await press(card);
+    await card.settle();
+    measured = [];
+    await card.settle();
+    expect(measured).toEqual([]);
+    ends();
+    await card.settle();
+    expect(measured.length).toBeGreaterThan(0);
+  });
+
+  it('has the letter of an avatar laid out again once it is over', async () => {
+    const card = await mount();
+    await press(card);
+    const svg = card.root
+      .querySelector('.content-container')!
+      .appendChild(document.createElementNS('http://www.w3.org/2000/svg', 'svg'));
+    svg.innerHTML = '<text x="50" y="50">A</text>';
+    const letter = svg.querySelector('text')!;
+    const written = vi.spyOn(letter, 'setAttribute');
+    await card.settle();
+    expect(written).not.toHaveBeenCalled();
+    ends();
+    await card.settle();
+    expect(written).toHaveBeenCalledWith('y', '50');
   });
 
   it('goes back by the way back and the browser alike, and forward from where it was', async () => {

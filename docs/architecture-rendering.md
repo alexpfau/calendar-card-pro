@@ -582,8 +582,9 @@ state on the card and nowhere else.
   `TIMING.STEP` (`utils/switch-motion.ts` › `step`), as full size grows out of what opened it. Every way
   in and out runs through `_open` and `_leave`, which note the step; it is played after the card has
   measured what it drew, in the frame that paints it first (`_playStep`), since a scaled box measures
-  otherwise. Without motion the day and the view are simply there, and a full-size card that opens on
-  a day grows by itself.
+  otherwise. A draw while it plays finds it held where it ends (`SwipeController.atRest`), and the card
+  draws once more when it is over. Without motion the day and the view are simply there, and a
+  full-size card that opens on a day grows by itself.
 - **The keyboard.** Focus goes to the heading, and back to the day on the view behind. Escape is one
   layer: a menu, a picker or a dialog takes it first, then the day, then the full-size dialog, which
   asks the card for one before it closes (`leaveOpenedDay`). With focus on nothing, one listener on
