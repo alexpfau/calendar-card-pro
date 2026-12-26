@@ -1005,7 +1005,7 @@ export class EventPopover extends Shell.PopoverShell {
     const rows: Types.CalendarEventData[] = [];
     let found: FoundEvent | undefined;
     // An integration may answer for fewer days than it is asked, from the first on. So a long
-    // answer without the event says nothing of it, and the days around it are asked for alone.
+    // answer without the event at its time says nothing of it, and the days around it are asked for alone.
     for (const span of [
       ...(parts ? [Model.partsWindow(original)] : []),
       series ? Model.seriesWindow(original) : eventWindow(original.times),
@@ -1013,8 +1013,9 @@ export class EventPopover extends Shell.PopoverShell {
       const answer = await readEvents(hass, calendarId, span, until - Date.now());
       if (!answer) return series ? { problem: 'eventSeriesUnchecked' } : {};
       rows.push(...answer);
-      found = findEvent(answer, entry, original.times);
-      if (found) break;
+      // All that was read counts: a day named as the event is stays another one in a short answer.
+      found = findEvent(rows, entry, original.times);
+      if (found && Times.sameTimes(found.times, original.times)) break;
     }
     const changed = (found?.entry.rrule || undefined) !== original.storedRule;
     // An occurrence changed alone has no rule, and is still that occurrence. An event with no
