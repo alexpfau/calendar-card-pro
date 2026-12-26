@@ -186,7 +186,12 @@ const UNKNOWN_ERROR = 'Unknown error';
 const SERIES_WAIT = 15000;
 
 /** Why a change is not saved, by the sentence that says so. */
-type SaveProblem = 'eventSeriesChanged' | 'eventSeriesUnchecked' | 'eventSeriesBound' | 'eventGone';
+type SaveProblem =
+  | 'eventSeriesChanged'
+  | 'eventSeriesUnchecked'
+  | 'eventSeriesBound'
+  | 'eventSeriesMoveBound'
+  | 'eventGone';
 
 const FREQUENCIES = ['none', 'daily', 'weekly', 'monthly', 'yearly'] as const;
 const WEEKDAYS: RRule.Weekday[] = ['MO', 'TU', 'WE', 'TH', 'FR', 'SA', 'SU'];
@@ -1014,7 +1019,8 @@ export class EventPopover extends Shell.PopoverShell {
       if (!answer) return series ? { problem: 'eventSeriesUnchecked' } : {};
       rows.push(...answer);
       // All that was read counts: a day named as the event is stays another one in a short answer.
-      found = findEvent(rows, entry, original.times);
+      // And a day only the long one holds isn't the event, which the short one would hold too.
+      found = findEvent(rows, entry, original.times) && findEvent(answer, entry, original.times);
       if (found && Times.sameTimes(found.times, original.times)) break;
     }
     const changed = (found?.entry.rrule || undefined) !== original.storedRule;
@@ -1026,11 +1032,12 @@ export class EventPopover extends Shell.PopoverShell {
     const { summary, description = '', location = '' } = found.entry;
     const now = { ...original, summary, description, location, times: found.times };
     if (series && changed) return { now, problem: 'eventSeriesChanged' };
-    const moves = draft.calendarId !== calendarId;
-    if (parts && (moves ? Model.doublesDays : Model.losesDays)(rows, found.row)) {
-      return { now, problem: 'eventSeriesBound' };
+    if (!parts) return { now };
+    if (draft.calendarId === calendarId) {
+      return { now, ...(Model.losesDays(rows, found.row) && { problem: 'eventSeriesBound' }) };
     }
-    return { now };
+    const doubles = Model.doublesDays(rows, found.row, draft, original);
+    return { now, ...(doubles && { problem: 'eventSeriesMoveBound' }) };
   }
 
   /** Names the fields changed both here and elsewhere, for the question about them. */

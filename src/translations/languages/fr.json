@@ -99,6 +99,7 @@
   "eventSeriesChanged": "Cette série a été modifiée ailleurs. Cette modification n’a pas été enregistrée.",
   "eventSeriesUnchecked": "Cette série n’a pas pu être vérifiée, rien n’a donc été enregistré. Veuillez réessayer.",
   "eventSeriesBound": "Modifier les événements futurs à partir de cette date pourrait supprimer d’autres dates. Choisissez « {choice} ».",
+  "eventSeriesMoveBound": "Déplacer les événements futurs pourrait doubler une date ou perdre une modification. Choisissez « {choice} ».",
   "eventGone": "Cet événement a été modifié ou supprimé ailleurs. Cette modification n’a pas été enregistrée.",
   "eventBothChanged": "Également modifié ailleurs : {fields}.",
   "eventSaveMine": "Enregistrer ma version",

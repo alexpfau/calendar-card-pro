@@ -99,6 +99,7 @@
   "eventSeriesChanged": "Această serie a fost modificată în altă parte. Această modificare nu a fost salvată.",
   "eventSeriesUnchecked": "Această serie nu a putut fi verificată, așa că nu s-a salvat nimic. Încearcă din nou.",
   "eventSeriesBound": "Modificarea evenimentelor viitoare de la această dată ar putea elimina alte date. Alege „{choice}”.",
+  "eventSeriesMoveBound": "Mutarea evenimentelor viitoare ar putea dubla o dată sau pierde o modificare. Alege „{choice}”.",
   "eventGone": "Acest eveniment a fost modificat sau șters în altă parte. Această modificare nu a fost salvată.",
   "eventBothChanged": "Modificat și în altă parte: {fields}.",
   "eventSaveMine": "Salvează versiunea mea",
