@@ -1,8 +1,18 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import '../src/calendar-card-pro';
-import { FROZEN_NOW } from './fixtures';
-import type * as Types from '../src/config/types';
+import { expectedShardFiles, shardFiles } from './helpers/file-shards';
+import {
+  type Card,
+  SWEEP_CARDS,
+  SWEEP_PREFIX,
+  SWEEP_SHARDS,
+  SWEEP_WIDTHS,
+  event,
+  layOut,
+  mountDay,
+  sweepShardCards,
+  useOverflowDay,
+} from './helpers/overflow-strip-day';
 import * as Activation from '../src/rendering/activation';
 import {
   OVERFLOW_STRIP_PX,
@@ -105,121 +115,13 @@ describe('measureOverlapScale', () => {
 });
 
 describe('the card', () => {
-  interface Card extends HTMLElement {
-    setConfig(config: Record<string, unknown>): void;
-    hass: Types.Hass;
-    readonly updateComplete: Promise<boolean>;
-    requestUpdate(): void;
-  }
-
-  const event = (summary: string, start: string, end: string): Types.CalendarEventData => ({
-    summary,
-    start: { dateTime: `2026-06-18T${start}:00Z` },
-    end: { dateTime: `2026-06-18T${end}:00Z` },
-  });
-
-  beforeEach(() => {
-    localStorage.clear();
-    vi.useFakeTimers();
-    vi.setSystemTime(FROZEN_NOW);
-  });
-
-  afterEach(() => {
-    document.body.replaceChildren();
-    vi.restoreAllMocks();
-    vi.useRealTimers();
-  });
+  useOverflowDay();
 
   /** The width the strip is drawn at, read off the emitted style attribute. */
   const stripWidth = (card: Card) =>
     /(?:^|;)\s*width:\s*calc\(([\d.]+)%/.exec(
       card.shadowRoot?.querySelector('.grid-event-overflow')?.getAttribute('style') ?? '',
     )?.[1];
-
-  interface Sizes {
-    day: number;
-    hour: number;
-    title: number;
-  }
-
-  /** Gives every day column its size and every font its own, as the page would. */
-  const layOut = (sizes: Sizes, timeFont = () => 12) => {
-    const own = (name: 'clientWidth' | 'clientHeight', of: () => number) =>
-      vi.spyOn(HTMLElement.prototype, name, 'get').mockImplementation(function (this: HTMLElement) {
-        return this.classList.contains('grid-day-body') ? of() : 0;
-      });
-    own('clientWidth', () => sizes.day);
-    own('clientHeight', () => 24 * sizes.hour);
-    const computed = window.getComputedStyle.bind(window);
-    vi.spyOn(window, 'getComputedStyle').mockImplementation((element, pseudo) => {
-      const style = computed(element, pseudo);
-      const font = element.matches('.grid-scale-probe, .event-title') ? sizes.title : timeFont();
-      return new Proxy(style, {
-        get: (of, key) =>
-          key === 'fontSize' ? `${font}px` : Reflect.get(of, key, of as unknown as object),
-      });
-    });
-  };
-
-  const PEOPLE = ['anna', 'ben', 'clara'];
-
-  /** A day of Grid whose people have an avatar or none, and how often it draws. */
-  const mountDay = async (
-    events: Record<string, Types.CalendarEventData[]>,
-    avatars: string,
-    time_grid: Record<string, unknown> = {},
-    options: Record<string, unknown> = {},
-  ) => {
-    const card = document.createElement('calendar-card-pro-dev') as Card;
-    card.setConfig({
-      view: 'grid',
-      start_date: '2026-06-18',
-      days_to_show: 1,
-      profiles: PEOPLE.map((name, index) => ({
-        name,
-        avatar: avatars[index] === 'A' ? 'A' : 'none',
-        calendars: [`calendar.${name}`],
-      })),
-      time_grid,
-      ...options,
-    });
-    card.hass = {
-      states: {},
-      locale: { language: 'en', time_format: '24' },
-      callApi: vi.fn((_: string, path: string) =>
-        Promise.resolve(events[/calendar\.(\w+)/.exec(path)![1]] ?? []),
-      ),
-      callService: vi.fn(),
-    } as unknown as Types.Hass;
-    const render = vi.spyOn(card as unknown as { render(): unknown }, 'render');
-    document.body.appendChild(card);
-    const inner = card as unknown as {
-      _grid: { syncScales(): void };
-      updateEvents(mode: string): Promise<void>;
-    };
-    /** Draws until nothing asks for another, and says how often that was; -1 for without end. */
-    const settle = async () => {
-      const from = render.mock.calls.length;
-      for (let round = 0; round < 12; round++) {
-        const before = render.mock.calls.length;
-        await vi.advanceTimersByTimeAsync(20);
-        await card.updateComplete;
-        if (render.mock.calls.length === before) return before - from;
-      }
-      return -1;
-    };
-    const root = () => card.shadowRoot!;
-    const shown = () => ({
-      titles: [...root().querySelectorAll('.grid-event .event-title')].map((title) =>
-        title.textContent!.trim(),
-      ),
-      counts: [...root().querySelectorAll('.grid-event-overflow-label')].map((label) =>
-        label.textContent!.trim(),
-      ),
-    });
-    await settle();
-    return { card, root, settle, shown, inner };
-  };
 
   it('draws the first of what overlaps in a column too narrow for more titles, once it is measured', async () => {
     const sizes = { day: 78, hour: 48, title: 14 };
@@ -248,53 +150,21 @@ describe('the card', () => {
     expect(await at(105, 24)).toEqual({ titles: ['Swimming', 'Violin'], counts: ['+1'] });
   });
 
-  // The space a title needs was once read off the events the last draw left, so one hidden for want
-  // of it changed the answer, and the card hid and showed it without end.
-  it.each(['cascade', 'columns'])(
-    'settles in two draws at every width, and draws the same however it came there (%s)',
-    async (overlap_layout) => {
-      let counted = 0;
-      const sizes = { day: 200, hour: 24, title: 14 };
-      layOut(sizes);
-      for (const avatars of ['AAA', 'A--', '-A-', '---']) {
-        for (const title of [14, 22]) {
-          const events: Record<string, Types.CalendarEventData[]> = {
-            anna: [event('Swimming', '09:00', '10:00')],
-          };
-          Object.assign(sizes, { day: 200, title });
-          const time_grid = { overlap_layout };
-          const day = await mountDay(events, avatars, time_grid);
-          const arrives = async (name: string, end: string) => {
-            events[name] = [event(name, '09:00', end)];
-            await day.inner.updateEvents('reload');
-            expect(await day.settle(), `${avatars} ${title}`).toBeGreaterThanOrEqual(0);
-          };
-          await arrives('ben', '09:45');
-          await arrives('clara', '10:30');
-          for (const to of [...Array(18).keys()].map(
-            (step) => 40 + (step < 9 ? step : 17 - step) * 20,
-          )) {
-            const where = `${avatars} ${title}px at ${to}px`;
-            sizes.day = to;
-            day.inner._grid.syncScales();
-            const draws = await day.settle();
-            expect(draws, where).toBeGreaterThanOrEqual(0);
-            expect(draws, where).toBeLessThanOrEqual(1);
-            const resized = day.shown();
-            if (resized.counts.length > 0) counted++;
-            if (to % 60 === 0) {
-              const fresh = await mountDay(events, avatars, time_grid);
-              expect(fresh.shown(), where).toEqual(resized);
-              fresh.card.remove();
-            }
-          }
-          day.card.remove();
-        }
-      }
-      expect(counted).toBeGreaterThan(30);
-    },
-    60_000,
-  );
+  it('settles in two draws at every width, in shard files that draw each card once', () => {
+    // The sweep itself runs in `grid-overflow-strip-sweep-<n>.test.ts`
+    // (`helpers/overflow-strip-day.ts` › `sweepShard`): in one file each of its two tests came within
+    // seconds of its limit, and passed it on a slow runner.
+    expect(shardFiles(SWEEP_PREFIX)).toEqual(expectedShardFiles(SWEEP_PREFIX, SWEEP_SHARDS));
+    const names = (cards: typeof SWEEP_CARDS) =>
+      cards.map((card) => `${card.avatars} ${card.title}`);
+    const taken = Array.from({ length: SWEEP_SHARDS }, (_, at) => sweepShardCards(at + 1)).flat();
+    expect(names(taken).sort()).toEqual(names(SWEEP_CARDS).sort());
+    expect(names(SWEEP_CARDS)).toEqual(
+      ['AAA', 'A--', '-A-', '---'].flatMap((avatars) => [`${avatars} 14`, `${avatars} 22`]),
+    );
+    const growing = Array.from({ length: 9 }, (_, step) => 40 + step * 20);
+    expect(SWEEP_WIDTHS).toEqual([...growing, ...[...growing].reverse()]);
+  });
 
   it('keeps the keyboard’s focus on an event through the count it joins, and back', async () => {
     const sizes = { day: 300, hour: 48, title: 14 };
