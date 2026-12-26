@@ -87,113 +87,133 @@ export function radioChips(
   </fieldset>`;
 }
 
-/** One illustrated choice of Starting Layout. */
-export interface DisplayChoice {
+/** One layout's row under Layouts. */
+export interface LayoutRow {
+  /** `data-focus` key, so Back can return focus to it. */
+  readonly focus: string;
+  readonly label: string;
+  readonly image?: string;
+  readonly description?: string;
+  /** What the card does with it: "Opens in Day Cards", "The card starts here". */
+  readonly facts: string;
+  /** Its accessible name: "Grid Settings". */
+  readonly settingsName: string;
+  readonly onOpen: () => void;
+}
+
+/**
+ * Layouts: a row per layout, one button that opens the layout's page: its picture, its name, what it is
+ * and what the card does with it, and a chevron. A row changes nothing: what the card opens in is Start &
+ * Layout Switcher's.
+ *
+ * @param rows - The layouts
+ * @returns The rows
+ */
+export function layoutRows(rows: ReadonlyArray<LayoutRow>): TemplateResult {
+  return html`<div class="layout-rows">
+    ${rows.map((row) => {
+      const id = `row-${row.focus.replace(/[^\w-]/g, '-')}`;
+      return html`<button
+        type="button"
+        class="layout-open"
+        data-focus=${row.focus}
+        aria-label=${row.settingsName}
+        aria-describedby=${
+          [row.description && `${id}-line`, row.facts && `${id}-facts`].filter(Boolean).join(' ') ||
+          nothing
+        }
+        @click=${row.onOpen}
+      >
+        ${row.image ? renderPicture(row.image, { className: 'display-image', alt: '' }) : nothing}
+        <span class="display-text">
+          <span class="display-label">${row.label}</span>
+          ${
+            row.description
+              ? html`<span class="display-description" id=${`${id}-line`}>${row.description}</span>`
+              : nothing
+          }
+          ${
+            row.facts
+              ? html`<span class="layout-facts" id=${`${id}-facts`}>${row.facts}</span>`
+              : nothing
+          }
+        </span>
+        ${icon(mdiChevronRight, 'nav-chevron')}
+      </button>`;
+    })}
+  </div>`;
+}
+
+/** One choice of a {@link startList}. */
+export interface StartChoice {
   readonly value: string;
   readonly label: string;
   readonly description?: string;
   readonly image?: string;
+  /** Why it cannot be picked, which its line says in place of its description. */
+  readonly disabled?: string;
 }
 
-/** One layout's row under Layouts. */
-export interface LayoutChoice extends DisplayChoice {
-  /** The settings button's accessible name: "Grid Settings". */
-  readonly settingsName: string;
-  /** The settings page's focus key when it is not a layout topic index. */
-  readonly focus?: string;
-  /**
-   * Whether its radio cannot be picked: To-dos where `todos.view_in` keeps the view for the
-   * full-size card. Its description says why, and the radio is described by it.
-   */
-  readonly disabled?: boolean;
+/** What a {@link startList} shows and does. */
+export interface StartList {
+  /** Its field's id, which a search and Undo find it by. */
+  readonly field: string;
+  /** The group's name: its label, then its state. */
+  readonly legend: string;
+  readonly describedBy?: string;
+  readonly choices: ReadonlyArray<StartChoice>;
+  readonly value: string;
+  /** Its facts and Reset, where no head row has them. */
+  readonly line?: TemplateResult | typeof nothing;
+  readonly onPick: (value: string) => void;
 }
 
 /**
- * Layouts: a row per layout, each two targets side by side. The radio alone, in a zone of its
- * own at the start, picks the layout the card opens in; the rest of the row, the layout's picture,
- * name and description and a chevron, is one button that opens the layout's page and changes
- * nothing. The radios are one group, so the arrow keys move the choice as Starting Layout's did;
- * each row's button is a Tab stop of its own. The help sits above the rows, the note and Layout
- * Defaults below them.
+ * What a card opens in, as a list of native radios: a picture per layout, its name and a line about it.
+ * Every choice of a start is this control, on Start & Layout Switcher and in Quick Setup.
  *
- * @param legend - The radio group's name: Starting Layout
- * @param help - The lines above the rows
- * @param choices - The layouts
- * @param value - The layout the card opens in
- * @param note - The line under the rows
- * @param after - What follows the note: Layout Defaults
- * @param onPick - A layout was picked to open the card in
- * @param onOpen - A layout's page was asked for
- * @returns The block's body
+ * @param list - What it shows and does
+ * @returns The group
  */
-export function layoutsControl(
-  legend: string,
-  help: TemplateResult,
-  choices: ReadonlyArray<LayoutChoice>,
-  value: string,
-  note: string | undefined,
-  after: TemplateResult,
-  onPick: (view: string) => void,
-  onOpen: (view: string) => void,
-): TemplateResult {
-  return html`<div class="layouts-help">${help}</div>
-    <fieldset class="displays layouts">
-      <legend class="visually-hidden">${legend}</legend>
-      <div class="display-choices">
-        ${choices.map(
-          (choice) =>
-            html`<div class="display-choice layout-choice">
-              <label class="layout-pick">
-                <input
-                  type="radio"
-                  name="view"
-                  value=${choice.value}
-                  data-focus=${`view:${choice.value}`}
-                  aria-label=${choice.label}
-                  ?disabled=${choice.disabled === true}
-                  aria-describedby=${
-                    choice.disabled ? `layout-${choice.value}-description` : nothing
-                  }
-                  .checked=${
-                    // Compared with the radio as it is, not as Lit last set it.
-                    live(choice.value === value)
-                  }
-                  @change=${() => onPick(choice.value)}
-                />
-              </label>
-              <button
-                type="button"
-                class="layout-open"
-                data-focus=${choice.focus ?? `layout:${choice.value}`}
-                aria-label=${choice.settingsName}
-                aria-describedby=${`layout-${choice.value}-description`}
-                @click=${() => onOpen(choice.value)}
-              >
-                ${
-                  choice.image
-                    ? renderPicture(choice.image, { className: 'display-image', alt: '' })
-                    : nothing
-                }
-                <span class="display-text">
-                  <span class="display-label">${choice.label}</span>
-                  ${
-                    choice.description
-                      ? html`<span
-                          class="display-description"
-                          id=${`layout-${choice.value}-description`}
-                          >${choice.description}</span
-                        >`
-                      : nothing
-                  }
-                </span>
-                ${icon(mdiChevronRight, 'nav-chevron')}
-              </button>
-            </div>`,
-        )}
-      </div>
-      ${note ? html`<p class="hint">${note}</p>` : nothing}
-    </fieldset>
-    ${after}`;
+export function startList(list: StartList): TemplateResult {
+  const name = `start-${list.field.replace(/\W/g, '-')}`;
+  return html`<fieldset
+    class="displays"
+    data-field=${list.field}
+    data-composed="chips"
+    tabindex="-1"
+    aria-describedby=${list.describedBy ?? nothing}
+  >
+    <legend class="visually-hidden">${list.legend}</legend>
+    <div class="display-choices">
+      ${list.choices.map((choice) => {
+        const line = choice.disabled ?? choice.description;
+        const id = `${name}-${choice.value}-line`;
+        return html`<label class="display-choice">
+          <input
+            type="radio"
+            name=${name}
+            value=${choice.value}
+            data-focus=${`${list.field}:${choice.value}`}
+            aria-label=${choice.label}
+            aria-describedby=${line ? id : nothing}
+            ?disabled=${choice.disabled !== undefined}
+            .checked=${
+              // Compared with the radio as it is, not as Lit last set it.
+              live(choice.value === list.value)
+            }
+            @change=${() => list.onPick(choice.value)}
+          />
+          ${choice.image ? renderPicture(choice.image, { className: 'display-image', alt: '' }) : nothing}
+          <span class="display-text">
+            <span class="display-label">${choice.label}</span>
+            ${line ? html`<span class="display-description" id=${id}>${line}</span>` : nothing}
+          </span>
+        </label>`;
+      })}
+    </div>
+    ${list.line ?? nothing}
+  </fieldset>`;
 }
 
 /** One row that opens a page. */

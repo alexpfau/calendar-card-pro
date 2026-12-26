@@ -5,23 +5,22 @@
 import { blockScope, bool, color, multiSelect, select, text } from './common';
 import * as Config from '../../../config/config';
 import * as Types from '../../../config/types';
-import { OLD_BLOCKS, type Place, modesOf } from '../../../config/v8/layouts';
+import { OLD_BLOCKS, type Place, modesOf, viewOf } from '../../../config/v8/layouts';
 import * as ViewConfig from '../../../config/view';
-import { DRAWN_VIEWS } from '../../../config/views';
 import { intlLocales } from '../../../translations/intl-locales';
 import * as Helpers from '../../../utils/helpers';
 import { sectionRows } from '../../../utils/sections';
 import { WIDE_LINE } from '../../../utils/wide-line';
 import { TODOS_PICTOGRAM, VIEW_PICTOGRAM_VIEWBOX, pictogramMarkup } from '../../view-pictograms';
 import type { HaFormSchema, SelectOption } from '../ha-form';
-import { LANES_SWITCH, asDrawn, everyMode, offeredIn } from '../layout-lines';
+import { LANES_SWITCH, asDrawn, everyMode, narrowPlace, offeredIn, oneMode } from '../layout-lines';
 import { humanize, lookup } from '../localize';
 import type { FitSummaryRow, PanelExtra, SchemaCtx, WidthTableRow } from '../panels';
 import { interpolate } from '../strings';
 import { SUMMARY_SEPARATOR } from '../summary';
 import * as Synthetic from '../synthetic';
 import { todosMixed } from '../todos';
-import { viewForWorkspace } from '../workspace';
+import { SWITCHER_LAYOUTS, type SwitcherLayout, viewForWorkspace } from '../workspace';
 
 /**
  * Starting Layout's picture for a view: the card's shared pictogram in a fixed gray, which
@@ -63,37 +62,23 @@ export function layoutName(language: string, view: Types.SwitcherEntry): string 
 }
 
 /**
- * Builds the options for the view selector.
+ * What a card can open in, each with its picture and a line about it: Agenda once for all of its
+ * modes, and To-dos last where the card offers it.
  *
  * @param language - Effective language code
  * @param todos - Whether the card has to-do lists and a calendar, so it can start on To-dos
- * @returns One boxed option per implemented view, and To-dos last where the card offers it
+ * @returns One option per layout
  */
-function viewOptions(language: string, todos: boolean): SelectOption[] {
-  const entries: ReadonlyArray<Types.SwitcherEntry> = todos
-    ? [...DRAWN_VIEWS, 'todos']
-    : DRAWN_VIEWS;
+export function startOptions(language: string, todos: boolean): SelectOption[] {
+  const entries: ReadonlyArray<SwitcherLayout | 'todos'> = todos
+    ? [...SWITCHER_LAYOUTS, 'todos']
+    : SWITCHER_LAYOUTS;
   return entries.map((view) => ({
     value: view,
     label: lookup(language, `view.option.${view}.label`) ?? humanize(view),
     description: lookup(language, `view.option.${view}.description`),
-    image: svgDataUri(viewArtwork(view)),
+    image: svgDataUri(viewArtwork(view === 'agenda' ? 'list' : view)),
   }));
-}
-
-/**
- * Builds the card's displayed-view selector, rendered above the editor panels. On a card with
- * to-do lists and a calendar it offers To-dos after the layouts, a sibling of them rather than a
- * layout: its row opens the To-dos page (spec §18.1).
- *
- * @param language - Editor language
- * @param todos - Whether the card has to-do lists and a calendar
- * @returns The existing illustrated view selector
- */
-export function buildDisplayViewSchema(language: string, todos = false): HaFormSchema[] {
-  return [
-    { name: 'view', selector: { select: { mode: 'box', options: viewOptions(language, todos) } } },
-  ];
 }
 
 /** When Too Narrow's choices, in the order they read: the default first. */
@@ -274,6 +259,7 @@ function monthFields(blockKey: string, language: string): HaFormSchema[] {
         selector: { number: { min: 1, max: ViewConfig.MONTH_ROWS, step: 1, mode: 'box' } },
       },
       select(language, 'scroll', ['auto', 'on', 'off'], `${blockKey}.scroll`),
+      select(language, 'narrow_scroll', ['auto', 'on', 'off'], `${blockKey}.narrow_scroll`),
       color('weekend_background_color'),
       color('today_background_color'),
       text('cell_event_font_size'),
@@ -610,9 +596,16 @@ export function fitSummary(
   const config = asPlaced(cardConfig(ctx));
   const layouts = cardLayouts(config);
   const format = new Intl.NumberFormat(intlLocales(ctx.language));
+  // A narrow card may open its layout in another mode. A page of one mode says what that one fits.
+  const { place, below } = narrowPlace((ctx.rawConfig ?? {}) as Record<string, unknown>);
+  const narrow = place && oneMode(ctx.edited) === undefined && asPlaced(cardConfig(ctx, place));
+  const configFor = (view: Types.EffectiveView, width: number): Types.Config =>
+    narrow && width < below && viewOf(place) === view ? narrow : config;
   const rows: FitSummaryRow[] = FIT_SUMMARY_WIDTHS.map(([width, key]) => ({
     width: translate(ctx, key, { width: format.format(width) }),
-    cells: layouts.map((view) => fitCell(ctx, ViewConfig.fitAtWidth(config, view, width))),
+    cells: layouts.map((view) =>
+      fitCell(ctx, ViewConfig.fitAtWidth(configFor(view, width), view, width)),
+    ),
   }));
   // A card that draws the same at every width, a List card above all, has nothing to summarize.
   if (rows.every((row) => row.cells.join('\u0000') === rows[0].cells.join('\u0000'))) {

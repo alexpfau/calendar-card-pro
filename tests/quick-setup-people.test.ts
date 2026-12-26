@@ -20,7 +20,7 @@ import {
   changeMember,
   lanesFor,
   peopleToAdd,
-  removedMembers,
+  removedBy,
   sameWord,
   withMember,
   withReturned,
@@ -205,11 +205,21 @@ describe('a calendar the card has already, given to one more', () => {
     expect(given(card(halves))).toEqual(kept(...halves));
   });
 
-  it('takes the entry that shows the least where they differ, private before all', () => {
-    expect(given(card([{ private: true }], [{ blocklist: 'Doctor' }]))).toEqual(
-      kept({ blocklist: 'Doctor', private: true }),
+  it('takes the place that shows the least where they differ, private before all', () => {
+    expect(given(card([{ blocklist: 'Doctor' }], [{ private: true }]))).toEqual(
+      kept({ private: true }),
     );
-    expect(given(card([{ event_type: 'timed' }], [{}]))).toEqual(kept({ event_type: 'timed' }));
+    expect(given(card([{}], [{ event_type: 'timed' }]))).toEqual(kept({ event_type: 'timed' }));
+    const less = { blocklist: 'Doctor', event_type: 'timed' };
+    expect(given(card([{ blocklist: 'Doctor' }], [less]))).toEqual(kept(less));
+    // Each shows events the other keeps back, however many filters it has: the first.
+    expect(
+      given(card([{ allowlist: 'Opening' }], [{ allowlist: 'Closing', event_type: 'timed' }])),
+    ).toEqual(kept({ allowlist: 'Opening' }));
+    // The same words read another way are other events.
+    expect(
+      given(card([{ allowlist: 'An' }], [{ allowlist: 'An', filter_match: 'whole_words' }])),
+    ).toEqual(kept({ allowlist: 'An' }));
     // Kept to one name each, one more is kept to theirs, and private where the others are.
     const own = (name: string) => ({ allowlist: name, filter_match: 'whole_words', private: true });
     expect(given(card([own('Anna')], [own('Ben')]), 'team_and_todos')).toEqual(kept(own('Mia')));
@@ -255,11 +265,103 @@ describe('a calendar the card has already, given to one more', () => {
   });
 });
 
+describe('a calendar only some viewers see in one of its places', () => {
+  const only = (user: string) => [{ condition: 'user', users: [user] }];
+  type Seen = { from?: string; said: unknown };
+  /** What Lou is like, and whose viewers the step says are no longer the only ones. */
+  const lou = (
+    places: ReadonlyArray<readonly [id: string, settings: Raw, visibility?: Raw[]]>,
+    onlyNamed?: Record<string, boolean>,
+  ): Seen => {
+    const opening = open({
+      ...CARD,
+      profiles: places.map(([id, settings, visibility]) => ({
+        id,
+        name: id === 'anna' ? 'Anna' : 'Jörg',
+        ...(visibility && { visibility }),
+        calendars: [{ entity: 'calendar.shifts', ...settings }],
+      })),
+    });
+    const answers = initialAnswers(opening, 'family_hub', {});
+    const { inherited, widened } = memberProfiles(
+      opening,
+      {
+        ...withPeople(
+          answers,
+          withMember(answers.members, { name: 'Lou', sources: ['calendar.shifts'] }).members,
+        ),
+        ...(onlyNamed && { onlyNamed }),
+      },
+      HOME,
+    );
+    return { from: inherited[0]?.from, said: widened.map(({ key, from }) => [key, from]) };
+  };
+  const OPENING = { allowlist: 'Opening' };
+  const CLOSING = { allowlist: 'Closing', blocklist: 'Doctor' };
+
+  it('is given as in one everybody sees, which only a private one comes before', () => {
+    // Jörg's has more filters, and shows his one viewer what Anna's shows nobody.
+    expect(
+      lou([
+        ['anna', OPENING],
+        ['jorg', CLOSING, only('u1')],
+      ]),
+    ).toEqual({
+      from: 'anna',
+      said: [],
+    });
+    expect(
+      lou([
+        ['jorg', CLOSING, only('u1')],
+        ['anna', OPENING],
+      ]),
+    ).toEqual({
+      from: 'anna',
+      said: [],
+    });
+    // Private wins, and then its viewers count, whoever else sees Anna's.
+    expect(
+      lou([
+        ['anna', OPENING],
+        ['jorg', { private: true }, only('u1')],
+      ]),
+    ).toEqual({
+      from: 'jorg',
+      said: [[2, 'jorg']],
+    });
+  });
+
+  it('is said where every place has viewers of its own', () => {
+    expect(
+      lou([
+        ['anna', OPENING, only('u1')],
+        ['jorg', CLOSING, only('u2')],
+      ]),
+    ).toEqual({
+      from: 'anna',
+      said: [[2, 'anna']],
+    });
+  });
+
+  it('is said where all of it shows again to those kept to their name', () => {
+    const own = (name: string) => ({ allowlist: name, filter_match: 'whole_words' });
+    const both = [
+      ['anna', own('Anna')],
+      ['jorg', own('Jörg'), only('u1')],
+    ] as const;
+    expect(lou(both, { 'calendar.shifts': true }).said).toEqual([]);
+    expect(lou(both, { 'calendar.shifts': false }).said).toEqual([
+      [0, 'jorg'],
+      [2, 'jorg'],
+    ]);
+  });
+});
+
 describe('one taken off and added again', () => {
   const back = (change: (members: ReadonlyArray<Member>) => ReadonlyArray<Member>) =>
     profilesAfter(
       CARD,
-      (members) => withReturned(open(CARD), change(withoutMember(members, 0)), 'anna').members,
+      (members) => withReturned(change(withoutMember(members, 0)), members[0]).members,
     );
 
   it('is as the card had it, with whoever shared its lane', () => {
@@ -286,12 +388,80 @@ describe('one taken off and added again', () => {
   });
 
   it('is not offered as somebody new', () => {
-    const opening = open(CARD);
-    const { members } = initialAnswers(opening, 'family_hub', {});
+    const { members } = initialAnswers(open(CARD), 'family_hub', {});
     const left = members.slice(2);
-    const removed = removedMembers(opening, left);
+    const removed = removedBy(members, left);
     expect(removed.map(({ id }) => id)).toEqual(['anna', 'club']);
     expect(peopleToAdd(left, HOME, removed)).toEqual([]);
+  });
+});
+
+describe('one taken off after the step changed them', () => {
+  /** Anna, now Anya, whose lane Ben was given in the step, taken off; and what stands after `change`. */
+  const steps = (change: (members: ReadonlyArray<Member>) => ReadonlyArray<Member>) => {
+    let answers = initialAnswers(open(CARD), 'family_hub', {});
+    const tell = (next: ReadonlyArray<Member>): void => {
+      answers = withPeople(answers, next);
+    };
+    tell(changeMember(answers.members, 0, { name: 'Anya' }));
+    tell(changeMember(answers.members, 2, { lane: 0 }));
+    tell(withoutMember(answers.members, 0));
+    tell(change(answers.members));
+    expect(answers.removed?.map(({ key, name }) => [key, name])).toEqual([[0, 'Anya']]);
+    tell(withReturned(answers.members, answers.removed![0]).members);
+    expect(answers.removed).toEqual([]);
+    return answers.members.map(({ name, lane }) => [name, lane]);
+  };
+
+  it('is as the step had them, and shares a lane again with whoever chose no other', () => {
+    expect(steps((members) => members)).toEqual([
+      ['Anya', undefined],
+      ['Club', 0],
+      ['', 0],
+    ]);
+  });
+
+  it('leaves a lane chosen in the meantime, their own included', () => {
+    expect(steps((members) => changeMember(members, 1, { lane: 2 }))).toEqual([
+      ['Anya', undefined],
+      ['Club', 2],
+      ['', 0],
+    ]);
+    expect(
+      steps((members) =>
+        changeMember(changeMember(members, 1, { lane: 2 }), 1, { lane: undefined }),
+      )[1],
+    ).toEqual(['Club', undefined]);
+  });
+
+  it('comes back in any order, each lane with them, and never to a key somebody new has', () => {
+    let answers = initialAnswers(open(CARD), 'family_hub', {});
+    const tell = (next: ReadonlyArray<Member>): void => {
+      answers = withPeople(answers, next);
+    };
+    for (const key of [2, 1, 0]) tell(withoutMember(answers.members, key));
+    const mia = withMember(answers.members, { name: 'Mia', sources: [] }, answers.removed);
+    expect(mia.key).toBe(3);
+    tell(mia.members);
+    for (const key of [1, 0, 2]) {
+      const was = answers.removed!.find((each) => each.key === key)!;
+      tell(withReturned(answers.members, was).members);
+    }
+    expect(answers.members.map(({ id, name, lane }) => [id ?? name, lane])).toEqual([
+      ['anna', undefined],
+      ['club', 0],
+      ['ben', undefined],
+      ['Mia', undefined],
+    ]);
+  });
+
+  it('stays taken off, and as they were, through another example', () => {
+    const opening = open(CARD);
+    const first = initialAnswers(opening, 'family_hub', {});
+    const renamed = withPeople(first, changeMember(first.members, 0, { name: 'Anya' }));
+    const without = withPeople(renamed, withoutMember(renamed.members, 0));
+    const next = answersForStory(without, 'team_and_todos', opening, {});
+    expect(next.removed?.map(({ name }) => name)).toEqual(['Anya']);
   });
 });
 

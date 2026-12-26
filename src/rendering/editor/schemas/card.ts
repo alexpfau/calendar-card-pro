@@ -17,8 +17,8 @@ import { YEAR_KEY, narrowDraws } from '../layout-lines';
 import { LEGEND_EDITOR_VALUES } from '../normalize';
 import { switcherValues, todoOnly, todosApply, todosMixed } from '../todos';
 import { NARROW_KEY, SAME_START, narrowFormBlock } from '../value';
+import { startOptions } from './layout';
 import { yearSchema } from './year';
-import { SWITCHER_LAYOUTS } from '../workspace';
 
 /** The leading icon of each toolbar button's panel: one icon for every button, not its own. */
 export const TOOLBAR_BUTTON_ICON = mdiButtonCursor;
@@ -104,7 +104,7 @@ export function narrowSchema({ config, language }: SchemaCtx, mixed: boolean): H
   return [
     pick('view', [
       ...options(language, `${NARROW_KEY}.view`, [SAME_START]),
-      ...options(language, 'view', [...SWITCHER_LAYOUTS, ...(mixed ? ['todos'] : [])]),
+      ...startOptions(language, mixed),
     ]),
     ...(modes
       ? [pick('mode', options(language, `${NARROW_KEY}.mode`, [SAME_START, ...modes]))]
@@ -173,6 +173,16 @@ export function buildCardSchema(ctx: SchemaCtx): HaFormSchema[] {
           ]
         : []),
     ]),
+    // What the card opens in, which a card of lists alone has no choice of.
+    ...(calendars
+      ? [
+          {
+            name: 'starting_layout',
+            titleKey: 'view',
+            selector: { select: { mode: 'list', options: startOptions(ctx.language, mixed) } },
+          } as HaFormSchema,
+        ]
+      : []),
     ...(calendars
       ? [blockScope(NARROW_KEY, narrowSchema(ctx, mixed)), blockScope(YEAR_KEY, yearSchema(ctx))]
       : []),

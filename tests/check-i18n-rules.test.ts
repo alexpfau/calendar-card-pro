@@ -318,16 +318,11 @@ describe('the keys an alias string may sit on', () => {
 
     // The filter bar sits above the panels, where the search never looks, so words filed under it
     // would find nothing. The search box shares its name with the toolbar's Search button, a
-    // panel field, whose words do reach the search. Starting Layout, the overview's `view`
-    // picker, is the one chassis control search reads (`startingLayoutRow`).
-    const { displayView, filter } = chassisSchemas();
-    const chassis = [...names(displayView), ...names(filter)];
-    expect(chassis).toEqual(expect.arrayContaining(['view', 'search']));
+    // panel field, whose words do reach the search.
+    const chassis = [...names(chassisSchemas().filter)];
+    expect(chassis).toEqual(['search']);
     expect(aliasKeys.has('toolbar.search')).toBe(true);
     expect(aliasKeys.has('view')).toBe(true);
-    expect(
-      chassis.filter((name) => name !== 'search' && name !== 'view' && aliasKeys.has(name)),
-    ).toEqual([]);
     // Over a second in a full local run; the limit is set for CI's slower runner under load
     // rather than for a hang.
   }, 30_000);

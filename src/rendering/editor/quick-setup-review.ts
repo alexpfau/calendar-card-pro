@@ -52,7 +52,7 @@ export const placeOf = (field: FieldId): Place => editorPageOf(field);
  *
  * @returns The place
  */
-export const startPlace = (): Place => ownedPage('view');
+export const startPlace = (): Place => editorPageOf('card:starting_layout');
 
 /** Whether a row of the review says a line: a control's own form, such as chips, no row does. */
 const isSaid = ({ path, value }: AuditLine, asked: ReadonlyArray<string>): boolean =>

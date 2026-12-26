@@ -672,7 +672,7 @@ describe('the switcher line on a card with a to-do list', () => {
     // In the editor, a press is one step of its history: Undo puts back the YAML as it was, its
     // malformed entries included, though the press wrote the card upgraded into profiles.
     const editor = await mountEditor({ config_version: Config.CURRENT_CONFIG_VERSION, ...raw });
-    await goPage(editor, 'card_header');
+    await goPage(editor, 'start');
     const before = reportsOf(editor).length;
     editor
       .shadowRoot!.querySelector<HTMLInputElement>(
@@ -761,26 +761,27 @@ describe('the switcher line with the To-do view kept full size (backlog item 464
     ).toEqual(['month:starting']);
     // Search's Starting Layout names it too.
     const row = searchIndex(config, { raw }).find(
-      (entry) => entry.target.kind === 'overview' && entry.target.block === 'starting_layout',
+      (entry) => entry.target.kind === 'field' && entry.target.id === 'card:starting_layout',
     );
     expect(row?.value).toBe('Month');
   });
 
-  it('offers To-dos no radio among the starting layouts, its row still opening its page', async () => {
-    const radio = 'input[name="view"][value="todos"]';
+  it('offers To-dos no start, its row saying why and still opening its page', async () => {
+    const radio = '[data-field="card:starting_layout"] input[value="todos"]';
     const plain = await mountEditor(mixed());
-    await goOverview(plain);
+    await goPage(plain, 'start');
     // The control: To-dos is a start the card can open in.
     expect(plain.shadowRoot!.querySelector<HTMLInputElement>(radio)!.disabled).toBe(false);
     plain.remove();
     const kept = await mountEditor(mixed({ todos: { view_in: 'full_size' } }));
-    await goOverview(kept);
+    await goPage(kept, 'start');
     const input = kept.shadowRoot!.querySelector<HTMLInputElement>(radio)!;
     expect(input.disabled).toBe(true);
     const reason = kept.shadowRoot!.getElementById(input.getAttribute('aria-describedby')!)!;
-    expect(reason.textContent!.trim()).toBe(
-      'Offered full size only, so the card cannot open in it',
-    );
+    const why = 'Offered full size only, so the card cannot open in it';
+    expect(reason.textContent!.trim()).toBe(why);
+    await goOverview(kept);
+    expect(kept.shadowRoot!.querySelector('[data-focus="nav:todos"]')!.textContent).toContain(why);
     kept.shadowRoot!.querySelector<HTMLElement>('[data-focus="nav:todos"]')!.click();
     await kept.updateComplete;
     expect(
@@ -795,10 +796,10 @@ describe('Offered On beside the switchers it decides (backlog item 608)', () => 
   const fullSizeOnly = { todos: { view_in: 'full_size' } };
   const tap = { tap_action: { action: 'overlay' } };
 
-  /** The To-dos checkbox under a View Switcher offers line. */
-  function todosBox(editor: Editor, qualifies: string): HTMLInputElement | null {
+  /** The To-dos checkbox of a switcher's layouts. */
+  function todosBox(editor: Editor, field: string): HTMLInputElement | null {
     return editor.shadowRoot!.querySelector<HTMLInputElement>(
-      `.qualifier[data-qualifies="${qualifies}"] input[value="todos"]`,
+      `.qualifier[data-field="${field}"] input[value="todos"]`,
     );
   }
 
@@ -827,13 +828,13 @@ describe('Offered On beside the switchers it decides (backlog item 608)', () => 
     const switcherOn = { toolbar: { view_switcher: true } };
     // The control: offered on the card, it is a checkbox like any other.
     const plain = await mountEditor(mixed(switcherOn));
-    await goPage(plain, 'card_header');
-    expect(todosBox(plain, 'card:toolbar.view_switcher')?.getAttribute('aria-disabled')).toBeNull();
+    await goPage(plain, 'start');
+    expect(todosBox(plain, SWITCHER_LAYOUTS_FIELD)?.getAttribute('aria-disabled')).toBeNull();
     plain.remove();
 
     const editor = await mountEditor(mixed({ ...switcherOn, ...fullSizeOnly }));
-    await goPage(editor, 'card_header');
-    const box = todosBox(editor, 'card:toolbar.view_switcher')!;
+    await goPage(editor, 'start');
+    const box = todosBox(editor, SWITCHER_LAYOUTS_FIELD)!;
     expect([
       box.checked,
       box.getAttribute('aria-disabled'),
@@ -842,9 +843,9 @@ describe('Offered On beside the switchers it decides (backlog item 608)', () => 
     box.click();
     await editor.updateComplete;
     expect(lastConfig(editor)).not.toHaveProperty('todos.view_in');
-    expect(todosBox(editor, 'card:toolbar.view_switcher')!.checked).toBe(true);
+    expect(todosBox(editor, SWITCHER_LAYOUTS_FIELD)!.checked).toBe(true);
     // Unchecking it leaves full size alone, which then alone offers the view.
-    todosBox(editor, 'card:toolbar.view_switcher')!.click();
+    todosBox(editor, SWITCHER_LAYOUTS_FIELD)!.click();
     await editor.updateComplete;
     expect(lastConfig(editor)).toMatchObject({ todos: { view_in: 'full_size' } });
     editor.remove();

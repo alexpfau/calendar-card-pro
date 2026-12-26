@@ -58,6 +58,7 @@ import {
   PAGES,
   type PageDef,
   type PageId,
+  START_PAGES,
   TODO_LIST_GROUPS,
   TODO_ONLY_COPIES,
   TODO_PAGES,
@@ -636,7 +637,7 @@ export function storedAt(
     if (isConfigBlock(surface) && LayoutLines.offersByModes(surface)) return false;
   }
   // The view that draws the mode Agenda opens in is no starting layout anybody wrote.
-  if (field.id === 'display:view' && !LayoutLines.writesStart(raw)) return false;
+  if (field.id === 'card:starting_layout' && !LayoutLines.writesStart(raw)) return false;
   if (field.dataPath.length > 0) {
     // A layout group is stored in the block of the layout being edited, and in none for All Layouts.
     const path = storedPath(field.dataPath, workspace);
@@ -1593,11 +1594,14 @@ export function planEntry(
  *
  * @param id - Field id
  * @param ctx - Plan context
- * @returns `true` on Card & Header, Events, Weather & Language, Taps & Refresh, To-dos and Year
+ * @returns `true` on Card & Header, Events, Weather & Language, Taps & Refresh, Start & Layout Switcher, To-dos
+ *   and Year
  */
 function onWholeCardPage(id: FieldId, ctx: PlanCtx): boolean {
   const page = ctx.page ?? placementOf(id)?.page;
-  return [WHOLE_CARD_PAGES, TODO_PAGES, YEAR_PAGES].some((pages) => pages.has(page as never));
+  return [WHOLE_CARD_PAGES, START_PAGES, TODO_PAGES, YEAR_PAGES].some((pages) =>
+    pages.has(page as never),
+  );
 }
 
 /**
@@ -2024,8 +2028,8 @@ function defaultHere(field: IndexedField, ctx: PlanCtx): { readonly value: unkno
   const target = { kind: 'field', field, workspace: ctx.workspace } as const;
   const said = withoutLayoutLine(target, ctx);
   if (said) return { value: shownValue(said.config, ctx.workspace, field, said.pending) };
-  const here = Reset.reset(impliedState(ctx), target);
-  const bare = Reset.reset(here.state, { kind: 'field', field, workspace: 'shared' });
+  const here = withoutLine(field, ctx);
+  const bare = Reset.reset(here, { kind: 'field', field, workspace: 'shared' });
   return appliesAfter(field, ctx, bare.state);
 }
 

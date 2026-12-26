@@ -72,8 +72,8 @@ import {
   entitySchemaFor,
 } from '../src/rendering/editor/schemas/entity';
 import {
-  buildDisplayViewSchema,
   buildLayoutSchema,
+  startOptions,
   widthTableRows,
 } from '../src/rendering/editor/schemas/layout';
 import { EDITOR_STRINGS } from '../src/rendering/editor/strings';
@@ -96,6 +96,7 @@ import {
   timeGridFormBlock,
   toStoredConfig,
 } from '../src/rendering/editor/value';
+import { switcherLayout } from '../src/rendering/editor/workspace';
 import { memoizeLast, resolveLabelType } from '../src/utils/helpers';
 
 /**
@@ -842,6 +843,7 @@ describe('editor: change detection', () => {
       'start_date_fixed',
       'start_date_mode',
       'start_date_offset',
+      'starting_layout',
       'time_format',
       'today_indicator_custom',
       'today_indicator_icon',
@@ -1194,19 +1196,8 @@ describe('editor: displayed view and the Layout panel', () => {
     language: 'en',
   });
 
-  /** The `view` node's select configuration, narrowed off the schema union. */
-  function viewSelect() {
-    const [view] = buildDisplayViewSchema('en');
-    if (!('selector' in view) || !('select' in view.selector) || !view.selector.select) {
-      throw new Error('the displayed-view schema must contain the view selector');
-    }
-    return view.selector.select;
-  }
-
-  /** The options offered by the view selector. */
-  function viewOptions(): ReadonlyArray<SelectOption> {
-    return viewSelect().options as ReadonlyArray<SelectOption>;
-  }
+  /** What Starting Layout offers. */
+  const viewOptions = (): ReadonlyArray<SelectOption> => startOptions('en', false);
 
   function names(config: Types.Config): string[] {
     return [...walkSchema(buildLayoutSchema(ctx(config)))]
@@ -1214,13 +1205,15 @@ describe('editor: displayed view and the Layout panel', () => {
       .filter((name) => name !== '');
   }
 
-  it('keeps the view selector above the Layout panel rather than duplicating it', () => {
-    expect(buildDisplayViewSchema('en').map((node) => node.name)).toEqual(['view']);
+  it('has no start among a layout’s own settings', () => {
     expect(names(buildConfig())).not.toContain('view');
+    expect(names(buildConfig())).not.toContain('starting_layout');
   });
 
   it('offers only the views the card can actually render', () => {
-    expect(viewOptions().map((option) => option.value)).toEqual([...DRAWN_VIEWS]);
+    expect(viewOptions().map((option) => option.value)).toEqual([
+      ...new Set(DRAWN_VIEWS.map(switcherLayout)),
+    ]);
   });
 
   /**
@@ -1331,8 +1324,7 @@ describe('editor: displayed view and the Layout panel', () => {
     expect(gutter).toEqual(['axis_width', 'show_axis_labels', 'axis_label_minutes']);
   });
 
-  it('renders the view selector as illustrated boxes', () => {
-    expect(viewSelect().mode).toBe('box');
+  it('illustrates every choice', () => {
     for (const option of viewOptions()) {
       expect(option.image).toMatch(/^data:image\/svg\+xml,/);
     }
@@ -1344,19 +1336,17 @@ describe('editor: displayed view and the Layout panel', () => {
    * one two above pins the option *values*, which are the config vocabulary rather than
    * the words on the row. Nothing else asserts what a user reads.
    *
-   * Built through `buildDisplayViewSchema` rather than read out of `strings.ts`, so a
+   * Built through `startOptions` rather than read out of `strings.ts`, so a
    * lookup wired to the wrong key fails here too: the fallback is `humanize(view)`, which
-   * yields `Grid` for grid either way but `Column` — not `Columns` — for column.
+   * yields `Todos` — not `To-do` — for the To-dos view.
    */
-  // A row per layout, derived from `DRAWN_VIEWS`: five with Year, each drawn as Quick Setup draws its
-  // examples (`tests/editor-overview.test.ts`); this pins their labels, in the selector's order.
-  it('labels the rows List, Day Cards, Grid, Month and Year', () => {
-    expect(viewOptions().map((option) => option.label)).toEqual([
-      'List',
-      'Day Cards',
+  it('labels the choices Agenda, Grid, Month, Year and To-do', () => {
+    expect(startOptions('en', true).map((option) => option.label)).toEqual([
+      'Agenda',
       'Grid',
       'Month',
       'Year',
+      'To-do',
     ]);
   });
 
@@ -1393,6 +1383,7 @@ describe('editor: displayed view and the Layout panel', () => {
         'modes',
         'weeks',
         'scroll',
+        'narrow_scroll',
         'weekend_background_color',
         'today_background_color',
         'cell_event_font_size',
@@ -2929,8 +2920,9 @@ describe('editor: the Card & Header panel', () => {
    */
   it('closes the panel with the toolbar', () => {
     const head = ['title', 'title_font_size', 'title_color', 'background_color', 'now_next'];
-    // Then what a narrow card opens in, and Year's settings, each on a page of its own.
+    // Then what the card opens in, wide and narrow, and Year's settings, each on a page of its own.
     const narrow = [
+      'starting_layout',
       ...['narrow', 'view'],
       ...['year', 'sources', 'start', 'modes', 'months', 'start_month', 'max_rows'],
       ...['countdown', 'countdown_allday'],
@@ -5559,6 +5551,7 @@ describe('editor: every enumerated synthetic option is selectable', () => {
       'narrow_fit',
       'secondary_calendar_mode',
       'start_date_mode',
+      'starting_layout',
       'time_format',
       'today_indicator_style',
       'week_number_mode',

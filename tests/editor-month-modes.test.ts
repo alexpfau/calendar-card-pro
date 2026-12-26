@@ -18,6 +18,9 @@ import {
   stateWordOf,
   valueOf,
 } from './helpers/editor-host';
+import type * as Types from '../src/config/types';
+import { toRuntime } from '../src/config/v8/runtime';
+import { monthNarrowScroll, smallMonthConfig } from '../src/config/view';
 import type { FieldId } from '../src/rendering/editor/field-index';
 
 const SCROLL = 'layout:month.scroll' as FieldId;
@@ -90,6 +93,34 @@ describe('a setting of Month’s', () => {
       expect(valueOf(editor, GAP)).toBe('11px');
     },
   );
+
+  it('writes whether the list under the month goes on where the card reads it', async () => {
+    const under = 'layout:month.narrow_scroll' as FieldId;
+    for (const mode of ['full_month', 'day_list']) {
+      const editor = await on(card({ mode }), under);
+      await changeField(editor, under, 'on');
+      expect(valueOf(editor, under)).toBe('on');
+      const saved = lastConfig(editor)!;
+      expect(saved.month).toEqual({ mode, day_list: { narrow_scroll: 'on' } });
+      const drawn = smallMonthConfig(toRuntime(saved) as unknown as Types.Config);
+      expect(monthNarrowScroll(drawn, false)).toBe(true);
+      expect(text(lineOf(editor, under))).not.toContain('Same as the Default');
+      expect(text(lineOf(editor, under))).toContain('Reset (Full Size Only)');
+      await press(editor, `[data-focus="reset:${under}"]`);
+      expect(lastConfig(editor)!.month).toEqual({ mode });
+    }
+  });
+
+  it('writes it there where the YAML holds a line for all of Month, which nothing reads', async () => {
+    const under = 'layout:month.narrow_scroll' as FieldId;
+    const editor = await on(card({ narrow_scroll: 'off' }), under);
+    expect([valueOf(editor, under), stateWordOf(editor, under)]).toEqual(['auto', 'Default']);
+    await changeField(editor, under, 'on');
+    const saved = lastConfig(editor)!;
+    expect(saved.month).toEqual({ narrow_scroll: 'off', day_list: { narrow_scroll: 'on' } });
+    const drawn = smallMonthConfig(toRuntime(saved) as unknown as Types.Config);
+    expect(monthNarrowScroll(drawn, false)).toBe(true);
+  });
 
   it('says on Reset where it goes, and takes its own line alone', async () => {
     const editor = await on(card({ scroll: 'off', day_list: { scroll: 'on' } }), SCROLL);

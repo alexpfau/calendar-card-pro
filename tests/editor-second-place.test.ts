@@ -207,6 +207,61 @@ describe('a calendar on the card, given another place by', () => {
   });
 });
 
+describe('a calendar in two places that keep back different events', () => {
+  const only = [{ condition: 'user', users: ['u1'] }];
+  const place = (id: string, name: string, held: Raw, visibility?: Raw[]) => ({
+    id,
+    name,
+    ...(visibility && { visibility }),
+    calendars: [{ entity: SHIFTS, ...held }],
+  });
+  const OPENING = { allowlist: 'Opening' };
+  const CLOSING = { allowlist: 'Closing', blocklist: 'Doctor' };
+  const jorg = (held: Raw) => place('jorg', 'Jörg', held, only);
+  /** The two of them and Ben, given the shifts by each way that writes a new entry. */
+  const each = async (places: Raw[]): Promise<Array<{ said: string; held: Raw }>> => {
+    const results: Array<{ said: string; held: Raw }> = [];
+    for (const [, way, at, said] of WAYS) {
+      if (said === undefined) continue;
+      const editor = await mount({ ...CARD, profiles: [...places, CARD.profiles[1]] });
+      // The calendar picked for Ben's own entry stands third here.
+      if (at === 'ben' && results.length === 2) {
+        driven(editor)._repoint(keyOf(editor, 2), SHIFTS);
+        results.push({ said: driven(editor)._entryNotice!.text, held: shifts(editor).ben[0] });
+      } else {
+        const told = (await way(editor)) as string[];
+        results.push({ said: told.join(' '), held: shifts(editor)[at][0] });
+      }
+      document.body.replaceChildren();
+    }
+    expect(results).toHaveLength(3);
+    return results;
+  };
+
+  it('is as the one everybody sees, by every way, whatever filters the other has', async () => {
+    const anna = place('anna', 'Anna', OPENING);
+    for (const places of [
+      [anna, jorg(CLOSING)],
+      [jorg(CLOSING), anna],
+    ]) {
+      for (const { said, held } of await each(places)) {
+        expect(held).toEqual({ entity: SHIFTS, ...OPENING });
+        expect(said).toContain('Shifts (filtered, as under Anna)');
+        expect(said).not.toContain('Not everyone');
+      }
+    }
+  });
+
+  it('is said to show to more viewers where the one it is like is for some', async () => {
+    const both = [place('anna', 'Anna', OPENING), jorg({ ...CLOSING, private: true })];
+    for (const { said, held } of await each(both)) {
+      expect(held).toEqual({ entity: SHIFTS, ...CLOSING, private: true });
+      expect(said).toContain('Shifts (private and filtered, as under Jörg)');
+      expect(said).toContain('Not everyone sees Jörg.');
+    }
+  });
+});
+
 describe('what is written stays as it was', () => {
   it('for a calendar that holds nothing back, and one new to the card', async () => {
     const open = {

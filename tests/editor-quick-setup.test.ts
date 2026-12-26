@@ -550,13 +550,13 @@ describe('Quick Setup', () => {
       'People & Shared Spaces: calendar.anna: calendar.anna; calendar.ben: calendar.ben',
       'Wide Cards: Grid · Several Days',
       'Narrow Cards: Same as Wide Cards',
+      'View Switcher offers: Agenda, Grid, Month, and Year',
       // Every layout the switcher offers, with its own days: a week here is not a week in List.
       // Grid names its hours, on the card's clock: it draws nothing entirely outside them.
       'Layouts: Grid · 7 days · 7:00 AM–10:00 PM; List · 3 days; Day Cards · 7 days; Month; Year',
       'Title: Our Week',
       // Show Toolbar turns on more than the switcher.
       'Toolbar: Date Navigation, Search, Add Event, View Switcher, Mode Button, Calendar Filter, Reset, and Refresh',
-      'View Switcher offers: Agenda, Grid, Month, and Year',
       'Now & Next: On',
       'Weather: weather.home',
       'Pressing an Event: Show Event Details',
@@ -567,10 +567,9 @@ describe('Quick Setup', () => {
     expect(reviewPlaces(editor)).toEqual([
       ': Example',
       'Profiles: People & Shared Spaces',
-      'Layouts: Wide Cards',
-      'Layouts › Narrow Start: Narrow Cards',
+      'Opening & Switching › Start & Layout Switcher: Wide Cards, Narrow Cards, View Switcher offers',
       'Layouts › Which Events: Layouts',
-      'Whole Card › Card & Header: Title, Toolbar, View Switcher offers, Now & Next',
+      'Whole Card › Card & Header: Title, Toolbar, Now & Next',
       'Whole Card › Events, Weather & Language: Weather',
       'Whole Card › Taps & Refresh: Pressing an Event, Pressing a Day, Return to Start',
     ]);

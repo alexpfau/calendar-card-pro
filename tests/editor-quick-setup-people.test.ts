@@ -192,6 +192,36 @@ describe('Quick Setup asks who uses the card', () => {
     );
   });
 
+  it('brings somebody back as the step had them, but for a lane chosen since', async () => {
+    const editor = await start('family_hub', {
+      config_version: CURRENT_CONFIG_VERSION,
+      profiles: [
+        { id: 'anna', name: 'Anna', color: '#123456', calendars: ['calendar.anna'] },
+        { id: 'leo', name: 'Leo', color: '#654321', lane: 'anna' },
+        { id: 'mia', name: 'Mia', color: '#0000ff', lane: 'anna' },
+      ],
+    });
+    await click(editor, '[data-focus="quick-setup-member:0"]');
+    await tell(editor, 'name', 'Anya');
+    await click(editor, '[data-focus="quick-setup-remove:0"]');
+    await click(editor, '[data-focus="quick-setup-member:1"]');
+    await tell(editor, 'lane_with', '2');
+    await tell(editor, 'lane_with', 'own');
+    expect(offers(editor)).toContain('Add Anya');
+    await click(editor, '[data-focus="quick-setup-return:0"]');
+    expect(rows(editor)).toEqual([
+      'Anya Anna',
+      'Leo No calendars or lists',
+      'Mia No calendars or lists Lane with Anya',
+    ]);
+    expect(offers(editor)).not.toContain('Add Anya');
+    expect(profilesOf(editor)).toMatchObject([
+      { id: 'anna', name: 'Anya' },
+      { id: 'leo' },
+      { id: 'mia', lane: 'anna' },
+    ]);
+  });
+
   it('says where two go by the same name in a calendar they share', async () => {
     const editor = await start('team_and_todos');
     for (const name of ['Ann', 'Ann']) {
