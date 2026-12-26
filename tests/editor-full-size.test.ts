@@ -16,6 +16,7 @@ import {
   goOverview,
   goPage,
   labelOf,
+  lastConfig,
   mountEditor,
   openPageOf,
   pressReset,
@@ -624,6 +625,26 @@ describe('the full-size toolbar', () => {
     $(editor, '[data-focus="undo"]')!.click();
     await editor.updateComplete;
     expect(lastOverlay(editor)).toEqual({ toolbar: { view_switcher_layouts: ['month'] } });
+  });
+
+  it.each([
+    ['', ['time_grid', 'month']],
+    [' with lists', ['month', 'time_grid']],
+  ])('does so in v8’s own shape too, on a card%s', async (lists, views) => {
+    // An older card has both layouts from the upgrade already.
+    const editor = await mountEditor({
+      config_version: 8,
+      profiles: [
+        { id: 'anna', calendars: ['calendar.anna'], ...(lists && { todo_lists: ['todo.chores'] }) },
+      ],
+      overlay: { views: ['month'] },
+    });
+    await openPageOf(editor, VIEW);
+    await changeField(editor, VIEW, 'month');
+    expect(lastConfig(editor)!.overlay).toEqual({ view: 'month', views });
+    $(editor, '[data-focus="undo"]')!.click();
+    await editor.updateComplete;
+    expect(lastConfig(editor)!.overlay).toEqual({ views: ['month'] });
   });
 
   it('keeps the full-size list as written on a card with lists when its layout changes', async () => {
