@@ -80,7 +80,7 @@ Anybody with a login can still read the calendar in Home Assistant, and the card
 
 ### Keeping a Calendar Private
 
-`private: true` shows when somebody is busy, and nothing about why. Titles read "Private" behind a lock, and place and description don't show:
+`private: true` hides the titles of a calendar's events: the card shows only that somebody is busy, and nothing about why. Titles read "Private" behind a lock, and place and description don't show:
 
 ```yaml
 profiles:
@@ -101,7 +101,8 @@ In the visual editor it is **Private**, on the calendar's page. No copying or pa
 #### Private for Everyone but You
 
 Put the calendar in two profiles, and choose [who sees each](/features/people#who-sees-a-profile): one for you as it is, and
-one for the others with `private`.
+one for the others with `private`. Both can have the same name, since everybody sees only one of them. In the visual editor,
+**Who Sees It** lets you pick the people by name, so start there.
 
 ```yaml
 profiles:
@@ -122,6 +123,9 @@ profiles:
       - entity: calendar.ben_work
         private: true
 ```
+
+For YAML by hand, a person's long ID is in Home Assistant under **Settings → People → Users**: open the user, and copy the
+**ID**.
 
 ::: warning Only `private` Hides What an Event Says
 `show_location: false` and `show_description: false`, **Never Show** in the visual editor, leave a line off the card, and a

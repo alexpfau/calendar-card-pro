@@ -36,7 +36,9 @@ day_tap_action:
 
 - **Where to press:** the date in List and Day Cards, the day's top in Grid, anywhere on a day in Month and Year. In a small
   month, a day already chosen, or its name over the list.
-- **An event keeps its own press,** and "+2 more" opens the Day Panel, which ends in **Open Day**.
+- **An event keeps its own press,** and "+2 more" opens the Day Panel, which ends in **Open Day**. In Year it lists only what
+  found no room.
+- **In Year** a press always opens the day, whatever `day_tap_action` says, but for `day-panel`.
 - **In the day,** ‹ and ›, or a swipe, turn a day at a time, and the day's name picks another date. **Lanes** give each
   [profile](/features/lanes) a place where two or more fit.
 - **On a phone** the way back takes the place of the mode button, and on the narrowest it stands over the date. To turn lanes
@@ -191,7 +193,8 @@ can do no harm: under `data`, in a confirmation's `text`, and after the `?` or `
 them anywhere else doesn't run.
 :::
 
-The words of a private event are never passed on. A place or a description you only hid with `show_location: false` is.
+The words of a private event are never passed on. A place or a description you only hid with
+`show_location: false` or `show_description: false` is.
 
 `more-info` opens the calendar of the event you pressed in Home Assistant, where a
 [private](/features/core-settings#keeping-a-calendar-private) one shows its words.
@@ -298,6 +301,9 @@ private calendar is never sent.
 ::: details Which Places Are Found
 A name of up to four words, without digits. Near home a town needs 5,000 people, and further away a city a million, or its
 country after a comma: `Salzburg, Austria`. A zone is found by its name, and its radius sets how much the map shows.
+
+The browser keeps up to 300 answers. It may ask twice for a name, once in your language and once in English, again an hour
+after Open-Meteo couldn't be reached, and each time where it may not store anything.
 :::
 
 ### Links
@@ -381,7 +387,7 @@ calendar didn't answer.
 
 ## 🖥️ Opening the Card Full Size
 
-A small card on a dashboard, and a press away the whole week over the whole screen:
+A small card on a dashboard, and a press away the whole week, fullscreen:
 
 <img src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/example_overlay.png" alt="A wall tablet whose two-day Family list has opened full size over the dimmed dashboard: Grid on a week from Wednesday, October 21 to Tuesday, October 27, each event in its calendar's color with the family's faces, the layout switcher with Grid selected, and a red Close button at the end of the top row"><br>
 
@@ -413,7 +419,8 @@ overlay:
 - **To-do settings can't differ there.** A `todos`, `todo_lists` or `profiles` under `overlay` does nothing. To
   [lock to-dos](/features/todos#locking-a-wall-tablet), lock them on the card.
 - **It opens on the day you pressed,** or else where the card is.
-- **It always has a toolbar** with **Close**, and arrows and layouts unless you turn them off under `overlay → toolbar`. The
+- **It has a toolbar** with **Close**, the arrows, and the layouts where there are several. `overlay → toolbar` turns them off,
+  and **Close** stays. The
   other controls are as on the card; to have one at full size alone, write it there.
 - **A press on a day** opens the day, and on an hour in Grid adds an event, whatever the card's `tap_action` is. A
   `day_tap_action` of the card counts here too, and one under `overlay` wins. For days

@@ -8,7 +8,7 @@ The kitchen wall in use, then three stills: the wall in Grid, the same card in D
 
 <video class="clip" src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/journey_family_hub_wall.mp4" poster="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/journey_family_hub_wall_poster_v7.3.jpg" width="800" height="500" loop muted playsinline controls preload="metadata" aria-label="A wall tablet with the family's week in grid view beside a panel of to-dos: a finger taps Thursday's zoo trip, whose popover shows its time, that it repeats every 4 weeks, its location, London, on a small map, and Ben's and Leo's calendars; then it draws Bike repair into Tuesday at 17:00, drags it to Wednesday at 10:00, moves it to Ben's calendar so it turns blue with his face, switches to List, with a column for each of Anna, Ben, Leo and Home and each event tinted in its owner's color, then to Columns, with a row for each, and back to Grid, pages to the next week and swipes back, searches for ducks and picks Feed the ducks on Tuesday, October 20, hides Anna's and Ben's calendars, presses Reset, and deletes Bike repair"></video><br>
 
-Tap the zoo trip to see where it is on a map, draw an event into Tuesday afternoon, drag it to Wednesday, move it to Ben's calendar, switch to List and Day Cards, a lane for each person in both, and back, page a week ahead and swipe back, search for the ducks, hide two calendars, reset the card and delete the event.
+Tap the zoo trip to see where it is on a map, draw an event into Tuesday afternoon, drag it to Wednesday, move it to Ben's calendar, switch to List and Day Cards, a lane for each person in both, and back, page a week ahead and swipe back, search for the ducks, hide two calendars, reset the card and delete the event. Drawing an event takes [one more option](#opening-a-day-adding-moving-on-the-wall) now.
 
 <img src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/story_family_hub.png" alt="A wall tablet showing the family's week in grid view beside a to-do panel: the panel's Today and Lists tabs list Anna's, Ben's, the household's and the shopping to-dos with their due dates, three of them overdue in orange; the toolbar holds a layout switcher with List, Columns, Grid, Month and To-dos and a chip each for Anna, Ben, Leo, the family, the trash pickup and the household; each person's events are in their own color with their face in front of the title, shared plans in gold, to-dos as ringed pills in the all-day strip and among the hours, an overdue badge on today's date, and a forecast in each date header"><br>
 
@@ -44,8 +44,6 @@ toolbar:
   show: true
   legend: chips
   reset: true
-day_tap_action:
-  action: add-event
 now_next: true
 agenda:
   lanes: true
@@ -136,7 +134,7 @@ profiles:
 
 <video class="clip portrait" src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/journey_family_hub_phone.mp4" poster="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/journey_family_hub_phone_poster.jpg" width="430" height="1080" loop muted playsinline controls preload="metadata" aria-label="The same card on a phone, in grid view for Monday to Wednesday, with to-dos among its events: a finger switches it to List, its events tinted in each person's color, swipes to Thursday to Saturday, taps Friday's date and adds Swim lesson on Anna's calendar at 11:00, deletes it, swipes back, unchecks Ben in the filter menu so the filter button shows a dot, searches for zoo and picks the zoo trip on Thursday, October 15, and presses Reset, which brings back the grid, today and every calendar"></video><br>
 
-On a phone: switch to List, swipe to the next three days, add a swim lesson on Friday and delete it, hide Ben's calendar, search for the zoo, and reset the card.
+On a phone: switch to List, swipe to the next three days, add a swim lesson on Friday and delete it, hide Ben's calendar, search for the zoo, and reset the card. Tapping a day to add takes the same option.
 
 ### Grid, Day Cards & List
 
@@ -160,9 +158,18 @@ Grid shows no lanes here: seven days with four people each would leave no room f
 
 `legend: chips` gives each profile a button that says whose color is whose, and hides that profile on this device. `reset: true` adds a button that puts everything back, for whoever comes next. See [Header Toolbar](/features/header-toolbar).
 
-### Adding & Moving on the Wall
+### Opening a Day, Adding & Moving on the Wall
 
-With `day_tap_action → action: add-event`, a press on an empty hour adds an event or a to-do there, and a press on a date opens the day. Hold an hour and drag to say how long it takes. An event in a calendar that [allows it](/features/actions#what-each-integration-allows) can be dragged to another time.
+A press on a date [opens that day](/features/actions#opening-a-day) large inside the card, and **← Grid** brings the week back.
+**Add** in the toolbar starts an event on the day shown. To add by pressing the wall itself, write this too:
+
+```yaml
+day_tap_action:
+  action: add-event
+```
+
+A press on an empty hour then adds an event or a to-do there, and a hold and a drag say how long it takes. A date still opens
+the day. An event in a calendar that [allows it](/features/actions#what-each-integration-allows) can be dragged to another time.
 
 ## 🗂️ Calendars & Event Blocks
 
@@ -225,7 +232,7 @@ The wall is 1280 × 800 pixels. A [panel view](https://www.home-assistant.io/das
   See [Returning to the Start by Itself](/features/header-toolbar#returning-to-the-start-by-itself).
 
 - **Nothing changed by accident.** `allow_event_edit: false` and `allow_event_delete: false` for events, and `allow_edit: false` and `allow_delete: false` under `todos:` for to-dos, which can still be checked off.
-- **Nothing added.** Leave `day_tap_action` out, and add `add_event: false` under `toolbar:`.
+- **Nothing added.** Add `add_event: false` under `toolbar:`.
 
 ## 🔀 Variations
 

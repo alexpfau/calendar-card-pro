@@ -91,7 +91,7 @@ profiles:
         allday_expires_at: '10:00'
 ```
 
-Write the time in quotes. It counts on the event's last day, or on each of its days where
+Write the time in quotes; one the card can't read is midnight. It counts on the event's last day, or on each of its days where
 [every day is an event of its own](/features/multi-day-events). It works only where past events are hidden, as a List and Day
 Cards do by themselves. For Grid and Month, add `show_past_events: false` to the card.
 
@@ -143,8 +143,8 @@ profiles:
 ```
 
 - **`starts_after`** keeps events that start then or later, and **`starts_before`** those that start earlier. Use one or both.
-- **Past midnight:** `starts_after: '22:00'` with `starts_before: '06:00'` keeps the night. `starts_before: '24:00'` is the end
-  of the day, and the same time in both filters nothing.
+- **Past midnight:** `starts_after: '22:00'` with `starts_before: '06:00'` keeps the night. `starts_before: '24:00'`, or `'00:00'`, is
+  the end of the day, and the same time in both filters nothing.
 - **All-day events** always show. Add `event_type: timed` to leave them out, on all but one entry if you list the calendar
   once for the morning and once for the evening.
 
@@ -172,7 +172,9 @@ filter_duplicates: true
 - **Its [details](/features/actions#event-details)** name every calendar, to change or delete one copy.
 - **A private copy** is never merged with one that isn't.
 - **Each copy is judged by itself,** so an event can be shared on some days and not on others, where a calendar's filter leaves
-  some out. The locations are listed as each calendar would show them.
+  some out. The locations are listed as each calendar would show them, and its
+  details name all of them.
+- **Whether it stands on every day** in a List is up to the calendar listed first, too.
 
 ::: warning If Events Go Missing
 Two events that only look alike are one for the card, in the same calendar too. Set it to `false` to see whether that is why.

@@ -146,7 +146,7 @@ In the visual editor it is **Scroll Through Dates**, under **Modes** on Month's 
 
 Below about 594 pixels, every mode draws the small month, with the chosen day's list under it: today's at first, or that of your
 `start_date`, and after paging
-today's again, or else the first of the month. Each event is a piece of
+today's again, or else the first of the month, or in Weeks the first day shown. Each event is a piece of
 the mark under its day, in its calendar's color. The list shows what fits, and "+2 more" opens the rest.
 
 To keep the wide month on a narrower card, or give it up sooner, set how narrow a day may be:

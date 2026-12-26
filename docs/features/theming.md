@@ -144,7 +144,7 @@ card_mod:
 - Circles draw that color a little darker on a light theme and lighter on a dark one, so that they can be seen. The overdue
   color is treated the same way unless you set it.
 - A color the card can't read, such as an `oklch()` or a see-through one, is drawn as you wrote it. So is a circle in a
-  browser without `color-mix()`, which draws the rest in the text color.
+  browser without `color-mix()`, which draws the rest in the text color and the day line in a see-through gray.
 
 ## 🕒 Past Event Opacity
 

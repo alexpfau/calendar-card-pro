@@ -64,7 +64,8 @@ people than the calendars beside it, give it a profile of its own. See
 ## 📅 On Calendar Days
 
 A to-do with a due date stands on its day among the events, in every layout but Year, with a circle to check it off. One
-without a time comes after the all-day events. Times are written as those of events, by `time_24h`.
+without a time comes after the all-day events. Times are written as those of events, by `time_24h` and
+`time_two_digit_hours`.
 
 - **Overdue** to-dos are counted on today, such as "⊙ 2" beside the date. A press opens them all.
 - **Completed** ones stay on their day, dimmed. `todos → show_completed: false` hides them.

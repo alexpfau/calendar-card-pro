@@ -350,8 +350,9 @@ time_grid:
     show: true
 ```
 
-A name the card doesn't know, often a typo, is listed too, and so is an option of a profile or a calendar in the wrong
-place. Those have no button: correct them in the code editor.
+A name the card doesn't know inside a layout's block, often a typo, is listed too, and so is an option of a profile or a
+calendar in the wrong place. Those have no button: correct them in the code editor. A typo at the top
+of the YAML isn't found; look for it under [Stored Settings](#stored-settings), where it is kept as written.
 
 ## 🔄 Deprecated Options
 

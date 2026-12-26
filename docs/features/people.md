@@ -50,8 +50,8 @@ them can end up with somebody else. The visual editor writes every `id` when you
 :::
 
 ::: details Which id a Profile Gets
-The one you wrote, or else one made from its name, its first calendar or its first list, with `_2` after it where another
-profile has it already. Two profiles with the same `id` can't be: the first keeps it, and the other gets a new one. If to-dos are
+The one you wrote, or else one made from its name, its first calendar or its first list, with `_2`, `_3` and so on after it where another
+profile has it already. The ones you wrote come first. Two profiles with the same `id` can't be: the first keeps it, and the other gets a new one. If to-dos are
 with the wrong person, look there first.
 :::
 
@@ -163,7 +163,7 @@ See [Assignees & Priority](/features/todos#assignees-priority), and the story [C
 ## 👁️ Who Sees a Profile
 
 `visibility` shows a profile, with all that is under it, only where Home Assistant's conditions hold, so one card shows each
-person their own, and what your partner or the children shouldn't see here stays away:
+person their own, and you can hide a calendar from your partner or the children:
 
 ```yaml
 profiles:
@@ -177,7 +177,9 @@ profiles:
 ```
 
 Write it on the profile. On a calendar inside one it does nothing. The conditions are those of a card's **Visibility** tab,
-in [Showing a Calendar Under Conditions](/features/core-settings#showing-a-calendar-under-conditions). In the visual editor it is **Who Sees It** on the profile's page.
+in [Showing a Calendar Under Conditions](/features/core-settings#showing-a-calendar-under-conditions). In the visual editor
+it is **Who Sees It** on the profile's page, where you pick people by name; the
+[user ID](/features/core-settings#private-for-everyone-but-you) is for YAML by hand.
 
 Who doesn't see a profile can't assign a to-do to it either. One assigned to it already stays so, and reads to them as
 not assigned if it is nobody else's.

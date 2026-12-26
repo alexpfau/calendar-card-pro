@@ -145,8 +145,8 @@ profiles:
 Each calendar's limit counts first, then the card's, which counts what is left of all calendars together, in
 the List's order. An event over several days counts once, or on each day with
 [`split_multiday_events`](/features/multi-day-events): a school break can then fill the limit. Expanded, no
-limit counts. A day a limit has emptied doesn't make room for a later one, and a limit that is no number, or below 0, is
-none.
+limit counts. A day a limit has emptied doesn't make room for a later one, and a limit that is no number, or below 0, is none.
+In quotes, `'5'` is a number too.
 
 ### Preserving Complete Days
 

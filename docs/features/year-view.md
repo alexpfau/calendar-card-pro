@@ -174,8 +174,8 @@ no room for all twelve, they show the part of it with this month.
 - **Without a height,** the planner is about 770 pixels tall, 62 for a month, and Month Columns 24 for a day. The dates
   take up to 760 and scroll.
 - **In a panel view** the year fills the screen under the dashboard's header.
-- **With [`card_height`](/features/layout-appearance#card-dimensions-scrolling)** the months grow or shrink to fill it, down
-  to 40 pixels each, and below that the year scrolls.
+- **With [`card_height`](/features/layout-appearance#card-dimensions-scrolling)** the months grow or shrink to fill it, down to 40 pixels each. Where that isn't enough, they keep their usual height and
+  the year scrolls, from today's month on.
 
 Titles are as small as the weekdays, 10 or 11 pixels. `event_font_size` makes it all larger, and the card then needs
 more width before a year fits.

@@ -81,6 +81,7 @@ show_single_allday_time: false # the pill says it already
 This is `time`. List and Day Cards have the pill, and a Summary its own.
 
 - **It holds one line.** A longer title ends in "…".
+- **Its words stay readable:** in a darker or lighter shade of the color, but for `filled`, where they are black or white.
 - **With `title`, the calendar's [label](/features/core-settings#choosing-how-a-label-is-read)** goes into the pill, an icon
   or a picture in a circle at its start.
 - **The middle days of a longer timed event** have one too, where it is [shown on each day](/features/multi-day-events).
@@ -315,7 +316,8 @@ show_past_events: true
 past_event_opacity: 75 # default: 60, and 100 for not dimmed
 ```
 
-An event is over when it ends. `past_event_opacity: 0` makes it invisible, but it still takes its room and counts;
+An event is over when it ends, and finished events then disappear from a List and Day Cards. To keep ended events, write
+`show_past_events: true`. `past_event_opacity: 0` makes it invisible, but it still takes its room and counts;
 `show_past_events: false` takes it away. An all-day event is over at midnight, or at its
 [`allday_expires_at`](/features/filtering#retiring-all-day-events-during-the-day).
 
@@ -346,8 +348,10 @@ now_next: true
 | `now_next`           | boolean | `false`                 | Say what is on now and what comes next, in Agenda and Grid |
 | `now_next_font_size` | string  | 1.5 × `event_font_size` | How large, where there is room                             |
 
-They are there while today is on screen, and a press on either opens the event. All-day events are left out. When nothing more begins today, the next line names the day: "Tomorrow · 16:00 · Piano". In the visual editor both are on **Card & Header**. The
-story [Now & Next](/guide/now-and-next) shows it on a door.
+They are there while today is on screen, and a press on either does what a press on the event does. Where nothing is on,
+or nothing comes, that line isn't there. All-day events are left out. Now is in the green of [`now_color`](#the-now-indicator) and
+Next in the card's `event_color`, whatever colors a calendar has. When nothing more begins today, the next line names the day: "Tomorrow · 16:00 · Piano". In the visual editor both are on **Card & Header**. The
+story [Family Hub](/guide/family-calendar) has it on a kitchen wall.
 
 ## 🎨 Event Text in Calendar Colors
 

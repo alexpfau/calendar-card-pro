@@ -86,8 +86,7 @@ Under `weather → event`:
 
 - **Beside a date** is the forecast for the day.
 - **Beside an event** is the one for the hour it begins, or the nearest hour of that day the forecast has. An all-day event has the day's, and an event that is over has none.
-- **A moon** stands for an hour of the night, 18:00 to 6:00 unless your weather service says so itself. A day's forecast always
-  has the sun.
+- **A moon** stands for an hour of the night, 18:00 to 6:00 unless your weather service says so itself. A day's forecast never has a moon.
 
 ::: info How Far Forecasts Reach
 Most weather services know the hours of about two days and the days of about a week. Later events in that week have the day's

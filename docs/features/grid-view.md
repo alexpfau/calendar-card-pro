@@ -279,8 +279,9 @@ On a phone, one day shows every lane, and you swipe to the ones without room. Se
 
 ## 📱 Fitting Narrow Cards
 
-A card too narrow for all its days shows fewer, down to one, and the arrows or a swipe turn to the rest. Today is among
-them. If all your days are still ahead, it shows the first, and if they are all over, the last. Nothing else says that days are missing, so turn the [toolbar](/features/header-toolbar) on.
+A card too narrow for all its days shows fewer, down to one, and the arrows or a swipe turn to the rest. It shows today and what follows, and days
+before today only where too few follow. If all your days are still ahead, it shows the first, and if they are all over, the
+last. Nothing else says that days are missing, so turn the [toolbar](/features/header-toolbar) on.
 
 | Option                                 | Type   | Default | Description                                                                             |
 | -------------------------------------- | ------ | ------- | --------------------------------------------------------------------------------------- |

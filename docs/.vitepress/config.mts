@@ -165,6 +165,8 @@ export default defineConfig({
     // already v-pre'd by VitePress; this extends the same treatment to inline
     // code so `{{` can be written in prose without escaping.
     config(md) {
+      // Vue drops a line break between two elements, which would glue a bold lead-in to a link.
+      md.renderer.rules.softbreak = () => ' ';
       const defaultRender =
         md.renderer.rules.code_inline ??
         ((tokens, idx, _o, _e, self) => self.renderToken(tokens, idx, _o));
@@ -206,10 +208,17 @@ export default defineConfig({
           const html = md.render(src, env);
           return UNSEARCHED.test(env.relativePath) ? '' : html;
         },
-        // What's New stays findable, below every page that says how things are now.
+        // What's New and the upgrades to older versions stay findable, below every page that says
+        // how things are now. VitePress ships this function to the browser as text, so it must
+        // name nothing outside itself.
         miniSearch: {
           searchOptions: {
-            boostDocument: (id: string) => (id.startsWith('/guide/whats-new') ? 0.1 : 1),
+            boostDocument: (id: string, _term: string, stored?: Record<string, unknown>) => {
+              const under = [stored?.title, ...((stored?.titles as string[] | undefined) ?? [])];
+              const old = /Upgrading (From v[56]|to Profiles in v7)/;
+              const isOld = under.some((title) => old.test(String(title)));
+              return id.startsWith('/guide/whats-new') || isOld ? 0.1 : 1;
+            },
           },
         },
       },
@@ -243,6 +252,7 @@ export default defineConfig({
         activeMatch: '^/(contributing|architecture(-[a-z]+)?|RELEASE_NOTES)$',
       },
       { text: "What's New", link: '/guide/whats-new' },
+      { text: 'Help', link: '/guide/troubleshooting' },
     ],
 
     // The groups follow the visual editor's overview, so a reader finds a setting under the word
