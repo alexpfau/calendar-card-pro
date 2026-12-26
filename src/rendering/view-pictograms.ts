@@ -124,7 +124,17 @@ export function pictogramMarkup(view: Types.SwitcherEntry): string {
   if (view === 'todos') {
     return `<path d="${TODOS_PICTOGRAM.path}"/>`;
   }
-  return VIEW_PICTOGRAMS[view]
+  return rectMarkup(VIEW_PICTOGRAMS[view]);
+}
+
+/**
+ * A pictogram's rectangles as SVG markup, a mode's (`config/v8/modes.ts`) as a view's.
+ *
+ * @param rects - The rectangles
+ * @returns The markup, without its frame
+ */
+export function rectMarkup(rects: ReadonlyArray<PictogramRect>): string {
+  return rects
     .map(
       ([x, y, width, height, rx, opacity]) =>
         `<rect x="${x}" y="${y}" width="${width}" height="${height}" rx="${rx}"` +

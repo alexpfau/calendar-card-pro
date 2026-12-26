@@ -482,13 +482,14 @@ overlay:
     mode: weeks
 ```
 
-| Option                   | Type   | Default     | Description                                                                                          |
-| ------------------------ | ------ | ----------- | ---------------------------------------------------------------------------------------------------- |
-| `overlay`                | object | -           | Options for full size. Nearly everything it doesn't say is the card's own                            |
-| `overlay → view`         | string | `time_grid` | The layout it opens in: `agenda`, `time_grid`, `month` or `year`                                     |
-| `overlay → views`        | list   | all         | The layouts its switcher offers, `todos` among them                                                  |
-| `overlay → days_to_show` | number | `7`         | Days shown in Agenda and Grid, whatever the card shows                                               |
-| `overlay → size`         | string | `panel`     | `panel`, over the dimmed dashboard, or `screen`, edge to edge. A phone always takes the whole screen |
+| Option                     | Type   | Default     | Description                                                                                                                                  |
+| -------------------------- | ------ | ----------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| `overlay`                  | object | -           | Options for full size. Nearly everything it doesn't say is the card's own                                                                    |
+| `overlay → view`           | string | `time_grid` | The layout it opens in: `agenda`, `time_grid`, `month` or `year`                                                                             |
+| `overlay → views`          | list   | all         | The layouts its switcher offers, `todos` among them                                                                                          |
+| `overlay → days_to_show`   | number | `7`         | Days shown in Agenda and Grid, whatever the card shows                                                                                       |
+| `overlay → day_tap_action` | object | `open-day`  | What [a tap on a day](/features/actions#opening-a-day) does there. Unwritten, the card's own `day_tap_action` counts where it does something |
+| `overlay → size`           | string | `panel`     | `panel`, over the dimmed dashboard, or `screen`, edge to edge. A phone always takes the whole screen                                         |
 
 **→ [Opening the Card Full Size](/features/actions#opening-the-card-full-size)**
 

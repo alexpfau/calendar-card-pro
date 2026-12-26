@@ -2510,8 +2510,11 @@ exist, and they are one option each, never two:
 
 Start & Layout Switcher (`pages.ts` › `START_PAGES`) holds every answer to what the card opens in, so
 the overview picks nothing: a layout's row is one button, and its facts say what the card does with it
-(`element.ts` › `_layoutFacts`). Each start is one control, native radios with a picture and a line
-(`views/overview.ts` › `startList`), whose choices come from `schemas/layout.ts` › `startOptions`.
+(`element.ts` › `_layoutFacts`). Every start is one control, native radios with a picture and a line
+(`views/overview.ts` › `startList`), a layout's Opens In and full size's two as well (`START_FIELDS`).
+The choices come from `schemas/layout.ts`: `startOptions` for layouts, and `modeOptions` for modes, whose
+pictures and lines are the card's own mode menu's (`config/v8/modes.ts`). A new mode brings its line under
+`modes.line.*`; `tests/editor-starts.test.ts` holds it to the card's words.
 Starting Layout is a synthetic field over `view` (`synthetic.ts` › `starting_layout`) that knows
 layouts, not views: `agenda` for either of Agenda's. Never import `workspace.ts` there, which imports
 it: the build refuses the cycle, and neither `tsc` nor the suite does. Which of the two starts the

@@ -181,8 +181,8 @@ export const FULL_SIZE_CALENDAR_FIELDS: ReadonlyArray<FieldId> = CALENDAR_TOOLBA
 /**
  * The settings a to-do-only card withholds beyond its toolbar's, since it loads no events and
  * draws no day (backlog item 608): what is on now and next, what the card opens in, when its events start and which kind, the forecast, a press on a
- * day or an event and the event locks, the refresh of its events, and the layout and days the card
- * opened full size starts on, which opens on its To-dos view. Its card tap and hold, its time
+ * day or an event and the event locks, the refresh of its events, and the layout, the days and the
+ * day's tap of the card opened full size, which opens on its To-dos view. Its card tap and hold, its time
  * format, week start and language stay: they act on the card and its to-dos.
  */
 export const CALENDAR_FIELDS: ReadonlyArray<FieldId> = [
@@ -206,6 +206,7 @@ export const CALENDAR_FIELDS: ReadonlyArray<FieldId> = [
   'actions:overlay.mode',
   'actions:overlay.modes',
   'actions:overlay.days_to_show',
+  'actions:overlay.day_tap_action',
   'actions:refresh_interval',
   'actions:refresh_on_navigate',
 ];

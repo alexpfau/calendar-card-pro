@@ -1107,12 +1107,13 @@ describe('the universe', () => {
     // Then Return to Start's three, in every scope (backlog item 786).
     // Then Year's eight, whole-card settings too (777).
     // Then full size's mode and those viewers can pick, and Grid's with Viewers Can Turn Lanes On & Off (764).
+    // Then Full Size's Day Tap Action (764).
     expect(sizes).toEqual({
-      shared: { card: 206, calendar: 40 },
-      list: { card: 242, calendar: 40 },
-      column: { card: 229, calendar: 39 },
-      grid: { card: 229, calendar: 38 },
-      month: { card: 173, calendar: 34 },
+      shared: { card: 207, calendar: 40 },
+      list: { card: 243, calendar: 40 },
+      column: { card: 230, calendar: 39 },
+      grid: { card: 230, calendar: 38 },
+      month: { card: 174, calendar: 34 },
     });
   });
 
@@ -1461,7 +1462,12 @@ describe('the gate table', () => {
         kind: 'gate',
         fields: ['card:narrow.mode'],
         requires: [
-          p('card:narrow.view', 'agenda', ['agenda', 'grid', 'month'], 'gate.needs.narrow_mode'),
+          p(
+            'card:narrow.view',
+            'agenda',
+            ['agenda', 'grid', 'month', 'year'],
+            'gate.needs.narrow_mode',
+          ),
         ],
       },
       narrow_below: {
