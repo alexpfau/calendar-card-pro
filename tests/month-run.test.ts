@@ -458,7 +458,7 @@ describe('a day read in the list, through another layout', () => {
 
   it('goes along with its item, which stands under its day’s name again', async () => {
     // On the day before as well, and first on both.
-    ben = [{ summary: 'Trip', start: { date: '2026-11-23' }, end: { date: '2026-11-26' } }];
+    lab.ben = [{ summary: 'Trip', start: { date: '2026-11-23' }, end: { date: '2026-11-26' } }];
     const calendars = ['calendar.ben', 'calendar.anna'];
     const card = await mount({}, 900, {
       ...both,
@@ -497,7 +497,7 @@ describe('a day read in the list, through another layout', () => {
     full.openOn(null, undefined, false, read);
     document.body.appendChild(full);
     await settle(full);
-    for (const heard of widths) heard(900);
+    for (const heard of lab.widths) heard(900);
     await settle(full, REST);
     expect(list(full).scrollTop).toBe(dayOf(full, '2026-11-24').offsetTop + 5);
     expect(full._month.dayRead()).toBeNull();
