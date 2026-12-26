@@ -142,7 +142,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'audit.on_list': '{label} on {name}',
   'audit.same': 'Same as the Default',
   'audit.start_left_out': 'Viewers Can Pick leaves it out, so Month opens in {mode}',
-  'audit.start_left_out_agenda': 'Viewers Can Pick leaves it out, so Agenda opens in {mode}',
+  'audit.start_left_out_in': 'Viewers Can Pick leaves it out, so {layout} opens in {mode}',
   'audit.inactive': 'Not in Use until {when}',
   'audit.full_size_note': 'What the card opened full size uses in place of the card’s own.',
   'audit.kept': 'Kept as Written',
@@ -2060,6 +2060,12 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   // What the card opens full size with; Layout's options are the layouts' names (`view.option.*`).
   'overlay.view': 'Layout',
   'overlay.view.helper': 'The others are a press away on its toolbar.',
+  'overlay.mode': 'Opens In',
+  'overlay.mode.helper': 'Which mode of that layout. The mode button beside the date changes it.',
+  'overlay.mode.option.same.label': 'Same as on the Card',
+  'overlay.modes': 'Viewers Can Pick',
+  'overlay.modes.helper':
+    'What the mode button offers at full size. The mode it opens in is always offered.',
   'overlay.days_to_show': 'Days To Show',
   'overlay.days_to_show.helper':
     'In List, Day Cards and Grid. Where fewer fit, Day Cards and Grid show as many as fit.',

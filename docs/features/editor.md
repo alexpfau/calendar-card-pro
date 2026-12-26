@@ -122,8 +122,10 @@ menu, Down Arrow opens it from the button, and Escape closes it.
 with when the [`overlay` action](/features/actions#opening-the-card-full-size) or the toolbar's
 Open Full Size button opens it over the dashboard.
 
-The page holds **Layout** and **Days To Show**, which write `view` and `days_to_show` under
-`overlay`, and **Size**, Panel or Whole Screen, which writes `size`, then **Toolbar**: Show Toolbar, the toolbar's controls as chips, the Sidebar Button among
+The page starts with **Layout**: Agenda, Grid, Month or Year. Under it, **Opens In** and **Viewers Can
+Pick** choose the mode full size opens in and the ones its switcher offers for that layout. Left at
+**Same as on the Card**, it opens as the card's own layout page says. **Days To Show** comes next,
+which Agenda and Grid read, and **Size**, Panel or Whole Screen, then **Toolbar**: Show Toolbar, the toolbar's controls as chips, the Sidebar Button among
 them on a card with lists, with their lines and Arrow & Chip Size, as Card & Header draws the
 card's own, which write `toolbar` under `overlay`. Open Full Size is not among them, since the
 full-size card draws Close in its place. So a small card with a lean toolbar can open a full-size
@@ -153,7 +155,8 @@ dashboard has it, and the line stays away.
 
 Below them, **Also Set for Full Size** lists whatever else `overlay` holds, set in YAML, each line
 with its value and **Remove**, after which the full-size card takes what it would without it, for
-most options the card's own. A count
+most options the card's own. Modes set for a layout full size doesn't open in are there too, such as
+**Opens In in Month**. A count
 of days `overlay` holds for one layout, as in `overlay: { time_grid: { days_to_show: 3 } }`, is
 listed there and named under Days To Show too, as **Grid Has Its Own: 3**. A line the full-size
 card never reads says so: a height, **Not in Use: full size fills the overlay**, and on a card with

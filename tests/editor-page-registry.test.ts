@@ -742,7 +742,13 @@ const APPROVED_MAP: ReadonlyArray<
     'Full-Size Settings',
     'Opens With',
     '',
-    ['actions:overlay.view E', 'actions:overlay.days_to_show E', 'actions:overlay.size A'],
+    [
+      'actions:overlay.view E',
+      'actions:overlay.mode E',
+      'actions:overlay.modes A',
+      'actions:overlay.days_to_show E',
+      'actions:overlay.size A',
+    ],
   ],
   [
     'Full-Size Settings',
@@ -911,9 +917,9 @@ describe('the page registry places every built field exactly once', () => {
     // Then a narrow card's start: its layout, mode and width (item 788).
     // Then Return to Start's three (backlog item 786).
     // Then which mode Agenda opens in, which viewers can pick, and Summary's Lines per Day (764).
-    // Then Year's eight (777).
-    expect(BUILT.size).toBe(338);
-    expect(PLACED).toHaveLength(338);
+    // Then Year's eight (777), and full size's mode and those viewers can pick (764).
+    expect(BUILT.size).toBe(340);
+    expect(PLACED).toHaveLength(340);
   });
 
   it('has no field built but unplaced', () => {

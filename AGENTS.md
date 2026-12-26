@@ -2898,6 +2898,12 @@ written. A calendar's option counts Year among its layouts only where `ENTITY_VI
 `config.view` can be `year`: ask `routing.ts` › `switcherStart` for the start, and `startingView` for the
 layout whose pages stand in for it.
 
+**Full size's Layout speaks v8's words, the working form the card's.** `overlay.view` stays a view in
+the form; its field shows `agenda` for List and Day Cards (`value.ts` › `overlayFormBlock`), and choosing
+it writes `view: agenda` and no mode. Opens In and Viewers Can Pick there are for the layout full size
+opens in (`layout-lines.ts` › `fullStart`), resolved as the card resolves them; those written for other
+layouts stand under Also Set for Full Size (`audit.ts` › `fullSizeLines`).
+
 **The bar is the one thing in the editor that stays in view**, as `.mode-slot`, by `position: sticky`
 where Home Assistant's dialog lets it and by `views/pinned-bar.ts` where it does not: below 900 px the
 editor sits in a pane that could scroll and never does. Whatever scrolls to a setting leaves room for

@@ -3014,6 +3014,8 @@ describe('editor: the Actions & Refresh panel', () => {
       'minute_step',
       'overlay',
       'view',
+      'mode',
+      'modes',
       'days_to_show',
       'size',
       'toolbar',
@@ -3039,6 +3041,8 @@ describe('editor: the Actions & Refresh panel', () => {
       'minute_step',
       'overlay',
       'view',
+      'mode',
+      'modes',
       'days_to_show',
       'size',
       'toolbar',
@@ -3093,6 +3097,8 @@ describe('editor: the Actions & Refresh panel', () => {
       'minute_step',
       'overlay',
       'view',
+      'mode',
+      'modes',
       'days_to_show',
       'size',
       'toolbar',
@@ -3123,6 +3129,8 @@ describe('editor: the Actions & Refresh panel', () => {
       'minute_step',
       'overlay',
       'view',
+      'mode',
+      'modes',
       'days_to_show',
       'size',
       'toolbar',
@@ -5306,8 +5314,8 @@ describe('editor: enumerated options offer their whole vocabulary', () => {
     { field: string; editorOnly?: readonly string[]; unoffered?: readonly string[] }
   > = {
     arrange: { field: 'arrange' },
-    // Full size's Layout, the last dropdown of the name, has no Year yet.
-    view: { field: 'view', unoffered: ['year'] },
+    // Full size's Layout, the last dropdown of the name, has Agenda once, whose modes are beside it.
+    view: { field: 'view', editorOnly: ['agenda'], unoffered: ['list', 'column'] },
     first_day_of_week: { field: 'first_day_of_week' },
     // The union's third member is `null`, which is not a string literal and which the
     // editor spells `none` because a dropdown cannot offer an absent value.

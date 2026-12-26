@@ -1109,9 +1109,9 @@ describe('the card opened full size, and a card with lists alone (backlog item 6
     ]);
 
     await goPage(editor, 'full_size');
-    // Size stays, since a card with lists alone opens full size too; Layout and Days To Show wait.
+    // Size stays, since a card with lists alone opens full size too; what chooses a layout and its days waits.
     expect(gateLines(editor)[0]).toBe(
-      'Appears once the card has a calendar: Layout, Days To Show.',
+      'Appears once the card has a calendar: Layout, Opens In, Viewers Can Pick, Days To Show.',
     );
   });
 

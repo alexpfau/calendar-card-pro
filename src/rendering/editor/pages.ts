@@ -1049,6 +1049,8 @@ export const PAGES: ReadonlyArray<PageDef> = [
         key: 'heading.full_size_opens',
         fields: [
           ['actions:overlay.view', E],
+          ['actions:overlay.mode', E],
+          ['actions:overlay.modes', A],
           ['actions:overlay.days_to_show', E],
           ['actions:overlay.size', A],
         ],

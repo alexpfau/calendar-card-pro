@@ -389,6 +389,8 @@ const SAID_BY_LAYOUTS: ReadonlySet<string> = new Set([
   'month.modes',
   'toolbar.view_switcher_layouts',
   'overlay.view',
+  'overlay.mode',
+  'overlay.modes',
   'overlay.toolbar.view_switcher_layouts',
 ]);
 

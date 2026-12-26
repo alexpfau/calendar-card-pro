@@ -196,10 +196,11 @@ import { RETURN_PARTS } from '../../config/idle-return';
 import * as CardProfiles from '../../config/profiles';
 import { type TodoSetup, viewFullSizeOnly } from '../../config/todo-config';
 import * as Types from '../../config/types';
-import { OLD_BLOCKS, type Place, modesOf } from '../../config/v8/layouts';
+import { LAYOUT_NAMES, OLD_BLOCKS, type Place, modesOf } from '../../config/v8/layouts';
 import { NARROW_BELOW, spelledOut } from '../../config/v8/resolve';
 import type { Mode } from '../../config/v8/types';
 import * as ViewConfig from '../../config/view';
+import { DRAWN_VIEWS } from '../../config/views';
 import { resolveAvatar } from '../../rendering/avatar-shape';
 import { holdPicture, settlePictures } from '../../rendering/picture';
 import { avatarRingStyles, avatarStyles, initialsOf } from '../../todos/avatar';
@@ -815,6 +816,9 @@ const MODES_FIELDS: Readonly<Record<FieldId, LayoutLines.ModePage>> = {
   'layout:month.modes': 'month',
   'card:year.modes': 'year',
 };
+
+/** The same for the layout full size opens in. */
+const FULL_SIZE_MODES = 'actions:overlay.modes' as FieldId;
 
 /** Calendars in Year, drawn as a checkbox per calendar. */
 const YEAR_SOURCES = 'card:year.sources' as FieldId;
@@ -3672,7 +3676,16 @@ export class CalendarCardProEditor extends LitElement {
   ): { layouts: Types.EffectiveView[] } | { write: Chips.SwitcherWrite } | undefined {
     if (path.join('.') !== `${FullSize.FULL_SIZE_KEY}.view`) return undefined;
     const to = Routing.atPath(incoming, [FullSize.FULL_SIZE_KEY], 'view');
-    const view = ViewConfig.VIEWS.find((each) => each === to);
+    // Agenda by the view of the mode full size opens it in.
+    const mode = LayoutLines.opensIn(
+      'agenda',
+      (this._rawConfig.overlay ?? {}) as Record<string, unknown>,
+      this._rawConfig,
+    );
+    const view =
+      to === 'agenda'
+        ? LayoutLines.pageViewOf({ layout: 'agenda', mode })
+        : DRAWN_VIEWS.find((each) => each === to);
     if (view === undefined) return undefined;
     const setup = Todos.todoSetupOf(this._config!, this._rawConfig);
     if (setup.kind !== 'none') {
@@ -4229,7 +4242,7 @@ export class CalendarCardProEditor extends LitElement {
         ? this._renderStartDate(field, ctx, show)
         : Chips.isSwitcherLayoutsField(field.id)
           ? this._renderSwitcherLayouts(field, ctx, show)
-          : field.id in MODES_FIELDS
+          : field.id in MODES_FIELDS || field.id === FULL_SIZE_MODES
             ? this._renderModes(field, ctx, show)
             : field.id === YEAR_SOURCES
               ? this._renderYearSources(field, ctx, show)
@@ -7694,7 +7707,7 @@ export class CalendarCardProEditor extends LitElement {
         : this._string(ctx, 'full_size.days', { count: days });
     return {
       text:
-        view === 'month'
+        view === 'month' || view === 'year'
           ? this._string(ctx, 'full_size.link_month', { layout })
           : this._string(ctx, 'full_size.link', { layout, days: count }),
       // The page's title alone, which names full size itself, so the link reads the same wherever
@@ -7822,22 +7835,18 @@ export class CalendarCardProEditor extends LitElement {
     return { label, value };
   }
 
-  /** What Agenda or Month opens in where the mode a line names is one viewers can't pick, as its warning. */
+  /** What a layout opens in where the mode a line names is one viewers can't pick, as its warning. */
   private _startWarning(
-    { applies, path }: Pick<Audit.AuditLine, 'applies' | 'path'>,
+    { applies, text }: Pick<Audit.AuditLine, 'applies' | 'text'>,
     ctx: SchemaCtx,
   ): { warning?: string } {
     if (applies === undefined) return {};
-    const isMonth = path.includes('month');
-    const mode = this._string(
-      ctx,
-      `${isMonth ? 'month' : 'list'}.start.option.${String(applies)}.label`,
-    );
-    return {
-      warning: isMonth
-        ? this._string(ctx, 'audit.start_left_out', { mode })
-        : this._string(ctx, 'audit.start_left_out_agenda', { mode }),
-    };
+    const keys = text.split('.');
+    const layout = LAYOUT_NAMES.find((each) => keys.includes(each)) ?? 'agenda';
+    const mode = this._string(ctx, LayoutLines.modeNameKey(layout, String(applies)));
+    if (layout === 'month') return { warning: this._string(ctx, 'audit.start_left_out', { mode }) };
+    const name = this._string(ctx, `view.option.${layout === 'time_grid' ? 'grid' : layout}.label`);
+    return { warning: this._string(ctx, 'audit.start_left_out_in', { layout: name, mode }) };
   }
 
   /**
@@ -9666,12 +9675,18 @@ export class CalendarCardProEditor extends LitElement {
   private _renderModes(field: IndexedField, ctx: SchemaCtx, show?: FieldShow): TemplateResult {
     const workspace = ctx.workspace ?? ctx.view;
     const all = this._dataIn(workspace, ctx.edited);
-    const layout = MODES_FIELDS[field.id];
+    const full =
+      field.id === FULL_SIZE_MODES
+        ? LayoutLines.fullStart(this._config! as unknown as Record<string, unknown>)
+        : undefined;
+    const layout = full?.layout ?? MODES_FIELDS[field.id];
     const [block] = field.dataPath;
-    const { modes, start } = all[block] as { modes: string[]; start: string };
-    const every = modesOf(layout).map(LayoutLines.wordOf);
-    const narrow = LayoutLines.narrowMode(this._rawConfig, layout);
-    const nameOf = (mode: string) => this._string(ctx, `${block}.start.option.${mode}.label`);
+    const held = all[block] as { modes: string[]; start: string };
+    const { modes, start } = { modes: held.modes, start: full?.mode ?? held.start };
+    const every = (full?.every ?? modesOf(layout)).map(LayoutLines.wordOf);
+    const narrow =
+      full || layout === 'time_grid' ? undefined : LayoutLines.narrowMode(this._rawConfig, layout);
+    const nameOf = (mode: string) => this._string(ctx, LayoutLines.modeNameKey(layout, mode));
     const isNarrow = (mode: string) => mode === narrow && mode !== start;
     const name = fieldLabel(field, ctx.language);
     return ChipsView.qualifier({
@@ -9686,7 +9701,7 @@ export class CalendarCardProEditor extends LitElement {
         checked: mode === start || mode === narrow || modes.includes(mode),
         kept:
           mode === start
-            ? this._string(ctx, `${block}.start`)
+            ? this._string(ctx, full ? 'overlay.mode' : `${block}.start`)
             : isNarrow(mode)
               ? this._string(ctx, 'chip.kept_narrow')
               : undefined,

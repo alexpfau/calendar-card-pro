@@ -166,7 +166,7 @@
                 #text "\n      "
                 #comment "?lit$#$"
                 <ha-form class="field-form" data-hass="steady">
-                  @schema [{"type":"grid","name":"overlay","column_min_width":"100%","schema":[{"name":"view","selector":{"select":{"mode":"dropdown","options":[{"value":"list","label":"List"},{"value":"column","label":"Day Cards"},{"value":"grid","label":"Grid"},{"value":"month","label":"Month"}]}},"titleKey":"overlay.view"}]}]
+                  @schema [{"type":"grid","name":"overlay","column_min_width":"100%","schema":[{"name":"view","selector":{"select":{"mode":"dropdown","options":[{"value":"agenda","label":"Agenda"},{"value":"grid","label":"Grid"},{"value":"month","label":"Month"},{"value":"year","label":"Year"}]}},"titleKey":"overlay.view"}]}]
                   @data {"overlay":{"view":"grid"}}
                 #text "\n      "
                 #comment "?lit$#$"
@@ -180,6 +180,190 @@
               <p class="hint setting-help" id="help-actions_overlay_view" hidden="">
                 #comment "?lit$#$"
                 #text "The others are a press away on its toolbar."
+              #text "\n            "
+            #comment ""
+            #comment ""
+            <div class="setting open" data-setting="actions:overlay.mode">
+              #text "\n              "
+              #comment "?lit$#$"
+              <div class="setting-head has-facts">
+                #text "\n    "
+                #comment "?lit$#$"
+                <span class="setting-text">
+                  #comment "?lit$#$"
+                  <span class="setting-name">
+                    <span class="setting-label" lang="en">
+                      #comment "?lit$#$"
+                      #text "Opens In"
+                  #comment "?lit$#$"
+                  #comment "?"
+                #text "\n    "
+                <span class="setting-tools">
+                  #text "\n      "
+                  <span class="setting-end" aria-hidden="true">
+                    #comment "?lit$#$"
+                  #text "\n      "
+                  #comment "?lit$#$"
+                  <button type="button" class="setting-target setting-info" aria-expanded="false" aria-controls="help-actions_overlay_mode" aria-label="About Opens In">
+                    #text "\n              "
+                    #comment "?lit$#$"
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
+                      #text "\n    "
+                      <path d="M11,9H13V7H11M12,20C7.59,20 4,16.41 4,12C4,7.59 7.59,4 12,4C16.41,4 20,7.59 20,12C20,16.41 16.41,20 12,20M12,2A10,10 0 0,0 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2M11,17H13V11H11V17Z">
+                      #text "\n  "
+                    #text "\n            "
+                  #text "\n    "
+                #text "\n    "
+                #comment "?lit$#$"
+                <div class="setting-facts">
+                  #text "\n    "
+                  #comment "?lit$#$"
+                  #comment "?lit$#$"
+                  #comment "?lit$#$"
+                  #comment ""
+                  <span class="fact fact-source setting-state">
+                    #comment "?lit$#$"
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
+                      #text "\n    "
+                      <path d="M19,15L13,21L11.58,19.58L15.17,16H4V4H6V14H15.17L11.58,10.42L13,9L19,15Z">
+                      #text "\n  "
+                    <span>
+                      #comment "?lit$#$"
+                      #text "From the Card"
+                  #comment ""
+                  #text "\n  "
+                #text "\n    "
+                #comment "?lit$#$"
+                #text "\n  "
+              #text "\n              "
+              #comment "?lit$#$"
+              <div class="field" tabindex="-1" role="group" data-field="actions:overlay.mode" aria-label="Opens In, From the Card" aria-describedby="help-actions_overlay_mode">
+                #text "\n      "
+                #comment "?lit$#$"
+                <ha-form class="field-form" data-hass="steady">
+                  @schema [{"type":"grid","name":"overlay","column_min_width":"100%","schema":[{"name":"mode","selector":{"select":{"mode":"dropdown","options":[{"value":"same","label":"Same as on the Card"},{"value":"day","label":"Day"},{"value":"days","label":"Several Days"}]}},"titleKey":"overlay.mode"}]}]
+                  @data {"overlay":{"mode":"same"}}
+                #text "\n      "
+                #comment "?lit$#$"
+                #text "\n      "
+                #comment "?lit$#$"
+                #text " "
+                #comment "?lit$#$"
+                #text "\n    "
+              #text "\n              "
+              #comment "?lit$#$"
+              <p class="hint setting-help" id="help-actions_overlay_mode" hidden="">
+                #comment "?lit$#$"
+                #text "Which mode of that layout. The mode button beside the date changes it."
+              #text "\n            "
+            #comment ""
+            #comment ""
+            <div class="setting open" data-setting="actions:overlay.modes">
+              #text "\n              "
+              #comment "?lit$#$"
+              <div class="setting-head has-facts">
+                #text "\n    "
+                #comment "?lit$#$"
+                <span class="setting-text">
+                  #comment "?lit$#$"
+                  <span class="setting-name">
+                    <span class="setting-label" lang="en">
+                      #comment "?lit$#$"
+                      #text "Viewers Can Pick"
+                  #comment "?lit$#$"
+                  #comment "?"
+                #text "\n    "
+                <span class="setting-tools">
+                  #text "\n      "
+                  <span class="setting-end" aria-hidden="true">
+                    #comment "?lit$#$"
+                  #text "\n      "
+                  #comment "?lit$#$"
+                  <button type="button" class="setting-target setting-info" aria-expanded="false" aria-controls="help-actions_overlay_modes" aria-label="About Viewers Can Pick">
+                    #text "\n              "
+                    #comment "?lit$#$"
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
+                      #text "\n    "
+                      <path d="M11,9H13V7H11M12,20C7.59,20 4,16.41 4,12C4,7.59 7.59,4 12,4C16.41,4 20,7.59 20,12C20,16.41 16.41,20 12,20M12,2A10,10 0 0,0 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2M11,17H13V11H11V17Z">
+                      #text "\n  "
+                    #text "\n            "
+                  #text "\n    "
+                #text "\n    "
+                #comment "?lit$#$"
+                <div class="setting-facts">
+                  #text "\n    "
+                  #comment "?lit$#$"
+                  #comment "?lit$#$"
+                  #comment "?lit$#$"
+                  #comment ""
+                  <span class="fact fact-source setting-state">
+                    #comment "?lit$#$"
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
+                      #text "\n    "
+                      <path d="M19,15L13,21L11.58,19.58L15.17,16H4V4H6V14H15.17L11.58,10.42L13,9L19,15Z">
+                      #text "\n  "
+                    <span>
+                      #comment "?lit$#$"
+                      #text "From the Card"
+                  #comment ""
+                  #text "\n  "
+                #text "\n    "
+                #comment "?lit$#$"
+                #text "\n  "
+              #text "\n              "
+              #comment "?lit$#$"
+              <fieldset class="qualifier" tabindex="-1" data-qualifies="actions:overlay.modes" data-field="actions:overlay.modes" data-composed="layouts" aria-describedby="help-actions_overlay_modes">
+                #text "\n    "
+                <legend class="visually-hidden">
+                  #text "\n      "
+                  #comment "?lit$#$"
+                  #text "Viewers Can Pick, From the Card"
+                  #comment "?lit$#$"
+                  #text "\n    "
+                #text "\n    "
+                <div class="qualifier-choices">
+                  #text "\n      "
+                  #comment "?lit$#$"
+                  #comment ""
+                  <label class="qualifier-choice">
+                    #text "\n            "
+                    <input type="checkbox" name="qualifier-actions-overlay-modes" value="day" data-value="day" data-focus="qualifier:actions:overlay.modes:day">
+                      @checked true
+                      @value "day"
+                      @indeterminate false
+                    <span>
+                      #comment "?lit$#$"
+                      #text "Day"
+                    #comment "?lit$#$"
+                    #text "\n          "
+                  #comment ""
+                  #comment ""
+                  <label class="qualifier-choice kept">
+                    #text "\n            "
+                    <input type="checkbox" name="qualifier-actions-overlay-modes" value="days" data-value="days" data-focus="qualifier:actions:overlay.modes:days" aria-disabled="true" aria-label="Several Days, Opens In">
+                      @checked true
+                      @value "days"
+                      @indeterminate false
+                    <span>
+                      #comment "?lit$#$"
+                      #text "Several Days"
+                    #comment "?lit$#$"
+                    <span class="qualifier-kept" aria-hidden="true">
+                      #comment "?lit$#$"
+                      #text "Opens In"
+                    #text "\n          "
+                  #comment ""
+                  #text "\n    "
+                #text "\n    "
+                #comment "?lit$#$"
+                #text "\n    "
+                #comment "?lit$#$"
+                #text "\n  "
+              #text "\n              "
+              #comment "?lit$#$"
+              <p class="hint setting-help" id="help-actions_overlay_modes" hidden="">
+                #comment "?lit$#$"
+                #text "What the mode button offers at full size. The mode it opens in is always offered."
               #text "\n            "
             #comment ""
             #comment ""

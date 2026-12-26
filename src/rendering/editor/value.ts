@@ -4,15 +4,21 @@
  * set, and a value the YAML already holds is kept unless the write changed it.
  */
 
-import { FULL_SIZE_KEY, FULL_SIZE_TOOLBAR_KEYS, fullSizeToolbarConfig } from './full-size';
+import {
+  FULL_SIZE_KEY,
+  FULL_SIZE_TOOLBAR_KEYS,
+  fullSizeToolbarConfig,
+  fullSizeView,
+} from './full-size';
 import { stripIdleReturn } from './idle-return';
 import * as LayoutLines from './layout-lines';
 import { LEGEND_OFF, normalizeRootValue } from './normalize';
 import { applySyntheticChange, isSyntheticKey } from './synthetic';
 import { todosApply } from './todos';
+import { switcherLayout } from './workspace';
 import * as Config from '../../config/config';
 import * as DayLine from '../../config/day-line';
-import { OVERLAY_DEFAULTS, overlaySize, overlayView } from '../../config/overlay';
+import { OVERLAY_DEFAULTS, overlaySize } from '../../config/overlay';
 import * as Types from '../../config/types';
 import { modesOf } from '../../config/v8/layouts';
 import { NARROW_BELOW } from '../../config/v8/resolve';
@@ -1217,7 +1223,7 @@ function fullSizeToolbarForm(config: Readonly<Types.Config>): Record<string, unk
 /**
  * Builds the `overlay:` block as the form should show it: the block as written, with what the
  * full-size card opens with where it says nothing (`OVERLAY_DEFAULTS`): the layout, Grid where it
- * names none or one the card does not offer (`overlayView`), seven days, its size, the panel where
+ * names none or one the card does not offer (`full-size.ts` › `fullSizeView`), seven days, its size, the panel where
  * it names no other (`overlaySize`), and its toolbar, each
  * control as the full-size card draws it, the card's own where neither says otherwise.
  *
@@ -1225,11 +1231,16 @@ function fullSizeToolbarForm(config: Readonly<Types.Config>): Record<string, unk
  * @returns The block, the Full Size page's settings filled in
  */
 export function overlayFormBlock(config: Readonly<Types.Config>): Record<string, unknown> {
-  const block = Helpers.isConfigBlock(config.overlay) ? config.overlay : {};
+  const block: Record<string, unknown> = Helpers.isConfigBlock(config.overlay)
+    ? config.overlay
+    : {};
   const toolbar = Helpers.isConfigBlock(block.toolbar) ? block.toolbar : {};
   return {
     ...block,
-    view: overlayView(config),
+    // Agenda is one choice, whichever of its modes full size opens it in.
+    view: switcherLayout(fullSizeView(config)),
+    mode: block.mode ?? SAME_START,
+    modes: block.modes ?? LayoutLines.fullStart(asRaw(config)).modes,
     days_to_show: block.days_to_show ?? overlayDefault(['days_to_show']),
     size: overlaySize(config),
     toolbar: { ...toolbar, ...fullSizeToolbarForm(config) },
@@ -1338,6 +1349,12 @@ export function stripOverlayDefaults(config: Readonly<Types.Config>, authored?: 
     }
     if (key === 'size' && value === 'panel' && !holdsLine(authored, key, value)) {
       continue;
+    }
+    // The card's own mode, and the modes it offers, say nothing of full size.
+    if (key === 'mode' && value === SAME_START) continue;
+    if (key === 'modes' && !holdsLine(authored, key, value)) {
+      const { modes } = LayoutLines.fullStart(asRaw(config)).unset;
+      if (deepEqual(value, modes)) continue;
     }
     result[key] = value;
   }

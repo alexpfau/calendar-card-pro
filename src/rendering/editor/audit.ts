@@ -29,6 +29,7 @@ import {
   type Edited,
   HELD,
   type START_OF,
+  YEAR_KEY,
   editedOf,
   isSeen,
   monthModeOf,
@@ -36,6 +37,7 @@ import {
   oneMode,
   otherLines,
   seenIn,
+  unopenedFull,
   unopenedStart,
   viewsOf,
   writesStart,
@@ -434,6 +436,16 @@ export function monthModeLines(ctx: AuditCtx): AuditLine[] {
   return lines;
 }
 
+/** The settings that say what Month and Year open in and offer, for full size's lines of a layout it doesn't open in. */
+const MODE_FIELDS: Readonly<
+  Record<string, { readonly field: FieldId; readonly workspace: EditorWorkspace }>
+> = {
+  'month.mode': { field: 'layout:month.start', workspace: 'month' },
+  'month.modes': { field: 'layout:month.modes', workspace: 'month' },
+  'year.mode': { field: 'card:year.start', workspace: 'year' },
+  'year.modes': { field: 'card:year.modes', workspace: 'year' },
+};
+
 /** The layouts whose pages edit their modes together and one at a time, each with a group of its own. */
 const BY_LAYOUT = ['agenda', 'month'] as const;
 
@@ -616,7 +628,12 @@ export function auditGroups(ctx: AuditCtx): AuditGroup[] {
     return lines;
   };
 
-  const top = walk(raw, [], 'shared');
+  const ofYear = unopenedStart(raw, 'year');
+  const top = walk(raw, [], 'shared').map((line) =>
+    ofYear !== undefined && line.path[0] === YEAR_KEY && line.path[1] === 'start'
+      ? { ...line, value: ofYear, applies: line.value }
+      : line,
+  );
   const groups: AuditGroup[] = [
     { kind: 'whole', workspace: 'shared', lines: top.filter(wholeCard) },
     { kind: 'card', workspace: 'shared', lines: top.filter((line) => !wholeCard(line)) },
@@ -642,7 +659,14 @@ export function auditGroups(ctx: AuditCtx): AuditGroup[] {
     const ofAgenda = path.length === 3 && path[1] === 'agenda';
     const field = ofAgenda ? agendaField(path[2] === 'mode' ? 'start' : path[2]) : undefined;
     const line = { path, text: yamlLine(raw, path).join('.'), value };
-    if (field === undefined) kept.push(line);
+    const ofModes = path.length === 3 ? MODE_FIELDS[path.slice(1).join('.')] : undefined;
+    if (ofModes) {
+      groups.push({
+        kind: 'layout',
+        workspace: ofModes.workspace,
+        lines: [{ ...line, field: ofModes.field }],
+      });
+    } else if (field === undefined) kept.push(line);
     else shared.push({ ...line, field, forAgenda: true });
   }
   groups.push({ kind: 'agenda', workspace: 'list', lines: shared });
@@ -757,7 +781,12 @@ export function auditGroups(ctx: AuditCtx): AuditGroup[] {
   if (fullSize !== undefined) {
     // The page's own settings, each with its field; the rest as Full-Size Settings lists them,
     // which leaves out exactly those it draws itself (`fullSizeLines`).
-    const own = walk(fullSize, [FULL_SIZE_KEY], 'shared', []);
+    const written = unopenedFull(raw);
+    const own = walk(fullSize, [FULL_SIZE_KEY], 'shared', []).map((line) =>
+      written !== undefined && line.path[1] === 'mode'
+        ? { ...line, value: written, applies: line.value }
+        : line,
+    );
     const ownTexts = new Set(own.map((line) => line.text));
     const also = fullSizeLines(fullSize, ctx.config)
       .filter((line) => !ownTexts.has(line.text))

@@ -278,8 +278,8 @@ describe('Also Set for Full Size', () => {
       return text($(editor, '[data-heading="heading.full_size_more"]'));
     };
     expect(await more(['list', 'column', 'month'])).toBe('');
-    // Which of Agenda's modes full size offers has no field there.
-    expect(await more(['list', 'month'])).toContain('Viewers Can Pick in AgendaList · Summary');
+    // Nor does which of Agenda's modes it offers, a field of the page's while it opens in Agenda.
+    expect(await more(['list', 'month'])).toBe('');
   });
 });
 
@@ -728,6 +728,8 @@ describe('the overlay block as stored', () => {
     };
     expect(overlayFormBlock(merged({}))).toEqual({
       view: 'grid',
+      mode: 'same',
+      modes: ['day', 'days'],
       days_to_show: 7,
       size: 'panel',
       toolbar,
@@ -742,6 +744,8 @@ describe('the overlay block as stored', () => {
       ),
     ).toEqual({
       view: 'month',
+      mode: 'same',
+      modes: ['month', 'week', 'day_list'],
       title: 'Big',
       days_to_show: 7,
       size: 'panel',
