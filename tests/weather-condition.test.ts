@@ -103,32 +103,33 @@ describe('weather condition text', () => {
     // value alone. Rendering it is still correct — there is no better text — but it is
     // reported, because otherwise a whole language degrades to English tokens with
     // nothing raised anywhere.
-    const debug = vi.spyOn(Logger, 'debug').mockImplementation(() => undefined);
+    const warn = vi.spyOn(Logger, 'warn').mockImplementation(() => undefined);
     const hass = hassWithFormatter({});
 
     expect(formatCondition(hass, 'weather.home', 'partlycloudy')).toBe('partlycloudy');
-    expect(debug).toHaveBeenCalledTimes(1);
-    expect(debug.mock.calls[0][0]).toContain('partlycloudy');
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(warn.mock.calls[0][0]).toContain('partlycloudy');
+    expect(warn.mock.calls[0][0]).not.toContain('weather.home');
   });
 
   it('reports each condition once, not once per event per render', () => {
-    const debug = vi.spyOn(Logger, 'debug').mockImplementation(() => undefined);
+    const warn = vi.spyOn(Logger, 'warn').mockImplementation(() => undefined);
     const hass = hassWithFormatter({});
 
     formatCondition(hass, 'weather.home', 'rainy');
     formatCondition(hass, 'weather.home', 'rainy');
     formatCondition(hass, 'weather.home', 'rainy');
 
-    expect(debug).toHaveBeenCalledTimes(1);
+    expect(warn).toHaveBeenCalledTimes(1);
   });
 
   it('says nothing about a condition that did resolve', () => {
-    const debug = vi.spyOn(Logger, 'debug').mockImplementation(() => undefined);
+    const warn = vi.spyOn(Logger, 'warn').mockImplementation(() => undefined);
 
     expect(formatCondition(hassWithFormatter(GERMAN), 'weather.home', 'pouring')).toBe(
       'Strömender Regen',
     );
-    expect(debug).not.toHaveBeenCalled();
+    expect(warn).not.toHaveBeenCalled();
   });
 
   /**

@@ -67,6 +67,11 @@ The warnings name each setting the card could not use and what it fell back to, 
 `start_date`, an option written for a layout that doesn't read it or a name nothing knows. The card
 fetches its editor's file for that check, so it takes a moment the first time.
 
+If that file is missing or left over from another version, settings can't be checked, and one line
+in the console says so with both versions. Reload the page without its cache, or reinstall the card
+in HACS, then try again. If it stays that way, include the line in your issue; the card's other
+warnings and errors still appear.
+
 ::: details More Detail, in a Development Build
 What the card loads, keeps and measures is logged by a development build alone (`npm run dev`),
 which prints all of it but the check of the configuration, which there too runs only where a level

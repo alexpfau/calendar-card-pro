@@ -507,7 +507,7 @@ function open(
             registry.support = 'no';
             registry.unsupportedAt = Date.now();
             rememberSupport(registry, false);
-            Logger.info('Home Assistant cannot push calendar changes; polling instead');
+            Logger.warn('Home Assistant cannot push calendar changes; polling instead');
           } else if (code) {
             registry.support = 'yes';
             rememberSupport(registry, true);

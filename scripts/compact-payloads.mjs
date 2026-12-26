@@ -306,45 +306,143 @@ export function cardTableValues(english, translated, id) {
   );
 }
 
+/** What a log call left out of the release may call: nothing here changes anything. */
+const PURE_IN_LOGS = new Set([
+  ...[
+    'Date.now',
+    'JSON.stringify',
+    'Math.ceil',
+    'Math.floor',
+    'Math.round',
+    'Object.keys',
+    'String',
+  ],
+  ...['.join', '.map', '.toISOString'],
+  ...['getLocalDateKey', 'FormatUtils.getLocalDateKey', 'Paging.pageKey'],
+  ...['CascadeThreshold.thresholdForScale', 'this._host.layoutView'],
+]);
+
+/**
+ * What a log call left out of the release may read under a name some getter in `src/` has, as it is
+ * written there: plain values, and getters that change nothing.
+ */
+const READ_IN_LOGS = new Set([
+  ...['colors.size', 'next.hidden.size', 'next.lists.size', 'drawn.day', 'row.day'],
+  ...['this._authored', 'this.monthNarrow', 'this.monthSelection.day'],
+]);
+
+/** Where the logger itself is handed on: to `todos.js`, which is given its warnings and errors alone. */
+const HANDS_LOGGER_ON = /[/\\]src[/\\]utils[/\\]todos-loader\.ts$/;
+
+/**
+ * The names of every getter in a folder's sources, which reading a property may run.
+ *
+ * @param directory - The folder
+ * @returns The names
+ */
+export function getterNames(directory) {
+  const names = new Set();
+  for (const file of sourceFiles(directory)) {
+    const code = readFileSync(file, 'utf8');
+    for (const [, name] of code.matchAll(/^\s*(?:\w+\s+)*get\s+([\w$]+)\s*\(/gm)) names.add(name);
+  }
+  return names;
+}
+
 /**
  * A source file without its `Logger.debug` and `Logger.info` calls, which a released card never
  * prints: together they were 3.5 KB of it at gzip -9. Its warnings stay, as a user can turn them on.
  *
- * A call goes with everything in it, so one whose arguments change something fails the build.
+ * A call goes with everything in it. So the build fails on one that holds anything not known to
+ * change nothing: an assignment, a call or a getter not listed above, or a wait. It fails as well on
+ * a logger used under another name, whose calls would stay.
  *
  * @param code - TypeScript source
  * @param id - The file, for a failure
+ * @param getters - From {@link getterNames}
  * @returns The code, or `null` where it holds no such call
  */
-export function dropQuietLogs(code, id) {
-  if (!/\bLogger\.(?:debug|info)\b/.test(code)) return null;
+export function dropQuietLogs(code, id, getters = new Set()) {
+  if (!/\bLogger\b|\/logger['"]/.test(code)) return null;
   const ast = parse(code, id);
+  const textOf = (node) => node.getText(ast);
   const cuts = [];
-  walk(ast, (node) => {
+  const judge = (call) => (part) => {
+    const refuse = (what) =>
+      fail(id, `A log call left out of the release ${what} (${textOf(part)}): ${textOf(call)}`);
     if (
-      !ts.isCallExpression(node) ||
-      !ts.isPropertyAccessExpression(node.expression) ||
-      node.expression.expression.getText(ast) !== 'Logger' ||
-      !['debug', 'info'].includes(node.expression.name.text)
-    )
-      return;
-    walk(node, (part) => {
-      const changes =
-        ts.isAwaitExpression(part) ||
-        ts.isYieldExpression(part) ||
-        ts.isDeleteExpression(part) ||
-        (ts.isBinaryExpression(part) &&
-          part.operatorToken.kind >= ts.SyntaxKind.FirstAssignment &&
-          part.operatorToken.kind <= ts.SyntaxKind.LastAssignment) ||
-        ((ts.isPrefixUnaryExpression(part) || ts.isPostfixUnaryExpression(part)) &&
-          [ts.SyntaxKind.PlusPlusToken, ts.SyntaxKind.MinusMinusToken].includes(part.operator));
-      if (changes) {
-        fail(id, `A log call left out of the release changes something: ${node.getText(ast)}`);
+      ts.isAwaitExpression(part) ||
+      ts.isYieldExpression(part) ||
+      ts.isDeleteExpression(part) ||
+      (ts.isBinaryExpression(part) &&
+        part.operatorToken.kind >= ts.SyntaxKind.FirstAssignment &&
+        part.operatorToken.kind <= ts.SyntaxKind.LastAssignment) ||
+      ((ts.isPrefixUnaryExpression(part) || ts.isPostfixUnaryExpression(part)) &&
+        [ts.SyntaxKind.PlusPlusToken, ts.SyntaxKind.MinusMinusToken].includes(part.operator))
+    ) {
+      refuse('changes something');
+    }
+    if (ts.isCallExpression(part)) {
+      const { expression } = part;
+      const method = ts.isPropertyAccessExpression(expression) && `.${expression.name.text}`;
+      if (!PURE_IN_LOGS.has(textOf(expression)) && !PURE_IN_LOGS.has(method)) {
+        refuse('calls what is not known to change nothing');
       }
-    });
-    const statement = ts.isExpressionStatement(node.parent);
-    cuts.push([node.getStart(ast), node.end, statement ? '' : 'void 0']);
+    }
+    if (ts.isTaggedTemplateExpression(part)) refuse('calls what is not known to change nothing');
+    if (ts.isNewExpression(part) && textOf(part.expression) !== 'Date') {
+      refuse('makes what is not known to change nothing');
+    }
+    if (
+      ts.isPropertyAccessExpression(part) &&
+      getters.has(part.name.text) &&
+      !READ_IN_LOGS.has(textOf(part)) &&
+      !(ts.isCallExpression(part.parent) && part.parent.expression === part)
+    ) {
+      refuse('may run a getter');
+    }
+  };
+  walk(ast, (node) => {
+    if (ts.isImportDeclaration(node) && /\/logger$/.test(node.moduleSpecifier.text)) {
+      const clause = node.importClause;
+      const named = clause && textOf(clause);
+      if (named !== '* as Logger' && !clause?.isTypeOnly) {
+        fail(
+          id,
+          `Import the logger as "* as Logger", not "${named}": a release drops its calls by name`,
+        );
+      }
+      return;
+    }
+    if (!ts.isIdentifier(node) || node.text !== 'Logger') return;
+    const access = node.parent;
+    if (ts.isNamespaceImport(access) || ts.isTypeQueryNode(access) || HANDS_LOGGER_ON.test(id))
+      return;
+    // A parameter keeps the name, and a type's member of that name is no logger.
+    if ((ts.isParameter(access) || ts.isPropertySignature(access)) && access.name === node) return;
+    if (ts.isPropertyAccessExpression(access) && access.name === node) return;
+    const called =
+      ts.isPropertyAccessExpression(access) &&
+      ts.isCallExpression(access.parent) &&
+      access.parent.expression === access;
+    const quiet =
+      ts.isPropertyAccessExpression(access) && ['debug', 'info'].includes(access.name.text);
+    if (!ts.isPropertyAccessExpression(access) || (quiet && !called)) {
+      fail(
+        id,
+        `The logger goes by another name (${textOf(access)}), so a release could not drop its calls`,
+      );
+    }
+    if (!quiet) return;
+    const call = access.parent;
+    for (const argument of call.arguments) walk(argument, judge(call));
+    cuts.push([
+      call.getStart(ast),
+      call.end,
+      ts.isExpressionStatement(call.parent) ? '' : 'void 0',
+    ]);
   });
+  if (cuts.length === 0) return null;
   let out = code;
   for (const [start, end, instead] of cuts.sort((a, b) => b[0] - a[0])) {
     out = out.slice(0, start) + instead + out.slice(end);
@@ -463,6 +561,7 @@ export function emitCardLanguages({ version, prefix, root = process.cwd() }) {
       ['en', ...languages()].flatMap((code) => [
         path.join(cardPath, `${code}.json`),
         path.join(todosPath, `${code}.json`),
+        ...(code === 'en' ? [] : [dayjsLocalePath(code)]),
       ]),
     source(code) {
       const card = read(cardPath, 'en');

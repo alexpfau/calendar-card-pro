@@ -95,7 +95,10 @@ from nothing the card loads: `check:bundle` reads one such warning from the buil
 
 **A released build holds no `Logger.debug` or `Logger.info` call** (`dropQuietLogs`, 3.5 KB gzip -9);
 only a dev build prints those. A message someone needs for a bug report is a `Logger.warn`, which a
-released card prints at level 1. The build fails on a dropped call whose arguments change something.
+released card prints at level 1: one line, once, naming no event, entity or template. The build
+fails on a dropped call holding a call or a getter it does not know to change nothing
+(`PURE_IN_LOGS`, `READ_IN_LOGS`: add one only after reading it), and on a logger imported or used
+under any name but `Logger`, whose calls would stay.
 
 **The dialogs' file.** What a press opens over the page is `dialogs.js`: the event popover, the Day
 Panel, search, the date picker, full size and their shell. It is about 40 KB gzip -9 that no first

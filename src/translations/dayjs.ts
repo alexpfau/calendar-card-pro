@@ -36,7 +36,7 @@ export function getRelativeUnitString(
   locale: string,
   numeric: 'auto' | 'always' = unit === 'day' && value === 1 ? 'auto' : 'always',
 ): string {
-  const mappedLocale = mapLocale(locale);
+  const mappedLocale = wordedLanguage(locale);
   const cacheKey = `${mappedLocale}:${numeric}`;
   let formatter = relativeUnitFormatters.get(cacheKey);
   if (!formatter) {
@@ -62,7 +62,7 @@ const nowLabels = intlCache<string, string>();
  * @returns The capitalized word for "now"
  */
 export function getNowString(locale: string): string {
-  const mappedLocale = mapLocale(locale);
+  const mappedLocale = wordedLanguage(locale);
   let label = nowLabels.get(mappedLocale);
   if (label === undefined) {
     const format = new Intl.RelativeTimeFormat(intlLocales(mappedLocale), { numeric: 'auto' });
@@ -122,7 +122,7 @@ export function getRelativeTimeString(date: Date, locale: string, reference?: Da
 
 /** {@link getRelativeTimeString} on dates whose browser fields are the wall clock to count. */
 function wordedRelative(date: Date, locale: string, reference?: Date): string {
-  const mappedLocale = mapLocale(locale);
+  const mappedLocale = wordedLanguage(locale);
   const grammar = RELATIVE_GRAMMARS[mappedLocale];
   // A plain identifier, because the Day.js source guard in scripts/compact-payloads.mjs admits
   // nothing else as the argument to locale(). It takes a grammar as well as a name, though its type
@@ -131,8 +131,7 @@ function wordedRelative(date: Date, locale: string, reference?: Date): string {
   const target = dayjs(date).locale(dayjsLocale);
   const own = reference ? target.from(dayjs(reference)) : target.fromNow();
   const worded = INTL_WORDED[mappedLocale];
-  // Without the language's grammar its file could not be used, and the whole card is in English.
-  if (worded === undefined || !grammar || !speaksRelativeTime(mappedLocale)) return own;
+  if (worded === undefined || !speaksRelativeTime(mappedLocale)) return own;
 
   const english = dayjs(date).locale(ENGLISH);
   const phrase = reference ? english.from(dayjs(reference)) : english.fromNow();
@@ -206,6 +205,20 @@ function speaksRelativeTime(language: string): boolean {
     speaking.set(language, speaks);
   }
   return speaks;
+}
+
+/**
+ * The language every relative time is worded in, whether Day.js or `Intl` words it: English for as
+ * long as the language's file is not there, as the card's own strings are, so that no card says
+ * "31 minutes ago" beside "in 3 Stunden". Dates stay in the language, "today" and "tomorrow" among
+ * them where they stand for one (`utils/paging.ts`), as the browser writes them all. Once the file is in, the card draws again in the language.
+ *
+ * @param locale Language code, in any casing
+ * @returns The code {@link mapLocale} returns, or English
+ */
+function wordedLanguage(locale: string): string {
+  const language = mapLocale(locale);
+  return RELATIVE_GRAMMARS[language] ? language : DEFAULT_LANGUAGE;
 }
 
 /**

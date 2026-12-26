@@ -38,7 +38,11 @@ import {
   loadCardLanguage,
   todoLanguageTable,
 } from '../src/translations/card-language-files';
-import { getRelativeTimeString } from '../src/translations/dayjs';
+import {
+  getNowString,
+  getRelativeTimeString,
+  getRelativeUnitString,
+} from '../src/translations/dayjs';
 import { loadIntlLocaleData } from '../src/translations/intl-locale-data';
 import { CARD_LANGUAGES } from '../src/translations/language-codes';
 import { LANGUAGE_FILE_TIMEOUT, setLanguageImporter } from '../src/translations/language-file';
@@ -66,10 +70,22 @@ const GERMAN = CARD_LANGUAGE_STRINGS.de;
 const GERMAN_TODOS = TODO_LANGUAGE_STRINGS.de;
 const FRENCH = CARD_LANGUAGE_STRINGS.fr;
 const GRAMMARS = { ...RELATIVE_GRAMMARS };
+const GERMAN_TIMES = GRAMMARS.de!.relativeTime;
 
 /** Three days ahead, as the card words it. */
 const inThreeDays = (language: string) =>
   getRelativeTimeString(new Date(2026, 10, 23, 10), language, new Date(2026, 10, 20, 10));
+
+/** Every way the card words a time from now: by Day.js, by `Intl` in digits and in words. */
+const everyRelativeTime = (language: string) => [
+  inThreeDays(language),
+  getRelativeUnitString(-31, 'minute', language),
+  getRelativeUnitString(1, 'day', language, 'auto'),
+  getNowString(language),
+];
+
+/** A German file's grammar with these relative times. */
+const relative = (relativeTime: unknown) => ({ r: { name: 'de', relativeTime } });
 
 /** A language file's module, as the build writes it for this card. */
 function fileFor(
@@ -148,6 +164,18 @@ describe('a card language file', () => {
     );
   });
 
+  it('is built anew when its strings or its relative times change', () => {
+    const plugin = emitCardLanguages({ version: Constants.VERSION.CURRENT, prefix: 'p-' });
+    const watched: string[] = [];
+    plugin.buildStart.call({ addWatchFile: (id: string) => watched.push(id) });
+    for (const part of ['languages/de.json', 'todos/de.json', 'dayjs/locale/de.js']) {
+      expect(watched.filter((id) => id.endsWith(part))).toHaveLength(1);
+    }
+    expect(watched.filter((id) => id.includes('/dayjs/locale/'))).toHaveLength(
+      CARD_LANGUAGE_FILES.length,
+    );
+  });
+
   it('is emitted by the build for every such language, each decoding to exactly its tables', () => {
     const emitted = new Map<string, string>();
     const plugin = emitCardLanguages({ version: Constants.VERSION.CURRENT, prefix: 'p-' });
@@ -174,6 +202,16 @@ describe('a card language file', () => {
 });
 
 describe('loading a language', () => {
+  it('words every relative time in English until its file is in, and then all of them in it', async () => {
+    const german = ['in 3 Tagen', 'vor 31 Minuten', 'morgen', 'Jetzt'];
+    const files = heldFiles();
+    const loading = loadCardLanguage('de', CARD_URL);
+    expect(everyRelativeTime('de')).toEqual(['in 3 days', '31 minutes ago', 'tomorrow', 'Now']);
+    await files.release('de');
+    await loading;
+    expect(everyRelativeTime('de')).toEqual(german);
+  });
+
   it('asks for nothing in English or British English', async () => {
     const importer = vi.fn();
     setLanguageImporter(importer);
@@ -206,12 +244,15 @@ describe('loading a language', () => {
     ['a file for other card strings', async () => fileFor('de', { k: '00000000' })],
     ['a file with a value shaped unlike English', async () => fileFor('de', { s: [] })],
     ['a file without its relative times', async () => fileFor('de', { r: undefined })],
+    ['a file whose relative times are null', async () => fileFor('de', relative(null))],
+    ['a file with no relative time in it', async () => fileFor('de', relative({}))],
+    ['a file short of one', async () => fileFor('de', relative({ ...GERMAN_TIMES, dd: null }))],
   ])('settles %s in English, saying so once', async (_, importer) => {
     setLanguageImporter(importer);
     await loadCardLanguage('de', CARD_URL);
     expect(cardLanguageReady('de')).toBe(true);
     expect(getTranslations('de')).toBe(englishCard);
-    expect(inThreeDays('de')).toBe('in 3 days');
+    expect(everyRelativeTime('de')).toEqual(everyRelativeTime('en'));
     expect(errors).toHaveBeenCalledOnce();
     expect(String(errors.mock.calls[0])).toContain("'de'");
   });

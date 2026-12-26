@@ -156,6 +156,12 @@ export function decodeCardLanguageFile(
   return table as unknown as CardTranslations;
 }
 
+/** The phrases Day.js words a relative time with, by its own names for them. */
+const RELATIVE_PHRASES = [
+  ...['future', 'past', 's', 'm', 'mm', 'h', 'hh'],
+  ...['d', 'dd', 'M', 'MM', 'y', 'yy'],
+];
+
 /**
  * How a language file words a relative time.
  *
@@ -163,9 +169,14 @@ export function decodeCardLanguageFile(
  * @returns The grammar Day.js is handed
  */
 function relativeGrammarOf(file: unknown): RelativeGrammar {
-  const grammar = (file as { r?: Partial<RelativeGrammar> }).r;
-  if (typeof grammar?.name !== 'string' || typeof grammar.relativeTime !== 'object') {
-    throw new Error('the file does not say how to word a relative time');
+  const grammar = (file as { r?: Partial<RelativeGrammar> | null }).r;
+  const words = grammar?.relativeTime as Partial<Record<string, unknown>> | null | undefined;
+  // Day.js calls what is no text, so a phrase that is missing would stop the draw.
+  const complete = RELATIVE_PHRASES.every((phrase) =>
+    ['string', 'function'].includes(typeof words?.[phrase]),
+  );
+  if (typeof grammar?.name !== 'string' || !complete) {
+    throw new Error('the file does not say how to word every relative time');
   }
   return grammar as RelativeGrammar;
 }
