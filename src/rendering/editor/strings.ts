@@ -951,6 +951,11 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'fit_summary.list_one': 'List, 1 day',
   'fit_summary.month_wide': 'Wide',
   'fit_summary.month_narrow': 'Narrow',
+  // Year in Month Columns: how many of its months stand side by side there.
+  'fit_summary.year_months': '{count} of 12 months',
+  'fit_summary.year_all': 'All 12 months',
+  // Under it, where a to-do sidebar takes its width off a calendar's.
+  'fit_summary.sidebar': 'Counts the to-do sidebar where this card opens it.',
   // A list whose lanes no longer fit side by side: {layout} is one of the cells above.
   'fit_summary.lanes_scroll': '{layout}, lanes scroll',
 

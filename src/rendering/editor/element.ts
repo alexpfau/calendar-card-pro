@@ -11045,6 +11045,7 @@ export class CalendarCardProEditor extends LitElement {
               )}
             </table>
           </div>
+          ${extra.note ? html`<div class="width-table-note">${extra.note}</div>` : nothing}
         </div>
       `;
     }

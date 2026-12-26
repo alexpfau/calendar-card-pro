@@ -196,7 +196,8 @@ First on **Size & Spacing**: **Fit content**, **Fixed height** or **Maximum heig
 ### Narrow Cards
 
 Also there: how narrow a day may be, and what happens where not all fit. **At Common Card Widths** says what your card draws
-on a phone, in a dashboard column, on a tablet and on a wide card.
+on a phone, in a dashboard column, on a tablet and on a wide card, Year's months among it. It counts the
+[to-do sidebar](/features/todos) where the card opens it.
 
 ### State in Words
 
