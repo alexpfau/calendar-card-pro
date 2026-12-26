@@ -858,7 +858,8 @@ of the days shown. It stays on the day you drop it on: an event that would run p
 stops where it still ends by then. If the destination day is too short to fit the whole event,
 letting go puts it back without saving. While you drag, it is drawn where it would go, with its new
 times; let go, and it is saved there at once. Let go where it started, or press Escape, and
-nothing changes.
+nothing changes. If the hours move under your finger meanwhile, as when a new all-day event needs a
+row, the drag ends without saving anything; drag the event again.
 
 Once a move is saved, a notification at the bottom of the screen says where the event went, such
 as "Moved to 13:45", with the weekday when it moved to another day, and offers **Undo** for 8

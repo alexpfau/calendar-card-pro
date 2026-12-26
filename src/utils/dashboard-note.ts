@@ -184,6 +184,22 @@ function lovelaceAround(card: Element): Record<string, unknown> | undefined {
 export const dashboardConfig = (card: Element): unknown => lovelaceAround(card)?.config;
 
 /**
+ * Whether a card is in its place on a dashboard, rather than in the editor's preview, which Home
+ * Assistant marks the same way (`preview` and `editMode`) while the dashboard is edited.
+ *
+ * @param card - The card's element, on the page
+ * @returns False for a preview, and wherever it cannot be told
+ */
+export function standsOnDashboard(card: Element): boolean {
+  try {
+    return lovelaceAround(card) !== undefined;
+  } catch {
+    // Asked while the card draws, which an element around it must not be able to stop.
+    return false;
+  }
+}
+
+/**
  * Notes the dashboard around a card. Nothing where Home Assistant shows none, as in a pop-up,
  * while it is being edited, where its configuration holds no card of this type, and where a newer
  * version saved one there: what stands is then the last this version saw, which is just what the

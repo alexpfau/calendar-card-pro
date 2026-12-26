@@ -112,7 +112,7 @@ import { entitySuggestion } from './translations/starter-names';
 import * as CalendarNames from './utils/calendar-names';
 import { inlineContentWidth } from './utils/content-box';
 import { CoreConditions } from './utils/core-conditions';
-import { dashboardConfig, noteDashboard } from './utils/dashboard-note';
+import { dashboardConfig, noteDashboard, standsOnDashboard } from './utils/dashboard-note';
 import * as Dates from './utils/dates';
 import { editorModuleUrl } from './utils/editor-url';
 import * as EntityColors from './utils/entity-colors';
@@ -694,6 +694,26 @@ interface StartMenuDrawn {
   widthPx: number | null;
 }
 
+/** The days a grid shows, and where they stand (`_gridGround`). */
+interface GridGround {
+  /** Each day, and the hours it draws. */
+  readonly days: string;
+  /** The card's left and top in the viewport. */
+  readonly card: readonly [number, number];
+  /** Each day's left and width, and its top and height, beside the card's own left and top. */
+  readonly boxes: ReadonlyArray<readonly number[]>;
+  /** What scrolls them. */
+  readonly scrolls: ReadonlyMap<Element, GridScroll>;
+}
+
+/** How far an element has scrolled, how far it can, and how large it is drawn beside its own pixels. */
+interface GridScroll {
+  readonly left: number;
+  readonly top: number;
+  readonly most: { readonly left: number; readonly top: number };
+  readonly scale: number;
+}
+
 /**
  * Main Calendar Card Pro custom element.
  */
@@ -1129,6 +1149,8 @@ class CalendarCardPro extends LitElement {
    * running `hold_action` (`_startDraft`).
    */
   private _pointerDraftFrom: GridDraft.DraftAnchor | null = null;
+  /** Where the grid's days stood as the active press began, if it may draw or move (`_gridGround`). */
+  private _groundTaken: GridGround | null = null;
   /** Where the events area was scrolled when the active drag last placed its day (`_gridDaysInView`). */
   private _dragScrollLeft: number | null = null;
   /** The new event the active press is drawing, if any; see `_startDraft`. */
@@ -5536,12 +5558,22 @@ class CalendarCardPro extends LitElement {
     return this._viewChoice ?? this.config.view;
   }
 
+  /** Whether the card is in its place on a dashboard that is being edited, not in a preview. */
+  private get _editedInPlace(): boolean {
+    if (!this._isBeingEdited || !this.isConnected) return false;
+    return (this._onDashboard ??= standsOnDashboard(this));
+  }
+
+  /** What {@link _editedInPlace} found around the card, for as long as it stays there. */
+  private _onDashboard?: boolean;
+
   /**
-   * The view that will actually render.
+   * The view that will actually render. While the card is being edited that is `view`, which the
+   * editor's preview draws at any width; on the dashboard it falls back as it does otherwise.
    */
   get effectiveView(): Types.EffectiveView {
     if (this._isBeingEdited) {
-      if (this._previewCanSwitch) {
+      if (this._previewCanSwitch || this._editedInPlace) {
         return (
           this._previewFit?.view ??
           (this.requestedView === this.config.view
@@ -6557,6 +6589,7 @@ class CalendarCardPro extends LitElement {
 
   disconnectedCallback() {
     super.disconnectedCallback();
+    this._onDashboard = undefined;
     // A card removed before it drew waits for nothing: the update it holds runs now, drawing
     // nothing off the page (`shouldUpdate`), its timer ends, and Lit is free to schedule the next
     // (`scheduleUpdate` holds no card off the page).
@@ -6636,6 +6669,7 @@ class CalendarCardPro extends LitElement {
     }
 
     this._endGesture();
+    this._forgetDropped();
     this._derivedClick = null;
     this._spaceArmedOn = null;
     this._swipeArrival = null;
@@ -9699,7 +9733,10 @@ class CalendarCardPro extends LitElement {
     // Before the pointer's answers, which rewrite every sheet the root has adopted.
     this._syncIdentitySheet();
     this._drawPointerFeedback();
+    // Replaced, the element that captured the pointer hears nothing more of it.
+    if (this._pointerCaptureTarget?.isConnected === false) this._dropPress();
     this._syncNewShown();
+    if (this._pointerDraftFrom || this._move) this._groundTaken ??= this._gridGround();
     if (this._syncBodyArrival()) this._formFade = false;
     this._keepTapFocus();
     this._fitMonthLineLabels();
@@ -11058,6 +11095,7 @@ class CalendarCardPro extends LitElement {
     this._pointerOnLink = onLink;
     this._pointerDraftFrom = draftFrom ?? null;
     this._move = moveFrom ?? null;
+    this._groundTaken = draftFrom || moveFrom ? this._gridGround() : null;
     // A new gesture: whatever click the last one owed has had its chance.
     this._derivedClick = null;
     // Not for a link: capture would retarget the click a tap derives to `ha-card`, and the
@@ -11146,6 +11184,126 @@ class CalendarCardPro extends LitElement {
   }
 
   /**
+   * The days a grid shows, and where they and their hours stand. An all-day event is drawn by its day
+   * alone, so there the hours don't count.
+   *
+   * @returns The days, their boxes, and what scrolls them
+   */
+  private _gridGround(): GridGround {
+    const bodies = [...this.renderRoot.querySelectorAll('.grid-day-body')];
+    const scrolls = new Map<Element, GridScroll>();
+    let at: Node | null = bodies[0] ?? null;
+    while (at) {
+      if (at instanceof Element) {
+        const own = (at as HTMLElement).offsetWidth;
+        const { width } = at.getBoundingClientRect();
+        // `offsetWidth` is rounded, so within a pixel of it nothing is scaled.
+        const scale = own && Math.abs(width - own) >= 1 ? width / own : 1;
+        const most = {
+          left: at.scrollWidth - at.clientWidth,
+          top: at.scrollHeight - at.clientHeight,
+        };
+        scrolls.set(at, { left: at.scrollLeft, top: at.scrollTop, most, scale });
+      }
+      at = (at as Element).assignedSlot ?? at.parentNode ?? (at as ShadowRoot).host ?? null;
+    }
+    const hours = !this._pointerDraftFrom?.allDay;
+    const days = bodies.map((body) => {
+      const slot = Activation.daySlotOn(body);
+      if (slot?.kind !== 'time') return '';
+      const day = GridDraft.dayOf(slot.timestamp);
+      return hours ? `${day} ${slot.startMin}-${slot.endMin}` : day;
+    });
+    const card = this.getBoundingClientRect();
+    const boxes = bodies.map((body) => {
+      const { left, width, top, height } = body.getBoundingClientRect();
+      const across = [left - card.left, width];
+      return hours ? [...across, top - card.top, height] : across;
+    });
+    return { days: days.join(), card: [card.left, card.top], boxes, scrolls };
+  }
+
+  /**
+   * Whether the grid's days, or their hours, are not where the active press found them. A press tells
+   * the day and the hour by where they lie, so all-day events that push the hours down under it, or
+   * midnight, would have it write a time nobody chose. A scroll is no such move, but one the browser
+   * cuts short, as in a card that grows, is nobody's.
+   *
+   * Two questions, asked apart, so that neither move can hide in the other: whether the hours moved
+   * inside the card, where they go exactly as far as the events area scrolled, and whether the card
+   * moved in the window, no further than the page scrolled, as a pinned card stays.
+   */
+  private get _groundMoved(): boolean {
+    const was = this._groundTaken;
+    if (!was) return false;
+    const now = this._gridGround();
+    if (now.days !== was.days || now.boxes.length !== was.boxes.length) return true;
+    const strays = (axis: 'left' | 'top') => {
+      const side = axis === 'left' ? 0 : 1;
+      const [within, around] = [
+        { by: 0, near: 0.1 },
+        { by: 0, near: 0.1 },
+      ];
+      for (const [element, before] of was.scrolls) {
+        const after = now.scrolls.get(element) ?? before;
+        const by = (before[axis] - after[axis]) * before.scale;
+        if (by === 0) continue;
+        const most = after.most[axis];
+        if (most < before.most[axis] && Math.abs(after[axis]) >= most - 1) return true;
+        const part = this.renderRoot.contains(element) ? within : around;
+        part.by += by;
+        // The scale is read off a rounded size, and WebKit rounds how far a zoomed page scrolled.
+        if (before.scale !== 1) part.near += 1 + Math.abs(by) / 500;
+      }
+      const card = now.card[side] - was.card[side];
+      return (
+        card < Math.min(0, around.by) - around.near ||
+        card > Math.max(0, around.by) + around.near ||
+        now.boxes.some((box, day) => {
+          const [start, size] = [2 * side, 2 * side + 1].map(
+            (edge) => box[edge] - was.boxes[day][edge],
+          );
+          return Math.abs(start - within.by) > within.near || Math.abs(size) > 0.1;
+        })
+      );
+    };
+    return strays('left') || (now.boxes[0]?.length > 2 && strays('top'));
+  }
+
+  /** The contact of a press that ended before it was let go (`_dropPress`), if its click may come. */
+  private _dropped: number | null = null;
+
+  /**
+   * Ends a press that lost its ground, with none of what it would have run. The browser derives the
+   * click from where the contact is let go, which by then may be on something else, so that click is
+   * kept from the whole card.
+   */
+  private _dropPress(): void {
+    const contact = this._activePointerId;
+    this._endGesture();
+    this._forgetDropped();
+    this._dropped = contact;
+    window.addEventListener('click', this._droppedClick, true);
+    window.addEventListener('pointerdown', this._forgetDropped, true);
+  }
+
+  private readonly _droppedClick = (ev: MouseEvent): void => {
+    const contact = (ev as PointerEvent).pointerId ?? this._dropped;
+    // A click of no count is a key's or assistive technology's.
+    if (ev.detail === 0 || contact !== this._dropped || !ev.composedPath().includes(this)) return;
+    this._forgetDropped();
+    ev.preventDefault();
+    ev.stopImmediatePropagation();
+  };
+
+  private readonly _forgetDropped = (): void => {
+    if (this._dropped === null) return;
+    this._dropped = null;
+    window.removeEventListener('click', this._droppedClick, true);
+    window.removeEventListener('pointerdown', this._forgetDropped, true);
+  };
+
+  /**
    * Where a press may draw a new event from: a grid's time area or its all-day band, while a
    * tap on a day adds an event there (`_drawsNewEvents`), so the same switch turns both on. A day
    * tap that runs another action draws nothing, and a hold there is the card's.
@@ -11167,6 +11325,10 @@ class CalendarCardPro extends LitElement {
   private _startDraft(): void {
     const anchor = this._pointerDraftFrom;
     if (!anchor || this._draft) return;
+    if (this._groundMoved) {
+      this._dropPress();
+      return;
+    }
     this._dropNew();
     this._draft = { anchor, moved: false, under: this._pointerDayHit?.element ?? null };
     this._dragScrollLeft = this._daysArea()?.scrollLeft ?? null;
@@ -11212,17 +11374,21 @@ class CalendarCardPro extends LitElement {
   }
 
   /**
-   * Whether the draft, or the event a press moves, still stands on the days the grid shows;
-   * throws it away, and the press with it, where it does not.
+   * Whether the draft, or the event a press moves, still stands on the days the grid shows, where
+   * the press found them; throws it away, and the press with it, where it does not.
    *
    * @returns True while the draft may go on
    */
   private _draftStillShown(): boolean {
     if (!this._drawingPress || !this._newShown) return false;
-    if ((!this._draft || this._drawsNewEvents) && this._draftContext() === this._newShown.context)
+    if (
+      (!this._draft || this._drawsNewEvents) &&
+      this._draftContext() === this._newShown.context &&
+      !this._groundMoved
+    )
       return true;
-    Logger.debug('The days an event was drawn on are gone; throwing the press away');
-    this._endGesture();
+    Logger.debug('The days an event was drawn on are gone or moved; throwing the press away');
+    this._dropPress();
     return false;
   }
 
@@ -11283,6 +11449,8 @@ class CalendarCardPro extends LitElement {
     // A pointer moves many times within one quarter hour; only a new span is drawn again.
     if (GridDraft.sameSpan(before, shown.times)) return;
     this._paintNew();
+    // A day or longer, it is a banner, whose own row moves the hours.
+    if (this._groundTaken) this._groundTaken = this._gridGround();
   }
 
   /**
@@ -11552,6 +11720,8 @@ class CalendarCardPro extends LitElement {
   private _openBandForNew(open: boolean): void {
     if (open === this._bandOpenForNew) return;
     this._bandOpenForNew = open;
+    // The band's row moves the hours, so a press reads them anew once it is drawn.
+    this._groundTaken = null;
     this.requestUpdate();
   }
 
@@ -11939,6 +12109,10 @@ class CalendarCardPro extends LitElement {
   private _startMove(): void {
     const move = this._move;
     if (!move || move.started || this._draft) return;
+    if (this._groundMoved) {
+      this._dropPress();
+      return;
+    }
     this._dropNew();
     move.started = true;
     this._dragScrollLeft = this._daysArea()?.scrollLeft ?? null;
@@ -12557,15 +12731,18 @@ class CalendarCardPro extends LitElement {
     const actions = this._cardActions(this._pointerAddContext, origin, this._pointerOverlayDay);
     let ranOffEvents = false;
     // The days scrolled since the drag last placed its day: read it again where it is let go.
+    const drew = this._drawingPress;
     const scrolled = this._dragScrollLeft;
     this._dragScrollLeft = null;
     if (scrolled !== null && (this._daysArea()?.scrollLeft ?? scrolled) !== scrolled) {
       if (this._move?.started) this._followMove(ev.clientX, ev.clientY);
       else if (this._draft) this._moveDraft(ev.clientX, ev.clientY);
     }
-    const move = this._move?.started && this._draftStillShown() ? this._move : null;
+    // Thrown away, here or by the lines above, it runs nothing else: it was never a tap.
+    if (drew && !this._draftStillShown()) return;
+    const move = this._move?.started ? this._move : null;
     const moved = move ? this._newShown : null;
-    const draft = this._draftStillShown() ? this._draft : null;
+    const draft = this._draft;
     const drawn = draft ? this._newShown : null;
     // Lifted by the hold and let go where it was, on an event whose hold runs nothing: the hold
     // was only there to lift it, so the press ends as a tap, as the same press does in every
@@ -15930,14 +16107,16 @@ class CalendarCardPro extends LitElement {
     if (!row || !month || !probe) return;
     this._watchToolbarFonts();
 
-    const headingWidth = this._calendarBodyWidth(this.getBoundingClientRect().width);
-    const full = probe.getBoundingClientRect().width;
-    const rowBox = row.getBoundingClientRect();
-    const monthBox = month.getBoundingClientRect();
-    const blockBox = (
-      month.closest<HTMLElement>('.toolbar-identity') ?? month
-    ).getBoundingClientRect();
-    if (headingWidth <= 0 || full <= 0 || rowBox.width <= 0) return;
+    // In the card's own pixels: at full size it is first measured while its window still grows.
+    const widthOf = RowFit.widthsIn(row);
+    const headingWidth = this._calendarBodyWidth(widthOf(this));
+    const full = widthOf(probe);
+    const rowWidth = widthOf(row);
+    if (headingWidth <= 0 || full <= 0 || rowWidth <= 0) return;
+    const block = month.closest<HTMLElement>('.toolbar-identity') ?? month;
+    const scaled = RowFit.isScaled(row);
+    const monthBox = scaled ? RowFit.laidBox(month, block) : month.getBoundingClientRect();
+    const blockBox = scaled ? { left: 0, right: block.offsetWidth } : block.getBoundingClientRect();
 
     const style = getComputedStyle(row);
     const gap = parseFloat(style.columnGap) || 0;
@@ -15945,10 +16124,10 @@ class CalendarCardPro extends LitElement {
     // Its own width grows while the chips show, so the arrows' group is what is read.
     const navigation = row.querySelector<HTMLElement>('.date-navigation');
     const navigationRoom = row.querySelector('.toolbar-heading-end')
-      ? (navigation?.getBoundingClientRect().width ?? 0) + gap
+      ? (navigation ? widthOf(navigation) : 0) + gap
       : 0;
     const content =
-      rowBox.width - (parseFloat(style.paddingLeft) || 0) - (parseFloat(style.paddingRight) || 0);
+      rowWidth - (parseFloat(style.paddingLeft) || 0) - (parseFloat(style.paddingRight) || 0);
     const inset =
       style.direction === 'rtl' ? blockBox.right - monthBox.right : monthBox.left - blockBox.left;
     const room = content - inset;
@@ -17609,7 +17788,10 @@ class CalendarCardPro extends LitElement {
     if (!this.isConnected || !this._wantsLegendChips) return;
     this._watchToolbarFonts();
 
-    const cardWidth = this.getBoundingClientRect().width;
+    // In the card's own pixels: at full size it is first judged while its window still grows, when
+    // the row's padding would leave the chips no room.
+    const widthOf = RowFit.widthsIn(this);
+    const cardWidth = widthOf(this);
     if (cardWidth <= 0) return;
     // The To-dos view draws no chips, only the filter's button (backlog item 708): they are judged
     // on the calendar's heading row alone, a frame after the card returns to it (`_showTodos`).
@@ -17635,8 +17817,8 @@ class CalendarCardPro extends LitElement {
       return;
     }
 
-    const needed = chips.getBoundingClientRect().width;
-    const available = this._legendChipsRoom(lane);
+    const needed = widthOf(chips);
+    const available = this._legendChipsRoom(lane, widthOf);
     if (needed <= 0 || available === null) {
       ChipStrip.syncStripEdges(lane);
       return;
@@ -17654,9 +17836,7 @@ class CalendarCardPro extends LitElement {
     const plan = ToolbarFold.chipStripPlan({
       neededPx: needed,
       fitRoomPx: fitRoom,
-      firstChipsPx: [...chips.children]
-        .slice(0, 3)
-        .map((chip) => chip.getBoundingClientRect().width),
+      firstChipsPx: [...chips.children].slice(0, 3).map(widthOf),
       chipGapPx: parseFloat(getComputedStyle(chips).columnGap) || 0,
     });
     if (plan.mode === 'scroll' && scrolling) {
@@ -17708,14 +17888,15 @@ class CalendarCardPro extends LitElement {
    * must be. The same answer whichever layout is drawn. Negative while they overflow.
    *
    * @param lane - The chips' box
+   * @param widthOf - Reads a width in the card's own pixels
    * @returns The room, or null without layout
    */
-  private _legendChipsRoom(lane: HTMLElement): number | null {
+  private _legendChipsRoom(lane: HTMLElement, widthOf: (part: Element) => number): number | null {
     const row = lane.parentElement;
     const probe = row?.querySelector<HTMLElement>('.toolbar-month-probe');
     if (!row || !probe) return null;
-    const rowWidth = row.getBoundingClientRect().width;
-    const month = probe.getBoundingClientRect().width;
+    const rowWidth = widthOf(row);
+    const month = widthOf(probe);
     if (rowWidth <= 0 || month <= 0) return null;
 
     const rowStyle = getComputedStyle(row);
@@ -17730,7 +17911,7 @@ class CalendarCardPro extends LitElement {
       px(rowStyle.paddingLeft) -
       px(rowStyle.paddingRight) -
       (month + monthMargin) -
-      (navigation?.getBoundingClientRect().width ?? 0) -
+      (navigation ? widthOf(navigation) : 0) -
       2 * px(rowStyle.columnGap) -
       px(laneStyle.paddingLeft) -
       px(laneStyle.paddingRight) -
