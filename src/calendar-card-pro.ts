@@ -203,6 +203,9 @@ import * as ZoneLoader from './utils/zone-loader';
 /** Entries of full-size cards whose conditions nothing can judge, reported once on a page. */
 const UNJUDGED_AT_FULL_SIZE = new Set<string>();
 
+/** What no lane hides while the To-dos view is on screen, which draws none. */
+const NOTHING_HIDDEN: ReadonlySet<string> = new Set();
+
 /** The feature bit of a to-do list that keeps notes, as `todos/writes.ts` › `FEATURE.notes`. */
 const TODO_NOTES_FEATURE = 64;
 
@@ -922,15 +925,13 @@ class CalendarCardPro extends LitElement {
   }
 
   /**
-   * The calendars a new event is not preselected in: those the filter hides and those with no
-   * entry left that both the filter and the visibility conditions show.
+   * The calendars a new event is not preselected in: those hidden by the filter or with the lane
+   * their people share, and those with no entry left that these and the visibility conditions show.
    */
   private get _addEventHiddenIds(): ReadonlySet<string> {
     const verdicts = this._visibility;
-    return Profiles.hiddenEntityIds(
-      this.config.entities,
-      this._calendarFilter.activeHiddenCalendars,
-      (entry) => Visibility.configEntryHidden(entry as Types.EntityConfig | string, verdicts),
+    return Profiles.hiddenEntityIds(this.config.entities, this._hiddenNow, (entry) =>
+      Visibility.configEntryHidden(entry as Types.EntityConfig | string, verdicts),
     );
   }
 
@@ -2206,6 +2207,7 @@ class CalendarCardPro extends LitElement {
         const lists = new Set(this._todoSetup.lists);
         return [...this._calendarFilter.drawnHidden].filter((id) => lists.has(id));
       },
+      lanesHide: () => (this._showsTodos ? NOTHING_HIDDEN : this._lanes.othersHidden),
       peopleFilter: () => this._calendarFilter.filterPeople(),
       // Judged now where the card has not drawn yet: `todos.js` subscribes the lists it is told
       // of as it installs, and that comes before the first update judges them.
@@ -2288,7 +2290,7 @@ class CalendarCardPro extends LitElement {
       emptyDays: () => this._emptyDays,
       laneFailures: () => this._laneFailures(),
       entryHidden: (entry) =>
-        Profiles.entryFiltered(entry, this._calendarFilter.activeHiddenCalendars) ||
+        Profiles.entryFiltered(entry, this._hiddenNow) ||
         Visibility.configEntryHidden(entry, this._visibility),
       filterEmptied: (day) =>
         this._filterEmptied(day, {
@@ -2333,6 +2335,8 @@ class CalendarCardPro extends LitElement {
       },
       headPinned: () => this._reading.settle(),
       gridLanesToHave: () => this._lanes.gridLanesToHave,
+      lanesToChoose: (view) => this._lanes.lanesToChoose(view),
+      laneKeysToChoose: () => this._lanes.laneKeysToChoose,
       focusedInCard: () => this._focusedInCard(),
       goneIds: () => this._goneIds,
       goToPage: (start) => this._pages.goToPage(start),
@@ -2856,7 +2860,9 @@ class CalendarCardPro extends LitElement {
       const todos = this._todosOn(from, days) ?? [];
       return [
         this.events.length,
-        ...todos.map((held) => todoLeaves(held)?.count(held) ?? 0),
+        this.events.filter((event) => !event.start.dateTime).length,
+        ...todos.map((held) => todoLeaves(held)?.count(held)),
+        ...todos.map((held) => todoLeaves(held)?.count(held, true)),
       ].join();
     },
     isConnected: () => this.isConnected,
@@ -3655,9 +3661,13 @@ class CalendarCardPro extends LitElement {
    * Get events grouped by day
    */
   get groupedEvents(): Types.EventsByDay[] {
+    const config = this.effectiveConfig;
+    // With everybody who has a lane hidden none is drawn, and what is left is grouped as without
+    // lanes: a timed event of a profile without one then stands in Grid's hours.
+    const laneless = lanesOn(config, this.effectiveView) && this._lanes.lanesDrawn.length === 0;
     const days = EventUtils.groupEventsByDay(
       this._shownEvents,
-      this.effectiveConfig,
+      laneless ? { ...config, lanes: false } : config,
       this.isExpanded,
       this.effectiveLanguage,
       this.effectiveView,
@@ -3691,6 +3701,28 @@ class CalendarCardPro extends LitElement {
     return this._shownFailures.some((id) => !hidden.has(id)) ? 'partial' : 'known';
   }
 
+  /** What the calendar filter hides, and whom a viewer hides with the lane they share. */
+  private get _hiddenNow(): ReadonlySet<string> {
+    return this._joinHidden(this._calendarFilter.activeHiddenCalendars);
+  }
+
+  private _joinedHidden: {
+    readonly hidden: ReadonlySet<string>;
+    readonly others: ReadonlySet<string>;
+    readonly joined: ReadonlySet<string>;
+  } | null = null;
+
+  private _joinHidden(hidden: ReadonlySet<string>): ReadonlySet<string> {
+    const others = this._lanes.othersHidden;
+    if (others.size === 0) return hidden;
+    if (hidden.size === 0) return others;
+    const was = this._joinedHidden;
+    if (was?.hidden === hidden && was.others === others) return was.joined;
+    const joined = new Set([...hidden, ...others]);
+    this._joinedHidden = { hidden, others, joined };
+    return joined;
+  }
+
   /**
    * The events the card draws: `events` without those of the calendars the legend hides, and
    * without those of the entries their visibility conditions hide.
@@ -3721,7 +3753,7 @@ class CalendarCardPro extends LitElement {
    * @returns Those shown: the same array while the same is hidden, and `events` itself while nothing is
    */
   private _shownOf(events: Types.CalendarEventData[]): Types.CalendarEventData[] {
-    const hidden = this._calendarFilter.activeHiddenCalendars;
+    const hidden = this._hiddenNow;
     const visibility = this._visibility;
     if (hidden.size === 0 && visibility.hidden.size === 0) return events;
 
@@ -3743,7 +3775,7 @@ class CalendarCardPro extends LitElement {
    */
   private _eventShown(
     event: Types.CalendarEventData,
-    hidden: ReadonlySet<string> = this._calendarFilter.activeHiddenCalendars,
+    hidden: ReadonlySet<string> = this._hiddenNow,
   ): boolean {
     return (
       !Profiles.entryFiltered(event._matchedConfig, hidden, event._entityId) &&
@@ -7500,6 +7532,8 @@ class CalendarCardPro extends LitElement {
       : null;
     this._refreshVisibility();
     this._returnFocusFromTodos = !!focusedTodos && !this._showsTodos;
+    // Two lanes stay, of those this viewer has in the layout about to be drawn.
+    this._modes.settleShown();
     this._syncGridLanes();
 
     // A modal menu outliving its button would leave the page inert, so it closes before a
@@ -10849,6 +10883,15 @@ class CalendarCardPro extends LitElement {
     this._viewChoice = picked === undefined || own ? null : picked;
   }
 
+  /** Takes who has a lane on this device as it is kept now, where it can be read. */
+  private _takeKeptLanes(): undefined {
+    const of = this._layoutsOf;
+    const kept = of && !this._holdsChoices && DeviceChoices.chosenOn(of.card);
+    if (!kept) return;
+    const { picks } = DeviceChoices.chosenLayouts(of.card, kept.choices, this._layoutsAt(of));
+    this._modes.adoptWho(picks.who);
+  }
+
   /** Where a layout is chosen now, for the setting of the author's that it answers to. */
   private _layoutsAt({ full }: { readonly full: boolean }): DeviceChoices.ChoosingPlace {
     return {
@@ -10914,7 +10957,9 @@ class CalendarCardPro extends LitElement {
     // always does as it is set up.
     const { card, read = false } = frame.choices ?? {};
     this._layoutsOf = card ? { card, full: true } : null;
-    this._takeViewChoice(card && read ? (DeviceChoices.chosenOn(card)?.choices ?? {}) : null);
+    const kept = card && (DeviceChoices.chosenOn(card)?.choices ?? {});
+    // On a pressed day it opens as its author set it up, but for who has a lane.
+    this._takeViewChoice(kept ? (read ? kept : DeviceChoices.sharedChoices(kept)) : null);
     // The opener's body, where the overlay offers it, else the calendar (spec §8.6), and its
     // sidebar; shown, never stored.
     this._todosShown = frame.todos?.surface === 'todos' && frame.todos.setup.reachable;
@@ -11096,6 +11141,8 @@ class CalendarCardPro extends LitElement {
       from: origin ?? originOf(this),
       pointer: origin?.pointerType !== undefined,
       lifted: this._edits.lifting === 'touch' || this._edits.lifting === 'pen',
+      // Who has a lane is one choice for both, which full size may have changed.
+      closed: () => this._takeKeptLanes(),
     };
     this._edits.refuseLiftingTouch();
     // A press that waited for the dialogs opens what the filter shows by then, as another tab may
@@ -13913,7 +13960,7 @@ class CalendarCardPro extends LitElement {
       viewConfig: this.effectiveConfig,
       view: this.effectiveView,
       language: this.effectiveLanguage,
-      hidden: this._calendarFilter.activeHiddenCalendars,
+      hidden: this._hiddenNow,
       visibility: this._visibility,
       held: this.events,
       templateVersion: this._templateVersion,

@@ -48,6 +48,7 @@ import {
   type ReadProfile,
   SOURCE_PREFIX,
   profileKey,
+  profileLane,
   readProfiles,
   sourceKey,
 } from '../config/profiles';
@@ -157,6 +158,9 @@ const hiddenPlaces = (hidden: HiddenSource, now: ReadonlyArray<string>): Readonl
 const sortOf = (value: unknown) =>
   value === 'alphabetical' || value === 'custom' ? value : 'due_date';
 
+/** What a profile's `lane` says to start in the lane everybody without one of their own shares. */
+const OTHERS = 'others';
+
 const isLayout = (value: unknown): value is Layout =>
   (LAYOUT_NAMES as ReadonlyArray<unknown>).includes(value);
 
@@ -218,6 +222,23 @@ const TABLE = {
       lines.find((line) => line !== undefined),
     );
   },
+  /**
+   * Whether a lane is drawn as one of its own, by its key, in every view that draws lanes, or shares
+   * the others' (`lane: others` starts it there): kept while a profile still draws in it. Two people
+   * who share a lane go together.
+   */
+  ownLane: ({ config, profiles }, about, value) => {
+    if (typeof value !== 'boolean' || block(config.time_grid).lanes_switch === false) {
+      return undefined;
+    }
+    const byId = new Map(profiles.map(({ profile }) => [profile.id, profile]));
+    const holder = profiles.find(({ profile }) => profileLane(profile, byId).key === about);
+    const starts = holder?.profile.lane === OTHERS;
+    return holder && says(`${about}.lane`, starts, starts || undefined);
+  },
+  /** Whether the lane those share is hidden; it is there from the first one left out. */
+  othersLane: ({ config }, _about, value) =>
+    value === false && block(config.time_grid).lanes_switch !== false ? true : undefined,
   /** List's days in columns, on or off, unless the author keeps one. Any other line is another card. */
   columns: ({ config }, _about, value) => {
     const line = nearest(config, { layout: 'agenda', mode: 'list' }, 'columns')?.value;
@@ -287,6 +308,8 @@ const PARTS: Readonly<Record<keyof typeof TABLE, 'view' | 'calendars' | undefine
   mode: 'view',
   count: 'view',
   lanes: 'view',
+  ownLane: 'view',
+  othersLane: 'view',
   columns: 'view',
   filter: 'calendars',
   only: 'calendars',
@@ -570,7 +593,10 @@ function remember(
 
 /** Where a layout is chosen, on the card itself where neither is so. */
 export interface ChoosingPlace {
-  /** In full size, whose layout, modes, numbers and lanes are its own. */
+  /**
+   * In full size, whose layout, modes, numbers and lanes are its own. Who has a lane is not: it says
+   * something of the people, and holds wherever lanes are drawn (`SHARED`).
+   */
   readonly full?: boolean;
   /** On a card narrow enough to start as `narrow` says. */
   readonly narrow?: boolean;
@@ -583,12 +609,20 @@ export interface ChoosingPlace {
   readonly mode?: Mode;
 }
 
+/** The rows that hold on the card and in its full size alike. */
+const SHARED: ReadonlySet<string> = new Set(['ownLane', 'othersLane']);
+const isShared = (name: string) => SHARED.has(name.split('.', 1)[0]);
+
 /** The choices made in a place, by their own names. */
 const madeAt = (choices: Choices, { full }: ChoosingPlace): Choices =>
   full
     ? Object.fromEntries(
         Object.entries(choices).flatMap(([name, choice]) =>
-          name.startsWith(FULL) ? [[name.slice(FULL.length), choice]] : [],
+          name.startsWith(FULL)
+            ? [[name.slice(FULL.length), choice]]
+            : isShared(name)
+              ? [[name, choice]]
+              : [],
         ),
       )
     : choices;
@@ -664,6 +698,7 @@ export function chosenLayouts(
         counts: under('count.'),
         lanes: made.lanes?.value,
         columns: made.columns?.value,
+        who: { own: under('ownLane.'), others: made.othersLane?.value },
       }) ?? NO_PICKS,
   };
 }
@@ -678,7 +713,12 @@ const rememberAt = (
   remember(
     card,
     full
-      ? Object.fromEntries(Object.entries(values).map(([name, value]) => [FULL + name, value]))
+      ? Object.fromEntries(
+          Object.entries(values).map(([name, value]) => [
+            isShared(name) ? name : FULL + name,
+            value,
+          ]),
+        )
       : values,
     storage,
     narrow,
@@ -714,8 +754,8 @@ export function rememberView(
 }
 
 /**
- * Remembers what the menu beside the date changed: a mode, a number, Grid's lanes or List's columns. Agenda's modes
- * are views of their own, which {@link rememberView} keeps.
+ * Remembers what the menu beside the date changed: a mode, a number, Grid's lanes, who has a lane or
+ * List's columns. Agenda's modes are views of their own, which {@link rememberView} keeps.
  *
  * @param card - The card
  * @param was - The picks before the press
@@ -731,7 +771,7 @@ export function rememberPicks(
   at: ChoosingPlace = {},
   storage: ChoiceStorage | null = deviceStorage(),
 ): boolean {
-  const named = ({ modes, counts, lanes, columns }: Picks): Record<string, unknown> => ({
+  const named = ({ modes, counts, lanes, columns, who }: Picks): Record<string, unknown> => ({
     ...Object.fromEntries(
       Object.entries(modes ?? {}).flatMap(([layout, mode]) =>
         layout === 'agenda' ? [] : [[`mode.${layout}`, mode]],
@@ -742,6 +782,10 @@ export function rememberPicks(
     ),
     lanes,
     columns,
+    ...Object.fromEntries(
+      Object.entries(who?.own ?? {}).map(([key, own]) => [`ownLane.${key}`, own]),
+    ),
+    othersLane: who?.others,
   });
   const [before, after] = [named(was), named(now)];
   // Only what this press changed: full size opened on a pressed day has read none of the others.
@@ -753,13 +797,20 @@ export function rememberPicks(
   return rememberAt(card, values, at, storage);
 }
 
-/** Forgets what was chosen about full size's layouts, as its own Reset does. */
+/** The choices that hold in full size however it is opened, on a pressed day as well. */
+export const sharedChoices = (choices: Choices): Choices =>
+  Object.fromEntries(Object.entries(choices).filter(([name]) => isShared(name)));
+
+/**
+ * Forgets what was chosen about full size's layouts, as its own Reset does, and what it shares with
+ * the card, which it shows as well.
+ */
 export function resetFullSize(
   card: ChoosingCard,
   storage: ChoiceStorage | null = deviceStorage(),
 ): boolean {
   settleDraft(card);
-  const goes = (name: string) => name.startsWith(FULL);
+  const goes = (name: string) => name.startsWith(FULL) || isShared(name);
   if (forgetChoices(card.key, goes, storage)) return true;
   const left = chosenOn(card, storage);
   return left !== undefined && !Object.keys(left.choices).some(goes);

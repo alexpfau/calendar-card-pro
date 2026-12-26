@@ -113,6 +113,8 @@ Both keep their look but for long events, low cards and lanes. Columns are calle
   For one at a time, press **−** in the mode button's menu.
 - **To-dos of a profile with `lane: false`** run across all the lanes, in Grid too, where they were in the sidebar alone. To
   keep a list off the days, write `show_in_calendar: false` on it.
+- **`lane: false` counts for calendars too** now: their events run [across all the lanes](/features/lanes#across-all-lanes).
+  On your card a profile with calendars keeps its lane, as the line is taken away there; its to-dos then stand in that lane.
 - **With lanes, the dates** stand on the card, no longer on a gray band.
 
 ### Grid

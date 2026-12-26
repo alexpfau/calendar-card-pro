@@ -510,6 +510,23 @@ describe('the marker plan', () => {
     expect(placeMarkers({ ...base, todos: [at('nowhere', 600, NaN)] }).hidden).toEqual(['nowhere']);
   });
 
+  it('never has one across the lanes join a lane’s, in whatever order they come (backlog item 970)', () => {
+    const anna = { ...at('anna', 600), right: 75 };
+    const ben = { ...at('ben', 600), left: 75 };
+    const shared = { ...at('shared', 600), across: true };
+    for (const todos of [
+      [shared, anna, ben],
+      [anna, ben, shared],
+    ]) {
+      const plan = placeMarkers({ ...base, todos });
+      expect(plan.markers.map(({ ids }) => ids)).toEqual([['anna'], ['ben']]);
+      expect(plan.hidden).toEqual(['shared']);
+    }
+    // Two of them stand as one, as two of a lane do.
+    const two = placeMarkers({ ...base, todos: [shared, { ...shared, id: 'other' }] });
+    expect(two.markers.map(({ ids }) => ids)).toEqual([['shared', 'other']]);
+  });
+
   it('bounds and meets each marker at its own height, a scaled one’s taller (backlog item 680)', () => {
     // The day's height is the first probe's; each to-do carries the one its own probe measured.
     const sized = (id: string, minute: number, height: number) => ({ ...at(id, minute), height });
@@ -781,6 +798,37 @@ describe('Grid’s to-dos', { timeout: 30_000 }, () => {
       // Camp, on each of its days.
       ...[19, 20, 21].map((day) => expect.stringMatching(new RegExp(`June ${day}`))),
     ]);
+  });
+
+  it('counts the band’s rows afresh once a to-do in it has a time (backlog item 969)', async () => {
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      return this.classList.contains('content-container') ? 300 : 0;
+    });
+    let track = 40;
+    const computed = window.getComputedStyle.bind(window);
+    vi.spyOn(window, 'getComputedStyle').mockImplementation((element, pseudo) =>
+      element.classList.contains('grid-allday-band')
+        ? ({ gridTemplateRows: `${track}px ${track}px`, rowGap: '2px' } as CSSStyleDeclaration)
+        : computed(element, pseudo),
+    );
+    const chores = (due: string) => [
+      pushed('a', 'Call the dentist', { due }),
+      pushed('b', 'Feed the cat', { due: '2026-06-17' }),
+      pushed('c', 'Pack the swim bag', { due: '2026-06-17' }),
+    ];
+    lists = { [CHORES]: chores('2026-06-17') };
+    const card = await mount({ height: '300px', time_grid: { allday_band_max_rows: 5 } });
+    const rows = () => (card as unknown as { _gridRoom: { rows: number | null } })._gridRoom.rows;
+    expect(rows()).toBe(2);
+    // Its rows as they were, the tallest one still counts.
+    track = 20;
+    card.requestUpdate();
+    await play(card);
+    expect(rows()).toBe(2);
+    await push(card, CHORES, chores('2026-06-17T18:15:00Z'));
+    expect(rows()).toBe(4);
   });
 
   it('draws a timed one where no event is, collapses those that meet, counts the rest', async () => {
@@ -1947,6 +1995,71 @@ describe('Grid’s lanes', () => {
       '1/3 +3 more, 3 to-dos, Anna, Wednesday, June 17',
       '2/3 +1 more, 1 to-do, Ben, Wednesday, June 17',
     ]);
+  });
+
+  it.each(['time_grid', 'agenda'])(
+    'keeps those hidden with Others off the days once the filter leaves no lane (%s)',
+    async (view) => {
+      unlayOut = layOutGrid();
+      lists = {
+        [CHORES]: [
+          pushed('a', 'Call the dentist', { due: '2026-06-17' }),
+          pushed('b', 'Post the letter', { due: '2026-06-17T15:00:00Z' }),
+        ],
+        [SHOPPING]: [pushed('s', 'Buy stamps', { due: '2026-06-17' })],
+      };
+      const card = await mount({
+        config_version: 8,
+        view,
+        lanes: true,
+        days_to_show: 1,
+        entities: undefined,
+        todo_lists: undefined,
+        profiles: [
+          { id: 'anna', name: 'Anna', calendars: [ANNA] },
+          { id: 'ben', name: 'Ben', calendars: [BEN] },
+          { id: 'cleo', name: 'Cleo', lane: 'others', todo_lists: [CHORES] },
+          { id: 'home', name: 'Home', lane: false, todo_lists: [SHOPPING] },
+        ],
+        toolbar: { show: true, legend: 'chips' },
+      });
+      const said = () =>
+        ['Call the dentist', 'Post the letter', 'Buy stamps'].filter((title) =>
+          text($(card, '.content-container')).includes(title),
+        );
+      const press = async (selector: string) => {
+        $(card, selector)!.click();
+        await play(card);
+      };
+      expect(said()).toContain('Call the dentist');
+      await press('.mode-button[aria-haspopup]');
+      await press('.lanes-choice');
+      await press('.lane-check:last-of-type');
+      expect(said()).toEqual(['Buy stamps']);
+      await press('[data-calendar="profile:anna"]');
+      await press('[data-calendar="profile:ben"]');
+      expect($$(card, '.lane-header')).toEqual([]);
+      expect(said()).toEqual(['Buy stamps']);
+    },
+  );
+
+  it('puts one across the lanes in the band, its time first, where an event is in its way', async () => {
+    unlayOut = layOutGrid();
+    // Football is Ben's, from 18:00 on.
+    const late = pushed('s1', 'Buy stamps', { due: '2026-06-17T18:15:00Z' });
+    lists = { [CHORES]: [], [SHOPPING]: [late] };
+    for (const days_to_show of [1, 3]) {
+      const card = await oneDay({ days_to_show, todo_lists: [CHORES, SHOPPING] });
+      expect($$(card, '.todo-grid-marker')).toEqual([]);
+      expect($$(card, '.grid-more')).toEqual([]);
+      const pill = $(card, '.todo-grid-pill')!;
+      expect(text(pill)).toBe('18:15Buy stamps');
+      expect(pill.classList.contains('grid-band-whole')).toBe(days_to_show === 1);
+      // Out of its way again, it is back at its hour.
+      await push(card, SHOPPING, [{ ...late, due: '2026-06-17T13:00:00Z' }]);
+      expect($$(card, '.todo-grid-pill')).toEqual([]);
+      expect(text($(card, '.todo-grid-marker'))).toBe('Buy stamps');
+    }
   });
 
   it('on one day count each lane’s own overdue to-dos in its header, whose press lists them alone', async () => {

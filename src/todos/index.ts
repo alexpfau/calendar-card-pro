@@ -340,8 +340,8 @@ export function install(kit: TodoKit): TodoRuntime {
       const setup = host.setup();
       const until = Date.now() + 5000;
       // A list the filter hides is hidden in either body (backlog item 670), and so is one
-      // `hide_when_empty` takes off (#1365).
-      if (session.screened().includes(list.id)) {
+      // `hide_when_empty` takes off (#1365), or one that went with its lane since it was found.
+      if (session.screened().includes(list.id) || host.lanesHide?.().has(list.id)) {
         return;
       }
       // What the pick opens moves focus as it draws, which is the reveal's own doing.
