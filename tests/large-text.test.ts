@@ -6,7 +6,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { answerNullForFocusElsewhere } from './helpers/active-element';
 import { cardWithDays, startDays, stopDays } from './helpers/opened-day-card';
-import { syncTextZoom } from '../src/utils/text-zoom';
+import { cardStyles } from '../src/rendering/styles';
+import { forgetTextZoom, syncTextZoom } from '../src/utils/text-zoom';
 
 vi.mock('../src/utils/logger', () => ({
   warn: vi.fn(),
@@ -95,16 +96,29 @@ describe('the weekdays over a small month', () => {
 });
 
 describe('List’s column of dates', () => {
-  /** Draws `ha-card::after`, one em wide and a line tall, as a browser that enlarges text does. */
+  /** Boxes on the page's body: how many were measured, and how a browser draws each. */
+  let measured = 0;
   const enlarge = (height: string, width: string) => {
+    vi.restoreAllMocks();
     const read = window.getComputedStyle.bind(window);
-    vi.spyOn(window, 'getComputedStyle').mockImplementation((element, pseudo) =>
-      pseudo === '::after'
-        ? ({ height, width } as CSSStyleDeclaration)
-        : read(element, pseudo ?? undefined),
-    );
+    vi.spyOn(window, 'getComputedStyle').mockImplementation((element, pseudo) => {
+      if (
+        element.parentNode !== document.body ||
+        !/^all: initial/.test((element as HTMLElement).style.cssText)
+      ) {
+        return read(element, pseudo ?? undefined);
+      }
+      measured += 1;
+      return { height, width } as CSSStyleDeclaration;
+    });
+    forgetTextZoom();
+    measured = 0;
   };
   const zoom = (card: HTMLElement) => card.style.getPropertyValue('--calendar-card-text-zoom');
+  const inner = (card: Awaited<ReturnType<typeof cardWithDays>>) =>
+    card.root.querySelector('ha-card') as HTMLElement;
+
+  afterEach(forgetTextZoom);
 
   it.each([
     // The usual size, one rounded to a whole pixel, and nothing laid out.
@@ -124,24 +138,44 @@ describe('List’s column of dates', () => {
     enlarge(height, width);
     syncTextZoom(card);
     expect(zoom(card)).toBe(written);
+    expect(document.body.childElementCount).toBe(0);
   });
 
-  it('is measured with every draw, and by List alone', async () => {
-    const card = await cardWithDays({ view: 'list' });
-    const inner = card.root.querySelector('ha-card') as HTMLElement;
-    expect(zoom(inner)).toBe('');
-    enlarge('30px', '30px');
-    card.element.requestUpdate();
-    await card.settle();
-    expect(zoom(inner)).toBe('1.500');
-    vi.restoreAllMocks();
-    enlarge('20px', '20px');
-    card.element.requestUpdate();
-    await card.settle();
-    expect(zoom(inner)).toBe('');
-    vi.restoreAllMocks();
+  it('is measured once for every card on the page, and by List alone', async () => {
     enlarge('30px', '30px');
     const grid = await cardWithDays({ view: 'grid' });
-    expect(zoom(grid.root.querySelector('ha-card') as HTMLElement)).toBe('');
+    expect([zoom(inner(grid)), measured]).toEqual(['', 0]);
+    const cards = [await cardWithDays({ view: 'list' }), await cardWithDays({ view: 'list' })];
+    for (const card of cards) {
+      card.element.requestUpdate();
+      await card.settle();
+    }
+    expect([...cards.map((card) => zoom(inner(card))), measured]).toEqual(['1.500', '1.500', 1]);
+  });
+
+  it('is measured anew as the card’s size changes, and as the page comes back', async () => {
+    enlarge('20px', '20px');
+    const card = await cardWithDays({ view: 'list' });
+    const resize = (height: number) => {
+      for (const observer of card.element._resizeObserver.constructor.instances) {
+        if (observer === card.element._resizeObserver) {
+          observer.callback([{ contentRect: { width: 900, height } }]);
+        }
+      }
+    };
+    resize(500);
+    measured = 0;
+    resize(500);
+    expect(measured).toBe(0);
+    enlarge('40px', '40px');
+    resize(900);
+    expect(zoom(inner(card))).toBe('2.000');
+    enlarge('20px', '20px');
+    document.dispatchEvent(new Event('visibilitychange'));
+    expect(zoom(inner(card))).toBe('');
+  });
+
+  it('leaves the card’s own ::before and ::after to card-mod, which draws there', () => {
+    expect(cardStyles.cssText).not.toMatch(/ha-card(?:[.:[][\w-]+\]?)*::(?:after|before)/);
   });
 });
