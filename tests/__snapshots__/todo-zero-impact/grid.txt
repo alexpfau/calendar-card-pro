@@ -17,7 +17,7 @@ todos: policy and lock: dom 1, activity 1
 <body>
   <calendar-card-pro-dev class="">
     #shadow-root
-      #adopted 243087 3708505fbfbdf54a
+      #adopted 245294 cdd1dbfd673ebf7d
       #adopted 17480 d818a60ac6fa884b
       #comment ""
       #text "\n    "
@@ -832,7 +832,7 @@ todos: policy and lock: dom 1, activity 1
               #comment "?lit$#$"
               <div class="mode-menu-slot">
                 #text "\n    "
-                <button type="button" class="mode-control mode-button" aria-haspopup="menu" aria-expanded="false" data-form="full" aria-label="Mode: Several Days, 3 Days">
+                <button type="button" aria-haspopup="menu" aria-expanded="false" class="mode-control mode-button" data-form="full" aria-label="Mode: Several Days, 3 Days">
                   #text "\n      "
                   #comment "?lit$#$"
                   #comment "?lit$#$"
@@ -984,6 +984,8 @@ todos: policy and lock: dom 1, activity 1
                       #text "\n                "
                       <span class="mode-switch-track" aria-hidden="true">
                       #text "\n              "
+                    #text "\n        "
+                    #comment "?lit$#$"
                     #text "\n      "
                   #text "\n      "
                   #comment "?lit$#$"
@@ -2296,7 +2298,7 @@ todos: policy and lock: dom 1, activity 1
 <body>
   <calendar-card-pro-dev class="">
     #shadow-root
-      #adopted 243087 3708505fbfbdf54a
+      #adopted 245294 cdd1dbfd673ebf7d
       #adopted 17480 d818a60ac6fa884b
       #comment ""
       #text "\n    "
@@ -3111,7 +3113,7 @@ todos: policy and lock: dom 1, activity 1
               #comment "?lit$#$"
               <div class="mode-menu-slot">
                 #text "\n    "
-                <button type="button" class="mode-control mode-button" aria-haspopup="menu" aria-expanded="false" data-form="full" aria-label="Mode: List">
+                <button type="button" aria-haspopup="menu" aria-expanded="false" class="mode-control mode-button" data-form="full" aria-label="Mode: List">
                   #text "\n      "
                   #comment "?lit$#$"
                   #comment "?lit$#$"
@@ -3258,6 +3260,8 @@ todos: policy and lock: dom 1, activity 1
                       #comment "?lit$#$"
                       #text "\n            "
                     #comment ""
+                    #text "\n        "
+                    #comment "?lit$#$"
                     #text "\n        "
                     #comment "?lit$#$"
                     #text "\n        "
@@ -4200,8 +4204,8 @@ todos: policy and lock: dom 1, activity 1
     "connection.connected": 3,
     "connection.subscribeMessage": 10,
     "language": 47,
-    "locale": 120,
-    "locale.first_weekday": 83,
+    "locale": 122,
+    "locale.first_weekday": 85,
     "locale.language": 1,
     "locale.time_format": 34,
     "locale.time_zone": 2,
@@ -4377,8 +4381,8 @@ todos: policy and lock: dom 1, activity 1
     "connection.connected": 3,
     "connection.subscribeMessage": 10,
     "language": 29,
-    "locale": 67,
-    "locale.first_weekday": 50,
+    "locale": 69,
+    "locale.first_weekday": 52,
     "locale.language": 1,
     "locale.time_format": 14,
     "locale.time_zone": 2,

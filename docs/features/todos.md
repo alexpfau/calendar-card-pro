@@ -512,9 +512,9 @@ profiles:
       - todo.groceries
 ```
 
-| Option            | Type            | Default      | Description                                                                                                             |
-| ----------------- | --------------- | ------------ | ----------------------------------------------------------------------------------------------------------------------- |
-| `profiles → lane` | string or false | its own lane | Another profile's `id` to share its lane, a name several profiles share, or `false` to draw its to-dos across all lanes |
+| Option            | Type            | Default      | Description                                                                                                                                                                        |
+| ----------------- | --------------- | ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `profiles → lane` | string or false | its own lane | Another profile's `id` to share its lane, a name several profiles share, `others` to start in the lane [Others](/features/lanes#a-lane-for-everybody-else), or `false` for no lane |
 
 - A lane that holds lists and no calendar, such as Household's, comes after the calendars' lanes.
   Its header shows the profile's avatar and name, and the
@@ -529,10 +529,10 @@ profiles:
   with a time is drawn in that lane's part of the day; one with a date alone stays in the all-day
   band, which the lanes share. On one day alone the band is divided too: a to-do with a date alone
   stands under its lane's name.
-- `lane: false` draws the profile's to-dos across all the lanes, as they are everybody's, and leaves
-  its calendars in a lane of their own. List and Day Cards show them in a row over the lanes, and
-  Grid as wide as the day, at their time. In Grid, one with no room among the events is in the day's
-  **+N more**. To keep a list off the days altogether, set `show_in_calendar: false`.
+- `lane: false` draws the profile's to-dos [across all the lanes](/features/lanes#across-all-lanes), as
+  they are everybody's. List and Day Cards show them in a row over the lanes, and Grid as wide as the
+  day, at their time. In Grid, one with an event in its way stands in the all-day band, its time ahead
+  of it. To keep a list off the days altogether, set `show_in_calendar: false`.
 
 With [`day_tap_action: add-event`](/features/actions#tapping-a-day-to-add-an-event), a tap in a
 lane of lists alone adds a to-do to its list instead of an event: the add form opens on **To-do**,

@@ -18,7 +18,7 @@
  * `rendering/lanes.ts`, which only the card imports.
  */
 
-import { entryFiltered, filterUnit } from '../config/profiles';
+import { NO_LANE, entryFiltered, filterUnit } from '../config/profiles';
 import type * as Types from '../config/types';
 
 /** One lane, with the entries that draw into it. */
@@ -64,16 +64,44 @@ export function laneKey(entry: string | Types.EntityConfig): string {
 }
 
 /**
- * The lane an event draws into: its entry's, from the entry that admitted it.
+ * The lane shared by everyone a viewer gives none of their own (backlog item 970), after all others.
+ * `todos/config.ts` › `OTHERS_LANE` repeats it, which cannot import this.
+ */
+export const OTHERS_LANE = 'lane:others';
+
+/** Who has a lane of their own on this device. */
+type Split = Pick<Types.Config, '_shown'>;
+
+/**
+ * The lane drawn for a lane's key: its own, or the one everybody left out shares.
+ *
+ * @param key - The lane, by {@link laneKey}
+ * @param config - The configuration drawn
+ * @returns The key of the lane drawn
+ */
+export function laneDrawnFor(key: string, config: Split): string {
+  return config._shown?.lanesShown?.without.includes(key) ? OTHERS_LANE : key;
+}
+
+/**
+ * The lane an event draws into: its entry's, from the entry that admitted it, or the one it shares
+ * with everybody left out.
  *
  * @param event - An event as `processEvents` stamped it
+ * @param config - The configuration drawn
  * @returns The lane's key, or `''` for an event no entry admitted
  */
-export function eventLaneKey(event: {
-  _entityId?: string;
-  _matchedConfig?: Pick<Types.EntityConfig, 'entity' | 'lane'>;
-}): string {
-  return event._matchedConfig ? laneKey(event._matchedConfig) : (event._entityId ?? '');
+export function eventLaneKey(
+  event: {
+    _entityId?: string;
+    _matchedConfig?: Pick<Types.EntityConfig, 'entity' | 'lane'>;
+  },
+  config: Split,
+): string {
+  return laneDrawnFor(
+    event._matchedConfig ? laneKey(event._matchedConfig) : (event._entityId ?? ''),
+    config,
+  );
 }
 
 /**
@@ -122,6 +150,7 @@ export function buildLanes(
     if (!include(entry)) continue;
 
     const key = laneKey(entry);
+    if (key === NO_LANE) continue;
     const lane = lanes.get(key) ?? { entries: [], entityIds: [] };
     lane.entries.push(entry);
     if (!lane.entityIds.includes(entry.entity)) lane.entityIds.push(entry.entity);
@@ -236,16 +265,45 @@ export function entryTakesLane(
  * @returns The lanes, the calendars' and then the lists' own, or none where the layout draws none
  */
 export function laneUniverse(
-  config: Pick<Types.Config, 'lanes' | 'entities' | 'event_type'> & {
-    readonly todo_lists?: unknown;
-  },
+  config: Pick<Types.Config, 'lanes' | 'entities' | 'event_type'> &
+    Split & {
+      readonly todo_lists?: unknown;
+    },
   view: Types.EffectiveView,
 ): Lane[] {
   if (!lanesOn(config, view)) return [];
   const lanes = buildLanes(config.entities, (entry) => entryTakesLane(entry, config, view));
-  return config.todo_lists == null
-    ? lanes
-    : [...lanes, ...listLanes(config.todo_lists, config.entities)];
+  return withOthers(
+    config.todo_lists == null
+      ? lanes
+      : [...lanes, ...listLanes(config.todo_lists, config.entities)],
+    config,
+  );
+}
+
+/**
+ * The lanes with everybody left out put together in one, at the end, or in none while it is hidden.
+ *
+ * @param lanes - Every lane
+ * @param config - The configuration drawn
+ * @returns The same lanes where nobody is left out
+ */
+function withOthers(lanes: Lane[], config: Split): Lane[] {
+  const out = lanes.filter((lane) => laneDrawnFor(lane.key, config) === OTHERS_LANE);
+  if (out.length === 0) return lanes;
+  const own = lanes.filter((lane) => !out.includes(lane));
+  if (config._shown?.lanesShown?.others === false) return own;
+  const entries = out.flatMap((lane) => lane.entries);
+  return [
+    ...own,
+    {
+      key: OTHERS_LANE,
+      entries,
+      entityIds: [...new Set(out.flatMap((lane) => lane.entityIds))],
+      // A calendar's lane names no lists (`Lane.lists`); theirs are drawn in it all the same.
+      ...(entries.length === 0 && { lists: out.flatMap((lane) => lane.lists ?? []) }),
+    },
+  ];
 }
 
 /**

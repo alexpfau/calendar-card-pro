@@ -510,6 +510,23 @@ describe('the marker plan', () => {
     expect(placeMarkers({ ...base, todos: [at('nowhere', 600, NaN)] }).hidden).toEqual(['nowhere']);
   });
 
+  it('never has one across the lanes join a lane’s, in whatever order they come (backlog item 970)', () => {
+    const anna = { ...at('anna', 600), right: 75 };
+    const ben = { ...at('ben', 600), left: 75 };
+    const shared = { ...at('shared', 600), across: true };
+    for (const todos of [
+      [shared, anna, ben],
+      [anna, ben, shared],
+    ]) {
+      const plan = placeMarkers({ ...base, todos });
+      expect(plan.markers.map(({ ids }) => ids)).toEqual([['anna'], ['ben']]);
+      expect(plan.hidden).toEqual(['shared']);
+    }
+    // Two of them stand as one, as two of a lane do.
+    const two = placeMarkers({ ...base, todos: [shared, { ...shared, id: 'other' }] });
+    expect(two.markers.map(({ ids }) => ids)).toEqual([['shared', 'other']]);
+  });
+
   it('bounds and meets each marker at its own height, a scaled one’s taller (backlog item 680)', () => {
     // The day's height is the first probe's; each to-do carries the one its own probe measured.
     const sized = (id: string, minute: number, height: number) => ({ ...at(id, minute), height });
@@ -1947,6 +1964,25 @@ describe('Grid’s lanes', () => {
       '1/3 +3 more, 3 to-dos, Anna, Wednesday, June 17',
       '2/3 +1 more, 1 to-do, Ben, Wednesday, June 17',
     ]);
+  });
+
+  it('puts one across the lanes in the band, its time first, where an event is in its way', async () => {
+    unlayOut = layOutGrid();
+    // Football is Ben's, from 18:00 on.
+    const late = pushed('s1', 'Buy stamps', { due: '2026-06-17T18:15:00Z' });
+    lists = { [CHORES]: [], [SHOPPING]: [late] };
+    for (const days_to_show of [1, 3]) {
+      const card = await oneDay({ days_to_show, todo_lists: [CHORES, SHOPPING] });
+      expect($$(card, '.todo-grid-marker')).toEqual([]);
+      expect($$(card, '.grid-more')).toEqual([]);
+      const pill = $(card, '.todo-grid-pill')!;
+      expect(text(pill)).toBe('18:15Buy stamps');
+      expect(pill.classList.contains('grid-band-whole')).toBe(days_to_show === 1);
+      // Out of its way again, it is back at its hour.
+      await push(card, SHOPPING, [{ ...late, due: '2026-06-17T13:00:00Z' }]);
+      expect($$(card, '.todo-grid-pill')).toEqual([]);
+      expect(text($(card, '.todo-grid-marker'))).toBe('Buy stamps');
+    }
   });
 
   it('on one day count each lane’s own overdue to-dos in its header, whose press lists them alone', async () => {

@@ -8,6 +8,7 @@
  * for that width and everything here is measured against it.
  */
 
+import type { LaneHead } from './lanes';
 import type { ModeMenu, ModeMenuRow } from './mode-menu';
 import type { MonthController } from './month-controller';
 import type { PagesController } from './pages-controller';
@@ -31,6 +32,7 @@ import { type YearOptions, openingView, toRuntime, yearOptions } from '../config
 import {
   MOST_DAYS,
   NO_PICKS,
+  type PickedLanes,
   type Picks,
   modeIn,
   picksNothing,
@@ -47,6 +49,7 @@ import { laneUniverse } from '../utils/lanes';
 import { columnsLimit } from '../utils/list-columns';
 import * as Logger from '../utils/logger';
 import * as Paging from '../utils/paging';
+import { canonicalJson } from '../utils/view-choice';
 
 /** What the modes ask of the card. */
 export interface ModesHost {
@@ -72,6 +75,8 @@ export interface ModesHost {
   isBeingEdited(): boolean;
   /** Remembers what a press in the menu changed, where the card remembers anything. */
   keepPicks(was: Picks, picks: Picks): void;
+  /** Every lane a layout could draw for this viewer, whoever is left out or hidden. */
+  lanesToChoose(view: Types.EffectiveView): ReadonlyArray<LaneHead>;
   /** Whether the layout on screen draws lanes now. */
   lanesDrawnIn(view: Types.EffectiveView): boolean;
   measuredWidthPx(): number | null;
@@ -129,6 +134,9 @@ export class ModesController {
 
   /** The mode whose number the open menu shows, which keeps its line until the menu closes. */
   private _countHeld: PickableMode | null = null;
+
+  /** Whether the menu shows who has a lane, which starts folded each time it opens. */
+  private _lanesListed = false;
 
   /** What a press in the menu came to, for the page it was made on. */
   private _said: { readonly text: string; readonly page: string | null } | null = null;
@@ -282,6 +290,7 @@ export class ModesController {
       last.picks.modes === picks.modes &&
       last.picks.counts === picks.counts &&
       last.picks.lanes === picks.lanes &&
+      last.picks.who === picks.who &&
       last.narrowMonth === narrowMonth &&
       last.narrowed === narrowed;
     if (!same) {
@@ -526,6 +535,87 @@ export class ModesController {
     });
     const same = (ViewConfig.resolveViewOption(authored, 'lanes', 'grid') === true) === lanes;
     this._draw(same ? rest : { ...rest, lanes }, { fade: true });
+  }
+
+  /**
+   * Who has a lane of their own, where the layout on screen draws lanes and three or more could be:
+   * with two, there is nothing to leave out. Two lanes always stay, the one the others share counting
+   * as one, since a single lane is none.
+   *
+   * @param view - The layout whose lanes are drawn, Grid for an opened day
+   */
+  private _ownLanes(view: Types.EffectiveView): ModeMenu['ownLanes'] {
+    if (this._lanesFixed) return undefined;
+    const heads = this._host.lanesToChoose(view);
+    if (heads.length < 3) return undefined;
+    const words = this._words;
+    const { without = [], others = true } = this._shown?.result._shown?.lanesShown ?? {};
+    const left = heads.filter(({ key }) => without.includes(key));
+    const own = heads.length - left.length;
+    return {
+      label: words.ownLane,
+      value: words.ownLaneCount
+        .replace('{count}', () => String(own))
+        .replace('{total}', () => String(heads.length)),
+      open: this._lanesListed,
+      hint: words.ownLaneHint,
+      rows: heads.map((head) => {
+        const on = !without.includes(head.key);
+        return { head, on, possible: !on || own - 1 + (others ? 1 : 0) >= 2 };
+      }),
+      ...(left.length > 0 && {
+        others: {
+          label: words.othersLane,
+          who: left.map(({ name }) => name).join(words.separator),
+          on: others,
+          possible: !others || own >= 2,
+        },
+      }),
+      least: words.twoLanesAtLeast,
+      ...(left.length > 0 && !others && { hiding: words.othersHidden }),
+      onList: () => {
+        this._lanesListed = !this._lanesListed;
+        this._switcher.redraw(() => undefined, { fade: false });
+      },
+      onLane: (key) => {
+        const on = without.includes(key);
+        const own = { ...this._activePicks.who?.own, [key]: on };
+        // As the author starts it, it is no choice.
+        if (on !== (this._card?._profiles?.others?.includes(key) === true)) delete own[key];
+        // Once nobody shares the lane any more, whoever does next finds it drawn.
+        this._pickWho(own, others || (on && without.length === 1));
+      },
+      onOthers: () => this._pickWho(this._activePicks.who?.own ?? {}, !others),
+    };
+  }
+
+  /** Keeps who has a lane, and whether the others' is drawn, in every layout with lanes. */
+  private _pickWho(own: Readonly<Record<string, boolean>>, others: boolean): void {
+    const who = { own, ...(!others && { others }) };
+    this._draw(this._withWho(this._activePicks, who), { fade: true });
+  }
+
+  private _withWho(picks: Picks, { own = {}, others }: PickedLanes = {}): Picks {
+    const rest = { ...picks };
+    delete rest.who;
+    const who: PickedLanes = {
+      ...(Object.keys(own).length > 0 && { own }),
+      ...(others === false && { others }),
+    };
+    return Object.keys(who).length === 0 ? rest : { ...rest, who };
+  }
+
+  /** Takes who has a lane as another card kept it on this device, the full size of this one. */
+  adoptWho(who?: PickedLanes): void {
+    if (canonicalJson(who ?? null) === canonicalJson(this._picks.who ?? null)) return;
+    const picks = this._withWho(this._picks, who);
+    this._switcher.redraw(
+      () => {
+        this._picks = picksNothing(picks) ? NO_PICKS : picks;
+        this.settleShown();
+      },
+      { fade: false },
+    );
   }
 
   /** The place read stays, since the columns are measured where they stand and not configured. */
@@ -844,6 +934,8 @@ export class ModesController {
     const words = this._words;
     const day = words.modeDay as string;
     const row = modeRow('day');
+    const ownLanes = on ? this._ownLanes('grid') : undefined;
+    if (!this._host.modeMenuOpen()) this._lanesListed = false;
     return {
       label: on ? `${day} · ${words.lanes}` : day,
       ...(on && { brief: words.lanes }),
@@ -854,6 +946,7 @@ export class ModesController {
       alone: false,
       rows: [],
       toggle: { label: words.lanes, on },
+      ...(ownLanes && { ownLanes }),
       said: '',
       onPick: () => undefined,
       onStep: () => undefined,
@@ -903,11 +996,16 @@ export class ModesController {
     );
     const drawable = offered.filter((mode) => mode === drawn || this._draws(mode));
     const open = this._host.modeMenuOpen();
-    if (!open) this._countHeld = null;
+    if (!open) {
+      this._countHeld = null;
+      this._lanesListed = false;
+    }
     const count = this._count(drawn);
     this._countHeld = count ? drawn : null;
     const toggle = this._toggle(drawn);
-    if (drawable.length < 2 && !count && !toggle) return undefined;
+    const view = this._host.effectiveView();
+    const ownLanes = this._host.lanesDrawnIn(view) ? this._ownLanes(view) : undefined;
+    if (drawable.length < 2 && !count && !toggle && !ownLanes) return undefined;
 
     const single = drawn === 'days' && this._numberOf(drawn) === 1;
     const name = single ? (words.modeDay as string) : this._nameOf(drawn);
@@ -933,6 +1031,7 @@ export class ModesController {
       rows: drawable.length < 2 ? [] : drawable.map((mode) => this._row(mode, mode === drawn)),
       ...(count && { count }),
       ...(toggle && { toggle }),
+      ...(ownLanes && { ownLanes }),
       ...(missing.length > 0 && {
         missing: words[low ? 'tallerCard' : 'widerCard'].replace('{modes}', () =>
           missing.map((mode) => words[modeRow(mode).name]).join(words.separator),

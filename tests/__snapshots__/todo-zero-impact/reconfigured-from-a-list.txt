@@ -17,7 +17,7 @@ todos: policy and lock: dom 1, activity 1
 <body>
   <calendar-card-pro-dev class="">
     #shadow-root
-      #adopted 243087 3708505fbfbdf54a
+      #adopted 245294 cdd1dbfd673ebf7d
       #adopted 17480 d818a60ac6fa884b
       #comment ""
       #text "\n    "
@@ -832,7 +832,7 @@ todos: policy and lock: dom 1, activity 1
               #comment "?lit$#$"
               <div class="mode-menu-slot">
                 #text "\n    "
-                <button type="button" class="mode-control mode-button" aria-haspopup="menu" aria-expanded="false" data-form="full" aria-label="Mode: Full Month">
+                <button type="button" aria-haspopup="menu" aria-expanded="false" class="mode-control mode-button" data-form="full" aria-label="Mode: Full Month">
                   #text "\n      "
                   #comment "?lit$#$"
                   #comment "?lit$#$"
@@ -1102,6 +1102,8 @@ todos: policy and lock: dom 1, activity 1
                       #comment "?lit$#$"
                       #text "\n            "
                     #comment ""
+                    #text "\n        "
+                    #comment "?lit$#$"
                     #text "\n        "
                     #comment "?lit$#$"
                     #text "\n        "
@@ -2427,7 +2429,7 @@ todos: policy and lock: dom 1, activity 1
 <body>
   <calendar-card-pro-dev class="">
     #shadow-root
-      #adopted 243087 3708505fbfbdf54a
+      #adopted 245294 cdd1dbfd673ebf7d
       #adopted 17480 d818a60ac6fa884b
       #comment ""
       #text "\n    "
@@ -3242,7 +3244,7 @@ todos: policy and lock: dom 1, activity 1
               #comment "?lit$#$"
               <div class="mode-menu-slot">
                 #text "\n    "
-                <button type="button" class="mode-control mode-button" aria-haspopup="menu" aria-expanded="false" data-form="full" aria-label="Mode: List">
+                <button type="button" aria-haspopup="menu" aria-expanded="false" class="mode-control mode-button" data-form="full" aria-label="Mode: List">
                   #text "\n      "
                   #comment "?lit$#$"
                   #comment "?lit$#$"
@@ -3389,6 +3391,8 @@ todos: policy and lock: dom 1, activity 1
                       #comment "?lit$#$"
                       #text "\n            "
                     #comment ""
+                    #text "\n        "
+                    #comment "?lit$#$"
                     #text "\n        "
                     #comment "?lit$#$"
                     #text "\n        "
@@ -4325,8 +4329,8 @@ todos: policy and lock: dom 1, activity 1
     "config": 56,
     "config.country": 56,
     "language": 54,
-    "locale": 45,
-    "locale.first_weekday": 31,
+    "locale": 46,
+    "locale.first_weekday": 32,
     "locale.time_format": 14,
     "localize": 6,
     "states": 7,
@@ -4383,8 +4387,8 @@ todos: policy and lock: dom 1, activity 1
     "config": 14,
     "config.country": 14,
     "language": 13,
-    "locale": 35,
-    "locale.first_weekday": 28,
+    "locale": 36,
+    "locale.first_weekday": 29,
     "locale.time_format": 7,
     "localize": 6,
     "states": 7,

@@ -238,7 +238,8 @@ time_grid:
   [`filter_duplicates`](/features/filtering#filtering-duplicate-events), is one bar across their lanes where these stand side
   by side. Where someone else's lane is between them, it is drawn once on each side.
 - An event of a calendar with `event_type: all_day`, which has no lane, crosses every lane, even where
-  someone's calendar holds it too, and stays in view while the lanes scroll.
+  someone's calendar holds it too, and stays in view while the lanes scroll. One of a profile with
+  `lane: false` crosses them unless somebody with a lane has it too.
 - `allday_band_max_rows` counts the rows of each lane.
 
 :::
@@ -277,22 +278,87 @@ profiles:
       - calendar.mia
 ```
 
-| Option            | Type            | Default      | Description                                                                                                             |
-| ----------------- | --------------- | ------------ | ----------------------------------------------------------------------------------------------------------------------- |
-| `profiles → lane` | string or false | its own lane | Another profile's `id` to share its lane, a name several profiles share, or `false` to draw its to-dos across all lanes |
+| Option            | Type            | Default      | Description                                                                                                                                                                        |
+| ----------------- | --------------- | ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `profiles → lane` | string or false | its own lane | Another profile's `id` to share its lane, a name several profiles share, `others` to start in the lane [Others](/features/lanes#a-lane-for-everybody-else), or `false` for no lane |
 
 - Here Anna Work's events stand in Anna's lane, under Anna's avatar and name, and Ben and Mia share
   a lane headed **Kids**. Each keeps a chip of its own in the filter.
 - A name one profile alone writes is that profile's lane under another name: its header shows the
   profile's avatar and the name written.
-- `lane: false` draws a profile's to-dos across all the lanes, and leaves its calendars in a lane of
-  their own; see [In a Profile's Lane](/features/todos#in-a-profiles-lane).
 - One calendar splits into lanes, such as work and home, by sitting under two profiles, each
   keeping its own events with a filter; see
   [One Calendar in Two Profiles](/features/people#one-calendar-in-two-profiles).
 - In the visual editor it is **Lane** on a profile's page, under **Calendar Filter & Lane**: **Its
-  Own Lane**, **Share a Lane** with another profile, or **No Lane for To-dos**. See
+  Own Lane**, **Share a Lane** with another profile, **In Others**, or **No Lane**. See
   [One Lane per Profile](/features/people#one-lane-per-profile).
+
+## 🙋 A Lane for Everybody Else
+
+With many profiles, not each of them needs a lane all day. Bins and school holidays, say, can share one
+at the end, called **Others**, so that the people get more room.
+
+Anyone looking at the card can choose who has a lane of their own: in the
+[menu beside the date](/features/header-toolbar#choosing-how-a-layout-is-drawn), under **Lanes**, open **Separate Lanes** and uncheck somebody.
+Their events and to-dos move to Others, at their time and with their avatar. Uncheck **Others** as well to
+hide that lane and what is in it for as long as lanes are on; a dot on the menu's button says so. The choice
+is the device's, and the same in every layout and in full size.
+
+To have somebody start in Others on every device, write `lane: others`:
+
+```yaml
+lanes: true
+config_version: 8
+profiles:
+  - name: Anna
+    calendars:
+      - calendar.anna
+  - name: Ben
+    calendars:
+      - calendar.ben
+  - name: Bins
+    lane: others
+    calendars:
+      - calendar.bins
+  - name: Holidays
+    lane: others
+    calendars:
+      - calendar.holidays
+```
+
+- Everybody can still get a lane of their own in the menu, and so can a profile you add later.
+- Others is drawn only where somebody is in it, and always last.
+- If a profile's `id` is `others`, `lane: others` shares that profile's lane instead.
+
+## 🎏 Across All Lanes
+
+What concerns everybody needs no lane at all. With `lane: false`, a profile's events and to-dos run
+across all the lanes:
+
+```yaml
+lanes: true
+config_version: 8
+profiles:
+  - name: Anna
+    calendars:
+      - calendar.anna
+  - name: Ben
+    calendars:
+      - calendar.ben
+  - name: Family
+    lane: false
+    calendars:
+      - calendar.family
+    todo_lists:
+      - todo.family
+```
+
+- **List and Day Cards** show them in a row over the lanes.
+- **Grid** shows its events in the all-day band, one with a time after its start time. A to-do with a time
+  stands at its hour, as wide as the day, or in the band where an event is in its way.
+- Where [`filter_duplicates`](/features/filtering#filtering-duplicate-events) draws an event once that somebody with a
+  lane has too, it stands in that lane, with both avatars.
+- It has no check in the menu, since it has no lane to give.
 
 ## 🖼️ Telling Lanes Apart
 
@@ -421,8 +487,7 @@ profiles:
       - todo.household
 ```
 
-`lane: false` on a profile draws its to-dos across all the lanes: in a row over them in List and Day
-Cards, and as wide as the day in Grid. A to-do's
+With `lane: false` on its profile, a list's to-dos run [across all the lanes](#across-all-lanes). A to-do's
 [avatar and label](/features/todos#showing-whose-list-it-is) follow an event's there: the avatar
 left to the header of a lane its profile holds alone, kept in a lane several share and in Grid. A
 to-do with a date alone stays in Grid's all-day band, which the lanes share, or on one day alone in

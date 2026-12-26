@@ -352,8 +352,17 @@ Below the modes, a line sets how many days or weeks are drawn:
 While the list is drawn and has room for two columns or more, the switch **List in Columns** runs its
 days [side by side](/features/list-view#list-in-columns), or down one column again.
 
-Each device remembers its choices: a mode for each layout, a number for each mode, Lanes for Grid
-and List in Columns. The full-size card keeps its own. The [reset button](#resetting-the-card) forgets them, and an
+Wherever [lanes](/features/lanes) are drawn, in List, Day Cards or Grid, and there are three or more to
+draw, **Separate Lanes** says how many people have one of their own, such as "2 of 4". Press it for the list:
+
+- **Uncheck somebody** and their events move to one shared lane at the end, **Others**.
+- **Uncheck Others** and that lane goes, with its events. The mode button then has a dot, as the
+  filter's button has while it hides somebody. With Lanes off, everything shows again.
+- **At least two lanes stay**, Others counting as one.
+
+Each device remembers its choices: a mode for each layout, a number for each mode, Lanes for Grid,
+who has a lane of their own and List in Columns. The full-size card keeps its own, but for who has a
+lane, which is one choice for both and for every layout. The [reset button](#resetting-the-card) forgets them, and an
 edit of the card only the one it is about; see
 [What Each Device Remembers](#what-each-device-remembers).
 
@@ -369,7 +378,9 @@ edit of the card only the one it is about; see
 - **Your place comes along.** Day opens the day in view, today where the card is at home, and the
   menu names it before you press.
 - **Over a [pressed day](/features/actions#opening-a-day)** the button holds **Lanes** alone, where two or more lanes could be drawn.
-  Turning it on or off there counts for all of Grid.
+  Turning it on or off there counts for all of Grid. With three lanes or more, Separate Lanes is there too.
+- **Somebody new has a lane.** The device remembers whom you moved, so a profile you add later starts
+  as you write it. `time_grid → lanes_switch: false` leaves Separate Lanes out as well, in every layout.
 - **On a narrow card** the date takes its short month first, "Dec 2026", then the button shows a
   pictogram of the mode instead of its name. The year goes only where the two still don't fit.
 - **Weeks go from one to six.** Several days start at two and Day Cards at one, or at the layout's
@@ -812,6 +823,7 @@ very setting you change starts over, on every device:
 | a layout's `mode`                                              | the mode picked for that layout              |
 | its days, `days_to_show`, or `month → weeks → count`           | the number asked for there                   |
 | `time_grid → lanes`                                            | Lanes turned on or off in Grid               |
+| A profile's `lane`                                             | Whether that profile has a lane of its own   |
 | `agenda → list → columns`                                      | List in Columns turned on or off             |
 | a profile's [`hidden_by_default`](#starting-a-calendar-hidden) | whether that profile is hidden, no other one |
 | `todos → sidebar`                                              | the sidebar open or closed                   |

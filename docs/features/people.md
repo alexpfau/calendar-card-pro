@@ -251,16 +251,18 @@ profiles:
       - todo.chores
 ```
 
-| Option            | Type            | Default      | Description                                                                                                             |
-| ----------------- | --------------- | ------------ | ----------------------------------------------------------------------------------------------------------------------- |
-| `profiles → lane` | string or false | its own lane | Another profile's `id` to share its lane, a name several profiles share, or `false` to draw its to-dos across all lanes |
+| Option            | Type            | Default      | Description                                                                                                                                                                        |
+| ----------------- | --------------- | ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `profiles → lane` | string or false | its own lane | Another profile's `id` to share its lane, a name several profiles share, `others` to start in the lane [Others](/features/lanes#a-lane-for-everybody-else), or `false` for no lane |
 
 - **A lane one profile holds** shows that profile's avatar in its header, and its rows drop theirs.
 - **A lane several profiles share**, by naming one profile's `id` or the same free text, shows
   the named profile's avatar, or the free text alone, and each row keeps its own avatar and label,
   so Ben's rows in a shared lane still read as Ben's.
-- **`lane: false`** draws the profile's to-dos across all the lanes, and leaves its calendars in a
-  lane of their own. See [In a Profile's Lane](/features/todos#in-a-profiles-lane).
+- **`lane: others`** has the profile start in the lane **Others**, which everybody without a lane of
+  their own shares. See [A Lane for Everybody Else](/features/lanes#a-lane-for-everybody-else).
+- **`lane: false`** draws the profile's events and to-dos across all the lanes. See
+  [Across All Lanes](/features/lanes#across-all-lanes).
 
 ## 👯 One Calendar in Two Profiles
 

@@ -52,11 +52,11 @@ time_grid:
   mode: day
 ```
 
-| Option                     | Type    | Default | Description                                                                                                 |
-| -------------------------- | ------- | ------- | ----------------------------------------------------------------------------------------------------------- |
-| `time_grid → mode`         | string  | `days`  | `day`: one day by the hour. `days`: as many as `days_to_show` says, or as fit                               |
-| `time_grid → modes`        | list    | both    | The modes viewers can pick. Where the list leaves `mode` out, Grid opens in its first                       |
-| `time_grid → lanes_switch` | boolean | `true`  | Let viewers turn [lanes](/features/lanes) on and off in the mode button's menu, once the card has two lanes |
+| Option                     | Type    | Default | Description                                                                                                                          |
+| -------------------------- | ------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `time_grid → mode`         | string  | `days`  | `day`: one day by the hour. `days`: as many as `days_to_show` says, or as fit                                                        |
+| `time_grid → modes`        | list    | both    | The modes viewers can pick. Where the list leaves `mode` out, Grid opens in its first                                                |
+| `time_grid → lanes_switch` | boolean | `true`  | Let viewers turn [lanes](/features/lanes) on and off, and choose who has one, in the mode button's menu, once the card has two lanes |
 
 In the visual editor these are **Opens In**, **Viewers Can Pick** and **Lanes On and Off**, under
 **Modes** at the top of Grid's Which Events.

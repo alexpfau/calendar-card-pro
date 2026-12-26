@@ -11,6 +11,7 @@ import { fakeHass, lastConfig, mountEditor } from './helpers/editor-host';
 import type { EditorElement } from './helpers/editor-host';
 import type * as Types from '../src/config/types';
 import * as ViewConfig from '../src/config/view';
+import * as Profiles from '../src/rendering/editor/profiles';
 import { rowLabel } from '../src/rendering/editor/views/calendars';
 import { heldPictures, holdPicture } from '../src/rendering/picture';
 import { laneUniverse } from '../src/utils/lanes';
@@ -1011,8 +1012,8 @@ describe('avatar pictures', () => {
   });
 });
 
-describe('No Lane for To-dos', () => {
-  it('says that the events keep a lane, as the card draws them, and how to take no column', async () => {
+describe('No Lane, and In Others', () => {
+  it('say what the card does with them, and write their line', async () => {
     const config = {
       type: 'custom:calendar-card-pro',
       config_version: 8,
@@ -1029,7 +1030,7 @@ describe('No Lane for To-dos', () => {
     };
     card.setConfig(config);
     const lanes = laneUniverse(ViewConfig.resolveEffectiveConfig(card.config, 'grid'), 'grid');
-    expect(lanes).toHaveLength(2);
+    expect(lanes.map(({ key }) => key)).toEqual(['profile:anna']);
     const editor = await mount(config);
     root(editor).querySelector<HTMLElement>('[data-focus="profile-row:bins"]')!.click();
     await editor.updateComplete;
@@ -1038,8 +1039,9 @@ describe('No Lane for To-dos', () => {
       computeHelper(schema: { name: string }): string;
     };
     const helper = () => form.computeHelper(form.schema.find(({ name }) => name === 'lane_mode')!);
-    expect(helper()).toMatch(
-      /^Its events keep a lane of their own and stay in view\..*Share a Lane\.$/,
-    );
+    expect(helper()).toMatch(/^It takes no lane: its events and to-dos run across all of them\./);
+    expect(Profiles.laneChoiceOf('others', ['anna'])).toEqual({ mode: 'others' });
+    expect(Profiles.laneChoiceOf('others', ['others'])).toEqual({ mode: 'share', with: 'others' });
+    expect(Profiles.laneFor('others', undefined, false)).toBe('others');
   });
 });

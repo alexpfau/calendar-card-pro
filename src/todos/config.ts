@@ -195,6 +195,29 @@ export function listLane(
 }
 
 /**
+ * The lane everybody without one of their own shares (backlog item 970): `utils/lanes.ts` ›
+ * `OTHERS_LANE`, which `todos.js` cannot import.
+ */
+const OTHERS_LANE = 'lane:others';
+
+/**
+ * The lane drawn for a list's lane: its own, or the one everybody left out shares, as
+ * `utils/lanes.ts` › `laneDrawnFor` says it for events.
+ *
+ * @param lane - The list's lane ({@link listLane})
+ * @param config - The configuration drawn
+ * @returns The key of the lane drawn, or undefined for a list without one
+ */
+export function listLaneDrawn(
+  lane: string | undefined,
+  config: Pick<Types.Config, '_shown'>,
+): string | undefined {
+  return lane !== undefined && config._shown?.lanesShown?.without.includes(lane)
+    ? OTHERS_LANE
+    : lane;
+}
+
+/**
  * Each list with what its `link_calendar` takes from the card's calendars (backlog item 481): the
  * label members and accent color of the calendar's first entry on the card, and its lane where
  * the list names none. The accent is the calendar's own, or `home-assistant` where the calendar

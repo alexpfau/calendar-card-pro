@@ -642,20 +642,17 @@ export function drawsAvatar(
  *
  * @param config - The working form
  * @param id - The profile's id
- * @param kind - A calendar's lane, or a list's, which a profile's `lane: false` leaves out
  * @returns The lane
  */
 export function laneOf(
   config: Raw,
   id: string,
-  kind: Item['kind'],
 ): { readonly profile: string } | { readonly text: string } | false {
   const profiles = profilesOf(config);
   const profile = profiles.find((each) => each.id === id);
   if (profile === undefined) return { profile: id };
   const lane = profileLane(profile, new Map(profiles.map((each) => [each.id, each])));
-  // A profile written `lane: false` draws its calendars in its own lane and its lists in none.
-  if (kind !== 'calendar' && !lane.lists) return false;
+  if (!lane.drawn) return false;
   return isProfileUnit(lane.key)
     ? { profile: lane.key.slice(PROFILE_PREFIX.length) }
     : { text: lane.key };
@@ -789,10 +786,7 @@ export function reviewOf(flow: Flow, tree: Tree, hass?: Names): Review {
       // Under another profile it answers to that profile's chip, even where both chips are alike.
       if (look === 'chip') return !same(chipOf(owner, head), chipOf(landed, landedHead));
       if (look === 'lane') {
-        return !same(
-          laneOf(tree.config, owner, item.kind),
-          laneOf(after.config, landed, item.kind),
-        );
+        return !same(laneOf(tree.config, owner), laneOf(after.config, landed));
       }
       // An avatar it never draws, with Show Avatar off or under a profile drawing none, is no
       // change, whichever profile it is under.

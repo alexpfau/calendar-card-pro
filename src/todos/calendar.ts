@@ -1542,7 +1542,10 @@ export function createCalendar(
       return item?.kind === 'todo' ? item.todo.row.key : item?.index;
     },
     summary: summaryLeaf,
-    count: (todos) => (todos as CalendarDay).todos.length,
+    count: (todos, dated) => {
+      const held = (todos as CalendarDay).todos;
+      return dated ? held.filter(({ minute }) => minute === null).length : held.length;
+    },
     more: (todos, events, hidden) => moreParts((todos as CalendarDay).session, events, hidden),
     month: monthLeaf,
     monthKeeps: (todos, cell) => {

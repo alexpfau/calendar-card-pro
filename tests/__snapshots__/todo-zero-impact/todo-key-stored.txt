@@ -18,7 +18,7 @@ todos: policy and lock: dom 1, activity 7
 <body>
   <calendar-card-pro-dev class="">
     #shadow-root
-      #adopted 243087 3708505fbfbdf54a
+      #adopted 245294 cdd1dbfd673ebf7d
       #adopted 17480 d818a60ac6fa884b
       #comment ""
       #text "\n    "
@@ -764,7 +764,7 @@ todos: policy and lock: dom 1, activity 7
               #comment "?lit$#$"
               <div class="mode-menu-slot">
                 #text "\n    "
-                <button type="button" class="mode-control mode-button" aria-haspopup="menu" aria-expanded="false" data-form="full" aria-label="Mode: List">
+                <button type="button" aria-haspopup="menu" aria-expanded="false" class="mode-control mode-button" data-form="full" aria-label="Mode: List">
                   #text "\n      "
                   #comment "?lit$#$"
                   #comment "?lit$#$"
@@ -911,6 +911,8 @@ todos: policy and lock: dom 1, activity 7
                       #comment "?lit$#$"
                       #text "\n            "
                     #comment ""
+                    #text "\n        "
+                    #comment "?lit$#$"
                     #text "\n        "
                     #comment "?lit$#$"
                     #text "\n        "
@@ -1488,8 +1490,8 @@ todos: policy and lock: dom 1, activity 7
     "connection.connected": 3,
     "connection.subscribeMessage": 10,
     "language": 37,
-    "locale": 91,
-    "locale.first_weekday": 70,
+    "locale": 94,
+    "locale.first_weekday": 73,
     "locale.language": 1,
     "locale.time_format": 18,
     "locale.time_zone": 2,
@@ -1650,8 +1652,8 @@ todos: policy and lock: dom 1, activity 7
     "connection.connected": 3,
     "connection.subscribeMessage": 10,
     "language": 37,
-    "locale": 91,
-    "locale.first_weekday": 70,
+    "locale": 94,
+    "locale.first_weekday": 73,
     "locale.language": 1,
     "locale.time_format": 18,
     "locale.time_zone": 2,
@@ -1812,8 +1814,8 @@ todos: policy and lock: dom 1, activity 7
     "connection.connected": 3,
     "connection.subscribeMessage": 10,
     "language": 37,
-    "locale": 91,
-    "locale.first_weekday": 70,
+    "locale": 94,
+    "locale.first_weekday": 73,
     "locale.language": 1,
     "locale.time_format": 18,
     "locale.time_zone": 2,
@@ -1974,8 +1976,8 @@ todos: policy and lock: dom 1, activity 7
     "connection.connected": 3,
     "connection.subscribeMessage": 10,
     "language": 37,
-    "locale": 91,
-    "locale.first_weekday": 70,
+    "locale": 94,
+    "locale.first_weekday": 73,
     "locale.language": 1,
     "locale.time_format": 18,
     "locale.time_zone": 2,
@@ -2136,8 +2138,8 @@ todos: policy and lock: dom 1, activity 7
     "connection.connected": 3,
     "connection.subscribeMessage": 10,
     "language": 37,
-    "locale": 91,
-    "locale.first_weekday": 70,
+    "locale": 94,
+    "locale.first_weekday": 73,
     "locale.language": 1,
     "locale.time_format": 18,
     "locale.time_zone": 2,
@@ -2298,8 +2300,8 @@ todos: policy and lock: dom 1, activity 7
     "connection.connected": 3,
     "connection.subscribeMessage": 10,
     "language": 37,
-    "locale": 91,
-    "locale.first_weekday": 70,
+    "locale": 94,
+    "locale.first_weekday": 73,
     "locale.language": 1,
     "locale.time_format": 18,
     "locale.time_zone": 2,
@@ -2460,8 +2462,8 @@ todos: policy and lock: dom 1, activity 7
     "connection.connected": 3,
     "connection.subscribeMessage": 10,
     "language": 37,
-    "locale": 91,
-    "locale.first_weekday": 70,
+    "locale": 94,
+    "locale.first_weekday": 73,
     "locale.language": 1,
     "locale.time_format": 18,
     "locale.time_zone": 2,

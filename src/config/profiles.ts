@@ -338,29 +338,51 @@ export function profileOfKey(
 }
 
 /**
- * The lane a profile's children draw into: its own (`profile:<id>`) unless its `lane` names
- * another profile, whose lane it shares (followed until a profile draws its own), or names a
- * lane by text. `false` draws its calendars into its own lane and its lists into none.
+ * A calendar's lane where its profile has none (`lane: false`): its events are drawn across all the
+ * lanes there are (backlog item 970).
+ */
+export const NO_LANE = 'lane:none';
+
+/** `lane` as written for a profile that starts in the lane everybody without their own shares. */
+const OTHERS = 'others';
+
+/**
+ * Whether a profile starts in that lane, until a viewer gives it its own (`lane: others`). Not where
+ * a profile has that id, whose lane it names then.
  *
  * @param profile - The profile
  * @param byId - Every profile, by id
- * @returns The lane's key, and whether its lists draw in it
+ * @returns True where it does
+ */
+const startsInOthers = (
+  profile: Types.Profile,
+  byId: ReadonlyMap<string, Types.Profile>,
+): boolean => profile.lane === OTHERS && !byId.has(OTHERS);
+
+/**
+ * The lane a profile's children draw into: its own (`profile:<id>`) unless its `lane` names
+ * another profile, whose lane it shares (followed until a profile draws its own), or names a
+ * lane by text. `false` draws them into none.
+ *
+ * @param profile - The profile
+ * @param byId - Every profile, by id
+ * @returns The lane's key, its own where it draws into none, and whether they draw in it
  */
 export function profileLane(
   profile: Types.Profile,
   byId: ReadonlyMap<string, Types.Profile>,
-): { readonly key: string; readonly lists: boolean } {
+): { readonly key: string; readonly drawn: boolean } {
   const seen = new Set<string>();
   let at = profile;
   for (;;) {
     seen.add(at.id);
     const lane = at.lane;
-    if (lane === undefined || lane === false) {
-      return { key: profileKey(at.id), lists: !(at === profile && lane === false) };
+    if (lane === undefined || lane === false || startsInOthers(at, byId)) {
+      return { key: profileKey(at.id), drawn: !(at === profile && lane === false) };
     }
     const next = byId.get(lane);
-    if (next === undefined) return { key: lane, lists: true };
-    if (seen.has(next.id)) return { key: profileKey(at.id), lists: true };
+    if (next === undefined) return { key: lane, drawn: true };
+    if (seen.has(next.id)) return { key: profileKey(at.id), drawn: true };
     at = next;
   }
 }
@@ -678,6 +700,9 @@ export function flattenProfiles(
   const todoLists: Types.TodoListEntry[] = [];
   const lists: Record<string, Types.ProfileListLook> = {};
   const firstSource: Record<string, string> = {};
+  const others = read
+    .filter(({ profile }) => startsInOthers(profile, byId))
+    .map(({ profile }) => profileKey(profile.id));
   for (const { profile, calendars, lists: children } of read) {
     const lane = profileLane(profile, byId);
     const first = profile.calendars[0] ?? profile._source ?? profile.lists[0];
@@ -694,7 +719,7 @@ export function flattenProfiles(
         // a card's first profile, which takes it, draws its events exactly as before (A22).
         accent_color: text(child.color) ?? (profile.color === card ? undefined : profile.color),
         color: text(child.event_color),
-        lane: lane.key,
+        lane: lane.drawn ? lane.key : NO_LANE,
         show_in_legend: profile.show_in_legend,
         hidden_by_default: profile.hidden_by_default,
         // A Full-Size calendar's own conditions hold beside its profile's (`migrate.ts` ›
@@ -734,7 +759,7 @@ export function flattenProfiles(
         ...(typeof child.hide_when_empty === 'boolean' && {
           hide_when_empty: child.hide_when_empty,
         }),
-        ...(lane.lists && { lane: lane.key }),
+        ...(lane.drawn && { lane: lane.key }),
         ...(profile.visibility !== undefined && { visibility: profile.visibility }),
         ...(scale !== undefined && { text_scale: scale }),
         ...(typeof child.show_avatar === 'boolean' && { show_avatar: child.show_avatar }),
@@ -755,7 +780,12 @@ export function flattenProfiles(
   return {
     entities,
     todo_lists: todoLists,
-    projection: { profiles: read.map(({ profile }) => profile), lists, firstSource },
+    projection: {
+      profiles: read.map(({ profile }) => profile),
+      lists,
+      firstSource,
+      ...(others.length > 0 && { others }),
+    },
   };
 }
 

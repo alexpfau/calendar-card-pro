@@ -228,11 +228,13 @@ export const gridStyles: CSSResult = css`
 
   /* One day whose lanes scroll (backlog item 773): its date stays in view beside the hour axis, as
      wide as the day's part of the card, while the lanes pass under it
-     (ScrollController._holdDayHead), and so does an all-day event no single lane holds. */
+     (ScrollController._holdDayHead), and so does an all-day event no single lane holds, and a
+     to-do without one. */
   ha-card.days-scroll .grid-container.lanes-across > .grid-head > :not(.grid-day-named),
   ha-card.days-scroll .grid-container.lanes-across > .grid-head .grid-day-header,
   ha-card.days-scroll .grid-container.lanes-across .grid-allday-band > :not(.grid-band-lanes),
-  ha-card.days-scroll .grid-container.lanes-across .grid-band-whole {
+  ha-card.days-scroll .grid-container.lanes-across .grid-band-whole,
+  ha-card.days-scroll .grid-container.lanes-across .todo-grid-across > .todo-grid-marker {
     position: sticky;
     inset-inline-start: var(--calendar-card-grid-day-start, 0px);
     justify-self: start;
@@ -241,9 +243,19 @@ export const gridStyles: CSSResult = css`
 
   ha-card.days-scroll .grid-container.lanes-across > .grid-head > .grid-day-header,
   ha-card.days-scroll .grid-container.lanes-across .grid-allday-band > :not(.grid-band-lanes),
-  ha-card.days-scroll .grid-container.lanes-across .grid-band-whole {
+  ha-card.days-scroll .grid-container.lanes-across .grid-band-whole,
+  ha-card.days-scroll .grid-container.lanes-across .todo-grid-across > .todo-grid-marker {
     inline-size: 100%;
     box-sizing: border-box;
+  }
+
+  /* Their ring, avatar and words clear of the fade beside the hours, once lanes lie under them
+     (edge-fade.ts › FADE). */
+  ha-card.days-scroll
+    .content-container[data-scrolled-beside]
+    .grid-container.lanes-across
+    :is(.grid-band-whole, .todo-grid-across > .todo-grid-marker) {
+    padding-inline-start: 32px;
   }
 
   ha-card.days-scroll .grid-container > .grid-allday-row[data-pinned] {
@@ -714,7 +726,7 @@ export const gridStyles: CSSResult = css`
     box-sizing: border-box;
     justify-self: stretch;
     min-width: 0;
-    padding: 1px 6px;
+    padding: 1px 0;
     overflow: hidden;
     border: none;
     border-radius: 4px;
@@ -733,12 +745,19 @@ export const gridStyles: CSSResult = css`
     flex: none;
   }
 
+  /* Its padding, which gives way too, after the words, where a long number needs it. */
+  .grid-more:not([data-ends])::before,
+  .grid-more:not([data-ends])::after {
+    content: '';
+    flex: 0 1 6px;
+  }
+
   /* The words give way before the number does, which cut would say a smaller count. Where they
      don't fit whole they fall to a second line, under the empty box that holds the first, and
      that line is out of sight. */
   .grid-more > .grid-more-words {
     display: flex;
-    flex: 0 1 auto;
+    flex: 0 1000 auto;
     flex-wrap: wrap;
     align-content: start;
     min-width: 0;
