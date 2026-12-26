@@ -93,6 +93,7 @@ describe('everything in view', () => {
   });
 
   it('is as low as that makes it, and fills the first columns first among equals', () => {
+    expect(plan(days(rows(1), rows(1), rows(1)), 2)?.columns).toEqual(['0 1', '2']);
     expect(plan(days(rows(1), rows(1), rows(6)), 2)?.columns).toEqual(['0 1 2[0-2]', '2[2-6]']);
     // Three days of 4 need no less than one of them, so no day is divided.
     expect(plan(days(rows(4), rows(4), rows(4)), 3)).toEqual({
@@ -105,6 +106,11 @@ describe('everything in view', () => {
     const of = days(rows(4), rows(4), rows(3));
     expect(plan(of, 2, 420, true)?.columns).toEqual(['0 1', '2']);
     expect(plan(of, 2, 409, true)?.columns).toEqual(['0 1[0-2]', '1[2-4] 2']);
+    // To its end even where a day of three then goes on with its last alone.
+    expect(plan(days(rows(3), rows(3), rows(1)), 2, 260, true)?.columns).toEqual([
+      '0 1[0-2]',
+      '1[2-3] 2',
+    ]);
     // Down one column, where they all fit in it.
     expect(plan(of, 3, 900, true)?.columns).toEqual(['0 1 2']);
   });

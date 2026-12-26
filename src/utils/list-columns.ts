@@ -204,20 +204,13 @@ export function fillColumns(days: readonly DayHeights[], height: number): DayPar
   return columns;
 }
 
-/** What it costs that a part holds a single item of a day that has more: one it goes on after, or its last. */
-interface LoneCost {
-  readonly before: number;
-  readonly last: number;
-}
-
-/** Only that a date, or the date again, has one item under it and the day goes on. */
-const DATES: LoneCost = { before: 1, last: 0 };
-/** That first, and then every day that ends with a single item. */
-const EVERY: LoneCost = { before: 1000, last: 1 };
-
-function loneCost(day: DayHeights, from: number, to: number, cost: LoneCost): number {
+/**
+ * What it costs that a part holds a single item of a day that has more: a little where it is the day's
+ * last, and more than all of those where the day goes on after it, under a date or the date again.
+ */
+function loneCost(day: DayHeights, from: number, to: number): number {
   if (to - from !== 1 || day.rows.length === 1) return 0;
-  return to < day.rows.length ? cost.before : cost.last;
+  return to < day.rows.length ? 1000 : 1;
 }
 
 /** The days in columns of one height, and what their single items cost. */
@@ -236,15 +229,9 @@ interface Arrangement {
  * @param days - The days
  * @param count - The most columns
  * @param height - Their height
- * @param lone - What a single item costs
  * @returns The arrangement, or null where the days take more
  */
-function arrange(
-  days: readonly DayHeights[],
-  count: number,
-  height: number,
-  lone: LoneCost,
-): Arrangement | null {
+function arrange(days: readonly DayHeights[], count: number, height: number): Arrangement | null {
   // Every item, as a place a column may start at.
   const items = days.flatMap(({ rows }, day) => rows.map((_row, row) => ({ day, row })));
   const end = items.length;
@@ -267,7 +254,7 @@ function arrange(
         const top = used + above(its, from, day === items[start].day);
         const taken = top + bodyHeight(its, from, row + 1);
         if (taken > height) break;
-        const cost = spent + loneCost(its, from, row + 1, lone);
+        const cost = spent + loneCost(its, from, row + 1);
         const all = cost + after[at + 1];
         if (all < Infinity && all <= least[start]) {
           least[start] = all;
@@ -322,39 +309,21 @@ export function planInView(
     const filled = planOf(fillColumns(days, room));
     if (filled.columns.length <= count && filled.height <= room) return filled;
   }
-  const within = arrange(days, count, room, DATES);
-  if (!within || fills) return within && planOf(within.columns);
+  let best = arrange(days, count, room);
+  if (!best || fills) return best && planOf(best.columns);
 
-  // As low as it goes at no more cost than at the most it may take.
-  const lowest = (most: Arrangement, highest: number, lone: LoneCost): ColumnsPlan => {
-    let best = most;
-    let low = 0;
-    let high = Math.ceil(highest);
-    while (high - low > 1) {
-      const middle = Math.floor((low + high) / 2);
-      const lower = arrange(days, count, middle, lone);
-      if (lower && lower.cost <= most.cost) [high, best] = [middle, lower];
-      else low = middle;
-    }
-    return planOf(best.columns);
-  };
-  const plan = lowest(within, room, DATES);
-  // How tall the tallest item is that a day ends with alone, the gap over it included.
-  const lastPx = Math.max(
-    0,
-    ...plan.columns
-      .flat()
-      .filter(({ day, from, to }) => loneCost(days[day], from, to, { before: 0, last: 1 }) > 0)
-      .map(({ day, from }) => days[day].rows[from] + days[day].gap),
-  );
-  if (lastPx === 0) return plan;
-  // The card grows by that one item, never by more, where that leaves fewer alone.
-  const most = Math.min(room, plan.height + lastPx);
-  const spent = plan.columns
-    .flat()
-    .reduce((sum, { day, from, to }) => sum + loneCost(days[day], from, to, EVERY), 0);
-  const fewer = arrange(days, count, most, EVERY);
-  return fewer && fewer.cost < spent ? lowest(fewer, most, EVERY) : plan;
+  // As low as it goes with no more items alone than at the most it may take. For a day's last one
+  // that is never more than this item higher, since the column before could always take it.
+  const { cost } = best;
+  let low = 0;
+  let high = Math.ceil(room);
+  while (high - low > 1) {
+    const middle = Math.floor((low + high) / 2);
+    const lower = arrange(days, count, middle);
+    if (lower && lower.cost <= cost) [high, best] = [middle, lower];
+    else low = middle;
+  }
+  return planOf(best.columns);
 }
 
 /**
