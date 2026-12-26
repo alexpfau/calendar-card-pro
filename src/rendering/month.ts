@@ -197,6 +197,8 @@ export interface MonthBeside {
   readonly todosOn: (first: Date, count: number) => ReadonlyArray<unknown> | undefined;
   /** Goes back from the list to the selected day among the weeks. */
   readonly back: () => void;
+  /** Goes past the list, to the way back behind it. */
+  readonly past: () => void;
 }
 
 export interface MonthNarrow {
@@ -2677,6 +2679,7 @@ function renderNarrowMonth(
           ? html`<div class=${run?.back ? 'month-foot away' : 'month-foot'}>${wayBack}${fold}</div>`
           : wayBack
       }
+      ${run ? Leaves.renderKeyControl({ label: translations.skipDays, activate: beside.past }, 'month-skip') : nothing}
       <div class="month-side">
         ${
           run
@@ -2684,6 +2687,7 @@ function renderNarrowMonth(
             : list()
         }
       </div>
+      ${run ? Leaves.renderKeyControl({ label: translations.backToMonth, activate: beside.back }, 'month-days-end') : nothing}
       <div class="month-days-status" role="status"></div>
     </div>`;
   }
@@ -2773,11 +2777,11 @@ function renderMonthDays(
             : beside.emptied(date, loaded),
         // The overdue to-dos are today's, and today has its own place here.
         date.getTime() === today,
-        true,
+        Leaves.renderKeyControl(
+          { label: translations.backToMonth, activate: beside.back },
+          'month-days-back',
+        ),
       )}
-      <button class="month-days-back" type="button" @click=${beside.back}>
-        ${translations.backToMonth}
-      </button>
     </div>`;
   };
   return html`<div
@@ -3202,7 +3206,7 @@ function renderDayTitleFit(
  * @param emptyDays - What may be said of a day without events
  * @param emptied - What is said in its place where the calendar filter emptied the day
  * @param overdue - Whether today's overdue entry stands with it
- * @param headed - Whether the day's name is a heading, as in a list of several days
+ * @param after - What stands by the day's name where that is a heading, as in a list of several days
  * @returns The list
  */
 export function renderMonthDayList(
@@ -3222,7 +3226,7 @@ export function renderMonthDayList(
   emptyDays: EmptyDays = 'known',
   emptied?: TemplateResult,
   overdue = true,
-  headed = false,
+  after?: TemplateResult,
 ): TemplateResult {
   const timestamp = day.getTime();
   const labelId = eventsTappable || dayAdd ? Activation.dayLabelId(timestamp) : undefined;
@@ -3315,14 +3319,14 @@ export function renderMonthDayList(
         ${alternate}
       </div>`
     : html`<div class="month-day-list-header">${date}</div>`;
-  const header = headed
+  const header = after
     ? html`<div
         class="month-day-list-heading"
         role="heading"
         aria-level="3"
         aria-label=${titles[0]}
       >
-        ${named}
+        ${named}${after}
       </div>`
     : named;
   // Today's overdue entry sits beside the day's title, outside its add button (spec §4.6).

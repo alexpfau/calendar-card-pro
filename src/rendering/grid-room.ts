@@ -611,6 +611,8 @@ export class GridRoom {
     const area = this._area;
     const focus = this._host.focusedInCard();
     if (!area || !focus?.matches(':focus-visible') || !area.contains(focus)) return null;
+    // One drawn over the header is in view wherever the hours stand.
+    if (focus.classList.contains('key-control')) return null;
     if (focus.closest('[data-pinned]')) return { out: 0, outAfter: () => false };
     const scale = drawnScale(area);
     const from = area.getBoundingClientRect().top;

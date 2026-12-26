@@ -815,7 +815,8 @@ describe('the Day List beside the weeks', () => {
   it('takes the keyboard to the day read, and back to its cell', async () => {
     heights = beside(400);
     const card = await mount(DAY_LIST, 900, { event_tap_action: { action: 'more-info' } });
-    find(card, '.month-day[tabindex="0"]')!.focus();
+    // Tab in the weeks goes to the button that passes the list, and from there into it.
+    find(card, '.month-skip')!.focus();
     key(card, 'Tab');
     expect(active(card).closest<HTMLElement>('[data-day]')!.dataset.day).toBe('2026-11-18');
     active(card).closest('[data-day]')!.querySelector<HTMLElement>('.month-days-back')!.click();
@@ -1052,14 +1053,17 @@ describe('the Day List beside the weeks', () => {
   it('leads Shift+Tab back to the weeks from where Tab came in, and nowhere else', async () => {
     heights = beside(400);
     const card = await mount(DAY_LIST, 900, { event_tap_action: { action: 'more-info' } });
-    find(card, '.month-day[tabindex="0"]')!.focus();
+    // Tab in the weeks goes to the button that passes the list, and from there into it.
+    const skip = find(card, '.month-skip')!;
+    skip.focus();
     key(card, 'Tab');
     const first = active(card);
+    // From what stands by the day's name to the name, and from the name out.
     first.closest('[data-day]')!.querySelector<HTMLElement>('.month-days-back')!.focus();
-    expect(key(card, 'Tab', true)).toBe(true);
-    first.focus();
     expect(key(card, 'Tab', true)).toBe(false);
-    expect(focused(card)).toBe('November 18');
+    expect(active(card)).toBe(first);
+    expect(key(card, 'Tab', true)).toBe(false);
+    expect(active(card)).toBe(skip);
   });
 
   it('hands focus on where its form goes', async () => {

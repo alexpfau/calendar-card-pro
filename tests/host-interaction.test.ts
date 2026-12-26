@@ -726,11 +726,11 @@ describe("the events area's own tab stop (backlog item 759)", () => {
   it('gives an area that scrolls with nothing in it to focus a stop, named', async () => {
     // WebKit gives such a scroller no stop, so a keyboard could neither reach it nor scroll it.
     const card = await mountList({ event_tap_action: { action: 'none' } });
-    expect(stop(card)).toEqual([null, null, null]);
+    expect(stop(card)).toEqual([null, 'region', 'List']);
 
     layOut(card, 600, 200);
     await redraw(card);
-    expect(stop(card)).toEqual(['0', 'group', 'List']);
+    expect(stop(card)).toEqual(['0', 'region', 'List']);
 
     // Named for the card's title where it has one.
     card.setConfig(
@@ -743,12 +743,12 @@ describe("the events area's own tab stop (backlog item 759)", () => {
       }),
     );
     await settle(card);
-    expect(stop(card)).toEqual(['0', 'group', 'Family']);
+    expect(stop(card)).toEqual(['0', 'region', 'Family']);
 
     // And gives it up once the area fits.
     layOut(card, 200, 200);
     await redraw(card);
-    expect(stop(card)).toEqual([null, null, null]);
+    expect(stop(card)).toEqual([null, 'region', 'Family']);
   });
 
   it('takes no stop where the events take focus, and one once their tap is gone', async () => {
@@ -758,7 +758,7 @@ describe("the events area's own tab stop (backlog item 759)", () => {
     layOut(card, 600, 200);
     await redraw(card);
     expect(area(card).querySelector('.event-button[tabindex="0"]')).not.toBeNull();
-    expect(stop(card)).toEqual([null, null, null]);
+    expect(stop(card)).toEqual([null, 'region', 'List']);
 
     card.setConfig(
       buildConfig({
@@ -770,7 +770,7 @@ describe("the events area's own tab stop (backlog item 759)", () => {
     );
     await settle(card);
     expect(area(card).querySelector('[tabindex="0"]')).toBeNull();
-    expect(stop(card)).toEqual(['0', 'group', 'List']);
+    expect(stop(card)).toEqual(['0', 'region', 'List']);
   });
 
   it("moves the card's tap to a control of its own once the area takes a stop", async () => {
@@ -784,7 +784,7 @@ describe("the events area's own tab stop (backlog item 759)", () => {
 
     layOut(card, 600, 200);
     await redraw(card);
-    expect(stop(card)).toEqual(['0', 'group', 'List']);
+    expect(stop(card)).toEqual(['0', 'region', 'List']);
     expect(haCard().hasAttribute('role')).toBe(false);
     expect(card.shadowRoot!.querySelector('.card-tap-control')).not.toBeNull();
   });
@@ -799,12 +799,12 @@ describe("the events area's own tab stop (backlog item 759)", () => {
 
     layOut(card, 200, 200);
     await redraw(card);
-    expect(stop(card)).toEqual(['0', 'group', 'List']);
+    expect(stop(card)).toEqual(['0', 'region', 'List']);
     expect(card.shadowRoot!.activeElement).toBe(area(card));
 
     area(card).blur();
     await settle(card);
-    expect(stop(card)).toEqual([null, null, null]);
+    expect(stop(card)).toEqual([null, 'region', 'List']);
   });
 
   it('takes a stop where the area holds only links, which Safari tabs past', async () => {
@@ -815,7 +815,7 @@ describe("the events area's own tab stop (backlog item 759)", () => {
     expect(area(card).querySelector('a[href]')).not.toBeNull();
     layOut(card, 600, 200);
     await redraw(card);
-    expect(stop(card)).toEqual(['0', 'group', 'List']);
+    expect(stop(card)).toEqual(['0', 'region', 'List']);
   });
 
   it('reads the area again as the card resizes, with nothing else redrawing it', async () => {
@@ -827,12 +827,12 @@ describe("the events area's own tab stop (backlog item 759)", () => {
     layOut(card, 600, 200);
     observer.callback([{ contentRect: { width: 400 } }]);
     await settle(card);
-    expect(stop(card)).toEqual(['0', 'group', 'List']);
+    expect(stop(card)).toEqual(['0', 'region', 'List']);
 
     layOut(card, 200, 200);
     observer.callback([{ contentRect: { width: 400 } }]);
     await settle(card);
-    expect(stop(card)).toEqual([null, null, null]);
+    expect(stop(card)).toEqual([null, 'region', 'List']);
   });
 
   it('reads the area again as what it draws grows, as a late font makes it', async () => {
@@ -846,7 +846,7 @@ describe("the events area's own tab stop (backlog item 759)", () => {
     layOut(card, 600, 200);
     watch.callback([]);
     await settle(card);
-    expect(stop(card)).toEqual(['0', 'group', 'List']);
+    expect(stop(card)).toEqual(['0', 'region', 'List']);
   });
 
   it('watches nothing where the events take focus', async () => {

@@ -491,6 +491,19 @@ describe('theming.md card-mod selectors', () => {
       expect(container.querySelector('.grid-now-dot')).not.toBeNull();
       collect(container);
     }
+    // A date that is a button stands in a heading, which in Day Cards has a class of its own.
+    {
+      const config = buildConfig({ ...base, view: 'column' });
+      const days = EventUtils.groupEventsByDay(EVENTS, config, false, 'en', 'column');
+      const container = document.createElement('div');
+      litRender(
+        Column.renderColumnGroupedEvents(days, config, 'en', undefined, null, true, {
+          name: () => 'Open Day',
+        }),
+        container,
+      );
+      collect(container);
+    }
     // `time_position: title` marks each event body whose time it puts on the title's line, and
     // draws the box that holds it, the same way in both agenda views, so one list render per
     // layout is enough to draw the classes: a wrapping title, and one capped at two lines.

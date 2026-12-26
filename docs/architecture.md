@@ -320,6 +320,7 @@ src/
     ├── start-date.ts             # The `start_date` grammar, and the window it opens
     ├── page-scroll.ts            # What an element is scrolled up and down by: the page, or a column of it
     ├── paging.ts                 # Paging through dates: page length, home, the range's name
+    ├── held-key.ts               # A key held down is for what it went down on
     ├── helpers.ts                # Generic utilities (color, ID generation)
     ├── entity-colors.ts          # Calendar colors from HA's entity registry, over WebSocket
     ├── hass-command.ts           # One-shot WebSocket requests to Home Assistant

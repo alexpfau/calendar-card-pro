@@ -418,8 +418,13 @@ describe('the day a narrow month selects at home', () => {
     await settle(card);
     expect(listed(card)).toContain('January 15, 2027');
     expect(reset().getAttribute('aria-disabled')).toBe('true');
-    // Selecting the fixed date is no change from what the card shows by itself.
-    await select(card, '2027-01-15');
+    // Selecting the fixed date is no change from what the card shows by itself. By Enter: a press on
+    // the day selected opens it.
+    const chosen = root(card).querySelector<HTMLElement>('.month-narrow .month-selected')!;
+    chosen.focus();
+    const enter = { key: 'Enter', bubbles: true, composed: true, cancelable: true };
+    chosen.dispatchEvent(new KeyboardEvent('keydown', enter));
+    await settle(card);
     expect(reset().getAttribute('aria-disabled')).toBe('true');
   });
 

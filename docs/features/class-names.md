@@ -48,6 +48,9 @@ card_mod:
     .month-day.past-day + .month-date { font-style: italic; }
 ```
 
+A date stands in a heading, `.day-heading` in a List and `.column-day-heading` in Day Cards, so don't select it as a direct
+child of its day: `.date-column .day-add-button`, not `.date-column > .day-add-button`.
+
 In Day Cards, `.column-grid` holds the columns, and has `data-pinned` while each `.column-day-header` stays at the top as the
 events scroll.
 
@@ -194,7 +197,6 @@ The sidebar and the To-do view of a card with [to-do lists](/features/todos) are
 | `.day-stems`         | The same where the line is only pieces between to-dos                                                                                                               |
 | `.day-axis`          | A day's panel, or a small month's list, with bars and circles on one line                                                                                           |
 | `.events-tinted`     | `ha-card` while a List's or Day Cards' events have a tint, and a small month's list and a day's panel while theirs do                                               |
-| `.day-heading`       | A List's date while the day line is drawn                                                                                                                           |
 | `.todos-button`      | The toolbar's button for the sidebar: `.pressed` while it is open, `.overdue` with its dot                                                                          |
 | `.todos-entry`       | To-do in the layout switcher                                                                                                                                        |
 

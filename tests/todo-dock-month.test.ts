@@ -100,8 +100,10 @@ describe('Month beside the sidebar (backlog item 607)', () => {
     const [dashboard, preview] = cards;
     const markup = (card: Card) => {
       const root = card.shadowRoot!.cloneNode(true) as ShadowRoot;
-      // The editor preview omits the live resize control and suppresses the remaining gestures.
+      // The editor preview omits the live resize control and the keyboard's way past the toolbar, and
+      // suppresses the remaining gestures.
       root.querySelector('.todo-resize')?.remove();
+      root.querySelector('.skip-control')?.remove();
       root.querySelector('ha-card')!.classList.remove('swipe-paging');
       const sidebar = root.querySelector('.todo-sidebar > .todo-surface');
       sidebar?.removeAttribute('inert');

@@ -285,11 +285,17 @@ describe('the filter menu draws a calendar’s color in its checkbox (backlog it
   it.each([
     ['full size’s Close', CARD, '.toolbar-button.close-button', '--error-color'],
     ['the open sidebar’s button', SEAMS, '.todos-button.pressed', '--primary-color'],
+    ['a refresh’s check', CARD, '.toolbar-button.refresh-button.refresh-done', '--success-color'],
+    ['a refresh’s alert', CARD, '.toolbar-button.refresh-button.refresh-failed', '--error-color'],
   ])('draws %s at 3:1 or more on its own wash, held down too', (_name, sheet, selector, token) => {
     const one = (from: Declaration[], at: string, property: string, where?: RegExp) =>
       flat(find(from, at, property, where)[0].value);
+    // The icon takes its button's color, or how a refresh ended as its own fill.
+    const refresh = selector.includes('refresh');
     const kept = /accent-ink\) (\d+)%, var\(--primary-text-color\)/.exec(
-      one(sheet, selector, 'color'),
+      refresh
+        ? one(sheet, `${selector.slice(selector.lastIndexOf('.'))} .toolbar-button-icon`, 'fill')
+        : one(sheet, selector, 'color'),
     );
     expect(one(sheet, selector, '--calendar-card-accent-ink-source')).toContain(`var(${token}`);
     const share = (value: string) =>
@@ -317,9 +323,12 @@ describe('the filter menu draws a calendar’s color in its checkbox (backlog it
           over(mixAlpha({ rgb: color, a: 1 }, { rgb: text, a: 0.08 }, part), surface);
         // Its own deeper wash, or the toolbar's step over the one it rests on.
         const step = mixAlpha({ rgb: color, a: 1 }, { rgb: text, a: 1 }, 0.72).rgb;
-        const held = ownPress
-          ? washed(share(flat(ownPress.value)))
-          : over({ rgb: step, a: 0.18 }, washed(rest));
+        // How a refresh ended holds over the press.
+        const held = refresh
+          ? washed(rest)
+          : ownPress
+            ? washed(share(flat(ownPress.value)))
+            : over({ rgb: step, a: 0.18 }, washed(rest));
         expect(contrast(icon, washed(rest))).toBeGreaterThanOrEqual(3);
         expect(contrast(icon, held)).toBeGreaterThanOrEqual(3);
       }
