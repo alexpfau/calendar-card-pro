@@ -452,6 +452,8 @@ const CUTS_INLINE_AXIS: Record<string, string[] | string> = {
   '.month-line': 'a line, whose own padding is its room',
   '.month-line-title': ['.month-line-title'],
   '.month-more': 'a button, whose own padding is its room',
+  '.grid-low .column-date-content': 'one line, whose weekday goes whole where it has no room',
+  '.grid-low .column-date-content .month': 'nothing shows of it, only a screen reader reads it',
   '.grid-more': 'a button, whose own padding is its room',
   '.month-narrow-marks': 'a capsule of colored segments, which draws no text',
   '.month-day-list-probe': 'the day’s list staged for the card to fit from, never seen',

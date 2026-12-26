@@ -137,6 +137,8 @@
   "datePickerCancel": "取消",
   "tapDate": "點一下日期即可查看活動",
   "backToMonth": "返回行事曆",
+  "showMonth": "顯示整月",
+  "showWeek": "顯示單週",
   "dayList": "日期",
   "endedCount": "其中{count}個已結束",
   "moreAbove": "上方還有更多內容",

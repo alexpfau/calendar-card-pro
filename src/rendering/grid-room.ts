@@ -6,6 +6,7 @@
 
 import { daySlotOn } from './activation';
 import { drawnScale } from './edge-fade';
+import { focusDate } from './grid-overlaps';
 import type * as Types from '../config/types';
 import * as ViewConfig from '../config/view';
 import { computedPx } from '../utils/content-box';
@@ -16,6 +17,15 @@ import * as Zone from '../utils/zone';
 
 /** The share of the events area the all-day band may take. */
 const BAND_SHARE = 1 / 3;
+
+/** What Grid always keeps in view of the hours, where they are lowest: two of them, in pixels. */
+const HOURS_KEPT = 48;
+
+/** The dates and what each day holds besides its hours, on one line, in pixels. */
+const ONE_LINE = 30;
+
+/** How much more than it needs a card has to have for the dates to take their own height again. */
+const BACK_AT = 4;
 
 /** What stays over the hour the hours open at, so its label is whole, in pixels. */
 const LEAD_ROOM = 8;
@@ -74,6 +84,21 @@ export interface GridRoomHost {
   followed(): void;
 }
 
+/** The all-day band's rows as drawn: their heights, the gap between them, and what is around them. */
+function bandRows(band: HTMLElement): { tracks: number[]; gap: number; around: number } {
+  const style = getComputedStyle(band);
+  // One day's lanes lay the band's rows out in a grid of their own.
+  const rows = getComputedStyle(band.querySelector('.grid-band-lanes') ?? band);
+  return {
+    tracks: rows.gridTemplateRows
+      .split(' ')
+      .map(computedPx)
+      .filter((track) => track > 0),
+    gap: computedPx(rows.rowGap),
+    around: computedPx(style.paddingTop) + computedPx(style.paddingBottom),
+  };
+}
+
 /** One card's. */
 export class GridRoom {
   constructor(private readonly _host: GridRoomHost) {}
@@ -124,7 +149,26 @@ export class GridRoom {
   /** The "+N more" that has focus as the card is drawn, and the column it counts. */
   private _more: { readonly button: Element; readonly column: number } | null = null;
 
-  private _limited: { config: Types.Config; rows: number; limited: Types.Config } | null = null;
+  private _limited: {
+    config: Types.Config;
+    rows: number | null;
+    low: boolean;
+    limited: Types.Config;
+  } | null = null;
+
+  /**
+   * Whether the height leaves less than two hours under the dates and the band, which then take one
+   * line together: each date, and a count of its all-day items (`Config._gridLow`).
+   */
+  low = false;
+
+  /** What stood over the hours when it last had its full height, for the days and width it had. */
+  private _whole: {
+    readonly key: string;
+    readonly config: Types.Config;
+    readonly head: number;
+    readonly row: number;
+  } | null = null;
 
   /** The events area. */
   private get _area(): HTMLElement | null {
@@ -132,22 +176,26 @@ export class GridRoom {
   }
 
   /**
-   * Grid's configuration with the band's rows held to what its share has room for; the same object
-   * where the author's number is no more than that.
+   * Grid's configuration with the band's rows held to what its share has room for, or without a band
+   * where the card is too low for one; the same object where neither changes anything.
    *
    * @param config - The configuration, resolved for Grid
    * @returns It, or one with fewer rows
    */
   limited(config: Types.Config): Types.Config {
-    const { rows } = this;
-    if (rows === null || ViewConfig.resolveTimeGridOption(config, 'allday_band_max_rows') <= rows) {
-      return config;
-    }
-    if (this._limited?.config !== config || this._limited.rows !== rows) {
-      const block = { ...config.time_grid, allday_band_max_rows: rows };
-      this._limited = { config, rows, limited: { ...config, time_grid: block } };
-    }
-    return this._limited.limited;
+    const { low } = this;
+    const most = ViewConfig.resolveTimeGridOption(config, 'allday_band_max_rows');
+    const rows = this.rows !== null && this.rows < most ? this.rows : null;
+    if (rows === null && !low) return config;
+    const was = this._limited;
+    if (was?.config === config && was.rows === rows && was.low === low) return was.limited;
+    const limited = {
+      ...config,
+      ...(low && { _gridLow: true }),
+      ...(rows !== null && { time_grid: { ...config.time_grid, allday_band_max_rows: rows } }),
+    };
+    this._limited = { config, rows, low, limited };
+    return limited;
   }
 
   /** Before every update: the "+N more" focus is on, which can go with what it counts. */
@@ -170,13 +218,9 @@ export class GridRoom {
     }
     const root = this._host.renderRoot();
     const left = [...(root?.querySelectorAll<HTMLElement>('.grid-more') ?? [])];
-    const next =
-      left.find((each) => columnOf(each) >= more.column) ??
-      left[left.length - 1] ??
-      root?.querySelector<HTMLElement>('.grid-head .day-add-button') ??
-      root?.querySelector<HTMLElement>('.toolbar-month-button');
+    const next = left.find((each) => columnOf(each) >= more.column) ?? left[left.length - 1];
     if (next) next.focus({ preventScroll: true });
-    else this._host.focusCard();
+    else focusDate(this._host);
   }
 
   /**
@@ -210,6 +254,29 @@ export class GridRoom {
     return this._place !== null && (this._place.minute !== null || this._place.from !== undefined);
   }
 
+  /** Whether someone scrolled the hours to where they are. */
+  get hourScrolled(): boolean {
+    return this._place !== null && this._place.minute !== null;
+  }
+
+  /**
+   * Opens one day's hours at something drawn on them that someone was reading elsewhere. What isn't
+   * on them, as an all-day event, leaves them where they are.
+   *
+   * @param item - The event or the to-do
+   */
+  bringItem(item: Element): void {
+    const body = item.closest('.grid-day-body');
+    const slot = daySlotOn(body);
+    if (!body || slot?.kind !== 'time') return;
+    const { top, height } = body.getBoundingClientRect();
+    if (height <= 0) return;
+    const share = (item.getBoundingClientRect().top - top) / height;
+    const minute = Math.round(slot.startMin + share * (slot.endMin - slot.startMin));
+    this.bringTo(getLocalDateKey(new Date(slot.timestamp)), minute);
+    this.placeHours();
+  }
+
   /**
    * Has a day's hours open at what someone was reading elsewhere, from its next draw on.
    *
@@ -236,8 +303,8 @@ export class GridRoom {
   }
 
   /**
-   * Gives the all-day band as many rows as a third of the events area holds, and never fewer than
-   * one: what a day has besides its hours is hidden only where there is no room for it, and never
+   * Gives the all-day band as many rows as a third of the events area holds and two hours leave it,
+   * and never fewer than one: what a day has besides its hours is hidden only where there is no room for it, and never
    * leaves the hours without theirs. Only in an area whose height its content doesn't decide, and
    * not under a hand moving an event, whose hour would move with the rows over it.
    *
@@ -252,6 +319,7 @@ export class GridRoom {
     }
     const area = this._area;
     const band = area?.querySelector<HTMLElement>('.grid-allday-band');
+    this.fitHead();
     if (!area || !band) {
       this._watch(null);
       return;
@@ -262,13 +330,7 @@ export class GridRoom {
       this._watch(null);
       return;
     }
-    const style = getComputedStyle(band);
-    // One day's lanes lay the band's rows out in a grid of their own.
-    const rowsIn = getComputedStyle(band.querySelector('.grid-band-lanes') ?? band);
-    const tracks = rowsIn.gridTemplateRows
-      .split(' ')
-      .map(computedPx)
-      .filter((track) => track > 0);
+    const { tracks, gap, around } = bandRows(band);
     // A single row that holds everything fits whatever the height becomes.
     const single = tracks.length < 2 && !band.querySelector('.grid-more');
     this._watch(single ? null : band, area);
@@ -285,13 +347,57 @@ export class GridRoom {
     const was = this._row;
     const row = Math.max(drawn, was?.key === key && was.config === config ? was.px : 0);
     this._row = { key, config, px: row };
-    const gap = computedPx(rowsIn.rowGap);
-    const around = computedPx(style.paddingTop) + computedPx(style.paddingBottom);
-    const fit = Math.floor((area.clientHeight * BAND_SHARE - around + gap) / (row + gap));
+    // No row at the cost of the two hours: with one they have them, or the dates give way (`fitHead`).
+    const head = area.querySelector<HTMLElement>('.grid-head')?.offsetHeight ?? 0;
+    const most = Math.min(area.clientHeight * BAND_SHARE, area.clientHeight - head - HOURS_KEPT);
+    const fit = Math.floor((most - around + gap) / (row + gap));
     const rows = Math.max(1, fit);
     if (rows === this.rows) return;
     this.rows = rows;
     this._host.requestUpdate();
+  }
+
+  /**
+   * Has the dates and the band take one line together where a height a host or the author set leaves
+   * less than two hours under them, and both again once it does. Told from what they took at full
+   * height, for these days at this width, so nothing the one line changes can bring them back.
+   *
+   * After every update, and whenever the area or what is over the hours changes its size.
+   */
+  fitHead(): void {
+    if (this._host.held()) {
+      this._waits = true;
+      return;
+    }
+    const low = this._isLow();
+    if (low === this.low) return;
+    this.low = low;
+    this._host.requestUpdate();
+  }
+
+  private _isLow(): boolean {
+    const area = this._area;
+    const head = area?.querySelector<HTMLElement>('.grid-head');
+    if (!area || !head || area.clientHeight <= 0 || !this._host.heightGiven()) return false;
+    const config = this._host.config();
+    const drawnLow = head.closest('.grid-low') !== null;
+    const days = area.querySelectorAll('.grid-day-body').length;
+    const key = `${days} ${area.clientWidth} ${head.querySelector('.grid-day-undated') !== null}`;
+    const was = this._whole?.key === key && this._whole.config === config ? this._whole : undefined;
+    const band = area.querySelector<HTMLElement>('.grid-allday-band');
+    if (!drawnLow) {
+      const rows = band ? bandRows(band) : null;
+      const row = rows ? Math.max(0, ...rows.tracks) + rows.around : (was?.row ?? 0);
+      this._whole = { key, config, head: head.offsetHeight, row };
+    } else if (!was) {
+      return false;
+    }
+    const whole = this._whole!;
+    // One line gives nothing back where the dates take none, as under a day the heading names.
+    if (whole.head <= ONE_LINE) return false;
+    const held = drawnLow ? head.querySelector('.grid-more') !== null : band !== null;
+    const over = whole.head + (held ? whole.row || ONE_LINE : 0);
+    return area.clientHeight < over + HOURS_KEPT + (drawnLow ? BACK_AT : 0);
   }
 
   /**

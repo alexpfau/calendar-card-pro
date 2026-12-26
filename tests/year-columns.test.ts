@@ -116,9 +116,32 @@ describe('the track', () => {
     ]);
     track.place(element);
     expect([element.scrollLeft, glides]).toEqual([1200, []]);
-    // Where the year begins in January, today's month is still the first of a part of it.
-    const january = trackOf({ start: DECEMBER - 11 });
-    expect(january.first).toBe(DECEMBER);
+  });
+
+  it.each([
+    // Ten months of a year from January: the first while this one fits, then the last.
+    [10, 'June', 'January'],
+    [10, 'October', 'January'],
+    [10, 'November', 'March'],
+    [10, 'December', 'March'],
+    // Where neither end holds this month, it comes first.
+    [3, 'March', 'January'],
+    [3, 'June', 'June'],
+    [3, 'November', 'October'],
+    [1, 'June', 'June'],
+    [12, 'December', 'January'],
+  ])('keeps %s months inside a year that begins in January: in %s from %s', (count, now, from) => {
+    const months = Array.from({ length: 12 }, (_, at) =>
+      new Date(2026, at, 1).toLocaleDateString('en-US', { month: 'long' }),
+    );
+    const start = 2026 * 12;
+    const track = trackOf({ start, count, now: start + months.indexOf(now) });
+    expect([months[track.first - start], track.away]).toEqual([from, false]);
+    // A page on is one of months, as ever, and the way back leads here.
+    track.turn(1);
+    if (count < 12) expect(track.first).toBe(start + months.indexOf(from) + count);
+    track.goHome();
+    expect(months[track.first - start]).toBe(from);
   });
 
   it('turns by the months in view, up to its ends, and says so at once', () => {

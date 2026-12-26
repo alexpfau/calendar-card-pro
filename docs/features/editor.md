@@ -56,10 +56,13 @@ the existing `start_date` option. Tomorrow writes `today+1`, Start of Week write
 `today-29` or `url+1`. Month's page offers Today, From the Page URL, A Fixed Date and Relative to
 Today. It shows Tomorrow and Start of Week as Today, since
 Month opens today's month for them, and names what the other layouts start on instead.
-Agenda's page and Month's start with **Modes**. On Agenda's, **Opens In** chooses List, Summary or Day
+Agenda's page, Grid's and Month's start with **Modes**. On Agenda's, **Opens In** chooses List, Summary or Day
 Cards, **Viewers Can Pick** which of them the
 [mode button](/features/header-toolbar#choosing-how-a-layout-is-drawn) offers, and **Lines per Day** how
-many [lines a day takes](/features/summary-view#how-many-lines-a-day-takes) in Summary. On Month's, **Opens In** chooses Full Month, Weeks or Day List, **Viewers Can
+many [lines a day takes](/features/summary-view#how-many-lines-a-day-takes) in Summary. On Grid's, **Opens In** chooses Day or
+Several Days, **Viewers Can Pick** which of the two viewers get, and **Lanes On and Off** whether they
+can switch [lanes](/features/lanes); see [One Day or Several](/features/grid-view#one-day-or-several).
+On Month's, **Opens In** chooses Full Month, Weeks or Day List, **Viewers Can
 Pick** which of them viewers get, **Weeks Shown** is how many [coming weeks](/features/month-view#the-coming-weeks) Weeks shows, and **Scroll Through
 Dates** whether the Day List [beside the month](/features/month-view#the-list-beside-the-month) runs
 through every day.
@@ -74,7 +77,7 @@ Month** where the year begins. Then come **Trips Stacked per Month** and, for Da
 A value set in YAML for one mode alone, as under `year: { dates: … }`, is named under its setting, with
 a link to it on Stored Settings.
 
-The topics of both open on what their modes share. To give one mode a value of its own, pick it in
+The topics of Agenda, Grid and Month open on what their modes share. To give one mode a value of its own, pick it in
 the bar at the top; see [One Mode at a Time](#one-mode-at-a-time).
 
 A tap on
@@ -453,13 +456,13 @@ empty_day_color: '#607d8b'
 
 ### One Mode at a Time
 
-Agenda and Month each have three modes, and each mode can look different: a tighter Day List on the
-phone, say, beside a roomy Full Month on the wall. The bar at the top of each of their topics says what
+Agenda and Month have three modes each and Grid has two, and each mode can look different: a tighter Day
+List on the phone, say, beside a roomy Full Month on the wall. The bar at the top of each of their topics says what
 an edit changes, and stays in view as you scroll:
 
 **Editing: All of Month · Full Month · Weeks · Day List (1)**
 
-- **All of Agenda or All of Month** changes every mode except one with a value of its own. Such
+- **All of Agenda, All of Grid or All of Month** changes every mode except one with a value of its own. Such
   a value stands under its setting, as in **Day List: 10px**, and a press on it opens that mode.
 - **A mode**, such as Day List, changes that mode alone, and the bar takes the primary color. The
   number beside a mode is how many settings it has of its own on this topic.
@@ -500,7 +503,9 @@ and Day Cards can turn into a List; both then use that mode's settings.
 - **Pick From Preview** opens the mode that draws the part you pick, if it has settings of its own. A
   small month is the Day List's, also where Full Month or Weeks gave way to it.
 - Only what a mode can hold is on its pages. Whole-card settings, and the ones that belong to the whole
-  layout, are under **All of Agenda** and **All of Month**.
+  layout, are under **All of Agenda**, **All of Grid** and **All of Month**.
+- What only Several Days reads in Grid, its count of days and the lines between them, is one setting for
+  both pages, so changing it on either changes the other.
 
 :::
 

@@ -47,7 +47,7 @@ import {
 } from './gates';
 import * as LayoutLines from './layout-lines';
 import { humanize, lookup } from './localize';
-import { isOnlyOf, placesIn, readersOf, readsField } from './modes';
+import { SEEN_TOGETHER, isOnlyOf, placesOf, readersOf, readsField } from './modes';
 import { normalizeRootValue } from './normalize';
 import { stateIn } from './one-mode';
 import {
@@ -92,10 +92,8 @@ import {
 import { universeIndex } from './universe';
 import { dayTapShown, deepEqual, storedBlock, toStoredConfig, yearFormBlock } from './value';
 import {
-  AGENDA_VIEWS,
   type EditorWorkspace,
   type Named,
-  isAgendaView,
   isLayoutCopyPath,
   namedAs,
   storedPath,
@@ -260,8 +258,12 @@ export interface StateWords {
    * "Only in List".
    */
   readonly onlyIn?: ReadonlyArray<Named>;
-  /** On the page of all of Agenda, or Year's, the modes that read the setting, where not every one does. */
+  /** On the page of all of a layout's modes, those that read the setting, where not every one does. */
   readonly readBy?: ReadonlyArray<Place>;
+  /** On Grid's pages, a start for its lanes that viewers can't turn on or off (`lanes_switch: false`). */
+  readonly fixed?: true;
+  /** Where Grid opens, on a card that counts one day: nothing said there makes it several. */
+  readonly oneDay?: true;
   /** On Full-Size Settings, the mode it opens in where nothing names one and the card's own is not it. */
   readonly opensIn?: { readonly layout: Layout; readonly word: string };
   /** On Month's pages, a setting Month reads in the Day List and the Day Panel alone. */
@@ -803,6 +805,10 @@ export function hasLayoutCopy(field: Pick<IndexedField, 'dataPath' | 'configKeys
     ViewConfig.VIEWS.some((view) => Routing.destination(key, view) !== undefined),
   );
 }
+
+/** Whether a layout keeps a copy of its own of one of the options a field writes. */
+const copiedIn = (field: IndexedField, view: Types.EffectiveView): boolean =>
+  field.configKeys.some((key) => Routing.destination(key, view) !== undefined);
 
 /**
  * Whether a layout draws one of a field's keys at a default of its own, different from the card's,
@@ -1676,10 +1682,12 @@ function fullSizeState(path: ReadonlyArray<string>, ctx: PlanCtx): StateWords {
           };
   const own = FullSize.fullSizeLayoutsOwn(ctx.raw, path).map((each) => ({ ...each, stored: true }));
   // The card's own mode where full size cannot open in it: its list, or its count, says another.
-  if (path.join() === 'mode' && source !== 'set') {
-    const { layout, mode, card } = LayoutLines.fullStart(
+  if (path.join() === 'mode') {
+    const { layout, mode, card, every } = LayoutLines.fullStart(
       ctx.config as unknown as Readonly<Record<string, unknown>>,
     );
+    if (every.length === 1) return { words, oneDay: true };
+    if (source === 'set') return { words };
     if (mode !== card) return { opensIn: { layout, word: mode } };
   }
   // Month draws its weeks and Year its months, whatever the count says.
@@ -1791,46 +1799,46 @@ export function stateOf(field: IndexedField, ctx: PlanCtx): StateWords | undefin
     // Each layout that stores its own, and each that offers the field and defaults it otherwise:
     // the All Layouts value does not reach either.
     const top = shownValue(ctx.config, 'shared', field);
-    const inAgenda = AGENDA_VIEWS.find((each) => universeIndex('en', each).fields.has(field.id));
-    const agenda = inAgenda && seenAs(ctx, { layout: 'agenda' });
-    const isShared = agenda !== undefined && storedAt(agenda.raw, field, inAgenda!);
+    // Agenda and Grid by the line their modes share, then each mode that has one of its own.
+    const together = Object.values(SEEN_TOGETHER).flatMap((edited) => {
+      const views = LayoutLines.viewsOf(edited).filter((each) =>
+        universeIndex('en', each).fields.has(field.id),
+      );
+      const at = views[0];
+      if (at === undefined) return [];
+      const seen = seenAs(ctx, edited);
+      const isShared = copiedIn(field, at) && storedAt(seen.raw, field, at);
+      const shared = {
+        view: namedAs(LayoutLines.viewsOf(edited))[0],
+        value: shownValue(seen.config, at, field),
+        stored: true,
+      };
+      const ofModes = placesOf(edited.layout).flatMap((each) => {
+        const own = seenAs(ctx, each);
+        const view = LayoutLines.pageViewOf(each)!;
+        if (!readsField(field, each) || !storedAt(own.raw, field, view)) return [];
+        return [{ view, place: each, value: shownValue(own.config, view, field), stored: true }];
+      });
+      return [{ views, isShared, own: [...(isShared ? [shared] : []), ...ofModes], ofModes }];
+    });
     const others = ViewConfig.VIEWS.flatMap((each): NonNullable<StateWords['layoutsOwn']> => {
       const value = shownValue(ctx.config, each, field);
-      if (!isAgendaView(each)) {
+      const seen = together.find(({ views }) => views.includes(each));
+      if (seen === undefined) {
         // Only a layout that keeps its own copy of the option can store one. For any other the
         // destination is the top level, so `storedAt` would find the All Layouts line itself and
         // name it the layout's own: "Month Has Its Own: 7" for a Days To Show Month ignores.
-        const copies = field.configKeys.some((key) => Routing.destination(key, each) !== undefined);
-        if (copies && storedAt(ctx.raw, field, each)) return [{ view: each, value, stored: true }];
-      } else if (isShared || agenda === undefined) return [];
+        if (copiedIn(field, each) && storedAt(ctx.raw, field, each)) {
+          return [{ view: each, value, stored: true }];
+        }
+      } else if (seen.isShared || seen.ofModes.some(({ view }) => view === each)) return [];
       const ownDefault =
         divergent(field, each, ctx.raw) &&
         universeIndex('en', each).fields.has(field.id) &&
         !deepEqual(value, top);
       return ownDefault ? [{ view: each, value, stored: false }] : [];
     });
-    // Agenda by the line its modes share, then each mode that has one of its own.
-    const ofModes = (agenda === undefined ? [] : placesIn('agenda')).flatMap((each) => {
-      const seen = seenAs(ctx, each);
-      const at = LayoutLines.pageViewOf(each)!;
-      if (!readsField(field, each) || !storedAt(seen.raw, field, at)) return [];
-      return [{ view: at, place: each, value: shownValue(seen.config, at, field), stored: true }];
-    });
-    const shared = isShared
-      ? [
-          {
-            view: 'agenda' as const,
-            value: shownValue(agenda.config, inAgenda!, field),
-            stored: true,
-          },
-        ]
-      : [];
-    const said = new Set<Named>(ofModes.map((each) => each.view));
-    const own = [
-      ...shared,
-      ...ofModes,
-      ...others.filter((each) => each.stored || !said.has(each.view)),
-    ];
+    const own = [...together.flatMap((each) => each.own), ...others];
     if (own.length > 0) layoutsOwn = own;
   } else if (here && place !== undefined) {
     // One no other mode reads has a single line, on the layout's page and here.
@@ -1861,11 +1869,11 @@ export function stateOf(field: IndexedField, ctx: PlanCtx): StateWords | undefin
     words = { kind: 'from-all-layouts' };
   }
 
-  const ofAll = ctx.edited !== undefined && place === undefined;
+  const ofAll = place === undefined ? ctx.edited : undefined;
   if (ofAll && !here) {
     // A mode whose built-in value is another than the one shown, which a line for all of them beats.
     const shown = shownValue(ctx.config, ctx.workspace, field);
-    const own = placesIn('agenda').flatMap((each): NonNullable<StateWords['layoutsOwn']> => {
+    const own = placesOf(ofAll.layout).flatMap((each): NonNullable<StateWords['layoutsOwn']> => {
       const at = LayoutLines.pageViewOf(each)!;
       if (!readsField(field, each)) return [];
       const seen = seenAs(ctx, each);
@@ -1877,11 +1885,17 @@ export function stateOf(field: IndexedField, ctx: PlanCtx): StateWords | undefin
   }
 
   const readers = ofAll
-    ? readersOf(field)
+    ? readersOf(field, ofAll.layout)
     : field.dataPath[0] === LayoutLines.YEAR_KEY && isYearsPart(field)
       ? LayoutLines.yearReaders(field.node.name).map((mode) => ({ layout: 'year', mode }) as const)
       : undefined;
+  const fixed = view === 'grid' && field.id === LANES && keepsLanes(ctx);
+  const oneDay =
+    field.id === GRID_START &&
+    LayoutLines.everyMode('time_grid', ctx.raw as Record<string, unknown>).length === 1;
   if (
+    !fixed &&
+    !oneDay &&
     words === undefined &&
     readers === undefined &&
     layoutsOwn === undefined &&
@@ -1897,9 +1911,21 @@ export function stateOf(field: IndexedField, ctx: PlanCtx): StateWords | undefin
     ...(calendars.length > 0 ? { calendars } : {}),
     ...(notIn ? { notIn } : {}),
     ...(readers && { readBy: readers }),
+    ...(fixed && { fixed: true as const }),
+    ...(oneDay && { oneDay: true as const }),
     ...monthMark,
   };
 }
+
+/** Calendar Lanes, which starts Grid's lanes, or decides them where viewers can't. */
+const LANES: FieldId = 'layout:lanes';
+
+/** Where Grid opens. */
+const GRID_START: FieldId = 'layout:time_grid.start';
+
+/** Whether the card keeps Grid's lanes from viewers, as the card reads it. */
+const keepsLanes = ({ raw }: PlanCtx): boolean =>
+  Routing.atPath(raw, [LayoutLines.HELD, 'time_grid'], LayoutLines.LANES_SWITCH) === false;
 
 /** Whether a setting of Year's page is read by some of its modes alone. */
 const isYearsPart = (field: IndexedField): boolean => {
@@ -1946,7 +1972,7 @@ function withoutLayoutLine(target: Reset.ResetTarget, ctx: PlanCtx): WriteState 
 }
 
 /**
- * What a setting shows once the line all of Agenda's modes share is gone: the one value of the modes
+ * What a setting shows once the line all of a layout's modes share is gone: the one value of the modes
  * viewers can open that the line reaches, which take it apart from each other, not the first one's.
  *
  * @param field - A card field
@@ -1960,14 +1986,18 @@ function appliesAfter(
   after: WriteState,
 ): { readonly value: unknown } | undefined {
   const own = { value: shownValue(after.config, ctx.workspace, field, after.pending) };
-  if (ctx.edited?.layout !== 'agenda' || ctx.place !== undefined) return own;
+  if (ctx.edited === undefined || ctx.place !== undefined) return own;
+  const { layout } = ctx.edited;
   // The line reaches no mode with one of its own.
-  const reached = placesIn('agenda').filter(
+  const reached = placesOf(layout).filter(
     (each) =>
       readsField(field, each) &&
       !storedAt(seenAs(ctx, each).raw, field, LayoutLines.pageViewOf(each)!),
   );
-  const offered = LayoutLines.offeredIn('agenda', ctx.raw as Record<string, unknown>);
+  const offered = LayoutLines.offeredIn(
+    layout as LayoutLines.ModePage,
+    ctx.raw as Record<string, unknown>,
+  );
   const open = reached.filter(({ mode }) => offered.includes(mode));
   const values = (open.length > 0 ? open : reached).map((each) =>
     shownValue(

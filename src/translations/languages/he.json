@@ -124,6 +124,8 @@
   "datePickerCancel": "ביטול",
   "tapDate": "יש להקיש על תאריך כדי לראות את האירועים שלו",
   "backToMonth": "חזרה ללוח השנה",
+  "showMonth": "הצגת החודש",
+  "showWeek": "הצגת השבוע",
   "dayList": "ימים",
   "endedCount": "מתוכם הסתיימו: {count}",
   "moreAbove": "עוד למעלה",

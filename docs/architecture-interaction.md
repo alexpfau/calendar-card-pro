@@ -113,8 +113,8 @@ The recognizer lives in the card's pointer handlers (`_handlePointerDown`, `_han
   per press, and everything else through `fireHassAction`, with the card's first calendar as the
   entity.
 - **The overlay.** `overlay` dispatches `show-dialog` for `rendering/overlay.ts`, a dialog holding a
-  second card built from `config/v8/overlay.ts` › `composeFullSize` and opened on `PagesController.dateInView`
-  (`openOn`). That card carries `overlayFrame`: it fills the dialog as a Sections slot would
+  second card built from `config/v8/overlay.ts` › `composeFullSize` and opened on `PagesController.dateInView`,
+  or on the row being read where somebody scrolled the card (`ReadingPlace.row`, `arrive`), by `openOn`. That card carries `overlayFrame`: it fills the dialog as a Sections slot would
   (`_holdsSectionsSlot`), draws Close, closes the overlay for `back`, and keeps
   `_configFingerprint` and `_choosing` null, so it neither reads nor writes the card's own device
   choices. The layouts, modes and numbers picked in it are remembered apart, as full size's of the

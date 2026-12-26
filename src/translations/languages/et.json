@@ -145,6 +145,8 @@
   "datePickerCancel": "Loobu",
   "tapDate": "Puuduta kuupäeva, et näha selle sündmusi",
   "backToMonth": "Tagasi kalendrisse",
+  "showMonth": "Näita kuud",
+  "showWeek": "Näita nädalat",
   "dayList": "Päevad",
   "endedCount": "neist lõppenud: {count}",
   "moreAbove": "Üleval on veel",

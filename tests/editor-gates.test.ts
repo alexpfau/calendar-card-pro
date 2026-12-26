@@ -148,6 +148,9 @@ const GRID_ONLY = [
   'layout:time_grid.lane_headers',
   'layout:time_grid.overlap_layout',
   'layout:time_grid.max_simultaneous_events',
+  'layout:time_grid.start',
+  'layout:time_grid.modes',
+  'layout:time_grid.lanes_switch',
 ];
 
 /**
@@ -1100,12 +1103,12 @@ describe('the universe', () => {
     // settings of a narrow card's start (item 788).
     // Then Return to Start's three, in every scope (backlog item 786).
     // Then Year's eight, whole-card settings too (777).
-    // Then full size's mode and those viewers can pick (764).
+    // Then full size's mode and those viewers can pick, and Grid's with Lanes On and Off (764).
     expect(sizes).toEqual({
       shared: { card: 204, calendar: 40 },
       list: { card: 240, calendar: 40 },
       column: { card: 227, calendar: 39 },
-      grid: { card: 224, calendar: 38 },
+      grid: { card: 227, calendar: 38 },
       month: { card: 170, calendar: 34 },
     });
   });

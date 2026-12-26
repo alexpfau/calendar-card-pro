@@ -664,6 +664,78 @@ export function overflowStripWidth(regionPct: number, cap: number, preferredPct:
   return preferredPct > 0 ? Math.min(preferredPct, bound) : bound;
 }
 
+/** What overlapping events need to be read, as percentages of the day column. */
+export interface ReadableWidths<T = LaneInput> {
+  /** The narrowest block that still shows any of an event's title, from the event alone. */
+  lanePct(event: T): number;
+  /** The narrowest `+N` strip that holds its whole count. */
+  stripPct(count: number): number;
+}
+
+/**
+ * How many of a group's lanes to draw: as many as its cap allows while every event drawn can still
+ * show a title, else as many as can, the rest going into the `+N` strip. Where not even one could
+ * beside a strip, the group is drawn as its cap says, since hiding events would show no more of any.
+ *
+ * Every number of lanes is tried with the events it would draw, and asks nothing of the ones drawn
+ * now.
+ *
+ * @param members - The group's events, in start order
+ * @param regionPct - Width of the region the group's lanes share
+ * @param needed - Lanes the group needs
+ * @param cap - Resolved lane cap
+ * @param stripPct - The strip's preferred width; see {@link overflowStripWidth}
+ * @param readable - What is needed to read a block and the strip, once measured
+ * @returns The group's own cap
+ */
+function readableLanes<T extends LaneInput>(
+  members: T[],
+  regionPct: number,
+  needed: number,
+  cap: number,
+  stripPct: number,
+  readable: ReadableWidths<T> | undefined,
+): number {
+  if (!readable || needed < 2) return cap;
+  for (let lanes = Math.min(needed, cap); lanes > 0; lanes--) {
+    const assigned = assignLanes(members, lanes);
+    const hidden = assigned.filter(({ laneIndex }) => laneIndex >= lanes);
+    const { share } = shareRegion(
+      0,
+      regionPct,
+      hidden.length > 0 ? lanes + 1 : lanes,
+      lanes,
+      stripPct,
+      leastStripPct(hidden, ({ event }) => event, readable),
+    );
+    const reads = assigned.every(
+      ({ event, laneIndex }) => laneIndex >= lanes || share >= readable.lanePct(event),
+    );
+    if (reads) return lanes < needed ? lanes : cap;
+  }
+  return cap;
+}
+
+/**
+ * What a group's strip needs for the longest count in it.
+ *
+ * @param hidden - The group's hidden items, in start order
+ * @param eventOf - The event an item stands for
+ * @param readable - What is needed to read it, once measured
+ * @returns The width, `0` without a strip or a measurement
+ */
+function leastStripPct<I, T extends LaneInput>(
+  hidden: I[],
+  eventOf: (item: I) => T,
+  readable: ReadableWidths<T> | undefined,
+): number {
+  if (!readable || hidden.length === 0) return 0;
+  return readable.stripPct(Math.max(...overlappingRuns(hidden, eventOf).map((run) => run.length)));
+}
+
+/** Most of its region a strip takes for a count that needs more, which is then drawn smaller. */
+const COUNT_MAX_SHARE = 0.5;
+
 /** How one group's region is shared out; see {@link shareRegion}. */
 interface RegionShares {
   start: number;
@@ -690,6 +762,7 @@ interface RegionShares {
  * @param needed - Lanes the group needs, at least one
  * @param cap - Resolved lane cap
  * @param stripPct - The strip's preferred width; see {@link overflowStripWidth}
+ * @param least - What the strip needs for its count, which it gets up to half of the region
  * @returns The region, the width of each lane and where the strip begins
  */
 function shareRegion(
@@ -698,8 +771,13 @@ function shareRegion(
   needed: number,
   cap: number,
   stripPct: number,
+  least = 0,
 ): RegionShares {
-  const overflowStart = needed > cap ? end - overflowStripWidth(end - start, cap, stripPct) : end;
+  const strip = Math.max(
+    Math.min(least, (end - start) * COUNT_MAX_SHARE),
+    overflowStripWidth(end - start, cap, stripPct),
+  );
+  const overflowStart = needed > cap ? end - strip : end;
 
   return { start, end, share: (overflowStart - start) / Math.min(needed, cap), overflowStart };
 }
@@ -730,14 +808,16 @@ function shareRegion(
  * @param maxLanes - Most lanes a cluster may use; values below 1 are treated as 1
  * @param stripPct - The `+N` strip's preferred width, as a percentage of the day column;
  *   the default leaves it as wide as its bounds allow
+ * @param readable - What a block and the strip need to be read; see {@link readableLanes}
  * @returns Placed events and any overflow blocks
  */
 export function layoutLanes<T extends LaneInput>(
   events: T[],
   maxLanes: number,
   stripPct = Infinity,
+  readable?: ReadableWidths<T>,
 ): LaneLayout<T> {
-  const cap = Number.isFinite(maxLanes) ? Math.max(1, Math.floor(maxLanes)) : 1;
+  const most = Number.isFinite(maxLanes) ? Math.max(1, Math.floor(maxLanes)) : 1;
 
   // Longest-first on ties keeps the enclosing event in the leftmost lane, which reads
   // as containment rather than as an arbitrary interleave.
@@ -766,9 +846,14 @@ export function layoutLanes<T extends LaneInput>(
   const overflows: LaneOverflow<T>[] = [];
 
   for (const members of clusters) {
-    const assigned = assignLanes(members, cap);
-    const needed = assigned.reduce((max, entry) => Math.max(max, entry.laneIndex + 1), 0);
-    const { share, overflowStart } = shareRegion(0, 100, needed, cap, stripPct);
+    let assigned = assignLanes(members, most);
+    const lanesOf = () => assigned.reduce((max, entry) => Math.max(max, entry.laneIndex + 1), 0);
+    const cap = readableLanes(members, 100, lanesOf(), most, stripPct, readable);
+    if (cap < most) assigned = assignLanes(members, cap);
+    const needed = lanesOf();
+    const hidden = assigned.filter((entry) => entry.laneIndex >= cap).map((entry) => entry.event);
+    const least = leastStripPct(hidden, (event) => event, readable);
+    const { share, overflowStart } = shareRegion(0, 100, needed, cap, stripPct, least);
     const lane = (laneIndex: number) => ({
       laneIndex,
       x0Pct: laneIndex * share,
@@ -787,7 +872,6 @@ export function layoutLanes<T extends LaneInput>(
     // transitively joined cluster can hide lane 0's later event while showing lane 2's
     // first one, leaving an empty gutter beside the overflow block.
     const visible = assigned.filter((entry) => entry.laneIndex < cap);
-    const hidden = assigned.filter((entry) => entry.laneIndex >= cap).map((entry) => entry.event);
     const laneCount = cap + 1;
 
     for (const entry of visible) {
@@ -895,6 +979,9 @@ export interface CascadeOptions<T extends LaneInput = LaneInput> {
    * {@link overflowStripWidth}. Omitted, it is as wide as its bounds allow.
    */
   stripPct?: number;
+
+  /** What a block and the strip need to be read; see {@link readableLanes}. */
+  readable?: ReadableWidths<T>;
 }
 
 /** An event with cascaded geometry: percentages of the day column, minutes of the day. */
@@ -941,6 +1028,8 @@ export interface CascadeLayout<T> {
 
 /** One group of siblings that overlap in time, sharing a host's region as lanes. */
 interface CascadeCluster<T> {
+  /** Its lanes, fewer than the layout's cap where its region has no room to read as many. */
+  cap: number;
   release: LaneRelease;
   laneReleases: LaneRelease[];
   needed: number;
@@ -1057,6 +1146,9 @@ function isRunningAt<T extends LaneInput>(earlier: CascadeNode<T>, later: Cascad
  * ends, and in the limit it is exactly `layoutLanes`: with nesting impossible, the lanes
  * are the same lanes. `tests/grid-cascade.test.ts` holds both claims over generated days.
  *
+ * Once nothing more is barred, a group whose region has no room to read all its lanes draws fewer
+ * ({@link readableLanes}), and the layout runs again. That only ever hides events, so it ends too.
+ *
  * @param events - Visible events of one day; not mutated, need not be sorted
  * @param band - The visible band, which decides where a clipped block's header sits
  * @param options - Threshold, indent, depth, lane cap and `+N` strip
@@ -1071,9 +1163,11 @@ export function layoutCascade<T extends LaneInput>(
   const minWidth = 100 / (cap + 1);
   const sorted = [...events].sort((a, b) => a.startMin - b.startMin || b.endMin - a.endMin);
   const barred = new Set<number>();
+  /** A group's own cap, by the place of its first event. */
+  const caps = new Map<number, number>();
 
   for (;;) {
-    const nodes = runCascade(sorted, band, options, cap, barred);
+    const nodes = runCascade(sorted, band, options, cap, barred, caps);
     const newlyBarred = nodes
       .filter(
         (node) =>
@@ -1086,6 +1180,23 @@ export function layoutCascade<T extends LaneInput>(
       .filter((order) => !barred.has(order));
 
     if (newlyBarred.length === 0) {
+      let narrowed = false;
+      for (const cluster of new Set(nodes.map((node) => node.cluster))) {
+        const { start, end } = cluster.region as RegionShares;
+        const own = readableLanes(
+          cluster.members.map((node) => node.event),
+          end - start,
+          cluster.needed,
+          cluster.cap,
+          options.stripPct ?? Infinity,
+          options.readable,
+        );
+        if (own < cluster.cap) {
+          caps.set(cluster.members[0].order, own);
+          narrowed = true;
+        }
+      }
+      if (narrowed) continue;
       return toCascadeLayout(nodes);
     }
 
@@ -1101,6 +1212,7 @@ export function layoutCascade<T extends LaneInput>(
  * @param options - Threshold, indent, depth and `+N` strip
  * @param cap - Resolved lane cap
  * @param barred - Positions in `sorted` of events that may not host others
+ * @param caps - The cap of each group that has less room than its lanes need, by its first event
  * @returns Every node, hidden ones included, in paint order
  */
 function runCascade<T extends LaneInput>(
@@ -1109,6 +1221,7 @@ function runCascade<T extends LaneInput>(
   options: CascadeOptions<T>,
   cap: number,
   barred: ReadonlySet<number>,
+  caps: ReadonlyMap<number, number>,
 ): CascadeNode<T>[] {
   const nodes: CascadeNode<T>[] = [];
   const openClusters = new Map<CascadeNode<T> | null, CascadeCluster<T>>();
@@ -1138,7 +1251,14 @@ function runCascade<T extends LaneInput>(
     let cluster = openClusters.get(host);
 
     if (!cluster || isFreeAt(cluster.release, event.startMin)) {
-      cluster = { release: RELEASED, laneReleases: [], needed: 0, members: [], region: null };
+      cluster = {
+        cap: caps.get(nodes.length) ?? cap,
+        release: RELEASED,
+        laneReleases: [],
+        needed: 0,
+        members: [],
+        region: null,
+      };
       openClusters.set(host, cluster);
     }
 
@@ -1149,7 +1269,7 @@ function runCascade<T extends LaneInput>(
       lane = cluster.laneReleases.length;
     }
 
-    if (lane < cap) {
+    if (lane < cluster.cap) {
       cluster.laneReleases[lane] = releaseOf(event);
     }
 
@@ -1166,8 +1286,8 @@ function runCascade<T extends LaneInput>(
       depth: (host?.depth ?? 0) + 1,
       children: [],
       cluster,
-      laneIndex: Math.min(lane, cap),
-      hidden: lane >= cap,
+      laneIndex: Math.min(lane, cluster.cap),
+      hidden: lane >= cluster.cap,
       x0: 0,
       x1: 100,
       contentX1: 100,
@@ -1204,7 +1324,18 @@ function runCascade<T extends LaneInput>(
         }
       }
 
-      cluster.region = shareRegion(start, end, cluster.needed, cap, options.stripPct ?? Infinity);
+      cluster.region = shareRegion(
+        start,
+        end,
+        cluster.needed,
+        cluster.cap,
+        options.stripPct ?? Infinity,
+        leastStripPct(
+          cluster.members.filter((member) => member.hidden),
+          (member) => member.event,
+          options.readable,
+        ),
+      );
     }
 
     const { start, end, share, overflowStart } = cluster.region;
@@ -1212,7 +1343,7 @@ function runCascade<T extends LaneInput>(
     node.x0 = node.hidden ? overflowStart : start + node.laneIndex * share;
     // A lane extends under the lanes after it, never under the `+N` strip: the strip is
     // painted last, over everything, and must not sit on anyone's text.
-    node.x1 = node.hidden || cluster.needed <= cap ? end : overflowStart;
+    node.x1 = node.hidden || cluster.needed <= cluster.cap ? end : overflowStart;
 
     for (const earlier of nodes) {
       if (earlier.order >= node.order) {

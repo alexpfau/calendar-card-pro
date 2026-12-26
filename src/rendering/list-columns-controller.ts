@@ -1013,6 +1013,29 @@ export class ListColumnsController {
     if (place && this._layout) this._show(list, place, false);
   }
 
+  /**
+   * Has an item's column stand first in view, where the days stand side by side: what a reader was
+   * at before the events area was built anew or drawn another view.
+   *
+   * @param item - The item, or something in its day; null for none, which leaves them as they are
+   * @returns Whether the days stand side by side
+   */
+  columnFirst(item: Element | null): boolean {
+    if (!this.beside) return false;
+    const list = item?.closest<HTMLElement>('.list-columns');
+    const column = list && this._columnOf(list, item!);
+    if (typeof column === 'number') this._scrollTo(column, false);
+    return true;
+  }
+
+  /** The row that stands first in view; null on the page's first, undefined where there are no columns. */
+  firstRow(): Element | null | undefined {
+    if (!this.beside) return undefined;
+    const list = this._area?.querySelector<HTMLElement>('.list-columns');
+    const place = this.scrolledDay() && this._firstRow();
+    return (list && place && this._find(list, place)?.row) ?? null;
+  }
+
   /** The first item that takes focus in the columns in view from one on. */
   private _itemFrom(list: HTMLElement, first: number): HTMLElement | undefined {
     const boxes = [...list.querySelectorAll(':scope > .list-part')];

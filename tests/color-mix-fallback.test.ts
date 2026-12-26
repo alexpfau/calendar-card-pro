@@ -147,7 +147,8 @@ describe('color-mix() where Safari before 16.2 has none', () => {
   // washes became the card's own tokens (backlog item 732 too), each wash a rule paints reads one
   // of two properties, set on the card, on the Day Panel's rows and on an event, and those carry
   // the fallback in place of each rule's own. And the mode menu's Auto while it applies, whose fills
-  // are the primary color's (backlog item 763). And the lines under a calendar's tinted days and its
+  // are the primary color's (backlog item 763). And Show week, whose fills are the
+  // toolbar's (backlog item 776). And the lines under a calendar's tinted days and its
   // names on them (backlog item 781). And a failed lane's Retry with the shade of its days (backlog
   // item 770).
   it('gives each a fallback', () => {
@@ -232,6 +233,9 @@ describe('color-mix() where Safari before 16.2 has none', () => {
       '.month-date > .day.month-picked { --calendar-card-filled-day-pressed }',
       '.month-day.tint-first::after { --calendar-card-month-foot-line }',
       '.month-day.tint-second::before { --calendar-card-month-foot-line }',
+      '.month-fold { --calendar-card-toolbar-fill }',
+      '.month-fold { --calendar-card-toolbar-fill-hover }',
+      '.month-fold { --calendar-card-toolbar-fill-pressed }',
       '.now-next { --calendar-card-now-ink }',
       '.now-next { --calendar-card-toolbar-fill }',
       '.now-next { --calendar-card-toolbar-fill-hover }',

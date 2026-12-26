@@ -575,7 +575,6 @@ describe('what a story does with a card written by hand', () => {
     const { built, listed } = build('simple_agenda');
     expect(Profiles.toNested(built)).toMatchObject({
       agenda: { summary: { lines: 2 }, list: { tomorrow: 1 } },
-      time_grid: { lanes_switch: false },
       year: card.year,
       overlay: {
         month: { day_list: { scroll: 'auto', event_gap: '3px' } },
@@ -596,6 +595,7 @@ describe('what a story does with a card written by hand', () => {
         'agenda.event_gap',
         'time_grid.mode',
         'time_grid.hour_height',
+        'time_grid.lanes_switch',
         'month.scroll',
         'overlay.event_font_size',
       ]),
