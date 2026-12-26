@@ -228,6 +228,8 @@ describe('color-mix() where Safari before 16.2 has none', () => {
       '.month-bar-start-label.own-color { --calendar-card-title-ink }',
       '.month-container { --calendar-card-month-header-rule }',
       '.month-container { --calendar-card-month-rule }',
+      '.month-date > .day.month-picked { --calendar-card-filled-day-hover }',
+      '.month-date > .day.month-picked { --calendar-card-filled-day-pressed }',
       '.month-day.tint-first::after { --calendar-card-month-foot-line }',
       '.month-day.tint-second::before { --calendar-card-month-foot-line }',
       '.now-next { --calendar-card-now-ink }',

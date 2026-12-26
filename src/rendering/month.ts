@@ -3059,6 +3059,9 @@ function renderListStaging(
  * show only where it has wrapped. The last form's box is empty, so no form is ever drawn wider
  * than its box: where not even the last fits, the line is empty.
  *
+ * A form that is a button `alone` is as wide as its words: a third box takes the spare room after it,
+ * in the form's place, so a press there is not the date's.
+ *
  * @param titles - The title's forms, longest first, at least one
  * @param mark - The card language's direction mark, if the page reads the other way
  * @returns The box's contents
@@ -3066,15 +3069,17 @@ function renderListStaging(
 function renderDayTitleFit(
   titles: ReadonlyArray<string>,
   mark: TextDirection.LanguageMark,
+  alone = false,
 ): TemplateResult {
   const [title, ...shorter] = titles;
-  return html`<span class="month-day-list-rest"
+  const line = html`<span class="month-day-list-rest"
       >${
         shorter.length > 0
-          ? html`<span class="month-day-list-fit">${renderDayTitleFit(shorter, mark)}</span>`
+          ? html`<span class="month-day-list-fit">${renderDayTitleFit(shorter, mark, alone)}</span>`
           : nothing
       }</span
     ><span class="month-day-list-form">${TextDirection.inLanguageDirection(title, mark)}</span>`;
+  return alone ? html`${line}<span class="month-day-list-room"></span>` : line;
 }
 
 /**
@@ -3146,7 +3151,7 @@ export function renderMonthDayList(
   const name = html`<span class="month-day-list-date" id=${labelId ?? nothing} lang=${language}
     ><span class="month-day-list-name">${TextDirection.inLanguageDirection(titles[0], mark)}</span
     ><span class="month-day-list-fit" aria-hidden="true"
-      >${renderDayTitleFit(titles, mark)}</span
+      >${renderDayTitleFit(titles, mark, dayAdd?.apart)}</span
     ></span
   >`;
   // Every row the day lists, its to-dos after its events: one fit runs over them all, so the day

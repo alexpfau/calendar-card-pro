@@ -57,6 +57,9 @@ describe("the day's wash (backlog items 842 and 854)", () => {
         '.month-day-list[data-add-pressed] .month-day-list-header',
         '.grid-day-header:has(> .column-day-header.day-add-button:hover)',
         '.grid-day-header[data-add-pressed]:has(> .column-day-header.day-add-button)',
+        // With its lanes' names, which light up with it.
+        ".grid-day-named:has(> .grid-day-header > .day-add-button):has(> :hover):where( :not(:has(.grid-lane-heads :is(button, [role='button']):hover)) )",
+        '.grid-day-named:has(> .grid-day-header[data-add-pressed] > .day-add-button)',
       ].sort(),
     );
     const beside = naming.flatMap((d) =>
@@ -282,6 +285,9 @@ describe("the day's wash (backlog items 842 and 854)", () => {
       'rgba(128, 128, 128, 0.16)',
       'rgba(128, 128, 128, 0.08)',
       'rgba(128, 128, 128, 0.16)',
+      'rgba(128, 128, 128, 0.08)',
+      'rgba(128, 128, 128, 0.16)',
+      // Its lanes' names with it.
       'rgba(128, 128, 128, 0.08)',
       'rgba(128, 128, 128, 0.16)',
     ]);

@@ -1412,32 +1412,6 @@ export const monthStyles: CSSResult = css`
     pointer-events: none;
   }
 
-  /* Where the rest of the day adds an event, the date is a button as wide as its words, and as tall
-     as the wash of a name that is one whole. The shorter forms count for nothing in that width, or
-     it would be all of them side by side. */
-  .month-day-list-header > .day-opens-apart {
-    box-sizing: border-box;
-    width: max-content;
-    max-width: 100%;
-    margin-block: -2px -4px;
-    padding-block: 2px 4px;
-  }
-
-  .month-side .month-day-list-header > .day-opens-apart {
-    margin-block: 0 -2px;
-    padding-block: 0 2px;
-  }
-
-  .month-day-list-header > .day-opens-apart .month-day-list-rest {
-    width: 0;
-  }
-
-  /* Its ring inside its box, off the words, for the same reason as a whole name's. */
-  .month-day-list-header > .day-opens-apart:focus-visible {
-    padding-inline: 6px;
-    outline-offset: -2px;
-  }
-
   .month-day-list-date {
     font-size: var(--calendar-card-font-size-weekday);
     font-weight: 600;
