@@ -48,7 +48,13 @@ import * as Writes from '../interaction/calendar-writes';
 import * as EventMap from '../interaction/event-map';
 import * as Times from '../interaction/event-times';
 import * as Model from '../interaction/popover-model';
-import { readEvents } from '../interaction/read-events';
+import {
+  EVENT_WAIT,
+  type FoundEvent,
+  eventWindow,
+  findEvent,
+  readEvents,
+} from '../interaction/read-events';
 import * as RRule from '../interaction/rrule';
 import type { AvatarData } from '../todos/avatar';
 import * as Localize from '../translations/localize';
@@ -176,8 +182,11 @@ type StringKey = keyof typeof T;
  */
 const UNKNOWN_ERROR = 'Unknown error';
 
-/** Why a change to a series is not saved, by the sentence that says so. */
-type SeriesProblem = 'eventSeriesChanged' | 'eventSeriesUnchecked' | 'eventSeriesBound';
+/** How long a save waits to read a series as it stands now, in milliseconds. */
+const SERIES_WAIT = 15000;
+
+/** Why a change is not saved, by the sentence that says so. */
+type SaveProblem = 'eventSeriesChanged' | 'eventSeriesUnchecked' | 'eventSeriesBound' | 'eventGone';
 
 const FREQUENCIES = ['none', 'daily', 'weekly', 'monthly', 'yearly'] as const;
 const WEEKDAYS: RRule.Weekday[] = ['MO', 'TU', 'WE', 'TH', 'FR', 'SA', 'SU'];
@@ -185,8 +194,11 @@ const WEEKDAYS: RRule.Weekday[] = ['MO', 'TU', 'WE', 'TH', 'FR', 'SA', 'SU'];
 /** A cell being edited; the rest show their values. */
 type Cell = 'title' | 'time' | 'location' | 'description' | 'year';
 
-/** What the popover is doing: editing, asking which occurrences, or waiting on a write. */
-type Phase = 'edit' | 'delete' | 'update' | 'saving' | 'unconfirmed';
+/**
+ * What the popover is doing: editing, asking which occurrences or whether to write over what was
+ * changed elsewhere (`both`), or waiting on a write.
+ */
+type Phase = 'edit' | 'delete' | 'update' | 'both' | 'saving' | 'unconfirmed';
 
 /** A line break, or a run of them, which the title holds as one space. */
 const LINE_BREAKS = /[\r\n]+/g;
@@ -316,6 +328,15 @@ export class EventPopover extends Shell.PopoverShell {
   };
 
   private _original?: Model.Draft;
+  /**
+   * The event as its calendar last answered with it, once a save has asked (`_asItStands`): null
+   * for one that is gone, which nothing is written over until an answer holds it again.
+   */
+  private _now?: Model.Draft | null;
+  /** The last press that raised or answered a question, or saved (`_once`). */
+  private _pressed?: MouseEvent;
+  /** What `both` asks about: the fields, by what stands in each elsewhere, and what Save covered. */
+  private _conflict?: { there: Map<Model.EventField, string>; range?: Writes.RecurrenceRange };
   /**
    * The times the event had before All day was last switched on, which switching it off gives
    * back (`_setAllDay`): a slot tapped in a grid, or an event's own. None for a draft that has
@@ -507,6 +528,8 @@ export class EventPopover extends Shell.PopoverShell {
     this._timeLeftOpen = false;
     this._carriedDay = undefined;
     this._original = { ...draft, times: { ...draft.times } };
+    this._now = undefined;
+    this._conflict = undefined;
     // Dropped by a drag: the move is the change, and the only question left is which
     // occurrences it covers (`_requestClose` asks it for a repeating event).
     this._draft =
@@ -634,7 +657,7 @@ export class EventPopover extends Shell.PopoverShell {
       const before = phases.get('_phase');
       if (this._asks) {
         this._focusAnswer();
-      } else if (this._phase === 'edit' && (before === 'update' || before === 'delete')) {
+      } else if (this._phase === 'edit' && before !== 'saving' && before !== undefined) {
         this._focusStart();
       }
     }
@@ -642,7 +665,7 @@ export class EventPopover extends Shell.PopoverShell {
 
   /**
    * Brings the question into sight and focuses the answer chosen, else the first; Cancel where the
-   * first would delete, so Return alone never does, as in a to-do's details. On a panel that
+   * first would delete, or write over someone's change, so Return alone never does, as in a to-do's details. On a panel that
    * scrolls, the foot stays over the last rows, so the panel scrolls until the question starts at
    * its top, clear of the fade there, or its foot has come to rest under the answers, with a
    * refusal above it in sight too.
@@ -656,7 +679,7 @@ export class EventPopover extends Shell.PopoverShell {
     this._focusOnPurpose(
       ask.querySelector<HTMLElement>('input:checked') ??
         ask.querySelector<HTMLElement>(
-          this._phase === 'delete' ? 'input, .cancel' : 'input, button',
+          this._phase === 'update' ? 'input, button' : 'input, .cancel',
         ),
     );
   }
@@ -711,18 +734,18 @@ export class EventPopover extends Shell.PopoverShell {
    * @returns Whether the popover closed
    */
   private _backOut(): boolean {
-    if (this._phase === 'update' && this._dropped) return this._requestClose('discard');
+    if (this._phase !== 'delete' && this._dropped) return this._requestClose('discard');
     this._phase = 'edit';
     return false;
   }
 
   /**
-   * Asks which occurrences a change or a delete covers, or whether to delete a single event, with
-   * nothing chosen yet.
+   * Asks which occurrences a change or a delete covers, whether to delete a single event, or whether
+   * to write over what was changed elsewhere, with nothing chosen yet.
    *
    * @param phase - What is asked about
    */
-  private _ask(phase: 'update' | 'delete'): void {
+  private _ask(phase: 'update' | 'delete' | 'both'): void {
     this._scope = undefined;
     this._phase = phase;
   }
@@ -739,9 +762,9 @@ export class EventPopover extends Shell.PopoverShell {
     return this._draft?.calendarId === this._params?.calendarId || this._seriesMovable;
   }
 
-  /** Whether it asks something before it writes: which occurrences, or whether to delete. */
+  /** Whether it asks something before it writes (`_ask`). */
   private get _asks(): boolean {
-    return this._phase === 'update' || this._phase === 'delete';
+    return this._phase === 'update' || this._phase === 'delete' || this._phase === 'both';
   }
 
   /**
@@ -758,6 +781,7 @@ export class EventPopover extends Shell.PopoverShell {
   private _once(run: () => void): (ev: MouseEvent) => void {
     return (ev) => {
       const asked = this._asks;
+      this._pressed = ev;
       run();
       if (asked || this._asks) this._guardRepeatPress(ev);
     };
@@ -792,9 +816,14 @@ export class EventPopover extends Shell.PopoverShell {
    *
    * @param mode - Save what changed, or throw it away
    * @param range - For a repeating event, the occurrences already chosen
+   * @param over - What this save may write over (`_save`)
    * @returns Whether the popover closed now
    */
-  private _requestClose(mode: 'save' | 'discard', range?: Writes.RecurrenceRange): boolean {
+  private _requestClose(
+    mode: 'save' | 'discard',
+    range?: Writes.RecurrenceRange,
+    over?: ReadonlyMap<Model.EventField, string>,
+  ): boolean {
     if (this._closing) return true;
     if (this._busy) return false;
     if (mode === 'discard') this._removeFieldPicker();
@@ -821,7 +850,7 @@ export class EventPopover extends Shell.PopoverShell {
       return false;
     }
 
-    void this._save(range);
+    void this._save(range, over);
     return false;
   }
 
@@ -841,8 +870,13 @@ export class EventPopover extends Shell.PopoverShell {
    * meanwhile, so nothing typed during the save is silently left out of it.
    *
    * @param range - For a repeating event, which occurrences
+   * @param over - What was changed elsewhere in fields changed here too, by field, that this save
+   *   may write over: what the viewer was asked about, and nothing that stands there since
    */
-  private async _save(range?: Writes.RecurrenceRange): Promise<void> {
+  private async _save(
+    range?: Writes.RecurrenceRange,
+    over?: ReadonlyMap<Model.EventField, string>,
+  ): Promise<void> {
     const params = this._params;
     const draft = this._draft;
     const original = this._original;
@@ -854,26 +888,49 @@ export class EventPopover extends Shell.PopoverShell {
     this._phase = 'saving';
     this._editing = undefined;
     this._error = undefined;
-    if (original && Model.changesSeries(params.entry, range)) {
+    let saved = draft;
+    if (original && params.entry?.uid) {
       const revision = Zone.currentRevision();
-      const problem = await this._seriesProblem(hass, params, draft, original);
+      const answer = await this._asItStands(hass, params, draft, original, range);
       // Outdated meanwhile, it closes without writing, as it would have before Save (`updated`).
       if (this._outdated || Zone.currentRevision() !== revision) {
         if (openId === this._openId) this._phase = 'edit';
         return;
       }
+      // Without an answer now, an earlier one still says more than what it was opened with.
+      const held = openId === this._openId;
+      const now = answer.now === undefined && held ? this._now : answer.now;
+      if (held) this._now = now;
+      const problem = answer.problem ?? (now === null ? 'eventGone' : undefined);
       if (problem) {
         // The card may not know either, and would open the event as it was once more.
-        if (problem === 'eventSeriesChanged') params.updated(params.calendarId);
-        if (openId !== this._openId) return;
+        if (problem === 'eventSeriesChanged' || problem === 'eventGone') {
+          params.updated(params.calendarId);
+        }
+        if (!held) return;
         this._phase = 'edit';
-        this._error = this._card(problem);
+        this._error = this._card(problem).replace('{choice}', () => this._t('thisEvent'));
         this._refocusAfterFailure(focused, openId);
         return;
       }
+      if (now) {
+        const merged = Model.overNow(draft, original, now);
+        const there = new Map(
+          merged.both.map((field) => [field, Model.fieldValue(now, field)] as const),
+        );
+        if ([...there].some(([field, value]) => over?.get(field) !== value)) {
+          if (!held) return;
+          this._conflict = { there, range };
+          this._ask('both');
+          // The press that saved may be long over by its answer; one meant for Save is not for this.
+          if (this._pressed) this._guardRepeatPress(this._pressed);
+          return;
+        }
+        saved = merged.draft;
+      }
     }
     if (params.mode === 'event' && draft.calendarId !== params.calendarId) {
-      await this._move(hass, params, draft, original, range, openId, focused);
+      await this._move(hass, params, saved, original, range, openId, focused);
       return;
     }
     // A retry after an add to several goes the same way, so it still names what went unanswered.
@@ -890,7 +947,7 @@ export class EventPopover extends Shell.PopoverShell {
         await Writes.updateEvent(
           hass,
           { entityId: params.calendarId, uid: entry.uid, recurrenceId: entry.recurrence_id, range },
-          Model.eventWrite(draft, original, entry.recurrence_id ? range : undefined),
+          Model.eventWrite(saved, original, entry.recurrence_id ? range : undefined),
         );
       }
     } catch (error) {
@@ -917,38 +974,72 @@ export class EventPopover extends Shell.PopoverShell {
   }
 
   /**
-   * Asks Home Assistant whether a series still repeats as it did when the popover opened on it,
-   * before a write that covers more than one occurrence (backlog item 983). Changed from a later day
-   * on elsewhere, a series ends its rule there. Written over with the rule it had, those days came
-   * twice; written with the rule it has now, from its first day on, they were erased. So nothing is
-   * written over a series that changed, nor over one nobody could ask about: a day lost this way
-   * can't be brought back. Nor from a day that would take others along (`Model.losesDays`), except
-   * to another calendar, since a move adds the series there and deletes no more than it here.
+   * Reads an event as its calendar holds it now, before it is written over (backlog item 983): it
+   * may have been changed elsewhere since the popover opened, or since the card last heard.
+   *
+   * A write over more than one occurrence needs more than that, and the answer. The series has to
+   * repeat as it did: changed from a later day on elsewhere, it ends its rule there. Written over
+   * with the rule it had, those days came twice; written with the rule it has now, from its first
+   * day on, they were erased. Nor may it be written from a day that would take others along
+   * (`Model.losesDays`), except to another calendar, since a move adds the series there and deletes
+   * no more than it here. A day lost this way can't be brought back.
    *
    * @param hass - Home Assistant
    * @param params - What the popover opened with
    * @param draft - The draft
    * @param original - The draft the popover opened with
-   * @returns Why nothing may be written, or undefined
+   * @param range - For a repeating event, which occurrences the change covers
+   * @returns The draft it would open with now, null where the event is gone, or undefined where its
+   *   calendar doesn't answer; and for a series, why nothing may be written
    */
-  private async _seriesProblem(
+  private async _asItStands(
     hass: Types.Hass,
     { entry, calendarId }: Model.PopoverParams,
     draft: Model.Draft,
     original: Model.Draft,
-  ): Promise<SeriesProblem | undefined> {
-    const rows = await readEvents(hass, calendarId, Model.seriesWindow(original));
-    if (!rows) return 'eventSeriesUnchecked';
-    // An integration may name several rows alike, of which one is the event.
-    const now = rows.find(
-      (each) =>
-        each.uid === entry?.uid &&
-        (each.recurrence_id || undefined) === (entry?.recurrence_id || undefined) &&
-        (each.rrule || undefined) === original.storedRule,
-    );
-    if (!now) return 'eventSeriesChanged';
-    const stays = Boolean(entry?.recurrence_id) && draft.calendarId === calendarId;
-    return stays && Model.losesDays(rows, now) ? 'eventSeriesBound' : undefined;
+    range: Writes.RecurrenceRange | undefined,
+  ): Promise<{ now?: Model.Draft | null; problem?: SaveProblem }> {
+    const series = Model.changesSeries(entry, range);
+    const parts = series && entry?.recurrence_id && draft.calendarId === calendarId;
+    const until = Date.now() + (series ? SERIES_WAIT : EVENT_WAIT);
+    const rows: Types.CalendarEventData[] = [];
+    let found: FoundEvent | undefined;
+    // An integration may answer for fewer days than it is asked, from the first on. So a long
+    // answer without the event says nothing of it, and the days around it are asked for alone.
+    for (const span of [
+      ...(parts ? [Model.partsWindow(original)] : []),
+      series ? Model.seriesWindow(original) : eventWindow(original.times),
+    ]) {
+      const answer = await readEvents(hass, calendarId, span, until - Date.now());
+      if (!answer) return series ? { problem: 'eventSeriesUnchecked' } : {};
+      rows.push(...answer);
+      found = findEvent(answer, entry, original.times);
+      if (found) break;
+    }
+    const changed = (found?.entry.rrule || undefined) !== original.storedRule;
+    // An occurrence changed alone has no rule, and is still that occurrence. An event with no
+    // occurrence named is another one once it repeats otherwise.
+    if (!found || (changed && !entry?.recurrence_id)) {
+      return { now: null, ...(series && { problem: 'eventSeriesChanged' }) };
+    }
+    const { summary, description = '', location = '' } = found.entry;
+    const now = { ...original, summary, description, location, times: found.times };
+    if (series && changed) return { now, problem: 'eventSeriesChanged' };
+    if (parts && Model.losesDays(rows, found.row)) return { now, problem: 'eventSeriesBound' };
+    return { now };
+  }
+
+  /** Names the fields changed both here and elsewhere, for the question about them. */
+  private get _bothChanged(): string {
+    const names: Record<Model.EventField, string> = {
+      summary: this._card('eventTitle'),
+      times: this._card('eventDateTime'),
+      location: this._t('location'),
+      description: this._card('eventNotes'),
+    };
+    const fields = [...(this._conflict?.there.keys() ?? [])].map((field) => names[field]);
+    const list = formatNameList(fields, this._cardLanguage);
+    return this._card('eventBothChanged').replace('{fields}', () => list);
   }
 
   /**
@@ -1483,6 +1574,7 @@ export class EventPopover extends Shell.PopoverShell {
   private _refocusAfterFailure(from: HTMLElement | null, openId: number): void {
     void this.updateComplete.then(() => {
       if (openId !== this._openId || this._busy) return;
+      this.renderRoot.querySelector('.error')?.scrollIntoView({ block: 'nearest' });
       const now = this._focused;
       if (now?.isConnected) return;
       const back = from?.isConnected
@@ -1696,7 +1788,10 @@ export class EventPopover extends Shell.PopoverShell {
       | 'addEvent'
       | 'notAddedTo'
       | 'notConfirmedIn'
-      | SeriesProblem,
+      | 'eventBothChanged'
+      | 'eventSaveMine'
+      | 'eventDateTime'
+      | SaveProblem,
   ): string {
     return Localize.getTranslations(this._cardLanguage)[key];
   }
@@ -2311,7 +2406,7 @@ export class EventPopover extends Shell.PopoverShell {
         // first answer, and the browser would hand this key's keypress to it and pick it.
         if (ev.key === 'Enter' && !Shell.isComposing(ev)) {
           ev.preventDefault();
-          this._requestClose('save');
+          if (!ev.repeat) this._requestClose('save');
         }
       }}
     ></textarea>`;
@@ -2965,11 +3060,12 @@ export class EventPopover extends Shell.PopoverShell {
    * The question a change or a delete asks before anything is written. A repeating event's is a
    * choice of occurrences, neither chosen for the viewer, that the foot's Save or Delete confirms
    * (`_renderFoot`): a slip only changes the choice, and a second press or Return meant for the
-   * form answers nothing. Where one answer is left, that answer is the button.
+   * form answers nothing. Where one answer is left, that answer is the button, as it is where
+   * something was changed elsewhere too; a Return still held from the save doesn't press it.
    */
   private _renderQuestion(): TemplateResult | typeof nothing {
     const asksDelete = this._phase === 'delete';
-    if (!asksDelete && this._phase !== 'update') return nothing;
+    if (!this._asks) return nothing;
     if (this._choosesScope) {
       const question = this._t(asksDelete ? 'deleteRecurring' : 'updateRecurring');
       const answer = (range: Writes.RecurrenceRange, text: string) =>
@@ -2987,26 +3083,26 @@ export class EventPopover extends Shell.PopoverShell {
         ${answer('', this._t('thisEvent'))} ${answer('THISANDFUTURE', this._t('future'))}
       </div>`;
     }
-    const question = this._t(asksDelete ? 'deletePrompt' : 'updateRecurring');
-    return html`<div class="ask" role="group" aria-label=${question}>
+    const conflict = this._phase === 'both' ? this._conflict : undefined;
+    const [question, answer, run] = conflict
+      ? [
+          this._bothChanged,
+          this._card('eventSaveMine'),
+          () => this._requestClose('save', conflict.range, conflict.there),
+        ]
+      : asksDelete
+        ? [this._t('deletePrompt'), this._t('delete'), () => void this._delete('')]
+        : [this._t('updateRecurring'), this._t('thisEvent'), () => this._requestClose('save', '')];
+    return html`<div
+      class="ask"
+      role="group"
+      aria-label=${question}
+      @keydown=${(ev: KeyboardEvent) => ev.repeat && ev.key === 'Enter' && ev.preventDefault()}
+    >
       <b>${question}</b>
-      ${
-        asksDelete
-          ? html`<button
-              class="btn danger"
-              data-guard-press
-              @click=${this._once(() => void this._delete(''))}
-            >
-              ${this._t('delete')}
-            </button>`
-          : html`<button
-              class="btn"
-              data-guard-press
-              @click=${this._once(() => this._requestClose('save', ''))}
-            >
-              ${this._t('thisEvent')}
-            </button>`
-      }
+      <button class=${asksDelete ? 'btn danger' : 'btn'} data-guard-press @click=${this._once(run)}>
+        ${answer}
+      </button>
       <button class="btn words cancel" data-guard-press @click=${this._once(() => this._backOut())}>
         ${this._t('cancel')}
       </button>

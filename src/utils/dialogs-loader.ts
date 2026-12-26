@@ -64,7 +64,7 @@ import {
   writeTimes,
 } from '../interaction/event-times';
 import { detailsBox } from '../interaction/feedback';
-import { readEvents } from '../interaction/read-events';
+import { EVENT_WAIT, eventWindow, findEvent, readEvents } from '../interaction/read-events';
 import { ROW_LINK_CLASS, findEventTap, sayHoldKeys, tapTargetOn } from '../rendering/activation';
 import { drawAvatarRun } from '../rendering/avatar';
 import { choiceStyles, renderChoice } from '../rendering/choice-menu';
@@ -171,6 +171,9 @@ const cardKit = () => ({
   createEvent,
   deleteEvent,
   invalidDurationMessage,
+  EVENT_WAIT,
+  eventWindow,
+  findEvent,
   readEvents,
   updateEvent,
   writeErrorMessage,

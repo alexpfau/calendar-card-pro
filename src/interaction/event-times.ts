@@ -99,6 +99,15 @@ export function timesFromEntry(dtstart: string, dtend: string): EventTimes | und
   return { allDay, start, end: Number.isNaN(end.getTime()) ? new Date(start) : end };
 }
 
+/** Whether two spans are the same, all day or not included. */
+export function sameTimes(a: EventTimes, b: EventTimes): boolean {
+  return (
+    a.allDay === b.allDay &&
+    a.start.getTime() === b.start.getTime() &&
+    a.end.getTime() === b.end.getTime()
+  );
+}
+
 //-----------------------------------------------------------------------------
 // WRITING
 //-----------------------------------------------------------------------------
