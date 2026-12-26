@@ -84,6 +84,19 @@ describe('Skip to events', () => {
     expect(card.root.activeElement).toBe(next);
   });
 
+  it('leaves focus where it went while the days became a stop', async () => {
+    const card = await cardWithDays({ view: 'list' });
+    const elsewhere = document.createElement('button');
+    document.body.append(elsewhere);
+    const skip = card.root.querySelector<HTMLElement>('.skip-control')!;
+    skip.focus();
+    skip.click();
+    elsewhere.focus();
+    await card.settle();
+    expect(document.activeElement).toBe(elsewhere);
+    expect(card.root.querySelector('.content-container')!.hasAttribute('tabindex')).toBe(false);
+  });
+
   it('says which card it is on where the card has a title', async () => {
     const skip = async (over: object) =>
       (await cardWithDays({ view: 'list', ...over })).root
