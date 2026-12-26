@@ -1,5 +1,5 @@
 # list-lanes
-<div class="content-container">
+<div class="content-container" role="region" aria-label="List">
   #comment "?lit$#$"
   <div class="lane-matrix" style="--calendar-card-lane-date-justify: flex-start; --calendar-card-lane-gap: 12px; --calendar-card-lane-separator-color: color-mix(in srgb, var(--divider-color) 75%, transparent); --calendar-card-lane-separator-width: 1px; grid-template-columns: max-content repeat(2, minmax(0, 1fr))">
     #text "\n    "
@@ -60,7 +60,7 @@
       <div class="date-column">
         #text "\n        "
         #comment "?lit$#$"
-        <div class="day-heading" role="heading" aria-level="2" aria-labelledby="calendar-card-day-2026-06-17">
+        <div class="day-heading" role="heading" aria-level="2" aria-label="Wednesday, June 17">
           #text "\n    "
           #comment "?lit$#$"
           <div role="button" tabindex="0" class="day-add-button" aria-label="Open Day, Wednesday, June 17, 2026">
@@ -473,7 +473,7 @@
       <div class="date-column">
         #text "\n        "
         #comment "?lit$#$"
-        <div class="day-heading" role="heading" aria-level="2" aria-labelledby="calendar-card-day-2026-06-18">
+        <div class="day-heading" role="heading" aria-level="2" aria-label="Thursday, June 18">
           #text "\n    "
           #comment "?lit$#$"
           <div role="button" tabindex="0" class="day-add-button" aria-label="Open Day, Thursday, June 18, 2026">
@@ -1407,7 +1407,7 @@
       <div class="date-column">
         #text "\n        "
         #comment "?lit$#$"
-        <div class="day-heading" role="heading" aria-level="2" aria-labelledby="calendar-card-day-2026-06-19">
+        <div class="day-heading" role="heading" aria-level="2" aria-label="Friday, June 19">
           #text "\n    "
           #comment "?lit$#$"
           <div role="button" tabindex="0" class="day-add-button" aria-label="Open Day, Friday, June 19, 2026">
@@ -1560,7 +1560,7 @@
       <div class="date-column weekend">
         #text "\n        "
         #comment "?lit$#$"
-        <div class="day-heading" role="heading" aria-level="2" aria-labelledby="calendar-card-day-2026-06-20">
+        <div class="day-heading" role="heading" aria-level="2" aria-label="Saturday, June 20">
           #text "\n    "
           #comment "?lit$#$"
           <div role="button" tabindex="0" class="day-add-button" aria-label="Open Day, Saturday, June 20, 2026">

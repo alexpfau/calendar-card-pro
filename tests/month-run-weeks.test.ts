@@ -32,6 +32,8 @@ import {
   words,
 } from './helpers/month-run-lab';
 import { fakeTodoHass, pushed } from './helpers/todo-fakes';
+import { setZoneImporter } from '../src/utils/zone-loader';
+import * as ZoneModule from '../src/zone/index';
 
 vi.mock('../src/utils/logger', () => ({
   warn: vi.fn(),
@@ -99,6 +101,105 @@ describe('the weeks browsed by hand', () => {
     expect(stops()).toEqual(['2026-11-18']);
     await browse(card, -3);
     expect(stops()).toEqual(['2026-09-21']);
+  });
+
+  /** The weeks in view a screen reader finds a day of waiting for its events. */
+  const waiting = (card: CardUnderTest) =>
+    cells(card, '.month-week:not([aria-hidden]) .month-waits');
+  /** What the toolbar says, and the first and last day it should. */
+  const said = (card: CardUnderTest) => {
+    const days = cells(card, '.month-week:not([aria-hidden]) .month-day').map(keyOf);
+    const name = (day: string) =>
+      new Date(day).toLocaleDateString('en-US', {
+        month: 'short',
+        day: 'numeric',
+        timeZone: 'UTC',
+      });
+    const range = words($(card, '.toolbar-range-text'))!.replace(/, \d{4}$/, '');
+    return [range, `${name(days[0])} – ${name(days[days.length - 1])}`];
+  };
+
+  it('have their marks to the last day where they touch three months, read on or not', async () => {
+    vi.setSystemTime(new Date('2026-08-19T10:00:00Z'));
+    const card = await mount();
+    expect(lab.asked).toEqual(['2026-07-27']);
+    await browse(card, 8);
+    await settle(card, REST);
+    expect(shown(card)[2]).toBe('2026-09-21');
+    expect(waiting(card)).toHaveLength(0);
+    expect(cellOf(card, '2026-11-01').getAttribute('aria-label')).toContain('1 event');
+    // The first of them as much, once the last is the day being read.
+    await press(card, '2026-11-01');
+    await settle(card, REST);
+    expect(shown(card).slice(1, 3)).toEqual(['2026-11-01', '2026-09-21']);
+    expect(waiting(card)).toHaveLength(0);
+    expect(cellOf(card, '2026-09-21').getAttribute('aria-label')).toContain('1 event');
+  });
+
+  it('are said from their first day on as the week starts another one', async () => {
+    const card = await mount({}, 900, { first_day_of_week: 'system' });
+    await browse(card, -7);
+    card.hass = {
+      ...card.hass,
+      locale: { ...card.hass.locale, first_weekday: 'sunday' },
+    } as typeof card.hass;
+    await settle(card, REST);
+    expect(shown(card)[2]).toBe('2026-09-06');
+    expect(said(card)).toEqual(['Sep 6 – Oct 17', 'Sep 6 – Oct 17']);
+  });
+
+  describe.each<[string, (card: CardUnderTest) => Promise<void>, string]>([
+    ['browsed to', (card) => browse(card, -7), '2026-09-07'],
+    ['that followed a reader', (card) => read(card, '2026-11-19', '2027-01-20'), '2026-12-28'],
+  ])('%s', (_what, goes, first) => {
+    const zoned = (card: CardUnderTest, time_zone: string) => {
+      card.hass = {
+        ...card.hass,
+        locale: { ...card.hass.locale, time_zone },
+        config: { ...card.hass.config, time_zone: 'America/Phoenix' },
+      } as typeof card.hass;
+    };
+
+    it('stay, and are said, as the time zone moves west', async () => {
+      setZoneImporter(() => Promise.resolve(ZoneModule));
+      const card = await mount();
+      try {
+        await goes(card);
+        await settle(card, REST);
+        expect(shown(card)[2]).toBe(first);
+        const before = shown(card);
+        const slides = vi.spyOn(Element.prototype, 'animate');
+        zoned(card, 'server');
+        await settle(card, REST);
+        await settle(card, REST);
+        expect(shown(card)).toEqual(before);
+        const [range, days] = said(card);
+        expect(range).toBe(days);
+        expect(waiting(card)).toHaveLength(0);
+        expect(slides).not.toHaveBeenCalled();
+      } finally {
+        zoned(card, 'local');
+        await settle(card, REST);
+        setZoneImporter(undefined);
+      }
+    });
+
+    it('stay as the card is taken off the page and put back', async () => {
+      const card = await mount();
+      await goes(card);
+      await settle(card, REST);
+      const before = [...shown(card), ...said(card)];
+      const { parentElement } = card;
+      for (const away of [0, 5_000]) {
+        card.remove();
+        await vi.advanceTimersByTimeAsync(away);
+        parentElement!.append(card);
+        await settle(card, REST);
+        await settle(card, REST);
+        expect([...shown(card), ...said(card)]).toEqual(before);
+        expect(waiting(card)).toHaveLength(0);
+      }
+    });
   });
 
   it('come to rest only once the finger is up, though its week has left the box', async () => {
@@ -378,26 +479,37 @@ describe('the weeks browsed by hand', () => {
       await settle(card);
       return ev.defaultPrevented;
     };
-    // The browser's own, to the way back, which comes next.
+    // The browser's own, to the way back, which comes next, and to the button that passes the list.
     expect(await tab()).toBe(false);
     chip(card)!.focus();
+    expect(await tab()).toBe(false);
+    const skip = $(card, '.month-skip');
+    skip.focus();
     expect(await tab()).toBe(true);
     const day = () =>
       card.shadowRoot!.activeElement!.closest<HTMLElement>('[data-day]')?.dataset.day;
     expect(day()).toBe('2026-11-18');
     expect(await tab(true)).toBe(true);
-    expect(card.shadowRoot!.activeElement).toBe(chip(card));
+    expect(card.shadowRoot!.activeElement).toBe(skip);
 
     // From the last thing in the month being read, on from behind the list.
-    dayOf(card, '2026-11-29').querySelector<HTMLElement>('.month-days-back')!.focus();
+    const last = (date: string) =>
+      [...dayOf(card, date).querySelectorAll<HTMLElement>('button, [tabindex="0"]')].pop()!;
+    last('2026-11-29').focus();
     expect(await tab()).toBe(false);
     expect(day()).toBe('2026-11-29');
-    dayOf(card, '2026-11-30').querySelector<HTMLElement>('.month-days-back')!.focus();
+    last('2026-11-30').focus();
+    expect(await tab()).toBe(true);
+    const end = $(card, '.month-days-end');
+    expect(card.shadowRoot!.activeElement).toBe(end);
+    // The browser's own from there, out of the card; and back over the list as the skip came.
     expect(await tab()).toBe(false);
-    const status = $(card, '.month-days-status');
-    expect([card.shadowRoot!.activeElement, status.tabIndex]).toEqual([status, 0]);
-    status.blur();
-    expect(status.hasAttribute('tabindex')).toBe(false);
+    expect(await tab(true)).toBe(true);
+    expect(card.shadowRoot!.activeElement).toBe(skip);
+    skip.click();
+    expect(card.shadowRoot!.activeElement).toBe(end);
+    end.click();
+    expect(keyOf(card.shadowRoot!.activeElement!)).toBe('2026-11-18');
   });
 
   it('cannot be browsed on a card that turns no pages', async () => {
@@ -569,7 +681,8 @@ describe('a list that runs on under the weeks', () => {
       '↑ Back to calendar Wed, Nov 18',
       'Show monthShow week',
     ]);
-    // The name behind it is nothing to go to: Tab leads to the day's first row, and back.
+    // The name behind it is nothing to go to: Tab leads to the day's first row, and back over the way
+    // to the weeks that stands by the name.
     const covered = () => $(card, '.month-days-covered');
     const tab = async (shiftKey: boolean) => {
       const ev = { key: 'Tab', shiftKey, bubbles: true, composed: true, cancelable: true };
@@ -579,9 +692,11 @@ describe('a list that runs on under the weeks', () => {
     };
     const day = dayOf(card, '2026-11-18');
     expect(covered()).toBe(day);
-    fold(card)!.focus();
+    const skip = $(card, '.month-skip');
+    skip.focus();
     expect(await tab(false)).toBe(day.querySelector('.event-button'));
-    expect(await tab(true)).toBe(fold(card));
+    expect(await tab(true)).toBe(day.querySelector('.month-days-back'));
+    expect(await tab(true)).toBe(skip);
 
     // Weeks that far away are not drawn once it folds, so the last one slides in alone.
     const slides: string[] = [];
@@ -673,14 +788,16 @@ describe('a list that runs on under the weeks', () => {
       await settle(card);
       return ev.defaultPrevented;
     };
-    // The browser's own, to the button, which comes next.
+    // The browser's own, to the button, which comes next, and to the one that passes the list.
     expect(await tab()).toBe(false);
     fold(card)!.focus();
+    expect(await tab()).toBe(false);
+    $(card, '.month-skip').focus();
     expect(await tab()).toBe(true);
     const focused = () => card.shadowRoot!.activeElement!;
     expect(focused().closest<HTMLElement>('[data-day]')?.dataset.day).toBe('2026-12-01');
     expect(await tab(true)).toBe(true);
-    expect(focused()).toBe(fold(card));
+    expect(focused()).toBe($(card, '.month-skip'));
   });
 
   it('shows the week read out of those of its page on a card that turns none', async () => {

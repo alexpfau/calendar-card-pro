@@ -218,8 +218,10 @@ describe('layout trial in the paired editor preview', () => {
     const preview = await mount(raw, { flag: 'preview' });
     preview.editMode = true;
     preview.setLayoutPreviewSwitching(true);
+    // An edited card has no way past its toolbar, as nothing past it takes focus.
+    const skip = /<button[^>]*skip-control[^>]*>[^<]*<\/button>/;
     const markup = (card: CardUnderTest) =>
-      withoutComments(card.shadowRoot!).innerHTML.replace(/>\s+</g, '><');
+      withoutComments(card.shadowRoot!).innerHTML.replace(skip, '').replace(/>\s+</g, '><');
     for (const card of [dashboard, preview]) {
       await card.updateEvents();
       await measure(card, width);

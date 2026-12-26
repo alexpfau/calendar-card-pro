@@ -1166,6 +1166,12 @@ export class ListColumnsController {
     if (this._leftOut.includes(day)) this.toDay(day);
   }
 
+  /** The day the page asked for opens inside of, after rows of it the page before listed; else null. */
+  get opensInside(): Date | null {
+    const at = this.active && this._opening;
+    return at && at.row > 0 ? Paging.pageStart(at.day) : null;
+  }
+
   /**
    * The part of a day something pressed stands in, where the day goes on there from another column.
    *

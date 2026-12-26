@@ -311,6 +311,8 @@ describe('Pick From Preview part map', () => {
         }
       }
       for (const element of leaves(root)) {
+        // What only the keyboard sees is under no pointer, which picks.
+        if (element.matches('.key-control:not(.month-days-back)')) continue;
         elements++;
         const part = partOn(pathOf(element), card);
         const entry = part && entryOf(part.element);

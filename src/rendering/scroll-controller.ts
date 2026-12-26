@@ -8,6 +8,7 @@ import { FADE, type FadePins, drawnScale, measureEdges } from './edge-fade';
 import * as Types from '../config/types';
 import * as ViewConfig from '../config/view';
 import { computedPx } from '../utils/content-box';
+import { deepActiveElement } from '../utils/focus';
 import * as HeadPin from '../utils/head-pin';
 import * as Helpers from '../utils/helpers';
 
@@ -56,10 +57,13 @@ const LANE_START = 8;
 export interface ScrollHost {
   /** Runs what measures with a day's motion held where it ends. */
   atRest(run: () => void): void;
+  /** Settles once what was asked to be drawn is. */
+  cardDrawn(): Promise<unknown>;
   dayIsOpen(): boolean;
   effectiveConfig(): Types.Config;
   effectiveView(): Types.EffectiveView;
   fitConfig(): Types.Config;
+  focusedInCard(): Element | null;
   /** The rows over Grid's hours were pinned, or their size or the hours' changed. */
   gridPinned(): void;
   /** What stays over the events area was measured, and the fade under it. */
@@ -78,7 +82,6 @@ export interface ScrollHost {
   pageShown(): string | null;
   renderRoot(): HTMLElement | DocumentFragment;
   requestUpdate(): void;
-  shadowRoot(): ShadowRoot | null;
   /** The layout on screen. */
   shownFit(): ViewConfig.ColumnFit;
 }
@@ -109,6 +112,20 @@ export class ScrollController {
    * a tab stop of its own (`syncAreaScrollStop`, backlog item 759).
    */
   areaScrollsAlone = false;
+
+  /**
+   * The events area while it has focus, which keeps it a tab stop for as long, whatever is drawn
+   * meanwhile: a skip's destination (backlog item 784), or an area whose last events went.
+   */
+  private _held: HTMLElement | null = null;
+
+  /** Whether focus is being sent to the area, which the draw before it makes a stop. */
+  private _sending = false;
+
+  /** Whether the area takes a tab stop beside those its sideways scrolling gives it. */
+  get areaStops(): boolean {
+    return this.areaScrollsAlone || this._sending || this._held !== null;
+  }
 
   /** What `_watchArea` observes: the events area and the elements it draws directly. */
   private _areaWatch: ResizeObserver | null = null;
@@ -445,7 +462,7 @@ export class ScrollController {
     this._daysScrollDrawn = { view, page };
     if (!this.scrollsSideways || (last?.view === view && this.dayLanesScroll)) return;
     this._toStart();
-    const focused = this._host.shadowRoot()?.activeElement;
+    const focused = this._host.focusedInCard();
     if (this.daysScroll && focused?.matches(':focus-visible')) {
       this.bringAcross(focused as HTMLElement);
     }
@@ -493,7 +510,7 @@ export class ScrollController {
    * tap, as the card resizes, and, while the area holds nothing to focus, as it or anything it draws
    * changes size without either, as a font arriving late does (`_watchArea`). Only a change redraws,
    * and the stop moves nothing the reading depends on. A stop that holds focus stays until focus
-   * leaves it, so a keyboard scrolling the area is never dropped to the page.
+   * leaves it (`_holdArea`), so a keyboard scrolling the area is never dropped to the page.
    */
   syncAreaScrollStop(): void {
     const area = this._host.isConnected()
@@ -506,16 +523,66 @@ export class ScrollController {
     this._watchArea(candidate ? area : null);
     const alone = candidate && area.scrollHeight - area.clientHeight > 1;
     if (alone === this.areaScrollsAlone) return;
-    if (!alone && area !== null && this._host.shadowRoot()?.activeElement === area) {
-      area.addEventListener('blur', this._onAreaBlur, { once: true });
-      return;
-    }
     this.areaScrollsAlone = alone;
     this._host.requestUpdate();
   }
 
-  /** Reads the events area again once focus leaves the stop it kept (`syncAreaScrollStop`). */
-  private readonly _onAreaBlur = (): void => this.syncAreaScrollStop();
+  /**
+   * Sends focus to the events area, which is a tab stop for as long as it stays there. Not where focus
+   * went elsewhere while the area was drawn as one.
+   */
+  async focusArea(): Promise<void> {
+    const from = deepActiveElement();
+    this._sending = true;
+    this._host.requestUpdate();
+    await this._host.cardDrawn();
+    const now = deepActiveElement();
+    if (now === from || now === null || now === document.body) this._area()?.focus();
+    this._sending = false;
+    this._holdArea();
+    this._host.requestUpdate();
+  }
+
+  private _area(): HTMLElement | null {
+    return this._host.renderRoot().querySelector<HTMLElement>('.content-container');
+  }
+
+  /** Whether the card is being drawn, when Chromium blurs what a draw takes away, still in place. */
+  private _drawing = false;
+
+  /** Before a draw: keeps the area a tab stop while it has focus. */
+  beforeDraw(): void {
+    this._drawing = true;
+    this._holdArea();
+  }
+
+  private _holdArea(): void {
+    const focus = this._host.focusedInCard();
+    const area = focus?.matches('.content-container') ? (focus as HTMLElement) : null;
+    if (!area || area === this._held) return;
+    this._held = area;
+    area.addEventListener('blur', this._onAreaBlur, { once: true });
+  }
+
+  /** After a draw: takes focus on to the area that came in the place of the one that had it. */
+  afterDraw(): void {
+    this._drawing = false;
+    const held = this._held;
+    const focus = this._host.focusedInCard();
+    if (!held || focus === held) return;
+    held.removeEventListener('blur', this._onAreaBlur);
+    this._held = null;
+    if (!held.isConnected && !focus) this._area()?.focus({ preventScroll: true });
+    this._holdArea();
+    if (!this._held) this._host.requestUpdate();
+  }
+
+  /** Draws the area without the stop it kept, once focus leaves it. */
+  private readonly _onAreaBlur = (): void => {
+    if (this._drawing) return;
+    this._held = null;
+    this._host.requestUpdate();
+  };
 
   /**
    * Watches the events area and each element it draws directly, while it holds nothing to focus,

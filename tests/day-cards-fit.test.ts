@@ -308,7 +308,7 @@ describe('Day Cards in a height a host sets', () => {
   it('keep focus on a date, and in a menu that loses their row', async () => {
     const card = await mount(200);
     const date = (day: number) =>
-      card.shadowRoot!.querySelector<HTMLElement>(`[aria-label*="November ${day}"]`)!;
+      card.shadowRoot!.querySelector<HTMLElement>(`[aria-label*="November ${day}, "]`)!;
     date(19).focus();
     for (const area of [120, 200]) {
       await setArea(card, area);

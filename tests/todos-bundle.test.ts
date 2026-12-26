@@ -304,6 +304,8 @@ const KIT_SHAPES: Readonly<Record<number, readonly string[]>> = {
   // A write asks the card to judge the viewer's conditions before it reads whom it goes to, and an add
   // reads its fields again as it goes (953); a list that failed is asked for again on its own (942).
   250: ['fcf9e2283d8a8231'],
+  // The words of the keyboard's own controls, and the role of a named area that scrolls (784).
+  251: ['5b33bed327363d37'],
 };
 
 describe('the kit version', () => {

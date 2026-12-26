@@ -1,7 +1,7 @@
 # month-wide
 # no lists
 ## region
-<div class="content-container">
+<div class="content-container" role="region" aria-label="Month">
   #comment "?lit$#$"
   #text "\n    "
   <div class="month-container" role="grid" lang="en" aria-label="June 2026" style="--calendar-card-month-weekend:color-mix(in srgb, var(--primary-text-color) 4%, transparent);--calendar-card-font-size-event:12px;--calendar-card-font-size-time:10px;--calendar-card-event-inline-room:1.5px;--calendar-card-grid-text-inline-room:max(1.5px, 1.25px, 1.5px, 1.5px);">
@@ -1209,7 +1209,7 @@
   #text "\n  "
 # lists that project nothing, by declarations
 ## region
-<div class="content-container">
+<div class="content-container" role="region" aria-label="Month">
   #comment "?lit$#$"
   #text "\n    "
   <div class="month-container" role="grid" lang="en" aria-label="June 2026" style="--calendar-card-event-inline-room: 1.5px; --calendar-card-font-size-event: 12px; --calendar-card-font-size-time: 10px; --calendar-card-grid-text-inline-room: max(1.5px, 1.25px, 1.5px, 1.5px); --calendar-card-month-weekend: color-mix(in srgb, var(--primary-text-color) 4%, transparent)">

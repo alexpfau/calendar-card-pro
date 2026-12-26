@@ -1,7 +1,7 @@
 # month-narrow-day-list
 # no lists
 ## region
-<div class="content-container">
+<div class="content-container" role="region" aria-label="Month">
   #comment "?lit$#$"
   #comment "?lit$#$"
   #text "\n    "

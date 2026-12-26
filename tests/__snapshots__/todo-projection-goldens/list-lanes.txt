@@ -1,7 +1,7 @@
 # list-lanes
 # no lists
 ## region
-<div class="content-container">
+<div class="content-container" role="region" aria-label="List">
   #comment "?lit$#$"
   <div class="lane-matrix" style="grid-template-columns:max-content repeat(2, minmax(0, 1fr));--calendar-card-lane-gap:12px;--calendar-card-lane-date-justify:center;--calendar-card-lane-separator-width:1px;--calendar-card-lane-separator-color:color-mix(in srgb, var(--divider-color) 75%, transparent);">
     #text "\n    "
@@ -59,33 +59,37 @@
     #text "\n    "
     <div class=" lane-day today ">
       #text "\n      "
-      <div class="date-column" id="calendar-card-day-2026-06-17">
+      <div class="date-column">
         #text "\n        "
         #comment "?lit$#$"
-        #text "\n    "
-        <div class="weekday">
-          #text "\n      "
-          #comment "?lit$#$"
-          #text "Wed"
+        <div class="day-heading" role="heading" aria-level="2" id="calendar-card-day-2026-06-17" aria-label="Wednesday, June 17" aria-labelledby="calendar-card-day-2026-06-17 calendar-card-day-2026-06-17-weather">
           #text "\n    "
-        #text "\n    "
-        <div class="day today-tile" style="color:var(--calendar-card-today-indicator-ink);">
-          #text "\n      "
           #comment "?lit$#$"
-          #text "17"
           #text "\n    "
-        #text "\n    "
-        #comment "?lit$#$"
-        #text "\n          "
-        <div class="month">
-          #text "\n            "
+          <div class="weekday">
+            #text "\n      "
+            #comment "?lit$#$"
+            #text "Wed"
+            #text "\n    "
+          #text "\n    "
+          <div class="day today-tile" style="color:var(--calendar-card-today-indicator-ink);">
+            #text "\n      "
+            #comment "?lit$#$"
+            #text "17"
+            #text "\n    "
+          #text "\n    "
           #comment "?lit$#$"
-          #text "Jun"
           #text "\n          "
-        #text "\n        "
-        #text "\n    "
-        #comment "?lit$#$"
-        #text "\n  "
+          <div class="month">
+            #text "\n            "
+            #comment "?lit$#$"
+            #text "Jun"
+            #text "\n          "
+          #text "\n        "
+          #text "\n    "
+          #comment "?lit$#$"
+          #text "\n  "
+          #text "\n  "
         #text "\n        "
         #comment "?lit$#$"
         #text "\n      "
@@ -296,33 +300,37 @@
     #text "\n    "
     <div class=" lane-day tomorrow future-day ">
       #text "\n      "
-      <div class="date-column" id="calendar-card-day-2026-06-18">
+      <div class="date-column">
         #text "\n        "
         #comment "?lit$#$"
-        #text "\n    "
-        <div class="weekday">
-          #text "\n      "
-          #comment "?lit$#$"
-          #text "Thu"
+        <div class="day-heading" role="heading" aria-level="2" id="calendar-card-day-2026-06-18" aria-label="Thursday, June 18" aria-labelledby="calendar-card-day-2026-06-18 calendar-card-day-2026-06-18-weather">
           #text "\n    "
-        #text "\n    "
-        <div class="day">
-          #text "\n      "
           #comment "?lit$#$"
-          #text "18"
           #text "\n    "
-        #text "\n    "
-        #comment "?lit$#$"
-        #text "\n          "
-        <div class="month">
-          #text "\n            "
+          <div class="weekday">
+            #text "\n      "
+            #comment "?lit$#$"
+            #text "Thu"
+            #text "\n    "
+          #text "\n    "
+          <div class="day">
+            #text "\n      "
+            #comment "?lit$#$"
+            #text "18"
+            #text "\n    "
+          #text "\n    "
           #comment "?lit$#$"
-          #text "Jun"
           #text "\n          "
-        #text "\n        "
-        #text "\n    "
-        #comment "?lit$#$"
-        #text "\n  "
+          <div class="month">
+            #text "\n            "
+            #comment "?lit$#$"
+            #text "Jun"
+            #text "\n          "
+          #text "\n        "
+          #text "\n    "
+          #comment "?lit$#$"
+          #text "\n  "
+          #text "\n  "
         #text "\n        "
         #comment "?lit$#$"
         #text "\n      "
@@ -760,33 +768,37 @@
     #text "\n    "
     <div class=" lane-day future-day ">
       #text "\n      "
-      <div class="date-column" id="calendar-card-day-2026-06-19">
+      <div class="date-column">
         #text "\n        "
         #comment "?lit$#$"
-        #text "\n    "
-        <div class="weekday">
-          #text "\n      "
-          #comment "?lit$#$"
-          #text "Fri"
+        <div class="day-heading" role="heading" aria-level="2" id="calendar-card-day-2026-06-19" aria-label="Friday, June 19" aria-labelledby="calendar-card-day-2026-06-19 calendar-card-day-2026-06-19-weather">
           #text "\n    "
-        #text "\n    "
-        <div class="day">
-          #text "\n      "
           #comment "?lit$#$"
-          #text "19"
           #text "\n    "
-        #text "\n    "
-        #comment "?lit$#$"
-        #text "\n          "
-        <div class="month">
-          #text "\n            "
+          <div class="weekday">
+            #text "\n      "
+            #comment "?lit$#$"
+            #text "Fri"
+            #text "\n    "
+          #text "\n    "
+          <div class="day">
+            #text "\n      "
+            #comment "?lit$#$"
+            #text "19"
+            #text "\n    "
+          #text "\n    "
           #comment "?lit$#$"
-          #text "Jun"
           #text "\n          "
-        #text "\n        "
-        #text "\n    "
-        #comment "?lit$#$"
-        #text "\n  "
+          <div class="month">
+            #text "\n            "
+            #comment "?lit$#$"
+            #text "Jun"
+            #text "\n          "
+          #text "\n        "
+          #text "\n    "
+          #comment "?lit$#$"
+          #text "\n  "
+          #text "\n  "
         #text "\n        "
         #comment "?lit$#$"
         #text "\n      "
@@ -897,7 +909,7 @@
     #text "\n  "
 # lists that project nothing, by declarations
 ## region
-<div class="content-container">
+<div class="content-container" role="region" aria-label="List">
   #comment "?lit$#$"
   <div class="lane-matrix" style="--calendar-card-lane-date-justify: center; --calendar-card-lane-gap: 12px; --calendar-card-lane-separator-color: color-mix(in srgb, var(--divider-color) 75%, transparent); --calendar-card-lane-separator-width: 1px; grid-template-columns: max-content repeat(2, minmax(0, 1fr))">
     #text "\n    "
@@ -955,33 +967,37 @@
     #text "\n    "
     <div class=" lane-day today ">
       #text "\n      "
-      <div class="date-column" id="calendar-card-day-2026-06-17">
+      <div class="date-column">
         #text "\n        "
         #comment "?lit$#$"
-        #text "\n    "
-        <div class="weekday">
-          #text "\n      "
-          #comment "?lit$#$"
-          #text "Wed"
+        <div class="day-heading" role="heading" aria-level="2" id="calendar-card-day-2026-06-17" aria-label="Wednesday, June 17" aria-labelledby="calendar-card-day-2026-06-17 calendar-card-day-2026-06-17-weather">
           #text "\n    "
-        #text "\n    "
-        <div class="day today-tile" style="color: var(--calendar-card-today-indicator-ink)">
-          #text "\n      "
           #comment "?lit$#$"
-          #text "17"
           #text "\n    "
-        #text "\n    "
-        #comment "?lit$#$"
-        #text "\n          "
-        <div class="month">
-          #text "\n            "
+          <div class="weekday">
+            #text "\n      "
+            #comment "?lit$#$"
+            #text "Wed"
+            #text "\n    "
+          #text "\n    "
+          <div class="day today-tile" style="color: var(--calendar-card-today-indicator-ink)">
+            #text "\n      "
+            #comment "?lit$#$"
+            #text "17"
+            #text "\n    "
+          #text "\n    "
           #comment "?lit$#$"
-          #text "Jun"
           #text "\n          "
-        #text "\n        "
-        #text "\n    "
-        #comment "?lit$#$"
-        #text "\n  "
+          <div class="month">
+            #text "\n            "
+            #comment "?lit$#$"
+            #text "Jun"
+            #text "\n          "
+          #text "\n        "
+          #text "\n    "
+          #comment "?lit$#$"
+          #text "\n  "
+          #text "\n  "
         #text "\n        "
         #comment "?lit$#$"
         #text "\n      "
@@ -1192,33 +1208,37 @@
     #text "\n    "
     <div class=" lane-day tomorrow future-day ">
       #text "\n      "
-      <div class="date-column" id="calendar-card-day-2026-06-18">
+      <div class="date-column">
         #text "\n        "
         #comment "?lit$#$"
-        #text "\n    "
-        <div class="weekday">
-          #text "\n      "
-          #comment "?lit$#$"
-          #text "Thu"
+        <div class="day-heading" role="heading" aria-level="2" id="calendar-card-day-2026-06-18" aria-label="Thursday, June 18" aria-labelledby="calendar-card-day-2026-06-18 calendar-card-day-2026-06-18-weather">
           #text "\n    "
-        #text "\n    "
-        <div class="day">
-          #text "\n      "
           #comment "?lit$#$"
-          #text "18"
           #text "\n    "
-        #text "\n    "
-        #comment "?lit$#$"
-        #text "\n          "
-        <div class="month">
-          #text "\n            "
+          <div class="weekday">
+            #text "\n      "
+            #comment "?lit$#$"
+            #text "Thu"
+            #text "\n    "
+          #text "\n    "
+          <div class="day">
+            #text "\n      "
+            #comment "?lit$#$"
+            #text "18"
+            #text "\n    "
+          #text "\n    "
           #comment "?lit$#$"
-          #text "Jun"
           #text "\n          "
-        #text "\n        "
-        #text "\n    "
-        #comment "?lit$#$"
-        #text "\n  "
+          <div class="month">
+            #text "\n            "
+            #comment "?lit$#$"
+            #text "Jun"
+            #text "\n          "
+          #text "\n        "
+          #text "\n    "
+          #comment "?lit$#$"
+          #text "\n  "
+          #text "\n  "
         #text "\n        "
         #comment "?lit$#$"
         #text "\n      "
@@ -1656,33 +1676,37 @@
     #text "\n    "
     <div class=" lane-day future-day ">
       #text "\n      "
-      <div class="date-column" id="calendar-card-day-2026-06-19">
+      <div class="date-column">
         #text "\n        "
         #comment "?lit$#$"
-        #text "\n    "
-        <div class="weekday">
-          #text "\n      "
-          #comment "?lit$#$"
-          #text "Fri"
+        <div class="day-heading" role="heading" aria-level="2" id="calendar-card-day-2026-06-19" aria-label="Friday, June 19" aria-labelledby="calendar-card-day-2026-06-19 calendar-card-day-2026-06-19-weather">
           #text "\n    "
-        #text "\n    "
-        <div class="day">
-          #text "\n      "
           #comment "?lit$#$"
-          #text "19"
           #text "\n    "
-        #text "\n    "
-        #comment "?lit$#$"
-        #text "\n          "
-        <div class="month">
-          #text "\n            "
+          <div class="weekday">
+            #text "\n      "
+            #comment "?lit$#$"
+            #text "Fri"
+            #text "\n    "
+          #text "\n    "
+          <div class="day">
+            #text "\n      "
+            #comment "?lit$#$"
+            #text "19"
+            #text "\n    "
+          #text "\n    "
           #comment "?lit$#$"
-          #text "Jun"
           #text "\n          "
-        #text "\n        "
-        #text "\n    "
-        #comment "?lit$#$"
-        #text "\n  "
+          <div class="month">
+            #text "\n            "
+            #comment "?lit$#$"
+            #text "Jun"
+            #text "\n          "
+          #text "\n        "
+          #text "\n    "
+          #comment "?lit$#$"
+          #text "\n  "
+          #text "\n  "
         #text "\n        "
         #comment "?lit$#$"
         #text "\n      "

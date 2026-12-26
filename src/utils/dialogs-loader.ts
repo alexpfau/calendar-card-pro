@@ -15,6 +15,7 @@ import { addDaysKeepingTime, getCalendarDayDiff, getLocalDateKey, startOfDay } f
 import { deepActiveElement } from './focus';
 import { endsAtNextMidnight, formatNameList, formatTime, isolateClockReadings } from './format';
 import { reserveScrollingLabelWidths } from './grid-title-fit';
+import { followKey } from './held-key';
 import { KitFile } from './kit-file';
 import { linkPlainText, linkText } from './links';
 import * as Logger from './logger';
@@ -62,7 +63,7 @@ import {
   writeTimes,
 } from '../interaction/event-times';
 import { detailsBox } from '../interaction/feedback';
-import { ROW_LINK_CLASS, findEventTap, tapTargetOn } from '../rendering/activation';
+import { ROW_LINK_CLASS, findEventTap, sayHoldKeys, tapTargetOn } from '../rendering/activation';
 import { drawAvatarRun } from '../rendering/avatar';
 import { choiceStyles, renderChoice } from '../rendering/choice-menu';
 import { renderDateField } from '../rendering/date-field';
@@ -124,6 +125,7 @@ const cardKit = () => ({
   getLocalDateKey,
   startOfDay,
   deepActiveElement,
+  followKey,
   endsAtNextMidnight,
   formatNameList,
   formatTime,
@@ -178,6 +180,7 @@ const cardKit = () => ({
   detailsBox,
   ROW_LINK_CLASS,
   findEventTap,
+  sayHoldKeys,
   tapTargetOn,
   drawAvatarRun,
   choiceStyles,

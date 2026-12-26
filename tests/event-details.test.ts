@@ -1495,7 +1495,9 @@ describe("a tappable event's day", () => {
       const { card } = await mount({ view, ...NONE, ...NO_DAY_TAP }, { events: EVENTS });
 
       expect(eventsShowing(card, 'Yoga')).toHaveLength(2);
-      expect(card.shadowRoot!.querySelectorAll('[id], [aria-describedby]')).toHaveLength(0);
+      // A day's heading names its day's group, whatever its events do.
+      const added = ':is([id], [aria-describedby]):not([role="heading"])';
+      expect(card.shadowRoot!.querySelectorAll(added)).toHaveLength(0);
     },
   );
 });

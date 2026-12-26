@@ -1,5 +1,5 @@
 # columns
-<div class="content-container">
+<div class="content-container" role="region" aria-label="Day Cards">
   #comment "?lit$#$"
   #text "\n    "
   <div class="column-grid" style="--calendar-card-column-header-gap: 8px; column-gap: 10px; grid-template-columns: repeat(4, minmax(0, 1fr))">
@@ -23,7 +23,7 @@
       #text "\n      "
       #comment "?lit$#$"
       #text "\n      "
-      <div class="column-day-heading" role="heading" aria-level="2" aria-labelledby="calendar-card-day-2026-06-17">
+      <div class="column-day-heading" role="heading" aria-level="2" aria-label="Wednesday, June 17">
         #text "\n        "
         #comment "?lit$#$"
         #text "\n    "
@@ -376,7 +376,7 @@
       #text "\n      "
       #comment "?lit$#$"
       #text "\n      "
-      <div class="column-day-heading" role="heading" aria-level="2" aria-labelledby="calendar-card-day-2026-06-18">
+      <div class="column-day-heading" role="heading" aria-level="2" aria-label="Thursday, June 18">
         #text "\n        "
         #comment "?lit$#$"
         #text "\n    "
@@ -1183,7 +1183,7 @@
       #text "\n      "
       #comment "?lit$#$"
       #text "\n      "
-      <div class="column-day-heading" role="heading" aria-level="2" aria-labelledby="calendar-card-day-2026-06-19">
+      <div class="column-day-heading" role="heading" aria-level="2" aria-label="Friday, June 19">
         #text "\n        "
         #comment "?lit$#$"
         #text "\n    "
@@ -1311,7 +1311,7 @@
       #text "\n      "
       #comment "?lit$#$"
       #text "\n      "
-      <div class="column-day-heading" role="heading" aria-level="2" aria-labelledby="calendar-card-day-2026-06-20">
+      <div class="column-day-heading" role="heading" aria-level="2" aria-label="Saturday, June 20">
         #text "\n        "
         #comment "?lit$#$"
         #text "\n    "
