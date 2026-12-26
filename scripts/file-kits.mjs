@@ -29,7 +29,6 @@ export const DIALOGS = {
   modules: [
     'src/dialogs/index.ts',
     'src/interaction/event-map.ts',
-    'src/interaction/event-notes.ts',
     'src/interaction/popover-model.ts',
     'src/interaction/rrule.ts',
     'src/rendering/date-field-picker.ts',

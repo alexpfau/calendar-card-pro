@@ -205,10 +205,12 @@ No spaces around the `=` or the `:`, four digits, and a word of its own.
 ### Changing the Year Later
 
 An event's details show the count in the title, and the year in a row of its own, **Since**. Type another year there, up
-to the event's own, or empty the field to take the marker out. The notes appear without the marker, and keep it whatever
-you change in them. A marker you type into the notes moves into that row once you leave them.
+to the event's own, or empty the field to take the marker out. The notes appear without the marker until you edit them:
+then they stand there as they are stored, marker included, and you can change or add one by hand.
 
 With several markers in one description, the first one counts. Take it out, and the next one does.
+
+Where formatting runs through the marker, as in `YEAR=<i>1976</i>`, **Since** only shows the year.
 
 A search for `1976` finds the event too.
 

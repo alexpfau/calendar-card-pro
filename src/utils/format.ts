@@ -1275,19 +1275,9 @@ export function removeMarkup(text: string): string {
  */
 export function stripHtmlTags(text: string): string {
   if (!text) return '';
-  return decodeReferences(removeMarkup(text)).trim();
-}
-
-/**
- * Decode HTML entities, as a browser reads text without markup.
- *
- * @param text - Text whose markup is removed
- * @returns The text, character references decoded
- */
-export function decodeReferences(text: string): string {
   const textarea = document.createElement('textarea');
-  textarea.innerHTML = text;
-  return textarea.value;
+  textarea.innerHTML = removeMarkup(text);
+  return textarea.value.trim();
 }
 
 /**
