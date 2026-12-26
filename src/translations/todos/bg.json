@@ -107,6 +107,7 @@
   "reorderKeys": "Стрелките местят задачата, Интервал я пуска, Escape я връща на мястото ѝ.",
   "reorderPutBack": "{title} е върната на мястото си, позиция {position} от {total}.",
   "resizeSidebar": "Преоразмеряване на страничната лента",
+  "sidebarClosed": "Страничната лента е затворена",
   "widthAutomatic": "Автоматично",
   "widthCardDefault": "По подразбиране за картата",
   "widthResetHint": "Щракнете двукратно за нулиране",

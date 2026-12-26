@@ -12,7 +12,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import '../src/calendar-card-pro';
 import { declarations } from './helpers/css-declarations';
 import { CHOICES_KEY, storedChoices } from './helpers/device-choice';
-import { fakeTodoHass, pushed } from './helpers/todo-fakes';
+import { fakeTodoHass, listState, pushed } from './helpers/todo-fakes';
 import { Recorder, deliverWidth, settle } from './helpers/zero-impact';
 import * as Constants from '../src/config/constants';
 import type * as Types from '../src/config/types';
@@ -394,9 +394,100 @@ describe('the sidebar', () => {
       { chores: hasRows ? CHORE_ITEMS : [] },
     );
     const today = $(card, '[data-block-key="today"]')!;
-    expect(text(today.querySelector('.todo-load-error'))).toBe("Couldn't load: Shopping");
+    expect(text(today.querySelector('.todo-load-error-text'))).toBe("Couldn't load: Shopping");
     expect(today.textContent).not.toContain('Nothing due today');
     expect(today.textContent?.includes('Bins out')).toBe(hasRows);
+  });
+
+  it.each(['today', 'lists'])(
+    'asks for a failed list again with Retry in %s, the line and focus kept while it waits (942)',
+    async (mode) => {
+      const at = home({ refuse: { [SHOPPING]: 'home_assistant_error' } });
+      const card = await mount({ ...CARD, todos: { sidebar: 'open', sidebar_mode: mode } }, at);
+      const line = () => $(card, '.todo-sidebar .todo-load-error');
+      const retry = () => line()?.querySelector<HTMLButtonElement>('button');
+      const words = () =>
+        [...line()!.querySelector('[role="status"]')!.childNodes].find((each) =>
+          each.textContent?.includes('Shopping'),
+        );
+      expect(text(line())).toBe("Couldn't load: Shopping Retry");
+      expect(retry()!.getAttribute('aria-label')).toBe('Retry, Shopping');
+      // One line, whatever else the sidebar holds, and the calendar's own button.
+      expect(card.shadowRoot!.querySelectorAll('.todo-sidebar .todo-load-error')).toHaveLength(1);
+      expect(retry()!.matches('.toolbar-button.fetch-error-retry')).toBe(true);
+
+      retry()!.focus();
+      const said = words();
+      const asked = at.fake.subscriptions.length;
+      retry()!.click();
+      retry()!.click();
+      await settle([card]);
+      // Refused again, and said again.
+      expect(text(line())).toBe("Couldn't load: Shopping Retry");
+      expect(card.shadowRoot!.activeElement).toBe(retry());
+      expect(words()).toBeDefined();
+      expect(words()).not.toBe(said);
+
+      delete at.fake.refuse[SHOPPING];
+      retry()!.click();
+      await settle([card]);
+      expect(at.fake.subscriptions.length).toBe(asked + 1);
+      expect(retry()!.getAttribute('aria-disabled')).toBe('true');
+      expect(card.shadowRoot!.activeElement).toBe(retry());
+      at.fake.push(SHOPPING, [pushed('m1', 'Oat milk', { due: '2026-06-17' })]);
+      await settle([card]);
+      expect(line()).toBeNull();
+      expect($(card, '.todo-sidebar')!.textContent).toContain('Oat milk');
+    },
+  );
+
+  it.each([true, false])(
+    'draws what loaded though the keyboard is on that list’s Retry in Lists, pressed %s (942)',
+    async (pressed) => {
+      const refuse = { [CHORES]: 'home_assistant_error', [SHOPPING]: 'home_assistant_error' };
+      const at = home({ refuse });
+      const card = await mount({ ...CARD, todos: { sidebar: 'open', sidebar_mode: 'lists' } }, at);
+      await measure(card, { height: 600 });
+      const lines = () => $$(card, '.todo-sidebar .todo-load-error').map(text);
+      expect(lines()).toEqual(["Couldn't load: Chores Retry", "Couldn't load: Shopping Retry"]);
+      delete at.fake.refuse[CHORES];
+      modality.keyboard = true;
+      const retry = $(card, '.todo-sidebar .fetch-error-retry')!;
+      retry.focus();
+      if (pressed) retry.click();
+      // Loads by itself otherwise, as its entity moves.
+      else
+        card.hass = {
+          ...card.hass!,
+          states: at.fake.withState(CHORES, listState(CHORES, '7')).states,
+        };
+      await settle([card]);
+      at.fake.push(CHORES, CHORE_ITEMS);
+      await settle([card]);
+      expect(lines()).toEqual(["Couldn't load: Shopping Retry"]);
+      expect($(card, '.todo-sidebar')!.textContent).toContain('Water the plants');
+      expect(retry.isConnected).toBe(false);
+      expect(card.shadowRoot!.activeElement?.closest('.todo-load-error') ?? null).toBeNull();
+    },
+  );
+
+  it('hands a Retry’s focus to no other list’s once its own list loads (942)', async () => {
+    const at = home({
+      refuse: { [CHORES]: 'home_assistant_error', [SHOPPING]: 'home_assistant_error' },
+    });
+    const card = await mount({ ...CARD, todos: { sidebar: 'open', sidebar_mode: 'today' } }, at);
+    const lines = () => $$(card, '.todo-sidebar .todo-load-error').map(text);
+    expect(lines()).toEqual(["Couldn't load: Chores Retry", "Couldn't load: Shopping Retry"]);
+    delete at.fake.refuse[CHORES];
+    const retry = $(card, '.todo-sidebar .fetch-error-retry')!;
+    retry.focus();
+    retry.click();
+    at.fake.push(CHORES, CHORE_ITEMS);
+    await settle([card]);
+    expect(lines()).toEqual(["Couldn't load: Shopping Retry"]);
+    const active = card.shadowRoot!.activeElement;
+    expect(active).not.toBeNull();
+    expect(active!.closest('.todo-load-error')).toBeNull();
   });
 
   it('fades where it has more to scroll to, at either end, and says so as the sidebar', async () => {
@@ -1628,13 +1719,16 @@ describe('◧ and the sidebar’s life', () => {
     const card = await mount(CARD, home());
     await measure(card);
     $(card, '.todos-button')!.focus();
-    // Narrower than the sidebar fits: ◧ goes, focus to the start group's next control, the
-    // filter's button (backlog item 670).
+    // Narrower than the sidebar fits: ◧ goes, focus to what still leads to the to-dos, the
+    // switcher's To-do (backlog item 784).
     deliverWidth(card, 700);
     vi.advanceTimersByTime(Constants.TIMING.WIDTH_SETTLE_DELAY);
     await settle([card]);
     expect($(card, '.todos-button')).toBeNull();
-    expect(card.shadowRoot!.activeElement?.classList.contains('legend-button')).toBe(true);
+    expect(card.shadowRoot!.activeElement).toBe($(card, '[data-view="todos"]'));
+
+    // Said by nothing: the button that went was no part of the sidebar.
+    expect($(card, '.todo-status')!.textContent).toBe('');
 
     deliverWidth(card, 1200);
     vi.advanceTimersByTime(Constants.TIMING.WIDTH_SETTLE_DELAY);
@@ -1645,7 +1739,28 @@ describe('◧ and the sidebar’s life', () => {
     vi.advanceTimersByTime(Constants.TIMING.WIDTH_SETTLE_DELAY);
     await settle([card]);
     expect($(card, '.todo-sidebar')).toBeNull();
-    expect(card.shadowRoot!.activeElement?.classList.contains('legend-button')).toBe(true);
+    expect(card.shadowRoot!.activeElement).toBe($(card, '[data-view="todos"]'));
+    expect($(card, '.todo-status')!.textContent).toBe('Sidebar closed');
+  });
+
+  it.each([
+    ['a key moved', false, [{ preventScroll: true }]],
+    ['a mouse dragged', true, [{ preventScroll: true, focusVisible: false }]],
+  ])('hands focus on from a divider %s as from the sidebar', async (_how, dragged, asked) => {
+    const card = await mount(CARD, home());
+    await measure(card);
+    const divider = $(card, '.todo-resize')!;
+    divider.focus();
+    // What a drag marks it with, since it shows no ring then (`resize.ts`).
+    if (dragged) divider.classList.add('pointer-focus');
+    const focus = vi.spyOn($(card, '[data-view="todos"]')!, 'focus');
+    deliverWidth(card, 700);
+    vi.advanceTimersByTime(Constants.TIMING.WIDTH_SETTLE_DELAY);
+    await settle([card]);
+    expect($(card, '.todo-resize')).toBeNull();
+    expect(card.shadowRoot!.activeElement).toBe($(card, '[data-view="todos"]'));
+    expect(focus.mock.calls).toEqual([asked]);
+    expect($(card, '.todo-status')!.textContent).toBe('Sidebar closed');
   });
 
   it('keeps the sidebar open on the way back from To-dos and after a reconnect', async () => {

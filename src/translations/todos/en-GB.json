@@ -107,6 +107,7 @@
   "reorderKeys": "Arrow keys move it, Space drops it, Escape puts it back.",
   "reorderPutBack": "{title} put back, position {position} of {total}.",
   "resizeSidebar": "Resize sidebar",
+  "sidebarClosed": "Sidebar closed",
   "widthAutomatic": "Automatic",
   "widthCardDefault": "Card default",
   "widthResetHint": "Double-click to reset",

@@ -107,6 +107,7 @@
   "reorderKeys": "Örvalyklar færa verkefnið, bilslá sleppir því og Escape setur það aftur á sinn stað.",
   "reorderPutBack": "{title} sett aftur á sinn stað, staða {position} af {total}.",
   "resizeSidebar": "Breyta breidd hliðarstiku",
+  "sidebarClosed": "Hliðarstikunni var lokað",
   "widthAutomatic": "Sjálfvirkt",
   "widthCardDefault": "Sjálfgefið fyrir kortið",
   "widthResetHint": "Tvísmelltu til að endurstilla",

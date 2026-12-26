@@ -111,6 +111,7 @@
   "reorderKeys": "Šipkami úkol přesunete, mezerníkem ho pustíte, klávesou Esc ho vrátíte zpět.",
   "reorderPutBack": "Vráceno zpět: {title}, pozice {position} z {total}.",
   "resizeSidebar": "Změnit šířku postranního panelu",
+  "sidebarClosed": "Postranní panel je zavřený",
   "widthAutomatic": "Automaticky",
   "widthCardDefault": "Výchozí šířka karty",
   "widthResetHint": "Dvojklikem obnovíte výchozí šířku",

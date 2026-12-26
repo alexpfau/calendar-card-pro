@@ -1469,6 +1469,7 @@ export class EventPopover extends Shell.PopoverShell {
       dark: params.dark,
       feedback: params.feedback,
       language: this._cardLanguage,
+      keyboard: !this._pressedLast,
       calendar: params.datePickerCalendar?.() ?? {
         firstDay: getFirstDayOfWeek('system', this.hass?.locale),
         todayColor: 'var(--primary-color, #03a9f4)',

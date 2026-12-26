@@ -18,7 +18,7 @@ todos: policy and lock: dom 1, activity 1
 <body>
   <calendar-card-pro-dev class="">
     #shadow-root
-      #adopted 243087 3708505fbfbdf54a
+      #adopted 245660 6bfaa67b2dda7771
       #adopted 17480 d818a60ac6fa884b
       #comment ""
       #text "\n    "
@@ -840,7 +840,7 @@ todos: policy and lock: dom 1, activity 1
               #comment "?lit$#$"
               <div class="mode-menu-slot">
                 #text "\n    "
-                <button type="button" class="mode-control mode-button" aria-haspopup="menu" aria-expanded="false" data-form="full" aria-label="Mode: List">
+                <button type="button" aria-haspopup="menu" aria-expanded="false" class="mode-control mode-button" data-form="full" aria-label="Mode: List">
                   #text "\n      "
                   #comment "?lit$#$"
                   #comment "?lit$#$"
@@ -989,8 +989,24 @@ todos: policy and lock: dom 1, activity 1
                     #comment ""
                     #text "\n        "
                     #comment "?lit$#$"
+                    <div class="mode-rule" role="separator">
                     #text "\n        "
                     #comment "?lit$#$"
+                    #text "\n        "
+                    #comment "?lit$#$"
+                    #text "\n        "
+                    #comment "?lit$#$"
+                    <button type="button" class="custom-menu-row mode-switch" role="menuitemcheckbox" data-switch="lanes" aria-checked="false">
+                      #text "\n      "
+                      <span class="custom-menu-label">
+                        #comment "?lit$#$"
+                        #text "Lanes"
+                      #text "\n      "
+                      <span class="mode-switch-track" aria-hidden="true">
+                      #text "\n    "
+                    #text "\n    "
+                    #comment "?lit$#$"
+                    #comment "?"
                     #text "\n        "
                     #comment "?lit$#$"
                     #text "\n      "
@@ -1928,7 +1944,7 @@ todos: policy and lock: dom 1, activity 1
           #comment "?lit$#$"
           <calendar-card-pro-dev in-overlay="" class="">
             #shadow-root
-              #adopted 243087 3708505fbfbdf54a
+              #adopted 245660 6bfaa67b2dda7771
               #adopted 17480 d818a60ac6fa884b
               #comment ""
               #text "\n    "
@@ -3016,7 +3032,7 @@ todos: policy and lock: dom 1, activity 1
                       #comment "?lit$#$"
                       <div class="mode-menu-slot">
                         #text "\n    "
-                        <button type="button" class="mode-control mode-button" aria-haspopup="menu" aria-expanded="false" data-form="full" aria-label="Mode: Several Days, 7 Days">
+                        <button type="button" aria-haspopup="menu" aria-expanded="false" class="mode-control mode-button" data-form="full" aria-label="Mode: Several Days, 7 Days">
                           #text "\n      "
                           #comment "?lit$#$"
                           #comment "?lit$#$"
@@ -3160,14 +3176,21 @@ todos: policy and lock: dom 1, activity 1
                             #comment "?"
                             #text "\n        "
                             #comment "?lit$#$"
-                            <button type="button" class="custom-menu-row mode-switch" role="menuitemcheckbox" aria-checked="false">
-                              #text "\n                "
+                            #text "\n        "
+                            #comment "?lit$#$"
+                            <button type="button" class="custom-menu-row mode-switch" role="menuitemcheckbox" data-switch="lanes" aria-checked="false">
+                              #text "\n      "
                               <span class="custom-menu-label">
                                 #comment "?lit$#$"
                                 #text "Lanes"
-                              #text "\n                "
+                              #text "\n      "
                               <span class="mode-switch-track" aria-hidden="true">
-                              #text "\n              "
+                              #text "\n    "
+                            #text "\n    "
+                            #comment "?lit$#$"
+                            #comment "?"
+                            #text "\n        "
+                            #comment "?lit$#$"
                             #text "\n      "
                           #text "\n      "
                           #comment "?lit$#$"
@@ -4795,8 +4818,8 @@ todos: policy and lock: dom 1, activity 1
     "connection.connected": 5,
     "connection.subscribeMessage": 17,
     "language": 58,
-    "locale": 139,
-    "locale.first_weekday": 101,
+    "locale": 145,
+    "locale.first_weekday": 107,
     "locale.language": 2,
     "locale.time_format": 31,
     "locale.time_zone": 5,

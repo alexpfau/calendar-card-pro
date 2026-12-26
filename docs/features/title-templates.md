@@ -18,6 +18,8 @@ With the [header toolbar](/features/header-toolbar) shown, the title is the smal
 
 ## 🧩 What You Can Do With It
 
+A few titles to copy:
+
 - **Show the current date or time**
 
   ```yaml

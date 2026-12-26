@@ -111,6 +111,7 @@
   "reorderKeys": "Rodyklės perkelia užduotį, tarpas ją paleidžia, Escape grąžina ją atgal.",
   "reorderPutBack": "Užduotis „{title}“ grąžinta į vietą, padėtis {position} iš {total}.",
   "resizeSidebar": "Keisti šoninės juostos plotį",
+  "sidebarClosed": "Šoninė juosta uždaryta",
   "widthAutomatic": "Automatiškai",
   "widthCardDefault": "Numatytoji kortelės reikšmė",
   "widthResetHint": "Spustelėkite dukart, kad atkurtumėte",

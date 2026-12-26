@@ -75,8 +75,8 @@ export interface DayPanelHandle {
   /**
    * Turns the panel's body to another source, a page over the one it draws (backlog item 602):
    * the day's overdue to-dos from its overdue entry, the day's own page kept under it. A back
-   * button above the page's head, Escape and Home Assistant's Back return to the page under it,
-   * its rows' scroll as it was; Close and a press outside close the panel with every page.
+   * button above the page's head and Escape return to the page under it, its rows' scroll as it
+   * was; Close, a press outside and Home Assistant's Back close the panel with every page.
    *
    * @param source - The page, which the panel attaches as it does a day
    * @param back - What the back button says, and what takes focus on the way back
@@ -554,19 +554,16 @@ export class DayPanel extends Shell.PopoverShell {
   }
 
   /**
-   * Closes the panel for Home Assistant's Back, or turns back the page on top of it. Back has taken
-   * the panel's history entry by the time it asks, and Home Assistant puts none back for a dialog
-   * that stays open, so a turned page puts it back as Home Assistant does when a dialog opens: the
-   * next Back closes the panel rather than leaving the dashboard. Asked before it navigates, with
-   * the entry still there, the panel closes, pages and all.
+   * Closes the panel, pages and all, for Home Assistant's Back or as it navigates.
    *
-   * @returns False where a page was turned back, which keeps the panel open; else true
+   * Back turns no page back (backlog item 944). It has taken the panel's one history entry by then,
+   * so a panel that stayed open would need another: one added as a Back is answered is skipped by the
+   * browser, whose next Back then leaves the dashboard, and one added as the page is turned outlives a
+   * reload, after which Home Assistant opens no dialog until something takes it away.
+   *
+   * @returns True, as the panel closes
    */
   public closeDialog(): boolean {
-    if (this._pages.length && window.history.state?.opensDialog && this._turnBack()) {
-      window.history.pushState({ dialog: this.localName }, '');
-      return false;
-    }
     this._close();
     return true;
   }

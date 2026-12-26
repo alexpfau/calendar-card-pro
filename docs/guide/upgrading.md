@@ -69,7 +69,7 @@ The toolbar names the layouts anew, and has one button more. A card without a to
   the one it opened in before.
 - **A button beside the arrows** says how the layout is drawn, such as "List" or "5 Days". It holds the
   [ways to draw it](/features/header-toolbar#choosing-how-a-layout-is-drawn), the number of days or weeks,
-  and Grid's lanes. `toolbar → mode_button: false` removes it.
+  and [lanes](/features/lanes) for each of them. `toolbar → mode_button: false` removes it.
 - **[Year](/features/year-view)** is new. Nothing of it loads until someone opens it. To leave it out, name
   the others in `views`. A card that names its layouts in `view_switcher_layouts` never gets it by itself.
 - **To-dos has another pictogram,** a clipboard, with a dot while something is overdue. On a phone it stands
@@ -113,6 +113,8 @@ Both keep their look but for long events, low cards and lanes. Columns are calle
   For one at a time, press **−** in the mode button's menu.
 - **To-dos of a profile with `lane: false`** run across all the lanes, in Grid too, where they were in the sidebar alone. To
   keep a list off the days, write `show_in_calendar: false` on it.
+- **`lane: false` counts for calendars too** now: their events run [across all the lanes](/features/lanes#across-all-lanes).
+  On your card a profile with calendars keeps its lane, as the line is taken away there; its to-dos then stand in that lane.
 - **With lanes, the dates** stand on the card, no longer on a gray band.
 
 ### Grid
@@ -519,6 +521,8 @@ See [Switching Between Layouts](/features/header-toolbar#switching-between-layou
 
 #### Heights in Grid
 
+A Grid with a height of its own uses its room differently.
+
 - Under a short fixed `height`, Grid used to squeeze its hours until events were clipped. An
   hour now stays at least `24px` tall, or `hour_height` where that is smaller, and below that
   the events area scrolls.
@@ -529,6 +533,8 @@ See [Switching Between Layouts](/features/header-toolbar#switching-between-layou
 See [Height in Grid View](/features/layout-appearance#height-in-grid).
 
 #### Colors & Lines
+
+A few colors and lines are drawn differently.
 
 - **The week-number pill** above this week now takes the light wash of today's date tile, with
   its number in a deeper shade. For the v5 look, set:

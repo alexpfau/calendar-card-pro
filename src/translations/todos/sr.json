@@ -111,6 +111,7 @@
   "reorderKeys": "Стрелице померају задатак, размакница га спушта, а Escape га враћа назад.",
   "reorderPutBack": "Враћено назад: {title}, позиција {position} од {total}.",
   "resizeSidebar": "Промени ширину бочне траке",
+  "sidebarClosed": "Бочна трака је затворена",
   "widthAutomatic": "Аутоматски",
   "widthCardDefault": "Подразумевана ширина картице",
   "widthResetHint": "Кликните двапут за враћање подразумеване ширине",

@@ -3752,7 +3752,7 @@ describe('the Day Panel', () => {
     ).toEqual(['day-panel-title', 'day-panel-close']);
   });
 
-  it('turns its entry’s peek as a page of the same panel, Back returning to the day (602)', async () => {
+  it('turns its entry’s peek as a page of the same panel, its arrow returning to the day (602)', async () => {
     const card = await mount(
       { view: 'month', toolbar: { show: true }, todos: { sidebar: 'closed' } },
       1200,
@@ -3781,16 +3781,8 @@ describe('the Day Panel', () => {
     const back = root.querySelector<HTMLElement>('.day-panel-back')!;
     expect(back.getAttribute('aria-label')).toBe('Back, Wed, Jun 17');
     expect(root.activeElement).toBe(back);
-    // Its back button, Home Assistant's Back and Escape each turn it back, the panel open.
+    // Its back button and Escape each turn it back, the panel open.
     back.click();
-    await play(card);
-    turnedBack();
-    await turn();
-    // Home Assistant's Back has taken the panel's history entry as it asks: the page turns back,
-    // and the entry goes back on, so the next Back closes the panel rather than the dashboard.
-    history.replaceState({ opensDialog: true }, '');
-    expect(panel.closeDialog()).toBe(false);
-    expect(history.state).toEqual({ dialog: DAY_PANEL_TAG });
     await play(card);
     turnedBack();
     await turn();
@@ -3803,14 +3795,20 @@ describe('the Day Panel', () => {
     await play(card);
     expect((card as unknown as { _dayPanel: unknown })._dayPanel).toBeNull();
     expect(shown).toEqual([]);
-    // Asked before Home Assistant navigates, its entry still there, it closes with its page.
-    await openToday(card);
-    await turn();
-    history.replaceState({ dialog: DAY_PANEL_TAG }, '');
-    expect(panel.closeDialog()).toBe(true);
-    await play(card);
-    expect((card as unknown as { _dayPanel: unknown })._dayPanel).toBeNull();
-    expect(history.state).toEqual({ dialog: DAY_PANEL_TAG });
+    // Home Assistant's Back closes it with its page, whose entry it has taken by then, and so does
+    // navigating, the entry still there: neither leaves an entry of the panel's behind (944).
+    const pushed = vi.spyOn(history, 'pushState');
+    for (const state of [{ opensDialog: true }, { dialog: DAY_PANEL_TAG }]) {
+      await openToday(card);
+      await turn();
+      history.replaceState(state, '');
+      expect(panel.closeDialog()).toBe(true);
+      await play(card);
+      expect((card as unknown as { _dayPanel: unknown })._dayPanel).toBeNull();
+      expect(history.state).toEqual(state);
+    }
+    expect(pushed).not.toHaveBeenCalled();
+    pushed.mockRestore();
     history.replaceState(null, '');
   });
 

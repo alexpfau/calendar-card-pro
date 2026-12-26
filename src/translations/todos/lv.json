@@ -111,6 +111,7 @@
   "reorderKeys": "Bultiņas pārvieto uzdevumu, atstarpe to novieto, Escape to atliek atpakaļ.",
   "reorderPutBack": "{title} atlikts atpakaļ, pozīcija {position} no {total}.",
   "resizeSidebar": "Mainīt sānjoslas platumu",
+  "sidebarClosed": "Sānjosla aizvērta",
   "widthAutomatic": "Automātiski",
   "widthCardDefault": "Kartītes noklusējums",
   "widthResetHint": "Veiciet dubultklikšķi, lai atiestatītu",

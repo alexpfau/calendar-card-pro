@@ -107,6 +107,7 @@
   "reorderKeys": "Nooleklahvid liigutavad ülesannet, tühik paneb selle maha, Escape paneb selle tagasi.",
   "reorderPutBack": "{title} pandi tagasi, asukoht {position}/{total}.",
   "resizeSidebar": "Muuda külgriba laiust",
+  "sidebarClosed": "Külgriba on suletud",
   "widthAutomatic": "Automaatne",
   "widthCardDefault": "Kaardi vaikeväärtus",
   "widthResetHint": "Lähtestamiseks tee topeltklõps",

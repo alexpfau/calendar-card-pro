@@ -7,7 +7,8 @@ Nearly all of these can differ [per layout](/features/layouts#per-view-options).
 
 ## 📐 Card Dimensions & Scrolling
 
-`card_height` is the height of the whole card, title and toolbar included. What doesn't fit scrolls inside it.
+`card_height` is the height of the whole card, title and toolbar included. What doesn't fit scrolls inside it, and
+at its end the scroll goes on to the page. At full size, the page behind stays where it is.
 
 ```yaml
 card_height: 600px
@@ -79,6 +80,8 @@ A color may be `#ff6c92`, `rgba(255, 0, 0, 0.5)`, `tomato` or a theme variable s
 people are [on their profile](/features/people#name-color-avatar).
 
 ## 📏 Spacing & Alignment
+
+How far things stand apart, and where the date stands beside its events.
 
 | Option                          | Type   | Default               | Description                                                                        |
 | ------------------------------- | ------ | --------------------- | ---------------------------------------------------------------------------------- |

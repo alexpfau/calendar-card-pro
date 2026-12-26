@@ -297,9 +297,13 @@ export class YearController {
     const language = this._host.effectiveLanguage();
     const words = Localize.getTranslations(language);
     const mark = TextDirection.languageMark(language, this._host.safeHass());
+    const waiting = this._view?.turnsWaiting ?? 0;
     const leadsTo = (word: string, by: -1 | 1) => {
-      const months = this._view?.beside(by);
-      return months && TextDirection.inLanguageDirection(`${word}: ${months}`, mark);
+      const count = waiting * by;
+      const times = count > 1 ? ` ×${count}` : '';
+      const loading = words.loading.replace(/\s*(\.{3}|…)$/, '');
+      const to = count > 0 ? loading : this._view?.beside(by);
+      return to && TextDirection.inLanguageDirection(`${word}${times}: ${to}`, mark);
     };
     return {
       ...nav,
@@ -310,6 +314,7 @@ export class YearController {
       // Before the file is here there is no year to turn.
       inert: nav.inert || !this._view,
       ends: { previous: this._view?.leadsOn(-1) === false, next: this._view?.leadsOn(1) === false },
+      waits: { previous: waiting < 0, next: waiting > 0 },
       onPrevious: () => this.turnYear(-1),
       onHome: (keyboard) => {
         if (this._host.isBeingEdited()) return;

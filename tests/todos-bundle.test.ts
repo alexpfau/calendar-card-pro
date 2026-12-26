@@ -298,6 +298,12 @@ const KIT_SHAPES: Readonly<Record<number, readonly string[]>> = {
   // A narrow day's to-dos say their titles and whose they are, and a fade may end short at the
   // inline end as at the start (backlog item 784).
   229: ['1a128d9d8eb8969f'],
+  // A sidebar that goes from under focus says so (`TodoSurfaceHandle.dispose`), and the picker is told
+  // whether a key opens it (`TodoHost.openDatePicker`, backlog item 784). Who has no lane of their own
+  // on this device, a lane of theirs for the rest, and how many of a day's to-dos have a date alone (970).
+  // A write asks the card to judge the viewer's conditions before it reads whom it goes to, and an add
+  // reads its fields again as it goes (953); a list that failed is asked for again on its own (942).
+  250: ['fcf9e2283d8a8231'],
 };
 
 describe('the kit version', () => {

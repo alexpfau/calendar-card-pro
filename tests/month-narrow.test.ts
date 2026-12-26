@@ -1882,6 +1882,48 @@ describe('the day panel', () => {
     expect(cell.getAttribute('tabindex')).toBe('0');
   });
 
+  it.each([
+    { opened: 'key', closed: 'press', inView: false, scrolls: 1 },
+    { opened: 'press', closed: 'key', inView: false, scrolls: 1 },
+    { opened: 'press', closed: 'press', inView: false, scrolls: 0 },
+    { opened: 'key', closed: 'key', inView: true, scrolls: 0 },
+  ])(
+    'brings the cell back into view for a keyboard alone: $opened, then $closed, in view $inView',
+    async ({ opened, closed, inView, scrolls }) => {
+      // The page behind moved while the panel was open (backlog item 784). happy-dom lays nothing
+      // out and cannot tell a key's focus, so both are answered here.
+      const matches = HTMLElement.prototype.matches;
+      const keyed = vi.spyOn(HTMLElement.prototype, 'matches').mockImplementation(function (
+        this: HTMLElement,
+        selector: string,
+      ) {
+        return selector === ':focus-visible' ? opened === 'key' : matches.call(this, selector);
+      });
+      try {
+        const { card, panel } = await open();
+        const cell = root(card).querySelector<HTMLElement>(
+          '.month-day[aria-label^="Tuesday, November 10, 2026"]',
+        )!;
+        const reveal = vi.fn();
+        cell.scrollIntoView = reveal;
+        Object.assign(cell.getRootNode(), { elementFromPoint: () => (inView ? cell : null) });
+        const inside = panel!.shadowRoot!.querySelector('.day-panel-close')!;
+        if (closed === 'press') pointer(inside, 'pointerdown');
+        else {
+          inside.dispatchEvent(
+            new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, composed: true }),
+          );
+        }
+        panel!.closeDialog();
+        await afterClose(card);
+        expect(deepActive()).toBe(cell);
+        expect(reveal).toHaveBeenCalledTimes(scrolls);
+      } finally {
+        keyed.mockRestore();
+      }
+    },
+  );
+
   it('gives focus back without the keyboard’s ring after a press closes it, not after a key', async () => {
     // Closing the modal and Home Assistant both put focus back as a script does, which Chrome
     // rings wherever a key has been pressed since a press last moved focus; a press on the

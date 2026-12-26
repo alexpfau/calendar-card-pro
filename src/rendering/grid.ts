@@ -32,6 +32,7 @@ import { type TodoGridInput, todoLeavesOf } from './todo-seam';
 import { stopCardGesture } from './toolbar';
 import * as Config from '../config/config';
 import * as Constants from '../config/constants';
+import { NO_LANE } from '../config/profiles';
 import * as Types from '../config/types';
 import * as ViewConfig from '../config/view';
 import { languageDirection } from '../translations/language-codes';
@@ -1613,6 +1614,8 @@ interface BannerTimes {
   start: string | null;
   end: string | null;
   long: boolean;
+  /** Whether the event is shorter than a day, and so a banner only for want of a lane. */
+  short: boolean;
 }
 
 /**
@@ -1631,7 +1634,7 @@ interface BannerTimes {
  * @param config - Card configuration
  * @param language - Card language code, for a 12-hour day period
  * @param hass - Home Assistant instance
- * @returns The start and end texts, and whether they are 12-hour readings
+ * @returns The start and end texts, whether they are 12-hour readings, and the event's shortness
  */
 function bannerTimes(
   event: Types.CalendarEventData,
@@ -1641,7 +1644,7 @@ function bannerTimes(
   language: string,
   hass?: Types.Hass | null,
 ): BannerTimes {
-  const none = { start: null, end: null, long: false };
+  const none = { start: null, end: null, long: false, short: false };
   if (!parts.shouldShowTime || !event.start.dateTime || !event.end.dateTime) return none;
   const start = Zone.parse(event.start.dateTime);
   const end = Zone.parse(event.end.dateTime);
@@ -1656,8 +1659,13 @@ function bannerTimes(
         );
   return {
     start: placement.continuesBefore ? null : reading(start),
-    end: placement.continuesAfter || !config.show_end_time ? null : reading(end),
+    // Within one day, as an event without a lane can be, the start alone says when.
+    end:
+      placement.continuesAfter || !config.show_end_time || Zone.sameDay(start, end)
+        ? null
+        : reading(end),
     long: !use24h,
+    short: Dates.fullDaySpan(event.start, event.end) === null,
   };
 }
 
@@ -1712,6 +1720,7 @@ function renderTimedBannerContent(
         'grid-banner-content': true,
         'grid-banner-two-times': times.start !== null && times.end !== null,
         'grid-banner-long-times': times.long,
+        'grid-banner-short': times.short,
       })}
       aria-hidden="true"
     >
@@ -1874,15 +1883,19 @@ const OWN_DAY: Grid.BannerPlacement = {
  *
  * @param run - The banner on its day
  * @param lanes - The lanes drawn, in order
+ * @param config - Card configuration, resolved for grid view
  * @returns The banner's pieces, their columns the lanes'
  */
 function overLanes(
   { event, placement }: Grid.BannerRun,
   lanes: ReadonlyArray<LaneRender.LaneHead>,
+  config: Types.Config,
 ): Grid.BannerRun[] {
-  const keys = lanesOf(event);
+  const keys = lanesOf(event, config);
   const drawn = new Set(lanes.map(({ key }) => key));
-  const everyone = keys.some((key) => !drawn.has(key));
+  // A calendar whose profile has no lane says nothing against those of others who hold it too.
+  const others = keys.filter((key) => key !== NO_LANE);
+  const everyone = others.length === 0 || others.some((key) => !drawn.has(key));
   const held = lanes.map(({ key }) => everyone || keys.includes(key));
   const pieces: Array<{ columnIndex: number; span: number }> = [];
   held.forEach((holds, columnIndex) => {
@@ -1914,6 +1927,7 @@ function overLanes(
  */
 function layoutBand(
   days: Types.EventsByDay[],
+  config: Types.Config,
   maxRows: number,
   lanes?: ReadonlyArray<LaneRender.LaneHead>,
   keep: ReadonlySet<number> = new Set(),
@@ -1922,7 +1936,7 @@ function layoutBand(
     days.map((day) => sortDayEvents(day).allDay),
     days.map((day) => Dates.startOfDay(new Date(day.timestamp))),
   );
-  const banners = lanes ? runs.flatMap((run) => overLanes(run, lanes)) : runs;
+  const banners = lanes ? runs.flatMap((run) => overLanes(run, lanes, config)) : runs;
   const columns: readonly unknown[] = lanes ?? days;
 
   // Longest first, so a week-long banner takes the top row and the short ones tuck in
@@ -2060,7 +2074,7 @@ export function gridDrawsMore(
 ): boolean {
   if (gridDays.length === 0) return false;
   const maxRows = ViewConfig.resolveTimeGridOption(config, 'allday_band_max_rows');
-  const layout = layoutBand(gridDays, maxRows, bandLanes(gridDays, config, lanes));
+  const layout = layoutBand(gridDays, config, maxRows, bandLanes(gridDays, config, lanes));
   if (config._gridLow && layout.banners.length > 0) return true;
   if (layout.hidden.some((count) => count > 0)) return true;
   const band = Grid.resolveBand(
@@ -2100,7 +2114,7 @@ export function gridDrawsEvent(
   if (gridDays.length === 0) return false;
 
   const maxRows = ViewConfig.resolveTimeGridOption(config, 'allday_band_max_rows');
-  const layout = layoutBand(gridDays, maxRows, bandLanes(gridDays, config, lanes));
+  const layout = layoutBand(gridDays, config, maxRows, bandLanes(gridDays, config, lanes));
   if (!config._gridLow && layout.banners.length > 0) return true;
 
   const band = Grid.resolveBand(
@@ -2186,7 +2200,7 @@ export function ringedMoreColumn(
   const across = config._gridLow ? null : bandLanes(gridDays, config, lanes);
   const ringed = gridDays[column].events.find((event) => event._searchRing === true);
   if (!across || !ringed) return String(column + 2);
-  const [first] = overLanes({ event: ringed, placement: OWN_DAY }, across);
+  const [first] = overLanes({ event: ringed, placement: OWN_DAY }, across, config);
   return String(first.placement.columnIndex + 1);
 }
 
@@ -2327,20 +2341,20 @@ export function renderGridGroupedEvents(
             event.endMin === minute &&
             event.endMin > event.startMin &&
             Grid.intersectsBand(event.startMin, event.endMin, band) &&
-            (key === undefined || Lanes.eventLaneKey(event) === key),
+            (key === undefined || Lanes.eventLaneKey(event, config) === key),
         );
       return placeAtMinute(minute, band, slotMinutes, lane, lanes.length, touched);
     },
   });
   const leaves = todoLeavesOf(gridDays);
   const keep = new Set<number>(low ? gridDays.keys() : []);
-  let layout = layoutBand(gridDays, maxRows, across, keep);
+  let layout = layoutBand(gridDays, config, maxRows, across, keep);
   let todos = leaves?.grid(todoInput(layout));
   for (let round = 0; leaves && todos && round < layout.hidden.length; round++) {
     const asks = todos.reserve.filter((column) => !layout.reserved[column]);
     if (asks.length === 0) break;
     for (const column of asks) keep.add(column);
-    layout = layoutBand(gridDays, maxRows, across, keep);
+    layout = layoutBand(gridDays, config, maxRows, across, keep);
     todos = leaves.grid(todoInput(layout));
   }
   const banners = layout.banners;
@@ -2501,7 +2515,9 @@ export function renderGridGroupedEvents(
     const { columnIndex, span } = placement;
     // A bar of one lane leaves out what the lane's name shows; one of several says whose it is.
     const header =
-      across && span === 1 && lanesOf(event).length === 1 ? named?.of?.[columnIndex] : undefined;
+      across && span === 1 && lanesOf(event, config).length === 1
+        ? named?.of?.[columnIndex]
+        : undefined;
     return renderBanner(
       event,
       placement,
@@ -2643,7 +2659,7 @@ export function renderGridGroupedEvents(
                     at,
                     gridDays.length === 1 &&
                       (dayNote?.note ?? nothing) === nothing &&
-                      !laneHolds(day, lane, lanes),
+                      !laneHolds(day, lane, lanes, config),
                     todos?.laneMarks?.[at],
                   ),
                 )
@@ -2925,19 +2941,20 @@ const underHeader = (
     : presentation;
 
 /** The lanes an event is in: of one several calendars hold, every calendar's (`_mergedFrom`). */
-const lanesOf = (event: Types.CalendarEventData): string[] =>
-  event._mergedFrom?.map(({ entityId, config }) =>
-    Lanes.eventLaneKey({ _entityId: entityId, _matchedConfig: config }),
-  ) ?? [Lanes.eventLaneKey(event)];
+const lanesOf = (event: Types.CalendarEventData, config: Types.Config): string[] =>
+  event._mergedFrom?.map((copy) =>
+    Lanes.eventLaneKey({ _entityId: copy.entityId, _matchedConfig: copy.config }, config),
+  ) ?? [Lanes.eventLaneKey(event, config)];
 
 /** Whether a day holds anything in a lane, a to-do as much as an event. */
 function laneHolds(
   day: Types.EventsByDay,
   lane: LaneRender.LaneHead,
   lanes: ReadonlyArray<LaneRender.LaneHead>,
+  config: Types.Config,
 ): boolean {
   return (
-    day.events.some((event) => !event._isEmptyDay && lanesOf(event).includes(lane.key)) ||
+    day.events.some((event) => !event._isEmptyDay && lanesOf(event, config).includes(lane.key)) ||
     (todoLeavesOf([day])?.inLane(
       day.todos,
       lane.key,
@@ -3074,7 +3091,9 @@ function layoutDayBlocks(
   // Without them the day is one group, laid out exactly as it always was.
   const groups =
     lanes.length > 0
-      ? lanes.map((lane) => visible.filter((event) => Lanes.eventLaneKey(event) === lane.key))
+      ? lanes.map((lane) =>
+          visible.filter((event) => Lanes.eventLaneKey(event, config) === lane.key),
+        )
       : [visible];
   const count = groups.length;
   let shares = false;

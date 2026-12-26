@@ -123,6 +123,7 @@
   "reorderKeys": "مفاتيح الأسهم تحرّكها، ومفتاح المسافة يُفلتها، ومفتاح Escape يعيدها إلى مكانها.",
   "reorderPutBack": "أُعيدت {title} إلى مكانها، الموضع {position} من {total}.",
   "resizeSidebar": "تغيير عرض الشريط الجانبي",
+  "sidebarClosed": "تم إغلاق الشريط الجانبي",
   "widthAutomatic": "تلقائي",
   "widthCardDefault": "العرض الافتراضي للبطاقة",
   "widthResetHint": "انقر نقرًا مزدوجًا لإعادة التعيين",

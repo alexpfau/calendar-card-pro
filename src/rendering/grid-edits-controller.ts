@@ -1121,7 +1121,7 @@ export class GridEditsController {
       saved: false,
       arrived: false,
       moving: { key: move.key, source: event._source ?? event },
-      lane: Lanes.eventLaneKey(event),
+      lane: Lanes.eventLaneKey(event, this._host.effectiveConfig()),
     };
     window.addEventListener('keydown', this._draftKeyDown, true);
     window.addEventListener('pointerdown', this._draftSecondContact, true);

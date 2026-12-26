@@ -166,6 +166,46 @@ const send = async (card: Card) => {
 
 const OFFERED = ['None', 'Anna', 'Ben', 'Maya'];
 
+/** The add form at full size on a card in Chores, opened from its add row with a title typed. */
+async function addForm(card: Card) {
+  const adding = `.todo-pane .todo-add-row[data-list="${CHORES}"]`;
+  const field = $<HTMLTextAreaElement>(card, `${adding} .todo-add-field`)!;
+  field.focus();
+  field.value = 'Buy bulbs';
+  field.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
+  await settle([card]);
+  let asked: { dialogTag: string; dialogParams: unknown } | undefined;
+  card.addEventListener('show-dialog', (event) => {
+    asked = (event as CustomEvent<typeof asked>).detail;
+  });
+  await press(card, `${adding} .todo-add-info`);
+  const form = document.createElement(asked!.dialogTag) as Card & {
+    showDialog(params: unknown): void;
+  };
+  form.hass = card.hass;
+  form.showDialog(asked!.dialogParams);
+  document.body.append(form);
+  const draw = () => settle([form, card]);
+  await draw();
+  const root = form.shadowRoot!;
+  const people = () => choiceAt(root, '.todo-pick[data-pick="assignees"]')!;
+  const pickHere = async (who: string) => {
+    people()
+      .options.find((each) => each.dataset.label === who)!
+      .click();
+    await draw();
+  };
+  const add = async () => {
+    [...root.querySelectorAll<HTMLButtonElement>('button')]
+      .find((each) => text(each) === 'Add')!
+      .click();
+    await draw();
+  };
+  people().trigger.click();
+  await draw();
+  return { root, draw, people, pickHere, add };
+}
+
 describe('a named profile hidden from this viewer', () => {
   it('is offered and named to whoever does see it', async () => {
     const { card } = await shown();
@@ -337,49 +377,226 @@ describe('a named profile hidden from this viewer', () => {
     const { at, card } = await shown();
     await signIn(card, 'mia');
     await onChores(card);
-    const adding = `.todo-pane .todo-add-row[data-list="${CHORES}"]`;
-    const field = $<HTMLTextAreaElement>(card, `${adding} .todo-add-field`)!;
-    field.focus();
-    field.value = 'Buy bulbs';
-    field.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
-    await settle([card]);
-    let asked: { dialogTag: string; dialogParams: unknown } | undefined;
-    card.addEventListener('show-dialog', (event) => {
-      asked = (event as CustomEvent<typeof asked>).detail;
-    });
-    await press(card, `${adding} .todo-add-info`);
-    const form = document.createElement(asked!.dialogTag) as Card & {
-      showDialog(params: unknown): void;
-    };
-    form.hass = card.hass;
-    form.showDialog(asked!.dialogParams);
-    document.body.append(form);
-    const draw = () => settle([form, card]);
-    await draw();
-    const root = form.shadowRoot!;
-    const people = () => choiceAt(root, '.todo-pick[data-pick="assignees"]')!;
-    const pickHere = async (who: string) => {
-      people()
-        .options.find((each) => each.dataset.label === who)!
-        .click();
-      await draw();
-    };
-    people().trigger.click();
-    await draw();
+    const { root, draw, people, pickHere, add } = await addForm(card);
     await pickHere('Dana Quinn');
     await pickHere('Ben');
     await signIn(card, 'ben');
     await draw();
     expect(people().labels).toEqual(OFFERED);
     expect(said(root)).not.toMatch(HIDDEN);
-    [...root.querySelectorAll<HTMLButtonElement>('button')]
-      .find((each) => text(each) === 'Add')!
-      .click();
-    await draw();
+    await add();
     expect(adds(at)[0].message.service_data).toMatchObject({
       item: 'Buy bulbs',
       description: line('ben'),
     });
+  });
+
+  describe('as a window is resized while the button that sends is held', () => {
+    /** Whether the window is wide enough to show her; no listener is told, as none is yet. */
+    let wide = true;
+    const real = window.matchMedia;
+    beforeEach(() => {
+      wide = true;
+      window.matchMedia = ((query: string) => ({
+        ...real.call(window, query),
+        media: query,
+        matches: query === '(min-width: 1240px)' ? wide : false,
+        addEventListener: () => {},
+        removeEventListener: () => {},
+      })) as typeof window.matchMedia;
+      return () => {
+        window.matchMedia = real;
+      };
+    });
+    const visibility = [{ condition: 'screen', media_query: '(min-width: 1240px)' }];
+    const WIDE = { ...CARD, profiles: [{ ...PROFILES[0], visibility }, ...PROFILES.slice(1)] };
+
+    it('keeps what Save in the details took off, and gives her nothing in a row edited in place', async () => {
+      const {
+        at,
+        card,
+        root,
+        draw,
+        type,
+        press: button,
+      } = await details('v1', {
+        config: WIDE,
+        chores: ITEMS,
+      });
+      const people = () => choiceAt(root, '.todo-pick[data-pick="assignees"]')!;
+      expect(people().labels).toContain('Dana Quinn');
+      people().trigger.click();
+      await draw();
+      people().options[0].click();
+      await draw();
+      await type('textarea', 'Book the checkup');
+      wide = false;
+      await button('Save');
+      expect(updates(at)).toEqual([{ item: 'v1', rename: 'Book the checkup' }]);
+      // The card has drawn what it judged for that.
+      expect(said(card.shadowRoot!)).not.toMatch(HIDDEN);
+
+      wide = true;
+      (card as unknown as { requestUpdate(): void }).requestUpdate();
+      await settle([card]);
+      const open = await edit(card, 'd1');
+      await pick(card, open, 'Dana Quinn');
+      await pick(card, open, 'Ben');
+      wide = false;
+      await send(card);
+      expect(updates(at)[1]).toEqual({ item: 'd1', description: line('ben') });
+    });
+
+    it('gives her nothing in a to-do added', async () => {
+      const { at, card } = await shown(WIDE);
+      await onChores(card);
+      const adding = `.todo-pane .todo-add-row[data-list="${CHORES}"]`;
+      const field = $<HTMLTextAreaElement>(card, `${adding} .todo-add-field`)!;
+      field.focus();
+      field.value = 'Buy bulbs';
+      field.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
+      await settle([card]);
+      await pick(card, $(card, adding)!, 'Dana Quinn');
+      await pick(card, $(card, adding)!, 'Ben');
+      // An event's details open meanwhile hear of it with the draw the write asks for.
+      const heard = vi.fn();
+      (card as unknown as { _openEvents: Set<() => void> })._openEvents.add(heard);
+      wide = false;
+      await press(card, `${adding} .todo-add-send`);
+      expect(adds(at)[0].message.service_data).toMatchObject({ description: line('ben') });
+      expect(heard).toHaveBeenCalled();
+    });
+
+    it('gives her nothing in a to-do added in the form', async () => {
+      const { at, card } = await shown(WIDE);
+      await onChores(card);
+      const { pickHere, add } = await addForm(card);
+      await pickHere('Dana Quinn');
+      await pickHere('Ben');
+      wide = false;
+      await add();
+      expect(adds(at)[0].message.service_data).toMatchObject({ description: line('ben') });
+    });
+
+    describe('and what it sends still waits its turn', () => {
+      /** Reconnects, which has every add wait for its list to answer. */
+      const reconnect = (at: Home) => {
+        at.fake.emit('disconnected');
+        at.fake.emit('ready');
+      };
+      const narrow = async (card: Card) => {
+        wide = false;
+        (card as unknown as { requestUpdate(): void }).requestUpdate();
+        await settle([card]);
+        expect(said(card.shadowRoot!)).not.toMatch(HIDDEN);
+      };
+
+      it('gives her nothing in a to-do added, in its row or in the form', async () => {
+        const { at, card } = await shown(WIDE);
+        await onChores(card);
+        const adding = `.todo-pane .todo-add-row[data-list="${CHORES}"]`;
+        const { pickHere, add } = await addForm(card);
+        await pickHere('Dana Quinn');
+        await pickHere('Ben');
+        const field = $<HTMLTextAreaElement>(card, `${adding} .todo-add-field`)!;
+        field.focus();
+        field.value = 'Buy soil';
+        field.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
+        await settle([card]);
+        await pick(card, $(card, adding)!, 'Dana Quinn');
+        await pick(card, $(card, adding)!, 'Ben');
+        reconnect(at);
+        await add();
+        await press(card, `${adding} .todo-add-send`);
+        expect(adds(at)).toHaveLength(0);
+
+        await narrow(card);
+        at.fake.push(CHORES, ITEMS);
+        await settle([card]);
+        expect(adds(at).map((call) => call.message.service_data)).toEqual([
+          expect.objectContaining({ item: 'Buy bulbs', description: line('ben') }),
+          expect.objectContaining({ item: 'Buy soil', description: line('ben') }),
+        ]);
+      });
+
+      it('sends nothing the list no longer takes, where she is seen again by then', async () => {
+        const { at, card } = await shown(WIDE);
+        await onChores(card);
+        const adding = `.todo-pane .todo-add-row[data-list="${CHORES}"]`;
+        const { pickHere, add } = await addForm(card);
+        await pickHere('Dana Quinn');
+        const field = $<HTMLTextAreaElement>(card, `${adding} .todo-add-field`)!;
+        field.focus();
+        field.value = 'Buy soil';
+        field.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
+        await settle([card]);
+        await pick(card, $(card, adding)!, 'Dana Quinn');
+        reconnect(at);
+        // Hidden as both are sent, which then need no notes.
+        wide = false;
+        await add();
+        await press(card, `${adding} .todo-add-send`);
+        const chores = at.hass.states[CHORES];
+        const attributes = { ...chores.attributes, supported_features: 127 - 64 };
+        card.hass = at.fake.withState(CHORES, { ...chores, attributes }) as typeof card.hass;
+        wide = true;
+        await settle([card]);
+        at.fake.push(CHORES, ITEMS);
+        await settle([card]);
+        expect(adds(at)).toHaveLength(0);
+        expect(text($(card, '.todo-pending-row.todo-failed'))).toContain('Buy soil');
+      });
+
+      it.each([
+        ['gives her nothing', 'd1', ['Dana Quinn', 'Ben'], 'ben'],
+        ['keeps what None took off', 'v1', ['None'], 'dana'],
+      ])('%s in a to-do moved', async (_, uid, picks, left) => {
+        const opened = await details(uid, { config: WIDE, chores: ITEMS });
+        const { at, card, root, draw } = opened;
+        const people = () => choiceAt(root, '.todo-pick[data-pick="assignees"]')!;
+        people().trigger.click();
+        await draw();
+        for (const who of picks) {
+          people()
+            .options.find((each) => each.dataset.label === who)!
+            .click();
+          await draw();
+        }
+        await opened.pick(ERRANDS);
+        // Another to-do on its way to Errands, which the move waits for.
+        await press(card, `.todo-rail [data-at="list:${ERRANDS}"]`);
+        const adding = `.todo-pane .todo-add-row[data-list="${ERRANDS}"]`;
+        const field = $<HTMLTextAreaElement>(card, `${adding} .todo-add-field`)!;
+        field.focus();
+        field.value = 'Post the letter';
+        field.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
+        await settle([card]);
+        await press(card, `${adding} .todo-add-send`);
+        await opened.press(opened.button('Move') ? 'Move' : 'Save');
+        expect(adds(at)).toHaveLength(1);
+
+        await narrow(card);
+        adds(at)[0].resolve({});
+        at.fake.push(ERRANDS, [pushed('p1', 'Post the letter')]);
+        await draw();
+        expect(adds(at)[1].message.service_data).toMatchObject({ description: line(left) });
+      });
+    });
+  });
+
+  it('is said to lose its notes where a move would lose a line that is not shown', async () => {
+    const lost = [line(PERSON), line('dana'), 'CCP-META/1:'].join('\n');
+    const { root, pick: list } = await details('r1', {
+      config: {
+        ...CARD,
+        profiles: [...PROFILES, { id: 'home', name: 'Home', todo_lists: [SHOPPING] }],
+      },
+      chores: [pushed('r1', 'Keep the receipt', { due: TODAY, description: lost })],
+    });
+    expect(root.querySelector('.todo-move-line')).toBeNull();
+    await list(SHOPPING);
+    expect(text(root.querySelector('.todo-move-line'))).toContain("Shopping doesn't keep notes.");
+    expect(said(root)).not.toMatch(/dana/i);
   });
 
   it('is no longer named by what the filter said last', async () => {

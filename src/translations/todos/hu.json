@@ -107,6 +107,7 @@
   "reorderKeys": "A nyilak mozgatják a teendőt, a Szóköz leteszi, az Esc visszateszi.",
   "reorderPutBack": "{title} visszatéve, pozíció: {position}/{total}.",
   "resizeSidebar": "Oldalsáv átméretezése",
+  "sidebarClosed": "Az oldalsáv bezárult",
   "widthAutomatic": "Automatikus",
   "widthCardDefault": "A kártya alapértéke",
   "widthResetHint": "Visszaállítás dupla kattintással",

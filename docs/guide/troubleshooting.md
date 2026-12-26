@@ -23,6 +23,8 @@ A setting that is not working is most often in the wrong place, or for another l
 
 ## 🔍 The Card Shows Less Than Expected
 
+Something is missing, though the calendar has it:
+
 | What is missing                       | Look here                                                                                                                                                      |
 | ------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | One person's or one calendar's events | The [calendar filter](/features/header-toolbar#showing-hiding-calendars): somebody may have hidden them on this device                                         |
@@ -46,6 +48,8 @@ toolbar:
 
 ## 👥 When Somebody Should Not See a Calendar
 
+What a card shows can differ from person to person. How much that hides differs too:
+
 - **To hide a calendar from your partner, a child or a guest** on this card, give its profile
   [Who Sees It](/features/people#who-sees-a-profile).
 - **They must not be able to read it at all:** the card can't do that. Whoever can open the calendar in
@@ -60,6 +64,8 @@ Make the calendar [private](/features/core-settings#keeping-a-calendar-private):
 [keep your own titles](/features/core-settings#private-for-everyone-but-you).
 
 ## 🕰️ Changes or Times Are Off
+
+What is new or old, early or late:
 
 - **A new event takes a long time to appear:** how soon it does [depends on the calendar](/features/performance#live-updates).
 - **All times are off by some hours:** the card goes by

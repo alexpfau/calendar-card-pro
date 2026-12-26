@@ -1754,8 +1754,8 @@ function renderListLaneCell(
 /**
  * What belongs to no lane on a day, drawn across every lane: its "No events" notice, as the list
  * draws it. On a day with nothing in any lane it lies over the empty lanes and lets a press through
- * to the lane under it; beside lanes holding events it takes a row of its own under them. The to-dos of
- * lists without a lane take a row over the lanes (backlog item 970).
+ * to the lane under it; beside lanes holding events it takes a row of its own under them. Events and
+ * to-dos of a profile without a lane take a row over the lanes (backlog item 970).
  *
  * @param events - What belongs to no lane
  * @param over - Whether every lane is empty that day
@@ -1767,7 +1767,7 @@ function renderListLaneCell(
  * @param hass - Home Assistant instance
  * @param eventsTappable - Whether each event is a tap target of its own
  * @param dayLabelId - The id of the day's date
- * @param shared - The lanes drawn, by key, where the day holds such to-dos
+ * @param shared - The lanes drawn, by key, where the day holds something without one
  * @returns The cell, or nothing
  */
 function renderListLaneAcross(
@@ -1805,22 +1805,27 @@ function renderListLaneAcross(
       run,
     );
 
-  if (shared && leaves) {
+  if (shared) {
     const gap = ViewConfig.hasEventGap(config);
+    const spaced = (index: number, at = index, rows?: number, run?: EventRun) =>
+      gap && at > 0
+        ? html`${Leaves.renderEventGapRow()}${row(index, at, rows, run)}`
+        : row(index, at, rows, run);
     return html`<div class="lane-cell lane-across lane-shared">
       <table class=${gap ? 'day-table with-event-gap' : 'day-table'}>
-        ${leaves.rows('list', day.todos, {
-          events,
-          showLabels: config.show_labels !== false,
-          scaled: TextScale.scalerFor(config),
-          event: (index, at, rows, run) =>
-            gap && at > 0
-              ? html`${Leaves.renderEventGapRow()}${row(index, at, rows, run)}`
-              : row(index, at, rows, run),
-          gap,
-          lane: '',
-          lanes: shared,
-        })}
+        ${
+          leaves?.inLane(day.todos, '', shared)
+            ? leaves.rows('list', day.todos, {
+                events,
+                showLabels: config.show_labels !== false,
+                scaled: TextScale.scalerFor(config),
+                event: spaced,
+                gap,
+                lane: '',
+                lanes: shared,
+              })
+            : events.map((_event, index) => spaced(index))
+        }
       </table>
     </div>`;
   }
@@ -1874,10 +1879,10 @@ function renderLaneDay(
   const isWeekendDay = FormatUtils.isWeekendDate(dayDate, hass);
   const dayLabelId = eventsTappable || dayAdd ? Activation.dayLabelId(day.timestamp) : undefined;
   const date = listDate(day, config, language, isToday, weatherForecasts, hass, dayAdd, dayLabelId);
-  const { lanes, rest } = LaneRender.eventsByLane(day.events, heads);
+  const { lanes, rest } = LaneRender.eventsByLane(day.events, heads, config);
   const over = lanes.every((events) => events.length === 0);
   const keys = heads.map((head) => head.key);
-  const shared = todoLeaves(day.todos)?.inLane(day.todos, '', keys) === true;
+  const shared = LaneRender.holdsShared(day, rest, keys);
 
   // The date's parts keep the lines their bindings always had: joined onto one, as Prettier would
   // have them now each is short, the text between them changes on a card without lists.

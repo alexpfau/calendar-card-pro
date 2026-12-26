@@ -107,6 +107,7 @@
   "reorderKeys": "De pijltoetsen verplaatsen de taak, spatie zet hem neer, Escape legt hem terug.",
   "reorderPutBack": "{title} teruggezet, positie {position} van {total}.",
   "resizeSidebar": "Breedte van de zijbalk wijzigen",
+  "sidebarClosed": "Zijbalk gesloten",
   "widthAutomatic": "Automatisch",
   "widthCardDefault": "Kaartstandaard",
   "widthResetHint": "Dubbelklik om te herstellen",

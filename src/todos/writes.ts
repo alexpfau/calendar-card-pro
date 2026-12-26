@@ -384,6 +384,18 @@ export function losesLine(stored: string | null, keepsNotes: boolean): boolean {
 }
 
 /**
+ * Whether a to-do's notes hold a line of the notes line's shape that counts for nothing, so the
+ * card shows nothing of it: a move to a list that keeps no notes loses it all the same, which it
+ * says as it does of notes shown (backlog item 953).
+ *
+ * @param stored - The to-do's notes as stored
+ * @returns Whether they do
+ */
+export function holdsUnshown(stored: string | null): boolean {
+  return parseNotes(stored).stored !== undefined;
+}
+
+/**
  * A delete as a write: one `remove_item` with one uid, never several (spec §3.4).
  *
  * @param listId - The list

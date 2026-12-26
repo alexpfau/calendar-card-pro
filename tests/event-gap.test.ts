@@ -175,7 +175,7 @@ describe('list view', () => {
   });
 
   it('keeps event-first, event-middle and event-last meaning their place in the day', () => {
-    // theming.md documents them as first, neither and last of the day. A gap separates
+    // class-names.md documents them as first, neither and last of the day. A gap separates
     // the events visually and must not turn every event into a "first" and a "last".
     const events = render('list', { event_gap: '8px' })
       .querySelector('table.day-table')!

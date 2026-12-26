@@ -107,6 +107,7 @@
   "reorderKeys": "Gezi-teklek mugitzen dute, zuriune-teklak askatzen du eta Esc teklak lehengo lekura itzultzen du.",
   "reorderPutBack": "{title} lehengo lekura itzuli da, posizioa: {position}/{total}.",
   "resizeSidebar": "Aldatu alboko barraren zabalera",
+  "sidebarClosed": "Alboko barra itxi da",
   "widthAutomatic": "Automatikoa",
   "widthCardDefault": "Txartelaren balio lehenetsia",
   "widthResetHint": "Egin klik bikoitza leheneratzeko",

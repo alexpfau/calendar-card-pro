@@ -115,6 +115,7 @@
   "reorderKeys": "S puščicami opravilo premaknete, s preslednico ga spustite, z Escape ga vrnete nazaj.",
   "reorderPutBack": "Vrnjeno nazaj: {title}, položaj {position} od {total}.",
   "resizeSidebar": "Spremeni širino stranske vrstice",
+  "sidebarClosed": "Stranska vrstica je zaprta",
   "widthAutomatic": "Samodejno",
   "widthCardDefault": "Privzeta širina kartice",
   "widthResetHint": "Dvoklikni za ponastavitev",

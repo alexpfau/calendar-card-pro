@@ -1022,11 +1022,11 @@ export function avatarFor(kind: AvatarKind, value: string | undefined): string |
 }
 
 /** What a profile's lane choice names. */
-export type LaneMode = 'own' | 'share' | 'none' | 'named';
+export type LaneMode = 'own' | 'share' | 'others' | 'none' | 'named';
 
 /**
- * A profile's lane as its choice reads it: its own, another profile's it shares, none, or a lane
- * named in YAML, which is shown and kept but never offered.
+ * A profile's lane as its choice reads it: its own, another profile's it shares, the one it starts in
+ * with everybody else who has none of their own (`lane: others`), none, or a lane named in YAML, which is shown and kept but never offered.
  *
  * @param lane - `lane` as written
  * @param others - The other profiles' ids
@@ -1038,7 +1038,8 @@ export function laneChoiceOf(
 ): { readonly mode: LaneMode; readonly with?: string } {
   if (lane === false) return { mode: 'none' };
   if (typeof lane !== 'string' || lane.trim() === '') return { mode: 'own' };
-  return others.includes(lane.trim()) ? { mode: 'share', with: lane.trim() } : { mode: 'named' };
+  if (others.includes(lane.trim())) return { mode: 'share', with: lane.trim() };
+  return { mode: lane.trim() === 'others' ? 'others' : 'named' };
 }
 
 /**
@@ -1052,6 +1053,7 @@ export function laneChoiceOf(
 export function laneFor(mode: LaneMode, share: string | undefined, written: unknown): unknown {
   if (mode === 'none') return false;
   if (mode === 'share') return share;
+  if (mode === 'others') return 'others';
   if (mode === 'named') return written;
   return undefined;
 }

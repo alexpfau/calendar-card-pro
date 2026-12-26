@@ -107,6 +107,7 @@
   "reorderKeys": "Piltastene flytter gjøremålet, mellomrom slipper det, Escape legger det tilbake.",
   "reorderPutBack": "{title} lagt tilbake, plassering {position} av {total}.",
   "resizeSidebar": "Endre bredden på sidepanelet",
+  "sidebarClosed": "Sidepanelet er lukket",
   "widthAutomatic": "Automatisk",
   "widthCardDefault": "Kortets standard",
   "widthResetHint": "Dobbeltklikk for å tilbakestille",

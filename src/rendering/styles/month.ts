@@ -1005,7 +1005,6 @@ export const monthStyles: CSSResult = css`
   .month-weeks {
     min-height: 0;
     overflow: hidden auto;
-    overscroll-behavior: contain;
     /* A bar beside the days would push them out of line with their names. */
     scrollbar-width: none;
     /* What the week before keeps (MONTH_WEEK_BEFORE), before the fade writes the whole room. */
@@ -1615,7 +1614,6 @@ export const monthStyles: CSSResult = css`
     grid-auto-rows: minmax(min-content, 1fr);
     container-type: size;
     overflow: hidden;
-    overscroll-behavior: auto;
     scroll-snap-type: none;
   }
 
@@ -1652,7 +1650,6 @@ export const monthStyles: CSSResult = css`
 
   .month-container[data-scrolls] > .month-track {
     position: relative;
-    overscroll-behavior: contain;
     --calendar-card-month-week-px: var(--calendar-card-month-week, 40px);
   }
 
@@ -1876,8 +1873,15 @@ export const monthStyles: CSSResult = css`
     min-height: 0;
     overflow: hidden auto;
     overflow-anchor: none;
-    overscroll-behavior: contain;
     scrollbar-width: none;
+  }
+
+  /* What scrolls up and down in a card hands the scroll on at its end, so the dashboard moves under a
+     finger that goes on. The full-size card's page is dimmed and stays where it is, so there the scroll
+     stays in the box. */
+  :host([in-overlay])
+    :is(.month-container:not(.month-tall) > .month-weeks, .month-track, .month-days) {
+    overscroll-behavior: contain;
   }
 
   .month-days:focus {

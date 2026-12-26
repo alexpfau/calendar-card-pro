@@ -4,7 +4,7 @@
  * is a tab stop of its own.
  */
 
-import { type FadePins, drawnScale, measureEdges } from './edge-fade';
+import { FADE, type FadePins, drawnScale, measureEdges } from './edge-fade';
 import * as Types from '../config/types';
 import * as ViewConfig from '../config/view';
 import { computedPx } from '../utils/content-box';
@@ -54,6 +54,8 @@ const LANE_START = 8;
 
 /** What the scrolling body asks of the card. */
 export interface ScrollHost {
+  /** Runs what measures with a day's motion held where it ends. */
+  atRest(run: () => void): void;
   dayIsOpen(): boolean;
   effectiveConfig(): Types.Config;
   effectiveView(): Types.EffectiveView;
@@ -275,7 +277,7 @@ export class ScrollController {
     this._headPinWatched = parts;
     this._headPinObserver = new ResizeObserver(() => {
       const current = this._headPinWatched;
-      if (current) this._applyHeadPin(current);
+      if (current) this._host.atRest(() => this._applyHeadPin(current));
     });
     for (const target of new Set([parts.head, parts.band, parts.grid, parts.area])) {
       if (target) this._headPinObserver.observe(target);
@@ -425,7 +427,9 @@ export class ScrollController {
    * from another layout alone (backlog item 773): the next day keeps the people in view.
    *
    * Zero is inline start in both directions. The sticky strip and its scroll padding already
-   * leave the first day or lane clear there; no child needs to be scrolled into view.
+   * leave the first day or lane clear there; no child needs to be scrolled into view, but a date the
+   * keyboard is on (backlog item 946): the next page draws another day in its place, which would be
+   * out of view with the focus ring wherever the last page was scrolled along.
    */
   syncDaysScrollStart(): void {
     // Once everything fits, the area no longer scrolls that way, yet keeps the few pixels its
@@ -441,6 +445,35 @@ export class ScrollController {
     this._daysScrollDrawn = { view, page };
     if (!this.scrollsSideways || (last?.view === view && this.dayLanesScroll)) return;
     this._toStart();
+    const focused = this._host.shadowRoot()?.activeElement;
+    if (this.daysScroll && focused?.matches(':focus-visible')) {
+      this.bringAcross(focused as HTMLElement);
+    }
+  }
+
+  /**
+   * Scrolls the events area sideways, and nothing else, until something in it is in view, clear of
+   * what stays at the area's ends and of its fades: a day's date the keyboard moved to, say. Left
+   * where it is while it is; what is wider than the room starts at its start.
+   *
+   * @param element - What to bring into view; anything outside the area is left alone
+   */
+  bringAcross(element: HTMLElement): void {
+    const area = this._host.renderRoot().querySelector<HTMLElement>('.content-container');
+    if (!area || element === area || !area.contains(element)) return;
+    const scale = drawnScale(area);
+    const item = element.getBoundingClientRect();
+    const { direction, scrollPaddingLeft, scrollPaddingRight } = getComputedStyle(area);
+    const left = computedPx(scrollPaddingLeft);
+    const room = area.clientWidth - left - computedPx(scrollPaddingRight);
+    const width = item.width / scale;
+    const start = (item.left - area.getBoundingClientRect().left) / scale - left;
+    if (width > room) {
+      area.scrollLeft += direction === 'rtl' ? start + width - room : start;
+      return;
+    }
+    const clear = Math.min(FADE, (room - width) / 2);
+    area.scrollLeft += Math.min(0, start - clear) || Math.max(0, start + width + clear - room);
   }
 
   /** Puts the events area at its inline start. */

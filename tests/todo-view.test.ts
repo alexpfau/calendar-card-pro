@@ -246,12 +246,29 @@ describe('the To-dos view', () => {
     );
     await press(card, '.todo-tile[data-at="today"]');
     const notice = $(card, '.todo-today > .todo-load-error');
-    expect(text(notice)).toBe("Couldn't load: Shopping");
+    expect(text(notice)).toBe("Couldn't load: Shopping Retry");
     expect(notice?.nextElementSibling?.textContent).toContain('Bins out');
     const failed = $(card, `[data-at="list:${SHOPPING}"]`)!;
     expect(failed.querySelector('.todo-count')).toBeNull();
     expect(failed.getAttribute('aria-label')).toContain("Couldn't load: Shopping");
     expect($(card, `[data-at="list:${CHORES}"] .todo-count`)?.textContent?.trim()).toBe('4');
+  });
+
+  it('asks for a failed list again with Retry, on its own page and on its card in All (942)', async () => {
+    const at = home({}, { [SHOPPING]: 'home_assistant_error' });
+    const card = await mount({ view: 'todos', todo_lists: [CHORES, SHOPPING] }, at);
+    const line = () => $(card, '.todo-pane .todo-load-error');
+    await press(card, '.todo-tile[data-at="all"]');
+    expect(text(line())).toBe("Couldn't load: Shopping Retry");
+    await press(card, `.todo-rail [data-at="list:${SHOPPING}"]`);
+    expect(text(line())).toBe("Couldn't load: Shopping Retry");
+    delete at.fake.refuse[SHOPPING];
+    await press(card, '.todo-pane .fetch-error-retry');
+    expect(text(line())).toBe("Couldn't load: Shopping Retry");
+    at.fake.push(SHOPPING, [pushed('m1', 'Oat milk')]);
+    await settle([card]);
+    expect(line()).toBeNull();
+    expect($(card, '.todo-pane')!.textContent).toContain('Oat milk');
   });
 
   it('opens on All the first time, then where this card was last on this device', async () => {
@@ -1447,16 +1464,50 @@ describe('the To-dos view', () => {
     }
   });
 
-  it('hands focus to the title menu when the rail goes from under it', async () => {
-    const card = await mount(LIST_CARD, home());
-    await press(card, '[data-view="todos"]');
-    $(card, '.todo-tile[data-at="all"]')!.focus();
-    deliverWidth(card, 600);
-    vi.advanceTimersByTime(Constants.TIMING.WIDTH_SETTLE_DELAY);
-    await settle([card]);
-    expect($(card, '.todo-rail')).toBeNull();
-    expect(card.shadowRoot!.activeElement?.classList.contains('todo-title-menu')).toBe(true);
-  });
+  it.each([
+    ['.todo-tile[data-at="all"]', 'keydown', [{ preventScroll: true }]],
+    ['.todo-resize', 'keydown', [{ preventScroll: true }]],
+    // A divider somebody dragged showed no ring, so what takes focus from it shows none.
+    ['.todo-resize', 'pointerdown', [{ preventScroll: true, focusVisible: false }]],
+  ])(
+    'hands focus from %s to the title menu when the rail goes, after a %s',
+    async (held, input, asked) => {
+      const card = await mount(LIST_CARD, home());
+      await press(card, '[data-view="todos"]');
+      document.dispatchEvent(new Event(input));
+      $(card, held)!.focus();
+      const focus = vi.spyOn(HTMLElement.prototype, 'focus');
+      deliverWidth(card, 600);
+      vi.advanceTimersByTime(Constants.TIMING.WIDTH_SETTLE_DELAY);
+      await settle([card]);
+      expect($(card, '.todo-rail')).toBeNull();
+      expect(card.shadowRoot!.activeElement?.classList.contains('todo-title-menu')).toBe(true);
+      expect(focus.mock.calls).toEqual([asked]);
+      focus.mockRestore();
+    },
+  );
+
+  it.each([
+    ['a key', true],
+    ['a press', false],
+  ])(
+    'after %s, gives the rail back focus on its stop as it returns: %s',
+    async (_how, keyboard) => {
+      const card = await mount(LIST_CARD, home());
+      await press(card, '[data-view="todos"]');
+      document.dispatchEvent(new Event(keyboard ? 'keydown' : 'pointerdown'));
+      $(card, '.todo-tile[data-at="all"]')!.focus();
+      for (const width of [600, 1200]) {
+        deliverWidth(card, width);
+        vi.advanceTimersByTime(Constants.TIMING.WIDTH_SETTLE_DELAY);
+        await settle([card]);
+      }
+      expect($(card, '.todo-title-menu')).toBeNull();
+      expect(card.shadowRoot!.activeElement === $(card, '.todo-tile[data-at="all"]')).toBe(
+        keyboard,
+      );
+    },
+  );
 
   it('keeps the filter’s button, and focus on it, when widening the card adds ◧ before it (675)', async () => {
     const card = await mount(LIST_CARD, home(), 600);
@@ -1544,6 +1595,31 @@ describe('the To-dos view', () => {
     expect(active?.classList.contains('todo-body')).toBe(true);
     expect(active?.closest<HTMLElement>('[data-key]')?.dataset.key).toBe(key(CHORES, 'v1'));
   });
+
+  it.each([
+    ['a key', 'keydown', 1],
+    ['a press', 'pointerdown', 0],
+  ])(
+    'shows the neighbor it hands focus to where %s led to the row, whatever came after',
+    async (_how, input, shown) => {
+      const at = home();
+      const card = await mount(LIST_CARD, at);
+      await press(card, '[data-view="todos"]');
+      await press(card, `.todo-rail-row[data-at="list:${CHORES}"]`);
+      document.dispatchEvent(new Event(input));
+      $(card, `[data-key="${CSS.escape(key(CHORES, 'd1'))}"] .todo-body`)!.focus();
+      const reveal = vi.fn();
+      $(card, `[data-key="${CSS.escape(key(CHORES, 'v1'))}"] .todo-body`)!.scrollIntoView = reveal;
+      // As a press outside the details that a key opened, which closes them.
+      document.dispatchEvent(new Event('pointerdown'));
+      at.fake.push(
+        CHORES,
+        CHORE_ITEMS.filter((item) => item.uid !== 'd1'),
+      );
+      await settle([card]);
+      expect(reveal).toHaveBeenCalledTimes(shown);
+    },
+  );
 
   it('opens the overlay where its opener is, and sends nothing early when it closes', async () => {
     const at = home();

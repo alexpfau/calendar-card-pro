@@ -111,6 +111,7 @@
   "reorderKeys": "החצים מזיזים את המשימה, רווח משחרר אותה ו-Escape מחזיר אותה למקומה.",
   "reorderPutBack": "{title} הוחזרה למקומה, מיקום {position} מתוך {total}.",
   "resizeSidebar": "שינוי רוחב סרגל הצד",
+  "sidebarClosed": "סרגל הצד נסגר",
   "widthAutomatic": "אוטומטי",
   "widthCardDefault": "ברירת המחדל של הכרטיס",
   "widthResetHint": "לחיצה כפולה לאיפוס",

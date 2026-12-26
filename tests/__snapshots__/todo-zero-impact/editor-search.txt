@@ -1,69 +1,69 @@
 # editor: search index
-shared · no key: 380 rows, 3f5bd1656ba9adf9, difference 1
-shared · todo_lists: []: 380 rows, 3f5bd1656ba9adf9, difference 1
-shared · todo_lists: null: 380 rows, 3f5bd1656ba9adf9, difference 1
-shared · todo_lists: [calendar.family]: 380 rows, 3f5bd1656ba9adf9, difference 1
-shared · todo_lists: [{ name }]: 380 rows, 3f5bd1656ba9adf9, difference 1
-shared · todos: block: 380 rows, 3f5bd1656ba9adf9, difference 1
-shared · toolbar.todos: 380 rows, 3f5bd1656ba9adf9, difference 1
-shared · overlay.todo_lists: 380 rows, 3f5bd1656ba9adf9, difference 1
-shared · overlay.todos: 380 rows, 3f5bd1656ba9adf9, difference 1
-shared · overlay.toolbar.todos: 380 rows, 3f5bd1656ba9adf9, difference 1
-shared · view: todos: 380 rows, 3f5bd1656ba9adf9, difference 1
-shared · switcher names todos: 380 rows, 557eb56e7793edf2, difference 2
-shared · todos: policy and lock: 380 rows, 3f5bd1656ba9adf9, difference 1
-list · no key: 382 rows, 5e2782983dedb550, difference 1
-list · todo_lists: []: 382 rows, 5e2782983dedb550, difference 1
-list · todo_lists: null: 382 rows, 5e2782983dedb550, difference 1
-list · todo_lists: [calendar.family]: 382 rows, 5e2782983dedb550, difference 1
-list · todo_lists: [{ name }]: 382 rows, 5e2782983dedb550, difference 1
-list · todos: block: 382 rows, 5e2782983dedb550, difference 1
-list · toolbar.todos: 382 rows, 5e2782983dedb550, difference 1
-list · overlay.todo_lists: 382 rows, 5e2782983dedb550, difference 1
-list · overlay.todos: 382 rows, 5e2782983dedb550, difference 1
-list · overlay.toolbar.todos: 382 rows, 5e2782983dedb550, difference 1
-list · view: todos: 382 rows, 5e2782983dedb550, difference 1
-list · switcher names todos: 382 rows, 5ad062353b5db54f, difference 2
-list · todos: policy and lock: 382 rows, 5e2782983dedb550, difference 1
-column · no key: 382 rows, cd2079f6c0a048b0, difference 1
-column · todo_lists: []: 382 rows, cd2079f6c0a048b0, difference 1
-column · todo_lists: null: 382 rows, cd2079f6c0a048b0, difference 1
-column · todo_lists: [calendar.family]: 382 rows, cd2079f6c0a048b0, difference 1
-column · todo_lists: [{ name }]: 382 rows, cd2079f6c0a048b0, difference 1
-column · todos: block: 382 rows, cd2079f6c0a048b0, difference 1
-column · toolbar.todos: 382 rows, cd2079f6c0a048b0, difference 1
-column · overlay.todo_lists: 382 rows, cd2079f6c0a048b0, difference 1
-column · overlay.todos: 382 rows, cd2079f6c0a048b0, difference 1
-column · overlay.toolbar.todos: 382 rows, cd2079f6c0a048b0, difference 1
-column · view: todos: 382 rows, cd2079f6c0a048b0, difference 1
-column · switcher names todos: 382 rows, ce04f50099456b9c, difference 2
-column · todos: policy and lock: 382 rows, cd2079f6c0a048b0, difference 1
-grid · no key: 380 rows, 107b9e70a15ac92d, difference 1
-grid · todo_lists: []: 380 rows, 107b9e70a15ac92d, difference 1
-grid · todo_lists: null: 380 rows, 107b9e70a15ac92d, difference 1
-grid · todo_lists: [calendar.family]: 380 rows, 107b9e70a15ac92d, difference 1
-grid · todo_lists: [{ name }]: 380 rows, 107b9e70a15ac92d, difference 1
-grid · todos: block: 380 rows, 107b9e70a15ac92d, difference 1
-grid · toolbar.todos: 380 rows, 107b9e70a15ac92d, difference 1
-grid · overlay.todo_lists: 380 rows, 107b9e70a15ac92d, difference 1
-grid · overlay.todos: 380 rows, 107b9e70a15ac92d, difference 1
-grid · overlay.toolbar.todos: 380 rows, 107b9e70a15ac92d, difference 1
-grid · view: todos: 380 rows, 107b9e70a15ac92d, difference 1
-grid · switcher names todos: 380 rows, e8fd27e5ae497bad, difference 2
-grid · todos: policy and lock: 380 rows, 107b9e70a15ac92d, difference 1
-month · no key: 376 rows, dc07b3d641834e9f, difference 1
-month · todo_lists: []: 376 rows, dc07b3d641834e9f, difference 1
-month · todo_lists: null: 376 rows, dc07b3d641834e9f, difference 1
-month · todo_lists: [calendar.family]: 376 rows, dc07b3d641834e9f, difference 1
-month · todo_lists: [{ name }]: 376 rows, dc07b3d641834e9f, difference 1
-month · todos: block: 376 rows, dc07b3d641834e9f, difference 1
-month · toolbar.todos: 376 rows, dc07b3d641834e9f, difference 1
-month · overlay.todo_lists: 376 rows, dc07b3d641834e9f, difference 1
-month · overlay.todos: 376 rows, dc07b3d641834e9f, difference 1
-month · overlay.toolbar.todos: 376 rows, dc07b3d641834e9f, difference 1
-month · view: todos: 376 rows, dc07b3d641834e9f, difference 1
-month · switcher names todos: 376 rows, 0cfd67a3b0c88855, difference 3
-month · todos: policy and lock: 376 rows, dc07b3d641834e9f, difference 1
+shared · no key: 380 rows, 3906f99f0a1462e8, difference 1
+shared · todo_lists: []: 380 rows, 3906f99f0a1462e8, difference 1
+shared · todo_lists: null: 380 rows, 3906f99f0a1462e8, difference 1
+shared · todo_lists: [calendar.family]: 380 rows, 3906f99f0a1462e8, difference 1
+shared · todo_lists: [{ name }]: 380 rows, 3906f99f0a1462e8, difference 1
+shared · todos: block: 380 rows, 3906f99f0a1462e8, difference 1
+shared · toolbar.todos: 380 rows, 3906f99f0a1462e8, difference 1
+shared · overlay.todo_lists: 380 rows, 3906f99f0a1462e8, difference 1
+shared · overlay.todos: 380 rows, 3906f99f0a1462e8, difference 1
+shared · overlay.toolbar.todos: 380 rows, 3906f99f0a1462e8, difference 1
+shared · view: todos: 380 rows, 3906f99f0a1462e8, difference 1
+shared · switcher names todos: 380 rows, 2030d858c7f2609b, difference 2
+shared · todos: policy and lock: 380 rows, 3906f99f0a1462e8, difference 1
+list · no key: 382 rows, 7ac981631ea2be8e, difference 1
+list · todo_lists: []: 382 rows, 7ac981631ea2be8e, difference 1
+list · todo_lists: null: 382 rows, 7ac981631ea2be8e, difference 1
+list · todo_lists: [calendar.family]: 382 rows, 7ac981631ea2be8e, difference 1
+list · todo_lists: [{ name }]: 382 rows, 7ac981631ea2be8e, difference 1
+list · todos: block: 382 rows, 7ac981631ea2be8e, difference 1
+list · toolbar.todos: 382 rows, 7ac981631ea2be8e, difference 1
+list · overlay.todo_lists: 382 rows, 7ac981631ea2be8e, difference 1
+list · overlay.todos: 382 rows, 7ac981631ea2be8e, difference 1
+list · overlay.toolbar.todos: 382 rows, 7ac981631ea2be8e, difference 1
+list · view: todos: 382 rows, 7ac981631ea2be8e, difference 1
+list · switcher names todos: 382 rows, 8ae99dcd6a403f10, difference 2
+list · todos: policy and lock: 382 rows, 7ac981631ea2be8e, difference 1
+column · no key: 382 rows, c7a0b3d5bffc57c8, difference 1
+column · todo_lists: []: 382 rows, c7a0b3d5bffc57c8, difference 1
+column · todo_lists: null: 382 rows, c7a0b3d5bffc57c8, difference 1
+column · todo_lists: [calendar.family]: 382 rows, c7a0b3d5bffc57c8, difference 1
+column · todo_lists: [{ name }]: 382 rows, c7a0b3d5bffc57c8, difference 1
+column · todos: block: 382 rows, c7a0b3d5bffc57c8, difference 1
+column · toolbar.todos: 382 rows, c7a0b3d5bffc57c8, difference 1
+column · overlay.todo_lists: 382 rows, c7a0b3d5bffc57c8, difference 1
+column · overlay.todos: 382 rows, c7a0b3d5bffc57c8, difference 1
+column · overlay.toolbar.todos: 382 rows, c7a0b3d5bffc57c8, difference 1
+column · view: todos: 382 rows, c7a0b3d5bffc57c8, difference 1
+column · switcher names todos: 382 rows, df4a3a9f00b3c5e5, difference 2
+column · todos: policy and lock: 382 rows, c7a0b3d5bffc57c8, difference 1
+grid · no key: 380 rows, b6b21484a37ffa3e, difference 1
+grid · todo_lists: []: 380 rows, b6b21484a37ffa3e, difference 1
+grid · todo_lists: null: 380 rows, b6b21484a37ffa3e, difference 1
+grid · todo_lists: [calendar.family]: 380 rows, b6b21484a37ffa3e, difference 1
+grid · todo_lists: [{ name }]: 380 rows, b6b21484a37ffa3e, difference 1
+grid · todos: block: 380 rows, b6b21484a37ffa3e, difference 1
+grid · toolbar.todos: 380 rows, b6b21484a37ffa3e, difference 1
+grid · overlay.todo_lists: 380 rows, b6b21484a37ffa3e, difference 1
+grid · overlay.todos: 380 rows, b6b21484a37ffa3e, difference 1
+grid · overlay.toolbar.todos: 380 rows, b6b21484a37ffa3e, difference 1
+grid · view: todos: 380 rows, b6b21484a37ffa3e, difference 1
+grid · switcher names todos: 380 rows, 0bf7a0a3179a085b, difference 2
+grid · todos: policy and lock: 380 rows, b6b21484a37ffa3e, difference 1
+month · no key: 376 rows, 86bfd8dd34de806b, difference 1
+month · todo_lists: []: 376 rows, 86bfd8dd34de806b, difference 1
+month · todo_lists: null: 376 rows, 86bfd8dd34de806b, difference 1
+month · todo_lists: [calendar.family]: 376 rows, 86bfd8dd34de806b, difference 1
+month · todo_lists: [{ name }]: 376 rows, 86bfd8dd34de806b, difference 1
+month · todos: block: 376 rows, 86bfd8dd34de806b, difference 1
+month · toolbar.todos: 376 rows, 86bfd8dd34de806b, difference 1
+month · overlay.todo_lists: 376 rows, 86bfd8dd34de806b, difference 1
+month · overlay.todos: 376 rows, 86bfd8dd34de806b, difference 1
+month · overlay.toolbar.todos: 376 rows, 86bfd8dd34de806b, difference 1
+month · view: todos: 376 rows, 86bfd8dd34de806b, difference 1
+month · switcher names todos: 376 rows, 27d08bf6a996b2ce, difference 3
+month · todos: policy and lock: 376 rows, 86bfd8dd34de806b, difference 1
 ## rows: shared · no key
 {"target":{"kind":"overview","block":"calendars"},"tier":0,"essential":true,"status":{"kind":"live"},"label":"Profiles","yamlPath":"entities","crumbs":["Overview"],"value":"Entries: 2","text":"47292da637b7"}
 {"target":{"kind":"page","page":"opening"},"tier":0,"essential":true,"status":{"kind":"info"},"label":"How It Opens","yamlPath":"","crumbs":["Settings"],"text":"4fa7db0a1a02"}
@@ -81,7 +81,7 @@ month · todos: policy and lock: 376 rows, dc07b3d641834e9f, difference 1
 {"target":{"kind":"field","id":"layout:time_grid.start_time","page":"opening"},"tier":0,"essential":true,"status":{"kind":"other-layout","views":["grid"]},"label":"First Hour","yamlPath":"time_grid.start_time","crumbs":["How It Opens","Hours"],"value":"07:00","tag":"Only in Grid","text":"858182b5b1f9"}
 {"target":{"kind":"field","id":"layout:time_grid.end_time","page":"opening"},"tier":0,"essential":true,"status":{"kind":"other-layout","views":["grid"]},"label":"Last Hour","yamlPath":"time_grid.end_time","crumbs":["How It Opens","Hours"],"value":"22:00","tag":"Only in Grid","text":"b46c263f3e56"}
 {"target":{"kind":"field","id":"layout:lanes","page":"opening"},"tier":0,"essential":true,"status":{"kind":"live"},"label":"Calendar Lanes","yamlPath":"lanes","crumbs":["How It Opens","Calendars Side by Side"],"value":"Off","text":"6591971c32f0"}
-{"target":{"kind":"field","id":"layout:time_grid.lanes_switch","page":"opening"},"tier":0,"essential":false,"status":{"kind":"other-layout","views":["grid"]},"label":"Viewers Can Turn Lanes On & Off","yamlPath":"time_grid.lanes_switch","crumbs":["How It Opens","Calendars Side by Side"],"value":"On","tag":"Only in Grid","text":"2056b89ba9b5"}
+{"target":{"kind":"field","id":"layout:time_grid.lanes_switch","page":"opening"},"tier":0,"essential":false,"status":{"kind":"other-layout","views":["grid"]},"label":"Viewers Can Turn Lanes On & Off","yamlPath":"time_grid.lanes_switch","crumbs":["How It Opens","Calendars Side by Side"],"value":"On","tag":"Only in Grid","text":"3b5fdd0bf321"}
 {"target":{"kind":"field","id":"layout:time_grid.lane_headers","page":"opening"},"tier":0,"essential":false,"status":{"kind":"other-layout","views":["grid"]},"label":"Lane Headers","yamlPath":"time_grid.lane_headers","crumbs":["How It Opens","Calendars Side by Side"],"value":"Always show","tag":"Only in Grid","text":"c2daf51d4c88"}
 {"target":{"kind":"page","page":"which_events"},"tier":0,"essential":true,"status":{"kind":"info"},"label":"Which Events","yamlPath":"","crumbs":["Settings"],"text":"7fdb49a8c3f9"}
 {"target":{"kind":"field","id":"content:filter_duplicates_mode","page":"which_events"},"tier":0,"essential":false,"status":{"kind":"add"},"label":"Filter Duplicates","yamlPath":"filter_duplicates","crumbs":["Which Events","Selection & Order"],"value":"Off","text":"3ebc433a5fc7"}
@@ -462,7 +462,7 @@ month · todos: policy and lock: 376 rows, dc07b3d641834e9f, difference 1
 {"target":{"kind":"field","id":"layout:time_grid.start_time","page":"opening"},"tier":0,"essential":true,"status":{"kind":"other-layout","views":["grid"]},"label":"First Hour","yamlPath":"time_grid.start_time","crumbs":["How It Opens","Hours"],"value":"07:00","tag":"Only in Grid","text":"858182b5b1f9"}
 {"target":{"kind":"field","id":"layout:time_grid.end_time","page":"opening"},"tier":0,"essential":true,"status":{"kind":"other-layout","views":["grid"]},"label":"Last Hour","yamlPath":"time_grid.end_time","crumbs":["How It Opens","Hours"],"value":"22:00","tag":"Only in Grid","text":"b46c263f3e56"}
 {"target":{"kind":"field","id":"layout:lanes","page":"opening"},"tier":0,"essential":true,"status":{"kind":"live"},"label":"Calendar Lanes","yamlPath":"agenda.list.lanes","crumbs":["How It Opens","Calendars Side by Side"],"value":"Off","text":"48584bbb9e73"}
-{"target":{"kind":"field","id":"layout:time_grid.lanes_switch","page":"opening"},"tier":0,"essential":false,"status":{"kind":"other-layout","views":["grid"]},"label":"Viewers Can Turn Lanes On & Off","yamlPath":"time_grid.lanes_switch","crumbs":["How It Opens","Calendars Side by Side"],"value":"On","tag":"Only in Grid","text":"2056b89ba9b5"}
+{"target":{"kind":"field","id":"layout:time_grid.lanes_switch","page":"opening"},"tier":0,"essential":false,"status":{"kind":"other-layout","views":["grid"]},"label":"Viewers Can Turn Lanes On & Off","yamlPath":"time_grid.lanes_switch","crumbs":["How It Opens","Calendars Side by Side"],"value":"On","tag":"Only in Grid","text":"3b5fdd0bf321"}
 {"target":{"kind":"field","id":"layout:time_grid.lane_headers","page":"opening"},"tier":0,"essential":false,"status":{"kind":"other-layout","views":["grid"]},"label":"Lane Headers","yamlPath":"time_grid.lane_headers","crumbs":["How It Opens","Calendars Side by Side"],"value":"Always show","tag":"Only in Grid","text":"c2daf51d4c88"}
 {"target":{"kind":"page","page":"which_events"},"tier":0,"essential":true,"status":{"kind":"info"},"label":"Which Events","yamlPath":"","crumbs":["Settings"],"text":"7fdb49a8c3f9"}
 {"target":{"kind":"field","id":"content:filter_duplicates_mode","page":"which_events"},"tier":0,"essential":false,"status":{"kind":"add"},"label":"Filter Duplicates","yamlPath":"agenda.list.filter_duplicates","crumbs":["Which Events","Selection & Order"],"value":"Off","text":"d4d520e77e20"}
@@ -845,7 +845,7 @@ month · todos: policy and lock: 376 rows, dc07b3d641834e9f, difference 1
 {"target":{"kind":"field","id":"layout:time_grid.start_time","page":"opening"},"tier":0,"essential":true,"status":{"kind":"other-layout","views":["grid"]},"label":"First Hour","yamlPath":"time_grid.start_time","crumbs":["How It Opens","Hours"],"value":"07:00","tag":"Only in Grid","text":"858182b5b1f9"}
 {"target":{"kind":"field","id":"layout:time_grid.end_time","page":"opening"},"tier":0,"essential":true,"status":{"kind":"other-layout","views":["grid"]},"label":"Last Hour","yamlPath":"time_grid.end_time","crumbs":["How It Opens","Hours"],"value":"22:00","tag":"Only in Grid","text":"b46c263f3e56"}
 {"target":{"kind":"field","id":"layout:lanes","page":"opening"},"tier":0,"essential":true,"status":{"kind":"live"},"label":"Calendar Lanes","yamlPath":"agenda.day_cards.lanes","crumbs":["How It Opens","Calendars Side by Side"],"value":"Off","text":"45147dcb7ec3"}
-{"target":{"kind":"field","id":"layout:time_grid.lanes_switch","page":"opening"},"tier":0,"essential":false,"status":{"kind":"other-layout","views":["grid"]},"label":"Viewers Can Turn Lanes On & Off","yamlPath":"time_grid.lanes_switch","crumbs":["How It Opens","Calendars Side by Side"],"value":"On","tag":"Only in Grid","text":"2056b89ba9b5"}
+{"target":{"kind":"field","id":"layout:time_grid.lanes_switch","page":"opening"},"tier":0,"essential":false,"status":{"kind":"other-layout","views":["grid"]},"label":"Viewers Can Turn Lanes On & Off","yamlPath":"time_grid.lanes_switch","crumbs":["How It Opens","Calendars Side by Side"],"value":"On","tag":"Only in Grid","text":"3b5fdd0bf321"}
 {"target":{"kind":"field","id":"layout:time_grid.lane_headers","page":"opening"},"tier":0,"essential":false,"status":{"kind":"other-layout","views":["grid"]},"label":"Lane Headers","yamlPath":"time_grid.lane_headers","crumbs":["How It Opens","Calendars Side by Side"],"value":"Always show","tag":"Only in Grid","text":"c2daf51d4c88"}
 {"target":{"kind":"page","page":"which_events"},"tier":0,"essential":true,"status":{"kind":"info"},"label":"Which Events","yamlPath":"","crumbs":["Settings"],"text":"7fdb49a8c3f9"}
 {"target":{"kind":"field","id":"content:filter_duplicates_mode","page":"which_events"},"tier":0,"essential":false,"status":{"kind":"add"},"label":"Filter Duplicates","yamlPath":"agenda.day_cards.filter_duplicates","crumbs":["Which Events","Selection & Order"],"value":"Off","text":"192eb866fa80"}
@@ -1228,7 +1228,7 @@ month · todos: policy and lock: 376 rows, dc07b3d641834e9f, difference 1
 {"target":{"kind":"field","id":"layout:time_grid.start_time","page":"opening"},"tier":0,"essential":true,"status":{"kind":"live"},"label":"First Hour","yamlPath":"time_grid.start_time","crumbs":["How It Opens","Hours"],"value":"07:00","text":"858182b5b1f9"}
 {"target":{"kind":"field","id":"layout:time_grid.end_time","page":"opening"},"tier":0,"essential":true,"status":{"kind":"live"},"label":"Last Hour","yamlPath":"time_grid.end_time","crumbs":["How It Opens","Hours"],"value":"22:00","text":"b46c263f3e56"}
 {"target":{"kind":"field","id":"layout:lanes","page":"opening"},"tier":0,"essential":true,"status":{"kind":"live"},"label":"Calendar Lanes","yamlPath":"time_grid.lanes","crumbs":["How It Opens","Calendars Side by Side"],"value":"Off","text":"fb437a6bb041"}
-{"target":{"kind":"field","id":"layout:time_grid.lanes_switch","page":"opening"},"tier":0,"essential":false,"status":{"kind":"add"},"label":"Viewers Can Turn Lanes On & Off","yamlPath":"time_grid.lanes_switch","crumbs":["How It Opens","Calendars Side by Side"],"value":"On","text":"2056b89ba9b5"}
+{"target":{"kind":"field","id":"layout:time_grid.lanes_switch","page":"opening"},"tier":0,"essential":false,"status":{"kind":"add"},"label":"Viewers Can Turn Lanes On & Off","yamlPath":"time_grid.lanes_switch","crumbs":["How It Opens","Calendars Side by Side"],"value":"On","text":"3b5fdd0bf321"}
 {"target":{"kind":"field","id":"layout:time_grid.lane_headers","page":"opening"},"tier":0,"essential":false,"status":{"kind":"gated","by":"layout:lanes"},"label":"Lane Headers","yamlPath":"time_grid.lane_headers","crumbs":["How It Opens","Calendars Side by Side"],"value":"Always show","tag":"Needs Calendar Lanes","needs":"Calendar Lanes","text":"c2daf51d4c88"}
 {"target":{"kind":"page","page":"which_events"},"tier":0,"essential":true,"status":{"kind":"info"},"label":"Which Events","yamlPath":"","crumbs":["Settings"],"text":"7fdb49a8c3f9"}
 {"target":{"kind":"field","id":"content:filter_duplicates_mode","page":"which_events"},"tier":0,"essential":false,"status":{"kind":"add"},"label":"Filter Duplicates","yamlPath":"time_grid.filter_duplicates","crumbs":["Which Events","Selection & Order"],"value":"Off","text":"57510490a272"}
@@ -1609,7 +1609,7 @@ month · todos: policy and lock: 376 rows, dc07b3d641834e9f, difference 1
 {"target":{"kind":"field","id":"layout:time_grid.start_time","page":"opening"},"tier":0,"essential":true,"status":{"kind":"other-layout","views":["grid"]},"label":"First Hour","yamlPath":"time_grid.start_time","crumbs":["How It Opens","Hours"],"value":"07:00","tag":"Only in Grid","text":"858182b5b1f9"}
 {"target":{"kind":"field","id":"layout:time_grid.end_time","page":"opening"},"tier":0,"essential":true,"status":{"kind":"other-layout","views":["grid"]},"label":"Last Hour","yamlPath":"time_grid.end_time","crumbs":["How It Opens","Hours"],"value":"22:00","tag":"Only in Grid","text":"b46c263f3e56"}
 {"target":{"kind":"field","id":"layout:lanes","page":"opening"},"tier":0,"essential":true,"status":{"kind":"other-layout","views":["list","column","grid"]},"label":"Calendar Lanes","yamlPath":"agenda.list.lanes","crumbs":["How It Opens","Calendars Side by Side"],"value":"Off","tag":"Only in List, Day Cards, and Grid","text":"12ab097b7f2f"}
-{"target":{"kind":"field","id":"layout:time_grid.lanes_switch","page":"opening"},"tier":0,"essential":false,"status":{"kind":"other-layout","views":["grid"]},"label":"Viewers Can Turn Lanes On & Off","yamlPath":"time_grid.lanes_switch","crumbs":["How It Opens","Calendars Side by Side"],"value":"On","tag":"Only in Grid","text":"2056b89ba9b5"}
+{"target":{"kind":"field","id":"layout:time_grid.lanes_switch","page":"opening"},"tier":0,"essential":false,"status":{"kind":"other-layout","views":["grid"]},"label":"Viewers Can Turn Lanes On & Off","yamlPath":"time_grid.lanes_switch","crumbs":["How It Opens","Calendars Side by Side"],"value":"On","tag":"Only in Grid","text":"3b5fdd0bf321"}
 {"target":{"kind":"field","id":"layout:time_grid.lane_headers","page":"opening"},"tier":0,"essential":false,"status":{"kind":"other-layout","views":["grid"]},"label":"Lane Headers","yamlPath":"time_grid.lane_headers","crumbs":["How It Opens","Calendars Side by Side"],"value":"Always show","tag":"Only in Grid","text":"c2daf51d4c88"}
 {"target":{"kind":"page","page":"which_events"},"tier":0,"essential":true,"status":{"kind":"info"},"label":"Which Events","yamlPath":"","crumbs":["Settings"],"text":"7fdb49a8c3f9"}
 {"target":{"kind":"field","id":"content:filter_duplicates_mode","page":"which_events"},"tier":0,"essential":false,"status":{"kind":"add"},"label":"Filter Duplicates","yamlPath":"month.filter_duplicates","crumbs":["Which Events","Selection & Order"],"value":"Off","text":"af3eb32bce4b"}

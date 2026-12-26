@@ -585,6 +585,17 @@ describe('the all-day band’s share', () => {
     card.element.events = card.element.events.slice(1);
     await card.settle();
     expect(drawn(card)).toBe(4);
+    // Nor one that was given a time, as many events as there are still.
+    track = 40;
+    await redraw(card);
+    expect(drawn(card)).toBe(2);
+    track = 20;
+    const hour = (at: number) => ({ dateTime: new Date(2026, 2, 17, at).toISOString() });
+    card.element.events = card.element.events.map((event: object, index: number) =>
+      index === 0 ? { ...event, start: hour(9), end: hour(10) } : event,
+    );
+    await card.settle();
+    expect(drawn(card)).toBe(4);
   });
 
   it('settles with a banner taller than its own row that comes and goes with the rows', async () => {
