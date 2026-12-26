@@ -1035,6 +1035,23 @@ describe('a press in the Planner', () => {
     expect(heading(year)).toBe('Dec 2027 – Nov 2028');
   });
 
+  it('has ⌂ go to today on a key, and stay on the button for a pointer', async () => {
+    const year = await mount();
+    const home = year.one('.date-navigation button:nth-of-type(2)')!;
+    for (const [detail, from] of [
+      [1, 'home'],
+      [0, 'today'],
+    ] as const) {
+      await year.press('.date-navigation button:nth-of-type(3)');
+      home.focus();
+      home.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true, detail }));
+      await vi.advanceTimersByTimeAsync(300);
+      await year.settle();
+      expect(focused(year)).toBe(from === 'home' ? home : year.one('.year-day.today'));
+      expect(heading(year)).toBe('Dec 2026 – Nov 2027');
+    }
+  });
+
   it('names a day with all its list holds', async () => {
     const year = await mount();
     const name = (date: string) => cell(year, date).getAttribute('aria-label');
@@ -1930,18 +1947,23 @@ describe('a year as months side by side', () => {
     );
   });
 
-  it('says its language, and dims no date that is over', async () => {
+  it('says its language, and fades no word of what is over', async () => {
     for (const mode of ['planner', 'dates', 'month_columns']) {
       const year = await mount({ language: 'de', year: { mode } });
       expect(year.one('.year')!.lang, mode).toBe('de');
     }
-    // Every rule for them that has an opacity: they are pressed like any other.
-    const rules = [...yearStyles.cssText.matchAll(/([^{}]*)\{([^{}]*)\}/g)];
-    const dims = rules.filter(
-      ([, on, does]) => /\.columns-day\.over(?![^,]*::)/.test(on) && /opacity: 0/.test(does),
-    );
-    expect(dims).toEqual([]);
-    expect(yearStyles.cssText).toMatch(/\.year \.columns-day\.over \{\s*opacity: 1;/);
+    // What a rule fades of a day that is over: faces, icons, dots and shades, and no word.
+    const rules = [
+      ...yearStyles.cssText.replace(/\/\*[^]*?\*\//g, '').matchAll(/([^{}]*)\{([^{}]*)\}/g),
+    ];
+    const faded = rules
+      .filter(([, on, does]) => on.includes('.over') && /(?<!-)opacity: 0/.test(does))
+      .flatMap(([, on]) => on.split(',').map((each) => each.trim()))
+      .filter((each) => !each.includes('::before'));
+    const wordless =
+      /(year-faces|ccp-avatar|columns-aside|> i|year-icons\.over|columns-shade\.over|year-wash\.over)$/;
+    expect(faded.length).toBeGreaterThan(0);
+    expect(faded.filter((each) => !wordless.test(each))).toEqual([]);
   });
 
   it('turns by the months in view, asks for the next year as it comes near, and goes home', async () => {

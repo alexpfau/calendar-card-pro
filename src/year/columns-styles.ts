@@ -229,10 +229,6 @@ export const columnsStyles = css`
   }
 
   /* A day that is over steps back by its weight and its color, and stays as readable as a weekday. */
-  .year .columns-day.over {
-    opacity: 1;
-  }
-
   .columns-day.over > b {
     color: var(--secondary-text-color);
     font-weight: 400;
@@ -244,10 +240,6 @@ export const columnsStyles = css`
 
   .year.dark .columns-day.weekend.over::before {
     opacity: 0.05;
-  }
-
-  .columns-items > .over {
-    opacity: 0.5;
   }
 
   .columns-items > span,

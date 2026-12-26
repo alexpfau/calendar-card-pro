@@ -123,7 +123,7 @@ day does in the other layouts, so it opens the day unless you changed that. Befo
 month's name, where Enter goes to the month and Space lists what "+3 more" stands for. A screen reader
 hears how much each day holds and what, appointments and to-dos included, each person's after their
 name. Months side by side read as a table, a column for each month and a row for each date, ‹ and › say
-the months they lead to, and the home button, pressed with a key, goes on to today.
+the months they lead to, and the home button, pressed with a key, goes on to today in a grid of days.
 :::
 
 ## 📃 A Year as a List of Dates

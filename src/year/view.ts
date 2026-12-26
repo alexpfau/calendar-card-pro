@@ -294,10 +294,10 @@ export class YearView {
     this._dates.show(this.day, false);
   }
 
-  /** Has today take focus among months side by side, for a key that went back to them. */
+  /** Has today take focus in a year drawn as a grid, for a key that went back to it. */
   focusToday(): void {
-    if (this._as !== 'columns' || !this._area?.querySelector('.columns-track')) return;
-    this._columnsFocus.go(new Date());
+    if (this._as === 'dates' || !this._area?.querySelector('[role="grid"]')) return;
+    this._focus.go(new Date());
     this._host.requestUpdate();
   }
 
