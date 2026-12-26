@@ -10,7 +10,7 @@ import { parse } from 'yaml';
 import { CURRENT_CONFIG_VERSION } from '../src/config/config';
 import { LAYOUT_NAMES } from '../src/config/v8/layouts';
 import { layoutModes } from '../src/config/v8/resolve';
-import { ignoredOptions } from '../src/rendering/editor/misplaced';
+import { misplacedIn } from '../src/rendering/editor/misplaced';
 import * as Profiles from '../src/rendering/editor/profiles';
 import {
   type QuickSetupAnswers,
@@ -130,7 +130,7 @@ describe('every start a story can be given', () => {
         expect(yaml.view ?? 'agenda', at).toBe(answers.layout);
         expect(layoutModes(yaml, answers.layout).opens, at).toBe(answers.mode);
         // As the editor opens it again: no line it would name as one the card ignores.
-        expect(ignoredOptions(Profiles.open(yaml).working), at).toEqual([]);
+        expect(misplacedIn(Profiles.open(yaml).working), at).toEqual([]);
       }
     },
   );

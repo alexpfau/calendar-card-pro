@@ -145,8 +145,11 @@ describe('Layout panel structure', () => {
   // entry resolves would stay green while an entry left the schema, which is the failure
   // this file exists to make loud. Which heading each field sits under is the registry's
   // (`tests/editor-page-registry.test.ts`).
-  it('builds the grid workspace the axis first, then the card box and the density', () => {
+  it('builds the grid workspace its modes, the axis, then the card box and the density', () => {
     expect(layoutOutline('grid')).toEqual([
+      'Opens In',
+      'Viewers Can Pick',
+      'Lanes On and Off',
       'First Hour',
       'Last Hour',
       'Grid Lines Every',

@@ -221,7 +221,10 @@ describe('a part picked in the preview', () => {
   ])('opens in the mode that sets it, %s, whatever else the card says', async (mode, title) => {
     const agenda = { mode, days_to_show: 4, event_gap: '4px', [mode]: { event_font_size: '22px' } };
     const editor = await mountEditor(card({ agenda }));
-    const host = Object.assign(document.createElement('div'), { effectiveView: 'list' });
+    const host = Object.assign(document.createElement('div'), {
+      effectiveView: 'list',
+      config: { list: mode === 'summary' ? { mode } : {} },
+    });
     const line = mode === 'summary' ? 'summary-line' : 'line';
     host.attachShadow({ mode: 'open' }).innerHTML =
       `<p class="${line}"><b class="event-title"></b></p>`;

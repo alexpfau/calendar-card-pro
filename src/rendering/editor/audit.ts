@@ -28,6 +28,7 @@ import type { SelectOption, SelectorSchema } from './ha-form';
 import {
   type Edited,
   HELD,
+  type ModePage,
   type START_OF,
   YEAR_KEY,
   editedOf,
@@ -36,7 +37,9 @@ import {
   offersByModes,
   oneMode,
   otherLines,
+  overruledLines,
   seenIn,
+  unofferedGrid,
   unopenedFull,
   unopenedStart,
   viewsOf,
@@ -61,7 +64,7 @@ import { yamlPathOf } from './yaml-paths';
 import * as Config from '../../config/config';
 import { ignoredInOverlay } from '../../config/overlay';
 import type * as Types from '../../config/types';
-import { modesOf } from '../../config/v8/layouts';
+import { OLD_BLOCKS, type Place, modesOf } from '../../config/v8/layouts';
 import { VIEWS, viewBlockFor } from '../../config/view';
 import { isConfigBlock, memoizeLast } from '../../utils/helpers';
 
@@ -79,7 +82,7 @@ export interface AuditLine {
   readonly field?: FieldId;
   /** A line the editor owns with no one field: Card Displays, a toolbar's own buttons. */
   readonly page?: PageId | 'overview';
-  /** What applies in its place, for the mode Month opens in where `modes` leaves out the one written. */
+  /** The mode that applies where `modes`, or Grid's count of days, leaves out what is written. */
   readonly applies?: unknown;
   /** Stored but not in use: the gate holding it back. */
   readonly inactive?: { readonly gate: Gate; readonly unmet: Prereq };
@@ -114,6 +117,8 @@ export interface AuditLine {
    * the page that edits it has.
    */
   readonly edited?: Edited;
+  /** The line of one of its layout's modes that is read in its place, so no page shows this one. */
+  readonly overruled?: { readonly place: Place; readonly value: unknown };
   /** The workspace that page's field is built in, where it is not the group's. */
   readonly workspace?: EditorWorkspace;
   /**
@@ -446,10 +451,12 @@ export function monthModeLines(ctx: AuditCtx): AuditLine[] {
   return lines;
 }
 
-/** The settings that say what Month and Year open in and offer, for full size's lines of a layout it doesn't open in. */
+/** The settings that say what Grid, Month and Year open in and offer, for full size's lines of a layout it doesn't open in. */
 const MODE_FIELDS: Readonly<
   Record<string, { readonly field: FieldId; readonly workspace: EditorWorkspace }>
 > = {
+  'time_grid.mode': { field: 'layout:time_grid.start', workspace: 'grid' },
+  'time_grid.modes': { field: 'layout:time_grid.modes', workspace: 'grid' },
   'month.mode': { field: 'layout:month.start', workspace: 'month' },
   'month.modes': { field: 'layout:month.modes', workspace: 'month' },
   'year.mode': { field: 'card:year.start', workspace: 'year' },
@@ -457,7 +464,7 @@ const MODE_FIELDS: Readonly<
 };
 
 /** The layouts whose pages edit their modes together and one at a time, each with a group of its own. */
-const BY_LAYOUT = ['agenda', 'month'] as const;
+const BY_LAYOUT = ['agenda', 'time_grid', 'month'] as const;
 
 /** The YAML without what holds no layout's lines, so none of it is walked for them. */
 const layoutsAlone = (raw: AuditCtx['raw']): AuditCtx['raw'] =>
@@ -684,20 +691,39 @@ export function auditGroups(ctx: AuditCtx): AuditGroup[] {
     groups.push({
       kind: 'layout',
       workspace,
-      lines: ofLayouts!.get(layout)!.filter((line) => line.field !== undefined),
+      lines: ofLayouts!.get(layout)!.filter((line) => line.field !== undefined || line.overruled),
     });
+  // What Grid says for all of it and again for Several Days, which alone reads it: both are its own.
+  const overruled = byLayout ? overruledLines(raw) : [];
+  if (overruled.length > 0) {
+    const texts = overruled.map(({ path }) => yamlLine(raw, path).join('.'));
+    for (let at = kept.length - 1; at >= 0; at--)
+      if (texts.includes(kept[at].text)) kept.splice(at, 1);
+    ofLayouts!.set('time_grid', [
+      ...ofLayouts!.get('time_grid')!,
+      ...overruled.map(({ path, value, by }, at) => ({
+        path,
+        text: texts[at],
+        value,
+        overruled: by,
+      })),
+    ]);
+  }
   if (byLayout) layoutGroup('agenda', 'list');
   for (const [block, view] of blocks) {
-    if (byLayout && view !== 'grid') {
+    if (byLayout) {
+      if (view === 'grid') layoutGroup('time_grid', view);
       if (view === 'month') layoutGroup('month', view);
       continue;
     }
     const held = raw[block];
     const own = (isConfigBlock(held) ? walk(held, [block], view) : []).map((line) => {
+      const offered = view === 'grid' && line.path[1] === 'modes' ? unofferedGrid(raw) : undefined;
+      if (offered !== undefined) return { ...line, value: offered, applies: 'day' };
       const written =
-        line.path[1] !== 'start' || view === 'grid' || view === 'year'
+        line.path[1] !== 'start' || view === 'year'
           ? undefined
-          : unopenedStart(raw, view === 'month' ? 'month' : 'agenda');
+          : unopenedStart(raw, OLD_BLOCKS[view].place.layout as ModePage);
       return written === undefined ? line : { ...line, value: written, applies: line.value };
     });
     // Month's own, then what is written for one of its modes.

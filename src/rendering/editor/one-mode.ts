@@ -7,7 +7,8 @@
  * a mode needs no rule of its own for a field, and nothing on the layout's page moves.
  *
  * All of Agenda goes the same way. Two views draw its modes, so its page holds both views' blocks with
- * the lines the modes share, `agenda.event_gap`, and a change to either is one of those.
+ * the lines the modes share, `agenda.event_gap`, and a change to either is one of those. So does all of
+ * Grid, whose block holds what draws the mode it opens in, that mode's own lines among it.
  *
  * DOM-free.
  */
@@ -22,6 +23,7 @@ import {
   viewsOf,
   writesForAll,
 } from './layout-lines';
+import { SEEN_TOGETHER } from './modes';
 import { storedBlock } from './value';
 import type { WriteState } from './write-frames';
 import { DEFAULT_CONFIG } from '../../config/config';
@@ -36,10 +38,8 @@ export const MODES_TO_EDIT: ReadonlyArray<Place> = LAYOUT_NAMES.flatMap((layout)
     .filter((place) => pageViewOf(place) !== undefined),
 );
 
-/** The layouts whose modes two views draw, so that a page of all of them is seen as one, too. */
-export const LAYOUTS_TO_EDIT: ReadonlyArray<Edited> = LAYOUT_NAMES.map((layout) => ({
-  layout,
-})).filter((all) => viewsOf(all).length > 1);
+/** The layouts whose page of all modes is seen as one, too. */
+export const LAYOUTS_TO_EDIT: ReadonlyArray<Edited> = Object.values(SEEN_TOGETHER);
 
 /** What a mode's held text is kept under. No path of the configuration is written with a slash. */
 const textKey = ({ layout, mode }: Place): string => `${layout}/${mode}/`;
