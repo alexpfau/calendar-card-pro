@@ -7,11 +7,13 @@
 import type { EmptyDays } from './month';
 import type { PageLoad } from './month-controller';
 import * as Types from '../config/types';
+import * as Dates from '../utils/dates';
 import * as EventUtils from '../utils/events';
 import * as FormatUtils from '../utils/format';
 import * as LiveCalendars from '../utils/live-calendars';
 import * as Logger from '../utils/logger';
 import * as MonthDay from '../utils/month-day';
+import * as Zone from '../utils/zone';
 
 /** What the held months ask of the card. */
 export interface MonthsHeldHost {
@@ -69,8 +71,9 @@ export interface HeldWeeks {
   readonly emptyDays: EmptyDays;
 }
 
+/** By its days and the time zone they are of: a day begins at another moment in the next. */
 const keyOf = ({ first, days, joins }: HeldSpan): string =>
-  `${FormatUtils.getLocalDateKey(first)} ${days} ${joins}`;
+  `${FormatUtils.getLocalDateKey(first)} ${days} ${joins} ${Zone.currentRevision()}`;
 
 const storeOf = ({ page }: PageLoad): 'persistent' | 'page' =>
   page === null ? 'persistent' : 'page';
@@ -114,12 +117,15 @@ function askFor(
 /** What joining a load asks of the card. */
 type JoinHost = Pick<MonthsHeldHost, 'hass' | 'homeLoad' | 'pageLoad'>;
 
+/** Whether a day starts at a moment, as one of another time zone rarely does. */
+const beginsADay = (at: number): boolean => Dates.startOfDay(new Date(at)).getTime() === at;
+
 /** The loads on their way that hold some of a load's days, and what then is still missing of it. */
 function lackingOf(host: JoinHost, hass: Types.Hass, config: Types.Config) {
   const { entityIds, window } = EventUtils.liveScope(hass, config);
   const [ids, from, until] = [entityIds.join(), window.start.getTime(), window.end.getTime()];
   const others = [...coming].filter(
-    (each) => each.ids === ids && each.start < until && each.end > from,
+    (each) => each.ids === ids && each.start < until && each.end > from && beginsADay(each.start),
   );
   const missing = EventUtils.missingDays(hass, config, host.homeLoad(), others);
   return { others, missing, whole: missing !== null && missing.days >= config.days_to_show };
@@ -165,6 +171,8 @@ export class MonthsHeld {
   private readonly _months = new Map<string, HeldMonth>();
   /** The months on their way, dropped ones too, and whether a reader rested on each. */
   private readonly _underWay = new Map<object, boolean>();
+  /** The time zone those are of. */
+  private _zone = Zone.currentRevision();
   private _liveTimer?: ReturnType<typeof setTimeout>;
 
   constructor(private readonly _host: MonthsHeldHost) {}
@@ -178,6 +186,9 @@ export class MonthsHeld {
    * @returns Whether one was at hand, so it can be drawn
    */
   holdMonths(spans: ReadonlyArray<HeldSpan>, rests: boolean): boolean {
+    // Nobody waits for what another time zone's days were asked for, so nothing new does either.
+    if (this._zone !== Zone.currentRevision()) this._underWay.clear();
+    this._zone = Zone.currentRevision();
     const keys = new Set(spans.map(keyOf));
     for (const [key, month] of this._months) {
       if (!keys.has(key)) this._drop(key, month);
