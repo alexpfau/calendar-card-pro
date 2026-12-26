@@ -29,6 +29,7 @@ import {
   text,
   useMoveCard,
 } from './helpers/todo-move-card';
+import { withoutComments } from './helpers/without-comments';
 import { settle } from './helpers/zero-impact';
 import { identityStyles } from '../src/rendering/identity-styles';
 import { limitedGate } from '../src/todos/assignees';
@@ -488,10 +489,9 @@ describe('a List day', () => {
     ]);
     await settle([card]);
     const lead = (uid: string) =>
-      $(
-        card,
-        `.todo-cell[data-key="${CSS.escape(key(ERRANDS, uid))}"] .todo-avatar-lead`,
-      )?.innerHTML.replace(/<!--[^>]*-->/g, '');
+      withoutComments(
+        $(card, `.todo-cell[data-key="${CSS.escape(key(ERRANDS, uid))}"] .todo-avatar-lead`)!,
+      ).innerHTML;
     expect(lead('e3')).toContain(BEN_PICTURE);
     expect(lead('e2')).toBe(lead('e3'));
   });
