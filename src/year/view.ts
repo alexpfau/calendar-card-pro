@@ -786,6 +786,7 @@ export class YearView {
           waits,
           sure,
           holds: (turned) => this._holdsOf(turned),
+          todosOn: (day) => this._host.todosSay(day, 1),
           sight: this._sightNow(),
           stop,
           tappable,

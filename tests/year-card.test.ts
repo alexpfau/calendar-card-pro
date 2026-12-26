@@ -1786,6 +1786,51 @@ describe('a press in the Planner', () => {
       watch.disconnect();
     });
 
+    it('puts nothing over the months, and takes nothing away, until a scroll has come to rest', async () => {
+      inRows(900);
+      const year = await mount(COLUMNS);
+      const track = year.one('.columns-track')!;
+      const { month } = year.card._year._view._columns._lay();
+      const to = async (at: number) => {
+        track.scrollLeft = at * month;
+        track.dispatchEvent(new Event('scroll'));
+        await vi.advanceTimersByTimeAsync(50);
+        await year.card.updateComplete;
+        const first = year.one('.columns-says') !== null;
+        await vi.advanceTimersByTimeAsync(400);
+        await year.settle();
+        return [heading(year), first, year.one('.columns-says') !== null];
+      };
+      // Laid out anew on the way, the months went on to the next stop in WebKit.
+      expect(await to(24)).toEqual(['Dec 2027 – May 2028', false, true]);
+      expect(await to(12)).toEqual(['Dec 2026 – May 2027', true, false]);
+    });
+
+    it('names a day with focus by its to-dos as they are, in a year just scrolled away', async () => {
+      inRows(900);
+      const year = await mount(COLUMNS);
+      const { _view: view } = year.card._year;
+      const says = vi.spyOn(view._host, 'todosSay').mockReturnValue('Bread');
+      year.card.requestUpdate();
+      await vi.advanceTimersByTimeAsync(500);
+      await year.settle();
+      const cell15 = cell(year, 'December 15');
+      cell15.focus();
+      const draw = async () => {
+        year.card.requestUpdate();
+        await year.card.updateComplete;
+        return cell15.getAttribute('aria-label');
+      };
+      const before = 'Tuesday, December 15, 2026, 2 events, Anna: Fair, Dentist';
+      const track = year.one('.columns-track')!;
+      track.scrollLeft = 5 * view._columns._lay().month;
+      track.dispatchEvent(new Event('scroll'));
+      expect([await draw(), heading(year)]).toEqual([before, 'May – Oct 2026']);
+      says.mockReturnValue('Milk');
+      expect(await draw()).toContain('Loading');
+      expect(focused(year)).toBe(cell15);
+    });
+
     it('draws the months further out once the first picture stands and nobody scrolls', async () => {
       inRows(900);
       const year = await mount(COLUMNS);
