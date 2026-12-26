@@ -72,7 +72,7 @@ Assistant's **Save** keeps it.
 - **A private calendar** stays private wherever you put it.
 
 ::: details What It Writes
-Birthdays & Holidays, on two calendars:
+Starting from Birthdays & Holidays on two calendars writes this:
 
 ```yaml
 type: custom:calendar-card-pro
@@ -346,7 +346,7 @@ belongs and moves it there:
 
 ```yaml
 time_grid:
-  toolbar: # does nothing here: it is for the whole card
+  toolbar: # ignored here: it is for the whole card
     show: true
 ```
 
