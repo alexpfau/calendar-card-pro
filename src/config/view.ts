@@ -830,6 +830,12 @@ export const ENTITY_VIEW_SCOPE: Readonly<Record<string, ReadonlySet<Types.Effect
   lane: new Set<Types.EffectiveView>(['list', 'column', 'grid']),
   // An event is a bar in these two and stands on its own days, which is what a shade replaces.
   day_tint: new Set<Types.EffectiveView>(['month', 'year']),
+  // Year's Dates counts down as its calendars say, where its page's Show Countdown stands for the
+  // card's option (`year.show_countdown`).
+  show_countdown: new Set<Types.EffectiveView>(['list', 'column', 'grid', 'year']),
+  show_countdown_allday: new Set<Types.EffectiveView>(['list', 'column', 'year']),
+  countdown_max_days: new Set<Types.EffectiveView>(['list', 'column', 'grid', 'year']),
+  countdown_exact_days: new Set<Types.EffectiveView>(['list', 'column', 'grid', 'year']),
 };
 
 /**

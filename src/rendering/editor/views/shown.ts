@@ -10,6 +10,7 @@ import {
   mdiArrowUp,
   mdiCalendarMonthOutline,
   mdiCalendarMultiple,
+  mdiCalendarMultipleCheck,
   mdiCardTextOutline,
   mdiChevronDown,
   mdiChevronRight,
@@ -141,6 +142,7 @@ const LAYOUT_ICONS: Readonly<Record<string, string>> = {
   column: mdiViewColumnOutline,
   grid: mdiTimelineClockOutline,
   month: mdiCalendarMonthOutline,
+  year: mdiCalendarMultipleCheck,
 };
 
 /**

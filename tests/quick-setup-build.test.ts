@@ -594,6 +594,21 @@ describe('what a story does with a card written by hand', () => {
     );
   });
 
+  it.each([
+    { modes: ['dates'] },
+    { mode: 'dates', modes: ['dates'] },
+    { mode: 'month_columns', modes: ['month_columns', 'dates'] },
+    { mode: 'planner', modes: ['dates', 'planner'], start_month: 'january', planner: {} },
+  ])('leaves Year as it is written, on the card and full size: %j', (year) => {
+    const opening = opened({ ...card, year, overlay: { year } });
+    for (const story of ['simple_agenda', 'family_hub'] as const) {
+      const built = buildQuickSetupConfig(opening, initialAnswers(opening, story, {}));
+      const nested = Profiles.toNested(built) as { year: unknown; overlay: { year: unknown } };
+      expect(nested.year).toEqual(year);
+      expect(nested.overlay.year).toEqual(year);
+    }
+  });
+
   it('keeps a forecast each mode of Month has for itself, whole, on the card and full size', () => {
     const forecast = { position: 'event', event: { show_temp: false }, later: { on: true } };
     const month = {

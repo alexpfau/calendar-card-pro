@@ -1584,6 +1584,12 @@ const IDENTICAL_TO_ENGLISH_ANY_LANGUAGE = new Set([
  * Keyed `lang:key`. Each entry is a loanword the language genuinely uses, not a gap.
  */
 const IDENTICAL_TO_ENGLISH_OK = new Set([
+  // The same word there.
+  'es:overlay.size.option.panel.label',
+  'nb:overlay.size.option.panel.label',
+  'pl:overlay.size.option.panel.label',
+  'sk:overlay.size.option.panel.label',
+  'sv:overlay.size.option.panel.label',
   // Months whose names are the same words there.
   'de:year.start_month.option.4.label',
   'de:year.start_month.option.8.label',

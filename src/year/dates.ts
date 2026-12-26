@@ -494,6 +494,7 @@ export class YearDates {
       class=${`year-item${tap ? ' event-tappable' : ''}${row.over ? ' is-over' : ''}`}
       role="listitem"
       .calendarCardYearRow=${this._keyOf(month, row)}
+      .calendarCardSource=${event._entityId}
       style=${styleMap({
         '--calendar-card-event-accent-bar-color': color,
         ...presentation.accentTextProperties,

@@ -295,6 +295,7 @@ function renderTint(
       ? html`<span
           class=${`year-wash-name${name.row === undefined ? ' beside' : ''}${more}`}
           .calendarCardEventTap=${tap}
+          .calendarCardSource=${tint.event._entityId}
           .calendarCardDaySlot=${COVERED}
           .calendarCardYearDays=${onDays(tint)}
           style=${styleMap({
@@ -344,6 +345,7 @@ function renderBar(
       'padding-inline': px(pad),
     })}
     .calendarCardEventTap=${tap}
+    .calendarCardSource=${run.event._entityId}
     .calendarCardDaySlot=${COVERED}
     .calendarCardYearDays=${onDays(run)}
     >${bar.faces > 0 ? faces(look.faces, bar.faces) : nothing}${
@@ -386,13 +388,13 @@ function renderMark(draw: PlannerDraw, at: number, mark: PlacedMark, over: boole
   const { looks, holds, tappable } = draw;
   const { event, x, title, day } = mark;
   const look = looks.of(event);
-  const tap = marksOpen(holds?.[at]?.[day - 1])
-    ? eventTapTarget(event, look.color, tappable)
-    : undefined;
+  const isOne = marksOpen(holds?.[at]?.[day - 1]);
+  const tap = isOne ? eventTapTarget(event, look.color, tappable) : undefined;
   return html`<span
     class=${over ? 'year-mark over' : 'year-mark'}
     style=${styleMap({ 'inset-inline-start': px(x) })}
     .calendarCardEventTap=${tap}
+    .calendarCardSource=${isOne ? event._entityId : undefined}
     .calendarCardDaySlot=${tap ? COVERED : daySlot(midnightOf(draw, at, day))}
     .calendarCardYearDays=${[day, day] satisfies DaysPressed}
     >${faces(look.faces, mark.faces)}${

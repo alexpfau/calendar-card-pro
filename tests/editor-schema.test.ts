@@ -1066,8 +1066,13 @@ describe('editor: applicability', () => {
     ).toEqual({
       // A calendar's lane has no card-level namesake: only a layout drawing lanes reads it.
       lane: ['column', 'grid', 'list'],
-      // Only Month shades a day.
+      // Only Month and Year shade a day.
       day_tint: ['month', 'year'],
+      // Year's Dates counts down as each calendar says (`year-calendar-options.test.ts`).
+      show_countdown: ['column', 'grid', 'list', 'year'],
+      show_countdown_allday: ['column', 'list', 'year'],
+      countdown_max_days: ['column', 'grid', 'list', 'year'],
+      countdown_exact_days: ['column', 'grid', 'list', 'year'],
     });
 
     // The table wins outright where it has an entry, and with none a per-calendar option must

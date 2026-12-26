@@ -622,7 +622,25 @@ function withUnshown(
   // A block among them, a mode's forecast, stands there whole, and its lines are kept one by one.
   const isOther = (path: ReadonlyArray<string>) =>
     path.some((_, at) => others.has(path.slice(0, at + 1).join('.')));
-  return lay(kept.filter(({ path }) => !path.includes(HELD) || (isOther(path) && !ofOpened(path))));
+  return withYear(
+    opening,
+    lay(kept.filter(({ path }) => !path.includes(HELD) || (isOther(path) && !ofOpened(path)))),
+  );
+}
+
+/** Year exactly as it was written, on the card and for full size: no story draws it or asks about it. */
+function withYear(
+  opening: Readonly<Record<string, unknown>>,
+  built: Record<string, unknown>,
+): Record<string, unknown> {
+  const held = (at: ReadonlyArray<string>) => valueAt(opening, [...at, HELD, YEAR_KEY]);
+  return [[], ['overlay']].reduce(
+    (config, at) =>
+      held(at) === undefined
+        ? config
+        : Routing.writePath(config, [...at, HELD], YEAR_KEY, structuredClone(held(at))),
+    built,
+  );
 }
 
 /**

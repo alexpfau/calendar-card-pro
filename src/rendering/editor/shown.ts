@@ -171,11 +171,11 @@ export function stateFacts(
       text: interpolate(t('search.only_in'), { layouts: list(state.onlyIn.map(layout)) }),
     });
   }
-  // On the page of all of Agenda, the modes that read a setting, where not every one does.
+  // On the page of all of Agenda, or Year's, the modes that read a setting, where not every one does.
   if (state?.readBy !== undefined) {
     facts.push({
       kind: 'layout',
-      view: 'list',
+      view: state.readBy[0]?.layout === 'year' ? 'year' : 'list',
       text: state.readBy.map((place) => names?.mode(place) ?? '').join(' · '),
     });
   }

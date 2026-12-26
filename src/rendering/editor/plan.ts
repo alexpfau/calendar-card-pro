@@ -90,7 +90,7 @@ import {
   todosMixed,
 } from './todos';
 import { universeIndex } from './universe';
-import { dayTapShown, deepEqual, storedBlock, toStoredConfig } from './value';
+import { dayTapShown, deepEqual, storedBlock, toStoredConfig, yearFormBlock } from './value';
 import {
   AGENDA_VIEWS,
   type EditorWorkspace,
@@ -104,7 +104,7 @@ import {
 import type { WriteState } from './write-frames';
 import * as Config from '../../config/config';
 import type * as Types from '../../config/types';
-import { OLD_BLOCKS, type Place } from '../../config/v8/layouts';
+import { OLD_BLOCKS, type Place, modesOf } from '../../config/v8/layouts';
 import * as ViewConfig from '../../config/view';
 import { hasOwn, isConfigBlock } from '../../utils/helpers';
 
@@ -259,7 +259,7 @@ export interface StateWords {
    * "Only in List".
    */
   readonly onlyIn?: ReadonlyArray<Named>;
-  /** On the page of all of Agenda, the modes that read the setting, where not every one does. */
+  /** On the page of all of Agenda, or Year's, the modes that read the setting, where not every one does. */
   readonly readBy?: ReadonlyArray<Place>;
   /** On Month's pages, a setting Month reads in the Day List and the Day Panel alone. */
   readonly dayList?: true;
@@ -1546,9 +1546,15 @@ function cardValuesBehind(
 ): unknown[] {
   const views = entryLayouts(field, ctx)?.of ?? [cardScope(ctx)];
   return views.map((view) =>
-    name in CARD_COUNTERPART
-      ? cardCounterpart(name, config, view)
-      : normalizeRootValue(name, Routing.workspaceConfig(config, view)[name as keyof Types.Config]),
+    // Year's page has countdowns of its own, the card's where it says nothing.
+    view === 'year' && name.startsWith('show_countdown')
+      ? yearFormBlock(config)[name.slice('show_'.length)]
+      : name in CARD_COUNTERPART
+        ? cardCounterpart(name, config, view)
+        : normalizeRootValue(
+            name,
+            Routing.workspaceConfig(config, view)[name as keyof Types.Config],
+          ),
   );
 }
 
@@ -1857,7 +1863,11 @@ export function stateOf(field: IndexedField, ctx: PlanCtx): StateWords | undefin
     if (own.length > 0) layoutsOwn = own;
   }
 
-  const readers = ofAll ? readersOf(field) : undefined;
+  const readers = ofAll
+    ? readersOf(field)
+    : field.dataPath[0] === LayoutLines.YEAR_KEY && isYearsPart(field)
+      ? LayoutLines.yearReaders(field.node.name).map((mode) => ({ layout: 'year', mode }) as const)
+      : undefined;
   if (
     words === undefined &&
     readers === undefined &&
@@ -1877,6 +1887,12 @@ export function stateOf(field: IndexedField, ctx: PlanCtx): StateWords | undefin
     ...monthMark,
   };
 }
+
+/** Whether a setting of Year's page is read by some of its modes alone. */
+const isYearsPart = (field: IndexedField): boolean => {
+  const { length } = LayoutLines.yearReaders(field.node.name);
+  return length > 0 && length < modesOf('year').length;
+};
 
 /**
  * The editor's write state as a context implies it, for a reset computed from the context alone:

@@ -376,6 +376,9 @@
  * said Month, and `editor-activity` has what one page more reads and observes. Nothing in a card's own
  * record moved.
  *
+ * Then Year's page says which modes read Months Side by Side and Trips Stacked per Month, and a calendar's
+ * countdown that it reaches Year (`editor-calendar-*`, `editor-search`).
+ *
  * Full size's Layout by layout (backlog item 764) moves editor records alone. `editor-page-full-size*`
  * offer Agenda and Year where they had List and Day Cards, with Opens In and Viewers Can Pick below for
  * the layout chosen, Search has those two settings, and `editor-activity` one draw more. Nothing in a

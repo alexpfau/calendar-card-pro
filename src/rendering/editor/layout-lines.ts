@@ -42,6 +42,7 @@ import {
   LAYOUTS,
   LAYOUT_NAMES,
   LIST_READS_FOR_AGENDA,
+  type ModeDef,
   NARROW_CARD_KEYS,
   OLD_BLOCKS,
   type Place,
@@ -430,6 +431,43 @@ const yearLines = (surface: Raw): Block =>
       holds(surface, path) ? [[word, at(surface, path)]] : [],
     ),
   );
+
+/**
+ * The modes of Year that read a setting of its page.
+ *
+ * @param word - The setting, by its word on the page
+ * @returns The modes, in the menu's order
+ */
+export function yearReaders(word: string): ReadonlyArray<Mode> {
+  const [, ...path] = YEAR_LINES.get(word) ?? [];
+  const key = path[path.length - 1];
+  return modesOf('year').filter(
+    (mode) =>
+      (path.length < 2 || path[0] === mode) &&
+      !(LAYOUTS.year.modes as Readonly<Record<string, ModeDef>>)[mode].skips?.includes(key),
+  );
+}
+
+/**
+ * What the modes of Year viewers can pick have for themselves where its page has one setting for all.
+ *
+ * @param raw - The card as the working form holds it
+ * @param word - The setting, by its word on the page
+ * @returns Each mode with its value and the line's keys under {@link HELD}
+ */
+export function yearModeLines(
+  raw: Raw,
+  word: string,
+): Array<{ readonly mode: Mode; readonly value: unknown; readonly path: Path }> {
+  const line = YEAR_LINES.get(word);
+  if (line === undefined || line.length !== 2) return [];
+  const { offered } = layoutModes(asRead(raw[HELD]), 'year');
+  return yearReaders(word).flatMap((mode) => {
+    const path = ['year', mode, line[1]];
+    const value = at(raw[HELD], path);
+    return value === undefined || !offered.includes(mode) ? [] : [{ mode, value, path }];
+  });
+}
 
 //-----------------------------------------------------------------------------
 // WHAT OPENS & WHAT IS OFFERED

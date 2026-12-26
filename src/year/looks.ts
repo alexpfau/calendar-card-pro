@@ -18,6 +18,15 @@ import {
 } from '../utils/events';
 import { isGlyphLabel, resolveLabelType } from '../utils/helpers';
 
+/**
+ * What Year draws of one event carries the event's calendar, set as a property and so without a trace
+ * in the markup: the editor's Pick From Preview reads it, also while the card is edited and no event
+ * can be pressed.
+ */
+export interface YearSourced extends Element {
+  calendarCardSource?: string;
+}
+
 /** How an event looks. */
 export interface EventLook {
   readonly color: string;

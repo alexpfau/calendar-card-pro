@@ -18,7 +18,7 @@ const DECEMBER = new Date(2026, 11, 25, 14);
 
 describe('a year of the card’s', () => {
   it('begins with the current month, and with every value that names none', () => {
-    for (const written of ['current', undefined, null, 0, 13, 2.5, '8', 'august'])
+    for (const written of ['current', undefined, null, 0, 13, 2.5, '', '13', 'august'])
       expect(ends(written, DECEMBER)).toEqual(['2026-12', '2027-11', 12]);
   });
 
@@ -26,7 +26,7 @@ describe('a year of the card’s', () => {
     expect(ends('january', DECEMBER)).toEqual(['2026-1', '2026-12', 12]);
     expect(ends(1, DECEMBER)).toEqual(['2026-1', '2026-12', 12]);
     expect(ends(12, DECEMBER)).toEqual(['2026-12', '2027-11', 12]);
-    expect(ends(8, DECEMBER)).toEqual(['2026-8', '2027-7', 12]);
+    for (const august of [8, '8']) expect(ends(august, DECEMBER)).toEqual(['2026-8', '2027-7', 12]);
     expect(ends(8, new Date(2027, 2, 1))).toEqual(['2026-8', '2027-7', 12]);
     expect(ends(8, new Date(2027, 7, 1))).toEqual(['2027-8', '2028-7', 12]);
   });

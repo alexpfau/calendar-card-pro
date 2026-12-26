@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import {
   type EditorElement,
   changeField,
+  goEntry,
   goOverview,
   goPage,
   lastConfig,
@@ -17,7 +18,12 @@ import {
   valueOf,
 } from './helpers/editor-host';
 import type { FieldId } from '../src/rendering/editor/field-index';
-import { sourceEntries, sourcesAfter, yearCalendars } from '../src/rendering/editor/schemas/year';
+import {
+  showsEverything,
+  sourceEntries,
+  sourcesAfter,
+  yearCalendars,
+} from '../src/rendering/editor/schemas/year';
 
 type Raw = Record<string, unknown>;
 const card = (rest: Raw = {}): Raw => ({
@@ -76,8 +82,9 @@ describe('Year under Layouts', () => {
         ?.view;
     expect(wanted(await yearPage(card()))).toBe('year');
     expect(wanted(await yearPage(card({ view: 'year' })))).toBeUndefined();
-    // A card that starts in Year shows Agenda while Agenda's page is open.
+    // A card that starts in Year shows Agenda while Agenda's page is open, and only then.
     const editor = await mountEditor(card({ view: 'year' }));
+    expect(wanted(editor)).toBeUndefined();
     await press(editor, '[data-focus="layout:agenda"]');
     expect(wanted(editor)).toBe('list');
   });
@@ -216,6 +223,15 @@ describe('Calendars in Year', () => {
       'calendar.anna',
     ]);
     expect(sourcesAfter(entries, ['ben', 'calendar.anna'], 'calendar.anna')).toEqual(['ben']);
+    // A calendar in two profiles, of which the list names one: the other's events stay out.
+    const split = [
+      { entity: 'calendar.anna', owner: 'anna' },
+      { entity: 'calendar.anna', owner: 'ben' },
+      { entity: 'calendar.work', owner: 'work' },
+    ];
+    expect(sourcesAfter(split, ['anna'], 'calendar.work')).toEqual(['anna', 'calendar.work']);
+    expect(showsEverything(split, ['anna', 'calendar.work'])).toBe(false);
+    expect(sourcesAfter(split, ['calendar.anna'], 'calendar.work')).toBeUndefined();
     // Every calendar is what no list says, but for a name only the author knows.
     expect(sourcesAfter(entries, ['anna'], 'calendar.ben')).toBeUndefined();
     expect(sourcesAfter(entries, ['anna', 'calendar.gone'], 'calendar.ben')).toEqual([
@@ -252,4 +268,83 @@ it('offers Shade Its Days on a calendar of a card that shows Year alone', async 
   const editor = await mountEditor(card({ view: 'year', views: ['year'] }));
   await searchFor(editor, 'Shade Its Days');
   expect(resultRows(editor).some(({ id }) => id === 'calendar:day_tint')).toBe(true);
+});
+
+describe('what the page says beside a setting', () => {
+  const dates = {
+    mode: 'dates',
+    dates: { show_countdown: false, sources: ['ben'], start_month: 9 },
+  };
+
+  it('names the mode that has a value of its own, and leads to its line', async () => {
+    const editor = await yearPage(card({ year: dates }));
+    const links = () =>
+      [...editor.shadowRoot!.querySelectorAll('.mode-own button')].map((each) => text(each));
+    expect(links()).toEqual(['Dates: ben', 'Dates: September', 'Dates: Off']);
+    await press(editor, '[data-focus="mode-own:year.dates.start_month"]');
+    expect(text($(editor, '.page-title'))).toBe('Stored Settings');
+    expect(text($(editor, '[data-audit="year.dates.start_month"]'))).toContain('9');
+    expect(lastConfig(editor)).toBeUndefined();
+  });
+
+  it('says nothing of a mode viewers cannot pick, or of a line it does not read', async () => {
+    const editor = await yearPage(
+      card({ year: { ...dates, mode: 'planner', modes: ['planner'], dates: { max_rows: 3 } } }),
+    );
+    expect($(editor, '.mode-own')).toBeNull();
+    expect($(await yearPage(card({ year: { dates: { max_rows: 3 } } })), '.mode-own')).toBeNull();
+  });
+
+  it('names the modes that read a setting not all of them do', async () => {
+    const editor = await yearPage(card());
+    const facts = [...editor.shadowRoot!.querySelectorAll('.fact-layout')].map((each) =>
+      text(each),
+    );
+    expect(facts).toEqual(['Month Columns', 'Planner · Month Columns']);
+  });
+
+  it('offers Months Side by Side while viewers can pick Month Columns', async () => {
+    const editor = await yearPage(card({ year: { mode: 'dates', modes: ['dates'] } }));
+    expect(text($(editor, '.setting-gated[data-field="card:year.months"]'))).toBe(
+      'Months Side by Side Appears once viewers can pick Month Columns.',
+    );
+    // A count stored all the same is there to take out.
+    const stored = await yearPage(
+      card({ year: { mode: 'dates', modes: ['dates'], month_columns: { months: 7 } } }),
+    );
+    await press(stored, '[data-focus="reset:card:year.months"]');
+    expect(lastConfig(stored)).toEqual(card({ year: { mode: 'dates', modes: ['dates'] } }));
+  });
+});
+
+describe('Year on Stored Settings', () => {
+  const row = async (config: Raw, line: string) => {
+    const editor = await mountEditor(config);
+    await goOverview(editor);
+    await press(editor, '[data-focus="more:audit"]');
+    return text($(editor, `[data-audit="${line}"]`));
+  };
+  it('names the start, and a mode the menu leaves out', async () => {
+    expect(await row(card({ view: 'year' }), 'view')).toContain('Year');
+    const said = await row(card({ year: { mode: 'dates', modes: ['planner'] } }), 'year.mode');
+    expect(said).toContain('Dates');
+    expect(said).not.toContain('Same as the Default');
+  });
+});
+
+describe('a calendar’s countdown, which Year’s Dates draws', () => {
+  it('is offered on a card with Month and Year alone, and says so beside Agenda', async () => {
+    const open = async (views: string[]) => {
+      const editor = await mountEditor(
+        card({ view: views[0], views, toolbar: { show: true, view_switcher: true } }),
+      );
+      await goOverview(editor);
+      await goEntry(editor, (editor as unknown as { _entryKeys: number[] })._entryKeys[0]);
+      return editor;
+    };
+    const both = await open(['month', 'year']);
+    expect(text($(both, '.page'))).toContain('Event Countdowns');
+    const three = await open(['agenda', 'month', 'year']);
+    expect(text($(three, '.page'))).toContain('Only in Agenda and Year');
+  });
 });

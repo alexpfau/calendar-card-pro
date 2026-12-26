@@ -521,6 +521,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'gate.when.calendar_filter': 'the toolbar shows a calendar filter',
   'gate.when.narrow_start': 'narrow cards open in a layout of their own',
   'gate.when.narrow_mode': 'narrow cards open in Agenda, Grid or Month',
+  'gate.when.month_columns': 'viewers can pick Month Columns',
   'gate.when.week_numbers': 'week numbers are shown',
   'gate.when.month_rule': 'a month rule is drawn',
   'gate.when.duplicates': 'duplicates are filtered',
@@ -549,6 +550,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'gate.needs.calendar_filter': 'a calendar filter in the toolbar',
   'gate.needs.narrow_start': 'a layout for narrow cards',
   'gate.needs.narrow_mode': 'Agenda, Grid or Month for narrow cards',
+  'gate.needs.month_columns': 'Month Columns among the modes viewers can pick',
   'gate.needs.calendar': 'a calendar on the card',
   'gate.needs.no_todo_list': 'a card without to-do lists',
 
@@ -2160,6 +2162,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'year.max_rows.option.4.label': 'Up to 4',
   'year.max_rows.option.5.label': 'Up to 5',
   'year.max_rows.option.6.label': 'Up to 6',
+  'year.max_rows.option.7.label': 'Up to 7',
   'year.max_rows.option.8.label': 'Up to 8',
   'year.max_rows.option.all.label': 'As many as needed',
   'year.countdown': 'Show Countdown',
@@ -2767,6 +2770,8 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
     'Applies to every layout but the month, which always shows six whole weeks.',
   'scope.column_grid_list_only.show_empty_days':
     'Applies to every layout but the month, which always draws every day of its weeks.',
+  'scope.column_grid_list_year_only': 'Applies to every layout but the month.',
+  'scope.column_list_year_only': 'Applies to List, Day Cards and Year, not to Grid or Month.',
   'scope.grid_month_only': 'Applies to the time grid and month layouts.',
   'scope.month_year_only': 'Applies to the month and year layouts.',
   'scope.grid_list_only': 'Applies to the list and time grid layouts.',

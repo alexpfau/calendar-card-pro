@@ -140,7 +140,7 @@ import {
   QUICK_SETUP_WEATHER_SCHEMA,
 } from './schemas/quick-setup';
 import { SHOW_IN_CALENDAR, buildTodoListSchema } from './schemas/todo-list';
-import { sourceEntries, sourcesAfter, yearCalendars } from './schemas/year';
+import { showsEverything, sourceEntries, sourcesAfter, yearCalendars } from './schemas/year';
 import * as Search from './search';
 import * as Shown from './shown';
 import * as SourceMove from './source-move';
@@ -1908,6 +1908,9 @@ export class CalendarCardProEditor extends LitElement {
       : this._workspace;
     let view = Workspace.viewForWorkspace(edited);
     if (view === undefined) return undefined;
+    // Year has no pages by topic, so a place that names no layout falls back to another's.
+    const isYears = Routing.switcherStart(this._config) === 'year';
+    if (isYears && !auditing && this._namedWorkspace() === undefined) return undefined;
     const seen = auditing ? line?.edited : this._edited;
     const place = LayoutLines.oneMode(seen);
     // All of Agenda is drawn in the mode it opens in, not in the one most of its page is built from.
@@ -5089,6 +5092,22 @@ export class CalendarCardProEditor extends LitElement {
   ): NonNullable<ShownView.FieldLine['modes']> {
     if (ctx.place !== undefined) return [];
     const t = this._t(ctx);
+    if (field.dataPath[0] === LayoutLines.YEAR_KEY) {
+      // No page edits one mode of Year, so the link leads to the line itself, which is kept as written.
+      const label = fieldLabel(field, ctx.language);
+      return LayoutLines.yearModeLines(this._rawConfig, field.node.name).map((line) => {
+        const mode = this._modeName({ layout: 'year', mode: line.mode }, ctx);
+        const value = this._auditWord(field, line.value, ctx);
+        const text = line.path.join('.');
+        const focus = `mode-own:${text}`;
+        return {
+          label: t('summary.pair', { label: mode, value }),
+          name: t('modes.own_named', { label, mode, value }),
+          focus,
+          onPress: () => this._open({ kind: 'audit' }, focus, 'push', 'audit:kept'),
+        };
+      });
+    }
     return this._modeOwn(field.id, Workspace.scopeOf(ctx.workspace ?? ctx.view), ctx).map(
       ({ place, label, mode, value, yamlPath }) => {
         const name = t('modes.own_named', { label, mode, value });
@@ -8058,10 +8077,11 @@ export class CalendarCardProEditor extends LitElement {
     // Calendars in Year, by their names; no list is every one.
     if (field.node.name === 'sources') {
       const entries = sourceEntries(this._config!.entities);
-      const shown = yearCalendars(entries, value);
-      return shown.length === yearCalendars(entries, undefined).length
+      return showsEverything(entries, value)
         ? this._string(ctx, 'year.sources.every')
-        : shown.map((id) => this._calendarName(id)).join(', ');
+        : yearCalendars(entries, value)
+            .map((id) => this._calendarName(id))
+            .join(', ');
     }
     // On Which Devices, once Only Some holds conditions.
     if (field.node.name === 'devices' && IdleReturn.holdsConditions(value)) {
@@ -19996,7 +20016,7 @@ export class CalendarCardProEditor extends LitElement {
       const label = this._string(ctx, key === 'view' ? 'view' : 'toolbar.buttons.heading');
       const value =
         key === 'view'
-          ? ViewConfig.VIEWS.includes(line.value as Types.BlockView)
+          ? DRAWN_VIEWS.includes(line.value as Types.EffectiveView)
             ? layout(line.value as Types.EffectiveView)
             : Audit.plainValue(line.value)
           : Audit.buttonNames(line.value, this._string(ctx, 'toolbar.buttons.untitled'));

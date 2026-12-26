@@ -434,6 +434,22 @@ export const GATES: Readonly<Record<string, Gate>> = {
     ],
     kind: 'gate',
   },
+  // How many of Month Columns' months stand side by side, once Year offers them.
+  year_months: {
+    fields: ['card:year.months'],
+    requires: [
+      phrased(
+        {
+          field: 'card:year.modes',
+          opens: ['planner', 'month_columns', 'dates'],
+          holds: (value) => Array.isArray(value) && value.includes('month_columns'),
+        },
+        'gate.needs.month_columns',
+        'gate.when.month_columns',
+      ),
+    ],
+    kind: 'gate',
+  },
   forecast: {
     fields: [`${W}position`],
     requires: [HAS_WEATHER],

@@ -11,7 +11,7 @@ import type { HaFormSchema } from '../ha-form';
 import { YEAR_KEY, wordOf } from '../layout-lines';
 import type { SchemaCtx } from '../panels';
 import { OWNER } from '../profiles';
-import { ROWS_ALL } from '../value';
+import { ROWS_ALL, yearFormBlock } from '../value';
 
 const words = (from: number, to: number) =>
   Array.from({ length: to - from + 1 }, (_, at) => String(from + at));
@@ -19,7 +19,7 @@ const words = (from: number, to: number) =>
 /** Where a year begins: this month, or one of the twelve. */
 const START_MONTHS = ['current', 'january', ...words(2, 12)];
 const MONTHS_SHOWN = ['auto', ...words(1, 12)];
-const ROWS = ['2', '3', '4', '5', '6', '8', ROWS_ALL];
+const ROWS = [...words(2, 8), ROWS_ALL];
 
 /**
  * Builds the fields of the `year` block.
@@ -27,7 +27,7 @@ const ROWS = ['2', '3', '4', '5', '6', '8', ROWS_ALL];
  * @param ctx - Schema context
  * @returns The fields
  */
-export function yearSchema({ language }: SchemaCtx): HaFormSchema[] {
+export function yearSchema({ language, config }: SchemaCtx): HaFormSchema[] {
   const pick = (name: string, values: ReadonlyArray<string>) =>
     select(language, name, values, `${YEAR_KEY}.${name}`);
   const modes = Object.keys(LAYOUTS.year.modes) as Array<Parameters<typeof wordOf>[0]>;
@@ -36,7 +36,9 @@ export function yearSchema({ language }: SchemaCtx): HaFormSchema[] {
     multiSelect(language, 'sources', []),
     pick('start', modes.map(wordOf)),
     multiSelect(language, 'modes', modes.map(wordOf), `${YEAR_KEY}.start`),
-    pick('months', MONTHS_SHOWN),
+    ...((yearFormBlock(config).modes as string[]).includes('month_columns')
+      ? [pick('months', MONTHS_SHOWN)]
+      : []),
     pick('start_month', START_MONTHS),
     pick('max_rows', ROWS),
     bool('countdown'),
@@ -56,20 +58,32 @@ export function yearCalendars(
   entries: ReadonlyArray<{ readonly entity: string; readonly owner?: string }>,
   sources: unknown,
 ): ReadonlyArray<string> {
-  const named = Array.isArray(sources) ? (sources as unknown[]) : [];
-  const ids = [...new Set(entries.map(({ entity }) => entity))];
-  if (named.length === 0) return ids;
-  return ids.filter(
-    (id) =>
-      named.includes(id) ||
-      entries.some(
-        ({ entity, owner }) => entity === id && owner !== undefined && named.includes(owner),
-      ),
-  );
+  return [...new Set(entries.filter(isNamed(sources)).map(({ entity }) => entity))];
 }
 
+/** Whether a list of a year's names an entry, by its calendar or its profile, as the card reads it. */
+const isNamed =
+  (sources: unknown) =>
+  ({ entity, owner }: { readonly entity: string; readonly owner?: string }): boolean => {
+    const named = Array.isArray(sources) ? (sources as unknown[]) : [];
+    return named.length === 0 || named.includes(entity) || (!!owner && named.includes(owner));
+  };
+
 /**
- * The list once a calendar is checked or unchecked. Every calendar is what no list says; a profile's
+ * Whether a list leaves nothing of the card out. A calendar in two profiles can be shown for one of
+ * them alone, so every calendar shown is not every event.
+ *
+ * @param entries - The card's calendars as the editor holds them
+ * @param sources - `year.sources` as written
+ * @returns True where no entry is left out
+ */
+export const showsEverything = (
+  entries: ReadonlyArray<{ readonly entity: string; readonly owner?: string }>,
+  sources: unknown,
+): boolean => entries.every(isNamed(sources));
+
+/**
+ * The list once a calendar is checked or unchecked. Everything is what no list says; a profile's
  * name stays while all of its calendars do, and what names no calendar of the card stays as written.
  *
  * @param entries - The card's calendars as the editor holds them
@@ -91,7 +105,6 @@ export function sourcesAfter(
   const unknown = written.filter(
     (each) => !every.includes(each as string) && of(each).length === 0,
   );
-  if (every.every((each) => next.includes(each)) && unknown.length === 0) return undefined;
   const kept = written.filter(
     (each) =>
       unknown.includes(each) ||
@@ -99,7 +112,8 @@ export function sourcesAfter(
       (of(each).length > 0 && of(each).every((entity) => next.includes(entity))),
   );
   const said = yearCalendars(entries, kept.length > 0 ? kept : [undefined]);
-  return [...kept, ...every.filter((each) => next.includes(each) && !said.includes(each))];
+  const list = [...kept, ...every.filter((each) => next.includes(each) && !said.includes(each))];
+  return unknown.length === 0 && showsEverything(entries, list) ? undefined : list;
 }
 
 /**

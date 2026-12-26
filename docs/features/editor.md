@@ -71,6 +71,8 @@ narrow card opens in, marked **Narrow Start**.
 to leave out what fills every week. **Opens In** chooses Planner, Month Columns or Dates, **Viewers Can
 Pick** which of them viewers get, **Months Side by Side** how many Month Columns shows, and **First
 Month** where the year begins. Then come **Trips Stacked per Month** and, for Dates, the countdowns.
+A value set in YAML for one mode alone, as under `year: { dates: … }`, is named under its setting, with
+a link to it on Stored Settings.
 
 The topics of both open on what their modes share. To give one mode a value of its own, pick it in
 the bar at the top; see [One Mode at a Time](#one-mode-at-a-time).

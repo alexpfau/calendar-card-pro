@@ -455,6 +455,7 @@ const LEGAL: Readonly<Record<string, ReadonlyArray<unknown>>> = {
   'overlay.toolbar.mode_button': ['auto', true, false],
   // In the pages' words, and a layout no page has yet.
   'narrow.view': [undefined, 'agenda', 'grid', 'month', 'year'],
+  'year.modes': [undefined, ['planner', 'dates'], ['month_columns', 'dates']],
   weather_entity: [undefined, '', 'weather.home'],
   'weather.position': [undefined, 'none', 'date', 'event', 'both'],
   'weather.date.show_uv_index': [undefined, true, false],
@@ -676,9 +677,11 @@ function domainOf(node: SelectorSchema): ReadonlyArray<unknown> | undefined {
   const selector = node.selector;
   if ('boolean' in selector) return [true, false];
   if ('select' in selector && selector.select) {
-    return selector.select.options.map((option) =>
+    const values = selector.select.options.map((option) =>
       typeof option === 'object' ? option.value : option,
     );
+    // A list of checkboxes answers with a list: every one checked, and each alone.
+    return selector.select.multiple ? [values, ...values.map((value) => [value])] : values;
   }
   if ('ui_action' in selector) {
     return (selector.ui_action?.actions ?? []).map((action) => ({ action }));
@@ -1442,6 +1445,18 @@ describe('the gate table', () => {
           ),
         ],
       },
+      year_months: {
+        kind: 'gate',
+        fields: ['card:year.months'],
+        requires: [
+          p(
+            'card:year.modes',
+            ['planner', 'month_columns', 'dates'],
+            [['planner', 'month_columns', 'dates'], ['month_columns'], ['month_columns', 'dates']],
+            'gate.needs.month_columns',
+          ),
+        ],
+      },
       forecast: { kind: 'gate', fields: [`${W}position`], requires: [ENTITY] },
       forecast_by_day: {
         kind: 'gate',
@@ -1711,7 +1726,7 @@ describe('the gate table', () => {
       gate.needsKey,
       ...[...gate.requires, ...(gate.anyOf ?? []).flat()].map((prereq) => prereq.needsKey),
     ]).filter((key): key is string => key !== undefined);
-    expect(new Set(keys).size).toBe(11);
+    expect(new Set(keys).size).toBe(12);
     expect(keys.filter((key) => !(key in EDITOR_STRINGS))).toEqual([]);
   });
 });
