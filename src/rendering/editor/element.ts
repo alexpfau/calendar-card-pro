@@ -7205,6 +7205,7 @@ export class CalendarCardProEditor extends LitElement {
     this._openStrip = undefined;
     this._adding = undefined;
     this._attachNote = undefined;
+    this._addAsks = undefined;
     this._grab = undefined;
     this._releaseSources();
   }
@@ -13565,7 +13566,8 @@ export class CalendarCardProEditor extends LitElement {
   }
 
   /**
-   * Move & Copy and the create dialog, each drawn only while open, in one binding.
+   * Move & Copy, the create dialog and Add Here's question, each drawn only while open, in one
+   * binding.
    *
    * @param ctx - Schema context
    * @returns The dialogs, or nothing
@@ -13573,7 +13575,10 @@ export class CalendarCardProEditor extends LitElement {
   private _renderDialogs(ctx: SchemaCtx): TemplateResult | typeof nothing {
     const move = this._renderMoveCopy(ctx);
     const create = this._renderCreateDialog(ctx);
-    return move === nothing && create === nothing ? nothing : html`${move}${create}`;
+    const ask = this._renderAsk(ctx);
+    return [move, create, ask].every((each) => each === nothing)
+      ? nothing
+      : html`${move}${create}${ask}`;
   }
 
   /**
@@ -15079,11 +15084,14 @@ export class CalendarCardProEditor extends LitElement {
    * Add Here: a calendar joins the profile as a new entry of its own, a calendar already on the
    * card included (one calendar can sit under several profiles); a list not on the card joins it;
    * a list already under another profile is offered Move Here, since a list sits once on a card.
+   * Where more viewers would see it than now, it asks first and writes nothing until that is
+   * acknowledged: of a calendar itself ({@link _renderAsk}), of a list in Move Here's review.
    *
    * @param id - The profile's id
    * @param entity - The calendar or list picked
+   * @param asked - Whether that more viewers see it was acknowledged
    */
-  private _addHere(id: string, entity: string): void {
+  private _addHere(id: string, entity: string, asked = false): void {
     const config = this._config as unknown as Record<string, unknown>;
     const profile = this._profileList().find((each) => each.id === id);
     if (profile === undefined) return;
@@ -15097,6 +15105,7 @@ export class CalendarCardProEditor extends LitElement {
           id,
           text: this._string(ctx, 'profiles.list_here', { name: listName }),
         };
+        this._showAttachNote();
         return;
       }
       if (holder !== undefined) {
@@ -15108,7 +15117,13 @@ export class CalendarCardProEditor extends LitElement {
           }),
           moveHere: entity,
         };
+        // Its review asks who sees it: straight there where more would, the offer waiting behind it.
+        if (this._secondPlace(ctx, entity, { id, name }).wider !== undefined) {
+          this._moveListHere(id, entity);
+          return;
+        }
         this._focusSoon([Focus.byFocusKey('profile-move-here')]);
+        this._showAttachNote();
         return;
       }
       this._attachNote = undefined;
@@ -15129,11 +15144,15 @@ export class CalendarCardProEditor extends LitElement {
     }
     const calendar = this._heldName(entity);
     const { name: place, wider } = this._secondPlace(ctx, entity, { id, name });
-    const text = [this._string(ctx, 'profiles.added_here', { name: place, owner: name }), wider]
-      .filter((each) => each !== undefined)
-      .join(' ');
+    if (wider !== undefined && !asked) {
+      this._attachNote = undefined;
+      this._addAsks = { id, entity, acknowledged: false };
+      this._focusSoon(['#ask-dialog-title']);
+      return;
+    }
+    const text = this._string(ctx, 'profiles.added_here', { name: place, owner: name });
     // Said on the page only where there is more to it than that it was added.
-    this._attachNote = place === calendar && wider === undefined ? undefined : { id, text };
+    this._attachNote = place === calendar ? undefined : { id, text };
     const key = this._mintEntryKey();
     this._commit(
       this._string(ctx, 'history.add', { name: calendar }),
@@ -15148,7 +15167,75 @@ export class CalendarCardProEditor extends LitElement {
         ),
       `entry:${key}`,
     );
+    this._showAttachNote();
     this._say(text);
+  }
+
+  /** Brings the line Add Here left into view: on a phone it is drawn behind Home Assistant's footer. */
+  private _showAttachNote(): void {
+    void this.updateComplete.then(() =>
+      this.renderRoot
+        .querySelector('[data-attach-note]')
+        ?.scrollIntoView?.({ block: 'center', behavior: 'instant' }),
+    );
+  }
+
+  /** A calendar Add Here asks about before it shows to more viewers, while it does. */
+  @state() private _addAsks?: {
+    readonly id: string;
+    readonly entity: string;
+    readonly acknowledged: boolean;
+  };
+
+  /**
+   * Add Here's question: whom the calendar shows to under this profile who did not see it before, to
+   * be acknowledged as in Move & Copy's review.
+   *
+   * @param ctx - Schema context
+   * @returns The dialog, or nothing while nothing is asked
+   */
+  private _renderAsk(ctx: SchemaCtx): TemplateResult | typeof nothing {
+    const asking = this._addAsks;
+    const profile =
+      asking && Profiles.profileOf(this._config as unknown as Record<string, unknown>, asking.id);
+    if (asking === undefined || profile === undefined) return nothing;
+    const { id, entity, acknowledged } = asking;
+    const calendar = this._heldName(entity);
+    const { name, wider } = this._secondPlace(ctx, entity, {
+      id,
+      name: this._profileName(profile),
+    });
+    const close = (): void => {
+      this._addAsks = undefined;
+      this._focusSoon([Focus.byFocusKey('profile-picker')]);
+    };
+    return MoveCopyView.askDialog({
+      title: this._string(ctx, 'history.add', { name: calendar }),
+      ...(name !== calendar && { like: name }),
+      who: {
+        key: 'who',
+        title: this._string(ctx, 'profiles.flow.review.who'),
+        lines: [wider ?? this._string(ctx, 'profiles.flow.review.who_same')],
+        tone: wider === undefined ? 'callout' : 'warning',
+        ...(wider !== undefined && {
+          check: {
+            key: 'acknowledge',
+            label: this._string(ctx, 'profiles.flow.review.acknowledge'),
+            checked: acknowledged,
+            onToggle: () => {
+              this._addAsks = { ...asking, acknowledged: !acknowledged };
+            },
+          },
+        }),
+      },
+      cancel: this._string(ctx, 'profiles.add.cancel'),
+      confirm: this._string(ctx, 'profiles.add'),
+      onCancel: close,
+      onConfirm: () => {
+        close();
+        this._addHere(id, entity, true);
+      },
+    });
   }
 
   /**

@@ -610,7 +610,7 @@
   "entry.next_named": "Nästa kalender: {name}",
   "entry.showing": "Visar {name}.",
   "entry.calendar": "Kalender",
-  "entry.calendar.helper": "Väljer du en annan behålls postens inställningar.",
+  "entry.calendar.helper": "Väljer du en annan behålls postens inställningar. En kalender som redan är privat eller filtrerad på det här kortet förblir det: har den filter ersätter de den här postens.",
   "entry.duplicate_warning": "Båda posterna visar samma händelser tills en av dem anger ”Händelsetyp” eller en ordlista, så varje händelse visas två gånger tills vidare.",
   "entry.duplicate_warning_in": "Båda posterna visar samma händelser tills en av dem anger ”Händelsetyp” eller en ordlista, så i {layouts} visas varje händelse två gånger tills vidare.",
   "entry.duplicate_filtered": "”Filtrera dubbletter” är på, så varje händelse visas fortfarande en gång medan båda posterna visar samma händelser.",

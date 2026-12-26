@@ -85,6 +85,26 @@ describe('Move Here on a profile’s page', () => {
     expect($(editor, '.page')?.dataset.page).toBe('profile:ben');
   });
 
+  it('opens the review at once where more viewers would see the list, and only there', async () => {
+    const [anna, ben] = CARD.profiles;
+    for (const [profiles, isAsked] of [
+      [CARD.profiles, true],
+      [[{ ...anna, visibility: undefined }, ben], false],
+      [[anna, { ...ben, visibility: anna.visibility }], false],
+    ] as const) {
+      const editor = await mountEditor({ ...CARD, profiles });
+      const driven = editor as unknown as Driven;
+      driven._open({ kind: 'profile', id: 'ben' });
+      await settle(editor);
+      const before = reportsOf(editor).length;
+      driven._addHere('ben', 'todo.chores');
+      await settle(editor);
+      expect($(editor, '.move-review') !== null).toBe(isAsked);
+      expect($(editor, '[data-focus="profile-move-here"]')).not.toBeNull();
+      expect(reportsOf(editor)).toHaveLength(before);
+    }
+  });
+
   it('keeps the offer, and focus on it, when its review is canceled', async () => {
     const editor = await mountEditor(CARD);
     const driven = editor as unknown as Driven;

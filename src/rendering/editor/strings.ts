@@ -1424,7 +1424,9 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'entry.next_named': 'Next calendar: {name}',
   'entry.showing': 'Showing {name}.',
   'entry.calendar': 'Calendar',
-  'entry.calendar.helper': 'Picking another keeps this entry’s settings.',
+  'entry.calendar.helper':
+    'Picking another keeps this entry’s settings. A calendar already private or filtered on this ' +
+    'card stays so: any filters it has replace this entry’s.',
   'entry.duplicate_warning':
     'Both entries show the same events until one sets Event Type or a word list, so each ' +
     'event shows twice for now.',

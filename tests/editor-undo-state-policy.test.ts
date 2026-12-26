@@ -53,6 +53,8 @@ const POLICY: Readonly<Record<string, ReadonlyArray<string>>> = {
     '_adding',
     // The line Add Here left on a profile's page.
     '_attachNote',
+    // The calendar Add Here asks about, while it does: nothing is written until it is acknowledged.
+    '_addAsks',
     // Move & Copy while open, and whether it stays on the page Move Here opened it from: nothing is
     // written until Apply, one undo step.
     '_moveCopy',

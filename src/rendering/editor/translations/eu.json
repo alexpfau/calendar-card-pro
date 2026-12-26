@@ -674,7 +674,7 @@
   "entry.next_named": "Hurrengo egutegia: {name}",
   "entry.showing": "Ikusgai: {name}.",
   "entry.calendar": "Egutegia",
-  "entry.calendar.helper": "Beste bat aukeratuz gero, sarrera honen ezarpenak mantentzen dira.",
+  "entry.calendar.helper": "Beste bat aukeratuz gero, sarrera honen ezarpenak mantentzen dira. Txartel honetan lehendik pribatua edo iragazita dagoen egutegiak hala jarraitzen du: iragazkirik badu, sarrera honenak ordezkatzen dituzte.",
   "entry.duplicate_warning": "Bi sarrerek gertaera berak erakusten dituzte batek Gertaera mota edo hitz-zerrenda bat ezarri arte; beraz, oraingoz gertaera bakoitza bi aldiz erakusten da.",
   "entry.duplicate_warning_in": "Bi sarrerek gertaera berak erakusten dituzte batek Gertaera mota edo hitz-zerrenda bat ezarri arte; beraz, oraingoz gertaera bakoitza bi aldiz erakusten da hauetan: {layouts}.",
   "entry.duplicate_filtered": "Bikoiztuen iragazketa aktibatuta dago; beraz, gertaera bakoitza behin erakusten da oraindik, bi sarrerek gertaera berak erakusten dituzten bitartean.",

@@ -608,7 +608,7 @@
   "entry.next_named": "Następny kalendarz: {name}",
   "entry.showing": "Pokazano: {name}.",
   "entry.calendar": "Kalendarz",
-  "entry.calendar.helper": "Wybranie innego zachowuje ustawienia tego wpisu.",
+  "entry.calendar.helper": "Wybranie innego zachowuje ustawienia tego wpisu. Kalendarz, który na tej karcie jest już prywatny lub filtrowany, taki pozostaje: jeśli ma filtry, zastępują one filtry tego wpisu.",
   "entry.duplicate_warning": "Oba wpisy pokazują te same wydarzenia, dopóki w jednym z nich nie zostanie ustawiony „Typ wydarzenia” lub lista słów, więc na razie każde wydarzenie pojawia się dwa razy.",
   "entry.duplicate_warning_in": "Oba wpisy pokazują te same wydarzenia, dopóki w jednym z nich nie zostanie ustawiony „Typ wydarzenia” lub lista słów, więc na razie w układzie {layouts} każde wydarzenie pojawia się dwa razy.",
   "entry.duplicate_filtered": "„Filtruj duplikaty” jest włączone, więc dopóki oba wpisy pokazują te same wydarzenia, każde wydarzenie nadal pojawia się raz.",

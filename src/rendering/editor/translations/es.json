@@ -673,7 +673,7 @@
   "entry.next_named": "Calendario siguiente: {name}",
   "entry.showing": "Se muestra {name}.",
   "entry.calendar": "Calendario",
-  "entry.calendar.helper": "Si eliges otro, se conservan los ajustes de esta entrada.",
+  "entry.calendar.helper": "Si eliges otro, se conservan los ajustes de esta entrada. Un calendario que ya es privado o está filtrado en esta tarjeta lo sigue siendo: si tiene filtros, sustituyen a los de esta entrada.",
   "entry.duplicate_warning": "Ambas entradas muestran los mismos eventos hasta que una establezca Tipo de evento o una lista de palabras, así que por ahora cada evento se muestra dos veces.",
   "entry.duplicate_warning_in": "Ambas entradas muestran los mismos eventos hasta que una establezca Tipo de evento o una lista de palabras, así que por ahora en {layouts} cada evento se muestra dos veces.",
   "entry.duplicate_filtered": "El filtrado de duplicados está activado, así que cada evento se sigue mostrando una vez mientras ambas entradas muestran los mismos eventos.",

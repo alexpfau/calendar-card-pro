@@ -610,7 +610,7 @@
   "entry.next_named": "Neste kalender: {name}",
   "entry.showing": "Viser {name}.",
   "entry.calendar": "Kalender",
-  "entry.calendar.helper": "Velger du en annen, beholder oppføringen innstillingene sine.",
+  "entry.calendar.helper": "Velger du en annen, beholder oppføringen innstillingene sine. En kalender som allerede er privat eller filtrert på dette kortet, forblir det: Har den filtre, erstatter de filtrene til denne oppføringen.",
   "entry.duplicate_warning": "Begge oppføringene viser de samme hendelsene til én av dem angir «Hendelsestype» eller en ordliste, så foreløpig vises hver hendelse to ganger.",
   "entry.duplicate_warning_in": "Begge oppføringene viser de samme hendelsene til én av dem angir «Hendelsestype» eller en ordliste, så foreløpig vises hver hendelse to ganger i {layouts}.",
   "entry.duplicate_filtered": "«Filtrer duplikater» er på, så hver hendelse vises fortsatt én gang mens begge oppføringene viser de samme hendelsene.",
