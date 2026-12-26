@@ -322,8 +322,7 @@ agenda:
   that, for a card in a stack or grid card too.
 - **The story replaces the card's look**: its layout, spacing, toolbar settings and actions, and
   every other setting the steps do not ask about. On a card with settings, the review names each one it
-  replaces, with its value now and after, such as "Days To Show: 7 → 3". It lists five at first,
-  and a button such as **Show All 12** lists the rest.
+  replaces, with its value now and after, such as "Days To Show: 7 → 3". None of them is folded away.
 - **The review says where everything lives.** Its headings are pages, such as "Whole Card › Card &
   Header", so a change a week later needs one page rather than Quick Setup again. It lists only the
   layouts someone can get to on the card, and every layout its layout switcher offers. **Everything Else
@@ -347,6 +346,8 @@ agenda:
   private and as filtered as in [a place it has already](/features/people#one-calendar-in-two-profiles), and
   the row and the review say so, such as "Shifts (private, as under Anna)". Where only some viewers see Anna,
   a note says that more of them see the calendar now.
+- **The people stay when you pick another example.** One that asks for calendars alone says who is still on the
+  card, such as "Still on this card: Anna and Ben", whether they were there before or you just added them.
 - **Taking someone off is not final until Apply.** **Add Anna** brings her back as she was just before, with
   her color, her avatar, who sees her, her lane and the to-dos assigned to her. A to-do list or a lane somebody
   was given since stays as it is.

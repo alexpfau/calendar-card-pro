@@ -94,6 +94,72 @@ describe('Quick Setup asks who uses the card', () => {
     expect(offers(editor).filter((each) => each.startsWith('Add'))).toEqual(['Add Someone']);
   });
 
+  it('says right above Next what is still missing', async () => {
+    const editor = await start('family_hub');
+    const missing = () => all(editor, '.quick-setup-missing');
+    expect(canGoOn(editor)).toBe(false);
+    expect(missing()).toEqual(['Add someone with a calendar to go on.']);
+    await click(editor, '[data-focus="quick-setup-person:person.ben"]');
+    expect(missing()).toEqual(['Choose at least one calendar to go on.']);
+    await click(editor, '[data-focus="quick-setup-person:person.anna"]');
+    expect(missing()).toEqual([]);
+    expect(canGoOn(editor)).toBe(true);
+  });
+
+  it('keeps who was told when an example without the step is picked after', async () => {
+    const editor = await start('family_hub', undefined, {
+      ...HOME,
+      'calendar.ben': named('Ben'),
+    });
+    const kept = () => all(editor, '.quick-setup-kept');
+    await click(editor, '[data-focus="quick-setup-person:person.anna"]');
+    await click(editor, '[data-focus="quick-setup-person:person.ben"]');
+    await click(editor, '[data-focus="quick-setup-member:0"]');
+    await tell(editor, 'name', 'Anya');
+    await click(editor, '[data-quick-setup-back]');
+    await click(editor, '[data-story="simple_agenda"]');
+    await click(editor, '[data-quick-setup-next]');
+    expect(kept()).toEqual([
+      'Still on this card: Anya and Ben. This example only asks which calendars it shows.',
+    ]);
+    const told = [
+      { id: 'anya', name: 'Anya', person: 'person.anna', calendars: ['calendar.anna'] },
+      { person: 'person.ben', calendars: ['calendar.ben'], todo_lists: ['todo.ben'] },
+    ];
+    expect(profilesOf(editor)).toMatchObject(told);
+    // One with a list stays without a calendar; one with nothing left goes, and the line says so.
+    await changeField(editor, 'quick_setup:card_calendars', ['calendar.anna']);
+    expect(kept()[0]).toContain('Anya and Ben');
+    await changeField(editor, 'quick_setup:card_calendars', ['calendar.ben']);
+    expect(kept()).toEqual([
+      'Still on this card: Ben. This example only asks which calendars it shows.',
+    ]);
+    await changeField(editor, 'quick_setup:card_calendars', ['calendar.ben', 'calendar.anna']);
+    expect(profilesOf(editor)).toMatchObject(told);
+    while (root(editor).querySelector('[data-quick-setup-next]') !== null) {
+      await click(editor, '[data-quick-setup-next]');
+    }
+    expect(all(editor, '.quick-setup-review .quick-setup-swatches li')).toEqual([
+      'Anya: Anna',
+      'Ben: Ben and Ben',
+    ]);
+  });
+
+  it('says that a card’s own profiles stay, where the example asks for calendars alone', async () => {
+    const profiles = [
+      { id: 'anna', name: 'Anna Berg', color: '#123456', calendars: ['calendar.anna'] },
+      { id: 'ben', person: 'person.ben', color: '#654321', todo_lists: ['todo.ben'] },
+    ];
+    const editor = await start('simple_agenda', {
+      config_version: CURRENT_CONFIG_VERSION,
+      profiles,
+    });
+    expect(all(editor, '.quick-setup-kept')).toEqual([
+      'Still on this card: Anna Berg and Ben. This example only asks which calendars it shows.',
+    ]);
+    expect(profilesOf(editor)).toEqual(profiles);
+  });
+
   it('needs a name for everybody, and says whose lane is shared', async () => {
     const editor = await start('family_hub', undefined, { 'calendar.anna': named('Anna') });
     expect(offers(editor)).toEqual(['Add Someone', 'Add Household']);

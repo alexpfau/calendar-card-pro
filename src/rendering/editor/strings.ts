@@ -744,6 +744,12 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'quick_setup.only_named': 'Each Shows Only What Names Them',
   'quick_setup.only_named.helper':
     'On, each shows only the events with their name in the title, and an event that names nobody is not shown. Off, every event is drawn once for each of them.',
+  // What a step still needs, right above Next.
+  'quick_setup.story_needed': 'Choose an example to go on.',
+  'quick_setup.people.needed': 'Add someone with a calendar to go on.',
+  // On the calendars step of an example that asks for calendars alone: {names} are the profiles that stay.
+  'quick_setup.people.kept':
+    'Still on this card: {names}. This example only asks which calendars it shows.',
   'quick_setup.calendars_needed': 'Choose at least one calendar to go on.',
   'quick_setup.weather_entity': 'Weather Entity',
   'quick_setup.weather_entity.helper': 'Leave it empty for a card without weather.',
@@ -851,7 +857,6 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'quick_setup.review.replaces': 'Apply replaces {count} settings:',
   'quick_setup.review.replaces_one': 'Apply replaces 1 setting:',
   'quick_setup.review.default': 'Default',
-  'quick_setup.review.show_all': 'Show All {count}',
   'quick_setup.review_keeps':
     'Settings Home Assistant keeps for this card, such as its size on the dashboard, stay as ' +
     'they are.',

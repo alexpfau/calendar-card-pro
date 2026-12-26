@@ -287,6 +287,10 @@ describe('Quick Setup', () => {
     expect(root(editor).querySelector<HTMLButtonElement>('[data-quick-setup-next]')!.disabled).toBe(
       true,
     );
+    // What is missing is said right above Next.
+    const missing = () => root(editor).querySelector('.quick-setup-missing');
+    expect(missing()!.textContent!.trim()).toBe('Choose an example to go on.');
+    expect(missing()!.nextElementSibling!.classList).toContain('quick-setup-actions');
     expect(
       [...root(editor).querySelectorAll<HTMLElement>('.story-tile')].map((t) => t.dataset.story),
     ).toEqual([
@@ -777,7 +781,7 @@ describe('Quick Setup', () => {
     expect(items.join('|')).not.toMatch(/\b(true|false)\b/);
   });
 
-  it('lists five settings Apply replaces, then all of them on Show All', async () => {
+  it('lists every setting Apply replaces, none of them folded', async () => {
     const { editor } = await mount({
       ...OPENING,
       title: 'Everything',
@@ -808,10 +812,9 @@ describe('Quick Setup', () => {
       'Day Spacing: 12px → Default',
       'Event Font Size: 16px → Default',
       'Show Countdown: On → Default',
+      'Show Past Events in List: On → Default',
     ]);
-    await click(editor, '[data-focus="quick-setup-show-all"]');
-    expect(items().slice(5)).toEqual(['Show Past Events in List: On → Default']);
-    expect(root(editor).querySelector('[data-focus="quick-setup-show-all"]')).toBeNull();
+    expect(root(editor).querySelector('[data-quick-setup-replaced] button')).toBeNull();
     // Simple Agenda keeps the title the card has: the user's, which Apply does not replace.
     expect(items().join('|')).not.toContain('Title');
   });
@@ -1190,7 +1193,7 @@ describe('Quick Setup', () => {
   it('says what the example’s toolbar holds, and that calendars come next', async () => {
     const { editor } = await mount({ type: 'custom:calendar-card-pro' });
     await click(editor, '[data-quick-setup-open]');
-    expect(root(editor).querySelector('.quick-setup-note')).toBeNull();
+    expect(root(editor).querySelector('.quick-setup-note:not(.quick-setup-missing)')).toBeNull();
     await click(editor, '[data-story="small_card_big_picture"]');
     expect(root(editor).querySelector('.quick-setup-note')?.textContent).toContain(
       'The next step asks for your calendars.',
