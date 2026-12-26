@@ -30,6 +30,7 @@ interface CardUnderTest extends HTMLElement {
   isInitialLoad: boolean;
   updateEvents(): Promise<void>;
   _handleWidthMeasured(widthPx: number): void;
+  requestUpdate(): void;
   readonly effectiveView: string;
   readonly updateComplete: Promise<boolean>;
 }
@@ -92,6 +93,22 @@ describe('a card too narrow for its layout', () => {
     expect(await drawn(card, 1400, 'dashboard being edited')).toEqual(wide);
     // The editor's preview goes on showing the layout being edited.
     expect((await drawn(card, 420, 'preview')).view).toBe(view);
+  });
+
+  it('draws as the preview does where what is around it cannot be read', async () => {
+    const around = document.createElement('div');
+    Object.defineProperty(around, 'lovelace', {
+      get() {
+        throw new Error('not for you');
+      },
+    });
+    const card = await mount(COLUMNS, 420, 'preview');
+    around.append((card.getRootNode() as ShadowRoot).host);
+    document.body.append(around);
+    card.requestUpdate();
+    await card.updateComplete;
+    expect(card.effectiveView).toBe('column');
+    expect(card.shadowRoot!.querySelectorAll('.day-column')).toHaveLength(7);
   });
 
   it('draws the layout written while it is edited, whatever was picked, falling back for it', async () => {

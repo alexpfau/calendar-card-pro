@@ -188,9 +188,16 @@ export const dashboardConfig = (card: Element): unknown => lovelaceAround(card)?
  * Assistant marks the same way (`preview` and `editMode`) while the dashboard is edited.
  *
  * @param card - The card's element, on the page
- * @returns False for a preview, and for a card nothing around says anything of
+ * @returns False for a preview, and wherever it cannot be told
  */
-export const standsOnDashboard = (card: Element): boolean => lovelaceAround(card) !== undefined;
+export function standsOnDashboard(card: Element): boolean {
+  try {
+    return lovelaceAround(card) !== undefined;
+  } catch {
+    // Asked while the card draws, which an element around it must not be able to stop.
+    return false;
+  }
+}
 
 /**
  * Notes the dashboard around a card. Nothing where Home Assistant shows none, as in a pop-up,
