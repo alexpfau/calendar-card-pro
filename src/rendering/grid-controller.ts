@@ -366,8 +366,10 @@ export class GridController {
     if (last && now - last.at < SCALES_KEPT_MS && by.every((part, at) => part === last.by[at])) {
       return last;
     }
-    const cascade = CascadeThreshold.cascadeProbe(root);
-    const overlap = OverflowStrip.overlapProbe(root, minutes);
+    // Nothing is put into a grid that has no size yet: a change of its elements is a change of the
+    // grid to what watches it.
+    const cascade = body?.clientHeight ? CascadeThreshold.cascadeProbe(root) : null;
+    const overlap = body?.clientWidth ? OverflowStrip.overlapProbe(root, minutes) : null;
     try {
       this._scales = {
         cascade: cascade?.read() ?? null,
