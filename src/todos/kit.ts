@@ -675,7 +675,7 @@ export interface TodoRuntime {
   sync?(host: TodoHost): void;
   /**
    * The card drew again: where the filter's hidden lists changed since, from this card, another or
-   * another tab, an open add form or details of the host are told on a channel of their own
+   * another tab, or whom the viewer sees did, an open add form or details of the host are told on a channel of their own
    * (`Session.filterWatchers`), so they read the lists the filter shows now (backlog item 670).
    */
   filtered?(host: TodoHost): void;

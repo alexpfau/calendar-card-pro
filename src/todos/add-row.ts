@@ -36,7 +36,13 @@
 
 import type { TemplateResult } from 'lit';
 
-import { canonicalToken, limitedGate, notesLimit, toggleAssignee } from './assignees';
+import {
+  assigneesSent,
+  canonicalToken,
+  limitedGate,
+  notesLimit,
+  toggleAssignee,
+} from './assignees';
 import { isComposing } from './composition';
 import { type Due, NO_DUE, dueState, timeFieldStep } from './due';
 import { type EditValues, editChange, pressedPart } from './edit';
@@ -896,7 +902,7 @@ export function createAddRows(parts: AddRowParts): AddRows {
         null,
         {
           body: notes || null,
-          ...(list.assigns && draft.assignees?.length && { assignees: draft.assignees }),
+          ...(list.assigns && { assignees: assigneesTo(draft.assignees) }),
           ...(list.prioritizes && draft.priority && { priority: draft.priority }),
         },
         list.keeps.notes,
@@ -1414,9 +1420,7 @@ export function createAddRows(parts: AddRowParts): AddRows {
   };
 
   /**
-   * Whom an edit gives a to-do: the profiles picked, in the order they were picked, then every token
-   * the card does not know from its line as the row holds it, which no pick ever drops (DESIGN §3,
-   * backlog item 849); undefined where nothing was picked.
+   * Whom an edit gives a to-do ({@link assigneesSent}); undefined where nothing was picked.
    *
    * @param picked - The draft's pick
    * @param held - The to-do's assignees as its line names them
@@ -1424,11 +1428,10 @@ export function createAddRows(parts: AddRowParts): AddRows {
    */
   const assigneesTo = (
     picked: readonly string[] | undefined,
-    held: readonly string[],
+    held: readonly string[] = [],
   ): readonly string[] | undefined => {
     if (picked === undefined) return undefined;
-    const { tokens, canonical } = rosterTokens();
-    return [...new Set([...picked, ...held.filter((token) => !tokens.includes(canonical(token)))])];
+    return assigneesSent(session.model().notesLine?.roster, picked, held);
   };
 
   const picksOf = (
@@ -2188,7 +2191,9 @@ export function createAddRows(parts: AddRowParts): AddRows {
                         title: draft.title,
                         notes: draft.notes,
                         seeded: draft.due.on,
-                        ...(draft.assignees?.length && { assignees: draft.assignees }),
+                        ...(draft.assignees?.length && {
+                          assignees: assigneesTo(draft.assignees),
+                        }),
                         ...(draft.priority && { priority: draft.priority }),
                       },
                       ev.currentTarget as Element,
