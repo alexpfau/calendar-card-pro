@@ -378,6 +378,40 @@ export const openedDayStyles: CSSResult = css`
     padding-block: 0 2px;
   }
 
+  /* ----- A date of one line, for a finger -----
+
+     Its words are about 20px tall, and just past them a press starts an event or opens one. So it
+     answers over the empty room around it too: over a day's name, what the day before leaves under its
+     rows, and under it as far as the rule. Nothing drawn moves for it or changes; the wash and the
+     focus keep to the words. The boxes that hide the name's other forms are given that room above,
+     and take it back, or they would cut it off. */
+  .month-days .month-day-list-header {
+    --calendar-card-date-reach: 16px;
+  }
+
+  .day-opens-apart .month-day-list-fit {
+    margin-block-start: calc(-1 * var(--calendar-card-date-reach, 12px));
+    padding-block-start: var(--calendar-card-date-reach, 12px);
+  }
+
+  .day-opens-apart .month-day-list-form,
+  .summary-day .day-opens-apart {
+    position: relative;
+  }
+
+  .day-opens-apart .month-day-list-form::before,
+  .month-day-list-header.day-add-button::after {
+    content: '';
+    position: absolute;
+    inset: calc(-1 * var(--calendar-card-date-reach, 12px)) 0 -6px;
+  }
+
+  .summary-day .day-opens-apart::before {
+    content: '';
+    position: absolute;
+    inset: -10px -6px;
+  }
+
   @media (hover: hover) {
     .month-day-list-header .day-opens-apart:hover :is(.month-day-list-form, .secondary-date) {
       background-image: linear-gradient(${EVENT_WASH_HOVER}, ${EVENT_WASH_HOVER});
@@ -435,14 +469,14 @@ export const openedDayStyles: CSSResult = css`
     pointer-events: auto;
   }
 
-  /* 24px for a finger, where the number is as small as 9px by 16px: over the empty space around it
-     alone, toward the day's own middle, so neither the day beside it nor a line under it, which is
-     drawn over it, loses any of its own. */
+  /* 28px for a finger, where the number is as small as 9px by 16px: over the empty space around it
+     alone, up to the day's edge and toward its own middle, so neither the day beside it nor a line
+     under it, which is drawn over it, loses any of its own. */
   .month-date > .day-opens-apart::before {
     content: '';
     position: absolute;
-    inset-block: min(0px, calc((100% - 24px) / 2));
-    inset-inline: -3px min(0px, calc(100% - 21px));
+    inset-block: -6px min(0px, calc(100% - 22px));
+    inset-inline: -3px min(0px, calc(100% - 25px));
   }
 
   @media (forced-colors: active) {
