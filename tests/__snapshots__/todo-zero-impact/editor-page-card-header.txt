@@ -448,7 +448,7 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
                 #text "\n        "
               #comment ""
               #comment ""
-              <button type="button" class="chip" data-field="card:toolbar.view_switcher" data-composed="toggle" aria-label="View Switcher" aria-pressed="true">
+              <button type="button" class="chip" data-field="card:toolbar.view_switcher" data-composed="toggle" aria-label="Layout Switcher" aria-pressed="true">
                 #text "\n          "
                 #comment "?lit$#$"
                 <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
@@ -457,7 +457,7 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
                   #text "\n  "
                 <span>
                   #comment "?lit$#$"
-                  #text "View Switcher"
+                  #text "Layout Switcher"
                 #comment "?lit$#$"
                 #comment "?lit$#$"
                 #comment "?lit$#$"
@@ -577,7 +577,7 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
             #text "\n      "
             <p class="hint">
               #comment "?lit$#$"
-              #text "Pressed controls show in the toolbar. Search needs Date Navigation. Mode Button, beside the date, lets viewers pick how a layout is drawn, how many days or weeks it shows, and lanes. It is on while View Switcher is, unless you press it."
+              #text "Pressed controls show in the toolbar. Search needs Date Navigation. Mode Button, beside the date, lets viewers pick how a layout is drawn, how many days or weeks it shows, and lanes. It is on while Layout Switcher is, unless you press it."
             #text "\n      "
             #comment "?lit$#$"
             #comment ""
