@@ -74,6 +74,7 @@ import { CALENDAR_GATE, HAS_CALENDAR, needsText, whenClause, whenText } from './
 import { type HaFormSchema, warmSchema } from './ha-form';
 import * as HassKey from './hass-key';
 import { HA_ACTION_LABEL_PREFIX, LocalizerRelay, withCardActionLabels } from './hass-localize';
+import * as HeldBack from './held-back';
 import * as HiddenDetails from './hidden-details';
 import { History, type Snapshot } from './history';
 import * as IdleReturn from './idle-return';
@@ -11595,17 +11596,23 @@ export class CalendarCardProEditor extends LitElement {
                 : nothing
             }
           </div>`;
+    const places = new Map(
+      draft.sources.map((entity) => [
+        entity,
+        this._secondPlace(ctx, entity, {
+          name: shown || this._string(ctx, 'quick_setup.people.new'),
+        }),
+      ]),
+    );
     const picked = draft.sources.map((entity) => {
       const list = TodoList.isListId(entity);
       const from = list ? AddProfile.listHolder(config, entity) : undefined;
-      const name = list
-        ? TodoList.listName(entity, hass)
-        : Entities.entityDisplayName(entity, this.hass);
+      const name = this._heldName(entity);
       const removeName = this._string(ctx, 'profiles.sources.remove', { name });
       return {
         key: entity,
         kind: list ? ('list' as const) : ('calendar' as const),
-        name,
+        name: places.get(entity)!.name,
         entity,
         note:
           from === undefined
@@ -11766,6 +11773,9 @@ export class CalendarCardProEditor extends LitElement {
               </p>`
             : ProfilesView.pickedRows(picked)
         }
+        ${[...places.values()].map(({ wider }) =>
+          wider === undefined ? nothing : html`<p class="people-note" data-wider>${wider}</p>`,
+        )}
         <div
           class="field"
           data-focus="add-picker"
@@ -11856,7 +11866,7 @@ export class CalendarCardProEditor extends LitElement {
             AddProfile.toNewProfile(draft, this._mintEntryKey, hass, automatic),
           );
           id = result.id;
-          return result.tree;
+          return HeldBack.withHeldBack(tree, result.tree, this._mintEntryKey);
         }),
       'add',
     );
@@ -14824,16 +14834,28 @@ export class CalendarCardProEditor extends LitElement {
       this._say(this._string(ctx, 'profiles.added_here', { name: listName, owner: name }));
       return;
     }
-    this._attachNote = undefined;
-    const calendar = Entities.entityDisplayName(entity, this.hass);
+    const calendar = this._heldName(entity);
+    const { name: place, wider } = this._secondPlace(ctx, entity, { id, name });
+    const text = [this._string(ctx, 'profiles.added_here', { name: place, owner: name }), wider]
+      .filter((each) => each !== undefined)
+      .join(' ');
+    // Said on the page only where there is more to it than that it was added.
+    this._attachNote = place === calendar && wider === undefined ? undefined : { id, text };
     const key = this._mintEntryKey();
     this._commit(
       this._string(ctx, 'history.add', { name: calendar }),
       undefined,
-      () => this._writeTree((tree) => Profiles.addCalendar(tree, id, entity, key)),
+      () =>
+        this._writeTree((tree) =>
+          HeldBack.withHeldBack(
+            tree,
+            Profiles.addCalendar(tree, id, entity, key),
+            this._mintEntryKey,
+          ),
+        ),
       `entry:${key}`,
     );
-    this._say(this._string(ctx, 'profiles.added_here', { name: calendar, owner: name }));
+    this._say(text);
   }
 
   /**
@@ -16010,6 +16032,15 @@ export class CalendarCardProEditor extends LitElement {
     const ctx = this._ctx;
     const name = this._calendarName(Synthetic.entityIdOf(entry));
     const calendar = this._calendarName(entityId);
+    const owner = this._entryOwner(key);
+    const held = HeldBack.heldBack(this._rawConfig, entityId);
+    const wider =
+      owner === undefined
+        ? undefined
+        : this._secondPlace(ctx, entityId, {
+            id: owner,
+            name: this._nameBefore(this._rawConfig, this._rawConfig, owner),
+          }).wider;
     let adopted = false;
     const done = this._commit(
       this._string(ctx, 'history.change_for', {
@@ -16019,12 +16050,18 @@ export class CalendarCardProEditor extends LitElement {
       undefined,
       () => {
         if (!this._prepareForWrite()) return;
-        this._writeWithin(this._entryOwner(key), (mine) => {
+        this._writeWithin(owner, (mine) => {
           const index = mine.keys.indexOf(key);
           if (index < 0) return undefined;
-          const result = CalendarList.repointEntry(mine, index, entityId);
-          adopted = result.adopted;
-          return result.state;
+          const { state, adopted: isAdopted } = CalendarList.repointEntry(mine, index, entityId);
+          adopted = isAdopted;
+          if (held === undefined) return state;
+          const entities = state.entities.map((each, at) =>
+            state.keys[at] === key
+              ? (HeldBack.heldTo(each, held) as unknown as Types.EntityConfig)
+              : each,
+          );
+          return { ...state, entities };
         });
       },
       `entry:${key}`,
@@ -16036,17 +16073,27 @@ export class CalendarCardProEditor extends LitElement {
       ? Entities.asEntityConfig(this._entryOf(key) ?? entityId).name
       : undefined;
     const named = typeof taken === 'string' && taken.trim() !== '';
-    const text = interpolate(
+    const reads = named
+      ? taken
+      : adopted
+        ? Entities.entityDisplayName(entityId, this.hass)
+        : calendar;
+    const said = interpolate(
       adopted ? this._string(ctx, 'entry.repointed_adopted') : this._string(ctx, 'entry.repointed'),
       {
         name,
-        calendar: named
-          ? taken
-          : adopted
-            ? Entities.entityDisplayName(entityId, this.hass)
-            : calendar,
+        calendar:
+          held === undefined
+            ? reads
+            : this._likeName(
+                ctx,
+                reads,
+                held,
+                this._nameBefore(this._rawConfig, this._rawConfig, held.from),
+              ),
       },
     );
+    const text = wider === undefined ? said : `${said} ${wider}`;
     this._entryNotice = { key, text, warning: false };
     this._say(text);
   }
@@ -19232,17 +19279,68 @@ export class CalendarCardProEditor extends LitElement {
     })}`;
   }
 
+  /** A calendar's or a list's name, by its entity id. */
+  private _heldName(entity: string): string {
+    return TodoList.isListId(entity)
+      ? TodoList.listName(entity, this.hass ?? undefined)
+      : Entities.entityDisplayName(entity, this.hass);
+  }
+
   /**
-   * A calendar or list of somebody's, with whom it is as private or as filtered as where the card had
-   * it already: "Shifts (private, as under Anna)".
+   * A calendar's name with whom it is as private or as filtered as in a place the card had it already:
+   * "Shifts (private, as under Anna)".
    *
-   * @param ctx - Current editor context
-   * @param session - The run in progress
-   * @param placed - The card as it is built, with its new placements
-   * @param key - Whose it is
-   * @param entity - The calendar or list
-   * @returns Its name
+   * @param ctx - Schema context
+   * @param calendar - Its name
+   * @param like - What it keeps there, where it keeps anything
+   * @param name - Whom it is like
+   * @returns The name
    */
+  private _likeName(
+    ctx: SchemaCtx,
+    calendar: string,
+    like: Pick<HeldBack.HeldBack, 'isPrivate' | 'isFiltered'>,
+    name: string,
+  ): string {
+    const words = { calendar, name };
+    if (!like.isFiltered) return this._string(ctx, 'profiles.like.private', words);
+    return like.isPrivate
+      ? this._string(ctx, 'profiles.like.both', words)
+      : this._string(ctx, 'profiles.like.filtered', words);
+  }
+
+  /**
+   * What a second place of a calendar on this card is like: its name with what it keeps back, and that
+   * more viewers see it there. Read before it is written.
+   *
+   * @param ctx - Schema context
+   * @param source - The calendar or list
+   * @param to - The profile it is put under, by id and name; a new one has no id
+   * @returns Its name, and the sentence about who sees it
+   */
+  private _secondPlace(
+    ctx: SchemaCtx,
+    source: string,
+    to: { readonly id?: string; readonly name: string },
+  ): { readonly name: string; readonly wider?: string } {
+    const config = this._rawConfig;
+    const nameOf = (id: string): string => this._nameBefore(config, config, id);
+    const calendar = this._heldName(source);
+    const held = HeldBack.heldBack(config, source);
+    const from = HeldBack.onlySomeSee(config, source, to.id ?? '');
+    return {
+      name: held === undefined ? calendar : this._likeName(ctx, calendar, held, nameOf(held.from)),
+      ...(from !== undefined && {
+        wider: this._string(ctx, 'profiles.wider', {
+          from: nameOf(from),
+          source: calendar,
+          to: to.name,
+        }),
+      }),
+    };
+  }
+
+  /** A calendar or list of somebody's on Quick Setup's step about people ({@link _likeName}). */
   private _inheritedName(
     ctx: SchemaCtx,
     { opening }: QuickSetupSession,
@@ -19250,16 +19348,11 @@ export class CalendarCardProEditor extends LitElement {
     key: number,
     entity: string,
   ): string {
-    const calendar = TodoList.isListId(entity)
-      ? TodoList.listName(entity, this.hass ?? undefined)
-      : Entities.entityDisplayName(entity, this.hass);
+    const name = this._heldName(entity);
     const like = placed.inherited.find((each) => each.key === key && each.calendar === entity);
-    if (like === undefined) return calendar;
-    const how = !like.isFiltered ? 'private' : like.isPrivate ? 'both' : 'filtered';
-    return this._string(ctx, `quick_setup.people.like.${how}`, {
-      calendar,
-      name: this._nameBefore(opening, placed.config, like.from),
-    });
+    return like === undefined
+      ? name
+      : this._likeName(ctx, name, like, this._nameBefore(opening, placed.config, like.from));
   }
 
   /** A profile's name as the step has it, or as the card had it where it is gone. */
@@ -19291,10 +19384,8 @@ export class CalendarCardProEditor extends LitElement {
   ): TemplateResult[] {
     return widened.map(({ key, source, from }) =>
       Wizard.wizardNote(
-        this._string(ctx, 'quick_setup.people.wider', {
-          source: TodoList.isListId(source)
-            ? TodoList.listName(source, this.hass ?? undefined)
-            : Entities.entityDisplayName(source, this.hass),
+        this._string(ctx, 'profiles.wider', {
+          source: this._heldName(source),
           from: this._nameBefore(opening, config, from),
           to: this._nameBefore(opening, config, profiles.get(key)?.id ?? ''),
         }),

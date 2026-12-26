@@ -9,6 +9,15 @@
  */
 
 import { nameOf as addedName, toNewProfile } from './add-profile';
+import {
+  entriesOf,
+  filtersOf,
+  isPrivate,
+  onlySomeSee,
+  placementsOf,
+  settingsOf,
+  strictest,
+} from './held-back';
 import * as Profiles from './profiles';
 import { deepEqual } from './value';
 import type * as Types from '../../config/types';
@@ -334,23 +343,6 @@ export interface SharedCalendar {
 /** An entry's words, by which a member sees only what names them. */
 const OWN_WORDS = 'allowlist';
 
-/** What keeps events of an entry off the card, or their words: an entry's filters and replacement. */
-const FILTERS: ReadonlyArray<string> = [
-  OWN_WORDS,
-  'blocklist',
-  'filter_field',
-  'filter_match',
-  'event_type',
-  'days_of_week',
-  'starts_after',
-  'starts_before',
-  'replace_field',
-  'replace_pattern',
-  'replace_with',
-  // An older calendar's own conditions, which its upgrade keeps.
-  '_visibility',
-];
-
 /**
  * The word that names a member in an event's title: a linked person's first name, else the name.
  *
@@ -371,52 +363,6 @@ export function wordOf(member: Member, among: ReadonlyArray<Member>, hass: Home)
 /** {@link wordOf} as `allowlist` reads it. */
 const wordFor = (member: Member, among: ReadonlyArray<Member>, hass: Home): string =>
   wordOf(member, among, hass).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-
-const entriesOf = (config: Raw, key: 'entities' | 'todo_lists'): unknown[] =>
-  Array.isArray(config[key]) ? (config[key] as unknown[]) : [];
-
-const settingsOf = (entry: unknown): Raw =>
-  typeof entry === 'object' && entry !== null ? (entry as Raw) : {};
-
-/** A profile's entries of one calendar. */
-interface Placement {
-  readonly id: string | undefined;
-  readonly entries: ReadonlyArray<unknown>;
-}
-
-/** Where a card has a calendar: each profile's entries of it, in the card's order. */
-function placementsOf(config: Raw, calendar: string): Placement[] {
-  const found = new Map<string | undefined, unknown[]>();
-  for (const entry of entriesOf(config, 'entities')) {
-    if (Profiles.entityOf(entry) !== calendar) continue;
-    const id = Profiles.ownerOf(entry);
-    found.set(id, [...(found.get(id) ?? []), entry]);
-  }
-  return [...found].map(([id, entries]) => ({ id, entries }));
-}
-
-const isPrivate = (entry: unknown): boolean => settingsOf(entry).private === true;
-
-const filtersOf = (entry: unknown): Raw =>
-  Object.fromEntries(
-    Object.entries(settingsOf(entry)).filter(
-      ([key, value]) => FILTERS.includes(key) && value !== undefined && value !== null,
-    ),
-  );
-
-/**
- * The placement that shows the least, which one more takes its entries from: the one whose loosest
- * entry has the most filters, then one with a private entry, then the first.
- */
-function strictest(placements: ReadonlyArray<Placement>): Placement | undefined {
-  const filters = ({ entries }: Placement): number =>
-    Math.min(...entries.map((entry) => Object.keys(filtersOf(entry)).length)) +
-    (entries.some(isPrivate) ? 0.5 : 0);
-  return placements.reduce<Placement | undefined>(
-    (best, each) => (best === undefined || filters(each) > filters(best) ? each : best),
-    undefined,
-  );
-}
 
 /**
  * The calendars under several members that can show each only what names them. One the card filters in
@@ -523,34 +469,19 @@ export interface Peopled {
   readonly widened: ReadonlyArray<Widened>;
 }
 
-const conditionsOf = (config: Raw, id: string): unknown[] => {
-  const { visibility } = Profiles.headOf(config, id);
-  if (Array.isArray(visibility)) return visibility as unknown[];
-  return visibility === undefined || visibility === null ? [] : [visibility];
-};
-
 /** What members were given that only some viewers saw before, and others see now. */
-function widenedBy(
+const widenedBy = (
   opening: Raw,
   config: Raw,
   members: ReadonlyArray<Member>,
   ids: ReadonlyMap<number, string>,
-): Widened[] {
-  const before = membersOf(opening);
-  return members.flatMap((member) =>
-    member.sources.flatMap((source): Widened[] => {
-      const holders = before.filter(({ sources }) => sources.includes(source));
-      const to = ids.get(member.key)!;
-      if (holders.length === 0 || holders.some(({ id }) => id === to)) return [];
-      const now = conditionsOf(config, to);
-      const isSame = holders.some(({ id }) => {
-        const conditions = conditionsOf(opening, id!);
-        return conditions.length === 0 || deepEqual(conditions, now);
-      });
-      return isSame ? [] : [{ key: member.key, source, from: holders[0].id! }];
+): Widened[] =>
+  members.flatMap(({ key, sources }) =>
+    sources.flatMap((source): Widened[] => {
+      const from = onlySomeSee(opening, source, ids.get(key)!, config);
+      return from === undefined ? [] : [{ key, source, from }];
     }),
   );
-}
 
 /**
  * The card with its profiles as the step has them: those taken off gone with all they held, each kept

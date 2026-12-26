@@ -678,12 +678,6 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'quick_setup.people.brought.calendar_list':
     'Added {name} with the calendar {calendar} and the list {list}.',
   'quick_setup.people.brought.nothing': 'Added {name}, without a calendar or list.',
-  // A calendar the card had under {name} already, given to one more.
-  'quick_setup.people.like.private': '{calendar} (private, as under {name})',
-  'quick_setup.people.like.filtered': '{calendar} (filtered, as under {name})',
-  'quick_setup.people.like.both': '{calendar} (private and filtered, as under {name})',
-  'quick_setup.people.wider':
-    'Not everyone sees {from}. Under {to}, {source} shows to everyone who sees {to}.',
   'quick_setup.people.add': 'Add {name}',
   'quick_setup.people.someone': 'Add Someone',
   'quick_setup.people.other': 'Add Someone Else',
@@ -1147,6 +1141,12 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'profiles.history.change': 'Change {setting} for {name}',
   'profiles.added': 'Added {name}.',
   'profiles.added_here': 'Put {name} under {owner}.',
+  // A calendar the card had under {name} already, given to one more.
+  'profiles.like.private': '{calendar} (private, as under {name})',
+  'profiles.like.filtered': '{calendar} (filtered, as under {name})',
+  'profiles.like.both': '{calendar} (private and filtered, as under {name})',
+  'profiles.wider':
+    'Not everyone sees {from}. Under {to}, {source} shows to everyone who sees {to}.',
   'profiles.page.sub': 'Profile',
   'profiles.heading.own': 'Profile',
   'profiles.heading.children': 'Calendars & Lists',
