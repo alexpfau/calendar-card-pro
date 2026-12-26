@@ -1077,10 +1077,9 @@ describe('a press in the Planner', () => {
     expect(await tap(year, mark(year, 'Fair'))).toBe('details: Fair');
   });
 
-  it('opens a day anywhere else on it, whatever a press on a day does elsewhere', async () => {
-    const actions = [undefined, { action: 'none' }, { action: 'navigate', navigation_path: '/x' }];
-    for (const day_tap_action of actions) {
-      observers.length = 0;
+  it.each([undefined, { action: 'none' }, { action: 'navigate', navigation_path: '/x' }])(
+    'opens a day anywhere else on it, with day_tap_action %o',
+    async (day_tap_action) => {
       const year = await mount({ tap_action: { action: 'more-info' }, day_tap_action });
       for (const date of ['December 15', 'February 3']) {
         expect(await tap(year, cell(year, date))).toBeUndefined();
@@ -1095,9 +1094,10 @@ describe('a press in the Planner', () => {
       );
       await year.settle();
       expect(year.card._day.dayIsOpen).toBe(true);
-      year.card.remove();
-    }
-    observers.length = 0;
+    },
+  );
+
+  it('lists a day where the card says so', async () => {
     const listed = await mount({ day_tap_action: { action: 'day-panel' } });
     expect(await tap(listed, cell(listed, 'December 15'))).toMatch(/Fair.*Dentist/);
   });
