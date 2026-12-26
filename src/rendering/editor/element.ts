@@ -7718,8 +7718,10 @@ export class CalendarCardProEditor extends LitElement {
    */
   private _fullSizeLinkTo(key: string, ctx: SchemaCtx): PageView.CrossLink {
     const page = PAGES.find((each) => FULL_SIZE_PAGES.has(each.id))!;
-    const { view, days } = FullSize.fullSizeSummary(this._rawConfig);
-    const layout = this._layoutTitle(view, ctx);
+    const { view, place, days } = FullSize.fullSizeSummary(this._rawConfig);
+    // Agenda by the mode it opens in, which its days are for.
+    const layout =
+      place.layout === 'agenda' ? this._modeName(place, ctx) : this._layoutTitle(view, ctx);
     const count =
       days === 1
         ? this._string(ctx, 'full_size.days_one')
@@ -7825,7 +7827,7 @@ export class CalendarCardProEditor extends LitElement {
   ): { label: string; value: string } {
     const t = this._t(ctx);
     // What another layout opens in and offers at full size, in that layout's words.
-    const said = this._fullSizeModeWords(line, ctx);
+    const said = FullSize.fullSizeModeWords(line, t);
     if (said) return said;
     const field =
       by.field === undefined
@@ -7857,40 +7859,6 @@ export class CalendarCardProEditor extends LitElement {
     return { label, value };
   }
 
-  /**
-   * A line of `overlay` for the mode a layout opens in, or those viewers can pick there, in words:
-   * "Viewers Can Pick in Month", "Weeks, Day List".
-   *
-   * @param line - The line, by its path in the YAML
-   * @param ctx - Schema context
-   * @returns Its label and value, or undefined for any other line
-   */
-  private _fullSizeModeWords(
-    { text, value }: Pick<Audit.AuditLine, 'text' | 'value'>,
-    ctx: SchemaCtx,
-  ): { label: string; value: string } | undefined {
-    const [, key, member, ...deeper] = text.split('.');
-    const layout = LAYOUT_NAMES.find((each) => each === key);
-    if (layout === undefined || deeper.length > 0) return undefined;
-    if (member !== 'mode' && member !== 'modes') return undefined;
-    const t = this._t(ctx);
-    const nameOf = (mode: unknown): string => {
-      const known = modesOf(layout).find(
-        (each) => each === mode || LayoutLines.wordOf(each) === mode,
-      );
-      return known === undefined
-        ? t('value.from_yaml', { value: Audit.plainValue(mode) })
-        : this._modeName({ layout, mode: known }, ctx);
-    };
-    return {
-      label: t('audit.in_layout', {
-        label: t(`overlay.${member}`),
-        layout: t(`view.option.${layout === 'time_grid' ? 'grid' : layout}.label`),
-      }),
-      value: (Array.isArray(value) ? (value as unknown[]) : [value]).map(nameOf).join(', '),
-    };
-  }
-
   /** What a layout opens in where the mode a line names is one viewers can't pick, as its warning. */
   private _startWarning(
     { applies, text }: Pick<Audit.AuditLine, 'applies' | 'text'>,
@@ -7900,6 +7868,11 @@ export class CalendarCardProEditor extends LitElement {
     const keys = text.split('.');
     const layout = LAYOUT_NAMES.find((each) => keys.includes(each)) ?? 'agenda';
     const mode = this._string(ctx, LayoutLines.modeNameKey(layout, String(applies)));
+    // A count of one day leaves Grid no other mode, whatever its list says.
+    const isFull = keys[0] === FullSize.FULL_SIZE_KEY;
+    if (layout === 'time_grid' && LayoutLines.isOneDayGrid(this._rawConfig, isFull)) {
+      return { warning: this._string(ctx, 'audit.start_one_day', { mode }) };
+    }
     if (layout === 'month') return { warning: this._string(ctx, 'audit.start_left_out', { mode }) };
     const name = this._string(ctx, `view.option.${layout === 'time_grid' ? 'grid' : layout}.label`);
     return { warning: this._string(ctx, 'audit.start_left_out_in', { layout: name, mode }) };
@@ -8774,7 +8747,11 @@ export class CalendarCardProEditor extends LitElement {
     }
     if (target.kind === 'page') {
       this._leaveResults(this._scoped({ kind: 'page', page: target.page }), focusKey);
-      void this._afterMove();
+      void this._afterMove().then(() => {
+        if (target.focus === undefined) return;
+        Focus.focusFirst(this.renderRoot, [Focus.byFocusKey(target.focus)]);
+        this._say(this._string(ctx, 'search.showing', { label: entry.label }));
+      });
       return;
     }
     if (target.kind === 'split' || target.kind === 'rules' || target.kind === 'overview') {
@@ -20146,9 +20123,10 @@ export class CalendarCardProEditor extends LitElement {
           : label;
     const value = place
       ? this._modeValue(field, line.value, place, ctx)
-      : Audit.outsideOptions(field.node, line.value)
-        ? t('value.from_yaml', { value: String(line.value) })
-        : this._auditWord(field, line.value, ctx);
+      : (FullSize.fullSizeModeWords(line, t)?.value ??
+        (Audit.outsideOptions(field.node, line.value)
+          ? t('value.from_yaml', { value: String(line.value) })
+          : this._auditWord(field, line.value, ctx)));
     const state = Plan.stateOf(field, pctx);
     const outcome = Plan.resetOutcome(field, pctx);
     const entryData =

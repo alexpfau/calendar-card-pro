@@ -14,6 +14,7 @@ Replace the `calendar.*` ids with your own calendars and each `person.*` with so
 
 ```yaml
 type: custom:calendar-card-pro
+config_version: 8
 days_to_show: 2
 filter_duplicates: true
 duplicate_accent_color: '#ffb74d'
@@ -29,9 +30,10 @@ event_tap_action:
   action: none
 event_hold_action:
   action: details
-list:
+agenda:
   compact_events_to_show: 4
-config_version: 7
+  list:
+    columns: auto
 profiles:
   - id: anna
     color: '#ff6c92'
@@ -67,7 +69,7 @@ Nothing on the card says that more events are waiting. Tap it to see them all, a
 
 | Editor                     | YAML                                                                                             | What it adds                                                                                                                                                                 |
 | -------------------------- | ------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| List › Which Events        | `days_to_show: 2`, `list.compact_events_to_show: 4`, `show_empty_today`, `filter_duplicates`     | Today and tomorrow, four events until tapped; a free today still says so; a shared plan appears once                                                                         |
+| Agenda › Which Events      | `days_to_show: 2`, `agenda.compact_events_to_show: 4`, `show_empty_today`, `filter_duplicates`   | Today and tomorrow, four events until tapped; a free today still says so; a shared plan appears once                                                                         |
 | Taps & Refresh             | `tap_action: expand`, `event_tap_action: none`, `event_hold_action: details`                     | A tap shows the rest, another folds it back; a hold opens an event                                                                                                           |
 | Event Appearance           | `show_countdown: once_per_day`, `show_time_left`, `show_location: false`, `show_end_time: false` | "in 2 hours", and "tomorrow" once rather than on every row of the day; "1 hr, 20 min left" on a running event; only the start time under each title                          |
 | Size & Spacing · Calendars | `event_gap: 4px`, each profile's `person` and `color`, `duplicate_accent_color`                  | Separate bars; a face and a color per [profile](/features/people), and a plan they share in gold, as on the [Family Hub](/guide/family-calendar#gold-means-the-whole-family) |
@@ -78,8 +80,8 @@ By default a tap on an event opens it, and wins over the card's tap. Events cove
 
 ## 🔀 Adapt It
 
-- **More or fewer at a glance.** Change `compact_events_to_show` inside `list:`. A tap always shows everything in `days_to_show`.
-- **A tile that holds still.** `compact_card_height: 240px` inside `list:` keeps the folded tile one height whatever its events, so the cards under it stay where they are. Choose a height that holds your four events, or they scroll inside it; a tap still opens it to every event. See [Compact & Expanded Heights](/features/list-view#compact-expanded-heights).
+- **More or fewer at a glance.** Change `compact_events_to_show` inside `agenda:`. A tap always shows everything in `days_to_show`.
+- **A tile that holds still.** `compact_card_height: 240px` inside `agenda:` keeps the folded tile one height whatever its events, so the cards under it stay where they are. Choose a height that holds your four events, or they scroll inside it; a tap still opens it to every event. See [Compact & Expanded Heights](/features/list-view#compact-expanded-heights).
 - **Only timed events.** [`event_type: timed`](/features/filtering#separating-all-day-from-timed-events) keeps all-day events off the tile, so a closure or a birthday never takes one of its four rows. Show them on another card, since this one then never will.
 - **Icons instead of faces.** A profile's `avatar` can also be an emoji, an `mdi:` icon or one or two letters. See [Name, Color & Avatar](/features/people#name-color-avatar).
 

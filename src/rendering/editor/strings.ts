@@ -143,6 +143,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'audit.same': 'Same as the Default',
   'audit.start_left_out': 'Viewers Can Pick leaves it out, so Month opens in {mode}',
   'audit.start_left_out_in': 'Viewers Can Pick leaves it out, so {layout} opens in {mode}',
+  'audit.start_one_day': 'With one day to show, Grid opens in {mode}',
   'audit.inactive': 'Not in Use until {when}',
   'audit.full_size_note': 'What the card opened full size uses in place of the card’s own.',
   'audit.kept': 'Kept as Written',
@@ -2071,7 +2072,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
     'What the mode button offers at full size. The mode it opens in is always offered.',
   'overlay.days_to_show': 'Days To Show',
   'overlay.days_to_show.helper':
-    'In List, Day Cards and Grid. Where fewer fit, Day Cards and Grid show as many as fit.',
+    'In Agenda and Grid. Where fewer fit, Day Cards and Grid show as many as fit.',
   // What a narrow card opens in. The layouts' names are Starting Layout's.
   'narrow.view': 'Narrow Cards Open In',
   'narrow.view.aliases': 'starting layout, phone layout',

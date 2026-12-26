@@ -162,7 +162,8 @@ it.each(Object.keys(STORIES_WITH_LISTS))(
       ]),
     );
     // In List, where every story draws its to-dos as rows.
-    const card = await mountStory(withOptions(config, { view: 'list' }), {
+    const agenda = { ...(config.agenda as object), mode: 'list' };
+    const card = await mountStory(withOptions(config, { view: 'agenda', agenda }), {
       payload: {},
       todoItems,
     });
@@ -205,7 +206,7 @@ it(
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(FROZEN_NOW);
     const { config } = readStoryCard('family-calendar');
-    expect(config.view).toBe('grid');
+    expect(config.view).toBe('time_grid');
     const card = await mountStory(config, {
       payload: {},
       states: {

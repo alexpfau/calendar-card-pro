@@ -115,7 +115,7 @@ describe('getEntitySuggestion', () => {
   it('offers three complete dashboard starters without weather or to-do lists', () => {
     const suggestions = starters();
     expect(suggestions).toEqual([agenda, tomorrow, everything]);
-    expect(suggestions[0].config).toMatchObject(storyById('simple_agenda').shell());
+    expect(suggestions[0].config).toMatchObject(storyById('simple_agenda').yaml());
   });
 
   it('offers the complete dashboard starters with weather and to-do lists available', () => {
