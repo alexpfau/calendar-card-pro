@@ -1503,6 +1503,19 @@ const IDENTICAL_TO_ENGLISH_OK = new Set([
   'pl:overlay.size.option.panel.label',
   'sk:overlay.size.option.panel.label',
   'sv:overlay.size.option.panel.label',
+  // Colors whose names are the same words there, as Home Assistant has them.
+  'de:color.name.indigo',
+  'de:color.name.cyan',
+  'de:color.name.orange',
+  'lt:color.name.indigo',
+  'lv:color.name.indigo',
+  'nb:color.name.indigo',
+  'nb:color.name.cyan',
+  'sk:color.name.indigo',
+  'sv:color.name.orange',
+  // "in" is the same word there.
+  'de:modes.own_named',
+  'it:modes.own_named',
   // What a team is called there.
   'de:quick_setup.people.space.team',
   'it:quick_setup.people.space.team',

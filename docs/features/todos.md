@@ -102,13 +102,13 @@ todos:
   sidebar: open
 ```
 
-| Option                          | Type    | Default | Description                                                                               |
-| ------------------------------- | ------- | ------- | ----------------------------------------------------------------------------------------- |
-| `todos → sidebar`               | string  | `auto`  | How it starts: `open`, `closed`, or `auto`, open where it leaves the calendar enough room |
-| `todos → sidebar_mode`          | string  | `lists` | What it starts on: `lists`, or `today` for what is overdue, due today and coming up       |
-| `todos → sidebar_min_rows`      | number  | `1`     | Fewest to-dos each list keeps in view, `1` to `10`, before the sidebar scrolls            |
-| `todos → sidebar_list_switcher` | boolean | `false` | A row of avatars to [show one list at a time](#the-list-switcher)                         |
-| `toolbar → todos`               | boolean | `true`  | The button that opens and closes it                                                       |
+| Option                          | Type    | Default | Description                                                                                                      |
+| ------------------------------- | ------- | ------- | ---------------------------------------------------------------------------------------------------------------- |
+| `todos → sidebar`               | string  | `auto`  | How it starts: `open`, `closed`, or `auto`, open where it leaves the calendar enough room, and never beside Year |
+| `todos → sidebar_mode`          | string  | `lists` | What it starts on: `lists`, or `today` for what is overdue, due today and coming up                              |
+| `todos → sidebar_min_rows`      | number  | `1`     | Fewest to-dos each list keeps in view, `1` to `10`, before the sidebar scrolls                                   |
+| `todos → sidebar_list_switcher` | boolean | `false` | A row of avatars to [show one list at a time](#the-list-switcher)                                                |
+| `toolbar → todos`               | boolean | `true`  | The button that opens and closes it                                                                              |
 
 - **Today** and **Lists** are at its top; a swipe across the sidebar changes between them.
 - **"+2 more"** opens the rest of a list in a panel.
@@ -179,7 +179,7 @@ opens on **All**, and then where this device was last. **Today** and **Scheduled
 ### Today in Sections
 
 **Add to-do** under **Morning** makes one for 9:00, under **Afternoon** for 12:00 and under **Tonight** for 17:00, or for the
-next full hour once that has passed. **Any Time** adds one for today without a time. What was due earlier today says
+next full hour once that has passed. Where that part of the day has none left, it asks for the time. **Any Time** adds one for today without a time. What was due earlier today says
 "9:00 has passed", and counts as overdue from tomorrow.
 
 ### Scheduled & Completed in Sections
@@ -202,13 +202,13 @@ todos:
 
 ### Sorting a List
 
-**Sort by** at the top of a list's page offers **Due date**, **Alphabetical** and **Custom order**, the one you make
-[by dragging](#drag-drop). `todos → default_sort` is where lists start: `due_date`, `alphabetical` or `custom`. Each
+**Sort by** at the top of a list's page offers **Due date**, **Alphabetical** and, on a list that
+[can be reordered](#drag-drop), **Custom order**, the one you make by dragging. `todos → default_sort` is where lists start: `due_date`, `alphabetical` or `custom`. Each
 device remembers the choice for each list.
 
 ### Notes Under the Title
 
-Notes show under a to-do, up to eight lines. On a tablet everyone can read, `todos → show_notes: false` keeps them in its
+Notes show under a to-do, up to eight lines, or two under **All**. On a tablet everyone can read, `todos → show_notes: false` keeps them in its
 details.
 
 ### Without a To-do View
@@ -358,7 +358,8 @@ circles would be. A list's page in the visual editor says what it takes, under *
 changes, `8` a new order, `16` due dates, `32` times and `64` notes. Without the attribute it takes nothing.
 :::
 
-A list Home Assistant can't reach says **Unavailable** and shows what it last had, until it is back.
+A list Home Assistant can't reach says **Unavailable**. The sidebar's **Lists** and the list's own page show what it last had,
+but its to-dos are missing from the days, **Today** and **Scheduled** until it is back.
 
 ## 🔀 Moving a To-do
 
@@ -370,7 +371,8 @@ never lose it. It tells you beforehand what the new list can't keep. Reopen a co
 
 - **Couldn't move it. Nothing changed.** Home Assistant refused, or somebody was just changing it.
 - **… didn't confirm a copy.** The new list showed none within 15 seconds. One may still turn up, beside the original.
-- **A copy was added …** or **changed during the move.** The original was kept. Delete the one you don't need.
+- **A copy was added …** or **changed during the move.** The message says whether the
+  original is still there. Where it wasn't confirmed, look at both lists before you delete one.
 - What Home Assistant doesn't show, such as subtasks in the service's own app, may not come along, and a repeating to-do
   may stop repeating.
 

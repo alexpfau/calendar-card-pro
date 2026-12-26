@@ -1164,9 +1164,9 @@ function dayjsLocalesIn(ast) {
 }
 
 /**
- * The ten transfer sizes `docs/guide/installation.md` quotes: the card, the largest card
- * language file, the editor, the largest editor language file, since a user downloads at most one
- * of each kind, and the to-do file.
+ * The transfer sizes `docs/guide/installation.md` quotes: the card, the largest card language
+ * file, the editor, the largest editor language file, since a user downloads at most one of each
+ * kind, the to-do file, the dialogs and Year's file, which has a sentence of its own.
  *
  * The page tells someone deciding whether to gzip by hand exactly what they save, so the
  * numbers have to be the numbers this build actually emits. They are prose, and prose does
@@ -1219,6 +1219,20 @@ const DOC_SIZES = {
       measure: (file) => gzipSync(readFileSync(join(DIST, file)), { level: 9 }).length,
     },
   ],
+  year: [
+    {
+      what: 'uncompressed',
+      pattern: /`year\.js`, which only a card that shows Year loads, is (\d+) KB/,
+      floor: 0,
+      measure: (file) => statSync(join(DIST, file)).size,
+    },
+    {
+      what: 'gzipped',
+      pattern: /Compressed, `year\.js` is (\d+) KB/,
+      floor: 1,
+      measure: (file) => gzipSync(readFileSync(join(DIST, file)), { level: 9 }).length,
+    },
+  ],
   share: 0.05,
 };
 
@@ -1256,6 +1270,7 @@ function checkDocumentedSizes() {
     languages,
     ['todos.js'],
     ['dialogs.js'],
+    ['year.js'],
   ];
   if (!sets.flat().every((file) => existsSync(join(DIST, file)))) return;
 
@@ -1267,13 +1282,18 @@ function checkDocumentedSizes() {
     return;
   }
 
-  for (const { what, pattern, floor, measure } of DOC_SIZES.claims) {
+  const { files, claims, year } = DOC_SIZES;
+  const every = [
+    ...claims.map((claim) => ({ ...claim, files, of: sets })),
+    ...year.map((claim) => ({ ...claim, files: ['year.js'], of: [['year.js']] })),
+  ];
+  for (const { what, pattern, floor, measure, files, of } of every) {
     if (!Number.isFinite(floor)) throw new Error(`DOC_SIZES' ${what} claim has no numeric floor`);
     const found = page.match(pattern);
     if (!found) {
       error(
         label,
-        `no longer states the ${what} sizes of the card, its language file, the editor, an editor language file, the to-do file and the dialogs in a form this check can read. The ` +
+        `no longer states the ${what} sizes of ${files.join(', ')} in a form this check can read. The ` +
           'sentence moved or was reworded — update the matching pattern in ' +
           'scripts/check-bundle.mjs, because a check that cannot find its subject reports ' +
           'success forever',
@@ -1281,9 +1301,9 @@ function checkDocumentedSizes() {
       continue;
     }
 
-    for (const [index, file] of DOC_SIZES.files.entries()) {
+    for (const [index, file] of files.entries()) {
       const claimed = Number(found[index + 1]);
-      const actual = Math.floor(Math.max(...sets[index].map(measure)) / 1000);
+      const actual = Math.floor(Math.max(...of[index].map(measure)) / 1000);
       const allowance = sizeAllowance(actual, floor);
       if (Math.abs(claimed - actual) > allowance) {
         error(

@@ -352,7 +352,8 @@ runs through what is on.
 
 ## ⏭️ Now & Next
 
-Two large lines above the days, to read from across the room: "Client call · until 11:00" and "10:30 · Project review".
+What is on now and what comes next, above the days and large enough to read from across the room: "Client call · until
+11:00" and "10:30 · Project review".
 
 ```yaml
 now_next: true
@@ -363,9 +364,11 @@ now_next: true
 | `now_next`           | boolean | `false`                 | Say what is on now and what comes next, in Agenda and Grid |
 | `now_next_font_size` | string  | 1.5 × `event_font_size` | How large, where there is room                             |
 
-They are there while today is on screen, and a press on either does what a press on the event does. Where nothing is on,
-or nothing comes, that line isn't there. All-day events are left out. Now is in the green of [`now_color`](#the-now-indicator) and
-Next in the card's `event_color`, whatever colors a calendar has. When nothing more begins today, the next line names the day: "Tomorrow · 16:00 · Piano". In the visual editor both are on **Card & Header**. The
+Now and Next stand on one line where both fit, and one above the other on a narrow card. They are there while today is on
+screen, and a press on either does what a press on the event does. Where nothing is on, or nothing comes, that part isn't
+there. Of several events that are on, two are named, or one on a low card, and "+2 now" counts the others and lists the day.
+All-day events are left out. Now is in the green of [`now_color`](#the-now-indicator) and
+Next in the card's `event_color`, whatever colors a calendar has. When nothing more begins today, Next names the day: "Tomorrow · 16:00 · Piano". In the visual editor both are on **Card & Header**. The
 story [Family Hub](/guide/family-calendar) has it on a kitchen wall.
 
 ## 🎨 Event Text in Calendar Colors

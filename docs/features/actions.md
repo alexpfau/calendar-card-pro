@@ -428,7 +428,8 @@ overlay:
   `day_tap_action` of the card counts here too, and one under `overlay` wins. For days
   that do nothing, give both `tap_action` and `day_tap_action` the action `none` there.
 - **Close it** with **Close**, Back, Escape or a press beside it.
-- **Each device remembers** the layout it was in. What else you choose there is gone when you close it.
+- **Each device remembers** the layout it was in and how that was drawn: the mode, the number of days or weeks, lanes, and
+  a List's columns. What you hide with the filter there, or change in the to-do sidebar, is gone when you close it.
 
 In the visual editor these are on [**Full-Size Settings**](/features/editor#full-size-settings). The story
 [Small Card, Big Picture](/guide/small-card-big-picture) builds a card around it.
