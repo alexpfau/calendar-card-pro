@@ -81,8 +81,8 @@ the warning names a fault to fix.
   again by `syncMonthHeights` whenever the card's box changes, since a slot that only grows taller
   updates nothing. A small month reads the Day List's lines, whichever mode it stands in for
   (`ViewConfig.smallMonthConfig`), on the weeks that mode shows.
-- **`month-days.ts`** is the Day List beside the weeks (`MonthController.listsBeside`), which runs
-  on without an end. The list leads: a reader's scroll makes the day at its top the selected one, and
+- **`month-days.ts`** is the Day List beside the weeks (`MonthController.listsBeside`) or under
+  them (`listsUnder`), which runs on without an end. The list leads: a reader's scroll makes the day at its top the selected one, and
   only a day chosen or a page turned moves the list. A day read is marked on the weeks' cells
   directly, by places measured once per layout. Days added, filled or taken away above the reader
   take their height from an empty lead over the first day (`LEAD_PX`), so nothing on screen moves and
@@ -106,6 +106,15 @@ the warning names a fault to fix.
   as another month is read and as one's events come. At rest the month read becomes the card's page
   (`PagesController.adoptPage`), so home, the add button, a refresh and live updates are the reader's.
   Where the card turns no pages (`_runsOn`), the list ends with the page's six weeks, and they stand.
+- **The same list under the weeks** (`MonthController.listsUnder`, `month → day_list → narrow_scroll`)
+  is drawn by the same three modules: a run knows how many weeks it shows, six or the one being read
+  (`MonthRun.foldRun`), and every rule takes that number. There the box is as tall as its weeks, which
+  are as tall as their days and measured once for a width and a font (`weekPx`). `_syncUnder` reads the
+  room the card's own height leaves, never what is drawn: whether all six weeks leave the list a row,
+  and a few, decides whether they can be shown and how the card opens; what a viewer pressed wins while
+  it fits. The button and the way back stand in the line of the day's name, which leaves them room, so
+  neither takes a row from the list. A press slides the box and its weeks together
+  (`MonthTrack.growTrack`).
 - **`card-size.ts`** sizes the whole card in every layout. `card_height` and `card_max_height`,
   from a layout's block or the top level (`ViewConfig.resolveCardSize`), are written on `ha-card`,
   a flex column, and the events area takes what the header leaves (`FILL_CARD`), as it does in a

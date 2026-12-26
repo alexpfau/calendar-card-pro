@@ -1,5 +1,5 @@
 /**
- * The Day List beside a small month, where it runs on through the days without an end: which day is
+ * The Day List beside a small month or under it, where it runs on through the days without an end: which day is
  * being read, and where a day pressed in the weeks, a page turned or a change of what the days hold
  * leaves the list.
  *
@@ -394,6 +394,22 @@ export class MonthDays {
       return target;
     }
     return undefined;
+  }
+
+  /**
+   * The day's name, where Shift+Tab leads to it: it stands at the top already, and the browser would
+   * bring its place in the list to the middle, away from the day being read.
+   *
+   * @param target - What has focus
+   * @returns What in the name takes focus, or undefined where Shift+Tab leads elsewhere
+   */
+  nameBefore(target: EventTarget | null): HTMLElement | undefined {
+    if (!(target instanceof HTMLElement)) return undefined;
+    const targets = [
+      ...(target.closest('.month-days-day')?.querySelectorAll<HTMLElement>(TARGETS) ?? []),
+    ];
+    const before = targets[targets.indexOf(target) - 1];
+    return before?.closest('.month-day-list-heading') ? before : undefined;
   }
 
   /**

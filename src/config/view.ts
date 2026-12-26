@@ -465,6 +465,7 @@ export const MONTH_ONLY_KEYS = [
   'modes',
   'weeks',
   'scroll',
+  'narrow_scroll',
   'weekend_background_color',
   'today_background_color',
   'cell_event_font_size',
@@ -1415,6 +1416,7 @@ export const MONTH_DEFAULTS = {
   modes: ['month', 'week', 'day_list'],
   weeks: MONTH_ROWS,
   scroll: 'auto',
+  narrow_scroll: 'auto',
   weekend_background_color: TIME_GRID_DEFAULTS.weekend_background_color,
   today_background_color: TIME_GRID_DEFAULTS.today_background_color,
   cell_event_font_size: '12px',
@@ -1426,7 +1428,7 @@ export const MONTH_DEFAULTS = {
  */
 type MonthOptionValue<K extends keyof typeof MONTH_DEFAULTS> = K extends 'start'
   ? Types.MonthStart
-  : K extends 'scroll' | 'modes'
+  : K extends 'scroll' | 'narrow_scroll' | 'modes'
     ? NonNullable<Types.MonthOverrides[K]>
     : (typeof MONTH_DEFAULTS)[K] extends number
       ? number
@@ -1440,8 +1442,8 @@ type MonthOptionValue<K extends keyof typeof MONTH_DEFAULTS> = K extends 'start'
  * reason {@link normalizeColumnValue} gives. The card's height and cap take `auto` and `none` as
  * well, and fold anything else that is not a length to them. `min_day_width` is a width above
  * zero. `start` is `week`, `day_list` or `month`, anything else `month`; `modes` those of the three
- * it names, every one where it is no list; `scroll` `on`, `off` or
- * `auto`, anything else `auto`; `weeks` a whole number from 1 to 6,
+ * it names, every one where it is no list; `scroll` and `narrow_scroll` `on`, `off`
+ * or `auto`, anything else `auto`; `weeks` a whole number from 1 to 6,
  * rounded and held there, and anything that is no number 6. The two tints take any string, as
  * Grid's do ({@link normalizeTimeGridValue}), and the two cell sizes any font size the card's own
  * take.
@@ -1465,7 +1467,7 @@ export function normalizeMonthValue(
     return value === 'week' || value === 'day_list' ? value : 'month';
   }
 
-  if (key === 'scroll') {
+  if (key === 'scroll' || key === 'narrow_scroll') {
     // YAML 1.1 reads a bare `on` or `off` as a boolean.
     if (value === true || value === 'on') return 'on';
     return value === false || value === 'off' ? 'off' : fallback;
@@ -4536,6 +4538,19 @@ export function smallMonthConfig(config: Types.Config): Types.Config {
  */
 export function monthScroll(config: Types.Config): 'auto' | 'on' | 'off' {
   return resolveMonthOption(config, 'scroll');
+}
+
+/**
+ * Whether the Day List under a small month runs through every day, which `month → day_list →
+ * narrow_scroll` says: `auto` full size alone, where no page waits behind it for the scroll.
+ *
+ * @param config - Configuration holding the `month:` block, merged or resolved for month
+ * @param fullSize - Whether the card is drawn full size
+ * @returns Whether it does
+ */
+export function monthNarrowScroll(config: Types.Config, fullSize: boolean): boolean {
+  const asked = resolveMonthOption(config, 'narrow_scroll');
+  return asked === 'auto' ? fullSize : asked === 'on';
 }
 
 /**

@@ -8324,7 +8324,7 @@ class CalendarCardPro extends LitElement {
         this._drawnForm(view),
         this._holdsSectionsSlot,
         !this.isExpanded,
-        view === 'month' && this._month.listsBeside,
+        view === 'month' && this._month.scrollsInside,
       ),
       ...(panelHeight === undefined ? {} : { height: panelHeight, ...CardSize.FILL_CARD }),
       ...(most === undefined ? {} : { 'max-height': most }),
@@ -14917,7 +14917,7 @@ class CalendarCardPro extends LitElement {
     }
     this._bringBack(parts, forgotten, false);
     if (parts.has('today')) {
-      this._month.monthToStart();
+      this._month.monthToStart(true);
       this._scrollsToStart = true;
     }
   }

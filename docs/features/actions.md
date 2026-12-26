@@ -902,10 +902,11 @@ tap_action:
   space, as before v8. With `day_tap_action: none`, a tap on a day and on an hour is a tap on the
   card, which runs `tap_action`, the card's own included; for neither to do anything, set both to
   `none`.
-- **A narrow month lists the whole day.** Where the full-size card draws Month's
-  [narrow form](/features/month-view#the-narrow-month), as on a phone, the day's list shows every
-  event and scrolls them, while the weeks stay put. A "+N more" with an arrow floats at its foot
-  while events are still below, and a tap on it scrolls down.
+- **A narrow month reads on.** Where the full-size card draws Month's
+  [narrow form](/features/month-view#the-narrow-month), as on a phone, the list under it goes on day
+  after day, the month follows it, and a button folds the month to one week. See
+  [Reading On Under the Month](/features/month-view#reading-on-under-the-month), also for one day at a
+  time.
 - **It is solid under any theme.** Where a theme makes its cards see-through, full size stands on
   the theme's page color, so the dashboard behind it does not show through.
 - **It remembers its own layout.** Each device opens it again in the layout last picked there, drawn

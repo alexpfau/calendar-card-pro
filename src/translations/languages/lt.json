@@ -132,6 +132,8 @@
   "datePickerCancel": "Atšaukti",
   "tapDate": "Bakstelėkite datą, kad pamatytumėte jos įvykius",
   "backToMonth": "Atgal į kalendorių",
+  "showMonth": "Rodyti mėnesį",
+  "showWeek": "Rodyti savaitę",
   "dayList": "Dienos",
   "endedCount": "iš jų pasibaigę: {count}",
   "moreAbove": "Daugiau aukščiau",

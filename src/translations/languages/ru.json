@@ -132,6 +132,8 @@
   "datePickerCancel": "Отмена",
   "tapDate": "Нажмите на дату, чтобы увидеть её события",
   "backToMonth": "Назад к календарю",
+  "showMonth": "Показать месяц",
+  "showWeek": "Показать неделю",
   "dayList": "Дни",
   "endedCount": "из них завершено: {count}",
   "moreAbove": "Ещё выше",

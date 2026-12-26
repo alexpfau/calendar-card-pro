@@ -132,6 +132,8 @@
   "datePickerCancel": "Hætta við",
   "tapDate": "Ýttu á dagsetningu til að sjá viðburði hennar",
   "backToMonth": "Til baka í dagatalið",
+  "showMonth": "Sýna mánuð",
+  "showWeek": "Sýna viku",
   "dayList": "Dagar",
   "endedCount": "þar af lokið: {count}",
   "moreAbove": "Meira fyrir ofan",
