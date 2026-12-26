@@ -451,6 +451,18 @@ describe('a card whose height alone changes', () => {
     expect(find(card, '.month-weeks')!.scrollTop).toBe(top);
   });
 
+  it('brings today’s week back by a press on home, though its month is in the card already', async () => {
+    heights = [['.month-weeks', 100], ...small(250)];
+    const rest = { grid_options: { rows: 5 }, toolbar: { show: true } };
+    const card = await mount(undefined, 400, rest, 'grid');
+    const box = () => find(card, '.month-weeks')!;
+    const home = box().scrollTop;
+    box().scrollTop = home + 80;
+    find(card, '.date-navigation')!.querySelectorAll('button')[1].click();
+    await settle(card);
+    expect(box().scrollTop).toBe(home);
+  });
+
   it('reads what the Day List says of itself where the month falls back to it', async () => {
     const names = (card: CardUnderTest) => count(card, '.month-narrow .month-first-over');
     expect(names(await mount(undefined, 400))).toBe(2);

@@ -6,8 +6,10 @@ import {
   CARD,
   changeField,
   changeFields,
+  editLayout,
   entry,
   fakeHass,
+  forgetLayout,
   formsOf,
   mountEditor,
   openPanels,
@@ -27,6 +29,7 @@ import type { HaFormSchema, SelectorSchema } from '../src/rendering/editor/ha-fo
 import { PAGES, WHOLE_CARD_PAGES } from '../src/rendering/editor/pages';
 import { PANELS, type SchemaCtx } from '../src/rendering/editor/panels';
 import { leavesKeptOut } from '../src/rendering/editor/plan';
+import { destination } from '../src/rendering/editor/routing';
 import { scope, text } from '../src/rendering/editor/schemas/common';
 import {
   buildEntitySchema,
@@ -34,6 +37,7 @@ import {
   entitySchemaFor,
 } from '../src/rendering/editor/schemas/entity';
 import { configKeysForField } from '../src/rendering/editor/synthetic';
+import { isAgendaView } from '../src/rendering/editor/workspace';
 import * as Grid from '../src/rendering/grid';
 import * as List from '../src/rendering/render';
 import * as EventUtils from '../src/utils/events';
@@ -222,6 +226,11 @@ function drawnInBuiltOrder(editor: CalendarCardProEditor, built: Field[]): Field
   );
 }
 
+/** Whether a field is the whole card's alone, which no layout keeps a copy of. */
+const saysForCard = (name: string, view: Types.EffectiveView): boolean =>
+  !WHOLE_CARD_FIELDS.has(name) &&
+  configKeysForField(name).every((key) => destination(key, view) === undefined);
+
 /**
  * What a page draws of the fields built: all of them but a kept setting the card does not hold
  * (`plan.ts` › `leavesKeptOut`), the events area's own height pair.
@@ -233,8 +242,15 @@ function drawnInBuiltOrder(editor: CalendarCardProEditor, built: Field[]): Field
  */
 function drawable(built: Field[], config: Types.Config, view: Types.EffectiveView): Field[] {
   return built.filter(
-    ({ key }) =>
-      !leavesKeptOut(`layout:${key}`, config as unknown as Record<string, unknown>, view),
+    ({ key, path }) =>
+      !leavesKeptOut(`layout:${key}`, config as unknown as Record<string, unknown>, view) &&
+      // A page turned to one of Agenda's modes draws what the mode can say for itself.
+      !(
+        isAgendaView(view) &&
+        (path.length === 0
+          ? saysForCard(key, view)
+          : ['list.start', 'list.modes', 'list.lines'].includes(key))
+      ),
   );
 }
 
@@ -260,6 +276,9 @@ async function mount(config: Types.Config, current = true): Promise<CalendarCard
   // A current card as the editor saves it; an older one holds the defaults nobody wrote as well.
   const raw = current ? savedAs(config) : ({ ...config } as Record<string, unknown>);
   const editor = await mountEditor(raw, { hass: fakeHass() });
+  // One of Agenda's views is its page turned to that mode.
+  const view = config.view ?? 'list';
+  if (isAgendaView(view)) await editLayout(editor, view);
   // A closed panel mounts no form: open every panel, as these tests read forms across the editor.
   await openPanels(editor);
   return editor;
@@ -490,12 +509,16 @@ describe('view withholding reconciles both directions', () => {
 });
 
 describe('withholding is not a search filter or a config edit', () => {
+  // Starting Layout has one row for both of Agenda's views, List's.
+  const starts = ViewConfig.VIEWS.filter((view) => view !== 'column');
   const transitions = ViewConfig.VIEWS.flatMap((from) =>
-    ViewConfig.VIEWS.filter((to) => from !== to).map((to) => ({ from, to })),
+    starts
+      .filter((to) => from !== to && !(isAgendaView(from) && isAgendaView(to)))
+      .map((to) => ({ from, to })),
   );
 
   it.each(transitions)('reconciles the actual $from -> $to view change', async ({ from, to }) => {
-    expect(transitions).toHaveLength(ViewConfig.VIEWS.length * (ViewConfig.VIEWS.length - 1));
+    expect(transitions).toHaveLength(ViewConfig.VIEWS.length * starts.length - 4);
     const config = configFor(from);
     const editor = await mount(config);
     const seen: Types.Config[] = [];
@@ -510,9 +533,12 @@ describe('withholding is not a search filter or a config edit', () => {
     const drawnBefore = drawable(expectedFields(before, from), config, from);
     reconcile(drawnInBuiltOrder(editor, drawnBefore), drawnBefore);
 
+    // No layout is chosen by itself any more: the pages follow the start.
+    forgetLayout(editor);
     await changeField(editor, 'display:view', to);
     expect(seen).toHaveLength(1);
     expect(seen[0].view).toBe(to);
+    if (isAgendaView(to)) await editLayout(editor, to);
     const after = PANELS.flatMap((panel) => panel.build(context(seen[0])));
     const drawnAfter = drawable(expectedFields(after, to), seen[0], to);
     reconcile(drawnInBuiltOrder(editor, drawnAfter), drawnAfter);

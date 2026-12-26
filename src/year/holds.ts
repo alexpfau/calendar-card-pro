@@ -5,8 +5,8 @@
  * for it.
  */
 
+import type { DayHolds } from './grid-parts';
 import type { YearMonth } from './months';
-import type { DayHolds } from './planner';
 import type { CalendarEventData } from '../config/types';
 import * as Zone from '../utils/zone';
 

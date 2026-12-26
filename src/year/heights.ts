@@ -47,7 +47,7 @@ const size = (
 });
 
 /** The smallest that is read. It has no line to spare for what repeats. */
-const SMALLEST = size(39, [12, 0, 12, 13], [12, 11, 12], 10);
+const SMALLEST = size(40, [12, 0, 12, 14], [12, 11, 12], 10);
 
 /** From the largest, which a card that grows with its content draws. */
 const SIZES: ReadonlyArray<PlannerSize> = [
@@ -60,7 +60,7 @@ const SIZES: ReadonlyArray<PlannerSize> = [
 /** The same months where days are too narrow for an icon beside the weekday, and something repeats. */
 const WITH_ICONS: ReadonlyArray<PlannerSize> = [
   size(62, [12, 14, 16, 18], [15, 13, 16], 10),
-  size(53, [12, 13, 13, 13], [13, 11, 12], 10),
+  size(53, [12, 13, 12, 14], [12, 11, 12], 10),
   size(46, [12, 0, 16, 16], [14, 12, 14], 10),
   SMALLEST,
 ];

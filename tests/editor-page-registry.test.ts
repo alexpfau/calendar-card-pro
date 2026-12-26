@@ -165,6 +165,9 @@ const APPROVED_MAP: ReadonlyArray<
     'Modes',
     '',
     [
+      'layout:list.start E L',
+      'layout:list.modes A L',
+      'layout:list.lines A L',
       'layout:month.start E M',
       'layout:month.modes A M',
       'layout:month.weeks A M',
@@ -898,8 +901,9 @@ describe('the page registry places every built field exactly once', () => {
     // Then a calendar's Shade Its Days, in Month and Year (backlog item 781).
     // Then a narrow card's start: its layout, mode and width (item 788).
     // Then Return to Start's three (backlog item 786).
-    expect(BUILT.size).toBe(327);
-    expect(PLACED).toHaveLength(327);
+    // Then which mode Agenda opens in, which viewers can pick, and Summary's Lines per Day (764).
+    expect(BUILT.size).toBe(330);
+    expect(PLACED).toHaveLength(330);
   });
 
   it('has no field built but unplaced', () => {

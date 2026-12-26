@@ -10,6 +10,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { CHORES } from './helpers/dock-month';
+import { headingDatePicker } from './helpers/heading-date-picker';
 import { fakeTodoHass, pushed } from './helpers/todo-fakes';
 import { memoryStorage } from './memory-storage';
 import type * as Types from '../src/config/types';
@@ -43,7 +44,11 @@ interface CardUnderTest extends HTMLElement {
   requestUpdate(): void;
   updateComplete: Promise<boolean>;
   readonly _pages: { readonly pageShown: string | null; goToPage(page: null): void };
-  readonly _month: { monthToStart(): void };
+  readonly _month: {
+    monthToStart(): void;
+    dayRead(): { readonly day: Date; readonly item: Element | null } | null;
+    bringItem(item: Element): void;
+  };
 }
 
 const DAY = 86_400_000;
@@ -63,6 +68,11 @@ let dayPx: (day: string) => number = () => 100;
 let title = 'Swim';
 /** Whether the card is hidden, as on a tab turned away from, where nothing has a height. */
 let hidden = false;
+/** How tall the weeks' box is, and how far down its week a day's marks end. */
+let trackPx = 600;
+let marksPx = 46;
+/** How far over the box's foot the way back begins. */
+let backPx = 33;
 /** Where each day of the list begins, as last laid out, and what by. */
 let laid: {
   box: Element;
@@ -142,8 +152,6 @@ const HEIGHTS: Array<[selector: string, px: number]> = [
   ['ha-card', 800],
   ['.content-container', 660],
   ['.month-weekdays', 26],
-  ['.month-track', 600],
-  ['.month-week', 100],
   ['.month-container', 626],
   ['.month-days', 600],
   ['.month-day-list-heading', 40],
@@ -154,7 +162,11 @@ const heightOf = (element: HTMLElement) =>
     ? 0
     : element.matches('.month-days-day')
       ? dayPx(element.dataset.day!)
-      : (HEIGHTS.find(([selector]) => element.matches(selector))?.[1] ?? 0);
+      : element.matches('.month-track')
+        ? trackPx
+        : element.matches('.month-week')
+          ? Math.floor(trackPx / 6)
+          : (HEIGHTS.find(([selector]) => element.matches(selector))?.[1] ?? 0);
 
 const GIVEN = ['offsetHeight', 'offsetWidth', 'offsetTop', 'clientHeight', 'scrollHeight'] as const;
 const originals = GIVEN.map(
@@ -186,6 +198,9 @@ beforeEach(() => {
   pushes = undefined;
   dayPx = () => 100;
   hidden = false;
+  trackPx = 600;
+  marksPx = 46;
+  backPx = 33;
   title = 'Swim';
   const define = (name: string, get: (this: HTMLElement) => number) =>
     Object.defineProperty(HTMLElement.prototype, name, { configurable: true, get });
@@ -218,6 +233,8 @@ beforeEach(() => {
     return laid.tops.get(this.dataset.day!) ?? 0;
   });
   vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+    if (this.matches('.month-narrow-marks')) return { top: 40, bottom: marksPx } as DOMRect;
+    if (this.matches('.month-return')) return { top: trackPx - backPx, height: 32 } as DOMRect;
     const height = heightOf(this as HTMLElement);
     return { top: 0, bottom: height, height, width: height > 0 ? 300 : 0, left: 0 } as DOMRect;
   });
@@ -660,6 +677,398 @@ describe('a scroll past the first day drawn', () => {
       went.push(top(card));
     }
     expect(went).toEqual(['2026-11-01', '2026-10-01', '2026-10-31', '2026-11-30']);
+  });
+});
+
+describe('the weeks browsed by hand', () => {
+  const track = (card: CardUnderTest) => $(card, '.month-track');
+  /** Scrolls the weeks as a hand does, by weeks or parts of one; at rest unless told otherwise. */
+  const browse = async (card: CardUnderTest, weeks: number, after = REST) => {
+    for (let left = Math.abs(weeks); left > 0; left -= 1) {
+      track(card).scrollTop += Math.sign(weeks) * 100 * Math.min(1, left);
+      track(card).dispatchEvent(new Event('scroll'));
+      await settle(card, 16);
+    }
+    await settle(card, after);
+  };
+  const chip = (card: CardUnderTest) =>
+    card.shadowRoot!.querySelector<HTMLElement>('.month-return');
+  /** What is seen, and the way back. */
+  const shown = (card: CardUnderTest) => [...seen(card), words(chip(card)) ?? null];
+  const HOME = ['November 2026', '2026-11-18', '2026-10-26', null];
+
+  it('are named by their first week from the first move on, while the list stays', async () => {
+    const card = await mount();
+    const at = list(card).scrollTop;
+    await browse(card, 1.4, 0);
+    // The week of November 2 is on top, or will be.
+    expect(words($(card, '.toolbar-month-text'))).toBe('November 2026');
+    expect(words(chip(card))).toBe('↑ Back to calendar Wed, Nov 18');
+    await settle(card, REST);
+    expect(track(card).scrollTop % 100).toBe(0);
+    expect(shown(card)[2]).toBe('2026-11-02');
+    await browse(card, 4, 0);
+    expect(shown(card).slice(0, 2)).toEqual(['December 2026', '2026-11-18']);
+    const standBack = cells(card, '.other-month').map((cell) => keyOf(cell).slice(0, 7));
+    expect(new Set(standBack).has('2026-12')).toBe(false);
+    await settle(card, REST);
+    expect(words($(card, '.toolbar-range-text'))).toBe('Nov 30 – Jan 10');
+    expect([list(card).scrollTop, card._pages.pageShown]).toEqual([at, null]);
+    await browse(card, -7);
+    expect(shown(card)).toEqual([
+      'October 2026',
+      '2026-11-18',
+      '2026-10-12',
+      '↓ Back to calendar Wed, Nov 18',
+    ]);
+    // The one tab stop is the day being read, or the first in view where that isn't.
+    const stops = () => cells(card, '.month-day[tabindex="0"]').map(keyOf);
+    expect(stops()).toEqual(['2026-11-18']);
+    await browse(card, -3);
+    expect(stops()).toEqual(['2026-09-21']);
+  });
+
+  it('come to rest only once the finger is up, though its week has left the box', async () => {
+    const card = await mount();
+    const under = cellOf(card, '2026-10-28');
+    finger(under, 'touchstart', 1);
+    await browse(card, 12.3);
+    expect([under.isConnected, Math.round(track(card).scrollTop % 100)]).toEqual([false, 30]);
+    finger(under, 'touchend', 1);
+    await settle(card, REST);
+    expect(track(card).scrollTop % 100).toBe(0);
+  });
+
+  /** The first of the weeks a screen reader finds, and how many there are. */
+  const found = (card: CardUnderTest) => {
+    const weeks = cells(card, '.month-week:not([aria-hidden])');
+    return [keyOf(weeks[0].querySelector('.month-day')!), weeks.length];
+  };
+
+  it('leave the way back a week’s room where their marks reach down to it, and no longer', async () => {
+    const card = await mount();
+    const rows = () => track(card).style.getPropertyValue('--calendar-card-month-rows');
+    await browse(card, 5);
+    expect([rows(), ...found(card)]).toEqual(['', '2026-11-30', 6]);
+    // A card too low for both: 34 px are needed from the marks to the foot of the week.
+    marksPx = 67;
+    for (const heard of widths) heard(900);
+    expect([rows(), ...found(card)]).toEqual(['5', '2026-11-30', 5]);
+    marksPx = 66;
+    for (const heard of widths) heard(900);
+    expect([rows(), ...found(card)]).toEqual(['', '2026-11-30', 6]);
+
+    marksPx = 80;
+    chip(card)!.click();
+    await settle(card, REST);
+    expect([rows(), ...found(card)]).toEqual(['', '2026-10-26', 6]);
+    // A day the keyboard goes on to is never in the week that gives way.
+    for (let week = 0; week < 3; week += 1) await key(card, 'ArrowDown');
+    expect([rows(), ...found(card)]).toEqual(['5', '2026-11-09', 5]);
+    expect(keyOf(card.shadowRoot!.activeElement!)).toBe('2026-12-09');
+    expect(words($(card, '.toolbar-range-text'))).toBe('Nov 9 – Dec 13');
+    await key(card, 'Escape');
+    await settle(card, REST);
+    expect(words($(card, '.toolbar-range-text'))).toBe('Oct 26 – Dec 6');
+  });
+
+  it('keep the date with focus in view as the card gets lower, and say which weeks are left', async () => {
+    const card = await mount();
+    const range = () => words($(card, '.toolbar-range-text'));
+    cellOf(card, '2026-11-18').focus();
+    for (let week = 0; week < 4; week += 1) await key(card, 'ArrowDown');
+    expect([found(card), range()]).toEqual([['2026-11-09', 6], 'Nov 9 – Dec 20']);
+    const lower = async (marks: number) => {
+      marksPx = marks;
+      for (const heard of widths) heard(900);
+      await settle(card, REST);
+    };
+    await lower(80);
+    expect(keyOf(card.shadowRoot!.activeElement!)).toBe('2026-12-16');
+    expect([found(card), range()]).toEqual([['2026-11-16', 5], 'Nov 16 – Dec 20']);
+    await lower(46);
+    expect([found(card), range()]).toEqual([['2026-11-16', 6], 'Nov 16 – Dec 27']);
+
+    // With nothing in them focused they stay; under a finger they are said once it is up.
+    (card.shadowRoot!.activeElement as HTMLElement).blur();
+    await browse(card, 1);
+    await lower(80);
+    expect([found(card), range()]).toEqual([['2026-11-23', 5], 'Nov 23 – Dec 27']);
+    finger(track(card), 'touchstart', 1);
+    await browse(card, 0.3);
+    await lower(46);
+    expect([track(card).scrollTop % 100, range()]).toEqual([30, 'Nov 23 – Dec 27']);
+    finger(track(card), 'touchend', 1);
+    await settle(card, REST);
+    expect(range()).toBe('Nov 23 – Jan 3');
+  });
+
+  it('say which weeks they are however many years away, where the track is laid anew', async () => {
+    const card = await mount();
+    track(card).scrollTop += 59_000;
+    track(card).dispatchEvent(new Event('scroll'));
+    await settle(card, REST);
+    expect(seen(card)[2]).toBe('2038-02-15');
+    expect(words($(card, '.toolbar-range-text'))).toContain('Feb 15');
+  });
+
+  /** The date with focus. */
+  const focusedDay = (card: CardUnderTest) => {
+    const active = card.shadowRoot!.activeElement;
+    return active && keyOf(active);
+  };
+
+  it('give focus to the day read on the way back from weeks far away', async () => {
+    const card = await mount();
+    await browse(card, 30);
+    chip(card)!.focus();
+    chip(card)!.click();
+    await settle(card, REST);
+    expect([focusedDay(card), seen(card)[2]]).toEqual(['2026-11-18', '2026-10-26']);
+  });
+
+  it('give focus to the day read by Escape from a date the keyboard is on far away', async () => {
+    const card = await mount();
+    await browse(card, 20);
+    cellOf(card, '2027-03-31').focus();
+    await key(card, 'ArrowDown');
+    expect(focusedDay(card)).toBe('2027-04-07');
+    await key(card, 'Escape');
+    await settle(card, REST);
+    expect([focusedDay(card), seen(card)[2]]).toEqual(['2026-11-18', '2026-10-26']);
+  });
+
+  it('give no focus on the way back where nothing had it', async () => {
+    const card = await mount();
+    await browse(card, 30);
+    chip(card)!.click();
+    await settle(card, REST);
+    expect(focusedDay(card)).toBeNull();
+  });
+
+  it('keep the lines at their feet clear of it too, where calendars tint their days', async () => {
+    const rows = async (day_tint: boolean) => {
+      const calendars = [{ entity: 'calendar.anna', day_tint }];
+      const card = await mount({}, 900, { profiles: [{ ...CONFIG.profiles[0], calendars }] });
+      await browse(card, 5);
+      return track(card).style.getPropertyValue('--calendar-card-month-rows');
+    };
+    expect([await rows(false), await rows(true)]).toEqual(['', '']);
+    // Up into the fifth week, under its marks: over the line at its foot.
+    backPx = 110;
+    expect([await rows(false), await rows(true)]).toEqual(['5', '4']);
+  });
+
+  it('are hidden from a screen reader only where nothing of them is in view', async () => {
+    const card = await mount();
+    finger(track(card), 'touchstart', 1);
+    // Two thirds of a week on, the first is still partly there, and so is a seventh.
+    await browse(card, 5.65, 0);
+    expect(found(card)).toEqual(['2026-11-30', 7]);
+    expect(words($(card, '.toolbar-month-text'))).toBe('December 2026');
+    finger(track(card), 'touchend', 1);
+    await settle(card, REST);
+    expect(found(card)).toEqual(['2026-12-07', 6]);
+  });
+
+  it('stay where a hand has them as the card gets another height, and at midnight', async () => {
+    const card = await mount();
+    finger(track(card), 'touchstart', 1);
+    await browse(card, 9.3, 0);
+    const heading = () => words($(card, '.toolbar-month-text'));
+    expect(heading()).toBe('January 2027');
+    const at = track(card).scrollTop / 100;
+    trackPx = 450;
+    for (const heard of widths) heard(900);
+    await settle(card, REST);
+    expect(track(card).scrollTop / 75).toBeCloseTo(at);
+    trackPx = 600;
+    for (const heard of widths) heard(900);
+    expect(track(card).scrollTop / 100).toBeCloseTo(at);
+
+    vi.setSystemTime(new Date('2026-11-18T23:59:59Z'));
+    card.requestUpdate();
+    await settle(card, 2000);
+    expect(track(card).scrollTop / 100).toBeCloseTo(at);
+    expect(heading()).toBe('January 2027');
+    expect(words(chip(card))).toBe('↑ Back to calendar Thu, Nov 19');
+    finger(track(card), 'touchend', 1);
+    await settle(card, REST);
+    expect(track(card).scrollTop / 100).toBe(Math.round(at));
+  });
+
+  it('are the month the date picker opens on, with no day picked in it', async () => {
+    const card = await mount();
+    const opens = () => {
+      const { date, unselected } = headingDatePicker(card as never);
+      return [date.toISOString().slice(0, 10), unselected ?? false];
+    };
+    expect(opens()).toEqual(['2026-11-18', false]);
+    await browse(card, 9);
+    expect(seen(card)[0]).toBe('January 2027');
+    expect(opens()).toEqual(['2027-01-18', true]);
+  });
+
+  it('go back by the way back, by Escape and with the next scroll of the list', async () => {
+    const card = await mount();
+    await browse(card, 6);
+    chip(card)!.click();
+    await settle(card, REST);
+    expect(shown(card)).toEqual(HOME);
+    expect(keyOf(card.shadowRoot!.activeElement!)).toBe('2026-11-18');
+
+    await browse(card, 2);
+    await key(card, 'Escape');
+    await settle(card, REST);
+    expect(shown(card)).toEqual(HOME);
+
+    await browse(card, 9, 0);
+    (card.shadowRoot!.activeElement as HTMLElement).blur();
+    scroll(card, '2026-11-19');
+    await settle(card, 16);
+    expect(shown(card)).toEqual(['November 2026', '2026-11-19', '2026-10-26', null]);
+    // A hand's momentum that still runs takes them nowhere; the next hand does.
+    await browse(card, 1);
+    expect(shown(card)[2]).toBe('2026-10-26');
+    track(card).dispatchEvent(new Event('wheel'));
+    await browse(card, 1);
+    expect(shown(card)[2]).toBe('2026-11-02');
+  });
+
+  it('stay where they are as a day of theirs is chosen', async () => {
+    const card = await mount();
+    await browse(card, 5);
+    await press(card, '2026-12-23');
+    await settle(card, REST);
+    expect(shown(card)).toEqual(['December 2026', '2026-12-23', '2026-11-30', null]);
+    expect(list(card).scrollTop).toBe(dayOf(card, '2026-12-23').offsetTop);
+    expect(card._pages.pageShown).toBe('2026-12-01');
+  });
+
+  it('are what the arrows count from, and Home brings them back', async () => {
+    const card = await mount();
+    await browse(card, 9);
+    expect(seen(card)[0]).toBe('January 2027');
+    await turn(card, 'next');
+    expect(shown(card)).toEqual(['February 2027', '2027-02-01', '2027-02-01', null]);
+    await browse(card, 4);
+    expect(seen(card)[0]).toBe('March 2027');
+    // To the page the card is on.
+    await turn(card, 'previous');
+    expect(shown(card)).toEqual(['February 2027', '2027-02-01', '2027-02-01', null]);
+    await turn(card, 'home');
+    await browse(card, -3);
+    await turn(card, 'home');
+    expect(shown(card)).toEqual(HOME);
+  });
+
+  it('hold the months they show, and say of no day there that it is free before', async () => {
+    const card = await mount();
+    let answer = () => {};
+    gate = new Promise((resolve) => (answer = resolve));
+    asked = [];
+    await browse(card, 18);
+    const far = '2027-03-17';
+    expect(cellOf(card, far).getAttribute('aria-label')).toBe('Wednesday, March 17, 2027');
+    answer();
+    gate = null;
+    await settle(card, REST);
+    expect(cellOf(card, far).getAttribute('aria-label')).toContain('1 event');
+    // Those passed on the way are asked for no more than two at once.
+    expect(asked).toContain('2027-03-01');
+    chip(card)!.click();
+    await settle(card, REST);
+    asked = [];
+    await card.refreshEvents();
+    expect(asked).not.toContain('2027-03-01');
+  });
+
+  it('go on with the keyboard, which reaches the way back, the list and what is behind it', async () => {
+    const card = await mount();
+    cellOf(card, '2026-11-18').focus();
+    for (let week = 0; week < 4; week += 1) await key(card, 'ArrowDown');
+    expect(shown(card)).toEqual([
+      'November 2026',
+      '2026-11-18',
+      '2026-11-09',
+      '↑ Back to calendar Wed, Nov 18',
+    ]);
+    const tab = async (shift = false) => {
+      const ev = new KeyboardEvent('keydown', {
+        key: 'Tab',
+        shiftKey: shift,
+        bubbles: true,
+        composed: true,
+        cancelable: true,
+      });
+      card.shadowRoot!.activeElement!.dispatchEvent(ev);
+      await settle(card);
+      return ev.defaultPrevented;
+    };
+    // The browser's own, to the way back, which comes next.
+    expect(await tab()).toBe(false);
+    chip(card)!.focus();
+    expect(await tab()).toBe(true);
+    const day = () =>
+      card.shadowRoot!.activeElement!.closest<HTMLElement>('[data-day]')?.dataset.day;
+    expect(day()).toBe('2026-11-18');
+    expect(await tab(true)).toBe(true);
+    expect(card.shadowRoot!.activeElement).toBe(chip(card));
+
+    // From the last thing in the month being read, on from behind the list.
+    dayOf(card, '2026-11-29').querySelector<HTMLElement>('.month-days-back')!.focus();
+    expect(await tab()).toBe(false);
+    expect(day()).toBe('2026-11-29');
+    dayOf(card, '2026-11-30').querySelector<HTMLElement>('.month-days-back')!.focus();
+    expect(await tab()).toBe(false);
+    const status = $(card, '.month-days-status');
+    expect([card.shadowRoot!.activeElement, status.tabIndex]).toEqual([status, 0]);
+    status.blur();
+    expect(status.hasAttribute('tabindex')).toBe(false);
+  });
+
+  it('cannot be browsed on a card that turns no pages', async () => {
+    const card = await mount({}, 900, { toolbar: { show: true, navigation: false } });
+    expect($(card, '.month-browses')).toBeNull();
+    const still = await mount();
+    expect($(still, '.month-browses')).not.toBeNull();
+  });
+});
+
+describe('where a reader stands, for another layout', () => {
+  it('is a day scrolled to and the item under its name, and is found again', async () => {
+    const card = await mount();
+    expect(card._month.dayRead()).toBeNull();
+    scroll(card, '2026-11-20', 30);
+    await settle(card, REST);
+    const read = card._month.dayRead()!;
+    expect(keyOf({ calendarCardMonthCell: read.day.getTime() } as unknown as Element)).toBe(
+      '2026-11-20',
+    );
+    const rects = vi.spyOn(Element.prototype, 'getBoundingClientRect');
+    const items = [...list(card).querySelectorAll('.event-interactive')];
+    const at = new Map(items.map((item, index) => [item, (index - 50) * 70]));
+    rects.mockImplementation(function (this: Element) {
+      const top = at.get(this) ?? 0;
+      return { top, bottom: top + (at.has(this) ? 60 : 600) } as DOMRect;
+    });
+    // Under a name of 40 px.
+    const item = card._month.dayRead()!.item!;
+    expect(at.get(item)).toBe(70);
+    const from = list(card).scrollTop;
+    card._month.bringItem(item);
+    expect(list(card).scrollTop).toBe(from + 30);
+    list(card).dispatchEvent(new Event('scroll'));
+    card.requestUpdate();
+    await settle(card, REST);
+    expect([list(card).scrollTop, seen(card)[1]]).toEqual([from + 30, '2026-11-20']);
+
+    // Nor is one brought up read, where the day was chosen.
+    await press(card, '2026-11-24');
+    expect(card._month.dayRead()).toBeNull();
+    card._month.bringItem(item);
+    list(card).dispatchEvent(new Event('scroll'));
+    expect(card._month.dayRead()).toBeNull();
   });
 });
 

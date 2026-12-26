@@ -46,6 +46,11 @@ export class Reading {
     this._drawn = '';
   }
 
+  /** Whether somebody scrolled it since it was brought to a day. */
+  get isScrolled(): boolean {
+    return this._scrolled !== undefined;
+  }
+
   /** The day read: the one it was brought to, or the month at the top once somebody scrolled it. */
   get day(): Date {
     const now = new Date();

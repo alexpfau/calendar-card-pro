@@ -146,7 +146,7 @@ describe('the gate lines’ clauses', () => {
       'gate.when.label_image': 'the label is an image or has several parts',
       'gate.when.location_shown': 'this calendar shows locations',
       'gate.when.month_rule': 'a month rule is drawn',
-      'gate.when.narrow_mode': 'narrow cards open in Grid or Month',
+      'gate.when.narrow_mode': 'narrow cards open in Agenda, Grid or Month',
       'gate.when.narrow_start': 'narrow cards open in a layout of their own',
       'gate.when.no_event_actions': 'both event actions are set to Nothing',
       'gate.when.on': '{label} is on',

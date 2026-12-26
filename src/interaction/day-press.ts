@@ -36,7 +36,10 @@ export interface DayPressContext {
   readonly canAdd: () => boolean;
   /** Whether the card's own `tap_action` runs something now; asked the same way. */
   readonly cardTaps: () => boolean;
-  /** Whether Grid draws this day alone, which is the day opened already. */
+  /**
+   * Whether the view is this one day in Grid, which is the day opened already: one opened, or Grid
+   * set to one day. Several days that have room for one only are still several.
+   */
   readonly alone: boolean;
   /** Whether this is the full-size card, whose hours take a new event whatever a day's tap opens. */
   readonly fullSize: boolean;
@@ -58,7 +61,8 @@ const CARD_ALONE: DayPresses = Object.freeze({ date: 'card', space: 'card', hour
  *   As the card's default, neither ever beats a `tap_action` that runs something.
  * - An hour is an hour rather than the day: it opens nothing, and on the full-size card it takes a
  *   new event unless the author's own action says otherwise.
- * - A day Grid draws alone is open already, so its date does what the rest of it does.
+ * - A day that is all Grid is set to show is open already, so its date does what the rest of it
+ *   does.
  *
  * @param context - What decides them
  * @returns What each place does

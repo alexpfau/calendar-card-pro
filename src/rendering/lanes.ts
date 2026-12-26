@@ -80,6 +80,8 @@ export interface LaneHead {
     /** @param aloud - Whether a screen reader is told, which one of the lane's headers does */
     readonly note: (aloud: boolean) => TemplateResult;
     readonly known: boolean;
+    /** Whether Grid only shades it, and the card's foot says it (`LanesController.settleNotes`). */
+    readonly quiet?: boolean;
   };
 
   /**
@@ -529,7 +531,7 @@ export function renderLaneHeader(
  * their lane themselves.
  *
  * @param head - The lane
- * @param note - What stands under its name: that it holds nothing, or nothing
+ * @param note - What is read out after its name: that it holds nothing, or nothing
  * @param overdue - Its lists' overdue count, beside its name, or nothing
  * @returns The header
  */

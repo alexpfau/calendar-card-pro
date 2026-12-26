@@ -25,7 +25,7 @@ calendars and lists, the settings the whole card shares, and its layouts, each l
 | **⋯ Editor Preferences**       | Show YAML Option Names, at the end of the search row                                                                                                                             |
 | **Profiles**                   | The card's [profiles](#profiles), a row each with its calendars and lists, then Add and All Calendars & Lists                                                                    |
 | **Whole Card**                 | The pages whose settings are the same in every layout, a row each saying in one line what the page holds                                                                         |
-| **Layouts**                    | List, Columns, Grid and Month, a row each with its picture, then Layout Defaults and **Narrow Start**; see [Options for the Selected View](#options-for-the-selected-view)       |
+| **Layouts**                    | Agenda, Grid and Month, a row each with its picture, then Layout Defaults and **Narrow Start**; see [Options for the Selected View](#options-for-the-selected-view)              |
 | **Full Size**                  | **Full-Size Settings**, what the card opens with full size; see [Full-Size Settings](#full-size-settings)                                                                        |
 | **More**                       | [Stored Settings](#stored-settings) and Start From an Example                                                                                                                    |
 
@@ -37,7 +37,9 @@ calendars and lists, the settings the whole card shares, and its layouts, each l
 | **Events, Weather & Language** | The whole card's answers to a first setup's questions: Start Date, Event Type and Hide The Card When Empty, the Weather Entity, then First Day of Week, Time Format and Language; see [Events, Weather & Language](#events-weather-language) |
 | **Taps & Refresh**             | What a tap or a hold on the card, a day or an event does, editing and deleting events, when the card goes [back to its start](#return-to-start), and how often it reads its calendars again                                                  |
 
-Each layout's page lists five topics, and Layout Defaults the first four, since no forecast
+Agenda is one layout with three ways to draw it: [List](/features/list-view), days one under another,
+[Summary](/features/summary-view), a line or two per day, and [Day Cards](/features/column-view), days
+side by side. Each layout's page lists five topics, and Layout Defaults the first four, since no forecast
 setting has a value for every layout:
 
 | Topic                | What it holds                                                                                                                                                                                |
@@ -54,16 +56,18 @@ the existing `start_date` option. Tomorrow writes `today+1`, Start of Week write
 `today-29` or `url+1`. Month's page offers Today, From the Page URL, A Fixed Date and Relative to
 Today. It shows Tomorrow and Start of Week as Today, since
 Month opens today's month for them, and names what the other layouts start on instead.
-Month's page starts with **Modes**: **Opens In** chooses Full Month, Weeks or Day List, **Viewers Can
-Pick** which of them the [mode button](/features/header-toolbar#choosing-how-a-layout-is-drawn)
-offers, **Weeks Shown** is how many [coming weeks](/features/month-view#the-coming-weeks) Weeks shows, and **Scroll Through
+Agenda's page and Month's start with **Modes**. On Agenda's, **Opens In** chooses List, Summary or Day
+Cards, **Viewers Can Pick** which of them the
+[mode button](/features/header-toolbar#choosing-how-a-layout-is-drawn) offers, and **Lines per Day** how
+many [lines a day takes](/features/summary-view#how-many-lines-a-day-takes) in Summary. On Month's, **Opens In** chooses Full Month, Weeks or Day List, **Viewers Can
+Pick** which of them viewers get, **Weeks Shown** is how many [coming weeks](/features/month-view#the-coming-weeks) Weeks shows, and **Scroll Through
 Dates** whether the Day List [beside the month](/features/month-view#the-list-beside-the-month) runs
 through every day.
 
-The mode Month opens in always stays checked under Viewers Can Pick, and so does the one a
+The mode a layout opens in always stays checked under Viewers Can Pick, and so does the one a
 narrow card opens in, marked **Narrow Start**.
 
-Month's topics open on what its three modes share. To give one mode a value of its own, pick it in
+The topics of both open on what their modes share. To give one mode a value of its own, pick it in
 the bar at the top; see [One Mode at a Time](#one-mode-at-a-time).
 
 A tap on
@@ -73,7 +77,7 @@ Taps & Refresh.
 **Weather** opens with **Weather Entity**, shared by every layout. Choosing one here turns the
 forecast on in the layout you are editing, beside its days, or in Month beside its events, and
 leaves the other layouts as they are; clearing it removes the forecast from every layout.
-Everything else on the page is that layout's own, so List can show the forecast beside events while
+Everything else on the page is that layout's own, so Agenda can show the forecast beside events while
 Grid shows it in the day header; see [Weather Per Layout](/features/weather#weather-per-layout).
 
 ### Events, Weather & Language
@@ -323,7 +327,7 @@ agenda:
 
 ## 🧭 Options for the Selected View
 
-Most settings can differ by layout, so a Grid card can keep tighter spacing for the List it falls
+Most settings can differ by layout, so a Grid card can keep tighter spacing for the Agenda it falls
 back to on a narrow screen. **Layouts**, on the overview, gives each layout a row of its own:
 
 - **The circle** picks the layout the card opens in and writes the existing `view` option. With
@@ -333,8 +337,8 @@ back to on a narrow screen. **Layouts**, on the overview, gives each layout a ro
   adds it there, and a line under **Layouts** names the layouts the switcher offers now.
 - **The rest of the row**, its picture, name and description, opens that layout's page, which
   lists its topics: Which Events, Days, Event Appearance and Size & Spacing. Opening a layout
-  never changes the card. Its topics write to its own block, `list:`, `column:`, `time_grid:` or
-  `month:`, and leave out the controls, per-calendar ones included, that cannot affect that
+  never changes the card. Its topics write to its own block, `agenda:`, `time_grid:` or `month:`, and
+  leave out the controls, per-calendar ones included, that cannot affect that
   layout. Grid's hours are on its Which Events, its hour labels and hour height on Size &
   Spacing, its shading on Days and its now line and overlapping events on Event Appearance.
   Month's heights sit on its Size & Spacing, its shading on Days, and the text sizes of its days
@@ -342,9 +346,9 @@ back to on a narrow screen. **Layouts**, on the overview, gives each layout a ro
   two places it lists a day's events once, and every Month page uses the same four names: the
   **Wide Month**, the **Narrow Month**, the **Day List** under or beside the narrow weeks, and the **Day
   Panel** "+N more" opens in either form; see [Month View](/features/month-view).
-- **A topic page names its layout** under its title. **Also for: List · Columns · Month · Layout
-  Defaults** opens the same topic in another layout, and **Continue with**, at its foot, opens the
-  next topic, then the next layout's Which Events, through List, Columns, Grid and Month in turn.
+- **A topic page names its layout** under its title. **Also for: Grid · Month · Layout Defaults**
+  opens the same topic in another layout, and **Continue with**, at its foot, opens the
+  next topic, then the next layout's Which Events, through Agenda, Grid and Month in turn.
 - **Layout Defaults**, under the rows, is what a layout uses where it has no value of its own: the
   top level of the YAML. It offers only the options with a shared meaning. A layout with no value
   of its own uses its own default where it has one, otherwise Layout Defaults, so editing Layout
@@ -369,8 +373,8 @@ back at that width. The editor notes when this differs from the starting layout,
 **Preview shows Grid · The card opens in Month**. The preview hides the switcher if it does not
 offer the layout being edited. Layout Defaults previews the configured start until you switch.
 Where the editor cannot tell which card in the preview you are editing, the preview stays as the
-dashboard has it, and the note stays away. Quick Setup and Split This Calendar keep their own previews. To edit a List-only option used by
-a responsive fallback, open List. [Search](#search) finds the settings only another layout offers.
+dashboard has it, and the note stays away. Quick Setup and Split This Calendar keep their own previews. To edit an option only a List
+uses, for a card that turns into one where it is narrow, open Agenda. [Search](#search) finds the settings only another layout offers.
 
 Hiding a control does not delete its stored value. For example, these empty-day options remain
 available to the List fallback, even though Grid's pages leave out their controls:
@@ -387,20 +391,20 @@ empty_day_color: '#607d8b'
 
 ### One Mode at a Time
 
-Month has three modes, and each can look different: a tighter Day List on the phone, say, beside a
-roomy Full Month on the wall. The bar at the top of each of Month's topics says what an edit
-changes, and stays in view as you scroll:
+Agenda and Month each have three modes, and each mode can look different: a tighter Day List on the
+phone, say, beside a roomy Full Month on the wall. The bar at the top of each of their topics says what
+an edit changes, and stays in view as you scroll:
 
 **Editing: All of Month · Full Month · Weeks · Day List (1)**
 
-- **All of Month**, where a topic opens, changes every mode except one with a value of its own. Such
+- **All of Agenda or All of Month** changes every mode except one with a value of its own. Such
   a value stands under its setting, as in **Day List: 10px**, and a press on it opens that mode.
-- **Full Month, Weeks or Day List** changes that mode alone, and the bar takes the primary color. The
+- **A mode**, such as Day List, changes that mode alone, and the bar takes the primary color. The
   number beside a mode is how many settings it has of its own on this topic.
 
 In one mode, a setting it takes from elsewhere says where from, such as **8px · From Month**. Change
 it, and it reads **Set for Day List**, with a reset that names what comes back: **Reset to 6px, as in
-Month**. **Only What's Set Here** hides everything else.
+Month**. **Show Only What's Set Here** hides everything else.
 
 The example's Day List has a gap of its own, and the other two modes share the 6px:
 
@@ -411,20 +415,30 @@ month:
     event_gap: 10px
 ```
 
-The preview draws the mode you edit. On a narrow card, Full Month and Weeks give way to the Day List
-and use its settings, which their pages say.
+::: tip Agenda May Open on List
+A card set up in the editor before v8 has what you chose for List and for Day Cards written for each.
+Where the card has more settings for the mode it opens in than for all of Agenda, Agenda's topics open
+on that mode, so you find your values where you left them. The line under the bar says so.
+:::
+
+The preview draws the mode you edit. On a narrow card, Full Month and Weeks give way to the Day List,
+and Day Cards can turn into a List; both then use that mode's settings.
 
 ::: details Where Else a Mode's Own Values Show
 
-- Month's own page names the modes with values of their own under **Set for one mode**.
-- [Stored Settings](#stored-settings) lists each under Month, with **Open in Day List** and
+- A layout's own page names the modes with values of their own under **Set for one mode**.
+- A setting only some modes use names them, as in **List · Day Cards**. In a mode that doesn't use it,
+  it is left out.
+- Where a mode draws a setting its own way until you set it, **All of Agenda** says so, as in **Day
+  Cards Default: 14px**. A value set for all of Agenda takes over from that.
+- [Stored Settings](#stored-settings) lists each under its layout, with **Open in Day List** and
   **Remove**. A line that does nothing in its mode, such as `month → day_list → min_day_width`, is
   listed there only.
 - [Search](#search) shows a mode's own value as a result of its own.
-- **Pick From Preview** opens the mode that draws the part you pick. A small month is the Day List's,
-  also where Full Month or Weeks gave way to it.
-- Only what a mode can hold is on its pages. Whole-card settings, and the ones that belong to all of
-  Month, are under **All of Month**.
+- **Pick From Preview** opens the mode that draws the part you pick, if it has settings of its own. A
+  small month is the Day List's, also where Full Month or Weeks gave way to it.
+- Only what a mode can hold is on its pages. Whole-card settings, and the ones that belong to the whole
+  layout, are under **All of Agenda** and **All of Month**.
 
 :::
 
@@ -442,11 +456,11 @@ which size the events area alone. The editor shows those two, as **Events Area H
 **Events Area Maximum Height**, only on a card that already holds one. See
 [Card Dimensions & Scrolling](/features/layout-appearance#card-dimensions-scrolling).
 
-On List's page, **Columns Side by Side** below it lets a wide card run its days in
+On Agenda's page, **Columns Side by Side** below it lets a wide card run its days in
 [columns](/features/list-view#list-in-columns), as cards you add now do. Once it does, **Height in One
 Column** sets how tall the card is where it is too narrow for them.
 
-On List's page, **Compact Mode** below that holds **Compact Height** and **Compact Maximum Height**,
+On Agenda's page, **Compact Mode** below that holds **Compact Height** and **Compact Maximum Height**,
 the card's height and its cap while a list is compact. Until set, the first follows the Height
 and the second the Maximum Height that Card Height sets; see
 [Compact & Expanded Heights](/features/list-view#compact-expanded-heights).
@@ -466,7 +480,7 @@ and those the layout switcher offers, each drawing for example **3 days**, **Lis
 **7 days, scrolling sideways**, or for Month **Wide** or **Narrow**. It is left out where the card draws the
 same at every width, as a List-only card does.
 
-Under it, on Columns', Grid's and Month's own pages, **This card renders** gives that layout's
+Under it, on Agenda's, Grid's and Month's own pages, **This card renders** gives that layout's
 widths themselves: for Columns and Grid the width each
 number of days needs and where the card turns into a list, and for Month the width it draws wide
 from and the width a narrow month turns wide again from.
@@ -539,11 +553,10 @@ agenda:
 ```
 
 - **Each layout has a block:** `agenda` for List and Day Cards, `time_grid` for Grid and `month`.
-  What List's page sets goes under `agenda → list`, what Day Cards' page sets under
-  `agenda → day_cards`.
-- **A value under `agenda` itself is for both.** Each page shows it as **From Agenda**, and changing
-  it on one page gives that layout a value of its own and leaves the other as it was. Stored Settings
-  lists such a value and can remove it.
+  What you set for all of Agenda goes under `agenda` itself, what you set for one mode under it, as
+  `agenda → list` does.
+- **What an older card says alike for List and Day Cards** is written once, for all of Agenda, which
+  Summary then takes too.
 - **A value for the whole card reaches every layout** that has none of its own, Grid and Month
   included. Where an older card's Grid or Month drew its own default instead, the first save writes
   that default into the layout's block, so nothing moves.
@@ -603,13 +616,13 @@ value, open Grid under **Layouts**; **Reset** there goes back to the card's.
 The editor does not change the renderer's precedence rules. With no per-view override,
 these top-level values behave as follows:
 
-| Top-Level YAML            | List              | Column            | Grid              | Month             |
+| Top-Level YAML            | List              | Day Cards         | Grid              | Month             |
 | ------------------------- | ----------------- | ----------------- | ----------------- | ----------------- |
 | `show_empty_days: false`  | Hides empty days  | Keeps empty days  | Keeps empty days  | Draws every day   |
 | `show_past_events: false` | Hides past events | Hides past events | Keeps past events | Keeps past events |
 | `show_location: true`     | Shows locations   | Shows locations   | Hides locations   | Shows locations   |
 
-Set the corresponding value in `column:`, `time_grid:` or `month:` to change that view, or open
+Set the corresponding value under `agenda:`, `time_grid:` or `month:` to change that layout, or open
 that layout under **Layouts**; Month always draws every day of its weeks. Grid also substitutes its own styling defaults, even when you
 set a different top-level value. All fourteen are listed in
 [Grid Options That Start From a Different Default](/features/grid-view#options-that-start-from-a-different-default).
@@ -1261,7 +1274,8 @@ finds **Past Event Opacity** and **Event Background Opacity**. It also matches t
 name, so a key copied out of the [Configuration Options reference](/reference/configuration)
 leads straight to its control, including the controls the editor names differently from the
 option they write: `time_24h` finds **Time Format**. A path that starts with a layout's block,
-such as `column.day_spacing`, searches that layout: its value is shown, and its result opens
+such as `time_grid.day_spacing`, searches that layout, and one that names a mode, such as
+`agenda.day_cards.day_spacing`, that mode: its value is shown, and its result opens
 under it.
 
 It also knows a few words people use for a setting whose name says something else: `12h` or
@@ -1392,8 +1406,8 @@ its topic pages. The words under each say whether the value comes from Layout De
 that layout's own default, or from a value set for the layout (see
 [State in Words](#state-in-words)).
 
-For example, editing Event Font Size in Grid writes the grid value while leaving the
-List value alone:
+For example, editing Event Font Size in Grid writes the grid value while leaving Agenda's
+value alone:
 
 ```yaml
 event_font_size: '14px'
@@ -1408,14 +1422,8 @@ mode control governs several options, its reset clears those options together, a
 
 ::: details What Each Layout's Block Keeps
 
-- List keeps every valid explicit value in `list:`, even one equal to the shared value; use
-  Reset to return to inheritance.
-- Column and most Grid values that you edit to equal what the view inherits are omitted from
-  their saved blocks. Once omitted, they follow later Layout Defaults edits immediately, without
-  closing and reopening the editor.
-- Options with a
-  [different grid default](/features/grid-view#options-that-start-from-a-different-default)
-  stay explicit when edited back to that default; use Reset to remove the explicit value.
+- A value you change to what the layout would use without it is left out of its block, and follows
+  later changes to where it comes from at once.
 - A value your YAML already holds stays, even when it equals what the view would inherit or
   default to; the view shows it as set for that layout and offers its Reset.
 

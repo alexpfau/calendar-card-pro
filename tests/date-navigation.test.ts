@@ -1772,6 +1772,29 @@ describe('the filled house a press on home shows', () => {
     expect(shows(card)).toEqual(OUTLINE);
   });
 
+  it.each([
+    ['list', true],
+    ['grid', true],
+    ['month', true],
+    ['year', false],
+  ] as const)('scrolls the days of %s back to where they start: %s', async (view, scrolls) => {
+    const card = await mount({ view });
+    const area = card.shadowRoot!.querySelector<HTMLElement>('.content-container')!;
+    const scrolled: ScrollToOptions[] = [];
+    area.scrollTo = ((to: ScrollToOptions) => scrolled.push(to)) as typeof area.scrollTo;
+    await press(card, 'home');
+    // At once with another page's days on their way, which nobody watches go by.
+    await press(card, 'next');
+    await press(card, 'home');
+    const to = (behavior: string) => ({ top: 0, behavior });
+    expect(scrolled).toEqual(scrolls ? [to('smooth'), to('instant')] : []);
+    // Inert while the dashboard is edited, as the whole navigation is.
+    card.editMode = true;
+    await settle(card);
+    await press(card, 'home');
+    expect(scrolled).toHaveLength(scrolls ? 2 : 0);
+  });
+
   it('ends at once when the card pages away during it', async () => {
     const card = await mount();
     await press(card, 'next');

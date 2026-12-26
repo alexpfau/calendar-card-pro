@@ -243,8 +243,8 @@ describe('Card Height on Month’s page', () => {
     await openPageOf(editor, 'layout:height_mode');
     expect(valueOf(editor, 'layout:height_mode')).toBe('fixed');
     await changeField(editor, 'layout:fixed_height', '500px');
-    // In a layout's block, no cap is written as none, which a cap at the top level cannot reach.
-    expect(lastConfig(editor)!.list).toEqual({ card_height: '500px', card_max_height: 'none' });
+    // No cap is what List has without a line, so the line goes.
+    expect(lastConfig(editor)!.list).toEqual({ card_height: '500px' });
     editor.remove();
   });
 

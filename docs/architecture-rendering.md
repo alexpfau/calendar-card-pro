@@ -94,7 +94,12 @@ the warning names a fault to fix.
   `month-track.ts` is the weeks' box, years of weeks of one height with 20 of them drawn, those out of view hidden from
   a screen reader (`veilWeeks`): a move sets
   its scroll position once, on a whole week, and slides the weeks there. It snaps by no CSS, since the
-  weeks drawn are exchanged under what the browser snapped to. `months-held.ts` loads the months
+  weeks drawn are exchanged under what the browser snapped to. A hand scrolls the box as the browser
+  does it (`MonthRun.runTop`, `browsedMonth`): the day read and the page stay, the heading goes by the
+  week nearest the top, where they would come to rest, and the weeks go back to where they waited. What
+  is hidden from a screen reader goes by the exact place instead. The way back stands under the last
+  week's marks, measured after every draw, or takes that week's place where they reach down to it
+  (`_makeRoom`). `months-held.ts` loads the months
   beside the page as the pages they are, from the page store, follows them live, and drops them with
   the list. Two are asked for ahead of a reader, however fast, and the month
   rested on at once, with at most four others on their way. Each day is drawn from one load, so nothing two loads hold is drawn twice. The card draws
@@ -345,8 +350,11 @@ layout engine.
   axis held in place over them (`.lanes-across`, `ScrollController._holdDayHead`) and out of the
   sideways fade (`FadePins.still`).
   `LanesController.namedLanes` names the lanes under each date (`NamedLanes`, `renderNamedDay`),
-  and hands each event and to-do what its lane's header shows, to leave out. `GridRoom` (`rendering/grid-room.ts`) holds the band to a third of a
-  height that is given, for Grid and an opened day alike, though not under a hand moving an event. One day's named lanes
+  and hands each event and to-do what its lane's header shows, to leave out. A band of three rows or fewer ends a busy column with its next item and
+  "+N", by the rule of a short month's days (`bandLastRows`, `MonthLayout.monthLastLines`). `GridRoom` (`rendering/grid-room.ts`) holds the band to a third of a
+  height that is given, for Grid and an opened day alike, though not under a hand moving an event. It also says where one day's hours open (`placeHours`), after
+  every update and once the rows over them are pinned. Until someone scrolls it goes on with the time; then it
+  keeps the minute at the area's top, so the hour stays though the band, the area or the page changes. One day's named lanes
   divide the all-day band as well (`bandLanes`): `layoutBand` and the to-dos' `planGridBand` take the
   lanes as their columns in place of the days, an event several lanes hold spans neighbors
   (`overLanes`), and each header counts its own lists' overdue to-dos (`TodoGridParts.laneMarks`).
@@ -356,7 +364,9 @@ layout engine.
   without the status, so a screen reader is told once. The name is the heading profile's
   (`headingProfile` in `lanes.ts`), never one the viewer's conditions hide (`isHiddenProfile`).
   Where another profile's calendar is what failed there (`LaneHead.holdsOthers`), the notice stays at
-  the foot, which names the calendar.
+  the foot, which names the calendar. Grid says it in the lane's hours, on the first day, where the
+  words fit whole and cover no timed to-do of the lane (`LanesController.settleNotes`); elsewhere the
+  lane is shaded alone, and the foot says it.
   List view draws them as a grid of a date column and a column per lane, its days subgrids across
   it (`renderLaneMatrix`), fitted to the width side by side, scrolling, or not at all
   (`ViewConfig.resolveListLaneMode`, held against the mode drawn last and reading the date column
@@ -440,12 +450,22 @@ draws them.
   name what the days below draw, duplicates and private titles included. The later days are asked
   only once today has nothing left to begin. An event `Dates.reachesFullDay` calls a full day, asked
   of the whole event rather than of one day's part, is never on.
-- **"Free" needs every calendar.** With one that failed, Now names it; while one has yet to answer
-  (`_pagePartial`), Now says nothing.
+- **Now is drawn only while something is on.** Otherwise Next stands alone, with a word of its own
+  (`upNext`) where the language's `comingNext` says "after that", and names a calendar that failed
+  after its event, as that one may hold what is on. With nothing to come either, nothing is drawn, and
+  the failure is the card's notice's to say.
 - **`rendering/now-next.ts` draws them from the card's configuration**, not the view's, so they keep
   their size and colors as the layout changes.
 - **Their size is CSS alone**: container units against the lines' own width, between 1.2 times the
-  event font and the size asked for. Nothing measures, so a resize renders nothing.
+  event font and the size asked for.
+- **One line or two is measured** by `NowNextController.fit`, after every draw and resize and before
+  the paint, so neither is ever seen for the other. The tile is laid out once as wide as its content
+  (`data-one-line="measured"`) and compared with its room. Two lines become one with 8px to spare, and
+  one becomes two as soon as anything would be cut. Until the answer is laid out the lines keep the
+  height they had: a tile that is shorter for a moment would move days scrolled to their end.
+  The same measurement notes which line fits whole on its own (`data-whole`), where a label in words
+  isn't cut. The tile and its first word are watched as well, since a font that loads late changes
+  neither the card's size nor its state.
 - **No timer of their own.** They change with the boundary timer (`nextEventBoundary`), and in Grid
   with it beside the now line's minute, for an event that begins and ends within one
   (`_wantsNowBoundary`).
@@ -487,6 +507,19 @@ state on the card and nowhere else.
   the window leaves the day opened last on the page.
 - **The browser's Back** closes the day by an entry of its own in the browser's history; see
   [An Opened Day & the Browser's Back](/architecture-interaction#an-opened-day-the-browsers-back).
+
+**The way back** (`way-back.ts`) is one button for the day and for a month opened out of Year. The
+card measures what it takes (`_wayBackRoom`) and draws it before the mode button, in the heading's
+row, where the date's short form and the mode button in full still fit beside it (`_wayBackInRow`);
+the date is then fitted to what is left (`_headingWidthPx`). A narrower card draws it over the
+heading, in the title's place.
+
+**A month opened out of Year** (`opened-month.ts`) is a visit, not a pick: Month is drawn through
+`_viewChoice` without being remembered, so a reload finds the year. It holds the choice, the page and
+the scroll place it was opened from, and has a level of its own in the browser's history, under a
+day opened in it. Picking Year in the switcher goes back, picking Month stays, and any other layout,
+a reset, To-do or editing ends it. At full size, where Home Assistant hands a dialog one level at most,
+it has none: Back closes full size, and Escape goes back to the year.
 
 **A view joins** by what its days carry, so the controller knows no view by name:
 

@@ -25,7 +25,7 @@ import type { HaFormSchema } from '../src/rendering/editor/ha-form';
 import { PAGES, WHOLE_CARD_PAGES } from '../src/rendering/editor/pages';
 import { walkSchema } from '../src/rendering/editor/panels';
 import { leavesKeptOut } from '../src/rendering/editor/plan';
-import { startingView } from '../src/rendering/editor/routing';
+import { destination, startingView } from '../src/rendering/editor/routing';
 import { EDITOR_STRINGS } from '../src/rendering/editor/strings';
 import {
   ADD_CALENDAR_PATH,
@@ -34,7 +34,12 @@ import {
 } from '../src/rendering/editor/subforms';
 import { configKeysForField } from '../src/rendering/editor/synthetic';
 import { TODO_FIELDS } from '../src/rendering/editor/todos';
-import { type EditorWorkspace, WORKSPACES } from '../src/rendering/editor/workspace';
+import {
+  type EditorWorkspace,
+  WORKSPACES,
+  isAgendaView,
+  scopeOf,
+} from '../src/rendering/editor/workspace';
 
 // Complete shipped translations must not remove the partial-language fallback fixture.
 vi.mock('../src/rendering/editor/translations/index', async (importOriginal) => {
@@ -55,6 +60,11 @@ interface EditorHost extends HTMLElement {
   setConfig(config: unknown): void;
   readonly updateComplete: Promise<unknown>;
 }
+
+/** The row Starting Layout checks for a view: Agenda's for both of its views, by its first. */
+const rowOf = (view: Types.EffectiveView) => (isAgendaView(view) ? 'list' : view);
+/** The views Starting Layout picks: which mode Agenda opens in is its own page's question. */
+const STARTS = VIEWS.filter((view) => rowOf(view) === view);
 
 // Written out rather than aliased to `WORKSPACES`, so the picker and the constant are two
 // surfaces that must agree instead of one restated twice. Shared leads because it is the
@@ -118,13 +128,17 @@ async function mount(overrides: Partial<Types.Config> = {}): Promise<EditorHost>
     profiles: PROFILES,
     ...overrides,
   });
+  // One of Agenda's views is its page turned to that mode, whose lines these tests follow.
+  const starts = startingView((editor as unknown as { _config: Types.Config })._config);
+  if (isAgendaView(starts)) await editLayout(editor, starts);
   // A closed panel mounts no form: open every panel, as these tests read forms across the editor.
   await openPanels(editor);
   return editor;
 }
 
+/** The layout whose settings are edited, Agenda whichever of its modes its page is turned to. */
 function workspace(editor: EditorHost): unknown {
-  return layoutOf(editor);
+  return scopeOf(layoutOf(editor));
 }
 
 async function choose(editor: EditorHost, value: EditorWorkspace): Promise<void> {
@@ -232,8 +246,11 @@ function assertWorkspaceFields(editor: EditorHost, current: EditorWorkspace): vo
     // The events area's own height pair is drawn only on a card that holds it (`leavesKeptOut`).
     const stored = (editor as unknown as { _rawConfig: Record<string, unknown> })._rawConfig;
     const kept = leavesKeptOut(`layout:${key}`, stored, current);
+    // A page turned to one of Agenda's modes draws what the mode can say for itself.
+    const ofCard = isAgendaView(current) && destination(key, current) === undefined;
     const expected =
       !kept &&
+      !(ofCard && !WHOLE_CARD_KEYS.has(key)) &&
       !TODO_KEYS.has(key) &&
       (WHOLE_CARD_KEYS.has(key) || (current === 'shared' ? scope.size > 1 : scope.has(current)));
     expect(main.includes(key), `${current}: ${key}`).toBe(expected);
@@ -331,7 +348,9 @@ describe('the chassis draws exactly the forms subforms.ts declares', () => {
           typeof option === 'string' ? option : String((option as { value: unknown }).value),
         );
       };
-      expect(offered(editor, 'view'), view).toEqual(values(display));
+      expect(offered(editor, 'view'), view).toEqual(
+        values(display).filter((each) => each !== 'column'),
+      );
       // The layout being edited is the place's own: each layout has a page, Layout Defaults
       // last, and no control chooses one apart from its page.
       expect(
@@ -339,7 +358,7 @@ describe('the chassis draws exactly the forms subforms.ts declares', () => {
           row.getAttribute('data-focus')!.slice('layout:'.length),
         ),
         view,
-      ).toEqual([...VIEWS, 'shared']);
+      ).toEqual(['agenda', 'grid', 'month', 'shared']);
       expect(editor.shadowRoot!.querySelector('input[name="scope"]'), view).toBeNull();
       editor.remove();
     }
@@ -352,16 +371,18 @@ describe('displayed view and editing workspace are separate controls', () => {
     async (view) => {
       const editor = await mount({ view });
       const seen = reports(editor);
-      expect(workspace(editor)).toBe(view);
+      expect(workspace(editor)).toBe(scopeOf(view));
       const other = VIEWS.find((candidate) => candidate !== view)!;
       await choose(editor, other);
-      expect(workspace(editor)).toBe(other);
-      expect(await starting(editor)).toBe(view);
+      expect(workspace(editor)).toBe(scopeOf(other));
+      expect(await starting(editor)).toBe(rowOf(view));
       expect(seen).toEqual([]);
     },
   );
 
-  it.each(VIEWS.flatMap((from) => VIEWS.filter((to) => to !== from).map((to) => ({ from, to }))))(
+  it.each(
+    VIEWS.flatMap((from) => STARTS.filter((to) => to !== rowOf(from)).map((to) => ({ from, to }))),
+  )(
     'follows an explicit Card Displays change from $from to $to before a workspace is chosen',
     async ({ from, to }) => {
       const editor = await mount({ view: from });
@@ -369,7 +390,7 @@ describe('displayed view and editing workspace are separate controls', () => {
       // A same-value initialization event from ha-form is not a user changing workspaces.
       await choose(editor, from);
       await display(editor, to);
-      expect(workspace(editor)).toBe(to);
+      expect(workspace(editor)).toBe(scopeOf(to));
       expect(seen).toHaveLength(1);
       expect(seen[0].view ?? 'list').toBe(to);
     },
@@ -382,12 +403,12 @@ describe('displayed view and editing workspace are separate controls', () => {
       await choose(editor, 'column');
       await choose(editor, chosen);
       const seen = reports(editor);
-      await display(editor, 'column');
+      await display(editor, 'month');
       await display(editor, 'grid');
       // The overview follows the layout the card opens in; the layout's row still opens it.
       expect(workspace(editor)).toBe('grid');
       await choose(editor, chosen);
-      expect(workspace(editor)).toBe(chosen);
+      expect(workspace(editor)).toBe(scopeOf(chosen));
       assertWorkspaceFields(editor, chosen);
       expect(seen).toHaveLength(2);
       expect(seen[1].view).toBe('grid');
@@ -407,8 +428,8 @@ describe('workspace transitions do not configure the card', () => {
         assertWorkspaceFields(editor, from);
         await choose(editor, to);
         assertWorkspaceFields(editor, to);
-        expect(workspace(editor)).toBe(to);
-        expect(await starting(editor)).toBe(view);
+        expect(workspace(editor)).toBe(scopeOf(to));
+        expect(await starting(editor)).toBe(rowOf(view));
         expect(seen).toEqual([]);
         editor.remove();
       }
@@ -484,9 +505,9 @@ describe('workspace state survives echoes and pending edits', () => {
     // layout the card opens in.
     expect(workspace(editor)).toBe('grid');
     await goOverview(editor);
-    expect(workspace(editor)).toBe('list');
-    await display(editor, 'column');
-    expect(workspace(editor)).toBe('column');
+    expect(workspace(editor)).toBe('agenda');
+    await display(editor, 'month');
+    expect(workspace(editor)).toBe('month');
   });
 
   it('retains invalid-in-progress text while its workspace is away', async () => {

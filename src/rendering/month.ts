@@ -2412,9 +2412,15 @@ function renderNarrowMonth(
     ? run.weeks.map((week) => week.map((day) => day.date))
     : MonthDay.monthRows(rowsStart, page.rows);
   // A run draws days its page doesn't hold, and asks for the to-dos of them all.
-  const runTodos = run && beside.todosOn(run.start, run.count);
-  const todosOf = (date: Date): unknown =>
-    run && runTodos?.[FormatUtils.getCalendarDayDiff(run.start, date)];
+  const runTodos = run?.spans.map(({ start, count }) => beside!.todosOn(start, count));
+  const todosOf = (date: Date): unknown => {
+    const at = run?.spans.findIndex(({ start, count }) => {
+      const day = FormatUtils.getCalendarDayDiff(start, date);
+      return day >= 0 && day < count;
+    });
+    if (at === undefined || at < 0) return undefined;
+    return runTodos![at]?.[FormatUtils.getCalendarDayDiff(run!.spans[at].start, date)];
+  };
   const selectedIndex = FormatUtils.getCalendarDayDiff(rowsStart, narrow.selected);
   const selectedEvents = narrow.dayLists[selectedIndex] ?? [];
   const selectedTodos = narrow.dayTodos?.[selectedIndex];
@@ -2545,7 +2551,14 @@ function renderNarrowMonth(
       ${
         beside !== undefined
           ? run
-            ? html`<div class="month-weeks month-track" role="rowgroup">
+            ? html`<div
+                class=${classMap({
+                  'month-weeks': true,
+                  'month-track': true,
+                  'month-browses': run.scrolls,
+                })}
+                role="rowgroup"
+              >
                 <div class="month-track-weeks" style=${`--calendar-card-month-from:${run.from}`}>
                   ${repeat(
                     rows,
@@ -2570,6 +2583,23 @@ function renderNarrowMonth(
   if (beside) {
     return html`<div class="month-beside">
       ${grid}
+      ${
+        run?.back
+          ? html`<button
+              class="month-return"
+              type="button"
+              @pointerdown=${stopCardGesture}
+              @click=${(ev: Event) => {
+                stopCardGesture(ev);
+                beside.back();
+              }}
+            >
+              <span aria-hidden="true">${run.back}</span>
+              <span class="label-name">${Localize.getTranslations(language).backToMonth}</span>
+              ${monthDayBackTitle(narrow.selected, language)}
+            </button>`
+          : nothing
+      }
       <div class="month-side">
         ${
           run
@@ -3029,6 +3059,9 @@ function renderListStaging(
  * show only where it has wrapped. The last form's box is empty, so no form is ever drawn wider
  * than its box: where not even the last fits, the line is empty.
  *
+ * A form that is a button `alone` is as wide as its words: a third box takes the spare room after it,
+ * in the form's place, so a press there is not the date's.
+ *
  * @param titles - The title's forms, longest first, at least one
  * @param mark - The card language's direction mark, if the page reads the other way
  * @returns The box's contents
@@ -3036,15 +3069,17 @@ function renderListStaging(
 function renderDayTitleFit(
   titles: ReadonlyArray<string>,
   mark: TextDirection.LanguageMark,
+  alone = false,
 ): TemplateResult {
   const [title, ...shorter] = titles;
-  return html`<span class="month-day-list-rest"
+  const line = html`<span class="month-day-list-rest"
       >${
         shorter.length > 0
-          ? html`<span class="month-day-list-fit">${renderDayTitleFit(shorter, mark)}</span>`
+          ? html`<span class="month-day-list-fit">${renderDayTitleFit(shorter, mark, alone)}</span>`
           : nothing
       }</span
     ><span class="month-day-list-form">${TextDirection.inLanguageDirection(title, mark)}</span>`;
+  return alone ? html`${line}<span class="month-day-list-room"></span>` : line;
 }
 
 /**
@@ -3052,7 +3087,8 @@ function renderDayTitleFit(
  * where that fits and in a shorter form where it does not, then its rows, or the card's "no
  * events" where it has none. Its own space is the day's: a press on its name, or on the list of a
  * day with nothing to list, runs `day_tap_action`, and where that runs something its name is a
- * button that runs it on the day, as List's dates are. Among its rows, there, a press is a row's
+ * button that runs it on the day, as List's dates are. Where that adds an event, the date alone
+ * opens the day, and the line beside it adds. Among its rows, there, a press is a row's
  * or nothing, between them and under them alike.
  *
  * The rows sit in a box that takes the room the card leaves the list (`.month-day-list-rows`), on
@@ -3115,7 +3151,7 @@ export function renderMonthDayList(
   const name = html`<span class="month-day-list-date" id=${labelId ?? nothing} lang=${language}
     ><span class="month-day-list-name">${TextDirection.inLanguageDirection(titles[0], mark)}</span
     ><span class="month-day-list-fit" aria-hidden="true"
-      >${renderDayTitleFit(titles, mark)}</span
+      >${renderDayTitleFit(titles, mark, dayAdd?.apart)}</span
     ></span
   >`;
   // Every row the day lists, its to-dos after its events: one fit runs over them all, so the day
@@ -3173,18 +3209,32 @@ export function renderMonthDayList(
             </div>`;
 
   const alternate = withSecondaryLine(name, day, config, language, mark);
-  const named = dayAdd
+  const label = dayAdd ? (Activation.dayButtonName(dayAdd, timestamp) ?? nothing) : nothing;
+  // Where the rest of the day adds an event, the date alone is the button, as in every view.
+  const date = dayAdd?.apart
     ? html`<div
-        class="month-day-list-header day-add-button"
+        class="day-opens-apart"
         role="button"
         tabindex="0"
-        aria-label=${Activation.dayButtonName(dayAdd, timestamp) ?? nothing}
-        aria-describedby=${dayAdd.label ? (labelId ?? nothing) : nothing}
+        aria-label=${label}
         .calendarCardDayAdd=${timestamp}
       >
         ${alternate}
       </div>`
-    : html`<div class="month-day-list-header">${alternate}</div>`;
+    : alternate;
+  const whole = dayAdd?.apart ? undefined : dayAdd;
+  const named = whole
+    ? html`<div
+        class="month-day-list-header day-add-button"
+        role="button"
+        tabindex="0"
+        aria-label=${label}
+        aria-describedby=${whole.label ? (labelId ?? nothing) : nothing}
+        .calendarCardDayAdd=${timestamp}
+      >
+        ${alternate}
+      </div>`
+    : html`<div class="month-day-list-header">${date}</div>`;
   const header = headed
     ? html`<div
         class="month-day-list-heading"

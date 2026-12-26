@@ -86,7 +86,7 @@ function returnLine(editor: Editor): string | undefined {
 describe('Back', () => {
   it('goes to the layout the page names after Also for, with the topic’s row focused', async () => {
     const editor = await mount({ entities: [ANNA], view: 'list' });
-    await press(editor, 'layout:list');
+    await press(editor, 'layout:agenda');
     await press(editor, 'nav:which_events');
     await press(editor, 'also:grid');
     expect(route(editor)).toEqual({ kind: 'page', page: 'which_events', scope: 'grid' });
@@ -103,17 +103,17 @@ describe('Back', () => {
 
   it('goes up from a setting’s home that a reference row opened, which a line returns from', async () => {
     const editor = await mount({ entities: [ANNA], view: 'list' });
-    await press(editor, 'layout:list');
+    await press(editor, 'layout:agenda');
     await press(editor, 'nav:day_header');
     const reference = editor.shadowRoot!.querySelector<HTMLElement>('[data-focus^="reference:"]');
     expect(reference).not.toBeNull();
     const key = reference!.dataset.focus!;
     await press(editor, key);
     expect(route(editor)).toEqual({ kind: 'page', page: 'events_weather_language' });
-    expect(returnLine(editor)).toBe('Back to Days in List');
+    expect(returnLine(editor)).toBe('Back to Days in Agenda');
 
     await press(editor, '[data-focus="return"]');
-    expect(route(editor)).toEqual({ kind: 'page', page: 'day_header', scope: 'list' });
+    expect(route(editor)).toEqual({ kind: 'page', page: 'day_header', scope: 'agenda' });
     expect(focused(editor)).toBe(key);
     expect(returnLine(editor)).toBeUndefined();
 

@@ -202,6 +202,9 @@ describe('Layout panel structure', () => {
     ];
     expect(layoutOutline('list')).toEqual([
       ...expected,
+      'Opens In',
+      'Viewers Can Pick',
+      'Lines per Day',
       'Columns Side by Side',
       'Height in One Column',
       ...LANES,

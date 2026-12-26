@@ -177,7 +177,10 @@ lane_separator_color: '#03a9f440'
   and a [countdown](/features/event-content#countdown-display) follows the time after a dot as in
   column view.
 - A lane whose calendar [couldn't be loaded](/features/performance#when-a-calendar-fails-to-load) says
-  "Unavailable" beside its name, with a **Retry** button.
+  "Unavailable" beside its name, with a **Retry** button. In grid view it says so in the lane's hours,
+  which are shaded. The line at the card's foot says it instead where the card still shows its events
+  from before, where the hours have no room for the words, and where the lane holds a timed to-do on the
+  first day.
 - Both options can be set at the top level or in `list:` or `column:`. Grid view draws no line
   between its slices.
 
@@ -208,14 +211,13 @@ lanes: true
   another.
 - Over several days, all-day events stay in the
   [all-day band](/features/grid-view#all-day-events) every lane shares, above the hours. On one day
-  alone, each lane has its own all-day events and to-dos under its name, and its own "+N more".
+  alone, each lane has its own all-day events and to-dos under its name, and its own count of what has no room.
 - Under each date, every lane shows its profile's avatar and name, and its events leave the avatar
   out. A name that doesn't fit is cut with "…"; where fewer than about three letters would fit, the
   avatar stands alone. On a card so low that the names scroll out of view with the date, as under
   very large text, the events keep their avatars.
-- On one day alone, a lane with nothing on says **Nothing scheduled**, once its calendars and
-  to-do lists have loaded, and a lane whose lists hold overdue to-dos counts them beside its name.
-  Press the count to see them.
+- On one day alone, a lane whose lists hold overdue to-dos counts them beside its name. Press the
+  count to see them. A lane with nothing on stays blank, and a screen reader says so after its name.
 - `lane_headers: never` leaves the names out, each event shows whose it is again, and one day's
   all-day events share one band:
 

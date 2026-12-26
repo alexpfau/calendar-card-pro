@@ -128,7 +128,7 @@ time_grid:
 
 A Grid with [lanes](/features/lanes) now names each lane under every date, by its profile's avatar and
 name, and the events in it leave the avatar out. On one day, each lane also has its own all-day events,
-to-dos and overdue count, and one with nothing on says **Nothing scheduled**. To draw it as before:
+to-dos and overdue count. To draw it as before:
 
 ```yaml
 time_grid:
@@ -145,6 +145,18 @@ time_grid:
   lanes: true
   min_lane_width: 40
 ```
+
+### A Busy Day in Grid Ends in "+N"
+
+Where a day has more all-day events than the band has rows, its last row said "+2 more". It now holds
+the next event and ends in "+1", as the days of a low month do, so one more event has a name on the
+card. A band you allow four rows or more keeps "+2 more" on a row of its own.
+
+### One Day in Grid Opens at Now
+
+A Grid with a height of its own that shows one day opened its hours at `start_time`. Today now opens
+an hour before now and moves on with the time, and any other day opens at its first event, so a card
+on the wall shows the evening without a press. A place you scroll to is kept while that day stays.
 
 ### Grid's All-Day Band Leaves the Hours Their Room
 

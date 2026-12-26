@@ -55,7 +55,7 @@ import { stateFacts } from '../src/rendering/editor/shown';
 import { EDITOR_STRINGS } from '../src/rendering/editor/strings';
 import { deriveSyntheticData } from '../src/rendering/editor/synthetic';
 import { universeIndex } from '../src/rendering/editor/universe';
-import { type EditorWorkspace, WORKSPACES } from '../src/rendering/editor/workspace';
+import { type EditorWorkspace, WORKSPACES, scopeOf } from '../src/rendering/editor/workspace';
 import * as EntityColors from '../src/utils/entity-colors';
 
 /**
@@ -338,7 +338,8 @@ describe('Month’s four names on its pages', () => {
   it('names the forms, the Day List and the Day Panel once, on Month’s page', async () => {
     const lines = async (view: string) => {
       const editor = await mountEditor({ entities: ['calendar.anna'], view });
-      editor.shadowRoot!.querySelector<HTMLElement>(`[data-focus="layout:${view}"]`)!.click();
+      const layout = view === 'list' ? 'agenda' : view;
+      editor.shadowRoot!.querySelector<HTMLElement>(`[data-focus="layout:${layout}"]`)!.click();
       await editor.updateComplete;
       const found = [...editor.shadowRoot!.querySelectorAll('.page-line')].map((each) =>
         (each.textContent ?? '').replace(/\s+/g, ' ').trim(),
@@ -630,7 +631,7 @@ describe('the order of Month’s pages', CORPUS, () => {
       if (state.workspace !== workspace) continue;
       const ctx = schemaCtx(state.config, workspace, 'en');
       const card = buildFieldIndex(ctx).fields;
-      for (const page of topicsFor(workspace)) {
+      for (const page of topicsFor(scopeOf(workspace))) {
         for (const heading of page.headings) out.push({ heading, present: card });
       }
       const first = state.config.entities?.[0];

@@ -96,7 +96,7 @@ day_tap_action:
 - **What opens a day.** In a wide month, the whole day, its number and its empty part alike. In the other layouts the day's date: in List the date beside the events, in Columns and Grid the day's header, and on a narrow month the selected day's name over its list, or a tap on the day already selected, so a double tap on any day opens it too. An event and a "+N more" keep their own tap.
 - **What it shows.** The whole day, as [grid view](/features/grid-view) draws one: events that are over too, and as many hours as the day's events need. What the calendar filter hides stays hidden. Where a profile names a [lane](/features/lanes), or a layout draws lanes, the day is in lanes wherever two have room; the others are a swipe away.
 - **Where you are.** The heading names the day. A tap on it picks another date, and ‹ and ›, or a swipe, turn a day at a time. Over lanes that scroll, a swipe on the hours moves the lanes instead.
-- **The way back** stands over the heading, named for the layout you came from, such as **← Month**, or **← 5 Days** from Grid. Escape, the browser's or phone's Back and the marked layout in the switcher do the same. The layout comes back on the page of the day you saw last, so from December 31 one day on, **← Month** shows January.
+- **The way back** is a button named for the layout you came from, such as **← Month**. It stands before the mode button and ‹ and ›, or over the heading where the card is too narrow for that. Escape, the browser's or phone's Back and the marked layout in the switcher do the same. The layout comes back on the page of the day you saw last, so from December 31 one day on, **← Month** shows January.
 
 The card keeps its height, and the hours scroll inside it, so nothing around it moves. A card taller than the screen shows the day on one screen. Nothing is remembered: a reload, another layout or a change to the card ends the day. Go to another page with a day open, and Back brings you to that day again, while a link to the page shows the layout.
 
@@ -110,7 +110,7 @@ Every "+N more" opens the [Day Panel](/features/month-view#the-day-panel) instea
 - The day opens an hour before now for today, and just before the first timed event for any other day.
 - All-day events and to-dos take up to a third of the day's height, more or fewer rows than `allday_band_max_rows` says; a "+N more" counts the rest.
 - Lanes follow the [mode button](/features/header-toolbar#choosing-how-a-layout-is-drawn)'s **Lanes** switch once a viewer used it, else `time_grid → day → lanes` or `time_grid → lanes` where you write one, and otherwise appear where the card names lanes.
-- On a card without a toolbar, the way back stands over the day's date.
+- On a card without a toolbar, the way back stands at the end of the title's line, or over the day's date on a narrow card.
 - In the [full-size overlay](#opening-the-card-full-size) the day opens inside the overlay whatever the card's `tap_action` does, a tap on an hour adds an event, and Escape closes the day first. Opened from an open day, the overlay shows that day.
 - **Back** closes one thing at a time: an event's details first, then the day, then the page. However many days you turned, it is one step. Forward opens the day again after Back; after **← Month**, and at full size, it does nothing.
 - On a dashboard that also shows a web page, as with Home Assistant's webpage card, the browser counts that page's steps with its own. The card never takes one of those back, so after **← Month** one press of Back may do nothing there.
@@ -161,7 +161,8 @@ Wherever a day shows no event, in every layout:
   quarter hour; the day's header; and the empty part of the all-day band above it, which adds an
   all-day event. In the grid you can also [draw the event](#drawing-an-event-in-grid-view).
 - **[Month view](/features/month-view):** the empty part of a wide month's day, and on a narrow
-  month, where a tap on a day selects it, the "No events" line of a day without any. A press
+  month, where a tap on a day selects it, the line beside the day's name over its list and the
+  "No events" line of a day without any. A press
   between or under the list's rows runs nothing, not even `tap_action`, so a tap that just misses a
   row never opens a new event. The day's name at the top of the
   [Day Panel](/features/month-view#the-day-panel) adds too.
@@ -169,8 +170,10 @@ Wherever a day shows no event, in every layout:
   the day's name at the top of that list adds. The list of dates has a button for each day instead.
 
 **The date itself opens the day.** With `add-event`, a tap on the date, or on a wide month's number,
-[opens the day](#opening-a-day) inside the card, and a tap anywhere around it adds an event. With one of Home Assistant's actions the date runs that action like the rest of the
-day.
+[opens the day](#opening-a-day) inside the card, and a tap anywhere around it adds an event. It is
+the same with [lanes](/features/lanes), and where a grid of several days has room for one. On a day
+that is open already, as in Grid's **Day**, the date adds like the rest of its header. With one of
+Home Assistant's actions the date runs that action like the rest of the day.
 
 A tap on an event is never the day's: the tap is the event's unless its `event_tap_action` is
 `none`, and the card's then. Nor do a grid's `+N` block, which stands for several events, the week numbers,

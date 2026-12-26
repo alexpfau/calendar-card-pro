@@ -1688,7 +1688,7 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
               <div class="setting-head folds has-facts">
                 #text "\n    "
                 #comment "?lit$#$"
-                <button type="button" class="setting-text setting-toggle" data-focus="fold:entry:0:calendar:split_multiday_events" data-field="calendar:split_multiday_events" aria-expanded="false" aria-label="Split Across Days, Only in List and Day Cards, Follow the card">
+                <button type="button" class="setting-text setting-toggle" data-focus="fold:entry:0:calendar:split_multiday_events" data-field="calendar:split_multiday_events" aria-expanded="false" aria-label="Split Across Days, Only in Agenda, Follow the card">
                   #text "\n            "
                   #comment "?lit$#$"
                   <span class="setting-name">
@@ -1730,7 +1730,7 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
                       #text "\n  "
                     <span>
                       #comment "?lit$#$"
-                      #text "Only in List and Day Cards"
+                      #text "Only in Agenda"
                   #comment ""
                   #text "\n  "
                 #text "\n    "
@@ -1953,7 +1953,7 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
               <div class="setting-head folds has-facts">
                 #text "\n    "
                 #comment "?lit$#$"
-                <button type="button" class="setting-text setting-toggle" data-focus="fold:entry:0:calendar:location_icon" data-field="calendar:location_icon" aria-expanded="false" aria-label="Location Icon, Only in List, Day Cards, and Month, Map Marker">
+                <button type="button" class="setting-text setting-toggle" data-focus="fold:entry:0:calendar:location_icon" data-field="calendar:location_icon" aria-expanded="false" aria-label="Location Icon, Only in Agenda and Month, Map Marker">
                   #text "\n            "
                   #comment "?lit$#$"
                   <span class="setting-name">
@@ -2002,7 +2002,7 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
                       #text "\n  "
                     <span>
                       #comment "?lit$#$"
-                      #text "Only in List, Day Cards, and Month"
+                      #text "Only in Agenda and Month"
                   #comment ""
                   #text "\n  "
                 #text "\n    "
@@ -2027,7 +2027,7 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
               <div class="setting-head folds has-facts">
                 #text "\n    "
                 #comment "?lit$#$"
-                <button type="button" class="setting-text setting-toggle" data-focus="fold:entry:0:calendar:show_description" data-field="calendar:show_description" aria-expanded="false" aria-label="Event Descriptions, Only in List, Day Cards, and Grid, Follow the card">
+                <button type="button" class="setting-text setting-toggle" data-focus="fold:entry:0:calendar:show_description" data-field="calendar:show_description" aria-expanded="false" aria-label="Event Descriptions, Only in Agenda and Grid, Follow the card">
                   #text "\n            "
                   #comment "?lit$#$"
                   <span class="setting-name">
@@ -2076,7 +2076,7 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
                       #text "\n  "
                     <span>
                       #comment "?lit$#$"
-                      #text "Only in List, Day Cards, and Grid"
+                      #text "Only in Agenda and Grid"
                   #comment ""
                   #text "\n  "
                 #text "\n    "
@@ -2101,7 +2101,7 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
               <div class="setting-head folds has-facts">
                 #text "\n    "
                 #comment "?lit$#$"
-                <button type="button" class="setting-text setting-toggle" data-focus="fold:entry:0:calendar:show_countdown" data-field="calendar:show_countdown" aria-expanded="false" aria-label="Event Countdowns, Only in List, Day Cards, and Grid, Follow the card">
+                <button type="button" class="setting-text setting-toggle" data-focus="fold:entry:0:calendar:show_countdown" data-field="calendar:show_countdown" aria-expanded="false" aria-label="Event Countdowns, Only in Agenda and Grid, Follow the card">
                   #text "\n            "
                   #comment "?lit$#$"
                   <span class="setting-name">
@@ -2143,7 +2143,7 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
                       #text "\n  "
                     <span>
                       #comment "?lit$#$"
-                      #text "Only in List, Day Cards, and Grid"
+                      #text "Only in Agenda and Grid"
                   #comment ""
                   #text "\n  "
                 #text "\n    "
@@ -2175,7 +2175,7 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
               <div class="setting-head folds has-facts">
                 #text "\n    "
                 #comment "?lit$#$"
-                <button type="button" class="setting-text setting-toggle" data-focus="fold:entry:0:calendar:show_time_left" data-field="calendar:show_time_left" aria-expanded="false" aria-label="Time Left, Only in List, Day Cards, and Grid, Follow the card">
+                <button type="button" class="setting-text setting-toggle" data-focus="fold:entry:0:calendar:show_time_left" data-field="calendar:show_time_left" aria-expanded="false" aria-label="Time Left, Only in Agenda and Grid, Follow the card">
                   #text "\n            "
                   #comment "?lit$#$"
                   <span class="setting-name">
@@ -2217,7 +2217,7 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
                       #text "\n  "
                     <span>
                       #comment "?lit$#$"
-                      #text "Only in List, Day Cards, and Grid"
+                      #text "Only in Agenda and Grid"
                   #comment ""
                   #text "\n  "
                 #text "\n    "

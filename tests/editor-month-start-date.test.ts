@@ -52,7 +52,7 @@ async function openStartDate(editor: Editor, scope: 'list' | 'month' | 'shared')
     await goPage(editor, 'events_weather_language');
     return;
   }
-  await press(editor, `layout:${scope}`);
+  await press(editor, `layout:${scope === 'list' ? 'agenda' : scope}`);
   await press(editor, 'nav:which_events');
 }
 

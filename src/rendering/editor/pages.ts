@@ -26,7 +26,7 @@ import { destination } from './routing';
 import { entityConfigKeys } from './schemas/entity';
 import { configKeysForField } from './synthetic';
 import { WEATHER_ENTITY } from './weather-fields';
-import { type EditorWorkspace, isLayoutCopyPath } from './workspace';
+import { type Scope, isLayoutCopyPath } from './workspace';
 import type * as Types from '../../config/types';
 import { VIEWS, appliesToView, entityScopeFor } from '../../config/view';
 
@@ -234,10 +234,13 @@ export const PAGES: ReadonlyArray<PageDef> = [
     descriptionKey: 'page.which_events.description',
     headings: [
       {
-        // Month's modes before anything else its page asks: which of the three it opens in, which
-        // viewers can pick, then what Weeks and the Day List each have of their own. Weeks Shown is Month's Days To Show.
+        // A layout's modes before anything else its page asks: which it opens in, which viewers can
+        // pick, then what Weeks and the Day List each have of their own. Weeks Shown is Month's Days To Show.
         key: 'heading_month_modes',
         fields: [
+          ['layout:list.start', E],
+          ['layout:list.modes', A],
+          ['layout:list.lines', A],
           ['layout:month.start', E],
           ['layout:month.modes', A],
           ['layout:month.weeks', A],
@@ -1359,6 +1362,6 @@ export function keepsNoLayoutCopy(id: FieldId): boolean {
  * @param scope - A layout, or `shared` for Layout Defaults
  * @returns The topics
  */
-export function topicsFor(scope: EditorWorkspace): ReadonlyArray<PageDef> {
+export function topicsFor(scope: Scope): ReadonlyArray<PageDef> {
   return scope === 'shared' ? TOPIC_PAGES.filter((page) => page.id !== 'weather') : TOPIC_PAGES;
 }

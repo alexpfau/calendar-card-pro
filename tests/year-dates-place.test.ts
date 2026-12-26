@@ -181,6 +181,22 @@ it('says which day is read once somebody scrolled, and finds the place again lat
   expect(read()).toEqual(before);
 });
 
+it('says which day somebody scrolled to, and none that it was brought to or put back at', async () => {
+  dates.show(new Date(2027, 4, 15));
+  draw(EVENTS);
+  await scroll(area.scrollTop);
+  expect([area.scrollTop > 0, dates.dayRead]).toEqual([true, undefined]);
+  // Rows come in above it, and the list moves by itself.
+  draw([...EVENTS, event(2026, 12, 28), event(2027, 1, 12)]);
+  await scroll(area.scrollTop);
+  expect(dates.dayRead).toBeUndefined();
+  await scroll(area.scrollTop + 80);
+  expect(dates.dayRead).toEqual(dates.dayInView());
+  expect(dates.dayRead).toBeInstanceOf(Date);
+  dates.show(new Date(2027, 4, 15));
+  expect(dates.dayRead).toBeUndefined();
+});
+
 it('keeps the row in its place on the screen as the list grows past the card and scrolls in it', () => {
   // Two months of one row each fit the area of 200px, and the page has scrolled past their top.
   draw([event(2027, 1, 10), event(2027, 2, 10)]);

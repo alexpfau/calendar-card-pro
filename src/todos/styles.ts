@@ -5728,8 +5728,9 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
       margin-inline: auto;
     }
 
-    /* On a Summary day's line it stands at the end, before "+N", which then follows it at the
-       line's gap: as tall as "+N" beside it, whatever size the events' text is. */
+    /* On a Summary day's line it stands at the end, before "+N", which then follows it a little
+       closer than snippets follow each other (MARK_CLOSER): as tall as "+N" beside it, whatever size
+       the events' text is. */
     .summary-line > .todo-entry-date {
       flex: none;
       margin-block: 1px;
@@ -5742,11 +5743,12 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
       block-size: max(14px, 1.17em);
     }
     .summary-line > .todo-entry-date + .summary-more {
-      margin-inline-start: 0;
+      margin-inline-start: -4px;
     }
     /* What stands in the snippets' place begins the line. */
     .summary-line > .todo-entry-date + .summary-more[data-instead] {
       order: -1;
+      margin-inline-start: 0;
     }
     /* What a free day says wraps beside it, inside a word longer than its room. */
     .summary-line:has(> .todo-entry-date) > .summary-empty {
@@ -7002,10 +7004,6 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
       flex: 1 1 0;
       min-inline-size: 2.2em;
       max-inline-size: max-content;
-    }
-
-    .lane-header:has(> .todo-lane-mark) > .lane-note {
-      flex: 1 0 100%;
     }
 
     .todo-lane-mark {

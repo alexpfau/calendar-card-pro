@@ -36,6 +36,7 @@ import { verticalScrollerOf } from './page-scroll';
 import {
   monthChoiceLabel,
   monthHeading,
+  monthHeadingMonth,
   monthHeadingParts,
   monthHeadingYear,
   rangeLabel,
@@ -67,6 +68,7 @@ import { renderCalendarsHidden, renderCardContent } from '../rendering/render';
 import { PINNED_GROUND } from '../rendering/styles/pinned';
 import { EVENT_WASH_HOVER, WASH_GROUND } from '../rendering/styles/wash';
 import { stopCardGesture } from '../rendering/toolbar';
+import { graphemes } from '../todos/avatar';
 import { intlLocales } from '../translations/intl-locales';
 import { LANGUAGE_FILE_TIMEOUT } from '../translations/language-file';
 import { getTranslations } from '../translations/localize';
@@ -135,6 +137,7 @@ const cardKit = () => ({
   getLocalDateKey,
   getTranslations,
   getWeekendDays,
+  graphemes,
   groupEventsByDay,
   inLanguageDirection,
   intlLocales,
@@ -145,6 +148,7 @@ const cardKit = () => ({
   monthChoiceLabel,
   monthDayTitle,
   monthHeading,
+  monthHeadingMonth,
   monthHeadingParts,
   monthHeadingYear,
   processEvents,
