@@ -4,7 +4,7 @@
  */
 
 import { updateEvent } from './calendar-writes';
-import { type DetailEntry, buildDetailEntry } from './event-details';
+import { buildDetailEntry } from './event-details';
 import * as Times from './event-times';
 import { moveWrite } from './grid-move';
 import { EVENT_WAIT, eventWindow, findEvent, readEvents } from './read-events';
@@ -17,6 +17,8 @@ const REMEMBERED = 60000;
 interface Moved {
   /** The number of its newest move, which alone may write. */
   latest: number;
+  /** How many of its moves are under way, during which it is not forgotten. */
+  busy: number;
   /** Its write under way, which the next move waits for, landed or not. */
   writing?: Promise<unknown>;
   /** The times it was drawn at as it was last moved, where a card may still draw it. */
@@ -25,8 +27,8 @@ interface Moved {
   sent?: Times.EventTimes;
   /** When a card first drew it anywhere else since. A move begun later trusts `sent` no more. */
   seen?: number;
-  /** Whether it was found changed, so that nothing is written without an answer. */
-  changed?: boolean;
+  /** Whether a write landed that no card was told of, since a newer move was waiting. */
+  untold?: boolean;
   at: number;
 }
 
@@ -46,86 +48,115 @@ function asSent(times: Times.EventTimes): Times.EventTimes {
 export interface EventMove {
   entityId: string;
   uid: string;
-  /** The event as it was last read. */
-  entry: DetailEntry;
-  /** Its times then. */
+  /** Its times as it was taken hold of. */
   from: Times.EventTimes;
   to: Times.EventTimes;
-  /** When it was taken hold of, at `from`. */
+  /** When it was taken hold of. */
   began: number;
   /** For an Undo, the move it takes back, which has to be the event's newest. */
   undoes?: number;
-  /** The card's own events of that calendar, which stand in for an answer that doesn't come. */
-  shown: () => readonly Types.CalendarEventData[];
 }
 
-/** What came of it. Superseded by a newer move, or already there, it wrote nothing. */
-export type MoveOutcome =
-  | {
-      kind: 'moved';
-      number: number;
-      entry: DetailEntry;
-      was: Times.EventTimes;
-      is: Times.EventTimes;
-    }
-  | { kind: 'superseded' | 'there' | 'changed' }
-  | { kind: 'failed'; error: unknown };
+/**
+ * What came of a move: written, or why not. `untold` where an older move's write landed meanwhile,
+ * which the calendar has to be read again for. Superseded by a newer move, nothing is to be said,
+ * and `untold` says whether it was written before that one.
+ */
+export type MoveOutcome = { untold?: boolean } & (
+  | { kind: 'moved'; number: number; was: Times.EventTimes; is: Times.EventTimes }
+  | { kind: 'superseded' | 'there' | 'changed' | 'unchecked' }
+  | { kind: 'failed'; error: unknown }
+);
 
 /**
  * Write a single event at other times, and everything else of it as its calendar holds it now
  * (backlog item 983): it may have been changed elsewhere since the card last heard.
  *
- * The newest move of an event wins. An older one still waiting for its answer writes nothing, and
- * the next waits for a write under way. Nor is anything written where the event is gone, repeats
- * now, or stands neither where it was drawn nor where the card itself last put it. Where its
- * calendar doesn't answer, it is written as it was last read.
+ * The newest move of an event wins. An older one still waiting writes nothing, and the next waits
+ * for a write under way. Nor is anything written where the calendar doesn't answer, or where the
+ * event is gone, repeats now, or stands neither where it was drawn nor where the card itself last
+ * put it.
  *
  * @param hass - Home Assistant instance
  * @param move - The move
  * @returns What came of it; for a move written, the times the event had before
  */
 export async function moveEvent(hass: Types.Hass, move: EventMove): Promise<MoveOutcome> {
-  const { entityId, uid, from, to } = move;
-  const id = idOf(entityId, uid);
-  for (const [key, { at }] of moves) if (Date.now() - at > REMEMBERED) moves.delete(key);
+  const id = idOf(move.entityId, move.uid);
+  for (const [key, { at, busy }] of moves) {
+    if (busy === 0 && Date.now() - at > REMEMBERED) moves.delete(key);
+  }
   let known = moves.get(id);
   if (move.undoes !== undefined && known?.latest !== move.undoes) return { kind: 'superseded' };
-  if (!known) moves.set(id, (known = { latest: 0, at: 0 }));
+  if (!known) moves.set(id, (known = { latest: 0, busy: 0, at: 0 }));
   const number = (known.latest = ++count);
-  known.at = Date.now();
-  if (known.writing) await known.writing;
-  const rows = await readEvents(hass, entityId, eventWindow(from), EVENT_WAIT);
-  if (known.latest !== number) return { kind: 'superseded' };
-
-  const now = findEvent(rows ?? move.shown(), { uid }, from);
-  const single = now && !now.entry.rrule;
-  if (rows && single && Times.sameTimes(asSent(now.times), asSent(to))) {
-    known.changed = false;
-    return { kind: 'there' };
+  known.busy++;
+  try {
+    const outcome = await write(hass, move, known, number);
+    if (outcome.kind === 'superseded') return outcome;
+    // Nothing was written, so the move it takes back is the newest still.
+    if (outcome.kind === 'unchecked' && move.undoes !== undefined) known.latest = move.undoes;
+    const { untold } = known;
+    known.untold = false;
+    return { ...outcome, untold };
+  } finally {
+    known.busy--;
+    known.at = Date.now();
   }
+}
+
+/** A move's read and write (`moveEvent`), given up as soon as a newer one of the event began. */
+async function write(
+  hass: Types.Hass,
+  { entityId, uid, from, to, began }: EventMove,
+  known: Moved,
+  number: number,
+): Promise<MoveOutcome> {
+  const superseded = () => known.latest !== number;
+  if (known.writing) await known.writing;
+  if (superseded()) return { kind: 'superseded' };
+  const rows = await readEvents(hass, entityId, eventWindow(from), EVENT_WAIT);
+  if (superseded()) return { kind: 'superseded' };
+  if (!rows) return { kind: 'unchecked' };
+
+  const now = findEvent(rows, { uid }, from);
+  if (!now || now.entry.rrule) return { kind: 'changed' };
+  if (Times.sameTimes(asSent(now.times), asSent(to))) return { kind: 'there' };
   const stale = known.drawn && Times.sameTimes(known.drawn, from);
-  const ours = stale && move.began < (known.seen ?? Infinity) && known.sent;
-  const stands =
-    single && (Times.sameTimes(now.times, from) || (ours && Times.sameTimes(now.times, ours)));
-  if (now ? !stands : rows) {
-    Object.assign(known, { drawn: from, sent: undefined, seen: undefined, changed: true });
+  const ours = stale && began < (known.seen ?? Infinity) && known.sent;
+  if (!Times.sameTimes(now.times, from) && !(ours && Times.sameTimes(now.times, ours))) {
     return { kind: 'changed' };
   }
-  if (!rows && known.changed) return { kind: 'changed' };
 
-  const entry = now?.entry ?? move.entry;
-  const writing = updateEvent(hass, { entityId, uid }, moveWrite(entry, to));
+  const writing = updateEvent(hass, { entityId, uid }, moveWrite(now.entry, to));
   known.writing = writing.catch(() => undefined);
   try {
     await writing;
   } catch (error) {
-    return { kind: 'failed', error };
+    return superseded() ? { kind: 'superseded' } : { kind: 'failed', error };
   } finally {
     known.writing = undefined;
   }
   const is = asSent(to);
-  Object.assign(known, { drawn: from, sent: is, seen: undefined, changed: false, at: Date.now() });
-  return { kind: 'moved', number, entry, was: now?.times ?? from, is };
+  Object.assign(known, { drawn: from, sent: is, seen: undefined });
+  if (superseded()) {
+    known.untold = true;
+    return { kind: 'superseded', untold: true };
+  }
+  return { kind: 'moved', number, was: now.times, is };
+}
+
+/**
+ * Whether an event stands where the card itself last put it while a newer move of it waits: on its
+ * way, then, and not moved by somebody else.
+ *
+ * @param entityId - Its calendar
+ * @param uid - Its identifier
+ * @param times - Where it stands
+ */
+export function onItsWay(entityId: string, uid: string, times: Times.EventTimes): boolean {
+  const known = moves.get(idOf(entityId, uid));
+  return Boolean(known?.busy && known.sent && Times.sameTimes(known.sent, times));
 }
 
 /**
@@ -144,7 +175,7 @@ export function noteShown(events: readonly Types.CalendarEventData[]): void {
       return (same && Times.timesFromEntry(entry.dtstart, entry.dtend)) || [];
     });
     if (at.length > 0 && !at.some((times) => Times.sameTimes(times, drawn))) {
-      Object.assign(known, { seen: Date.now(), changed: false });
+      known.seen = Date.now();
     }
   }
 }

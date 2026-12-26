@@ -326,7 +326,7 @@ Take a timed event and move it to another time or day:
 - **A repeating event** opens its details first, which ask whether to move this one or all that follow.
 - **Escape,** a second finger, or letting go where it started changes nothing.
 - **If the hours move under your finger,** as when a new all-day event needs a row, the drag ends and nothing is saved. Drag the event again.
-- **An event changed elsewhere meanwhile** keeps what was changed there; only its time is moved. If its time was changed there too, or it is gone, it goes back and a notice says so. Where its calendar doesn't answer within five seconds, the event is saved as the card last read it.
+- **An event changed elsewhere meanwhile** keeps what was changed there; only its time is moved. If its time was changed there too, or it is gone, it goes back and a notice says so. So it does where its calendar doesn't answer within five seconds: nothing is saved, and you can try again.
 
 It works wherever the card can [change the event](/features/actions#editing-deleting-events).
 `allow_event_edit: false` turns it off. All-day events and ones that run into another day are changed in their details.

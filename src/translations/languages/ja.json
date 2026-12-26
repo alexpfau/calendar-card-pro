@@ -101,6 +101,7 @@
   "eventSeriesBound": "この日から先の予定を変更すると、ほかの日の予定が消えることがあります。「{choice}」を選んでください。",
   "eventSeriesMoveBound": "今後の予定を移動すると、同じ日の予定が重複したり、変更が失われたりすることがあります。「{choice}」を選んでください。",
   "eventGone": "この予定は別の場所で変更または削除されました。今回の変更は保存されていません。",
+  "eventUnchecked": "この予定を確認できなかったため、何も保存されていません。もう一度お試しください。",
   "eventBothChanged": "別の場所でも変更されています: {fields}。",
   "eventSaveMine": "自分の内容を保存",
   "eventDateTime": "日時",

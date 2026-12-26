@@ -101,6 +101,7 @@
   "eventSeriesBound": "Cambiar los eventos futuros desde esta fecha podría eliminar otras fechas. Elige «{choice}».",
   "eventSeriesMoveBound": "Mover los eventos futuros podría duplicar una fecha o perder un cambio. Elige «{choice}».",
   "eventGone": "Este evento se ha cambiado o eliminado en otro lugar. Este cambio no se ha guardado.",
+  "eventUnchecked": "No se ha podido comprobar este evento, así que no se ha guardado nada. Inténtalo de nuevo.",
   "eventBothChanged": "También se ha cambiado en otro lugar: {fields}.",
   "eventSaveMine": "Guardar mi versión",
   "eventDateTime": "Fecha y hora",

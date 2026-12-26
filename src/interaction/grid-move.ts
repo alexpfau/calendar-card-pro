@@ -191,13 +191,13 @@ export interface MoveKey {
   readonly entityId: string;
   readonly uid: string;
   readonly recurrenceId?: string;
-  /** Its stored start, as an instant. */
-  readonly start: number;
+  /** Its stored span. */
+  readonly times: EventTimes;
 }
 
 /**
  * Whether a rendered event is the one a drag moves: same calendar, uid, occurrence and stored
- * start. The start is what tells the event where it was from the event where a refresh has put
+ * span. The span is what tells the event where it was from the event where a refresh has put
  * it since, which the grid may draw in the same element.
  *
  * @param key - The event moved
@@ -212,5 +212,6 @@ export function isMoveOrigin(
 ): boolean {
   if (!entry || entityId !== key.entityId || entry.uid !== key.uid) return false;
   if ((entry.recurrence_id ?? undefined) !== key.recurrenceId) return false;
-  return Times.timesFromEntry(entry.dtstart, entry.dtend)?.start.getTime() === key.start;
+  const times = Times.timesFromEntry(entry.dtstart, entry.dtend);
+  return times !== undefined && Times.sameTimes(times, key.times);
 }

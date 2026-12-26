@@ -101,6 +101,7 @@
   "eventSeriesBound": "Thay đổi các sự kiện về sau kể từ ngày này có thể xóa những ngày khác. Hãy chọn “{choice}”.",
   "eventSeriesMoveBound": "Di chuyển các sự kiện về sau có thể làm trùng một ngày hoặc mất một thay đổi. Hãy chọn “{choice}”.",
   "eventGone": "Sự kiện này đã được thay đổi hoặc xóa ở nơi khác. Thay đổi này chưa được lưu.",
+  "eventUnchecked": "Không thể kiểm tra sự kiện này nên chưa có gì được lưu. Hãy thử lại.",
   "eventBothChanged": "Cũng đã được thay đổi ở nơi khác: {fields}.",
   "eventSaveMine": "Lưu bản của tôi",
   "eventDateTime": "Ngày và giờ",

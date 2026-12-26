@@ -109,6 +109,7 @@
   "eventSeriesBound": "Ef síðari viðburðum er breytt frá þessari dagsetningu gætu aðrar dagsetningar horfið. Veldu „{choice}“.",
   "eventSeriesMoveBound": "Ef síðari viðburðir eru færðir gæti dagsetning tvöfaldast eða breyting tapast. Veldu „{choice}“.",
   "eventGone": "Þessum viðburði var breytt eða eytt annars staðar. Þessi breyting var ekki vistuð.",
+  "eventUnchecked": "Ekki var hægt að athuga þennan viðburð og því var ekkert vistað. Reyndu aftur.",
   "eventBothChanged": "Einnig breytt annars staðar: {fields}.",
   "eventSaveMine": "Vista mína útgáfu",
   "eventDateTime": "Dagsetning og tími",

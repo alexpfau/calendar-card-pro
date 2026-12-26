@@ -101,6 +101,7 @@
   "eventSeriesBound": "Zmena budúcich udalostí od tohto dátumu by mohla odstrániť iné dátumy. Vyberte „{choice}“.",
   "eventSeriesMoveBound": "Presun budúcich udalostí by mohol zdvojiť dátum alebo stratiť zmenu. Vyberte „{choice}“.",
   "eventGone": "Táto udalosť bola zmenená alebo odstránená inde. Táto zmena nebola uložená.",
+  "eventUnchecked": "Túto udalosť sa nepodarilo overiť, preto sa nič neuložilo. Skúste to znova.",
   "eventBothChanged": "Zmenené aj inde: {fields}.",
   "eventSaveMine": "Uložiť moju verziu",
   "eventDateTime": "Dátum a čas",

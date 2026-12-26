@@ -101,6 +101,7 @@
   "eventSeriesBound": "Hvis du ændrer fremtidige begivenheder fra denne dato, kan andre datoer blive fjernet. Vælg “{choice}”.",
   "eventSeriesMoveBound": "Hvis du flytter fremtidige begivenheder, kan en dato blive fordoblet eller en ændring gå tabt. Vælg “{choice}”.",
   "eventGone": "Denne begivenhed blev ændret eller slettet et andet sted. Denne ændring blev ikke gemt.",
+  "eventUnchecked": "Denne begivenhed kunne ikke kontrolleres, så intet blev gemt. Prøv igen.",
   "eventBothChanged": "Også ændret et andet sted: {fields}.",
   "eventSaveMine": "Gem min version",
   "eventDateTime": "Dato og tid",

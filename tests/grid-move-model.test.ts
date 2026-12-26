@@ -145,7 +145,7 @@ describe('isMoveOrigin', () => {
     entityId: 'calendar.anna',
     uid: 'uid-swim',
     recurrenceId: '20260618T090000Z',
-    start: Date.UTC(2026, 5, 18, 9),
+    times: timed(JUNE(18, 9), JUNE(18, 10)),
   };
   const swim = entry('2026-06-18T09:00:00Z', '2026-06-18T10:00:00Z', {
     uid: 'uid-swim',
@@ -164,6 +164,12 @@ describe('isMoveOrigin', () => {
       'the event where a refresh has put it since',
       'calendar.anna',
       { ...swim, dtstart: '2026-06-18T11:00:00Z' },
+    ],
+    ['the event with another end', 'calendar.anna', { ...swim, dtend: '2026-06-19T10:00:00Z' }],
+    [
+      'the event as an all-day one',
+      'calendar.anna',
+      { ...swim, dtstart: '2026-06-18', dtend: '2026-06-19' },
     ],
     ['no event', 'calendar.anna', undefined],
   ])('is not %s', (_name, entityId, candidate) => {

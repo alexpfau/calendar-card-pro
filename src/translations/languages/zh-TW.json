@@ -114,6 +114,7 @@
   "eventSeriesBound": "從此日期起變更後續活動可能會移除其他日期的活動。請選擇「{choice}」。",
   "eventSeriesMoveBound": "移動後續活動可能會使某個日期重複，或遺失一處變更。請選擇「{choice}」。",
   "eventGone": "此活動已在別處變更或刪除。此變更未儲存。",
+  "eventUnchecked": "無法檢查此活動，因此未儲存任何內容。請再試一次。",
   "eventBothChanged": "別處也變更了：{fields}。",
   "eventSaveMine": "儲存我的版本",
   "eventDateTime": "日期和時間",

@@ -122,6 +122,7 @@
   "eventSeriesBound": "Tulevien tapahtumien muuttaminen tästä päivästä alkaen voi poistaa muita päiviä. Valitse ”{choice}”.",
   "eventSeriesMoveBound": "Tulevien tapahtumien siirtäminen voi kahdentaa päivän tai hukata muutoksen. Valitse ”{choice}”.",
   "eventGone": "Tätä tapahtumaa muutettiin tai se poistettiin muualla. Tätä muutosta ei tallennettu.",
+  "eventUnchecked": "Tätä tapahtumaa ei voitu tarkistaa, joten mitään ei tallennettu. Yritä uudelleen.",
   "eventBothChanged": "Muutettu myös muualla: {fields}.",
   "eventSaveMine": "Tallenna oma versioni",
   "eventDateTime": "Päivä ja aika",
