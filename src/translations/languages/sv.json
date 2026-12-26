@@ -40,7 +40,7 @@
   "notConfirmedIn": "Inte bekräftad än: {calendars}",
   "eventSeriesChanged": "Den här serien ändrades på ett annat ställe. Den här ändringen sparades inte.",
   "eventSeriesUnchecked": "Den här serien kunde inte kontrolleras, så inget sparades. Försök igen.",
-  "eventSeriesBound": "Från den här dagen går det inte att ändra alla framtida händelser i serien. Bara den här händelsen kan ändras.",
+  "eventSeriesBound": "Om du ändrar framtida händelser från det här datumet kan andra datum försvinna. Välj ”{choice}”.",
   "filterTotal": "Kalenderfilter, {count} kalendrar",
   "showAll": "Visa alla",
   "hideAll": "Göm alla",

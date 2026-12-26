@@ -40,7 +40,7 @@
   "notConfirmedIn": "Pas encore confirmé : {calendars}",
   "eventSeriesChanged": "Cette série a été modifiée ailleurs. Cette modification n’a pas été enregistrée.",
   "eventSeriesUnchecked": "Cette série n’a pas pu être vérifiée, rien n’a donc été enregistré. Veuillez réessayer.",
-  "eventSeriesBound": "À partir de ce jour, tous les événements futurs de la série ne peuvent pas être modifiés. Seul cet événement peut l’être.",
+  "eventSeriesBound": "Modifier les événements futurs à partir de cette date pourrait supprimer d’autres dates. Choisissez « {choice} ».",
   "filterTotal": "Filtre des calendriers, {count} calendriers",
   "showAll": "Tout afficher",
   "hideAll": "Tout masquer",

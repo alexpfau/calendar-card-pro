@@ -500,6 +500,17 @@ export function changesSeries(
   return entry.recurrence_id ? range === 'THISANDFUTURE' : Boolean(entry.rrule);
 }
 
+/**
+ * The days a series is read over before it is written: a day around the event, since an all-day
+ * event ends on its last day here, and at the next one there.
+ *
+ * @param original - The draft the popover opened with
+ * @returns The span to ask Home Assistant for
+ */
+export function seriesWindow({ times }: Draft): { start: Date; end: Date } {
+  return { start: addDaysKeepingTime(times.start, -1), end: addDaysKeepingTime(times.end, 2) };
+}
+
 /** How many days one repeat takes at most, by its frequency. */
 const REPEAT_DAYS: Record<string, number> = { DAILY: 1, WEEKLY: 7, MONTHLY: 31, YEARLY: 366 };
 
@@ -511,7 +522,7 @@ const REPEAT_DAYS: Record<string, number> = { DAILY: 1, WEEKLY: 7, MONTHLY: 31, 
  * @param original - The draft the popover opened with
  * @returns The span to ask Home Assistant for
  */
-export function seriesWindow({ times, storedRule = '' }: Draft): { start: Date; end: Date } {
+export function partsWindow({ times, storedRule = '' }: Draft): { start: Date; end: Date } {
   const part = (name: string) =>
     new RegExp(`(?:^|;)${name}=(\\w+)`, 'i').exec(storedRule)?.[1] ?? '';
   const repeat = (REPEAT_DAYS[part('FREQ').toUpperCase()] ?? 0) * (Number(part('INTERVAL')) || 1);
@@ -538,7 +549,7 @@ export function seriesWindow({ times, storedRule = '' }: Draft): { start: Date; 
  * A row without a rule tells a day changed alone only beside others that have one: some
  * integrations name no rule at all.
  *
- * @param rows - The calendar's events over `seriesWindow`
+ * @param rows - The calendar's events over `partsWindow`
  * @param event - The one among them the popover is on
  * @returns True where days would be lost
  */

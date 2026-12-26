@@ -53,7 +53,7 @@
   "notConfirmedIn": "尚未确认：{calendars}",
   "eventSeriesChanged": "此系列已在别处更改。此更改未保存。",
   "eventSeriesUnchecked": "无法检查此系列，因此未保存任何内容。请重试。",
-  "eventSeriesBound": "无法从这一天起更改此系列的所有后续日程。只能更改此日程。",
+  "eventSeriesBound": "从此日期起更改后续日程可能会移除其他日期的日程。请选择“{choice}”。",
   "filterTotal": "日历筛选，{count} 个日历",
   "showAll": "全部显示",
   "hideAll": "全部隐藏",

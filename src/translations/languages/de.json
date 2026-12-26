@@ -48,7 +48,7 @@
   "notConfirmedIn": "Noch nicht bestätigt: {calendars}",
   "eventSeriesChanged": "Diese Serie wurde anderswo geändert. Diese Änderung wurde nicht gespeichert.",
   "eventSeriesUnchecked": "Diese Serie konnte nicht geprüft werden, daher wurde nichts gespeichert. Bitte erneut versuchen.",
-  "eventSeriesBound": "Ab diesem Tag lassen sich nicht alle zukünftigen Termine der Serie ändern. Nur dieser Termin lässt sich ändern.",
+  "eventSeriesBound": "Eine Änderung der zukünftigen Termine ab diesem Datum könnte andere Termine entfernen. Wähle „{choice}“.",
   "filterTotal": "Kalenderfilter, {count} Kalender",
   "showAll": "Alle anzeigen",
   "hideAll": "Alle ausblenden",

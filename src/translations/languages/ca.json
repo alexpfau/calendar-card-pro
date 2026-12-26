@@ -48,7 +48,7 @@
   "notConfirmedIn": "Encara no confirmat: {calendars}",
   "eventSeriesChanged": "Aquesta sèrie s’ha canviat en un altre lloc. Aquest canvi no s’ha desat.",
   "eventSeriesUnchecked": "No s’ha pogut comprovar aquesta sèrie, així que no s’ha desat res. Torna-ho a provar.",
-  "eventSeriesBound": "Des d’aquest dia no es poden canviar tots els esdeveniments futurs de la sèrie. Només es pot canviar aquest.",
+  "eventSeriesBound": "Canviar els esdeveniments futurs des d’aquesta data podria eliminar altres dates. Tria «{choice}».",
   "filterTotal": "Filtre de calendaris, {count} calendaris",
   "showAll": "Mostra-ho tot",
   "hideAll": "Amaga-ho tot",

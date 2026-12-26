@@ -40,7 +40,7 @@
   "notConfirmedIn": "Încă neconfirmat: {calendars}",
   "eventSeriesChanged": "Această serie a fost modificată în altă parte. Această modificare nu a fost salvată.",
   "eventSeriesUnchecked": "Această serie nu a putut fi verificată, așa că nu s-a salvat nimic. Încearcă din nou.",
-  "eventSeriesBound": "Din această zi nu se pot modifica toate evenimentele viitoare ale seriei. Se poate modifica doar acest eveniment.",
+  "eventSeriesBound": "Modificarea evenimentelor viitoare de la această dată ar putea elimina alte date. Alege „{choice}”.",
   "filterTotal": "Filtru calendare, calendare: {count}",
   "showAll": "Arată toate",
   "hideAll": "Ascunde toate",

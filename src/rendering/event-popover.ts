@@ -172,6 +172,9 @@ type StringKey = keyof typeof T;
  */
 const UNKNOWN_ERROR = 'Unknown error';
 
+/** How long a write over a series waits for its calendar to answer first, in milliseconds. */
+const SERIES_WAIT = 15000;
+
 /** Why a change to a series is not saved, by the sentence that says so. */
 type SeriesProblem = 'eventSeriesChanged' | 'eventSeriesUnchecked' | 'eventSeriesBound';
 
@@ -841,7 +844,7 @@ export class EventPopover extends Shell.PopoverShell {
         if (problem === 'eventSeriesChanged') params.updated(params.calendarId);
         if (openId !== this._openId) return;
         this._phase = 'edit';
-        this._error = this._card(problem);
+        this._error = this._card(problem).replace('{choice}', () => this._t('thisEvent'));
         this._refocusAfterFailure(focused, openId);
         return;
       }
@@ -911,17 +914,29 @@ export class EventPopover extends Shell.PopoverShell {
     draft: Model.Draft,
     original: Model.Draft,
   ): Promise<SeriesProblem | undefined> {
-    const rows = await readEvents(hass, calendarId, Model.seriesWindow(original));
-    if (!rows) return 'eventSeriesUnchecked';
-    // An integration may name several rows alike, of which one is the event.
-    const now = rows.find(
-      (each) =>
-        each.uid === entry?.uid &&
-        (each.recurrence_id || undefined) === (entry?.recurrence_id || undefined) &&
-        (each.rrule || undefined) === original.storedRule,
-    );
-    if (!now) return 'eventSeriesChanged';
     const stays = Boolean(entry?.recurrence_id) && draft.calendarId === calendarId;
+    const until = Date.now() + SERIES_WAIT;
+    const rows: Types.CalendarEventData[] = [];
+    let here: Types.CalendarEventData[] = [];
+    // An integration may answer for fewer days than it is asked, from the first on. So a long
+    // answer without the event says nothing of it, and the days around it are asked for alone.
+    for (const span of [
+      ...(stays ? [Model.partsWindow(original)] : []),
+      Model.seriesWindow(original),
+    ]) {
+      const answer = await readEvents(hass, calendarId, span, until - Date.now());
+      if (!answer) return 'eventSeriesUnchecked';
+      rows.push(...answer);
+      here = answer.filter(
+        (row) =>
+          row.uid === entry?.uid &&
+          (row.recurrence_id || undefined) === (entry?.recurrence_id || undefined),
+      );
+      if (here.length > 0) break;
+    }
+    // An integration may name several rows alike, of which one is the event.
+    const now = here.find((row) => (row.rrule || undefined) === original.storedRule);
+    if (!now) return 'eventSeriesChanged';
     return stays && Model.losesDays(rows, now) ? 'eventSeriesBound' : undefined;
   }
 

@@ -1,7 +1,7 @@
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
 
 import type * as Types from '../src/config/types';
-import { type PopoverParams, seriesWindow } from '../src/interaction/popover-model';
+import { type PopoverParams, partsWindow } from '../src/interaction/popover-model';
 import { EVENT_POPOVER_TAG } from '../src/rendering/event-popover';
 import * as Zone from '../src/utils/zone';
 import { createZoneEngine } from '../src/zone/engine';
@@ -46,14 +46,14 @@ type Popover = HTMLElement & {
 
 /** Opens an event's details; `answer` is what its calendar says once it is saved. */
 async function open(
-  answer: () => unknown,
+  answer: (path: string) => unknown,
   entry: Partial<PopoverParams['entry']> = {},
   params: Partial<PopoverParams> = {},
 ) {
   const callWS = vi.fn(async (message: Record<string, unknown>) => {
     if (message.type === 'map_tiles/access_token') throw { code: 'unknown_command' };
   });
-  const callApi = vi.fn(async (_method: string, _path: string) => answer());
+  const callApi = vi.fn(async (_method: string, path: string) => answer(path));
   const updated = vi.fn();
   const closed = vi.fn();
   const el = document.createElement(EVENT_POPOVER_TAG) as Popover;
@@ -93,7 +93,7 @@ async function open(
 const CHANGED = 'This series was changed elsewhere. This change wasn’t saved.';
 const UNCHECKED = 'This series couldn’t be checked, so nothing was saved. Please try again.';
 const BOUND =
-  'All future events of this series can’t be changed from this day. Only this event can.';
+  'Changing future events from this date could remove other dates. Choose Only this event.';
 // Changed there from a later day on: the series ends its rule before that day.
 const ENDED = 'FREQ=WEEKLY;UNTIL=20261116T160000;BYDAY=TU';
 
@@ -329,6 +329,109 @@ describe('a series changed on some of its days earlier', () => {
     expect(popover.callApi).toHaveBeenCalledTimes(1);
   });
 
+  describe('where an integration answers for 400 days at most', () => {
+    const WEEK = 7 * 86400000;
+    const asked = (path: string) => {
+      const query = new URLSearchParams(path.split('?')[1]);
+      return ['start', 'end'].map((name) => Date.parse(query.get(name)!));
+    };
+    /** Its Tuesdays from two years before the event on, cut as such an integration cuts them. */
+    const capped = (path: string, rule: (weeks: number) => string | null) => {
+      const [start, end] = asked(path);
+      const until = Math.min(end, start + 400 * 86400000);
+      return Array.from({ length: 210 }, (_, index) => index - 104).flatMap((weeks) => {
+        const at = Date.UTC(2026, 10, 3, 16) + weeks * WEEK;
+        const each = row(new Date(at).toISOString().slice(0, 10), rule(weeks));
+        return at < until && at + 3600000 > start ? [each] : [];
+      });
+    };
+    const spans = (popover: Awaited<ReturnType<typeof open>>) =>
+      popover.callApi.mock.calls.map(([, path]) => {
+        const [start, end] = asked(path);
+        return Math.round((end - start) / 86400000);
+      });
+
+    it('saves a series that never changed', async () => {
+      const popover = await open((path) => capped(path, () => WEEKLY.rrule));
+      await popover.save();
+      await vi.waitFor(() => expect(popover.closed).toHaveBeenCalledTimes(1));
+      expect(popover.writes()).toHaveLength(1);
+      expect(spans(popover)).toEqual([806, 3]);
+    });
+
+    it.each<[string, (weeks: number) => string | null, string]>([
+      ['its rule is another now', () => ENDED, CHANGED],
+      ['it was changed alone since', (weeks) => (weeks ? WEEKLY.rrule : null), CHANGED],
+      ['it begins a later part', (weeks) => (weeks < 0 ? ENDED : WEEKLY.rrule), BOUND],
+    ])('writes nothing where %s', async (_what, rule, says) => {
+      const popover = await open((path) => capped(path, rule));
+      await popover.save();
+      await vi.waitFor(() => expect(popover.said()).toBe(says));
+      expect(popover.writes()).toEqual([]);
+    });
+
+    it('writes nothing where the event is in neither answer, or the second fails', async () => {
+      let fails = false;
+      const popover = await open(() => {
+        if (fails && popover.callApi.mock.calls.length % 2 === 0) throw new Error('offline');
+        return [row('2026-10-27')];
+      });
+      await popover.save();
+      await vi.waitFor(() => expect(popover.said()).toBe(CHANGED));
+      expect(popover.callApi).toHaveBeenCalledTimes(2);
+      fails = true;
+      await popover.save();
+      await vi.waitFor(() => expect(popover.said()).toBe(UNCHECKED));
+      expect(popover.writes()).toEqual([]);
+    });
+
+    it('waits fifteen seconds for both answers together', async () => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
+      onTestFinished(() => void vi.useRealTimers());
+      const popover = await open(
+        (path) =>
+          new Promise((resolve) =>
+            setTimeout(() => resolve(capped(path, () => WEEKLY.rrule)), 9000),
+          ),
+      );
+      await popover.save();
+      await vi.advanceTimersByTimeAsync(14900);
+      expect(popover.said()).toBeUndefined();
+      expect(popover.callApi).toHaveBeenCalledTimes(2);
+      await vi.advanceTimersByTimeAsync(200);
+      expect(popover.said()).toBe(UNCHECKED);
+      await vi.advanceTimersByTimeAsync(9000);
+      expect(popover.writes()).toEqual([]);
+    });
+
+    it.each([
+      ['a move to another calendar', {}, 'THISANDFUTURE', { calendarId: ANNA.id }],
+      ['a series named as a whole', { recurrence_id: undefined }, undefined, {}],
+    ])('asks for the days around the event alone for %s', async (_what, entry, range, change) => {
+      const popover = await open(
+        (path) =>
+          capped(path, () => WEEKLY.rrule).map((each) => ({
+            ...each,
+            ...('recurrence_id' in entry && { recurrence_id: null }),
+          })),
+        entry,
+      );
+      await popover.save(range, change);
+      await vi.waitFor(() => expect(popover.closed).toHaveBeenCalledTimes(1));
+      expect(spans(popover)).toEqual([3]);
+    });
+  });
+
+  it('names the choice as its button does', async () => {
+    const popover = await open(() => calendar(split), on(split, 0), {});
+    popover.el.hass = {
+      ...popover.el.hass!,
+      localize: (key: string) => (key.endsWith('.this_event') ? 'Nur diesen Termin' : ''),
+    } as Types.Hass;
+    await popover.save();
+    await vi.waitFor(() => expect(popover.said()).toContain('Choose Nur diesen Termin.'));
+  });
+
   it.each([
     [undefined, -403, 403],
     ['FREQ=DAILY;COUNT=9', -403, 403],
@@ -343,7 +446,7 @@ describe('a series changed on some of its days earlier', () => {
     const start = new Date(Date.UTC(2026, 10, 3, 16));
     const end = new Date(Date.UTC(2026, 10, 3, 17));
     const days = (from: Date, to: Date) => Math.round((to.getTime() - from.getTime()) / 86400000);
-    const span = seriesWindow({ times: { allDay: false, start, end }, storedRule } as never);
+    const span = partsWindow({ times: { allDay: false, start, end }, storedRule } as never);
     expect([days(start, span.start), days(end, span.end)]).toEqual([back, ahead]);
   });
 });

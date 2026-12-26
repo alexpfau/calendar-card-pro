@@ -6,27 +6,26 @@
 import type * as Types from '../config/types';
 import { fetchEvents } from '../utils/events';
 
-/** How long a write over a series waits to read it first, in milliseconds. */
-const READ_TIMEOUT = 15000;
-
 /**
  * Read a calendar's events, before a write that depends on what it holds now.
  *
  * @param hass - Home Assistant instance
  * @param entityId - The calendar
  * @param span - The time to read
- * @returns Its events, or undefined where it doesn't answer within `READ_TIMEOUT`
+ * @param wait - How long to wait for its answer, in milliseconds
+ * @returns Its events, or undefined where it doesn't answer in time
  */
 export async function readEvents(
   hass: Types.Hass,
   entityId: string,
   span: { start: Date; end: Date },
+  wait: number,
 ): Promise<Types.CalendarEventData[] | undefined> {
   let timer: number | undefined;
   const answer = await Promise.race([
     fetchEvents(hass, [{ entity: entityId }], span),
     new Promise<undefined>((resolve) => {
-      timer = window.setTimeout(resolve, READ_TIMEOUT);
+      timer = window.setTimeout(resolve, wait);
     }),
   ]);
   clearTimeout(timer);
