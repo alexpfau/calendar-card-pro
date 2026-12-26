@@ -280,6 +280,10 @@ function another(node: HaFormSchema, current: unknown): unknown {
     );
     return held.length > 1 || unheld === undefined ? held.slice(0, 1) : [...held, unheld];
   }
+  if ('select' in selector) {
+    const { options } = selector.select as { options: ReadonlyArray<{ value: string }> };
+    return options.find(({ value }) => value !== current)!.value;
+  }
   throw new Error(`No other value for the Quick Setup field ${node.name}: teach this test.`);
 }
 
@@ -309,7 +313,7 @@ function changedOptions(before: unknown, after: unknown, at: ReadonlyArray<strin
   return deepEqual(before, after) ? [] : [path(...at)];
 }
 
-/** Each Quick Setup step's fields, with what each writes, filled in before the tests run. */
+/** Each Quick Setup form's fields, with what each writes, filled in before the tests run. */
 const WIZARD_BUILDS: Writer[][] = [];
 
 beforeAll(async () => {
@@ -341,44 +345,41 @@ beforeAll(async () => {
     await press('[data-quick-setup-next]');
     if (step() === leaving) throw new Error(`Quick Setup stayed on ${leaving}.`);
 
-    const forms = formsOf(editor, CHASSIS);
-    if (forms.length === 0) continue;
-    if (forms.length > 1) {
-      throw new Error(`Quick Setup's ${step()} step draws ${forms.length} forms.`);
-    }
-    const fields = [...walkSchema(forms[0].schema)].flatMap(({ node, dataPath }) =>
-      'selector' in node ? [{ node, id: fieldId('quick_setup', dataPath, node.name) }] : [],
-    );
-    // Each field is changed alone from two starting points: the step's first answers, and every
-    // answer changed. One answer can hide what another writes, as a switch that is already on
-    // hides the one beside it that would turn the same thing on.
-    const first = Object.fromEntries(fields.map(({ id }) => [id, valueOf(editor, id)]));
-    const changed = Object.fromEntries(
-      fields.map(({ id, node }) => [id, another(node, first[id])]),
-    );
-    const writes = new Map(fields.map(({ id }) => [id, new Set<string>()]));
-    for (const start of [first, changed]) {
-      for (const { node, id } of fields) {
-        await changeFields(editor, start);
-        const before = shownConfig(editor);
-        await changeField(editor, id, another(node, start[id]));
-        for (const option of changedOptions(before, shownConfig(editor))) {
-          writes.get(id)!.add(option);
+    for (const form of formsOf(editor, CHASSIS)) {
+      const fields = [...walkSchema(form.schema)].flatMap(({ node, dataPath }) =>
+        'selector' in node ? [{ node, id: fieldId('quick_setup', dataPath, node.name) }] : [],
+      );
+      // Each field is changed alone from two starting points: the step's first answers, and every
+      // answer changed. One answer can hide what another writes, as a switch that is already on
+      // hides the one beside it that would turn the same thing on.
+      const first = Object.fromEntries(fields.map(({ id }) => [id, valueOf(editor, id)]));
+      const changed = Object.fromEntries(
+        fields.map(({ id, node }) => [id, another(node, first[id])]),
+      );
+      const writes = new Map(fields.map(({ id }) => [id, new Set<string>()]));
+      for (const start of [first, changed]) {
+        for (const { node, id } of fields) {
+          await changeFields(editor, start);
+          const before = shownConfig(editor);
+          await changeField(editor, id, another(node, start[id]));
+          for (const option of changedOptions(before, shownConfig(editor))) {
+            writes.get(id)!.add(option);
+          }
         }
       }
+      await changeFields(editor, first);
+      WIZARD_BUILDS.push(
+        [...writes].map(([id, written]) => {
+          const { dataPath, name } = parseFieldId(id);
+          const options = [...written].sort();
+          return {
+            id,
+            options,
+            plain: options.length === 1 && options[0] === path(...dataPath, name),
+          };
+        }),
+      );
     }
-    await changeFields(editor, first);
-    WIZARD_BUILDS.push(
-      [...writes].map(([id, written]) => {
-        const { dataPath, name } = parseFieldId(id);
-        const options = [...written].sort();
-        return {
-          id,
-          options,
-          plain: options.length === 1 && options[0] === path(...dataPath, name),
-        };
-      }),
-    );
   }
 });
 
@@ -446,7 +447,7 @@ describe('every option the card’s forms write', () => {
     console.info(
       `Option writers: ${EDITOR_BUILDS.length} editor builds (${CONFIGS.length} corpus ` +
         `configurations in ${WORKSPACES.length} workspaces), a toolbar button's form and ` +
-        `${WIZARD_BUILDS.length} Quick Setup steps; ` +
+        `${WIZARD_BUILDS.length} Quick Setup forms; ` +
         `${allBuilds().reduce((sum, build) => sum + build.length, 0)} fields drawn.`,
     );
     expect(EDITOR_BUILDS).toHaveLength(CONFIGS.length * WORKSPACES.length);

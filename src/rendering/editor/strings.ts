@@ -615,8 +615,9 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'quick_setup.step': 'Step {step} of {steps}: {name}',
   'quick_setup.step.story': 'Starting Point',
   'quick_setup.step.calendars': 'Title & Calendars',
+  'quick_setup.step.layouts': 'Layouts & Toolbar',
   'quick_setup.step.weather': 'Weather',
-  'quick_setup.step.taps': 'Taps & Toolbar',
+  'quick_setup.step.taps': 'Taps',
   'quick_setup.step.review': 'Review',
   'quick_setup.story_intro':
     'Pick the example closest to what this card is for. You can change everything afterward.',
@@ -650,20 +651,45 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'quick_setup.calendars_needed': 'Choose at least one calendar to go on.',
   'quick_setup.weather_entity': 'Weather Entity',
   'quick_setup.weather_entity.helper': 'Leave it empty for a card without weather.',
+  'quick_setup.no_forecast': '{layout} draws no forecast; other layouts do.',
+  'quick_setup.no_forecast_at_all':
+    '{layout} draws no forecast, and this card shows no other layout.',
+  // The Layouts step, in the words of the pages that hold its settings: what a wide and a narrow card
+  // open in, then the toolbar with the layouts its switcher offers.
+  'quick_setup.wide': 'Wide Cards',
+  'quick_setup.wide_note': 'What the card opens in where it has room, such as on a tablet.',
+  'quick_setup.opens_in': '{layout} Opens In',
+  'quick_setup.narrow_note': 'Such as on a phone: whenever the card is narrower than {width} px.',
+  'quick_setup.no_switcher': 'This example shows no view switcher. Add it later on {page}.',
+  // Over the steps, by an eye: the one line, or the switch where the two starts differ.
+  'quick_setup.preview_same': 'Preview shows what wide and narrow cards open in',
+  'quick_setup.preview': 'Preview Shows',
+  'quick_setup.calendars_next':
+    'The next step asks for your calendars. The preview then shows them.',
   'quick_setup.show_toolbar': 'Show Toolbar',
-  'quick_setup.show_toolbar.helper':
-    'Pages through dates, switches layouts, searches and adds events.',
-  'quick_setup.event_details': 'Tapping an Event Opens It',
+  'quick_setup.toolbar_controls': 'In this example: {controls}.',
+  'quick_setup.event_details': 'Pressing an Event Opens It',
   'quick_setup.event_details.helper': 'Shows the event in the card’s own window.',
-  'quick_setup.day_adds': 'Tapping a Day Adds an Event',
-  'quick_setup.day_adds.helper': 'Only on calendars that accept new events.',
+  // What a press on a day does. The answers are Day Tap Action's own names, each with its line here.
+  'quick_setup.day': 'Pressing a Day',
+  'quick_setup.day.open-day': 'Shows the day by the hour, inside the card.',
+  'quick_setup.day.day-panel': 'Lists the day’s events in a panel over the card.',
+  'quick_setup.day.add-event':
+    'On an empty part of the day, where a calendar takes new events. The date still opens the day.',
+  // The example's own tap on the card, which its days take too.
+  'quick_setup.day.card': 'Same as Pressing the Card',
+  'quick_setup.day.card.overlay': 'Opens the card full size.',
+  'quick_setup.day.card.expand': 'Expands the card to all its events, or back.',
   'quick_setup.review.example': 'Example',
   'quick_setup.review.calendars': 'Calendars',
   'quick_setup.review.colors': 'Colors From the Example',
   'quick_setup.review.layout': 'Layout',
   'quick_setup.review.layouts': 'Layouts',
-  'quick_setup.review.days_note':
-    'Each layout keeps its own number of days. Change one on that layout\u2019s Which Events page once applied.',
+  'quick_setup.review.places': 'Each heading is the page to change it on later.',
+  'quick_setup.review.event': 'Pressing an Event',
+  // The settings no row says, folded, and the whole configuration under them.
+  'quick_setup.review.others': 'Everything Else Apply Writes ({count})',
+  'quick_setup.review.yaml': 'The Whole Card as YAML',
   'quick_setup.review.toolbar': 'Toolbar',
   'quick_setup.review.days': '{count} days',
   'quick_setup.review.days_one': '1 day',
@@ -686,6 +712,11 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'quick_setup.back': 'Back',
   'quick_setup.next': 'Next',
   'quick_setup.cancel': 'Cancel',
+  // Quick Setup's own way out, worded apart from Cancel in Home Assistant's dialog under it.
+  'quick_setup.exit': 'Exit Quick Setup',
+  'quick_setup.unsaved': 'Nothing changes until Apply, in the last step.',
+  'quick_setup.unsaved_last':
+    'Nothing changes until Apply. After it, Home Assistant’s Save keeps the card.',
   'quick_setup.apply': 'Apply',
   // A calendar's show_location or show_description false keeps the field out of the agenda, and
   // no longer out of an event's details, which only Private does (`hidden-details.ts`).
@@ -2142,7 +2173,8 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'year.months.option.12.label': 'All 12',
   'year.start_month': 'First Month',
   'year.start_month.aliases': 'school year, fiscal year, January',
-  'year.start_month.helper': 'With a month of its own, the year shown is the one that holds today.',
+  'year.start_month.helper':
+    'With a month of its own, the year shown is the one that holds today. Fewer than twelve months side by side stay inside it, with this month in view.',
   'year.start_month.option.current.label': 'This Month',
   'year.start_month.option.january.label': 'January',
   'year.start_month.option.2.label': 'February',

@@ -24,14 +24,20 @@ export const QUICK_SETUP_CALENDARS_SCHEMA: ReadonlyArray<HaFormSchema> = [
   },
 ];
 
-/** Step three: the weather entity, or none. */
+/** Step four: the weather entity, or none. */
 export const QUICK_SETUP_WEATHER_SCHEMA: ReadonlyArray<HaFormSchema> = [
   { name: 'weather_entity', selector: { entity: { filter: { domain: 'weather' } } } },
 ];
 
-/** Step four: the toolbar, and what a tap on an event or a day does. */
-export const QUICK_SETUP_TAPS_SCHEMA: ReadonlyArray<HaFormSchema> = [
+/**
+ * Step three's switch, over the layouts the switcher offers. What a narrow card opens in is the Narrow
+ * Start page's own fields (`card.ts` › `narrowSchema`), under their own strings.
+ */
+export const QUICK_SETUP_TOOLBAR_SCHEMA: ReadonlyArray<HaFormSchema> = [
   { name: 'show_toolbar', selector: { boolean: {} } },
+];
+
+/** Step five: what a press on an event does. A press on a day is asked beside it, as a list. */
+export const QUICK_SETUP_TAPS_SCHEMA: ReadonlyArray<HaFormSchema> = [
   { name: 'event_details', selector: { boolean: {} } },
-  { name: 'day_adds', selector: { boolean: {} } },
 ];

@@ -4780,6 +4780,8 @@ export interface ColumnFit {
   rows?: 2;
   /** Whether Columns' lanes are named over their days rather than beside them. */
   namesOver?: true;
+  /** Whether the layout is drawn where a dashboard falls back to List ({@link resolveColumnFitHeld}). */
+  held?: true;
 }
 
 /**
@@ -5099,6 +5101,61 @@ export function resolveColumnFitIfPicked(
     { view, columns: layoutDays(config, view) },
     drawn,
   );
+}
+
+/**
+ * The layout the editor's preview draws of the one being edited, where a card that size falls back
+ * to List: its fewest days, which scroll sideways once they are too narrow to read
+ * ({@link heldDayWidth}).
+ *
+ * @param view - The view edited
+ * @param config - Merged configuration, defaults already applied
+ * @param measuredWidthPx - Card width, `null` before the first measurement
+ * @returns The layout to render, always of that view
+ */
+export function resolveColumnFitHeld(
+  view: Types.EffectiveView,
+  config: Types.Config,
+  measuredWidthPx: number | null,
+): ColumnFit {
+  const fit = resolveColumnFit(view, config, measuredWidthPx, null);
+  if (fit.view === view) return fit;
+  return {
+    view,
+    columns: Math.min(resolveMinDaysToShow(config, view), layoutDays(config, view)),
+    ...(measuredWidthPx !== null &&
+      namesOverDays(config, view, measuredWidthPx, null) && { namesOver: true }),
+    held: true,
+  };
+}
+
+/** The narrowest a day of a held layout is drawn, in pixels, where `min_day_width` is wider. */
+const HELD_DAY_PX = 100;
+
+/**
+ * The width each day of a held layout keeps as its days scroll sideways, `0` while they fit.
+ *
+ * @param view - Columns or Grid
+ * @param config - Merged configuration, defaults already applied
+ * @param measuredWidthPx - Card width, `null` before the first measurement
+ * @param fit - The layout held
+ * @returns The width in pixels
+ */
+export function heldDayWidth(
+  view: Types.EffectiveView,
+  config: Types.Config,
+  measuredWidthPx: number | null,
+  fit: ColumnFit,
+): number {
+  if (measuredWidthPx === null || measuredWidthPx <= 0) return 0;
+  const least = Math.min(resolveMinDayWidth(config, view), HELD_DAY_PX);
+  const gutter = dayColumnGutterPx(config, view);
+  const room =
+    measuredWidthPx -
+    COLUMN_CARD_PADDING_PX +
+    gutter -
+    (fit.namesOver ? 0 : dayColumnViewOverheadPx(config, view, gutter));
+  return room < fit.columns * (least + gutter) ? least : 0;
 }
 
 /**
