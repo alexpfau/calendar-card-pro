@@ -11045,6 +11045,11 @@ class CalendarCardPro extends LitElement {
    * @returns Resolves once the new events are committed
    */
   refreshEvents(afterWrite?: number): Promise<void> {
+    // A write has every window from before it asked for again by its own count.
+    if (afterWrite === undefined) {
+      EventUtils.readAnew(EventUtils.calendarEntityIds(this.config.entities));
+      this._markHomeStaleIfAway();
+    }
     this._month.monthsChanged('reload', afterWrite);
     return this.updateEvents('reload', afterWrite);
   }

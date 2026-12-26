@@ -12,9 +12,11 @@ import {
   $,
   CONFIG,
   type CardUnderTest,
+  DAY,
   REST,
   cellOf,
   cells,
+  eventsFrom,
   key,
   keyOf,
   lab,
@@ -146,6 +148,110 @@ describe('weeks that scroll', () => {
     expect(card._pages.pageShown).toBe('2027-04-05');
     expect(cells(card, '.month-week:not([aria-hidden]) .month-waits')).toHaveLength(0);
     expect(askedTwice()).toBe(0);
+  });
+
+  describe('ask for a page of its own where what is held may be wrong:', () => {
+    const TRIP = { start: { date: '2027-01-06' }, end: { date: '2027-01-16' } };
+    const trip = (summary: string, uid?: string) => ({ ...TRIP, summary, ...(uid && { uid }) });
+    const BOTH = {
+      profiles: [{ id: 'us', name: 'Us', calendars: ['calendar.anna', 'calendar.ben'] }],
+    };
+    /** What is said of the trip, whose days two loads hold: one ends and one starts on January 11. */
+    const trips = (card: CardUnderTest) => [
+      ...new Set(
+        cells(card, '.month-week:not([aria-hidden])').flatMap(
+          (week) => week.textContent!.match(/Oslo|Rome/g) ?? [],
+        ),
+      ),
+    ];
+    const KINDS: Array<[string, unknown[], unknown[], string[]]> = [
+      ['a renamed event', [trip('Oslo', 'a')], [trip('Rome', 'a')], ['Rome']],
+      ['a renamed one nobody can identify', [trip('Oslo')], [trip('Rome')], ['Rome']],
+      ['a deleted event', [trip('Oslo', 'a')], [], []],
+      [
+        'an event moved over the border',
+        [{ ...trip('Oslo', 'a'), start: { date: '2027-01-05' }, end: { date: '2027-01-08' } }],
+        [{ ...trip('Rome', 'a'), start: { date: '2027-01-08' } }],
+        ['Rome'],
+      ],
+    ];
+
+    it.each(KINDS)('%s, after a refresh', async (_name, before, after, said) => {
+      lab.ben = before;
+      const card = await wide({}, BOTH);
+      await scroll(card, 800);
+      expect(shown(card)[0]).toBe('2027-01-11');
+      lab.ben = after;
+      await card.refreshEvents();
+      await settle(card, REST);
+      expect(trips(card)).toEqual(said);
+      await scroll(card, -100);
+      expect([shown(card)[0], card._pages.pageShown]).toEqual(['2027-01-04', '2027-01-04']);
+      expect(trips(card)).toEqual(said);
+      await turn(card, 'home');
+      await settle(card, REST);
+      await scroll(card, 700);
+      expect([shown(card)[0], trips(card)]).toEqual(['2027-01-04', said]);
+    });
+
+    it('an event one load alone holds, that of the page the card opens with too, after a refresh', async () => {
+      const days = (summary: string) => [
+        { summary, start: { date: '2026-11-24' }, end: { date: '2026-11-25' } },
+        { summary, start: { date: '2027-01-05' }, end: { date: '2027-01-06' } },
+      ];
+      lab.ben = days('Oslo');
+      const card = await wide({}, BOTH);
+      expect(trips(card)).toEqual(['Oslo']);
+      await scroll(card, 700);
+      await scroll(card, 1200);
+      lab.ben = days('Rome');
+      await card.refreshEvents();
+      await settle(card, REST);
+      let open = () => {};
+      lab.gate = new Promise((resolve) => (open = resolve));
+      await scroll(card, -1200);
+      // Rested on before, and yet its days wait rather than say what was so then.
+      expect([shown(card)[0], trips(card)]).toEqual(['2027-01-04', []]);
+      open();
+      await settle(card, REST);
+      expect(trips(card)).toEqual(['Rome']);
+      await scroll(card, -600);
+      expect([shown(card)[0], trips(card)]).toEqual(['2026-11-23', ['Rome']]);
+      await turn(card, 'home');
+      await settle(card, REST);
+      expect(trips(card)).toEqual(['Rome']);
+    });
+
+    it.each(KINDS)(
+      '%s, changed elsewhere between two loads',
+      async (_name, before, after, said) => {
+        lab.ben = before;
+        const card = await wide({}, BOTH);
+        lab.ben = after;
+        await scroll(card, 700);
+        expect([shown(card)[0], card._pages.pageShown]).toEqual(['2027-01-04', '2027-01-04']);
+        expect(trips(card)).toEqual(said);
+      },
+    );
+
+    it('any, once a calendar has told of a change', async () => {
+      lab.pushes = new Map();
+      const card = await wide();
+      await scroll(card, 2000);
+      expect(shown(card)[0]).toBe('2027-04-05');
+      // Long enough for the weeks left behind not to be followed any more.
+      await settle(card, 120_000);
+      lab.title = 'Row';
+      const [from, push] = [...lab.pushes].slice(-1)[0];
+      push(eventsFrom(Date.parse(from), Date.parse(from) + 7 * DAY));
+      await settle(card, REST);
+      // Nor can those be followed anew, so nothing else tells of it.
+      lab.pushes = undefined;
+      await scroll(card, -1200);
+      expect(shown(card)[0]).toBe('2027-01-11');
+      expect(words($(card, '.month-week:not([aria-hidden])'))).toContain('Row 2027-01-13');
+      expect(words($(card, '.month-week:not([aria-hidden])'))).not.toContain('Swim');
+    });
   });
 
   it('are what Add, the picker and the way back go by while their events are on their way', async () => {

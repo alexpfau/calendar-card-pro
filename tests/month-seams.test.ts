@@ -203,6 +203,9 @@ describe('a page taken over as a reader scrolls into it', () => {
     held['2026-10-26'] = new Promise((resolve) => (answer = resolve));
     const refresh = card.refreshEvents();
     await settle(card);
+    // Its events from before the refresh are not at hand any more.
+    expect(card._viewHost.adoptPage(DECEMBER)).toBe(false);
+    await loadAhead(card, DECEMBER);
     card._viewHost.adoptPage(DECEMBER);
     answer();
     await refresh;
