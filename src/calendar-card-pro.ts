@@ -112,7 +112,7 @@ import { entitySuggestion } from './translations/starter-names';
 import * as CalendarNames from './utils/calendar-names';
 import { inlineContentWidth } from './utils/content-box';
 import { CoreConditions } from './utils/core-conditions';
-import { dashboardConfig, noteDashboard } from './utils/dashboard-note';
+import { dashboardConfig, noteDashboard, standsOnDashboard } from './utils/dashboard-note';
 import * as Dates from './utils/dates';
 import { editorModuleUrl } from './utils/editor-url';
 import * as EntityColors from './utils/entity-colors';
@@ -5558,12 +5558,22 @@ class CalendarCardPro extends LitElement {
     return this._viewChoice ?? this.config.view;
   }
 
+  /** Whether the card is in its place on a dashboard that is being edited, not in a preview. */
+  private get _editedInPlace(): boolean {
+    if (!this._isBeingEdited || !this.isConnected) return false;
+    return (this._onDashboard ??= standsOnDashboard(this));
+  }
+
+  /** What {@link _editedInPlace} found around the card, for as long as it stays there. */
+  private _onDashboard?: boolean;
+
   /**
-   * The view that will actually render.
+   * The view that will actually render. While the card is being edited that is `view`, which the
+   * editor's preview draws at any width; on the dashboard it falls back as it does otherwise.
    */
   get effectiveView(): Types.EffectiveView {
     if (this._isBeingEdited) {
-      if (this._previewCanSwitch) {
+      if (this._previewCanSwitch || this._editedInPlace) {
         return (
           this._previewFit?.view ??
           (this.requestedView === this.config.view
@@ -6579,6 +6589,7 @@ class CalendarCardPro extends LitElement {
 
   disconnectedCallback() {
     super.disconnectedCallback();
+    this._onDashboard = undefined;
     // A card removed before it drew waits for nothing: the update it holds runs now, drawing
     // nothing off the page (`shouldUpdate`), its timer ends, and Lit is free to schedule the next
     // (`scheduleUpdate` holds no card off the page).
