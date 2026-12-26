@@ -7783,14 +7783,23 @@ export class CalendarCardProEditor extends LitElement {
       );
     }
     if (QuickSetup.opensFullSize(this._rawConfig)) {
-      const onTodos = FullSize.fullSizePreview(this._rawConfig).start === 'todos';
-      const { place } = FullSize.fullSizeSummary(this._rawConfig);
-      if (onTodos ? entry === 'todos' : place.layout === layout) {
-        const mode = onTodos ? undefined : modeOf({ entry, place });
-        facts.push(
+      // From a card that starts on To-dos full size opens on it, where it offers it.
+      const [fromWide, fromNarrow] = [wide.full, (narrow ?? wide).full].map(
+        (full) => full.entry === entry,
+      );
+      if (fromWide || fromNarrow) {
+        const mode = modeOf((fromWide ? wide : narrow!).full);
+        const starts =
           mode === undefined
             ? t('layouts.starts_full')
-            : t('layouts.starts_full_in').replace('{mode}', mode),
+            : t('layouts.starts_full_in').replace('{mode}', mode);
+        facts.push(
+          fromWide && fromNarrow
+            ? starts
+            : (fromWide ? t('layouts.from_wide') : t('layouts.from_narrow')).replace(
+                '{fact}',
+                starts,
+              ),
         );
       }
     }
@@ -7901,22 +7910,26 @@ export class CalendarCardProEditor extends LitElement {
   private _fullSizeLinkTo(key: string, ctx: SchemaCtx): PageView.CrossLink {
     const page = PAGES.find((each) => FULL_SIZE_PAGES.has(each.id))!;
     const { view, place, days } = FullSize.fullSizeSummary(this._rawConfig);
-    const onTodos = FullSize.fullSizePreview(this._rawConfig).start === 'todos';
+    const { wide, narrow = wide } = this._starts();
+    const isTodos = [wide, narrow].map(({ full }) => full.entry === 'todos');
     // Agenda by the mode it opens in, which its days are for.
-    const layout = onTodos
-      ? this._string(ctx, 'view.option.todos.label')
-      : place.layout === 'agenda'
-        ? this._modeName(place, ctx)
-        : this._layoutTitle(view, ctx);
+    const opens =
+      place.layout === 'agenda' ? this._modeName(place, ctx) : this._layoutTitle(view, ctx);
+    // A card that starts on To-dos opens full size on it, so the two widths can differ.
+    const [fromWide, fromNarrow] = isTodos.map((is) =>
+      is ? this._string(ctx, 'view.option.todos.label') : opens,
+    );
     const count =
       days === 1
         ? this._string(ctx, 'full_size.days_one')
         : this._string(ctx, 'full_size.days', { count: days });
     return {
       text:
-        onTodos || view === 'month' || view === 'year'
-          ? this._string(ctx, 'full_size.link_month', { layout })
-          : this._string(ctx, 'full_size.link', { layout, days: count }),
+        fromWide !== fromNarrow
+          ? this._string(ctx, 'full_size.link_each', { wide: fromWide, narrow: fromNarrow })
+          : isTodos[0] || view === 'month' || view === 'year'
+            ? this._string(ctx, 'full_size.link_month', { layout: fromWide })
+            : this._string(ctx, 'full_size.link', { layout: fromWide, days: count }),
       // The page's title alone, which names full size itself, so the link reads the same wherever
       // the overview puts its row.
       label: this._pageTitle(page, ctx),

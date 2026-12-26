@@ -7,6 +7,7 @@
  */
 
 import type { SwitcherChoice } from './chips';
+import { fullSizeStartsOnTodos, fullSizeSummary } from './full-size';
 import { type ModePage, opensIn } from './layout-lines';
 import { asNarrow } from './quick-setup';
 import { startingLayout } from './routing';
@@ -28,6 +29,8 @@ export interface StartsIn {
 export interface CardStart extends StartsIn {
   /** What the switcher holds there, by the editor's names; nothing where none is on. */
   readonly offered: ReadonlyArray<SwitcherChoice>;
+  /** What full size opens in from there: To-dos where this start is on it and full size offers it. */
+  readonly full: StartsIn;
 }
 
 /** Both starts. */
@@ -47,9 +50,13 @@ export const layoutOf = (entry: SwitcherChoice): ModePage | undefined =>
  * What a card opens in and offers, whatever `narrow:` says.
  *
  * @param raw - The configuration in the editor's working form
+ * @param card - The card as written, whose layouts full size opens in the modes of
  * @returns The start
  */
-function startOf(raw: Readonly<Record<string, unknown>>): CardStart {
+function startOf(
+  raw: Readonly<Record<string, unknown>>,
+  card: Readonly<Record<string, unknown>> = raw,
+): CardStart {
   const config = {
     ...Config.DEFAULT_CONFIG,
     ...dayTapShown(raw),
@@ -58,10 +65,14 @@ function startOf(raw: Readonly<Record<string, unknown>>): CardStart {
   const entry = startingLayout(config);
   const layout = layoutOf(entry);
   const entries = Config.switcherEntries(config, todoSetupOf(config, raw));
+  const { place } = fullSizeSummary(card);
   return {
     entry,
     ...(layout && { place: { layout, mode: opensIn(layout, raw) } }),
     offered: [...new Set(entries.map((each) => (each === 'todos' ? each : switcherLayout(each))))],
+    full: fullSizeStartsOnTodos(raw)
+      ? { entry: 'todos' }
+      : { entry: place.layout === 'time_grid' ? 'grid' : place.layout, place },
   };
 }
 
@@ -75,7 +86,7 @@ export const cardStarts = memoizeLast((raw: Record<string, unknown>): CardStarts
   const wide = startOf(raw);
   const own = asNarrow(raw);
   if (own === raw || todoOnly(own as unknown as Types.Config)) return { wide, differs: false };
-  const narrow = startOf(own);
+  const narrow = startOf(own, raw);
   const differs = narrow.entry !== wide.entry || narrow.place?.mode !== wide.place?.mode;
   return { wide, narrow, differs };
 });

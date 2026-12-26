@@ -1929,5 +1929,8 @@
   "overview.start.offers_narrow": "좁은 카드의 전환기에 레이아웃 {count}개",
   "overview.start.offers_wide": "넓은 카드의 전환기에 레이아웃 {count}개",
   "start.wide_offers": "넓은 카드만 {layout}(으)로 열리므로 넓은 카드에서만 제공합니다.",
-  "chip.switcher_alone_wide": "넓은 카드에서는 두 번째 레이아웃을 선택할 때까지 전환기가 표시되지 않습니다."
+  "chip.switcher_alone_wide": "넓은 카드에서는 두 번째 레이아웃을 선택할 때까지 전환기가 표시되지 않습니다.",
+  "full_size.link_each": "크게 보기는 넓은 카드에서는 {wide}(으)로, 좁은 카드에서는 {narrow}(으)로 열립니다:",
+  "layouts.from_wide": "{fact} (넓은 카드에서)",
+  "layouts.from_narrow": "{fact} (좁은 카드에서)"
 }

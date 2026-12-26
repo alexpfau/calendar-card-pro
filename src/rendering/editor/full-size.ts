@@ -182,6 +182,27 @@ export const fullSizeCard = (raw: Readonly<Record<string, unknown>>): Record<str
   toWorking(composeFullSize(toNested(raw)));
 
 /**
+ * Whether a card opens full size on the To-dos view: one that starts on it, where full size offers it.
+ *
+ * @param raw - The opener, in the editor's working form
+ * @param full - The card opened full size, where the caller has it
+ * @returns `true` where it does
+ */
+export function fullSizeStartsOnTodos(
+  raw: Readonly<Record<string, unknown>>,
+  full: Readonly<Record<string, unknown>> = composeFullSize(toNested(raw)),
+): boolean {
+  const opener = mergeConfig(
+    DEFAULT_CONFIG as unknown as Record<string, unknown>,
+    raw as Record<string, unknown>,
+  ) as unknown as Types.Config;
+  return (
+    readStarts(full, 'mixed').offered.includes('todos') &&
+    resolveTodoSetup(raw, opener).startsOnTodos
+  );
+}
+
+/**
  * The full-size card with what it settles by being full size said in words, since the preview's card
  * has no overlay's frame to tell it: a Day List under a small month, left automatic, runs on there
  * (`ViewConfig.monthNarrowScroll`).
@@ -219,13 +240,8 @@ export const fullSizePreview = memoizeLast(
     readonly start?: 'todos';
   } => {
     const view = fullSizeView(raw);
-    const opener = mergeConfig(
-      DEFAULT_CONFIG as unknown as Record<string, unknown>,
-      raw as Record<string, unknown>,
-    ) as unknown as Types.Config;
     const full = composeFullSize(toNested(raw));
-    const offers = readStarts(full, 'mixed').offered.includes('todos');
-    if (!offers || !resolveTodoSetup(raw, opener).startsOnTodos) {
+    if (!fullSizeStartsOnTodos(raw, full)) {
       return { view, config: toWorking(asOpened(full)) };
     }
     const views = Array.isArray(full.views) ? (full.views as unknown[]) : VIEW_NAMES;

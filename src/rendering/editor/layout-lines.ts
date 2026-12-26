@@ -1211,6 +1211,18 @@ export function toLayouts(working: Raw, beside = working.overlay): Block {
 }
 
 /**
+ * Whether a line `overlay` holds for a layout decides an option in one of its modes at full size, as the
+ * card reads it: one the mode reads from its own block alone, or that full size drops, is no line there.
+ *
+ * @param place - The mode
+ * @param key - The option
+ * @param value - The layout's line
+ * @returns `true` where it does
+ */
+const decidesFull = (place: Place, key: string, value: unknown): boolean =>
+  nearest(composed({}, { [place.layout]: { [key]: value } }), place, key)?.from === 'layout';
+
+/**
  * `overlay` in v8's shape, over a card that may have changed under it. What full size takes from
  * the card and the card's page has just changed, a mode Agenda opens in or a line for one mode of it,
  * is written out where full size showed something else.
@@ -1247,10 +1259,9 @@ function fullSizeOf(card: Raw, own: Raw, working: Raw, cardHeld: Raw, mixed: boo
     for (const mode of modesOf(layout)) {
       for (const key of Object.keys(block(at(own, [layout, mode])))) {
         const path = [layout, mode, key];
-        if (holds(was, path) || !isWritten(at(lines, [layout]), key)) continue;
-        if (!isWritten(at(lines, [layout, mode]), key)) {
-          lines = withLine(lines, path, at(lines, [layout, key]));
-        }
+        const line = at(lines, [layout, key]);
+        if (holds(was, path) || !decidesFull({ layout, mode }, key, line)) continue;
+        if (!isWritten(at(lines, [layout, mode]), key)) lines = withLine(lines, path, line);
       }
     }
   }
@@ -1777,6 +1788,11 @@ function projection<T extends object>(config: T, as: 'drawn' | 'paged'): T {
       const days = nearest(lines, OLD_BLOCKS.grid.place, 'days_to_show');
       delete read.days_to_show;
       if (days && days.from !== 'card') read.days_to_show = days.value;
+    }
+    // What the Day List alone reads is one line on the page of all modes too, though the card has it
+    // aside for the small month where another mode is drawn.
+    if (view === 'month' && !place && (isSeen || as === 'paged')) {
+      Object.assign(read, only(block(read.small), NARROW));
     }
     const own: Block = {
       ...(isSeen ? only(block(from[key]), place ? [] : OF_BLOCK) : block(from[key])),

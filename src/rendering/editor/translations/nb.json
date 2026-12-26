@@ -1930,5 +1930,8 @@
   "overview.start.offers_narrow": "{count} layouter i velgeren på smale kort",
   "overview.start.offers_wide": "{count} layouter i velgeren på brede kort",
   "start.wide_offers": "Bare et bredt kort tilbyr {layout}, siden det åpnes der.",
-  "chip.switcher_alone_wide": "Et bredt kort viser ikke velgeren før enda en layout er krysset av."
+  "chip.switcher_alone_wide": "Et bredt kort viser ikke velgeren før enda en layout er krysset av.",
+  "full_size.link_each": "Åpnes i full størrelse i «{wide}» fra et bredt kort, i «{narrow}» fra et smalt:",
+  "layouts.from_wide": "{fact} (fra et bredt kort)",
+  "layouts.from_narrow": "{fact} (fra et smalt kort)"
 }

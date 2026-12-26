@@ -1928,5 +1928,8 @@
   "overview.start.offers_narrow": "Układy w przełączniku na wąskich kartach: {count}",
   "overview.start.offers_wide": "Układy w przełączniku na szerokich kartach: {count}",
   "start.wide_offers": "Tylko szeroka karta oferuje {layout}, bo w tym układzie się otwiera.",
-  "chip.switcher_alone_wide": "Na szerokiej karcie przełącznik nie pojawi się, dopóki nie zostanie zaznaczony drugi układ."
+  "chip.switcher_alone_wide": "Na szerokiej karcie przełącznik nie pojawi się, dopóki nie zostanie zaznaczony drugi układ.",
+  "full_size.link_each": "Otwiera się w pełnym rozmiarze z szerokiej karty w układzie „{wide}”, z wąskiej w układzie „{narrow}”:",
+  "layouts.from_wide": "{fact} (z szerokiej karty)",
+  "layouts.from_narrow": "{fact} (z wąskiej karty)"
 }
