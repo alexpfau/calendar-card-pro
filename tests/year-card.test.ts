@@ -2494,6 +2494,24 @@ describe('a year as months side by side', () => {
     expect(faded.filter((each) => !wordless.test(each))).toEqual([]);
   });
 
+  it('draws nothing on the area a finger hits, which reaches further on one side than another', () => {
+    const rules = [
+      ...yearStyles.cssText.replace(/\/\*[^]*?\*\//g, '').matchAll(/([^{}]*)\{([^{}]*)\}/g),
+    ].map(([, on, does]) => ({ on: on.trim(), does }));
+    const reaches = rules
+      .filter(({ does }) => /--year-press-|--columns-before/.test(does))
+      .map(({ on }) => on.split(',')[0].trim())
+      .filter((on) => on.endsWith('::before'));
+    expect(reaches).toEqual(['.year-mark.opens::before', '.columns-on.opens::before']);
+    for (const each of reaches) {
+      const mark = each.replace('::before', '');
+      const drawn = rules.filter(
+        ({ on, does }) => on.startsWith(mark) && does.includes('background'),
+      );
+      expect(drawn.map(({ on }) => on)).toEqual([`${mark}:hover::after`]);
+    }
+  });
+
   it('turns by the months in view, asks for the next year as it comes near, and goes home', async () => {
     const year = await mount(COLUMNS);
     expect(forYear().map(({ from }) => from)).toEqual(['2026-12-01', '2026-12-01']);
