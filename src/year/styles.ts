@@ -344,7 +344,7 @@ export const yearStyles = css`
   }
 
   /* A press on it reaches as far as a finger needs, where nothing else stands (targets.ts). */
-  .year-mark::before {
+  .year-mark.opens::before {
     position: absolute;
     inset-block: var(--year-press-down, 0);
     inset-inline: var(--year-press-across, 0);

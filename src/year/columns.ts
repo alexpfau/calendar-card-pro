@@ -684,7 +684,7 @@ function renderEvents(
       })}
       .calendarCardEventTap=${own?.tap}
       .calendarCardSource=${own?.source}
-      .calendarCardDaySlot=${opens ? COVERED : daySlot(midnight(day))}
+      .calendarCardDaySlot=${own ? COVERED : daySlot(midnight(day))}
       .calendarCardYearDays=${onDays({ from: day, to: day })}
       @pointerdown=${own?.down}
       @click=${own?.click}

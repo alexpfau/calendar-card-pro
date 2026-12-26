@@ -29,8 +29,10 @@ describe('a mark’s press', () => {
     expect([mark.x, mark.width]).toEqual([97, FINGER]);
     const [beside] = targets([box(100, 14)], [box(40, 58)]);
     expect([beside.x, beside.width]).toEqual([98, FINGER]);
+    // Over it are the days' names, a press on which is one on the day: it is lower instead.
     const [over] = targets([box(100, 14)], [], [box(110, 200, 31)]);
-    expect([over.y, over.height]).toEqual([7, FINGER]);
+    expect([over.y, over.height]).toEqual([14, 17]);
+    expect(targets([box(100, 14)], [], [box(110, 200, 20)])[0].height).toBe(16);
     // One that only stands further along is none of its business.
     expect(targets([box(100, 14)], [], [box(125, 200, 31)])[0].y).toBe(14);
   });
