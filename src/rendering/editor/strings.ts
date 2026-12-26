@@ -46,11 +46,9 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'page.full_size.note':
     'What the card opens with when Open Full Size opens it over the dashboard. The rest comes from the card but its height, its day count and its compact limits, since it fills the overlay. There a tap on an event or a day opens it, unless the card’s own tap on an event or a day runs something else.',
   // The page of what a narrow card opens in, opened by a row under Layouts.
-  'page.narrow_cards': 'Narrow Start',
-  'page.narrow_cards.aliases':
-    'phone, mobile, small screen, narrow cards, starting layout on a phone, responsive',
-  'page.narrow_cards.note':
-    'What the card opens in where it is narrow, as on a phone or in a narrow dashboard column. It is decided once, as the card loads: turning the device or resizing the window changes nothing. A layout someone picked on their device goes before it, until they reset the card.',
+  'page.start': 'Start & Layout Switcher',
+  'page.start.aliases':
+    'narrow start, phone, mobile, small screen, narrow cards, starting layout on a phone, responsive, opens in',
   // Month's Event Appearance page: where its marks say a setting acts, in the four names Month's
   // pages use for what it draws (Wide Month, Narrow Month, Day List, Day Panel).
   'page.month_rows.note':
@@ -65,7 +63,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'page.events_weather_language.description': 'Start date, week start and time format',
   'page.taps_refresh.description': 'Tap and hold actions, editing and refresh',
   'page.full_size.description': 'Layout, days and toolbar for the full-size view',
-  'page.narrow_cards.description': 'Another start on a phone or in a narrow column',
+  'page.start.description': 'What the card opens in, and the layouts people can switch to',
   'page.which_events.description': 'Date range, filters and empty days',
   'panel.day_header.description': 'Dates, week numbers, today and weekends',
   'panel.events.description': 'Event details, text styles and colors',
@@ -97,7 +95,14 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   // The Full-Size Settings page: its own settings, then what else `overlay:` holds.
   'heading.full_size_opens': 'Opens With',
   'heading.full_size_more': 'Also Set for Full Size',
-  'heading.narrow_cards_open': 'Start',
+  'heading.wide_cards': 'Wide Cards',
+  'heading.wide_cards.helper':
+    'What the card opens in. A narrow card opens in the same, unless Narrow Cards says otherwise.',
+  'heading.narrow_cards': 'Narrow Cards',
+  'heading.narrow_cards.helper':
+    'What the card opens in where it is narrow, as on a phone or in a narrow dashboard column. It is decided once, as the card loads: turning the device or resizing the window changes nothing. A layout someone picked on their device goes before it, until they reset the card.',
+  'heading.switching': 'Layout Switcher',
+  'heading.switching.toolbar': 'Whether the switcher is drawn:',
   'heading.full_size_more.helper':
     'Set in YAML, under overlay. Remove one, and the card opened full size takes the card’s own again.',
   // On a line of that list the card opened full size never reads: a height, as it fills the
@@ -203,7 +208,17 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'overview.layouts': 'Layouts',
   // The Layouts block on a card with to-do lists and no calendar, which has no layout (spec §18.1).
   'overview.layouts_todo_only': 'Layouts apply once the card has a calendar.',
-  // The section between Layouts and More, holding the Full-Size Settings row.
+  // The section between Whole Card and Layouts: where the card opens, then full size.
+  'overview.opening': 'Opening & Switching',
+  // Its first row, by what is set: "Opens in Agenda (Day Cards), narrow cards in Month (Day List)", then
+  // how many layouts the switcher offers. {start} and {narrow} are start.layout_mode, or To-do.
+  'overview.start.opens': 'Opens in {start}',
+  'overview.start.opens_narrow': 'Opens in {start}, narrow cards in {narrow}',
+  'overview.start.offers': '{count} layouts in the switcher',
+  'overview.start.offers_each': '{wide} layouts in the switcher, {narrow} on narrow cards',
+  'overview.start.offers_narrow': '{count} layouts in the switcher on narrow cards',
+  'overview.start.offers_wide': '{count} layouts in the switcher on wide cards',
+  'overview.start.todo_only': 'Applies once the card has a calendar',
   'overview.full_size': 'Full Size',
   // The line leading to the Full-Size Settings page, from Taps and from the toolbar's chips: what
   // the card opens full size with.
@@ -216,12 +231,8 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'full_size.preview':
     'Preview shows the full-size view, as wide as this dialog. Full size adds Close.',
   'overview.layout_defaults.summary': 'What a layout uses where it has no value of its own',
-  // The help above the layouts' rows. {link} is layouts.help_switch_link, a link to the toolbar.
-  'layouts.help_pick': 'The circle picks the layout the card opens in.',
-  'layouts.help_switch': 'With the {link} on, people can switch layouts on the card.',
   // After a starting layout the switcher did not offer is picked: it offers it now too.
   'layouts.offered': 'The layout switcher now offers {layouts}.',
-  'layouts.help_switch_link': 'layout switcher',
   'layouts.help_open': 'Select a layout to change its own settings.',
   // The row and page of the values every layout starts from; a layout's own name is its option
   // under Starting Layout (`view.option.<view>.label`).
@@ -229,6 +240,30 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   // A layout row's button, which opens the layout's page.
   'layouts.settings_named': '{layout} Settings',
   'layouts.todos_full_size_only': 'Offered full size only, so the card cannot open in it',
+  'layouts.todos_not_wide':
+    'Offered full size and on narrow cards only, so a wide card cannot open in it',
+  // Under a layout's name on its row: what the card does with it, each a phrase of its own.
+  'layouts.opens_in': 'Opens in {mode}',
+  'layouts.starts': 'The card starts here',
+  'layouts.starts_wide': 'Wide cards start here',
+  'layouts.starts_narrow': 'Narrow cards start here',
+  'layouts.starts_narrow_in': 'Narrow cards start here, in {mode}',
+  'layouts.starts_full': 'Full size starts here',
+  'layouts.starts_full_in': 'Full size starts here, in {mode}',
+  'layouts.not_offered': 'Not in the layout switcher',
+  'layouts.offered_narrow': 'In the layout switcher on narrow cards only',
+  'layouts.offered_wide': 'In the layout switcher on wide cards only',
+  // Start & Layout Switcher. A start in a sentence: "Agenda (Day Cards)".
+  'start.layout_mode': '{layout} ({mode})',
+  'start.opens_in': '{layout} opens in {mode}, set with the modes viewers can pick:',
+  'start.modes_link': '{layout} Modes',
+  // The lines of the first choices, which follow another setting.
+  'start.same_layout': 'Now {start}',
+  'start.same_mode': 'Now {mode}, as set for {layout}',
+  // Under a narrow card's start: which one applies at which width.
+  'start.widths': 'Under {width} px: {narrow}. From {width} px: {wide}.',
+  'start.narrow_offers': 'A narrow card offers {layout} too, since it opens there.',
+  'start.wide_offers': 'Only a wide card offers {layout}, since it opens there.',
   // Under a layout's name on its page, and the line there.
   'layouts.layout': 'Layout',
   'layouts.page_note': "This layout's own settings. Opening them changes nothing on the card.",
@@ -718,7 +753,6 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
     '{layout} draws no forecast, and this card shows no other layout.',
   // The Layouts step, in the words of the pages that hold its settings: what a wide and a narrow card
   // open in, then the toolbar with the layouts its switcher offers.
-  'quick_setup.wide': 'Wide Cards',
   'quick_setup.wide_note': 'What the card opens in where it has room, such as on a tablet.',
   'quick_setup.opens_in': '{layout} Opens In',
   // What tells Agenda's three modes apart, under them. The names are the modes' own.
@@ -812,6 +846,8 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'quick_setup.review.weather': 'Weather',
   // One of those who share a calendar: {calendar} is Shifts, {name} the word its titles must hold.
   'quick_setup.review.only_named': '{calendar} (only events with “{name}”)',
+  // A setting of the card opened full size: "First Hour in Grid, at full size".
+  'quick_setup.review.at_full_size': '{setting}, at full size',
   'quick_setup.review.none': 'None',
   'quick_setup.review.replaces': 'Apply replaces {count} settings:',
   'quick_setup.review.replaces_one': 'Apply replaces 1 setting:',
@@ -1371,6 +1407,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   // Under "View Switcher offers", where the list stored offers the starting layout alone, so View
   // Switcher is on and the card draws no switcher; "checked" as its checkboxes are.
   'chip.switcher_alone': 'No switcher is drawn until a second layout is checked.',
+  'chip.switcher_alone_wide': 'A wide card draws no switcher until a second layout is checked.',
   // The qualifier lines under the toolbar's chips, one for each pressed control with a choice.
   'chip.qualifier.layouts': 'View Switcher offers',
   'chip.qualifier.legend': 'Calendar Filter shows',
@@ -2002,6 +2039,14 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'month.scroll.option.auto.label': 'Automatic',
   'month.scroll.option.on.label': 'Also on shorter cards',
   'month.scroll.option.off.label': 'Off',
+  // Whether the list under a small month goes on day after day; its three answers.
+  'month.narrow_scroll': 'Day List Under the Month',
+  'month.narrow_scroll.aliases': 'reading on, scroll, wall tablet, fold the month, show week',
+  'month.narrow_scroll.helper':
+    'Whether the list goes on day after day, with the month folding to one week. On a dashboard the page then no longer scrolls under a finger there, so Always suits a wall tablet whose page never scrolls. Otherwise it shows one day at a time.',
+  'month.narrow_scroll.option.auto.label': 'Full Size Only',
+  'month.narrow_scroll.option.on.label': 'Always',
+  'month.narrow_scroll.option.off.label': 'Never',
 
   // --- Time Range & Content -------------------------------------------------
   days_to_show: 'Days To Show',

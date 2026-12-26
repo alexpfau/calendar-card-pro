@@ -788,7 +788,7 @@ export function forecastLayout(
 }
 
 /**
- * What is answered once the Narrow Start fields changed: another layout opens in the mode it opens in
+ * What is answered once the Narrow Cards fields changed: another layout opens in the mode it opens in
  * anyway until one is chosen too, and the same as a wide card leaves no line but what `narrow:` says
  * beside the two, how narrow.
  *

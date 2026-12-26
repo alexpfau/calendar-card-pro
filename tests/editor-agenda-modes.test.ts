@@ -33,7 +33,7 @@ type Raw = Record<string, unknown>;
 
 const STARTS = 'layout:list.start' as FieldId;
 const PICKS = 'layout:list.modes' as FieldId;
-const VIEW = 'display:view' as FieldId;
+const VIEW = 'card:starting_layout' as FieldId;
 
 const card = (rest: Raw = {}): Raw => ({
   type: 'custom:calendar-card-pro',
@@ -80,9 +80,7 @@ describe('the mode Agenda opens in', () => {
   ])('stays %j as Starting Layout picks Agenda', async (agenda) => {
     for (const view of ['month', 'time_grid']) {
       const editor = await mountEditor(card({ view, agenda }));
-      await goOverview(editor);
-      $(editor, 'input[name="view"][value="list"]')!.click();
-      await editor.updateComplete;
+      await changeField(editor, 'card:starting_layout', 'agenda');
       const { view: starts, ...saved } = lastConfig(editor)!;
       expect(starts ?? 'agenda').toBe('agenda');
       expect(saved).toEqual(card({ agenda }));

@@ -11,8 +11,7 @@
 import { mdiClipboardCheck } from '@mdi/js';
 import { describe, expect, it } from 'vitest';
 
-import type { SelectorSchema } from '../src/rendering/editor/ha-form';
-import { buildDisplayViewSchema } from '../src/rendering/editor/schemas/layout';
+import { startOptions } from '../src/rendering/editor/schemas/layout';
 import {
   TODOS_PICTOGRAM,
   VIEW_PICTOGRAMS,
@@ -54,21 +53,21 @@ const ORIGINAL_ARTWORK = {
 
 describe('the view pictograms', () => {
   it("leave the editor's view picker exactly as it was", () => {
-    const [node] = buildDisplayViewSchema('en') as SelectorSchema[];
-    const options = (
-      node.selector as unknown as { select: { options: Array<{ value: string; image?: string }> } }
-    ).select.options;
+    const options = startOptions('en', false);
 
     // Month and Year came later, so they have no original to keep; their tiles are drawn from the
     // same table.
-    expect(options.map(({ value }) => value)).toEqual(['list', 'column', 'grid', 'month', 'year']);
+    expect(options.map(({ value }) => value)).toEqual(['agenda', 'grid', 'month', 'year']);
     for (const option of options) {
       if (option.value === 'month' || option.value === 'year') {
-        expect(decodeURIComponent(option.image!)).toContain(pictogramMarkup(option.value));
+        expect(decodeURIComponent(option.image as string)).toContain(pictogramMarkup(option.value));
         continue;
       }
-      const original = ORIGINAL_ARTWORK[option.value as keyof typeof ORIGINAL_ARTWORK];
-      expect(option.image, option.value).toBe(`data:image/svg+xml,${encodeURIComponent(original)}`);
+      // Agenda has List's.
+      const original = ORIGINAL_ARTWORK[option.value === 'agenda' ? 'list' : 'grid'];
+      expect(option.image, String(option.value)).toBe(
+        `data:image/svg+xml,${encodeURIComponent(original)}`,
+      );
     }
   });
 
@@ -87,12 +86,9 @@ describe('the view pictograms', () => {
    */
   it('draw To-do as a checked clipboard, in the editor as in the switcher', () => {
     expect(TODOS_PICTOGRAM).toEqual({ viewBox: '-4.5 0 33 22', path: mdiClipboardCheck });
-    const [node] = buildDisplayViewSchema('en', true) as SelectorSchema[];
-    const options = (
-      node.selector as unknown as { select: { options: Array<{ value: string; image?: string }> } }
-    ).select.options;
+    const options = startOptions('en', true);
     const todos = options.find((option) => option.value === 'todos');
-    expect(decodeURIComponent(todos!.image!)).toBe(
+    expect(decodeURIComponent(todos!.image as string)).toBe(
       'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="-4.5 0 33 22"><g fill="#8b8b8b">' +
         `<path d="${mdiClipboardCheck}"/></g></svg>`,
     );

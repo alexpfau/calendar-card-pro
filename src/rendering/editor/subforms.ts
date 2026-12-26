@@ -8,7 +8,6 @@ import { lookup } from './localize';
 import { type PanelDef, type SchemaCtx, type SubformDef } from './panels';
 import { AVATAR_KINDS, type AvatarKind, type LaneMode } from './profiles';
 import { select } from './schemas/common';
-import { buildDisplayViewSchema } from './schemas/layout';
 import {
   QUICK_SETUP_CALENDARS_SCHEMA,
   QUICK_SETUP_NAMED_SCHEMA,
@@ -21,13 +20,11 @@ import {
   QUICK_SETUP_WEATHER_SCHEMA,
 } from './schemas/quick-setup';
 import { TODO_LIST_PATH, buildTodoListSchema } from './schemas/todo-list';
-import { todosApply, todosMixed } from './todos';
+import { todosApply } from './todos';
 import type * as Types from '../../config/types';
 
 /** The forms the chassis renders itself, above the panels and belonging to none. */
 export interface ChassisSchemas {
-  /** The configured view, written to the config */
-  displayView: ReadonlyArray<HaFormSchema>;
   /** The search field; never written */
   filter: ReadonlyArray<HaFormSchema>;
   /** Add's picker, over calendars and lists; what it chooses joins the card only once Add is pressed */
@@ -211,13 +208,10 @@ const ENTRY_CALENDAR_SCHEMA: ReadonlyArray<HaFormSchema> = [
  * {@link chassisSubforms}, so a chassis form is declared to the gate by being rendered.
  *
  * @param language - Language used by the selectors' option labels
- * @param config - The configuration they are drawn for, where it decides what they offer
  * @returns Each chassis form's schema, by the place it renders
  */
-export function chassisSchemas(language = 'en', config?: Readonly<Types.Config>): ChassisSchemas {
+export function chassisSchemas(language = 'en'): ChassisSchemas {
   return {
-    // To-dos among the starting choices on a card with to-do lists and a calendar (spec §18.1).
-    displayView: buildDisplayViewSchema(language, config !== undefined && todosMixed(config)),
     filter: FILTER_SCHEMA,
     addCalendar: ADD_CALENDAR_SCHEMA,
     entryCalendar: ENTRY_CALENDAR_SCHEMA,
@@ -240,7 +234,6 @@ export function chassisSchemas(language = 'en', config?: Readonly<Types.Config>)
  */
 export function chassisSubforms(language = 'en', config?: Readonly<Types.Config>): SubformDef[] {
   const {
-    displayView,
     filter,
     addCalendar,
     entryCalendar,
@@ -250,9 +243,9 @@ export function chassisSubforms(language = 'en', config?: Readonly<Types.Config>
     profileAvatarKind,
     profileAvatarSize,
     profileVisibility,
-  } = chassisSchemas(language, config);
+  } = chassisSchemas(language);
   return [
-    ...[displayView, filter].map((schema) => ({ path: [], schema })),
+    { path: [], schema: filter },
     { path: [...ADD_CALENDAR_PATH], schema: addCalendar },
     { path: [...ENTRY_CALENDAR_PATH], schema: entryCalendar },
     // Add's person and shared space, and an identity's page (backlog item 821).

@@ -66,8 +66,6 @@ import type { HaFormSchema } from '../src/rendering/editor/ha-form';
 import { walkSchema } from '../src/rendering/editor/panels';
 import { destination } from '../src/rendering/editor/routing';
 import { buildToolbarButtonSchema } from '../src/rendering/editor/schemas/card';
-import { chassisSchemas } from '../src/rendering/editor/subforms';
-import { configKeysForField } from '../src/rendering/editor/synthetic';
 import { deepEqual } from '../src/rendering/editor/value';
 import { type EditorWorkspace, WORKSPACES } from '../src/rendering/editor/workspace';
 import * as Helpers from '../src/utils/helpers';
@@ -198,51 +196,17 @@ function itemWriters(fields: Iterable<IndexedField>, place: string): Writer[] {
   }));
 }
 
-/**
- * The display control's fields. It routes a change as a panel does (`element.ts` ›
- * `_renderViewControls` hands its frame to `_valueChanged`), so a top-level field writes the
- * options `synthetic.ts` declares for it, as a panel's would (`field-index.ts` ›
- * `cardConfigKeys`), and a nested one its own. Its frame names a workspace of its own, so each
- * top-level option must land in the same place whichever workspace that is.
- *
- * @returns The writers
- */
-function displayWriters(): Writer[] {
-  return [...walkSchema(chassisSchemas('en').displayView)].flatMap(({ node, dataPath }) => {
-    if (!('selector' in node)) return [];
-    const keys = dataPath.length === 0 ? configKeysForField(node.name) : [node.name];
-    const options = keys.map((key) => {
-      const places = new Set(WORKSPACES.map((workspace) => routed(dataPath, key, workspace)));
-      if (places.size > 1) {
-        throw new Error(
-          `The display control's ${key} lands in ${[...places].join(' or ')} by workspace: ` +
-            "read the workspace its form's frame names (element.ts › _renderViewControls).",
-        );
-      }
-      return [...places][0];
-    });
-    return [
-      {
-        id: fieldId('display', dataPath, node.name),
-        options,
-        plain: plain({ node, configKeys: keys }),
-      },
-    ];
-  });
-}
-
 /** Every distinct configuration of the gate corpus. */
 const CONFIGS = [
   ...new Map(corpus().map((state) => [JSON.stringify(state.config), state.config])).values(),
 ];
 
-/** The panels, the display control and each calendar block, per corpus configuration and workspace. */
+/** The panels and each calendar block, per corpus configuration and workspace. */
 const EDITOR_BUILDS: ReadonlyArray<ReadonlyArray<Writer>> = WORKSPACES.flatMap((workspace) =>
   CONFIGS.map((config) => {
     const ctx = schemaCtx(config, workspace, 'en');
     return [
       ...cardWriters(buildFieldIndex(ctx).fields.values(), workspace),
-      ...displayWriters(),
       ...(config.entities ?? []).flatMap((item, at) =>
         itemWriters(entityFieldIndex(entrySchema(item, ctx)).fields.values(), `entities[${at}]`),
       ),

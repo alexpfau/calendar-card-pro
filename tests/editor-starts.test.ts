@@ -1,0 +1,153 @@
+/**
+ * What the editor says of the card's two starts, a wide card's and a narrow one's, and of what the
+ * switcher offers beside each: on the layouts' rows, on Start & Layout Switcher's row and page, and in
+ * search. Each has to say what a card of that width then does.
+ */
+import { afterEach, describe, expect, it } from 'vitest';
+
+import {
+  type EditorElement,
+  changeField,
+  goOverview,
+  goPage,
+  mountEditor,
+} from './helpers/editor-host';
+import { searchIndex } from './helpers/search-index';
+import type * as Types from '../src/config/types';
+import type { FieldId } from '../src/rendering/editor/field-index';
+import { toWorking } from '../src/rendering/editor/profiles';
+
+const card = (rest: Record<string, unknown>, lists = false) => ({
+  type: 'custom:calendar-card-pro',
+  config_version: 8,
+  toolbar: { show: true, view_switcher: true, overlay: true },
+  profiles: [
+    { id: 'anna', calendars: ['calendar.anna'], ...(lists && { todo_lists: ['todo.home'] }) },
+  ],
+  ...rest,
+});
+
+const clean = (element: Element | null | undefined) =>
+  element?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
+const facts = (editor: EditorElement, focus: string) =>
+  clean(editor.shadowRoot!.querySelector(`[data-focus="${focus}"] .layout-facts`)).split(' · ');
+const summary = (editor: EditorElement) =>
+  clean(editor.shadowRoot!.querySelector('[data-focus="nav:start"]'));
+const notes = (editor: EditorElement) => clean(editor.shadowRoot!.querySelector('.page'));
+
+afterEach(() => document.body.replaceChildren());
+
+describe('the two starts, in words', () => {
+  it('names the mode a narrow Grid of one day opens in, whatever `narrow` asks for', async () => {
+    const editor = await mountEditor(
+      card({
+        view: 'month',
+        narrow: { view: 'time_grid', mode: 'days' },
+        time_grid: { days_to_show: 1 },
+      }),
+    );
+    expect(facts(editor, 'layout:grid')).toEqual(
+      expect.arrayContaining(['Opens in Day', 'Narrow cards start here']),
+    );
+    expect(summary(editor)).toContain('narrow cards in Grid (Day)');
+    await goPage(editor, 'start');
+    expect(notes(editor)).toContain('Under 600 px: Grid (Day).');
+  });
+
+  it('names a mode of Year’s written by hand', async () => {
+    const editor = await mountEditor(
+      card({ view: 'year', year: { mode: 'planner' }, narrow: { view: 'year', mode: 'dates' } }),
+    );
+    expect(facts(editor, 'nav:year')).toContain('Narrow cards start here, in Dates');
+    expect(summary(editor)).toContain('Opens in Year (Planner), narrow cards in Year (Dates)');
+  });
+
+  it('says nothing of a narrow start that is the wide one', async () => {
+    const editor = await mountEditor(card({ view: 'month', narrow: { view: 'month' } }));
+    expect(facts(editor, 'layout:month')).toEqual(['Opens in Full Month', 'The card starts here']);
+    expect(summary(editor)).not.toContain('narrow');
+    await goPage(editor, 'start');
+    expect(editor.shadowRoot!.querySelector('.start-widths')).toBeNull();
+  });
+
+  it('says on which cards the switcher offers a layout, where the two differ', async () => {
+    const both = await mountEditor(
+      card({ view: 'month', views: ['agenda', 'month'], narrow: { view: 'time_grid' } }),
+    );
+    expect(facts(both, 'layout:grid')).toContain('In the layout switcher on narrow cards only');
+    expect(facts(both, 'nav:year')).toContain('Not in the layout switcher');
+    expect(summary(both)).toContain('2 layouts in the switcher, 3 on narrow cards');
+
+    const wide = await mountEditor(
+      card({ view: 'month', views: ['agenda', 'year'], narrow: { view: 'agenda' } }),
+    );
+    expect(facts(wide, 'layout:month')).toContain('In the layout switcher on wide cards only');
+    await goPage(wide, 'start');
+    expect(notes(wide)).toContain('Only a wide card offers Month, since it opens there.');
+
+    const alone = await mountEditor(
+      card({ view: 'month', views: ['month'], narrow: { view: 'time_grid' } }),
+    );
+    expect(summary(alone)).toContain('2 layouts in the switcher on narrow cards');
+    await goPage(alone, 'start');
+    expect(notes(alone)).toContain('A wide card draws no switcher until a second layout');
+    expect(notes(alone)).toContain('A narrow card offers Grid too');
+  });
+
+  it('keeps a narrow To-do start while Offered On keeps To-dos for full size', async () => {
+    const editor = await mountEditor(
+      card({ view: 'month', views: ['agenda', 'month', 'todos'] }, true),
+    );
+    await goPage(editor, 'start');
+    await changeField(editor, 'card:narrow.view' as FieldId, 'todos');
+    await changeField(
+      editor,
+      'card:toolbar.view_switcher_layouts' as FieldId,
+      ['agenda', 'month'] as never,
+    );
+    const radio = (field: string) =>
+      editor.shadowRoot!.querySelector<HTMLInputElement>(
+        `[data-field="${field}"] input[value="todos"]`,
+      )!;
+    expect([radio('card:narrow.view').checked, radio('card:narrow.view').disabled]).toEqual([
+      true,
+      false,
+    ]);
+    await goOverview(editor);
+    expect(facts(editor, 'nav:todos')).toEqual([
+      'Narrow cards start here',
+      'In the layout switcher on narrow cards only',
+    ]);
+  });
+
+  it('says full size starts on To-do where it does, not in the layout To-dos leads back to', async () => {
+    const config = { view: 'todos', views: ['month', 'todos'], overlay: { view: 'year' } };
+    const editor = await mountEditor(card(config, true));
+    expect(facts(editor, 'nav:todos')).toContain('Full size starts here');
+    expect(facts(editor, 'nav:year')).not.toContain('Full size starts here');
+    const without = await mountEditor(
+      card({ ...config, overlay: { view: 'year', views: ['month', 'year'] } }, true),
+    );
+    expect(facts(without, 'nav:year')).toContain('Full size starts here');
+  });
+
+  it.each([
+    ['year', false, 'Year', 'Month · Year'],
+    ['month', false, 'Month', 'Month · Year'],
+    ['todos', true, 'To-do', undefined],
+  ])(
+    'finds a start of %s as the card has it, wherever the search began',
+    (view, lists, start, offers) => {
+      const raw = toWorking(
+        card({ view, views: ['year', 'month', ...(lists ? ['todos'] : [])] }, lists),
+      );
+      for (const workspace of ['shared', 'grid', 'list'] as const) {
+        const index = searchIndex(raw as unknown as Types.Config, { workspace });
+        const valueOf = (id: string) =>
+          index.find(({ target }) => target.kind === 'field' && target.id === id)?.value;
+        expect(valueOf('card:starting_layout')).toBe(start);
+        if (offers) expect(valueOf('card:toolbar.view_switcher_layouts')).toBe(offers);
+      }
+    },
+  );
+});

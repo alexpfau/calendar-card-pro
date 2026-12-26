@@ -58,18 +58,22 @@ describe('Layouts and the preview', () => {
     toolbar: { show: true, view_switcher: true, view_switcher_layouts: ['list', 'grid', 'month'] },
   };
 
-  it('draws Calendars, Whole Card, Layouts, Full Size and More, and no Settings For', async () => {
+  it('draws Calendars, Whole Card, Opening & Switching, Layouts and More, and no Settings For', async () => {
     const editor = await mountEditor(THREE);
     const blocks = [
       ...editor.shadowRoot!.querySelectorAll('.overview > [data-heading], .overview > .row-group'),
     ].map((block) => block.getAttribute('data-heading') ?? text(block.querySelector('.heading')));
-    expect(blocks).toEqual(['calendars', 'Whole Card', 'starting_layout', 'Full Size', 'More']);
-    expect(text($(editor, '[data-heading="starting_layout"] > .heading'))).toBe('Layouts');
+    expect(blocks).toEqual(['calendars', 'Whole Card', 'Opening & Switching', 'layouts', 'More']);
+    expect(text($(editor, '[data-heading="layouts"] > .heading'))).toBe('Layouts');
     // Whole Card's rows: its three pages, each saying what it holds.
     const whole = editor.shadowRoot!.querySelectorAll('.overview > .row-group')[0];
     expect(
       [...whole.querySelectorAll('.nav-row')].map((row) => row.getAttribute('data-focus')),
     ).toEqual(['nav:card_header', 'nav:events_weather_language', 'nav:taps_refresh']);
+    const opening = editor.shadowRoot!.querySelectorAll('.overview > .row-group')[1];
+    expect(
+      [...opening.querySelectorAll('.nav-row')].map((row) => row.getAttribute('data-focus')),
+    ).toEqual(['nav:start', 'nav:full_size']);
     expect(text($(editor, '[data-focus="nav:card_header"] .nav-summary'))).toBe(
       'Title, colors and toolbar controls',
     );
@@ -77,68 +81,44 @@ describe('Layouts and the preview', () => {
     expect($(editor, 'input[name="scope"]')).toBeNull();
   });
 
-  it('splits each layout row in two: its radio picks where the card opens, the rest opens its page', async () => {
-    const editor = await mountEditor(THREE);
-    const rows = [...editor.shadowRoot!.querySelectorAll('.layout-choice')];
-    expect(
-      rows.map((row) => {
-        const radio = row.querySelector<HTMLInputElement>('.layout-pick > input')!;
-        const open = row.querySelector('.layout-open')!;
-        return [
-          `${radio.value}${radio.checked ? ' checked' : ''}`,
-          radio.getAttribute('aria-label'),
-          open.getAttribute('aria-label'),
-          text(open.querySelector('.display-text')),
-        ];
-      }),
-    ).toEqual([
+  it('says on each layout’s row what the card does with it, and opens its page', async () => {
+    const rows = async (config: Record<string, unknown>) => {
+      const editor = await mountEditor({ ...THREE, ...config });
+      const found = [...editor.shadowRoot!.querySelectorAll('.layout-open')].map((row) => [
+        row.getAttribute('aria-label'),
+        text(row.querySelector('.display-label')),
+        text(row.querySelector('.layout-facts')),
+      ]);
+      return { editor, found };
+    };
+    const { editor, found } = await rows({});
+    expect(found).toEqual([
       // One row for Agenda, whose page has List, Summary and Day Cards.
-      [
-        'list',
-        'Agenda',
-        'Agenda Settings',
-        'Agenda Your days in order: a list, a summary or side by side',
-      ],
-      ['grid', 'Grid', 'Grid Settings', 'Grid Days side by side on an hour axis'],
-      ['month checked', 'Month', 'Month Settings', 'Month A whole month, a row per week'],
-      [
-        'year',
-        'Year',
-        'Year Settings',
-        'Year Twelve months at once, or a list of the year’s dates',
-      ],
+      ['Agenda Settings', 'Agenda', 'Opens in List'],
+      ['Grid Settings', 'Grid', 'Opens in Several Days'],
+      ['Month Settings', 'Month', 'Opens in Full Month · The card starts here'],
+      ['Year Settings', 'Year', 'Opens in Planner · Not in the layout switcher'],
     ]);
-    // The radio is the only thing in its zone, and the name sits in the button, not the label.
-    expect(rows.every((row) => row.querySelector('.layout-pick')!.children.length === 1)).toBe(
-      true,
-    );
-    // One group of native radios, named Starting Layout, so the arrow keys move the choice.
-    expect(new Set(rows.map((row) => row.querySelector<HTMLInputElement>('input')!.name))).toEqual(
-      new Set(['view']),
-    );
-    expect(text($(editor, 'fieldset.layouts > legend'))).toBe('Starting Layout');
-    // The help above the rows, its link opening the layout switcher where it is set.
-    expect(text($(editor, '.layouts-help'))).toBe(
-      'The circle picks the layout the card opens in. With the layout switcher on, people can ' +
-        'switch layouts on the card. Select a layout to change its own settings.',
-    );
+    // Nothing on the row picks: where the card opens is on a page of its own.
+    expect($(editor, '.overview input[type="radio"]')).toBeNull();
+    const { found: narrow } = await rows({
+      config_version: 8,
+      entities: undefined,
+      profiles: [{ id: 'anna', calendars: ['calendar.anna'] }],
+      toolbar: { show: true, overlay: true },
+      narrow: { view: 'agenda', mode: 'summary' },
+      overlay: { view: 'time_grid', time_grid: { mode: 'day' } },
+    });
+    expect(narrow.map(([, , facts]) => facts)).toEqual([
+      'Opens in List · Narrow cards start here, in Summary',
+      'Opens in Several Days · Full size starts here, in Day',
+      'Opens in Full Month · Wide cards start here',
+      'Opens in Planner',
+    ]);
     // Opening a layout changes nothing on the card.
     await press(editor, 'layout:grid');
     expect($(editor, '.page[data-layout="grid"]')).not.toBeNull();
     expect(lastConfig(editor)).toBeUndefined();
-    await press(editor, 'back-top');
-    await press(editor, 'layouts:switcher');
-    expect($(editor, '.page[data-page="card_header"]')).not.toBeNull();
-    expect(editor.shadowRoot!.activeElement?.getAttribute('data-field')).toBe(
-      'card:toolbar.view_switcher',
-    );
-    // The radio writes `view`.
-    await goOverview(editor);
-    const grid = $(editor, 'input[name="view"][value="grid"]') as HTMLInputElement;
-    grid.checked = true;
-    grid.dispatchEvent(new Event('change', { bubbles: true }));
-    await editor.updateComplete;
-    expect(lastConfig(editor)?.view).toBe('grid');
   });
 
   it('lists a layout’s topics on its page, each opening under that layout', async () => {
@@ -485,20 +465,17 @@ describe('Layouts and the preview', () => {
 
 /**
  * Columns and Grid fall back to List on a narrow screen, and the list they draw then is List's,
- * with List's settings rather than theirs. Where the fallback is chosen, and above the layouts'
- * rows, the editor says so.
+ * with List's settings rather than theirs. Where the fallback is chosen, and beside Starting
+ * Layout, the editor says so.
  */
 describe('the list a side-by-side layout falls back to', () => {
   const OWN = /List’s own settings/;
 
-  it('says above the layouts that it uses List’s own settings', async () => {
+  it('says beside Starting Layout that it uses List’s own settings', async () => {
     const editor = await mountEditor({ ...LIST_CARD, view: 'grid' });
-    const hints = [...editor.shadowRoot!.querySelectorAll('.hint')].map(
-      (hint) => hint.textContent ?? '',
-    );
-    expect(hints.filter((hint) => /fall back to List/.test(hint) && OWN.test(hint))).toHaveLength(
-      1,
-    );
+    await openPageOf(editor, 'card:starting_layout');
+    expect(helperOf(editor, 'card:starting_layout')).toMatch(/fall back to List/);
+    expect(helperOf(editor, 'card:starting_layout')).toMatch(OWN);
     editor.remove();
   });
 
@@ -566,45 +543,6 @@ describe('a row’s fill inside a rounded frame', () => {
       bottom: ['.menu-item:last-child'],
     },
   ];
-
-  it('rounds each half of a layout row to the row’s inner corner, on its own side only', () => {
-    // The row's radius less its border is where a half's fill has to stop.
-    const inner = `${
-      parseFloat(on('.display-choice', 'border-radius')[0]) -
-      parseFloat(on('.display-choice', 'border')[0])
-    }px`;
-    const radii = all
-      .filter(
-        ({ selectors, property }) =>
-          /radius/.test(property) && selectors.some((each) => /^\.layout-(pick|open)\b/.test(each)),
-      )
-      .map(({ selectors, property, value }) => `${selectors.join(', ')} { ${property}: ${value} }`);
-    // Logical corners, so a right-to-left editor needs no :dir() rule, which Chrome reads only
-    // from 120 and Safari from 16.4; and the shorthand first, so it cannot undo them.
-    expect(inner).toBe('11px');
-    expect(radii).toEqual([
-      `.layout-pick { border-start-start-radius: ${inner} }`,
-      `.layout-pick { border-end-start-radius: ${inner} }`,
-      '.layout-open { border-radius: 0 }',
-      `.layout-open { border-start-end-radius: ${inner} }`,
-      `.layout-open { border-end-end-radius: ${inner} }`,
-    ]);
-  });
-
-  it('keeps the chosen layout’s tint under the pointer', () => {
-    const cleared = all
-      .filter(
-        ({ selectors, property }) =>
-          /^background/.test(property) &&
-          selectors.some((each) => /layout-choice.*:hover/.test(each)),
-      )
-      .map(({ selectors, value }) => `${selectors.join(', ')} { background: ${value} }`);
-    expect(cleared).toEqual([
-      '.display-choice.layout-choice:not(:has(input:checked)):hover { background: none }',
-    ]);
-    const [tint] = on('.display-choice:has(input:checked)', 'background');
-    expect(tint).toMatch(/^rgba\(var\(--rgb-primary-color\b/);
-  });
 
   it('rounds a list row at a frame’s top or bottom inside the frame’s curve', () => {
     const corners = (selector: string) =>
@@ -814,7 +752,7 @@ describe('section row descriptions', () => {
     for (const page of PAGES) expect(EDITOR_STRINGS[page.descriptionKey], page.id).toBeTruthy();
   });
 
-  it('says what each page holds, whatever the card stores', async () => {
+  it('says what each page holds, whatever the card stores but where it opens', async () => {
     const plain = await mountEditor(LIST_CARD);
     const busy = await mountEditor({
       ...LIST_CARD,
@@ -825,15 +763,22 @@ describe('section row descriptions', () => {
       list: { show_past_events: true },
       overlay: { view: 'month', toolbar: { show: false }, title: 'Big' },
     });
-    expect(rows(busy)).toEqual(rows(plain));
+    const start = ([key]: string[]) => key === 'nav:start';
+    expect(rows(busy).filter((row) => !start(row))).toEqual(
+      rows(plain).filter((row) => !start(row)),
+    );
+    expect(rows(busy).find(start)).toEqual([
+      'nav:start',
+      'Opens in Agenda (List) · 4 layouts in the switcher',
+    ]);
     expect(rows(plain)).toEqual([
       ['all-sources', 'Search, reorder, move and copy every calendar and list'],
       ['nav:card_header', 'Title, colors and toolbar controls'],
       ['nav:events_weather_language', 'Start date, week start and time format'],
       ['nav:taps_refresh', 'Tap and hold actions, editing and refresh'],
-      ['layout:shared', 'What a layout uses where it has no value of its own'],
-      ['nav:narrow_cards', 'Another start on a phone or in a narrow column'],
+      ['nav:start', 'Opens in Agenda (List)'],
       ['nav:full_size', 'Layout, days and toolbar for the full-size view'],
+      ['layout:shared', 'What a layout uses where it has no value of its own'],
       ['more:audit', 'What is set, grouped by where it lives'],
       ['more:example', 'Quick Setup: an example card and a few questions'],
     ]);
@@ -857,11 +802,18 @@ describe('the starting layout', () => {
       entities: ['calendar.anna'],
       toolbar: { show: true, view_switcher_layouts: ['list', 'grid'] },
     });
-    await changeField(editor, 'display:view', 'month');
-    const notice = () => editor.shadowRoot!.querySelector('.layouts-offered')?.textContent?.trim();
+    await changeField(editor, 'card:starting_layout', 'month');
+    const notice = () =>
+      [
+        ...editor.shadowRoot!.querySelectorAll(
+          '[data-field="card:toolbar.view_switcher_layouts"] *',
+        ),
+      ]
+        .map((node) => node.textContent?.trim())
+        .find((line) => line?.startsWith('The layout switcher now offers'));
     expect(notice()).toBe('The layout switcher now offers Agenda, Grid, and Month.');
     // Back to a layout it already offers: nothing new to say.
-    await changeField(editor, 'display:view', 'grid');
+    await changeField(editor, 'card:starting_layout', 'grid');
     expect(notice()).toBeUndefined();
   });
 });

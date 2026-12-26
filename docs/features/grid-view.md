@@ -15,8 +15,8 @@ view: grid
 days_to_show: 3
 ```
 
-In the [visual editor](/features/editor#options-for-the-selected-view), the circle on a layout's
-row under **Layouts** chooses the layout the card opens with. Select the **Grid** row itself to
+In the visual editor, [Start & Layout Switcher](/features/editor#where-the-card-opens) chooses the
+layout the card opens in. Open the **Grid** row under **Layouts** to
 configure Grid's own settings on its topic pages, without changing the card: its hours under
 **Which Events → Hours**, its hour height, hour labels and lines on **Size & Spacing**, its
 weekend and today shading on **Days**, and its now line and overlapping events on **Event

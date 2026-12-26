@@ -17,8 +17,8 @@ import {
   ENTRY_GROUPS,
   FULL_SIZE_PAGES,
   type HeadingDef,
-  NARROW_PAGES,
   PAGES,
+  START_PAGES,
   WHOLE_CARD_PAGES,
 } from '../src/rendering/editor/pages';
 import { PANELS, walkSchema } from '../src/rendering/editor/panels';
@@ -331,10 +331,10 @@ describe('editor filter: the chassis', () => {
   it('shows results in place of the page rows', async () => {
     const { element, panels, rows } = await mount({ entities: ['calendar.a'] });
 
-    // A row per Whole Card page, Narrow Start's, Year's and Full Size's before; a row per result after,
+    // A row per Whole Card page, Start & Layout Switcher's and Full Size's before; a row per result after,
     // and no page row.
     expect(rows()).toHaveLength(
-      WHOLE_CARD_PAGES.size + NARROW_PAGES.size + FULL_SIZE_PAGES.size + 1,
+      WHOLE_CARD_PAGES.size + START_PAGES.size + FULL_SIZE_PAGES.size + 1,
     );
 
     await changeField(element, `filter:${SEARCH_FIELD}`, 'week');

@@ -641,7 +641,7 @@ describe('Stored Settings, its groups', () => {
     );
     expect(all.grid_options.meta).toBe('Home Assistant’s own, from the Layout tab');
     expect(all.grid_options.value).toBe('columns: 12');
-    expect(all.view.value).toBe('List');
+    expect(all.view.value).toBe('Agenda');
     expect(all.days_to_show.value).toBe('7');
 
     const yaml = await mountEditor(WALL, { yaml: true });

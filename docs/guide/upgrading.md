@@ -219,7 +219,7 @@ needs more room, so on a narrower card its words turn into pictograms, and those
 a little earlier than before.
 
 A card that already names its layouts in `view_switcher_layouts` stays as it was. To leave Year out
-of another card, uncheck **Year** under **View Switcher offers** on the editor's Card & Header page,
+of another card, uncheck **Year** under **Layouts in Switcher** on the editor's Start & Layout Switcher page,
 or name the other layouts, and `todos` too on a card with to-do lists:
 
 ```yaml

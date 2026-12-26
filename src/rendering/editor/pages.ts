@@ -14,10 +14,10 @@ import {
   mdiCalendarToday,
   mdiCalendarWeekBegin,
   mdiCardTextOutline,
-  mdiCellphone,
   mdiCheckboxMultipleMarkedOutline,
   mdiFullscreen,
   mdiGestureTapButton,
+  mdiMonitorCellphone,
   mdiResize,
   mdiWeatherPartlyCloudy,
 } from '@mdi/js';
@@ -42,7 +42,7 @@ export type PageId =
   | 'taps_refresh'
   | 'year'
   | 'full_size'
-  | 'narrow_cards'
+  | 'start'
   | 'todos';
 
 export type FamilyId = 'compact_mode' | 'past_days' | 'weekend_colors' | 'replace';
@@ -117,7 +117,9 @@ export function isBorrowed(appearance: Appearance): appearance is 'copy' | 'refe
 }
 
 /**
- * What a page draws besides its fields, at one heading. `full-size-lines` lists what `overlay:`
+ * What a page draws besides its fields, at one heading. `start-modes` is the mode the starting layout
+ * opens in, with a link to where it is set; `start-widths` is which start applies at which width, while
+ * there are two; `full-size-lines` lists what `overlay:`
  * holds beyond the Full Size page's own settings; `full-size-link` is the line leading to that
  * page, drawn while a tap or a hold opens it; `todos-full-size-link` is the same line, drawn while
  * Offered On keeps the To-dos view for the card opened full size and something opens it;
@@ -128,6 +130,8 @@ export type HeadingExtra =
   | 'own-buttons'
   | 'rules'
   | 'split'
+  | 'start-modes'
+  | 'start-widths'
   | 'full-size-lines'
   | 'full-size-link'
   | 'todos-full-size-link'
@@ -251,6 +255,7 @@ export const PAGES: ReadonlyArray<PageDef> = [
           ['layout:month.modes', A],
           ['layout:month.weeks', A],
           ['layout:month.scroll', A],
+          ['layout:month.narrow_scroll', A],
         ],
       },
       {
@@ -377,7 +382,7 @@ export const PAGES: ReadonlyArray<PageDef> = [
           ['card:toolbar.overlay', CONTROL],
           ['card:toolbar.navigation', CONTROL],
           // View Switcher's qualifier line, drawn under the chips while it is pressed.
-          ['card:toolbar.view_switcher_layouts', { qualifies: 'card:toolbar.view_switcher' }],
+          ['card:toolbar.view_switcher_layouts', 'reference'],
           ['card:toolbar.size', A],
         ],
       },
@@ -990,19 +995,36 @@ export const PAGES: ReadonlyArray<PageDef> = [
   {
     // What a narrow card opens in, a row of its own under Layouts: the layout, then its mode there
     // and the width that makes a card a narrow one, both only once a layout is picked.
-    id: 'narrow_cards',
-    titleKey: 'page.narrow_cards',
-    iconPath: mdiCellphone,
-    noteKey: 'page.narrow_cards.note',
-    descriptionKey: 'page.narrow_cards.description',
+    // What the card opens in, wide and narrow, then what viewers can switch to from there.
+    id: 'start',
+    titleKey: 'page.start',
+    iconPath: mdiMonitorCellphone,
+    descriptionKey: 'page.start.description',
     headings: [
       {
-        key: 'heading.narrow_cards_open',
+        key: 'heading.wide_cards',
+        helperKey: 'heading.wide_cards.helper',
+        extras: ['start-modes'],
+        fields: [['card:starting_layout', E]],
+      },
+      {
+        key: 'heading.narrow_cards',
+        helperKey: 'heading.narrow_cards.helper',
+        extras: ['start-widths'],
         fields: [
           ['card:narrow.view', E],
           ['card:narrow.mode', E],
           ['card:narrow.below', E],
         ],
+      },
+      {
+        key: 'heading.switching',
+        fields: [['card:toolbar.view_switcher_layouts', E]],
+        crossLink: {
+          page: 'card_header',
+          heading: 'heading_toolbar',
+          textKey: 'heading.switching.toolbar',
+        },
       },
     ],
   },
@@ -1096,12 +1118,6 @@ export const PAGES: ReadonlyArray<PageDef> = [
 
 /** The overview's Calendars block: the calendar list (`views/calendars.ts`). */
 export const CALENDARS_BLOCK = { titleKey: 'panel.profiles' } as const;
-
-/**
- * The overview's Starting Layout block: the `view` control, whose label is the block's heading, so
- * search finds it by the field's own words (`search.ts` › `startingLayoutRow`).
- */
-export const STARTING_LAYOUT_BLOCK = { titleKey: 'view' } as const;
 
 /** A calendar entry's page. */
 export const ENTRY_GROUPS: ReadonlyArray<HeadingDef> = [
@@ -1348,21 +1364,24 @@ export const FULL_SIZE_PAGES: ReadonlySet<PageId> = new Set(['full_size']);
  */
 export const TODO_PAGES: ReadonlySet<PageId> = new Set(['todos']);
 
-/** The page of what a narrow card opens in, one value for the whole card. It opens from Layouts. */
-export const NARROW_PAGES: ReadonlySet<PageId> = new Set(['narrow_cards']);
+/**
+ * The page of what the card opens in and what viewers can switch to, one value for the whole card. It
+ * opens from Opening & Switching, beside Full Size.
+ */
+export const START_PAGES: ReadonlySet<PageId> = new Set(['start']);
 
 /** Year's page, whose settings have one value for the whole card. It opens from Layouts. */
 export const YEAR_PAGES: ReadonlySet<PageId> = new Set(['year']);
 
 /**
- * Whether a page edits outside any layout: a Whole Card page, Full Size, Narrow Cards, Year or To-dos. Such a page
+ * Whether a page edits outside any layout: a Whole Card page, Full Size, Start & Layout Switcher, Year or To-dos. Such a page
  * edits in the shared scope, and Back takes it to the overview.
  *
  * @param page - A page
  * @returns `true` for a page no layout owns
  */
 export function isUnscopedPage(page: PageId): boolean {
-  return [WHOLE_CARD_PAGES, FULL_SIZE_PAGES, NARROW_PAGES, YEAR_PAGES, TODO_PAGES].some((pages) =>
+  return [WHOLE_CARD_PAGES, FULL_SIZE_PAGES, START_PAGES, YEAR_PAGES, TODO_PAGES].some((pages) =>
     pages.has(page),
   );
 }
@@ -1386,21 +1405,23 @@ export function wholeCardPages(): ReadonlyArray<PageDef> {
  */
 export function editorPageOf(id: FieldId, layout?: string): ReadonlyArray<string> {
   const page = placementOf(id)?.page;
-  return page === undefined ? [] : wayTo(page as PageId | 'overview', layout);
+  return page === undefined || page === 'overview' ? [] : wayTo(page as PageId, layout);
 }
 
 /**
- * The way to a page from the overview, or to the overview's own Starting Layout, as string keys.
+ * The way to a page from the overview, as string keys.
  *
  * @param id - The page
  * @param layout - The key of the layout's name, for a page each layout has
  * @returns The keys, outermost first
  */
-export function wayTo(id: PageId | 'overview', layout?: string): ReadonlyArray<string> {
+export function wayTo(id: PageId, layout?: string): ReadonlyArray<string> {
   const page = PAGES.find((each) => each.id === id);
-  if (page === undefined) return id === 'overview' ? ['overview.layouts'] : [];
+  if (page === undefined) return [];
   if (WHOLE_CARD_PAGES.has(page.id)) return ['overview.whole_card', page.titleKey];
-  if (FULL_SIZE_PAGES.has(page.id)) return ['overview.full_size', page.titleKey];
+  if (FULL_SIZE_PAGES.has(page.id) || START_PAGES.has(page.id)) {
+    return ['overview.opening', page.titleKey];
+  }
   return [
     'overview.layouts',
     ...(layout === undefined || isUnscopedPage(page.id) ? [] : [layout]),
