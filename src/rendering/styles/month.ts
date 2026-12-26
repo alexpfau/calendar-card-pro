@@ -1048,6 +1048,8 @@ export const monthStyles: CSSResult = css`
   .month-narrow .month-weekday {
     padding-inline: 0;
     text-align: center;
+    /* Fewer letters take the ellipsis's place (syncWeekdays). */
+    text-overflow: clip;
   }
 
   /* A weekend's names and numbers step back, unless the card names a color for them, which

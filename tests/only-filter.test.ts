@@ -500,6 +500,10 @@ describe('Only', () => {
     expect(button.classList).not.toContain('filtered');
     expect(button.getAttribute('aria-label')).toMatch(/\. Hidden: Ben$/);
     expect(button.title).toMatch(/\. Hidden: Ben$/);
+    // A name is taken as it is written, whatever a replacement would make of it.
+    const odd = await card([{ ...anna, name: 'A$&B' }, ben, leo], 'menu');
+    await onlyFromMenu(odd, 'A$&B');
+    expect(text($(odd, '.legend-only-pill-name')!)).toBe('Only A$&B');
   });
 
   it('says who is really shown once it is left, where a closed menu cannot hide it (782)', async () => {
@@ -511,7 +515,7 @@ describe('Only', () => {
       return text(status);
     };
     await press(card, '.legend-chip[data-calendar="profile:leo"]');
-    expect(said()).toBe('');
+    expect(said()).toBe('Hidden: Leo');
     await onlyFromMenu(card, 'Maya');
     expect(said()).toBe('Only Maya shown.');
     await onlyFromMenu(card, 'Maya');

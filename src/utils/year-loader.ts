@@ -48,6 +48,7 @@ import { isRingTarget, ringTargetOf } from './search';
 import { inLanguageDirection, languageMark } from './text-direction';
 import { configEntryHidden, entryHidden } from './visibility';
 import { getFirstDayOfWeek, getWeekendDays } from './week';
+import { weekdayForms } from './weekday-forms';
 import { WideForm } from './wide-line';
 import * as Zone from './zone';
 import { entryFiltered } from '../config/profiles';
@@ -70,7 +71,6 @@ import { PINNED_GROUND } from '../rendering/styles/pinned';
 import { EVENT_WASH_HOVER, WASH_GROUND } from '../rendering/styles/wash';
 import { stopCardGesture } from '../rendering/toolbar';
 import { graphemes } from '../todos/avatar';
-import { intlLocales } from '../translations/intl-locales';
 import { LANGUAGE_FILE_TIMEOUT } from '../translations/language-file';
 import { getTranslations } from '../translations/localize';
 import type * as YearFile from '../year/index';
@@ -143,7 +143,6 @@ const cardKit = () => ({
   groupEventsByDay,
   heldBy,
   inLanguageDirection,
-  intlLocales,
   isGlyphLabel,
   isRingTarget,
   isTint,
@@ -166,6 +165,7 @@ const cardKit = () => ({
   todayTileFill,
   todayTileInk,
   weekTints,
+  weekdayForms,
   withoutPadding,
   at: Zone.at,
   date: Zone.date,

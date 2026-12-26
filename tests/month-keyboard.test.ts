@@ -395,9 +395,9 @@ describe('a month as a grid', () => {
           'Thursday, November 19',
         ].map((day) => cell(card, day).getAttribute('aria-label')),
       ).toEqual([
-        'Tuesday, November 10, 2026, 5 events',
-        'Thursday, November 12, 2026, 2 events',
-        'Friday, November 13, 2026, 1 event',
+        'Tuesday, November 10, 2026, 5 events, Anna: Standup, Lunch with Ben, Gym, Ben: Review, Planning',
+        'Thursday, November 12, 2026, 2 events, Anna: Dentist, Ben: Football',
+        'Friday, November 13, 2026, 1 event, Anna: Late show',
         'Thursday, November 19, 2026, No events',
       ]);
       expect(cell(card, 'Wednesday, November 18').getAttribute('aria-current')).toBe('date');
@@ -426,7 +426,9 @@ describe('a month as a grid', () => {
 
   it('keeps one tab stop: today, else the header month’s 1st', async () => {
     const card = await mount();
-    expect(tabStops(card)).toEqual(['Wednesday, November 18, 2026, 2 events']);
+    expect(tabStops(card)).toEqual([
+      'Wednesday, November 18, 2026, 2 events, Anna: Call, Ben: Piano',
+    ]);
 
     root(card).querySelectorAll<HTMLButtonElement>('.date-navigation-segment')[2].click();
     await settle(card);
@@ -438,12 +440,14 @@ describe('a month as a grid', () => {
 
   it('puts a narrow month’s tab stop on its selected day, which it marks selected', async () => {
     const card = await mount({}, 375);
-    expect(tabStops(card)).toEqual(['Wednesday, November 18, 2026, 2 events']);
+    expect(tabStops(card)).toEqual([
+      'Wednesday, November 18, 2026, 2 events, Anna: Call, Ben: Piano',
+    ]);
     const selected = cells(card).filter(
       (element) => element.getAttribute('aria-selected') === 'true',
     );
     expect(selected.map((element) => element.getAttribute('aria-label'))).toEqual([
-      'Wednesday, November 18, 2026, 2 events',
+      'Wednesday, November 18, 2026, 2 events, Anna: Call, Ben: Piano',
     ]);
     expect(cells(card).every((element) => element.hasAttribute('aria-selected'))).toBe(true);
   });
@@ -473,8 +477,12 @@ describe('a month as a grid', () => {
       'month-item-2026-11-10-more',
     ]);
     // The trip's bar starts on Friday and carries on into the next row, where Monday owns it.
-    expect(owners.get('month-item-2026-11-20-0')).toEqual(['Friday, November 20, 2026, 1 event']);
-    expect(owners.get('month-item-2026-11-23-0')).toEqual(['Monday, November 23, 2026, 1 event']);
+    expect(owners.get('month-item-2026-11-20-0')).toEqual([
+      'Friday, November 20, 2026, 1 event, Ben: Trip',
+    ]);
+    expect(owners.get('month-item-2026-11-23-0')).toEqual([
+      'Monday, November 23, 2026, 1 event, Ben: Trip',
+    ]);
   });
 
   it('is a host of controls of its own, so the card is no button around it', async () => {
@@ -797,7 +805,9 @@ describe('focus on a month whose form changes', () => {
     await resize(card, 1000);
     expect(root(card).querySelector('.month-day-list')).toBeNull();
     expect(focusedDay()).toBe('Tuesday, November 10, 2026');
-    expect(tabStops(card)).toEqual(['Tuesday, November 10, 2026, 5 events']);
+    expect(tabStops(card)).toEqual([
+      'Tuesday, November 10, 2026, 5 events, Anna: Standup, Lunch with Ben, Gym, Ben: Review, Planning',
+    ]);
   });
 
   it('takes no focus where the card held none as its form changed', async () => {
@@ -972,7 +982,9 @@ describe('a search pick on a month', () => {
     expect(root(card).querySelector('.month-line.search-ring')).not.toBeNull();
     // A target of its own, focus goes to it, and the day's cell is the tab stop after it.
     expect(deepActive()?.classList.contains('search-ring')).toBe(true);
-    expect(tabStops(card)).toEqual(['Thursday, November 12, 2026, 2 events']);
+    expect(tabStops(card)).toEqual([
+      'Thursday, November 12, 2026, 2 events, Anna: Dentist, Ben: Football',
+    ]);
     expect(dialogs).toEqual([]);
 
     vi.advanceTimersByTime(Constants.TIMING.SEARCH_RING);
@@ -1263,7 +1275,7 @@ describe('a search pick on a month', () => {
       'Wednesday, December 9, 2026',
     );
     expect(ringed(root(card))).toEqual([expect.stringContaining('Concert')]);
-    expect(tabStops(card)).toEqual(['Wednesday, December 9, 2026, 1 event']);
+    expect(tabStops(card)).toEqual(['Wednesday, December 9, 2026, 1 event, Anna: Concert']);
   });
 });
 

@@ -8,6 +8,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { memoryStorage } from './memory-storage';
+import { TIMING } from '../src/config/constants';
 import type * as Types from '../src/config/types';
 import type { MonthController, MonthHost } from '../src/rendering/month-controller';
 import { slideMonth } from '../src/rendering/toolbar';
@@ -170,6 +171,7 @@ describe('a page taken over as a reader scrolls into it', () => {
     watch.observe(live(), { attributes: true });
     await settle(card);
     expect(live().textContent).toContain('Nov 30');
+    await vi.advanceTimersByTimeAsync(TIMING.DATES_UNSAID);
     // Off for the draw that changes the dates, and on again by itself, before anyone turns a page.
     expect(said).toEqual(['off', 'polite']);
     watch.disconnect();

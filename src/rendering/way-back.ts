@@ -4,7 +4,7 @@
  */
 
 import { mdiArrowLeft } from '@mdi/js';
-import { type TemplateResult, html } from 'lit';
+import { type TemplateResult, html, nothing } from 'lit';
 
 import { stopCardGesture } from './toolbar';
 import { deepActiveElement } from '../utils/focus';
@@ -94,6 +94,7 @@ const UNLOCALIZED_BACK = 'Back';
  *   rather than over the heading
  * @param back - Home Assistant's word for it
  * @param alone - Whether it takes the mode button's place in that row
+ * @param says - What is open, read after its name where no heading says it
  * @returns The button
  */
 export function renderWayBack(
@@ -102,11 +103,13 @@ export function renderWayBack(
   inRow: boolean,
   back: string = UNLOCALIZED_BACK,
   alone = false,
+  says?: string,
 ): TemplateResult {
   return html`<button
     type="button"
     class=${inRow ? `day-way-back in-row${alone ? ' alone' : ''}` : 'day-way-back'}
     aria-label=${`${back}, ${name}`}
+    aria-description=${says ?? nothing}
     @pointerdown=${stopCardGesture}
     @click=${(ev: MouseEvent) => {
       ev.stopPropagation();

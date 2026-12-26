@@ -17,7 +17,7 @@ todos: policy and lock: dom 1, activity 1
 <body>
   <calendar-card-pro-dev class="">
     #shadow-root
-      #adopted 246867 e96083e6405bd4a0
+      #adopted 247229 12d887ac867ac391
       #adopted 17480 d818a60ac6fa884b
       #comment ""
       #text "\n    "
@@ -1112,7 +1112,7 @@ todos: policy and lock: dom 1, activity 1
                 #text "\n  "
               #comment ""
               #comment ""
-              <div role="gridcell" class=" month-day today month-selected " tabindex="0" aria-label="Wednesday, June 17, 2026, 3 events" aria-selected="true" aria-current="date">
+              <div role="gridcell" class=" month-day today month-selected " tabindex="0" aria-label="Wednesday, June 17, 2026, 3 events, Anna: Standup, Dentist, Ben: Football" aria-selected="true" aria-current="date">
                 #text "\n    "
                 <span class="month-date">
                   <span class="day today-tile" style="color:var(--calendar-card-today-indicator-ink);">
@@ -1134,7 +1134,7 @@ todos: policy and lock: dom 1, activity 1
                 #text "\n  "
               #comment ""
               #comment ""
-              <div role="gridcell" class=" month-day tomorrow " tabindex="-1" aria-label="Thursday, June 18, 2026, 5 events" aria-selected="false">
+              <div role="gridcell" class=" month-day tomorrow " tabindex="-1" aria-label="Thursday, June 18, 2026, 5 events, Anna: Review, Lunch with David, Book club, Ben: Swimming, Piano" aria-selected="false">
                 #text "\n    "
                 <span class="month-date">
                   <span class="day">
@@ -1162,7 +1162,7 @@ todos: policy and lock: dom 1, activity 1
                 #text "\n  "
               #comment ""
               #comment ""
-              <div role="gridcell" class=" month-day " tabindex="-1" aria-label="Friday, June 19, 2026, 1 event" aria-selected="false">
+              <div role="gridcell" class=" month-day " tabindex="-1" aria-label="Friday, June 19, 2026, 1 event, Ben: Camp" aria-selected="false">
                 #text "\n    "
                 <span class="month-date">
                   <span class="day">
@@ -1178,7 +1178,7 @@ todos: policy and lock: dom 1, activity 1
                 #text "\n  "
               #comment ""
               #comment ""
-              <div role="gridcell" class=" month-day weekend " tabindex="-1" aria-label="Saturday, June 20, 2026, 1 event" aria-selected="false">
+              <div role="gridcell" class=" month-day weekend " tabindex="-1" aria-label="Saturday, June 20, 2026, 1 event, Ben: Camp" aria-selected="false">
                 #text "\n    "
                 <span class="month-date">
                   <span class="day">
@@ -1194,7 +1194,7 @@ todos: policy and lock: dom 1, activity 1
                 #text "\n  "
               #comment ""
               #comment ""
-              <div role="gridcell" class=" month-day weekend " tabindex="-1" aria-label="Sunday, June 21, 2026, 1 event" aria-selected="false">
+              <div role="gridcell" class=" month-day weekend " tabindex="-1" aria-label="Sunday, June 21, 2026, 1 event, Ben: Camp" aria-selected="false">
                 #text "\n    "
                 <span class="month-date">
                   <span class="day">
@@ -1244,7 +1244,7 @@ todos: policy and lock: dom 1, activity 1
                 #text "\n  "
               #comment ""
               #comment ""
-              <div role="gridcell" class=" month-day " tabindex="-1" aria-label="Wednesday, June 24, 2026, 1 event" aria-selected="false">
+              <div role="gridcell" class=" month-day " tabindex="-1" aria-label="Wednesday, June 24, 2026, 1 event, Anna: Haircut" aria-selected="false">
                 #text "\n    "
                 <span class="month-date">
                   <span class="day">
@@ -1525,6 +1525,7 @@ todos: policy and lock: dom 1, activity 1
             #comment ""
             #text "\n    "
           #text "\n  "
+          #comment "?lit$#$"
           #comment "?lit$#$"
           #comment "?lit$#$"
           <div class="month-day-list" style="--calendar-card-description-max-lines:1;--calendar-card-title-max-lines:1;--calendar-card-grid-title-lines-compact:1;--calendar-card-grid-title-lines-medium:1;--calendar-card-grid-title-lines-expanded:1;--calendar-card-time-max-lines:1;--calendar-card-location-max-lines:1;--calendar-card-title-display:-webkit-box;--calendar-card-time-display:-webkit-box;--calendar-card-title-overflow:hidden;--calendar-card-time-overflow:hidden;--calendar-card-location-overflow:hidden;--calendar-card-description-overflow:hidden;--calendar-card-title-ink-room:0.375em;--calendar-card-time-ink-room:0.375em;--calendar-card-title-inline-room:var(--calendar-card-inline-room);--calendar-card-time-inline-room:var(--calendar-card-inline-room);--calendar-card-summary-end-margin:0.2em;--calendar-card-title-end-margin:2px;--calendar-card-weather-event-max-lines:1;--calendar-card-weather-event-condition-display:-webkit-inline-box;--calendar-card-weather-condition-inline-room:var(--calendar-card-inline-room);">
@@ -1813,6 +1814,8 @@ todos: policy and lock: dom 1, activity 1
               #text "\n    "
             #text "\n  "
           #comment "?"
+          #text "\n          "
+          <div class="month-days-status" role="status">
           #comment "?"
         #text "\n      "
         #comment "?lit$#$"
@@ -1823,7 +1826,7 @@ todos: policy and lock: dom 1, activity 1
 <body>
   <calendar-card-pro-dev class="">
     #shadow-root
-      #adopted 246867 e96083e6405bd4a0
+      #adopted 247229 12d887ac867ac391
       #adopted 17480 d818a60ac6fa884b
       #comment ""
       #text "\n    "
@@ -3949,8 +3952,8 @@ todos: policy and lock: dom 1, activity 1
     "connection.connected": 3,
     "connection.subscribeMessage": 10,
     "language": 68,
-    "locale": 104,
-    "locale.first_weekday": 84,
+    "locale": 107,
+    "locale.first_weekday": 87,
     "locale.language": 1,
     "locale.time_format": 17,
     "locale.time_zone": 2,
@@ -4077,6 +4080,7 @@ todos: policy and lock: dom 1, activity 1
     "ResizeObserver #3 observe div.month-container.month-narrow by Region._watch @ src/rendering/edge-fade.ts",
     "ResizeObserver #3 observe div.month-day-list by Region._watch @ src/rendering/edge-fade.ts",
     "ResizeObserver #3 observe div.month-day-list-probe by Region._watch @ src/rendering/edge-fade.ts",
+    "ResizeObserver #3 observe div.month-days-status by Region._watch @ src/rendering/edge-fade.ts",
     "ResizeObserver #3 unobserve div.content-container by Region._watch @ src/rendering/edge-fade.ts",
     "ResizeObserver #3 observe div.content-container by Region._watch @ src/rendering/edge-fade.ts",
     "ResizeObserver #1 disconnect by Region.release @ src/rendering/edge-fade.ts",

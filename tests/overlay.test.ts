@@ -1161,6 +1161,7 @@ describe('how the overlay opens and closes', () => {
     element.hass = hass();
     element.showDialog({
       cardTag: 'calendar-card-pro-dev',
+      language: 'en',
       config: { entities: [ANNA], view: 'grid', toolbar: { show: true } },
       day: null,
       hidden: [],
@@ -1277,6 +1278,7 @@ describe('how the overlay opens and closes', () => {
     element.hass = hass();
     element.showDialog({
       cardTag: 'calendar-card-pro-dev',
+      language: 'en',
       config: { entities: [ANNA], view: 'month' },
       day: null,
       hidden: [],
@@ -1297,6 +1299,7 @@ describe('how the overlay opens and closes', () => {
       element.hass = hass();
       element.showDialog({
         cardTag: 'calendar-card-pro-dev',
+        language: 'en',
         config: { entities: [ANNA], view: 'month' },
         day: null,
         hidden: [],

@@ -39,7 +39,6 @@ import { type Look, measure, widthsIn } from './measure';
 import { firstOf, monthNumber } from './months';
 import type { MonthPlan } from './plan';
 import { type NamedBy, TrackForm, type TrackFormHost, numberOf } from './track-form';
-import { weekdayForms } from './weekdays';
 import type { CalendarEventData, Config, Hass } from '../config/types';
 import { COVERED, daySlot, eventTapTarget } from '../rendering/activation';
 import { drawAvatar } from '../rendering/avatar';
@@ -54,6 +53,7 @@ import {
   monthHeadingYear,
 } from '../utils/paging';
 import { getFirstDayOfWeek, getWeekendDays } from '../utils/week';
+import { weekdayForms } from '../utils/weekday-forms';
 import * as Zone from '../utils/zone';
 
 const YEAR = 12;

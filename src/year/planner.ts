@@ -33,12 +33,12 @@ import type {
 } from './place';
 import type { MonthPlan, YearRun } from './plan';
 import { type Box, markTargets } from './targets';
-import type { WeekdayForm } from './weekdays';
 import { COVERED, daySlot, eventTapTarget } from '../rendering/activation';
 import { drawAvatar } from '../rendering/avatar';
 import { stopCardGesture } from '../rendering/toolbar';
 import type { AvatarData } from '../todos/avatar';
 import { monthChoiceLabel, monthHeadingYear } from '../utils/paging';
+import type { WeekdayForm } from '../utils/weekday-forms';
 import * as Zone from '../utils/zone';
 
 /** The dates over the months, whatever a month has of them. */

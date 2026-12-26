@@ -78,6 +78,8 @@ export interface OverlayParams {
   opener?: Element;
   /** The card's element name, which the overlay builds its card as. */
   cardTag: string;
+  /** The language that card is drawn in, which its name is in. */
+  language: string;
   /** The overlay card's configuration, as written (`overlayConfig`). */
   config: Record<string, unknown>;
   /** The date in view on the card, which the overlay's card opens on; null for its home. */
@@ -179,6 +181,10 @@ export class CardOverlay extends Shell.PopoverShell {
   private _entering = false;
 
   protected readonly _logName = 'Overlay';
+
+  protected override get _spokenLanguage(): string {
+    return this._params?.language ?? '';
+  }
 
   protected readonly _panelWidth = MAX_WIDTH;
 

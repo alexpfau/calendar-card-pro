@@ -70,6 +70,7 @@ import * as EventUtils from '../utils/events';
 import { drawnLength, roomHeight } from '../utils/events-room';
 import * as FormatUtils from '../utils/format';
 import * as Helpers from '../utils/helpers';
+import * as LabelNames from '../utils/label-names';
 import * as MonthDay from '../utils/month-day';
 import * as MonthLayout from '../utils/month-layout';
 import * as MonthListFit from '../utils/month-list-fit';
@@ -230,6 +231,8 @@ export interface MonthNarrow {
    * card's lists put to-dos on its days; none otherwise.
    */
   readonly todoRows?: MonthDayRows;
+  /** The weekdays in fewer letters, Sunday first, where the short names have no room. */
+  readonly weekdays?: ReadonlyArray<string>;
   /** What the list says of a day the calendar filter emptied, with the way back. */
   readonly emptied?: TemplateResult;
   /**
@@ -744,6 +747,46 @@ export function monthCellName(
   return `${monthDayTitle(date, language)}${alternate}${events}`;
 }
 
+/** What a month day's cell says of itself. */
+interface CellWords {
+  /** The day and how much it holds. */
+  readonly brief: string;
+  /** And what that is, each owner's after their name (backlog item 784). */
+  readonly full: string;
+}
+
+/**
+ * A month day's cell in words.
+ *
+ * @param date - The day
+ * @param events - Its events
+ * @param emptyDays - What may be said of a day without any
+ * @param todo - Its to-dos, as `TodoLeaves.narrow` has them
+ * @param config - Card configuration
+ * @param language - Card language
+ * @param hass - Home Assistant instance
+ * @returns Them
+ */
+function cellWords(
+  date: Date,
+  events: ReadonlyArray<Types.CalendarEventData>,
+  emptyDays: EmptyDays | undefined,
+  todo: { readonly name: string; readonly items: ReadonlyArray<LabelNames.HeldItem> } | undefined,
+  config: Types.Config,
+  language: string,
+  hass: Types.Hass | null | undefined,
+): CellWords {
+  const { separator } = Localize.getTranslations(language);
+  const count = events.length || (emptyDays === 'known' ? 0 : undefined);
+  const brief = monthCellName(date, count, language, config) + (todo?.name ?? '');
+  const held = events.map((event) => ({
+    ...LabelNames.heldBy(event, config, hass, separator),
+    title: event.summary ?? '',
+  }));
+  const says = LabelNames.sayHeld([...held, ...(todo?.items ?? [])], separator);
+  return { brief, full: says ? `${brief}${separator}${says}` : brief };
+}
+
 /**
  * A day in a card's second calendar, in full, as a day's title shows it under its own line and
  * its cell's name says it; `null` for a card that sets no `secondary_calendar`.
@@ -960,12 +1003,11 @@ function renderDay(
   config: Types.Config,
   language: string,
   cell: {
-    count: number | undefined;
+    words: CellWords;
     focused: boolean;
     selected: boolean;
     foot?: TintFoot;
     owns: readonly string[];
-    todos?: string;
     /** Whether it is the page's first day, which names its second calendar's month. */
     first?: boolean;
     press?: MonthDayPress;
@@ -1045,7 +1087,7 @@ function renderDay(
       style=${styleMap({ gridColumn, ...cell.foot?.style })}
       role="gridcell"
       tabindex=${cell.focused ? '0' : '-1'}
-      aria-label=${monthCellName(date, cell.count, language, config) + (cell.todos ?? '')}
+      aria-label=${cell.words.full}
       aria-owns=${cell.owns.length > 0 ? cell.owns.join(' ') : nothing}
       aria-current=${isToday ? 'date' : nothing}
       aria-selected=${cell.selected ? 'true' : nothing}
@@ -1759,9 +1801,9 @@ function renderWeek(
       })}
     >
       ${week.starts.map((start, column) => {
-        const count = (week.days[column]?.events ?? []).filter(
-          (event) => !event._isEmptyDay,
-        ).length;
+        const own = week.days[column];
+        const events = (own?.events ?? []).filter((event) => !event._isEmptyDay);
+        const todo = todoLeaves(own?.todos)?.narrow(own?.todos, events);
         const day = renderDay(
           start,
           column,
@@ -1769,11 +1811,10 @@ function renderWeek(
           config,
           language,
           {
-            count: count || (emptyDays === 'known' ? 0 : undefined),
+            words: cellWords(start, events, emptyDays, todo, config, language, hass),
             focused: FormatUtils.getLocalDateKey(start) === focusKey,
             selected: FormatUtils.getLocalDateKey(start) === selectedKey,
             owns: owns[column],
-            todos: todos[column]?.name,
             first: index === 0 && column === 0,
             press,
             foot: tintFoot(week.tints, colors, column),
@@ -1880,6 +1921,7 @@ function weekdayStyle(day: Date, config: Types.Config, hass?: Types.Hass | null)
  * @param language - Card language
  * @param hass - Home Assistant, whose country or language decides the weekend
  * @param gutter - Whether a gutter for week numbers comes first
+ * @param names - The names to draw, Sunday first; the language's short ones without
  * @returns The names
  */
 function renderWeekdays(
@@ -1888,8 +1930,8 @@ function renderWeekdays(
   language: string,
   hass?: Types.Hass | null,
   gutter = false,
+  names: ReadonlyArray<string> = Localize.getTranslations(language).daysOfWeek,
 ): TemplateResult {
-  const translations = Localize.getTranslations(language);
   const mark = TextDirection.languageMark(language, hass);
   return html`<div class="month-weekdays" role="row">
     ${gutter ? html`<div class="month-weekday-gutter" aria-hidden="true"></div>` : nothing}
@@ -1904,7 +1946,7 @@ function renderWeekdays(
           role="columnheader"
           aria-label=${weekdayName(start, language)}
         >
-          ${TextDirection.inLanguageDirection(translations.daysOfWeek[Zone.day(start)], mark)}
+          ${TextDirection.inLanguageDirection(names[Zone.day(start)], mark)}
         </div>`,
     )}
   </div>`;
@@ -2325,7 +2367,7 @@ function renderNarrowDay(
   config: Types.Config,
   language: string,
   hass?: Types.Hass | null,
-  todo?: { readonly name: string; readonly marks: ReadonlyArray<TodoNarrowMark> },
+  todo?: ReturnType<NonNullable<ReturnType<typeof todoLeaves>>['narrow']>,
   emptyDays: EmptyDays = 'known',
   foot?: TintFoot,
 ): TemplateResult {
@@ -2334,6 +2376,7 @@ function renderNarrowDay(
   const todayTile = isToday && Leaves.isTileIndicator(config);
   const own = Leaves.ownDateColors(config, isWeekendDay, isToday, todayTile);
   const { weight, opacity } = Leaves.dateEmphasis(config, isToday, isPast);
+  const words = cellWords(date, events, emptyDays, todo, config, language, hass);
   const otherMonth = isOtherMonth(date, headerMonth);
   // Today's tile takes its own ink, a named day color winning over it (`Leaves.ownDateColors`),
   // whether or not it is selected; the fill redefines the ink. Any other selected day's mark
@@ -2391,14 +2434,8 @@ function renderNarrowDay(
     style=${foot ? styleMap(foot.style) : nothing}
     role="gridcell"
     tabindex=${focused ? '0' : '-1'}
-    aria-label=${
-      monthCellName(
-        date,
-        events.length || (emptyDays === 'known' ? 0 : undefined),
-        language,
-        config,
-      ) + (todo?.name ?? '')
-    }
+    aria-label=${words.full}
+    .calendarCardCellBrief=${words.brief}
     aria-selected=${selected ? 'true' : 'false'}
     aria-current=${isToday ? 'date' : nothing}
     .calendarCardMonthPick=${date.getTime()}
@@ -2601,7 +2638,7 @@ function renderNarrowMonth(
         ...(under && run ? { [MONTH_SHOWN_PROPERTY]: String(run.shown) } : {}),
       })}
     >
-      ${renderWeekdays(weeks[0], config, language, hass, weekNumbers)}
+      ${renderWeekdays(weeks[0], config, language, hass, weekNumbers, narrow.weekdays)}
       ${
         beside !== undefined
           ? run
@@ -2693,7 +2730,8 @@ function renderNarrowMonth(
   }
   return html`${grid}${
     !narrow.short
-      ? list()
+      ? html`${list()}
+          <div class="month-days-status" role="status"></div>`
       : hint === undefined
         ? nothing
         : html`<div class="month-hint" aria-hidden="true"><span>${hint}</span></div>`

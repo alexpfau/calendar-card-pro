@@ -1647,6 +1647,10 @@ export class EventPopover extends Shell.PopoverShell {
     return this._cardLanguage;
   }
 
+  protected override get _namedAsGiven(): boolean {
+    return !!this._draft && !!this._displayed('title');
+  }
+
   /** The card's language, for its own words and the lists of names it joins. */
   private get _cardLanguage(): string {
     const params = this._params;

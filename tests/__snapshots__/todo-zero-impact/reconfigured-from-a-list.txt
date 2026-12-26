@@ -17,7 +17,7 @@ todos: policy and lock: dom 1, activity 1
 <body>
   <calendar-card-pro-dev class="">
     #shadow-root
-      #adopted 246867 e96083e6405bd4a0
+      #adopted 247229 12d887ac867ac391
       #adopted 17480 d818a60ac6fa884b
       #comment ""
       #text "\n    "
@@ -1718,7 +1718,7 @@ todos: policy and lock: dom 1, activity 1
               #comment ""
               #comment ""
               #text "\n    "
-              <div role="gridcell" class=" month-day today " style="grid-column: 3;" tabindex="0" aria-label="Wednesday, June 17, 2026, 3 events" aria-owns="month-item-2026-06-17-0 month-item-2026-06-17-1 month-item-2026-06-17-2" aria-current="date">
+              <div role="gridcell" class=" month-day today " style="grid-column: 3;" tabindex="0" aria-label="Wednesday, June 17, 2026, 3 events, Anna: Standup, Dentist, Ben: Football" aria-owns="month-item-2026-06-17-0 month-item-2026-06-17-1 month-item-2026-06-17-2" aria-current="date">
               #text "\n    "
               <div class="month-date" aria-hidden="true" id="calendar-card-day-2026-06-17" style="grid-column: 3;">
                 #text "\n      "
@@ -1733,7 +1733,7 @@ todos: policy and lock: dom 1, activity 1
               #comment ""
               #comment ""
               #text "\n    "
-              <div role="gridcell" class=" month-day tomorrow " style="grid-column: 4;" tabindex="-1" aria-label="Thursday, June 18, 2026, 5 events" aria-owns="month-item-2026-06-18-0 month-item-2026-06-18-1 month-item-2026-06-18-2 month-item-2026-06-18-more">
+              <div role="gridcell" class=" month-day tomorrow " style="grid-column: 4;" tabindex="-1" aria-label="Thursday, June 18, 2026, 5 events, Anna: Review, Lunch with David, Book club, Ben: Swimming, Piano" aria-owns="month-item-2026-06-18-0 month-item-2026-06-18-1 month-item-2026-06-18-2 month-item-2026-06-18-more">
               #text "\n    "
               <div class="month-date" aria-hidden="true" id="calendar-card-day-2026-06-18" style="grid-column: 4;">
                 #text "\n      "
@@ -1748,7 +1748,7 @@ todos: policy and lock: dom 1, activity 1
               #comment ""
               #comment ""
               #text "\n    "
-              <div role="gridcell" class=" month-day " style="grid-column: 5;" tabindex="-1" aria-label="Friday, June 19, 2026, 1 event" aria-owns="month-item-2026-06-19-0">
+              <div role="gridcell" class=" month-day " style="grid-column: 5;" tabindex="-1" aria-label="Friday, June 19, 2026, 1 event, Ben: Camp" aria-owns="month-item-2026-06-19-0">
               #text "\n    "
               <div class="month-date" aria-hidden="true" id="calendar-card-day-2026-06-19" style="grid-column: 5;">
                 #text "\n      "
@@ -1763,7 +1763,7 @@ todos: policy and lock: dom 1, activity 1
               #comment ""
               #comment ""
               #text "\n    "
-              <div role="gridcell" class=" month-day weekend " style="grid-column: 6;" tabindex="-1" aria-label="Saturday, June 20, 2026, 1 event">
+              <div role="gridcell" class=" month-day weekend " style="grid-column: 6;" tabindex="-1" aria-label="Saturday, June 20, 2026, 1 event, Ben: Camp">
               #text "\n    "
               <div class="month-date" aria-hidden="true" id="calendar-card-day-2026-06-20" style="grid-column: 6;">
                 #text "\n      "
@@ -1778,7 +1778,7 @@ todos: policy and lock: dom 1, activity 1
               #comment ""
               #comment ""
               #text "\n    "
-              <div role="gridcell" class=" month-day weekend " style="grid-column: 7;" tabindex="-1" aria-label="Sunday, June 21, 2026, 1 event">
+              <div role="gridcell" class=" month-day weekend " style="grid-column: 7;" tabindex="-1" aria-label="Sunday, June 21, 2026, 1 event, Ben: Camp">
               #text "\n    "
               <div class="month-date" aria-hidden="true" id="calendar-card-day-2026-06-21" style="grid-column: 7;">
                 #text "\n      "
@@ -2029,7 +2029,7 @@ todos: policy and lock: dom 1, activity 1
               #comment ""
               #comment ""
               #text "\n    "
-              <div role="gridcell" class=" month-day " style="grid-column: 3;" tabindex="-1" aria-label="Wednesday, June 24, 2026, 1 event" aria-owns="month-item-2026-06-24-0">
+              <div role="gridcell" class=" month-day " style="grid-column: 3;" tabindex="-1" aria-label="Wednesday, June 24, 2026, 1 event, Anna: Haircut" aria-owns="month-item-2026-06-24-0">
               #text "\n    "
               <div class="month-date" aria-hidden="true" id="calendar-card-day-2026-06-24" style="grid-column: 3;">
                 #text "\n      "
@@ -2441,7 +2441,7 @@ todos: policy and lock: dom 1, activity 1
 <body>
   <calendar-card-pro-dev class="">
     #shadow-root
-      #adopted 246867 e96083e6405bd4a0
+      #adopted 247229 12d887ac867ac391
       #adopted 17480 d818a60ac6fa884b
       #comment ""
       #text "\n    "
@@ -3590,7 +3590,7 @@ todos: policy and lock: dom 1, activity 1
                         #text "Wed"
                         #text "\n    "
                       #text "\n    "
-                      <div class="day today-tile" style="color:var(--calendar-card-today-indicator-ink);">
+                      <div class="day today-tile" style="color: var(--calendar-card-today-indicator-ink); opacity: null;">
                         #text "\n      "
                         #comment "?lit$#$"
                         #text "17"
@@ -4432,25 +4432,25 @@ todos: policy and lock: dom 1, activity 1
 ## activity 2
 {
   "hassReads": {
-    "config": 14,
-    "config.country": 14,
-    "language": 13,
-    "locale": 38,
-    "locale.first_weekday": 31,
-    "locale.time_format": 7,
-    "localize": 6,
-    "states": 7,
-    "states.calendar.anna": 3,
-    "states.calendar.anna.attributes": 3,
-    "states.calendar.anna.attributes.friendly_name": 2,
-    "states.calendar.anna.attributes.supported_features": 1,
-    "states.calendar.ben": 3,
-    "states.calendar.ben.attributes": 3,
-    "states.calendar.ben.attributes.friendly_name": 2,
-    "states.calendar.ben.attributes.supported_features": 1,
-    "themes": 2,
-    "themes.darkMode": 2,
-    "translationMetadata": 13
+    "config": 28,
+    "config.country": 28,
+    "language": 26,
+    "locale": 68,
+    "locale.first_weekday": 54,
+    "locale.time_format": 14,
+    "localize": 12,
+    "states": 12,
+    "states.calendar.anna": 5,
+    "states.calendar.anna.attributes": 5,
+    "states.calendar.anna.attributes.friendly_name": 3,
+    "states.calendar.anna.attributes.supported_features": 2,
+    "states.calendar.ben": 5,
+    "states.calendar.ben.attributes": 5,
+    "states.calendar.ben.attributes.friendly_name": 3,
+    "states.calendar.ben.attributes.supported_features": 2,
+    "themes": 4,
+    "themes.darkMode": 4,
+    "translationMetadata": 26
   },
   "messages": [],
   "requests": [],
@@ -4461,10 +4461,17 @@ todos: policy and lock: dom 1, activity 1
     "#1 setTimeout(17999900) by CalendarCardPro._syncNowBoundaryTimer @ src/calendar-card-pro.ts",
     "clearTimeout(unknown) by CalendarCardPro._stopClockTimer @ src/calendar-card-pro.ts",
     "#2 setTimeout(50399900) by CalendarCardPro._syncClockTimer @ src/calendar-card-pro.ts",
-    "clearTimeout(unknown) by CalendarCardPro.disconnectedCallback @ src/calendar-card-pro.ts",
+    "#3 setTimeout(1000) by PagesController._leaveOff @ src/rendering/pages-controller.ts",
     "clearTimeout(#0) by CalendarCardPro._stopMidnightTimer @ src/calendar-card-pro.ts",
+    "#4 setTimeout(50398900) by CalendarCardPro._syncMidnightTimer @ src/calendar-card-pro.ts",
     "clearTimeout(#1) by CalendarCardPro._stopNowBoundaryTimer @ src/calendar-card-pro.ts",
-    "clearTimeout(#2) by CalendarCardPro._stopClockTimer @ src/calendar-card-pro.ts"
+    "#5 setTimeout(17998900) by CalendarCardPro._syncNowBoundaryTimer @ src/calendar-card-pro.ts",
+    "clearTimeout(#2) by CalendarCardPro._stopClockTimer @ src/calendar-card-pro.ts",
+    "#6 setTimeout(50398900) by CalendarCardPro._syncClockTimer @ src/calendar-card-pro.ts",
+    "clearTimeout(unknown) by CalendarCardPro.disconnectedCallback @ src/calendar-card-pro.ts",
+    "clearTimeout(#4) by CalendarCardPro._stopMidnightTimer @ src/calendar-card-pro.ts",
+    "clearTimeout(#5) by CalendarCardPro._stopNowBoundaryTimer @ src/calendar-card-pro.ts",
+    "clearTimeout(#6) by CalendarCardPro._stopClockTimer @ src/calendar-card-pro.ts"
   ],
   "observers": [
     "ResizeObserver #1 disconnect by ScrollController.stopHeadPinObserver @ src/rendering/scroll-controller.ts",

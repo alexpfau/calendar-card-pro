@@ -178,9 +178,11 @@ export const listStyles: CSSResult = css`
    * reach opted-in users only -- invisible to a screenshot pass. */
 
   .date-column {
-    width: var(--calendar-card-date-column-width);
-    min-width: var(--calendar-card-date-column-width);
-    max-width: var(--calendar-card-date-column-width);
+    /* As wide as its number is drawn, in text a device enlarges by itself (utils/text-zoom.ts). */
+    --date-column: calc(var(--calendar-card-date-column-width) * var(--calendar-card-text-zoom, 1));
+    width: var(--date-column);
+    min-width: var(--date-column);
+    max-width: var(--date-column);
     vertical-align: var(--calendar-card-date-column-vertical-alignment);
     text-align: center;
     position: relative;
@@ -226,6 +228,18 @@ export const listStyles: CSSResult = css`
         calc(var(--date-pad-start) + var(--date-pair-max) - var(--date-circle-radius) - 1px - 15%)
       )
     );
+  }
+
+  /* One line of text to measure how much larger than asked the device draws it. */
+  ha-card::after {
+    content: '0';
+    position: absolute;
+    inset-block-start: 0;
+    visibility: hidden;
+    pointer-events: none;
+    font-size: 20px;
+    line-height: 1;
+    width: 1em;
   }
 
   /* List-view today indicators are positioned inside the full date cell.
