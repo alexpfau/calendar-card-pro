@@ -208,7 +208,7 @@ The lines above `profiles:` count for every block, so a color or a pill means th
 | `time_position: title`                                          | [Times at the end of the title's line](/features/event-content#time-beside-the-title), to run an eye down them                                  |
 | `allday_badge: title`, `filled`                                 | [A pill for each all-day event](/features/event-content#the-all-day-badge), with its label inside                                               |
 | `show_single_allday_time: false`, `show_location_allday: false` | No "All day" and no place under a pill                                                                                                          |
-| `tap_action: overlay`                                           | A press opens [the week at full size](/features/actions#opening-the-card-full-size)                                                             |
+| `tap_action → action: overlay`                                  | A press opens [the week at full size](/features/actions#opening-the-card-full-size)                                                             |
 | `toolbar`                                                       | The filter, adding, search and paging, without a layout switch, and [Reset](/features/header-toolbar#resetting-the-card) for whoever comes next |
 | `show_in_legend: false` on the trash                            | [No button](/features/header-toolbar#leaving-a-calendar-out-of-the-filter) hides collection day                                                 |
 

@@ -64,7 +64,7 @@ people than the calendars beside it, give it a profile of its own. See
 ## 📅 On Calendar Days
 
 A to-do with a due date stands on its day among the events, in every layout but Year, with a circle to check it off. One
-without a time comes after the all-day events.
+without a time comes after the all-day events. Times are written as those of events, by `time_24h`.
 
 - **Overdue** to-dos are counted on today, such as "⊙ 2" beside the date. A press opens them all.
 - **Completed** ones stay on their day, dimmed. `todos → show_completed: false` hides them.
@@ -86,7 +86,7 @@ With [lanes](/features/lanes), a list's to-dos stand in its profile's lane, and 
 its own, after the calendars'. `lane: false` on the profile keeps them out: they are then in the sidebar and the To-do
 view, and on no day that has lanes.
 
-With [`day_tap_action: add-event`](/features/actions#tapping-a-day-to-add-an-event), a press in a lane of lists alone
+With [`day_tap_action → action: add-event`](/features/actions#tapping-a-day-to-add-an-event), a press in a lane of lists alone
 adds a to-do for that day.
 
 ## 🗂️ The Sidebar
@@ -239,7 +239,7 @@ what you added last.
 
 <img src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/example_grid_add_todo.png" alt="A wide grid beside the to-do sidebar with the add form open on To-do next to Thursday: Buy flowers, due tomorrow at 9:00 on Anna's list, with Priority and Assigned to below, and the same to-do already drawn on Thursday at 9 with Anna's face"><br>
 
-From an hour pressed in Grid, or a day with [`day_tap_action: add-event`](/features/actions#tapping-a-day-to-add-an-event),
+From an hour pressed in Grid, or a day with [`day_tap_action → action: add-event`](/features/actions#tapping-a-day-to-add-an-event),
 the to-do is due then. Switching between the two keeps the title, the notes and the day.
 
 ### Adding From a List
@@ -256,7 +256,8 @@ You see only what the list [can keep](#what-each-list-can-do). What you typed st
 
 ## ✅ Checking Off & Editing
 
-A press on the circle checks a to-do off, and another within 3 seconds takes that back. It then moves to **Completed**, once
+A press on the circle checks a to-do off, and another within 3 seconds takes that back. From the keyboard you have
+up to 30, as long as you stay on the circle. It then moves to **Completed**, once
 you have left the list alone for a moment.
 
 A press on the title opens its details: change its title, notes, due date or list, or delete it. **Save** writes it.
@@ -270,8 +271,8 @@ details instead.
 ::: details When a Change Does Not Save
 
 - **Not saved** says why Home Assistant refused it.
-- **Not confirmed yet** means that Home Assistant said nothing for 15 seconds. The card doesn't try again, so look
-  whether the change arrived.
+- **Not confirmed yet** means that Home Assistant didn't answer for 15 seconds, or took the change but doesn't show it in
+  the list. The card doesn't try again, so look at the list before you do.
 - Some lists hear of changes made in other apps only every few minutes. Until then the card shows what Home Assistant
   last knew.
 - A repeating to-do from Todoist or Habitica comes back open, with its next date, once it is checked off.
@@ -294,6 +295,9 @@ todos:
 | `todos → allow_delete` | boolean | `true`  | Whether a to-do can be deleted, and completed ones cleared |
 
 Adding and checking off always stay. Moving a to-do to another list needs both.
+
+Write `false` without quotes: with `'false'` nothing is locked. The lock counts at
+[full size](/features/actions#opening-the-card-full-size) too, and can't be set for full size alone.
 
 ::: warning Not Access Control
 Whoever can edit the dashboard can take the lock off, and Home Assistant's own to-do page still changes the lists.
@@ -345,6 +349,11 @@ It depends on the integration, and the card offers only what a list can keep:
 
 Local To-do takes all of it. A shopping list may keep titles alone. A list that can't be changed has a lock where its
 circles would be. A list's page in the visual editor says what it takes, under **What This List Can Do**.
+
+::: details Checking It in Home Assistant
+**Settings → Tools → States** shows the list's `supported_features`, a sum of what it takes: `1` new to-dos, `2` deleting, `4`
+changes, `8` a new order, `16` due dates, `32` times and `64` notes. Without the attribute it takes nothing.
+:::
 
 A list Home Assistant can't reach says **Unavailable** and shows what it last had, until it is back.
 

@@ -59,7 +59,8 @@ profiles:
 | `whole_words`  | "T: Dentist", "Lunch with T"           |
 | `start`        | "T: Dentist"                           |
 
-`anywhere` is the default, and right for a language written without spaces. In the visual editor it is **Match Words**.
+`anywhere` is the default, and right for a language written without spaces. If you wrote a pattern of your
+own, look at the card after changing this: a few, such as `\-`, work with `anywhere` alone and are ignored otherwise. In the visual editor it is **Match Words**.
 
 ### Separating All-Day From Timed Events
 
@@ -106,6 +107,19 @@ profiles:
         split_multiday_events: true
 ```
 
+::: tip To Hide the Weekend Itself
+This leaves out a calendar's events, and Saturday and Sunday stay on the card. For Monday to Friday alone, in Day Cards, Grid
+or a List:
+
+```yaml
+start_date: start_of_week+mon
+days_to_show: 5
+```
+
+The arrows then turn from week to week. Month and Year always show weekends; you can only
+[shade them](/features/month-view#shading-the-weekend-today).
+:::
+
 **Which days are the weekend** comes from the country set in Home Assistant, under **Settings → System → Home information**.
 Everything about weekends on the card goes by it, its shading and colors too.
 
@@ -129,7 +143,8 @@ profiles:
 ```
 
 - **`starts_after`** keeps events that start then or later, and **`starts_before`** those that start earlier. Use one or both.
-- **Past midnight:** `starts_after: '22:00'` with `starts_before: '06:00'` keeps the night.
+- **Past midnight:** `starts_after: '22:00'` with `starts_before: '06:00'` keeps the night. `starts_before: '24:00'` is the end
+  of the day, and the same time in both filters nothing.
 - **All-day events** always show. Add `event_type: timed` to leave them out, on all but one entry if you list the calendar
   once for the morning and once for the evening.
 
@@ -156,6 +171,8 @@ filter_duplicates: true
 - **`ignore_location`** suits public holidays of two regions, which Home Assistant gives each region's name as the location.
 - **Its [details](/features/actions#event-details)** name every calendar, to change or delete one copy.
 - **A private copy** is never merged with one that isn't.
+- **Each copy is judged by itself,** so an event can be shared on some days and not on others, where a calendar's filter leaves
+  some out. The locations are listed as each calendar would show them.
 
 ::: warning If Events Go Missing
 Two events that only look alike are one for the card, in the same calendar too. Set it to `false` to see whether that is why.

@@ -157,7 +157,7 @@ A calendar that couldn't be loaded says **Unavailable** in its lane, with **Retr
 
 ## ➕ Adding & Moving Events
 
-With [`day_tap_action: add-event`](/features/actions#tapping-a-day-to-add-an-event), a press in somebody's lane starts an event in the
+With [`day_tap_action → action: add-event`](/features/actions#tapping-a-day-to-add-an-event), a press in somebody's lane starts an event in the
 first of their calendars that takes new ones. Dragging an event in Grid changes its time and day, never whose it is: dropped in another lane, it
 goes back to its own.
 
@@ -170,6 +170,9 @@ one after the others.
 
 With [`filter_duplicates`](/features/filtering#filtering-duplicate-events), a dinner in Anna's and Ben's calendars stands once
 in each of their lanes.
+
+Over one day of Grid, an all-day event of theirs reaches over both lanes where they are neighbors, and else stands in each. An
+all-day event of a calendar without a lane reaches over all of them. `allday_band_max_rows` counts for each lane there.
 
 **→ [Days & Events in the configuration reference](/reference/configuration#days-events)**, and
 [Profiles](/reference/configuration#profiles).

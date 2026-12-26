@@ -21,7 +21,8 @@ card_height: 600px
 | `max_height`              | string | `none`  | The most they may grow to                                                          |
 | `additional_card_spacing` | string | `0px`   | More room at the card's top and bottom                                             |
 
-Any CSS length does, such as `600px`, `40rem`, `80dvh` or a `calc()`, and a number alone is pixels. A percentage doesn't.
+Any CSS length does, such as `600px`, `40rem`, `80dvh` or a `calc()`, and a number alone is pixels. A percentage or
+`fit-content` doesn't, and counts as not written.
 
 - **On a Sections dashboard,** the rows chosen in the dashboard's **Layout** tab win over all of these.
 - **To fill the screen** in a panel view: `card_height: calc(100dvh - var(--header-height, 56px))`.
@@ -47,8 +48,8 @@ Day Cards are as tall as the fullest day. The dates stay at the top while the ev
 
 ### Height in Grid
 
-With a height, Grid fits its hours to the room, so a taller card has taller hours. An hour is never lower than 24 pixels;
-below that, the hours scroll. See [How Tall an Hour Is](/features/grid-view#how-tall-an-hour-is).
+With a height, Grid fits its hours to the room, so a taller card has taller hours. An hour is never lower than 24 pixels, or
+your `hour_height` if that is less; below that, the hours scroll. See [How Tall an Hour Is](/features/grid-view#how-tall-an-hour-is).
 
 ### The Events Area
 

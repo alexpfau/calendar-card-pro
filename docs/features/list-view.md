@@ -145,7 +145,8 @@ profiles:
 Each calendar's limit counts first, then the card's, which counts what is left of all calendars together, in
 the List's order. An event over several days counts once, or on each day with
 [`split_multiday_events`](/features/multi-day-events): a school break can then fill the limit. Expanded, no
-limit counts.
+limit counts. A day a limit has emptied doesn't make room for a later one, and a limit that is no number, or below 0, is
+none.
 
 ### Preserving Complete Days
 
@@ -254,7 +255,7 @@ agenda:
 
 - **It changes the order, not the days.** Start in the past and turn on `show_past_events`, as above, or the log is
   empty.
-- **Every limit keeps the most recent** events and days.
+- **Every limit keeps the most recent** events and days. "No upcoming events" stands on the last day.
 - **Within a day,** all-day events come last.
 - **List and Summary read it.** Day Cards and Grid go on forward in time.
 

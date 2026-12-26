@@ -191,7 +191,10 @@ can do no harm: under `data`, in a confirmation's `text`, and after the `?` or `
 them anywhere else doesn't run.
 :::
 
-`more-info` opens the calendar of the event you pressed.
+The words of a private event are never passed on. A place or a description you only hid with `show_location: false` is.
+
+`more-info` opens the calendar of the event you pressed in Home Assistant, where a
+[private](/features/core-settings#keeping-a-calendar-private) one shows its words.
 
 ## ✏️ Editing & Deleting Events
 
@@ -231,7 +234,12 @@ deleting and 4 changing, added together, so 7 is all three.
 
 ### Moving to Another Calendar
 
-Pick another calendar in the details and save. The card adds the event there and deletes it here, so both must allow it.
+Pick another calendar in the details and save. The card adds the event there, then deletes it here. This calendar must
+allow changing and deleting, and the other adding.
+
+::: warning If the Event Is in Both Calendars Now
+It was added there, but couldn't be deleted here. Don't move it again: look at both, and delete the one you don't need.
+:::
 
 ::: details What Doesn't Come Along
 
@@ -281,8 +289,9 @@ A place that names one of your Home Assistant zones, or a town, has a small map 
 Any other has a pin. A press on either searches for it in Google Maps.
 
 ::: info What Leaves Your Home
-To find a town, your browser asks [Open-Meteo](https://open-meteo.com), once, when you open such an event. It sends the
-town's name and nothing else of the event, and Open-Meteo sees your public IP address. A street, a number, or an event of a
+To find a town, your browser asks [Open-Meteo](https://open-meteo.com) when you open such an event, and keeps the answer for a
+month, or a week if there was none. It sends the town's name and nothing else of the event, and Open-Meteo sees your public
+IP address. A street, a number, or an event of a
 private calendar is never sent.
 :::
 
@@ -399,13 +408,16 @@ overlay:
 | `overlay → days_to_show` | number | `7`         | Days shown in Agenda and Grid, whatever the card shows                                            |
 | `overlay → size`         | string | `panel`     | `panel`, with the dashboard around it, or `screen`, edge to edge. A phone always takes the screen |
 
-- **It is the same card,** with its calendars, title and colors. Any other option under `overlay` replaces the card's
-  own there. The card's height, number of days and compact limits stay behind.
+- **It is the same card,** with its calendars, title and colors. Most other options under `overlay` replace the
+  card's own there. The card's height, number of days and compact limits stay behind.
+- **To-do settings can't differ there.** A `todos`, `todo_lists` or `profiles` under `overlay` does nothing. To
+  [lock to-dos](/features/todos#locking-a-wall-tablet), lock them on the card.
 - **It opens on the day you pressed,** or else where the card is.
-- **It always has a toolbar,** with the arrows, the layouts and **Close**. The other controls are as on the card; to have
-  one at full size alone, write it under `overlay → toolbar`.
+- **It always has a toolbar** with **Close**, and arrows and layouts unless you turn them off under `overlay → toolbar`. The
+  other controls are as on the card; to have one at full size alone, write it there.
 - **A press on a day** opens the day, and on an hour in Grid adds an event, whatever the card's `tap_action` is. A
-  `day_tap_action` of the card counts here too, and one under `overlay` wins.
+  `day_tap_action` of the card counts here too, and one under `overlay` wins. For days
+  that do nothing, give both `tap_action` and `day_tap_action` the action `none` there.
 - **Close it** with **Close**, Back, Escape or a press beside it.
 - **Each device remembers** the layout it was in. What else you choose there is gone when you close it.
 

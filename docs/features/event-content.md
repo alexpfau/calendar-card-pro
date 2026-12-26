@@ -315,7 +315,8 @@ show_past_events: true
 past_event_opacity: 75 # default: 60, and 100 for not dimmed
 ```
 
-An all-day event is over at midnight, or at its
+An event is over when it ends. `past_event_opacity: 0` makes it invisible, but it still takes its room and counts;
+`show_past_events: false` takes it away. An all-day event is over at midnight, or at its
 [`allday_expires_at`](/features/filtering#retiring-all-day-events-during-the-day).
 
 ## 🟢 The Now Indicator

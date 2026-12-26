@@ -32,8 +32,9 @@ agenda:
 
 ## 📱 Showing Fewer Columns on Narrow Cards
 
-A card too narrow for all its days shows fewer, with today among them, and the toolbar's
-[arrows](/features/header-toolbar#paging-through-dates) or a swipe turn to the rest. A phone shows one or two. Nothing else says that
+A card too narrow for all its days shows fewer, and the toolbar's
+[arrows](/features/header-toolbar#paging-through-dates) or a swipe turn to the rest. Today is among them. If all your days are
+still ahead, it shows the first, and if they are all over, the last. A phone shows one or two. Nothing else says that
 days are missing, so turn the toolbar on.
 
 | Option                                   | Type   | Default | Description                                                                                                    |

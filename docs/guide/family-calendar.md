@@ -162,7 +162,7 @@ Grid shows no lanes here: seven days with four people each would leave no room f
 
 ### Adding & Moving on the Wall
 
-With `day_tap_action: add-event`, a press on an empty hour adds an event or a to-do there, and a press on a date opens the day. Hold an hour and drag to say how long it takes. An event in a calendar that [allows it](/features/actions#what-each-integration-allows) can be dragged to another time.
+With `day_tap_action → action: add-event`, a press on an empty hour adds an event or a to-do there, and a press on a date opens the day. Hold an hour and drag to say how long it takes. An event in a calendar that [allows it](/features/actions#what-each-integration-allows) can be dragged to another time.
 
 ## 🗂️ Calendars & Event Blocks
 

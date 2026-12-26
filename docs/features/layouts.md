@@ -1,6 +1,6 @@
 # Choose a Layout
 
-The card draws the same events in four layouts, and to-do lists in a fifth. `view` says which one it opens
+The card draws your events in four layouts, and to-do lists in a fifth. Year shows only what takes a day or longer. `view` says which one it opens
 in, and the [layout switcher](/features/header-toolbar#switching-between-layouts) lets anyone at the dashboard
 change it.
 
@@ -90,7 +90,7 @@ toolbar:
 ```
 
 Here the List looks two weeks ahead, Day Cards show the week and Grid five days of it. The card loads the longest
-once, so switching loads nothing. Month counts in [weeks](/features/month-view#weeks) and Year in
+once, so switching among them loads nothing. Year loads its own when somebody opens it. Month counts in [weeks](/features/month-view#weeks) and Year in
 months. The arrows turn by the days on screen.
 
 ::: details When a Layout Shows Another Number

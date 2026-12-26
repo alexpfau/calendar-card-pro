@@ -44,6 +44,8 @@ Each day of a split event counts, so a card limited to
 ::: details Countdown, Progress & Past Days
 
 - In a List, only the first row counts down. In Day Cards each day counts to itself.
+- `show_time_left` and a progress bar are for the whole event. The bar stands on today's row, where "Day 3 of 5" doesn't take
+  its place, and the time left on the first row of a List and on today's of Day Cards.
 - With `show_past_events: false`, each day goes once it is over.
 - `show_multiday_allday_time: false` leaves "Day 4 of 14" out on all-day events.
 

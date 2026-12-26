@@ -468,7 +468,8 @@ toolbar:
 ## 🖥️ Full Size
 
 What the card is like when it is [opened over the whole dashboard](/features/actions#opening-the-card-full-size).
-`overlay` takes any option of the card but its heights, the layouts' blocks included, over the card's own.
+`overlay` takes any option of the card, the layouts' blocks included, over the card's own, but not its heights, `profiles`,
+`todo_lists` or `todos`: to-dos are locked, and shown, as on the card.
 
 ```yaml
 tap_action:

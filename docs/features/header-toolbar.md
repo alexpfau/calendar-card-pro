@@ -309,7 +309,9 @@ idle_return:
 A user means every device that person is signed in on, so give the tablet a login of its own, or add the size of its
 screen, as here. Loading the page again brings those devices back to the start as well.
 
-It waits while somebody types or has something open. In the visual editor it is **Return to Start**, on **Taps &
+It waits while somebody types or has something open. What was left open is closed after 15 minutes, or three times
+`minutes` if that is longer, unless something in it isn't saved. The width of the to-do sidebar, how a list is sorted and
+what **+** adds stay as they are; the [reset button](#resetting-the-card) clears those too. In the visual editor it is **Return to Start**, on **Taps &
 Refresh**.
 
 ## 🔘 Your Own Buttons
@@ -347,6 +349,8 @@ line around it.
 - **What is coming** is listed first, then what is over.
 - **It finds what the card would show.** What your filters leave out, or the calendar filter hides, isn't found, nor what a
   [private calendar](/features/core-settings#keeping-a-calendar-private) says.
+- **It finds places and descriptions you hid, too.** With `show_location: false` they are off the card, but whoever types the
+  address still finds the event. Only `private` keeps them out.
 - **The first search** loads two years of every calendar, which can take a while. See
   [How Search Loads](/features/performance#how-search-loads).
 
@@ -354,8 +358,8 @@ line around it.
 
 ## 🖥️ Opening the Card Full Size
 
-`overlay: true` adds a button that opens the card over the whole dashboard. What it opens with is `overlay`, on
-[Opening the Card Full Size](/features/actions#opening-the-card-full-size).
+`overlay: true` adds a button that opens the card over the whole dashboard. What full size shows is set
+under [`overlay`](/features/actions#opening-the-card-full-size).
 
 ```yaml
 toolbar:

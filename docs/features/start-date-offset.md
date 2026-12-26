@@ -44,12 +44,13 @@ An expression is a day, and what to add to it:
   it is that day already.
 - **Weekdays** are English, in full or as `mon`, `tue` and so on, whatever the card's language.
 - **`start_of_week`** goes by `first_day_of_week`.
-- An expression the card can't read counts as today.
+- **Up to eight steps** can follow one another, and spaces and capitals don't matter. An expression the card can't read
+  counts as today.
 
 ### Common Setups
 
 **This week,** from its first day, is the example at the top. In Day Cards and Grid, a card too narrow for all seven days
-[starts at today](/features/grid-view#fitting-narrow-cards) instead.
+[shows those around today](/features/grid-view#fitting-narrow-cards) instead.
 
 **The weekend:**
 
@@ -101,7 +102,8 @@ day_tap_action:
   navigation_path: /family-calendar/day?date={date}
 ```
 
-- **Without a date in the address** it is today. `url+1` is the day after, and `url-mon` the Monday of its week.
+- **Without a date in the address** it is today. `url+1` is the day after, and `url-mon` the Monday on or before it,
+  whatever `first_day_of_week` says. If your week starts on Sunday, use `url-sun`.
 - **The card follows the address,** and the home button returns to its day. Paging doesn't change the address.
 - **In the visual editor,** Start Date's **From the Page URL** writes `url`. Write `url+1` and the like under **Relative to
   Today**.

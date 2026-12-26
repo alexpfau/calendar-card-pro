@@ -1,8 +1,7 @@
 # Upgrading & Going Back
 
-v7 keeps every card written for v6 working, and so does v6 for v5. A release still changes
-some things on a card you already have, and this page lists them, newest first: v8, then v7.2's
-profiles, then v7, then v6. It also says what the visual editor changes when it first opens an older card,
+v8 keeps every card you have working. Some things look or behave differently after an update, and this page lists them, newest
+first: v8, then v7.2's profiles, then v7, then v6. It also says what the visual editor changes when it first opens an older card,
 and how to go back to the previous version if you need to.
 
 ## 📐 Upgrading From v7 to v8
@@ -30,7 +29,14 @@ Every line that undoes a change, together. Take the ones you want and add them t
 is written in v7's lines or v8's. Merge them into blocks it already has, such as `toolbar:`. In the
 visual editor each has a setting too.
 
+::: warning A Card of Profiles Without a Version
+If your card lists `profiles` and has no `config_version`, write `config_version: 7` before you add a
+line from this page. Otherwise that line makes it a v8 card, and a size or color you set for the whole
+card then reaches layouts that kept their own.
+:::
+
 ```yaml
+show_multiday_allday_time: false # no "Day 2 of 3" on all-day events
 day_tap_action:
   action: none # a tap on a day does nothing
 views: [agenda, time_grid, month] # no Year in the switcher; add todos if you have lists
@@ -51,11 +57,8 @@ overlay:
     action: add-event # at full size, a tap on a day adds an event
 ```
 
-::: warning A Card of Profiles Without a Version
-If your card lists `profiles` and has no `config_version`, write `config_version: 7` before you add a
-line from this page. Otherwise that line makes it a v8 card, and a size or color you set for the whole
-card then reaches layouts that kept their own.
-:::
+**What no line brings back:** the names in the layout switcher, where List and Columns are one entry, Agenda, and the larger
+tile on today in a wide month. The sections below say what else is new.
 
 ### The Toolbar
 
@@ -74,15 +77,16 @@ card then reaches layouts that kept their own.
   chip. `toolbar → legend: false` takes the filter away.
 - **The dot on that button** is there only for what someone hid on this device, no longer for calendars that
   [start hidden](/features/header-toolbar#starting-a-calendar-hidden).
-- **[Only](/features/header-toolbar#showing-one-profile-with-only)** no longer needs a to-do list. It is there
+- **[Only](/features/header-toolbar#showing-one-profile-with-only)**, which shows one person's events alone, no longer needs a
+  to-do list. It is there
   from two profiles with a calendar on.
 
 ### Pressing a Day
 
 - **A tap on a day opens it** [large inside the card](/features/actions#opening-a-day), with one press to come
   back. In a wide month that is anywhere on the day, elsewhere its date. A card with a `day_tap_action`, or a
-  `tap_action` that does something, keeps it. `day_tap_action: none` turns it off, and `day-panel` opens the
-  panel with the day's events instead.
+  `tap_action` that does something, keeps it. The action `none` turns it off, as in the
+  block above, and `day-panel` opens a list of the day over the card instead.
 - **In a narrow month** a tap still selects a day. A second tap on it opens the day.
 - **If you chose Nothing in v7's editor,** days open now too, since that choice wrote no line. Choose Nothing
   again on **Taps & Refresh**.
@@ -141,8 +145,8 @@ card then reaches layouts that kept their own.
 
 - **It opens the way you left it,** in the layout last picked there on that device. A day you press still opens it
   as `overlay` says.
-- **A tap on a day opens the day,** where it added an event. Grid's hours still add. `day_tap_action: add-event`
-  under `overlay` brings the old way back.
+- **A tap on a day opens the day,** where it added an event. Grid's hours still add. The action `add-event` under
+  `overlay → day_tap_action` brings the old way back.
 - **On a phone, the list under a month** goes on from day to day. `narrow_scroll: 'off'` shows one day at a time.
 
 ### Everywhere
@@ -198,7 +202,7 @@ time_grid:
 - **`overlay → days_to_show: 1`** is one day in the layout full size opens in. Switch to another there, and it shows the
   days it shows on the card. For one day everywhere, write it in each layout's block under `overlay`.
 - **`view: time_grid`, `agenda` or `year`** is a layout now. v7 didn't know them and opened List.
-- **`day_tap_action: overlay` under `overlay`** ran nothing and is left out, so a tap on a day opens it.
+- **`action: overlay` for a day under `overlay`** ran nothing and is left out, so a tap on a day opens it.
 - **`config_version` under `overlay`** is ignored. v7 asked for a newer version there.
 
 ### One More File for Manual Installs

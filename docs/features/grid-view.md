@@ -66,7 +66,8 @@ Hours that run past midnight aren't possible.
 ::: details Short Events & Clock Changes
 
 - An event without a length, such as a reminder, has a small block at its time, taller than it lasts.
-- When the clocks go back, an event is drawn from its start for as long as it really lasts.
+- When the clocks go back, an event is drawn from its start for as long as it really lasts: one from
+  1:45 to 1:15 an hour later takes the half hour from 1:45 to 2:15. Its times read as on the clock.
 - To leave out one calendar's events by the hour, in every layout, use
   [`starts_after` and `starts_before`](/features/filtering#showing-events-that-start-at-certain-hours).
 
@@ -88,7 +89,7 @@ view: time_grid
 card_height: 600px
 ```
 
-- **An hour is never lower than 24 pixels.** Below that, the hours scroll, and the dates stay at the top.
+- **An hour is never lower than 24 pixels,** or your `hour_height` if that is less. Below that, the hours scroll, and the dates stay at the top.
 - **All-day events take a third of the room at most,** or two rows.
 - **One day opens where it is worth reading:** today an hour before now, moving on with the time, and any other day at
   its first event. Once you scroll, the hours stay where you put them. Several days open at `start_time`.
@@ -278,8 +279,8 @@ On a phone, one day shows every lane, and you swipe to the ones without room. Se
 
 ## 📱 Fitting Narrow Cards
 
-A card too narrow for all its days shows fewer, down to one, with today among them, and the arrows or a swipe turn to the
-rest. Nothing else says that days are missing, so turn the [toolbar](/features/header-toolbar) on.
+A card too narrow for all its days shows fewer, down to one, and the arrows or a swipe turn to the rest. Today is among
+them. If all your days are still ahead, it shows the first, and if they are all over, the last. Nothing else says that days are missing, so turn the [toolbar](/features/header-toolbar) on.
 
 | Option                                 | Type   | Default | Description                                                                             |
 | -------------------------------------- | ------ | ------- | --------------------------------------------------------------------------------------- |

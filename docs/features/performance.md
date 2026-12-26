@@ -28,8 +28,9 @@ refresh_on_navigate: true # load again when the card appears
 ```
 
 - **When the card appears,** it draws the events it kept, up to 24 hours old, and loads new ones behind them. With
-  `refresh_on_navigate: false` it keeps those until they are due.
-- **A slow calendar** doesn't hold back the others. After two seconds the card names it, such as "Still loading: Ben".
+  `refresh_on_navigate: false` it keeps those until they are due, or 15 seconds if there were none.
+- **A slow calendar** doesn't hold back the others where the card has nothing to show yet. After two seconds the card names
+  it, such as "Still loading: Ben". Days already on screen change once every calendar has answered.
 - **After a change made on the card,** every card on the page that shows the calendar loads again at once.
 - **When you ask:** the toolbar's [refresh button](/features/header-toolbar#refreshing-the-events) or a
   [`refresh` action](/features/actions#refreshing-from-a-tap-or-hold).
@@ -60,7 +61,7 @@ The card names it at its foot, such as "Couldn't load: Ben", with a **Retry** bu
 
 - **Its last events stay,** for up to 24 hours. They can't be changed or deleted meanwhile.
 - **An empty day** says "No events from the calendars that loaded", so that no day looks free by mistake.
-- **The card tries again** after a minute, then after two, four and so on.
+- **The card tries again** after a minute, then after two, four and so on, up to `refresh_interval`.
 
 ### What to Check
 

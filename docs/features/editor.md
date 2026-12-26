@@ -328,7 +328,8 @@ card is yours, and leaves it out.
 
 ## ↩️ Undo & Redo
 
-They cover everything since you opened the editor, one step at a time. Outside a text field, Ctrl+Z and Ctrl+Y work too, or ⌘Z
+They cover everything since you opened the editor, one step at a time. A change made elsewhere meanwhile, such as in the
+code editor, starts them over. Outside a text field, Ctrl+Z and Ctrl+Y work too, or ⌘Z
 and ⌘⇧Z on a Mac.
 
 ## 📋 Stored Settings
@@ -349,7 +350,8 @@ time_grid:
     show: true
 ```
 
-A name the card doesn't know, often a typo, is listed too, for you to correct.
+A name the card doesn't know, often a typo, is listed too, and so is an option of a profile or a calendar in the wrong
+place. Those have no button: correct them in the code editor.
 
 ## 🔄 Deprecated Options
 

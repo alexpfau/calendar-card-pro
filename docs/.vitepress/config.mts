@@ -206,6 +206,12 @@ export default defineConfig({
           const html = md.render(src, env);
           return UNSEARCHED.test(env.relativePath) ? '' : html;
         },
+        // What's New stays findable, below every page that says how things are now.
+        miniSearch: {
+          searchOptions: {
+            boostDocument: (id: string) => (id.startsWith('/guide/whats-new') ? 0.1 : 1),
+          },
+        },
       },
     },
 
@@ -249,6 +255,7 @@ export default defineConfig({
           { text: 'Installation', link: '/guide/installation' },
           { text: 'Usage', link: '/guide/usage' },
           { text: 'Upgrading & Going Back', link: '/guide/upgrading' },
+          { text: 'Something Isn’t Right', link: '/guide/troubleshooting' },
           { text: "What's New", link: '/guide/whats-new' },
         ],
       },

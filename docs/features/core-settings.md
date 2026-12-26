@@ -125,9 +125,15 @@ profiles:
 
 ::: warning Only `private` Hides What an Event Says
 `show_location: false` and `show_description: false`, **Never Show** in the visual editor, leave a line off the card, and a
-press on the event still shows it. And `private` hides it on this card alone: who can open the calendar in Home Assistant can
-read it there.
-:::
+press on the event still shows it. And `private` hides it on this card alone:
+
+- **Home Assistant still shows it** to everybody who can open the calendar there. An
+  [`event_tap_action`](/features/actions#tapping-an-event) of `more-info` leads right to it.
+- **The browser keeps it.** The card stores the events it loaded, their words included, in the browser of every device that
+  shows it. For a secret, don't put the calendar on a shared screen at all.
+- **A second entry of the calendar** without `private` shows its events as they are, and one that takes only some words, such
+  as "Doctor", says by itself what they are about.
+  :::
 
 ### Using the Colors From Home Assistant
 

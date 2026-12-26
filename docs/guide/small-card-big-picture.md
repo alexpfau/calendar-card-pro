@@ -110,7 +110,7 @@ While the dashboard is being edited, and in the editor's preview, the card opens
 | Agenda › How It Opens             | `days_to_show: 3`                                                                    | Today and the next two days                                                                        |
 | Agenda › Size & Spacing, for List | `agenda → list → columns: auto`                                                      | Nothing in a narrow column; on a wide card the days run on in a second one                         |
 | Card & Header › Toolbar           | `legend`, `add_event`, `refresh` and `search` off, `overlay: true`                   | The layout switcher, the button for full size and the arrows, so a narrow column has room for them |
-| Taps & Refresh                    | `tap_action: overlay`                                                                | A press anywhere but on an event opens the card full size too                                      |
+| Taps & Refresh                    | `tap_action → action: overlay`                                                       | A press anywhere but on an event opens the card full size too                                      |
 | Full-Size Settings                | `overlay → view: month`, `overlay → toolbar`: `legend: chips`, `add_event`, `search` | Full size opens in Month, with a button for each profile, adding and search                        |
 | Profiles · Which Events           | each profile's `person` and `color`, `filter_duplicates`, `duplicate_accent_color`   | A face and a color per [profile](/features/people); a plan in several calendars once, in gold      |
 | To-do                             | `todos → show_completed: false`                                                      | A to-do checked off leaves the column                                                              |
@@ -128,7 +128,7 @@ While the dashboard is being edited, and in the editor's preview, the card opens
 
 - **Only the arrows.** `view_switcher: false` under `toolbar` keeps the card a list in its column. A small switch between Agenda and To-do stays; `views: [agenda, time_grid, month, year]`, which leaves out `todos`, takes that away too.
 - **The button alone, or the press alone.** Delete `tap_action`, and only the button opens it; delete `overlay: true` from `toolbar`, and only a press does.
-- **Every press opens it.** `event_tap_action: none` makes a press on an event open the card full size as well. There, events still open.
+- **Every press opens it.** `event_tap_action → action: none` makes a press on an event open the card full size as well. There, events still open.
 - **The week in Grid.** Delete `view: month` under `overlay:`, and full size opens in Grid on seven days.
 - **The lists at full size only.** Add `show_in_calendar: false` to every list and `views: [agenda, time_grid, month, year]`. See [The To-do View Full Size Only](/features/todos#the-to-do-view-full-size-only).
 - **The calendar month.** Delete the `month:` block, and Month shows this month's six weeks.

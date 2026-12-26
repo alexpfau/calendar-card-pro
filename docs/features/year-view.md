@@ -166,7 +166,8 @@ year:
 | -------------------- | ---------------- | --------- | ---------------------------------------------------------------------------------- |
 | `year → start_month` | string or number | `current` | `current` for this month, `january` for the calendar year, or a month, `1` to `12` |
 
-The year shown is the one that holds today: with `9`, a card in May shows last September to August.
+The year shown is the one that holds today: with `9`, a card in May shows last September to August. Where Month Columns have
+no room for all twelve, they show the part of it with this month.
 
 ## 📏 How Tall It Is
 

@@ -2,8 +2,8 @@
 
 Calendar Card Pro is in the catalog Home Assistant installs custom cards from, so it installs and
 updates like any other. On Home Assistant 2026.11 or later that catalog is **Settings →
-Marketplace**; on older versions it is HACS. Manual installation is available too. Coming from
-v5? Read [Upgrading & Going Back](/guide/upgrading) first.
+Marketplace**; on older versions it is HACS. Manual installation is available too. Coming from an
+older version? Read [Upgrading & Going Back](/guide/upgrading) first.
 
 ## 🛒 Marketplace Installation (Recommended)
 

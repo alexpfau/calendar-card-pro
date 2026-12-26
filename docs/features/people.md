@@ -49,6 +49,12 @@ Without one, a profile goes by its name, or its first calendar. Rename or reorde
 them can end up with somebody else. The visual editor writes every `id` when you save.
 :::
 
+::: details Which id a Profile Gets
+The one you wrote, or else one made from its name, its first calendar or its first list, with `_2` after it where another
+profile has it already. Two profiles with the same `id` can't be: the first keeps it, and the other gets a new one. If to-dos are
+with the wrong person, look there first.
+:::
+
 ## 🎨 Name, Color & Avatar
 
 ```yaml
@@ -157,7 +163,7 @@ See [Assignees & Priority](/features/todos#assignees-priority), and the story [C
 ## 👁️ Who Sees a Profile
 
 `visibility` shows a profile, with all that is under it, only where Home Assistant's conditions hold, so one card shows each
-person their own:
+person their own, and what your partner or the children shouldn't see here stays away:
 
 ```yaml
 profiles:

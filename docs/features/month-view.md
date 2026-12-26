@@ -144,7 +144,9 @@ In the visual editor it is **Scroll Through Dates**, under **Modes** on Month's 
 
 <img src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/showcase_month_narrow_v7.png" alt="A narrow month card: six weeks of October 2026 with a colored capsule under each day's number, a segment for each event and to-do, today highlighted, and Wednesday's events and to-dos listed under the weeks with their times" width="380"><br>
 
-Below about 594 pixels, every mode draws the small month, with the chosen day's list under it. Each event is a piece of
+Below about 594 pixels, every mode draws the small month, with the chosen day's list under it: today's at first, or that of your
+`start_date`, and after paging
+today's again, or else the first of the month. Each event is a piece of
 the mark under its day, in its calendar's color. The list shows what fits, and "+2 more" opens the rest.
 
 To keep the wide month on a narrower card, or give it up sooner, set how narrow a day may be:
@@ -241,7 +243,13 @@ three breaks share a day, the third has its name alone.
 "+2 more" opens a panel with everything on that day. A press on an event there opens its details above the panel, and
 Escape or Back returns to it. **Open Day** at its end shows the [whole day](/features/actions#opening-a-day) in the card.
 
-To have a press on any day open this panel rather than the whole day, write `day_tap_action: day-panel`.
+It lists the whole day, whatever limits or order an Agenda has. To have a press on any day open this panel rather than the
+whole day:
+
+```yaml
+day_tap_action:
+  action: day-panel
+```
 
 ## 📏 How Tall the Month Is
 
