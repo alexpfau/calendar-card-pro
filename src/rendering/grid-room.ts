@@ -76,7 +76,10 @@ export interface GridRoomHost {
   /** Whether a press may draw or move an event, which tells the hour by where it lies. */
   held(): boolean;
   isConnected(): boolean;
-  /** How many events and to-dos the card holds for its days, whatever has room, as text. */
+  /**
+   * How many events and to-dos the card holds for its days, and how many of them all day, whatever
+   * has room, as text.
+   */
   holds(from: Date, days: number): string;
   renderRoot(): HTMLElement | DocumentFragment | undefined;
   requestUpdate(): void;
@@ -366,8 +369,10 @@ export class GridRoom {
     const beside = fits(area.clientHeight - head - HOURS_KEPT);
     const rows = Math.max(1, Math.min(beside, Math.max(2, fits(area.clientHeight * BAND_SHARE))));
     if (rows === this.rows) return;
+    // Every row is drawn, and has room: drawn again it would be the same.
+    const whole = tracks.length <= rows && !band.querySelector('.grid-more');
     this.rows = rows;
-    this._host.requestUpdate();
+    if (!whole) this._host.requestUpdate();
   }
 
   /**

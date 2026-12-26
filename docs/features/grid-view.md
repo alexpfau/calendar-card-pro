@@ -19,6 +19,8 @@ It is called Grid everywhere, and `time_grid` in the YAML.
 
 ## 🗓️ One Day or Several
 
+Grid has two ways to be drawn, and viewers can switch between them.
+
 | Mode         | `mode` | Good for                                                              |
 | ------------ | ------ | --------------------------------------------------------------------- |
 | Day          | `day`  | One day hour by hour, with a place for each person: a phone, a wall   |
@@ -28,7 +30,7 @@ It is called Grid everywhere, and `time_grid` in the YAML.
 | -------------------------- | ------- | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `time_grid → mode`         | string  | `days`  | The one Grid opens in. With `days_to_show: 1` it is always one day                                                                                                   |
 | `time_grid → modes`        | list    | all     | The ones viewers can pick with the [mode button](/features/header-toolbar#choosing-how-a-layout-is-drawn). Where the list leaves `mode` out, Grid opens in its first |
-| `time_grid → lanes_switch` | boolean | `true`  | Let viewers turn [lanes](/features/lanes) on and off there                                                                                                           |
+| `time_grid → lanes_switch` | boolean | `true`  | Let viewers turn [lanes](/features/lanes) on and off, and choose who has one, in every layout                                                                        |
 
 In the visual editor these are under **Modes**, on Grid's **How It Opens**. A
 [pressed day](/features/actions#opening-a-day) opens by the hour even where `modes` leaves `day` out.
@@ -232,6 +234,8 @@ time_grid:
 | `time_grid → axis_width`         | string  | `max-content` | Room for them: as wide as the widest, or a length in pixels       |
 
 ### Grid Lines
+
+Grid has four kinds of lines, each with a width and a color. `0px` takes one away.
 
 | Line                     | Its width and color                                        | Width |
 | ------------------------ | ---------------------------------------------------------- | ----- |

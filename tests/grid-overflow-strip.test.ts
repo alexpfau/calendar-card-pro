@@ -109,6 +109,7 @@ describe('the card', () => {
     setConfig(config: Record<string, unknown>): void;
     hass: Types.Hass;
     readonly updateComplete: Promise<boolean>;
+    requestUpdate(): void;
   }
 
   const event = (summary: string, start: string, end: string): Types.CalendarEventData => ({
@@ -325,6 +326,37 @@ describe('the card', () => {
     root().querySelector<HTMLElement>('button.grid-event-overflow-label')!.focus();
     await at(105);
     expect(focused()).toContain('Violin');
+  });
+
+  it('reads its sizes with one layout, and once for draws right after one another', async () => {
+    layOut({ day: 120, hour: 48, title: 14 });
+    const steps: string[] = [];
+    const append = Node.prototype.appendChild;
+    vi.spyOn(Node.prototype, 'appendChild').mockImplementation(function (this: Node, node) {
+      if (
+        (node as Element).matches?.('.grid-scale-probe') &&
+        (this as Element).matches?.('.grid-day-body')
+      )
+        steps.push('probe');
+      return append.call(this, node) as never;
+    });
+    const { card, settle } = await mountDay(
+      {
+        anna: [event('One', '09:00', '10:00'), event('Two', '09:00', '10:00')],
+      },
+      '---',
+    );
+    await vi.advanceTimersByTimeAsync(1000);
+    const drawn = async () => {
+      steps.length = 0;
+      card.requestUpdate();
+      await settle();
+      return steps.length;
+    };
+    expect(await drawn()).toBe(2);
+    expect(await drawn()).toBe(0);
+    await vi.advanceTimersByTimeAsync(600);
+    expect(await drawn()).toBe(2);
   });
 
   it('measures the count again where only the page changes its font', async () => {

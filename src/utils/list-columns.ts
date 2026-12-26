@@ -2,10 +2,11 @@
  * How a wide List's days run in columns: how many stand side by side, how wide each is, and which
  * day, or which part of one, stands in which.
  *
- * While everything in the window fits, each column starts with a new day, the days spread so that
- * the card is as low as it can be. Only where that is taller than there is room for are the days
- * run on from column to column and a day divided. Where even that takes more columns than are in
- * view, they are filled to the room there is and scroll sideways.
+ * The days run on from column to column as the text of a newspaper does: each column is filled to its
+ * end, and a day that is not through there goes on at the top of the next. A card as tall as its
+ * events has the columns as even as that allows, which makes it as low as it can be; one whose height
+ * is set fills the first columns first. Where all of it takes more columns than are in view, they
+ * scroll sideways.
  *
  * Works on heights alone, which `rendering/list-columns-controller.ts` reads from the page.
  * DOM-free, and it changes nothing it is given.
@@ -127,11 +128,8 @@ export interface DayPart {
 
 /** The days in their columns. */
 export interface ColumnsPlan {
-  /**
-   * `whole`: a new day at the top of each column. `divided`: everything in view, a day running on
-   * where it must. `scrolls`: more columns than are in view.
-   */
-  readonly kind: 'whole' | 'divided' | 'scrolls';
+  /** Whether there are more columns than are in view. */
+  readonly scrolls: boolean;
   readonly columns: ReadonlyArray<readonly DayPart[]>;
   /** The tallest column. */
   readonly height: number;
@@ -162,106 +160,90 @@ const tallest = (days: readonly DayHeights[], columns: ColumnsPlan['columns']) =
   Math.max(0, ...columns.map((parts) => columnHeight(days, parts)));
 
 /**
- * Fills columns of one height, one after the other, with as many as it takes.
- *
- * A day starts in a column only where its date and first two items fit there, or the whole of it;
- * otherwise it moves on. What is left of it goes on at the top of the next. An item taller than a
- * column keeps one alone.
- *
- * @param days - The days
- * @param height - The columns' height
- * @returns The columns
+ * What an arrangement costs, each worth more than all that may come of the next: a date with a single
+ * item under it where its day goes on, a column where they scroll, and any other item of a day that
+ * stands in a column without the rest of it.
  */
-export function fillColumns(days: readonly DayHeights[], height: number): DayPart[][] {
-  const columns: DayPart[][] = [];
-  let column: DayPart[] = [];
-  let used = 0;
-  const next = () => {
-    columns.push(column);
-    column = [];
-    used = 0;
-  };
-  days.forEach((day, index) => {
-    let from = 0;
-    do {
-      const first = column.length === 0;
-      const start = used + above(day, from, first);
-      const fits = (to: number) => start + bodyHeight(day, from, to) <= height;
-      let to = day.rows.length;
-      while (to > from && !fits(to)) to -= 1;
-      if (first && to === from) to = Math.min(from + 1, day.rows.length);
-      else if (!first && to < Math.min(from + 2, day.rows.length)) {
-        next();
-        continue;
-      }
-      column.push({ day: index, from, to });
-      used = start + bodyHeight(day, from, to);
-      from = to;
-      if (from < day.rows.length) next();
-    } while (from < day.rows.length);
-  });
-  if (column.length > 0) columns.push(column);
-  return columns;
+const COST = { date: 1e8, column: 1e4, lone: 1 } as const;
+
+/** What it costs that a part holds a single item of a day that has more. */
+function loneCost(day: DayHeights, from: number, to: number): number {
+  if (to - from !== 1 || day.rows.length === 1) return 0;
+  return from === 0 ? COST.date : COST.lone;
+}
+
+/** The days in columns of one height, and what their single items cost. */
+interface Arrangement {
+  readonly columns: DayPart[][];
+  readonly cost: number;
 }
 
 /**
- * Whole days over a number of columns, in order: the tallest column as low as it can be, and among
- * equals the most even.
+ * The best way to run the days on from column to column of one height, over every place a column could
+ * end: with the least {@link COST}, and among equals the first columns as full as they can be.
  *
- * @param days - The days, at least as many as the columns
- * @param count - How many columns, each with at least one day
- * @returns The columns
+ * What fits at one height fits at any greater one, so a greater height never has a worse answer. That
+ * would not hold for filling one column at a time: an item more in one may leave the next alone.
+ *
+ * @param days - The days
+ * @param height - The columns' height
+ * @param count - The most columns there may be; left out, as few as it takes, where an item taller
+ *   than a column has one alone
+ * @returns The arrangement, or null where the days take more
  */
-export function spreadDays(days: readonly DayHeights[], count: number): DayPart[][] {
-  const whole = (day: number): DayPart => ({ day, from: 0, to: days[day].rows.length });
-  // What a column of the days `from` to `to` takes, summed from each first day on.
-  const heights = days.map((_day, from) => {
-    const until: number[] = [];
-    let sum = 0;
-    for (let at = from; at < days.length; at += 1) {
-      sum += above(days[at], 0, at === from) + bodyHeight(days[at], 0, days[at].rows.length);
-      until.push(sum);
-    }
-    return until;
-  });
-  type Best = { readonly tallest: number; readonly squares: number; readonly cut: number };
-  const better = (a: Best, b: Best | undefined) =>
-    !b || a.tallest < b.tallest || (a.tallest === b.tallest && a.squares < b.squares);
-  // By column, then by first day: the best way to spread that day and all after it over the
-  // columns left.
-  let after: (Best | undefined)[] = days.map((_day, from) => {
-    const height = heights[from][days.length - 1 - from];
-    return { tallest: height, squares: height ** 2, cut: days.length };
-  });
-  const rows = [after];
-  for (let left = 2; left <= count; left += 1) {
-    const previous = after;
-    after = days.map((_day, from) => {
-      let best: Best | undefined;
-      for (let cut = from + 1; cut <= days.length - left + 1; cut += 1) {
-        const rest = previous[cut];
-        if (!rest) continue;
-        const height = heights[from][cut - 1 - from];
-        const found = {
-          tallest: Math.max(height, rest.tallest),
-          squares: height ** 2 + rest.squares,
-          cut,
-        };
-        if (better(found, best)) best = found;
+function arrange(days: readonly DayHeights[], height: number, count?: number): Arrangement | null {
+  // Every item, as a place a column may start at.
+  const items = days.flatMap(({ rows }, day) => rows.map((_row, row) => ({ day, row })));
+  const end = items.length;
+  // By the item a column starts at: the least cost from there on, and where it ends. With a most of
+  // columns by those left as well, and otherwise once, since any number may follow.
+  const none = () => [...items.map(() => Infinity), 0];
+  let after = none();
+  const ends: number[][] = [];
+  for (let left = 1; left <= (count ?? 1); left += 1) {
+    const least = none();
+    const next = count === undefined ? least : after;
+    const stops: number[] = [];
+    for (let start = end - 1; start >= 0; start -= 1) {
+      // What the days above the last one take, and what their single items cost.
+      let used = 0;
+      let spent = count === undefined ? COST.column : 0;
+      let from = items[start].row;
+      for (let at = start; at < end; at += 1) {
+        const { day, row } = items[at];
+        const its = days[day];
+        if (row === 0 && at > start) from = 0;
+        const top = used + above(its, from, day === items[start].day);
+        const taken = top + bodyHeight(its, from, row + 1);
+        if (taken > height && (count !== undefined || at > start)) break;
+        const cost = spent + loneCost(its, from, row + 1);
+        const all = cost + next[at + 1];
+        if (all < Infinity && all <= least[start]) {
+          least[start] = all;
+          stops[start] = at + 1;
+        }
+        if (row === its.rows.length - 1) [used, spent] = [taken, cost];
       }
-      return best;
-    });
-    rows.push(after);
+    }
+    after = least;
+    ends.push(stops);
   }
+  const [cost] = after;
+  if (cost === Infinity) return null;
   const columns: DayPart[][] = [];
-  let from = 0;
-  for (let left = count; left >= 1; left -= 1) {
-    const cut = rows[left - 1][from]?.cut ?? days.length;
+  for (let start = 0; start < end;) {
+    const stop = ends[Math.max(0, ends.length - 1 - columns.length)][start];
     const column: DayPart[] = [];
-    for (; from < cut; from += 1) column.push(whole(from));
+    for (let at = start; at < stop;) {
+      const { day, row: from } = items[at];
+      const to = Math.min(days[day].rows.length, from + stop - at);
+      column.push({ day, from, to });
+      at += to - from;
+    }
     columns.push(column);
+    start = stop;
   }
-  return columns;
+  return { columns, cost };
 }
 
 /**
@@ -270,32 +252,36 @@ export function spreadDays(days: readonly DayHeights[], count: number): DayPart[
  * @param days - The days' heights at the width the columns have without scrolling
  * @param count - How many columns are in view
  * @param room - How tall a column may be
+ * @param fills - Whether the columns are as tall as the room whatever they hold, so that the first
+ *   are filled first, rather than as low as everything fits in them
  * @returns The plan
  */
 export function planInView(
   days: readonly DayHeights[],
   count: number,
   room: number,
+  fills: boolean,
 ): ColumnsPlan | null {
-  if (days.length === 0) return { kind: 'whole', columns: [], height: 0 };
-  const whole = spreadDays(days, Math.min(count, days.length));
-  const height = tallest(days, whole);
-  if (height <= room) return { kind: 'whole', columns: whole, height };
+  const planOf = (columns: DayPart[][]): ColumnsPlan => ({
+    scrolls: false,
+    columns,
+    height: tallest(days, columns),
+  });
+  let best = arrange(days, room, count);
+  if (!best || fills) return best && planOf(best.columns);
 
-  let columns = fillColumns(days, room);
-  if (columns.length > count || tallest(days, columns) > room) return null;
-  // As low as everything still fits.
+  // As low as it goes with no more items alone than at the greatest height it may have. For a
+  // day's last one that is never more than this item higher: the column before could always take it.
+  const { cost } = best;
   let low = 0;
   let high = Math.ceil(room);
   while (high - low > 1) {
     const middle = Math.floor((low + high) / 2);
-    const lower = fillColumns(days, middle);
-    if (lower.length <= count && tallest(days, lower) <= middle) {
-      high = middle;
-      columns = lower;
-    } else low = middle;
+    const lower = arrange(days, middle, count);
+    if (lower && lower.cost <= cost) [high, best] = [middle, lower];
+    else low = middle;
   }
-  return { kind: 'divided', columns, height: tallest(days, columns) };
+  return planOf(best.columns);
 }
 
 /**
@@ -307,8 +293,8 @@ export function planInView(
  * @returns The plan
  */
 export function planScrolling(days: readonly DayHeights[], room: number): ColumnsPlan {
-  const columns = fillColumns(days, room - COLUMN_FOOT);
-  return { kind: 'scrolls', columns, height: room };
+  const { columns } = arrange(days, room - COLUMN_FOOT)!;
+  return { scrolls: true, columns, height: room };
 }
 
 /** Where a page starts: a day of the window, and its first row there. */

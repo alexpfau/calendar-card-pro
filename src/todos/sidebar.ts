@@ -56,6 +56,7 @@ import {
   revealPressed,
   switcherItems,
 } from './list-switcher';
+import { loadFailure } from './load-failure';
 import type { ListModel, Model, RowModel } from './model';
 import { createRowMotion, leaving } from './motion';
 import { createPeek, leftPeek, peekWords, sectionRoute } from './peek';
@@ -747,10 +748,14 @@ export function createSidebar(
    * @param model - The model
    * @param countChanged - Whether a block gained or lost rows
    * @param addGrew - Whether the destination of a saved Add gained a row
+   * @param recovered - Whether a list it says could not be loaded has loaded since
    * @returns Whether it is
    */
-  const held = (model: Model, countChanged: boolean, addGrew: boolean) => {
+  const held = (model: Model, countChanged: boolean, addGrew: boolean, recovered: boolean) => {
     if (pending(model) || pointerDown !== undefined || popovers > 0 || rowDrag.busy()) return true;
+    // Focus on a Retry waits for just that: held, it would stay on a button with nothing left to do,
+    // under words that are no longer true.
+    if (recovered && deepActive()?.matches('.fetch-error-retry')) return false;
     // The Add form returns focus to its button, which keeps its place in the block. Do not let
     // that focus or the quiet window keep a newly saved item out of both the block and its peek.
     // Nor does an avatar in the List Switcher hold them: it is no row, and the list it has just
@@ -1172,7 +1177,12 @@ export function createSidebar(
           block.key === savedAdd?.block &&
           block.rows.length > (previous?.blocks[at]?.holds.length ?? 0),
       );
-    if (!plan || plan.provisional || !held(model, countChanged, addGrew)) {
+    const recovered = !!previous?.blocks.some(
+      (block) =>
+        block.status === 'failed' &&
+        fresh.find((each) => each.key === block.key)?.status !== 'failed',
+    );
+    if (!plan || plan.provisional || !held(model, countChanged, addGrew, recovered)) {
       deferredCount = false;
       if (addGrew) savedAdd = undefined;
       const counts = share(fresh, mode);
@@ -1791,17 +1801,11 @@ export function createSidebar(
    *
    * @param status - Why it draws one
    * @param list - Its list, in Lists mode
-   * @param todayFailure - Whether Today is reporting a failed list
    * @param among - Whether it stands for one list of a profile's block, over the others' rows
    *   (backlog item 821), at their size (backlog item 913), and names its list first
    * @returns The row
    */
-  const statusRow = (
-    status: BlockStatus,
-    list?: ListModel,
-    todayFailure = false,
-    among = false,
-  ): TemplateResult => {
+  const statusRow = (status: BlockStatus, list?: ListModel, among = false): TemplateResult => {
     const s = strings();
     if (status === 'loading') {
       return html`<div class="todo-sb-status" role="status">
@@ -1809,6 +1813,8 @@ export function createSidebar(
         <span class="todo-visually-hidden">${session.ha('ui.common.loading', 'Loading')}</span>
       </div>`;
     }
+    const cls = among ? 'todo-sb-status todo-sb-status-among' : 'todo-sb-status';
+    if (status === 'failed' && list) return loadFailure(session, list, cls);
     const text =
       status === 'allDone'
         ? s.allDone
@@ -1818,16 +1824,9 @@ export function createSidebar(
             ? fill(s.needsVersion, { version: '2023.12' })
             : status === 'notSetUp'
               ? s.notSetUp
-              : status === 'failed'
-                ? `${session.t().loadFailed} ${list?.name ?? ''}`
-                : s.unavailable;
-    const cls = among ? 'todo-sb-status todo-sb-status-among' : 'todo-sb-status';
-    if (among && list && !todayFailure) {
-      return html`<div class=${cls}>${session.inDirection(`${list.name} · ${text}`)}</div>`;
-    }
-    return todayFailure
-      ? html`<div class=${`${cls} todo-load-error`} role="status">${text}</div>`
-      : html`<div class=${cls}>${text}</div>`;
+              : s.unavailable;
+    const named = among && list ? session.inDirection(`${list.name} · ${text}`) : text;
+    return html`<div class=${cls}>${named}</div>`;
   };
 
   /**
@@ -2842,12 +2841,17 @@ export function createSidebar(
                                   )
                         }
                         ${
-                          block.failures?.map((list) => {
-                            const why = listStatus(list);
-                            return !block.lists || why === 'failed' || why === undefined
-                              ? statusRow('failed', list, true, !!block.lists)
-                              : statusRow(why, list, false, true);
-                          }) ?? nothing
+                          // By list, so a Retry whose list recovers takes its focus with it.
+                          repeat(
+                            block.failures ?? [],
+                            (list) => list.id,
+                            (list) => {
+                              const why = listStatus(list);
+                              return !block.lists || why === 'failed' || why === undefined
+                                ? statusRow('failed', list, !!block.lists)
+                                : statusRow(why, list, true);
+                            },
+                          )
                         }
                         ${block.status && !(tile && titleSays(block)) ? statusRow(block.status, block.list) : nothing}
                         ${

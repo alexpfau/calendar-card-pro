@@ -43,6 +43,7 @@ import {
   ICON_TODAY,
 } from './icons';
 import type { TodoHost, TodoSurfaceHandle } from './kit';
+import { loadFailure } from './load-failure';
 import {
   type Destination,
   type KeptRow,
@@ -384,9 +385,20 @@ export function createView(
    * fold's button, else to the pane's title, never to the page.
    */
   let clearFocusHeld = false;
-  let focusMemo: { key: string; group: string; order: string[]; ring?: HTMLElement } | undefined;
+  let focusMemo:
+    | {
+        key: string;
+        group: string;
+        order: string[];
+        ring?: HTMLElement;
+        /** Whether a key led there, or gave it focus for the details it opened. */
+        keyed: boolean;
+      }
+    | undefined;
   /** Whether focus was in the rail, which hands it to the title menu when the rail goes. */
   let railFocused = false;
+  /** Whether focus was on the title menu, which hands it to the rail when the rail is back. */
+  let titleMenuFocused = false;
   /** Whether a handoff asked for the pane's title to take focus once drawn (spec §8.7). */
   let focusTitle = false;
   /** The section a handoff started from, brought into view once the pane draws its groups. */
@@ -461,6 +473,11 @@ export function createView(
   const strings = () => session.strings();
   const { countsOf } = peekWords(session);
   const root = () => host.root()?.querySelector<HTMLElement>('.todo-view-surface') ?? null;
+  /** Whether nothing holds focus by now, but the page or the card itself. */
+  const focusLost = () => {
+    const active = deepActive();
+    return !active || active === document.body || active === session.focusTarget();
+  };
   /** Whether focus is on this view's Remove Completed Items controls, never another card's. */
   const focusOnClear = (selector: string) => {
     const active = deepActive();
@@ -1271,11 +1288,11 @@ export function createView(
   const renderToday = (model: Model): TemplateResult => {
     const s = strings();
     const failures = model.lists.filter((list) => list.status === 'failed');
-    const notices = failures.map(
-      (list) =>
-        html`<p class="todo-empty todo-load-error" role="status">
-          ${session.t().loadFailed} ${list.name}
-        </p>`,
+    // By list, so a Retry whose list recovers takes its focus with it rather than hand it to the next.
+    const notices = repeat(
+      failures,
+      (list) => list.id,
+      (list) => loadFailure(session, list, 'todo-empty'),
     );
     if (!offersDates(model)) {
       return failures.length ? html`${notices}` : html`<p class="todo-empty">${s.noDueDates}</p>`;
@@ -1621,9 +1638,7 @@ export function createView(
     if (list.status === 'notFound' || (list.status === 'unavailable' && !list.rows.length)) {
       return html`<p class="todo-empty">${s.unavailable}</p>`;
     }
-    if (list.status === 'failed') {
-      return html`<p class="todo-empty">${session.t().loadFailed} ${list.name}</p>`;
-    }
+    if (list.status === 'failed') return loadFailure(session, list, 'todo-empty');
     return undefined;
   };
 
@@ -3060,7 +3075,9 @@ export function createView(
         @input=${touch}
         @focusin=${(ev: FocusEvent) => {
           const target = ev.target as HTMLElement;
-          railFocused = !!target.closest('.todo-rail');
+          // Its divider goes with it.
+          railFocused = !!target.closest('.todo-rail, .todo-resize');
+          titleMenuFocused = !!target.closest('.todo-title-menu, .todo-menu');
           const row = target.closest<HTMLElement>('[data-key]');
           const group = target.closest<HTMLElement>('[data-group]');
           focusMemo =
@@ -3069,6 +3086,7 @@ export function createView(
                   key: row.dataset.key!,
                   group: group.dataset.group!,
                   ring: ringIn(target),
+                  keyed: modality.keyboard,
                   order: [...group.querySelectorAll<HTMLElement>(':scope [data-key]')].map(
                     (each) => each.dataset.key!,
                   ),
@@ -3186,11 +3204,13 @@ export function createView(
         );
         const row = [...rows].find((candidate) => !leaving(candidate));
         const info = row?.querySelector('.todo-info');
+        const body = row?.querySelector<HTMLElement>('.todo-body');
+        // The open row went with the button a key had pressed: the row's own button takes focus,
+        // which the details give back to it once they close.
+        if (modality.keyboard && focusLost()) body?.focus({ preventScroll: true });
         openItem(
           details.row,
-          info && getComputedStyle(info).display !== 'none'
-            ? info
-            : (row?.querySelector('.todo-body') ?? undefined),
+          info && getComputedStyle(info).display !== 'none' ? info : (body ?? undefined),
           undefined,
           details.seed,
         );
@@ -3320,6 +3340,9 @@ export function createView(
           if (target) {
             if (target.tagName === 'H3') target.tabIndex = -1;
             target.focus({ preventScroll: true });
+            // A keyboard's next key acts on it, so it is where it can be seen, also once a press
+            // closed the details a key had opened.
+            if (memo.keyed || modality.keyboard) target.scrollIntoView?.({ block: 'nearest' });
           }
         }
         focusMemo = undefined;
@@ -3418,12 +3441,23 @@ export function createView(
           ).focus({ preventScroll: true });
         }
       }
-      // The rail went while it held focus: to the title menu button (spec §7.2).
+      // The rail went while it held focus: to the title menu button (spec §7.2). Back again, it
+      // takes the keyboard's focus from that button, which went for it, onto its one Tab stop.
       if (railFocused && !surface.querySelector('.todo-rail')) {
         railFocused = false;
-        const active = deepActive();
-        if (!active || active === document.body || active === session.focusTarget()) {
-          surface.querySelector<HTMLElement>('.todo-title-menu')?.focus({ preventScroll: true });
+        if (focusLost()) {
+          surface.querySelector<HTMLElement>('.todo-title-menu')?.focus({
+            preventScroll: true,
+            // A divider somebody dragged showed no ring.
+            ...(modality.keyboard ? {} : { focusVisible: false }),
+          });
+        }
+      } else if (titleMenuFocused && !surface.querySelector('.todo-title-menu')) {
+        titleMenuFocused = false;
+        if (modality.keyboard && focusLost()) {
+          surface
+            .querySelector<HTMLElement>('.todo-rail [tabindex="0"]')
+            ?.focus({ preventScroll: true });
         }
       }
     },

@@ -357,6 +357,8 @@ export interface DateNavigation {
   inert: boolean;
   /** Which way there is no other page; absent where pages go on both ways. */
   ends?: { readonly previous: boolean; readonly next: boolean };
+  /** Which way a press has still to be answered; absent where every one is at once. */
+  waits?: { readonly previous: boolean; readonly next: boolean };
   /**
    * True for a moment after a press on home brought the card back: home then shows a filled
    * house on the success wash, as reset and refresh show a check.
@@ -1558,10 +1560,11 @@ function renderDateNavigation(nav: DateNavigation): TemplateResult {
     direction: boolean,
     done = false,
     ended = false,
+    waits = false,
   ) =>
     html`<button
       type="button"
-      class=${done ? 'date-navigation-segment home-done' : 'date-navigation-segment'}
+      class=${`date-navigation-segment${done ? ' home-done' : ''}${waits ? ' busy' : ''}`}
       aria-label=${name ?? fallback}
       aria-disabled=${ended ? 'true' : nothing}
       title=${name ?? nothing}
@@ -1587,13 +1590,13 @@ function renderDateNavigation(nav: DateNavigation): TemplateResult {
     @pointerdown=${stopCardGesture}
     @click=${stopCardGesture}
   >
-    ${segment(nav.previousName, UNLOCALIZED_PREVIOUS_NAME, mdiChevronLeft, nav.onPrevious, true, false, nav.ends?.previous)}
+    ${segment(nav.previousName, UNLOCALIZED_PREVIOUS_NAME, mdiChevronLeft, nav.onPrevious, true, false, nav.ends?.previous, nav.waits?.previous)}
     ${
       nav.homeConfirming
         ? segment(homeName, homeName, mdiHome, nav.onHome, false, true)
         : segment(homeName, homeName, mdiHomeOutline, nav.onHome, false)
     }
-    ${segment(nav.nextName, UNLOCALIZED_NEXT_NAME, mdiChevronRight, nav.onNext, true, false, nav.ends?.next)}
+    ${segment(nav.nextName, UNLOCALIZED_NEXT_NAME, mdiChevronRight, nav.onNext, true, false, nav.ends?.next, nav.waits?.next)}
   </div>`;
 }
 

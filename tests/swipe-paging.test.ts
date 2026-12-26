@@ -1751,6 +1751,63 @@ describe('a crammed page turned any way (backlog item 725)', () => {
       expect(content(card).scrollLeft).toBe(0);
     });
 
+    it.each(CRAMMED)(
+      `keeps the date the keyboard is on in view as %s turns, ${reading} (backlog item 946)`,
+      async (view) => {
+        const card = await crammed(view, rtl);
+        const area = content(card);
+        const dates = () => [...area.querySelectorAll<HTMLElement>('.column-day-header')];
+        // Seven days of 100px in an area of 300: the last is drawn as far along as it is scrolled.
+        const at = (along: number, width: number) => ({
+          left: along,
+          right: along + width,
+          width,
+          top: 0,
+          bottom: 20,
+          height: 20,
+        });
+        vi.spyOn(area, 'offsetWidth', 'get').mockReturnValue(300);
+        area.getBoundingClientRect = () => at(0, 300) as DOMRect;
+        const place = (index: number) => () =>
+          at((rtl ? 200 - index * 100 : index * 100) - area.scrollLeft, 100) as DOMRect;
+        let ringed = false;
+        const matches = Element.prototype.matches;
+        vi.spyOn(Element.prototype, 'matches').mockImplementation(function (
+          this: Element,
+          selector: string,
+        ) {
+          return selector === ':focus-visible' ? ringed : matches.call(this, selector);
+        });
+        const focus = (index: number, ring: boolean) => {
+          const date = dates()[index];
+          date.tabIndex = 0;
+          date.getBoundingClientRect = place(index);
+          ringed = ring;
+          date.focus();
+          expect(root(card).activeElement).toBe(date);
+        };
+        const along = () => Math.abs(area.scrollLeft);
+
+        scrollAlong(card, 400, rtl);
+        focus(6, true);
+        await press(card, 2);
+        expect(range(card)).toBe(NEXT);
+        expect(root(card).activeElement).toBe(dates()[6]);
+        // As far as it takes, clear of the fade.
+        expect(along()).toBe(432);
+
+        // One in view at the page's start leaves the page there, as does one without a ring.
+        scrollAlong(card, 400, rtl);
+        focus(1, true);
+        await press(card, 0);
+        expect(along()).toBe(0);
+        scrollAlong(card, 400, rtl);
+        focus(6, false);
+        await press(card, 2);
+        expect(along()).toBe(0);
+      },
+    );
+
     it(`starts a crammed grid at its first day after the date picker and Home, ${reading}`, async () => {
       const card = await crammed('grid', rtl);
 

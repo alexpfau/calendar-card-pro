@@ -19,6 +19,7 @@ import {
   placeColumn,
 } from './columns-place';
 import { type MonthRange, evenly } from './columns-track';
+import type { YearRead } from './events';
 import type { DaysPressed } from './grid-focus';
 import {
   type GridPress,
@@ -82,6 +83,8 @@ export interface ColumnsHost extends TrackFormHost {
   fills(): boolean;
   /** What of a year is drawn, planned: nothing before the year is asked for. */
   plan(turned: number): ReadonlyArray<MonthPlan>;
+  /** What there is of a year to draw, once every calendar drawn in it has answered. */
+  read(turned: number): YearRead | undefined;
 }
 
 /** The scripts whose signs stand upright under one another; any other line is turned whole. */
@@ -100,6 +103,8 @@ export interface ColumnsDraw extends NamedBy {
   readonly separator: string;
   /** What a day says of itself until its list is counted. */
   readonly waits: string;
+  /** Whether a year is asked for, or here: a day of one further out says nothing of waiting. */
+  readonly asks: (turned: number) => boolean;
   readonly sure: boolean;
   /** The day Tab goes to, by its first moment. */
   readonly stop: number;
@@ -378,7 +383,8 @@ export class YearColumns extends TrackForm<ColumnsHost, DrawnMonths> {
       return { text, year: beside };
     };
     const { more, separator, sure, waits, stop, tappable, press } = by;
-    const read = { looks, language, separator, more, config, sure, loading: waits };
+    const readOf = (loading: string) =>
+      ({ looks, language, separator, more, config, sure, loading }) as const;
 
     const drawMonth = (at: number) => {
       const own = this._month(at);
@@ -393,6 +399,7 @@ export class YearColumns extends TrackForm<ColumnsHost, DrawnMonths> {
           () => placeColumn(plan, maxRows, sizes, words),
         );
       const holds = by.holds(this._yearOf(at))?.[at - this._startOf(this._yearOf(at))];
+      const loading = by.asks(this._yearOf(at)) ? waits : '';
       const midnight = (date: number) => Zone.at(own.year, own.month, date).getTime();
       const stops = stop >= midnight(1) && stop < midnight(own.days + 1) ? stop : undefined;
       const named = plan ?? { month: own, runs: [], tints: [], days: [] };
@@ -414,7 +421,7 @@ export class YearColumns extends TrackForm<ColumnsHost, DrawnMonths> {
             aria-colindex=${column}
             tabindex=${start === stops ? '0' : '-1'}
             aria-current=${is.today ? 'date' : nothing}
-            aria-label=${dayName(read, named, holds, index + 1)}
+            aria-label=${dayName(readOf(loading), named, holds, index + 1)}
             .calendarCardDaySlot=${daySlot(start)}
             .calendarCardMonthCell=${start}
           >
@@ -466,7 +473,7 @@ export class YearColumns extends TrackForm<ColumnsHost, DrawnMonths> {
                     placed,
                     looks.said,
                     column,
-                    waits,
+                    loading,
                     letters.join(),
                     weekend.join(),
                     firstDay,

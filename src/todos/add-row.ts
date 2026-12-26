@@ -43,6 +43,7 @@ import {
   notesLimit,
   toggleAssignee,
 } from './assignees';
+import { modality } from './checkoff';
 import { isComposing } from './composition';
 import { type Due, NO_DUE, dueState, timeFieldStep } from './due';
 import { type EditValues, editChange, pressedPart } from './edit';
@@ -862,6 +863,7 @@ export function createAddRows(parts: AddRowParts): AddRows {
     const pressed = stateOf(rowKey);
     pressed.pressingAdd = undefined;
     pressed.leave = undefined;
+    session.seeNow();
     takeTyped(rowKey);
     const draft = draftOfRow(rowKey);
     const state = stateOf(rowKey);
@@ -896,18 +898,20 @@ export function createAddRows(parts: AddRowParts): AddRows {
     const notes = list.keeps.notes ? draft.notes.trim() : '';
     // On a card that reads the notes line, a line typed into new notes stays notes (backlog item
     // 817); the assignee and priority picked go in the line, on a list that takes them (847).
-    const { data, bits } = addData(
-      due,
-      notesToSend(
-        null,
-        {
-          body: notes || null,
-          ...(list.assigns && { assignees: assigneesTo(draft.assignees) }),
-          ...(list.prioritizes && draft.priority && { priority: draft.priority }),
-        },
-        list.keeps.notes,
-      ),
-    );
+    const written = () =>
+      addData(
+        due,
+        notesToSend(
+          null,
+          {
+            body: notes || null,
+            ...(list.assigns && { assignees: assigneesTo(draft.assignees) }),
+            ...(list.prioritizes && draft.priority && { priority: draft.priority }),
+          },
+          list.keeps.notes,
+        ),
+      );
+    let fields = written();
     const s = session.strings();
     // The row first: the coordinator tells of the add before `add` returns, a refusal included.
     const entry: Pending = {
@@ -923,12 +927,15 @@ export function createAddRows(parts: AddRowParts): AddRows {
     ops.add({
       listId: list.id,
       title,
-      data,
-      bits,
+      ...fields,
+      compose: () => {
+        session.seeNow();
+        return (fields = written());
+      },
       gate: limitedGate(
         session.host.hass(),
         list.id,
-        data.description as string | null | undefined,
+        () => fields.data.description,
         session.gate(list.id),
       ),
       onChange: (add) => {
@@ -1211,6 +1218,7 @@ export function createAddRows(parts: AddRowParts): AddRows {
         if (chosen && field.isConnected) setDate(list, rowKey, chosen);
       },
       openerRect,
+      modality.keyboard,
     );
     if (discard) datePicker = { rowKey, field, discard };
   };
@@ -2405,7 +2413,7 @@ export function createAddRows(parts: AddRowParts): AddRows {
     const edit = rowKey === undefined ? undefined : edits.get(rowKey);
     if (!rowKey || !edit) return;
     const s = session.strings();
-    const list = session.model().lists.find((each) => each.id === edit.listId);
+    const list = session.seeNow().lists.find((each) => each.id === edit.listId);
     const row = list?.rows.find((each) => each.key === edit.key);
     const state = stateOf(rowKey);
     state.pressingAdd = undefined;

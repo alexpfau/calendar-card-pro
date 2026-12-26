@@ -82,6 +82,12 @@ interface Shown {
   readonly ahead: boolean;
 }
 
+/** What of a year has been read: another load, or another version of it, holds other events. */
+export interface YearRead {
+  readonly load: object;
+  readonly version: number;
+}
+
 /** The day an event begins on, by its calendar's own words. */
 const beginsOn = ({ start, _source }: CalendarEventData): string => {
   const { date, dateTime } = _source?.start ?? start;
@@ -266,13 +272,26 @@ export class YearEvents {
   }
 
   /**
-   * The same of one year.
+   * The same of one year, loaded ahead or on screen.
    *
    * @param key - Its window's key
    * @returns The calendars
    */
   waitingFor(key: string): ReadonlyArray<string> {
-    return unique(this._onScreen.filter(({ ask }) => ask.window.key === key).map(waitingIn));
+    return unique(this._shown.filter(({ ask }) => ask.window.key === key).map(waitingIn));
+  }
+
+  /**
+   * What there is to draw a year from, once every calendar that counts has answered.
+   *
+   * @param key - Its window's key
+   * @param counts - Whether a calendar does
+   * @returns It, or undefined while one has still to answer
+   */
+  readOf(key: string, counts: (id: string) => boolean): YearRead | undefined {
+    const shown = this._shown.find(({ ask }) => ask.window.key === key);
+    if (!shown || waitingIn(shown).some(counts)) return undefined;
+    return { load: shown.load, version: shown.load.version };
   }
 
   /** The calendars that failed, those the year doesn't draw among them, since a day lists them. */

@@ -81,6 +81,21 @@ export interface GridHost {
   visibilityChanged(): boolean;
 }
 
+/** What one layout says of a grid's sizes. */
+interface GridScales {
+  readonly cascade: CascadeThreshold.CascadeScale | null;
+  readonly overlap: OverflowStrip.OverlapScale | null;
+}
+
+/** Those sizes, what they were read for, and when. */
+interface KeptScales extends GridScales {
+  readonly by: ReadonlyArray<unknown>;
+  readonly at: number;
+}
+
+/** How long sizes once read stand for draws right after one another, in ms (`_scale`). */
+const SCALES_KEPT_MS = 500;
+
 /** What was measured of a grid, which its next measurement is held against. */
 interface GridMeasures {
   thresholds: CascadeThreshold.CascadeThresholds;
@@ -300,7 +315,7 @@ export class GridController {
     );
     const previous = this.cascadeThresholds;
     const next = CascadeThreshold.cascadeThresholdsMin(
-      CascadeThreshold.measureCascadeThreshold(this._host.renderRoot()),
+      this._scale().cascade,
       band.endMin - band.startMin,
       TextScale.textScalesIn(this._host.effectiveConfig()),
       previous,
@@ -316,6 +331,56 @@ export class GridController {
     if (moved.length > 0) {
       Logger.debug(`Cascade threshold by text scale: ${JSON.stringify(Object.fromEntries(moved))}`);
       this._host.requestUpdate();
+    }
+  }
+
+  /** What the grid's sizes last came to, and what they were read for (`_scale`). */
+  private _scales: KeptScales | null = null;
+
+  /** Has the grid's sizes read afresh: a font or a style may have come in that nothing here tells. */
+  forgetScales(): void {
+    this._scales = null;
+  }
+
+  /**
+   * The sizes both of its measurements go by, read with one layout. A card drawn again and again
+   * before the browser paints, as one opening a day is, reads them once for as long as the days keep
+   * their size: each reading has the browser lay the whole page out.
+   */
+  private _scale(): GridScales {
+    const root = this._host.renderRoot();
+    const body = root.querySelector<HTMLElement>('.grid-day-body');
+    const hours = Activation.daySlotOn(body);
+    const minutes = hours?.kind === 'time' ? hours.endMin - hours.startMin : 0;
+    const by = [
+      body,
+      body?.clientWidth,
+      body?.clientHeight,
+      minutes,
+      root.querySelector('.grid-event:not(.grid-event-overflow)') === null,
+      this._host.effectiveConfig(),
+      this._host.hass(),
+    ];
+    const last = this._scales;
+    const now = performance.now();
+    if (last && now - last.at < SCALES_KEPT_MS && by.every((part, at) => part === last.by[at])) {
+      return last;
+    }
+    // Nothing is put into a grid that has no size yet: a change of its elements is a change of the
+    // grid to what watches it.
+    const cascade = body?.clientHeight ? CascadeThreshold.cascadeProbe(root) : null;
+    const overlap = body?.clientWidth ? OverflowStrip.overlapProbe(root, minutes) : null;
+    try {
+      this._scales = {
+        cascade: cascade?.read() ?? null,
+        overlap: overlap?.read() ?? null,
+        by,
+        at: now,
+      };
+      return this._scales;
+    } finally {
+      cascade?.remove();
+      overlap?.remove();
     }
   }
 
@@ -336,7 +401,7 @@ export class GridController {
     const hours = Activation.daySlotOn(root.querySelector('.grid-day-body'));
     if (hours?.kind !== 'time') return;
     const measures = this._measures.overlaps;
-    const next = OverflowStrip.measureOverlapScale(root, hours.endMin - hours.startMin);
+    const next = this._scale().overlap;
     if (!next || JSON.stringify(next) === JSON.stringify(measures.scale)) return;
     measures.scale = next;
     if (measures.shares) this._host.requestUpdate();

@@ -179,6 +179,7 @@ describe('an edit of the card', () => {
     ['a mode no longer offered', 'mode.agenda', 'day_cards', { agenda: { modes: ['list'] } }],
     ['its number', 'count.day_cards', 2, { agenda: { modes: ['list'] } }],
     ['lanes the author keeps', 'lanes', true, { time_grid: { lanes_switch: false } }],
+    ['a mode’s lanes the author keeps', 'lanes.list', true, { time_grid: { lanes_switch: false } }],
     ['one column the author keeps', 'columns', true, { agenda: { list: { columns: 1 } } }],
     ['a person who is gone', 'only', 'profile:ben', { profiles: [PEOPLE[0], PEOPLE[2]] }],
     [
@@ -230,6 +231,7 @@ describe('an edit of the card', () => {
     ['count.days', 5, { days_to_show: 3 }],
     ['count.weeks', 2, { month: { weeks: { count: 4 } } }],
     ['lanes', true, { lanes: false }],
+    ['lanes.day_cards', true, { agenda: { day_cards: { lanes: false } } }],
     ['full.view', 'month', { overlay: { view: 'time_grid' } }],
     ['full.mode.month', 'weeks', { overlay: { month: { mode: 'full_month' } } }],
     ['full.count.days', 5, { overlay: { days_to_show: 7 } }],
@@ -244,6 +246,16 @@ describe('an edit of the card', () => {
       expect(after(written, name, value, { ...CARD, title: 'Kitchen' })).toEqual(value);
     },
   );
+
+  it('keeps who shares the others’ lane through every edit but their own leaving it', () => {
+    const own = (edited: Config) => after(CARD, 'ownLane.profile:ben', false, edited);
+    expect(own(withPerson('ben', { name: 'B', color: 'red' }))).toBe(false);
+    expect(own({ ...CARD, time_grid: { lanes: true } })).toBe(false);
+    expect(own(withPerson('ben', { lane: 'anna' }))).toBeUndefined();
+    expect(own(withPerson('ben', { lane: 'others' }))).toBeUndefined();
+    expect(own(withPerson('mia', { lane: 'others' }))).toBe(false);
+    expect(own({ ...CARD, time_grid: { lanes_switch: false } })).toBeUndefined();
+  });
 
   it('is no choice where no menu offers it', () => {
     const { author } = choosingCard(CARD);
@@ -433,25 +445,75 @@ describe('choosing', () => {
     expect(kept()).toEqual({ view: 'month', 'mode.month': 'weeks' });
   });
 
+  it('of who has a lane is one for the card and its full size, and goes with the person', () => {
+    const own = { 'profile:ben': false, 'profile:mia': true };
+    rememberPicks(card, {}, { who: { own, others: false } }, { full: true }, storage);
+    expect(kept()).toEqual({
+      'ownLane.profile:ben': false,
+      'ownLane.profile:mia': true,
+      othersLane: false,
+    });
+    for (const at of [{}, { full: true }]) {
+      expect(chosenLayouts(card, keptBy(CARD), at).picks).toEqual({ who: { own, others: false } });
+    }
+    rememberPicks(card, { who: { own, others: false } }, { who: { own } }, {}, storage);
+    expect(kept()).toEqual({ 'ownLane.profile:ben': false, 'ownLane.profile:mia': true });
+    for (const reset of [
+      () => resetFullSize(card, storage),
+      () => resetChoices(card, '/', storage),
+    ]) {
+      rememberPicks(card, {}, { who: { own } }, {}, storage);
+      expect(reset()).toBe(true);
+      expect(kept()).toEqual({});
+    }
+  });
+
   it('in the menu changes what was pressed alone, and full size’s apart', () => {
-    rememberPicks(card, {}, { counts: { days: 4 }, lanes: true }, {}, storage);
+    rememberPicks(card, {}, { counts: { days: 4 }, lanes: { days: true } }, {}, storage);
     // Full size opened on a pressed day has read none of what was chosen in it.
     rememberPicks(card, {}, { counts: { days: 6 } }, { full: true }, storage);
-    rememberPicks(card, {}, { lanes: true }, { full: true }, storage);
+    rememberPicks(card, {}, { lanes: { days: true } }, { full: true }, storage);
     rememberPicks(card, {}, { counts: { days: 5 } }, { full: true }, storage);
     rememberPicks(card, {}, { counts: { days: 6 } }, { full: true }, storage);
-    rememberPicks(card, { counts: { days: 4 }, lanes: true }, { lanes: true }, {}, storage);
-    expect(kept()).toEqual({ lanes: true, 'full.count.days': 6, 'full.lanes': true });
-    expect(chosenLayouts(card, keptBy(CARD))).toEqual({ view: undefined, picks: { lanes: true } });
+    rememberPicks(
+      card,
+      { counts: { days: 4 }, lanes: { days: true } },
+      { lanes: { days: true } },
+      {},
+      storage,
+    );
+    expect(kept()).toEqual({
+      'lanes.days': true,
+      'full.count.days': 6,
+      'full.lanes.days': true,
+    });
+    expect(chosenLayouts(card, keptBy(CARD))).toEqual({
+      view: undefined,
+      picks: { lanes: { days: true } },
+    });
     expect(chosenLayouts(card, keptBy(CARD), { full: true })).toEqual({
       view: undefined,
-      picks: { counts: { days: 6 }, lanes: true },
+      picks: { counts: { days: 6 }, lanes: { days: true } },
     });
     expect(resetFullSize(card, storage)).toBe(true);
-    expect(kept()).toEqual({ lanes: true });
+    expect(kept()).toEqual({ 'lanes.days': true });
     rememberView(card, 'month', { full: true }, storage);
     expect(resetChoices(card, '/home', storage)).toBe(true);
     expect(kept()).toEqual({});
+  });
+
+  it('of lanes from when Grid had one switch holds for each of its modes until one is pressed', () => {
+    choose(card.key, { lanes: { value: true }, 'full.lanes': { value: false } }, storage);
+    const read = (full?: boolean) => chosenLayouts(card, keptBy(CARD), { full }).picks;
+    const both = { day: true, days: true };
+    expect(read()).toEqual({ lanes: both });
+    rememberPicks(card, { lanes: both }, { lanes: { days: true } }, {}, storage);
+    expect(kept()).toEqual({ 'lanes.days': true, 'full.lanes': false });
+    expect(read()).toEqual({ lanes: { days: true } });
+    // A pressed day in full size has read neither.
+    rememberPicks(card, {}, { lanes: { day: true } }, { full: true }, storage);
+    expect(read(true)).toEqual({ lanes: { day: true, days: false } });
+    expect(kept()).not.toHaveProperty('full.lanes');
   });
 
   it('a view in full size is measured against the one it opens in', () => {
@@ -472,7 +534,7 @@ describe('choosing', () => {
   it('of a mode shows nowhere without the mode button, and is there again with it', () => {
     const off = { modes: false };
     rememberView(card, 'column', {}, storage);
-    rememberPicks(card, {}, { counts: { days: 4 }, lanes: true }, {}, storage);
+    rememberPicks(card, {}, { counts: { days: 4 }, lanes: { days: true } }, {}, storage);
     const all = kept();
     expect(chosenLayouts(card, keptBy(CARD), off)).toEqual({ view: undefined, picks: {} });
     for (const view of ['month', 'list'] as const) rememberView(card, view, off, storage);
@@ -482,7 +544,7 @@ describe('choosing', () => {
     rememberView(card, 'list', off, storage);
     expect(chosenLayouts(card, keptBy(CARD))).toEqual({
       view: 'column',
-      picks: { modes: { agenda: 'day_cards' }, counts: { days: 4 }, lanes: true },
+      picks: { modes: { agenda: 'day_cards' }, counts: { days: 4 }, lanes: { days: true } },
     });
   });
 

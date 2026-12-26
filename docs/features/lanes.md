@@ -42,9 +42,9 @@ time_grid:
   lanes: true
 ```
 
-In Grid, viewers can turn them on and off for their device, in the
+Viewers can turn them on and off for their device, for each way a layout is drawn, in the
 [mode button's](/features/header-toolbar#choosing-how-a-layout-is-drawn) menu. `time_grid → lanes_switch: false` takes that
-away.
+away in every layout.
 
 ## 👥 One Lane for Several Calendars
 
@@ -72,7 +72,7 @@ profiles:
       - calendar.mia
 ```
 
-In the visual editor it is **Lane** on a profile's page.
+In the visual editor it is **Lane** on a profile's page, under **Share a Lane**.
 
 ### Keeping Something From Taking a Lane
 
@@ -83,9 +83,67 @@ Every lane takes width from the others, so give one only to what needs it:
 - **All-day events alone:** in Grid, a profile whose calendars have
   [`event_type: all_day`](/features/filtering#separating-all-day-from-timed-events) has no lane, and its events stand above
   the hours for everybody.
-- **To-dos for everybody,** such as the shopping: `lane: false` draws a profile's to-dos across all the lanes, over them in a
-  List and Day Cards, and as wide as the day in Grid. Its calendars still have a lane. In the visual editor it is **No Lane for To-dos**, on the
-  profile's page.
+- **Whoever matters less on this card** shares one lane at the end, [Others](#a-lane-for-everybody-else).
+- **What concerns everybody,** such as the family's dinner or the shopping, runs [across all the lanes](#across-all-lanes).
+
+## 🙋 A Lane for Everybody Else
+
+Anyone at the card can choose who has a lane of their own. In the
+[mode button's](/features/header-toolbar#choosing-who-has-a-lane) menu, open **Separate Lanes** and uncheck somebody: their
+events and to-dos move to one lane at the end, **Others**, at their time and with their avatar. Uncheck **Others** too and
+that lane goes, with what is in it.
+
+To have somebody start in Others on every device, write `lane: others`:
+
+```yaml
+lanes: true
+profiles:
+  - name: Anna
+    calendars:
+      - calendar.anna
+  - name: Ben
+    calendars:
+      - calendar.ben
+  - name: Bins
+    lane: others
+    calendars:
+      - calendar.bins
+```
+
+- **The menu can still give them a lane** of their own, on that device.
+- **Others is there only while somebody is in it.**
+- **A profile whose `id` is `others`** is meant instead, where there is one: its lane is then shared.
+
+In the visual editor it is **In Others**, under a profile's **Lane**.
+
+## 🎏 Across All Lanes
+
+With `lane: false`, a profile has no lane, and its events and to-dos are there for everybody:
+
+```yaml
+lanes: true
+profiles:
+  - name: Anna
+    calendars:
+      - calendar.anna
+  - name: Ben
+    calendars:
+      - calendar.ben
+  - name: Family
+    lane: false
+    calendars:
+      - calendar.family
+    todo_lists:
+      - todo.family
+```
+
+- **A List and Day Cards** show them in a row over the lanes.
+- **Grid** shows its events with the all-day ones, a timed one with its start time in front. A to-do with a time stands at
+  its hour, as wide as the day, and moves up there too where an event is in its way.
+- **An event that somebody with a lane has too** stands in that lane alone, with both avatars, where
+  [`filter_duplicates`](/features/filtering#filtering-duplicate-events) draws it once.
+
+In the visual editor it is **No Lane**, under a profile's **Lane**.
 
 ## 📜 A Column per Lane in a List
 
@@ -173,7 +231,7 @@ With [`filter_duplicates`](/features/filtering#filtering-duplicate-events), a di
 in each of their lanes.
 
 Over one day of Grid, an all-day event of theirs reaches over both lanes where they are neighbors, and else stands in each. An
-all-day event of a calendar without a lane reaches over all of them. `allday_band_max_rows` counts for each lane there.
+all-day event of a calendar with `event_type: all_day` reaches over all of them. `allday_band_max_rows` counts for each lane there.
 
 **→ [Days & Events in the configuration reference](/reference/configuration#days-events)**, and
 [Profiles](/reference/configuration#profiles).

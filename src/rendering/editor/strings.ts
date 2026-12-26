@@ -810,7 +810,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
     'Two lines above the days, large enough to read across the room: what is on now, and what comes next.',
   'quick_setup.lock_lanes': 'Prevent Viewers From Changing Lanes',
   'quick_setup.lock_lanes.helper':
-    'Grid’s menu then no longer lets them split its days, a lane for each profile.',
+    'No layout’s menu then lets them turn lanes on or off, or choose who has one.',
   'quick_setup.return_after': 'Return After',
   'quick_setup.return_after.helper':
     'Minutes without a touch until the card shows what it opened with again. Leave it empty to keep what was chosen last.',
@@ -1249,14 +1249,17 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'profiles.lane.aliases': 'column, column of its own, column for a person, side by side',
   'profile_form.lane_mode.option.own.label': 'Its Own Lane',
   'profile_form.lane_mode.option.share.label': 'Share a Lane',
-  'profile_form.lane_mode.option.none.label': 'No Lane for To-dos',
+  'profile_form.lane_mode.option.others.label': 'In Others',
+  'profile_form.lane_mode.option.none.label': 'No Lane',
   'profile_form.lane_mode.option.named.label': 'Named in YAML',
   'profiles.lane.with': 'Share With',
   'profiles.lane_note':
     'Where its events and to-dos go while a layout draws lanes. With Share a Lane, it takes no column of its own.',
-  // Under No Lane for To-dos, which takes only a profile's lists out of the lanes: its calendars always have one.
+  // Under In Others: "Others" is the lane's name on the card (`othersLane`).
+  'profiles.lane_others_note': 'Shares one lane, Others, with every profile set this way.',
+  // Under No Lane.
   'profiles.lane_none_note':
-    'Its events keep a lane of their own and stay in view. Its to-dos run across all the lanes while a layout draws them. To take no column at all, choose Share a Lane.',
+    'It takes no lane: its events and to-dos run across all of them. In Grid, an event with a time stands in the all-day band.',
   'profiles.lane.named': 'Its events share the lane {lane}, named in YAML.',
   // A profile's page's heading over its conditions, and the words search finds it by.
   'profiles.who_sees_it': 'Who Sees It',
@@ -1933,7 +1936,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'time_grid.lanes_switch': 'Viewers Can Turn Lanes On & Off',
   'time_grid.lanes_switch.aliases': 'lanes on and off, lanes switch, lock lanes, toggle lanes',
   'time_grid.lanes_switch.helper':
-    'Lets viewers turn lanes on and off in the menu beside the date, once the card has two lanes. Off, everyone gets what Calendar Lanes says.',
+    'In every layout, viewers can turn lanes on and off and choose who has one, in the menu beside the date, once the card has two lanes. Off, each layout keeps what its Calendar Lanes says.',
   'time_grid.min_day_width': 'Minimum Day Width',
   'time_grid.min_day_width.helper': 'The default, 100px, fits three days at 383px.',
   'time_grid.min_days_to_show': 'Down To',

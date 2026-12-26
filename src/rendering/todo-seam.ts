@@ -257,8 +257,8 @@ export interface TodoLeaves {
     events: ReadonlyArray<CalendarEventData>,
     row: number,
   ): number | string | undefined;
-  /** How many rows a day's to-dos take in a Day List. */
-  count(todos: unknown): number;
+  /** How many rows a day's to-dos take in a Day List, or how many of them have a date alone. */
+  count(todos: unknown, dated?: boolean): number;
   /** "+N more"'s name between its words and the day: ", 2 events, 6 to-dos". */
   more(todos: unknown, events: number, hidden: number): string;
   /** A wide month day's to-dos, placed on the tracks its events leave free or yield. */

@@ -90,8 +90,14 @@ export const columnsStyles = css`
   }
 
   .columns-name > .year-month-name > b {
-    display: inline;
-    line-height: inherit;
+    display: inline-block;
+    /* No wider than the space before the year, which follows on the line and stays where it is. */
+    margin-inline: -0.2em;
+    padding: 0.15em 0.2em;
+  }
+
+  .columns-name > .year-month-name:focus-visible > b {
+    outline-offset: -1.5px;
   }
 
   .columns-name > .year-unnamed {
@@ -109,7 +115,7 @@ export const columnsStyles = css`
 
   .columns-month.current > .columns-name > b,
   .columns-month.current > .columns-name > .year-month-name > b {
-    margin-inline-start: -0.4em;
+    margin-inline: -0.4em 0;
     padding: 0.2em 0.4em;
     border-radius: 0.45em;
     background: var(--calendar-card-today-indicator-color);
@@ -285,6 +291,7 @@ export const columnsStyles = css`
   }
 
   .columns-on.opens {
+    --columns-around: calc(2px * var(--year-scale));
     isolation: isolate;
   }
 
@@ -301,9 +308,22 @@ export const columnsStyles = css`
     --columns-beside: calc(var(--columns-icon) + 5px * var(--year-scale));
   }
 
+  /* What it draws under a pointer: the face and the title, with the same room on every side. */
+  .columns-on.opens::after {
+    position: absolute;
+    inset-block: calc(
+      (var(--columns-row) - max(var(--ccp-avatar-size), 1.25 * var(--columns-text))) /
+        2 - var(--columns-around)
+    );
+    inset-inline: calc(-1 * var(--columns-around))
+      calc(var(--columns-beside, 0px) - var(--columns-around));
+    z-index: -1;
+    border-radius: 6px;
+    content: '';
+  }
+
   @media (hover: hover) {
-    .columns-on.opens:hover::before {
-      border-radius: 6px;
+    .columns-on.opens:hover::after {
       background: ${EVENT_WASH_HOVER};
     }
   }

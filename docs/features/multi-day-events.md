@@ -71,6 +71,8 @@ Those of a full day or longer, over two dates or more. A night from 22:00 to 06:
 
 ## 📅 Grid & Month
 
+Neither splits a long event: it is one bar over its days.
+
 - **An all-day event,** and a timed one of a full day or longer, is one bar.
   [`multiday_banners: false`](/features/grid-view#long-timed-events-as-banners) draws the timed ones on each day instead.
 - **A shorter one,** such as a night shift, stands on each day it touches.

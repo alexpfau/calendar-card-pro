@@ -604,6 +604,30 @@ describe('the dashboard', () => {
     expect(closed).toBe(-100);
   });
 
+  it('moves before the day is drawn, and after its entry in the browser’s history', async () => {
+    const card = await cardWithDays({ view: 'list', ...OPENS });
+    const steps: string[] = [];
+    const push = history.pushState.bind(history);
+    vi.spyOn(history, 'pushState').mockImplementation((...args) => {
+      steps.push('entry');
+      push(...args);
+    });
+    vi.spyOn(window, 'scrollBy').mockImplementation((() =>
+      steps.push('scroll')) as unknown as typeof window.scrollBy);
+    const render = card.element.render;
+    card.element.render = function () {
+      steps.push('draw');
+      return render.call(this);
+    };
+    const body = card.root.querySelector<HTMLElement>('ha-card')!;
+    Object.defineProperty(body, 'offsetHeight', { value: 400 });
+    vi.spyOn(body, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, -100, 900, 400));
+    await card.pressDate(19);
+    // The entry keeps where the page stood, which the browser goes back to.
+    expect(steps.slice(0, 3)).toEqual(['entry', 'scroll', 'draw']);
+    expect(steps.filter((step) => step === 'scroll')).toHaveLength(1);
+  });
+
   it('stays where the reader moved it since', async () => {
     const [open, closed] = await visit((scroll) => scroll(30));
     expect(closed).toBe(open - 30);

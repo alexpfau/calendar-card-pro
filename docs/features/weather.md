@@ -49,6 +49,8 @@ There is no line for the whole card: a `weather` at the top level is
 
 ## ⚙️ Weather Configuration Options
 
+The first is for the whole card, and the others go under `weather` in a layout.
+
 | Option               | Type   | Default | Description                       |
 | -------------------- | ------ | ------- | --------------------------------- |
 | `weather_entity`     | string | -       | The Home Assistant weather entity |
@@ -83,6 +85,8 @@ Under `weather → event`:
 | `color`                   | string  | `var(--secondary-text-color)` | Color of both. `accent` takes the event's, which is the default where `event_color` does |
 
 ## 📍 Weather Display Positions
+
+The forecast can stand in two places, or in both.
 
 - **Beside a date** is the forecast for the day.
 - **Beside an event** is the one for the hour it begins, or the nearest hour of that day the forecast has. An all-day event has the day's, and an event that is over has none.

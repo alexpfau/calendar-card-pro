@@ -7,7 +7,7 @@ import * as Constants from '../config/constants';
 import * as ScrollEdge from '../interaction/scroll-edge';
 import * as Logger from '../utils/logger';
 import { prefersReducedMotion } from '../utils/media';
-import { type SwitchSide, arrive, arriveFrom } from '../utils/switch-motion';
+import { type SwitchSide, arrive, arriveFrom, step } from '../utils/switch-motion';
 
 /**
  * How far the days follow a swipe's finger: half its pace at first, easing toward
@@ -42,6 +42,8 @@ export interface SwipeHost {
   drawsSidebar(): boolean;
   endGesture(): void;
   isBeingEdited(): boolean;
+  /** Draws the card again, with everything it measures of what is drawn. */
+  measureAgain(): void;
   isInitialLoad(): boolean;
   pageRequested(): string | null;
   pageShown(): string | null;
@@ -76,6 +78,9 @@ export class SwipeController {
 
   /** The motion last started on the content container: a spring-back or an arrival. */
   swipeMotion: Animation | null = null;
+
+  /** The step into a day or out of one while it plays (`playStep`). */
+  private _step: Animation | null = null;
 
   /**
    * The page a swipe asked for, until it is drawn, and the side its days arrive from: `1` from
@@ -330,6 +335,59 @@ export class SwipeController {
     this.swipeMotion?.cancel();
     this.swipeMotion = arriveFrom(pane, arrival.side) ?? null;
     return true;
+  }
+
+  /**
+   * Plays the step into a day or out of one, over the days just drawn. A sidebar that came or went with
+   * it fades in with the rest, as for a switch.
+   *
+   * @param into - Whether a day was opened
+   * @param at - Where in the events area, or null for its middle
+   * @param dockWas - Whether the sidebar was drawn before
+   */
+  playStep(into: boolean, at: { x: number; y: number } | null, dockWas: boolean): void {
+    this.bodyArrival = undefined;
+    if (this._host.isBeingEdited()) return;
+    if (dockWas !== this._host.drawsSidebar()) {
+      this.queueBodyArrival(undefined, dockWas);
+      this.syncBodyArrival();
+      return;
+    }
+    const pane = this._host.renderRoot().querySelector<HTMLElement>('.content-container');
+    if (!pane) return;
+    this.swipeArrival = null;
+    this.swipeMotion?.cancel();
+    const motion = step(pane, into, at) ?? null;
+    this.swipeMotion = this._step = motion;
+    if (!motion) return;
+    // What measures between two draws, as a font that arrives does, measures again at rest.
+    const rest = () => {
+      if (this._step === motion) this._step = null;
+      // Chromium keeps an avatar's letter as it laid it out while scaled, until its place is written again.
+      for (const letter of pane.querySelectorAll('svg text')) {
+        letter.setAttribute('y', letter.getAttribute('y') ?? '');
+      }
+      this._host.measureAgain();
+    };
+    motion.finished?.then(rest, rest);
+  }
+
+  /**
+   * Runs what measures, a draw above all, with a step held where it ends, so everything has its own size
+   * and place, and lets the step go on from where it was. No frame is painted in between.
+   *
+   * @param run - What measures
+   */
+  atRest(run: () => void): void {
+    const motion = this._step;
+    const at = motion?.playState === 'running' ? motion.currentTime : null;
+    if (!motion || at === null) return run();
+    motion.currentTime = Constants.TIMING.STEP;
+    try {
+      run();
+    } finally {
+      if (motion.playState !== 'idle') motion.currentTime = at;
+    }
   }
 
   /**
