@@ -110,6 +110,8 @@
   "eventSeriesChanged": "此系列已在别处更改。此更改未保存。",
   "eventSeriesUnchecked": "无法检查此系列，因此未保存任何内容。请重试。",
   "eventSeriesBound": "无法从这一天起更改此系列的所有后续日程。只能更改此日程。",
+  "eventGone": "此日程已在别处更改或删除。此更改未保存。",
+  "eventBothChanged": "别处也更改了：{fields}。再次保存可保留您的版本。",
   "filterTotal": "日历筛选，{count} 个日历",
   "filterHidden": "已隐藏：{names}",
   "showAll": "全部显示",

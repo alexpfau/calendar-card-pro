@@ -97,6 +97,8 @@
   "eventSeriesChanged": "Ta niz je bil spremenjen drugje. Ta sprememba ni bila shranjena.",
   "eventSeriesUnchecked": "Tega niza ni bilo mogoče preveriti, zato ni bilo nič shranjeno. Poskusite znova.",
   "eventSeriesBound": "Od tega dne ni mogoče spremeniti vseh prihodnjih dogodkov niza. Spremeniti je mogoče samo ta dogodek.",
+  "eventGone": "Ta dogodek je bil spremenjen ali izbrisan drugje. Ta sprememba ni bila shranjena.",
+  "eventBothChanged": "Spremenjeno tudi drugje: {fields}. Shranite znova, da obdržite svojo različico.",
   "filterTotal": "Filter koledarjev, koledarji: {count}",
   "filterHidden": "Skrito: {names}",
   "showAll": "Prikaži vse",

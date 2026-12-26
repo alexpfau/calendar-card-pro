@@ -97,6 +97,8 @@
   "eventSeriesChanged": "Cette série a été modifiée ailleurs. Cette modification n’a pas été enregistrée.",
   "eventSeriesUnchecked": "Cette série n’a pas pu être vérifiée, rien n’a donc été enregistré. Veuillez réessayer.",
   "eventSeriesBound": "À partir de ce jour, tous les événements futurs de la série ne peuvent pas être modifiés. Seul cet événement peut l’être.",
+  "eventGone": "Cet événement a été modifié ou supprimé ailleurs. Cette modification n’a pas été enregistrée.",
+  "eventBothChanged": "Également modifié ailleurs : {fields}. Enregistrez à nouveau pour garder votre version.",
   "filterTotal": "Filtre des calendriers, {count} calendriers",
   "filterHidden": "Masqués : {names}",
   "showAll": "Tout afficher",

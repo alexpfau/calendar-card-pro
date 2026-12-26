@@ -105,6 +105,8 @@
   "eventSeriesChanged": "Ši serija pakeista kitur. Šis pakeitimas neišsaugotas.",
   "eventSeriesUnchecked": "Šios serijos nepavyko patikrinti, todėl niekas neišsaugota. Bandykite dar kartą.",
   "eventSeriesBound": "Nuo šios dienos negalima pakeisti visų būsimų serijos įvykių. Galima pakeisti tik šį įvykį.",
+  "eventGone": "Šis įvykis pakeistas arba ištrintas kitur. Šis pakeitimas neišsaugotas.",
+  "eventBothChanged": "Pakeista ir kitur: {fields}. Išsaugokite dar kartą, kad liktų jūsų versija.",
   "filterTotal": "Kalendorių filtras, kalendorių: {count}",
   "filterHidden": "Paslėpta: {names}",
   "showAll": "Rodyti visus",

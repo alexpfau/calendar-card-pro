@@ -97,6 +97,8 @@
   "eventSeriesChanged": "Ezt a sorozatot máshol módosították. Ez a módosítás nem lett mentve.",
   "eventSeriesUnchecked": "Ezt a sorozatot nem sikerült ellenőrizni, ezért semmi sem lett mentve. Próbálja újra.",
   "eventSeriesBound": "Ettől a naptól a sorozat összes jövőbeli eseménye nem módosítható. Csak ez az esemény módosítható.",
+  "eventGone": "Ezt az eseményt máshol módosították vagy törölték. Ez a módosítás nem lett mentve.",
+  "eventBothChanged": "Máshol is módosítva: {fields}. Mentse újra a saját változat megtartásához.",
   "filterTotal": "Naptárszűrő, {count} naptár",
   "filterHidden": "Rejtett: {names}",
   "showAll": "Összes megjelenítése",

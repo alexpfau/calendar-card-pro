@@ -105,6 +105,8 @@
   "eventSeriesChanged": "Þessari röð var breytt annars staðar. Þessi breyting var ekki vistuð.",
   "eventSeriesUnchecked": "Ekki var hægt að athuga þessa röð og því var ekkert vistað. Reyndu aftur.",
   "eventSeriesBound": "Ekki er hægt að breyta öllum síðari viðburðum raðarinnar frá þessum degi. Aðeins er hægt að breyta þessum viðburði.",
+  "eventGone": "Þessum viðburði var breytt eða eytt annars staðar. Þessi breyting var ekki vistuð.",
+  "eventBothChanged": "Einnig breytt annars staðar: {fields}. Vistaðu aftur til að halda þinni útgáfu.",
   "filterTotal": "Dagatalasía, dagatöl: {count}",
   "filterHidden": "Falið: {names}",
   "showAll": "Sýna öll",

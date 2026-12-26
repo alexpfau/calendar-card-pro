@@ -105,6 +105,8 @@
   "eventSeriesChanged": "Esta série foi alterada noutro local. Esta alteração não foi guardada.",
   "eventSeriesUnchecked": "Não foi possível verificar esta série, por isso nada foi guardado. Tente novamente.",
   "eventSeriesBound": "A partir deste dia, não é possível alterar todos os eventos futuros da série. Só é possível alterar este evento.",
+  "eventGone": "Este evento foi alterado ou eliminado noutro local. Esta alteração não foi guardada.",
+  "eventBothChanged": "Também alterado noutro local: {fields}. Guarde novamente para manter a sua versão.",
   "filterTotal": "Filtro de calendários, {count} calendários",
   "filterHidden": "Ocultos: {names}",
   "showAll": "Mostrar todos",

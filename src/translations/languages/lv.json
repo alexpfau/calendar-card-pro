@@ -105,6 +105,8 @@
   "eventSeriesChanged": "Šī sērija tika mainīta citur. Šīs izmaiņas netika saglabātas.",
   "eventSeriesUnchecked": "Šo sēriju neizdevās pārbaudīt, tāpēc nekas netika saglabāts. Mēģiniet vēlreiz.",
   "eventSeriesBound": "No šīs dienas nevar mainīt visus turpmākos sērijas notikumus. Var mainīt tikai šo notikumu.",
+  "eventGone": "Šis notikums tika mainīts vai dzēsts citur. Šīs izmaiņas netika saglabātas.",
+  "eventBothChanged": "Mainīts arī citur: {fields}. Saglabājiet vēlreiz, lai paturētu savu versiju.",
   "filterTotal": "Kalendāru filtrs, kalendāru skaits: {count}",
   "filterHidden": "Paslēpts: {names}",
   "showAll": "Rādīt visus",

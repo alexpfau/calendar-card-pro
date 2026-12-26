@@ -97,6 +97,8 @@
   "eventSeriesChanged": "Denne serie blev ændret et andet sted. Denne ændring blev ikke gemt.",
   "eventSeriesUnchecked": "Denne serie kunne ikke kontrolleres, så intet blev gemt. Prøv igen.",
   "eventSeriesBound": "Fra denne dag kan seriens fremtidige begivenheder ikke alle ændres. Kun denne begivenhed kan ændres.",
+  "eventGone": "Denne begivenhed blev ændret eller slettet et andet sted. Denne ændring blev ikke gemt.",
+  "eventBothChanged": "Også ændret et andet sted: {fields}. Gem igen for at beholde din version.",
   "filterTotal": "Kalenderfilter, {count} kalendere",
   "filterHidden": "Skjult: {names}",
   "showAll": "Vis alle",

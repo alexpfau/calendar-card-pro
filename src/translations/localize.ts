@@ -30,6 +30,10 @@ export type CardTranslations = Types.Translations &
     eventSeriesUnchecked: string;
     /** Said in place of saving all future events of a series from a day that would lose others. */
     eventSeriesBound: string;
+    /** Said in place of saving an event its calendar no longer holds as it was opened. */
+    eventGone: string;
+    /** Said once in place of saving over what was changed elsewhere too: `{fields}` names it. */
+    eventBothChanged: string;
     setup: string;
     datePickerTitle: string;
     datePickerMonth: string;

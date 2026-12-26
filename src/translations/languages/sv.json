@@ -97,6 +97,8 @@
   "eventSeriesChanged": "Den här serien ändrades på ett annat ställe. Den här ändringen sparades inte.",
   "eventSeriesUnchecked": "Den här serien kunde inte kontrolleras, så inget sparades. Försök igen.",
   "eventSeriesBound": "Från den här dagen går det inte att ändra alla framtida händelser i serien. Bara den här händelsen kan ändras.",
+  "eventGone": "Den här händelsen ändrades eller togs bort på ett annat ställe. Den här ändringen sparades inte.",
+  "eventBothChanged": "Även ändrat på ett annat ställe: {fields}. Spara igen för att behålla din version.",
   "filterTotal": "Kalenderfilter, {count} kalendrar",
   "filterHidden": "Dolda: {names}",
   "showAll": "Visa alla",

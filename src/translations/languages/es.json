@@ -97,6 +97,8 @@
   "eventSeriesChanged": "Esta serie se ha cambiado en otro lugar. Este cambio no se ha guardado.",
   "eventSeriesUnchecked": "No se ha podido comprobar esta serie, así que no se ha guardado nada. Inténtalo de nuevo.",
   "eventSeriesBound": "Desde este día no se pueden cambiar todos los eventos futuros de la serie. Solo se puede cambiar este evento.",
+  "eventGone": "Este evento se ha cambiado o eliminado en otro lugar. Este cambio no se ha guardado.",
+  "eventBothChanged": "También se ha cambiado en otro lugar: {fields}. Guarda de nuevo para conservar tu versión.",
   "filterTotal": "Filtro de calendarios, {count} calendarios",
   "filterHidden": "Ocultos: {names}",
   "showAll": "Mostrar todos",

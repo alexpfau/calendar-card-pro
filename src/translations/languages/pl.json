@@ -105,6 +105,8 @@
   "eventSeriesChanged": "Ta seria została zmieniona gdzie indziej. Ta zmiana nie została zapisana.",
   "eventSeriesUnchecked": "Nie udało się sprawdzić tej serii, więc nic nie zostało zapisane. Spróbuj ponownie.",
   "eventSeriesBound": "Od tego dnia nie można zmienić wszystkich przyszłych wydarzeń serii. Można zmienić tylko to wydarzenie.",
+  "eventGone": "To wydarzenie zostało zmienione lub usunięte gdzie indziej. Ta zmiana nie została zapisana.",
+  "eventBothChanged": "Zmieniono też gdzie indziej: {fields}. Zapisz ponownie, aby zachować swoją wersję.",
   "filterTotal": "Filtr kalendarzy, kalendarze: {count}",
   "filterHidden": "Ukryte: {names}",
   "showAll": "Pokaż wszystkie",

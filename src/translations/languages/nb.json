@@ -97,6 +97,8 @@
   "eventSeriesChanged": "Denne serien ble endret et annet sted. Denne endringen ble ikke lagret.",
   "eventSeriesUnchecked": "Denne serien kunne ikke kontrolleres, så ingenting ble lagret. Prøv igjen.",
   "eventSeriesBound": "Fra denne dagen kan ikke alle fremtidige hendelser i serien endres. Bare denne hendelsen kan endres.",
+  "eventGone": "Denne hendelsen ble endret eller slettet et annet sted. Denne endringen ble ikke lagret.",
+  "eventBothChanged": "Også endret et annet sted: {fields}. Lagre på nytt for å beholde din versjon.",
   "filterTotal": "Kalenderfilter, {count} kalendere",
   "filterHidden": "Skjult: {names}",
   "showAll": "Vis alle",

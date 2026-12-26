@@ -59,6 +59,11 @@ interface Options {
   dashboard?: 'en' | 'he';
 }
 
+/** Lets a save read its event before it writes: the calendar answers a few turns later. */
+const asked = async () => {
+  for (let turn = 0; turn < 40; turn++) await Promise.resolve();
+};
+
 /**
  * Open a popover the way Home Assistant does, and wait for it to draw.
  *
@@ -86,7 +91,11 @@ async function open(params: Partial<PopoverParams>, options: Options = {}) {
     }),
     callWS,
     // What its calendar holds as a series is saved: the event as it was opened.
-    callApi: async () => [params.entry ?? SWIM],
+    callApi: async () => {
+      const { dtstart, dtend, ...entry } = params.entry ?? SWIM;
+      const at = (bound: string) => ({ [bound.includes('T') ? 'dateTime' : 'date']: bound });
+      return [{ ...entry, start: at(dtstart), end: at(dtend) }];
+    },
     localize: (key: string) => options.strings?.[key] ?? '',
   } as unknown as Types.Hass;
   el.addEventListener('dialog-closed', (ev) => closed((ev as CustomEvent).detail));
@@ -566,6 +575,8 @@ describe('saving and closing', () => {
     expect(save(el)).toBe(false);
     expect(el.closeDialog()).toBe(false);
     expect(closed).not.toHaveBeenCalled();
+    await asked();
+    expect(el.closeDialog()).toBe(false);
     answer();
     await vi.waitFor(() => expect(closed).toHaveBeenCalledTimes(1));
     expect(writes()).toHaveLength(1);
@@ -701,6 +712,7 @@ describe('saving and closing', () => {
     // Another field changed: the times are written as stored, never moved onto a step.
     await type('textarea.title', 'Swim lesson');
     save(el);
+    await asked();
     expect(writes()[0].event).toMatchObject({
       dtstart: '2026-11-03T18:47:00Z',
       dtend: '2026-11-03T19:47:00Z',
@@ -755,6 +767,7 @@ describe('saving and closing', () => {
     await el.updateComplete;
     expect([endTime.value, endTime.getAttribute('step')]).toEqual(['17:02', '60']);
     save(el);
+    await asked();
     expect(writes()[0].event).toMatchObject({
       dtstart: '2026-11-03T16:00:00Z',
       dtend: '2026-11-03T17:02:00Z',
@@ -770,6 +783,7 @@ describe('saving and closing', () => {
     await el.updateComplete;
 
     save(el);
+    await asked();
     expect(writes()[0].event).toMatchObject({
       dtstart: '2026-11-03T18:30:00Z',
       dtend: '2026-11-03T19:30:00Z',
@@ -792,6 +806,7 @@ describe('saving and closing', () => {
     await el.updateComplete;
     await pickEventDate(endDate, '2026-11-06');
     await press(button('Save'));
+    await asked();
     expect(writes()[0].event).toMatchObject({
       dtstart: '2026-11-05T18:30:00Z',
       dtend: '2026-11-06T20:15:00Z',
@@ -890,6 +905,7 @@ describe('saving and closing', () => {
     expect(changed).not.toHaveBeenCalled();
     await type('textarea.title', 'Swim practice');
     save(el);
+    await asked();
     expect(writes()[0].event).toMatchObject({ dtstart, dtend });
   });
 
@@ -1055,6 +1071,7 @@ describe('saving and closing', () => {
       expect(root.querySelector('.ask')).toBeNull();
 
       await press(action);
+      await asked();
       if (label === 'Save') expect(writes()[0]?.type).toBe('calendar/event/update');
       else expect(root.querySelector('.ask')).not.toBeNull();
     },
@@ -1211,6 +1228,7 @@ describe('saving and closing', () => {
     expect(start.value).toBe('0202-11-03');
     await pickEventDate(start, '2026-11-05');
     save(el);
+    await asked();
     expect(writes()[0].event).toMatchObject({ dtstart: '2026-11-05', dtend: '2026-11-06' });
   });
 
@@ -1366,6 +1384,7 @@ describe('a repeating event', () => {
 
     await chooseScope('Only this event');
     await press(confirm());
+    await asked();
     expect(writes()).toEqual([expect.objectContaining({ recurrence_range: '' })]);
   });
 
@@ -1460,6 +1479,7 @@ describe('a repeating event', () => {
           // A failed save goes back to the form, so it asks again.
           await chooseScope('Only this event');
           await clickOn(el, button(name), 0);
+          await asked();
         }
         expect(writes()).toHaveLength(2);
       })(),
@@ -1484,6 +1504,7 @@ describe('a repeating event', () => {
       expect(root.querySelector('.ask')).not.toBeNull();
       vi.advanceTimersByTime(600);
       await clickOn(el, button('Only this event'));
+      await asked();
       expect(writes().length).toBeGreaterThan(0);
     }),
   );
@@ -2945,7 +2966,13 @@ function deferredWrite() {
         settle = (fail?: unknown) => (fail ? reject(fail) : resolve(undefined));
       }),
   );
-  return { write, settle: (fail?: unknown) => settle(fail) };
+  return {
+    write,
+    settle: async (fail?: unknown) => {
+      await asked();
+      settle(fail);
+    },
+  };
 }
 
 describe('while Home Assistant is saving', () => {
@@ -2960,7 +2987,7 @@ describe('while Home Assistant is saving', () => {
     const title = root.querySelector<HTMLTextAreaElement>('textarea.title')!;
     title.value = 'Second';
     title.dispatchEvent(new Event('input'));
-    settle();
+    await settle();
     await vi.waitFor(() => expect(closed).toHaveBeenCalledTimes(1));
     expect(writes()).toHaveLength(1);
     expect(writes()[0].event).toMatchObject({ summary: 'First' });
@@ -2978,7 +3005,7 @@ describe('while Home Assistant is saving', () => {
     expect(closed).not.toHaveBeenCalled();
     expect(root.querySelector('dialog')?.open).toBe(true);
 
-    settle();
+    await settle();
     await vi.waitFor(() => expect(closed).toHaveBeenCalledTimes(1));
     expect(writes()).toEqual([
       { type: 'calendar/event/delete', entity_id: 'calendar.ben', uid: 'u-swim' },
@@ -2998,7 +3025,7 @@ describe('while Home Assistant is saving', () => {
     expect(closed).not.toHaveBeenCalled();
     expect(pageScrolls()).toBe(false);
 
-    settle({ message: 'Calendar is read-only' });
+    await settle({ message: 'Calendar is read-only' });
     await vi.waitFor(() =>
       expect(root.querySelector('[role="alert"]')?.textContent).toContain('read-only'),
     );
@@ -3038,7 +3065,7 @@ describe('while Home Assistant is saving', () => {
       updated: () => undefined,
     });
     await el.updateComplete;
-    settle(failure);
+    await settle(failure);
     await new Promise((resolve) => setTimeout(resolve, 0));
     await el.updateComplete;
 
@@ -3132,6 +3159,7 @@ describe('switching All day off again', () => {
     expect(shown()).toEqual(['2026-11-04', '15:30', '2026-11-04', '16:30']);
     await type('textarea.title', 'Swim');
     save(el);
+    await asked();
     expect(writes()[0].event).toMatchObject({
       dtstart: new Date(2026, 10, 4, 15, 30).toISOString().slice(0, 19) + 'Z',
       dtend: new Date(2026, 10, 4, 16, 30).toISOString().slice(0, 19) + 'Z',
@@ -3274,7 +3302,7 @@ describe('the keyboard', () => {
     await press(button('Save'));
     expect(root.querySelector('.panel')?.hasAttribute('inert')).toBe(true);
 
-    settle({ message: 'Calendar is read-only' });
+    await settle({ message: 'Calendar is read-only' });
     await vi.waitFor(() => expect(root.querySelector('[role="alert"]')).not.toBeNull());
     await el.updateComplete;
     await el.updateComplete;
@@ -5306,7 +5334,7 @@ describe('a change of the time zone (backlog item 900)', () => {
     );
     await type('textarea.title', 'Swim lesson');
     save(el);
-    await el.updateComplete;
+    await asked();
     expect(writes()).toHaveLength(1);
 
     Zone.use(createZoneEngine('Pacific/Honolulu')!);

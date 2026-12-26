@@ -51,7 +51,7 @@ import { readEvents } from '../interaction/read-events';
 import * as RRule from '../interaction/rrule';
 import type { AvatarData } from '../todos/avatar';
 import * as Localize from '../translations/localize';
-import { getLocalDateKey } from '../utils/dates';
+import { addDaysKeepingTime, getLocalDateKey } from '../utils/dates';
 import { formatNameList, isolateClockReadings } from '../utils/format';
 import * as Links from '../utils/links';
 import * as Logger from '../utils/logger';
@@ -174,8 +174,15 @@ type StringKey = keyof typeof T;
  */
 const UNKNOWN_ERROR = 'Unknown error';
 
-/** Why a change to a series is not saved, by the sentence that says so. */
-type SeriesProblem = 'eventSeriesChanged' | 'eventSeriesUnchecked' | 'eventSeriesBound';
+/** How long a save waits to read an event as it stands now, and a series, in milliseconds. */
+const EVENT_WAIT = 5000;
+const SERIES_WAIT = 15000;
+
+/** How many days either side of a single event it is looked for, which it may have moved by. */
+const EVENT_REACH = 31;
+
+/** Why a change is not saved, by the sentence that says so. */
+type SaveProblem = 'eventSeriesChanged' | 'eventSeriesUnchecked' | 'eventSeriesBound' | 'eventGone';
 
 const FREQUENCIES = ['none', 'daily', 'weekly', 'monthly', 'yearly'] as const;
 const WEEKDAYS: RRule.Weekday[] = ['MO', 'TU', 'WE', 'TH', 'FR', 'SA', 'SU'];
@@ -314,6 +321,10 @@ export class EventPopover extends Shell.PopoverShell {
   };
 
   private _original?: Model.Draft;
+  /** The event as its calendar last answered with it, once a save has asked (`_asItStands`). */
+  private _now?: Model.Draft;
+  /** What was changed elsewhere in fields changed here too, already said: the next save overrules it. */
+  private readonly _overruled = new Map<Model.EventField, string>();
   /**
    * The times the event had before All day was last switched on, which switching it off gives
    * back (`_setAllDay`): a slot tapped in a grid, or an event's own. None for a draft that has
@@ -505,6 +516,8 @@ export class EventPopover extends Shell.PopoverShell {
     this._timeLeftOpen = false;
     this._carriedDay = undefined;
     this._original = { ...draft, times: { ...draft.times } };
+    this._now = undefined;
+    this._overruled.clear();
     // Dropped by a drag: the move is the change, and the only question left is which
     // occurrences it covers (`_requestClose` asks it for a repeating event).
     this._draft =
@@ -842,26 +855,50 @@ export class EventPopover extends Shell.PopoverShell {
     this._phase = 'saving';
     this._editing = undefined;
     this._error = undefined;
-    if (original && Model.changesSeries(params.entry, range)) {
+    let saved = draft;
+    if (original && params.entry?.uid) {
       const revision = Zone.currentRevision();
-      const problem = await this._seriesProblem(hass, params, draft, original);
+      const answer = await this._asItStands(hass, params, draft, original, range);
       // Outdated meanwhile, it closes without writing, as it would have before Save (`updated`).
       if (this._outdated || Zone.currentRevision() !== revision) {
         if (openId === this._openId) this._phase = 'edit';
         return;
       }
-      if (problem) {
-        // The card may not know either, and would open the event as it was once more.
-        if (problem === 'eventSeriesChanged') params.updated(params.calendarId);
+      const refuse = (reason: string) => {
         if (openId !== this._openId) return;
         this._phase = 'edit';
-        this._error = this._card(problem);
+        this._error = reason;
         this._refocusAfterFailure(focused, openId);
+      };
+      if (typeof answer === 'string') {
+        // The card may not know either, and would open the event as it was once more.
+        if (answer === 'eventSeriesChanged' || answer === 'eventGone') {
+          params.updated(params.calendarId);
+        }
+        refuse(this._card(answer));
         return;
+      }
+      // Without an answer now, an earlier one still says more than what it was opened with.
+      const held = openId === this._openId;
+      const now = answer ?? (held ? this._now : undefined);
+      if (now) {
+        if (held) this._now = now;
+        const over = Model.overNow(draft, original, now);
+        const unsaid = over.both.filter(
+          (field) => this._overruled.get(field) !== Model.fieldValue(now, field),
+        );
+        if (unsaid.length > 0) {
+          if (held) {
+            for (const field of unsaid) this._overruled.set(field, Model.fieldValue(now, field));
+          }
+          refuse(this._bothChanged(unsaid, draft, now));
+          return;
+        }
+        saved = over.draft;
       }
     }
     if (params.mode === 'event' && draft.calendarId !== params.calendarId) {
-      await this._move(hass, params, draft, original, range, openId, focused);
+      await this._move(hass, params, saved, original, range, openId, focused);
       return;
     }
     // A retry after an add to several goes the same way, so it still names what went unanswered.
@@ -878,7 +915,7 @@ export class EventPopover extends Shell.PopoverShell {
         await Writes.updateEvent(
           hass,
           { entityId: params.calendarId, uid: entry.uid, recurrenceId: entry.recurrence_id, range },
-          Model.eventWrite(draft, original, entry.recurrence_id ? range : undefined),
+          Model.eventWrite(saved, original, entry.recurrence_id ? range : undefined),
         );
       }
     } catch (error) {
@@ -905,38 +942,86 @@ export class EventPopover extends Shell.PopoverShell {
   }
 
   /**
-   * Asks Home Assistant whether a series still repeats as it did when the popover opened on it,
-   * before a write that covers more than one occurrence (backlog item 983). Changed from a later day
-   * on elsewhere, a series ends its rule there. Written over with the rule it had, those days came
-   * twice; written with the rule it has now, from its first day on, they were erased. So nothing is
-   * written over a series that changed, nor over one nobody could ask about: a day lost this way
-   * can't be brought back. Nor from a day that would take others along (`Model.losesDays`), except
-   * to another calendar, since a move adds the series there and deletes no more than it here.
+   * Reads an event as its calendar holds it now, before it is written over (backlog item 983): it
+   * may have been changed elsewhere since the popover opened, or since the card last heard.
+   *
+   * A write over more than one occurrence needs more than that, and the answer. The series has to
+   * repeat as it did: changed from a later day on elsewhere, it ends its rule there. Written over
+   * with the rule it had, those days came twice; written with the rule it has now, from its first
+   * day on, they were erased. Nor may it be written from a day that would take others along
+   * (`Model.losesDays`), except to another calendar, since a move adds the series there and deletes
+   * no more than it here. A day lost this way can't be brought back.
    *
    * @param hass - Home Assistant
    * @param params - What the popover opened with
    * @param draft - The draft
    * @param original - The draft the popover opened with
-   * @returns Why nothing may be written, or undefined
+   * @param range - For a repeating event, which occurrences the change covers
+   * @returns The draft it would open with now, why nothing may be written, or undefined where one
+   *   event's calendar doesn't answer
    */
-  private async _seriesProblem(
+  private async _asItStands(
     hass: Types.Hass,
     { entry, calendarId }: Model.PopoverParams,
     draft: Model.Draft,
     original: Model.Draft,
-  ): Promise<SeriesProblem | undefined> {
-    const rows = await readEvents(hass, calendarId, Model.seriesWindow(original));
-    if (!rows) return 'eventSeriesUnchecked';
-    // An integration may name several rows alike, of which one is the event.
-    const now = rows.find(
-      (each) =>
-        each.uid === entry?.uid &&
-        (each.recurrence_id || undefined) === (entry?.recurrence_id || undefined) &&
-        (each.rrule || undefined) === original.storedRule,
-    );
-    if (!now) return 'eventSeriesChanged';
+    range: Writes.RecurrenceRange | undefined,
+  ): Promise<Model.Draft | SaveProblem | undefined> {
+    const series = Model.changesSeries(entry, range);
+    const span = series
+      ? Model.seriesWindow(original)
+      : {
+          start: addDaysKeepingTime(original.times.start, -EVENT_REACH),
+          end: addDaysKeepingTime(original.times.end, EVENT_REACH),
+        };
+    const rows = await readEvents(hass, calendarId, span, series ? SERIES_WAIT : EVENT_WAIT);
+    if (!rows) return series ? 'eventSeriesUnchecked' : undefined;
+    const one = Boolean(entry?.recurrence_id) && !series;
+    const drafts = rows.flatMap((row) => {
+      const same =
+        row.uid === entry?.uid &&
+        (row.recurrence_id || undefined) === (entry?.recurrence_id || undefined) &&
+        (one || (row.rrule || undefined) === original.storedRule);
+      const now = same ? Model.draftNow(original, row) : undefined;
+      return now ? [{ row, now }] : [];
+    });
+    // An integration may name several rows alike, each day of a series even: the event is the one
+    // that didn't change, or else the one at its time. Another day's time is not to be taken for it.
+    const opened = Model.fieldValue(original, 'times');
+    const found =
+      drafts.find(({ now }) => !Model.isDirty(now, original)) ??
+      drafts.find(({ now }) => Model.fieldValue(now, 'times') === opened) ??
+      (drafts.length === 1 ? drafts[0] : undefined);
+    if (!found) return series ? 'eventSeriesChanged' : 'eventGone';
     const stays = Boolean(entry?.recurrence_id) && draft.calendarId === calendarId;
-    return stays && Model.losesDays(rows, now) ? 'eventSeriesBound' : undefined;
+    if (series && stays && Model.losesDays(rows, found.row)) return 'eventSeriesBound';
+    return found.now;
+  }
+
+  /**
+   * Names the fields changed both here and elsewhere, and how to keep what was changed here.
+   *
+   * @param fields - The fields
+   * @param draft - The draft
+   * @param now - The draft the popover would open with now
+   * @returns The sentence
+   */
+  private _bothChanged(
+    fields: readonly Model.EventField[],
+    draft: Model.Draft,
+    now: Model.Draft,
+  ): string {
+    const names = fields.flatMap((field) => {
+      if (field === 'summary') return this._card('eventTitle');
+      if (field === 'description') return this._card('eventNotes');
+      if (field === 'location') return this._t('location');
+      if (draft.times.allDay !== now.times.allDay) return this._t('allDay');
+      return (['start', 'end'] as const)
+        .filter((bound) => draft.times[bound].getTime() !== now.times[bound].getTime())
+        .map((bound) => this._t(bound));
+    });
+    const list = formatNameList(names, this._cardLanguage);
+    return this._card('eventBothChanged').replace('{fields}', () => list);
   }
 
   /**
@@ -1668,7 +1753,14 @@ export class EventPopover extends Shell.PopoverShell {
    * card's language, as the to-do half's are.
    */
   private _card(
-    key: 'eventTitle' | 'eventNotes' | 'addEvent' | 'notAddedTo' | 'notConfirmedIn' | SeriesProblem,
+    key:
+      | 'eventTitle'
+      | 'eventNotes'
+      | 'addEvent'
+      | 'notAddedTo'
+      | 'notConfirmedIn'
+      | 'eventBothChanged'
+      | SaveProblem,
   ): string {
     return Localize.getTranslations(this._cardLanguage)[key];
   }

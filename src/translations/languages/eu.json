@@ -105,6 +105,8 @@
   "eventSeriesChanged": "Serie hau beste leku batean aldatu da. Aldaketa hau ez da gorde.",
   "eventSeriesUnchecked": "Ezin izan da serie hau egiaztatu, beraz, ez da ezer gorde. Saiatu berriro.",
   "eventSeriesBound": "Egun honetatik aurrera ezin dira serieko etorkizuneko gertaera guztiak aldatu. Gertaera hau bakarrik alda daiteke.",
+  "eventGone": "Gertaera hau beste leku batean aldatu edo ezabatu da. Aldaketa hau ez da gorde.",
+  "eventBothChanged": "Beste leku batean ere aldatuta: {fields}. Gorde berriro zure bertsioari eusteko.",
   "filterTotal": "Egutegi-iragazkia, {count} egutegi",
   "filterHidden": "Ezkutatuta: {names}",
   "showAll": "Erakutsi guztiak",

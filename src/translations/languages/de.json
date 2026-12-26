@@ -105,6 +105,8 @@
   "eventSeriesChanged": "Diese Serie wurde anderswo geändert. Diese Änderung wurde nicht gespeichert.",
   "eventSeriesUnchecked": "Diese Serie konnte nicht geprüft werden, daher wurde nichts gespeichert. Bitte erneut versuchen.",
   "eventSeriesBound": "Ab diesem Tag lassen sich nicht alle zukünftigen Termine der Serie ändern. Nur dieser Termin lässt sich ändern.",
+  "eventGone": "Dieser Termin wurde anderswo geändert oder gelöscht. Diese Änderung wurde nicht gespeichert.",
+  "eventBothChanged": "Auch anderswo geändert: {fields}. Erneut speichern, um deine Fassung zu behalten.",
   "filterTotal": "Kalenderfilter, {count} Kalender",
   "filterHidden": "Ausgeblendet: {names}",
   "showAll": "Alle anzeigen",

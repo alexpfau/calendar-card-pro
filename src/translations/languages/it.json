@@ -97,6 +97,8 @@
   "eventSeriesChanged": "Questa serie è stata modificata altrove. Questa modifica non è stata salvata.",
   "eventSeriesUnchecked": "Non è stato possibile verificare questa serie, quindi non è stato salvato nulla. Riprova.",
   "eventSeriesBound": "Da questo giorno non è possibile modificare tutti gli eventi futuri della serie. Si può modificare solo questo evento.",
+  "eventGone": "Questo evento è stato modificato o eliminato altrove. Questa modifica non è stata salvata.",
+  "eventBothChanged": "Modificato anche altrove: {fields}. Salva di nuovo per mantenere la tua versione.",
   "filterTotal": "Filtro calendari, {count} calendari",
   "filterHidden": "Nascosti: {names}",
   "showAll": "Mostra tutti",

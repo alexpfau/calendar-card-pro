@@ -97,6 +97,8 @@
   "eventSeriesChanged": "Táto séria bola zmenená inde. Táto zmena nebola uložená.",
   "eventSeriesUnchecked": "Túto sériu sa nepodarilo overiť, preto sa nič neuložilo. Skúste to znova.",
   "eventSeriesBound": "Od tohto dňa nemožno zmeniť všetky budúce udalosti série. Zmeniť možno len túto udalosť.",
+  "eventGone": "Táto udalosť bola zmenená alebo odstránená inde. Táto zmena nebola uložená.",
+  "eventBothChanged": "Zmenené aj inde: {fields}. Ďalším uložením si ponecháte svoju verziu.",
   "filterTotal": "Filter kalendárov, kalendáre: {count}",
   "filterHidden": "Skryté: {names}",
   "showAll": "Zobraziť všetky",

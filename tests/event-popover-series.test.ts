@@ -151,7 +151,7 @@ describe('a series that may have been changed elsewhere', () => {
     expect(popover.closed).not.toHaveBeenCalled();
     // The card reads the calendar again, so the event opens as it is now.
     expect(popover.updated).toHaveBeenCalledWith(BEN.id);
-    // One occurrence writes over nobody's change.
+    // One occurrence writes over nobody's change of the series.
     await popover.save('');
     await vi.waitFor(() => expect(popover.closed).toHaveBeenCalledTimes(1));
     expect(popover.writes().length).toBeGreaterThan(0);
@@ -179,12 +179,15 @@ describe('a series that may have been changed elsewhere', () => {
   it.each([
     ['one occurrence', {}, ''],
     ['a single event', { rrule: undefined, recurrence_id: undefined }, undefined],
-  ])('asks nothing for %s', async (_what, entry, range) => {
-    const popover = await open(() => [], entry);
+  ])('saves %s though no answer comes', async (_what, entry, range) => {
+    const popover = await open(() => new Promise(() => {}), entry);
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    onTestFinished(() => void vi.useRealTimers());
     await popover.save(range as string);
-    await vi.waitFor(() => expect(popover.closed).toHaveBeenCalledTimes(1));
+    await vi.advanceTimersByTimeAsync(4900);
+    expect(popover.writes()).toEqual([]);
+    await vi.advanceTimersByTimeAsync(200);
     expect(popover.writes()).toHaveLength(1);
-    expect(popover.callApi).not.toHaveBeenCalled();
   });
 
   it.each(changes)(
@@ -345,5 +348,240 @@ describe('a series changed on some of its days earlier', () => {
     const days = (from: Date, to: Date) => Math.round((to.getTime() - from.getTime()) / 86400000);
     const span = seriesWindow({ times: { allDay: false, start, end }, storedRule } as never);
     expect([days(start, span.start), days(end, span.end)]).toEqual([back, ahead]);
+  });
+});
+
+describe('an event changed elsewhere while its details are open', () => {
+  const SINGLE = { rrule: undefined, recurrence_id: undefined };
+  const at = (day: string, hour: number) => ({
+    start: { dateTime: `2026-${day}T${hour}:00:00+00:00` },
+    end: { dateTime: `2026-${day}T${hour + 1}:00:00+00:00` },
+  });
+  /** The event as its calendar holds it: as it was opened, but for what is given. */
+  const stored = (over: object = {}, entry: object = SINGLE) => ({
+    ...WEEKLY,
+    rrule: null,
+    recurrence_id: null,
+    ...at('11-03', 16),
+    ...entry,
+    ...over,
+  });
+  const time = (hour: number) => ({
+    times: {
+      allDay: false,
+      start: new Date(Date.UTC(2026, 10, 3, hour)),
+      end: new Date(Date.UTC(2026, 10, 3, hour + 1)),
+    },
+  });
+  const OPENED = {
+    summary: 'Swim',
+    description: 'Bring goggles',
+    location: 'Riverside Pool',
+    dtstart: '2026-11-03T16:00:00Z',
+    dtend: '2026-11-03T17:00:00Z',
+  };
+  type Edit = [what: string, here: object, wrote: object];
+  /** Each field changed here, and what is written of it. */
+  const here: Edit[] = [
+    ['its title', { summary: 'Diving' }, { summary: 'Diving' }],
+    ['its notes', { description: 'And a towel' }, { description: 'And a towel' }],
+    ['its place', { location: 'Lake' }, { location: 'Lake' }],
+    ['its time', time(18), { dtstart: '2026-11-03T18:00:00Z', dtend: '2026-11-03T19:00:00Z' }],
+  ];
+  /** Each field changed there, as the calendar answers and as it is written. */
+  const there: Edit[] = [
+    ['its title', { summary: 'Polo' }, { summary: 'Polo' }],
+    ['its notes', { description: 'New: cap' }, { description: 'New: cap' }],
+    ['its place', { location: null }, { location: '' }],
+    [
+      'its time',
+      at('11-10', 11),
+      { dtstart: '2026-11-10T11:00:00Z', dtend: '2026-11-10T12:00:00Z' },
+    ],
+  ];
+  const kinds: Array<[string, object, string | undefined]> = [
+    ['a single event', SINGLE, undefined],
+    ['one occurrence', { rrule: WEEKLY.rrule, recurrence_id: WEEKLY.recurrence_id }, ''],
+    [
+      'all future events',
+      { rrule: WEEKLY.rrule, recurrence_id: WEEKLY.recurrence_id },
+      'THISANDFUTURE',
+    ],
+  ];
+  const pairs = kinds.flatMap((kind) =>
+    here.flatMap((mine) =>
+      there
+        .filter(([what]) => what !== mine[0])
+        .map((theirs) => [kind[0], mine[0], theirs[0], kind, mine, theirs] as const),
+    ),
+  );
+
+  it.each(pairs)(
+    'writes %s with %s from here and %s from there',
+    async (...[, , , kind, mine, theirs]) => {
+      const [, entry, range] = kind;
+      const popover = await open(() => [stored(theirs[1], entry)], entry);
+      await popover.save(range, { summary: 'Swim', ...mine[1] });
+      await vi.waitFor(() => expect(popover.closed).toHaveBeenCalledTimes(1));
+      expect(popover.writes()).toHaveLength(1);
+      expect(popover.writes()[0].event).toMatchObject({ ...OPENED, ...theirs[2], ...mine[2] });
+      expect(popover.callApi).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it.each([
+    [here[0], there[0], 'Title'],
+    [here[1], there[1], 'Notes'],
+    [here[2], there[2], 'Location'],
+    [here[3], there[3], 'Start and End'],
+    [
+      [
+        'its end',
+        { times: { ...time(16).times, end: new Date(Date.UTC(2026, 10, 3, 18)) } },
+        { dtend: '2026-11-03T18:00:00Z' },
+      ] as Edit,
+      ['its end', { end: { dateTime: '2026-11-03T19:00:00+00:00' } }, {}] as Edit,
+      'End',
+    ],
+    [
+      [
+        'title and notes',
+        { summary: 'Diving', description: 'And a towel' },
+        { summary: 'Diving', description: 'And a towel' },
+      ] as Edit,
+      ['title and notes', { summary: 'Polo', description: 'New: cap' }, {}] as Edit,
+      'Title and Notes',
+    ],
+  ])(
+    'names what was changed in both once, then writes it as here: %j',
+    async (mine, theirs, names) => {
+      const popover = await open(() => [stored(theirs[1])], SINGLE);
+      await popover.save(undefined, { summary: 'Swim', ...mine[1] });
+      await vi.waitFor(() =>
+        expect(popover.said()).toBe(
+          `Also changed elsewhere: ${names}. Save again to keep your version.`,
+        ),
+      );
+      expect(popover.writes()).toEqual([]);
+      await popover.save(undefined, { summary: 'Swim', ...mine[1] });
+      await vi.waitFor(() => expect(popover.closed).toHaveBeenCalledTimes(1));
+      expect(popover.writes()).toHaveLength(1);
+      expect(popover.writes()[0].event).toMatchObject({ ...OPENED, ...mine[2] });
+    },
+  );
+
+  it('names a field again once it was changed there to something else, or here only then', async () => {
+    let now = stored({ summary: 'Polo', location: 'Lake' });
+    const popover = await open(() => [now], SINGLE);
+    const save = () => popover.save(undefined, { summary: 'Diving' });
+    const both = (names: string) =>
+      vi.waitFor(() => expect(popover.said()).toContain(`elsewhere: ${names}.`));
+    await save();
+    await both('Title');
+    now = stored({ summary: 'Chess', location: 'Lake' });
+    await save();
+    await both('Title');
+    await popover.save(undefined, { summary: 'Diving', location: 'Sea' });
+    await both('Location');
+    expect(popover.writes()).toEqual([]);
+    await popover.save(undefined, { summary: 'Diving', location: 'Sea' });
+    await vi.waitFor(() => expect(popover.closed).toHaveBeenCalledTimes(1));
+    expect(popover.writes()[0].event).toMatchObject({ summary: 'Diving', location: 'Sea' });
+  });
+
+  it('says nothing where both changed it to the same', async () => {
+    const popover = await open(() => [stored({ summary: 'Diving' })], SINGLE);
+    await popover.save(undefined, { summary: 'Diving' });
+    await vi.waitFor(() => expect(popover.closed).toHaveBeenCalledTimes(1));
+    expect(popover.writes()[0].event).toMatchObject({ ...OPENED, summary: 'Diving' });
+  });
+
+  it('keeps to what an earlier answer said once none comes', async () => {
+    let answers = true;
+    const rows = [stored({ summary: 'Polo', description: 'New: cap' })];
+    const popover = await open(() => {
+      if (!answers) throw new Error('offline');
+      return rows;
+    }, SINGLE);
+    await popover.save(undefined, { summary: 'Diving' });
+    await vi.waitFor(() => expect(popover.said()).toContain('elsewhere: Title.'));
+    answers = false;
+    await popover.save(undefined, { summary: 'Diving' });
+    await vi.waitFor(() => expect(popover.closed).toHaveBeenCalledTimes(1));
+    expect(popover.writes()[0].event).toMatchObject({ summary: 'Diving', description: 'New: cap' });
+  });
+
+  it.each([
+    ['is gone', []],
+    ['repeats now, with no occurrence named', [stored({ rrule: 'FREQ=DAILY' })]],
+    ['has no readable time', [stored({ start: {}, end: {} })]],
+  ])('writes nothing where a single event %s, and has the card read again', async (_what, rows) => {
+    const popover = await open(() => rows, SINGLE);
+    await popover.save(undefined);
+    await vi.waitFor(() =>
+      expect(popover.said()).toBe(
+        'This event was changed or deleted elsewhere. This change wasn’t saved.',
+      ),
+    );
+    expect(popover.writes()).toEqual([]);
+    expect(popover.updated).toHaveBeenCalledExactlyOnceWith(BEN.id);
+  });
+
+  it('writes an occurrence whose rule went as it was changed alone there', async () => {
+    const [, entry] = kinds[1];
+    const popover = await open(() => [stored({ rrule: null, location: 'Lake' }, entry)], entry);
+    await popover.save('', { summary: 'Diving' });
+    await vi.waitFor(() => expect(popover.closed).toHaveBeenCalledTimes(1));
+    expect(popover.writes()[0].event).toMatchObject({ summary: 'Diving', location: 'Lake' });
+    expect(popover.writes()[0].event).not.toHaveProperty('rrule');
+  });
+
+  it('copies an event to another calendar as it stands now', async () => {
+    const popover = await open(() => [stored({ description: 'New: cap' })], SINGLE);
+    await popover.save(undefined, { calendarId: ANNA.id });
+    await vi.waitFor(() => expect(popover.closed).toHaveBeenCalledTimes(1));
+    expect(popover.writes()).toMatchObject([
+      { type: 'calendar/event/create', event: { summary: 'Swim lesson', description: 'New: cap' } },
+      { type: 'calendar/event/delete' },
+    ]);
+  });
+
+  it('takes the row that didn’t change where several are named alike', async () => {
+    const popover = await open(() => [stored({ summary: 'Polo' }), stored()], SINGLE);
+    await popover.save(undefined, { location: 'Lake', summary: 'Swim' });
+    await vi.waitFor(() => expect(popover.closed).toHaveBeenCalledTimes(1));
+    expect(popover.writes()[0].event).toMatchObject({ ...OPENED, location: 'Lake' });
+  });
+
+  it.each<[what: string, over: object, wrote: object | undefined]>([
+    ['place', { location: 'Lake' }, { ...OPENED, summary: 'Diving', location: 'Lake' }],
+    ['time', at('11-04', 9), undefined],
+  ])(
+    'takes no other day for the event where days are named alike and its %s changed',
+    async (_what, over, wrote) => {
+      const days = [stored(at('10-27', 16)), stored(over), stored(at('11-10', 16))];
+      const popover = await open(() => days, SINGLE);
+      await popover.save(undefined, { summary: 'Diving' });
+      if (wrote) {
+        await vi.waitFor(() => expect(popover.writes()).toHaveLength(1));
+        expect(popover.writes()[0].event).toMatchObject(wrote);
+        return;
+      }
+      await vi.waitFor(() => expect(popover.said()).toContain('changed or deleted elsewhere'));
+      expect(popover.writes()).toEqual([]);
+    },
+  );
+
+  it('merges an all-day event by its days', async () => {
+    const entry = { ...SINGLE, dtstart: '2026-11-03', dtend: '2026-11-04' };
+    const days = { start: { date: '2026-11-05' }, end: { date: '2026-11-07' } };
+    const popover = await open(() => [stored(days)], entry);
+    await popover.save(undefined, { summary: 'Diving' });
+    await vi.waitFor(() => expect(popover.closed).toHaveBeenCalledTimes(1));
+    expect(popover.writes()[0].event).toMatchObject({
+      summary: 'Diving',
+      dtstart: '2026-11-05',
+      dtend: '2026-11-07',
+    });
   });
 });

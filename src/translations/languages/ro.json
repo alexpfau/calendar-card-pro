@@ -97,6 +97,8 @@
   "eventSeriesChanged": "Această serie a fost modificată în altă parte. Această modificare nu a fost salvată.",
   "eventSeriesUnchecked": "Această serie nu a putut fi verificată, așa că nu s-a salvat nimic. Încearcă din nou.",
   "eventSeriesBound": "Din această zi nu se pot modifica toate evenimentele viitoare ale seriei. Se poate modifica doar acest eveniment.",
+  "eventGone": "Acest eveniment a fost modificat sau șters în altă parte. Această modificare nu a fost salvată.",
+  "eventBothChanged": "Modificat și în altă parte: {fields}. Salvează din nou ca să păstrezi versiunea ta.",
   "filterTotal": "Filtru calendare, calendare: {count}",
   "filterHidden": "Ascunse: {names}",
   "showAll": "Arată toate",
