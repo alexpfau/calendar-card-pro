@@ -46,7 +46,15 @@ interface Geometry {
   /** The first month of the year that holds today. */
   readonly start: number;
   /** What each year had as it was, whose months keep their height while anything moves. */
-  readonly years: Map<number, { readonly plan: unknown; readonly heights: PlannerHeights }>;
+  readonly years: ReadonlyMap<
+    number,
+    {
+      readonly plan: unknown;
+      /** Whether that was all of it, every calendar having answered. */
+      readonly isWhole: boolean;
+      readonly heights: PlannerHeights;
+    }
+  >;
   readonly home: PlannerHeights;
   readonly repeats: boolean;
   /** How much of them is in view under the dates, and whether that is a whole year. */
@@ -103,10 +111,24 @@ export class YearRows extends TrackForm<ColumnsHost, ReadonlyArray<TemplateResul
     const room = [...Object.values(look), maxRows, start].join();
     const was = this._geometry;
     if (was?.room === room) {
-      const isStill = () => [...was.years].every(([year, { plan }]) => plan === this._planOf(year));
-      if (!draws || this._rolls || this._track.moves || isStill()) return was;
+      if (!draws || this._rolls || this._track.moves) return was;
+      const { span } = this._track;
+      const isStill =
+        span.every((year) => was.years.has(year)) &&
+        [...was.years].every(([year, { plan }]) => plan === this._planOf(year));
+      // Calendars without an event for it answered too: nothing takes another height for that.
+      if (isStill) {
+        const years = new Map(
+          [...was.years].map(([year, own]) => [year, { ...own, isWhole: this._isWhole(year) }]),
+        );
+        return (this._geometry = { ...was, years });
+      }
     }
     return (this._geometry = this._measured(look, maxRows, room, start));
+  }
+
+  private _isWhole(year: number): boolean {
+    return !this._host.waits(year);
   }
 
   private _measured(look: Look, maxRows: number, room: string, start: number): Geometry {
@@ -136,12 +158,13 @@ export class YearRows extends TrackForm<ColumnsHost, ReadonlyArray<TemplateResul
     const view = Math.max(1, Math.min(sum(home.months), free));
     const years = new Map(
       [...plans].map(([year, plan]) => {
-        if (year === 0) return [year, { plan, heights: home }];
+        const isWhole = this._isWhole(year);
+        if (year === 0) return [year, { plan, isWhole, heights: home }];
         const own = { ...ask, rows: rows(plan), as: home.size };
         const filled = holdsYear && plannerHeights({ ...own, room: view + home.dates });
         // One that has no room for twelve months, however few of their rows, draws them all.
         const heights = filled && !filled.scrolls ? filled : plannerHeights({ ...own, room: null });
-        return [year, { plan, heights }];
+        return [year, { plan, isWhole, heights }];
       }),
     );
     return { room, start, years, home, repeats, view, holdsYear, places: String(++this._made) };
@@ -183,6 +206,9 @@ export class YearRows extends TrackForm<ColumnsHost, ReadonlyArray<TemplateResul
       // Rows are lower than months side by side are wide: a thousand pixels pass sixteen.
       ahead: 18,
       byYear: false,
+      // By what the heights were read from, which stay as they were while the months move.
+      waits: (month) => !geometry.years.get(Math.floor((month - start) / YEAR))?.isWhole,
+      view,
       room,
       places,
     });
@@ -289,7 +315,9 @@ export class YearRows extends TrackForm<ColumnsHost, ReadonlyArray<TemplateResul
   }
 
   private get _named(): string {
-    return this._geometry ? `${this._track.first} ${this._track.count}` : '';
+    if (!this._geometry) return '';
+    const { first, count, isSure } = this._track;
+    return `${first} ${count} ${isSure}`;
   }
 
   /** The dates stay over the months. */
@@ -353,6 +381,7 @@ export class YearRows extends TrackForm<ColumnsHost, ReadonlyArray<TemplateResul
       const isStop =
         by.stop >= starts && by.stop < Zone.at(month.year, month.month + 1, 1).getTime();
       const waits = year !== 0 && by.pending(year);
+      const loading = by.asks(year) ? by.waits : '';
       const under = waits
         ? '…'
         : at === first || month.month === 0
@@ -377,7 +406,7 @@ export class YearRows extends TrackForm<ColumnsHost, ReadonlyArray<TemplateResul
           firstDay,
           weekend.join(),
           press.month !== undefined,
-          by.waits,
+          loading,
           at - begins,
           ...fit.by,
         ],
@@ -401,7 +430,7 @@ export class YearRows extends TrackForm<ColumnsHost, ReadonlyArray<TemplateResul
             tappable,
             press,
             stop: by.stop,
-            loading: by.waits,
+            loading,
           };
           return renderMonthRow(draw, 0, { row: at - begins + 2, under });
         },
@@ -440,7 +469,11 @@ export class YearRows extends TrackForm<ColumnsHost, ReadonlyArray<TemplateResul
   updated(area: HTMLElement): boolean {
     const whole = area.querySelector<HTMLElement>('.year-planner.scrolls');
     const track = whole?.querySelector<HTMLElement>('.year-track');
-    if (!whole || !track || whole.offsetWidth <= 0) return true;
+    if (!whole || !track) return true;
+    if (whole.offsetWidth <= 0) {
+      this._track.land();
+      return true;
+    }
     showIcons(whole);
     window.addEventListener('resize', this._resized);
     const look = measure(area, whole, this._host.fills());

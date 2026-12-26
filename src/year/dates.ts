@@ -282,6 +282,47 @@ export class YearDates {
     return row?.querySelector<HTMLElement>(DAY) ?? undefined;
   }
 
+  /** The day the list was brought to last. */
+  get asked(): Date | undefined {
+    return this._to;
+  }
+
+  /** Whether the row of that day is in sight, so that nobody has gone on from it. */
+  get showsAsked(): boolean {
+    const found = this._to && this._worked && this._rowFor(this._worked.list, this._to);
+    const row = found && this._byKey().get(this._keyOf(found.month, found.row));
+    if (!row) return false;
+    const { top, bottom } = row.getBoundingClientRect();
+    const end = this._area?.getBoundingClientRect().bottom ?? window.innerHeight;
+    return bottom > this._portTop() + this.pinned && top < Math.min(end, window.innerHeight);
+  }
+
+  /** The day of the row that has focus. */
+  get heldDay(): Date | undefined {
+    const key = this._held?.rows[this._held.at];
+    return key === undefined ? undefined : this._dayRows().find((each) => each.key === key)?.day;
+  }
+
+  /**
+   * Has a day's row take focus from a form whose day had it, unless something else has it by now.
+   *
+   * @param day - The day
+   * @returns Whether that is done, which it isn't before there are rows
+   */
+  focusDay(day: Date): boolean {
+    const now = deepActiveElement();
+    if (now && now !== document.body) return true;
+    if (this._byKey().size === 0 && this._loading) return false;
+    const list = this._list;
+    focusOn(
+      this.buttonFor(day) ??
+        list?.querySelector<HTMLElement>(CONTROLS.join()) ??
+        list?.querySelector<HTMLElement>(FOLD) ??
+        this._heading,
+    );
+    return true;
+  }
+
   /** Every row of the year with its key, the day it begins on in its month and the one it opens. */
   private _dayRows() {
     return (this._worked?.list.months ?? []).flatMap((month) =>
@@ -951,15 +992,22 @@ export class YearDates {
     const isFolded = !often && this._dayRows().some(({ key, row }) => row.over && key === own);
     const row = isFolded ? undefined : (to ?? first);
     this._held = undefined;
-    const root = this._host.root();
     focusOn(
       (row?.matches(OFTEN) ? row : undefined) ??
         row?.querySelector<HTMLElement>(held.control) ??
         row?.querySelector<HTMLElement>(CONTROLS.join()) ??
         fold ??
-        root?.querySelector<HTMLElement>('.toolbar-month-button') ??
-        root?.querySelector<HTMLElement>('.year-dates-says') ??
-        null,
+        this._heading,
+    );
+  }
+
+  /** What takes focus where the list has nothing that could: the card's heading, else what it says. */
+  private get _heading(): HTMLElement | null {
+    const root = this._host.root();
+    return (
+      root?.querySelector<HTMLElement>('.toolbar-month-button') ??
+      root?.querySelector<HTMLElement>('.year-dates-says') ??
+      null
     );
   }
 
