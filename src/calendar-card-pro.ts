@@ -2307,6 +2307,9 @@ class CalendarCardPro extends LitElement {
       yearName: () => Localize.getTranslations(this.effectiveLanguage).viewYear,
       yearNameOf: (first) => this._year.yearNameOf(first),
       queueArrival: () => this._swipe.queueBodyArrival(undefined, this._drawsSidebar),
+      playStep: (into, at, dockWas) => this._swipe.playStep(into, at, dockWas),
+      measureAgain: () => this.requestUpdate(),
+      atRest: (run) => this._swipe.atRest(run),
       cardDayKey: (now) => this._dayKey(now),
       cardDrawn: () => this.updateComplete,
       choosing: () => this._choosing,
@@ -5690,6 +5693,12 @@ class CalendarCardPro extends LitElement {
       times: Constants.UI.DRAWS_PER_FRAME,
     };
     super.scheduleUpdate();
+  }
+
+  /** Draws the card, and measures it, with a day's opening or closing motion out of the way, or begins it. */
+  protected override performUpdate(): void {
+    this._swipe.atRest(() => super.performUpdate());
+    this._day.playStep();
   }
 
   /**

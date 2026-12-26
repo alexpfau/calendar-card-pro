@@ -26,7 +26,7 @@ import type { MonthController } from './month-controller';
 import type { PagesController } from './pages-controller';
 import * as Toolbar from './toolbar';
 import { type Opened, hearEscape, ignoreEscape, leaveOnEscape, renderWayBack } from './way-back';
-import { TIMING } from '../config/constants';
+import { TIMING, UI } from '../config/constants';
 import * as Types from '../config/types';
 import * as ViewConfig from '../config/view';
 import { type HistoryDay, dayHistory, handsDialogLevels } from '../interaction/day-history';
@@ -115,14 +115,29 @@ export interface OpenedDayHost {
     focusRinged?: boolean,
     returnToAnchor?: boolean,
   ): void;
-  /** Has the card's body fade in as it is next drawn, as a switch of views does. */
-  queueArrival(): void;
+  /** Whether the to-do sidebar is drawn beside the days. */
+  drawsSidebar(): boolean;
+  /** Plays the step into a day or out of one over what is drawn now (`SwipeController.playStep`). */
+  playStep(into: boolean, at: Point | null, dockWas: boolean): void;
   /** The card's shadow root, from its first time on the page on. */
   renderRoot(): HTMLElement | DocumentFragment | undefined;
   requestUpdate(): void;
   setSwipeArrival(value: { page: string | null; from: -1 | 1; step?: true } | null): void;
   shownEvents(): Types.CalendarEventData[];
   weatherForecasts(): Types.WeatherForecasts;
+}
+
+/** A step into a day or out of it: where it grows from, or settles around, and whether the sidebar was drawn. */
+interface Step {
+  readonly into: boolean;
+  at: Point | null;
+  readonly dock: boolean;
+}
+
+/** A place in the events area, in its own pixels. */
+interface Point {
+  readonly x: number;
+  readonly y: number;
 }
 
 /** Where focus goes once the card has drawn what it was asked for. */
@@ -179,6 +194,15 @@ export class OpenedDayController {
 
   /** Where on the screen that left the card, where the dashboard moved for it. */
   private _broughtTo: number | null = null;
+
+  /** The step into the day or out of it, still to be played once that is drawn. */
+  private _step: Step | null = null;
+
+  /** That step once the day or the view it leads to is drawn and measured (`playStep`). */
+  private _due: Step | null = null;
+
+  /** What was pressed for a day, where it stood: the browser's Forward opens it from there again. */
+  private _cameFrom: { readonly day: string; readonly at: Point | null } | null = null;
 
   /** Where focus still has to go. */
   private _focus: PendingFocus | null = null;
@@ -319,6 +343,10 @@ export class OpenedDayController {
       at: card?.getBoundingClientRect().top ?? 0,
       pressed: from !== undefined,
     };
+    const again = this._cameFrom?.day === key ? this._cameFrom.at : null;
+    const at = from ? this._placeOf(from) : again;
+    this._cameFrom = { day: key, at };
+    this._step = { into: true, at, dock: this._host.drawsSidebar() };
     if (this._host.layoutView() === 'year') this._host.yearOpensDay(from);
     this._onScreen = false;
     this._broughtTo = null;
@@ -334,7 +362,6 @@ export class OpenedDayController {
       const within = this._month.doubleTapped ? TIMING.DOUBLE_PRESS : undefined;
       this._unguard = guardPress(this._host.renderRoot(), within);
     }
-    this._host.queueArrival();
     this._host.requestUpdate();
     Logger.debug(`Opened ${key} over ${this._host.layoutView()}`);
   }
@@ -357,7 +384,8 @@ export class OpenedDayController {
    */
   continueDay(day: Date): void {
     this._open(day, true);
-    this._focus = null;
+    // The card at full size grows by itself.
+    this._focus = this._step = null;
     this._owesEntry = true;
   }
 
@@ -372,9 +400,10 @@ export class OpenedDayController {
 
   /** Goes back, drawn first: what the browser's history owes for it is the caller's. */
   private _leave(keyboard: boolean): boolean {
+    const dock = this._host.drawsSidebar();
     const day = this._close();
     if (!day) return false;
-    this._host.queueArrival();
+    this._step = { into: false, at: null, dock };
     this.revealDay(day, keyboard);
     this._returned = { page: this._pages.pageRequested, view: this._host.layoutName() };
     // The view's own controls are under the finger now, the month's name first.
@@ -406,7 +435,14 @@ export class OpenedDayController {
     const day = this.dayDrawn;
     if (!day) return null;
     this._last = day;
-    this._asked = this._drawn = this._held = this._focus = this._config = null;
+    this._asked =
+      this._drawn =
+      this._held =
+      this._focus =
+      this._config =
+      this._step =
+      this._due =
+        null;
     ignoreEscape(this._opened);
     this._unguard?.();
     this._unguard = undefined;
@@ -909,6 +945,36 @@ export class OpenedDayController {
       this._room.placeHours();
     }
     this._settleFocus();
+    if (this._step) this._due = this._step;
+    this._step = null;
+  }
+
+  /**
+   * Plays the step over what was just drawn, measured and put in its place, before a frame can paint it:
+   * whatever draws the card, a press, a size or a frame of the browser's, it is asked for right after.
+   */
+  playStep(): void {
+    const step = this._due;
+    if (!step) return;
+    this._due = null;
+    if (this.dayIsOpen === step.into) this._host.playStep(step.into, step.at, step.dock);
+  }
+
+  /**
+   * The middle of something in the events area, or the nearest place in it where it lies outside. A line
+   * as wide as its list has its words at its start.
+   */
+  private _placeOf(element: HTMLElement): Point | null {
+    const area = this._area?.getBoundingClientRect();
+    const box = element.getBoundingClientRect();
+    if (!area || area.width <= 0 || box.width <= 0) return null;
+    const within = (at: number, size: number) => Math.round(Math.min(Math.max(at, 0), size));
+    const inset = Math.min(box.width / 2, UI.STEP_WORDS);
+    const x = this._host.cardRightToLeft() ? box.right - inset : box.left + inset;
+    return {
+      x: within(x - area.left, area.width),
+      y: within((box.top + box.bottom) / 2 - area.top, area.height),
+    };
   }
 
   /**
@@ -1014,6 +1080,7 @@ export class OpenedDayController {
       if (!stands && !onScreen(target))
         target.scrollIntoView?.({ block: 'center', behavior: 'instant' });
     }
+    if (this._step && target) this._step.at = this._placeOf(target);
     focusOn(target ?? root.querySelector<HTMLElement>('.toolbar-month-button') ?? card, focus.ring);
   }
 
