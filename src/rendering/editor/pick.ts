@@ -336,7 +336,7 @@ export const PICK_PARTS: ReadonlyArray<readonly [selectors: string, target: Pick
   ],
   ['.year-item-when', { page: 'year', heading: 'heading.year_countdown' }],
   [
-    '.year-bar, .year-mark, .year-icons, .year-repeat, .year-item, .year-wash-name, .columns-bar, .columns-on, .columns-shade-name',
+    '.year-bar, .year-mark, .year-icons, .year-repeat, .year-item, .year-often-thing, .year-wash-name, .columns-bar, .columns-on, .columns-shade-name',
     { source: true },
   ],
   [

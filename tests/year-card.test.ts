@@ -762,7 +762,11 @@ describe('a year as a list of dates', () => {
     await year.press('.year-earlier');
     expect(lines()[0]).toBe('ASwimming 3, 10, 17, 24, 31');
     await year.press('.year-earlier');
-    const [line] = year.all('.year-often');
+    const [line, next] = year.all('.year-often');
+    expect([line, next].map((each) => each.getAttribute('aria-label'))).toEqual([
+      'Swimming 10, 17, 24, 31',
+      'Pills 14×, Swimming 7, 14, 21, 28',
+    ]);
     line.focus();
     line.click();
     await year.settle();

@@ -36,6 +36,7 @@ import { isAccentTextSentinel } from '../utils/entity-colors';
 import { entryOf } from '../utils/events';
 import { deepActiveElement } from '../utils/focus';
 import { formatLasts } from '../utils/format';
+import { sayHeld } from '../utils/label-names';
 import { verticalScrollerOf } from '../utils/page-scroll';
 import { monthHeading, rangeLabel, todayWord } from '../utils/paging';
 import { focusOn } from '../utils/press-focus';
@@ -490,23 +491,33 @@ export class YearDates {
       const key = `${entry}\u0000${summary}`;
       things.set(key, [...(things.get(key) ?? []), row]);
     }
+    const lines = [...things.values()].map((rows) => {
+      const [{ event }] = rows;
+      const dates = rows.map(({ from }) => from).join(separator);
+      const says = rows.length > DATES_NAMED ? `${rows.length}×` : dates;
+      return { event, says, look: looks.of(event) };
+    });
+    // Read as a day in the year's grids is: each owner once, with what is theirs.
+    const spoken = lines.map(({ event, says, look }) => ({
+      ...look.by,
+      title: `${event.summary} ${says}`,
+    }));
     return html`<button
       type="button"
       class="year-often"
+      aria-label=${sayHeld(spoken, separator)}
       aria-expanded=${this._unfolded.has(monthKey(of.month)) ? 'true' : 'false'}
       @click=${() => this._toggleOften(of)}
     >
       ${icon(mdiChevronRight, 'year-often-mark')}<span class="year-often-things"
-        >${[...things.values()].map((rows) => {
-          const [{ event }] = rows;
-          const dates = rows.map(({ from }) => from).join(separator);
-          const says = rows.length > DATES_NAMED ? `${rows.length}×` : dates;
-          return html`<span class="year-often-thing"
-            >${drawAvatar(looks.of(event).icon)}<span dir="auto">${event.summary}</span>${' '}<b
-              >${says}</b
-            ></span
-          > `;
-        })}</span
+        >${lines.map(
+          ({ event, says, look }) =>
+            html`<span class="year-often-thing" .calendarCardSource=${event._entityId}
+              >${drawAvatar(look.icon)}<span dir="auto">${event.summary}</span>${' '}<b
+                >${says}</b
+              ></span
+            > `,
+        )}</span
       >
     </button>`;
   }
