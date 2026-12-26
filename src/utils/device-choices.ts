@@ -797,13 +797,20 @@ export function rememberPicks(
   return rememberAt(card, values, at, storage);
 }
 
-/** Forgets what was chosen about full size's layouts, as its own Reset does. */
+/** The choices that hold in full size however it is opened, on a pressed day as well. */
+export const sharedChoices = (choices: Choices): Choices =>
+  Object.fromEntries(Object.entries(choices).filter(([name]) => isShared(name)));
+
+/**
+ * Forgets what was chosen about full size's layouts, as its own Reset does, and what it shares with
+ * the card, which it shows as well.
+ */
 export function resetFullSize(
   card: ChoosingCard,
   storage: ChoiceStorage | null = deviceStorage(),
 ): boolean {
   settleDraft(card);
-  const goes = (name: string) => name.startsWith(FULL);
+  const goes = (name: string) => name.startsWith(FULL) || isShared(name);
   if (forgetChoices(card.key, goes, storage)) return true;
   const left = chosenOn(card, storage);
   return left !== undefined && !Object.keys(left.choices).some(goes);

@@ -10952,7 +10952,9 @@ class CalendarCardPro extends LitElement {
     // always does as it is set up.
     const { card, read = false } = frame.choices ?? {};
     this._layoutsOf = card ? { card, full: true } : null;
-    this._takeViewChoice(card && read ? (DeviceChoices.chosenOn(card)?.choices ?? {}) : null);
+    const kept = card && (DeviceChoices.chosenOn(card)?.choices ?? {});
+    // On a pressed day it opens as its author set it up, but for who has a lane.
+    this._takeViewChoice(kept ? (read ? kept : DeviceChoices.sharedChoices(kept)) : null);
     // The opener's body, where the overlay offers it, else the calendar (spec §8.6), and its
     // sidebar; shown, never stored.
     this._todosShown = frame.todos?.surface === 'todos' && frame.todos.setup.reachable;

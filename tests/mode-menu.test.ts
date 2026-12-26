@@ -1335,6 +1335,28 @@ it('goes from full size with full size’s own Reset, which leaves the card’s'
   expect(stored(raw)).toEqual({ 'count.days': 6 });
 });
 
+it('has who has a lane at full size too, opened on a pressed day as well, and resets it there', async () => {
+  const people = [...PEOPLE, { name: 'Bins', calendars: ['calendar.bins'] }];
+  const toolbar = { show: true, reset: true };
+  const raw = config({ view: 'grid', profiles: people, lanes: true, toolbar });
+  const card = await mount(raw);
+  await open(card);
+  await press(card, '.lanes-choice');
+  await press(card, '.lane-check');
+  const own = (one: CardUnderTest) => find(one, '.lanes-choice-value')!.textContent;
+  expect(own(card)).toBe('3 of 4');
+  const kept = stored(raw);
+  const params = openedWith(card, NOW.getTime());
+  const full = await mount(params.config as Raw, { frame: { ...params, close: () => {} } });
+  expect(own(full)).toBe('3 of 4');
+  expect(stored(raw)).toEqual(kept);
+  await press(full, '.reset-button');
+  expect([own(full), stored(raw)]).toEqual(['4 of 4', undefined]);
+  params.closed!();
+  await settle(card);
+  expect(own(card)).toBe('4 of 4');
+});
+
 describe('a keyboard and a screen reader', () => {
   it('goes through everything in the menu, and across the count', async () => {
     const card = await mount(config({ view: 'grid' }));

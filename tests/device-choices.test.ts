@@ -455,10 +455,15 @@ describe('choosing', () => {
       expect(chosenLayouts(card, keptBy(CARD), at).picks).toEqual({ who: { own, others: false } });
     }
     rememberPicks(card, { who: { own, others: false } }, { who: { own } }, {}, storage);
-    expect(resetFullSize(card, storage)).toBe(true);
     expect(kept()).toEqual({ 'ownLane.profile:ben': false, 'ownLane.profile:mia': true });
-    expect(resetChoices(card, '/home', storage)).toBe(true);
-    expect(kept()).toEqual({});
+    for (const reset of [
+      () => resetFullSize(card, storage),
+      () => resetChoices(card, '/', storage),
+    ]) {
+      rememberPicks(card, {}, { who: { own } }, {}, storage);
+      expect(reset()).toBe(true);
+      expect(kept()).toEqual({});
+    }
   });
 
   it('in the menu changes what was pressed alone, and full size’s apart', () => {
