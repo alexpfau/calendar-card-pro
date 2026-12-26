@@ -1517,7 +1517,7 @@ writes that profile's `id` in its place only when someone changes the to-do's **
 
 ::: details When Another App Edits the Notes
 A line of notes added below it in another app is fine: the card reads the last line in that shape
-wherever it stands, unless that line names a priority the card does not know and an earlier line in that shape does not, and writes it back at the end. Deleting the line there unassigns the to-do and
+wherever it stands, unless that line names a priority the card does not know and an earlier line in that shape does not, and writes it back at the end. Another line in that shape counts for nothing: the card neither shows nor searches it, and keeps it in the notes. Deleting the line there unassigns the to-do and
 clears its priority. Where the part an edit changes was changed elsewhere in the meantime, the card
 stops rather than overwrite it, and says it was not saved. A change that would make the
 notes longer than the list's integration keeps, 8,192 characters for Google Tasks, is not sent.

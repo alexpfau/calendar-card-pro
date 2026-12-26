@@ -316,6 +316,47 @@ describe('a named profile hidden from this viewer', () => {
     expect(found('Dana')).toEqual([]);
   });
 
+  it('is not named by an older line in the notes, which every edit keeps', async () => {
+    const older = line(PERSON);
+    const receipt = pushed('r1', 'Keep the receipt', {
+      due: TODAY,
+      description: `Saved in March\n${older}\n${line('ben')}`,
+    });
+    const {
+      at,
+      root,
+      card,
+      type,
+      press: button,
+    } = await details('r1', {
+      config: CARD,
+      chores: [receipt],
+    });
+    const notes = () => root.querySelector<HTMLTextAreaElement>('textarea.notes, .notes textarea');
+    const field =
+      notes() ?? root.querySelectorAll('textarea')[1] ?? root.querySelector('textarea')!;
+    expect(field.value).toBe('Saved in March');
+    for (const each of [root, card.shadowRoot!]) {
+      expect(said(each)).not.toContain('CCP-META');
+      expect(said(each)).not.toMatch(/dana/i);
+    }
+    let params: SearchPanelParams | undefined;
+    card.addEventListener('show-dialog', (event) => {
+      params = (event as CustomEvent<{ dialogParams: SearchPanelParams }>).detail.dialogParams;
+    });
+    await press(card, '.search-button');
+    params!.source.attach({ changed: () => {}, close: () => {} });
+    await settle([card]);
+    expect(params!.source.find('dana').groups).toEqual([]);
+    expect(params!.source.find('march').groups).toHaveLength(1);
+    field.dataset.test = 'notes';
+    await type('[data-test="notes"]', 'Saved in April');
+    await button('Save');
+    expect(updates(at)).toEqual([
+      { item: 'r1', description: `Saved in April\n${older}\n${line('ben')}` },
+    ]);
+  });
+
   it('is not named by what another device sends, nor touched by an edit begun before it', async () => {
     const { at, card } = await shown({}, [DUST]);
     await onChores(card);
