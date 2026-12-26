@@ -65,10 +65,11 @@ Viewers can turn the columns on and off for their own device, with the switch **
 without the line too, where it draws `auto`, and never draws more columns than you allow. A written
 `columns: 1`, **Always one column** in the editor, takes the switch away.
 
-- **While every day fits, each column starts with a new day**, and the days are spread so that the
-  card is as low as it can be.
-- **A day too long for its column goes on at the top of the next**, under its date again, in gray
-  and with a bent line leading to it.
+- **Every column is filled to its end**, and a day that isn't through there goes on at the top of the
+  next, under its date again, in gray and with a bent line leading to it. A day never leaves its date
+  with fewer than two events, or its only one.
+- **A card as tall as its events is as low as they allow**, its columns about even. With a height of
+  your own the first column fills first, so a quiet week may stand in one.
 - **When more days wait than fit side by side, the columns scroll sideways.** The start of the next
   column shows at the card's edge, and a line at the foot, such as "Fri continues ›", says when the
   last day in view goes on there.

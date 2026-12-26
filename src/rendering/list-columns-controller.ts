@@ -252,7 +252,7 @@ export class ListColumnsController {
 
   /** Whether more columns wait than are in view, so that they scroll sideways. */
   get scrolls(): boolean {
-    return this.beside && this._layout!.plan.kind === 'scrolls' && this._mostScrolled > 0;
+    return this.beside && this._layout!.plan.scrolls && this._mostScrolled > 0;
   }
 
   /**
@@ -314,7 +314,7 @@ export class ListColumnsController {
       return { columns, beside: false, scrolls: false, days };
     }
     const { plan } = layout;
-    const scrolls = plan.kind === 'scrolls';
+    const { scrolls } = plan;
     const same =
       layout.days.length === days.length &&
       layout.days.every(
@@ -477,7 +477,7 @@ export class ListColumnsController {
       }
     }
     const wide = beside ? area.clientWidth : area.clientWidth + PAD.start + PAD.end;
-    const worked = this._work(list, { width: wide, ...PAD }, room);
+    const worked = this._work(list, { width: wide, ...PAD }, room, fills);
     // Rows that read a little differently in every place would have the days move for ever: they
     // stay as they are drawn.
     const stays = this._passes >= MOST_PASSES && !this._same(worked) && this._layout;
@@ -502,11 +502,11 @@ export class ListColumnsController {
   }
 
   /** Measures the days at the widths they may have, and puts each where it goes. */
-  private _work(list: HTMLElement, box: Columns.ColumnsBox, room: number): Layout {
+  private _work(list: HTMLElement, box: Columns.ColumnsBox, room: number, fills: boolean): Layout {
     const { days } = this._drawn!;
     this._forget(list);
     // The same rows in the same room, which most updates are, are measured once and left alone.
-    const now = [box.width, room, this.most].join();
+    const now = [box.width, room, fills, this.most].join();
     const last = this._layout;
     if (last && this._workedFor === now && this._same(last)) {
       const heights = this._measure(list, last.width);
@@ -520,18 +520,28 @@ export class ListColumnsController {
     }));
     const inView = Columns.fitColumns(box, false, this.most, this._held.inView);
     this._held.inView = inView.count;
-    // Fewer days than columns are wider, but only as long as each stays whole.
-    const counts = new Set([Math.min(inView.count, Math.max(1, days.length)), inView.count]);
-    for (const count of counts) {
-      const width = this._saysNothing
+    let { count: used } = inView;
+    // Columns nothing goes into leave their width to the others, as long as those still hold it all.
+    let filled: Layout | null = null;
+    for (;;) {
+      const wide = this._saysNothing
         ? box.width - box.start - box.end
-        : Columns.columnWidth(box, count, false);
-      const heights = this._measure(list, width);
-      const plan = Columns.planInView(heights, count, room);
-      if (plan && (plan.kind === 'whole' || count === inView.count)) {
-        return { plan, days: known, heights, inView: count, width, tallest: room };
-      }
+        : Columns.columnWidth(box, used, false);
+      const measured = this._measure(list, wide);
+      const plan = Columns.planInView(measured, used, room, fills);
+      if (!plan) break;
+      filled = {
+        plan,
+        days: known,
+        heights: measured,
+        inView: inView.count,
+        width: wide,
+        tallest: room,
+      };
+      if (plan.columns.length === used || used === 1) break;
+      used = Math.max(1, plan.columns.length);
     }
+    if (filled) return filled;
     const { count, width } = Columns.fitColumns(box, true, this.most, this._held.scrolls);
     this._held.scrolls = count;
     const heights = this._measure(list, width);
@@ -557,7 +567,7 @@ export class ListColumnsController {
     const shift = draw.columns[0]?.[0]?.from ?? 0;
     return (
       draw.beside &&
-      draw.scrolls === (plan.kind === 'scrolls') &&
+      draw.scrolls === plan.scrolls &&
       draw.columns.length === plan.columns.length &&
       draw.columns.every(
         (parts, column) =>
@@ -581,7 +591,7 @@ export class ListColumnsController {
   private _write(list: HTMLElement, layout: Layout, wide: number, height: number): void {
     const { width, inView, plan } = layout;
     const beyond = Math.max(0, plan.columns.length - inView);
-    const scrolled = plan.kind === 'scrolls' ? beyond * (width + Columns.COLUMN_GAP) : 0;
+    const scrolled = plan.scrolls ? beyond * (width + Columns.COLUMN_GAP) : 0;
     const today = this._drawn!.days.findIndex((day) => dayKey(day) === todayKey());
     this._setWidth(list, width);
     put(list, 'width', `${wide + scrolled}px`);

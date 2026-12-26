@@ -320,6 +320,13 @@ column as on a narrow card, so the row read stays where it was.
   where it happens to fit. Reading order, Tab order and DOM order are therefore one, and a day keeps
   its elements from one plan to another and between one column and several. A day that is divided
   carries the run it draws (`EventsByDay._part`).
+- **Each column is filled to its end** (`utils/list-columns.ts` › `fillColumns`), and a day goes on in
+  the next. A date keeps two of its items, or its only one, so a day that can't leaves the column a
+  little short. `planInView` looks for the lowest height at which everything fits the columns in view,
+  or fills them at the height the card has where that is set. No day goes on with a single item where
+  one more can go along; a day of three can't spare one, so a self-sizing card grows by at most that
+  item to keep it whole, and elsewhere its last goes on alone. Columns left without anything give their
+  width to the others (`_work`).
 - **One answer to whether they fit** (`columns-fit.ts` › `ColumnsFit`), which the menu's switch, the
   card's form and the columns all go by. Columns need the one wide line and a floor under the height
   the events area _could_ have (`utils/events-room.ts`): the height the card is given or wrote, else a
