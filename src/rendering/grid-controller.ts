@@ -83,6 +83,7 @@ export interface GridHost {
 interface GridMeasures {
   thresholds: CascadeThreshold.CascadeThresholds;
   stripPct: number;
+  readable?: GridUtils.ReadableWidths;
 }
 
 const unmeasured = (): GridMeasures => ({
@@ -126,6 +127,11 @@ export class GridController {
    */
   get overflowStripPct(): number {
     return this._measures.stripPct;
+  }
+
+  /** What the overlaps of this grid are shared out by: the strip's width, and what can be read. */
+  get overflowWidths(): GridUtils.OverflowWidths {
+    return this._measures;
   }
 
   gridDisclosureObserver: ResizeObserver | null = null;
@@ -352,6 +358,29 @@ export class GridController {
       this._measures.stripPct = next;
       this._host.requestUpdate();
     }
+
+    this._syncReadableWidths();
+  }
+
+  /**
+   * Re-reads what a block needs to show any of its title, and renders once more where that changes how
+   * many share a column: where one is narrower, or some already went into the strip.
+   */
+  private _syncReadableWidths(): void {
+    const root = this._host.renderRoot();
+    const next = OverflowStrip.measureReadableWidths(root);
+    const was = this._measures.readable;
+    if (!next || (was && Math.abs(was.lanePct - next.lanePct) < was.lanePct / 200)) return;
+    this._measures.readable = next;
+    const drawn = (part: Element | null) =>
+      ((part as HTMLElement | null)?.clientWidth ?? 0) /
+      ((part?.closest('.grid-day-body') as HTMLElement | null)?.clientWidth || Infinity);
+    const matters =
+      root.querySelector('.grid-event-overflow-label') !== null ||
+      [...root.querySelectorAll('.grid-event-disclosure')].some(
+        (text) => drawn(text) * 100 < next.lanePct,
+      );
+    if (matters) this._host.requestUpdate();
   }
 
   /**

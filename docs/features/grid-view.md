@@ -665,6 +665,8 @@ time_grid:
 
 - Raise it if you routinely have four or five things at once and would rather see them all
   narrow; lower it to keep blocks readable.
+- Where a column is too narrow for that many titles, fewer are drawn, from the first event on, and the
+  rest join the strip. A wider column shows them again.
 - It counts only events drawn beside each other, so in the default layout an event drawn on
   top of another is never collapsed into the strip.
 - A strip only gathers hidden events that overlap one another. Three separate errands hidden
@@ -676,7 +678,7 @@ time_grid:
 ::: details How Wide the Strip Is
 The events that are drawn share the rest of the width, so at a cap of `1` the first event keeps
 all of the column but the strip. The strip widens with a larger `time_font_size`, and never
-takes more than a quarter of the space it sits in.
+takes more than a quarter of the space it sits in, unless that leaves no room for the count.
 :::
 
 ### What a Block Shows

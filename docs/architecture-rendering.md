@@ -378,8 +378,9 @@ layout engine.
   track and writes on the area (`ScrollController._applyHeadPin`, `PINNED_WEEK_ROW_HEIGHT_PROPERTY`). A browser without subgrid draws neither with lanes
   (`Lanes.lanesOn`).
 - **`grid-cascade-threshold.ts` and `grid-overflow-strip.ts`** turn post-render measurements into
-  the two inputs it needs: the cascade threshold in minutes, and the `+N` strip's width as a share
-  of the column.
+  the inputs it needs: the cascade threshold in minutes, and as shares of the column the `+N` strip's
+  width and what a block needs to show any of its title (`measureReadableWidths`), below which a group
+  draws fewer lanes (`readableLanes`).
 - **`grid-time-fit.ts`** picks each block's time row from a fixed ladder and never truncates a
   clock reading.
 - **`grid-title-fit.ts`** fits labels and titles after the grid's disclosure pass, in batched,

@@ -88,7 +88,7 @@ export function drawsMore(
   days: Types.EventsByDay[],
   config: Types.Config,
   cascadeThresholdMin?: Parameters<typeof gridDrawsMore>[2],
-  overflowStripPct?: number,
+  overflowStripPct?: Parameters<typeof gridDrawsMore>[3],
   lanes?: Parameters<typeof gridDrawsMore>[4],
 ): boolean {
   if (view === 'list') return ViewConfig.summaryLines(config) !== undefined && days.length > 0;

@@ -158,6 +158,12 @@ In a Grid with a height of its own, the all-day band takes [at most a third](/fe
 of the events area, so the hours keep their room. Where that leaves out an event, the band's last row
 counts it.
 
+### Overlapping Events in a Narrow Grid Keep a Title
+
+Events at the same time share a day's column, and in a narrow one, about 25 pixels each, none had room for
+its title. As many as can show one are drawn now, from the first on, and a "+2" beside them stands for the
+rest; press it to see the day.
+
 ### A Low Grid Keeps Two Hours in View
 
 In a card about 250 pixels tall, Grid's dates and all-day events left a sliver of the hours. Where less than

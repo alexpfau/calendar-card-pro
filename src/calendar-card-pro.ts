@@ -11547,7 +11547,7 @@ class CalendarCardPro extends LitElement {
           this.safeHass,
           undefined,
           this._grid.cascadeThresholds,
-          this._grid.overflowStripPct,
+          this._grid.overflowWidths,
           this._eventsActivatable,
           dayAdd,
           this._edits.bandOpenForNew,
@@ -11687,7 +11687,7 @@ class CalendarCardPro extends LitElement {
           days,
           this.effectiveConfig,
           this._grid.cascadeThresholds,
-          this._grid.overflowStripPct,
+          this._grid.overflowWidths,
           LaneRender.laneHeads(
             this._lanes.lanesDrawn,
             this.effectiveConfig,
@@ -11740,7 +11740,7 @@ class CalendarCardPro extends LitElement {
           days,
           this.effectiveConfig,
           this._grid.cascadeThresholds,
-          this._grid.overflowStripPct,
+          this._grid.overflowWidths,
           this._lanes.laneHeadings(this._lanes.lanesDrawn),
         ) ||
         Render.drawsLink(this.effectiveView, days, this.effectiveConfig);

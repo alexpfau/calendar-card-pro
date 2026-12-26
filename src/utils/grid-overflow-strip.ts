@@ -10,6 +10,8 @@
  * share — the arrangement `grid-cascade-threshold.ts` uses for the cascade's threshold.
  */
 
+import type { ReadableWidths } from './grid';
+
 /** The strip at the default 12px label: room for a two-digit count, its border and gaps. */
 export const OVERFLOW_STRIP_PX = 28;
 
@@ -78,4 +80,35 @@ export function measureOverflowStrip(root: ParentNode): OverflowStripScale | nul
     dayWidthPx: body.clientWidth,
     labelFontPx: Number.parseFloat(getComputedStyle(label).fontSize),
   };
+}
+
+/**
+ * The narrowest block that shows any of a title at the default 14px: a letter and an ellipsis beside
+ * the accent bar, in the block's own padding.
+ */
+const READABLE_LANE_PX = 32;
+
+/** The narrowest strip that shows a count of one digit at the default 12px label. */
+const READABLE_STRIP_PX = 16;
+
+/** The title size {@link READABLE_LANE_PX} was chosen at: the default `event_font_size`. */
+const BASE_TITLE_FONT_PX = 14;
+
+/**
+ * What a block and the strip need to be read, as shares of the day column, measured off the first
+ * title drawn at its own size. Neither the column nor that size depends on how many blocks share it,
+ * so what is laid out with it measures the same.
+ *
+ * @param root - The card's render root
+ * @returns The widths, or `undefined` where no title is on screen to measure
+ */
+export function measureReadableWidths(root: ParentNode): ReadableWidths | undefined {
+  const title = root.querySelector<HTMLElement>(
+    '.grid-event:not([data-grid-title-fit="compact"]) .event-title',
+  );
+  const width = title?.closest<HTMLElement>('.grid-day-body')?.clientWidth ?? 0;
+  const font = title && width > 0 ? Number.parseFloat(getComputedStyle(title).fontSize) : 0;
+  if (!(font > 0)) return undefined;
+  const share = (px: number) => ((px * font) / BASE_TITLE_FONT_PX / width) * 100;
+  return { lanePct: share(READABLE_LANE_PX), stripPct: share(READABLE_STRIP_PX) };
 }

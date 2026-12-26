@@ -2070,7 +2070,7 @@ export function gridDrawsMore(
   config: Types.Config,
   cascadeThresholdMin:
     number | CascadeThreshold.CascadeThresholds = CascadeThreshold.CASCADE_THRESHOLD_FLOOR_MIN,
-  overflowStripPct = Infinity,
+  overflowStripPct: number | Grid.OverflowWidths = Infinity,
   lanes: ReadonlyArray<LaneRender.LaneHead> = [],
 ): boolean {
   if (gridDays.length === 0) return false;
@@ -2154,7 +2154,7 @@ export function gridDrawsRing(
   gridDays: Types.EventsByDay[],
   config: Types.Config,
   cascadeThresholdMin: number | CascadeThreshold.CascadeThresholds,
-  overflowStripPct: number,
+  overflowStripPct: number | Grid.OverflowWidths,
   lanes: ReadonlyArray<LaneRender.LaneHead> = [],
 ): boolean {
   // An all-day event is the band's to judge: where its rows leave the event out, its day's "+N more"
@@ -2271,7 +2271,7 @@ export function renderGridGroupedEvents(
   now: Date = new Date(),
   cascadeThresholdMin:
     number | CascadeThreshold.CascadeThresholds = CascadeThreshold.CASCADE_THRESHOLD_FLOOR_MIN,
-  overflowStripPct = Infinity,
+  overflowStripPct: number | Grid.OverflowWidths = Infinity,
   eventsTappable = false,
   dayAdd?: Activation.DayAddButtons,
   bandOpenForNew = false,
@@ -3078,7 +3078,8 @@ const laidOut = new WeakMap<
  * @param maxLanes - Overlap cap
  * @param cascadeThresholdMin - Minutes below an earlier event a later one must start to be
  *   drawn over it, under the cascade: one for every event, or one per `text_scale`
- * @param overflowStripPct - Width the `+N` strip prefers, as a percentage of the column
+ * @param overflowStripPct - Width the `+N` strip prefers, as a percentage of the column, or that and
+ *   what a block and the strip need to be read
  * @param lanes - The lanes the day is divided among, in order, or none
  * @returns The blocks and the strips
  */
@@ -3088,14 +3089,19 @@ function layoutDayBlocks(
   config: Types.Config,
   maxLanes: number,
   cascadeThresholdMin: number | CascadeThreshold.CascadeThresholds,
-  overflowStripPct: number,
+  overflowStripPct: number | Grid.OverflowWidths,
   lanes: ReadonlyArray<LaneRender.LaneHead>,
 ): DayBlocks {
+  const widths =
+    typeof overflowStripPct === 'number' ? { stripPct: overflowStripPct } : overflowStripPct;
+  const { readable } = widths as Grid.OverflowWidths;
   const by = [
     band.startMin,
     band.endMin,
     maxLanes,
-    overflowStripPct,
+    widths.stripPct,
+    readable?.lanePct,
+    readable?.stripPct,
     typeof cascadeThresholdMin === 'number' ? cascadeThresholdMin : [...cascadeThresholdMin].join(),
     ...lanes.map((lane) => `${lane.key}\n${lane.name}`),
   ].join('\n');
@@ -3137,7 +3143,11 @@ function layoutDayBlocks(
     const lane = lanes[laneIndex] && { key: lanes[laneIndex].key, name: lanes[laneIndex].name };
     // The strip's preferred width is a share of the whole day, and the layouts below share out
     // one lane as though it were the day.
-    const stripPct = overflowStripPct * count;
+    const stripPct = widths.stripPct * count;
+    const needs = readable && {
+      lanePct: readable.lanePct * count,
+      stripPct: readable.stripPct * count,
+    };
 
     if (cascade) {
       const layout = Grid.layoutCascade(members, band, {
@@ -3151,6 +3161,7 @@ function layoutDayBlocks(
         maxDepth: Grid.CASCADE_MAX_DEPTH,
         maxLanes,
         stripPct,
+        readable: needs,
       });
 
       for (const placed of layout.placed) {
@@ -3176,7 +3187,7 @@ function layoutDayBlocks(
         });
       }
     } else {
-      const { placed, overflows } = Grid.layoutLanes(members, maxLanes, stripPct);
+      const { placed, overflows } = Grid.layoutLanes(members, maxLanes, stripPct, needs);
 
       for (const side of placed) {
         const event =
@@ -3217,7 +3228,8 @@ function layoutDayBlocks(
  * @param maxLanes - Overlap cap
  * @param cascadeThresholdMin - Minutes below an earlier event a later one must start to be
  *   drawn over it, under the cascade: one for every event, or one per `text_scale`
- * @param overflowStripPct - Width the `+N` strip prefers, as a percentage of the column
+ * @param overflowStripPct - Width the `+N` strip prefers, as a percentage of the column, or that and
+ *   what a block and the strip need to be read
  * @param showNowLine - Whether the now line is enabled
  * @param now - Instant to draw the now line at
  * @param weatherForecasts - Weather forecasts for event badges
@@ -3239,7 +3251,7 @@ function renderDayBody(
   columnIndex: number,
   maxLanes: number,
   cascadeThresholdMin: number | CascadeThreshold.CascadeThresholds,
-  overflowStripPct: number,
+  overflowStripPct: number | Grid.OverflowWidths,
   showNowLine: boolean,
   now: Date,
   weatherForecasts?: Types.WeatherForecasts,

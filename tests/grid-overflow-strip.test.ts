@@ -128,6 +128,53 @@ describe('the card', () => {
       card.shadowRoot?.querySelector('.grid-event-overflow')?.getAttribute('style') ?? '',
     )?.[1];
 
+  it('draws the first of what overlaps in a column too narrow for more titles, once it is measured', async () => {
+    let day = 78;
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      if (this.classList.contains('grid-day-body')) return day;
+      return this.classList.contains('grid-event-disclosure') ? 20 : 0;
+    });
+    const computed = window.getComputedStyle.bind(window);
+    vi.spyOn(window, 'getComputedStyle').mockImplementation((element, pseudo) => {
+      const style = computed(element, pseudo);
+      return element.matches('.grid-event-overflow-label, .event-title')
+        ? ({ ...style, fontSize: '14px' } as CSSStyleDeclaration)
+        : style;
+    });
+    const card = document.createElement('calendar-card-pro-dev') as Card;
+    const config = { view: 'grid', entities: ['calendar.anna'], start_date: '2026-06-18' };
+    card.setConfig({ ...config, days_to_show: 1 });
+    card.hass = {
+      states: {},
+      locale: { language: 'en', time_format: '24' },
+      callApi: vi
+        .fn()
+        .mockResolvedValue([
+          event('Swimming', '09:00', '10:00'),
+          event('Violin', '09:00', '10:00'),
+          event('Choir', '09:00', '10:00'),
+        ]),
+      callService: vi.fn(),
+    };
+    document.body.appendChild(card);
+    const titles = () =>
+      [...card.shadowRoot!.querySelectorAll('.grid-event .event-title')].map((title) =>
+        title.textContent!.trim(),
+      );
+    const count = () =>
+      card.shadowRoot!.querySelector('.grid-event-overflow-label')?.textContent?.trim();
+    await vi.waitFor(() => expect(titles()).toEqual(['Swimming']));
+    expect(count()).toBe('+2');
+
+    // A wider column shows them again.
+    day = 300;
+    (card as unknown as { _grid: { syncOverflowStrip(): void } })._grid.syncOverflowStrip();
+    await vi.waitFor(() => expect(titles()).toHaveLength(3));
+    expect(count()).toBeUndefined();
+  });
+
   // The unit tests above call the pieces; this is what decides whether the measurement
   // reaches the layout at all. Without it the strip stays at its unmeasured quarter in every
   // card, and nothing else in the suite would notice.
