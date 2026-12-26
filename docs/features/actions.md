@@ -184,7 +184,7 @@ event_tap_action:
 | `{start}`, `{end}` | Such as `2026-11-03T17:00:00+01:00`, or `2026-11-03` for an all-day event, which ends the day after its last |
 | `{all_day}`        | `true` or `false`                                                                                            |
 | `{location}`       | Its place                                                                                                    |
-| `{description}`    | Its description as plain text                                                                                |
+| `{description}`    | Its description as plain text, a birthday's `YEAR=` included                                                 |
 | `{calendar}`       | The calendar's entity ID                                                                                     |
 
 ::: warning An Event's Text Is Not Yours

@@ -19,10 +19,11 @@
  * separator turns into `(1)` on every event in the calendar half of the year.
  */
 
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 
 import { buildConfig } from './fixtures';
 import type * as Types from '../src/config/types';
+import { changeYear } from '../src/interaction/popover-model';
 import * as EventAge from '../src/utils/event-age';
 import * as EventUtils from '../src/utils/events';
 import * as Logger from '../src/utils/logger';
@@ -623,5 +624,111 @@ describe('year_pattern and year_field on the card', () => {
     ).flatMap((day) => day.events);
 
     expect(events.map((e) => e.summary)).toEqual(['Anna (46)', 'Ben']);
+  });
+});
+
+/** What the rows count by, and the details show and change a year by. */
+describe('the notes as stored', () => {
+  /** Plain notes, the words shown of them, and what is left with the marker that counts taken out. */
+  it.each<[raw: string, body: string, out: string]>([
+    ['YEAR=1971', '', ''],
+    ['\n\nYEAR=1971\n\n', '', '\n\n\n'],
+    ['Cake\nYEAR=1971', 'Cake', 'Cake'],
+    ['Cake\r\nTea\r\nYEAR=1971\r\nPie  ', 'Cake\r\nTea\r\nPie  ', 'Cake\r\nTea\r\nPie  '],
+    ['YEAR=1971\r\nCake', 'Cake', 'Cake'],
+    ['Cake\n  year:1971 \nPie', 'Cake\nPie', 'Cake\nPie'],
+    ['Cake\nYEAR=1971 today', 'Cake\ntoday', 'Cake\ntoday'],
+    ['Born YEAR=1971 in Bath 👩', 'Born in Bath 👩', 'Born in Bath 👩'],
+    ['\n\nCake YEAR=1971', '\n\nCake', '\n\nCake'],
+    ['a YEAR=1971 or year:0089', 'a or', 'a or year:0089'],
+    ['YEAR=1971 year:1972', '', 'year:1972'],
+    ['Tea & Cake > Pie YEAR=1971', 'Tea & Cake > Pie', 'Tea & Cake > Pie'],
+  ])('tells the words from the marker, and changes its year in place: %j', (raw, body, out) => {
+    const notes = EventAge.splitNotes(raw);
+    expect(notes).toMatchObject({ body, year: 1971 });
+    expect(raw.slice(notes.at)).toMatch(/^year[:=]1971/i);
+    expect(changeYear(raw, '')).toBe(out);
+    const changed = changeYear(raw, '1999');
+    expect(changed).toBe(raw.replace('1971', '1999'));
+    expect(changeYear(changed, '1971')).toBe(raw);
+  });
+
+  it('changes the first of several, and reads a character no text should hold as the card does', () => {
+    expect(changeYear('a YEAR=1971 year:1980 b', '1999')).toBe('a YEAR=1999 year:1980 b');
+    expect(changeYear('Cake \0YEAR=1950 YEAR=1971', '1999')).toBe('Cake \0YEAR=1950 YEAR=1999');
+    const markup = '<b>Cake</b> \0YEAR=1950 YEAR=1971';
+    expect(EventAge.splitNotes(markup)).toMatchObject({ body: markup, year: 1971 });
+  });
+
+  // Markup is changed by hand, whatever stands in it: the year is only shown.
+  it.each<[raw: string, body: string]>([
+    ['A<br>YEAR=1971<br>B', 'A<br>B'],
+    ['<p>YEAR=1971</p><p>Pie</p>', '<p></p><p>Pie</p>'],
+    ['Cake<div>YEAR=1971</div> year:1980', 'Cake<div></div>'],
+    ['<td>Cake</td><td>YEAR=1971</td>', '<td>Cake</td><td></td>'],
+    ['Cake<br class="new">YEAR=1971', 'Cake<br class="new">'],
+    ['Born&nbsp;YEAR=1971', 'Born'],
+    ['Tea &amp; Cake YEAR=1971', 'Tea &amp; Cake'],
+    [
+      '<a href="https://example.org/?year=2020">A</a> YEAR=1971',
+      '<a href="https://example.org/?year=2020">A</a>',
+    ],
+    ['<a title="x YEAR=1971" href="#">A</a> YEAR=1971', '<a title="x YEAR=1971" href="#">A</a>'],
+  ])(
+    'hides a marker that surely stands in the text of markup, and changes none: %j',
+    (raw, body) => {
+      const notes = EventAge.splitNotes(raw);
+      expect(notes).toMatchObject({ body, year: 1971 });
+      expect(notes.at).toBeUndefined();
+      for (const year of ['', '1999']) expect(changeYear(raw, year)).toBe(raw);
+    },
+  );
+
+  it.each([
+    '<a href="https://example.org/ticket">Tickets</a><br>YEAR=<i>1971</i>',
+    '<span title="x YEAR=1971">YEAR=<i>1971</i></span>',
+    '<!-- YEAR=1971 -->Birthday YEAR=<i>1971</i>',
+    '<a title="x < y > YEAR=1971" href="https://example.org">Ticket</a> YEAR=1971',
+    '<a title="A > B YEAR=1971" href="#">Tickets</a> YEAR=1971',
+    '<a title=x>Tickets</a> YEAR=1971',
+    'Cake YEAR=&#49;971',
+    'I <3 cake YEAR=1971',
+  ])('leaves notes as they are where a marker may stand elsewhere: %j', (raw) => {
+    const notes = EventAge.splitNotes(raw);
+    expect(notes).toMatchObject({ body: raw, year: 1971 });
+    expect(notes.at).toBeUndefined();
+    for (const year of ['', '1999']) expect(changeYear(raw, year)).toBe(raw);
+  });
+
+  it.each([
+    'Cake',
+    '',
+    'YEAR = 1971',
+    'YEAR=19711',
+    'Academic Year: 2025',
+    'https://example.com/?a=1&year=2024',
+    'FISCALYEAR=2024',
+    'fiscal<b>year=2024</b>',
+    '<a href="https://example.com" title="x year=1971">Cake</a>',
+  ])('finds no marker where the card counts none: %j', (raw) => {
+    expect(EventAge.splitNotes(raw)).toEqual({ body: raw, year: null, markers: [] });
+  });
+
+  it('counts on the card what it counts here, a marker on a line of HTML too', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(FROZEN_NOW);
+    onTestFinished(() => void vi.useRealTimers());
+    const shown = displayed(birthday('Cake<br>YEAR=1976<br>Pie'), { show_description: true });
+    expect(shown.summary).toBe('Annas Geburtstag (50)');
+    expect(shown.description).toBe('CakePie');
+  });
+
+  it('reads notes full of open tags and quotes in linear time', () => {
+    const start = performance.now();
+    for (const piece of ['<', '<a="', "<a =' ", '<p', '= "', '  ']) {
+      EventAge.splitNotes(piece.repeat(20_000) + ' YEAR=1971');
+      EventAge.splitNotes(piece.repeat(20_000) + '> YEAR=1971');
+    }
+    expect(performance.now() - start).toBeLessThan(4000);
   });
 });
