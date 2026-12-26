@@ -34,6 +34,7 @@ import { renderCalendarsHidden } from '../rendering/render';
 import { getTranslations } from '../translations/localize';
 import { getLocalDateKey } from '../utils/dates';
 import { PINNED_HEAD_HEIGHT_PROPERTY } from '../utils/head-pin';
+import { heldBy } from '../utils/label-names';
 import { rangeLabel } from '../utils/paging';
 import { isRingTarget, ringTargetOf } from '../utils/search';
 import { inLanguageDirection, languageMark } from '../utils/text-direction';
@@ -41,6 +42,12 @@ import { configEntryHidden } from '../utils/visibility';
 import { getFirstDayOfWeek, getWeekendDays } from '../utils/week';
 import { WideForm } from '../utils/wide-line';
 import * as Zone from '../utils/zone';
+
+/** What the days of a year are counted from: its events, and what else their lists go by. */
+interface CountedFrom {
+  readonly events: ReadonlyArray<CalendarEventData>;
+  readonly by: ReadonlyArray<unknown>;
+}
 
 /** What Year asks of the card. */
 export interface YearHost {
@@ -178,6 +185,9 @@ export class YearView {
       () => this._host.requestUpdate(),
     );
   private readonly _holds = this._newHolds();
+  private readonly _sight = new Last<object>();
+  /** What the days of each year are counted from now, from a draw until what it drew is read. */
+  private readonly _countedBy = new Map<string, CountedFrom>();
   private readonly _plannerFocus = new GridFocus({
     upright: false,
     area: () => this._area,
@@ -608,9 +618,53 @@ export class YearView {
 
   /** What the lists of a year's days hold where months stand side by side, once it is counted. */
   private _holdsOf(turned: number) {
-    const months = this._months(turned);
-    const counted = this._yearHolds.get(turned)?.of(months);
-    return this._isIn(turned) ? counted : undefined;
+    const holds = this._yearHolds.get(turned);
+    return holds && this._isIn(turned) ? this._counted(holds, this._months(turned)) : undefined;
+  }
+
+  /**
+   * What decides which events this viewer sees and what they are called: the same object for as long
+   * as nothing of it changed.
+   */
+  private _sightNow(): object {
+    const config = this._host.config();
+    const hass = this._host.hass();
+    const language = this._host.language();
+    const { hidden, visibility } = this._host.viewer();
+    const { separator } = getTranslations(language);
+    const names = config.entities.map((entry) =>
+      typeof entry === 'string'
+        ? heldBy({ _entityId: entry } as CalendarEventData, config, hass, separator)
+        : heldBy(
+            { _entityId: entry.entity, _matchedConfig: entry } as CalendarEventData,
+            config,
+            hass,
+            separator,
+          ),
+    );
+    const seen = [hidden, visibility.hidden, visibility.calendars, visibility.lists].map((ids) =>
+      [...ids].sort(),
+    );
+    const said = JSON.stringify([seen, names, this._host.options().sources]);
+    return this._sight.of([config, language, hass?.locale, said], () => ({}));
+  }
+
+  /** What the days of a year are counted from now. */
+  private _countFrom(months: ReadonlyArray<YearMonth>): CountedFrom {
+    const { start, days, key } = this._windowOf(months);
+    let from = this._countedBy.get(key);
+    if (!from) {
+      const events = this._events.events(this._host.viewer(), key);
+      from = { events, by: [this._sightNow(), this._host.todosSay(start, days)] };
+      this._countedBy.set(key, from);
+    }
+    return from;
+  }
+
+  /** What was counted of a year, unless anything it was counted from is another by now. */
+  private _counted(holds: YearHolds, months: ReadonlyArray<YearMonth>) {
+    const { events, by } = this._countFrom(months);
+    return holds.of(months, events, by);
   }
 
   /** Whether everything the lists of a year's days can hold is in ({@link complete}). */
@@ -622,14 +676,9 @@ export class YearView {
   }
 
   /** Counts what each day of a year holds, unless that is known. */
-  private _count(holds: YearHolds, months: YearMonth[], key?: string): void {
-    const days = months.reduce((sum, each) => sum + each.days, 0);
-    holds.read(months, this._events.events(this._host.viewer(), key), [
-      this._host.config(),
-      this._host.language(),
-      this._host.hass()?.locale,
-      this._host.todosSay(firstOf(months[0]), days),
-    ]);
+  private _count(holds: YearHolds, months: YearMonth[]): void {
+    const { events, by } = this._countFrom(months);
+    holds.read(months, events, by);
   }
 
   /** What of a year the months side by side draw, or nothing where it isn't asked for. */
@@ -673,6 +722,7 @@ export class YearView {
    */
   draw(): TemplateResult {
     this._attachStyles();
+    this._countedBy.clear();
     const language = this._host.language();
     const words = getTranslations(language);
     const hass = this._host.hass();
@@ -736,6 +786,7 @@ export class YearView {
           waits,
           sure,
           holds: (turned) => this._holdsOf(turned),
+          sight: this._sightNow(),
           stop,
           tappable,
           press,
@@ -817,8 +868,7 @@ export class YearView {
       weekdays: weekdays.names.map(weekdayWidth),
       more,
     });
-    const counted = this._holds.of(months);
-    const holds = this.complete ? counted : undefined;
+    const holds = this.complete ? this._counted(this._holds, months) : undefined;
     const config = this._host.config();
     const today = new Date();
     const firstDay = getFirstDayOfWeek(this._host.config().first_day_of_week, hass?.locale);
@@ -1016,6 +1066,11 @@ export class YearView {
 
   /** Reads what the year was drawn in, and draws it again where that says otherwise. */
   updated(): void {
+    this._readDrawn();
+    this._countedBy.clear();
+  }
+
+  private _readDrawn(): void {
     const area = this._area;
     this._form.seen(area?.querySelector('.year-list') ?? null);
     if (area && this._drawnAs === 'columns') {
@@ -1035,7 +1090,7 @@ export class YearView {
         let holds = this._yearHolds.get(turned);
         if (!holds) this._yearHolds.set(turned, (holds = this._newHolds()));
         const months = this._months(turned);
-        this._count(holds, months, this._windowOf(months).key);
+        this._count(holds, months);
       }
       return;
     }

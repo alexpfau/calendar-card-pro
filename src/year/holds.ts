@@ -34,15 +34,21 @@ export class YearHolds {
   private _timer: ReturnType<typeof setTimeout> | undefined;
 
   /**
-   * What was counted of a year, month by month, a day after the other; what it was before until a
-   * change is counted. Another year's count goes, and so does one on its way.
+   * What was counted of a year, month by month, a day after the other, as long as it was counted from
+   * these very things. It holds titles, so what was counted before a calendar was hidden, made private
+   * or renamed is never given out again.
    *
    * @param months - The year's months
-   * @returns It, or undefined where the year isn't counted
+   * @param events - Everything on it that this viewer sees
+   * @param by - What else the lists go by
+   * @returns It, or undefined until it is counted
    */
-  of(months: ReadonlyArray<YearMonth>): ReadonlyArray<ReadonlyArray<DayHolds>> | undefined {
-    if (this._from.length > 0 && !same(windowOf(months), this._from.slice(0, 3))) this.forget();
-    return this._all;
+  of(
+    months: ReadonlyArray<YearMonth>,
+    events: ReadonlyArray<CalendarEventData>,
+    by: ReadonlyArray<unknown>,
+  ): ReadonlyArray<ReadonlyArray<DayHolds>> | undefined {
+    return same([...windowOf(months), ...by, ...events], this._from) ? this._all : undefined;
   }
 
   /**
@@ -57,10 +63,10 @@ export class YearHolds {
     events: ReadonlyArray<CalendarEventData>,
     by: ReadonlyArray<unknown>,
   ): void {
-    this.of(months);
     const from = [...windowOf(months), ...by, ...events];
     if (same(from, this._from)) return;
     this._from = from;
+    this._all = undefined;
     clearTimeout(this._timer);
     const counted: DayHolds[][] = [];
     const next = () => {

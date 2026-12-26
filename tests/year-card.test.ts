@@ -1059,6 +1059,103 @@ describe('a press in the Planner', () => {
     expect(name('February 3')).toBe('Wednesday, February 3, 2027, No events');
   });
 
+  describe.each([
+    ['the Planner', {}],
+    ['Month Columns', { year: { mode: 'month_columns' } }],
+  ])('names in %s nothing a viewer may no longer see', (_as, mode) => {
+    const FAIR = 'Tuesday, December 15, 2026, 2 events, Anna: Fair, Dentist';
+    const nameNow = (year: Mounted) => cell(year, 'December 15').getAttribute('aria-label');
+    /** Has somebody scroll the months, for as long as the last of a scroll is waited for. */
+    const roll = (year: Mounted) => {
+      const columns = year.card._year._view._columns;
+      columns._rolls = true;
+      columns.restSoon();
+    };
+    /** One draw, before anything is counted anew. */
+    const drawn = async (year: Mounted) => {
+      year.card.requestUpdate();
+      await year.card.updateComplete;
+      return nameNow(year);
+    };
+    const profiles = (more: Record<string, unknown>, calendar: unknown = 'calendar.anna') => [
+      { ...PROFILES[0], ...more, calendars: [calendar] },
+      ...PROFILES.slice(1),
+    ];
+    const rolling = 'year' in mode ? [false, true] : [false];
+
+    it.each(rolling)('once the filter hides it (scrolled: %s)', async (rolls) => {
+      const year = await mount(mode);
+      expect(nameNow(year)).toBe(FAIR);
+      if (rolls) roll(year);
+      const filter = year.card._calendarFilter;
+      filter._hideCalendars(new Set([filter.filterIds[0]]), 'Hid for a test');
+      expect(await drawn(year)).toBe('Tuesday, December 15, 2026, Loading calendar events');
+      await vi.advanceTimersByTimeAsync(500);
+      await year.settle();
+      expect(nameNow(year)).toBe('Tuesday, December 15, 2026, No events');
+    });
+
+    it.each(rolling)('once a condition does (scrolled: %s)', async (rolls) => {
+      const visibility = [{ condition: 'state', entity: 'input_boolean.anna', state: 'on' }];
+      const year = await mount({ ...mode, profiles: profiles({ visibility }) });
+      const is = async (state: string) => {
+        const now = hass();
+        const entity_id = 'input_boolean.anna';
+        now.states[entity_id] = { entity_id, state, attributes: {} } as never;
+        year.card.hass = now;
+        await year.card.updateComplete;
+      };
+      await is('on');
+      await vi.advanceTimersByTimeAsync(500);
+      await year.settle();
+      expect(nameNow(year)).toBe(FAIR);
+      if (rolls) roll(year);
+      await is('off');
+      expect(nameNow(year)).not.toMatch(/Fair|Dentist/);
+      await vi.advanceTimersByTimeAsync(500);
+      await year.settle();
+      expect(nameNow(year)).toBe('Tuesday, December 15, 2026, No events');
+    });
+
+    it.each(rolling)('once it is private (scrolled: %s)', async (rolls) => {
+      const config = { config_version: 8, view: 'year', ...mode };
+      const year = await mount(mode);
+      expect(nameNow(year)).toBe(FAIR);
+      if (rolls) roll(year);
+      const secret = { entity: 'calendar.anna', private: true };
+      year.card.setConfig({ ...config, profiles: profiles({}, secret) });
+      expect(await drawn(year)).not.toMatch(/Fair|Dentist/);
+      await vi.advanceTimersByTimeAsync(500);
+      await year.settle();
+      expect(nameNow(year)).toBe('Tuesday, December 15, 2026, 2 events, Anna: Private, Private');
+    });
+
+    it('and a calendar by its new name', async () => {
+      const year = await mount({
+        ...mode,
+        profiles: [
+          { ...PROFILES[0], calendars: ['calendar.anna', 'calendar.work'] },
+          ...PROFILES.slice(1),
+        ],
+      });
+      const named = async (friendly_name: string) => {
+        const { states } = hass();
+        states['calendar.anna'].attributes.friendly_name = friendly_name;
+        year.card.hass = { ...year.card.hass, states };
+        await year.card.updateComplete;
+        const first = nameNow(year);
+        await vi.advanceTimersByTimeAsync(500);
+        await year.settle();
+        return [first, nameNow(year)];
+      };
+      await named('School');
+      expect(nameNow(year)).toContain('Anna, School: Fair, Dentist');
+      const [first, last] = await named('Choir');
+      expect(first).not.toContain('School');
+      expect(last).toContain('Anna, Choir: Fair, Dentist');
+    });
+  });
+
   it('says that a calendar failed, and that a hidden one has something, on an empty day', async () => {
     answers = (id) => (id === 'calendar.anna' ? new Error('gone') : [TRIP]);
     const year = await mount();
@@ -1655,11 +1752,16 @@ describe('a press in the Planner', () => {
       const { month } = year.card._year._view._columns._lay();
       const days = (at: number) =>
         year.all('.columns-month')[at].querySelectorAll('.columns-day').length;
-      // From December, the 13th month of the track, six are in view and four drawn on each side.
-      expect([days(12), days(21), days(22)]).toEqual([31, 30, 0]);
+      // From December, the 13th month of the track, six are in view and eight drawn on each side.
+      expect([days(12), days(25), days(26)]).toEqual([31, 31, 0]);
       const changed: MutationRecord[] = [];
       const watch = new MutationObserver((records) => changed.push(...records));
-      watch.observe(track, { childList: true, subtree: true, characterData: true });
+      watch.observe(track, {
+        childList: true,
+        subtree: true,
+        characterData: true,
+        attributes: true,
+      });
       const roll = async (months: number) => {
         track.scrollLeft = (12 + months) * month;
         track.dispatchEvent(new Event('scroll'));
@@ -1667,14 +1769,20 @@ describe('a press in the Planner', () => {
         await year.card.updateComplete;
         changed.push(...watch.takeRecords());
       };
-      for (const months of [1, 2, 3]) await roll(months);
-      expect([heading(year), changed]).toEqual(['Mar – Aug 2027', []]);
+      // Focus waits as well: moved on the way, it had WebKit go a month too far.
+      cell(year, 'December 24, 2026').focus();
+      const held = focused(year);
+      changed.push(...watch.takeRecords());
+      changed.length = 0;
+      for (const months of [1, 2, 5, 8]) await roll(months);
+      expect([heading(year), changed, focused(year)]).toEqual(['Aug 2027 – Jan 2028', [], held]);
       await vi.advanceTimersByTimeAsync(300);
       await year.settle();
-      expect([days(22), days(24)]).toEqual([31, 31]);
+      expect([days(26), days(33), days(34)]).toEqual([29, 30, 0]);
+      expect(label(year)).toBe('August 1');
       // Further than what is drawn, it doesn't wait.
-      await roll(8);
-      expect([heading(year), days(25)]).toEqual(['Aug 2027 – Jan 2028', 31]);
+      await roll(17);
+      expect([heading(year), days(34)]).toEqual(['May – Oct 2028', 31]);
       watch.disconnect();
     });
 
@@ -1910,7 +2018,7 @@ describe('a year as months side by side', () => {
           .map((id) => year.one(`[id="${id}"]`)!),
       );
     const [names, ...dates] = table();
-    expect([names.length, dates.length]).toEqual([14, 31]);
+    expect([names.length, dates.length]).toEqual([22, 31]);
     for (const [at, row] of dates.entries()) {
       expect(row.map((each) => each.ariaColIndex ?? each.getAttribute('aria-colindex'))).toEqual(
         names.map((each) => each.getAttribute('aria-colindex')),

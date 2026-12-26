@@ -111,6 +111,11 @@ export interface FadeOptions {
    * page does, which a scroll from here would stop.
    */
   readonly follows?: boolean;
+  /**
+   * Whether it rests on whole columns, so that nothing of it changes while it is scrolled sideways:
+   * WebKit snaps at once where a scroller's mask does, and then goes a column too far.
+   */
+  readonly snaps?: boolean;
   /** Reads what stays in place over it. */
   readonly pins?: (region: HTMLElement) => FadePins;
   /**
@@ -230,6 +235,9 @@ class Region {
   private _settling?: ReturnType<typeof setTimeout>;
   /** How far it is from each end, up to a fade's length: what a scroll compares with. */
   private readonly _near = [-1, -1, -1, -1];
+  /** How far it was scrolled sideways as it was last drawn, and what waits for one that snaps to rest. */
+  private _from = 0;
+  private _resting?: ReturnType<typeof setTimeout>;
   /** Whether it scrolled since its description began to wait for that to settle. */
   private _scrolled = false;
   private _drawn = '';
@@ -342,7 +350,8 @@ class Region {
     this._sizes?.disconnect();
     this._children = [];
     clearTimeout(this._settling);
-    this._settling = undefined;
+    clearTimeout(this._resting);
+    this._settling = this._resting = undefined;
     this._listen(false);
     this._followCard(false);
     this._drawLine(null, []);
@@ -404,6 +413,7 @@ class Region {
     const m = this._measured;
     if (!m || ev.target !== this._element) return;
     this._scrolled = true;
+    if (this._snapsOn()) return;
     const top = m.maxY ? this._element.scrollTop : 0;
     const from = m.maxX ? Math.abs(this._element.scrollLeft) : 0;
     const near = this._near;
@@ -479,6 +489,8 @@ class Region {
    */
   private _draw(scrolling = false): void {
     const m = this._measured;
+    if (m && this._resting !== undefined) return;
+    this._from = this._element.scrollLeft;
     const wait = { top: 0, right: 0, bottom: 0, left: 0 };
     const long = { ...wait };
     if (m) {
@@ -530,6 +542,17 @@ class Region {
     this._drawn = drawn;
     this._mask(asLine ? null : m, long, wait);
     this._drawLine(asLine ? m : null, waiting);
+  }
+
+  /** Whether it snaps and is on its way sideways: what it is drawn with waits until it rests. */
+  private _snapsOn(): boolean {
+    if (!this._options.snaps || this._element.scrollLeft === this._from) return false;
+    clearTimeout(this._resting);
+    this._resting = setTimeout(() => {
+      this._resting = undefined;
+      this._draw();
+    }, SETTLED);
+    return true;
   }
 
   /**

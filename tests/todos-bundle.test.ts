@@ -292,7 +292,7 @@ const KIT_SHAPES: Readonly<Record<number, readonly string[]>> = {
   224: ['f37af0ae95bdd0ae'],
   // A narrow day's to-dos say their titles and whose they are, and a fade may end short at the
   // inline end as at the start (backlog item 784).
-  226: ['edc622261c4fea85'],
+  226: ['1e97c8db8c43ad30'],
 };
 
 describe('the kit version', () => {

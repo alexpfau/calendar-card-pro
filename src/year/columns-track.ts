@@ -10,6 +10,13 @@ import type { YearMonth } from './months';
 
 const YEAR = 12;
 
+/**
+ * How many months on each side have their days before a scroll begins, since none is drawn on its way
+ * (`YearColumns._monthsNow`): more than a turn of a mouse's wheel or a flick brings. A whole year goes
+ * on to all of the next.
+ */
+const BESIDE = 8;
+
 /** How long a scroll begun here may stand still before it is taken to have ended somewhere else. */
 const STILL = 160;
 
@@ -94,11 +101,11 @@ export class Track {
     return this._aligned(this._first ?? this.home);
   }
 
-  /** The months to draw days for: those in view, those a scroll passes, and some on each side. */
+  /** The months to draw days for: those in view, those a scroll passes, and those one may bring. */
   get drawn(): readonly [first: number, last: number] {
     const { count } = this._laid;
     const [from, to] = [this.first, this._from ?? this.first].sort((a, b) => a - b);
-    const beside = Math.min(count, 4);
+    const beside = count === YEAR ? YEAR : BESIDE;
     return [from - beside, to + count - 1 + beside];
   }
 

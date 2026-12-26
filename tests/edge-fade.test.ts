@@ -331,6 +331,30 @@ describe('what a fade leaves alone', () => {
     expect(focusAt(120)).toBe(120);
   });
 
+  it('writes nothing to a region that snaps until a scroll sideways has come to rest', () => {
+    const element = region({ axis: 'both', snaps: true }, { scroll: [900, 900] });
+    const written = () => element.getAttributeNames().map((name) => element.getAttribute(name));
+    const before = written();
+    const to = (left: number, top = 0) => {
+      element.scrollLeft = left;
+      element.scrollTop = top;
+      element.dispatchEvent(new Event('scroll'));
+    };
+    // Past the fade's length nothing of it changes any more, and the scroll goes on.
+    for (const left of [4, 12, 60, 160, 280, 420, 600]) {
+      to(left);
+      measureEdges(element);
+      vi.advanceTimersByTime(120);
+      expect(written(), String(left)).toEqual(before);
+    }
+    vi.advanceTimersByTime(200);
+    const atEnd = written();
+    expect(atEnd).not.toEqual(before);
+    // Up and down it is drawn at once.
+    to(600, 200);
+    expect(written()).not.toEqual(atEnd);
+  });
+
   it('is not drawn while something held over the region follows a pointer', () => {
     const element = region(DOWN);
     scrollTo(element, 300);

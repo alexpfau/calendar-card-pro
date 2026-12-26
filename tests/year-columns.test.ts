@@ -158,9 +158,9 @@ describe('the track', () => {
     // What it passes on the way says nothing of a reader.
     scroll(1600);
     expect(track.first).toBe(DECEMBER + 8);
-    expect(track.drawn).toEqual([DECEMBER - 4, DECEMBER + 8 + 7 + 4]);
+    expect(track.drawn).toEqual([DECEMBER - 8, DECEMBER + 8 + 7 + 8]);
     arrive();
-    expect(track.drawn).toEqual([DECEMBER + 4, DECEMBER + 8 + 7 + 4]);
+    expect(track.drawn).toEqual([DECEMBER, DECEMBER + 8 + 7 + 8]);
     for (let at = 0; at < 5; at++) track.turn(1);
     expect([track.first, track.turn(1), track.pageBeside(1)]).toEqual([
       DECEMBER + 28,

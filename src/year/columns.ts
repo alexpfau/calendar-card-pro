@@ -116,7 +116,9 @@ export interface ColumnsDraw {
   readonly waits: string;
   readonly sure: boolean;
   /** What each day's list holds in a year, month by month; undefined until it is counted. */
-  readonly holds: (turned: number) => ReadonlyArray<ReadonlyArray<DayHolds>> | undefined;
+  readonly holds: (turned: number) => DaysHeld | undefined;
+  /** What decides which events a viewer sees and what they are called: another one once that changed. */
+  readonly sight: object;
   /** The day Tab goes to, by its first moment. */
   readonly stop: number;
   /** Whether a press on an event does anything. */
@@ -125,6 +127,9 @@ export interface ColumnsDraw {
   /** The day focus was on last, whose month stays drawn wherever the track is. */
   readonly last: Date | undefined;
 }
+
+/** What each day's list holds in a year, month by month. */
+type DaysHeld = ReadonlyArray<ReadonlyArray<DayHolds>>;
 
 /** The months as they are drawn, and the rows that read them. */
 interface DrawnMonths {
@@ -166,7 +171,17 @@ export class YearColumns {
   private _resting: ReturnType<typeof setTimeout> | undefined;
   /** Whether somebody's scroll is under way, and what was drawn before it, for which size and months. */
   private _rolls = false;
-  private _shown: { drawn: DrawnMonths; of: string; from: number; to: number } | undefined;
+  private _shown:
+    | {
+        readonly drawn: DrawnMonths;
+        readonly of: string;
+        readonly from: number;
+        readonly to: number;
+        /** What the days of each year were named with, and for whose eyes. */
+        readonly holds: ReadonlyMap<number, DaysHeld>;
+        readonly sight: object;
+      }
+    | undefined;
   /** The day that has focus, and how many months stood side by side as it was last drawn. */
   private _held: Date | undefined;
   private _count: number | undefined;
@@ -227,7 +242,7 @@ export class YearColumns {
   get sight(): readonly [first: number, last: number] | undefined {
     const track = this._seen;
     const { sizes, head, scrolls } = this._lay();
-    if (!track || this._track.glides || this._reveal) return undefined;
+    if (!track || this._rolls || this._track.glides || this._reveal) return undefined;
     if (!scrolls) return [1, DATES];
     const { scrollTop } = track;
     const fade = this._fade(track);
@@ -249,18 +264,34 @@ export class YearColumns {
 
   /**
    * The months, as they were as long as a scroll is under way and brings in none that isn't drawn.
-   * WebKit snaps at once where anything in a scroller is laid out anew, and its own snapping then goes
-   * a month further than the scroll did.
+   * WebKit snaps at once where anything in a scroller is laid out anew, contained or not, and its own
+   * snapping then goes a month further than the scroll did.
+   *
+   * What a viewer may see goes first: once that changed, or what a day was named with is good no
+   * longer, they are drawn at once.
    */
   private _monthsNow(fit: ColumnsFit, by: ColumnsDraw): DrawnMonths {
     const { first, passing, glides } = this._track;
     const of = [...Object.values(fit.sizes), fit.count, fit.month, this._track.ends[0]].join();
     const was = this._shown;
-    const isThere = was?.of === of && first > was.from && first + fit.count <= was.to;
-    if (was && isThere && this._rolls && passing === undefined && !glides) return was.drawn;
+    const isThere = was?.of === of && first >= was.from && first + fit.count - 1 <= was.to;
+    const { shown } = this.years;
+    // A year that went out of view is counted no longer.
+    const isStill = () =>
+      was!.sight === by.sight &&
+      shown.every((year) => !was!.holds.has(year) || by.holds(year) === was!.holds.get(year));
+    const waits = this._rolls && passing === undefined && !glides;
+    if (was && isThere && waits && isStill()) return was.drawn;
     const [from, to] = this._track.drawn;
     const drawn = this._drawMonths(fit, by);
-    this._shown = { drawn, of, from, to };
+    const holds = new Map<number, DaysHeld>();
+    for (const year of new Set(
+      [from, first, first + fit.count - 1, to].map((at) => this._yearOf(at)),
+    )) {
+      const held = by.holds(year);
+      if (held) holds.set(year, held);
+    }
+    this._shown = { drawn, of, from, to, holds, sight: by.sight };
     return drawn;
   }
 
@@ -502,7 +533,7 @@ export class YearColumns {
           @scroll=${this._scrolled}
           @keydown=${press.key}
           @focusin=${press.focus}
-          ${fadeEdges({ axis: 'both', pins: this._pins, says: '.columns-grid', follows: true })}
+          ${fadeEdges({ axis: 'both', pins: this._pins, says: '.columns-grid', follows: true, snaps: true })}
         >
           ${months}
         </div>
@@ -677,8 +708,14 @@ export class YearColumns {
     };
     const track = Array.from({ length: ends - begins + 1 }, (_, at) => begins + at);
     const columns = track.filter(isDrawn);
+    // Drawn here, not as they are rendered: held during a scroll, they stay what they were.
+    const drawn = track.map(drawMonth);
     return {
-      months: repeat(track, (at) => at, drawMonth),
+      months: repeat(
+        track,
+        (at) => at,
+        (_, index) => drawn[index],
+      ),
       rows: Array.from(
         { length: 1 + DATES },
         (_, date) =>
