@@ -9,11 +9,13 @@ import { TemplateResult, html, nothing } from 'lit';
 import { classMap } from 'lit/directives/class-map.js';
 import { styleMap } from 'lit/directives/style-map.js';
 
-import { renderPicture } from './picture';
+import { drawAvatarRun } from './avatar';
+import { holdPicture, renderPicture } from './picture';
 import * as PrivateLock from './private-lock';
 import * as Config from '../config/config';
 import * as Types from '../config/types';
 import * as ViewConfig from '../config/view';
+import type { AvatarData } from '../todos/avatar';
 import { intlCache, intlLocales, utcCalendarDay } from '../translations/intl-locales';
 import * as Localize from '../translations/localize';
 import * as ColorMix from '../utils/color-mix';
@@ -22,11 +24,13 @@ import * as EventUtils from '../utils/events';
 import * as FormatUtils from '../utils/format';
 import * as Helpers from '../utils/helpers';
 import * as Links from '../utils/links';
+import * as PersonPictures from '../utils/person-pictures';
 import * as Secondary from '../utils/secondary-date';
 import * as TemplateValues from '../utils/template-values';
 import * as TextDirection from '../utils/text-direction';
 import { keepEmojiWithWord, splitTitleWords, titleDirection } from '../utils/title-words';
 import * as Weather from '../utils/weather';
+import * as Zone from '../utils/zone';
 
 //-----------------------------------------------------------------------------
 // WEATHER LEAVES
@@ -106,17 +110,16 @@ export function classifyDay(timestamp: number): {
   isPast: boolean;
 } {
   const now = new Date();
-  const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const todayStart = Zone.at(Zone.year(now), Zone.month(now), Zone.date(now));
   const day = new Date(timestamp);
-  const dayDateString = day.toDateString();
 
   const tomorrowStart = new Date(todayStart);
-  tomorrowStart.setDate(tomorrowStart.getDate() + 1);
+  Zone.setDate(tomorrowStart, Zone.date(tomorrowStart) + 1);
 
   return {
-    isToday: dayDateString === todayStart.toDateString(),
-    isTomorrow: dayDateString === tomorrowStart.toDateString(),
-    isPast: new Date(day.getFullYear(), day.getMonth(), day.getDate()) < todayStart,
+    isToday: Zone.sameDay(day, todayStart),
+    isTomorrow: Zone.sameDay(day, tomorrowStart),
+    isPast: Zone.at(Zone.year(day), Zone.month(day), Zone.date(day)) < todayStart,
   };
 }
 
@@ -547,9 +550,9 @@ export function renderDateContent(
   // ends in punctuation in several languages ("пон.", "ม.ค.", "ג'"), which a line running the
   // other way moves to the word's start.
   const mark = TextDirection.languageMark(language, hass);
-  const weekday = TextDirection.inLanguageDirection(translations.daysOfWeek[date.getDay()], mark);
-  const day = date.getDate();
-  const month = TextDirection.inLanguageDirection(translations.months[date.getMonth()], mark);
+  const weekday = TextDirection.inLanguageDirection(translations.daysOfWeek[Zone.day(date)], mark);
+  const day = Zone.date(date);
+  const month = TextDirection.inLanguageDirection(translations.months[Zone.month(date)], mark);
   const dayClass = todayTile ? 'day today-tile' : 'day';
   const dayStyle = {
     'font-size': size(config.day_font_size),
@@ -769,42 +772,13 @@ export function withSecondaryDate(
 // EVENT LEAVES
 //-----------------------------------------------------------------------------
 /**
- * A pictographic character: emoji (as a surrogate pair) or a symbol/dingbat.
- *
- * The `\u2000-\u3300` range is deliberately coarse and overlaps several scripts
- * (Hiragana, Katakana, Bopomofo, Hangul Jamo). `PROSE_CHAR` is what vetoes those,
- * so the two constants have to be read together.
- */
-const GLYPH_CHAR =
-  /[\u2000-\u3300]|\uD83C[\uDC00-\uDFFF]|\uD83D[\uDC00-\uDFFF]|\uD83E[\uDC00-\uDFFF]/;
-
-/**
- * A character that makes a label prose rather than ornament: any letter, in any
- * script, plus whitespace.
- *
- * This must stay `\p{L}` and not `A-Za-z`. Matching only Latin letters classified
- * every non-Latin label as a glyph -- either when an emoji was joined directly to
- * a word (`🎉Отпуск`), or, because `GLYPH_CHAR` covers kana, for plain Japanese
- * labels with no emoji at all (`やすみ`). Those then got the single-glyph hanging
- * indent below sized for their full width. Digits are excluded on purpose: `①`
- * and other numeric glyphs are ornament, not prose.
- */
-const PROSE_CHAR = /[\s\p{L}]/u;
-
-/**
- * Whether a text label is a compact glyph (emoji, symbol) rather than prose.
- */
-function isGlyphLabel(label: string): boolean {
-  return GLYPH_CHAR.test(label) && !PROSE_CHAR.test(label);
-}
-
-/**
  * Render calendar label with support for text, emojis, images, and icons
  *
  * @param label - Label content from entity configuration
  * @param labelIconColor - Optional color for icon labels
  * @param labelType - Shape the entity configuration names, if it names one
  * @param alt - Text alternative for a picture label; `''` marks it as decorative
+ * @param person - The Home Assistant person whose picture a picture label is, where it is one
  * @returns TemplateResult for the appropriate label type
  */
 export function renderLabel(
@@ -812,6 +786,7 @@ export function renderLabel(
   labelIconColor?: string,
   labelType?: Helpers.LabelType,
   alt = '',
+  person?: string,
 ): TemplateResult | typeof nothing {
   if (!label) return nothing;
 
@@ -825,6 +800,9 @@ export function renderLabel(
   }
 
   if (type === 'image') {
+    // Held as an avatar's picture is, so a view or a panel drawn anew finds it ready (backlog
+    // item 850).
+    holdPicture(label, person);
     return renderPicture(label, {
       className: 'label-image',
       alt,
@@ -833,7 +811,11 @@ export function renderLabel(
     });
   }
 
-  const glyphClass = isGlyphLabel(label) ? ' label-emoji' : '';
+  const glyphClass = Helpers.isGlyphLabel(label)
+    ? ' label-emoji'
+    : type === 'tag'
+      ? ' label-tag'
+      : '';
   return html`<span class="calendar-label${glyphClass}">${label}</span>`;
 }
 
@@ -858,6 +840,20 @@ function markPictureLoaded(ev: Event): void {
   (ev.currentTarget as Element).removeAttribute(PICTURE_FAILED);
 }
 
+/**
+ * The person a calendar's one label is the picture of, where it is written as one: the label
+ * {@link renderLabel} draws from `entityLabel`, which `resolveEntityLabel` turned into the
+ * person's picture, a list naming one person among other parts included. A list naming two
+ * cannot say whose the drawn one is, and its picture is held as written.
+ *
+ * @param matched - The calendar's entry
+ * @returns The person's entity id, or undefined
+ */
+function labelPerson(matched: Types.EntityConfig | undefined): string | undefined {
+  const people = Helpers.labelParts(matched?.label).filter(PersonPictures.isPersonEntityId);
+  return people.length === 1 ? people[0] : undefined;
+}
+
 /** Set on a picture label that failed to load (`markPictureFailed`). */
 export const PICTURE_FAILED = 'data-label-failed';
 
@@ -873,13 +869,39 @@ export const PICTURE_FAILED = 'data-label-failed';
  * @returns The run, an array where it is several labels
  */
 export function renderLabelRun(
+  parts: Pick<
+    EventContentParts,
+    'mergedLabels' | 'entityLabel' | 'entityLabelAlt' | 'avatar' | 'moreAvatars'
+  >,
+  matched: Types.EntityConfig | undefined,
+  hass?: Types.Hass | null,
+): TemplateResult | TemplateResult[] | typeof nothing {
+  const own = renderOwnLabelRun(parts, matched, hass);
+  if (parts.avatar === undefined) return own;
+  const avatars = drawAvatarRun([parts.avatar, ...(parts.moreAvatars ?? [])], {
+    className: 'row-avatar',
+  });
+  return own === nothing ? avatars : [avatars, ...(Array.isArray(own) ? own : [own])];
+}
+
+/**
+ * The calendar's own label run of {@link renderLabelRun}, without the avatar.
+ *
+ * @param parts - The event's shared content
+ * @param matched - Its calendar's entry
+ * @param hass - Connection whose template values are drawn
+ * @returns The run
+ */
+function renderOwnLabelRun(
   parts: Pick<EventContentParts, 'mergedLabels' | 'entityLabel' | 'entityLabelAlt'>,
   matched: Types.EntityConfig | undefined,
   hass?: Types.Hass | null,
 ): TemplateResult | TemplateResult[] | typeof nothing {
   if (parts.mergedLabels) {
     const drawn = parts.mergedLabels
-      .map((entry) => renderLabel(entry.value, entry.iconColor, entry.type, entry.alt))
+      .map((entry) =>
+        renderLabel(entry.value, entry.iconColor, entry.type, entry.alt, entry.person),
+      )
       .filter((label): label is TemplateResult => label !== nothing);
     return drawn.length > 0 ? drawn : nothing;
   }
@@ -888,6 +910,34 @@ export function renderLabelRun(
     TemplateValues.colorOf(matched?.label_icon_color, hass),
     matched?.label_type,
     parts.entityLabelAlt,
+    labelPerson(matched),
+  );
+}
+
+/** Label shapes that give way to a one-line entry's title, after its tags (A24). */
+const GIVING_SHAPES: ReadonlySet<Helpers.LabelType> = new Set(['tag', 'icon', 'image']);
+
+/**
+ * Whether a one-line entry leads with what gives way to its title (`utils/month-line-fit.ts`): an
+ * avatar, a tag, or an icon or picture label.
+ *
+ * @param parts - The line's content
+ * @param matched - Its calendar's entry, for its own label's shape
+ * @returns True where it does
+ */
+export function givesWay(
+  parts: EventContentParts,
+  matched?: Pick<Types.EntityConfig, 'label_type'>,
+): boolean {
+  if (parts.avatar !== undefined) return true;
+  if (parts.mergedLabels) {
+    return parts.mergedLabels.some((label) =>
+      GIVING_SHAPES.has(Helpers.resolveLabelType(label.value, label.type)),
+    );
+  }
+  return (
+    parts.entityLabel !== undefined &&
+    GIVING_SHAPES.has(Helpers.resolveLabelType(parts.entityLabel, matched?.label_type))
   );
 }
 
@@ -945,6 +995,7 @@ function renderPillLabels(run: readonly Types.ResolvedLabel[]): TemplateResult |
       ];
     }
     if (type === 'image') {
+      holdPicture(entry.value, entry.person);
       return [
         renderPicture(entry.value, {
           className: 'label-image pill-label-picture',
@@ -952,7 +1003,11 @@ function renderPillLabels(run: readonly Types.ResolvedLabel[]): TemplateResult |
         }),
       ];
     }
-    const glyphClass = isGlyphLabel(entry.value) ? ' label-emoji' : '';
+    const glyphClass = Helpers.isGlyphLabel(entry.value)
+      ? ' label-emoji'
+      : type === 'tag'
+        ? ' label-tag'
+        : '';
     return [html`<span class="calendar-label${glyphClass}">${entry.value}</span>`];
   });
   if (parts.length === 0) return nothing;
@@ -982,6 +1037,8 @@ function renderEventTitle(
   entityLabelAlt = '',
   hass?: Types.Hass | null,
   aside?: TemplateResult,
+  avatar?: TemplateResult,
+  avatarSize?: string,
 ): TemplateResult {
   const isEmptyDay = !!event._isEmptyDay;
   const showEmptyDayCheckmark = isEmptyDay && !event._isCustomEmptyText;
@@ -1090,15 +1147,27 @@ function renderEventTitle(
   // A title pill takes the whole run inside it instead, ahead of the title; see
   // `renderPillLabels`. Nothing is drawn before such a title, so it takes the unlabeled markup
   // below, as a pilled title without a label always has.
-  const labels = titlePill
+  const ownLabels = titlePill
     ? nothing
     : mergedLabels
       ? mergedLabels.map((entry) =>
-          renderLabel(entry.value, entry.iconColor, entry.type, entry.alt),
+          renderLabel(entry.value, entry.iconColor, entry.type, entry.alt, entry.person),
         )
       : entityLabel
-        ? renderLabel(entityLabel, labelIconColor, labelType, entityLabelAlt)
+        ? renderLabel(
+            entityLabel,
+            labelIconColor,
+            labelType,
+            entityLabelAlt,
+            labelPerson(event._matchedConfig),
+          )
         : nothing;
+  // The profile's avatar leads the calendar's own label (backlog item 821); a row without one
+  // keeps the very binding it had.
+  const labels =
+    avatar === undefined || titlePill
+      ? ownLabels
+      : [avatar, ...(Array.isArray(ownLabels) ? ownLabels : [ownLabels])];
   // Asked of what renders rather than of the configuration: a label whose type resolves to
   // `none` draws nothing, and its title takes the unlabeled markup below.
   const hasCalendarLabel = Array.isArray(labels)
@@ -1118,7 +1187,11 @@ function renderEventTitle(
     mergedLabels ??
     (entityLabel ? [{ value: entityLabel, type: labelType, alt: entityLabelAlt }] : []);
   const pillLead = titlePill
-    ? [renderPillLabels(pillRun), event._privateTitle ? PrivateLock.renderRowLock() : nothing]
+    ? [
+        avatar ?? nothing,
+        renderPillLabels(pillRun),
+        event._privateTitle ? PrivateLock.renderRowLock() : nothing,
+      ]
     : nothing;
 
   // prettier-ignore
@@ -1201,9 +1274,17 @@ function renderEventTitle(
   const labelImageSize = hasCalendarLabel
     ? EventUtils.getEntitySetting(event._entityId, 'label_image_size', config, event)
     : undefined;
-  const summaryStyle = labelImageSize
-    ? `--calendar-card-label-image-size: ${labelImageSize}`
-    : nothing;
+  // The profile's `avatar_size` the same way, on the summary, so the avatar and the title's hanging
+  // indent after it read one size (identity-styles.ts).
+  const summaryStyle =
+    labelImageSize || avatarSize
+      ? [
+          labelImageSize && `--calendar-card-label-image-size: ${labelImageSize}`,
+          avatarSize && `--ccp-avatar-size: ${avatarSize}`,
+        ]
+          .filter(Boolean)
+          .join('; ')
+      : nothing;
 
   // 🚨 No whitespace between the last label and the title, and none inside the title before
   // its text, wherever a label is drawn. Lit keeps both as text nodes, and inline layout
@@ -1352,7 +1433,7 @@ export function eventWeatherContent(
 
   if (event.end?.dateTime) {
     const now = new Date();
-    const eventEndTime = new Date(event.end.dateTime);
+    const eventEndTime = Zone.parse(event.end.dateTime);
 
     if (eventEndTime < now) {
       return null;
@@ -1501,6 +1582,22 @@ export interface EventContentParts {
   mergedLabels?: Types.ResolvedLabel[];
 
   /**
+   * The avatar of the profile whose calendar admitted the event, drawn ahead of its labels
+   * (backlog item 821); absent where it has none, where `show_avatar: false` turns it off, and
+   * on a row whose lane's header draws it.
+   */
+  avatar?: AvatarData;
+
+  /** The profile's `avatar_size`, which a row's avatar is drawn at; a one-line entry ignores it. */
+  avatarSize?: string;
+
+  /**
+   * The other profiles' avatars on a row that several calendars hold (`filter_duplicates`), after
+   * the first, so the row shows every face it stands for, as its labels name every calendar.
+   */
+  moreAvatars?: AvatarData[];
+
+  /**
    * The names of the calendars whose label `show_labels: false` left out, for a screen reader
    * only: hiding a label never takes away which calendar an event belongs to. `undefined` where
    * labels are shown, or the row has none to name. See `renderHiddenLabelNames`.
@@ -1554,6 +1651,8 @@ export interface EventContentParts {
  */
 export interface EventContentOptions {
   weatherForecasts?: Types.WeatherForecasts;
+  /** Whether the row is one line of text high, a Grid block's, whose avatar takes the line's size. */
+  smallAvatar?: boolean;
   /**
    * Where the event weather badge goes. `'title'` uses the summary row; `'row'`
    * gives the badge its own row beneath the time, as Columns and Grid always do and List does
@@ -1656,6 +1755,7 @@ export function renderEventContent(
     titleWords = false,
     links = false,
     timePosition = 'below',
+    smallAvatar = false,
   } = options;
   // Beside the title nothing trails the time: the countdown folds into its text and the bar
   // takes a row of its own, in list view as column view always draws them.
@@ -1683,7 +1783,17 @@ export function renderEventContent(
     hiddenLabelNames,
     nowLabel,
     languageMark = '',
+    avatar,
+    avatarSize,
+    moreAvatars,
   } = parts;
+  // Each read as the picture label it took over was, by its profile's name; several overlap.
+  const avatarEl =
+    avatar === undefined
+      ? undefined
+      : drawAvatarRun([avatar, ...(moreAvatars ?? [])], { className: 'row-avatar' });
+  // A one-line entry draws its avatar at the line's own size, whatever the profile writes.
+  const rowAvatarSize = avatarEl !== undefined && !smallAvatar ? avatarSize : undefined;
 
   // The row's own words, in their language's direction where the dashboard runs the other way.
   const own = (text: string): string => TextDirection.inLanguageDirection(text, languageMark);
@@ -1866,6 +1976,8 @@ export function renderEventContent(
           entityLabelAlt,
           hass,
           aside,
+          avatarEl,
+          rowAvatarSize,
         ),
       hiddenLabelNames,
       shouldShowTime,
@@ -1889,7 +2001,7 @@ export function renderEventContent(
   // prettier-ignore
   return html`
     <div class="event-content">
-      ${withHiddenLabelNames(hiddenLabelNames, renderEventTitle(event, config, entityLabel, titleForecasts, titlePill, mergedLabels, titleWords, entityLabelAlt, hass))}
+      ${withHiddenLabelNames(hiddenLabelNames, renderEventTitle(event, config, entityLabel, titleForecasts, titlePill, mergedLabels, titleWords, entityLabelAlt, hass, undefined, avatarEl, rowAvatarSize))}
       <div class="time-location">
         ${progressRow}
         ${shouldShowTime

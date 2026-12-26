@@ -121,6 +121,11 @@ function readDefaults() {
   for (const [key, raw] of readTodoDefaults().top) {
     if (key !== 'toolbar') out.set(key, { raw, comment: '' });
   }
+  // `identities` is kept out of DEFAULT_CONFIG for the same reason: merged into every card, it
+  // would add a key to the configuration of every card without people (`config/identities.ts`).
+  out.set('identities', { raw: 'undefined', comment: '' });
+  // `profiles` likewise: every card is read as profiles (`config/migrate.ts`), and none is merged in.
+  out.set('profiles', { raw: 'undefined', comment: '' });
   return out;
 }
 
@@ -295,6 +300,8 @@ const TODO_RUNTIME_FALLBACKS = new Map([
   ['sidebar_secondary_font_size', 'from `sidebar_density`'],
   ['sidebar_secondary_color', '`var(--secondary-text-color)`'],
   ['sidebar_row_height', 'from `sidebar_density`'],
+  // todos/model.ts `buildModel` — unset, priority follows whether the card assigns to-dos.
+  ['priority', 'from `assignees`'],
 ]);
 
 /**
@@ -344,6 +351,12 @@ const VERIFIED_RUNTIME_FALLBACKS = new Map([
   // todos/config.ts `normalizeTodoLists` — absent is no list, and a card without one is the
   // card it always was; there is nothing to fall back to.
   ['todo_lists', '-'],
+  // config/config.ts `applyIdentities` — absent, empty or holding no valid identity, every calendar
+  // and list reads as it always did; there is nothing to fall back to.
+  ['identities', '-'],
+  // config/config.ts `readProfileConfig` — absent, the card's `entities` and `todo_lists` are read
+  // as profiles (`config/migrate.ts`); there is nothing to fall back to.
+  ['profiles', '-'],
   // utils/weather-position.ts `weatherEntityOf` — absent, and no top-level `weather:` naming an
   // entity as written before v6, means no layout draws weather; there is nothing to fall back to.
   ['weather_entity', '-'],
@@ -644,15 +657,21 @@ function checkCopyableExamples(docs) {
           topLevel.set(key[1], lineNumber);
         }
       });
-      // A card shows calendars, to-do lists or both: a to-do-only card names no `entities:`.
-      const entities = sequenceAt(block, 'entities');
-      const lists = entities === undefined ? sequenceAt(block, 'todo_lists') : undefined;
-      if (entities === undefined && lists === undefined) {
+      // A card shows calendars, to-do lists or both: a to-do-only card names no `entities:`, and a
+      // card of profiles (`config_version: 7`) holds both under `profiles:`.
+      const profiles = sequenceAt(block, 'profiles');
+      const entities = profiles === undefined ? sequenceAt(block, 'entities') : undefined;
+      const lists =
+        profiles === undefined && entities === undefined
+          ? sequenceAt(block, 'todo_lists')
+          : undefined;
+      if (profiles === undefined && entities === undefined && lists === undefined) {
         error(
-          `${rel}: yaml block #${i + 1} declares \`type: custom:calendar-card-pro\` but has neither \`entities:\` nor \`todo_lists:\` — it reads as copy-pasteable but will not render`,
+          `${rel}: yaml block #${i + 1} declares \`type: custom:calendar-card-pro\` but has neither \`profiles:\`, \`entities:\` nor \`todo_lists:\` — it reads as copy-pasteable but will not render`,
         );
-      } else if (entities === false || lists === false) {
-        const key = entities === false ? 'entities' : 'todo_lists';
+      } else if (profiles === false || entities === false || lists === false) {
+        const key =
+          profiles === false ? 'profiles' : entities === false ? 'entities' : 'todo_lists';
         error(
           `${rel}: yaml block #${i + 1} declares \`type: custom:calendar-card-pro\` but \`${key}:\` is not a non-empty list — a scalar or empty value normalizes to nothing and renders an empty card`,
         );
@@ -2600,6 +2619,9 @@ function readEnumOptions() {
       if (values.length > 1) out.set(field[1], values);
     }
   }
+  // An option of the `overlay:` block's own, beside the card's options it takes: its row is checked
+  // against its own type, not against a same-named option elsewhere (`toolbar → size`).
+  if (aliases.has('OverlaySize')) out.set('overlay → size', aliases.get('OverlaySize'));
   assertFound(out, 'enumerated options', TYPES_TS);
   return out;
 }
@@ -2623,6 +2645,11 @@ function checkEnumValues(enums) {
     const found = sources.flatMap(({ file, lines }) =>
       lines
         .filter((line) => new RegExp(`^\\|\\s*\`(?:[a-z0-9_]+ → )?${field}\``).test(line))
+        // A row with a type of its own (`overlay → size`) is checked against that type alone.
+        .filter((line) => {
+          const name = line.match(/^\|\s*`([^`]+)`/)?.[1];
+          return name === field || !enums.has(name);
+        })
         .map((row) => ({ file, row })),
     );
     // Check 2 already requires every option to be documented somewhere.
@@ -3162,7 +3189,9 @@ function checkDeprecatedTable(maps) {
  * The site's theme forwards a link to a section that moved to another page, so release notes,
  * issue comments and installed editors keep landing on it. It forwards only where the old page
  * no longer has the anchor, so an entry whose anchor came back is dead weight that would hide the
- * next move of the same name; and a target nothing publishes forwards a reader into a 404.
+ * next move of the same name; and a target nothing publishes forwards a reader into a 404. An
+ * entry naming a page alone forwards a page that was retired, and only a page no file publishes
+ * any more may be named so, or the forward would never fire.
  *
  * @param docs - Every markdown page under `docs/`
  * @returns The number of forwards checked
@@ -3176,10 +3205,13 @@ function checkMovedAnchors(docs) {
   for (const [from, to] of entries) {
     const [page, anchor] = from.split('#');
     if (anchor === undefined) {
-      error(`${rel}: ${from} names no anchor; only a section's anchor can be forwarded.`);
-      continue;
-    }
-    if (anchors.get(page)?.has(anchor)) {
+      if (anchors.has(page)) {
+        error(
+          `${rel}: ${from} names a page alone, but ${page} is still published, so the forward ` +
+            `never fires. Only a retired page can be forwarded whole.`,
+        );
+      }
+    } else if (anchors.get(page)?.has(anchor)) {
       error(
         `${rel}: ${from} is still a heading on ${page}, so the forward never fires. ` +
           `Remove the entry, or rename the heading.`,
@@ -3795,6 +3827,9 @@ function checkNoEffectLists(viewScope) {
  */
 function checkAbsoluteSiteLinks(docs) {
   const { anchors } = buildAnchorMap(docs);
+  // A link written before its page or section moved still lands, through the theme's forward,
+  // so the published record keeps its URL. Check 35 holds every forward's target to a real page.
+  const moved = JSON.parse(readFileSync(MOVED_ANCHORS, 'utf8'));
 
   const surfaces = [...docs];
   for (const name of ['README.md', 'CONTRIBUTING.md']) {
@@ -3839,8 +3874,19 @@ function checkAbsoluteSiteLinks(docs) {
 
           const where = `${relative(ROOT, file)}:${i + 1}`;
 
+          if (!anchors.has(path) && (moved[`${path}#${anchor}`] ?? moved[path]) !== undefined) {
+            continue;
+          }
           if (!anchors.has(path)) {
             error(`${where} links to ${SITE}${target}, but no page publishes at ${path}.`);
+            continue;
+          }
+          // A section renamed on its own page forwards as one that moved page does.
+          if (
+            anchor &&
+            !anchors.get(path).has(anchor) &&
+            moved[`${path}#${anchor}`] !== undefined
+          ) {
             continue;
           }
           if (anchor && !anchors.get(path).has(anchor)) {

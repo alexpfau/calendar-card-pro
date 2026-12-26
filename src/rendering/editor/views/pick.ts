@@ -130,7 +130,8 @@ export interface PickedPart {
 }
 
 /**
- * The part an event's path reaches first, innermost out.
+ * The part an event's path reaches first, innermost out. A face on a legend chip or a menu row is
+ * that chip or row, which the outline follows and whose profile or list the pick reads.
  *
  * @param path - `composedPath()`
  * @param card - The card, where the search stops
@@ -141,7 +142,12 @@ export function partOn(path: ReadonlyArray<EventTarget>, card?: Element): Picked
     if (each === card) return undefined;
     if (!(each instanceof Element)) continue;
     for (const [selector, target] of PICK_ORDER) {
-      if (each.matches(selector)) return { target, element: each };
+      if (!each.matches(selector)) continue;
+      const element =
+        'calendar' in target || 'profile' in target || 'todoList' in target
+          ? (each.closest('.legend-chip, .legend-menu-row') ?? each)
+          : each;
+      return { target, element };
     }
   }
   return undefined;
@@ -151,8 +157,9 @@ export function partOn(path: ReadonlyArray<EventTarget>, card?: Element): Picked
  * The to-do list a picked part belongs to, as `todos.js` names it: a row by its key
  * (`uid\n<list>\n<uid>`), a sidebar block by `list:<list>`, a board card or a list's completed
  * or folded group by `board:`, `completed:` or `fold:` and the list, a row under My Lists by
- * `list:<list>` where the rail is, and a chip or a row of Calendar Filter the legend marks as a
- * list's by the list's id, on it or what holds it.
+ * `list:<list>` where the rail is, and a list's row in a profile's split in Calendar Filter's menu,
+ * which the legend marks as a list's by the list's id. A chip names its profile instead
+ * (`profileOf`).
  *
  * @param element - The part
  * @returns The list's entity, or `undefined`
@@ -168,6 +175,23 @@ export function todoListOf(element: Element): string | undefined {
   const at = element.closest<HTMLElement>('[data-at^="list:"]')?.dataset.at;
   if (at !== undefined) return at.slice('list:'.length);
   return element.closest<HTMLElement>('.todo-list[data-calendar]')?.dataset.calendar;
+}
+
+/**
+ * The profile a picked part names, as the card names it: a chip or a row of Calendar Filter by
+ * its `data-calendar`, a lane by its `data-lane`, a sidebar block by its `data-block-key`, each
+ * `profile:<id>`.
+ *
+ * @param element - The part
+ * @returns The profile's id, or `undefined`
+ */
+export function profileOf(element: Element): string | undefined {
+  const named =
+    element.closest<HTMLElement>('[data-calendar^="profile:"]')?.dataset.calendar ??
+    element.closest<HTMLElement>('[data-person^="profile:"]')?.dataset.person ??
+    element.closest<HTMLElement>('[data-lane^="profile:"]')?.dataset.lane ??
+    element.closest<HTMLElement>('[data-block-key^="profile:"]')?.dataset.blockKey;
+  return named?.slice('profile:'.length);
 }
 
 /** What the picker asks of the editor. */

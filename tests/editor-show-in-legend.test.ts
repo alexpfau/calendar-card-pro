@@ -1,41 +1,38 @@
 /**
- * The per-calendar "Show in Calendar Filter" switch in the visual editor.
+ * "Show in Calendar Filter" in the visual editor.
  *
- * Two things are pinned here, each failing in a way the other cannot see.
- *
- * **Where the switch sits, what it says, and when it is offered.** Directly under Name, the
- * other option that belongs to the calendar rather than to one block; only while the card's
- * toolbar shows a calendar filter, since on any other card it would control nothing.
+ * **Where the switch is drawn.** Only on a profile's page: a calendar's page offers no chip, lane
+ * or Who Sees It (DESIGN A28).
  *
  * **That the setting belongs to the calendar.** A calendar listed twice is one chip, so each
  * entry's page shows the calendar's value, a change on any entry is written to every block, Remove
  * leaves it on the block that remains, Copy and Paste leave it where it is, and an edit to
  * anything else leaves each block's value exactly as written. Only `false` is stored; turning
  * the switch back on removes the key.
+ *
+ * In the rendered editor the switch is its profile's (DESIGN §1, §8): the calendar's page never
+ * draws it, and the profile's page draws it with Hidden by Default as one form, whose value holds
+ * for every calendar under the profile and is written once, on the profile.
  */
 
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { buildConfig } from './fixtures';
 import {
-  changeField,
   entry,
   fakeHass,
   formsOf,
-  keysOf,
+  goOverview,
   mountEditor,
   openPanels,
-  valueOf,
 } from './helpers/editor-host';
 import * as Config from '../src/config/config';
 import type * as Types from '../src/config/types';
 import * as Entities from '../src/rendering/editor/entities';
 import type { HaFormSchema } from '../src/rendering/editor/ha-form';
-import { lookup } from '../src/rendering/editor/localize';
 import { walkSchema } from '../src/rendering/editor/panels';
-import { buildEntitySchema, entitySchemaFor } from '../src/rendering/editor/schemas/entity';
+import { buildEntitySchema } from '../src/rendering/editor/schemas/entity';
 import { EDITOR_STRINGS } from '../src/rendering/editor/strings';
-import { EDITOR_LANGUAGE_STRINGS } from '../src/rendering/editor/translations';
 
 const ANNA = 'calendar.anna';
 const BEN = 'calendar.ben';
@@ -53,63 +50,14 @@ function fieldNames(schema: ReadonlyArray<HaFormSchema>): string[] {
     .map(({ node }) => node.name);
 }
 
-describe('the filter switch', () => {
-  it('follows Name, as a switch', () => {
-    const schema = entitySchema();
-    const names = fieldNames(schema);
-
-    // After the accent color, which leads the page, and before Hidden by Default and the lane,
-    // the last things said about the calendar rather than about how its events look.
-    const at = names.indexOf('name');
-    expect(names.slice(at, at + 4)).toEqual([
-      'name',
-      'show_in_legend',
-      'hidden_by_default',
-      'lane',
-    ]);
-    expect(schema.find((node) => node.name === 'show_in_legend')).toEqual({
-      name: 'show_in_legend',
-      selector: { boolean: {} },
-    });
-  });
-
-  it('is offered only on a card whose toolbar shows a calendar filter', () => {
-    const offered = (hasLegend: boolean) =>
-      fieldNames(
-        entitySchemaFor(entitySchema(), 'text', 'custom', 'custom', true, 'custom', hasLegend),
-      );
-
-    const filterOnly = new Set(['show_in_legend', 'hidden_by_default']);
-    expect(offered(true)).toContain('show_in_legend');
-    expect(offered(false)).not.toContain('show_in_legend');
-    // The control: nothing else on the panel comes or goes with it but Hidden by Default, which
-    // needs the filter too.
-    expect(offered(true).filter((name) => !filterOnly.has(name))).toEqual(offered(false));
-  });
-
-  it('is labeled and explained', () => {
-    expect({
-      label: lookup('en', 'entity.show_in_legend'),
-      helper: EDITOR_STRINGS['entity.show_in_legend.helper'],
-    }).toEqual({
-      label: 'Show in Calendar Filter',
-      helper:
-        'Off leaves this calendar out of the calendar filter, so its events always show. ' +
-        'Every entry for it shares this.',
-    });
-  });
-
-  it('is translated wherever the panel is, in every language that translates the name', () => {
-    const missing = Object.entries(EDITOR_LANGUAGE_STRINGS)
-      .filter(([, strings]) => strings['entity.name'] !== undefined)
-      .filter(
-        ([, strings]) =>
-          !strings['entity.show_in_legend'] || !strings['entity.show_in_legend.helper'],
-      )
-      .map(([language]) => language);
-
-    expect(Object.keys(EDITOR_LANGUAGE_STRINGS).length).toBeGreaterThan(5);
-    expect(missing).toEqual([]);
+describe('a calendar’s page', () => {
+  it('offers no chip, lane or Who Sees It: they are its profile’s (DESIGN A28)', () => {
+    const offered = fieldNames(entitySchema());
+    // The control: the page still opens on its name and color.
+    expect(offered.slice(0, 3)).toEqual(['name', 'accent_color_mode', 'accent_color']);
+    for (const removed of ['show_in_legend', 'hidden_by_default', 'lane', 'visibility']) {
+      expect(offered, removed).not.toContain(removed);
+    }
   });
 });
 
@@ -273,15 +221,21 @@ describe('copying and pasting a calendar’s settings', () => {
   });
 });
 
-describe('the filter switch in the rendered editor', () => {
+describe("the filter switch on a profile's page", () => {
+  /** A profile's Calendar Filter form, as its page draws it. */
+  type FilterForm = HTMLElement & {
+    data: Record<string, unknown>;
+    schema: ReadonlyArray<HaFormSchema>;
+  };
+
   /**
-   * Builds a rendered editor over the given calendars and toolbar.
+   * Builds a rendered editor over the given profiles and toolbar.
    *
-   * @param entities - Calendars as they would be stored in the card config
+   * @param profiles - Profiles as they would be stored in the card config
    * @param toolbar - The card's toolbar block
-   * @returns The editor and every configuration it reports
+   * @returns The editor, every configuration it reports, and its profiles' pages
    */
-  async function render(entities: ReadonlyArray<unknown>, toolbar?: Types.ToolbarConfig) {
+  async function render(profiles: ReadonlyArray<unknown>, toolbar?: Types.ToolbarConfig) {
     // Home Assistant has both calendars, so no row is marked as one it no longer finds.
     const states = Object.fromEntries(
       [ANNA, BEN].map((id) => [id, { entity_id: id, state: 'off', attributes: {} }]),
@@ -289,30 +243,37 @@ describe('the filter switch in the rendered editor', () => {
     const element = await mountEditor(
       {
         config_version: Config.CURRENT_CONFIG_VERSION,
-        entities,
+        profiles,
         ...(toolbar ? { toolbar } : {}),
       },
       { hass: fakeHass({ states }) },
     );
-    // Only the open page draws its forms: visit every entry's page, as these tests read them.
-    await openPanels(element);
-
     const emitted: Array<Record<string, unknown>> = [];
     element.addEventListener('config-changed', (event) => {
       emitted.push((event as CustomEvent).detail.config as Record<string, unknown>);
     });
-
-    return {
-      element,
-      emitted,
-      /** Per entry, whether any of the forms its page draws holds the switch. */
-      offers: () =>
-        keysOf(element, 'entry').map((_, index) =>
-          formsOf(element, entry(index))
-            .flatMap((form) => fieldNames(form.schema))
-            .includes('show_in_legend'),
-        ),
+    const root = element.shadowRoot!;
+    /** Opens a profile's page from its row on the landing. */
+    const open = async (id: string) => {
+      await goOverview(element);
+      const row = root.querySelector<HTMLElement>(`[data-focus="profile-row:${id}"]`);
+      if (row === null) throw new Error(`the landing draws no row for the profile ${id}`);
+      row.click();
+      await element.updateComplete;
+      const page = root.querySelector<HTMLElement>(`[data-page="profile:${id}"]`);
+      if (page === null) throw new Error(`the page of ${id} is not drawn`);
+      return page;
     };
+    /** The Calendar Filter form on a profile's page, opening it first; null where it has none. */
+    const filter = async (id: string) =>
+      (await open(id)).querySelector<FilterForm>('[data-focus="profile-filter"] ha-form');
+    return { element, emitted, open, filter };
+  }
+
+  /** Sends a whole new value from a profile's Calendar Filter form, as `ha-form` does. */
+  async function send(form: FilterForm, value: Record<string, unknown>, element: HTMLElement) {
+    form.dispatchEvent(new CustomEvent('value-changed', { detail: { value } }));
+    await (element as unknown as { updateComplete: Promise<unknown> }).updateComplete;
   }
 
   beforeEach(() => {
@@ -320,7 +281,7 @@ describe('the filter switch in the rendered editor', () => {
   });
 
   it('is offered while the toolbar shows a filter, in either form, and not otherwise', async () => {
-    const offered: Record<string, boolean[]> = {};
+    const offered: Record<string, boolean> = {};
     const cases: Array<[string, Types.ToolbarConfig | undefined]> = [
       ['no toolbar', undefined],
       ['toolbar hidden', { show: false, legend: 'chips' }],
@@ -330,68 +291,116 @@ describe('the filter switch in the rendered editor', () => {
     ];
     for (const [name, toolbar] of cases) {
       document.body.innerHTML = '';
-      offered[name] = (await render([ANNA], toolbar)).offers();
+      const form = await (
+        await render([{ id: 'anna', calendars: [ANNA] }], toolbar)
+      ).filter('anna');
+      offered[name] = form !== null && fieldNames(form.schema).includes('show_in_legend');
     }
 
     expect(offered).toEqual({
-      'no toolbar': [false],
-      'toolbar hidden': [false],
-      'legend off': [false],
-      menu: [true],
-      chips: [true],
+      'no toolbar': false,
+      'toolbar hidden': false,
+      'legend off': false,
+      menu: true,
+      chips: true,
     });
-    // Over a second in a full local run; the limit is set for CI's slower runner under load
-    // rather than for a hang.
+    // The calendar's own page never offers it: the switch is its profile's.
+    const editor = await render([{ id: 'anna', calendars: [ANNA] }], { show: true });
+    await openPanels(editor.element);
+    expect(
+      formsOf(editor.element, entry(0)).flatMap((form) => fieldNames(form.schema)),
+    ).not.toContain('show_in_legend');
   }, 30_000);
 
-  it('does not expose the beta group key but keeps it when saving a calendar edit', async () => {
-    const anna = { entity: ANNA, group: 'Family' };
-    const editor = await render([anna, BEN], { show: true, legend: 'chips' });
-    const fields = formsOf(editor.element, entry(0)).flatMap((form) => fieldNames(form.schema));
-    expect(fields).not.toContain('group');
-
-    await changeField(editor.element, 'calendar:show_in_legend', false, entry(0));
-    expect(editor.emitted).toHaveLength(1);
-    expect(editor.emitted[0].entities).toEqual([{ ...anna, show_in_legend: false }, BEN]);
+  it('is labeled and explained on the page, in the profile’s words', async () => {
+    const editor = await render([{ id: 'anna', name: 'Anna', calendars: [ANNA] }], { show: true });
+    const form = (await editor.filter('anna'))!;
+    const labels = form as unknown as {
+      computeLabel(node: { name: string }): string;
+      computeHelper(node: { name: string }): string;
+    };
+    expect(fieldNames(form.schema)).toEqual(['show_in_legend', 'hidden_by_default']);
+    expect(labels.computeLabel({ name: 'show_in_legend' })).toBe(
+      EDITOR_STRINGS['profiles.show_in_legend'],
+    );
+    expect(labels.computeHelper({ name: 'show_in_legend' })).toContain('Anna');
   });
 
-  it("heads a calendar's row with its name", async () => {
-    // The name heads the row in place of Home Assistant's; the row names the events the entry
-    // keeps, never how many settings it stores.
+  it('does not expose the beta group key but keeps it when saving the profile’s switch', async () => {
+    const anna = { entity: ANNA, group: 'Family' };
     const editor = await render(
       [
-        { entity: ANNA, name: 'Anna at work', show_in_legend: false },
-        { entity: BEN, name: 'Ben at school' },
+        { id: 'anna', calendars: [anna] },
+        { id: 'ben', calendars: [BEN] },
       ],
       { show: true, legend: 'chips' },
     );
-    const rows = Array.from(editor.element.shadowRoot!.querySelectorAll('.cal-row')).map((row) => [
-      row.querySelector('.cal-title')?.textContent?.trim(),
-      row.querySelector('.cal-summary')?.textContent?.trim(),
-    ]);
+    await openPanels(editor.element);
+    const fields = formsOf(editor.element, entry(0)).flatMap((form) => fieldNames(form.schema));
+    expect(fields).not.toContain('group');
 
-    expect(rows).toEqual([
-      ['Anna at work', 'All events'],
-      ['Ben at school', 'All events'],
+    const form = (await editor.filter('anna'))!;
+    await send(form, { show_in_legend: false, hidden_by_default: false }, editor.element);
+    expect(editor.emitted).toHaveLength(1);
+    expect(editor.emitted[0].profiles).toEqual([
+      { id: 'anna', show_in_legend: false, calendars: [anna] },
+      { id: 'ben', calendars: [BEN] },
     ]);
   });
 
-  it('shows the second block the calendar left out, and writes the switch to both', async () => {
+  it("lists a profile's calendars on its page, each headed by its name", async () => {
+    // The name heads the row in place of Home Assistant's; the row says which calendar it is.
     const editor = await render(
-      [{ entity: ANNA, show_in_legend: false }, { entity: ANNA, event_type: 'all_day' }, BEN],
+      [
+        {
+          id: 'anna',
+          show_in_legend: false,
+          calendars: [
+            { entity: ANNA, name: 'Anna at work' },
+            { entity: BEN, name: 'Ben at school' },
+          ],
+        },
+      ],
       { show: true, legend: 'chips' },
     );
-    expect(
-      [0, 1, 2].map((index) => valueOf(editor.element, 'calendar:show_in_legend', entry(index))),
-    ).toEqual([false, false, true]);
+    const page = await editor.open('anna');
+    const rows = Array.from(page.querySelectorAll('.cal-row[data-child^="entry:"]')).map((row) => [
+      row.querySelector('.cal-title')?.textContent?.trim(),
+      row.querySelector('.cal-summary')?.textContent?.trim().split(' · ')[0],
+    ]);
 
-    await changeField(editor.element, 'calendar:show_in_legend', true, entry(1));
+    expect(rows).toEqual([
+      ['Anna at work', ANNA],
+      ['Ben at school', BEN],
+    ]);
+  });
+
+  it('shows the profile’s value for every calendar under it, and writes the switch once', async () => {
+    const editor = await render(
+      [
+        {
+          id: 'anna',
+          show_in_legend: false,
+          calendars: [ANNA, { entity: ANNA, event_type: 'all_day' }],
+        },
+        { id: 'ben', calendars: [BEN] },
+      ],
+      { show: true, legend: 'chips' },
+    );
+    expect((await editor.filter('ben'))!.data).toEqual({
+      show_in_legend: true,
+      hidden_by_default: false,
+    });
+    const form = (await editor.filter('anna'))!;
+    expect(form.data).toEqual({ show_in_legend: false, hidden_by_default: false });
+
+    // Turned back on, nothing is stored: only false is.
+    await send(form, { show_in_legend: true, hidden_by_default: false }, editor.element);
 
     expect(editor.emitted).toHaveLength(1);
-    expect(editor.emitted[0].entities).toEqual([
-      ANNA,
-      { entity: ANNA, event_type: 'all_day' },
-      BEN,
+    expect(editor.emitted[0].profiles).toEqual([
+      { id: 'anna', calendars: [ANNA, { entity: ANNA, event_type: 'all_day' }] },
+      { id: 'ben', calendars: [BEN] },
     ]);
   });
 });

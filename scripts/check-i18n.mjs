@@ -273,6 +273,9 @@ export async function readEditorSchemaKeys() {
   // Assistant's tabs on its name's key (`search.ts` › `HA_TAB_KEYS`), and no other heading's.
   for (const page of editor.PAGES) aliasKeys.add(page.titleKey);
   for (const key of editor.HA_TAB_KEYS) aliasKeys.add(key);
+  // And a profile's own settings' on the keys its rows name (`search.ts` › `PROFILE_SETTINGS`),
+  // which no schema draws.
+  for (const key of editor.PROFILE_ALIAS_KEYS) aliasKeys.add(key);
   // And the Starting Layout block's on its field's own key (`search.ts` › `startingLayoutRow`),
   // although that field is the chassis's, and a to-do list's page's on its own (`search.ts` ›
   // `listPageRow`).
@@ -1607,6 +1610,11 @@ const IDENTICAL_TO_ENGLISH_OK = new Set([
   // `Countdown` is the glossary's German term, and the event-part chip is the term alone.
   'de:chip.countdown',
 
+  // A rule's Label and Color: `Label` is the glossary's German word for a calendar's label, and
+  // `Color` is the Spanish word, both spelled as in English.
+  'de:rules.field.label',
+  'es:rules.field.color',
+
   // `Name` is the ordinary German word for it, spelled as in English.
   'de:entity.name',
   'de:toolbar.buttons.name',
@@ -2583,6 +2591,11 @@ async function checkEditorKeysUsedInCode() {
   }
   for (const key of Object.values(editor.COLOR_THEME_NAMES)) {
     if (!found.has(key)) found.set(key, 'editor/colors.ts');
+  }
+  // A profile's settings' search words, which search reads through its table (`search.ts` ›
+  // `PROFILE_SETTINGS`).
+  for (const key of editor.PROFILE_ALIAS_KEYS) {
+    if (!found.has(`${key}.aliases`)) found.set(`${key}.aliases`, 'editor/search.ts');
   }
 
   // Keys under a prefix held to its readers are used only where a literal or the registry names

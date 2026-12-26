@@ -13,13 +13,9 @@ import { fileURLToPath } from 'node:url';
 
 import { describe, expect, it, vi } from 'vitest';
 
-import {
-  CURRENT_CONFIG_VERSION,
-  PICKER_CALENDAR_KEY,
-  getEntitySuggestion,
-  getStubConfig,
-} from '../src/config/config';
+import { CURRENT_CONFIG_VERSION, PICKER_CALENDAR_KEY, getStubConfig } from '../src/config/config';
 import '../src/calendar-card-pro';
+import { entitySuggestion } from '../src/translations/starter-names';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -51,7 +47,7 @@ describe('the window.customCards entry', () => {
   });
 
   it('offers the card for calendar entities through getEntitySuggestion', () => {
-    expect(entry?.getEntitySuggestion).toBe(getEntitySuggestion);
+    expect(entry?.getEntitySuggestion).toBe(entitySuggestion);
   });
 });
 
@@ -80,10 +76,12 @@ describe('the By card stub', () => {
       expect(getStubConfig(hass)).toEqual({
         type: 'custom:calendar-card-pro-dev',
         config_version: CURRENT_CONFIG_VERSION,
-        entities: [
-          { entity: 'calendar.soon', accent_color: '#1e88e5' },
-          { entity: 'calendar.later', accent_color: '#f4511e' },
-          { entity: 'calendar.latest', accent_color: '#0b8f6a' },
+        // Each calendar under a profile of its own, in the profile shape (backlog item 821), the
+        // color on the profile, where a card of profiles writes it (backlog item 895).
+        profiles: [
+          { color: '#1e88e5', calendars: ['calendar.soon'] },
+          { color: '#f4511e', calendars: ['calendar.later'] },
+          { color: '#0b8f6a', calendars: ['calendar.latest'] },
         ],
         days_to_show: 3,
         toolbar: { show: true, refresh: false },
@@ -106,25 +104,44 @@ describe('the By card stub', () => {
     }
   });
 
-  it('falls back to an available calendar, or gives a setup hint if there is none', () => {
+  it('falls back to an available calendar, then to the home’s lists, else to a card of none', () => {
     const unavailable = { state: 'unavailable' };
     expect(
       getStubConfig({
         states: { 'calendar.offline': unavailable, 'calendar.anna': { state: 'off' } },
-      }).entities,
-    ).toEqual([{ entity: 'calendar.anna', accent_color: '#1e88e5' }]);
+      }).profiles,
+    ).toEqual([{ color: '#1e88e5', calendars: ['calendar.anna'] }]);
+    const none = {
+      type: 'custom:calendar-card-pro-dev',
+      config_version: CURRENT_CONFIG_VERSION,
+      days_to_show: 3,
+      profiles: [],
+    };
+    // Nothing reads a description written into the card, so none is saved with it (backlog 895).
     expect(
       getStubConfig({
         states: { 'calendar.offline': unavailable, 'light.kitchen': { state: 'on' } },
       }),
-    ).toEqual({
-      type: 'custom:calendar-card-pro-dev',
-      config_version: CURRENT_CONFIG_VERSION,
-      days_to_show: 3,
-      entities: [],
-      _description:
-        'A calendar card that displays events from multiple calendars with individual styling. Add a calendar integration to Home Assistant to use this card.',
+    ).toEqual(none);
+    // A home of lists alone previews up to three of them, those with to-dos first, each a profile.
+    const lists = {
+      'calendar.offline': unavailable,
+      'todo.empty': { state: '0' },
+      'todo.chores': { state: '2' },
+      'todo.shopping': { state: '5' },
+      'todo.books': { state: '1' },
+      'todo.broken': { state: 'unavailable' },
+    };
+    expect(getStubConfig({ states: lists })).toEqual({
+      ...none,
+      profiles: [
+        { todo_lists: ['todo.books'] },
+        { todo_lists: ['todo.chores'] },
+        { todo_lists: ['todo.shopping'] },
+      ],
     });
+    // Nothing records a picker calendar on it, so Quick Setup, which needs one, never claims it.
+    expect(getStubConfig({ states: lists })).not.toHaveProperty(PICKER_CALENDAR_KEY);
   });
 
   it('does not fill unused slots with ended events or ones starting outside the window', () => {

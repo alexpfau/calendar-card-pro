@@ -429,6 +429,8 @@ const OUTSIDE_THE_FALLBACK: IntlSite[] = [
   { file: 'src/config/config.ts', call: 'toLocaleString', locales: "'sv-SE'" },
   // Maps a country to the language spoken there, to choose how a place name is looked up.
   { file: 'src/interaction/event-map.ts', call: 'Intl.Locale', locales: '`und-${country}`' },
+  // Splits a name into graphemes for an avatar's letters, which are the name's own characters.
+  { file: 'src/todos/avatar.ts', call: 'Intl.Segmenter', locales: 'undefined' },
   // Reaches Home Assistant's polyfill of a service to add a language's data to it; formats
   // nothing, and asks what the polyfill has through `intlSpeaks`.
   { file: 'src/translations/intl-locale-data.ts', call: 'Intl', locales: '(escapes)' },
@@ -442,6 +444,8 @@ const OUTSIDE_THE_FALLBACK: IntlSite[] = [
   { file: 'src/utils/grid-title-fit.ts', call: 'Intl.Segmenter', locales: 'undefined' },
   // Reads a time zone's offset from a format's parts; the text is never shown.
   { file: 'src/utils/live-calendars.ts', call: 'Intl.DateTimeFormat', locales: "'en-US'" },
+  // Splits a Month line's title into graphemes to measure six of them; it writes nothing.
+  { file: 'src/utils/month-line-fit.ts', call: 'Intl.Segmenter', locales: 'undefined' },
   // Canonicalizes the card language for lower-casing search text, which no Intl data changes.
   { file: 'src/utils/search.ts', call: 'Intl.getCanonicalLocales', locales: 'language' },
   // Splits a title into words where it wraps; it writes nothing.
@@ -450,6 +454,14 @@ const OUTSIDE_THE_FALLBACK: IntlSite[] = [
   { file: 'src/utils/visibility.ts', call: 'Intl.DateTimeFormat', locales: '' },
   // Reads a time zone's wall clock from a format's parts, for the same; the text is never shown.
   { file: 'src/utils/visibility.ts', call: 'Intl.DateTimeFormat', locales: "'en-US'" },
+  // Canonicalizes a time-zone name to compare it with the browser's; writes nothing.
+  { file: 'src/utils/zone-loader.ts', call: 'Intl.DateTimeFormat', locales: "'en-US'" },
+  // Asks the browser its own time zone, as Home Assistant's resolver does; writes nothing.
+  { file: 'src/utils/zone-loader.ts', call: 'Intl.DateTimeFormat', locales: '' },
+  // The same, for the card's own zone; writes nothing.
+  { file: 'src/utils/zone-loader.ts', call: 'Intl.DateTimeFormat', locales: '' },
+  // Reads a time zone's offset from a format's parts in `zone.js`; the text is never shown.
+  { file: 'src/zone/engine.ts', call: 'Intl.DateTimeFormat', locales: "'en-US'" },
 ];
 
 function sourceFiles(directory: string): string[] {

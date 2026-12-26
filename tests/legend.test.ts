@@ -16,14 +16,27 @@
  */
 
 import { mdiCalendarFilter } from '@mdi/js';
-import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
+import { render as litRender } from 'lit';
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi,
+} from 'vitest';
 
 import { buildConfig } from './fixtures';
 import { expectTapControl } from './tap-control';
 import * as Constants from '../src/config/constants';
 import type * as Types from '../src/config/types';
 import { buildDetailEntry, detailPermissions } from '../src/interaction/event-details';
-import { LEGEND_CHANGED_EVENT } from '../src/rendering/legend';
+import { LEGEND_CHANGED_EVENT, renderLegendButton } from '../src/rendering/legend';
+import { MENU_CHECK_TINT } from '../src/rendering/menu-look';
+import { cardStyles } from '../src/rendering/styles';
 import * as EventUtils from '../src/utils/events';
 import {
   VIEW_CHOICE_STORAGE_KEY,
@@ -34,6 +47,24 @@ import {
   writeViewChoice,
 } from '../src/utils/view-choice';
 import '../src/calendar-card-pro';
+
+// A card with to-do lists loads todos.js, which never arrives here: its lists are named from the
+// configuration, as a card's are before it arrives.
+vi.mock('../src/utils/todos-loader', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../src/utils/todos-loader')>()),
+  loadTodos: () => new Promise(() => {}),
+}));
+
+// The filter menu's marks, `check`, as A41 ships them, unless a test flips the switch, as its one
+// line would.
+const filterLook = vi.hoisted(() => ({
+  value: 'check' as 'box' | 'check' | 'accent',
+}));
+vi.mock('../src/rendering/filter-menu-check', () => ({
+  get FILTER_MENU_CHECK() {
+    return filterLook.value;
+  },
+}));
 
 vi.mock('../src/utils/logger', () => ({
   warn: vi.fn(),
@@ -260,14 +291,50 @@ function chips(card: CardUnderTest): HTMLButtonElement[] {
   return Array.from(root(card).querySelectorAll<HTMLButtonElement>('.legend-chip'));
 }
 
+/**
+ * The key a calendar's chip is drawn and hidden under (backlog item 821): a calendar written alone
+ * is a profile of its own, keyed by its object id, as the upgrade names it; any other key as it is.
+ *
+ * @param id - A calendar's entity id, or a key
+ * @returns Its chip's key
+ */
+function key(id: string): string {
+  return id.startsWith('calendar.') ? `profile:${id.slice('calendar.'.length)}` : id;
+}
+
+/**
+ * A chip's key read back as the calendar it is, for a calendar written alone. A calendar's own id
+ * is never a key, so meeting one fails: the chips, the menu, device memory and announcements all
+ * key a calendar by its profile.
+ *
+ * @param id - A chip's key
+ * @returns The calendar's entity id, or the key as it is
+ */
+function unkey(id: string | undefined): string | undefined {
+  if (id?.startsWith('calendar.')) throw new Error(`${id} is keyed as a calendar, not a profile`);
+  return id?.startsWith('profile:') ? `calendar.${id.slice('profile:'.length)}` : id;
+}
+
+/**
+ * The calendars a card hides on this device, as it remembers them: under the configuration it
+ * reads, which an older card's is through its upgrade, read back as calendars.
+ *
+ * @param card - The card
+ * @returns Entity ids
+ */
+function remembered(card: CardUnderTest): Array<string | undefined> {
+  const fingerprint = (card as unknown as { _configFingerprint: string })._configFingerprint;
+  return readHiddenCalendars(fingerprint).map(unkey);
+}
+
 function chip(card: CardUnderTest, id: string): HTMLButtonElement {
-  return root(card).querySelector<HTMLButtonElement>(`.legend-chip[data-calendar="${id}"]`)!;
+  return root(card).querySelector<HTMLButtonElement>(`.legend-chip[data-calendar="${key(id)}"]`)!;
 }
 
 /** Each chip as drawn: its name, whether it is pressed, and its color. */
 function describeChips(card: CardUnderTest) {
   return chips(card).map((button) => ({
-    name: button.textContent!.trim(),
+    name: button.querySelector('.legend-chip-label')!.textContent!.trim(),
     pressed: button.getAttribute('aria-pressed'),
     hidden: button.classList.contains('hidden-calendar'),
     color: button.style.getPropertyValue('--calendar-card-legend-color'),
@@ -324,7 +391,7 @@ function legendForm(card: CardUnderTest) {
 
 /** {@link legendForm} for the legend as a button and its menu, alone in the action row. */
 const MENU_FORM = {
-  start: ['toolbar-button legend-button', 'legend-menu'],
+  start: ['toolbar-button legend-button', 'legend-menu checks'],
   lane: false,
   chips: 0,
   heading: 'card-toolbar toolbar-heading',
@@ -347,19 +414,27 @@ const MENU_FORM = {
  * the month's start margin, and the chips' box's padding and margin on each side, as their
  * stylesheet would compute them.
  *
- * With the defaults and no arrows, the chips get the card's width less 20px.
+ * With the defaults and no arrows, the chips get the card's width less 20px. `chip` is each chip's
+ * own width, which a strip reads the first three of, and `chipGap` the gap between two chips;
+ * a chip measures nothing until `chip` is set, as happy-dom's do. Chips drawn as a strip take the
+ * stylesheet's wider gaps and their end gutter on top of the row's and the box's own. `only` is
+ * Only's control before the chips, on a card with people.
  */
 const layout = {
   card: 0,
   probe: 20,
   navigation: 104,
   chips: 0,
+  chip: 0,
+  chipGap: 5,
+  forced: false,
   scrollbar: 0,
   gap: 0,
   rowPadding: 0,
   monthMargin: 0,
   lanePadding: 0,
   laneMargin: 0,
+  only: 0,
 };
 
 const LAYOUT_DEFAULTS = { ...layout };
@@ -409,6 +484,8 @@ function stubLayout(): void {
       const start = laneStart + layout.lanePadding;
       return box(start, start + layout.chips);
     }
+    if (classes.contains('legend-chip') && layout.chip > 0) return box(0, layout.chip);
+    if (classes.contains('legend-only-control') && layout.only > 0) return box(0, layout.only);
     return realRect.call(this);
   });
   const realStyle = window.getComputedStyle.bind(window);
@@ -422,8 +499,16 @@ function stubLayout(): void {
         direction: 'ltr',
         paddingLeft: px(layout.rowPadding),
         paddingRight: px(layout.rowPadding),
-        columnGap: px(layout.gap),
+        columnGap: px(layout.gap + (classes.contains('chips-scroll') ? 8 : 0)),
       } as CSSStyleDeclaration;
+    }
+    if (classes?.contains('legend-chips')) {
+      return { ...style, columnGap: px(layout.chipGap) } as CSSStyleDeclaration;
+    }
+    if (classes?.contains('legend-only-control')) {
+      // Only's control holds the gap after it to the row's narrower one beside a strip.
+      const strip = (element as HTMLElement).parentElement?.classList.contains('chips-scroll');
+      return { ...style, marginInlineEnd: px(strip ? -8 : 0) } as CSSStyleDeclaration;
     }
     if (classes?.contains('toolbar-month')) {
       return {
@@ -433,11 +518,18 @@ function stubLayout(): void {
       } as CSSStyleDeclaration;
     }
     if (classes?.contains('toolbar-legend')) {
+      // A strip pads itself 4px more each side and gives back 4px at its start only. In forced
+      // colors a side with more chips draws a 1px line, its padding 1px less.
+      const strip = classes.contains('scrolls') ? 4 : 0;
+      const line = (side: string) =>
+        layout.forced && strip && (element as HTMLElement).hasAttribute(`data-${side}`) ? 1 : 0;
       return {
         ...style,
-        paddingLeft: px(layout.lanePadding),
-        paddingRight: px(layout.lanePadding),
-        marginLeft: px(layout.laneMargin),
+        paddingLeft: px(layout.lanePadding + strip - line('left')),
+        paddingRight: px(layout.lanePadding + strip - line('right')),
+        borderLeftWidth: px(line('left')),
+        borderRightWidth: px(line('right')),
+        marginLeft: px(layout.laneMargin - strip),
         marginRight: px(layout.laneMargin),
       } as CSSStyleDeclaration;
     }
@@ -550,7 +642,11 @@ describe('the calendar legend', () => {
       'Home',
     ]);
     // Still one chip per calendar, keyed by its id, however it is named.
-    expect(chips(card).map((button) => button.dataset.calendar)).toEqual([ANNA, BEN, FAMILY]);
+    expect(chips(card).map((button) => unkey(button.dataset.calendar))).toEqual([
+      ANNA,
+      BEN,
+      FAMILY,
+    ]);
   });
 
   it("is a group named by Home Assistant's own words, or in English for assistive technology", async () => {
@@ -606,7 +702,7 @@ describe('the calendar legend', () => {
     ]);
     expect(controls(withMenu, '.toolbar-start')).toEqual([
       'toolbar-button legend-button',
-      'legend-menu',
+      'legend-menu checks',
       'toolbar-button add-event-button',
     ]);
   });
@@ -838,7 +934,7 @@ describe('the hidden calendars a device remembers', () => {
   it('survive a reload of the same configuration, and not an edit', async () => {
     const first = await mount();
     await press(first, BEN);
-    expect(readHiddenCalendars(configFingerprint(configFor()))).toEqual([BEN]);
+    expect(remembered(first)).toEqual([BEN]);
 
     document.body.innerHTML = '';
     const reloaded = await mount();
@@ -851,17 +947,18 @@ describe('the hidden calendars a device remembers', () => {
   });
 
   it('are remembered without a view switcher, and beside a view the switcher chose', async () => {
-    const fingerprint = configFingerprint(configFor());
-    writeViewChoice(fingerprint, 'grid');
+    writeViewChoice(configFingerprint(configFor()), 'grid');
     const card = await mount();
+    // The view choice moves to the configuration the card reads, through its upgrade.
+    const fingerprint = (card as unknown as { _configFingerprint: string })._configFingerprint;
 
     await press(card, ANNA);
 
     expect(readViewChoice(fingerprint)).toBe('grid');
-    expect(readHiddenCalendars(fingerprint)).toEqual([ANNA]);
+    expect(remembered(card)).toEqual([ANNA]);
     await press(card, ANNA);
     expect(readViewChoice(fingerprint)).toBe('grid');
-    expect(readHiddenCalendars(fingerprint)).toEqual([]);
+    expect(remembered(card)).toEqual([]);
   });
 
   it('leave out any calendar the configuration no longer shows', async () => {
@@ -886,7 +983,7 @@ describe('the hidden calendars a device remembers', () => {
     expect(titles(second)).not.toContain('Football');
 
     await press(second, ANNA);
-    expect(readHiddenCalendars(configFingerprint(configFor()))).toEqual([BEN, ANNA]);
+    expect(remembered(second)).toEqual([BEN, ANNA]);
     expect(chip(first, ANNA).getAttribute('aria-pressed')).toBe('false');
   });
 
@@ -931,14 +1028,14 @@ describe('a calendar left out of the legend', () => {
   };
 
   const menuRows = (card: CardUnderTest) =>
-    Array.from(root(card).querySelectorAll<HTMLElement>('.legend-menu-row')).map(
-      (row) => row.dataset.calendar,
+    Array.from(root(card).querySelectorAll<HTMLElement>('.legend-menu-row')).map((row) =>
+      unkey(row.dataset.calendar),
     );
 
   it('has no chip, and its events show as before', async () => {
     const card = await mount(BEN_OUT);
 
-    expect(chips(card).map((button) => button.dataset.calendar)).toEqual([ANNA, FAMILY]);
+    expect(chips(card).map((button) => unkey(button.dataset.calendar))).toEqual([ANNA, FAMILY]);
     expect(titles(card)).toEqual(['Recycling', 'Dentist', 'Football', 'Team lunch', 'Team lunch']);
 
     // The control: the calendars still listed still hide.
@@ -965,7 +1062,7 @@ describe('a calendar left out of the legend', () => {
       ],
     });
 
-    expect(chips(card).map((button) => button.dataset.calendar)).toEqual([BEN, FAMILY]);
+    expect(chips(card).map((button) => unkey(button.dataset.calendar))).toEqual([BEN, FAMILY]);
   });
 
   it('shows its events where a device still remembers it as hidden', async () => {
@@ -982,7 +1079,13 @@ describe('a calendar left out of the legend', () => {
 
     window.dispatchEvent(
       new CustomEvent(LEGEND_CHANGED_EVENT, {
-        detail: { fingerprint, hidden: [BEN], stored: true, source: {} },
+        // The card's own key for the migrated configuration, and Ben's profile key.
+        detail: {
+          fingerprint: (card as unknown as { _configFingerprint: string })._configFingerprint,
+          hidden: [key(BEN)],
+          stored: true,
+          source: {},
+        },
       }),
     );
     await settle(card);
@@ -995,7 +1098,7 @@ describe('a calendar left out of the legend', () => {
   it('is left out while the card is being edited too', async () => {
     const card = await mount(BEN_OUT, { flag: 'preview' });
 
-    expect(chips(card).map((button) => button.dataset.calendar)).toEqual([ANNA, FAMILY]);
+    expect(chips(card).map((button) => unkey(button.dataset.calendar))).toEqual([ANNA, FAMILY]);
   });
 
   it.each(['chips', 'menu'] as const)(
@@ -1065,7 +1168,7 @@ describe('chips too wide for the heading row', () => {
     ]);
     expect(controls(card, '.toolbar-start')).toEqual([
       'toolbar-button legend-button',
-      'legend-menu',
+      'legend-menu checks',
       'toolbar-button add-event-button',
     ]);
     expect(controls(card, '.toolbar-end')).toEqual(['toolbar-button refresh-button']);
@@ -1073,7 +1176,8 @@ describe('chips too wide for the heading row', () => {
     const button = legendButton(card)!;
     expect(button.getAttribute('aria-haspopup')).toBe('dialog');
     expect(button.getAttribute('aria-expanded')).toBe('false');
-    expect(button.getAttribute('aria-label')).toBe('My calendars');
+    // Folded, it shows none of them, so its name counts every calendar it lists.
+    expect(button.getAttribute('aria-label')).toBe('Calendar filter, 3 calendars');
     expect(button.getAttribute('title')).toBe('My calendars');
     // A calendar with a funnel: it says what it filters, where a bare funnel did not.
     expect(button.querySelector('path')!.getAttribute('d')).toBe(mdiCalendarFilter);
@@ -1128,7 +1232,7 @@ describe('chips too wide for the heading row', () => {
     // words; reset, refresh and search end it; the month is in the form this width gives it.
     expect(controls(menu, '.toolbar-start')).toEqual([
       'toolbar-button legend-button',
-      'legend-menu',
+      'legend-menu checks',
       'toolbar-button add-event-button',
     ]);
     expect(controls(menu, '.toolbar-end')).toEqual([
@@ -1302,7 +1406,9 @@ describe('chips too wide for the heading row', () => {
     await settle(card);
 
     expect(legendButton(card)).toBeNull();
-    expect(chip(card, BEN).textContent!.trim()).toBe('Benjamin');
+    expect(chip(card, BEN).querySelector('.legend-chip-label')!.textContent!.trim()).toBe(
+      'Benjamin',
+    );
   });
 
   it('leave a button that carries a mark while a calendar is hidden', async () => {
@@ -1314,7 +1420,7 @@ describe('chips too wide for the heading row', () => {
     expect(legendButton(card)!.classList).toContain('filtered');
   });
 
-  it('leave a button that stays an icon however wide the card, named by its tooltip', async () => {
+  it('leave a button that stays an icon however wide the card, counting what it lists', async () => {
     const card = await mountFolded();
     // Keep the fold while the card grows: the chips are wider than any card here.
     layout.chips = 5000;
@@ -1322,9 +1428,261 @@ describe('chips too wide for the heading row', () => {
     for (const width of [400, 2000]) {
       await measure(card, width);
       expect(legendButton(card)!.querySelector('.toolbar-button-label'), `${width}px`).toBeNull();
-      expect(legendButton(card)!.getAttribute('aria-label')).toBe('My calendars');
+      expect(legendButton(card)!.getAttribute('aria-label')).toBe('Calendar filter, 3 calendars');
       expect(legendButton(card)!.getAttribute('title')).toBe('My calendars');
     }
+  });
+});
+
+describe('chips that do not all fit, while three of them do', () => {
+  const LEO = 'calendar.leo';
+  const MIA = 'calendar.mia';
+  const FOLDING: Types.ToolbarConfig = {
+    show: true,
+    legend: 'chips',
+    refresh: true,
+    navigation: false,
+    reset: false,
+    view_switcher: false,
+  };
+
+  /**
+   * Five chips 80px wide, 5px apart, 420px in all, at 380px: chips that fit have 344px, and the
+   * strip 324px, more than the 250px three of them need.
+   */
+  async function mountStrip(): Promise<CardUnderTest> {
+    stubLayout();
+    Object.assign(layout, { card: 380, chips: 420, chip: 80, gap: 8 });
+    return mount({
+      title: 'Family',
+      toolbar: FOLDING,
+      entities: [ANNA, BEN, FAMILY, LEO, MIA],
+    });
+  }
+
+  const lane = (card: CardUnderTest) => root(card).querySelector<HTMLElement>('.toolbar-legend');
+
+  it('scroll in a strip beside the filter button, named with every calendar it lists', async () => {
+    const card = await mountStrip();
+
+    expect(lane(card)!.className).toBe('toolbar-legend scrolls');
+    expect(headingRow(card).className).toBe(
+      'card-toolbar toolbar-heading chips-shown chips-scroll',
+    );
+    expect(chips(card)).toHaveLength(5);
+    // Every chip stays a toggle in a named group, whether scrolled out of sight or not.
+    expect(lane(card)!.getAttribute('role')).toBe('group');
+    expect(lane(card)!.getAttribute('aria-label')).toBe('My calendars');
+    expect(controls(card, '.toolbar-start')).toEqual([
+      'toolbar-button legend-button',
+      'legend-menu checks',
+      'toolbar-button add-event-button',
+    ]);
+    expect(legendButton(card)!.getAttribute('aria-label')).toBe('Calendar filter, 5 calendars');
+    expect(legendButton(card)!.getAttribute('title')).toBe('My calendars');
+    // The menu it opens is the folded legend's, every calendar in it.
+    expect(root(card).querySelectorAll('dialog.legend-menu .legend-menu-row')).toHaveLength(5);
+  });
+
+  it('take the vertical wheel only while they scroll', async () => {
+    const card = await mountStrip();
+    const strip = lane(card)!;
+    Object.defineProperties(strip, {
+      scrollWidth: { get: () => 420 },
+      clientWidth: { get: () => 324 },
+    });
+    const turn = () => {
+      const event = new WheelEvent('wheel', { bubbles: true, cancelable: true, deltaY: 50 });
+      chips(card)[0].dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+    expect(turn()).toBe(true);
+
+    await measure(card, 500);
+    await nextFrame(card);
+    expect(lane(card)!.classList.contains('scrolls')).toBe(false);
+    expect(turn()).toBe(false);
+  });
+
+  it('fold below three, and scroll again a margin past the width that holds three', async () => {
+    const card = await mountStrip();
+
+    // At 300px the strip has 244px of the 250px: 6px short, so it scrolls again from 308px.
+    await measure(card, 300);
+    await nextFrame(card);
+    expect(lane(card)).toBeNull();
+    // Folded, the button keeps the count it had beside the strip.
+    expect(legendButton(card)!.getAttribute('aria-label')).toBe('Calendar filter, 5 calendars');
+
+    await measure(card, 307);
+    await nextFrame(card);
+    expect(lane(card)).toBeNull();
+
+    await measure(card, 308);
+    await nextFrame(card);
+    expect(lane(card)!.className).toBe('toolbar-legend scrolls');
+  });
+
+  it('are drawn as they always were once they all fit, without the filter button', async () => {
+    const card = await mountStrip();
+    lane(card)!.toggleAttribute('data-right', true);
+
+    await measure(card, 500);
+    await nextFrame(card);
+    expect(lane(card)!.className).toBe('toolbar-legend');
+    expect(lane(card)!.hasAttribute('data-right')).toBe(false);
+    expect(headingRow(card).className).toBe('card-toolbar toolbar-heading chips-shown');
+    expect(legendButton(card)).toBeNull();
+  });
+
+  it('stay a strip in forced colors, whose edge lines leave its room as it was', async () => {
+    // A pixel short of fitting: a line read as room would make them fit, then scroll again once
+    // the fit cleared it, on every update.
+    stubLayout();
+    Object.assign(layout, { card: 380, chips: 345, chip: 80, gap: 8, forced: true });
+    const card = await mount({
+      title: 'Family',
+      toolbar: FOLDING,
+      entities: [ANNA, BEN, FAMILY, LEO, MIA],
+    });
+    expect(lane(card)!.className).toBe('toolbar-legend scrolls');
+    const strip = lane(card)!;
+    Object.defineProperties(strip, {
+      scrollWidth: { get: () => 345 },
+      clientWidth: { get: () => 324 },
+    });
+    strip.scrollLeft = 10;
+    const forms: string[] = [];
+    const observer = new MutationObserver(() => forms.push(strip.className));
+    observer.observe(strip, { attributes: true, attributeFilter: ['class'] });
+
+    for (let update = 0; update < 3; update += 1) {
+      (card as unknown as { requestUpdate(): void }).requestUpdate();
+      await settle(card);
+    }
+    observer.disconnect();
+    expect(forms).toEqual([]);
+    expect(legendButton(card)).not.toBeNull();
+  });
+
+  it('are judged again when a calendar is renamed, drawn as chips that fit first', async () => {
+    const card = await mountStrip();
+    const renders: string[] = [];
+    const observer = new MutationObserver(() => renders.push(lane(card)?.className ?? 'none'));
+    observer.observe(root(card), { subtree: true, attributes: true, attributeFilter: ['class'] });
+
+    card.hass = hass({ [ANNA]: 'Anna', [BEN]: 'Benjamin' });
+    await settle(card);
+    observer.disconnect();
+    expect(renders).toContain('toolbar-legend');
+    expect(lane(card)!.className).toBe('toolbar-legend scrolls');
+  });
+});
+
+describe('the chips of a card with people, at tablet width', () => {
+  const LEO = 'calendar.leo';
+  const MIA = 'calendar.mia';
+  const PEOPLE: Types.Identity[] = [
+    { id: 'maya', kind: 'person', name: 'Maya', color: '#e91e63' },
+    { id: 'ben', kind: 'person', name: 'Ben', label: 'mdi:coffee', color: '#3f51b5' },
+    { id: 'leo', kind: 'person', name: 'Leo', color: '#00897b' },
+  ];
+  const TOOLBAR: Types.ToolbarConfig = { ...LEGEND_ONLY, navigation: true };
+
+  // A card with lists waits for todos.js before it first draws (`FIRST_PAINT_HOLD`), which never
+  // arrives here.
+  const HOLD = Constants.TIMING.FIRST_PAINT_HOLD;
+  beforeAll(() => {
+    Constants.TIMING.FIRST_PAINT_HOLD = 0;
+  });
+  afterAll(() => {
+    Constants.TIMING.FIRST_PAINT_HOLD = HOLD;
+  });
+
+  /** A café's: three people who hold nothing, the shared calendar, and Café's list. */
+  const CAFE: Partial<Types.Config> = {
+    identities: [
+      ...PEOPLE,
+      { id: 'cafe', kind: 'shared', name: 'Café', label: 'mdi:coffee-maker', color: '#8d6e63' },
+    ],
+    // A profile holding nothing draws no chip, so each person holds a calendar.
+    entities: [
+      { entity: ANNA, belongs_to: 'maya' },
+      { entity: BEN, belongs_to: 'ben' },
+      { entity: LEO, belongs_to: 'leo' },
+      { entity: FAMILY, name: 'Shifts & Bookings', accent_color: '#ffb300' },
+    ],
+    todo_lists: [{ entity: 'todo.cafe', name: 'Café', belongs_to: 'cafe' }],
+  };
+
+  /** A family's: people holding calendars, a shared space, and calendars of no one's. */
+  const FAMILY_OF_MANY: Partial<Types.Config> = {
+    identities: [
+      { id: 'anna', kind: 'person', name: 'Anna', color: '#e91e63' },
+      { id: 'ben', kind: 'person', name: 'Ben', color: '#3f51b5' },
+      { id: 'household', kind: 'shared', name: 'Household', label: 'mdi:home', color: '#8d6e63' },
+    ],
+    entities: [
+      { entity: ANNA, belongs_to: 'anna' },
+      { entity: BEN, belongs_to: 'ben' },
+      { entity: FAMILY, belongs_to: 'household' },
+      { entity: LEO, label: 'mdi:trash-can' },
+      { entity: MIA, label: 'mdi:beach' },
+    ],
+    todo_lists: [{ entity: 'todo.household', name: 'Household', belongs_to: 'household' }],
+  };
+
+  /**
+   * The heading row a 960px card leaves beside its docked sidebar, as Chromium measured it: 632px,
+   * the month's widest name 210px, the arrows 80px, Only's control 79px, and chips 65px wide that
+   * need 417px in all. Chips that fit have 239px, the strip 219px, and three chips with their
+   * gaps 205px.
+   */
+  async function mountAt(config: Partial<Types.Config>): Promise<CardUnderTest> {
+    stubLayout();
+    Object.assign(layout, {
+      card: 632,
+      probe: 210,
+      navigation: 80,
+      chips: 417,
+      chip: 65,
+      gap: 8,
+      lanePadding: 4,
+      laneMargin: -4,
+      only: 79,
+    });
+    return mount({ title: 'Café & Shop', toolbar: TOOLBAR, ...config });
+  }
+
+  const lane = (card: CardUnderTest) => root(card).querySelector<HTMLElement>('.toolbar-legend');
+
+  for (const [shape, config, count] of [
+    ['a café’s', CAFE, 5],
+    ['a family’s', FAMILY_OF_MANY, 5],
+  ] as const) {
+    it(`scroll in a strip on ${shape} card, the filter's button beside them`, async () => {
+      const card = await mountAt(config);
+
+      // Charging the strip both fades as well asked for 237px of its 219px, and drew no chips.
+      expect(lane(card)!.className).toBe('toolbar-legend scrolls');
+      expect(chips(card)).toHaveLength(count);
+      // Only is chosen in the filter's menu, never from the strip (RD3 §8).
+      expect(headingRow(card).querySelector('.legend-only-control')).toBeNull();
+      expect(legendButton(card)).not.toBeNull();
+    });
+  }
+
+  it('still fold on a phone, and scroll again once the card is wide enough', async () => {
+    const card = await mountAt(CAFE);
+
+    await measure(card, 390);
+    await nextFrame(card);
+    expect(lane(card)).toBeNull();
+    expect(chips(card)).toHaveLength(0);
+
+    await measure(card, 632);
+    await nextFrame(card);
+    expect(lane(card)!.className).toBe('toolbar-legend scrolls');
   });
 });
 
@@ -1344,7 +1702,7 @@ describe("the menu the legend's button opens", () => {
     root(card).querySelector<HTMLDialogElement>('dialog.legend-menu')!;
   const row = (card: CardUnderTest, id: string) =>
     root(card).querySelector<HTMLInputElement>(
-      `.legend-menu-row[data-calendar="${id}"] .legend-menu-check`,
+      `.legend-menu-row[data-calendar="${key(id)}"] .legend-menu-check`,
     )!;
 
   async function open(card: CardUnderTest): Promise<void> {
@@ -1376,7 +1734,7 @@ describe("the menu the legend's button opens", () => {
     expect(button(card).getAttribute('aria-expanded')).toBe('true');
     expect(dialog(card).getAttribute('aria-label')).toBe('My calendars');
     const rows = Array.from(root(card).querySelectorAll('.legend-menu-row')).map((element) => [
-      element.textContent!.trim(),
+      element.querySelector('.legend-menu-label')!.textContent!.trim(),
       (element.querySelector('input') as HTMLInputElement).checked,
     ]);
     expect(rows).toEqual([
@@ -1397,8 +1755,8 @@ describe("the menu the legend's button opens", () => {
     await open(card);
 
     const rows = Array.from(root(card).querySelectorAll('.legend-menu-row')).map((element) => [
-      (element as HTMLElement).dataset.calendar,
-      element.textContent!.trim(),
+      unkey((element as HTMLElement).dataset.calendar),
+      element.querySelector('.legend-menu-label')!.textContent!.trim(),
     ]);
     expect(rows).toEqual([
       [ANNA, 'Anna at work'],
@@ -2019,7 +2377,7 @@ describe("the menu's Show all and Hide all", () => {
     root(card).querySelector<HTMLButtonElement>(`.legend-menu-action[data-action="${which}"]`)!;
   const check = (card: CardUnderTest, id: string) =>
     root(card).querySelector<HTMLInputElement>(
-      `.legend-menu-row[data-calendar="${id}"] .legend-menu-check`,
+      `.legend-menu-row[data-calendar="${key(id)}"] .legend-menu-check`,
     )!;
 
   /** Each button as drawn: its words, and whether it is on offer. */
@@ -2037,7 +2395,7 @@ describe("the menu's Show all and Hide all", () => {
   /** Each calendar's row, by id, and whether its box is ticked. */
   function rows(card: CardUnderTest): Array<[string, boolean]> {
     return Array.from(root(card).querySelectorAll<HTMLElement>('.legend-menu-row')).map((row) => [
-      row.dataset.calendar!,
+      unkey(row.dataset.calendar)!,
       row.querySelector<HTMLInputElement>('.legend-menu-check')!.checked,
     ]);
   }
@@ -2055,7 +2413,10 @@ describe("the menu's Show all and Hide all", () => {
   /** Every change the card announces to the others on the page, from now on. */
   function recordAnnouncements(): Array<{ hidden: ReadonlyArray<string> }> {
     const heard: Array<{ hidden: ReadonlyArray<string> }> = [];
-    const listener = (ev: Event) => heard.push((ev as CustomEvent).detail);
+    const listener = (ev: Event) => {
+      const detail = (ev as CustomEvent).detail as { hidden: ReadonlyArray<string> };
+      heard.push({ ...detail, hidden: detail.hidden.map((id) => unkey(id)!) });
+    };
     window.addEventListener(LEGEND_CHANGED_EVENT, listener);
     onTestFinished(() => window.removeEventListener(LEGEND_CHANGED_EVENT, listener));
     return heard;
@@ -2108,9 +2469,7 @@ describe("the menu's Show all and Hide all", () => {
       [FAMILY, false],
     ]);
     expect(callApi.mock.calls.length).toBe(requests);
-    expect(
-      readHiddenCalendars(configFingerprint(configFor({ title: 'Family', toolbar: MENU }))),
-    ).toEqual([ANNA, BEN, FAMILY]);
+    expect(remembered(card)).toEqual([ANNA, BEN, FAMILY]);
     expect(heard.map(({ hidden }) => hidden)).toEqual([[ANNA, BEN, FAMILY]]);
     expect(dialog(card)).toBe(node);
     expect(node.open).toBe(true);
@@ -2132,7 +2491,7 @@ describe("the menu's Show all and Hide all", () => {
     expect(titles(card)).toEqual(['Recycling', 'Dentist', 'Football', 'Team lunch', 'Team lunch']);
     expect(rows(card).every(([, checked]) => checked)).toBe(true);
     expect(callApi.mock.calls.length).toBe(requests);
-    expect(readHiddenCalendars(fingerprint)).toEqual([]);
+    expect(remembered(card)).toEqual([]);
     expect(heard.map(({ hidden }) => hidden)).toEqual([[]]);
     expect(dialog(card).open).toBe(true);
     expect(legendButton(card)!.classList).not.toContain('filtered');
@@ -2181,11 +2540,7 @@ describe("the menu's Show all and Hide all", () => {
       [ANNA, false],
       [FAMILY, false],
     ]);
-    expect(
-      readHiddenCalendars(
-        configFingerprint(configFor({ title: 'Family', toolbar: MENU, ...BEN_OUT })),
-      ),
-    ).toEqual([ANNA, FAMILY]);
+    expect(remembered(card)).toEqual([ANNA, FAMILY]);
     expect(describeActions(card).map(({ unavailable }) => unavailable)).toEqual([false, true]);
 
     await pressAction(card, 'show-all');
@@ -2294,12 +2649,395 @@ describe("the menu's Show all and Hide all", () => {
     it('are never among the chips themselves', async () => {
       const card = await mount({ title: 'Family', toolbar: CHIPS });
 
-      expect(chips(card).map((button) => button.dataset.calendar)).toEqual([ANNA, BEN, FAMILY]);
+      expect(chips(card).map((button) => unkey(button.dataset.calendar))).toEqual([
+        ANNA,
+        BEN,
+        FAMILY,
+      ]);
       expect(root(card).querySelector('.legend-menu-action')).toBeNull();
       expect(root(card).querySelector('.legend-menu-actions')).toBeNull();
       expect(root(card).querySelector('.toolbar-legend')!.textContent).not.toMatch(
         /Show all|Hide all/,
       );
     });
+  });
+});
+
+//-----------------------------------------------------------------------------
+// THE FILTER MENU'S CHECKS
+//-----------------------------------------------------------------------------
+
+describe("the filter menu's checks and profile names (DESIGN A37, A41)", () => {
+  const MENU: Types.ToolbarConfig = { ...LEGEND_ONLY, legend: 'menu' };
+  const PEOPLE: Partial<Types.Config> = {
+    entities: [
+      { entity: ANNA, accent_color: '#e53935' },
+      { entity: BEN, accent_color: '#f5f5f5' },
+    ],
+  };
+  const WHITE = 'rgb(255, 255, 255)';
+  const TEXT = 'rgb(33, 33, 33)';
+  /** Each check's tint, as a browser resolves it: Anna's holds 3:1 on white, Ben's pale one does not. */
+  const TINT: Record<string, string> = { [ANNA]: 'rgb(150, 40, 40)', [BEN]: 'rgb(200, 200, 200)' };
+  /** A row's press wash, in its profile's color. */
+  const WASH = 'rgba(150, 40, 40, 0.18)';
+  /**
+   * Each name's ink: Anna's holds; Ben's holds 3.15:1 at rest and only 2.31:1 under the wash, so
+   * only the pressed test gives it up.
+   */
+  const NAME_TINT: Record<string, string> = {
+    [ANNA]: 'rgb(150, 40, 40)',
+    [BEN]: 'rgb(145, 145, 145)',
+  };
+
+  const dialog = (card: CardUnderTest) =>
+    root(card).querySelector<HTMLDialogElement>('dialog.legend-menu')!;
+  const check = (card: CardUnderTest, id: string) =>
+    root(card).querySelector<HTMLInputElement>(
+      `.legend-menu-row[data-calendar="${key(id)}"] .legend-menu-check`,
+    )!;
+  const fallback = (card: CardUnderTest, id: string) =>
+    check(card, id).style.getPropertyValue('--calendar-card-menu-row-check-fallback');
+  const nameOf = (card: CardUnderTest, id: string) =>
+    root(card).querySelector<HTMLElement>(
+      `.legend-menu-row[data-calendar="${key(id)}"] .legend-menu-name`,
+    )!;
+
+  /** A canvas that reads back the `rgb()` and `rgba()` colors these tests paint on it. */
+  function stubCanvas(): void {
+    let fill = '#000000';
+    let pixel = [0, 0, 0, 0];
+    const read = (value: string): number[] | undefined => {
+      const fn = /^rgba?\((\d+), (\d+), (\d+)(?:, ([\d.]+))?\)$/.exec(value);
+      if (!fn) return undefined;
+      return [Number(fn[1]), Number(fn[2]), Number(fn[3]), Math.round(Number(fn[4] ?? 1) * 255)];
+    };
+    const context = {
+      get fillStyle() {
+        return fill;
+      },
+      set fillStyle(value: string) {
+        if (read(value)) fill = value;
+      },
+      clearRect: () => {
+        pixel = [0, 0, 0, 0];
+      },
+      fillRect: () => {
+        pixel = read(fill)!;
+      },
+      getImageData: () => ({ data: Uint8ClampedArray.from(pixel) }),
+    };
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(
+      context as unknown as RenderingContext,
+    );
+  }
+
+  /**
+   * The colors a browser resolves, which happy-dom does not: a white menu with dark text, its
+   * stand-in carrying the primary's tint, and each check its own tint and its row's wash.
+   */
+  function themeTheMenu(card: CardUnderTest): void {
+    const realStyle = window.getComputedStyle.bind(window);
+    vi.spyOn(window, 'getComputedStyle').mockImplementation((element, pseudo) => {
+      const style = realStyle(element, pseudo);
+      if (element === dialog(card)) {
+        return { ...style, backgroundColor: WHITE, color: TEXT } as CSSStyleDeclaration;
+      }
+      if (element.matches('.legend-menu-surface')) {
+        return {
+          ...style,
+          backgroundColor: WHITE,
+          color: 'rgb(0, 92, 161)',
+          outlineColor: 'rgba(11, 131, 185, 0.18)',
+          getPropertyValue: (name: string) =>
+            name === '--calendar-card-surface-value' ? WHITE : style.getPropertyValue(name),
+        } as CSSStyleDeclaration;
+      }
+      if (element.matches('.legend-menu-check, .legend-menu-name')) {
+        const id = [ANNA, BEN].find(
+          (each) => element === check(card, each) || element === nameOf(card, each),
+        );
+        const tint = element.matches('.legend-menu-name') ? NAME_TINT : TINT;
+        return {
+          ...style,
+          textDecorationColor: id ? tint[id] : TEXT,
+          columnRuleColor: WASH,
+        } as CSSStyleDeclaration;
+      }
+      return style;
+    });
+  }
+
+  beforeEach(() => {
+    onTestFinished(() => {
+      filterLook.value = 'check';
+    });
+  });
+
+  for (const look of ['check', 'accent'] as const) {
+    it(`${look}: keeps each row's tint where it holds 3:1, and gives the text color where it does not`, async () => {
+      filterLook.value = look;
+      const card = await mount({ title: 'Family', toolbar: MENU, ...PEOPLE });
+      stubCanvas();
+      themeTheMenu(card);
+      legendButton(card)!.click();
+      await settle(card);
+
+      expect(dialog(card).open).toBe(true);
+      expect([...dialog(card).classList]).toEqual(
+        look === 'check' ? ['legend-menu', 'checks'] : ['legend-menu', 'checks', 'accent'],
+      );
+      // Measured on the menu's surface, resting and under the row's press wash.
+      expect(fallback(card, ANNA)).toBe('');
+      expect(fallback(card, BEN)).toBe(TEXT);
+    });
+  }
+
+  it('box: draws the boxes, and tests no row', async () => {
+    filterLook.value = 'box';
+    const card = await mount({ title: 'Family', toolbar: MENU, ...PEOPLE });
+    stubCanvas();
+    themeTheMenu(card);
+    legendButton(card)!.click();
+    await settle(card);
+
+    expect([...dialog(card).classList]).toEqual(['legend-menu']);
+    expect([fallback(card, ANNA), fallback(card, BEN)]).toEqual(['', '']);
+  });
+
+  it('tests no name, and leaves every name in the text color: the color is the ring (A42)', async () => {
+    const card = await mount({ title: 'Family', toolbar: MENU, ...PEOPLE });
+    stubCanvas();
+    themeTheMenu(card);
+    legendButton(card)!.click();
+    await settle(card);
+
+    expect([...dialog(card).classList]).toEqual(['legend-menu', 'checks']);
+    // Ben's pale check still falls back; his name, never colored, is never tested.
+    expect(fallback(card, BEN)).toBe(TEXT);
+    expect(
+      [ANNA, BEN].map((id) =>
+        nameOf(card, id).style.getPropertyValue('--calendar-card-menu-row-check-fallback'),
+      ),
+    ).toEqual(['', '']);
+  });
+
+  it("gives a profile's chevron the menu's text color where its ink would not hold 3:1 (backlog item 893)", async () => {
+    const card = await mount({
+      title: 'Family',
+      toolbar: MENU,
+      config_version: 7,
+      entities: undefined,
+      todo_lists: undefined,
+      profiles: [
+        { id: 'anna', name: 'Anna', color: '#e53935', calendars: [ANNA, FAMILY] },
+        { id: 'ben', name: 'Ben', color: '#1e88e5', calendars: [BEN, 'calendar.leo'] },
+      ],
+    } as Partial<Types.Config>);
+    stubCanvas();
+    themeTheMenu(card);
+    // Each chevron's ink, carried as the stylesheet carries it: Anna's the default theme's
+    // secondary text color, 4.8:1 on white; Ben's a theme's pale one, 1.6:1.
+    const INK: Record<string, string> = {
+      'profile:anna': 'rgb(114, 114, 114)',
+      'profile:ben': 'rgb(208, 208, 208)',
+    };
+    // Laid over the themed menu's colors, which the spy already returns.
+    const spy = vi.mocked(window.getComputedStyle);
+    const themed = spy.getMockImplementation()!;
+    spy.mockImplementation((element, pseudo) => {
+      const style = themed(element, pseudo);
+      if (!element.matches('.legend-menu-disclose')) return style;
+      const person = element
+        .closest('.legend-menu-person-head')
+        ?.querySelector<HTMLElement>('[data-person]')?.dataset.person;
+      return {
+        ...style,
+        textDecorationColor: INK[person ?? ''],
+        columnRuleColor: 'rgba(11, 131, 185, 0.18)',
+      } as CSSStyleDeclaration;
+    });
+    legendButton(card)!.click();
+    await settle(card);
+
+    const fallbacks = [...dialog(card).querySelectorAll<HTMLElement>('.legend-menu-disclose')].map(
+      (button) => button.style.getPropertyValue('--calendar-card-menu-disclose-fallback'),
+    );
+    expect(fallbacks).toEqual(['', TEXT]);
+  });
+
+  it('gives a row whose profile name is cut after two lines the full name as its tooltip (backlog item 893)', async () => {
+    const LONG = 'Alexandra Konstantinopoulou-Whitfield';
+    const card = await mount({
+      title: 'Family',
+      toolbar: MENU,
+      config_version: 7,
+      entities: undefined,
+      todo_lists: undefined,
+      profiles: [
+        { id: 'alex', name: LONG, calendars: [ANNA, FAMILY] },
+        { id: 'ben', name: 'Ben', calendars: [BEN] },
+      ],
+    } as Partial<Types.Config>);
+    // Layout, which happy-dom has none of: a long name runs past its two lines, a short one fits.
+    const cut = (element: HTMLElement) =>
+      element.matches('.legend-menu-name') && (element.textContent ?? '').length > 20;
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(40);
+    vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      return cut(this) ? 60 : 40;
+    });
+    const titles = () =>
+      [...dialog(card).querySelectorAll<HTMLElement>('.legend-menu-row')].map((row) =>
+        row.getAttribute('title'),
+      );
+    const directions = () =>
+      [...dialog(card).querySelectorAll<HTMLElement>('.legend-menu-name')].map((name) =>
+        name.getAttribute('dir'),
+      );
+    // Closed, the menu has no layout, and nothing is marked.
+    expect(titles()).toEqual([null, null]);
+    expect(directions()).toEqual([null, null]);
+    legendButton(card)!.click();
+    await settle(card);
+    expect(titles()).toEqual([LONG, null]);
+    // The cut name reads in its own direction, so its ellipsis ends it; a name that fits is left
+    // as drawn.
+    expect(directions()).toEqual(['auto', null]);
+  });
+
+  it("marks a profile's own name, and the calendars and lists in its split as its members", async () => {
+    const card = await mount({
+      title: 'Family',
+      toolbar: MENU,
+      config_version: 7,
+      entities: undefined,
+      todo_lists: undefined,
+      profiles: [
+        {
+          id: 'anna',
+          name: 'Anna',
+          color: '#e53935',
+          calendars: [ANNA, FAMILY],
+        },
+        { id: 'ben', name: 'Ben', color: '#1e88e5', calendars: [BEN] },
+      ],
+    } as Partial<Types.Config>);
+    legendButton(card)!.click();
+    await settle(card);
+    const disclose = root(card).querySelector<HTMLButtonElement>(
+      '.legend-menu-person-head .legend-menu-disclose',
+    )!;
+    disclose.click();
+    await settle(card);
+
+    const names = [...dialog(card).querySelectorAll('.legend-menu-name')].map((each) =>
+      each.textContent!.trim(),
+    );
+    expect(names).toEqual(['Anna', 'Ben']);
+    const split = [...dialog(card).querySelectorAll('.legend-menu-split .legend-menu-label')];
+    expect(split.map((each) => each.className)).toEqual([
+      'legend-menu-label legend-menu-member',
+      'legend-menu-label legend-menu-member',
+    ]);
+    // The split carries no color: its rows are in the text color (A42).
+    expect(
+      dialog(card).querySelector<HTMLElement>('.legend-menu-split')!.getAttribute('style'),
+    ).toBe(null);
+
+    // A member is never tested against its row, as it is never drawn in an ink that could fail.
+    stubCanvas();
+    themeTheMenu(card);
+    const themed = vi.mocked(window.getComputedStyle).getMockImplementation()!;
+    vi.mocked(window.getComputedStyle).mockImplementation((element, pseudo) => {
+      const style = themed(element, pseudo);
+      if (element !== split[0] && element !== split[1]) return style;
+      return {
+        ...style,
+        // The second holds 3.15:1 at rest and not under its row's wash.
+        textDecorationColor: element === split[1] ? 'rgb(145, 145, 145)' : 'rgb(150, 40, 40)',
+        columnRuleColor: WASH,
+      } as CSSStyleDeclaration;
+    });
+    (card as unknown as { requestUpdate(): void }).requestUpdate();
+    await settle(card);
+    expect(
+      split.map((each) =>
+        (each as HTMLElement).style.getPropertyValue('--calendar-card-menu-row-check-fallback'),
+      ),
+    ).toEqual(['', '']);
+  });
+
+  it("names a profile of one list as the profile, and a lone list's chip not at all", () => {
+    const container = document.createElement('div');
+    document.body.appendChild(container);
+    onTestFinished(() => container.remove());
+    const noop = () => {};
+    litRender(
+      renderLegendButton({
+        calendars: [
+          // A profile holding one list: its row is the list's, its name the profile's. Drawn as a
+          // list's chip, as a profile of lists alone is.
+          {
+            id: 'profile:cafe',
+            name: 'Café',
+            color: '#e53935',
+            shown: true,
+            bare: true,
+            listish: true,
+            parts: [{ id: 'todo.cafe', name: 'Orders', color: '#1e88e5', shown: true }],
+          },
+          // A list's chip among the profiles, as one whose profile the filter leaves out.
+          { id: 'todo.shop', name: 'Shop', color: '#43a047', shown: true, listish: true },
+        ],
+        name: 'Calendars',
+        folded: true,
+        inert: false,
+        showAllLabel: 'Show all',
+        hideAllLabel: 'Hide all',
+        onToggle: noop,
+        onSetAll: noop,
+      }),
+      container,
+    );
+    const label = (id: string) =>
+      container.querySelector<HTMLElement>(
+        `.legend-menu-row[data-calendar="${id}"] .legend-menu-label`,
+      )!;
+    expect(label('todo.cafe').className).toBe('legend-menu-label legend-menu-name');
+    expect(label('todo.cafe').getAttribute('style')).toBe(null);
+    expect(label('todo.shop').className).toBe('legend-menu-label');
+  });
+
+  it('sets names bold and members regular, both in the text color', () => {
+    const flat = cardStyles.cssText.replace(/\s+/g, ' ');
+    expect(flat).toContain(
+      '.legend-menu.checks .legend-menu-row { font-weight: var(--ha-font-weight-normal, 400); }',
+    );
+    expect(flat).toContain(
+      '.legend-menu.checks .legend-menu-name { font-weight: var(--ha-font-weight-bold, 700); }',
+    );
+    // No rule colors a name or a member, nor gives one an ink of its own.
+    expect(flat).not.toMatch(/\.legend-menu-(?:name|member)[^{]*\{[^}]*(?:color|ink)/);
+    expect(flat).not.toContain('--calendar-card-legend-profile-color');
+  });
+
+  it("reads the menus' ink for the check, and carries the tint and the wash it is tested on", () => {
+    const flat = cardStyles.cssText.replace(/\s+/g, ' ');
+    expect(flat).toContain(
+      `.legend-menu { --calendar-card-menu-check-ink: ${MENU_CHECK_TINT.cssText.replace(/\s+/g, ' ')}; }`,
+    );
+    const checks = flat.slice(
+      flat.indexOf('.legend-menu.checks .legend-menu-check { --calendar-card-filter-check-tint'),
+    );
+    expect(checks).toMatch(/^[^}]*var\( --calendar-card-menu-check-ink,/);
+    expect(checks).toMatch(
+      /^[^}]*color: var\(--calendar-card-menu-row-check-fallback, var\(--calendar-card-filter-check-tint\)\);/,
+    );
+    expect(checks).toMatch(
+      /^[^}]*text-decoration-color: var\(--calendar-card-filter-check-tint\);/,
+    );
+    expect(checks).toMatch(/^[^}]*column-rule-color: var\(--calendar-card-wash-pressed\);/);
   });
 });

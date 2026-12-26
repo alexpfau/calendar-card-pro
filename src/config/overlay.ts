@@ -9,6 +9,9 @@
 
 import * as Config from './config';
 import * as Constants from './constants';
+import * as Migrate from './migrate';
+import { DEFAULT_ACCENT_COLOR } from './profile-colors';
+import * as Profiles from './profiles';
 import type * as Types from './types';
 import * as ViewConfig from './view';
 import { VIEWS } from './views';
@@ -198,7 +201,8 @@ function withoutOverlayAction(config: Record<string, unknown>): void {
  * (`OVERLAY_ASSUMES`); the card's own, without its `overlay:` block, Home Assistant's own keys
  * (`HA_CARD_KEYS`), its size, its compact limits, its day count and the press actions that leave
  * the press to the card (`PRESS_ACTIONS`); then the overlay's defaults
- * (`OVERLAY_DEFAULTS`); then its `overlay:` block, which may set any option, size aside.
+ * (`OVERLAY_DEFAULTS`); then its `overlay:` block, which may set any option, size aside, and
+ * whose own `size` is the overlay's (`overlaySize`).
  * Blocks merge option by option, as `setConfig` merges a card's over the defaults, so
  * `overlay: { toolbar: { search: false } }` keeps the rest of the toolbar. The overlay action is
  * taken out last, wherever it was written.
@@ -219,6 +223,23 @@ export function overlayConfig(raw: Readonly<Record<string, unknown>>): Record<st
   }
 
   const own = Helpers.isConfigBlock(raw.overlay) ? withoutOptions(raw.overlay, SIZE_OPTIONS) : {};
+  // How large the overlay is drawn is the overlay's own (`overlaySize`), not its card's.
+  delete own.size;
+  // The card's profiles are the card's: the block cannot write its own over them, and its own
+  // `entities` are placed under them (`config/migrate.ts` › `overlayProfiles`). The card's
+  // flattened `entities` and `todo_lists` are its profiles' and are read again from them.
+  delete own.identities;
+  delete own.profiles;
+  if (Array.isArray(base.profiles)) {
+    delete base.entities;
+    delete base.todo_lists;
+    delete own.todo_lists;
+    base.profiles = keptColors(base.profiles as unknown[], base, own);
+    if (own.entities !== undefined) {
+      base.profiles = Migrate.overlayProfiles(base.profiles as unknown[], own.entities);
+      delete own.entities;
+    }
+  }
   const merged = Config.mergeConfig(
     Config.mergeConfig(Config.mergeConfig(OVERLAY_ASSUMES, base), OVERLAY_DEFAULTS),
     own,
@@ -226,6 +247,41 @@ export function overlayConfig(raw: Readonly<Record<string, unknown>>): Record<st
   delete merged.overlay;
   withoutOverlayAction(merged);
   return merged;
+}
+
+/**
+ * The card's profiles, each with the color it draws on the card written in (DESIGN A22), so Full
+ * Size draws every profile in its card's color: its Automatic one is the card's, whatever the
+ * calendars `overlay.entities` names leave it holding. A profile that draws the card's accent draws
+ * Full Size's instead, as a calendar writing none always did.
+ *
+ * @param profiles - The card's `profiles`, as written
+ * @param card - The card's configuration, its colors as written
+ * @param full - Full Size's own block
+ * @returns The profiles, each with its color
+ */
+function keptColors(
+  profiles: ReadonlyArray<unknown>,
+  card: Readonly<Record<string, unknown>>,
+  full: Readonly<Record<string, unknown>>,
+): unknown[] {
+  const text = (value: unknown) =>
+    typeof value === 'string' && value.trim() !== '' ? value.trim() : undefined;
+  const blocks = profiles.filter(Helpers.isConfigBlock);
+  const read = Profiles.readProfiles(blocks);
+  const colors = Profiles.profileColors(read, card.accent_color, card.duplicate_accent_color);
+  const accent = text(card.accent_color) ?? DEFAULT_ACCENT_COLOR;
+  // Its block's own accent; one it clears falls back to the default, as the card reads it.
+  const fullAccent = Object.prototype.hasOwnProperty.call(full, 'accent_color')
+    ? (text(full.accent_color) ?? DEFAULT_ACCENT_COLOR)
+    : accent;
+  return blocks.map((block, at) => {
+    const color = colors.get(read[at].profile.id);
+    if (color === undefined) return block;
+    // `home-assistant` is each calendar's own color in Home Assistant, which Full Size keeps.
+    const own = color === accent && color !== 'home-assistant' ? fullAccent : color;
+    return { ...block, id: read[at].profile.id, color: own };
+  });
 }
 
 /**
@@ -238,4 +294,22 @@ export function overlayConfig(raw: Readonly<Record<string, unknown>>): Record<st
 export function overlayView(config: Readonly<Pick<Types.Config, 'overlay'>>): Types.EffectiveView {
   const view = Helpers.isConfigBlock(config.overlay) ? config.overlay.view : undefined;
   return VIEWS.find((candidate) => candidate === view) ?? 'grid';
+}
+
+/**
+ * How large the overlay is drawn, by its block's `size`: `panel`, the default, a panel over the
+ * dimmed dashboard on a screen large enough for one; `screen`, the whole screen edge to edge on any
+ * screen, as a phone draws it anyway. Anything else is `panel`.
+ */
+export const OVERLAY_SIZES: ReadonlyArray<Types.OverlaySize> = ['panel', 'screen'];
+
+/**
+ * How large the overlay is drawn: its block's `size`, else `panel` (`OVERLAY_SIZES`).
+ *
+ * @param config - The card's configuration
+ * @returns The size
+ */
+export function overlaySize(config: Readonly<Pick<Types.Config, 'overlay'>>): Types.OverlaySize {
+  const size = Helpers.isConfigBlock(config.overlay) ? config.overlay.size : undefined;
+  return size === 'screen' ? 'screen' : 'panel';
 }

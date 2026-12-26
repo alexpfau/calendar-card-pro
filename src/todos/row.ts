@@ -8,7 +8,16 @@
 import type { TemplateResult } from 'lit';
 
 import { ICON_INFO } from './icons';
-import type { ListModel, RowModel } from './model';
+import { listAvatarSize } from './list-avatar';
+import { type ListModel, type RowModel, notesOf } from './model';
+import {
+  type RowPeople,
+  faces,
+  priorityMarks,
+  priorityShown,
+  slotAvatar,
+  whoWords,
+} from './people';
 import { checkoffText } from './popover';
 import type { Session } from './session';
 import { dueText } from './text';
@@ -35,6 +44,11 @@ export interface RowOptions {
    * (`Session.label`); absent where one list's rows sit under its own header.
    */
   readonly label?: unknown;
+  /**
+   * The list's profile's avatar ahead of that label (`list-avatar.ts`), where one leads the row;
+   * an assigned to-do's faces take its place on a calendar day without lanes.
+   */
+  readonly avatar?: unknown;
   /** Whether the label and title sit beside a calendar day's axis. */
   readonly calendarRow?: boolean;
   /**
@@ -70,6 +84,24 @@ export interface RowOptions {
   readonly details?: (anchor: Element, ev: MouseEvent) => void;
   /** How an edit sent from it stands, said under its title as a check-off's state is. */
   readonly edit?: { readonly text: string; readonly error: boolean };
+  /**
+   * Who it is for, and where its faces go (backlog item 817, `people.ts`); absent, or with no one,
+   * where it draws no people. Its name says them either way.
+   */
+  readonly people?: RowPeople;
+  /**
+   * The list it comes from, named right after its title on the title's line, where rows of
+   * several lists share one queue (backlog item 821, `profile-groups.ts` › `sourceOf`); absent
+   * where its list's header names it.
+   */
+  readonly source?: unknown;
+  /**
+   * Whether that source leads the line under the title instead, after the due and a middle dot,
+   * or makes that line where the row has no due: in rows of two lines, the To-dos view's and the
+   * sidebar's Today among them, so a title that wraps takes the row's whole width rather than
+   * leaving its source cut short at the end of its first line.
+   */
+  readonly sourceInMeta?: boolean;
 }
 
 /**
@@ -111,21 +143,38 @@ export function rowTemplate(
   const about = html`<span hidden id=${`${id}-about`}
     >${session.inDirection(due ? `${due}, ${list.name}` : list.name)}</span
   >`;
-  const notes = options.notes ? (item.description?.trim() ?? '') : '';
+  const notes = options.notes ? (notesOf(row)?.trim() ?? '') : '';
   const notesId = notes ? `${id}-notes` : undefined;
   const described = [`${id}-about`, notesId, statusId].filter(Boolean).join(' ');
-  const name = overdue ? `${item.summary}, ${s.overdue}` : item.summary;
+  // Who it is for and its priority, in words, its faces and marks being hidden (backlog item 817).
+  const who = options.people?.tokens ?? [];
+  const at = who.length ? options.people!.at : undefined;
+  const priority = priorityShown(list, row);
+  const words = whoWords(session, who, priority, list);
+  const name = `${overdue ? `${item.summary}, ${s.overdue}` : item.summary}${words}`;
   const classes = [
     'todo-row',
     row.done ? 'todo-completed' : '',
     overdue ? 'todo-overdue' : '',
     busy ? 'todo-busy' : '',
+    at ? 'todo-faced' : '',
   ]
     .filter(Boolean)
     .join(' ');
   // The label joins the title's one binding rather than taking one of its own, so a row without one
   // keeps the markup it always had.
-  const label = options.label ?? nothing;
+  // On a calendar day an assigned shared to-do's avatar takes its list's (decision D11).
+  // The list's own label follows, so a calendar's or list's label stays beside whoever does it.
+  // The avatar sits in a box of its own, centered on the title's line as a picture label is (570).
+  // The assignee's avatar is drawn as the list's, in the same box (A17).
+  const slot = at === 'mark' ? slotAvatar(session, who, list.id, options.avatar) : options.avatar;
+  const avatarLed = slot !== undefined && slot !== nothing;
+  const lead = avatarLed ? html`<span class="todo-avatar-lead">${slot}</span>` : nothing;
+  const own = options.label ?? nothing;
+  const label = lead === nothing ? own : own === nothing ? lead : html`${lead}${own}`;
+  // No text stands beside the icon: its circle is drawn in the same line before it, where a space
+  // would push the icon off the circle's middle (styles.ts, DESIGN A47).
+  // prettier-ignore
   const info = options.info
     ? html`<button
         type="button"
@@ -137,35 +186,91 @@ export function rowTemplate(
         title=${s.moreOptions}
         @click=${(ev: MouseEvent) =>
           (row.moving ? open : (options.details ?? open))(ev.currentTarget as Element, ev)}
-      >
-        <svg class="todo-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-          <path d=${ICON_INFO}></path>
-        </svg>
-      </button>`
+      ><svg class="todo-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+          <path d=${ICON_INFO}></path></svg
+      ></button>`
     : nothing;
+  // Faces at the row's end take a column of their own, before the (i); a press on them opens the
+  // row as its body does. Where the row draws an (i), a pointer coming onto them from outside the
+  // row holds the (i) out of its reach until it moves (holdInfo).
+  const end =
+    at === 'end'
+      ? html`<span
+          class="todo-faces-hold"
+          @pointerenter=${options.info ? holdInfo : nothing}
+          @click=${(ev: MouseEvent) => {
+            const body = (ev.currentTarget as Element).parentElement?.querySelector('.todo-body');
+            if (body) open(body, ev);
+          }}
+          >${faces(session, who, 'end')}</span
+        >`
+      : nothing;
   // The (i) joins the description's one binding, so a row without it keeps the markup it had.
-  const tail = info === nothing ? about : html`${info}${about}`;
+  const tail = info === nothing && end === nothing ? about : html`${end}${info}${about}`;
   const inMeta = !!options.labelInMeta && !!meta && label !== nothing;
-  const line = meta
-    ? html`<span class="todo-meta">${inMeta ? html`${label}${meta}` : meta}</span>`
-    : nothing;
+  const metaText = inMeta ? html`${label}${meta}` : meta;
+  // A source under the title follows the due, or stands alone where the row has none; one beside
+  // the title keeps the line the row always had.
+  const sourceBelow = !!options.sourceInMeta && options.source !== undefined;
+  const metaLine = sourceBelow
+    ? html`<span class="todo-meta todo-meta-sourced"
+        >${
+          meta
+            ? html`<span class="todo-meta-due">${metaText}</span
+                ><span class="todo-meta-dot" aria-hidden="true">·</span>`
+            : nothing
+        }${options.source}</span
+      >`
+    : meta
+      ? html`<span class="todo-meta">${metaText}</span>`
+      : nothing;
+  // Before the due beside a one-line row's title, so the dues stay in their column; under a
+  // two-line row's title, first on its line, which they share with the due and the source.
+  const line =
+    at === 'due'
+      ? html`${faces(session, who, 'due')}${metaLine}`
+      : at === 'below'
+        ? html`<span class="todo-meta-line">${faces(session, who, 'below')}${metaLine}</span>`
+        : metaLine;
   // The notes join the line's one binding rather than taking one of their own, so a row without
   // them keeps the markup it always had.
   // Keep the label at the row's start even when the title reads the other way.
   const labeled = label !== nothing && !inMeta;
+  const avatarSize = avatarLed && labeled ? listAvatarSize(session, list.id) : undefined;
   const isolateTitle =
     labeled &&
     options.calendarRow &&
     (session.kit.dashboardDirection(session.host.hass()) === 'rtl' ||
       session.kit.titleDirection(item.summary) === 'rtl');
-  const title = isolateTitle
+  const titleText = isolateTitle
     ? html`<span class="todo-title-text" dir="auto">${item.summary}</span>`
     : item.summary;
-  const body = html`<span
+  // Its priority's marks lead the title, and a lane's faces follow it; a row with neither keeps
+  // the markup it always had.
+  const title =
+    priority !== undefined || at === 'after'
+      ? html`${priority !== undefined ? priorityMarks(session, priority) : nothing}${titleText}${at === 'after' ? faces(session, who, 'after') : nothing}`
+      : titleText;
+  // A row naming its source beside its title draws it on the title's line; one that does not
+  // keeps the markup it always had, written as it always was.
+  // prettier-ignore
+  const body =
+    options.source === undefined || sourceBelow
+      ? html`<span
       class=${isolateTitle ? 'todo-title todo-title-split' : 'todo-title'}
       dir=${isolateTitle ? nothing : 'auto'}
+      style=${avatarSize === undefined ? nothing : `--ccp-avatar-size: ${avatarSize}`}
       >${labeled ? html`${label}${title}` : title}</span
     >
+    ${notes ? html`<span class=${options.noteLines ? 'todo-notes todo-note-lines' : 'todo-notes'} id=${notesId!} dir="auto">${options.noteLines ? noteLines(session, notes, options.noteLines) : notes}</span>${line}` : line}
+    ${status ? html`<span class=${statusQuiet ? 'todo-line-status todo-line-quiet' : 'todo-line-status'} id=${statusId!}>${status}</span>` : nothing}`
+      : html`<span class="todo-title-line"
+        ><span
+          class=${isolateTitle ? 'todo-title todo-title-split' : 'todo-title'}
+          dir=${isolateTitle ? nothing : 'auto'}
+          >${labeled ? html`${label}${title}` : title}</span
+        >${options.source}</span
+      >
     ${notes ? html`<span class=${options.noteLines ? 'todo-notes todo-note-lines' : 'todo-notes'} id=${notesId!} dir="auto">${options.noteLines ? noteLines(session, notes, options.noteLines) : notes}</span>${line}` : line}
     ${status ? html`<span class=${statusQuiet ? 'todo-line-status todo-line-quiet' : 'todo-line-status'} id=${statusId!}>${status}</span>` : nothing}`;
   // The ring color is the row's, so every ring in it takes it: the check's, and the one a Columns
@@ -177,11 +282,12 @@ export function rowTemplate(
       data-key=${row.key}
       aria-busy=${busy ? 'true' : nothing}
       style="--calendar-card-todo-ring:${list.ring}"
+      @focusout=${options.info ? stillOnBlur : nothing}
     >
       <button
         type="button"
         class="todo-body todo-body-whole"
-        aria-label=${`${item.summary}, ${state}, ${s.readOnly}`}
+        aria-label=${`${name}, ${state}, ${s.readOnly}`}
         aria-describedby=${described}
         aria-keyshortcuts=${options.keys ?? nothing}
         @click=${(ev: MouseEvent) => open(ev.currentTarget as Element, ev)}
@@ -198,6 +304,7 @@ export function rowTemplate(
     data-key=${row.key}
     aria-busy=${busy ? 'true' : nothing}
     style="--calendar-card-todo-ring:${list.ring}"
+    @focusout=${options.info ? stillOnBlur : nothing}
   >
     <label class="todo-check"
       ><input
@@ -221,6 +328,71 @@ export function rowTemplate(
     </button>
     ${tail}
   </div>`;
+}
+
+/**
+ * How far a held pointer moves, across and down together, before the (i) under it can be reached.
+ * A mouse at rest does not move at all; a hand meaning to move travels more than this in one event.
+ */
+const HOLD_SLOP = 4;
+
+/** Where a row's faces slide aside for its (i), as the stylesheet asks. */
+const SLIDES = '(hover: hover) and (pointer: fine)';
+
+/**
+ * Holds a row's (i) out of the pointer's reach while a pointer that came onto the row's faces from
+ * outside the row has not moved (DESIGN A35). Hovered, a row's faces slide inward and its (i)
+ * fades in where the last of them stood, so a pointer that came to rest on a face would otherwise
+ * find itself on the (i), and a press meant to open the row would open its details. The faces' box
+ * does not move, so the held pointer stays on it and a press still opens the row. A pointer moving
+ * on from the body or the check never left the row, and reaches the (i) at once; a touch never
+ * hovers.
+ *
+ * @param ev - The pointer's arrival on the faces
+ */
+export function holdInfo(ev: PointerEvent): void {
+  if (ev.pointerType === 'touch') return;
+  const row = (ev.currentTarget as Element | null)?.parentElement;
+  const from = ev.relatedTarget as Node | null;
+  if (!row || row.hasAttribute('data-info-held') || (from && row.contains(from))) return;
+  const { clientX: x, clientY: y } = ev;
+  row.setAttribute('data-info-held', '');
+  const release = (next: PointerEvent) => {
+    // A press begun here ends here, wherever the hand drifts meanwhile, or it lands on nothing.
+    if (
+      next.type === 'pointermove' &&
+      (next.buttons !== 0 || Math.abs(next.clientX - x) + Math.abs(next.clientY - y) < HOLD_SLOP)
+    ) {
+      return;
+    }
+    row.removeAttribute('data-info-held');
+    row.removeEventListener('pointermove', release);
+    row.removeEventListener('pointerleave', release);
+  };
+  row.addEventListener('pointermove', release);
+  row.addEventListener('pointerleave', release);
+}
+
+/**
+ * Keeps a row the keyboard's focus leaves from sliding back (DESIGN A35): its faces and its (i)
+ * return at once, as they came, rather than over the hover's 160 ms. Only where the pointer is
+ * not over the row, so a hand leaving it still sees the slide; the stylesheet asks it only of a
+ * row not under the pointer, and the pointer's next arrival lets it go.
+ *
+ * @param ev - Focus leaving somewhere in the row
+ */
+export function stillOnBlur(ev: FocusEvent): void {
+  const row = ev.currentTarget as Element;
+  const to = ev.relatedTarget as Node | null;
+  if ((to && row.contains(to)) || row.hasAttribute('data-info-still') || row.matches(':hover')) {
+    return;
+  }
+  // Only a fine pointer that hovers slides anything (styles.ts).
+  if (!window.matchMedia?.(SLIDES).matches) return;
+  row.setAttribute('data-info-still', '');
+  row.addEventListener('pointerenter', () => row.removeAttribute('data-info-still'), {
+    once: true,
+  });
 }
 
 /**

@@ -8,6 +8,7 @@
 
 import { type MockInstance, afterEach, describe, expect, it, vi } from 'vitest';
 
+import { choiceAt } from './helpers/choice';
 import { fakeTodoHass, pushed } from './helpers/todo-fakes';
 import {
   $,
@@ -731,11 +732,13 @@ afterEach(() => {
  * @param card - The card
  * @param under - What the pointer is over, by height; null over nothing that takes a drop
  * @param pane - Where the pane that shows the rows starts and ends, by height
+ * @param after - The group's room after its rows: its add row and "+N more"
  */
 function layOut(
   card: Card,
   under: (y: number) => Element | null = () => null,
   pane: readonly [number, number] = [0, 600],
+  after = 0,
 ) {
   const root = card.shadowRoot!;
   const rect = (top: number, height: number) =>
@@ -753,7 +756,9 @@ function layOut(
   spies.push(spy);
   spy.mockImplementation(function (this: Element) {
     const rows = this.closest('.todo-rows');
-    if (rows === this) return rect(0, 44 * rows.querySelectorAll(':scope > [data-key]').length);
+    if (rows === this) {
+      return rect(0, 44 * rows.querySelectorAll(':scope > [data-key]').length + after);
+    }
     if (rows && this.matches('[data-key]')) {
       return rect(44 * [...rows.querySelectorAll(':scope > [data-key]')].indexOf(this), 44);
     }
@@ -807,6 +812,46 @@ describe('a pointer', () => {
     expect(
       card.shadowRoot!.querySelector('.todo-drag-ghost, [data-drop], [data-dragging]'),
     ).toBeNull();
+  });
+
+  it('lands nothing dropped on the add row after the rows (backlog item 848)', async () => {
+    const { at, card } = await onTodos(`list:${CHORES}`);
+    const rows = card.shadowRoot!.querySelector(`.todo-rows[data-group="list:${CHORES}"]`)!;
+    const count = rows.querySelectorAll(':scope > [data-key]').length;
+    const add = rows.lastElementChild!;
+    expect(add.classList.contains('todo-add-row')).toBe(true);
+    // The group holds the add row too, 60 px of it after the rows, its field under the pointer
+    // there.
+    layOut(
+      card,
+      (y) => (y > 44 * count ? add.querySelector('.todo-add-field') : null),
+      undefined,
+      60,
+    );
+    const init = {
+      pointerId: 3,
+      pointerType: 'mouse',
+      isPrimary: true,
+      button: 0,
+      bubbles: true,
+      composed: true,
+    };
+    const dust = body(card, CHORES, 'u1');
+    dust.dispatchEvent(new PointerEvent('pointerdown', { ...init, clientX: 10, clientY: 66 }));
+    // Over the last row's lower half: a place, after Laundry.
+    window.dispatchEvent(
+      new PointerEvent('pointermove', { ...init, clientX: 10, clientY: 44 * count - 10 }),
+    );
+    expect($(card, '[data-drop="after"] .todo-title')?.textContent).toBe('Laundry');
+    // On the add row's top, inside the last row's half-row margin: nowhere to drop.
+    const y = 44 * count + 8;
+    window.dispatchEvent(new PointerEvent('pointermove', { ...init, clientX: 10, clientY: y }));
+    expect($(card, '[data-drop]')).toBeNull();
+    window.dispatchEvent(new PointerEvent('pointerup', { ...init, clientX: 10, clientY: y }));
+    dust.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true }));
+    await settle([card]);
+    expect(moves(at)).toEqual([]);
+    expect(drawn(card, `list:${CHORES}`)).toEqual(['Bins out', 'Dust', 'Vacuum', 'Laundry']);
   });
 
   it('puts a row back when its run changes under it, and lands nothing by the old order', async () => {
@@ -1012,7 +1057,7 @@ describe('a pointer', () => {
     document.body.appendChild(element);
     await settle([element, card]);
     const root = element.shadowRoot!;
-    expect(root.querySelector<HTMLSelectElement>('.cell.calendar select')!.value).toBe(SHOPPING);
+    expect(choiceAt(root, '.cell.calendar')!.value).toBe(SHOPPING);
     expect(text(root.querySelector('.todo-move-line'))).toContain("Shopping doesn't keep dates.");
   });
 
@@ -1066,7 +1111,7 @@ describe('a pointer', () => {
     const first = root.querySelector<HTMLInputElement>('input[type="time"]');
     expect(first?.value).toBe('10:00');
     await settle([element, card]);
-    expect(root.querySelector<HTMLSelectElement>('.cell.calendar select')!.value).toBe(REPAIRS);
+    expect(choiceAt(root, '.cell.calendar')!.value).toBe(REPAIRS);
     // Due on the 22nd, two days from now at 10:00: this hour, on its day, ready to save.
     expect(root.querySelector<HTMLInputElement>('input[type="time"]')!.value).toBe('10:00');
     const save = [...root.querySelectorAll<HTMLButtonElement>('button')].find(

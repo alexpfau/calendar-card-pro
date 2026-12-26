@@ -33,7 +33,7 @@ import {
 import { inFlight } from './row';
 import type { Session } from './session';
 import { fill } from './text';
-import { reorderWrite } from './writes';
+import { notesToSend, reorderWrite } from './writes';
 
 /** Whether a list's drawn group allows a same-list reorder, and which rows can take part. */
 export type RunMode = 'none' | 'undated' | 'all';
@@ -53,9 +53,15 @@ export interface RowDragOptions {
   readonly runMode?: (list: ListModel, group: string) => RunMode;
   /**
    * Opens a row's details beside its details button, a list already chosen in its List row, as a
-   * drop onto a list that would lose something opens them.
+   * drop onto a list that would lose something opens them; none chosen, as a drop onto a profile
+   * with several lists that could take it opens them, to pick which (backlog item 821).
    */
-  readonly openDetails: (row: RowModel, anchor: Element, moveTo: string) => void;
+  readonly openDetails: (row: RowModel, anchor: Element, moveTo?: string) => void;
+  /**
+   * A profile's lists, by the profile's id, where the surface draws a profile's block as somewhere
+   * to drop a row (`targetList` reads `profile:` and the id, backlog item 821).
+   */
+  readonly profileLists?: (id: string) => readonly string[];
   /** A pointer lifted a row, or a pointer or keyboard drag ended. */
   readonly moved: (lifted: boolean) => void;
   /** A reorder sent from here went out or settled: the order its list draws changed. */
@@ -492,6 +498,16 @@ export function createRowDrag(session: Session, options: RowDragOptions): RowDra
       busy: !!uid && !!session.consumer.ops?.busy(row.listId, uid),
       inert: host.inert(),
     });
+    // Onto a profile's block: the one of its lists that can take the row, or its details to pick
+    // which, where several can (backlog item 821).
+    if (targetId.startsWith('profile:')) {
+      const members = new Set(options.profileLists?.(targetId.slice('profile:'.length)) ?? []);
+      const takers =
+        offer.kind === 'move' ? offer.targets.filter((each) => members.has(each.id)) : [];
+      if (takers.length === 1) dropOnList(row, takers[0].id, anchor);
+      else if (takers.length > 1) options.openDetails(row, anchor);
+      return;
+    }
     const target =
       offer.kind === 'move' ? offer.targets.find((each) => each.id === targetId) : undefined;
     if (!uid || !source || !target) return;
@@ -501,7 +517,10 @@ export function createRowDrag(session: Session, options: RowDragOptions): RowDra
       return;
     }
     const names = { source: source.name, target: target.name };
-    const { summary, due, description } = row.item;
+    // Its notes as every write sends them (DESIGN A3): the notes line carried whole to a list that
+    // keeps notes; to one that does not, `lossless` has already sent it to its details, which say so.
+    const { summary, due } = row.item;
+    const description = notesToSend(row.item.description, {}, target.keeps.notes);
     const draft = { summary, due, description };
     // A copy an earlier move left there, which the move takes up as `move.ts` › `reuse` does: held
     // by the list exactly once, as it was sent.
@@ -595,11 +614,17 @@ export function createRowDrag(session: Session, options: RowDragOptions): RowDra
     const drawn = new Set(
       [...(options.root()?.querySelectorAll<HTMLElement>(options.targets) ?? [])].map(targetList),
     );
-    const lists = new Set(
-      offer.kind === 'move'
-        ? offer.targets.map((each) => each.id).filter((id) => drawn.has(id))
-        : [],
-    );
+    const takers = new Set(offer.kind === 'move' ? offer.targets.map((each) => each.id) : []);
+    const lists = new Set([
+      ...[...takers].filter((id) => drawn.has(id)),
+      // A profile's block takes the row where one of its lists can (backlog item 821).
+      // Not the block it is in: a drop there reorders its run, or does nothing, as in a list's.
+      ...[...drawn].filter((id) => {
+        if (!id.startsWith('profile:')) return false;
+        const members = options.profileLists?.(id.slice('profile:'.length)) ?? [];
+        return !members.includes(list.id) && members.some((each) => takers.has(each));
+      }),
+    ]);
     return run || lists.size ? { key: row.key, listId: list.id, run, lists } : undefined;
   };
 

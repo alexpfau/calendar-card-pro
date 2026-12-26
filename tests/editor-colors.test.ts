@@ -19,8 +19,10 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
+import { render } from 'lit';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { declarations } from './helpers/css-declarations';
 import {
   type MountedEditor,
   changeField,
@@ -34,6 +36,7 @@ import {
   openPageOf,
   resetButton,
   stateWordOf,
+  storedEntries,
 } from './helpers/editor-host';
 import { templateConnection } from './helpers/template-connection';
 import * as Config from '../src/config/config';
@@ -47,7 +50,9 @@ import {
 import type { SchemaCtx } from '../src/rendering/editor/panels';
 import { isColorNode } from '../src/rendering/editor/schemas/common';
 import { buildEntitySchema } from '../src/rendering/editor/schemas/entity';
+import editorStyles from '../src/rendering/editor/styles';
 import { universeIndex } from '../src/rendering/editor/universe';
+import { customSwatch } from '../src/rendering/editor/views/color';
 import { WORKSPACES } from '../src/rendering/editor/workspace';
 import * as EntityColors from '../src/utils/entity-colors';
 
@@ -226,7 +231,7 @@ describe('what a value means', () => {
     expect(rows(s.entryColor)).toEqual(['default']);
 
     const cases: ReadonlyArray<readonly [Colors.ColorSpec, unknown, Colors.ColorSource, string]> = [
-      [s.entryAccent, undefined, 'follow-card', 'Follow the card'],
+      [s.entryAccent, undefined, 'follow-card', 'Same as Its Profile'],
       [s.entryAccent, 'home-assistant', 'follow-ha', 'Follow Home Assistant'],
       [s.cardAccent, 'home-assistant', 'follow-ha', 'Follow Home Assistant'],
       [s.badge, 'accent', 'calendar-accent', 'Calendar Accent Color'],
@@ -267,8 +272,17 @@ describe('what a value means', () => {
     expect(Colors.describeColor('var(--primary-color, #03a9f4)', s.plain, 'en')).toBe(
       "Home Assistant's primary color",
     );
-    expect(Colors.describeColor('#e91e63', s.plain, 'en')).toBe('#e91e63');
-    expect(Colors.choiceOf('#e91e63', s.plain)).toEqual({ kind: 'custom' });
+    // A hex a swatch draws reads, and is chosen, as that swatch (DESIGN A28); any other as written.
+    expect(Colors.describeColor('#e91e63', s.plain, 'en')).toBe('Pink');
+    expect(Colors.choiceOf('#E91E63', s.plain)).toEqual({ kind: 'swatch', token: 'pink' });
+    expect(Colors.choiceOf('#e91e64', s.plain)).toEqual({ kind: 'custom' });
+    expect(Colors.describeColor('#e91e64', s.plain, 'en')).toBe('#e91e64');
+    expect(Colors.swatchOf('#4caf50')).toBe('green');
+    expect(Colors.swatchOf('rgb(76, 175, 80)')).toBeUndefined();
+    expect(Colors.swatchOf('#E91E63FF')).toBe('pink');
+    expect(Colors.swatchOf('#e91e6380')).toBeUndefined();
+    expect(Colors.hexOf('var(--pink-color)')).toBe('#e91e63');
+    expect(Colors.hexOf('{{ x }}')).toBeUndefined();
   });
 
   it('accepts the card’s own words only where the card honors them', () => {
@@ -419,7 +433,31 @@ async function type(editor: MountedEditor, where: HTMLElement, name: string, tex
   await editor.updateComplete;
 }
 
-const BASE = { config_version: Config.CURRENT_CONFIG_VERSION, entities: ['calendar.anna'] };
+/**
+ * A card as it stores its calendars now (DESIGN §1): each under a profile of its own, named after
+ * the calendar's object id, the entry's own color written as its calendar's `color`.
+ *
+ * @param entities - The calendars, in the entry's spelling
+ * @param rest - The card's other options
+ * @returns The configuration
+ */
+function onProfiles(
+  entities: ReadonlyArray<string | Record<string, unknown>>,
+  rest: Record<string, unknown> = {},
+): Record<string, unknown> {
+  return {
+    config_version: Config.CURRENT_CONFIG_VERSION,
+    ...rest,
+    profiles: entities.map((each) => {
+      const entity = typeof each === 'string' ? each : (each.entity as string);
+      const { accent_color: own, ...child } = typeof each === 'string' ? { entity } : each;
+      const calendar = own === undefined ? each : { ...child, color: own };
+      return { id: entity.split('.')[1], calendars: [calendar] };
+    }),
+  };
+}
+
+const BASE = onProfiles(['calendar.anna']);
 
 describe('calendar color templates', () => {
   beforeEach(stubSupports);
@@ -430,7 +468,7 @@ describe('calendar color templates', () => {
   ] as const)('stores and checks a template in %s', async (id, name) => {
     const net = templateConnection();
     const editor = await mountEditor(
-      { ...BASE, entities: [{ entity: 'calendar.anna', label: 'mdi:delete' }] },
+      onProfiles([{ entity: 'calendar.anna', label: 'mdi:delete' }]),
       { hass: fakeHass({ connection: net.connection }) },
     );
     const at = await openEntryColor(editor, keysOf(editor, 'entry')[0], id);
@@ -441,7 +479,7 @@ describe('calendar color templates', () => {
     await vi.waitFor(() =>
       expect(net.requests.map((request) => request.template)).toEqual([template]),
     );
-    expect(lastConfig(editor)).toHaveProperty(['entities', '0', name], template);
+    expect(storedEntries(lastConfig(editor))[0]).toHaveProperty(name, template);
     expect(at.querySelector('.color-value')?.textContent).toBe('Template');
     expect(at.querySelector('.color-toggle .color-dot')?.getAttribute('style')).toBeNull();
 
@@ -684,11 +722,9 @@ describe('a change that arrives late, or a word typed', () => {
     expect(lastConfig(editor)?.list).toEqual({ time_color: 'accent' });
 
     const entries = await mountEditor(
-      {
-        ...BASE,
+      onProfiles([{ entity: 'calendar.anna', accent_color: '#abcdef' }], {
         accent_color: '#123456',
-        entities: [{ entity: 'calendar.anna', accent_color: '#abcdef' }],
-      },
+      }),
       {
         hass: fakeHass({ states: { 'calendar.anna': { attributes: { friendly_name: 'Anna' } } } }),
       },
@@ -696,7 +732,7 @@ describe('a change that arrives late, or a word typed', () => {
     const [anna] = keysOf(entries, 'entry');
     const host = await openEntryColor(entries, anna);
     await type(entries, host, 'accent_color', 'home-assistant');
-    expect((lastConfig(entries)?.entities as ReadonlyArray<unknown>)[0]).toEqual({
+    expect(storedEntries(lastConfig(entries))[0]).toEqual({
       entity: 'calendar.anna',
       accent_color: 'home-assistant',
     });
@@ -766,14 +802,13 @@ describe('what each owner’s control writes', () => {
 
   it('writes an entry’s Accent Color to that entry alone, mode and value in one undo step', async () => {
     const editor = await mountEditor(
-      {
-        ...BASE,
-        accent_color: '#123456',
-        entities: [
+      onProfiles(
+        [
           { entity: 'calendar.anna', label: 'A', blocklist: 'Private', unknown_key: 1 },
           'calendar.ben',
         ],
-      },
+        { accent_color: '#123456' },
+      ),
       {
         hass: fakeHass({ states: { 'calendar.anna': { attributes: { friendly_name: 'Anna' } } } }),
       },
@@ -789,9 +824,14 @@ describe('what each owner’s control writes', () => {
       'checked',
       true,
     );
+    // Its profile's own color, the card's accent as the first without one (DESIGN A22), followed
+    // by name (A28).
+    expect(at.querySelector('[data-color-row="follow-card"] .color-row-label')?.textContent).toBe(
+      'Same as Anna',
+    );
     expect(
       at.querySelector('[data-color-row="follow-card"] .display-description')?.textContent,
-    ).toBe("The card's Accent Color, #123456");
+    ).toBe('#123456');
 
     await pick(editor, at, '[data-swatch="pink"]');
     at = await draw();
@@ -799,7 +839,7 @@ describe('what each owner’s control writes', () => {
     expect(
       at.closest('.entry-page')?.querySelectorAll('[data-field^="calendar:accent_color"]'),
     ).toHaveLength(1);
-    const entities = () => lastConfig(editor)?.entities as ReadonlyArray<unknown>;
+    const entities = () => storedEntries(lastConfig(editor));
     expect(entities()).toEqual([
       {
         entity: 'calendar.anna',
@@ -811,14 +851,12 @@ describe('what each owner’s control writes', () => {
       'calendar.ben',
     ]);
     expect(lastConfig(editor)?.accent_color).toBe('#123456');
-    expect(internals(editor)._history.peekUndo()?.label).toBe('Change Accent Color for Anna');
-    expect(at.querySelector('.color-toggle')?.getAttribute('aria-label')).toBe(
-      'Accent Color, Pink',
-    );
+    expect(internals(editor)._history.peekUndo()?.label).toBe('Change Own Color for Anna');
+    expect(at.querySelector('.color-toggle')?.getAttribute('aria-label')).toBe('Own Color, Pink');
     expect(stateWordOf(editor, 'calendar:accent_color_mode')).toBe('Set');
-    // Its own color gets a way off, which follows the card again.
+    // Its own color gets a way off, which follows its profile again.
     const remove = at.querySelector<HTMLButtonElement>('.color-head .icon-button')!;
-    expect(remove.getAttribute('aria-label')).toBe("Remove Anna's Accent Color");
+    expect(remove.getAttribute('aria-label')).toBe("Remove Anna's Own Color");
 
     await pick(editor, at, '[data-color-row="follow-ha"]');
     expect(entities()[0]).toMatchObject({ accent_color: 'home-assistant' });
@@ -863,10 +901,7 @@ describe('a color control’s state pill', () => {
 
   it('resets an entry’s own Accent Color from its pill, one undo step', async () => {
     const editor = await mountEditor(
-      {
-        ...BASE,
-        entities: [{ entity: 'calendar.anna', accent_color: 'var(--pink-color)' }],
-      },
+      onProfiles([{ entity: 'calendar.anna', accent_color: 'var(--pink-color)' }]),
       {
         hass: fakeHass({ states: { 'calendar.anna': { attributes: { friendly_name: 'Anna' } } } }),
       },
@@ -881,7 +916,7 @@ describe('a color control’s state pill', () => {
     expect(line).not.toBeNull();
     line!.click();
     await editor.updateComplete;
-    const entities = () => lastConfig(editor)?.entities as ReadonlyArray<unknown>;
+    const entities = () => storedEntries(lastConfig(editor));
     expect(entities()[0]).not.toEqual(expect.objectContaining({ accent_color: expect.anything() }));
     internals(editor)._undo();
     await editor.updateComplete;
@@ -899,25 +934,22 @@ describe('Follow Home Assistant', () => {
         ? [{ entity_id: 'calendar.anna', options: { calendar: { color: 'teal' } } }]
         : [],
     );
-    const editor = await mountEditor(
-      { ...BASE, entities: ['calendar.anna', 'calendar.ben'] },
-      {
-        hass: fakeHass({
-          callWS,
-          connection: {
-            subscribeEvents,
-            subscribeMessage: (_callback: unknown, message: { type?: string }) =>
-              message?.type === 'calendar/event/subscribe'
-                ? Promise.reject({ code: 'unknown_command' })
-                : Promise.resolve(() => undefined),
-          },
-          states: {
-            'calendar.anna': { attributes: { friendly_name: 'Anna' } },
-            'calendar.ben': { attributes: { friendly_name: 'Ben' } },
-          },
-        }),
-      },
-    );
+    const editor = await mountEditor(onProfiles(['calendar.anna', 'calendar.ben']), {
+      hass: fakeHass({
+        callWS,
+        connection: {
+          subscribeEvents,
+          subscribeMessage: (_callback: unknown, message: { type?: string }) =>
+            message?.type === 'calendar/event/subscribe'
+              ? Promise.reject({ code: 'unknown_command' })
+              : Promise.resolve(() => undefined),
+        },
+        states: {
+          'calendar.anna': { attributes: { friendly_name: 'Anna' } },
+          'calendar.ben': { attributes: { friendly_name: 'Ben' } },
+        },
+      }),
+    });
     // Nothing is read until a control asks.
     expect(callWS).not.toHaveBeenCalled();
     const [anna, ben] = keysOf(editor, 'entry');
@@ -968,11 +1000,15 @@ describe('Follow Home Assistant', () => {
     return { hass, off, subscribeEvents };
   }
 
-  /** Anna follows Home Assistant's color, so the overview's dot asks for the registry. */
-  const FOLLOWS = {
-    ...BASE,
-    entities: [{ entity: 'calendar.anna', accent_color: 'home-assistant' }],
-  };
+  /** Anna's calendar follows Home Assistant's color, so its color control asks for the registry. */
+  const FOLLOWS = onProfiles([{ entity: 'calendar.anna', accent_color: 'home-assistant' }]);
+
+  /** Mounts FOLLOWS and opens Anna's calendar's color control, which subscribes. */
+  async function following(hass: unknown): Promise<MountedEditor> {
+    const editor = await mountEditor(FOLLOWS, { hass });
+    await openEntryColor(editor, keysOf(editor, 'entry')[0]);
+    return editor;
+  }
 
   /** Lets the subscription's promise and any update it asked for settle. */
   const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
@@ -997,7 +1033,7 @@ describe('Follow Home Assistant', () => {
     ],
   ])('holds no subscription once removed, after %s', async (_name, render) => {
     const { hass, off, subscribeEvents } = registryHass();
-    const editor = await mountEditor(FOLLOWS, { hass });
+    const editor = await following(hass);
     await vi.waitFor(() => expect(subscribeEvents).toHaveBeenCalledTimes(1));
     await settle();
 
@@ -1010,9 +1046,55 @@ describe('Follow Home Assistant', () => {
     expect(off).toHaveBeenCalledTimes(subscribeEvents.mock.calls.length);
   });
 
+  it('draws a profile’s home-assistant color on its avatar’s disc, as the card does', async () => {
+    const { hass } = registryHass();
+    const editor = await mountEditor(
+      {
+        config_version: Config.CURRENT_CONFIG_VERSION,
+        accent_color: '#123456',
+        profiles: [
+          { id: 'anna', name: 'Anna', color: 'home-assistant', calendars: ['calendar.anna'] },
+        ],
+      },
+      { hass },
+    );
+    const disc = () =>
+      editor.shadowRoot!.querySelector<HTMLElement>('.profile-avatar')?.getAttribute('style');
+    // Never the sentinel as a color; the card's accent until the registry is read.
+    expect(disc()).toContain('--ccp-avatar-color: #123456');
+    await vi.waitFor(async () => {
+      editor.requestUpdate();
+      await editor.updateComplete;
+      expect(disc()).toContain('--ccp-avatar-color: var(--teal-color)');
+    });
+  });
+
+  it('paints a calendar that takes its profile’s home-assistant color in its own registry color', async () => {
+    const { hass } = registryHass();
+    const editor = await mountEditor(
+      {
+        config_version: Config.CURRENT_CONFIG_VERSION,
+        accent_color: '#123456',
+        profiles: [
+          { id: 'anna', name: 'Anna', color: 'home-assistant', calendars: ['calendar.anna'] },
+        ],
+      },
+      { hass },
+    );
+    const [anna] = keysOf(editor, 'entry');
+    await vi.waitFor(async () => {
+      editor.requestUpdate();
+      const row = (await openEntryColor(editor, anna)).querySelector(
+        '[data-color-row="follow-card"]',
+      );
+      expect(row?.outerHTML).toContain('var(--teal-color)');
+      expect(row?.outerHTML).not.toContain('home-assistant');
+    });
+  });
+
   it('watches the colors again once the editor comes back from the code editor', async () => {
     const { hass, off, subscribeEvents } = registryHass();
-    const editor = await mountEditor(FOLLOWS, { hass });
+    const editor = await following(hass);
     await vi.waitFor(() => expect(subscribeEvents).toHaveBeenCalledTimes(1));
     await settle();
 
@@ -1029,88 +1111,6 @@ describe('Follow Home Assistant', () => {
   });
 });
 
-describe('a calendar’s dot on the overview', () => {
-  it('paints live calendar and linked list colors on the overview', async () => {
-    if (!customElements.get('ha-icon'))
-      customElements.define('ha-icon', class extends HTMLElement {});
-    const net = templateConnection();
-    const accent = '{{ states("sensor.bin_color") }}';
-    const icon = '{{ "rebeccapurple" }}';
-    const editor = await mountEditor(
-      {
-        ...BASE,
-        accent_color: '#123456',
-        entities: [
-          {
-            entity: 'calendar.bins',
-            label: 'mdi:delete',
-            accent_color: accent,
-            label_icon_color: icon,
-          },
-        ],
-        todo_lists: [{ entity: 'todo.chores', link_calendar: 'calendar.bins' }],
-      },
-      { hass: fakeHass({ connection: net.connection }) },
-    );
-    const dots = () =>
-      [...editor.shadowRoot!.querySelectorAll<HTMLElement>('.cal-dot')].map((dot) =>
-        dot.style.getPropertyValue('--cal-dot'),
-      );
-    const inks = () =>
-      [...editor.shadowRoot!.querySelectorAll<HTMLElement>('.cal-badge ha-icon')].map(
-        (label) => label.style.color,
-      );
-    expect(dots()[0]).toBe('#123456');
-    expect(inks()).toEqual(['', '']);
-    expect(net.requests.map((request) => request.template).sort()).toEqual([accent, icon].sort());
-
-    net.requests.find((request) => request.template === accent)!.push({ result: '#3f51b5' });
-    net.requests.find((request) => request.template === icon)!.push({ result: 'rebeccapurple' });
-    await editor.updateComplete;
-
-    expect(dots()).toEqual(['#3f51b5', '#3f51b5']);
-    expect(inks()).toEqual(['rebeccapurple', 'rebeccapurple']);
-  });
-
-  it('takes Home Assistant’s color for a calendar that follows it, as its color control does', async () => {
-    const callWS = vi.fn(async (message: { type: string }) =>
-      message.type === 'config/entity_registry/list'
-        ? [{ entity_id: 'calendar.anna', options: { calendar: { color: '#ff0000' } } }]
-        : [],
-    );
-    const editor = await mountEditor(
-      {
-        ...BASE,
-        accent_color: '#123456',
-        entities: [{ entity: 'calendar.anna', accent_color: 'home-assistant' }, 'calendar.ben'],
-      },
-      {
-        hass: fakeHass({
-          callWS,
-          connection: {
-            subscribeEvents: vi.fn(async () => () => undefined),
-            subscribeMessage: (_callback: unknown, message: { type?: string }) =>
-              message?.type === 'calendar/event/subscribe'
-                ? Promise.reject({ code: 'unknown_command' })
-                : Promise.resolve(() => undefined),
-          },
-        }),
-      },
-    );
-    const dots = () =>
-      [...editor.shadowRoot!.querySelectorAll<HTMLElement>('.cal-dot')].map((dot) =>
-        dot.style.getPropertyValue('--cal-dot'),
-      );
-    await vi.waitFor(() => expect(callWS).toHaveBeenCalled());
-    await vi.waitFor(async () => {
-      editor.requestUpdate();
-      await editor.updateComplete;
-      expect(dots()).toEqual(['#ff0000', '#123456']);
-    });
-    editor.remove();
-  });
-});
-
 describe('the card’s fields as drawn', () => {
   it('draws the absorbed mode as the control, and the value inside it', () => {
     const ctx = schemaCtx(
@@ -1122,5 +1122,159 @@ describe('the card’s fields as drawn', () => {
     const { specs: found, fields } = Colors.cardColorFields(ctx);
     expect(found.get('events:accent_color_mode')?.value).toBe('events:accent_color');
     expect(fields.has('events:accent_color')).toBe(true);
+  });
+});
+
+describe('a swatch as drawn', () => {
+  /**
+   * A background is sized to the padding box and repeats into the border, which on a swatch is
+   * translucent. A flat color repeats as itself, and the crossed-out stripe is transparent where it
+   * wraps; any other picture there shows its opposite edge under the border, flattening the circle
+   * on four sides, as the hue wheel of the swatch of a color of one's own once did.
+   */
+  it('sizes every picture on a swatch to its border box, or wraps nothing but itself', () => {
+    const backgrounds = declarations(editorStyles.cssText).filter(
+      (each) =>
+        each.selectors.some((selector) => selector.includes('.color-dot')) &&
+        each.property.startsWith('background'),
+    );
+    expect(backgrounds.length).toBeGreaterThanOrEqual(3);
+    for (const { selectors, property, value } of backgrounds) {
+      const where = `${selectors.join(', ')} { ${property} }`;
+      if (value === 'var(--dot)') continue;
+      if (
+        /^linear-gradient\( ?135deg, transparent [\d.]+%,.*, transparent [\d.]+% ?\)$/.test(value)
+      ) {
+        continue;
+      }
+      expect(property, where).toBe('background');
+      expect(value, where).toMatch(/\) border-box$/);
+    }
+    expect(
+      backgrounds.find((each) => each.selectors.includes('.custom-swatch.add .color-dot'))?.value,
+    ).toMatch(/^conic-gradient\(.*\) border-box$/);
+  });
+});
+
+describe('the swatch of a color of one’s own, pressed while its picker shows', () => {
+  /**
+   * The browser closes its picker at a press outside it, the swatch included, and the label's
+   * click then opens it again at once. Safari still matches `:open` as the press starts; Chrome
+   * has closed its picker by then, so the swatch also reads what the last frame saw. `:open` is
+   * stubbed, since happy-dom draws no picker.
+   */
+  const frame = () => new Promise((resolve) => requestAnimationFrame(resolve));
+  const mount = (open: () => boolean) => {
+    const host = document.createElement('div');
+    document.body.append(host);
+    render(
+      customSwatch({ name: 'Custom color', checked: false, hex: '#3366cc', onPick() {} }),
+      host,
+    );
+    const label = host.querySelector('label')!;
+    const input = host.querySelector('input')!;
+    input.matches = ((selector: string) => {
+      if (selector === ':open') return open();
+      return Element.prototype.matches.call(input, selector);
+    }) as typeof input.matches;
+    let opened = 0;
+    input.addEventListener('click', () => (opened += 1));
+    const dot = label.querySelector('.color-dot')!;
+    // A press on the wheel: pointerdown on the label, then the click the label hands the input.
+    const press = (lift = true) => {
+      dot.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+      if (!lift) return true;
+      return dot.dispatchEvent(
+        new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1 }),
+      );
+    };
+    return { label, input, press, opened: () => opened };
+  };
+  afterEach(() => document.body.replaceChildren());
+
+  it('closes a picker that still shows as the press starts, as in Safari', async () => {
+    let showing = false;
+    const swatch = mount(() => showing);
+    expect(swatch.press()).toBe(true);
+    expect(swatch.opened()).toBe(1);
+    showing = true;
+    await frame();
+    expect(swatch.press()).toBe(false);
+    expect(swatch.opened()).toBe(1);
+    showing = false;
+    await frame();
+    expect(swatch.press()).toBe(true);
+    expect(swatch.opened()).toBe(2);
+  });
+
+  it('closes a picker the press closed before it reached the page, as in Chrome', async () => {
+    let showing = false;
+    const swatch = mount(() => showing);
+    swatch.press();
+    showing = true;
+    await frame();
+    await frame();
+    // Chrome closes its picker first, then sends the press.
+    showing = false;
+    expect(swatch.press()).toBe(false);
+    expect(swatch.opened()).toBe(1);
+    await frame();
+    expect(swatch.press()).toBe(true);
+    expect(swatch.opened()).toBe(2);
+  });
+
+  it('opens again at the first press after Escape closed the picker', async () => {
+    let showing = false;
+    const swatch = mount(() => showing);
+    swatch.press();
+    showing = true;
+    await frame();
+    showing = false;
+    await frame();
+    expect(swatch.press()).toBe(true);
+    expect(swatch.opened()).toBe(2);
+  });
+
+  it('keeps Escape from the editor while the picker shows, and only then', () => {
+    let showing = true;
+    const swatch = mount(() => showing);
+    let reached = 0;
+    swatch.label.parentElement!.addEventListener('keydown', () => (reached += 1));
+    const escape = () =>
+      swatch.input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    escape();
+    expect(reached).toBe(0);
+    showing = false;
+    escape();
+    expect(reached).toBe(1);
+  });
+
+  it('forgets a press that closed the picker and never clicked', () => {
+    let showing = true;
+    const swatch = mount(() => showing);
+    swatch.press(false);
+    showing = false;
+    // A script's click, which no pointer made, goes through too.
+    expect(swatch.label.dispatchEvent(new MouseEvent('click', { cancelable: true }))).toBe(true);
+    expect(swatch.opened()).toBe(1);
+    expect(swatch.press()).toBe(true);
+    expect(swatch.opened()).toBe(2);
+  });
+
+  it('reads an open picker from focus where :open is unknown', () => {
+    const swatch = mount(() => {
+      throw new SyntaxError("':open' is not a valid selector");
+    });
+    expect(swatch.press()).toBe(true);
+    expect(swatch.opened()).toBe(1);
+    swatch.input.focus();
+    expect(swatch.press()).toBe(false);
+    expect(swatch.opened()).toBe(1);
+    // Closed by a key that leaves it focused: the next press opens it.
+    swatch.press();
+    swatch.input.click();
+    swatch.input.focus();
+    swatch.input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    expect(swatch.press()).toBe(true);
   });
 });

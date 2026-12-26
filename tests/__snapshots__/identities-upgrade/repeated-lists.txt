@@ -1,0 +1,69 @@
+{
+  "chips": [
+    {
+      "id": "profile:ben",
+      "name": "Ben",
+      "color": "#3f51b5",
+      "face": true,
+      "sources": null,
+      "state": "true"
+    },
+    {
+      "id": "profile:ben_2",
+      "name": "Ben",
+      "color": "var(--purple-color)",
+      "face": true,
+      "sources": null,
+      "state": "true"
+    }
+  ],
+  "menu": [
+    {
+      "id": "profile:ben",
+      "label": "Ben",
+      "color": "#3f51b5"
+    },
+    {
+      "id": "todo.ben",
+      "label": "Ben",
+      "color": "var(--purple-color)"
+    },
+    {
+      "label": "Not assigned",
+      "color": ""
+    }
+  ],
+  "filter": [
+    "profile:ben",
+    "todo.ben_school",
+    "todo.ben"
+  ],
+  "lanes": [],
+  "entries": [
+    {
+      "entity": "calendar.ben",
+      "accent": "#3f51b5",
+      "marks": [],
+      "avatar": "picture /api/image/person.ben.png #3f51b5",
+      "lane": "profile:ben",
+      "size": null,
+      "scale": null
+    }
+  ],
+  "lists": [
+    {
+      "id": "todo.ben_school",
+      "name": "School",
+      "color": "#3f51b5",
+      "label": null,
+      "avatar": "picture /api/image/person.ben.png #3f51b5"
+    },
+    {
+      "id": "todo.ben",
+      "name": "Ben",
+      "color": "var(--purple-color)",
+      "label": null,
+      "avatar": null
+    }
+  ]
+}

@@ -765,8 +765,9 @@ describe('a calendar the legend hides', () => {
     });
     card.hass = hass;
     document.body.appendChild(card);
-    // After attaching, which reads the calendars this device hides from its storage.
-    card._hiddenCalendars = new Set(['calendar.anna']);
+    // After attaching, which reads the calendars this device hides from its storage. The filter
+    // hides profiles: Anna's calendar's, named for its object id.
+    card._hiddenCalendars = new Set(['profile:anna']);
 
     await settleFor(card, 200);
 
@@ -952,7 +953,8 @@ describe('a calendar still out (backlog item 837)', () => {
     });
     card.hass = hass;
     document.body.appendChild(card);
-    card._hiddenCalendars = new Set(['calendar.ben']);
+    // The key the filter holds: Ben's calendar's profile, as a press on its chip stores it.
+    card._hiddenCalendars = new Set(['profile:ben']);
 
     await settleFor(card, 30_200);
     expect(drawn(card)).toEqual([]);
@@ -1091,6 +1093,277 @@ describe('a calendar still out (backlog item 837)', () => {
     expect(failureNotice(card)).toContain('calendar.anna');
     expect(failureNotice(card)).toContain('calendar.ben');
     expect(waiting(card)).toBeNull();
+  });
+});
+
+describe('a calendar the legend hides, with events, at the deadline (backlog item 863)', () => {
+  type Hiding = CardUnderTest & { _hiddenCalendars: ReadonlySet<string> };
+  const TOOLBAR = { show: true, legend: true, view_switcher: false, add_event: false };
+  const content = (card: CardUnderTest): Element =>
+    card.shadowRoot!.querySelector('.content-container')!;
+
+  /** Anna late or failing, Ben with an event; the legend hides `hidden` once the card is attached. */
+  async function atDeadline(
+    anna: Answer,
+    config: Record<string, unknown>,
+    hidden?: string[],
+  ): Promise<Hiding> {
+    const { hass } = hassFor({ 'calendar.anna': anna, 'calendar.ben': { after: 100 } });
+    const card = document.createElement('calendar-card-pro-dev') as unknown as Hiding;
+    card.setConfig({ days_to_show: 1, toolbar: TOOLBAR, ...config });
+    card.hass = hass;
+    document.body.appendChild(card);
+    if (hidden) card._hiddenCalendars = new Set(hidden);
+    await settleFor(card, 30_200);
+    return card;
+  }
+
+  for (const view of ['list', 'column', 'grid', 'month'] as const) {
+    it(`draws only the notice in ${view} where the one that answered is hidden`, async () => {
+      const card = await atDeadline(
+        { after: 40_000 },
+        { view, entities: ['calendar.anna', 'calendar.ben'] },
+        ['profile:ben'],
+      );
+
+      expect(card.isInitialLoad).toBe(false);
+      expect(content(card).children.length).toBe(0);
+      expect(failureNotice(card)).toContain('calendar.anna');
+      expect(failureNotice(card)).not.toContain('calendar.ben');
+    });
+  }
+
+  it('draws only the notice where the shown calendar failed outright', async () => {
+    const card = await atDeadline(
+      { after: 100, fail: true },
+      { entities: ['calendar.anna', 'calendar.ben'] },
+      ['profile:ben'],
+    );
+
+    expect(content(card).children.length).toBe(0);
+    expect(failureNotice(card)).toContain('calendar.anna');
+  });
+
+  it('draws only the notice where the calendar starts hidden, under chips', async () => {
+    const card = await atDeadline(
+      { after: 40_000 },
+      {
+        entities: ['calendar.anna', { entity: 'calendar.ben', hidden_by_default: true }],
+        toolbar: { ...TOOLBAR, legend: 'chips' },
+      },
+    );
+
+    expect(content(card).children.length).toBe(0);
+    expect(failureNotice(card)).toContain('calendar.anna');
+  });
+
+  it("draws only the notice where the menu hides one calendar of a person's two", async () => {
+    const card = await atDeadline(
+      { after: 40_000 },
+      {
+        entities: undefined,
+        config_version: 7,
+        profiles: [{ id: 'anna', name: 'Anna', calendars: ['calendar.anna', 'calendar.ben'] }],
+      },
+      ['source:anna/calendar.ben'],
+    );
+
+    expect(content(card).children.length).toBe(0);
+    expect(failureNotice(card)).toContain('calendar.anna');
+  });
+
+  it('draws the days beside the notice once the legend shows the calendar again', async () => {
+    const card = await atDeadline(
+      { after: 40_000 },
+      { entities: ['calendar.anna', 'calendar.ben'] },
+      ['profile:ben'],
+    );
+
+    card._hiddenCalendars = new Set();
+    (card as unknown as { requestUpdate(): void }).requestUpdate();
+    await card.updateComplete;
+
+    expect(drawn(card)).toEqual(['Ben piano']);
+    expect(failureNotice(card)).toContain('calendar.anna');
+  });
+});
+
+describe('an event kept from an earlier load that has since ended (backlog item 877)', () => {
+  const STANDUP: Types.CalendarEventData = {
+    summary: 'Anna stand-up',
+    start: { dateTime: '2026-06-17T10:15:00Z' },
+    end: { dateTime: '2026-06-17T10:45:00Z' },
+  };
+  type Retrying = CardUnderTest & { requestUpdate(): void; toggleExpanded(): void };
+  const content = (card: CardUnderTest): Element =>
+    card.shadowRoot!.querySelector('.content-container')!;
+
+  /**
+   * Anna's stand-up, 10:15–10:45, or `events`, loaded at 10:00; at `at` her calendar fails a
+   * reload, so the card keeps what it drew of her.
+   */
+  async function keptUntil(
+    at: string,
+    config: Record<string, unknown> = {},
+    events: Types.CalendarEventData[] = [STANDUP],
+  ): Promise<Retrying> {
+    let fail = false;
+    const callApi = vi.fn(() =>
+      fail ? Promise.reject(new Error('Internal Server Error')) : Promise.resolve(events),
+    );
+    const hass = {
+      states: {},
+      locale: { language: 'en', first_weekday: 'monday', time_format: '24' },
+      callApi,
+      callService: vi.fn(),
+    } as unknown as Types.Hass;
+    const card = document.createElement('calendar-card-pro-dev') as unknown as Retrying;
+    card.setConfig({
+      entities: ['calendar.anna'],
+      days_to_show: 1,
+      show_past_events: false,
+      ...config,
+    });
+    card.hass = hass;
+    document.body.appendChild(card);
+    await settleFor(card, 200);
+
+    vi.setSystemTime(new Date(at));
+    fail = true;
+    await card.updateEvents();
+    await settleFor(card, 200);
+    return card;
+  }
+
+  const LAYOUTS = {
+    list: { view: 'list' },
+    column: { view: 'column' },
+    grid: { view: 'grid', time_grid: { show_past_events: false } },
+    month: { view: 'month', month: { show_past_events: false } },
+  };
+  for (const [view, config] of Object.entries(LAYOUTS)) {
+    it(`draws only the notice in ${view} once nothing kept is drawn`, async () => {
+      const card = await keptUntil('2026-06-17T10:50:00Z', config);
+
+      expect(failureNotice(card)).toContain('calendar.anna');
+      expect(content(card).children.length).toBe(0);
+    });
+  }
+
+  it("keeps the days in grid, whose past events stay drawn by the layout's default", async () => {
+    const card = await keptUntil('2026-06-17T10:50:00Z', { view: 'grid' });
+
+    expect(failureNotice(card)).toContain('calendar.anna');
+    expect(content(card).textContent).toContain('Anna stand-up');
+  });
+
+  it("keeps the days in grid where its band's +N more stands for what it kept", async () => {
+    const day = (summary: string) => ({
+      summary,
+      start: { date: '2026-06-17' },
+      end: { date: '2026-06-18' },
+    });
+    const card = await keptUntil(
+      '2026-06-17T10:30:00Z',
+      { view: 'grid', time_grid: { allday_band_max_rows: 1 } },
+      [day('Anna on leave'), day('Anna moving day')],
+    );
+
+    expect(failureNotice(card)).toContain('calendar.anna');
+    expect(content(card).textContent).toMatch(/\+2/);
+  });
+
+  it('keeps the days folded where the compact limits hold back what it kept', async () => {
+    const card = await keptUntil('2026-06-17T10:30:00Z', {
+      compact_events_to_show: 0,
+      tap_action: { action: 'expand' },
+    });
+
+    expect(failureNotice(card)).toContain('calendar.anna');
+    expect(content(card).children.length).toBe(1);
+    card.toggleExpanded();
+    await card.updateComplete;
+    expect(drawn(card)).toEqual(['Anna stand-up']);
+  });
+
+  it('draws only the notice folded where nothing can unfold what it kept', async () => {
+    const card = await keptUntil('2026-06-17T10:30:00Z', { compact_events_to_show: 0 });
+
+    expect(failureNotice(card)).toContain('calendar.anna');
+    expect(content(card).children.length).toBe(0);
+  });
+
+  it('keeps a narrow month whose own day model draws what it kept, while the next month loads', async () => {
+    // A weekdays-only calendar keeps Monday's part of an overnight trip that June's window does
+    // not hold; the narrow month's day model covers the whole page, July 13 included.
+    vi.setSystemTime(new Date('2026-06-30T23:59:30Z'));
+    let fail = false;
+    let finish: (() => void) | undefined;
+    const callApi = vi.fn((_method: string, path: string) => {
+      if (path.includes('start=2026-06-29')) {
+        return new Promise((_resolve, reject) => {
+          finish = () => reject(new Error('Offline'));
+        });
+      }
+      if (fail) return Promise.reject(new Error('Offline'));
+      return Promise.resolve([
+        {
+          summary: 'Overnight',
+          start: { dateTime: '2026-07-12T22:00:00Z' },
+          end: { dateTime: '2026-07-13T04:00:00Z' },
+        },
+        {
+          summary: 'Tuesday meeting',
+          start: { dateTime: '2026-06-30T23:00:00Z' },
+          end: { dateTime: '2026-06-30T23:59:45Z' },
+        },
+      ]);
+    });
+    const card = document.createElement('calendar-card-pro-dev') as unknown as Retrying & {
+      _handleWidthMeasured(width: number): void;
+    };
+    card.setConfig({
+      view: 'month',
+      days_to_show: 1,
+      first_day_of_week: 'monday',
+      month: { show_past_events: false, narrow_card_max_height: '40rem' },
+      entities: [{ entity: 'calendar.anna', days_of_week: 'weekdays' }],
+    });
+    card.hass = {
+      states: {},
+      locale: { language: 'en', first_weekday: 'monday', time_format: '24' },
+      callApi,
+      callService: vi.fn(),
+    } as unknown as Types.Hass;
+    document.body.appendChild(card);
+    await settleFor(card, 200);
+    card._handleWidthMeasured(360);
+    await settleFor(card, 200);
+
+    fail = true;
+    await card.updateEvents(true);
+    await settleFor(card, 200);
+
+    // Past midnight, the redraw starts July's request, which stays out.
+    vi.setSystemTime(new Date('2026-07-01T00:00:02Z'));
+    card.requestUpdate();
+    await settleFor(card, 200);
+
+    const marked = [...card.shadowRoot!.querySelectorAll('.month-day[aria-label]')].filter((day) =>
+      day.querySelector('.month-narrow-mark'),
+    );
+    expect(finish).toBeDefined();
+    expect(failureNotice(card)).toContain('calendar.anna');
+    expect(marked[0]?.getAttribute('aria-label')).toBe('Monday, July 13, 2026, 1 event');
+    finish?.();
+    await settleFor(card, 200);
+  });
+
+  it('draws what it kept beside the notice while it is still under way', async () => {
+    const card = await keptUntil('2026-06-17T10:30:00Z');
+
+    expect(failureNotice(card)).toContain('calendar.anna');
+    expect(drawn(card)).toEqual(['Anna stand-up']);
   });
 });
 

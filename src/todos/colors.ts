@@ -19,7 +19,7 @@
 import type { LinkedCalendar } from '../config/types';
 
 /** The palette, in order: Home Assistant theme colors, by name. */
-const PALETTE: ReadonlyArray<string> = [
+export const PALETTE: ReadonlyArray<string> = [
   'purple',
   'pink',
   'teal',
@@ -480,12 +480,12 @@ function paletteIndices(
  * @returns The color, or undefined where the list takes a palette color
  */
 export function linkedColor(
-  linked: Pick<LinkedCalendar, 'entity' | 'accent_color'> | undefined,
+  linked: Pick<LinkedCalendar, 'entity' | 'accent_color' | 'lookFrom'> | undefined,
   registry: ReadonlyMap<string, string> | undefined,
 ): string | undefined {
   if (linked === undefined) return undefined;
   const own = linked.accent_color;
-  return own === FOLLOW_HOME_ASSISTANT ? registry?.get(linked.entity) : own;
+  return own === FOLLOW_HOME_ASSISTANT ? registry?.get(linked.lookFrom ?? linked.entity) : own;
 }
 
 /** The accent that follows Home Assistant's registry color. */

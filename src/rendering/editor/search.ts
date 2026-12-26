@@ -36,7 +36,13 @@ import {
   schemaCtx,
   todoListFieldIndex,
 } from './field-index';
-import { CALENDAR_GATE, type GateData, HAS_CALENDAR, needsText } from './gates';
+import {
+  CALENDAR_FILTER_GATE,
+  CALENDAR_GATE,
+  type GateData,
+  HAS_CALENDAR,
+  needsText,
+} from './gates';
 import * as EditorLocalize from './localize';
 import { CALENDARS_BLOCK, STARTING_LAYOUT_BLOCK, TODO_LIST_GROUPS, TODO_LIST_PAGE } from './pages';
 import {
@@ -53,6 +59,7 @@ import {
 } from './pages';
 import type { SchemaCtx } from './panels';
 import * as Plan from './plan';
+import * as Profiles from './profiles';
 import * as Routing from './routing';
 import * as Shown from './shown';
 import { interpolate } from './strings';
@@ -62,6 +69,7 @@ import { todoOnly, todoSetupOf, todosApply, todosMixed } from './todos';
 import { universeIndex } from './universe';
 import { WORD_LIST_FIELDS, fromPattern } from './word-lists';
 import { type EditorWorkspace, storedPath } from './workspace';
+import { yamlPathOf } from './yaml-paths';
 import * as Config from '../../config/config';
 import type * as Types from '../../config/types';
 import * as ViewConfig from '../../config/view';
@@ -88,10 +96,20 @@ export type SearchTarget =
   | { readonly kind: 'ha-tab'; readonly tab: HaTab }
   /** Split This Calendar, at the top of an entry's Which Events. */
   | { readonly kind: 'split'; readonly key: number }
+  /** An entry's rules, Label & Color by Words, under its Name & Look. */
+  | { readonly kind: 'rules'; readonly key: number }
   /** A block of the overview's own: the calendar list, where calendars are also reordered. */
   | { readonly kind: 'overview'; readonly block: 'calendars' | 'starting_layout' }
   /** A to-do list's page, by its key (spec §18.8). */
-  | { readonly kind: 'todo-list'; readonly key: number };
+  | { readonly kind: 'todo-list'; readonly key: number }
+  /** A profile's page, by its id, and the control on it a setting's row focuses (backlog item 821). */
+  | {
+      readonly kind: 'profile';
+      readonly id: string;
+      /** For one of its own settings: the setting's key, and the control its row focuses. */
+      readonly setting?: string;
+      readonly focus?: string;
+    };
 
 /** A result that opens a field. */
 export type FieldTarget = Extract<
@@ -718,6 +736,25 @@ function absorbingSpec(id: FieldId, ctx: SearchCtx): Colors.ColorSpec | undefine
 const defaultData = new Map<string, Readonly<Record<string, unknown>>>();
 
 /**
+ * What an unset own color reads as while it follows its profile, as its page says it: "Same as
+ * Anna" (`element.ts` › `_renderColor`).
+ *
+ * @param source - The color's source
+ * @param follows - The profile's name, where it has one
+ * @param ctx - The index's context
+ * @returns The words; undefined for any other source, or with no profile
+ */
+function sameAs(
+  source: Colors.ColorSource,
+  follows: string | undefined,
+  ctx: SearchCtx,
+): string | undefined {
+  return follows !== undefined && (source === 'follow-card' || source === 'automatic')
+    ? interpolate(ctx.t('value.same_as'), { label: follows })
+    : undefined;
+}
+
+/**
  * A color control's row, under its mode's id: the value field, its words as the closed control
  * shows them ("Default", "Follow Home Assistant", "Calendar Accent Color", "Pink"), and its texts.
  *
@@ -726,6 +763,8 @@ const defaultData = new Map<string, Readonly<Record<string, unknown>>>();
  * @param ctx - The index's context
  * @param owner - Whose field
  * @param scope - The scope the value is read in; none for a calendar's, which has no default
+ * @param follows - The profile a calendar's own color follows while unset, by name: "Same as Anna",
+ *   as its page says
  * @returns The value's words and texts; nothing where the value field is unknown here
  */
 function colorRow(
@@ -734,6 +773,7 @@ function colorRow(
   ctx: SearchCtx,
   owner: 'card' | 'entry',
   scope?: EditorWorkspace,
+  follows?: string,
 ): { value: string; texts: Texts } | undefined {
   const field =
     ctx.present.get(spec.value) ??
@@ -752,7 +792,8 @@ function colorRow(
   const choice = Colors.choiceOf(value, spec, fallback);
   const words =
     choice.kind === 'source'
-      ? Colors.sourceLabel(choice.source, spec, ctx.language)
+      ? (sameAs(choice.source, follows, ctx) ??
+        Colors.sourceLabel(choice.source, spec, ctx.language))
       : (ctx.describe?.(field, value) ?? Colors.describeColor(value, spec, ctx.language));
   return { value: words, texts: fieldTexts(field, ctx, owner) };
 }
@@ -932,6 +973,8 @@ function entryRows(owner: SearchOwner, ctx: SearchCtx): SearchEntry[] {
       ? ctx.data
       : Routing.workspaceFormData(ctx.plan.config as Types.Config, workspace, ctx.plan.pending);
   const data = Entities.toEntityFormData(owner.entry as Types.EntityConfig, entities);
+  // Its profile leads its trail: "Anna › Work › Which Events".
+  const owned = ownerCrumbs(Profiles.ownerOf(owner.entry), ctx, name);
   const rows: SearchEntry[] = [];
   for (const group of ENTRY_GROUPS) {
     for (const [id, appearance] of group.fields) {
@@ -943,13 +986,21 @@ function entryRows(owner: SearchOwner, ctx: SearchCtx): SearchEntry[] {
       const { name: key } = { name: field.node.name };
       const words = once(() => Plan.stateOf(field, plan));
       const live = status.kind === 'live' || status.kind === 'add';
-      const color = spec?.mode === id ? colorRow(spec, data, ctx, 'entry') : undefined;
+      const color =
+        spec?.mode === id
+          ? colorRow(spec, data, ctx, 'entry', undefined, profileName(owner.entry, ctx))
+          : undefined;
       rows.push({
         target: { kind: 'entry-field', id, key: owner.key },
         label: EditorLocalize.computeLabel(ctx.language, field.node, field.labelPath),
         // A label's source decides `label`, which its keys list last.
-        yamlPath: `entities[${owner.index}].${keyOf(key, [...field.configKeys].reverse())}`,
-        crumbs: group.key ? [name, ctx.t(group.key)] : [name],
+        yamlPath: yamlPathOf(
+          ctx.config as unknown as Readonly<Record<string, unknown>>,
+          'entities',
+          owner.index,
+          keyOf(key, [...field.configKeys].reverse()),
+        ),
+        crumbs: [...owned, name, ...(group.key ? [ctx.t(group.key)] : [])],
         value: color?.value ?? valueWords(field, Routing.atPath(data, field.dataPath, key), ctx),
         get words() {
           return live ? stateWords(field, plan, ctx, words()) : undefined;
@@ -1000,7 +1051,15 @@ function splitRow(owner: SearchOwner, ctx: SearchCtx): SearchEntry {
     target: { kind: 'split', key: owner.key },
     label,
     yamlPath: '',
-    crumbs: [Entities.entityDisplayName(config.entity, ctx.hass), ...(group ? [ctx.t(group)] : [])],
+    crumbs: [
+      ...ownerCrumbs(
+        Profiles.ownerOf(owner.entry),
+        ctx,
+        Entities.entityDisplayName(config.entity, ctx.hass),
+      ),
+      Entities.entityDisplayName(config.entity, ctx.hass),
+      ...(group ? [ctx.t(group)] : []),
+    ],
     status: { kind: 'info' },
     tier: 1,
     essential: true,
@@ -1008,6 +1067,46 @@ function splitRow(owner: SearchOwner, ctx: SearchCtx): SearchEntry {
       [label, 'label'],
       [EditorLocalize.lookup('en', 'split.title'), 'label'],
       [ctx.t('split.row_helper'), 'helper'],
+      ...calendarTexts(owner.entry, ctx),
+    ]),
+  };
+}
+
+/**
+ * An entry's rules, Label & Color by Words: found by their title, the line under it, the words
+ * people look for them by, and the entry's identity, under Name & Look. The fields inside a rule
+ * are not found, since a rule's row is the editor's own rather than a field of the registry.
+ *
+ * @param owner - The entry
+ * @param ctx - The index's context
+ * @returns Its row
+ */
+function rulesRow(owner: SearchOwner, ctx: SearchCtx): SearchEntry {
+  const config = Entities.asEntityConfig(owner.entry as Types.EntityConfig);
+  const label = ctx.t('rules.title');
+  const group = ENTRY_GROUPS.find((each) => each.extras?.includes('rules'))?.key;
+  return {
+    target: { kind: 'rules', key: owner.key },
+    label,
+    yamlPath: 'rules',
+    crumbs: [
+      ...ownerCrumbs(
+        Profiles.ownerOf(owner.entry),
+        ctx,
+        Entities.entityDisplayName(config.entity, ctx.hass),
+      ),
+      Entities.entityDisplayName(config.entity, ctx.hass),
+      ...(group ? [ctx.t(group)] : []),
+    ],
+    status: { kind: 'info' },
+    tier: 1,
+    essential: true,
+    text: folded([
+      [label, 'label'],
+      [EditorLocalize.lookup('en', 'rules.title'), 'label'],
+      [ctx.t('rules.search_words'), 'alias'],
+      [EditorLocalize.lookup('en', 'rules.search_words'), 'alias'],
+      [ctx.t('rules.intro'), 'helper'],
       ...calendarTexts(owner.entry, ctx),
     ]),
   };
@@ -1038,6 +1137,9 @@ function calendarsRow(ctx: SearchCtx): SearchEntry {
     text: folded([
       [label, 'label'],
       [EditorLocalize.lookup('en', CALENDARS_BLOCK.titleKey), 'label'],
+      // What the block held before it was Profiles, and the page below it.
+      [ctx.t('profiles.heading.children'), 'helper'],
+      [ctx.t('profiles.all_sources'), 'helper'],
       ['entities', 'key'],
       [reorder, 'helper'],
     ]),
@@ -1173,14 +1275,260 @@ export function buildSearchIndex(ctx: SearchCtx): ReadonlyArray<SearchEntry> {
       }
     }
   }
-  for (const owner of ctx.entries) rows.push(...entryRows(owner, ctx), splitRow(owner, ctx));
+  for (const owner of ctx.entries) {
+    rows.push(...entryRows(owner, ctx), splitRow(owner, ctx), rulesRow(owner, ctx));
+  }
   // A list's page, found by its name, on a card with lists alone (spec §18.8, §21).
   if (lists) {
     for (const owner of ctx.lists ?? [])
       rows.push(listPageRow(owner, ctx), ...listFieldRows(owner, ctx));
   }
+  rows.push(...profileRows(ctx));
   rows.push(...haTabRows(ctx));
   return rows;
+}
+
+/**
+ * The trail a calendar's or a list's row leads with: the profile it is under (backlog item 821),
+ * or Calendars & Lists where that profile is named as the item itself is, which would only say its
+ * name twice; All Calendars & Lists for one under no profile the card holds.
+ *
+ * @param id - The profile's id
+ * @param ctx - The index's context
+ * @param itemName - The calendar's or the list's own name
+ * @returns The crumbs
+ */
+function ownerCrumbs(id: string | undefined, ctx: SearchCtx, itemName?: string): string[] {
+  const config = ctx.config as unknown as Readonly<Record<string, unknown>>;
+  const profile = id === undefined ? undefined : Profiles.profileOf(config, id);
+  if (profile === undefined) return [ctx.t('profiles.all_sources')];
+  const name = Profiles.nameOf(profile, config, ctx.hass);
+  const same = (a: string, b: string) =>
+    a.trim().toLocaleLowerCase() === b.trim().toLocaleLowerCase();
+  return itemName !== undefined && same(name, itemName)
+    ? [ctx.t(CALENDARS_BLOCK.titleKey)]
+    : [name];
+}
+
+/**
+ * A list field's words as its page shows them: its own color, unset, "Same as Anna".
+ *
+ * @param field - The field
+ * @param data - The list's form data
+ * @param entry - The list's entry as the working form holds it
+ * @param ctx - The index's context
+ * @returns The words
+ */
+function listValue(
+  field: IndexedField,
+  data: Readonly<Record<string, unknown>>,
+  entry: unknown,
+  ctx: SearchCtx,
+): string | undefined {
+  const value = Routing.atPath(data, field.dataPath, field.node.name);
+  const spec = Colors.todoListColorSpec(field.id);
+  if (field.id === Colors.TODO_LIST_COLOR_SPEC.value && spec !== undefined) {
+    const choice = Colors.choiceOf(value, spec);
+    const words =
+      choice.kind === 'source' ? sameAs(choice.source, profileName(entry, ctx), ctx) : undefined;
+    if (words !== undefined) return words;
+  }
+  return valueWords(field, value, ctx);
+}
+
+/**
+ * The name of the profile a calendar's or a list's entry is under, as its page names it.
+ *
+ * @param entry - The entry as the working form holds it
+ * @param ctx - The index's context
+ * @returns The name; undefined outside a profile
+ */
+function profileName(entry: unknown, ctx: SearchCtx): string | undefined {
+  const id = Profiles.ownerOf(entry);
+  const config = ctx.config as unknown as Readonly<Record<string, unknown>>;
+  const profile = id === undefined ? undefined : Profiles.profileOf(config, id);
+  return profile === undefined ? undefined : Profiles.nameOf(profile, config, ctx.hass);
+}
+
+/**
+ * Profiles in search (backlog item 821): a row for each profile's page, and one for each of its
+ * own settings, which no page of the registry holds.
+ *
+ * @param ctx - The index's context
+ * @returns The rows, in profile order
+ */
+function profileRows(ctx: SearchCtx): SearchEntry[] {
+  const config = ctx.config as unknown as Readonly<Record<string, unknown>>;
+  return Profiles.profilesOf(config).flatMap((profile, index) => [
+    profilePageRow(profile, ctx),
+    ...profileSettingRows(profile, index, ctx),
+  ]);
+}
+
+/** A profile's settings as its page draws them: its words, the control a row focuses, its key. */
+const PROFILE_SETTINGS: ReadonlyArray<{
+  readonly label: string;
+  readonly focus: string;
+  readonly key: string;
+  readonly aliases?: string;
+}> = [
+  { label: 'profiles.name', focus: 'profile-name', key: 'name' },
+  { label: 'profiles.person', focus: 'profile-person', key: 'person' },
+  { label: 'profiles.avatar', focus: 'profile-avatar-kind', key: 'avatar' },
+  { label: 'profiles.color', focus: 'profile-color', key: 'color' },
+  { label: 'profiles.show_in_legend', focus: 'profile-filter', key: 'show_in_legend' },
+  { label: 'profiles.hidden_by_default', focus: 'profile-filter', key: 'hidden_by_default' },
+  { label: 'profiles.lane', focus: 'profile-lane', key: 'lane' },
+  {
+    label: 'profiles.who_sees_it',
+    focus: 'profile-visibility',
+    key: 'visibility',
+    aliases: 'profiles.who_sees_it.aliases',
+  },
+];
+
+/** The keys a profile's settings' search words sit on, `<key>.aliases` (`check:i18n` reads them). */
+export const PROFILE_ALIAS_KEYS: ReadonlyArray<string> = PROFILE_SETTINGS.flatMap((setting) =>
+  setting.aliases === undefined ? [] : [setting.aliases.slice(0, -'.aliases'.length)],
+);
+
+/**
+ * A row for each of a profile's own settings, opening its page at the control: found by the
+ * setting's words, English as well, its YAML key and the profile's name.
+ *
+ * @param profile - The profile
+ * @param index - Its place among the profiles
+ * @param ctx - The index's context
+ * @returns The rows
+ */
+function profileSettingRows(profile: Types.Profile, index: number, ctx: SearchCtx): SearchEntry[] {
+  const config = ctx.config as unknown as Readonly<Record<string, unknown>>;
+  const name = Profiles.nameOf(profile, config, ctx.hass);
+  const head = Profiles.headOf(config, profile.id);
+  const lookup = EditorLocalize.lookup;
+  // Picture Size is drawn only for a picture or a person, so a jump must not land where it is absent.
+  const kind = Profiles.avatarKindOf(head.avatar);
+  const settings =
+    kind === 'picture' || kind === 'person'
+      ? PROFILE_SETTINGS.flatMap((setting) =>
+          setting.key === 'avatar'
+            ? [
+                setting,
+                {
+                  label: 'profiles.avatar_size',
+                  focus: 'profile-avatar-size',
+                  key: 'avatar_size',
+                },
+              ]
+            : [setting],
+        )
+      : PROFILE_SETTINGS;
+  // Those two switches are drawn only while the toolbar shows a calendar filter, and Hidden by
+  // Default only while the filter lists this profile. A row for one the page does not draw waits
+  // on the control that would draw it. A lists-only card never draws Calendar Filter, so that wait
+  // is a calendar, as Starting Layout's is.
+  const toolbar = Config.resolveToolbar(ctx.config);
+  const filterDrawn = toolbar.show && toolbar.legend !== false;
+  const listsAlone = todoOnly(ctx.config);
+  const filterBy: FieldId | undefined = filterDrawn
+    ? undefined
+    : toolbar.show
+      ? listsAlone
+        ? HAS_CALENDAR.field
+        : 'card:toolbar.legend'
+      : 'card:toolbar.show';
+  const filterGate = filterBy === HAS_CALENDAR.field ? CALENDAR_GATE : CALENDAR_FILTER_GATE;
+  const filterWait =
+    filterBy === undefined
+      ? undefined
+      : {
+          status: { kind: 'gated' as const, by: filterBy },
+          tag: Plan.needsTag(filterGate, { card: ctx.data }, ctx.language, labelNamer(ctx)),
+          needs: needsText(filterGate, { card: ctx.data }, ctx.language, labelNamer(ctx)) ?? '',
+        };
+  // Show is still on the page, so Hidden by Default waits on it rather than on a calendar's field.
+  const showNeeds = ctx.t('profiles.show_in_legend');
+  const excludedWait =
+    filterDrawn && head.show_in_legend === false
+      ? {
+          status: { kind: 'gated' as const, by: 'calendar:show_in_legend' as FieldId },
+          tag: interpolate(ctx.t('search.needs'), { needs: showNeeds }),
+          needs: showNeeds,
+        }
+      : undefined;
+  // The filter's absence wins: Show itself is not drawn then, so both rows wait on that.
+  const waiting = (key: string) =>
+    key === 'hidden_by_default' && excludedWait !== undefined
+      ? excludedWait
+      : filterWait !== undefined && (key === 'show_in_legend' || key === 'hidden_by_default')
+        ? filterWait
+        : undefined;
+  return settings.map((setting) => {
+    const held = waiting(setting.key);
+    return {
+      target: { kind: 'profile', id: profile.id, setting: setting.key, focus: setting.focus },
+      label: ctx.t(setting.label),
+      yamlPath: `profiles[${index}].${setting.key}`,
+      crumbs: [name],
+      // Its value where it is words, as a field's row names it; whether it is set, always.
+      value: typeof head[setting.key] === 'string' ? (head[setting.key] as string) : undefined,
+      words: head[setting.key] === undefined ? ctx.t('search.not_set') : ctx.t('state.set'),
+      status: held?.status ?? { kind: 'live' as const },
+      ...(held === undefined ? {} : { tag: held.tag, needs: held.needs }),
+      tier: 1,
+      essential: true,
+      stored: head[setting.key] !== undefined,
+      text: folded([
+        [ctx.t(setting.label), 'label'],
+        [lookup('en', setting.label), 'label'],
+        [setting.key, 'key'],
+        ...(setting.aliases === undefined
+          ? []
+          : ([
+              [lookup(ctx.language, setting.aliases), 'alias'],
+              [lookup('en', setting.aliases), 'alias'],
+            ] as Texts)),
+        [name, 'heading'],
+      ]),
+    };
+  });
+}
+
+/**
+ * A profile's page: found by its name, its Home Assistant person, and the calendars and lists it
+ * holds, under Calendars & Lists.
+ *
+ * @param profile - The profile
+ * @param ctx - The index's context
+ * @returns Its row
+ */
+function profilePageRow(profile: Types.Profile, ctx: SearchCtx): SearchEntry {
+  const config = ctx.config as unknown as Readonly<Record<string, unknown>>;
+  const name = Profiles.nameOf(profile, config, ctx.hass);
+  const held = [...profile.calendars, ...profile.lists];
+  return {
+    target: { kind: 'profile', id: profile.id },
+    label: name,
+    yamlPath: 'profiles',
+    crumbs: [ctx.t(CALENDARS_BLOCK.titleKey)],
+    status: { kind: 'info' },
+    tier: 1,
+    essential: true,
+    text: folded([
+      [name, 'label'],
+      [profile.id, 'key'],
+      ...(profile.person === undefined
+        ? []
+        : ([
+            [profile.person, 'key'],
+            [homeAssistantName(profile.person, ctx.hass), 'alias'],
+          ] as Texts)),
+      ...held.flatMap((entity): Texts => [
+        [entity, 'key'],
+        [homeAssistantName(entity, ctx.hass), 'alias'],
+      ]),
+    ]),
+  };
 }
 
 /**
@@ -1237,7 +1585,7 @@ function listFieldRows(
 ): SearchEntry[] {
   const config = ctx.plan.config as Types.Config;
   const name = TodoList.listName(owner.entry, ctx.hass);
-  const data = TodoList.listFormData(owner.entry, config);
+  const data = TodoList.listFormData(owner.entry);
   const present = todoListFieldIndex(ctx.language, TodoList.labelShape(data)).fields;
   const gateData: GateData = { card: ctx.data };
   const rows: SearchEntry[] = [];
@@ -1254,9 +1602,14 @@ function listFieldRows(
       rows.push({
         target: { kind: 'todo-list-field', id, key: owner.key },
         label: EditorLocalize.computeLabel(ctx.language, field.node, field.labelPath),
-        yamlPath: `todo_lists[${owner.index}].${keyOf(field.node.name, field.configKeys)}`,
-        crumbs: [ctx.t('todo_lists.title'), name],
-        value: valueWords(field, Routing.atPath(data, field.dataPath, field.node.name), ctx),
+        yamlPath: yamlPathOf(
+          ctx.plan.config as unknown as Readonly<Record<string, unknown>>,
+          'todo_lists',
+          owner.index,
+          keyOf(field.node.name, field.configKeys),
+        ),
+        crumbs: [...ownerCrumbs(Profiles.ownerOf(owner.entry), ctx, name), name],
+        value: listValue(field, data, owner.entry, ctx),
         ...(withheld !== undefined && {
           tag: stored
             ? interpolate(ctx.t('search.not_in_use'), {
@@ -1655,9 +2008,15 @@ export type ResultItem =
  * @returns The items, in the same order
  */
 export function collapse(hits: ReadonlyArray<SearchHit>): ResultItem[] {
-  // Split This Calendar folds as a field of every entry does.
+  // Split This Calendar and the rules fold as a field of every entry does.
   const groupOf = (target: SearchTarget): FieldId | undefined =>
-    target.kind === 'entry-field' ? target.id : target.kind === 'split' ? SPLIT_GROUP : undefined;
+    target.kind === 'entry-field'
+      ? target.id
+      : target.kind === 'split'
+        ? SPLIT_GROUP
+        : target.kind === 'rules'
+          ? RULES_GROUP
+          : undefined;
   const byField = new Map<FieldId, SearchHit[]>();
   for (const hit of hits) {
     const id = groupOf(hit.entry.target);
@@ -1679,6 +2038,9 @@ export function collapse(hits: ReadonlyArray<SearchHit>): ResultItem[] {
 
 /** The id Split This Calendar's rows fold under. */
 export const SPLIT_GROUP: FieldId = 'calendar:split';
+
+/** The id the rules' rows fold under. */
+export const RULES_GROUP: FieldId = 'calendar:rules';
 
 /**
  * Where a label shows the query's words, to mark them: the first place each word occurs, in the

@@ -19,6 +19,8 @@ import { getTimeWindow, startDateFollowsToday } from './start-date';
 import * as StartWindow from './start-window';
 import * as TemplateValues from './template-values';
 import * as TextReplace from './text-replace';
+import { wordPattern } from './word-match';
+import * as Zone from './zone';
 import * as Config from '../config/config';
 import * as Constants from '../config/constants';
 import * as Types from '../config/types';
@@ -1076,7 +1078,7 @@ function processRawEvents(
 
     let eventDate: Date;
     if (event.start.dateTime) {
-      eventDate = new Date(event.start.dateTime);
+      eventDate = Zone.parse(event.start.dateTime);
     } else if (event.start.date) {
       eventDate = FormatUtils.parseAllDayDate(event.start.date);
     } else {
@@ -1165,12 +1167,12 @@ function keepWellFormedEvents(
     if (fields.some((value) => value != null && typeof value !== 'string')) return [];
 
     if (event.start.dateTime) {
-      const startMs = Date.parse(event.start.dateTime);
+      const startMs = Zone.parse(event.start.dateTime).getTime();
       if (event.start.date || end?.date || !Number.isFinite(startMs)) return [];
 
       // An end that is there but cannot be read is malformed, not missing.
       if (end?.dateTime) {
-        const endMs = Date.parse(end.dateTime);
+        const endMs = Zone.parse(end.dateTime).getTime();
         if (!Number.isFinite(endMs)) return [];
         if (endMs >= startMs) return [event];
       }
@@ -1271,11 +1273,12 @@ function deduplicateEvents(
       // precisely what this has to remember. One entry per distinct calendar, taken from
       // the block that produced the first copy that calendar contributed — which is the
       // same "first listed wins" rule the survivor's own styling already follows.
+      // Each calendar's own copy rides along, so the merged row's details can open it alone.
       const contributing = contributors.get(signature);
       if (!contributing) {
-        contributors.set(signature, [{ entityId, config: event._matchedConfig }]);
+        contributors.set(signature, [{ entityId, config: event._matchedConfig, copy: event }]);
       } else if (!contributing.some((calendar) => calendar.entityId === entityId)) {
-        contributing.push({ entityId, config: event._matchedConfig });
+        contributing.push({ entityId, config: event._matchedConfig, copy: event });
       }
 
       // Every copy's location, the dropped ones included, for the same reason as the calendars
@@ -1353,9 +1356,10 @@ function deduplicateEvents(
  * @returns The entry's index
  */
 function entryPosition(part: Types.MergedLocation, config: Types.Config): number {
-  const byReference = part.config ? config.entities.indexOf(part.config) : -1;
+  const entry = part.config && entryOf(part.config);
+  const byReference = entry ? config.entities.indexOf(entry) : -1;
   if (byReference !== -1) return byReference;
-  const written = part.config && JSON.stringify(part.config);
+  const written = entry && JSON.stringify(entry);
   const byValue = written
     ? config.entities.findIndex(
         (entry) => typeof entry === 'object' && JSON.stringify(entry) === written,
@@ -1397,7 +1401,7 @@ function entryPosition(part: Types.MergedLocation, config: Types.Config): number
  */
 function resolveDisplayDate(startDate: Date, endDate: Date, referenceStart: Date): Date {
   if (startDate >= referenceStart) return startDate;
-  if (endDate.toDateString() === referenceStart.toDateString()) return referenceStart;
+  if (Zone.sameDay(endDate, referenceStart)) return referenceStart;
   if (endDate > referenceStart) return referenceStart;
 
   return startDate;
@@ -1519,14 +1523,14 @@ function allDayExpiryInstant(endDate: Date, configured: unknown): Date {
     // Midnight after the last day, built by adding a calendar day rather than by naming
     // 24:00, so a DST transition on that night shifts it correctly.
     const midnight = new Date(endDate);
-    midnight.setDate(midnight.getDate() + 1);
-    midnight.setHours(0, 0, 0, 0);
+    Zone.setDate(midnight, Zone.date(midnight) + 1);
+    Zone.setHours(midnight, 0, 0, 0, 0);
 
     return midnight;
   }
 
   const expiresAt = new Date(endDate);
-  expiresAt.setHours(time.hours, time.minutes, time.seconds, 0);
+  Zone.setHours(expiresAt, time.hours, time.minutes, time.seconds, 0);
 
   return expiresAt;
 }
@@ -1777,7 +1781,7 @@ export function groupEventsByDay(
   );
   const referenceStart = new Date(referenceDate);
   const referenceEnd = new Date(referenceStart);
-  referenceEnd.setHours(23, 59, 59, 999);
+  Zone.setHours(referenceEnd, 23, 59, 59, 999);
 
   // Upper bound of the window this view draws. Multi-day events become per-day segments
   // below, and a segment can land past the window when an event starts inside it but runs
@@ -1832,12 +1836,12 @@ export function groupEventsByDay(
 
       if (endDate) {
         const adjustedEndDate = new Date(endDate);
-        adjustedEndDate.setDate(adjustedEndDate.getDate() - 1);
+        Zone.setDate(adjustedEndDate, Zone.date(adjustedEndDate) - 1);
         endDate = adjustedEndDate;
       }
     } else {
-      startDate = event.start.dateTime ? new Date(event.start.dateTime) : null;
-      endDate = event.end.dateTime ? new Date(event.end.dateTime) : null;
+      startDate = event.start.dateTime ? Zone.parse(event.start.dateTime) : null;
+      endDate = event.end.dateTime ? Zone.parse(event.end.dateTime) : null;
     }
 
     if (!startDate || !endDate) return false;
@@ -1879,13 +1883,13 @@ export function groupEventsByDay(
     const whole = event._pastAsWhole ? event._sourceEnd : undefined;
 
     if (!config.show_past_events && whole?.dateTime) {
-      if (new Date(whole.dateTime) < now) return false;
+      if (Zone.parse(whole.dateTime) < now) return false;
     } else if (!config.show_past_events) {
       // A day of a banner is past only once the whole event is, as an all-day banner's is:
       // the banner stands for the event, so on Wednesday it still starts on Monday.
       const pastAt =
         event._gridBanner && event._gridSource?.end.dateTime
-          ? new Date(event._gridSource.end.dateTime)
+          ? Zone.parse(event._gridSource.end.dateTime)
           : endDate;
       if (!isAllDayEvent && pastAt < now) {
         return false;
@@ -1986,12 +1990,12 @@ export function groupEventsByDay(
 
         if (endDate) {
           const adjustedEndDate = new Date(endDate);
-          adjustedEndDate.setDate(adjustedEndDate.getDate() - 1);
+          Zone.setDate(adjustedEndDate, Zone.date(adjustedEndDate) - 1);
           endDate = adjustedEndDate;
         }
       } else {
-        startDate = event.start.dateTime ? new Date(event.start.dateTime) : null;
-        endDate = event.end.dateTime ? new Date(event.end.dateTime) : null;
+        startDate = event.start.dateTime ? Zone.parse(event.start.dateTime) : null;
+        endDate = event.end.dateTime ? Zone.parse(event.end.dateTime) : null;
       }
 
       if (!startDate || !endDate) return;
@@ -2003,9 +2007,9 @@ export function groupEventsByDay(
 
       if (!eventsByDay[eventDateKey]) {
         eventsByDay[eventDateKey] = {
-          weekday: translations.daysOfWeek[displayDate.getDay()],
-          day: displayDate.getDate(),
-          month: translations.months[displayDate.getMonth()],
+          weekday: translations.daysOfWeek[Zone.day(displayDate)],
+          day: Zone.date(displayDate),
+          month: translations.months[Zone.month(displayDate)],
           timestamp: displayDate.getTime(),
           events: [],
         };
@@ -2063,14 +2067,12 @@ export function groupEventsByDay(
       // count change from one day to the next while the card just sits there.
       const sourceStart = event._gridSource?.start ?? event._sourceStart;
       const occurrenceStart = sourceStart?.dateTime
-        ? new Date(sourceStart.dateTime)
+        ? Zone.parse(sourceStart.dateTime)
         : sourceStart?.date
           ? FormatUtils.parseAllDayDate(sourceStart.date)
           : startDate;
       const ageCount =
-        birthYear === null
-          ? null
-          : EventAge.resolveAgeCount(occurrenceStart.getFullYear(), birthYear);
+        birthYear === null ? null : EventAge.resolveAgeCount(Zone.year(occurrenceStart), birthYear);
 
       // Per-calendar text replacement (#153, #212). Read once per event and applied to
       // whichever single field it names — one field per block, because two blocks of one
@@ -2198,7 +2200,7 @@ export function groupEventsByDay(
 
     day.weekNumber = calculateWeekNumberWithMajorityRule(dayDate, config, firstDayOfWeek);
 
-    day.monthNumber = dayDate.getMonth();
+    day.monthNumber = Zone.month(dayDate);
   });
 
   // A calendar listed more than once has its events in this day put back in the order it sent
@@ -2231,13 +2233,13 @@ export function groupEventsByDay(
       if (aIsAllDay && a.start.date) {
         aStart = FormatUtils.parseAllDayDate(a.start.date).getTime();
       } else {
-        aStart = a.start.dateTime ? new Date(a.start.dateTime).getTime() : 0;
+        aStart = a.start.dateTime ? Zone.parse(a.start.dateTime).getTime() : 0;
       }
 
       if (bIsAllDay && b.start.date) {
         bStart = FormatUtils.parseAllDayDate(b.start.date).getTime();
       } else {
-        bStart = b.start.dateTime ? new Date(b.start.dateTime).getTime() : 0;
+        bStart = b.start.dateTime ? Zone.parse(b.start.dateTime).getTime() : 0;
       }
 
       if (aIsAllDay && bIsAllDay && aStart === bStart) {
@@ -2288,10 +2290,13 @@ export function groupEventsByDay(
           filteredEvents.push(event);
           continue;
         }
-        const currentCount = countsByEntry.get(entry) ?? 0;
+        // A rule's copy counts with the entry it was made from: one cap per entry, whatever look
+        // its events took.
+        const counted = entryOf(entry);
+        const currentCount = countsByEntry.get(counted) ?? 0;
         if (currentCount < entryMaxEvents) {
           filteredEvents.push(event);
-          countsByEntry.set(entry, currentCount + 1);
+          countsByEntry.set(counted, currentCount + 1);
         }
       }
       day.events = filteredEvents;
@@ -2327,7 +2332,7 @@ export function groupEventsByDay(
     if (stoppedIn) {
       const date = new Date(stoppedIn.timestamp);
       const next = stoppedIn.events.length > 0 ? 0 : latestFirst ? -1 : 1;
-      continueFrom = new Date(date.getFullYear(), date.getMonth(), date.getDate() + next);
+      continueFrom = Zone.at(Zone.year(date), Zone.month(date), Zone.date(date) + next);
     }
   }
 
@@ -2445,7 +2450,7 @@ export function groupEventsByDay(
   // the skip continues from.
   let emptyToday: Date | undefined;
   if (config.show_empty_today && !showEmptyDays) {
-    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const today = Zone.at(Zone.year(now), Zone.month(now), Zone.date(now));
     const offset = FormatUtils.getCalendarDayDiff(referenceStart, today);
     const hasEvents = Boolean(eventsByDay[FormatUtils.getLocalDateKey(today)]);
     const skippedOver =
@@ -2469,7 +2474,7 @@ export function groupEventsByDay(
     // (`continueFrom`), held inside the window. Built from local date fields, so a range across
     // a daylight-saving change is still whole days.
     const dayOf = (date: Date, offset = 0) =>
-      new Date(date.getFullYear(), date.getMonth(), date.getDate() + offset);
+      Zone.at(Zone.year(date), Zone.month(date), Zone.date(date) + offset);
     const windowFirstDay = dayOf(referenceDate);
     const windowLastDay = dayOf(referenceDate, config.days_to_show - 1);
     const listStart = continueFrom
@@ -2529,7 +2534,7 @@ export function groupEventsByDay(
 
     for (let i = 0; i <= dayDiff; i++) {
       const currentDate = new Date(startDateForEmptyDays);
-      currentDate.setDate(startDateForEmptyDays.getDate() + i);
+      Zone.setDate(currentDate, Zone.date(startDateForEmptyDays) + i);
 
       const dateKey = FormatUtils.getLocalDateKey(currentDate);
 
@@ -2537,9 +2542,9 @@ export function groupEventsByDay(
         const weekNumber = calculateWeekNumberWithMajorityRule(currentDate, config, firstDayOfWeek);
 
         const dayObj: Types.EventsByDay = {
-          weekday: translations.daysOfWeek[currentDate.getDay()],
-          day: currentDate.getDate(),
-          month: translations.months[currentDate.getMonth()],
+          weekday: translations.daysOfWeek[Zone.day(currentDate)],
+          day: Zone.date(currentDate),
+          month: translations.months[Zone.month(currentDate)],
           timestamp: currentDate.getTime(),
           events: [
             {
@@ -2553,7 +2558,7 @@ export function groupEventsByDay(
             },
           ],
           weekNumber,
-          monthNumber: currentDate.getMonth(),
+          monthNumber: Zone.month(currentDate),
         };
 
         allDays.push(dayObj);
@@ -2588,9 +2593,9 @@ export function emptyDay(
 ): Types.EventsByDay {
   const translations = Localize.getTranslations(language);
   return {
-    weekday: translations.daysOfWeek[date.getDay()],
-    day: date.getDate(),
-    month: translations.months[date.getMonth()],
+    weekday: translations.daysOfWeek[Zone.day(date)],
+    day: Zone.date(date),
+    month: translations.months[Zone.month(date)],
     timestamp: date.getTime(),
     events: [],
     weekNumber: calculateWeekNumberWithMajorityRule(
@@ -2598,7 +2603,7 @@ export function emptyDay(
       config,
       FormatUtils.getFirstDayOfWeek(config.first_day_of_week, hass?.locale),
     ),
-    monthNumber: date.getMonth(),
+    monthNumber: Zone.month(date),
   };
 }
 
@@ -2647,7 +2652,9 @@ export function processEvents(
         ...event,
         // A repaired event already carries the stamp, taken before its end was rewritten.
         _source: event._source ?? sourceEvent(event),
-        _matchedConfig: typeof entityConfig === 'object' ? entityConfig : undefined,
+        // The entry as the first rule its title matches leaves it, the entry itself for none.
+        _matchedConfig:
+          typeof entityConfig === 'object' ? entryForTitle(entityConfig, event.summary) : undefined,
         _arrival: arrival.get(event),
       };
       decorated._entityLabel = getEntityLabel(entityId, config, decorated);
@@ -2666,6 +2673,117 @@ export function processEvents(
   // which also avoids materializing segments that fall outside the window.
   Logger.debug(`Processed ${processedEvents.length} events after filtering`);
   return processedEvents;
+}
+
+//-----------------------------------------------------------------------------
+// TITLE RULES
+//-----------------------------------------------------------------------------
+
+/**
+ * Each rule's expression by its `match` and `words`, compiled once for the page whatever the number
+ * of entries, events or repaints; `null` for one that does not compile, reported once.
+ */
+const ruleExpressions = new Map<string, RegExp | null>();
+
+/** Each entry's copies, one per rule that gives its events a look of their own. */
+const ruleCopies = new WeakMap<Types.EntityConfig, Map<Types.TitleRule, Types.EntityConfig>>();
+
+/**
+ * The expression a rule's `words` are tested with, built as `allowlist` is (`wordPattern`), or
+ * `null` where it does not compile: such a rule is skipped, the rules after it still run, and one
+ * console line says so.
+ *
+ * @param rule - The rule
+ * @param entityId - Its calendar, which the console line names
+ * @returns The expression, or `null`
+ */
+function ruleExpression(rule: Types.TitleRule, entityId: string): RegExp | null {
+  const key = `${rule.match ?? 'anywhere'}\n${rule.words}`;
+  const known = ruleExpressions.get(key);
+  if (known !== undefined) return known;
+  let compiled: RegExp | null;
+  try {
+    compiled = wordPattern(rule.words, rule.match);
+  } catch (error) {
+    compiled = null;
+    Logger.warn(
+      `${entityId}: the rule for "${rule.words}" is not a pattern the card can read, so it is ` +
+        'skipped.',
+      error,
+    );
+  }
+  ruleExpressions.set(key, compiled);
+  return compiled;
+}
+
+/**
+ * The entry an event of this title is drawn with: the entry itself, or, where one of its `rules`
+ * matches the title, a copy carrying that rule's label and the rule (`_matchedRule`), whose color
+ * `resolveAccentColor` reads over the entry's. The first rule that matches decides, whole; what it
+ * leaves unset stays the entry's, so a rule that sets nothing keeps the entry's look and stops the
+ * rules after it. A private entry's rules do nothing, since a look chosen by the title would say
+ * what a private event is about.
+ *
+ * The same copy for the same entry and rule on every call, so an event keeps one stamp across
+ * processing runs and repaints. Every reader of `_matchedConfig` sees the rule's look this way,
+ * the merged rows' calendars included; {@link entryOf} leads back to the entry.
+ *
+ * @param entry - The entry that admitted the event
+ * @param title - The event's title as Home Assistant sent it, which `allowlist` reads too
+ * @returns The entry to stamp the event with
+ */
+export function entryForTitle(
+  entry: Types.EntityConfig,
+  title: string | null | undefined,
+): Types.EntityConfig {
+  const rules = entry.rules;
+  if (!rules || rules.length === 0 || entry.private === true || !title) return entry;
+  const rule = rules.find((each) => ruleExpression(each, entry.entity)?.test(title));
+  if (!rule || (rule.label === undefined && rule.color === undefined)) return entry;
+  let copies = ruleCopies.get(entry);
+  if (!copies) {
+    copies = new Map();
+    ruleCopies.set(entry, copies);
+  }
+  let copy = copies.get(rule);
+  if (!copy) {
+    copy = {
+      ...entry,
+      // The rule's label is read by its shape: the entry's `label_type` would read `mdi:swim` as
+      // text on a calendar labeled by text, so it goes with the label it was written for.
+      ...(rule.label !== undefined && { label: rule.label, label_type: undefined }),
+      _matchedRule: rule,
+      _baseEntry: entry,
+    };
+    copies.set(rule, copy);
+  }
+  return copy;
+}
+
+/**
+ * The entry a rule's copy was made from, or the entry itself: what counts an entry's events and
+ * places its merged locations.
+ *
+ * @param entry - An event's matched entry
+ * @returns The entry as configured
+ */
+export function entryOf(entry: Types.EntityConfig): Types.EntityConfig {
+  return entry._baseEntry ?? entry;
+}
+
+/**
+ * Every part an entry's labels can draw: its own label's and each rule's. For the scans that
+ * watch the people a label names, since a rule can name one the entry does not.
+ *
+ * @param entry - An entry under `entities`
+ * @returns The parts' values
+ */
+export function labelsOf(entry: string | Types.EntityConfig): string[] {
+  if (typeof entry === 'string') return [];
+  return [
+    ...Helpers.labelParts(entry.label),
+    ...(entry.rules ?? []).flatMap((rule) => Helpers.labelParts(rule.label)),
+  ];
 }
 
 function processMultiDayEvents(
@@ -2698,16 +2816,16 @@ function isMultiDayEvent(event: Types.CalendarEventData): boolean {
   if (event.start.date && event.end.date) {
     const startDate = FormatUtils.parseAllDayDate(event.start.date);
     const endDate = FormatUtils.parseAllDayDate(event.end.date);
-    endDate.setDate(endDate.getDate() - 1);
+    Zone.setDate(endDate, Zone.date(endDate) - 1);
 
-    return startDate.toDateString() !== endDate.toDateString();
+    return !Zone.sameDay(startDate, endDate);
   }
 
   if (event.start.dateTime && event.end.dateTime) {
-    const startDate = new Date(event.start.dateTime);
-    const endDate = new Date(event.end.dateTime);
+    const startDate = Zone.parse(event.start.dateTime);
+    const endDate = Zone.parse(event.end.dateTime);
 
-    return startDate.toDateString() !== endDate.toDateString();
+    return !Zone.sameDay(startDate, endDate);
   }
 
   return false;
@@ -2733,7 +2851,7 @@ function splitMultiDayEvent(event: Types.CalendarEventData): Types.CalendarEvent
   if (event.start.date && event.end.date) {
     const startDate = FormatUtils.parseAllDayDate(event.start.date);
     const endDate = FormatUtils.parseAllDayDate(event.end.date);
-    endDate.setDate(endDate.getDate() - 1); // Adjust end date (exclusive in iCal)
+    Zone.setDate(endDate, Zone.date(endDate) - 1); // Adjust end date (exclusive in iCal)
     // Compared as dates, not instants. Where the clocks change at midnight, a day whose 00:00
     // does not exist starts at 01:00, and `setDate` keeps that hour on every later day, so an
     // instant comparison against the last day's 00:00 stopped one day short.
@@ -2742,12 +2860,12 @@ function splitMultiDayEvent(event: Types.CalendarEventData): Types.CalendarEvent
     for (
       let date = new Date(startDate);
       FormatUtils.getLocalDateKey(date) <= lastDateStr;
-      date.setDate(date.getDate() + 1)
+      Zone.setDate(date, Zone.date(date) + 1)
     ) {
       const currentDateStr = FormatUtils.getLocalDateKey(date);
 
       const nextDate = new Date(date);
-      nextDate.setDate(nextDate.getDate() + 1);
+      Zone.setDate(nextDate, Zone.date(nextDate) + 1);
       const nextDateStr = FormatUtils.getLocalDateKey(nextDate);
 
       const segment: Types.CalendarEventData = {
@@ -2762,8 +2880,8 @@ function splitMultiDayEvent(event: Types.CalendarEventData): Types.CalendarEvent
       segments.push(segment);
     }
   } else if (event.start.dateTime && event.end.dateTime) {
-    const startDateTime = new Date(event.start.dateTime);
-    const endDateTime = new Date(event.end.dateTime);
+    const startDateTime = Zone.parse(event.start.dateTime);
+    const endDateTime = Zone.parse(event.end.dateTime);
 
     // Midnight opens the next date but occupies no time there. Keep a one-day event
     // whole. A day with a repeated 23:xx hour ends after its second pass through it.
@@ -2984,11 +3102,12 @@ function filterEventsForEntity(
     matchedEvents = matchedEvents.filter(
       (event) =>
         !event.start.dateTime ||
-        StartWindow.startsInWindow(new Date(event.start.dateTime), startWindow),
+        StartWindow.startsInWindow(Zone.parse(event.start.dateTime), startWindow),
     );
   }
 
   const field = entityConfig.filter_field;
+  const match = entityConfig.filter_match;
 
   // Both run, in this order, and the blocklist judges what the allowlist left. Until v4.2
   // the second test was an `else if`, so naming an allowlist silently retired the
@@ -3002,7 +3121,7 @@ function filterEventsForEntity(
   // that is the way the pair reads.
   if (entityConfig.allowlist) {
     try {
-      const allowPattern = new RegExp(entityConfig.allowlist, 'i');
+      const allowPattern = wordPattern(entityConfig.allowlist, match);
       matchedEvents = matchedEvents.filter((event) => {
         const subject = filterSubject(event, field);
         return Boolean(subject && allowPattern.test(subject));
@@ -3014,7 +3133,7 @@ function filterEventsForEntity(
 
   if (entityConfig.blocklist) {
     try {
-      const blockPattern = new RegExp(entityConfig.blocklist, 'i');
+      const blockPattern = wordPattern(entityConfig.blocklist, match);
       matchedEvents = matchedEvents.filter((event) => {
         const subject = filterSubject(event, field);
         return !(subject && blockPattern.test(subject));
@@ -3064,8 +3183,8 @@ function generateEventSignature(event: Types.CalendarEventData, ignoreLocation =
   let timeSignature = '';
 
   if (event.start.dateTime) {
-    const startTime = new Date(event.start.dateTime).getTime();
-    const endTime = event.end.dateTime ? new Date(event.end.dateTime).getTime() : 0;
+    const startTime = Zone.parse(event.start.dateTime).getTime();
+    const endTime = event.end.dateTime ? Zone.parse(event.end.dateTime).getTime() : 0;
     timeSignature = `${startTime}|${endTime}`;
   } else {
     timeSignature = `${event.start.date || ''}|${event.end.date || ''}`;
@@ -3127,6 +3246,27 @@ export function getEntityAccentColorWithOpacity(
 }
 
 /**
+ * The accent color of one entry of the configuration, resolved from that entry rather than from
+ * the first one written for its calendar: a chip that stands for an identity takes one of its
+ * entries' colors.
+ *
+ * @param entry - An entry under `entities`
+ * @param config - Current card configuration
+ * @param registryColors - Colors Home Assistant holds, keyed by entity ID
+ * @param hass - Connection whose template values are drawn
+ * @returns The solid color to draw
+ */
+export function getEntryAccentColor(
+  entry: string | Types.EntityConfig,
+  config: Types.Config,
+  registryColors?: ReadonlyMap<string, string>,
+  hass?: Types.Hass | null,
+): string {
+  const entityId = typeof entry === 'string' ? entry : entry.entity;
+  return resolveAccentColor(entityId, config, entry, registryColors, hass);
+}
+
+/**
  * Walk the accent-color chain for one calendar.
  *
  * @param entityId - Calendar the event came from
@@ -3143,7 +3283,22 @@ function resolveAccentColor(
   registryColors?: ReadonlyMap<string, string>,
   hass?: Types.Hass | null,
 ): string {
-  const fromHomeAssistant = registryColors?.get(entityId);
+  // Under an identity's look, `home-assistant` reads the identity's first source.
+  const fromHomeAssistant = registryColors?.get(
+    (typeof entityConfig === 'object' ? entityConfig._lookFrom : undefined) ?? entityId,
+  );
+
+  // A rule's color, over the calendar's: read as the calendar's own is, and where it draws nothing
+  // yet (a template still waiting, Home Assistant holding no color) the calendar's applies.
+  const byRule = TemplateValues.colorOf(
+    typeof entityConfig === 'object' ? entityConfig._matchedRule?.color : undefined,
+    hass,
+  );
+  if (EntityColors.isEntityColorSentinel(byRule)) {
+    if (fromHomeAssistant) return fromHomeAssistant;
+  } else if (byRule) {
+    return byRule;
+  }
 
   const perCalendar = TemplateValues.colorOf(
     typeof entityConfig === 'string' ? undefined : entityConfig?.accent_color,
@@ -3183,11 +3338,13 @@ export function getEntityLabel(
   config: Types.Config,
   event?: Types.CalendarEventData,
 ): Types.EntityConfig['label'] {
-  if (!entityId) return undefined;
-
+  // The entry an event carries answers first, with or without an entity: a person who holds no
+  // calendar or list has a look of her own and no entity to find it under (backlog item 821).
   if (event && event._matchedConfig) {
     return event._matchedConfig.label;
   }
+
+  if (!entityId) return undefined;
 
   const entityConfig = config.entities.find(
     (e) =>
@@ -3235,8 +3392,13 @@ export function resolveEntityLabel(
   event?: Types.CalendarEventData,
   hass?: Types.Hass | null,
 ): string | undefined {
-  const parts = Helpers.labelParts(getEntityLabel(entityId, config, event));
-  if (parts.length === 1) return resolveLabelPart(parts[0], entityId, config, event, hass);
+  const parts = Helpers.labelPartsOf(
+    getEntityLabel(entityId, config, event),
+    getEntitySetting(entityId, 'label_type', config, event),
+  );
+  if (parts.length === 1 && !parts[0].tag) {
+    return resolveLabelPart(parts[0].value, entityId, config, event, hass);
+  }
   const drawn = resolveLabelParts(entityId, config, event, hass);
   return drawn.length === 1 ? drawn[0].value : undefined;
 }
@@ -3280,7 +3442,10 @@ function resolveLabelPart(
   // doing nothing rather than like a mix-up.
   return followsPerson
     ? PersonPictures.personPicture(label, hass)
-    : EntityIcons.entityIcon(entityId, hass);
+    : EntityIcons.entityIcon(
+        getEntitySetting(entityId, '_lookFrom', config, event) ?? entityId,
+        hass,
+      );
 }
 
 /**
@@ -3345,26 +3510,31 @@ export function resolveLabelParts(
   event?: Types.CalendarEventData,
   hass?: Types.Hass | null,
 ): Types.ResolvedLabel[] {
-  const parts = Helpers.labelParts(getEntityLabel(entityId, config, event));
+  const type = getEntitySetting(entityId, 'label_type', config, event);
+  const parts = Helpers.labelPartsOf(getEntityLabel(entityId, config, event), type);
   if (parts.length === 0) return [];
 
   const iconColor = TemplateValues.colorOf(
     getEntitySetting(entityId, 'label_icon_color', config, event),
     hass,
   );
-  const type = getEntitySetting(entityId, 'label_type', config, event);
 
-  return parts.flatMap((part) => {
-    const value = resolveLabelPart(part, entityId, config, event, hass);
+  return parts.flatMap((part): Types.ResolvedLabel[] => {
+    // A tag is words and only ever words: no sentinel or person id inside one is looked up.
+    // `label_type: none` draws none, a tag part included.
+    if (part.tag) {
+      return type === 'none' ? [] : [{ value: part.value, type: 'tag', alt: '', entityId }];
+    }
+    const value = resolveLabelPart(part.value, entityId, config, event, hass);
     if (!value) return [];
     return [
       {
         value,
         iconColor,
         type,
-        alt: labelPartAlt(part, hass),
+        alt: labelPartAlt(part.value, hass),
         entityId,
-        person: PersonPictures.isPersonEntityId(part) ? part : undefined,
+        person: PersonPictures.isPersonEntityId(part.value) ? part.value : undefined,
       },
     ];
   });
@@ -3420,8 +3590,10 @@ export function resolveMergedLabels(
     if (labels.length > 1) return labels;
   }
 
+  // A tag inside a list carries its shape only on its part, so a row with one draws through the
+  // parts as a longer list does.
   const own = resolveLabelParts(event._entityId, config, event, hass);
-  return own.length > 1 ? own : undefined;
+  return own.length > 1 || own.some((label) => label.type === 'tag') ? own : undefined;
 }
 
 /**
@@ -3439,11 +3611,12 @@ export function getEntitySetting<K extends keyof Types.EntityConfig>(
   config: Types.Config,
   event?: Types.CalendarEventData,
 ): Types.EntityConfig[K] | undefined {
-  if (!entityId) return undefined;
-
+  // As in `getEntityLabel`: the entry an event carries answers, with or without an entity.
   if (event && event._matchedConfig) {
     return event._matchedConfig[settingName];
   }
+
+  if (!entityId) return undefined;
 
   const entityConfig = config.entities.find(
     (e) =>
@@ -3469,8 +3642,8 @@ export function isEventCurrentlyRunning(event: Types.CalendarEventData): boolean
 
   if (isAllDayEvent) return false;
 
-  const startDateTime = event.start.dateTime ? new Date(event.start.dateTime) : null;
-  const endDateTime = event.end.dateTime ? new Date(event.end.dateTime) : null;
+  const startDateTime = event.start.dateTime ? Zone.parse(event.start.dateTime) : null;
+  const endDateTime = event.end.dateTime ? Zone.parse(event.end.dateTime) : null;
 
   if (!startDateTime || !endDateTime) return false;
 
@@ -3505,7 +3678,7 @@ export function nextEventBoundary(
 ): number | null {
   let next: number | null = null;
   const today = new Date(now);
-  const midnight = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1).getTime();
+  const midnight = Zone.at(Zone.year(today), Zone.month(today), Zone.date(today) + 1).getTime();
   const consider = (at: number): void => {
     if (at > now && (next === null || at < next)) next = at;
   };
@@ -3517,12 +3690,12 @@ export function nextEventBoundary(
       const configured = getEntitySetting(event._entityId, 'allday_expires_at', config, event);
       if (parseTimeOfDay(configured)) {
         const lastDay = FormatUtils.parseAllDayDate(event.end.date);
-        lastDay.setDate(lastDay.getDate() - 1);
+        Zone.setDate(lastDay, Zone.date(lastDay) - 1);
         const day = FormatUtils.parseAllDayDate(event.start.date);
-        const startOfToday = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+        const startOfToday = Zone.at(Zone.year(today), Zone.month(today), Zone.date(today));
         if (day < startOfToday) day.setTime(startOfToday.getTime());
         // Today's and tomorrow's: one of them is the next ahead, whatever the hour.
-        for (let i = 0; i < 2 && day <= lastDay; i++, day.setDate(day.getDate() + 1)) {
+        for (let i = 0; i < 2 && day <= lastDay; i++, Zone.setDate(day, Zone.date(day) + 1)) {
           consider(allDayExpiryInstant(day, configured).getTime());
         }
       }
@@ -3531,8 +3704,8 @@ export function nextEventBoundary(
 
     if (!event.start?.dateTime || !event.end?.dateTime) continue;
 
-    const start = new Date(event.start.dateTime).getTime();
-    const end = new Date(event.end.dateTime).getTime();
+    const start = Zone.parse(event.start.dateTime).getTime();
+    const end = Zone.parse(event.end.dateTime).getTime();
     // An event running through midnight changes there too when split_multiday_events splits
     // it: one day's segment ends and the next day's begins, though the event does neither.
     const crossings = start < midnight && end > midnight ? [start, end, midnight] : [start, end];
@@ -3552,7 +3725,7 @@ export function nextEventBoundary(
 function progressSlice(event: Types.CalendarEventData): [Date, Date] | null {
   if (event._isEmptyDay) return null;
   if (event.start.dateTime && event.end.dateTime) {
-    return [new Date(event.start.dateTime), new Date(event.end.dateTime)];
+    return [Zone.parse(event.start.dateTime), Zone.parse(event.end.dateTime)];
   }
   if (event._splitFromTimedEvent && event.start.date && event.end.date) {
     return [
@@ -3576,7 +3749,7 @@ function progressSource(event: Types.CalendarEventData): [Date, Date] | null {
     (event._splitFromTimedEvent ? { start: event._sourceStart, end: event._sourceEnd } : null);
   const start = source?.start?.dateTime;
   const end = source?.end?.dateTime;
-  return start && end ? [new Date(start), new Date(end)] : null;
+  return start && end ? [Zone.parse(start), Zone.parse(end)] : null;
 }
 
 /**
@@ -3696,7 +3869,7 @@ export function resolveDayOfEvent(
 export function eventHasStarted(event: Types.CalendarEventData, now: Date): boolean {
   const start = event._sourceStart ?? event.start;
   const instant = start?.dateTime
-    ? new Date(start.dateTime)
+    ? Zone.parse(start.dateTime)
     : start?.date
       ? FormatUtils.parseAllDayDate(start.date)
       : null;
@@ -3978,7 +4151,10 @@ export function getBaseCacheKey(
   // One rule with the card's query identity, which this key begins with: see the helper.
   const firstDayPart = Helpers.firstDayKeyPart(normalizedStartDate, firstDayOfWeek);
 
-  return `${Constants.CACHE.EVENT_CACHE_KEY_PREFIX}${instanceId}_${entityIds}_${daysToShow}${startDatePart}${firstDayPart}${variant}${Constants.VERSION.CURRENT}`;
+  // The days a window covers depend on the zone; the browser's own adds nothing, as before.
+  const zonePart = Zone.key() ? `_${Zone.key()}` : '';
+
+  return `${Constants.CACHE.EVENT_CACHE_KEY_PREFIX}${instanceId}_${entityIds}_${daysToShow}${startDatePart}${firstDayPart}${variant}${zonePart}${Constants.VERSION.CURRENT}`;
 }
 
 /**
@@ -4089,7 +4265,7 @@ function getStartDateReference(config: Types.Config, firstDayOfWeek: number): Da
   }
 
   const now = new Date();
-  return new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  return Zone.at(Zone.year(now), Zone.month(now), Zone.date(now));
 }
 
 /**
@@ -4120,10 +4296,10 @@ export function calculateWeekNumberWithMajorityRule(
   firstDayOfWeek: number,
 ): number | null {
   if (FormatUtils.resolveWeekNumberMethod(config.show_week_numbers) === 'iso') {
-    const intoWeek = (date.getDay() - firstDayOfWeek + 7) % 7;
+    const intoWeek = (Zone.day(date) - firstDayOfWeek + 7) % 7;
     // Built from the date's fields, so the step is in calendar days whatever the offset does.
     return FormatUtils.getISOWeekNumber(
-      new Date(date.getFullYear(), date.getMonth(), date.getDate() - intoWeek + 3, 12),
+      Zone.at(Zone.year(date), Zone.month(date), Zone.date(date) - intoWeek + 3, 12),
     );
   }
 

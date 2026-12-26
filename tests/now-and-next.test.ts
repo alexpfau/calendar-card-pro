@@ -4,7 +4,7 @@
  * `docs/guide/now-and-next.md` prints a no-title phone tile for "what is on now, and what comes
  * next", and its promises are behaviors rather than option names: four events until tapped and
  * the rest on a tap, a free today that still says so, a plan on two people's calendars drawn
- * once, a countdown and a progress bar, two short lines per event, and an event tap of Nothing,
+ * once, a countdown and the time left, the start time alone under each title, and an event tap of Nothing,
  * where a tap on an event opens it by default, so a tap anywhere expands, while a hold on one
  * opens it. `tests/example-stories.test.ts` checks the
  * card's option names; nothing ran the card until this file.
@@ -27,10 +27,12 @@ import {
   type StoryEvent,
   type StoryHass,
   dropOption,
+  facesOf,
   listRows,
   mountStory,
   readStoryCard,
   rowTitled,
+  setOnProfiles,
   shadow,
   storyGuide,
   tap,
@@ -138,7 +140,9 @@ describe('the Now & Next card behaves as its page describes', () => {
   it('reads the card off the page, with the options the page teaches', () => {
     // The denominator. A page read as nothing would leave every arm below comparing an empty
     // card with an empty card, so the card is pinned by value before anything runs it.
-    expect(BLOCKS.map((block) => [block.entity, block.label ?? null])).toEqual([
+    // Each face is its profile's avatar (backlog item 821).
+    const faces = facesOf(CARD);
+    expect(BLOCKS.map((block) => [block.entity, faces[String(block.entity)]])).toEqual([
       ['calendar.anna', 'person.anna'],
       ['calendar.ben', 'person.ben'],
       ['calendar.leo', 'person.leo'],
@@ -151,7 +155,6 @@ describe('the Now & Next card behaves as its page describes', () => {
       filter_duplicates: true,
       show_empty_today: true,
       show_countdown: 'once_per_day',
-      show_progress_bar: true,
       show_location: false,
       show_end_time: false,
       tap_action: { action: 'expand' },
@@ -160,6 +163,9 @@ describe('the Now & Next card behaves as its page describes', () => {
       event_hold_action: { action: 'details' },
       list: { compact_events_to_show: 4 },
     });
+    // `show_time_left` already says how long is left, and no title in the tile is long.
+    expect(CARD).not.toHaveProperty('show_progress_bar');
+    expect(CARD).not.toHaveProperty('scroll_long_titles');
   });
 
   it('shows four events until tapped, then the rest of today and tomorrow, then folds back', async () => {
@@ -275,10 +281,8 @@ describe('the Now & Next card behaves as its page describes', () => {
       '/api/image/anna.jpg',
     );
 
-    // Control: the same card with every label taken off draws no face at all.
-    const faceless = withOptions(CARD, {
-      entities: BLOCKS.map(({ entity }) => ({ entity })),
-    });
+    // Control: the same card with every avatar set to none draws no face at all.
+    const faceless = setOnProfiles(CARD, 'avatar', 'none');
     const bare = await mountStory(faceless, WEEK);
     expect(listRows(bare).every((row) => row.labels.length === 0)).toBe(true);
   });
@@ -293,14 +297,13 @@ describe('the Now & Next card behaves as its page describes', () => {
     const card = await mountStory(CARD, WEEK);
     const shown = listRows(card).map((row) => [row.title, row.progress, row.countdown]);
     expect(shown).toEqual([
-      ['Bike repair', '50%', '1 hr left'],
-      ['Pilates', '50%', '30 min left'],
+      ['Bike repair', null, '1 hr left'],
+      ['Pilates', null, '30 min left'],
       ['Swimming', null, 'in 2 hours'],
       ['Zoo 🦒', null, 'in 5 hours'],
     ]);
 
-    // Control: without time left, a running event shows its bar and nothing where the
-    // countdown would go.
+    // Control: without time left, a running event shows nothing where the countdown would go.
     const barOnly = await mountStory(dropOption(CARD, 'show_time_left'), WEEK);
     expect(
       listRows(barOnly)
@@ -311,12 +314,9 @@ describe('the Now & Next card behaves as its page describes', () => {
       ['Pilates', null],
     ]);
 
-    // Control: the three options off, and none of the lines appears on any row.
+    // Control: the two options off, and neither line appears on any row.
     const plain = await mountStory(
-      dropOption(
-        dropOption(dropOption(CARD, 'show_countdown'), 'show_progress_bar'),
-        'show_time_left',
-      ),
+      dropOption(dropOption(CARD, 'show_countdown'), 'show_time_left'),
       WEEK,
     );
     expect(listRows(plain).map((row) => [row.title, row.progress, row.countdown])).toEqual(
@@ -345,8 +345,8 @@ describe('the Now & Next card behaves as its page describes', () => {
     expect(rowTitled(every, 'Piano').countdown).toBe('tomorrow');
   });
 
-  it('names the day of an event two days long instead of a bar', async () => {
-    // "Or which day of a longer one": Leo's daycare is closed today and tomorrow.
+  it('names no day on an event two days long, which only a progress bar would', async () => {
+    // Leo's daycare is closed today and tomorrow, and the tile draws no bar.
     const closed: StoryHass = {
       ...WEEK,
       payload: {
@@ -361,16 +361,16 @@ describe('the Now & Next card behaves as its page describes', () => {
     };
     const card = await mountStory(CARD, closed);
     expect(listRows(card).map((row) => [row.title, row.progress, row.countdown])).toEqual([
-      ['Daycare closed', null, 'Day 1 of 2'],
+      ['Daycare closed', null, null],
     ]);
 
-    // Control: without `show_progress_bar` the closure names no day.
-    const plain = await mountStory(dropOption(CARD, 'show_progress_bar'), closed);
-    expect(rowTitled(plain, 'Daycare closed').countdown).toBeNull();
+    // Control: with `show_progress_bar` the closure names its day.
+    const counted = await mountStory(withOptions(CARD, { show_progress_bar: true }), closed);
+    expect(rowTitled(counted, 'Daycare closed').countdown).toBe('Day 1 of 2');
   });
 
-  it('keeps every event to two short lines: no place, no end time', async () => {
-    // "Two short lines per event": the title, and a time line holding only the start.
+  it('keeps the start time alone under each title: no place, no end time', async () => {
+    // "Only the start time under each title": no place, and no end.
     const card = await mountStory(CARD, WEEK);
     await tap(card, haCard(card));
     const dentist = rowTitled(card, 'Dentist');

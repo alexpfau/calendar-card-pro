@@ -1,15 +1,15 @@
 # Filtering & Text Replacement
 
 Filtering decides which of a calendar's events the card shows; text replacement decides what they
-say once shown. Both are set for each calendar in its `entities` entry, except duplicate
-filtering, which works across calendars.
+say once shown. Both are set on each calendar under its [profile](/features/people), except
+duplicate filtering, which works across calendars.
 
 ## 🔍 Event Filtering
 
 Calendar Card Pro provides powerful filtering capabilities to control exactly which events appear on your dashboard:
 
 ::: tip Visual Editor
-Each calendar's own filters are on that calendar's page, under **Which Events**: **Hide Events Containing** (`blocklist`) and **Only Show Events Containing** (`allowlist`) among them, each taking one word or phrase at a time, with **Match Against** choosing the field they read. **Filter Duplicates** works across calendars, so it is card-wide: find it on the **Which Events** page.
+Each calendar's own filters are on that calendar's page, under **Which Events**: **Hide Events Containing** (`blocklist`) and **Only Show Events Containing** (`allowlist`) among them, each taking one word or phrase at a time, with **Match Against** choosing the field they read and **Match Words** how they match it. **Filter Duplicates** works across calendars, so it is card-wide: find it on the **Which Events** page.
 :::
 
 ### Filtering by Event Name
@@ -18,21 +18,24 @@ Each calendar's own filters are on that calendar's page, under **Which Events**:
 only the ones that match. Both are regular expressions, so `|` separates alternatives:
 
 ```yaml
-entities:
-  - entity: calendar.work
-    blocklist: 'Private|Conference' # Hide events with these words
-  - entity: calendar.personal
-    allowlist: 'Birthday|Anniversary' # Only show events with these words
+profiles:
+  - calendars:
+      - entity: calendar.work
+        blocklist: 'Private|Conference' # Hide events with these words
+  - calendars:
+      - entity: calendar.personal
+        allowlist: 'Birthday|Anniversary' # Only show events with these words
 ```
 
 Set both and both apply: an event has to match the allowlist _and_ escape the blocklist to be
 shown. That is how you say "these, except those":
 
 ```yaml
-entities:
-  - entity: calendar.energy
-    allowlist: 'Cheap' # only the cheap-rate events
-    blocklist: 'quarter' # but not the quarter-hourly ones
+profiles:
+  - calendars:
+      - entity: calendar.energy
+        allowlist: 'Cheap' # only the cheap-rate events
+        blocklist: 'quarter' # but not the quarter-hourly ones
 ```
 
 ### Matching the Location or Description Instead
@@ -42,10 +45,11 @@ it takes `title`, `location` or `description`, and applies to that calendar's `b
 and `allowlist` alike.
 
 ```yaml
-entities:
-  - entity: calendar.work
-    filter_field: location
-    blocklist: 'zoom\.us' # hide the events whose location is a Zoom link
+profiles:
+  - calendars:
+      - entity: calendar.work
+        filter_field: location
+        blocklist: 'zoom\.us' # hide the events whose location is a Zoom link
 ```
 
 It selects a field rather than adding one, so a calendar filtering on `location` has
@@ -54,6 +58,46 @@ block filters independently.
 
 An event that has no location at all, or no description, counts as not matching: an
 allowlist drops it and a blocklist keeps it, just as for an event with no title.
+
+### Matching Whole Words
+
+`filter_match` decides how a calendar's two lists match: anywhere in the text, the default, as
+whole words, or as whole words at the start. That lets one short tag pick out one person's
+events: `T` keeps "T: Dentist" without catching "Tennis".
+
+```yaml
+profiles:
+  - calendars:
+      - entity: calendar.family
+        allowlist: 'T'
+        filter_match: start # "T: Dentist" and "T Swim", not "Tennis" or "Lunch with T"
+```
+
+| Value                | `T` matches                            |
+| -------------------- | -------------------------------------- |
+| `anywhere` (default) | "T: Dentist", "Lunch with T", "Tennis" |
+| `whole_words`        | "T: Dentist", "Lunch with T"           |
+| `start`              | "T: Dentist"                           |
+
+It applies to both lists of the calendar, in the field `filter_field` names. In the visual
+editor it is **Match Words**, beside **Match Against**, and
+[Split This Calendar](/features/editor#split-this-calendar) **By Words** offers it too.
+
+::: details Letters, Punctuation & Hand-Written Patterns
+
+- A word is letters, in any script and with their accents, and digits: `Café` does not match
+  inside "Cafés", and `2` does not match "Room 20". Spaces and punctuation end a word, so `T`
+  matches "(T) Swim", "T: Dentist" and "Anna, T and Ben".
+- A tag that begins or ends in punctuation needs no space on that side: `UB:` matches
+  "UB:Lunch" as well as "UB: Lunch".
+- `start` skips any spaces in front of the field.
+- Languages written without spaces between words, such as Chinese or Japanese, give the card no
+  word ends to find; keep `anywhere` for them.
+- A hand-written expression is matched as a whole: under `start`, `T|A` keeps titles that begin
+  with the word T or the word A. Under `whole_words` and `start` a few escapes that `anywhere`
+  accepts, such as `\-`, are not valid, and that list is then ignored as any broken pattern is.
+
+:::
 
 ::: details Case, Broken Patterns, Plain Patterns & HTML in Descriptions
 
@@ -83,10 +127,11 @@ title pattern can catch them reliably.
 They all carry the same tell in their description, and `filter_field` reaches it:
 
 ```yaml
-entities:
-  - entity: calendar.work
-    filter_field: description
-    blocklist: 'tasks\.google\.com/task/'
+profiles:
+  - calendars:
+      - entity: calendar.work
+        filter_field: description
+        blocklist: 'tasks\.google\.com/task/'
 ```
 
 Google's boilerplate reads:
@@ -110,15 +155,18 @@ Pairing `filter_field: location` with [`location_icon`](/features/event-content#
 splits one calendar into online and in-person halves, each with its own icon and color:
 
 ```yaml
-entities:
-  - entity: calendar.work
-    allowlist: 'Microsoft Teams'
-    filter_field: location
-    accent_color: '#6264a7'
-  - entity: calendar.work
-    blocklist: 'Microsoft Teams'
-    filter_field: location
-    location_icon: mdi:office-building
+profiles:
+  - name: Work
+    calendars:
+      - entity: calendar.work
+        allowlist: 'Microsoft Teams'
+        filter_field: location
+        color: '#6264a7'
+      - entity: calendar.work
+        blocklist: 'Microsoft Teams'
+        filter_field: location
+        location_icon: mdi:office-building
+        color: var(--primary-color)
 ```
 
 Because the same pattern is allowed in one block and blocked in the other, every event
@@ -130,6 +178,9 @@ Teams meetings need no allowlist to get their icon; that happens on its own. Thi
 is for when you want the two halves styled differently, or want a specific icon on the
 half that is _not_ a Teams call.
 
+A word in the title needs no second block: a [rule](#labels-colors-by-words) gives it its own
+label and color.
+
 ### Hiding a Location That Is Really a Meeting URL
 
 Online meetings tend to put a long join URL where a room name should be, and one of those
@@ -140,14 +191,15 @@ event — just not that line of text under it.
 the calendar on the pattern and turn the location off on the half that carries the URL:
 
 ```yaml
-entities:
-  - entity: calendar.work
-    filter_field: location
-    allowlist: 'zoom\.us|teams\.microsoft\.com|meet\.google\.com'
-    show_location: false
-  - entity: calendar.work
-    filter_field: location
-    blocklist: 'zoom\.us|teams\.microsoft\.com|meet\.google\.com'
+profiles:
+  - calendars:
+      - entity: calendar.work
+        filter_field: location
+        allowlist: 'zoom\.us|teams\.microsoft\.com|meet\.google\.com'
+        show_location: false
+      - entity: calendar.work
+        filter_field: location
+        blocklist: 'zoom\.us|teams\.microsoft\.com|meet\.google\.com'
 ```
 
 The online meetings keep their title, their time and their icon and lose only the URL.
@@ -170,10 +222,12 @@ a clock time, and `all_day` keeps just the all-day ones.
 ```yaml
 type: custom:calendar-card-pro
 event_type: timed # Card-wide: no all-day events anywhere
-entities:
-  - calendar.work
-  - entity: calendar.birthdays
-    event_type: all # This one calendar departs from the card
+profiles:
+  - calendars:
+      - calendar.work
+  - calendars:
+      - entity: calendar.birthdays
+        event_type: all # This one calendar departs from the card
 ```
 
 Its more interesting use is as a way of splitting a single calendar in two. Because `timed`
@@ -183,13 +237,14 @@ carry its own label and colors:
 
 ```yaml
 type: custom:calendar-card-pro
-entities:
-  - entity: calendar.family
-    event_type: all_day # Birthdays, holidays, trips
-    accent_color: '#9e9e9e'
-  - entity: calendar.family
-    event_type: timed # Appointments, meetings
-    accent_color: '#1e88e5'
+profiles:
+  - calendars:
+      - entity: calendar.family
+        event_type: all_day # Birthdays, holidays, trips
+        color: '#9e9e9e'
+      - entity: calendar.family
+        event_type: timed # Appointments, meetings
+        color: '#1e88e5'
 ```
 
 This is the same technique as [Advanced Filtering Techniques](#advanced-filtering-techniques)
@@ -223,10 +278,12 @@ calendar is the common case: the truck comes in the morning, and otherwise the c
 entry sits on the card until midnight.
 
 ```yaml
-entities:
-  - entity: calendar.waste_collection
-    allday_expires_at: '10:00' # gone from mid-morning, once the truck has been
-  - calendar.family # unaffected — birthdays stay up all day
+profiles:
+  - calendars:
+      - entity: calendar.waste_collection
+        allday_expires_at: '10:00' # gone from mid-morning, once the truck has been
+  - calendars:
+      - calendar.family # unaffected — birthdays stay up all day
 ```
 
 - It is per calendar and has no card-wide counterpart.
@@ -256,9 +313,10 @@ time_grid:
   show_past_events: false
 month:
   show_past_events: false
-entities:
-  - entity: calendar.waste_collection
-    allday_expires_at: '10:00'
+profiles:
+  - calendars:
+      - entity: calendar.waste_collection
+        allday_expires_at: '10:00'
 ```
 
 :::
@@ -277,11 +335,13 @@ every day except the weekend and `weekends` for the weekend days alone; leave it
 every day qualifies, which is the default.
 
 ```yaml
-entities:
-  - entity: calendar.school_holidays
-    days_of_week: weekdays # term dates matter on school days
-    split_multiday_events: true # judge each day of the holiday on its own
-  - calendar.family # keeps its weekend events
+profiles:
+  - calendars:
+      - entity: calendar.school_holidays
+        days_of_week: weekdays # term dates matter on school days
+        split_multiday_events: true # judge each day of the holiday on its own
+  - calendars:
+      - calendar.family # keeps its weekend events
 ```
 
 Like `event_type`, the two values are exact opposites, so listing one calendar twice — once
@@ -333,10 +393,12 @@ within certain hours of the day. They suit a busy shared calendar of which only 
 or only the morning, matters to you:
 
 ```yaml
-entities:
-  - entity: calendar.volunteer_shifts
-    starts_after: '16:00' # only the shifts that start after work
-  - calendar.family # keeps all its events
+profiles:
+  - calendars:
+      - entity: calendar.volunteer_shifts
+        starts_after: '16:00' # only the shifts that start after work
+  - calendars:
+      - calendar.family # keeps all its events
 ```
 
 - An event stays when it starts **at or after** `starts_after` and **before** `starts_before`.
@@ -346,9 +408,9 @@ entities:
 - Each event is judged once, by when it starts. A meeting from 15:00 to 17:00 is left out by
   `starts_after: '16:00'`, and an event over several days, an on-call week for one, is kept or
   left out on every day it covers.
-- The hours are read in the time zone of the device showing the card, the one it prints times
-  in, not in Home Assistant's. A tablet set to another time zone keeps the events that start
-  within those hours on its own clock.
+- The hours are read in the time zone the card prints times in: your device's, or Home
+  Assistant's where your profile asks for the server's (see
+  [Which Time Zone the Card Uses](/features/start-date-offset#which-time-zone-the-card-uses)).
 - All-day events always show, since they start at no particular time. Add
   [`event_type: timed`](#separating-all-day-from-timed-events) to leave them out too.
 - Like the calendar's other filters, the hours apply in every layout and to
@@ -381,18 +443,20 @@ When several calendars carry the same events — shared family or team calendars
 `filter_duplicates` collapses each repeated event to a single row:
 
 ```yaml
-entities:
-  - calendar.personal # Listed first, so its copy of a shared event is the one kept
-  - calendar.family # Its duplicate copy is hidden
+profiles:
+  - calendars:
+      - calendar.personal # Listed first, so its copy of a shared event is the one kept
+  - calendars:
+      - calendar.family # Its duplicate copy is hidden
 filter_duplicates: true
 ```
 
 An event counts as a duplicate of another when its original **title**, **start**, **end** and
 **location** all match. Among copies that pass their calendar's filters, the calendar listed
-**first** in `entities` keeps the event, and of that calendar's entries, the first that lets it
-through. The row carries that entry's own `color` and `accent_color`. A calendar counts where it
-is first listed, so an entry of it further down still wins over a calendar listed in between;
-see _Calendars That Skip a Day_ below.
+**first** in `profiles` keeps the event, and of that calendar's entries, the first that lets it
+through. The row carries that entry's own `color` and `event_color`. A calendar counts where it
+is first listed, so an entry of it further down, under a later profile, still wins over a
+calendar listed in between; see _Calendars That Skip a Day_ below.
 
 `filter_duplicates: ignore_location` leaves the location out, matching on title, start and end
 alone. It suits holiday calendars: Home Assistant's Holiday integration gives each holiday its
@@ -400,20 +464,24 @@ calendar's name as the location, so `true` keeps a holiday two regional calendar
 and `ignore_location` shows it once:
 
 ```yaml
-entities:
-  - calendar.holidays_bavaria # Listed first, so its copy, location included, is the one kept
-  - calendar.holidays_ticino
+profiles:
+  - calendars:
+      - calendar.holidays_bavaria # Listed first, so its copy, location included, is the one kept
+  - calendars:
+      - calendar.holidays_ticino
 filter_duplicates: ignore_location
 ```
 
 `filter_duplicates: merge_locations` matches the same way and lists every copy's location on
-the row kept, in `entities` order, separated by a middle dot (`·`). It suits one event held in a
+the row kept, in `profiles` order, separated by a middle dot (`·`). It suits one event held in a
 different place on each calendar, such as a meeting Anna and Ben join from their own rooms:
 
 ```yaml
-entities:
-  - calendar.anna # Room A
-  - calendar.ben # Room B
+profiles:
+  - calendars:
+      - calendar.anna # Room A
+  - calendars:
+      - calendar.ben # Room B
 filter_duplicates: merge_locations # One row, at "Room A · Room B"
 ```
 
@@ -424,7 +492,9 @@ and end, listing every location**.
 
 When the merge spans two or more **distinct** calendars, the surviving row can also name every
 calendar the event belongs to and take a color that marks it as shared; see
-[Labeling & Coloring Shared Events](#labeling-coloring-shared-events).
+[Labeling & Coloring Shared Events](#labeling-coloring-shared-events). Its details name every one
+of those calendars, and a press on one opens that calendar's own copy, to
+[change or delete it there](/features/actions#adding-to-several-calendars).
 
 ::: warning Matching Ignores Which Calendar an Event Came From
 Any two events that share a title, start, end and location are treated as duplicates, even if
@@ -440,25 +510,29 @@ calendar that excludes a date cannot remove another calendar's eligible copy:
 
 ```yaml
 filter_duplicates: true
-entities:
-  - entity: calendar.anna
-    days_of_week: weekdays
-  - calendar.ben
+profiles:
+  - calendars:
+      - entity: calendar.anna
+        days_of_week: weekdays
+  - calendars:
+      - calendar.ben
 ```
 
-On a weekend, a shared event still appears from Ben's calendar. Add a weekend entry for Anna
-below Ben's and a shared Saturday event takes that entry's look instead, because Anna is listed
+On a weekend, a shared event still appears from Ben's calendar. Add a weekend entry to Anna's
+calendar and a shared Saturday event takes that entry's look instead, because Anna is listed
 before Ben and her weekend entry is the first of hers that keeps the event:
 
 ```yaml
 filter_duplicates: true
-entities:
-  - entity: calendar.anna
-    days_of_week: weekdays
-  - calendar.ben
-  - entity: calendar.anna
-    days_of_week: weekends
-    accent_color: '#ff6c92'
+profiles:
+  - calendars:
+      - entity: calendar.anna
+        days_of_week: weekdays
+      - entity: calendar.anna
+        days_of_week: weekends
+        color: '#ff6c92'
+  - calendars:
+      - calendar.ben
 ```
 
 :::
@@ -490,10 +564,10 @@ calendar's row.
 ### Labeling & Coloring Shared Events
 
 When filtering collapses an event that two or more **distinct** calendars hold, the surviving
-row can show **who** it belongs to, with every calendar's label, and **that** it is shared,
+row can show **who** it belongs to, with every profile's avatar, and **that** it is shared,
 with `duplicate_accent_color`:
 
-<img src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/example_shared_event_color.png" alt="One calendar's events in pink and another's in blue, with the events both calendars share drawn in gold and showing both calendars' pictures" width="600"><br>
+<img src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/example_shared_event_color.png" alt="One calendar's events in pink and another's in blue, with the events both calendars share drawn in gold and led by both people's faces, overlapping" width="600"><br>
 
 Anna's own events stay pink and Ben's stay blue. Anything they both hold shows **both** faces
 in front of the title and turns gold. This is Friday and Saturday of the
@@ -503,20 +577,30 @@ card:
 ```yaml
 filter_duplicates: true
 duplicate_accent_color: '#ffb74d'
-entities:
-  - entity: calendar.anna
-    label: person.anna
-    accent_color: '#ff6c92'
-  - entity: calendar.ben
-    label: person.ben
-    accent_color: '#03a9f4'
+profiles:
+  - name: Anna
+    person: person.anna
+    color: '#ff6c92'
+    calendars:
+      - calendar.anna
+  - name: Ben
+    person: person.ben
+    color: '#03a9f4'
+    calendars:
+      - calendar.ben
 ```
 
-**The labels need nothing switched on.** A merged row draws the label of every calendar it
-came from, in the order the calendars are listed. Labels that resolve to the same value, such
-as the same emoji or `mdi:` icon, are drawn **once**. It takes two different labels to combine
-them: with fewer, the row shows the label of the calendar its copy came from, or none where that
-calendar has no label, even when another calendar in the merge has one.
+**The faces need nothing switched on.** A merged row draws the avatar of each profile it came
+from once, overlapping, the kept copy's first, up to three and then "+N"; see
+[Avatars Before a Title](/features/people#avatars-before-a-title).
+
+**Calendar labels combine on their own terms.** Where the calendars carry a
+[`label`](/features/core-settings#choosing-how-a-label-is-read), a merged row draws the label of
+every calendar it came from, in the order the calendars are listed, after the avatars. Labels
+that resolve to the same value, such as the same emoji or `mdi:` icon, are drawn **once**. It
+takes two different labels to combine them: with fewer, the row shows the label of the calendar
+its copy came from, or none where that calendar has no label, even when another calendar in the
+merge has one.
 
 **The color is the one line you switch on.** `duplicate_accent_color` replaces the accent of a
 merged row — the accent bar, the row's background tint when
@@ -532,8 +616,8 @@ A person's picture, an image, an emoji or an `mdi:` icon is drawn at the size of
 picture at its [`label_image_size`](/features/core-settings#sizing-a-picture-label), so several in
 a row read as a row of faces or badges. Plain text is not combined into a phrase: two
 calendars labeled `Anna:` and `Ben:` render as `Anna: Ben:`, not `Anna & Ben:`. If you label
-calendars with names and share events between them, prefer
-[a person's picture](/features/core-settings#showing-a-persons-picture).
+calendars with names and share events between them, give each person a profile instead, whose
+avatars stack on a shared row.
 :::
 
 ::: details Where the Labels Show & One Calendar Listed Twice
@@ -542,87 +626,113 @@ calendars with names and share events between them, prefer
   banners, on month view's lines and bars in its weeks and in a day's list in month view.
 - The [event details](/features/actions#event-details) a tap opens on a merged row name every
   calendar it came from, each with its own color dot.
-- Labels and color both need two or more **distinct** calendars. A calendar listed twice to
-  [map icons by keyword](#mapping-icons-onto-events-by-keyword) keeps the single icon of the
-  first block that matches and its own calendar's color.
+- Labels and color both need two or more **distinct** calendars. A calendar whose
+  [rules](#labels-colors-by-words) style an event shows the label of its first matching rule, and a
+  calendar listed twice shows its first matching entry's.
 
 :::
 
 ### Advanced Filtering Techniques
 
-Listing one calendar once per category, each block with its own filter, label and accent
-color, styles different kinds of event from the same calendar differently. A last block
-blocks every pattern above it and catches the rest:
+Listing one calendar once per category, each block with its own filter, gives each kind of event
+every per-calendar option of its own: a countdown on birthdays only, a text replacement, a lane, a
+cap on how many show. Where the kinds differ only in their label and color,
+[rules](#labels-colors-by-words) do it in one entry. A last block blocks every pattern above it and
+catches the rest:
 
 ```yaml
-entities:
-  - entity: calendar.family
-    allowlist: 'shopping|grocery' # Only show shopping-related events
-    label: '🛒' # Add shopping cart label to these events
-    accent_color: '#1e88e5' # Blue accent for shopping events
-  - entity: calendar.family
-    allowlist: 'birthday|anniversary' # Only show celebration events
-    label: '🎉' # Add celebration label to these events
-    accent_color: '#e91e63' # Pink accent for celebration events
-  - entity: calendar.family
-    blocklist: 'shopping|grocery|birthday|anniversary' # Show all other events
-    accent_color: '#607d8b' # Neutral accent for all other events
-    # No label for remaining events
+profiles:
+  - calendars:
+      - entity: calendar.family
+        allowlist: birthday # Only birthdays
+        label: '🎂'
+        show_countdown: true # Count down to birthdays alone
+        replace_pattern: "'s birthday" # "Ben's birthday" reads "Ben"
+      - entity: calendar.family
+        blocklist: birthday # Everything else, without a countdown
 ```
 
 In the visual editor, build this with **Duplicate** in the calendar's ⋮ menu, once for each
-extra block, and then give each entry its own filter, label and color on its page. See
+extra block, and then give each entry its own filter and options on its page. See
 [Calendar Actions](/features/editor#calendar-actions).
 
-Any event whose title matches two of these blocks is drawn once per block. If your patterns
-can overlap, add `filter_duplicates: true` — see
-[Mapping Icons Onto Events by Keyword](#mapping-icons-onto-events-by-keyword) below for what
-it does and which copy survives.
+Any event whose title matches two of these blocks is drawn once per block. If your patterns can
+overlap, add [`filter_duplicates: true`](#filtering-duplicate-events), which keeps the copy of the
+block listed **first**. The option is card-level, so it also merges events your other calendars
+share.
 
-### Mapping Icons Onto Events by Keyword
+### Labels & Colors by Words
 
-The same shape gives every event an icon chosen by what its title says, without adding
-emoji to the events themselves. A `label` holding an `mdi:` value renders as an icon, with
-no `label_type` to set:
+`rules` give a calendar's events a label and a color by the words in their titles, without
+editing the events: a swimmer before every swim practice, a bin and green on collection day. Each
+rule names its `words`, and the first rule whose words are in a title gives that event its
+`label`, its `color`, or both. Events no rule matches keep the calendar's own look.
 
 ```yaml
-filter_duplicates: true
-entities:
-  - entity: calendar.family
-    allowlist: swim
-    label: mdi:swim
-  - entity: calendar.family
-    allowlist: meeting
-    label: mdi:briefcase
-  - entity: calendar.family
-    allowlist: birthday
-    label: mdi:cake
-  - entity: calendar.family
-    blocklist: 'swim|meeting|birthday'
+profiles:
+  - name: Family
+    calendars:
+      - entity: calendar.family
+        label: 👪
+        rules:
+          - words: swim
+            label: mdi:swim
+          - words: meeting
+            label: mdi:briefcase
+          - words: birthday
+            label: 🎂
+            color: '#e91e63'
+          - words: garbage|recycling
+            label: mdi:trash-can
+            color: '#43a047'
 ```
 
-The last block is the catch-all: it blocks every keyword the blocks above it match, so
-anything unmapped still appears, with no icon. Give it a `label` of its own —
-`mdi:calendar-blank`, say — if you would rather unmapped events carried a fallback icon
-than none.
+| Option  | Type           | Default        | Description                                                                                                                                                          |
+| ------- | -------------- | -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `words` | string         | -              | Required. What the title has to contain, read as `allowlist` reads it: any capitalization, `\|` between alternatives, and a regular expression where you need one    |
+| `match` | string         | `anywhere`     | `anywhere`, `whole_words`, or `start` for words at the start of the title, as [`filter_match`](#matching-whole-words) reads them                                     |
+| `label` | string or list | the calendar's | The label the event takes in place of the calendar's: anything a calendar's [`label`](/features/core-settings#choosing-how-a-label-is-read) takes, read by its shape |
+| `color` | string         | the calendar's | The event's accent: its bar, its tint and its all-day badge. Any CSS color, a template, or `home-assistant`                                                          |
 
-::: warning `filter_duplicates: true` Is Doing Real Work Here
-**A title can match more than
-one block** — "Swim meeting" matches both `swim` and `meeting` — and each matching block
-contributes its own copy, so that event is drawn **twice**, once per icon. Turning
-`filter_duplicates` on collapses the copies and keeps the one from the block listed
-**first**, which turns the block order into the priority order of a mapping table. With the
-blocks above, "Swim meeting" takes `mdi:swim`; list `meeting` before `swim` and the same
-event takes `mdi:briefcase`.
+- **The first match wins.** Rules are tried in order, and the first whose words the title holds
+  decides the event's look, whole. "Swim meeting" above takes the swimmer; list `meeting` first
+  and it takes the briefcase. Put the most specific words first.
+- **What a rule leaves unset stays the calendar's.** A rule with only a `color` keeps the
+  calendar's label, and one with only a `label` keeps its color. `label: []` takes the calendar's
+  label away for those events. A rule with neither keeps the
+  calendar's look and stops the rules after it, an exception you can put before a broader rule:
+  `words: swim meeting` before `words: swim`.
+- **A rule's label replaces the calendar's** for that event, and its color is drawn over the
+  calendar's own color and its profile's. The profile's chip, lane and avatar keep the profile's
+  color.
+- **Whole words and starts.** `match: whole_words` keeps `swim` from matching "Swimming", and
+  `match: start` with `words: 'B:'` finds the events whose titles begin with `B:`.
+- **Rules only style.** They never show or hide an event, so `allowlist` and `blocklist` still
+  decide which events appear, and rules style what is left.
 
-The option is card-level, not per calendar, so switching it on for this also deduplicates
-across your other calendars — see [Filtering Duplicate Events](#filtering-duplicate-events)
-for what that means, and reorder `entities` if a shared event starts appearing under
-styling you did not expect.
+In the visual editor, a calendar's page lists its rules under **Label & Color by Words**, each with
+its words, label and color, and **Add Rule** after the last. A card built the older way, one entry
+per keyword with an `allowlist` and its own label, shows **Fold Into Rules** on the calendar in
+the editor's overview, which turns those entries into one with rules.
+See [the editor](/features/editor#label-color-by-words).
+
+::: details Edge Cases
+
+- A rule reads the title as Home Assistant sends it, before
+  [`replace_pattern`](#text-replacement) changes it, as `allowlist` does.
+- A private calendar's rules do nothing: its events keep the calendar's own label and color, since
+  a look chosen by the title would say what a private event is about.
+- On a row merged by [`filter_duplicates`](#filtering-duplicate-events), each calendar's label
+  is its first matching rule's, and `duplicate_accent_color`, where set, still colors the row.
+- A rule's `color` written as a template that has no value yet, or as `home-assistant` where Home
+  Assistant holds no color, leaves the calendar's color in place.
+- A rule whose `words` are not a pattern the card can read is skipped, and the rules after it
+  still apply. The visual editor marks such a rule.
+- Rules match the title only. To style events by their location or description, list the
+  calendar twice with [`filter_field`](#matching-the-location-or-description-instead), as
+  [Giving Teams Meetings Their Own Icon](#giving-teams-meetings-their-own-icon) does.
+
 :::
-
-Put the most specific keywords first, since the first match wins. Each rule can also carry
-a `color` and an `accent_color`, so a mapping can be more than an icon.
 
 ## ✏️ Text Replacement
 
@@ -659,9 +769,10 @@ Birthday calendars in particular tend to prefix every entry, which costs the sam
 every row and tells you nothing:
 
 ```yaml
-entities:
-  - entity: calendar.birthdays
-    replace_pattern: 'Birthday of '
+profiles:
+  - calendars:
+      - entity: calendar.birthdays
+        replace_pattern: 'Birthday of '
 ```
 
 `Birthday of Ben` becomes `Ben`. With no `replace_with`, whatever matched
@@ -672,18 +783,20 @@ occurrence — so a fragment repeated inside one generated title is removed from
 just the first:
 
 ```yaml
-entities:
-  - entity: calendar.work
-    replace_pattern: '\[AUTO\] '
+profiles:
+  - calendars:
+      - entity: calendar.work
+        replace_pattern: '\[AUTO\] '
 ```
 
 Capture groups work too, which is often tidier than deleting:
 
 ```yaml
-entities:
-  - entity: calendar.birthdays
-    replace_pattern: 'Birthday of (.+)'
-    replace_with: '$1 🎂'
+profiles:
+  - calendars:
+      - entity: calendar.birthdays
+        replace_pattern: 'Birthday of (.+)'
+        replace_with: '$1 🎂'
 ```
 
 ::: details A Pattern That Is Not a Regular Expression
@@ -699,9 +812,10 @@ Leave `replace_pattern` out and the whole field is replaced, whatever it said. T
 shared-calendar case: the family card shows that something is on, without showing what.
 
 ```yaml
-entities:
-  - entity: calendar.personal
-    replace_with: 'Busy'
+profiles:
+  - calendars:
+      - entity: calendar.personal
+        replace_with: 'Busy'
 ```
 
 Every event from that calendar now reads `Busy`, keeping its time, its color and its place in
@@ -724,11 +838,12 @@ _edited_ keeps its count.
 Set `replace_field` to point the pattern somewhere other than the title:
 
 ```yaml
-entities:
-  - entity: calendar.work
-    replace_field: location
-    replace_pattern: 'https://\S*zoom\.us/\S+'
-    replace_with: 'Zoom call'
+profiles:
+  - calendars:
+      - entity: calendar.work
+        replace_field: location
+        replace_pattern: 'https://\S*zoom\.us/\S+'
+        replace_with: 'Zoom call'
 ```
 
 The row keeps a location — it just reads `Zoom call` instead of a sixty-character join link.

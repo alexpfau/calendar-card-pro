@@ -33,8 +33,17 @@ export type PickTarget =
        */
       readonly field?: FieldId;
     }
-  /** The page of the calendar a legend chip names, by its `data-calendar`. */
+  /**
+   * The page of what a legend chip stands for: the profile its `data-calendar` names
+   * (`profile:<id>`), whose first calendar's entry opens, else its first list's page.
+   */
   | { readonly calendar: true }
+  /**
+   * The page of the profile a part names (backlog item 821): its chip in Calendar Filter and its
+   * row in the filter's menu by `data-calendar`, its lane's header by `data-lane`, each
+   * `profile:<id>` (`views/pick.ts` › `profileOf`).
+   */
+  | { readonly profile: true }
   /**
    * The page of the to-do list a part of the card belongs to, which `todos.js` already names on it:
    * a row by its key, a sidebar block, a board card or a list's completed or folded group
@@ -71,6 +80,12 @@ export function fullSizeTarget(target: PickTarget): PickTarget {
  * the card's size, and anywhere else on the card Card & Header.
  */
 export const PICK_PARTS: ReadonlyArray<readonly [selectors: string, target: PickTarget]> = [
+  // A profile's chip and its row in the filter's menu, its face included: the profile's page,
+  // before a calendar's.
+  [
+    '.legend-chip[data-calendar^="profile:"], .legend-menu-row[data-calendar^="profile:"]',
+    { profile: true },
+  ],
   ['.legend-chip', { calendar: true }],
   ['.custom-button', { page: 'card_header', heading: 'toolbar.buttons.heading' }],
   ['.card-header', { page: 'card_header', heading: 'heading.general' }],
@@ -86,7 +101,7 @@ export const PICK_PARTS: ReadonlyArray<readonly [selectors: string, target: Pick
     },
   ],
   // The filter's menu button, its menu and its row of chips open the Calendar Filter chip, under
-  // which its form is chosen; a chip of one calendar opens that calendar, above.
+  // which its form is chosen; a profile's chip or row opens that profile, above.
   [
     '.legend-button, .legend-menu, .legend-chips',
     { page: 'card_header', heading: 'heading_toolbar', field: 'card:toolbar.legend' },
@@ -120,6 +135,9 @@ export const PICK_PARTS: ReadonlyArray<readonly [selectors: string, target: Pick
   // A lane's header, the picture and name in it included, and a lane's part of a day around its
   // events, open Calendar Lanes: before the labels, which a header holds too. So do the band behind
   // Columns' dates and the line before the first lane, which no option of the lines sets.
+  // A lane of one profile's: its header, its picture and name included, opens that profile, whose
+  // page holds its lane. A lane shared by name, which no one profile owns, opens Calendar Lanes.
+  ['.lane-header[data-lane^="profile:"], .lane-header[data-lane^="profile:"] *', { profile: true }],
   [
     '.lane-header, .lane-header *, .lane-corner, .lane-cell, .lane-band, .lane-rail',
     { page: 'events', heading: 'heading_lanes', field: 'layout:lanes' },
@@ -265,15 +283,18 @@ export const PICK_CATCH_ALLS: ReadonlySet<string> = new Set([
  * gives its rows and blocks; the sidebar's mode, its Today headings and the sidebar itself; and the
  * To-dos view, whose rail, tiles, pane and board open the To-dos page, as its way in, the minimal
  * switcher, does. Each is drawn only on a card with lists, so a card without lists meets none of
- * them. They come before the card's own parts (`PICK_ORDER`), since a list's chip in Calendar
- * Filter is a calendar's chip as well.
+ * them. They come before the card's own parts (`PICK_ORDER`), since a list's row in Calendar
+ * Filter's menu is a row of the menu as well.
  */
 export const TODO_PICK_PARTS: ReadonlyArray<readonly [selectors: string, target: PickTarget]> = [
-  // A list's chip in Calendar Filter, and its row in the filter's menu, which the legend marks as a
-  // list's (`.todo-list`) and names by its id (`data-calendar`): that list's page. Never by the
-  // id's domain, since a `todo.*` entity can be a calendar entry too, whose chip and row are a
-  // calendar's.
-  ['.legend-chip.todo-list, .legend-menu-row.todo-list', { todoList: true }],
+  // A list's row in a profile's split in the filter's menu, which the legend marks as a list's
+  // (`.todo-list`) and names by its id (`data-calendar`): that list's page. Never by the id's
+  // domain, since a `todo.*` entity can be a calendar entry too, whose row is a calendar's. A chip
+  // and a profile's own row name the profile, which `PICK_PARTS` opens.
+  ['.legend-menu-row.todo-list', { todoList: true }],
+  // A profile's own row heading its split in the filter's menu, named by `data-person`: the
+  // profile's page, as its chip's.
+  ['.legend-menu-row[data-person^="profile:"]', { profile: true }],
   // The minimal switcher, the To-dos view's way in where no switcher of the toolbar's is drawn,
   // either segment: the To-dos page, as the rest of the view.
   ['.view-switcher[data-minimal], .view-switcher[data-minimal] > button', { todosView: true }],
@@ -321,8 +342,8 @@ export const TODO_PICK_PARTS: ReadonlyArray<readonly [selectors: string, target:
 
 /**
  * Every part in the order a pick decides an element by: the to-do parts, which a card without
- * lists never draws, before the card's own, so a list's chip is not taken for a calendar's; then
- * the two catch-alls, so a to-do part is never taken for the space around it.
+ * lists never draws, before the card's own, so a list's row in the filter's menu is not taken for
+ * the menu; then the two catch-alls, so a to-do part is never taken for the space around it.
  */
 export const PICK_ORDER: ReadonlyArray<readonly [selectors: string, target: PickTarget]> = [
   ...TODO_PICK_PARTS,

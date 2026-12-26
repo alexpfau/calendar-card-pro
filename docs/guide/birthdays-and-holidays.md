@@ -14,7 +14,6 @@ Replace the two `calendar.*` ids with your own birthday and holiday calendars. T
 
 ```yaml
 type: custom:calendar-card-pro
-config_version: 6
 title: Coming Up
 days_to_show: 60
 show_countdown: true
@@ -35,15 +34,24 @@ toolbar:
   view_switcher: false
 overlay:
   view: month
-entities:
-  - entity: calendar.birthdays
-    label: 🎂
-    accent_color: '#f06292'
-  - entity: calendar.holidays
-    label: 🎉
-    accent_color: '#26a69a'
 list:
   month_separator_label: true
+config_version: 7
+profiles:
+  - id: birthdays
+    color: '#f06292'
+    avatar: 🎂
+    calendars:
+      - entity: calendar.birthdays
+        label: 🎂
+        show_avatar: false
+  - id: holidays
+    color: '#26a69a'
+    avatar: 🎉
+    calendars:
+      - entity: calendar.holidays
+        label: 🎉
+        show_avatar: false
 ```
 
 The toolbar is there for its magnifier: a search answers _when is Clara's birthday?_ a year back or ahead, beyond the 60 days on screen. Search comes with the date navigation, so the arrows and a swipe page through the days too, and the title becomes a small label over the month. Every other toolbar control is turned off. See [Searching the Card](/features/header-toolbar#searching-the-card).
@@ -51,7 +59,7 @@ The toolbar is there for its magnifier: a search answers _when is Clara's birthd
 The toolbar names the first month, and each month after it opens under a rule with its name, so `show_month: false` takes the month out of every date without leaving a day unplaced. See [Naming the Month on Its Rule](/features/layout-appearance#naming-the-month-on-its-rule).
 
 ::: tip Build It in the Editor
-[Quick Setup](/features/editor#quick-setup) in the visual editor builds this card on your own calendars: its layout, its look and its two colors, in order. Add the 🎂 and 🎉 yourself, with **Label Type** on each calendar's page, under **Name & Look**.
+[Quick Setup](/features/editor#quick-setup) in the visual editor builds this card on your own calendars: its layout, its look and its two colors, in order. Add the 🎂 and 🎉 yourself, as each calendar's own label: **Label Type** on its page, under **Name & Look**, offers text or an emoji, a tag, an icon, an image or several parts. Its profile's **Avatar** would lead the label, so **Show Avatar** beside it is off on both calendars here, and the label stands alone before each title.
 :::
 
 ## 🧭 What It Adds
@@ -62,19 +70,19 @@ The toolbar names the first month, and each month after it opens under a rule wi
 | Event Appearance                 | `show_countdown`, `countdown_exact_days`, `show_single_allday_time: false`, `vertical_line_width: 4px` | How many days away each event still to come is, "in 36 days" rather than "in a month"; no "All day" line under a one-day event, while a holiday of several days still shows when it ends; a bolder bar |
 | Size & Spacing                   | `month_separator_width: 1px`, `day_spacing: 4px`, `event_gap: 4px`                                     | A rule between months; days close together, each event with a bar of its own                                                                                                                           |
 | Days · Size & Spacing            | `show_month: false`, `list` › `month_separator_label: true`                                            | The month's name on each rule, "Aug 2026", in place of the month on every date                                                                                                                         |
-| Calendars › Name & Look          | `label`, `accent_color`                                                                                | A 🎂 or 🎉 before each title, in its calendar's color                                                                                                                                                  |
+| Profiles                         | `label`, `show_avatar: false`, a profile's `color`                                                     | A 🎂 or 🎉 before each title, in its calendar's color                                                                                                                                                  |
 | Card & Header › Toolbar          | `toolbar` with `legend`, `add_event`, `refresh` and `view_switcher` off                                | A search for any birthday or holiday a year back or ahead, and the arrows it comes with                                                                                                                |
 | Taps & Refresh · Full Size       | `tap_action: overlay`, `overlay` › `view: month`                                                       | A tap anywhere but on an event opens the card full size, with the birthdays and the breaks on a month                                                                                                  |
 
 ## 🔀 Adapt It
 
-- **Fixtures & school terms.** A team's fixtures or a school's term dates are the same shape: add the calendar as a third entry with an emoji and a color of its own.
+- **Fixtures & school terms.** A team's fixtures or a school's term dates are the same shape: add the calendar under a third profile, with an emoji label and a color of its own.
 - **Two holiday calendars.** Two regions' public holidays share many days, and Home Assistant's Holiday integration writes each calendar's own name into every holiday's location, so even `filter_duplicates: true` shows a shared holiday twice. Add the second calendar and `filter_duplicates: ignore_location` to show it once, or `merge_locations` to show it once with both regions' names, which says whose holiday it is. See [Filtering Duplicate Events](/features/filtering#filtering-duplicate-events).
 - **Anniversaries.** The same `YEAR=` marker counts the years since a wedding.
 - **Countdowns only when close.** [`countdown_max_days: 14`](/features/event-content#countdowns-for-one-calendar) on the birthdays calendar counts down only the last two weeks to a birthday, and the holidays keep counting from 60 days out, for a break that needs planning.
-- **One family calendar.** Where birthdays and holidays share a calendar, list it twice, once with `allowlist: birthday` and the 🎂, once with `blocklist: birthday` and the 🎉, as the [Hallway Agenda](/guide/one-calendar-many-purposes#a-birthday-should-read-like-a-name) splits its own.
+- **One family calendar.** Where birthdays and holidays share a calendar, give it the 🎉 as its `label` and a [rule](/features/filtering#labels-colors-by-words) with `words: birthday` and the 🎂. The [Hallway Agenda](/guide/one-calendar-many-purposes#a-birthday-should-read-like-a-name) lists its family calendar twice instead, because its birthday entry also rewrites the title, which a rule does not.
 - **Further ahead.** Raise `days_to_show`; the month rules keep a long list readable.
-- **A gifts list.** A to-do list that keeps due dates, such as a Local To-do list of presents to buy, wrap or send, given under `todo_lists` with `label: 🎁`, puts each one on its due date among the birthdays. Its dates are the deadlines you set, such as wrapping Mia's present the day before her birthday, not the birthdays themselves. Add `show_completed: false` under `todos:` so a wrapped present leaves the list, and `view_in: full_size` so the card draws no switcher of its own. See [On Calendar Days](/features/todos#on-calendar-days).
+- **A gifts list.** A to-do list that keeps due dates, such as a Local To-do list of presents to buy, wrap or send, given a profile of its own that holds it under `todo_lists` with `label: 🎁`, puts each one on its due date among the birthdays. Its dates are the deadlines you set, such as wrapping Mia's present the day before her birthday, not the birthdays themselves. Add `show_completed: false` under `todos:` so a wrapped present leaves the list, and `view_in: full_size` so the card draws no switcher of its own. See [On Calendar Days](/features/todos#on-calendar-days).
 - **Days into a break.** `show_progress_bar: true` writes "Day 3 of 5" on a holiday of several days once it has begun, so the family can see how much of the break is left. Before it starts, the countdown stays. See [Day Counter](/features/multi-day-events#day-counter).
 
 ## 📚 Next Steps

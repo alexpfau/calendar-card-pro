@@ -23,9 +23,12 @@
  */
 
 import { mdiClose, mdiMagnify } from '@mdi/js';
-import { TemplateResult, css, html, nothing } from 'lit';
+import { type PropertyValues, TemplateResult, css, html, nothing } from 'lit';
 import { state } from 'lit/decorators.js';
 
+import { drawAvatarRun } from './avatar';
+import { syncIdentityStyles } from './identity-styles';
+import { readViewport } from './pinch-zoom';
 import { FULL_FEEDBACK, type PointerFeedback } from './pointer-feedback';
 import * as Shell from './popover-shell';
 import * as PrivateLock from './private-lock';
@@ -163,20 +166,22 @@ export function hangFrom(
   width: number,
   room: Shell.Room,
 ): Hang {
+  const frame = Shell.frameOf(room, width);
   if (!anchor) {
-    const { left } = Shell.placeAt(
-      undefined,
-      MIN_ROOM,
-      { width, height: room.bottom },
-      PANEL_WIDTH,
-    );
+    const { left } = Shell.placeAt(undefined, MIN_ROOM, frame, PANEL_WIDTH);
     const below = room.bottom - room.top - 2 * Shell.MARGIN;
     return { opened: { left, top: room.top + Shell.MARGIN }, keeps: kept(below) };
   }
   const rect = anchor.rect ?? { left: anchor.x, right: anchor.x, top: anchor.y, bottom: anchor.y };
-  const { left, at } = Shell.hangBelow(rect, PANEL_WIDTH, width, hang);
+  const { left, at } = Shell.hangBelow(rect, PANEL_WIDTH, frame.width, hang, frame.left);
   const below = room.bottom - rect.bottom - Shell.BELOW_GAP - Shell.MARGIN;
   const above = rect.top - Shell.BELOW_GAP - Shell.MARGIN - room.top;
+  // On a page pinch-zoomed so far that neither side of the magnifier has room to stand on, it
+  // stands free in what is in sight, without its beak, rather than cut its own field.
+  if (room.left !== undefined && Math.max(below, above) < MIN_STAND) {
+    const all = room.bottom - room.top - 2 * Shell.MARGIN;
+    return { opened: { left, top: room.top + Shell.MARGIN }, keeps: kept(all) };
+  }
   if (below < MIN_ROOM && above > below) {
     const keeps = kept(above);
     const foot = rect.top - Shell.BELOW_GAP;
@@ -275,6 +280,8 @@ export class SearchPanel extends Shell.PopoverShell {
   private _detach?: () => void;
   private _announceTimer?: ReturnType<typeof setTimeout>;
   private _found?: { term: string; version: number; results: Search.SearchResults };
+  /** Whether a result drawn last carries an avatar, which takes the profiles' stylesheet on. */
+  private _drawsPeople = false;
 
   protected readonly _logName = 'Search';
 
@@ -286,6 +293,19 @@ export class SearchPanel extends Shell.PopoverShell {
 
   protected get _feedback(): PointerFeedback {
     return this._params?.feedback ?? FULL_FEEDBACK;
+  }
+
+  protected updated(changed: PropertyValues): void {
+    // Before the shell draws every sheet with the card's answers to the pointer, so the profiles'
+    // sheet is drawn with them too. A search that finds nobody's results adopts nothing.
+    if (this.shadowRoot) {
+      syncIdentityStyles(
+        this.shadowRoot,
+        this._drawsPeople,
+        this._drawsPeople && this._params?.dark === true,
+      );
+    }
+    super.updated(changed);
   }
 
   protected _clear(): void {
@@ -370,7 +390,7 @@ export class SearchPanel extends Shell.PopoverShell {
    * @param width - The screen's width
    */
   protected _placeBeside(room: Shell.Room, width: number): void {
-    this._hang = hangFrom(this._params?.anchor, this._params?.hang, width, room);
+    this._hang = hangFrom(this._anchorInLayout(), this._params?.hang, width, room);
     this._keepBeside(room);
   }
 
@@ -383,7 +403,8 @@ export class SearchPanel extends Shell.PopoverShell {
   protected _keepBeside(room: Shell.Room): void {
     const hang = this._hang;
     if (!hang) return;
-    const { place, maxHeight, bottom } = hangIn(hang, room, window.innerHeight);
+    const { place: hung, maxHeight, bottom } = hangIn(hang, room, readViewport().height);
+    const place = Shell.keepAcross(hung, PANEL_WIDTH, room);
     if (!Shell.samePlace(place, this._place)) this._place = place;
     this._maxHeight = maxHeight;
     this._foot = bottom;
@@ -577,10 +598,11 @@ export class SearchPanel extends Shell.PopoverShell {
     const rows = this._drawnRows();
     const active = rows.findIndex((row) => row.id === this._active);
     const term = this._term.trim();
+    this._drawsPeople = rows.some((row) => row.people !== undefined);
 
     return html`
       <dialog
-        class="${params.dark ? 'dark' : 'light'} ${this._sheet ? 'sheet' : 'popover'}${this._lift > 0 ? ' lifted' : ''}"
+        class="${params.dark ? 'dark' : 'light'} ${this._sheet ? 'sheet' : 'popover'}${this._lifted ? ' lifted' : ''}"
         ?data-placed=${this._sheet || !!place}
         style=${dialogStyle}
         aria-label=${this._named('search')}
@@ -723,9 +745,7 @@ export class SearchPanel extends Shell.PopoverShell {
   private _renderHit(hit: Search.SearchHit, index: number, active: boolean): TemplateResult {
     const row = hit.row;
     if (row.todo) return this._renderTodo(hit, row.todo, index, active);
-    const name = [row.title, row.dayText, row.timeText, row.calendar]
-      .filter((part) => part.trim() !== '')
-      .join(', ');
+    const name = withPeople([row.title, row.dayText, row.timeText, row.calendar], row.people);
     return html`<div
       class="cell group result"
       id="search-option-${index}"
@@ -738,7 +758,7 @@ export class SearchPanel extends Shell.PopoverShell {
       <span class="bar"></span>
       <span class="lines">
         <span class="result-title"
-          >${
+          >${people(row)}${
             row.privateTitle
               ? html`${PrivateLock.renderInlineLock()}${marked(row.title, hit.title)}`
               : marked(row.title, hit.title)
@@ -773,9 +793,7 @@ export class SearchPanel extends Shell.PopoverShell {
     active: boolean,
   ): TemplateResult {
     const row = hit.row;
-    const name = [row.title, todo.word, row.dayText, row.calendar]
-      .filter((part) => part.trim() !== '')
-      .join(', ');
+    const name = withPeople([row.title, todo.word, row.dayText, row.calendar], row.people);
     return html`<div
       class="cell group result todo${todo.done ? ' done' : ''}${todo.overdue ? ' overdue' : ''}"
       id="search-option-${index}"
@@ -787,7 +805,7 @@ export class SearchPanel extends Shell.PopoverShell {
     >
       <span class="bar"></span>
       <span class="lines">
-        <span class="result-title">${marked(row.title, hit.title)}</span>
+        <span class="result-title">${people(row)}${marked(row.title, hit.title)}</span>
         <span class="result-detail"
           >${row.dayText ? html`<span class="due">${isolateClockReadings(row.dayText)}</span> · ` : nothing}${row.location}</span
         >
@@ -1112,6 +1130,9 @@ export class SearchPanel extends Shell.PopoverShell {
     }
     .result-title {
       font-weight: 500;
+      /* Who a result is for, ahead of its title (A43), at the size a to-do's faces take in a
+         list (A24). */
+      --ccp-avatar-size: 17px;
     }
     .private-lock {
       width: 1em;
@@ -1170,6 +1191,33 @@ export class SearchPanel extends Shell.PopoverShell {
       color: var(--danger);
     }
   `;
+}
+
+/**
+ * Who a result is for, ahead of its title as its row draws them (A43): one avatar, or several
+ * overlapping, as a merged event's or a shared to-do's row stacks them.
+ *
+ * @param row - The result
+ * @returns The avatar or the stack, or nothing
+ */
+function people(row: Search.SearchRow): TemplateResult | typeof nothing {
+  return row.people?.length ? drawAvatarRun(row.people, { className: 'row-avatar' }) : nothing;
+}
+
+/**
+ * A result's accessible name: its parts that have words, then each person it is for whom they do
+ * not already name, as its avatars would be read beside its title.
+ *
+ * @param parts - Its title, day, time and calendar, as the result names them
+ * @param people - Who it is for
+ * @returns The name
+ */
+function withPeople(parts: string[], people: Search.SearchRow['people']): string {
+  const named = parts.filter((part) => part.trim() !== '');
+  for (const person of people ?? []) {
+    if (person.name !== '' && !named.includes(person.name)) named.push(person.name);
+  }
+  return named.join(', ');
 }
 
 /**

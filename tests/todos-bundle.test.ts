@@ -17,6 +17,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { distFiles } from '../rollup.config.mjs';
 import { kitShape } from './helpers/kit-shape';
 import { UI, VERSION } from '../src/config/constants';
+import { choiceStyles, renderChoice } from '../src/rendering/choice-menu';
 import { setTodoLeaves, todoLeavesOf } from '../src/rendering/todo-seam';
 import * as TodoModule from '../src/todos/index';
 import { KIT_VERSION, type TodoModule as Module, type TodoKit } from '../src/todos/kit';
@@ -24,6 +25,7 @@ import { todoStrings } from '../src/todos/strings';
 import { intlLocales } from '../src/translations/intl-locales';
 import { arriveFrom, switchSide } from '../src/utils/switch-motion';
 import * as Loader from '../src/utils/todos-loader';
+import * as Zone from '../src/utils/zone';
 
 // The card's own import of the loader is this mock, which runs the real one unless a test says
 // otherwise, so a test can count what the card asks for.
@@ -46,7 +48,14 @@ vi.mock('../src/utils/logger', () => ({
 const kit = (): TodoKit => ({
   lit: { html, svg, css, nothing, repeat, classMap, styleMap, directive, Directive },
   Logger: { warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
-  menu: { press: vi.fn(), closeOnPressOutside: vi.fn(), closeMenu: vi.fn(), closeMenus: vi.fn() },
+  menu: {
+    press: vi.fn(),
+    closeOnPressOutside: vi.fn(),
+    closeMenu: vi.fn(),
+    closeMenus: vi.fn(),
+    choice: renderChoice,
+    choiceStyles,
+  },
   arriveFrom,
   switchSide,
   swipe: {
@@ -62,11 +71,14 @@ const kit = (): TodoKit => ({
   keyFingerprint: () => '',
   linkText: () => [],
   intlLocales,
+  zone: Zone,
   formatTime: () => '',
   isolateClockReadings: (text: string) => text,
   supportsColorMix: () => true,
   entityColors: () => new Map(),
   label: () => nothing,
+  picture: () => html``,
+  holdPicture: () => {},
   search: { fold: (text) => ({ text }), monthHeading: () => '' },
 });
 
@@ -147,8 +159,55 @@ const KIT_SHAPES: Readonly<Record<number, readonly string[]>> = {
   // Calendar-day leaves read the layout's label switch and the dashboard's direction.
   53: ['2b52a512670ccffc'],
   54: ['6e67547dcb64b3e1'],
-  // The card's language file no longer carries the group-source string.
+  // v7.1's: the card's language file no longer carries the group-source string. Kept as history;
+  // v7.2 still carries it, for a shared space's From line.
   55: ['432157882c6dffb5'],
+  // Lists take the look of the identity they belong to, and the card hands over its identities.
+  56: ['7ed41cb3e0157951'],
+  // The card hands over whom its to-dos can be assigned to (backlog item 817).
+  57: ['455f6782d4d50782'],
+  // The card's language file carries the filter button's name while its chips scroll.
+  58: ['24ac30d4c3ca4f12'],
+  // The card hands over whose to-dos its filter shows, Only's among them (backlog item 823).
+  59: ['797491ce35d8da77'],
+  // The roster names each person, her picture and whose a person's list is, and the kit draws
+  // pictures as the card does (backlog item 817).
+  60: ['537db12e1db99bbf'],
+  // The resolved `todos.priority` may be unset, for priority to follow assigning (backlog item 817).
+  61: ['3f79432b4614e451'],
+  // v7.2 merged with v7.1's 100: the hover pill's lane room joins v7.2's identity kit.
+  62: ['a03f9ef0501ecd7f'],
+  // Every profile is in the roster, by its id, with its avatar; the card hands over its profiles
+  // with the lists under each, and each one's avatar size (backlog item 821).
+  63: ['19418c6bf91f5cc0'],
+  // The to-do strings gain the details' List row, Which list?, an assignee's None, not assigned
+  // in a row's words, and the warning a move loses its assignee and priority (DESIGN §3, §4).
+  64: ['728cd379be72b834'],
+  // The to-do strings gain "Add to-do", the add row's and the add form's title field, which the
+  // chrome hands the card for +'s name (backlog item 836).
+  65: ['04530b648dc1344c'],
+  // The menu gains the one dropdown every popover choice opens and its look, and a menu its
+  // alignment to its button's end (backlog item 843).
+  66: ['51d23441765bda94'],
+  // A choice may take several options, its menu staying open between them, an option that closes
+  // it, and a tooltip on its button: Assigned to takes any number of profiles (backlog item 849).
+  67: ['6a00763c252f43d8'],
+  // A merged duplicate carries each calendar's own copy, which its details open, and the card's
+  // strings gain the add form's words for a new event on several calendars (backlog item 861).
+  68: ['91122388d3555bda'],
+  // v7.2 takes v7.1's Wide Month track for the to-do leaves (kit 101, backlog item 830) beside its
+  // own contract at 68.
+  69: ['0259525539dcf5ea'],
+  // The card's strings gain the filter's Profiles heading and its disclosure's name (A23).
+  70: ['130a852540ab5d59'],
+  // A search result carries who it is for, as its row draws them: an event's profiles, a to-do's
+  // assignees or its list's profile; the host says whether the layout on screen shows labels (A43).
+  71: ['3213f196494e5b5f'],
+  // The card's one holder of avatar pictures, which the to-dos hold theirs with; an avatar names
+  // the person it draws, held as theirs until Home Assistant gives them another (backlog item 850).
+  72: ['2e611f73de091c87'],
+  // The card's time-zone layer, so to-dos read days in the card's zone (backlog item 900).
+  73: ['858d72c6ee424583'],
   // v7.1 patch kits start at 100 so they never collide with v7.2.
   100: ['d338b5442bc21ab0'],
   // Wide Month tells the to-do leaves which timed track it yielded (backlog item 830).

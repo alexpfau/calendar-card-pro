@@ -827,7 +827,7 @@ describe('entity colors: every per-calendar dropdown round-trips', () => {
       'person.anna': {
         entity_id: 'person.anna',
         state: 'home',
-        attributes: { entity_picture: '/api/image/serve/5f2b9c0/512x512' },
+        attributes: { entity_picture: '/api/image/serve/5f2b9c0/256x256' },
       },
     },
   } as unknown as Types.Hass;
@@ -861,6 +861,7 @@ describe('entity colors: every per-calendar dropdown round-trips', () => {
       'days_of_week',
       'event_type',
       'filter_field',
+      'filter_match',
       'label_icon_source',
       'label_image_source',
       'label_type',

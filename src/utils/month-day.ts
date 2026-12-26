@@ -21,6 +21,7 @@ import * as Dates from './dates';
 import * as EventUtils from './events';
 import * as FormatUtils from './format';
 import * as Paging from './paging';
+import * as Zone from './zone';
 import * as Constants from '../config/constants';
 import * as Types from '../config/types';
 import * as ViewConfig from '../config/view';
@@ -284,7 +285,7 @@ export function defaultMonthDay(
       : Dates.startOfDay(rowsStart);
   }
   const month = Paging.majorityMonth({ start: rowsStart, days: ViewConfig.MONTH_DAYS });
-  return today.getFullYear() === month.getFullYear() && today.getMonth() === month.getMonth()
+  return Zone.year(today) === Zone.year(month) && Zone.month(today) === Zone.month(month)
     ? today
     : month;
 }

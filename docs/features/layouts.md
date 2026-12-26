@@ -8,8 +8,9 @@ change it.
 
 ```yaml
 type: custom:calendar-card-pro
-entities:
-  - calendar.family
+profiles:
+  - calendars:
+      - calendar.family
 view: column
 ```
 
@@ -65,7 +66,7 @@ the text sizes in its days. Those have no shared meaning, so the visual editor d
 them under Layout Defaults.
 
 Options that act on the card as a whole stay at the top level, and a view block ignores
-them: the ones that decide which events are loaded, such as `entities` and `start_date`, and
+them: the ones that decide which events are loaded, such as `profiles` and `start_date`, and
 others such as the actions, the `toolbar`, the `title` and the date colors. See
 [Options That Cannot Be Overridden](/features/column-view#options-that-cannot-be-overridden)
 for the full list.
@@ -103,9 +104,11 @@ as a list and show this week on the grid:
 
 ```yaml
 type: custom:calendar-card-pro
-entities:
-  - calendar.anna
-  - calendar.ben
+profiles:
+  - calendars:
+      - calendar.anna
+  - calendars:
+      - calendar.ben
 start_date: start_of_week
 days_to_show: 14 # List, and Columns, which sets none of its own
 time_grid:

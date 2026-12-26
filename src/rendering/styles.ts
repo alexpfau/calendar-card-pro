@@ -4,6 +4,7 @@ import { css } from 'lit';
 
 import { ACCENT_TEXT_OPTIONS } from './accent-text';
 import * as Leaves from './leaves';
+import { MENU_CHECK_INK, MENU_CHECK_TINT, MENU_EDGE, MENU_RADIUS, MENU_SHADOW } from './menu-look';
 import * as Config from '../config/config';
 import type * as Types from '../config/types';
 import * as ViewConfig from '../config/view';
@@ -193,6 +194,13 @@ export function darkStrengths(config: Types.Config, dark: boolean): Record<strin
     }),
   };
 }
+
+/**
+ * The inset a tint writes for its events' bars (generateCustomPropertiesObject), only while
+ * `event_background_opacity` is above 0, which the card reads to say its events are tinted
+ * (`events-tinted`, renderMainCardStructure).
+ */
+export const TINTED_BAR_INSET = '--calendar-card-event-accent-bar-inset';
 
 /**
  * Generate CSS custom properties from card configuration.
@@ -411,7 +419,7 @@ export function generateCustomPropertiesObject(config: Types.Config): Record<str
   // event's own color is mixed where the event is; a dark theme raises it (darkStrengths).
   if (config.event_background_opacity > 0) {
     props['--calendar-card-event-accent-side-radius'] = 'var(--calendar-card-event-border-radius)';
-    props['--calendar-card-event-accent-bar-inset'] = '4px';
+    props[TINTED_BAR_INSET] = '4px';
     // A list or column event's text stops this far short of the tint's end, as it starts 12px past the
     // bar; see `.column-events > .event` in the stylesheet.
     props['--calendar-card-event-text-end'] = '12px';
@@ -1617,6 +1625,29 @@ export const cardStyles = css`
     box-shadow: ${SELECTED_SEGMENT_SHADOW};
   }
 
+  /* Forced colors drop the fill and the shadow that raise the selected segment, the To-dos entry
+     included, so an outline in the system's selection color says which layout is shown instead,
+     except while the keyboard's ring is drawn there. Under the pointer and pressed it answers as
+     every control does there (HOVER MOTION, backlog item 732). */
+  @media (forced-colors: active) {
+    .view-switcher-segment.selected:not(:focus-visible) {
+      outline: 2px solid Highlight;
+      outline-offset: -2px;
+    }
+
+    @media (hover: hover) {
+      .view-switcher-segment.selected:hover:not(:focus-visible) {
+        outline: 1px dashed Highlight;
+        outline-offset: -1px;
+      }
+    }
+
+    .view-switcher-segment.selected:active:not(:focus-visible) {
+      outline: 3px double Highlight;
+      outline-offset: -3px;
+    }
+  }
+
   /* The selected segment's colors and the theme's page color, as paintSelectedView in
      rendering/toolbar.ts reads them. Never shown. The value the selected color is written in is
      kept beside it in --calendar-card-surface-value, so the reader can tell a background
@@ -1664,15 +1695,11 @@ export const cardStyles = css`
   }
 
   /* A row of the collapsed switcher's menu: the view's pictogram in the secondary color, as an
-     unselected segment draws it, and its word. The selected view's row takes the toolbar's wash
-     and its own text color, with a check at its end in the theme's primary color, so it is marked
-     by more than color. */
+     unselected segment draws it, and its word. The selected view's pictogram takes the text color,
+     as the raised segment's does, and its row a check ahead of the pictogram (THE CARD'S MENUS),
+     so it is marked by more than color. */
   .layout-menu-row .view-switcher-icon {
     color: var(--secondary-text-color);
-  }
-
-  .layout-menu-row.selected {
-    background: var(--calendar-card-toolbar-fill);
   }
 
   .layout-menu-row.selected .view-switcher-icon {
@@ -1681,13 +1708,6 @@ export const cardStyles = css`
 
   .layout-menu-label {
     flex: 1 1 auto;
-  }
-
-  .layout-menu-check {
-    flex: none;
-    width: 20px;
-    height: 20px;
-    fill: var(--primary-color);
   }
 
   /* Touch targets. Every control answers a press 44px tall, as touch guidelines ask, through an
@@ -1810,6 +1830,11 @@ export const cardStyles = css`
      asked for turns at once. */
   .refresh-button.busy.unasked .toolbar-button-icon {
     animation-delay: 150ms;
+  }
+
+  /* WebKit can leave the old SVG animation running after its name is removed. */
+  .refresh-button:not(.busy) .toolbar-button-icon {
+    animation-play-state: paused;
   }
 
   /* A refresh someone asked for then shows how it ended, for a moment: a check where it went
@@ -1966,13 +1991,22 @@ export const cardStyles = css`
     box-shadow: 0 0 0 2px var(--calendar-card-background-color, var(--card-background-color));
   }
 
+  /* Forced colors drop the dot's fill and its ring, so an outline in the system's selection color
+     draws it instead. */
+  @media (forced-colors: active) {
+    .legend-button.filtered::after {
+      outline: 2px solid Highlight;
+    }
+  }
+
   /* ===== CALENDAR LEGEND ===== */
 
-  /* The legend's chips, in the middle of the heading row. All of them or none: chips that do
-     not all fit fold into the filter button in the action row instead (_syncLegendFit in the
-     card), so the chips clip rather than scroll, and never move under a finger. The box leaves
-     the month and the arrows their room and shrinks itself. Padded all round and pulled back by
-     as much, so a focus ring and the touch target around a chip are not clipped with it. */
+  /* The legend's chips, in the middle of the heading row. All of them, or a strip that scrolls
+     while three of them fit (below), or none: below three they fold into the filter button in the
+     action row instead (_syncLegendFit in the card), so chips that fit never move under a finger.
+     The box leaves the month and the arrows their room and shrinks itself. Padded all round and
+     pulled back by as much, so a focus ring and the touch target around a chip are not clipped
+     with it. */
   .toolbar-legend {
     flex: 0 1 auto;
     box-sizing: border-box;
@@ -2017,6 +2051,151 @@ export const cardStyles = css`
   .legend-chip.hidden-calendar {
     background: var(--calendar-card-toolbar-fill);
     color: var(--secondary-text-color);
+  }
+
+  /* Forced colors drop the tint that tells a shown calendar's chip from a hidden one's, and set
+     both names in the same color. Each keeps a shape of its own in system colors, as a person's
+     chip does: shown, a solid edge; hidden, a dashed one, with the name grayed in the system's
+     color for it. An edge rather than an outline, which the pointer and the keyboard draw. The
+     edge takes 1px from inside the chip, so its 44px target reaches 1px further, and the pointer's
+     and the press's outlines are drawn 1px further in, inside the edge rather than on it. */
+  @media (forced-colors: active) {
+    .legend-chip {
+      border: 1px solid ButtonText;
+    }
+
+    .legend-chip.hidden-calendar {
+      border-style: dashed;
+      border-color: GrayText;
+      color: GrayText;
+    }
+
+    .legend-chip::before {
+      inset-block: -11px;
+      inset-inline: -3px;
+    }
+
+    .large-controls .legend-chip::before {
+      inset-block: -7px;
+      inset-inline: -5px;
+    }
+
+    @media (hover: hover) {
+      .legend-chip:hover:not(:focus-visible) {
+        outline-offset: -2px;
+      }
+    }
+
+    .legend-chip:active:not(:focus-visible) {
+      outline-offset: -4px;
+    }
+  }
+
+  /* Chips that do not all fit, while three of them do, scroll sideways in their own box
+     (rendering/chip-strip.ts). The strip stands 16px from the title's block and its fade 16px from
+     the arrows, the header's next step above the row's 8px, and keeps its 4px gutter at the end
+     for a focus ring rather than giving it back. No scrollbar: a 16px fade marks a side with more
+     chips beyond it (data-left, data-right, set from its position), and only there. A chip a key
+     focuses scrolls 20px clear of the edge, past the fade with its ring. The strip owns its sideways
+     scroll, so a swipe that reaches an end stops there rather than moving the page. */
+  .card-toolbar.toolbar-heading.chips-scroll {
+    column-gap: 16px;
+  }
+
+  .toolbar-heading .toolbar-legend.scrolls {
+    margin-inline-end: 0;
+    overflow-x: auto;
+    overflow-y: hidden;
+    overscroll-behavior-x: contain;
+    scroll-padding-inline: 16px;
+    scrollbar-width: none;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+
+  .toolbar-legend.scrolls::-webkit-scrollbar {
+    display: none;
+  }
+
+  .toolbar-legend.scrolls .legend-chip {
+    scroll-margin-inline: 4px;
+  }
+
+  .toolbar-legend.scrolls[data-left] {
+    --calendar-card-strip-first: transparent;
+  }
+
+  .toolbar-legend.scrolls[data-right] {
+    --calendar-card-strip-last: transparent;
+  }
+
+  .toolbar-legend.scrolls:is([data-left], [data-right]) {
+    --calendar-card-strip-fade: linear-gradient(
+      to right,
+      var(--calendar-card-strip-first, black),
+      black 16px,
+      black calc(100% - 16px),
+      var(--calendar-card-strip-last, black)
+    );
+    -webkit-mask-image: var(--calendar-card-strip-fade);
+    mask-image: var(--calendar-card-strip-fade);
+  }
+
+  /* While a mouse drags the strip, the chip it started on keeps its tint rather than reading as
+     pressed: the drag toggles nothing. */
+  .toolbar-legend.scrolls[data-dragging],
+  .toolbar-legend.scrolls[data-dragging] .legend-chip {
+    cursor: grabbing;
+  }
+
+  .toolbar-legend.scrolls[data-dragging] .legend-chip:not(.hidden-calendar) {
+    background: color-mix(in srgb, var(--calendar-card-legend-color) 24%, transparent);
+  }
+
+  .toolbar-legend.scrolls[data-dragging] .legend-chip.hidden-calendar {
+    background: var(--calendar-card-toolbar-fill);
+  }
+
+  @supports not (color: color-mix(in srgb, red, blue)) {
+    .toolbar-legend.scrolls[data-dragging] .legend-chip:not(.hidden-calendar) {
+      background: rgba(128, 128, 128, 0.24);
+    }
+  }
+
+  /* Forced colors drop the chips' washes, so a fade would cut chips with nothing to say why. The
+     masks go, and a 1px line in the system's text color stands at each side with more chips,
+     30px of the strip's height, as a divider would; the filter's button lists every calendar
+     there too. Physical sides, as the marks and the fade's gradient are; each line's padding
+     gives back its width, so the chips do not move when it appears. */
+  @media (forced-colors: active) {
+    .toolbar-legend.scrolls:is([data-left], [data-right]) {
+      -webkit-mask-image: none;
+      mask-image: none;
+    }
+
+    .toolbar-legend.scrolls[data-left] {
+      border-left: 1px solid CanvasText;
+      border-image: linear-gradient(
+          transparent 7px,
+          CanvasText 7px,
+          CanvasText calc(100% - 7px),
+          transparent calc(100% - 7px)
+        )
+        1;
+      padding-left: 3px;
+    }
+
+    .toolbar-legend.scrolls[data-right] {
+      border-right: 1px solid CanvasText;
+      border-image: linear-gradient(
+          transparent 7px,
+          CanvasText 7px,
+          CanvasText calc(100% - 7px),
+          transparent calc(100% - 7px)
+        )
+        1;
+      padding-right: 3px;
+    }
   }
 
   /* A long name is cut short with an ellipsis, so one calendar cannot take the whole row; its
@@ -2065,21 +2244,30 @@ export const cardStyles = css`
     min-width: 200px;
     max-width: calc(100vw - 16px);
     margin: 0;
-    padding: 6px;
+    padding: 4px;
     overflow: auto;
-    border: none;
-    border-radius: var(--ha-card-border-radius, 12px);
+    border: ${MENU_EDGE};
+    border-radius: ${MENU_RADIUS};
     background: var(--ha-card-background, var(--card-background-color, #fff));
     background-color: var(
       --calendar-card-legend-menu-surface,
       var(--ha-card-background, var(--card-background-color, #fff))
     );
     color: var(--primary-text-color);
-    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.24);
+    box-shadow: ${MENU_SHADOW};
     font-family: inherit;
     font-size: var(--ha-font-size-m, 14px);
     font-weight: var(--ha-font-weight-normal, 400);
-    line-height: 1.4;
+    line-height: 1.3;
+  }
+
+  /* Forced colors drop the shadow, and the hairline is what keeps the menu apart from the card. */
+  @media (forced-colors: active) {
+    .legend-menu,
+    .custom-menu,
+    .layout-menu {
+      border-color: CanvasText;
+    }
   }
 
   /* Nothing dims behind it: it is a menu, not a dialog asking for an answer. A press out there
@@ -2101,6 +2289,15 @@ export const cardStyles = css`
     background: var(--ha-card-background, var(--card-background-color, #fff));
   }
 
+  /* The check's tinted ink and a row's press wash, which paintMenu reads off the stand-in to test
+     the check on the surface. */
+  .legend-menu-surface,
+  .custom-menu-surface,
+  .layout-menu-surface {
+    color: ${MENU_CHECK_TINT};
+    outline-color: ${EVENT_WASH_PRESSED};
+  }
+
   .legend-menu-page,
   .custom-menu-page,
   .layout-menu-page {
@@ -2112,16 +2309,25 @@ export const cardStyles = css`
   .layout-menu-list {
     display: flex;
     flex-direction: column;
-    gap: 4px;
   }
 
   /* The filter's menu (backlog item 571): rows on the menu's own surface, 2px apart, a calendar's
      color carried by its checkbox alone, so the rows read as one list rather than a stack of
-     colored slabs. A hairline frames the menu, since its rows no longer do. */
+     colored slabs. It takes the menus' frame, and keeps its own padding and line height. */
   .legend-menu {
     min-width: 248px;
     padding: 8px;
-    border: 1px solid var(--divider-color);
+    line-height: 1.4;
+  }
+
+  /* A profile whose calendars and lists unfold under it gives its row a chevron, and its name
+     what is left between its avatar, the chevron and Only: about 120 px in a menu 320 px wide,
+     room for a name of about fifteen letters, where the 259 px the rows asked for left 59. A
+     longer name still widens the menu, as before. On a screen narrower than 336 px it keeps the
+     16 px the menu leaves the screen's edges, as max-width does, which a min-width would
+     otherwise outweigh. */
+  .legend-menu:has(.legend-menu-disclose) {
+    min-width: min(320px, calc(100vw - 16px));
   }
 
   .legend-menu-list {
@@ -2282,6 +2488,68 @@ export const cardStyles = css`
     }
   }
 
+  /* The filter's menu as the other menus draw a choice (A37), where FILTER_MENU_CHECK
+     (filter-menu-check.ts) asks for it (A40, pending): a check first and no box or fill, nothing
+     while hidden, a dash while partly shown. Under checks, the check is tinted toward the theme's primary, through
+     --calendar-card-menu-check-ink, the menus' ink (THE CARD'S MENUS); under accent checks, toward
+     each profile's color. A row's press wash is its profile's, so each check carries its tint in
+     text-decoration-color and that wash in column-rule-color, neither of which a checkbox draws,
+     and paintMenu hands a check the menu's text color where the tint would not hold 3:1 on the
+     row (--calendar-card-menu-row-check-fallback). Without color-mix() it is the text color. The
+     avatar and the dimmed name say the rest, as they do under the boxes. */
+  .legend-menu.checks .legend-menu-check,
+  .legend-menu.checks .legend-menu-check:checked,
+  .legend-menu.checks .legend-menu-check:indeterminate {
+    border: none;
+    background: transparent;
+  }
+
+  .legend-menu.checks .legend-menu-check {
+    color: var(--primary-text-color);
+  }
+
+  .legend-menu.checks .legend-menu-check:checked::before {
+    width: 13px;
+    height: 7px;
+    border-block-end-width: 2.25px;
+    border-inline-start-width: 2.25px;
+  }
+
+  .legend-menu.checks .legend-menu-check:indeterminate::before {
+    width: 12px;
+  }
+
+  @supports (color: color-mix(in srgb, red, blue)) {
+    .legend-menu.checks .legend-menu-check {
+      --calendar-card-filter-check-tint: var(
+        --calendar-card-menu-check-ink,
+        color-mix(in srgb, var(--primary-color) 70%, var(--primary-text-color))
+      );
+      color: var(--calendar-card-menu-row-check-fallback, var(--calendar-card-filter-check-tint));
+      text-decoration-color: var(--calendar-card-filter-check-tint);
+      column-rule-color: ${EVENT_WASH_PRESSED};
+    }
+
+    .legend-menu.checks.accent .legend-menu-check {
+      --calendar-card-filter-check-tint: color-mix(
+        in srgb,
+        var(--calendar-card-legend-solid) 70%,
+        var(--primary-text-color)
+      );
+    }
+  }
+
+  /* Under the checks a profile's name is bold (A41), and every other row, the calendars and lists
+     in its split among them, regular, all in the text color: a profile's color is the ring on its
+     avatar (A42, identity-styles.ts), never its name's. */
+  .legend-menu.checks .legend-menu-row {
+    font-weight: var(--ha-font-weight-normal, 400);
+  }
+
+  .legend-menu.checks .legend-menu-name {
+    font-weight: var(--ha-font-weight-bold, 700);
+  }
+
   /* Forced colors drop the fill, so the system's own checkbox comes back: checked, unchecked and
      mixed in system colors. */
   @media (forced-colors: active) {
@@ -2294,6 +2562,14 @@ export const cardStyles = css`
     }
   }
 
+  /* A group's second line: the calendars it joins, smaller and quieter than its name. */
+  .legend-menu-sources {
+    display: block;
+    font-size: 0.85em;
+    font-weight: normal;
+    color: var(--secondary-text-color);
+  }
+
   .legend-menu-label,
   .custom-menu-label,
   .layout-menu-label {
@@ -2301,32 +2577,88 @@ export const cardStyles = css`
     overflow-wrap: anywhere;
   }
 
-  /* A row of the start group's menu: a folded control's icon and its name in words, across the
-     menu, on the menu's own surface rather than tinted as a calendar's row is, and washed under the
-     pointer and while pressed as every control is. Padded by inline side, so a right-to-left menu
-     mirrors it. */
+  /* THE CARD'S MENUS. A row of the start group's menu: a folded control's icon and its name in
+     words, across the menu, on the menu's own surface rather than tinted as a calendar's row is,
+     and washed under the pointer and while pressed as every control is. A row of a menu that
+     picks, the switcher's, Sort by's and the add row's, is the choice menu's (choice-menu.ts): no
+     fill on the chosen row, which washes as any row does, and a check ahead of everything else in
+     it, in a column of its own, so the words line up whichever is chosen. 36px under a mouse, 44px
+     where a finger presses it, in regular weight. Padded by inline side, so a right-to-left menu
+     mirrors it, and the check moves by order, which follows the reading direction. */
   .custom-menu-row,
   .layout-menu-row {
     display: flex;
     align-items: center;
-    gap: 10px;
+    gap: 8px;
     box-sizing: border-box;
     width: 100%;
-    min-height: 40px;
+    min-height: 36px;
     margin: 0;
     padding-block: 4px;
-    padding-inline: 10px 12px;
+    padding-inline: 8px 12px;
     border: none;
-    border-radius: 10px;
+    border-radius: 8px;
     background: transparent;
     color: var(--primary-text-color);
     font-family: inherit;
     font-size: inherit;
-    font-weight: var(--ha-font-weight-medium, 500);
+    font-weight: var(--ha-font-weight-normal, 400);
     line-height: inherit;
     text-align: start;
     cursor: pointer;
     -webkit-tap-highlight-color: transparent;
+  }
+
+  @media (pointer: coarse) {
+    .custom-menu-row,
+    .layout-menu-row {
+      min-height: 44px;
+    }
+  }
+
+  /* The check, and the empty column where a row draws none: the switcher's and Sort by's draw it
+     on the chosen row alone, the add row's in a holder on every row (.todo-add-mark). */
+  .layout-menu-check,
+  .layout-menu-row .view-switcher-check {
+    order: -1;
+    flex: none;
+    width: 18px;
+    height: 18px;
+    color: ${MENU_CHECK_INK};
+    fill: ${MENU_CHECK_INK};
+  }
+
+  .layout-menu-row:not(.selected):not(.todo-add-choice)::before {
+    content: '';
+    order: -1;
+    flex: none;
+    width: 18px;
+    height: 18px;
+  }
+
+  /* The check's ink, as an event's title takes it (the event ink below), with the theme's primary
+     color as its source: 3:1 or more on the menu, resting or washed, for every Home Assistant
+     color on the default themes. */
+  .legend-menu,
+  .custom-menu,
+  .layout-menu,
+  .choice-menu {
+    --calendar-card-accent-ink-source: var(--primary-color);
+  }
+
+  /* The filter's check, where FILTER_MENU_CHECK draws one, reads the menus' tint through this,
+     before any fallback: each of its rows washes in its own color, so each check is tested on its
+     own row (paintMenu), not on the wash the menu-wide test assumes. */
+  .legend-menu {
+    --calendar-card-menu-check-ink: ${MENU_CHECK_TINT};
+  }
+
+  @media (forced-colors: active) {
+    .layout-menu-check,
+    .layout-menu-row .view-switcher-check {
+      color: CanvasText;
+      fill: CanvasText;
+    }
   }
 
   /* Hover only where there is a real pointer: on touch a hover state sticks after the
@@ -2348,7 +2680,7 @@ export const cardStyles = css`
     }
 
     .custom-menu-row:hover,
-    .layout-menu-row:not(.selected):hover,
+    .layout-menu-row:hover,
     .legend-menu-row:hover,
     .legend-menu-action:not(.unavailable):hover,
     .toolbar-month-button:hover {
@@ -2366,7 +2698,7 @@ export const cardStyles = css`
   }
 
   .custom-menu-row:active,
-  .layout-menu-row:not(.selected):active,
+  .layout-menu-row:active,
   .legend-menu-row:active,
   .legend-menu-action:not(.unavailable):active,
   .toolbar-month-button:active {
@@ -2377,7 +2709,7 @@ export const cardStyles = css`
   @supports not (color: color-mix(in srgb, red, blue)) {
     @media (hover: hover) {
       .custom-menu-row:hover,
-      .layout-menu-row:not(.selected):hover,
+      .layout-menu-row:hover,
       .legend-menu-row:hover,
       .legend-menu-action:not(.unavailable):hover,
       .toolbar-month-button:hover {
@@ -2386,7 +2718,7 @@ export const cardStyles = css`
     }
 
     .custom-menu-row:active,
-    .layout-menu-row:not(.selected):active,
+    .layout-menu-row:active,
     .legend-menu-row:active,
     .legend-menu-action:not(.unavailable):active,
     .toolbar-month-button:active {
@@ -3173,8 +3505,9 @@ export const cardStyles = css`
    * The renderer writes the accent to --calendar-card-accent-ink-source on the event element
    * and points each governed text property at this one, so the three tiers below are the
    * only place the mix is stated. The filter menu's Show all and Hide all take the same ink,
-   * with the theme's primary as their source (backlog item 571). accent-text.ts carries the other half of the reasoning,
-   * including why the progress bar is NOT painted from here.
+   * with the theme's primary as their source (backlog item 571), and so does the check that
+   * marks a menu's chosen row (THE CARD'S MENUS). accent-text.ts carries the other half of the
+   * reasoning, including why the progress bar is NOT painted from here.
    *
    * The weights are --badge-ink's, deliberately, and the tiers are the same three: an sRGB
    * floor, an Oklab mix that keeps the hue, and a relative-color tier that puts the chroma
@@ -3182,7 +3515,11 @@ export const cardStyles = css`
    * accent; deriving them by two different rules is a difference a user can see and cannot
    * explain. */
   .event,
-  .legend-menu-action {
+  .legend-menu-action,
+  .legend-menu,
+  .custom-menu,
+  .layout-menu,
+  .choice-menu {
     --calendar-card-accent-ink: color-mix(
       in srgb,
       var(--calendar-card-accent-ink-source) 30%,
@@ -3195,14 +3532,22 @@ export const cardStyles = css`
      the text stays as legible as the rest of the card and gives up only the hue. */
   @supports not (color: color-mix(in srgb, red, blue)) {
     .event,
-    .legend-menu-action {
+    .legend-menu-action,
+    .legend-menu,
+    .custom-menu,
+    .layout-menu,
+    .choice-menu {
       --calendar-card-accent-ink: var(--primary-text-color);
     }
   }
 
   @supports (color: color-mix(in oklab, red, blue)) {
     .event,
-    .legend-menu-action {
+    .legend-menu-action,
+    .legend-menu,
+    .custom-menu,
+    .layout-menu,
+    .choice-menu {
       --calendar-card-accent-ink: color-mix(
         in oklab,
         var(--calendar-card-accent-ink-source) 45%,
@@ -3215,7 +3560,11 @@ export const cardStyles = css`
   @supports (color: oklch(from red l c h)) and (content-visibility: auto) and
     (width: round(1px, 1px)) {
     .event,
-    .legend-menu-action {
+    .legend-menu-action,
+    .legend-menu,
+    .custom-menu,
+    .layout-menu,
+    .choice-menu {
       --calendar-card-accent-ink: oklab(
         from
           color-mix(in oklab, var(--calendar-card-accent-ink-source) 45%, var(--primary-text-color))
@@ -3790,6 +4139,16 @@ export const cardStyles = css`
   .summary-row:dir(ltr) > .summary[dir='rtl']:not(:only-child) {
     margin-inline-end: calc(-1 * var(--calendar-card-summary-inline-room));
     margin-inline-start: calc(12px - var(--calendar-card-summary-inline-room));
+  }
+
+  /* Keep the fallback separate so browsers without :has still hide the title. */
+  .unknown-empty-days .empty-day-title {
+    visibility: hidden;
+  }
+
+  /* In List, .event is the event cell, not the row holding the date and its controls. */
+  .unknown-empty-days .event:has(.empty-day-title) {
+    visibility: hidden;
   }
 
   /* No font-size: the title inherits event_font_size from .summary, which every view draws
@@ -6059,6 +6418,17 @@ export const cardStyles = css`
     color: var(--error-color);
   }
 
+  /* Setup guidance on a card holding no calendar and no list yet: no error, so not in the error
+     color, and centered as the other status messages are. In the primary text color, as the
+     loading message is: it is all the card says, and a theme's secondary text can fall below
+     4.5:1 on a translucent card. A paragraph, so its own margins go. */
+  .setup {
+    margin: 0;
+    padding: 16px;
+    text-align: center;
+    color: var(--primary-text-color);
+  }
+
   /* Names the calendars that could not be loaded, below everything else, so the events
      that did load keep their place and a failure never reads as an empty calendar.
      The 8px start margin matches the title's in list view, where the card itself pads
@@ -6375,6 +6745,276 @@ export const cardStyles = css`
   .event-button:focus-visible::after {
     outline: ${EVENT_FOCUS_RING};
     outline-offset: -2px;
+  }
+
+  /* ===== AN UNTINTED EVENT'S WASHES (backlog items 864 and 870) =====
+     Where List's and Columns' events are untinted, on every card, with lanes or without, an
+     event's hover and press washes and its rings start before its edge by the wash's reach, so its
+     accent bar, flush on that edge, stands inside them, and every corner they draw is round: the
+     end corners in the event radius, the start corners in it up to the reach. A to-do's row on a
+     day starts its wash there too (todos.js), so a day's washes line up. A tinted card keeps the
+     rules above: its tint already holds its bar, 4px in (events-tinted, which the card sets while
+     its layout's events are tinted).
+
+     The reach is 8px; a card whose lists put to-dos on its days sets more where its rings are
+     larger, and starts its lanes later to keep the wash 4px from a lane's line (todos.js). In a
+     lane on any other card the reach is what keeps the wash 4px from that line, nothing moving:
+     the padding keeps an event max((gap - rule) / 2, 8px - (rule - 1px) / 2) from it, counting
+     the line as 1px. Columns' lines between days with lanes count as 1px, and where the card cannot
+     read the gutter or a line, a percentage or a variable, it writes the room as none (column.ts),
+     so the washes reach no further than the event's edge (backlog item 879). */
+  :where(.lane-matrix) {
+    --calendar-card-wash-reach: clamp(
+      0px,
+      max(
+          (
+              var(--calendar-card-lane-gap) - max(
+                  1px,
+                  var(--calendar-card-lane-separator-width, 1px)
+                )
+            ) /
+            2,
+          8px - (max(1px, var(--calendar-card-lane-separator-width, 1px)) - 1px) / 2
+        ) -
+        4px,
+      8px
+    );
+  }
+
+  /* Without lanes, a day after a drawn rule carries the room its washes have before it, 4px short
+     of the rule, which stands in the middle of the gutter (column.ts); its washes reach no
+     further, to nothing where the gutter leaves no room. A day with none before it keeps the whole
+     reach. */
+  :where(.column-grid:not(.with-lanes) > .day-column) {
+    --calendar-card-wash-reach: clamp(0px, var(--todo-day-rule-room), 8px);
+  }
+
+  :where(.column-grid.with-lanes) {
+    --calendar-card-wash-reach: clamp(
+      0px,
+      var(--todo-day-rule-room, max((var(--calendar-card-column-gap) - 1px) / 2, 8px) - 4px),
+      8px
+    );
+  }
+
+  /* Only what paints is rounded; what takes a press keeps the event's own corners, so a press in
+     a corner between two touching events still finds the event, and the event keeps its own
+     corners, which a joined day's bars are drawn by. */
+  .calendar-card-pro:not(.events-tinted)
+    .day-table
+    td.event:not(.todo-cell)
+    > .event-button::before,
+  .calendar-card-pro:not(.events-tinted) .day-table td.event:not(.todo-cell) > .event-button::after,
+  .calendar-card-pro:not(.events-tinted) .day-table td.event.search-ring:not(.todo-cell)::after,
+  .calendar-card-pro:not(.events-tinted) .day-table td.event-tappable:not(.todo-cell)::after,
+  .calendar-card-pro:not(.events-tinted):not(.day-line) .column-events > .event-interactive::before,
+  .calendar-card-pro.day-line:not(.events-tinted)
+    .column-events
+    > .event-interactive
+    > .event-content::before,
+  .calendar-card-pro:not(.events-tinted) .column-events > .event-interactive:focus-visible::after,
+  .calendar-card-pro:not(.events-tinted) .column-events > .event.search-ring::after {
+    --calendar-card-wash-start-radius: min(
+      var(--calendar-card-event-border-radius, 5px),
+      var(--calendar-card-wash-reach, 8px)
+    );
+    border-start-start-radius: var(--calendar-card-wash-start-radius);
+    border-end-start-radius: var(--calendar-card-wash-start-radius);
+    border-start-end-radius: var(--calendar-card-event-border-radius);
+    border-end-end-radius: var(--calendar-card-event-border-radius);
+  }
+
+  /* A List event's button's ::before is its hit area as well as its wash, so it keeps to the
+     cell. Where :has() is known, the wash is the cell's own ::after instead, which takes no press
+     and reaches out by logical insets, so it turns with the text however the direction is set;
+     the button's own is cleared, and keeps the cell's corners. Its washes are an event's own
+     (OWN-COLOR WASHES), from the color the card writes on the cell. A search ring then rings the
+     event on the button's ::after, over the bar, as its focus ring does, and fades into that ring
+     where the event has focus, as Columns' does: the cell's ::after under the text keeps the
+     wash, so the wash keeps its reach while the ring shows (backlog item 867). Without :has() the
+     ring stays on the cell's ::after and the wash on the button. */
+  @supports selector(:has(*)) {
+    .calendar-card-pro:not(.events-tinted) .day-table td.event-tappable:not(.todo-cell)::after {
+      --calendar-card-state-color: var(
+        --calendar-card-event-accent-bar-color,
+        var(--ha-ripple-hover-color)
+      );
+      --calendar-card-wash-hover: color-mix(
+        in srgb,
+        ${STATE_INK}
+          var(--calendar-card-event-hover-share, var(--calendar-card-wash-hover-share, 9%)),
+        transparent
+      );
+      --calendar-card-wash-pressed: color-mix(
+        in srgb,
+        ${STATE_INK}
+          var(--calendar-card-event-pressed-share, var(--calendar-card-wash-pressed-share, 18%)),
+        transparent
+      );
+      content: '';
+      position: absolute;
+      z-index: -1;
+      inset-block: 0;
+      inset-inline: calc(-1 * var(--calendar-card-wash-reach, 8px)) 0;
+      outline: none;
+      animation: none;
+      pointer-events: none;
+      transition-property: background-color, box-shadow;
+      transition-duration: var(--calendar-card-motion-out, 15ms);
+      transition-timing-function: linear;
+    }
+
+    .calendar-card-pro:not(.events-tinted)
+      .day-table
+      td.event-tappable:not(.todo-cell)
+      > .event-button::before {
+      border-radius: inherit;
+    }
+
+    @media (hover: hover) {
+      .calendar-card-pro:not(.events-tinted)
+        .day-table
+        td.event-tappable:not(.todo-cell)
+        > .event-button:hover::before {
+        background-color: transparent;
+      }
+
+      .calendar-card-pro:not(.events-tinted)
+        .day-table
+        td.event-tappable:not(.todo-cell):has(> .event-button:hover)::after {
+        background-color: var(--calendar-card-wash-hover);
+        transition-duration: var(--calendar-card-motion-in, 15ms);
+      }
+    }
+
+    .calendar-card-pro:not(.events-tinted)
+      .day-table
+      td.event-tappable:not(.todo-cell)
+      > .event-button:active::before {
+      background-color: transparent;
+    }
+
+    .calendar-card-pro:not(.events-tinted)
+      .day-table
+      td.event-tappable:not(.todo-cell):has(> .event-button:active)::after {
+      background-color: var(--calendar-card-wash-pressed);
+      transition-duration: var(--calendar-card-motion-press, 15ms);
+    }
+
+    @supports not (color: color-mix(in srgb, red, blue)) {
+      .calendar-card-pro:not(.events-tinted) .day-table td.event-tappable:not(.todo-cell)::after {
+        --calendar-card-wash-hover: ${EVENT_WASH_HOVER_WITHOUT_COLOR_MIX};
+        --calendar-card-wash-pressed: ${EVENT_WASH_PRESSED_WITHOUT_COLOR_MIX};
+      }
+    }
+
+    .calendar-card-pro:not(.events-tinted)
+      .day-table
+      td.event-tappable.search-ring:not(.todo-cell)
+      > .event-button::after {
+      outline: 2px solid var(--primary-color);
+      outline-offset: -2px;
+      animation: ccp-search-ring 2s ease-out forwards;
+    }
+
+    .calendar-card-pro:not(.events-tinted)
+      .day-table
+      td.event-tappable.search-ring:not(.todo-cell)
+      > .event-button:focus-visible::after {
+      animation-name: ccp-search-ring-to-focus;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .calendar-card-pro:not(.events-tinted)
+        .day-table
+        td.event-tappable.search-ring:not(.todo-cell)
+        > .event-button::after {
+        animation: none;
+      }
+    }
+  }
+
+  /* A Columns event is its own hit area and washes itself, by an inset shadow: here that stays
+     clear, and the wash is a layer of the event's, which takes no press and reaches out by
+     logical insets, in the event's own washes. The event isolates, so the layer stands under its
+     bar and text and over the day. The layer is the event's own ::before, outside its content,
+     which a past event dims (past_event_opacity); where the day line draws its segments there
+     (todos.js), it is its content's. */
+  .calendar-card-pro:not(.events-tinted) .column-events > .event-interactive {
+    isolation: isolate;
+  }
+
+  .calendar-card-pro:not(.events-tinted):not(.day-line) .column-events > .event-interactive::before,
+  .calendar-card-pro.day-line:not(.events-tinted)
+    .column-events
+    > .event-interactive
+    > .event-content::before {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    inset-block: 0;
+    inset-inline: calc(-1 * var(--calendar-card-wash-reach, 8px)) 0;
+    pointer-events: none;
+    transition-property: background-color, box-shadow;
+    transition-duration: var(--calendar-card-motion-out, 15ms);
+    transition-timing-function: linear;
+  }
+
+  @media (hover: hover) {
+    .calendar-card-pro:not(.events-tinted) .column-events > .event-interactive:hover {
+      box-shadow: inset 0 0 0 100vmax transparent;
+    }
+
+    .calendar-card-pro:not(.events-tinted):not(.day-line)
+      .column-events
+      > .event-interactive:hover::before,
+    .calendar-card-pro.day-line:not(.events-tinted)
+      .column-events
+      > .event-interactive:hover
+      > .event-content::before {
+      background-color: var(--calendar-card-wash-hover);
+      transition-duration: var(--calendar-card-motion-in, 15ms);
+    }
+  }
+
+  .calendar-card-pro:not(.events-tinted) .column-events > .event-interactive:active {
+    box-shadow: inset 0 0 0 100vmax transparent;
+  }
+
+  .calendar-card-pro:not(.events-tinted):not(.day-line)
+    .column-events
+    > .event-interactive:active::before,
+  .calendar-card-pro.day-line:not(.events-tinted)
+    .column-events
+    > .event-interactive:active
+    > .event-content::before {
+    background-color: var(--calendar-card-wash-pressed);
+    transition-duration: var(--calendar-card-motion-press, 15ms);
+  }
+
+  /* The rings take no press, and reach out with the wash. */
+  .calendar-card-pro:not(.events-tinted) .day-table td.event:not(.todo-cell) > .event-button::after,
+  .calendar-card-pro:not(.events-tinted) .day-table td.event.search-ring:not(.todo-cell)::after,
+  .calendar-card-pro:not(.events-tinted) .column-events > .event-interactive:focus-visible::after,
+  .calendar-card-pro:not(.events-tinted) .column-events > .event.search-ring::after {
+    inset-inline-start: calc(-1 * var(--calendar-card-wash-reach, 8px));
+  }
+
+  /* Columns' body clips at the first day's start, where a wash reaching before the day's events
+     would be cut short: opened by the reach there, as the card opens its end for a countdown's
+     overhang, so nothing inside moves. Not with lanes, whose first track is their names, and whose
+     names stick to the body's start while the days scroll; a card whose days hold to-dos, or that
+     draws the day line, opens it by its rings' reach (todos.js). */
+  .calendar-card-pro.column-view:not(.events-tinted):not(.todo-days):not(.day-line)
+    .content-container:has(.column-grid:not(.with-lanes)) {
+    margin-inline-start: -8px;
+    padding-inline-start: 8px;
+  }
+
+  /* List's date washes stop as far short of the events as their washes and rings reach, and 2px
+     more: 10px at the shipped reach, more beside a to-do's larger ring (backlog item 866). */
+  .calendar-card-pro:not(.events-tinted) .day-table td.date-column:has(.day-add-button)::before {
+    inset-inline-end: calc(var(--calendar-card-wash-reach, 8px) + 2px);
   }
 
   /* ===== DAYS THAT ADD AN EVENT =====
@@ -7422,7 +8062,6 @@ export const cardStyles = css`
     flex-direction: column;
     align-items: center;
     gap: 4px;
-    padding: 3px 2px 2px;
     overflow: hidden;
     font-size: var(--calendar-card-font-size-weekday);
     font-weight: 500;
@@ -7442,15 +8081,14 @@ export const cardStyles = css`
     min-height: 2.25em;
   }
 
-  /* A picture is drawn round, as a face over a lane reads, ringed in the lane's color. The
-     header's padding holds the ring, which its clip would otherwise cut. */
+  /* A picture is drawn round, as a face over a lane reads, with no ring: the card draws none
+     around a picture or a face on its own surfaces. */
   .lane-label > .label-image,
   .lane-initial {
     width: 2.25em;
     height: 2.25em;
     margin: 0;
     border-radius: 50%;
-    box-shadow: 0 0 0 2px var(--calendar-card-lane-accent);
   }
 
   .lane-label > .label-image {
@@ -7475,6 +8113,14 @@ export const cardStyles = css`
     background-color: var(--calendar-card-lane-accent);
     color: var(--text-primary-color, #fff);
     font-weight: 600;
+  }
+
+  /* Two letters of a wide script, at the size an avatar draws them, 38 of a circle's 44 parts
+     (todos/avatar.ts › renderAvatar), in a circle as large as any other lane's. */
+  .lane-initial.lane-initial-wide {
+    width: calc(2.25em * 44 / 38);
+    height: calc(2.25em * 44 / 38);
+    font-size: calc(1em * 38 / 44);
   }
 
   .lane-name {
@@ -7587,8 +8233,8 @@ export const cardStyles = css`
 
   /* The first week's number, over the dates in the row naming the lanes (renderLaneWeekNumber),
      placed outright as that row is. A date's width and inline paddings keep the date column as
-     wide as it was and center the number over the dates; the bottom padding, the band's and a
-     header's 2px, sets it level with the names. A press beside it reaches the corner. It
+     wide as it was and center the number over the dates; the bottom padding, the band's, sets it
+     level with the names. A press beside it reaches the corner. It
      scrolls with the days, drawn over a pinned row as it leaves, and stays at the start while
      the lanes scroll. */
   .lane-matrix > .lane-week-number {
@@ -7599,7 +8245,7 @@ export const cardStyles = css`
     width: var(--calendar-card-date-column-width);
     padding-inline-start: 16px;
     padding-inline-end: max(0px, calc(8px - (var(--calendar-card-lane-gap) - 1px) / 2));
-    padding-bottom: calc(var(--calendar-card-lane-band-pad-bottom) + 2px);
+    padding-bottom: var(--calendar-card-lane-band-pad-bottom);
     pointer-events: none;
   }
 
@@ -7690,20 +8336,22 @@ export const cardStyles = css`
   }
 
   /* While the lanes scroll, the notice keeps beside the dates rather than sliding under them with
-     the lanes, and no wider than what the events area shows beside them, short of the 24px fade
-     at its edge (data-lanes-beyond below), so a long text wraps there. The card writes where the
-     dates end and how wide the area is (_pinLaneNotice). */
+     the lanes, and no wider than what the events area shows beside them, short of the fade at its
+     edge (data-lanes-beyond below), so a long text wraps there, and clear of the fade beside the
+     dates once lanes lie under them. The card writes where the dates end and how wide the area is
+     (_pinLaneNotice). */
   .lane-matrix-scrolls > .lane-day > .lane-over > .day-table {
     position: sticky;
     inset-inline-start: calc(
-      var(--calendar-card-lane-date-end, 0px) + var(--calendar-card-lane-gap)
+      var(--calendar-card-lane-date-end, 0px) +
+        max(var(--calendar-card-lane-gap), var(--calendar-card-lane-notice-fade, 0px))
     );
     width: max-content;
     max-width: calc(
-      var(--calendar-card-lane-room, 100%) - var(--calendar-card-lane-date-end, 0px) - var(
-          --calendar-card-lane-gap
-        ) -
-        24px
+      var(--calendar-card-lane-room, 100%) - var(--calendar-card-lane-date-end, 0px) - max(
+          var(--calendar-card-lane-gap),
+          var(--calendar-card-lane-notice-fade, 0px)
+        ) - var(--calendar-card-lane-fade, 48px)
     );
   }
 
@@ -7753,7 +8401,7 @@ export const cardStyles = css`
     z-index: 1;
     align-self: stretch;
     margin-inline-end: calc(-1 * var(--calendar-card-lane-gutter-half));
-    padding-inline-end: calc(var(--calendar-card-lane-gutter-half) + 1px);
+    padding-inline-end: calc(var(--calendar-card-lane-gutter-half) - 1px);
     border-inline-end: 1px solid var(--calendar-card-lane-head-rule);
     background-color: var(--calendar-card-lane-paper);
   }
@@ -7857,49 +8505,47 @@ export const cardStyles = css`
 
   /* The area's first 8px, where nothing starts (the band, the dates and the days' rules all begin
      past it), is cut while the lanes scroll, so a day's rule scrolled under the dates never shows
-     before the band's rounded start. */
+     before the band's rounded start. The area fades at its end while more lanes lie past it
+     (data-lanes-beyond), and past the dates while some lie under them (data-lanes-before). */
   ha-card.lanes-scroll .content-container {
-    -webkit-mask-image: linear-gradient(to right, transparent 8px, #000 8px);
-    mask-image: linear-gradient(to right, transparent 8px, #000 8px);
+    /* The card narrows it to a third of what the dates leave on a narrow card (_pinLaneNotice). */
+    --calendar-card-lane-fade: 48px;
+    --calendar-card-lane-mask-way: to right;
+    --calendar-card-lane-fade-before: #000;
+    --calendar-card-lane-fade-beyond: #000;
+    -webkit-mask-image: linear-gradient(
+      var(--calendar-card-lane-mask-way),
+      transparent 8px,
+      #000 8px,
+      #000 var(--calendar-card-lane-fade-start, 8px),
+      var(--calendar-card-lane-fade-before) var(--calendar-card-lane-fade-start, 8px),
+      #000 calc(var(--calendar-card-lane-fade-start, 8px) + var(--calendar-card-lane-fade)),
+      #000 calc(100% - var(--calendar-card-lane-fade)),
+      var(--calendar-card-lane-fade-beyond)
+    );
+    mask-image: linear-gradient(
+      var(--calendar-card-lane-mask-way),
+      transparent 8px,
+      #000 8px,
+      #000 var(--calendar-card-lane-fade-start, 8px),
+      var(--calendar-card-lane-fade-before) var(--calendar-card-lane-fade-start, 8px),
+      #000 calc(var(--calendar-card-lane-fade-start, 8px) + var(--calendar-card-lane-fade)),
+      #000 calc(100% - var(--calendar-card-lane-fade)),
+      var(--calendar-card-lane-fade-beyond)
+    );
   }
 
   ha-card.lanes-scroll .content-container:dir(rtl) {
-    -webkit-mask-image: linear-gradient(to left, transparent 8px, #000 8px);
-    mask-image: linear-gradient(to left, transparent 8px, #000 8px);
+    --calendar-card-lane-mask-way: to left;
+  }
+
+  ha-card.lanes-scroll .content-container[data-lanes-before] {
+    --calendar-card-lane-fade-before: transparent;
+    --calendar-card-lane-notice-fade: var(--calendar-card-lane-fade);
   }
 
   ha-card.lanes-scroll .content-container[data-lanes-beyond] {
-    -webkit-mask-image: linear-gradient(
-      to right,
-      transparent 8px,
-      #000 8px,
-      #000 calc(100% - 24px),
-      transparent
-    );
-    mask-image: linear-gradient(
-      to right,
-      transparent 8px,
-      #000 8px,
-      #000 calc(100% - 24px),
-      transparent
-    );
-  }
-
-  ha-card.lanes-scroll .content-container[data-lanes-beyond]:dir(rtl) {
-    -webkit-mask-image: linear-gradient(
-      to left,
-      transparent 8px,
-      #000 8px,
-      #000 calc(100% - 24px),
-      transparent
-    );
-    mask-image: linear-gradient(
-      to left,
-      transparent 8px,
-      #000 8px,
-      #000 calc(100% - 24px),
-      transparent
-    );
+    --calendar-card-lane-fade-beyond: transparent;
   }
 
   /* The row naming the lanes stays at the top of a scrolling events area (head-pin.ts). */
@@ -7948,8 +8594,7 @@ export const cardStyles = css`
     padding-block: var(--calendar-card-lane-row-pad-top) var(--calendar-card-lane-row-pad-bottom);
   }
 
-  /* The room a picture's ring takes above it, as a header's own padding keeps elsewhere, so the
-     ring's edge and a lane's first event start level: the top of a tinted event, or of an
+  /* A picture's edge and a lane's first event start level: the top of a tinted event, or of an
      untinted one's accent bar, which stands 2px in (.event-first > .event-accent-bar). Only a
      tint writes the bar's inset. Its start takes what the rail's gutter adds at its end, so a
      picture and a name stand in the middle between the band's edge and the rail, as List's dates
@@ -7959,9 +8604,9 @@ export const cardStyles = css`
     justify-content: flex-start;
     padding-top: calc(
       var(--calendar-card-lane-row-pad-top) +
-        4px - min(var(--calendar-card-event-accent-bar-inset, 0px), 2px)
+        2px - min(var(--calendar-card-event-accent-bar-inset, 0px), 2px)
     );
-    padding-inline-start: calc(2px + (var(--calendar-card-column-gap) - 1px) / 2);
+    padding-inline-start: calc((var(--calendar-card-column-gap) - 1px) / 2);
   }
 
   /* The track is 72px, too narrow for many a name on one line, so a name takes two before it is
@@ -8116,13 +8761,13 @@ export const cardStyles = css`
   }
 
   /* The last lane has no line after it: its events end where the band and the toolbar do. Its
-     header moves its middle as far as that moves the events', keeping 2px for a picture's ring. */
+     header moves its middle as far as that moves the events'. */
   .lane-matrix > .lane-day > .lane-cell:not(:has(~ .lane-cell)) {
     padding-inline-end: 0;
   }
 
   .lane-matrix > .lane-heads > .lane-header:last-child {
-    padding-inline-start: calc(2px + 8px - (var(--calendar-card-lane-gap) - 1px) / 2);
+    padding-inline-start: calc(8px - (var(--calendar-card-lane-gap) - 1px) / 2);
   }
 
   /* The first day keeps the room under the band's rule that every later day keeps under its own

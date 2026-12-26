@@ -1,0 +1,61 @@
+{
+  "chips": [
+    {
+      "id": "profile:cafe_shifts",
+      "name": "Shifts",
+      "color": "#6d4c41",
+      "face": true,
+      "sources": null,
+      "state": "true"
+    },
+    {
+      "id": "profile:cafe",
+      "name": "Café",
+      "color": "#6d4c41",
+      "face": true,
+      "sources": null,
+      "state": "true"
+    }
+  ],
+  "menu": [
+    {
+      "id": "profile:cafe_shifts",
+      "label": "Shifts",
+      "color": "#6d4c41"
+    },
+    {
+      "id": "todo.cafe",
+      "label": "Café",
+      "color": "#6d4c41"
+    },
+    {
+      "label": "Not assigned",
+      "color": ""
+    }
+  ],
+  "filter": [
+    "profile:cafe_shifts",
+    "todo.cafe"
+  ],
+  "lanes": [],
+  "entries": [
+    {
+      "entity": "calendar.cafe_shifts",
+      "accent": "#6d4c41",
+      "marks": [],
+      "avatar": "icon mdi:coffee #6d4c41",
+      "lane": "profile:cafe_shifts",
+      "size": null,
+      "scale": null
+    }
+  ],
+  "lists": [
+    {
+      "id": "todo.cafe",
+      "name": "Café",
+      "color": "#6d4c41",
+      "label": null,
+      "avatar": "icon mdi:clipboard-check #6d4c41"
+    }
+  ]
+}

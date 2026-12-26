@@ -264,9 +264,8 @@ const MONTH_LEAVES_OUT: ReadonlyArray<FieldId> = [
  */
 const NOT_IN_MONTH = [
   ...NOT_IN_GRID_OR_MONTH,
-  // Calendar Lanes and a calendar's Lane: a month's day has no room to divide.
+  // Calendar Lanes: a month's day has no room to divide.
   'layout:lanes',
-  'calendar:lane',
   'layout:height',
   'layout:max_height',
   'events:show_multiday_allday_time',
@@ -1027,13 +1026,17 @@ describe('the universe', () => {
     // 737), a card-wide switch every layout draws.
     // Then every workspace gained Hover Highlight and Press Animation (issue #1347).
     // Then every workspace gained the Second Calendar (backlog item 406). Then every workspace
-    // gained the To-dos page's To-dos Per List (issue #1352).
+    // gained the To-dos page's To-dos Per List (issue #1352). Then every calendar gained Match
+    // Words (backlog item 818). Then every calendar gained Show Avatar, in every workspace
+    // (DESIGN §5, §8). Then every calendar lost its chip, Hidden by Default, Lane and conditions,
+    // which are its profile's (DESIGN A28); Month never offered the Lane. Then every workspace
+    // gained Full Size's Size (backlog item 891).
     expect(sizes).toEqual({
-      shared: { card: 182, calendar: 41 },
-      list: { card: 213, calendar: 42 },
-      column: { card: 204, calendar: 41 },
-      grid: { card: 201, calendar: 40 },
-      month: { card: 146, calendar: 34 },
+      shared: { card: 183, calendar: 39 },
+      list: { card: 214, calendar: 40 },
+      column: { card: 205, calendar: 39 },
+      grid: { card: 202, calendar: 38 },
+      month: { card: 147, calendar: 33 },
     });
   });
 
@@ -1524,6 +1527,7 @@ describe('the gate table', () => {
         requires: [],
         anyOf: [
           [p('calendar:label_type', 'text', ['text'])],
+          [p('calendar:label_type', 'tag', ['tag'])],
           [
             p('calendar:label_type', 'icon', ['icon']),
             p('calendar:label_icon_source', 'custom', ['custom']),
@@ -1559,29 +1563,6 @@ describe('the gate table', () => {
           ],
           [p('calendar:show_countdown', 'show', ['show', 'once_per_day'])],
         ],
-      },
-      show_in_legend: {
-        kind: 'gate',
-        fields: ['calendar:show_in_legend'],
-        requires: [
-          p('card:toolbar.show', true, ON),
-          p('card:toolbar.legend', 'menu', ['menu', 'chips']),
-        ],
-        needsKey: 'gate.needs.calendar_filter',
-      },
-      hidden_by_default: {
-        kind: 'gate',
-        fields: ['calendar:hidden_by_default'],
-        requires: [
-          p('card:toolbar.show', true, ON, 'gate.needs.calendar_filter'),
-          p('card:toolbar.legend', 'menu', ['menu', 'chips'], 'gate.needs.calendar_filter'),
-          p('calendar:show_in_legend', true, ON),
-        ],
-      },
-      lane: {
-        kind: 'gate',
-        fields: ['calendar:lane'],
-        requires: [p('layout:lanes', true, ON)],
       },
       show_weather: {
         kind: 'gate',
@@ -1631,7 +1612,7 @@ describe('the gate table', () => {
       gate.needsKey,
       ...[...gate.requires, ...(gate.anyOf ?? []).flat()].map((prereq) => prereq.needsKey),
     ]).filter((key): key is string => key !== undefined);
-    expect(new Set(keys).size).toBe(10);
+    expect(new Set(keys).size).toBe(9);
     expect(keys.filter((key) => !(key in EDITOR_STRINGS))).toEqual([]);
   });
 });

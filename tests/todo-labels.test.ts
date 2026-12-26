@@ -46,7 +46,7 @@ const BEN = 'calendar.ben';
 const CHORES = 'todo.chores';
 const SHOPPING = 'todo.shopping';
 const PERSON_ANNA = 'person.anna';
-const ANNA_PICTURE = '/api/image/serve/anna/512x512';
+const ANNA_PICTURE = '/api/image/serve/anna/256x256';
 
 type Card = HTMLElement & {
   setConfig(config: Record<string, unknown>): void;
@@ -243,14 +243,45 @@ const text = (element: Element | null | undefined) =>
 /** What a label draws, part by part: `img:<src>`, `icon:<name>` or the text. */
 const parts = (label: Element | null | undefined) =>
   label
-    ? [...label.querySelectorAll('.label-image, .label-icon, .calendar-label')].map((part) =>
-        part.classList.contains('label-image')
+    ? [
+        ...label.querySelectorAll(
+          '.label-image, .label-icon, .calendar-label, .ccp-avatar-img, .ccp-avatar-initials > *, .ccp-avatar-emoji',
+        ),
+      ].map((part) =>
+        part.classList.contains('label-image') || part.classList.contains('ccp-avatar-img')
           ? `img:${part.getAttribute('src')}`
-          : part.classList.contains('label-icon')
-            ? `icon:${part.getAttribute('icon')}`
-            : text(part),
+          : part.classList.contains('ccp-avatar-emoji')
+            ? `emoji:${text(part)}`
+            : part.classList.contains('ccp-avatar-letters') && part.closest('.ccp-avatar-initials')
+              ? `letters:${text(part)}`
+              : part.classList.contains('label-icon')
+                ? `icon:${part.getAttribute('icon')}`
+                : text(part),
       )
     : [];
+
+/**
+ * What leads a calendar day's row: its profile's avatar (backlog item 821), where one does, then its
+ * list's own label, part by part. A picture an older list's label held is its profile's avatar now.
+ */
+const lead = (row: Element | null | undefined) => {
+  const title = row?.matches('.todo-title') ? row : row?.querySelector('.todo-title');
+  // A Month line or a Grid pill holds its lead in a run of its own.
+  if (!title) return parts(row?.querySelector('.month-line-label, .todo-grid-label'));
+  return title
+    ? [
+        ...title.querySelectorAll(
+          ':scope > .ccp-avatar, :scope > .todo-avatar-lead > .ccp-avatar, :scope > .todo-label',
+        ),
+      ].flatMap((each) =>
+        each.classList.contains('ccp-avatar-emoji')
+          ? [`emoji:${text(each)}`]
+          : each.classList.contains('ccp-avatar') && !each.querySelector('.ccp-avatar-img')
+            ? [`letters:${text(each)}`]
+            : parts(each),
+      )
+    : [];
+};
 
 /** A row's title by its text, the element holding the title (and any label before it). */
 function titleOf(root: ParentNode, title: string, selector = '.todo-title'): HTMLElement {
@@ -401,57 +432,89 @@ describe('a labeled list where it is named', () => {
     const card = await mount({
       view: 'grid',
       todos: { sidebar: 'open' },
-      todo_lists: [{ entity: CHORES, label: 'home-assistant' }, SHOPPING],
+      config_version: 7,
+      todo_lists: undefined,
+      profiles: [
+        { id: 'chores', todo_lists: [{ entity: CHORES, label: 'home-assistant' }] },
+        { id: 'shopping', todo_lists: [SHOPPING] },
+      ],
     });
     expect($(head(card, 'Chores'), '.todo-dot')).not.toBeNull();
     expect($(head(card, 'Chores'), '.todo-head-label')).toBeNull();
   });
 
-  it('labels each row in the sidebar’s Today, beside the list’s name under its title', async () => {
+  it('draws the initials where an upgraded list’s home-assistant label found no icon', async () => {
+    // DESIGN A39: the upgrade moves the label to the profile's avatar, as it does every icon, so
+    // a list with no icon in Home Assistant shows its initials where v7.1 kept the dot.
+    choresIcon = undefined;
+    const card = await mount({
+      view: 'grid',
+      todos: { sidebar: 'open' },
+      todo_lists: [{ entity: CHORES, label: 'home-assistant' }, SHOPPING],
+    });
+    const label = $(head(card, 'Chores'), '.todo-head-label .ccp-avatar.ccp-avatar-initials');
+    expect(label?.textContent?.trim()).toBe('C');
+    expect($(head(card, 'Chores'), '.todo-dot')).toBeNull();
+  });
+
+  it('leads each row’s source in the sidebar’s Today with its profile’s avatar, after its title', async () => {
     const card = await mount({ view: 'grid', todos: { sidebar: 'open', sidebar_mode: 'today' } });
     const row = titleOf(card.shadowRoot!, 'Call the dentist').closest('.todo-row')!;
-    // The label leads the line naming the list, so every title starts on one column (559).
-    expect($(row, '.todo-title .todo-label')).toBeNull();
-    expect(parts($(row, '.todo-meta > .todo-label'))).toEqual([`img:${ANNA_PICTURE}`]);
-    expect(text($(row, '.todo-meta'))).toContain('Chores');
-    const stamps = titleOf(card.shadowRoot!, 'Buy stamps');
-    expect($(stamps, '.todo-label')).toBeNull();
+    // Where profiles meet, the row names its list after its title, the picture its label held,
+    // its profile's avatar now, leading it (backlog item 821); the title itself carries none, so
+    // every title starts on one column (559).
+    expect($(row, '.todo-title .todo-label, .todo-title .ccp-avatar')).toBeNull();
+    expect(parts($(row, '.todo-source'))).toEqual([`img:${ANNA_PICTURE}`]);
+    expect(text($(row, '.todo-source-name'))).toBe('Chores');
+    // Shopping, a list alone under its own name, names itself with no avatar.
+    const stamps = titleOf(card.shadowRoot!, 'Buy stamps').closest('.todo-row')!;
+    expect($(stamps, '.ccp-avatar, .todo-label')).toBeNull();
   });
 
   it('names it in the To-dos view’s cards, rail, Today, Scheduled and Completed', async () => {
-    const card = await mount({ view: 'todos', show_labels: false, todos: { sidebar: 'open' } });
-    const root = card.shadowRoot!;
-    const board = $$(root, '.todo-card-head').find((each) => text(each).includes('Chores'))!;
-    expect(parts($(board, '.todo-head-label'))).toEqual([`img:${ANNA_PICTURE}`]);
-    const rail = $(root, `.todo-rail-row[data-at="list:${CHORES}"]`)!;
-    expect(parts($(rail, '.todo-head-label'))).toEqual([`img:${ANNA_PICTURE}`]);
-    expect($(root, `.todo-rail-row[data-at="list:${SHOPPING}"] .todo-dot`)).not.toBeNull();
-    // A card on the board is one list's: its rows carry none.
-    expect($$(board.closest('.todo-board-card')!, '.todo-row .todo-label')).toHaveLength(0);
+    {
+      const card = await mount({ view: 'todos', show_labels: false, todos: { sidebar: 'open' } });
+      const root = card.shadowRoot!;
+      const board = $$(root, '.todo-card-head').find((each) => text(each).includes('Chores'))!;
+      expect(parts($(board, '.todo-head-label'))).toEqual([`img:${ANNA_PICTURE}`]);
+      const rail = $(root, `.todo-rail-row[data-at="list:${CHORES}"]`)!;
+      expect(parts($(rail, '.todo-head-label'))).toEqual([`img:${ANNA_PICTURE}`]);
+      expect($(root, `.todo-rail-row[data-at="list:${SHOPPING}"] .todo-dot`)).not.toBeNull();
+      // A card on the board is one list's: its rows carry none.
+      expect($$(board.closest('.todo-board-card')!, '.todo-row .todo-label')).toHaveLength(0);
 
-    for (const destination of ['today', 'scheduled']) {
-      $(root, `.todo-tile[data-at="${destination}"]`)!.click();
+      for (const destination of ['today', 'scheduled']) {
+        $(root, `.todo-tile[data-at="${destination}"]`)!.click();
+        await play(card);
+        // Its source after its title, its profile's avatar leading it (backlog item 821).
+        const row = titleOf(root, 'Call the dentist').closest('.todo-row')!;
+        expect(parts($(row, '.todo-source'))).toEqual([`img:${ANNA_PICTURE}`]);
+        expect($(row, '.todo-title .todo-label, .todo-title .ccp-avatar')).toBeNull();
+        expect(
+          $(titleOf(root, 'Buy stamps').closest('.todo-row')!, '.todo-label, .ccp-avatar'),
+        ).toBeNull();
+      }
+
+      $(root, '.todo-tile[data-at="completed"]')!.click();
       await play(card);
-      const row = titleOf(root, 'Call the dentist').closest('.todo-row')!;
-      expect(parts($(row, '.todo-meta > .todo-label'))).toEqual([`img:${ANNA_PICTURE}`]);
-      expect($(row, '.todo-title .todo-label')).toBeNull();
-      expect($(titleOf(root, 'Buy stamps').closest('.todo-row')!, '.todo-label')).toBeNull();
+      // Its avatar's letters, under its picture, are text too: the name ends the heading.
+      const heading = $$(root, '.todo-group-heading').find((each) =>
+        text(each)?.endsWith('Chores'),
+      )!;
+      expect(parts($(heading, '.todo-head-label'))).toEqual([`img:${ANNA_PICTURE}`]);
+      expect($$(root, '.todo-group .todo-row .todo-label')).toHaveLength(0);
+
+      $(root, `.todo-rail-row[data-at="list:${CHORES}"]`)!.click();
+      await play(card);
+      expect($$(root, '.todo-row .todo-label')).toHaveLength(0);
+      // Its own pane names it after its label, which stays there while the rail is folded.
+      expect(parts($(root, '.todo-pane-heading .todo-head-label'))).toEqual([
+        `img:${ANNA_PICTURE}`,
+      ]);
+      $(root, `.todo-rail-row[data-at="list:${SHOPPING}"]`)!.click();
+      await play(card);
+      expect($(root, '.todo-pane-heading .todo-head-label')).toBeNull();
     }
-
-    $(root, '.todo-tile[data-at="completed"]')!.click();
-    await play(card);
-    const heading = $$(root, '.todo-group-heading').find((each) => text(each) === 'Chores')!;
-    expect(parts($(heading, '.todo-head-label'))).toEqual([`img:${ANNA_PICTURE}`]);
-    expect($$(root, '.todo-group .todo-row .todo-label')).toHaveLength(0);
-
-    $(root, `.todo-rail-row[data-at="list:${CHORES}"]`)!.click();
-    await play(card);
-    expect($$(root, '.todo-row .todo-label')).toHaveLength(0);
-    // Its own pane names it after its label, which stays there while the rail is folded.
-    expect(parts($(root, '.todo-pane-heading .todo-head-label'))).toEqual([`img:${ANNA_PICTURE}`]);
-    $(root, `.todo-rail-row[data-at="list:${SHOPPING}"]`)!.click();
-    await play(card);
-    expect($(root, '.todo-pane-heading .todo-head-label')).toBeNull();
   });
 
   it('draws only its dot in a popover’s list line and picker, as a calendar is drawn there', async () => {
@@ -475,7 +538,7 @@ describe('a labeled list where it is named', () => {
       .click();
     await play(card);
     const details = document.body.querySelector(EVENT_POPOVER_TAG)!.shadowRoot!;
-    expect($(dotOnly(details), 'select')).not.toBeNull();
+    expect(dotOnly(details).getAttribute('aria-haspopup')).toBe('listbox');
     details.querySelector<HTMLButtonElement>('.close, [aria-label="Close"]')?.click();
     await play(card);
     document.body.querySelector(EVENT_POPOVER_TAG)?.remove();
@@ -483,7 +546,7 @@ describe('a labeled list where it is named', () => {
     $(head(card, 'Chores'), '.todo-add-to')!.click();
     await play(card);
     const form = document.body.querySelector(EVENT_POPOVER_TAG)!.shadowRoot!;
-    expect($(dotOnly(form), 'select')).not.toBeNull();
+    expect(dotOnly(form).getAttribute('aria-haspopup')).toBe('listbox');
   });
 });
 
@@ -504,7 +567,7 @@ describe('a labeled list’s to-dos on calendar days', () => {
       const card = await mount({ view }, 1400, language);
       const title = titleOf(card.shadowRoot!, summary);
       expect(title.hasAttribute('dir')).toBe(false);
-      expect(title.firstElementChild?.matches('.todo-label')).toBe(true);
+      expect(title.firstElementChild?.matches('.todo-label, .todo-avatar-lead')).toBe(true);
       const words = title.querySelector('.todo-title-text');
       expect(words?.getAttribute('dir')).toBe('auto');
       expect(words?.textContent).toBe(summary);
@@ -537,17 +600,15 @@ describe('a labeled list’s to-dos on calendar days', () => {
         );
       const shown = await mount(setup);
       const visible = itemsOf(shown.shadowRoot!);
-      expect(visible.map((item) => parts($(item, '.todo-label')))).toEqual([
-        [`img:${ANNA_PICTURE}`],
-        ['🛒'],
-      ]);
+      // Shopping's 🛒 is its profile's avatar now (backlog item 845).
+      expect(visible.map((item) => lead(item))).toEqual([[`img:${ANNA_PICTURE}`], ['emoji:🛒']]);
       shown.remove();
       const card = await mount({ ...setup, [block]: { show_labels: false } });
       const root = card.shadowRoot!;
       const items = itemsOf(root);
       expect(items).toHaveLength(2);
       for (const item of items) {
-        expect($(item, '.todo-label')).toBeNull();
+        expect(lead(item)).toEqual([]);
         const button = item.closest('[aria-label]')!;
         const described = (button.getAttribute('aria-describedby') ?? '').split(' ');
         expect(
@@ -559,7 +620,7 @@ describe('a labeled list’s to-dos on calendar days', () => {
           text(item).includes('Feed the cat'),
         )!;
         expect(group).toBeDefined();
-        expect($(group, '.todo-label')).toBeNull();
+        expect(lead(group)).toEqual([]);
       }
     },
   );
@@ -579,7 +640,7 @@ describe('a labeled list’s to-dos on calendar days', () => {
       await play(card);
       const panel = document.body.querySelector(DAY_PANEL_TAG)!;
       const title = titleOf(panel.shadowRoot!, 'Feed the cat');
-      expect(!!$(title, '.todo-label')).toBe(show);
+      expect(lead(title).length > 0).toBe(show);
       panel.remove();
       card.remove();
     }
@@ -589,10 +650,10 @@ describe('a labeled list’s to-dos on calendar days', () => {
     for (const view of ['list', 'column']) {
       const card = await mount({ view });
       const title = titleOf(card.shadowRoot!, 'Call the dentist');
-      expect(parts($(title, '.todo-label'))).toEqual([`img:${ANNA_PICTURE}`]);
+      expect(lead(title)).toEqual([`img:${ANNA_PICTURE}`]);
       // Before the words, inside the title.
-      expect(title.firstElementChild?.classList.contains('todo-label')).toBe(true);
-      expect($(titleOf(card.shadowRoot!, 'Buy stamps'), '.todo-label')).toBeNull();
+      expect(title.firstElementChild?.matches('.todo-label, .todo-avatar-lead')).toBe(true);
+      expect(lead(titleOf(card.shadowRoot!, 'Buy stamps'))).toEqual([]);
       card.remove();
     }
   });
@@ -609,9 +670,13 @@ describe('a labeled list’s to-dos on calendar days', () => {
         ],
       });
       const root = card.shadowRoot!;
-      expect($(root, '.lane-label .label-image')!.getAttribute('src')).toBe(ANNA_PICTURE);
-      expect($(titleOf(root, 'Call the dentist'), '.todo-label')).toBeNull();
-      expect(parts($(titleOf(root, 'Buy stamps'), '.todo-label'))).toEqual(['🛒']);
+      expect(
+        $(root, '.lane-label .label-image, .lane-label .ccp-avatar-img')!.getAttribute('src'),
+      ).toBe(ANNA_PICTURE);
+      // The lists read as profiles of their own in Anna's lane, which several profiles share, so
+      // each row keeps its own avatar (backlog item 821, A12).
+      expect(lead(titleOf(root, 'Call the dentist'))).toEqual([`img:${ANNA_PICTURE}`]);
+      expect(lead(titleOf(root, 'Buy stamps'))).toEqual(['emoji:🛒']);
       card.remove();
     }
   });
@@ -625,8 +690,8 @@ describe('a labeled list’s to-dos on calendar days', () => {
       todo_lists: [{ entity: CHORES, label: PERSON_ANNA, lane: BEN }, SHOPPING],
     });
     const title = titleOf(card.shadowRoot!, 'Call the dentist');
-    expect(title.closest('.lane-cell')?.getAttribute('data-lane')).toBe(BEN);
-    expect(parts($(title, '.todo-label'))).toEqual([`img:${ANNA_PICTURE}`]);
+    expect(title.closest('.lane-cell')?.getAttribute('data-lane')).toBe('profile:ben');
+    expect(lead(title)).toEqual([`img:${ANNA_PICTURE}`]);
   });
 
   it('lead a wide month’s line, in the run a calendar’s label takes', async () => {
@@ -640,10 +705,9 @@ describe('a labeled list’s to-dos on calendar days', () => {
     expect(parts($(line('Pick up the parcel'), '.month-line-label'))).toEqual([
       `img:${ANNA_PICTURE}`,
     ]);
-    // After the overdue mark, before the title.
+    // After the ring, before the title, with no overdue mark between (A33).
     expect([...line('Return the library books').children].map((child) => child.className)).toEqual([
       'todo-line-ring',
-      'todo-line-bang',
       'month-line-label',
       'month-line-title',
     ]);
@@ -715,7 +779,7 @@ describe('the label’s styles', () => {
     const sheet = todoStyles(css).cssText;
     expect(sheet).toMatch(/\.todo-label\s*\{\s*--calendar-card-label-image-size:\s*1em;/);
     // Backlog item 497: no ring around a list's picture where it is named, in the sidebar's
-    // headers, the board's, the rail's and a pane's title; a lane's header keeps its own.
+    // headers, the board's, the rail's and a pane's title, nor around a lane's (DESIGN A47).
     const pictures = declarations(sheet).filter(({ selectors }) =>
       selectors.some((selector) => /\.todo-head-label .*\.label-image$/.test(selector)),
     );
@@ -726,9 +790,11 @@ describe('the label’s styles', () => {
     expect(
       declarations(cardStyles.cssText).filter(
         ({ selectors, property }) =>
-          selectors.includes('.lane-label > .label-image') && property === 'box-shadow',
+          (selectors.includes('.lane-label > .label-image') ||
+            selectors.includes('.lane-initial')) &&
+          /box-shadow|outline|border$/.test(property),
       ),
-    ).toHaveLength(1);
+    ).toEqual([]);
     // In a marker too narrow for both, the title gives way first and the label is cut, never drawn
     // past the marker's end.
     expect(sheet).toMatch(/\.todo-grid-label\s*\{[^}]*min-inline-size:\s*0;\s*overflow:\s*hidden;/);
@@ -825,17 +891,43 @@ describe('the label’s styles', () => {
   });
 
   it('center a row’s picture or icon on its title’s words, as an event’s are (570)', async () => {
-    // A to-do's words stay on their baseline, where an event's sit middle beside its label or in
-    // a centered row (the card's .summary-scroll): the label is a centered row of its own, one of
-    // the title's lines tall at the line's top, with no text in it for WebKit's clamp to count.
-    const LABELS = ['.label-image', '.label-icon'].map(
-      (part) => `.todo-title > .todo-label:has(> ${part}):not(:has(> .calendar-label))`,
-    );
-    const rules = declarations(todoStyles(css).cssText);
-    for (const label of LABELS) {
+    {
+      // A to-do's words stay on their baseline, where an event's sit middle beside its label or in
+      // a centered row (the card's .summary-scroll): the label is a centered row of its own, one of
+      // the title's lines tall at the line's top, with no text in it for WebKit's clamp to count.
+      const LABELS = ['.label-image', '.label-icon'].map(
+        (part) => `.todo-title > .todo-label:has(> ${part}):not(:has(> .calendar-label))`,
+      );
+      const rules = declarations(todoStyles(css).cssText);
+      for (const label of LABELS) {
+        expect(
+          rules
+            .filter(({ selectors }) => selectors.includes(label))
+            .map(({ at, property, value }) => `${at.join(' ')} ${property}: ${value}`),
+        ).toEqual(
+          [
+            'display: inline-flex',
+            'align-items: center',
+            'block-size: 1lh',
+            'vertical-align: top',
+            'text-indent: 0',
+          ].map((each) => `@supports (block-size: 1lh) ${each}`),
+        );
+      }
+      expect(
+        declarations(cardStyles.cssText)
+          .filter(({ at, selectors }) => at.length === 0 && selectors.includes('.summary-scroll'))
+          .map(({ property, value }) => `${property}: ${value}`),
+      ).toContain('align-items: center');
+      // It reaches every row that leads its title with a list's picture, a calendar day's, and
+      // never a label with words in it, which as a row could not wrap. The sidebar's and the To-dos
+      // view's Today lead the line under the title with it instead (backlog item 559), centered
+      // there on that line by a rule of its own.
+      // A profile's avatar, which a list's picture now is (backlog item 821), takes a box of its own.
+      const AVATAR = '.todo-title > .todo-avatar-lead';
       expect(
         rules
-          .filter(({ selectors }) => selectors.includes(label))
+          .filter(({ selectors }) => selectors.includes(AVATAR))
           .map(({ at, property, value }) => `${at.join(' ')} ${property}: ${value}`),
       ).toEqual(
         [
@@ -846,57 +938,57 @@ describe('the label’s styles', () => {
           'text-indent: 0',
         ].map((each) => `@supports (block-size: 1lh) ${each}`),
       );
+      const reached = (root: ParentNode, title: string) =>
+        !!$(titleOf(root, title), ':scope > .todo-label, :scope > .todo-avatar-lead')?.matches(
+          [...LABELS, AVATAR].join(', '),
+        );
+      // Where rows of several lists meet, the picture leads the source named after the title
+      // instead (backlog item 821), a centered row of its own.
+      const inMeta = (root: ParentNode, title: string) =>
+        !!titleOf(root, title)
+          .closest('.todo-row')!
+          .querySelector(':scope .todo-source > .ccp-avatar') &&
+        !$(titleOf(root, title), ':scope > .todo-label, :scope > .todo-avatar-lead');
+      expect(
+        rules
+          .filter(({ at, selectors }) => at.length === 0 && selectors.includes('.todo-source'))
+          .map(({ property, value }) => `${property}: ${value}`),
+      ).toEqual(expect.arrayContaining(['display: inline-flex', 'align-items: center']));
+      expect(
+        rules
+          .filter(({ selectors }) => selectors.includes('.todo-meta > .todo-label'))
+          .map(({ at, property, value }) => `${at.join(' ')} ${property}: ${value}`),
+      ).toEqual(
+        expect.arrayContaining([
+          ' align-items: center',
+          '@supports (block-size: 1lh) block-size: 1lh',
+          '@supports (block-size: 1lh) vertical-align: top',
+        ]),
+      );
+      const day = await mount({ view: 'list' });
+      expect(reached(day.shadowRoot!, 'Call the dentist')).toBe(true);
+      day.remove();
+      const worded = await mount({
+        view: 'list',
+        todo_lists: [{ entity: CHORES, label: [PERSON_ANNA, 'Chores'] }, SHOPPING],
+      });
+      expect(parts($(titleOf(worded.shadowRoot!, 'Call the dentist'), '.todo-label'))).toEqual([
+        `img:${ANNA_PICTURE}`,
+        'Chores',
+      ]);
+      expect(reached(worded.shadowRoot!, 'Call the dentist')).toBe(false);
+      worded.remove();
+      const sidebar = await mount({
+        view: 'grid',
+        todos: { sidebar: 'open', sidebar_mode: 'today' },
+      });
+      expect(inMeta(sidebar.shadowRoot!, 'Call the dentist')).toBe(true);
+      sidebar.remove();
+      const view = await mount({ view: 'todos' });
+      $(view.shadowRoot!, '.todo-tile[data-at="today"]')!.click();
+      await play(view);
+      expect(inMeta(view.shadowRoot!, 'Call the dentist')).toBe(true);
     }
-    expect(
-      declarations(cardStyles.cssText)
-        .filter(({ at, selectors }) => at.length === 0 && selectors.includes('.summary-scroll'))
-        .map(({ property, value }) => `${property}: ${value}`),
-    ).toContain('align-items: center');
-    // It reaches every row that leads its title with a list's picture, a calendar day's, and
-    // never a label with words in it, which as a row could not wrap. The sidebar's and the To-dos
-    // view's Today lead the line under the title with it instead (backlog item 559), centered
-    // there on that line by a rule of its own.
-    const reached = (root: ParentNode, title: string) =>
-      !!$(titleOf(root, title), ':scope > .todo-label')?.matches(LABELS.join(', '));
-    const inMeta = (root: ParentNode, title: string) =>
-      !!titleOf(root, title)
-        .closest('.todo-row')!
-        .querySelector(':scope .todo-meta > .todo-label') &&
-      !$(titleOf(root, title), ':scope > .todo-label');
-    expect(
-      rules
-        .filter(({ selectors }) => selectors.includes('.todo-meta > .todo-label'))
-        .map(({ at, property, value }) => `${at.join(' ')} ${property}: ${value}`),
-    ).toEqual(
-      expect.arrayContaining([
-        ' align-items: center',
-        '@supports (block-size: 1lh) block-size: 1lh',
-        '@supports (block-size: 1lh) vertical-align: top',
-      ]),
-    );
-    const day = await mount({ view: 'list' });
-    expect(reached(day.shadowRoot!, 'Call the dentist')).toBe(true);
-    day.remove();
-    const worded = await mount({
-      view: 'list',
-      todo_lists: [{ entity: CHORES, label: [PERSON_ANNA, 'Chores'] }, SHOPPING],
-    });
-    expect(parts($(titleOf(worded.shadowRoot!, 'Call the dentist'), '.todo-label'))).toEqual([
-      `img:${ANNA_PICTURE}`,
-      'Chores',
-    ]);
-    expect(reached(worded.shadowRoot!, 'Call the dentist')).toBe(false);
-    worded.remove();
-    const sidebar = await mount({
-      view: 'grid',
-      todos: { sidebar: 'open', sidebar_mode: 'today' },
-    });
-    expect(inMeta(sidebar.shadowRoot!, 'Call the dentist')).toBe(true);
-    sidebar.remove();
-    const view = await mount({ view: 'todos' });
-    $(view.shadowRoot!, '.todo-tile[data-at="today"]')!.click();
-    await play(view);
-    expect(inMeta(view.shadowRoot!, 'Call the dentist')).toBe(true);
   });
 });
 
@@ -1068,7 +1160,8 @@ describe('a list linked to a calendar', () => {
     });
     const root = card.shadowRoot!;
     const cell = titleOf(root, 'Call the dentist').closest<HTMLElement>('.lane-cell')!;
-    expect(cell.dataset.lane).toBe(ANNA);
+    // The list sits under the calendar's profile, whose lane it is.
+    expect(cell.dataset.lane).toBe('profile:anna');
     expect($(titleOf(root, 'Call the dentist'), '.todo-label')).toBeNull();
   });
 

@@ -291,6 +291,7 @@ describe('a lane of a list’s own (backlog item 494)', () => {
         key: 'Household',
         entityIds: [],
         name: 'Household',
+        initials: 'H',
         labels: [],
         accent: 'var(--secondary-text-color)',
       },
@@ -783,10 +784,10 @@ describe('the room a lane keeps for a to-do’s ring (backlog items 619 and 699)
       sheet.find((decl) => decl.property === property && decl.selectors.includes(at))!.value;
     // An untinted List's room keeps its wash 4px from the line too (backlog item 864).
     const room =
-      list && !tinted ? '.todo-days:not(.todo-days-tinted) .lane-matrix' : `.todo-days ${layout}`;
+      list && !tinted ? '.todo-days:not(.events-tinted) .lane-matrix' : `.todo-days ${layout}`;
     return of('--calendar-card-lane-start-room', room)
       .replace('var(--calendar-card-todo-lane-start-room)', ring)
-      .replace('var(--todo-day-wash-reach)', () =>
+      .replace('var(--calendar-card-wash-reach)', () =>
         of('--todo-day-ring-reach', '.todo-days').replace('var(--todo-day-ring-need)', () =>
           of('--todo-day-ring-need', '.todo-days').replace(
             /var\(\s*--todo-day-ring-offset\s*\)/,

@@ -203,6 +203,28 @@ right-to-left pages need. The guard leaves a move or a key to any open `<dialog>
 topmost modal is inert, so that dialog is one opened above, a panel over the overlay or Home
 Assistant's own, which then scrolls and holds the page itself.
 
+On a pinch-zoomed page (backlog item 859), the panels and the menus are placed inside the part in
+sight, the visual viewport, rather than the window (`pinch-zoom.ts` › `readViewport`). They are
+placed in the layout viewport's pixels, where `position: fixed` places, so the placing functions
+take a frame with a left and a top (`frameOf`, `placeMenu`'s viewport), and `keepAcross` keeps an
+open panel across it as `keepInView` keeps it down. A press is measured in client coordinates,
+which Chrome measures from the layout viewport and WebKit's source from the visual viewport, so
+the layout viewport's corner is found in them from the window's scroll and the visual viewport's
+page position (`layoutOrigin`) and subtracted (`inLayout`, `_anchorInLayout`); a menu's button is
+measured and compared the same way (`buttonBox`), and a row's box is cut to the part in sight in
+its own coordinates (`feedback.ts` › `inSight`). A press held while the page pans or scrolls is
+moved by the window's scroll since it was measured (`_anchorNow`), which is also what the Day
+Panel hands on to what opens in its place. WebKit reports the visual viewport through
+`innerWidth` and `innerHeight` while pinched, and with every step of a pinch, so a panel opened
+then asks a media query whether it is a sheet (`layoutNarrowerThan`), and a panel keeps its form,
+and its width goes unread, until the page is at rest again. A sheet keeps its width and stands at
+the foot of what is in sight, as on a keyboard, but without `.lifted`: it is drawn at the screen's
+foot all the same (`_lifted`). The search panel stands free in what is in sight where neither side
+of its magnifier has room (`hangFrom`). A panel is placed afresh as a pinch starts and as it ends,
+and an open menu follows the visual viewport, and a window resize, while the page is zoomed; a
+scroll of the page itself still closes it. Below a scale of `PINCHED_ABOVE` nothing of this is
+read, and every placement is the window's as before.
+
 ## ✏️ Building & Writing Events
 
 The `interaction/` modules decide what the popover is handed and what it writes, and none touches
@@ -214,12 +236,18 @@ event, by the card (`_writeMove`). Every write then goes through
   is display text and whose interval may be one day of a split event. It allows editing and Delete
   only with the feature bit, a `uid`, the `allow_event_*` options, a row that is no
   `filter_duplicates` merge, and a calendar not failing to load. Editing also needs an end the
-  calendar stores (`storedEnd`).
+  calendar stores (`storedEnd`). A merge keeps each calendar's own copy on its `_mergedFrom`
+  entry (`MergedCalendar.copy`), and the card hands the popover a `copy` opener that builds that
+  copy's own details, judged by these same rules, which the popover opens in place.
 - **`add-event.ts`** lists the writable calendars, without failing ones; none means no button. A new
   event lasts an hour: from the current hour for the add button, or the window's first day when
   today is outside it (`newEventDate`), from that hour on a pressed day, or from the quarter hour
-  pressed in a grid (`newEventTimesOn`). The first writable calendar the legend shows is
-  preselected, or the first writable one when it hides them all (`preselectedCalendarId`).
+  pressed in a grid (`newEventTimesOn`). The first writable calendar the legend shows through an entry no visibility condition hides
+  (`_addEventHiddenIds`) is preselected, or the first writable one when it hides them all (`preselectedCalendarId`).
+  The new event's Calendar is a choice of several (`Draft.alsoIn`, `toggleCalendar`): the popover
+  writes one copy to each, all at once, and on a partial failure keeps the form on the calendars
+  that refused, since Home Assistant returns no identifier that would let a retry skip a copy
+  already written.
 - **`calendar-writes.ts`** reads feature bits as Home Assistant's Calendar panel does
   (`calendarSupports`) and writes timed events as UTC instants, because Home Assistant requires
   start and end in one zone, which two offsets around a clock change are not.

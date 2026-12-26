@@ -67,8 +67,11 @@ const CONTROLS = [
 
 afterEach(() => document.body.replaceChildren());
 
+/** The card's one calendar, under a profile of its own, as the editor writes it. */
+const PROFILES = [{ id: 'anna', calendars: ['calendar.anna'] }];
+
 /**
- * Mounts the editor over a card with one calendar.
+ * Mounts the editor over a card with one calendar, or the calendars `extra` writes.
  *
  * @param extra - Further options
  * @returns The editor
@@ -76,7 +79,7 @@ afterEach(() => document.body.replaceChildren());
 function mount(extra: Record<string, unknown> = {}): Promise<Editor> {
   return mountEditor({
     config_version: Config.CURRENT_CONFIG_VERSION,
-    entities: ['calendar.anna'],
+    ...('entities' in extra ? {} : { profiles: PROFILES }),
     ...extra,
   });
 }
@@ -358,7 +361,7 @@ describe('the event-part chips', () => {
     await editor.updateComplete;
     expect(lastConfig(editor)).toEqual({
       config_version: Config.CURRENT_CONFIG_VERSION,
-      entities: ['calendar.anna'],
+      profiles: PROFILES,
       show_location: false,
       column: { show_location: true },
       list: { show_countdown: true },
@@ -389,7 +392,7 @@ describe('the event-part chips', () => {
     await editor.updateComplete;
     expect(lastConfig(editor)).toEqual({
       config_version: Config.CURRENT_CONFIG_VERSION,
-      entities: ['calendar.anna'],
+      profiles: PROFILES,
       show_description: false,
     });
     expect(read(editor, 'Visible Event Parts').slice(3, 6)).toEqual([
@@ -408,7 +411,7 @@ describe('the event-part chips', () => {
     await editor.updateComplete;
     expect(lastConfig(editor)).toEqual({
       config_version: Config.CURRENT_CONFIG_VERSION,
-      entities: ['calendar.anna'],
+      profiles: PROFILES,
       show_description: false,
       list: { show_countdown: true, show_location: false },
     });

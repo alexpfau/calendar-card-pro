@@ -17,6 +17,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import '../src/calendar-card-pro';
+import { choiceAt, choose } from './helpers/choice';
 import { fakeTodoHass, pushed } from './helpers/todo-fakes';
 import { Recorder, deliverWidth, settle } from './helpers/zero-impact';
 import * as Constants from '../src/config/constants';
@@ -37,6 +38,8 @@ vi.mock('../src/utils/todos-loader', async (importOriginal) => {
 
 const ANNA = 'calendar.anna';
 const BEN = 'calendar.ben';
+/** Ben's lane, his profile's. */
+const BEN_LANE = 'profile:ben';
 const CHORES = 'todo.chores';
 const GROCERIES = 'todo.groceries';
 const GARDEN = 'todo.garden';
@@ -204,10 +207,10 @@ const modes = (root: ShadowRoot) =>
 
 /** The list a to-do form opened on, and the lists its picker offers. */
 const listOf = (root: ShadowRoot) => {
-  const select = root.querySelector<HTMLSelectElement>('.cell.calendar select');
-  return select
-    ? { chosen: select.value, offered: [...select.options].map((option) => option.value) }
-    : { chosen: text(root.querySelector('.cell.calendar')), offered: [] };
+  const choice = choiceAt(root, '.cell.calendar');
+  return choice
+    ? { chosen: choice.value, offered: choice.keys }
+    : { chosen: text(root.querySelector('.cell.calendar .field-value')), offered: [] };
 };
 
 const stored = () => localStorage.getItem(TODO_CHOICE_STORAGE_KEY);
@@ -265,7 +268,7 @@ describe('a press in a list’s own lane', () => {
   it('adds an event in a calendar’s lane, as it always did', async () => {
     const at = home();
     const card = await mount(CARD, at);
-    await tap(card, laneCell(card, BEN));
+    await tap(card, laneCell(card, BEN_LANE));
     expect(last().dialogParams.calendarId).toBe(BEN);
     expect(last().dialogParams.shared?.mode).toBe('event');
   });
@@ -355,7 +358,7 @@ describe('a press in a list’s own lane', () => {
     document
       .querySelectorAll('body > :not(calendar-card-pro-dev)')
       .forEach((each) => each.remove());
-    await tap(card, laneCell(card, BEN));
+    await tap(card, laneCell(card, BEN_LANE));
     await settle([card]);
     expect(requests.map((each) => each.dialogParams.calendarId)).toEqual([BEN]);
     expect(last().dialogParams.shared).toBeUndefined();
@@ -370,7 +373,7 @@ describe('a press in a list’s own lane', () => {
     const haCard = card.shadowRoot!.querySelector('ha-card')!;
     // Nothing advertises the card as pressable: the action runs in the lane alone.
     expect(haCard.getAttribute('role')).not.toBe('button');
-    await tap(card, laneCell(card, BEN));
+    await tap(card, laneCell(card, BEN_LANE));
     expect(requests).toEqual([]);
     await tap(card, laneCell(card, 'Household'));
     const params = last().dialogParams;
@@ -391,7 +394,7 @@ describe('a press in a list’s own lane', () => {
       pointer(target, 'pointerup');
       await settle([card]);
     };
-    await hold(laneCell(card, BEN));
+    await hold(laneCell(card, BEN_LANE));
     expect(requests).toEqual([]);
     await hold(laneCell(card, 'Household'));
     expect(last().dialogParams.todo).toBeDefined();
@@ -484,28 +487,23 @@ describe('a tap in a list’s own slice of Grid', () => {
     await tap(card, plane, X.Household, Y(10, 20));
     const popover = await shown(card, at);
     const root = popover.shadowRoot!;
-    const select = root.querySelector<HTMLSelectElement>('.cell.calendar select')!;
-    select.value = CHORES;
-    select.dispatchEvent(new Event('change', { bubbles: true }));
+    choose(root, '.cell.calendar', CHORES);
     await settle([popover, card]);
     expect(due(root, 'time')).toBe('10:15');
-    select.value = GROCERIES;
-    select.dispatchEvent(new Event('change', { bubbles: true }));
+    choose(root, '.cell.calendar', GROCERIES);
     await settle([popover, card]);
     expect(due(root, 'time')).toBeUndefined();
     expect(root.querySelector('#todo-kept')).toBeNull();
 
     // A time set by hand is the viewer's: a list picked after keeps it.
-    select.value = CHORES;
-    select.dispatchEvent(new Event('change', { bubbles: true }));
+    choose(root, '.cell.calendar', CHORES);
     await settle([popover, card]);
     const time = root.querySelector<HTMLInputElement>('.todo-due input[type="time"]')!;
     time.value = '11:00';
     time.dispatchEvent(new Event('change', { bubbles: true, composed: true }));
     await settle([popover, card]);
     for (const id of [GROCERIES, CHORES]) {
-      select.value = id;
-      select.dispatchEvent(new Event('change', { bubbles: true }));
+      choose(root, '.cell.calendar', id);
       await settle([popover, card]);
     }
     expect(due(root, 'time')).toBe('11:00');
@@ -556,7 +554,7 @@ describe('a tap in a list’s own slice of Grid', () => {
     const at = home(false);
     const { card, plane } = await grid(at);
     const football = plane.querySelector<HTMLElement>('.grid-event[data-lane]')!;
-    expect(football.dataset.lane).toBe(BEN);
+    expect(football.dataset.lane).toBe(BEN_LANE);
     // Chromium hands a finger beside an event to the event, at the finger's own position.
     Object.assign(card.shadowRoot!, { elementFromPoint: () => plane });
     await tap(card, football, X.Household, Y(10, 20), 'touch');

@@ -4,7 +4,7 @@
 
 // Type-only, so this module keeps zero runtime dependencies.
 import type { MinuteStep } from './minute-step';
-import type { LabelType } from '../utils/helpers';
+import type { LabelType, WrittenLabel } from '../utils/helpers';
 import type { VisibilityCondition } from '../utils/visibility';
 
 // -----------------------------------------------------------------------------
@@ -360,6 +360,24 @@ export interface Config {
   /** Card-wide to-do options; does nothing on a card without a to-do list. */
   todos?: TodosConfig | null;
 
+  /**
+   * The card's profiles (`config_version: 7`): each person, place or thing its calendars and to-do
+   * lists sit under, in order, with its name, color, avatar, lane and chip (`config/profiles.ts`).
+   * As written; an older card reads through `config/migrate.ts` first, so this is always the
+   * shape the card reads. `entities` and `todo_lists` are then the flattened children.
+   */
+  profiles?: ProfileConfig[] | null;
+  /**
+   * v7.2's flat identities, as an older card wrote them: read by `config/migrate.ts` alone, into
+   * `profiles`, and by the editor's legacy People section until it is rebuilt on them.
+   */
+  identities?: IdentityConfig[] | null;
+  /**
+   * The profiles as the card reads them, and what each list takes from its profile: stamped by
+   * `applyProfiles` in `config/config.ts` on every card that has one, read by `todos.js` as well.
+   */
+  readonly _profiles?: ProfileProjection;
+
   // Cache and refresh settings
   refresh_interval: number;
   refresh_on_navigate: boolean;
@@ -388,9 +406,13 @@ export type SwitcherEntry = EffectiveView | 'todos';
 
 /**
  * The `overlay:` block: any option of the card, for the card the `overlay` action opens, which
- * takes them over the card's own. Its size is the overlay's, so the height options do nothing here.
+ * takes them over the card's own. Its size is the overlay's, so the height options do nothing here,
+ * and `size` says how large the overlay is drawn (`config/overlay.ts` › `overlaySize`).
  */
-export type OverlayConfig = Partial<Omit<Config, 'overlay'>>;
+export type OverlayConfig = Partial<Omit<Config, 'overlay'>> & { size?: OverlaySize };
+
+/** How large the overlay is drawn: a panel over the dimmed dashboard, or the whole screen. */
+export type OverlaySize = 'panel' | 'screen';
 
 /** How finely the grid rules its time axis. */
 export type TimeGridSlotMinutes = 15 | 20 | 30 | 60;
@@ -464,6 +486,17 @@ export type DaysOfWeekFilter = 'weekdays' | 'weekends';
  * `ENTITY_TRISTATE_DEFAULT` in `rendering/editor/schemas/entity.ts`.
  */
 export type FilterField = 'title' | 'location' | 'description';
+
+/**
+ * How `blocklist` and `allowlist` match the field `filter_field` names: anywhere in it, as whole
+ * words, or as whole words at its start (`utils/word-match.ts` holds the rule).
+ *
+ * Out of band for `filter_field`'s reason: a word boundary written into the pattern itself would
+ * take a token the RegExp grammar already gives a meaning to. `anywhere` stands for the absent
+ * state and stores nothing, as `title` does there, so every card that sets nothing matches as it
+ * always has.
+ */
+export type FilterMatch = 'anywhere' | 'whole_words' | 'start';
 
 /**
  * Which field `replace_pattern` and `replace_with` rewrite.
@@ -1075,12 +1108,32 @@ export interface EntityConfig {
    */
   lane?: string;
   /**
+   * v7.2's reference to an identity, as an older card wrote it. Read only by the editor's legacy
+   * People section until it is rebuilt on profiles; the card reads it through
+   * `config/migrate.ts`, and the projection never writes it.
+   */
+  belongs_to?: string;
+  /**
+   * Whether the profile's avatar leads this calendar's titles (`show_avatar`). Unset is on.
+   */
+  show_avatar?: boolean;
+  /**
+   * The profile the entry is under (`profiles:`): stamped by `config/profiles.ts` ›
+   * `flattenProfiles`, never written. Every entry has one once the card reads it.
+   */
+  _ownerId?: string;
+  /**
+   * The entity whose Home Assistant color and icon a `home-assistant` color or label reads: the
+   * profile's first source. Stamped with `_ownerId`.
+   */
+  _lookFrom?: string;
+  /**
    * What is drawn before each event's title: text or an emoji, an icon, a picture's address,
    * a person's entity id or `home-assistant`, read by its shape (`Helpers.getLabelType`). A list
    * draws each of its parts in order, each read the same way, so a person's picture can carry an
-   * icon beside it (`Helpers.labelParts`).
+   * icon beside it (`Helpers.labelParts`). A part written `{ tag: Work }` is a tag.
    */
-  label?: string | string[];
+  label?: WrittenLabel;
   /** Forces how `label` is read, every part of a list alike. */
   label_type?: LabelType;
   color?: string;
@@ -1156,6 +1209,12 @@ export interface EntityConfig {
    * both.
    */
   filter_field?: FilterField;
+  /**
+   * How `blocklist` and `allowlist` match. Unset means anywhere, even inside a word.
+   *
+   * One mode for both lists, as `filter_field` is one field for both.
+   */
+  filter_match?: FilterMatch;
   /**
    * Which field {@link EntityConfig.replace_pattern} and {@link EntityConfig.replace_with}
    * rewrite. Unset means `title`.
@@ -1297,6 +1356,42 @@ export interface EntityConfig {
    * belongs to rather than what it shows.
    */
   private?: boolean;
+  /**
+   * A label and a color for this entry's events by the words in their titles: the first rule
+   * whose `words` the title holds gives the event its `label` and `color`, and what it leaves
+   * unset stays the entry's. Style only: rules never show or hide an event, which stays the
+   * filters' job. Applied while events are processed (`events.ts` › `entryForTitle`), as a copy
+   * of this entry the event carries in `_matchedConfig`. A private entry's rules do nothing.
+   */
+  rules?: ReadonlyArray<TitleRule>;
+  /**
+   * The rule that gave an event its look, on the copy of the entry `entryForTitle` makes, never
+   * written: its color is read at render time, over the entry's (`resolveAccentColor`).
+   */
+  _matchedRule?: TitleRule;
+  /**
+   * The entry a rule's copy was made from, never written (`events.ts` › `entryOf`). A property
+   * rather than a side table, so the copies that spread an entry keep it.
+   */
+  _baseEntry?: EntityConfig;
+}
+
+/**
+ * One of a calendar's `rules`: the words an event's title has to hold, and the look it gives the
+ * event.
+ */
+export interface TitleRule {
+  /**
+   * What the title has to hold, as `allowlist` reads it: a regular expression, so `|` separates
+   * alternatives, always case-insensitive.
+   */
+  readonly words: string;
+  /** How `words` matches, as `filter_match` reads for `allowlist`. Unset is anywhere. */
+  readonly match?: FilterMatch;
+  /** The label the event takes in place of the calendar's, read by its shape. */
+  readonly label?: WrittenLabel;
+  /** The event's accent, over the calendar's and its profile's. */
+  readonly color?: string;
 }
 
 /** Weather position-specific styling configuration. */
@@ -1406,6 +1501,184 @@ export interface ToolbarConfig {
   todos?: boolean;
 }
 
+/**
+ * One `profiles:` entry as written (`config_version: 7`). Every member is read defensively, so a
+ * member of the wrong type reads as unset (`config/profiles.ts` › `normalizeProfiles`).
+ */
+export interface ProfileConfig {
+  /** `[a-z][a-z0-9_]*`, written once; derived where absent (`config/profiles.ts` › `profileIds`). */
+  id?: unknown;
+  name?: unknown;
+  /** A `person.*` id: the profile's name and picture where it writes none. Never access. */
+  person?: unknown;
+  color?: unknown;
+  /** A picture's address, `mdi:` icon, emoji, one or two letters, `person.*`, `home-assistant` or `none`. */
+  avatar?: unknown;
+  avatar_size?: unknown;
+  /** Unset: its own lane; another profile's id: share it; other text: a shared name; `false`: none. */
+  lane?: unknown;
+  visibility?: unknown;
+  show_in_legend?: unknown;
+  hidden_by_default?: unknown;
+  calendars?: unknown;
+  todo_lists?: unknown;
+}
+
+/**
+ * A calendar under a profile, as written beside the bare entity id. Every filter and display
+ * option of a calendar entry keeps its name and meaning; three are spelled for the profile model:
+ * `color` is the calendar's own accent (an entry's `accent_color`), `event_color` its title color
+ * (an entry's `color`), and `show_avatar` whether the profile's avatar leads its titles.
+ */
+export type ProfileCalendarEntry = Omit<
+  EntityConfig,
+  | 'accent_color'
+  | 'color'
+  | 'lane'
+  | 'show_in_legend'
+  | 'hidden_by_default'
+  | 'visibility'
+  | '_ownerId'
+  | '_lookFrom'
+> & {
+  /** The calendar's own color; unset, the profile's. */
+  color?: string;
+  /** The title color of its events. */
+  event_color?: string;
+};
+
+/** A to-do list under a profile, as written beside the bare entity id. */
+export interface ProfileListEntry {
+  entity?: unknown;
+  name?: unknown;
+  /** The list's own color; unset, the profile's. */
+  color?: unknown;
+  /** The scale its to-dos are drawn at on calendar days; unset is 1. */
+  text_scale?: unknown;
+  show_avatar?: unknown;
+  label?: unknown;
+  label_type?: unknown;
+  label_icon_color?: unknown;
+  show_in_calendar?: unknown;
+  hide_when_empty?: unknown;
+}
+
+/** One profile, normalized (`config/profiles.ts` › `normalizeProfiles`). */
+export interface Profile {
+  /** `[a-z][a-z0-9_]*`: as written, else derived (`profileIds`). Never shown. */
+  readonly id: string;
+  /** Whether `id` is written in the configuration, rather than derived. */
+  readonly idWritten: boolean;
+  /**
+   * Its name as written; unset, its Home Assistant person's, else its first calendar's, else its
+   * first list's, else its id (`config/profiles.ts` › `profileName`).
+   */
+  readonly name?: string;
+  /** A `person.*` id, whose name and picture it takes. */
+  readonly person?: string;
+  /**
+   * Its color as written, a template or `home-assistant` included. The card's projection
+   * (`Config._profiles`) fills an unwritten one with its Automatic color
+   * (`config/profiles.ts` › `profileColors`), so every profile the card reads has one.
+   */
+  readonly color?: string;
+  /** Its avatar as written; unset is Automatic (the person's picture, else initials). */
+  readonly avatar?: string;
+  readonly avatar_size?: string;
+  /** Its lane as written: unset is its own, `false` none, text another profile's id or a name. */
+  readonly lane?: string | false;
+  readonly visibility?: VisibilityCondition[];
+  readonly show_in_legend?: boolean;
+  readonly hidden_by_default?: boolean;
+  /** Its calendars' entity ids, in order, each once. */
+  readonly calendars: ReadonlyArray<string>;
+  /** Its lists' entity ids, in order; a list sits under one profile on a card. */
+  readonly lists: ReadonlyArray<string>;
+  /**
+   * Full Size only (A5): the calendar its card reads its `home-assistant` color and icon from, where
+   * `overlay.entities` names none of its calendars (`migrate.ts` › `overlayProfiles`). Never written.
+   */
+  readonly _source?: string;
+}
+
+/** What one to-do list takes from the profile it is under. */
+export interface ProfileListLook {
+  /** The profile's id. */
+  readonly owner: string;
+  /**
+   * The list's look under it, shaped as the lists draw a look: `entity` is the profile's first
+   * source, which `home-assistant` reads.
+   */
+  readonly look: LinkedCalendar;
+}
+
+/** The profiles as the card reads them (`Config._profiles`). */
+export interface ProfileProjection {
+  /** Every profile, normalized, in order. */
+  readonly profiles: ReadonlyArray<Profile>;
+  /** Each list under a profile, by entity id; every list is under one. */
+  readonly lists: Readonly<Record<string, ProfileListLook>>;
+  /**
+   * Each profile's first source, by id: the calendar or list whose Home Assistant color and icon
+   * `home-assistant` reads on it, calendars before lists. Absent for one with no source.
+   */
+  readonly firstSource: Readonly<Record<string, string>>;
+}
+
+//-----------------------------------------------------------------------------
+// LEGACY: v7.2'S FLAT IDENTITIES, FOR THE EDITOR ONLY
+//-----------------------------------------------------------------------------
+// The card reads v7.2's `identities:` through `config/migrate.ts`; these are what the editor's
+// People section (`rendering/editor/legacy-identities.ts`) still names until it is rebuilt on
+// profiles, which removes them.
+
+/** One `identities` entry as written (v7.2). */
+export interface IdentityConfig {
+  id?: unknown;
+  kind?: unknown;
+  name?: unknown;
+  person?: unknown;
+  color?: unknown;
+  label?: unknown;
+  label_type?: unknown;
+  label_icon_color?: unknown;
+  label_image_size?: unknown;
+  show_in_legend?: unknown;
+  hidden_by_default?: unknown;
+}
+
+/** What a v7.2 identity is: someone who can be given a to-do, or a space the household shares. */
+export type IdentityKind = 'person' | 'shared';
+
+/** One v7.2 identity, normalized. */
+export interface Identity {
+  readonly id: string;
+  readonly kind: IdentityKind;
+  readonly name?: string;
+  readonly person?: string;
+  readonly color?: string;
+  readonly label?: WrittenLabel;
+  readonly label_type?: LabelType;
+  readonly label_icon_color?: string;
+  readonly label_image_size?: string;
+  readonly show_in_legend?: boolean;
+  readonly hidden_by_default?: boolean;
+}
+
+/** What one to-do list took from the v7.2 identity it was under. */
+export interface IdentityListLook {
+  readonly owner: string;
+  readonly look?: LinkedCalendar;
+}
+
+/** v7.2's identities as its card read them. */
+export interface IdentityProjection {
+  readonly identities: ReadonlyArray<Identity>;
+  readonly entities: ReadonlyArray<EntityConfig>;
+  readonly lists: Readonly<Record<string, IdentityListLook>>;
+  readonly firstSource: Readonly<Record<string, string>>;
+}
+
 /** One `todo_lists` entry as written: the object form beside the bare entity id. */
 export interface TodoListEntry {
   entity?: unknown;
@@ -1417,19 +1690,24 @@ export interface TodoListEntry {
   label?: unknown;
   label_type?: unknown;
   label_icon_color?: unknown;
-  link_calendar?: unknown;
   visibility?: unknown;
+  text_scale?: unknown;
+  show_avatar?: unknown;
+  /** v7.1's link, read by `config/migrate.ts` and the editor's legacy reading only. */
+  link_calendar?: unknown;
+  /** v7.2's reference, read by `config/migrate.ts` and the editor's legacy reading only. */
+  belongs_to?: unknown;
 }
 
 /**
- * What a list takes from the calendar its `link_calendar` names, read off that calendar's first
- * entry on the card (`todos/config.ts` › `resolveLinks`), so the full-size overlay's card, which
- * takes its lists from its opener, takes them with what they took there.
+ * What a list draws under its profile (`Config._profiles`): its color, label and scale, with the
+ * entity whose Home Assistant color and icon `home-assistant` reads, so the full-size overlay's
+ * card, which takes its lists from its opener, takes them with what they took there.
  */
 export interface LinkedCalendar {
   /** The calendar's entity id. */
   readonly entity: string;
-  readonly label?: string | string[];
+  readonly label?: WrittenLabel;
   readonly label_type?: LabelType;
   readonly label_icon_color?: string;
   /**
@@ -1440,8 +1718,13 @@ export interface LinkedCalendar {
   /** The opener's registry-color fallback while its accent template is unset. */
   readonly fallbackAccent?: 'home-assistant';
   /**
-   * The scale its events' text is drawn at (`text_scale`), where it is a number above 0 other than
-   * 1; absent otherwise. The list's to-dos on calendar days are drawn at it (backlog item 680).
+   * The entity whose Home Assistant color and icon `home-assistant` reads here, where it is not
+   * `entity`.
+   */
+  readonly lookFrom?: string;
+  /**
+   * The scale the list's to-dos are drawn at on calendar days (`text_scale`), where it is a number
+   * above 0 other than 1; absent otherwise (backlog item 680).
    */
   readonly text_scale?: number;
 }
@@ -1474,31 +1757,45 @@ export interface TodoListConfig {
    * entity id, or `home-assistant` for the icon Home Assistant holds for the list. A list draws
    * each of its parts in order. Absent, the list keeps its dot.
    */
-  label?: string | string[];
+  label?: WrittenLabel;
   /** Forces how `label` is read, every part alike, as a calendar's `label_type` does. */
   label_type?: LabelType;
   /** The color of an icon label, as a calendar's `label_icon_color`. */
   label_icon_color?: string;
   /**
-   * A calendar on the card whose label and color the list takes where it sets none, and whose lane
-   * it is drawn in where `lane` is unset.
-   */
-  link_calendar?: string;
-  /**
    * Home Assistant's visibility conditions for the list, as a calendar entry's `visibility` takes
    * them (`utils/visibility.ts`), a condition naming no entity reading the list. The list shows only
-   * while every one holds, and is hidden otherwise as though it were not on the card. Unset, it
-   * follows the calendar `link_calendar` names, hidden where every entry of that calendar is; its
-   * own conditions, where it has any, replace that calendar's. Not applied while the card is edited
-   * (backlog item 671).
+   * while every one holds, and is hidden otherwise as though it were not on the card. They are its
+   * profile's (`visibility` on the profile), which every child of it shares. Not applied while the
+   * card is edited (backlog item 671).
    */
   visibility?: VisibilityCondition[];
+  /**
+   * The scale its to-dos are drawn at on calendar days, where it is a number above 0 other than 1;
+   * absent otherwise.
+   */
+  text_scale?: number;
+  /** Whether its profile's avatar leads its to-dos' titles; unset is on. */
+  show_avatar?: boolean;
+  /**
+   * v7.1's link to a calendar, as an older card wrote it: read only by the editor until it is
+   * rebuilt on profiles. The card reads it through `config/migrate.ts`; its lists never hold one.
+   */
+  link_calendar?: string;
+  /** v7.2's reference to an identity, read as `link_calendar` is. */
+  belongs_to?: string;
 }
 
-/** A to-do list as the card that holds it reads it: with what its `link_calendar` resolved to. */
+/** A to-do list as the card that holds it reads it: with what its profile gives it. */
 export interface ResolvedTodoList extends TodoListConfig {
-  /** Absent where the list links no calendar the card shows. */
+  /** What `link_calendar` resolved to, for the editor's legacy reading only. */
   readonly linked?: LinkedCalendar;
+  /**
+   * The look the list draws under its profile: its own color, else the profile's, its own label,
+   * and its own text scale (`todos/config.ts` › `withProfileLooks`). Absent on a list no profile
+   * of this card holds.
+   */
+  readonly look?: LinkedCalendar;
 }
 
 /** How the sidebar starts where it fits. */
@@ -1534,8 +1831,8 @@ export type TodoSidebarStyleKey =
 
 /** The `todos:` block resolved; the styles and fixed width stay unset unless written. */
 export type ResolvedTodosConfig = Readonly<
-  Required<Omit<TodosConfig, TodoSidebarStyleKey | 'sidebar_width'>> &
-    Pick<TodosConfig, TodoSidebarStyleKey | 'sidebar_width'>
+  Required<Omit<TodosConfig, TodoSidebarStyleKey | 'sidebar_width' | 'priority'>> &
+    Pick<TodosConfig, TodoSidebarStyleKey | 'sidebar_width' | 'priority'>
 >;
 
 /** The `todos:` block. */
@@ -1585,6 +1882,16 @@ export interface TodosConfig {
   allow_delete?: boolean;
   /** Where the To-dos view is offered, on a card with a calendar. */
   view_in?: TodoViewPlace;
+  /**
+   * Whether to-dos in shared lists can be assigned to the card's people: on by itself once the
+   * card has a person and a shared list that keeps notes; `false` turns it off.
+   */
+  assignees?: boolean;
+  /**
+   * Whether to-dos take a priority, low, medium or high, on every list that keeps notes: on by
+   * itself wherever the card assigns to-dos (`assignees`); `true` or `false` sets it.
+   */
+  priority?: boolean;
 }
 
 /** One button the configuration adds to the toolbar. */
@@ -1677,7 +1984,7 @@ export interface CalendarEventData {
   /** `confirmed` or `tentative` where the calendar says; Home Assistant's dialog marks the latter. */
   status?: string | null;
   _entityId?: string;
-  _entityLabel?: string | string[];
+  _entityLabel?: WrittenLabel;
   /**
    * The event as Home Assistant returned it, stamped before any repair, splitting or text
    * replacement and carried through to the rendered row.
@@ -1851,6 +2158,12 @@ export type SourceEvent = Pick<
 export interface MergedCalendar {
   entityId: string;
   config?: EntityConfig;
+  /**
+   * This calendar's own copy of the event, the first it contributed, as processing left it: a
+   * merged row's details open it on its own, to change or delete as its calendar allows (backlog
+   * item 861). Unset on a location `MergedLocation` lists.
+   */
+  copy?: CalendarEventData;
 }
 
 /**
@@ -2009,7 +2322,8 @@ export interface Hass {
     first_weekday?: string;
     /**
      * The profile's time zone setting: `server` for Home Assistant's own zone, `local` for the
-     * browser's. Read by `time` visibility conditions alone (`conditionTimeZone`).
+     * browser's. It decides the zone the card draws in (`zone-loader.ts` › `cardZone`), and the
+     * zone `time` visibility conditions are read in (`conditionTimeZone`).
      */
     time_zone?: string;
   };
@@ -2028,10 +2342,16 @@ export interface Hass {
       area_id?: string | null;
       labels?: string[];
       /**
-       * The integration it belongs to. Read by a card with to-do lists alone, whose completions
-       * confirm by the item vanishing on integrations that drop completed items (`todos.js`).
+       * The integration it belongs to. Read by a card with to-do lists, whose completions confirm
+       * by the item vanishing on integrations that drop completed items (`todos.js`), and by the
+       * editor, which tells Google's Birthdays calendar with it.
        */
       platform?: string;
+      /**
+       * The registry's translation key: what a platform's entity is, apart from its name. The
+       * editor reads it, with `platform`, to tell Google's Birthdays calendar.
+       */
+      translation_key?: string;
     }
   >;
   devices?: Record<
@@ -2269,6 +2589,19 @@ export interface Translations {
   movedTo: string;
   /** The notification's button that moves the event back where it was. */
   undo: string;
+  /**
+   * The add form's word when a new event went to some of its calendars and not others (backlog
+   * item 861), with `{calendars}` where the calendars it was not added to go, joined as a list
+   * ("Ben and Mia"), and `{reason}` where Home Assistant's own words go. A language whose
+   * preposition would have to agree with the names writes a form that takes any, as Polish does
+   * with "Nie dodano – {calendars}: {reason}".
+   */
+  notAddedTo: string;
+  /**
+   * The add form's word for the calendars a new event on several went to without an answer, as
+   * the connection dropped (backlog item 861), with `{calendars}` where they go, joined as a list.
+   */
+  notConfirmedIn: string;
   allDay: string;
   multiDay: string;
   /**
@@ -2371,9 +2704,47 @@ export interface Translations {
    */
   eventCount: string;
   eventCountOne: string;
+  /**
+   * The calendar filter's button while its chips scroll, with `{count}` where the number of
+   * calendars and lists it lists goes ("Calendar filter, 10 calendars"). Never fewer than four,
+   * since a strip shows three; a language whose numbers need more than one form writes one that
+   * reads for all of them, as Polish does with "kalendarze: {count}".
+   */
+  filterTotal: string;
   /** The calendar filter's menu: the buttons that show every calendar it lists, or hide them. */
   showAll: string;
   hideAll: string;
+  /**
+   * The filter's menu on a card with lists (A23): `filterProfiles` its one heading over every
+   * profile, "Profiles"; `filterSources` a profile's disclosure button's name, with `{name}` where
+   * the profile's name goes ("Anna: calendars and lists").
+   */
+  filterProfiles: string;
+  filterSources: string;
+  /**
+   * The second line of a shared space's row in that menu when it has no look of its own, naming
+   * the calendars and lists it holds, with `{names}` where the list goes ("From Anna, Ben and
+   * Mia").
+   */
+  groupSources: string;
+  /**
+   * The filter's Only (backlog item 823). `only` is its control's word, "Only"; `showOnly` its
+   * picker's heading, "Show only"; `notAssigned` the picker's entry for the to-dos nobody took. With
+   * `{name}` where a person's or a shared space's name goes: `onlyName` the line that says what it
+   * shows where the chips fold ("Only Anna"); `showOnlyName` a menu row's Only button's name
+   * ("Show only Anna"); `onlyChosen` the control's name while it shows one ("Show all or change
+   * selection, only Anna shown"), `onlyEveryone` its name while it shows everyone; `onlyStatus` and
+   * `everyoneShown` what a status region says after a press ("Only Anna shown.", "Everyone shown.").
+   */
+  only: string;
+  showOnly: string;
+  notAssigned: string;
+  onlyName: string;
+  showOnlyName: string;
+  onlyChosen: string;
+  onlyEveryone: string;
+  onlyStatus: string;
+  everyoneShown: string;
   /**
    * What a private calendar's event says in place of its title, and in its event popover in place
    * of its location and description, after a lock (`EntityConfig.private`). The adjective a

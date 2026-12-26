@@ -29,6 +29,9 @@ import {
   samePlan,
 } from './grid-plan';
 import type { TodoKit } from './kit';
+import { labelPartsOf } from './label-parts';
+import { listAvatar } from './list-avatar';
+import { assigneesShown, drawsPeople, priorityMarks, priorityShown, slotAvatar } from './people';
 import type { DayTodo } from './project';
 import { ringChecks, ringClicked, ringDown, ringHover } from './ring';
 import type { Session } from './session';
@@ -55,7 +58,6 @@ export interface GridHelpers {
   moreText(session: Session, count: number): string;
   moreParts(session: Session, events: number, todos: number): string;
   denseName(session: Session, todo: DayTodo): string;
-  rowMark(row: DayTodo['row']): TemplateResult | symbol;
   /** What a to-do's check-off ended with, unsaved or unconfirmed; empty while nothing. */
   denseStatus(session: Session, todo: DayTodo): string;
   glyph(): unknown;
@@ -230,15 +232,45 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
    * A to-do's ring and title, as a pill and a marker draw them, its list's label between them as an
    * event's calendar label leads its title. Grid draws no lane header, so a lane keeps it.
    */
-  const face = (session: Session, todo: DayTodo, labeled: boolean, extra?: string) => {
-    const label = labeled ? session.label(todo.list) : nothing;
-    const mark = h.rowMark(todo.row);
+  const face = (
+    session: Session,
+    todo: DayTodo,
+    labeled: boolean,
+    extra?: string,
+    single = true,
+  ) => {
+    // An assigned shared to-do's faces take its list's label (backlog item 817, decision D11); a
+    // collapsed marker, which names its first to-do for several, keeps the label rule.
+    const who =
+      single && drawsPeople(session.model()) ? assigneesShown(session, todo.list, todo.row) : [];
+    // The faces take the avatar's place, and the list's own label follows either.
+    const unassigned = labeled ? listAvatar(session, todo.list.id) : undefined;
+    const head = who.length
+      ? (slotAvatar(session, who, todo.list.id, unassigned) ?? nothing)
+      : (unassigned ?? nothing);
+    const own = labeled ? session.label(todo.list) : nothing;
+    const label = head === nothing ? own : own === nothing ? head : html`${head}${own}`;
+    const priority = single ? priorityShown(todo.list, todo.row) : undefined;
+    // No status mark: an overdue to-do says so in its title's ink, one due earlier today by its
+    // place on the hours (decision A33).
+    const lead = label === nothing ? nothing : html`<span class="todo-grid-label">${label}</span>`;
     // One binding after the ring, so a pill or marker without a label keeps its markup.
     return html`<span class=${todo.row.done ? 'todo-line-ring done' : 'todo-line-ring'}></span>${
-        label === nothing ? mark : html`${mark}<span class="todo-grid-label">${label}</span>`
+        priority === undefined ? lead : html`${lead}${priorityMarks(session, priority)}`
       }<span class="todo-grid-title" dir="auto">${todo.row.item.summary}</span
       >${extra ? html`<span class="todo-grid-extra">${extra}</span>` : nothing}`;
   };
+
+  /**
+   * Whether a pill leads with what gives way to its title (`utils/month-line-fit.ts` in the card):
+   * its list's avatar, or the faces in its place, and its list's label, whose tags, icons and
+   * pictures give way and whose words the card leaves be (A24).
+   */
+  const givesWay = (session: Session, todo: DayTodo, labeled: boolean) =>
+    (drawsPeople(session.model()) && assigneesShown(session, todo.list, todo.row).length > 0) ||
+    (labeled &&
+      (listAvatar(session, todo.list.id) !== undefined ||
+        labelPartsOf(todo.list.label?.label, todo.list.label?.label_type).length > 0));
 
   const classesOf = (base: string, todo: DayTodo, one = true, unsaved = false) =>
     `${base} todo-cal todo-target${todo.row.due.overdue && !todo.row.done ? ' todo-overdue' : ''}${
@@ -272,6 +304,7 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
       data-todo-day=${day.key}
       data-todo-focus="grid"
       data-key=${todo.row.key}
+      data-gives-way=${givesWay(session, todo, input.showLabels) ? '' : nothing}
       @pointerdown=${ringDown}
       @pointermove=${ringHover}
       @pointerleave=${ringHover}
@@ -392,6 +425,7 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
         data-todo-day=${day.key}
         data-todo-focus="grid"
         data-key=${first.todo.row.key}
+        data-gives-way=${givesWay(session, first.todo, input.showLabels) ? '' : nothing}
         @pointerdown=${ringDown}
         @pointermove=${ringHover}
         @pointerleave=${ringHover}
@@ -411,6 +445,11 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
       session.strings().timePassed,
     );
     const title = passed ? `${row.item.summary} · ${passed}` : row.item.summary;
+    // A collapsed marker names its first to-do and counts the rest, so a label would claim all of
+    // them for one list; it carries one only where they all are that list's.
+    const labeled =
+      input.showLabels &&
+      placed.ids.every((id) => todos.get(id)?.todo.list.id === first.todo.list.id);
     return html`<button
       type="button"
       class=${classesOf('todo-grid-marker todo-grid-group', first.todo, false)}
@@ -418,21 +457,14 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
       aria-label=${`${title} · ${more}${h.moreParts(session, 0, placed.ids.length)}${h.separator(session)}${dayName(day.date, session.host.language())}`}
       data-todo-day=${day.key}
       data-todo-focus="grid"
+      data-gives-way=${givesWay(session, first.todo, labeled) ? '' : nothing}
       @click=${(ev: MouseEvent) => {
         ev.stopPropagation();
         if (!session.host.inert()) session.host.openDay(day.date, ev.currentTarget as HTMLElement);
       }}
       .calendarCardDaySlot=${COVERED}
     >
-      ${face(
-        session,
-        first.todo,
-        // A collapsed marker names its first to-do and counts the rest, so a label would claim all
-        // of them for one list; it carries one only where they all are that list's.
-        input.showLabels &&
-          placed.ids.every((id) => todos.get(id)?.todo.list.id === first.todo.list.id),
-        ` · ${more}`,
-      )}
+      ${face(session, first.todo, labeled, ` · ${more}`, false)}
     </button>`;
   };
 

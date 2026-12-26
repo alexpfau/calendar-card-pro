@@ -9,6 +9,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import '../src/calendar-card-pro';
+import { choiceAt } from './helpers/choice';
 import { fakeTodoHass, pushed } from './helpers/todo-fakes';
 import { Recorder, deliverWidth, settle } from './helpers/zero-impact';
 import * as Constants from '../src/config/constants';
@@ -137,10 +138,16 @@ async function press(card: Card, selector: string): Promise<void> {
 /** The sidebar's list blocks, by list. */
 const blocks = (card: Card) =>
   $$(card, '.todo-sb-block[data-block-key^="list:"]').map((block) => block.dataset.blockKey);
-/** The filter's chips, by what each hides. */
+/** The filter's chips, by what each hides: a profile, each calendar and list sitting under one. */
 const chips = (card: Card) => $$(card, '.legend-chip').map((chip) => chip.dataset.calendar);
-/** The filter menu's rows, by what each hides: the To-dos view's form of the filter (708). */
-const menuRows = (card: Card) => $$(card, '.legend-menu-row').map((row) => row.dataset.calendar);
+/**
+ * The filter menu's rows, by what each hides: the To-dos view's form of the filter (708). A list's
+ * profile's row is a person's, holding the list.
+ */
+const menuRows = (card: Card) =>
+  $$(card, '.legend-menu-row:is([data-calendar], [data-person])').map(
+    (row) => row.dataset.calendar ?? row.dataset.person,
+  );
 /** The To-dos view's board, by list name. */
 const board = (card: Card) =>
   $$(card, '.todo-board-card').map((list) => list.getAttribute('aria-label'));
@@ -153,14 +160,15 @@ describe('a list under visibility conditions (671)', () => {
       at,
     );
     expect(blocks(card)).toEqual([`list:${CHORES}`]);
-    expect(chips(card)).toEqual([ANNA, CHORES]);
+    expect(chips(card)).toEqual(['profile:anna', 'profile:chores']);
     await press(card, '[data-view="todos"]');
     expect(board(card)).toEqual(['Chores']);
     expect($$(card, '.todo-rail-row').map((row) => row.dataset.at)).toEqual([`list:${CHORES}`]);
 
     await signIn(card, at, 'u-ben');
     expect(board(card)).toEqual(['Chores', 'Shopping']);
-    expect(menuRows(card)).toEqual([ANNA, CHORES, SHOPPING]);
+    // A profile holding one list alone is drawn in the menu as that list, by the list's id.
+    expect(menuRows(card)).toEqual(['profile:anna', CHORES, SHOPPING]);
   });
 
   it('follows the conditions of the calendar it belongs to, which its own replace', async () => {
@@ -195,7 +203,7 @@ describe('a list under visibility conditions (671)', () => {
     expect($(card, '.todo-sidebar')).toBeNull();
     expect($(card, '.todos-button')).toBeNull();
     expect($(card, '[data-view="todos"]')).toBeNull();
-    expect(chips(card)).toEqual([ANNA]);
+    expect(chips(card)).toEqual(['profile:anna']);
 
     await signIn(card, at, 'u-ben');
     expect($(card, '.todo-sidebar')).not.toBeNull();
@@ -407,7 +415,13 @@ describe('a list under visibility conditions (671)', () => {
     );
     await press(card, '[data-view="todos"]');
     await press(card, '.todo-tile[data-at="all"]');
-    await press(card, `[data-group="board:${CHORES}"] .todo-add-to`);
+    // A list adds in its tile's add row; its (i) carries the draft to the form (backlog item 848).
+    const row = `[data-group="board:${CHORES}"] .todo-add-row`;
+    $(card, `${row} .todo-add-field`)!.dispatchEvent(
+      new FocusEvent('focusin', { bubbles: true, composed: true }),
+    );
+    await settle([card]);
+    await press(card, `${row} .todo-add-info`);
     const request = requests[requests.length - 1];
     const dialog = document.createElement(request.dialogTag) as Card & {
       showDialog(params: unknown): void;
@@ -416,10 +430,7 @@ describe('a list under visibility conditions (671)', () => {
     dialog.showDialog(request.dialogParams);
     document.body.appendChild(dialog);
     await settle([dialog, card]);
-    const options = () =>
-      [...dialog.shadowRoot!.querySelectorAll<HTMLOptionElement>('select option')].map(
-        (option) => option.value,
-      );
+    const options = () => choiceAt(dialog.shadowRoot!, '.cell.calendar')?.keys ?? [];
     expect(options()).toEqual([CHORES, SHOPPING]);
     await signIn(card, at, 'u-anna');
     await settle([dialog, card]);

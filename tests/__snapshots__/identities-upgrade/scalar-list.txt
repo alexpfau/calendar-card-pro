@@ -1,0 +1,61 @@
+{
+  "chips": [
+    {
+      "id": "profile:ben",
+      "name": "Ben",
+      "color": "var(--primary-color, #03a9f4)",
+      "face": true,
+      "sources": null,
+      "state": "true"
+    },
+    {
+      "id": "profile:shopping",
+      "name": "Shopping",
+      "color": "var(--purple-color)",
+      "face": true,
+      "sources": null,
+      "state": "true"
+    }
+  ],
+  "menu": [
+    {
+      "id": "profile:ben",
+      "label": "Ben",
+      "color": "var(--primary-color, #03a9f4)"
+    },
+    {
+      "id": "todo.shopping",
+      "label": "Shopping",
+      "color": "var(--purple-color)"
+    },
+    {
+      "label": "Not assigned",
+      "color": ""
+    }
+  ],
+  "filter": [
+    "profile:ben",
+    "todo.shopping"
+  ],
+  "lanes": [],
+  "entries": [
+    {
+      "entity": "calendar.ben",
+      "accent": "var(--primary-color, #03a9f4)",
+      "marks": [],
+      "avatar": null,
+      "lane": "profile:ben",
+      "size": null,
+      "scale": null
+    }
+  ],
+  "lists": [
+    {
+      "id": "todo.shopping",
+      "name": "Shopping",
+      "color": "var(--purple-color)",
+      "label": null,
+      "avatar": null
+    }
+  ]
+}

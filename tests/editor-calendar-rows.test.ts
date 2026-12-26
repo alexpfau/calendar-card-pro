@@ -1,8 +1,11 @@
 /**
- * The calendar list's rows and a calendar entry's page, as a user meets them: what each row says
- * and is called, which actions it offers where, where focus goes and what is announced after each
- * one, and what the entry page warns about. What each action writes is pinned in
- * `editor-calendar-strip.test.ts`; the list operations themselves in `editor-calendar-list.test.ts`.
+ * The rows that lead to a calendar entry and the entry's page, as a user meets them: what a
+ * profile's page says of each entry it holds, which actions a profile's row and an entry page's ⋮
+ * offer, where focus goes and what is announced after each one, and what the entry page warns
+ * about. What each action writes is pinned in `editor-calendar-strip.test.ts`; the list operations
+ * themselves in `editor-calendar-list.test.ts`. Since the card holds its calendars under profiles
+ * (backlog item 821), the landing lists profiles, and a calendar's entries are listed on its
+ * profile's page.
  */
 
 import { LitElement } from 'lit';
@@ -48,18 +51,42 @@ function states(names: Record<string, string>): Record<string, unknown> {
 const NAMED = states({ [ANNA]: 'Anna', [BEN]: 'Ben', [LEO]: 'Leo', [FAMILY]: 'Family' });
 
 /**
- * Mounts the editor over calendars, Home Assistant knowing the four named ones.
+ * Mounts the editor over profiles, Home Assistant knowing the four named calendars.
  *
- * @param entities - Calendars as stored
+ * @param profiles - Profiles as stored
  * @param hass - States, if not the four named ones
+ * @param card - Other options
  * @returns The editor
  */
-function mount(entities: ReadonlyArray<unknown>, hass = NAMED): Promise<Editor> {
+function mountProfiles(
+  profiles: ReadonlyArray<unknown>,
+  hass = NAMED,
+  card: Record<string, unknown> = {},
+): Promise<Editor> {
   return mountEditor(
-    { config_version: Config.CURRENT_CONFIG_VERSION, entities },
+    { config_version: Config.CURRENT_CONFIG_VERSION, ...card, profiles },
     { hass: fakeHass({ states: hass }) },
   );
 }
+
+/**
+ * Mounts the editor over calendars under one profile, Home, Home Assistant knowing the four named
+ * ones.
+ *
+ * @param calendars - The profile's calendars, as stored
+ * @param hass - States, if not the four named ones
+ * @returns The editor
+ */
+function mount(calendars: ReadonlyArray<unknown>, hass = NAMED): Promise<Editor> {
+  return mountProfiles([{ id: 'home', calendars }], hass);
+}
+
+/** Each calendar under one profile, Home, as the editor writes them. */
+const home = (calendars: ReadonlyArray<unknown>) => [{ id: 'home', calendars }];
+
+/** A profile per calendar, its id the calendar's object id. */
+const apart = (...calendars: string[]) =>
+  calendars.map((calendar) => ({ id: calendar.slice('calendar.'.length), calendars: [calendar] }));
 
 /**
  * One of the editor's own controls, by its `data-focus` key.
@@ -109,16 +136,37 @@ function said(editor: Editor): string {
 }
 
 /**
- * Each entry row's accessible name and visible summary.
+ * Opens a profile's page from its row on the overview.
+ *
+ * @param editor - The editor
+ * @param id - The profile's id
+ */
+async function goProfile(editor: Editor, id: string): Promise<void> {
+  while (control(editor, 'back-top')) await press(editor, 'back-top');
+  await press(editor, `profile-row:${id}`);
+}
+
+/**
+ * Each calendar entry's row on the open profile page: its name, and the line under it.
  *
  * @param editor - The editor
  * @returns Name and summary per row
  */
-function rows(editor: Editor): Array<[string | null, string | undefined]> {
-  return [...editor.shadowRoot!.querySelectorAll('.cal-body')].map((row) => [
-    row.getAttribute('aria-label'),
+function rows(editor: Editor): Array<[string | undefined, string | undefined]> {
+  return [...editor.shadowRoot!.querySelectorAll('[data-child^="entry:"]')].map((row) => [
+    row.querySelector('.cal-title')?.textContent?.trim(),
     row.querySelector('.cal-summary')?.textContent?.trim(),
   ]);
+}
+
+/**
+ * The stored calendars of the configuration last reported, profile by profile.
+ *
+ * @param editor - The editor
+ * @returns The profiles' ids and calendars
+ */
+function stored(editor: Editor): unknown {
+  return lastConfig(editor)?.profiles;
 }
 
 /**
@@ -160,63 +208,56 @@ describe('a row', () => {
       { entity: ANNA, blocklist: 'Homework|Chores', label: '🎒', name: 'Anna' },
       { entity: BEN, event_type: 'timed', allowlist: 'School|PTA', days_of_week: 'weekdays' },
       { entity: LEO, days_of_week: 'weekends', allday_expires_at: '18:00' },
-      { entity: FAMILY, visibility: [{ condition: 'user', users: ['x'] }] },
     ]);
+    await goProfile(editor, 'home');
 
     expect(rows(editor)).toEqual([
-      ['Edit Anna, Without: Homework, Chores', 'Without: Homework, Chores'],
-      ['Edit Ben, Events with a time, Only: School, PTA', 'Events with a time · Only: School, PTA'],
-      ['Edit Leo, Weekend days, Expires at 18:00', 'Weekend days · Expires at 18:00'],
-      ['Edit Family, Shown under conditions', 'Shown under conditions'],
+      ['Anna', `${ANNA} · Without: Homework, Chores`],
+      ['Ben', `${BEN} · Events with a time · Only: School, PTA`],
+      ['Leo', `${LEO} · Weekend days · Expires at 18:00`],
     ]);
   });
 
   it('says "All events" for a bare calendar', async () => {
     const editor = await mount([ANNA]);
+    await goProfile(editor, 'home');
 
-    expect(rows(editor)).toEqual([['Edit Anna, All events', 'All events']]);
+    expect(rows(editor)).toEqual([['Anna', `${ANNA} · All events`]]);
   });
 
   it('names an entry of a calendar listed twice with its parts and its position', async () => {
     const editor = await mount([
       { entity: FAMILY, event_type: 'all_day' },
-      ANNA,
       { entity: FAMILY, event_type: 'timed', blocklist: 'Private' },
+      ANNA,
     ]);
-    const [first, , third] = keysOf(editor, 'entry');
+    const [first, second] = keysOf(editor, 'entry');
+    await goProfile(editor, 'home');
 
     expect(rows(editor).map(([name]) => name)).toEqual([
-      'Edit Family, entry 1 of 2, All-day events',
-      'Edit Family, entry 2 of 2, Events with a time, Without: Private',
-      'Edit Anna, All events',
+      'Family, entry 1, All-day events',
+      'Family, entry 2, Events with a time',
+      'Anna',
     ]);
-    expect(control(editor, `more:entry:${first}`)?.getAttribute('aria-label')).toBe(
+    expect(control(editor, `more:child:entry:${first}`)?.getAttribute('aria-label')).toBe(
       'Actions for Family, entry 1, All-day events',
     );
-    expect(control(editor, `more:entry:${third}`)?.getAttribute('aria-label')).toBe(
+    expect(control(editor, `more:child:entry:${second}`)?.getAttribute('aria-label')).toBe(
       'Actions for Family, entry 2, Events with a time',
-    );
-    expect(control(editor, `more:calendar:${FAMILY}`)?.getAttribute('aria-label')).toBe(
-      'Actions for Family',
     );
   });
 });
 
 describe('the strip', () => {
   it('disables the moves that go nowhere, at the top and at the bottom', async () => {
-    const editor = await mount([ANNA, BEN, LEO]);
-    const [anna, ben, leo] = keysOf(editor, 'entry');
+    const editor = await mountProfiles(apart(ANNA, BEN, LEO));
 
-    await press(editor, `more:entry:${anna}`);
-    expect(actions(editor).slice(0, 3)).toEqual([
-      'Move Up (off)',
-      'Move Down',
-      'Move to Top (off)',
-    ]);
-    await press(editor, `more:entry:${ben}`);
-    expect(actions(editor).slice(0, 3)).toEqual(['Move Up', 'Move Down', 'Move to Top']);
-    await press(editor, `more:entry:${leo}`);
-    expect(actions(editor).slice(0, 3)).toEqual(['Move Up', 'Move Down (off)', 'Move to Top']);
+    await press(editor, 'more:profile:anna');
+    expect(actions(editor).slice(0, 2)).toEqual(['Move Up (off)', 'Move Down']);
+    await press(editor, 'more:profile:ben');
+    expect(actions(editor).slice(0, 2)).toEqual(['Move Up', 'Move Down']);
+    await press(editor, 'more:profile:leo');
+    expect(actions(editor).slice(0, 2)).toEqual(['Move Up', 'Move Down (off)']);
     // One strip at a time.
     expect(editor.shadowRoot!.querySelectorAll('.strip')).toHaveLength(1);
   });
@@ -227,74 +268,84 @@ describe('the strip', () => {
       { entity: BEN, label: 'B' },
     ]);
     const [anna, ben] = keysOf(editor, 'entry');
+    const copyPaste = () =>
+      actions(editor).filter((action) => /^(Copy|Paste) Settings/.test(action));
 
-    await press(editor, `more:entry:${anna}`);
+    await goProfile(editor, 'home');
+    await press(editor, `more:child:entry:${anna}`);
     // A name belongs to the calendar, so it is not copied.
-    expect(actions(editor).slice(4, 6)).toEqual(['Copy Settings (off)', 'Paste Settings (off)']);
-    expect(control(editor, `strip:entry:${anna}:paste`)?.textContent).toContain(
+    expect(copyPaste()).toEqual(['Copy Settings (off)', 'Paste Settings (off)']);
+    expect(control(editor, `strip:child:entry:${anna}:paste`)?.textContent).toContain(
       'Copy settings first',
     );
 
-    await press(editor, `more:entry:${ben}`);
-    await press(editor, `strip:entry:${ben}:copy`);
-    await press(editor, `more:entry:${anna}`);
-    expect(actions(editor).slice(4, 6)).toEqual(['Copy Settings (off)', 'Paste Settings']);
-    expect(control(editor, `strip:entry:${anna}:paste`)?.textContent).toContain('From Ben');
+    await press(editor, `more:child:entry:${ben}`);
+    await press(editor, `strip:child:entry:${ben}:copy`);
+    if (control(editor, `strip:child:entry:${anna}:paste`) === null) {
+      await press(editor, `more:child:entry:${anna}`);
+    }
+    expect(copyPaste()).toEqual(['Copy Settings (off)', 'Paste Settings']);
+    expect(control(editor, `strip:child:entry:${anna}:paste`)?.textContent).toContain('From Ben');
   });
 
   it('pastes in a second editor what was copied in the first', async () => {
     const first = await mount([{ entity: BEN, label: 'B', event_type: 'timed' }]);
-    await press(first, `more:entry:${keysOf(first, 'entry')[0]}`);
-    await press(first, `strip:entry:${keysOf(first, 'entry')[0]}:copy`);
+    const [ben] = keysOf(first, 'entry');
+    await goProfile(first, 'home');
+    await press(first, `more:child:entry:${ben}`);
+    await press(first, `strip:child:entry:${ben}:copy`);
     first.remove();
 
     const second = await mount([{ entity: ANNA, name: 'Anna' }]);
     const [anna] = keysOf(second, 'entry');
-    await press(second, `more:entry:${anna}`);
-    expect(control(second, `strip:entry:${anna}:paste`)?.textContent).toContain('From Ben');
-    await press(second, `strip:entry:${anna}:paste`);
+    await goProfile(second, 'home');
+    await press(second, `more:child:entry:${anna}`);
+    expect(control(second, `strip:child:entry:${anna}:paste`)?.textContent).toContain('From Ben');
+    await press(second, `strip:child:entry:${anna}:paste`);
 
-    expect(lastConfig(second)?.entities).toEqual([
-      { entity: ANNA, name: 'Anna', label: 'B', event_type: 'timed' },
-    ]);
+    expect(stored(second)).toEqual(
+      home([{ entity: ANNA, name: 'Anna', label: 'B', event_type: 'timed' }]),
+    );
     expect(said(second)).toBe('Pasted settings into Anna.');
   });
 });
 
 describe('focus and announcements', () => {
-  it('puts focus on the moved calendar’s handle, says where it went, and the strip travels with it', async () => {
-    const editor = await mount([ANNA, BEN, LEO]);
-    const [, , leo] = keysOf(editor, 'entry');
-    await press(editor, `more:entry:${leo}`);
+  it('puts focus on the moved profile’s handle, says where it went, and the strip travels with it', async () => {
+    const editor = await mountProfiles(apart(ANNA, BEN, LEO));
+    await press(editor, 'more:profile:leo');
 
-    await press(editor, `strip:entry:${leo}:up`);
+    await press(editor, 'strip:profile:leo:up');
 
-    expect(lastConfig(editor)?.entities).toEqual([ANNA, LEO, BEN]);
+    expect(stored(editor)).toEqual(apart(ANNA, LEO, BEN));
     expect(said(editor)).toBe('Moved Leo to position 2 of 3.');
     // The moved row's handle (ia-final §9), never Anna's or Ben's.
-    expect(focused(editor)).toBe(`handle:${LEO}`);
+    expect(focused(editor)).toBe('handle:profile:leo');
     // The strip stays open under its row, which now stands second.
     const strip = editor.shadowRoot!.querySelector('.strip')!;
-    expect(strip.previousElementSibling?.getAttribute('data-entry-row')).toBe(String(leo));
-    expect(strip.closest('.cal-group')?.getAttribute('data-calendar')).toBe(LEO);
+    expect(strip.closest('[data-profile]')?.getAttribute('data-profile')).toBe('leo');
+    expect(
+      [...editor.shadowRoot!.querySelectorAll('[data-profile]')].map((row) =>
+        row.getAttribute('data-profile'),
+      ),
+    ).toEqual(['anna', 'leo', 'ben']);
 
-    await press(editor, `strip:entry:${leo}:up`);
+    await press(editor, 'strip:profile:leo:up');
     expect(said(editor)).toBe('Moved Leo to position 1 of 3.');
-    // Move Up is off at the top: focus goes to the row itself (ia-final §9).
-    expect(control(editor, `strip:entry:${leo}:up`)?.disabled).toBe(true);
-    expect(focused(editor)).toBe(`row:${leo}`);
+    expect(control(editor, 'strip:profile:leo:up')?.disabled).toBe(true);
+    expect(focused(editor)).toBe('handle:profile:leo');
 
-    await press(editor, `strip:entry:${leo}:down`);
-    await press(editor, `strip:entry:${leo}:top`);
-    expect(lastConfig(editor)?.entities).toEqual([LEO, ANNA, BEN]);
+    await press(editor, 'strip:profile:leo:down');
+    expect(stored(editor)).toEqual(apart(ANNA, LEO, BEN));
+    await press(editor, 'strip:profile:leo:up');
+    expect(stored(editor)).toEqual(apart(LEO, ANNA, BEN));
     expect(said(editor)).toBe('Moved Leo to position 1 of 3.');
-    expect(focused(editor)).toBe(`row:${leo}`);
+    expect(focused(editor)).toBe('handle:profile:leo');
   });
 
-  it('moves a focused row with Alt+Arrow keys, focus then on its handle', async () => {
-    const editor = await mount([ANNA, BEN]);
-    const [anna] = keysOf(editor, 'entry');
-    const row = control(editor, `row:${anna}`)!;
+  it('moves a focused profile row with Alt+Arrow keys, focus then on its handle', async () => {
+    const editor = await mountProfiles(apart(ANNA, BEN));
+    const row = control(editor, 'profile-row:anna')!;
     row.focus();
 
     row.dispatchEvent(
@@ -308,43 +359,25 @@ describe('focus and announcements', () => {
     await editor.updateComplete;
     await editor.updateComplete;
 
-    expect(lastConfig(editor)?.entities).toEqual([BEN, ANNA]);
+    expect(stored(editor)).toEqual(apart(BEN, ANNA));
     expect(said(editor)).toBe('Moved Anna to position 2 of 2.');
-    expect(focused(editor)).toBe(`handle:${ANNA}`);
+    expect(focused(editor)).toBe('handle:profile:anna');
 
     // Without Alt, the key is the browser's.
-    control(editor, `row:${anna}`)!.dispatchEvent(
+    control(editor, 'profile-row:anna')!.dispatchEvent(
       new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true, composed: true }),
     );
     await editor.updateComplete;
-    expect(lastConfig(editor)?.entities).toEqual([BEN, ANNA]);
+    expect(stored(editor)).toEqual(apart(BEN, ANNA));
   });
 
-  it('names an entry that names no calendar as invalid, by its place', async () => {
-    const editor = await mount([{ label: 'A' }, ANNA]);
-    const [invalid] = keysOf(editor, 'entry');
-    expect(control(editor, `more:entry:${invalid}`)!.getAttribute('aria-label')).toBe(
-      'Actions for Invalid calendar, entry 1',
-    );
-    await goEntry(editor, invalid);
-    expect(editor.shadowRoot!.querySelector('.entry-page .page-title')?.textContent).toBe(
-      'Invalid calendar',
-    );
-  });
-
-  it('says each event still shows once on Duplicate where duplicates are filtered', async () => {
+  it('says each event still shows once on Show Twice Here where duplicates are filtered', async () => {
     const notice = async (card: Record<string, unknown>) => {
-      const editor = await mountEditor(
-        {
-          config_version: Config.CURRENT_CONFIG_VERSION,
-          entities: [{ entity: ANNA, label: 'A' }, BEN],
-          ...card,
-        },
-        { hass: fakeHass({ states: NAMED }) },
-      );
+      const editor = await mountProfiles(home([{ entity: ANNA, label: 'A' }, BEN]), NAMED, card);
       const [anna] = keysOf(editor, 'entry');
-      await press(editor, `more:entry:${anna}`);
-      await press(editor, `strip:entry:${anna}:duplicate`);
+      await goProfile(editor, 'home');
+      await press(editor, `more:child:entry:${anna}`);
+      await press(editor, `strip:child:entry:${anna}:twice`);
       const line = editor.shadowRoot!.querySelector('.entry-page .entry-notice');
       const read = {
         text: line?.textContent?.replace(/\s+/g, ' ').trim(),
@@ -374,14 +407,18 @@ describe('focus and announcements', () => {
     });
   });
 
-  it('opens the copy’s page on Duplicate, warns that both show the same events, and Back lands on the copy’s row', async () => {
+  it('opens the copy’s page on Show Twice Here, warns that both show the same events, and Back lands on the copy’s row', async () => {
     const editor = await mount([{ entity: ANNA, label: 'A' }, BEN]);
     const [anna] = keysOf(editor, 'entry');
-    await press(editor, `more:entry:${anna}`);
+    await goProfile(editor, 'home');
+    await press(editor, `more:child:entry:${anna}`);
 
-    await press(editor, `strip:entry:${anna}:duplicate`);
+    await press(editor, `strip:child:entry:${anna}:twice`);
 
     const copy = keysOf(editor, 'entry')[1];
+    expect(stored(editor)).toEqual(
+      home([{ entity: ANNA, label: 'A' }, { entity: ANNA, label: 'A' }, BEN]),
+    );
     const page = editor.shadowRoot!.querySelector('.entry-page')!;
     expect(page.getAttribute('data-entry-key')).toBe(String(copy));
     expect(focused(editor)).toBe('page-title');
@@ -395,13 +432,16 @@ describe('focus and announcements', () => {
     expect(page.querySelector('.page-title')?.textContent).toBe('Anna');
     expect(page.querySelector('.page-sub')?.textContent).toBe(`Entry 2 of 2 · ${ANNA}`);
 
-    // Back goes up to the overview, onto the row of the page it leaves: the copy's.
+    // Back goes up to the profile's page, onto the row of the page it leaves: the copy's.
     await press(editor, 'back-top');
-    expect(focused(editor)).toBe(`row:${copy}`);
+    expect(editor.shadowRoot!.querySelector('.page')?.getAttribute('data-page')).toBe(
+      'profile:home',
+    );
+    expect(focused(editor)).toBe(`child:entry:${copy}`);
   });
 
   it('opens the overview on Remove at a page’s foot, the line where the row was and its Undo focused', async () => {
-    const editor = await mount([ANNA, BEN, LEO]);
+    const editor = await mountProfiles(apart(ANNA, BEN, LEO));
     const [, ben] = keysOf(editor, 'entry');
     await goEntry(editor, ben);
     expect(control(editor, 'entry-remove')?.textContent?.trim()).toBe('Remove Ben');
@@ -409,13 +449,14 @@ describe('focus and announcements', () => {
     await press(editor, 'entry-remove');
 
     expect(editor.shadowRoot!.querySelector('.entry-page')).toBeNull();
-    expect(lastConfig(editor)?.entities).toEqual([ANNA, LEO]);
+    expect(stored(editor)).toEqual([...apart(ANNA), { id: 'ben' }, ...apart(LEO)]);
     expect(focused(editor)).toBe('status-undo');
     expect(said(editor)).toBe('Removed Ben.');
     const list = editor.shadowRoot!.querySelector('.cal-list')!;
     expect([...list.children].map((child) => child.className)).toEqual([
       'cal-group',
       'status-bar',
+      'cal-group',
       'cal-group',
     ]);
     expect(list.querySelector('.status-text')?.textContent).toBe('Removed Ben');
@@ -431,53 +472,42 @@ describe('focus and announcements', () => {
     expect(escape.defaultPrevented).toBe(false);
 
     await press(editor, 'status-undo');
-    expect(lastConfig(editor)?.entities).toEqual([ANNA, BEN, LEO]);
+    expect(stored(editor)).toEqual(apart(ANNA, BEN, LEO));
   });
 
-  it('says how many entries a calendar’s removal took', async () => {
-    const editor = await mount([
-      { entity: FAMILY, event_type: 'all_day' },
-      { entity: FAMILY, event_type: 'timed' },
+  it('says how many calendars and lists a profile’s removal took', async () => {
+    const editor = await mountProfiles([
+      {
+        id: 'home',
+        name: 'Home',
+        // Two entries of one calendar count once: it names calendars, never entries.
+        calendars: [
+          { entity: FAMILY, event_type: 'all_day' },
+          { entity: FAMILY, event_type: 'timed' },
+          ANNA,
+        ],
+        todo_lists: ['todo.chores'],
+      },
     ]);
-    await press(editor, `more:calendar:${FAMILY}`);
-    // Remove on a calendar's own row takes every entry, and says how many before it does.
-    const remove = control(editor, `strip:calendar:${FAMILY}:remove`)!;
-    expect(remove.querySelector('.strip-label')?.textContent).toBe('Remove Family (2 entries)');
-    expect(remove.getAttribute('aria-label')).toBe('Remove Family (2 entries)');
+    await press(editor, 'more:profile:home');
+    const remove = control(editor, 'strip:profile:home:remove')!;
+    expect(remove.getAttribute('aria-label')).toBe('Remove Home');
 
-    await press(editor, `strip:calendar:${FAMILY}:remove`);
+    await press(editor, 'strip:profile:home:remove');
 
     expect(editor.shadowRoot!.querySelector('.status-text')?.textContent).toBe(
-      'Removed Family · Entries: 2',
+      'Removed Home, with 2 calendars and 1 list, from this card.',
     );
     expect(focused(editor)).toBe('status-undo');
-  });
-
-  it('keeps focus in Calendars after the removal line closes on a mixed card', async () => {
-    const editor = await mountEditor({
-      config_version: Config.CURRENT_CONFIG_VERSION,
-      entities: [ANNA, BEN, LEO],
-      todo_lists: ['todo.chores', 'todo.shopping'],
-    });
-    const [, , leo] = keysOf(editor, 'entry');
-    await goEntry(editor, leo);
-    await press(editor, 'entry-remove');
-    expect(focused(editor)).toBe('status-undo');
-    // Close the line while its Undo has focus, as when a second write replaces it.
-    (editor as unknown as { _closeStatus(): void })._closeStatus();
-    await editor.updateComplete;
-    expect(
-      editor.shadowRoot!.activeElement?.closest('[data-calendar]')?.getAttribute('data-calendar'),
-    ).toBe(BEN);
   });
 
   it('steps through every entry with Previous and Next Calendar, in list order', async () => {
     const editor = await mount([
       { entity: FAMILY, event_type: 'all_day' },
-      ANNA,
       { entity: FAMILY, event_type: 'timed' },
+      ANNA,
     ]);
-    const [allDay, anna, timed] = keysOf(editor, 'entry');
+    const [allDay, timed, anna] = keysOf(editor, 'entry');
     await goEntry(editor, allDay);
 
     expect(control(editor, 'entry-previous')?.disabled).toBe(true);
@@ -495,16 +525,19 @@ describe('focus and announcements', () => {
       String(anna),
     );
 
-    // They take the page's place: Back still returns to the overview.
+    // They take the page's place: Back still returns to the page that opened the first.
     await press(editor, 'back-top');
-    expect(editor.shadowRoot!.querySelector('.page')).toBeNull();
+    expect(editor.shadowRoot!.querySelector('.page')?.getAttribute('data-page')).toBe(
+      'profile:home',
+    );
   });
 });
 
 describe('a calendar Home Assistant no longer has', () => {
   it('warns on its row and its page, and the warning clears with a new hass alone', async () => {
     const editor = await mount([ANNA], {});
-    expect(rows(editor)[0][1]).toBe('Not found in Home Assistant · All events');
+    await goProfile(editor, 'home');
+    expect(rows(editor)[0][1]).toBe(`${ANNA} · Not found in Home Assistant · All events`);
     await goEntry(editor, keysOf(editor, 'entry')[0]);
     const warning = () =>
       editor.shadowRoot!.querySelector('.entry-page .entry-notice.warning')?.textContent?.trim();
@@ -515,8 +548,8 @@ describe('a calendar Home Assistant no longer has', () => {
     await editor.updateComplete;
 
     expect(warning()).toBeUndefined();
-    await press(editor, 'back-top');
-    expect(rows(editor)[0][1]).toBe('All events');
+    await goProfile(editor, 'home');
+    expect(rows(editor)[0][1]).toBe(`${ANNA} · All events`);
   });
 });
 
@@ -524,19 +557,21 @@ describe('re-pointing an entry', () => {
   it('moves it to its new calendar, says it took that calendar’s name, and Undo gives its own back', async () => {
     const editor = await mount([
       { entity: ANNA, name: 'Anna', label: 'A' },
-      { entity: FAMILY, name: 'Family', show_in_legend: false },
+      { entity: FAMILY, name: 'Family' },
     ]);
     const [anna] = keysOf(editor, 'entry');
     await goEntry(editor, anna);
 
     await changeField(editor, 'entry_calendar:calendar', FAMILY, CHASSIS);
 
-    expect(lastConfig(editor)?.entities).toEqual([
-      { entity: FAMILY, name: 'Family', show_in_legend: false },
-      { entity: FAMILY, name: 'Family', label: 'A', show_in_legend: false },
-    ]);
+    expect(stored(editor)).toEqual(
+      home([
+        { entity: FAMILY, name: 'Family' },
+        { entity: FAMILY, name: 'Family', label: 'A' },
+      ]),
+    );
     const notice =
-      'Anna now reads Family, so it uses that calendar’s name and calendar filter setting.';
+      'Anna now reads Family, so it uses the name that calendar already has under this profile.';
     expect(said(editor)).toBe(notice);
     // Its page stays open, by its key, wherever the entry went.
     const page = editor.shadowRoot!.querySelector('.entry-page')!;
@@ -544,11 +579,28 @@ describe('re-pointing an entry', () => {
     expect(page.querySelector('.entry-notice')?.textContent?.trim()).toBe(notice);
 
     await press(editor, 'undo');
-    expect(lastConfig(editor)?.entities).toEqual([
-      { entity: ANNA, name: 'Anna', label: 'A' },
-      { entity: FAMILY, name: 'Family', show_in_legend: false },
-    ]);
+    expect(stored(editor)).toEqual(
+      home([
+        { entity: ANNA, name: 'Anna', label: 'A' },
+        { entity: FAMILY, name: 'Family' },
+      ]),
+    );
     expect(editor.shadowRoot!.querySelector('.entry-notice')).toBeNull();
+  });
+
+  it('names the calendar as its own profile does, not as another profile names it', async () => {
+    const editor = await mountProfiles([
+      { id: 'work', calendars: [{ entity: FAMILY, name: 'Our Family' }] },
+      { id: 'home', calendars: [{ entity: ANNA, name: 'Anna' }, FAMILY] },
+    ]);
+    const anna = keysOf(editor, 'entry')[1];
+    await goEntry(editor, anna);
+
+    await changeField(editor, 'entry_calendar:calendar', FAMILY, CHASSIS);
+
+    expect(said(editor)).toBe(
+      'Anna now reads Family, so it uses the name that calendar already has under this profile.',
+    );
   });
 
   it('says only where it went when its new calendar has no entries yet', async () => {
@@ -557,96 +609,104 @@ describe('re-pointing an entry', () => {
 
     await changeField(editor, 'entry_calendar:calendar', LEO, CHASSIS);
 
-    expect(lastConfig(editor)?.entities).toEqual([{ entity: LEO, name: 'Anna' }]);
+    expect(stored(editor)).toEqual(home([{ entity: LEO, name: 'Anna' }]));
     expect(said(editor)).toBe('Anna now reads Leo.');
   });
 });
 
-describe('Add Calendar', () => {
-  it('offers only the calendars not on the card, and adds nothing until Add', async () => {
+describe('Add', () => {
+  /**
+   * Picks a calendar or list in the open Add dialog, as its picker sends it.
+   *
+   * @param editor - The editor
+   * @param entity - The calendar or list
+   */
+  async function pick(editor: Editor, entity: string): Promise<void> {
+    editor
+      .shadowRoot!.querySelector('[data-add-dialog] [data-focus="add-picker"] ha-form')!
+      .dispatchEvent(
+        new CustomEvent('value-changed', {
+          detail: { value: { pick: entity } },
+          bubbles: true,
+          composed: true,
+        }),
+      );
+    await editor.updateComplete;
+  }
+
+  it('offers every calendar and list, those on the card included, and adds nothing until Add', async () => {
     const editor = await mount([ANNA, { entity: BEN, label: 'B' }, BEN]);
-    await press(editor, 'add-calendar');
+    await press(editor, 'add');
     const picker = editor.shadowRoot!.querySelector<
       HTMLElement & {
         schema: ReadonlyArray<{ selector: { entity: { exclude_entities?: string[] } } }>;
       }
-    >('ha-form.add-calendar-form')!;
+    >('[data-add-dialog] [data-focus="add-picker"] ha-form')!;
 
-    expect(picker.schema[0].selector.entity.exclude_entities).toEqual([ANNA, BEN]);
+    // A calendar already on the card stays offered: another profile can show it too.
+    expect(picker.schema[0].selector.entity.exclude_entities ?? []).toEqual([]);
     expect(control(editor, 'add-confirm')?.disabled).toBe(true);
 
-    await changeField(editor, 'add_calendar:pick', LEO, CHASSIS);
+    await pick(editor, LEO);
     expect(lastConfig(editor)).toBeUndefined();
-    expect(said(editor)).toBe('Chose Leo. Add puts it on the card and opens its page.');
-    expect(focused(editor)).toBe('add-confirm');
+    expect(control(editor, 'add-confirm')?.disabled).toBe(false);
 
     await press(editor, 'add-confirm');
-    expect(lastConfig(editor)?.entities).toEqual([ANNA, { entity: BEN, label: 'B' }, BEN, LEO]);
-    expect(editor.shadowRoot!.querySelector('.entry-page .page-title')?.textContent).toBe('Leo');
+    expect(stored(editor)).toEqual([
+      ...home([ANNA, { entity: BEN, label: 'B' }, BEN]),
+      // A blank name takes the pick's: written unset, so it follows the calendar's own. Automatic
+      // writes what the card gives it (DESIGN A22): the home profile draws the card's accent, so
+      // the swatch farthest from it outside the lists' palette.
+      { id: 'leo', color: 'var(--red-color)', calendars: [LEO] },
+    ]);
+    expect(editor.shadowRoot!.querySelector('.page')?.getAttribute('data-page')).toBe(
+      'profile:leo',
+    );
   });
 
-  it('points to a calendar already on the card rather than adding it again', async () => {
-    const editor = await mount([ANNA]);
-    await press(editor, 'add-calendar');
+  it('offers to open a profile already named so rather than adding a second', async () => {
+    const editor = await mountProfiles([{ id: 'anna', name: 'Anna', calendars: [ANNA] }]);
+    await press(editor, 'add');
 
-    await changeField(editor, 'add_calendar:pick', ANNA, CHASSIS);
+    await pick(editor, ANNA);
 
     expect(control(editor, 'add-confirm')?.disabled).toBe(true);
-    expect(editor.shadowRoot!.querySelector('.add-calendar .page-line')?.textContent).toContain(
-      'Anna is already on the card.',
-    );
+    expect(
+      editor.shadowRoot!.querySelector('[data-add-holder]')?.textContent?.replace(/\s+/g, ' '),
+    ).toContain('Open Anna');
     await press(editor, 'add-open');
-    expect(editor.shadowRoot!.querySelector('.entry-page .page-title')?.textContent).toBe('Anna');
+    expect(editor.shadowRoot!.querySelector('[data-add-dialog]')).toBeNull();
+    expect(editor.shadowRoot!.querySelector('.page')?.getAttribute('data-page')).toBe(
+      'profile:anna',
+    );
   });
 
   it('stays offered, withheld only while a query is typed', async () => {
     const editor = await mount([ANNA]);
-    expect(control(editor, 'add-calendar')).not.toBeNull();
+    expect(control(editor, 'add')).not.toBeNull();
     await changeField(editor, 'filter:search', 'anna', CHASSIS);
-    expect(control(editor, 'add-calendar')).toBeNull();
+    expect(control(editor, 'add')).toBeNull();
   });
 
-  it('shows the empty state on a card with no calendars', async () => {
-    const editor = await mount([]);
+  it('shows the empty state on a card with nothing on it', async () => {
+    const editor = await mountProfiles([]);
 
     expect(
       editor.shadowRoot!.querySelector('.cal-empty')?.textContent?.replace(/\s+/g, ' ').trim(),
-    ).toBe('No Calendars Yet Add the calendars this card shows.');
-    expect(control(editor, 'add-calendar')).not.toBeNull();
-  });
-});
-
-describe('Filter Calendars', () => {
-  const EIGHT = Array.from({ length: 8 }, (_, at) => `calendar.c${at}`);
-
-  it('appears above eight rows and narrows them by name and summary', async () => {
-    expect(control(await mount(EIGHT.slice(0, 7)), 'calendar-filter')).toBeNull();
-
-    const editor = await mount([...EIGHT.slice(0, 7), { entity: EIGHT[7], blocklist: 'Chores' }]);
-    const filter = control(editor, 'calendar-filter') as unknown as HTMLInputElement;
-    expect(filter.getAttribute('aria-label')).toBe('Filter Calendars');
-
-    filter.value = 'chores';
-    filter.dispatchEvent(new Event('input'));
-    await editor.updateComplete;
-    expect(rows(editor).map(([name]) => name)).toEqual([
-      `Edit ${EIGHT[7]}, Not found in Home Assistant, Without: Chores`,
-    ]);
-
-    filter.value = 'c3';
-    filter.dispatchEvent(new Event('input'));
-    await editor.updateComplete;
-    expect(rows(editor)).toHaveLength(1);
+    ).toBe('Nothing on This Card Yet Add a calendar or to-do list to start.');
+    expect(control(editor, 'add')).not.toBeNull();
   });
 });
 
 describe('Who Sees It', () => {
   const CONDITION = { condition: 'user', users: ['anna'] };
 
-  it('hands the Visibility editor the very list it sent, by entry, through a write and a move', async () => {
-    const editor = await mount([BEN, { entity: ANNA, visibility: [CONDITION] }]);
-    const [ben, anna] = keysOf(editor, 'entry');
-    await goEntry(editor, anna);
+  it('hands the Visibility editor the very list it sent, by profile, through a write and a move', async () => {
+    const editor = await mountProfiles([
+      ...apart(BEN),
+      { id: 'anna', visibility: [CONDITION], calendars: [ANNA] },
+    ]);
+    await goProfile(editor, 'anna');
     const conditions = () =>
       editor.shadowRoot!.querySelector<ConditionsEditorStub>('ha-card-conditions-editor')!
         .conditions;
@@ -665,14 +725,17 @@ describe('Who Sees It', () => {
     await editor.updateComplete;
     expect(conditions()).toBe(sent);
 
-    // Moved above Ben, the entry keeps the list it sent: it is kept by key, not by place.
+    // Moved above Ben, the profile keeps the list it sent: it is kept by profile, not by place.
     await press(editor, 'back-top');
-    await press(editor, `more:entry:${anna}`);
-    await press(editor, `strip:entry:${anna}:up`);
+    await press(editor, 'more:profile:anna');
+    await press(editor, 'strip:profile:anna:up');
     editor.setConfig(lastConfig(editor)!);
-    await goEntry(editor, anna);
+    await goProfile(editor, 'anna');
     expect(conditions()).toBe(sent);
-    expect(keysOf(editor, 'entry')).toEqual([anna, ben]);
+    expect((stored(editor) as Array<{ id: string }>).map((profile) => profile.id)).toEqual([
+      'anna',
+      'ben',
+    ]);
   });
 });
 
@@ -688,22 +751,7 @@ describe('across entries and places', () => {
 
     await press(editor, 'undo');
 
-    expect(lastConfig(editor)?.entities).toEqual([{ entity: ANNA, name: 'Anna at home' }, BEN]);
-  });
-
-  it('keeps Filter Calendars, with its query, while the query hides rows', async () => {
-    const eight = Array.from({ length: 8 }, (_, at) => `calendar.c${at}`);
-    const editor = await mount(eight);
-    const filter = control(editor, 'calendar-filter') as unknown as HTMLInputElement;
-    filter.value = 'c7';
-    filter.dispatchEvent(new Event('input'));
-    await editor.updateComplete;
-
-    await press(editor, `more:entry:${keysOf(editor, 'entry')[7]}`);
-    await press(editor, `strip:entry:${keysOf(editor, 'entry')[7]}:remove`);
-
-    // Seven rows, all hidden by the query: the field stays, so it can be cleared.
-    expect((control(editor, 'calendar-filter') as unknown as HTMLInputElement).value).toBe('c7');
+    expect(stored(editor)).toEqual(home([{ entity: ANNA, name: 'Anna at home' }, BEN]));
   });
 
   it('leaves the search when an entry a result opened is removed, the line in the list', async () => {
@@ -724,10 +772,9 @@ describe('across entries and places', () => {
   });
 
   it('closes a row’s strip when its page opens, so Escape goes Back', async () => {
-    const editor = await mount([ANNA]);
-    const [anna] = keysOf(editor, 'entry');
-    await press(editor, `more:entry:${anna}`);
-    await press(editor, `row:${anna}`);
+    const editor = await mountProfiles(apart(ANNA));
+    await press(editor, 'more:profile:anna');
+    await press(editor, 'profile-row:anna');
 
     const escape = new KeyboardEvent('keydown', {
       key: 'Escape',
@@ -739,29 +786,7 @@ describe('across entries and places', () => {
     await editor.updateComplete;
 
     expect(escape.defaultPrevented).toBe(true);
-    expect(editor.shadowRoot!.querySelector('.entry-page')).toBeNull();
-  });
-
-  it('puts focus on the page’s menu when a move from it reaches the top', async () => {
-    const editor = await mount([ANNA, BEN]);
-    const [, ben] = keysOf(editor, 'entry');
-    await goEntry(editor, ben);
-    await press(editor, 'more:page');
-
-    await press(editor, 'strip:page:top');
-
-    expect(lastConfig(editor)?.entities).toEqual([BEN, ANNA]);
-    expect(control(editor, 'strip:page:top')?.disabled).toBe(true);
-    expect(focused(editor)).toBe('more:page');
-  });
-
-  it('puts focus on Open when the calendar chosen is already on the card', async () => {
-    const editor = await mount([ANNA]);
-    await press(editor, 'add-calendar');
-
-    await changeField(editor, 'add_calendar:pick', ANNA, CHASSIS);
-    await editor.updateComplete;
-
-    expect(focused(editor)).toBe('add-open');
+    expect(editor.shadowRoot!.querySelector('.page')).toBeNull();
+    expect(editor.shadowRoot!.querySelector('.strip')).toBeNull();
   });
 });

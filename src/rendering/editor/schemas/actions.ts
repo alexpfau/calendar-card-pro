@@ -9,6 +9,7 @@ import {
   EVENT_DETAILS_ACTION,
 } from '../../../config/constants';
 import { MINUTE_STEPS } from '../../../config/minute-step';
+import { OVERLAY_SIZES } from '../../../config/overlay';
 import { VIEWS } from '../../../config/views';
 import * as Helpers from '../../../utils/helpers';
 import { fullSizeToolbarConfig } from '../full-size';
@@ -235,6 +236,8 @@ const actionsSchema = Helpers.memoizeLast(
     // its To-dos view, with no layout or days to choose.
     blockScope('overlay', [
       ...(calendars ? [select(language, 'view', VIEWS, 'view'), number('days_to_show', 1)] : []),
+      // How large it is drawn, a card with lists alone included.
+      select(language, 'size', OVERLAY_SIZES, 'overlay.size'),
       // Its own key: the card's Show Toolbar names the card's toolbar. The controls are named as
       // the card's are (`toolbar.*`), since they are the same controls.
       blockScope('toolbar', [

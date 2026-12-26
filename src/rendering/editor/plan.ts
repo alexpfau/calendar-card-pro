@@ -38,8 +38,6 @@ import {
   type Gate,
   type GateData,
   HAS_CALENDAR,
-  LANES_DRAWN,
-  LANE_GATE,
   NO_LIST_GATE,
   NO_TODO_LIST,
   type Prereq,
@@ -65,7 +63,7 @@ import {
 } from './pages';
 import * as Reset from './reset';
 import * as Routing from './routing';
-import { LANE, LANE_MODE, LINK_CALENDAR, SHOW_IN_CALENDAR } from './schemas/todo-list';
+import { SHOW_IN_CALENDAR } from './schemas/todo-list';
 import { interpolate } from './strings';
 import {
   SYNTHETIC_FIELDS,
@@ -1231,24 +1229,9 @@ export function planPage(page: PageDef, ctx: PlanCtx): { headings: HeadingPlan[]
   return { headings: moved };
 }
 
-/**
- * Whether any layout the card draws lanes in: `lanes` on, at the top or in a layout's block, for
- * List, Columns or Grid (spec §5).
- *
- * @param config - The card's configuration
- * @returns Whether a list's Lane can place its to-dos
- */
-function drawsLanes(config: Readonly<Types.Config>): boolean {
-  return (['list', 'column', 'grid'] as const).some(
-    (view) => ViewConfig.resolveViewOption(config as Types.Config, 'lanes', view) === true,
-  );
-}
-
 /** The member of a list's entry each list setting with a value of its own stores. */
 const LIST_STORED_MEMBER: Readonly<Record<string, string>> = {
   [SHOW_IN_CALENDAR]: 'show_in_calendar',
-  [LANE]: 'lane',
-  [LINK_CALENDAR]: 'link_calendar',
 };
 
 /**
@@ -1268,10 +1251,9 @@ export function listStoresWithheld(id: FieldId, entry: unknown): boolean {
 }
 
 /**
- * What withholds a list's setting on this card (spec §18.2): the ones acting beside a calendar wait
- * on one, and the lane's name, on a card with a calendar, waits on a layout drawing lanes. The one
- * decision the list's page and Stored Settings both read, so neither offers a setting as live that
- * the card ignores.
+ * What withholds a list's setting on this card (spec §18.2): Show on Calendar Days waits on a
+ * calendar. The one decision the list's page and Stored Settings both read, so neither offers a
+ * setting as live that the card ignores.
  *
  * @param id - A list setting's field id
  * @param config - The card's configuration
@@ -1281,14 +1263,8 @@ export function todoListGate(
   id: FieldId,
   config: Readonly<Types.Config>,
 ): { gate: Gate; unmet: Prereq } | undefined {
-  const mixed = todosMixed(config);
-  if ((id === SHOW_IN_CALENDAR || id === LANE_MODE || id === LINK_CALENDAR) && !mixed) {
+  if (id === SHOW_IN_CALENDAR && !todosMixed(config)) {
     return { gate: CALENDAR_GATE, unmet: HAS_CALENDAR };
-  }
-  if (id === LANE && !(mixed && drawsLanes(config))) {
-    return mixed
-      ? { gate: LANE_GATE, unmet: LANES_DRAWN }
-      : { gate: CALENDAR_GATE, unmet: HAS_CALENDAR };
   }
   return undefined;
 }

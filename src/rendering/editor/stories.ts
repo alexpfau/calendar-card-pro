@@ -15,7 +15,8 @@
  * Simple Agenda comes first: not a story but the card Usage's Your First Card documents, for
  * someone who wants a short list of the next few days and nothing more.
  *
- * Only the six stories that work without per-calendar filters are here. Bin Day splits one
+ * Only the five stories that work without per-calendar filters are here, and Today & Tomorrow,
+ * now a variation of the Family Hub's card, is not one of them. Bin Day splits one
  * calendar four ways by words in event titles, and Hallway Agenda separates work events by a tag
  * in their descriptions; neither can be guessed for someone else's calendars.
  *
@@ -25,7 +26,7 @@
  * Free of Lit and the DOM, like every editor module but the element and its styles.
  */
 
-import { simpleAgenda, todayTomorrowGrid } from '../../config/starter-recipes';
+import { simpleAgenda } from '../../config/starter-recipes';
 
 /** A story's id, which is also the stem of its editor strings: `quick_setup.story.<id>`. */
 export type StoryId =
@@ -33,7 +34,6 @@ export type StoryId =
   | 'family_hub'
   | 'small_card_big_picture'
   | 'now_and_next'
-  | 'today_and_tomorrow'
   | 'birthdays_and_holidays'
   | 'house_log';
 
@@ -69,7 +69,7 @@ function story(
   return { id, page, palette, shell: () => structuredClone(shell) as Record<string, unknown> };
 }
 
-/** The seven starting points, in the order Quick Setup offers them. */
+/** The six starting points, in the order Quick Setup offers them. */
 export const STORIES: ReadonlyArray<Story> = [
   // Not an Example Story: the card Usage starts everyone with, for a plain list of the next days.
   story('simple_agenda', '/guide/usage#your-first-card', [], simpleAgenda()),
@@ -150,38 +150,14 @@ export const STORIES: ReadonlyArray<Story> = [
       show_empty_today: true,
       show_countdown: 'once_per_day',
       show_time_left: true,
-      show_progress_bar: true,
       show_location: false,
       show_end_time: false,
-      scroll_long_titles: true,
       event_gap: '4px',
       // A tap anywhere expands the card, events included, and a hold opens an event.
       tap_action: { action: 'expand' },
       event_tap_action: { action: 'none' },
       event_hold_action: { action: 'details' },
       list: { compact_events_to_show: 4 },
-    },
-  ),
-  story(
-    'today_and_tomorrow',
-    '/guide/today-and-tomorrow',
-    ['#ff6c92', '#03a9f4', '#66bb6a', '#90a4ae', '#ffb74d'],
-    {
-      title: 'Today & Tomorrow',
-      view: 'grid',
-      days_to_show: 2,
-      filter_duplicates: true,
-      duplicate_accent_color: '#ffb74d',
-      show_progress_bar: true,
-      weather_entity: 'weather.home',
-      toolbar: { show: true, view_switcher: false, legend: false, overlay: true },
-      day_tap_action: { action: 'add-event' },
-      // List, which the card opened full size can switch to, with the same forecast.
-      list: { weather: { position: 'both', event: { show_conditions: false } } },
-      time_grid: {
-        ...todayTomorrowGrid(),
-        weather: { position: 'both', event: { show_conditions: false } },
-      },
     },
   ),
   story('birthdays_and_holidays', '/guide/birthdays-and-holidays', ['#f06292', '#26a69a'], {

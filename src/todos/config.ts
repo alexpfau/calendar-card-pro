@@ -10,6 +10,7 @@
  */
 
 import { CALENDAR_ID, isTodoListId } from './id';
+import { readLabel } from './label-parts';
 import { fixedSidebarWidth } from './sidebar-width';
 import type * as Types from '../config/types';
 import type { LabelType } from '../utils/helpers';
@@ -48,6 +49,8 @@ export const TODO_DEFAULTS = {
     allow_edit: true,
     allow_delete: true,
     view_in: 'card',
+    assignees: true,
+    priority: undefined,
   },
   toolbar: {
     todos: true,
@@ -72,7 +75,7 @@ const text = (value: unknown): string | undefined =>
   typeof value === 'string' && value.trim() !== '' ? value : undefined;
 
 /** The shapes `label_type` names, as `utils/helpers.ts` › `isLabelType` reads them. */
-const LABEL_TYPES: ReadonlyArray<unknown> = ['none', 'text', 'icon', 'image'];
+const LABEL_TYPES: ReadonlyArray<unknown> = ['none', 'text', 'icon', 'image', 'tag'];
 
 /** A `text_scale` a calendar's events are drawn at, as `TextScale.textScaleOf` reads one: 1 is none. */
 const scaleOf = (value: unknown): number | undefined =>
@@ -80,18 +83,8 @@ const scaleOf = (value: unknown): number | undefined =>
     ? value
     : undefined;
 
-/**
- * A list's `label` as the card reads a calendar's: a non-empty string, or a list of its non-empty
- * strings, which may be empty. Anything else is no label.
- *
- * @param value - `label` as written
- * @returns The label, or undefined
- */
-function labelOf(value: unknown): string | string[] | undefined {
-  if (typeof value === 'string') return value === '' ? undefined : value;
-  if (!Array.isArray(value)) return undefined;
-  return value.filter((part): part is string => typeof part === 'string' && part !== '');
-}
+/** A list's `label` as the card reads a calendar's (`label-parts.ts` › `readLabel`). */
+const labelOf = readLabel;
 
 /**
  * The lists `todo_lists` names, normalized: each entry an object, its entity a `todo.*` id, the
@@ -116,6 +109,9 @@ export function normalizeTodoLists(value: unknown, warn?: Warn): Types.TodoListC
     const { label, label_type: labelType, label_icon_color: iconColor } = entry;
     const link = entry.link_calendar;
     const visibility = entry.visibility;
+    const scale = entry.text_scale;
+    const showAvatar = entry.show_avatar;
+    const belongsTo = entry.belongs_to;
     if (!isTodoListId(entity)) {
       warn?.('todo_lists entry names no todo.* entity:', item);
       continue;
@@ -130,7 +126,8 @@ export function normalizeTodoLists(value: unknown, warn?: Warn): Types.TodoListC
       (label != null && label !== '' && labelOf(label) === undefined) ||
       (labelType != null && !LABEL_TYPES.includes(labelType)) ||
       (iconColor != null && !text(iconColor)) ||
-      (link != null && !(typeof link === 'string' && CALENDAR_ID.test(link.trim())))
+      (link != null && !(typeof link === 'string' && CALENDAR_ID.test(link.trim()))) ||
+      (belongsTo != null && !text(belongsTo))
     ) {
       warn?.('todo_lists entry reads a member as its default:', item);
     }
@@ -155,6 +152,11 @@ export function normalizeTodoLists(value: unknown, warn?: Warn): Types.TodoListC
           : ((Array.isArray(visibility)
               ? visibility
               : [visibility]) as Types.TodoListConfig['visibility']),
+      // v7.2's reference, for the editor's legacy reading only (`config/migrate.ts` reads it).
+      belongs_to: text(belongsTo)?.trim(),
+      // Written by `config/profiles.ts` › `flattenProfiles` as a number above 0 other than 1.
+      text_scale: scaleOf(scale),
+      show_avatar: typeof showAvatar === 'boolean' ? showAvatar : undefined,
     } satisfies Types.EveryMember<Types.TodoListConfig>);
   }
   return lists;
@@ -239,23 +241,81 @@ export function resolveLinks(
       ...(cardAccent === FOLLOW_HOME_ASSISTANT &&
         text(entry?.accent_color) !== undefined && { fallbackAccent: FOLLOW_HOME_ASSISTANT }),
       ...(scaleOf(entry?.text_scale) !== undefined && { text_scale: entry!.text_scale }),
+      // Under a v7.2 identity's look, `home-assistant` read its first source (editor's legacy reading).
+      ...(text(entry?._lookFrom) !== undefined &&
+        entry!._lookFrom !== id && { lookFrom: entry!._lookFrom }),
     };
     return { ...list, lane: list.lane ?? id, linked };
   });
 }
 
-/** Resolve the linked calendar's colors for painting without changing its stored link. */
+/**
+ * Each list with the look it draws under its profile (`Config._profiles`, which the card reads):
+ * its color, its label behind the profile's avatar, and its scale. A list no profile of this card
+ * holds draws as it would without one, a look handed over from another card's reading included:
+ * the full-size card reads its own profiles.
+ *
+ * A look's accent written on a card whose `accent_color` is `home-assistant` falls back to the
+ * registry color while its template has no value, as a linked calendar's did (`fallbackAccent`);
+ * a full-size card keeps its opener's fallback, which its own `accent_color` cannot say.
+ *
+ * @param lists - The lists, their links resolved
+ * @param looks - The lists under an identity, by entity id
+ * @param cardAccent - The card's `accent_color`
+ * @returns The lists
+ */
+export function withProfileLooks(
+  lists: Types.ResolvedTodoList[],
+  looks: Types.ProfileProjection['lists'] | undefined,
+  cardAccent?: unknown,
+): Types.ResolvedTodoList[] {
+  return lists.map((list) => {
+    const look = looks?.[list.entity]?.look;
+    if (look !== undefined) {
+      const fallback =
+        list.look?.fallbackAccent ??
+        (cardAccent === FOLLOW_HOME_ASSISTANT && text(look.accent_color) !== undefined
+          ? FOLLOW_HOME_ASSISTANT
+          : undefined);
+      return {
+        ...list,
+        look: fallback !== undefined ? { ...look, fallbackAccent: fallback } : look,
+      };
+    }
+    if (list.look === undefined) return list;
+    // A list handed over with a look this card does not give it, as the full-size card's own
+    // entries may decide: drawn as the card reads it.
+    return { ...list, look: undefined };
+  });
+}
+
+/** Resolve a link's colors for painting without changing what it holds. */
+function paintedLink(
+  linked: Types.LinkedCalendar,
+  colorOf: (value: string | undefined) => string | undefined,
+): Types.LinkedCalendar {
+  const accent_color = colorOf(linked.accent_color) ?? linked.fallbackAccent;
+  const label_icon_color = colorOf(linked.label_icon_color);
+  return accent_color === linked.accent_color && label_icon_color === linked.label_icon_color
+    ? linked
+    : { ...linked, accent_color, label_icon_color };
+}
+
+/** Resolve the linked calendar's and the identity's colors for painting without changing them. */
 export function resolveLinkColors(
   list: Types.ResolvedTodoList,
   colorOf: (value: string | undefined) => string | undefined,
 ): Types.ResolvedTodoList {
-  const { linked } = list;
-  if (!linked) return list;
-  const accent_color = colorOf(linked.accent_color) ?? linked.fallbackAccent;
-  const label_icon_color = colorOf(linked.label_icon_color);
-  return accent_color === linked.accent_color && label_icon_color === linked.label_icon_color
+  const { linked, look } = list;
+  const painted = linked && paintedLink(linked, colorOf);
+  const lookPainted = look && paintedLink(look, colorOf);
+  return painted === linked && lookPainted === look
     ? list
-    : { ...list, linked: { ...linked, accent_color, label_icon_color } };
+    : {
+        ...list,
+        ...(painted && { linked: painted }),
+        ...(lookPainted && { look: lookPainted }),
+      };
 }
 
 /**
@@ -305,6 +365,19 @@ export function listLabel(config: Types.ResolvedTodoList):
       readonly from: string;
     }
   | undefined {
+  // Under an identity with a look, its mark alone: the list's own and its link's rest.
+  const look = config.look;
+  if (look !== undefined) {
+    if (look.label === undefined) return undefined;
+    return {
+      label: {
+        label: look.label,
+        label_type: look.label_type,
+        label_icon_color: look.label_icon_color,
+      },
+      from: look.entity,
+    };
+  }
   if (config.label !== undefined) {
     return {
       label: {
@@ -323,7 +396,7 @@ export function listLabel(config: Types.ResolvedTodoList):
       label_type: linked.label_type,
       label_icon_color: config.label_icon_color ?? linked.label_icon_color,
     },
-    from: linked.entity,
+    from: linked.lookFrom ?? linked.entity,
   };
 }
 

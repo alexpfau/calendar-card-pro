@@ -104,13 +104,19 @@ describe('the status lines', () => {
     return container.querySelector(selector)!.textContent!.trim();
   }
 
-  it('marks the loading and error messages where the language runs against the dashboard', () => {
+  it('marks the loading, setup and error messages where the language runs against the dashboard', () => {
     const t = Localize.getTranslations('en');
     expect(textOf(Render.renderCardContent('loading', 'en', hassOn('he')), '.loading')).toBe(
       `${LRM}${t.loading}${LRM}`,
     );
     expect(textOf(Render.renderCardContent('error', 'en', hassOn('he')), '.error')).toBe(
       `${LRM}${t.error}${LRM}`,
+    );
+    expect(textOf(Render.renderCardContent('setup', 'en', hassOn('he')), '.setup')).toBe(
+      `${LRM}${t.setup}${LRM}`,
+    );
+    expect(textOf(Render.renderCardContent('setup', 'he', hassOn('en')), '.setup')).toBe(
+      `${RLM}${Localize.getTranslations('he').setup}${RLM}`,
     );
     expect(textOf(Render.renderCardContent('loading', 'he', hassOn('en')), '.loading')).toBe(
       `${RLM}${Localize.getTranslations('he').loading}${RLM}`,

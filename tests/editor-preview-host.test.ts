@@ -13,7 +13,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import '../src/calendar-card-pro';
-import { fakeHass, goEntry, keysOf } from './helpers/editor-host';
+import { fakeHass, goEntry, keysOf, storedEntries } from './helpers/editor-host';
 import * as Config from '../src/config/config';
 import type * as Types from '../src/config/types';
 import { CalendarCardProEditor } from '../src/rendering/editor/element';
@@ -31,7 +31,12 @@ const OPENING: Raw = {
   type: 'custom:calendar-card-pro-dev',
   config_version: Config.CURRENT_CONFIG_VERSION,
   title: 'Our Week',
-  entities: ['calendar.anna', { entity: 'calendar.ben', accent_color: '#123456' }],
+  // In the profile shape, so the card opens as written and nothing an upgrade writes stands
+  // between what Home Assistant holds and what the card draws.
+  profiles: [
+    { id: 'anna', calendars: ['calendar.anna'] },
+    { id: 'ben', calendars: [{ entity: 'calendar.ben', color: '#123456' }] },
+  ],
 };
 
 const STATES = {
@@ -79,7 +84,19 @@ class Dialog {
   /** Rebuilds the preview a task later, as `hui-card` does in its own update, not at once. */
   private readonly _late: boolean;
 
-  constructor(config: Raw, options: { preview?: boolean; late?: boolean } = {}) {
+  /** Whether the editor sits in a stack's editor (the `stack` option). */
+  private _stack = false;
+
+  /**
+   * In a stack's editor, what the code editor shows: `ha-yaml-editor` takes the value it opens
+   * with and, after that, only what its `setValue` hands it.
+   */
+  shownYaml?: Raw;
+
+  /** What the stack's editor last read of whether it may toggle back to the visual editor. */
+  guiModeAvailable?: boolean;
+
+  constructor(config: Raw, options: { preview?: boolean; late?: boolean; stack?: boolean } = {}) {
     const preview = options.preview ?? true;
     this._late = options.late ?? false;
     this.value = structuredClone(config);
@@ -94,6 +111,24 @@ class Dialog {
       this._uiChanged(event as CustomEvent),
     );
     this._holder.append(this.editor);
+    // In a stack's editor, `hui-stack-card-editor` listens on the element editor that holds this
+    // one, takes the card into its slot whichever mode that editor is in, and hands the value back
+    // to it (`_handleConfigChanged`), so the code editor's YAML shows it. The element editor's
+    // `value` is the card it holds.
+    if (options.stack) {
+      this._stack = true;
+      Object.defineProperty(element, 'value', { get: () => this.value });
+      Object.defineProperty(element, 'GUImode', { get: () => this.GUImode });
+      element.addEventListener('config-changed', (event) => {
+        if (event.target !== element) return;
+        const detail = (event as CustomEvent<{ config: Raw; guiModeAvailable?: boolean }>).detail;
+        this.guiModeAvailable = detail.guiModeAvailable;
+        const config = detail.config;
+        this.value = structuredClone(config);
+        this.taken.push(structuredClone(config));
+        this._rebuild();
+      });
+    }
     // A stack's editor sits further from the preview than the editor looks: none is found.
     const place = preview ? this._preview : document.createElement('div');
     if (!preview) {
@@ -164,8 +199,19 @@ class Dialog {
   /** `toggleMode`: the code editor detaches the visual editor, which it puts back on return. */
   async toggleMode(): Promise<void> {
     this.GUImode = !this.GUImode;
+    this._holder.querySelector('ha-yaml-editor')?.remove();
     if (this.GUImode) this._holder.append(this.editor);
-    else this.editor.remove();
+    else {
+      if (this._stack) {
+        this.shownYaml = structuredClone(this.value);
+        const yaml = Object.assign(document.createElement('ha-yaml-editor'), {
+          updateComplete: Promise.resolve(true),
+          setValue: (value: Raw) => (this.shownYaml = structuredClone(value)),
+        });
+        this._holder.append(yaml);
+      }
+      this.editor.remove();
+    }
     await settle(this.editor);
   }
 
@@ -191,7 +237,7 @@ async function press(editor: Editor, selector: string): Promise<void> {
 
 async function open(
   config: Raw = OPENING,
-  options: { preview?: boolean; late?: boolean } = {},
+  options: { preview?: boolean; late?: boolean; stack?: boolean } = {},
 ): Promise<Dialog> {
   const dialog = new Dialog(config, options);
   await settle(dialog.editor);
@@ -211,7 +257,8 @@ async function split(dialog: Dialog): Promise<void> {
   await press(dialog.editor, '[data-focus="split-next"]');
 }
 
-const entityCount = (config: Raw): number => (config.entities as unknown[]).length;
+/** The calendar entries a configuration holds, across its profiles. */
+const entityCount = (config: Raw): number => storedEntries(config).length;
 
 const activeElement = Object.getOwnPropertyDescriptor(ShadowRoot.prototype, 'activeElement')!;
 
@@ -425,5 +472,49 @@ describe('a preview on the card, with Home Assistant’s editor beside it', () =
     expect(updated).toBe(1);
     await press(dialog.editor, '[data-quick-setup-cancel]');
     expect(updated).toBe(2);
+  });
+});
+
+describe('a preview through Home Assistant, in a stack’s editor (backlog item 874)', () => {
+  // Home Assistant takes the editor away as its code editor opens, before it would take anything
+  // from it: a preview sent through it stayed in the YAML, and Save stored it.
+  it('takes a Quick Setup preview back when the code editor opens', async () => {
+    const dialog = await open(OPENING, { preview: false, stack: true });
+    await quickSetup(dialog);
+    expect(dialog.yaml).toMatchObject({ view: 'grid' });
+
+    await dialog.toggleMode();
+
+    expect(dialog.yaml).toEqual(OPENING);
+    expect(dialog.shownYaml).toEqual(OPENING);
+    // The stack's editor still offers its way back to the visual editor.
+    expect(dialog.guiModeAvailable).toBe(true);
+    await dialog.toggleMode();
+    expect(dialog.editor.shadowRoot!.querySelector('[data-quick-setup]')).toBeNull();
+  });
+
+  it('takes a Split preview back when the code editor opens', async () => {
+    const dialog = await open(OPENING, { preview: false, stack: true });
+    await split(dialog);
+    expect(entityCount(dialog.yaml)).toBe(3);
+
+    await dialog.toggleMode();
+
+    expect(dialog.yaml).toEqual(OPENING);
+    expect(dialog.shownYaml).toEqual(OPENING);
+  });
+
+  it('sends nothing to a host that holds another card by then, as on another tab', async () => {
+    const dialog = await open(OPENING, { preview: false, stack: true });
+    await quickSetup(dialog);
+    const other: Raw = { type: 'markdown', content: 'Shopping' };
+    dialog.value = other;
+    const taken = dialog.taken.length;
+
+    dialog.editor.remove();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    expect(dialog.yaml).toEqual(other);
+    expect(dialog.taken).toHaveLength(taken);
   });
 });

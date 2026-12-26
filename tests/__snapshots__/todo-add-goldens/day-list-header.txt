@@ -13,7 +13,7 @@
     {
       "id": "calendar.ben",
       "name": "Ben",
-      "color": "var(--primary-color, #03a9f4)"
+      "color": "var(--red-color)"
     }
   ],
   "times": {
@@ -36,6 +36,7 @@
   "updated": "[function]",
   "unconfirmed": "[function]",
   "language": "en",
+  "cardLanguage": "en",
   "hour24": true,
   "minuteStep": 5,
   "dark": false
@@ -50,7 +51,7 @@
     <h2 id="popover-title" class="visually-hidden" tabindex="-1">
       #text "\n            "
       #comment "?lit$#$"
-      #text "Summary"
+      #text "Add event"
       #text "\n          "
     #text "\n          "
     <button class="btn reveal">
@@ -59,36 +60,146 @@
       #text "Close"
       #text "\n          "
     #text "\n          "
+    #comment "?lit$#$"
     <div class="group">
-      #text "\n            "
+      #text "\n        "
       <span class="bar">
-      #text "\n            "
+      #text "\n        "
       <div class="stack">
-        #comment "?lit$#$"
-        <textarea class="cell title" rows="1" autofocus="" placeholder="Summary" aria-label="Summary">
-          @value ""
-        #text " "
-        #comment "?lit$#$"
-        <button class="cell time" aria-expanded="false">
+        #text "\n          "
+        <div class="cell joined">
           #text "\n            "
           #comment "?lit$#$"
-          <div class="when">
-            #comment "?lit$#$"
-            #text "Jun 17, 2026  10:00 – 11:00"
-          #text "\n        "
+          <textarea class="cell title" rows="1" autofocus="" placeholder="Add event" aria-label="Add event">
+            @value ""
           #comment "?lit$#$"
-          #text "\n        "
+          <div class="joined-rule">
+          #text "\n                    "
           #comment "?lit$#$"
-          <div class="sub dim">
-            #comment "?lit$#$"
-            #text "Repeat"
+          <div class="cell notes dim">
+            #text "\n            "
+            <button class="btn reveal" aria-label="Edit: Notes">
+              #text "\n              "
+              #comment "?lit$#$"
+              #text "Edit"
+              #text "\n            "
+            #text "\n            "
+            <span class="lines">
+              #comment "?lit$#$"
+              #text "Notes"
+            #text "\n          "
           #comment "?"
           #text "\n          "
-      #text "\n          "
-    #text "\n          "
-    #comment "?lit$#$"
-    <div class="cell with-pin">
+        #text "\n        "
       #text "\n      "
+    #text "\n      "
+    #comment "?lit$#$"
+    <button class="cell time field" aria-expanded="false">
+      #text "\n            "
+      #comment "?lit$#$"
+      <svg class="field-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+        #text "\n        "
+        #comment "?lit$#$"
+        <path d="M12,20A8,8 0 0,0 20,12A8,8 0 0,0 12,4A8,8 0 0,0 4,12A8,8 0 0,0 12,20M12,2A10,10 0 0,1 22,12A10,10 0 0,1 12,22C6.47,22 2,17.5 2,12A10,10 0 0,1 12,2M12.5,7V12.25L17,14.92L16.25,16.15L11,13V7H12.5Z">
+        #text "\n      "
+      <span class="field-label">
+        #comment "?lit$#$"
+        <div class="when">
+          #comment "?lit$#$"
+          #text "Jun 17, 2026  10:00 – 11:00"
+        #text "\n        "
+        #comment "?lit$#$"
+        #text "\n        "
+        #comment "?lit$#$"
+        #comment "?"
+      #comment "?lit$#$"
+      <svg class="field-end" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+        #text "\n    "
+        #comment "?lit$#$"
+        <path d="M8.59,16.58L13.17,12L8.59,7.41L10,6L16,12L10,18L8.59,16.58Z">
+        #text "\n  "
+      #text "\n          "
+    #text " "
+    #comment "?lit$#$"
+    <button type="button" aria-haspopup="listbox" aria-expanded="false" class="cell calendar popup field" aria-controls="event-calendar-menu-list" aria-label="Calendar, Anna">
+      #text "\n      "
+      #comment "?lit$#$"
+      #comment "?lit$#$"
+      <svg class="field-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+        #text "\n        "
+        #comment "?lit$#$"
+        <path d="M19 3H18V1H16V3H8V1H6V3H5C3.89 3 3 3.9 3 5V19C3 20.11 3.9 21 5 21H19C20.11 21 21 20.11 21 19V5C21 3.9 20.11 3 19 3M19 19H5V9H19V19M19 7H5V5H19V7Z">
+        #text "\n      "
+      <span class="field-label">
+        #comment "?lit$#$"
+        #text "Calendar"
+      <span class="field-value">
+        #comment "?lit$#$"
+        <span class="dot" style="background:var(--primary-color, #03a9f4)">
+        <span>
+          #comment "?lit$#$"
+          #text "Anna"
+      #comment "?lit$#$"
+      <svg class="field-end" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+        #text "\n    "
+        #comment "?lit$#$"
+        <path d="M12,18.17L8.83,15L7.42,16.41L12,21L16.59,16.41L15.17,15M12,5.83L15.17,9L16.58,7.59L12,3L7.41,7.59L8.83,9L12,5.83Z">
+        #text "\n  "
+      #comment "?"
+      #text "\n    "
+    #text "\n    "
+    <dialog class="choice-menu" id="event-calendar-menu" aria-label="Calendar">
+      #text "\n      "
+      <div class="choice-menu-list" role="listbox" id="event-calendar-menu-list" aria-label="Calendar" aria-multiselectable="true">
+        #text "\n        "
+        #comment "?lit$#$"
+        #comment ""
+        #comment "?lit$#$"
+        <button type="button" role="option" tabindex="-1" class="choice-option selected" data-key="calendar.anna" data-label="Anna" aria-selected="true">
+          #text "\n                "
+          <span class="choice-check" aria-hidden="true">
+            #comment "?lit$#$"
+            <svg viewBox="0 0 24 24" focusable="false">
+              #text "\n                          "
+              #comment "?lit$#$"
+              <path d="M21,7L9,19L3.5,13.5L4.91,12.09L9,16.17L19.59,5.59L21,7Z">
+              #text "\n                        "
+          #comment "?lit$#$"
+          <span class="dot" style="background:var(--primary-color, #03a9f4)">
+          <span class="choice-word" dir="auto">
+            #comment "?lit$#$"
+            #text "Anna"
+          #text "\n              "
+        #comment ""
+        #comment ""
+        #comment "?lit$#$"
+        <button type="button" role="option" tabindex="-1" class="choice-option" data-key="calendar.ben" data-label="Ben" aria-selected="false">
+          #text "\n                "
+          <span class="choice-check" aria-hidden="true">
+            #comment "?lit$#$"
+          #comment "?lit$#$"
+          <span class="dot" style="background:var(--red-color)">
+          <span class="choice-word" dir="auto">
+            #comment "?lit$#$"
+            #text "Ben"
+          #text "\n              "
+        #comment ""
+        #text "\n      "
+      #text "\n      "
+      <span class="choice-menu-surface" aria-hidden="true">
+      #text "\n      "
+      <span class="choice-menu-page" aria-hidden="true">
+      #text "\n    "
+    #text " "
+    #comment "?lit$#$"
+    <div class="cell with-pin field">
+      #text "\n      "
+      #comment "?lit$#$"
+      <svg class="field-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+        #text "\n        "
+        #comment "?lit$#$"
+        <path d="M12,6.5A2.5,2.5 0 0,1 14.5,9A2.5,2.5 0 0,1 12,11.5A2.5,2.5 0 0,1 9.5,9A2.5,2.5 0 0,1 12,6.5M12,2A7,7 0 0,1 19,9C19,14.25 12,22 12,22C12,22 5,14.25 5,9A7,7 0 0,1 12,2M12,4A5,5 0 0,0 7,9C7,10 7,12 12,18.71C17,12 17,10 17,9A5,5 0 0,0 12,4Z">
+        #text "\n      "
       <input class="plain" placeholder="Location" aria-label="Location">
         @checked false
         @value ""
@@ -96,54 +207,14 @@
       #text "\n      "
       #comment "?lit$#$"
       #text "\n    "
-    #text " "
-    #comment "?lit$#$"
-    <label class="cell calendar popup">
-      #text "\n      "
-      #comment "?lit$#$"
-      <span class="dot" style="background:var(--primary-color, #03a9f4)">
-      #text "\n      "
-      <select aria-label="Calendar">
-        @value "calendar.anna"
-        #text "\n        "
-        #comment "?lit$#$"
-        #comment ""
-        <option value="calendar.anna" selected="">
-          #text "\n              "
-          #comment "?lit$#$"
-          #text "Anna"
-          #text "\n            "
-        #comment ""
-        #comment ""
-        <option value="calendar.ben">
-          #text "\n              "
-          #comment "?lit$#$"
-          #text "Ben"
-          #text "\n            "
-        #comment ""
-        #text "\n      "
-      #text "\n    "
-    #text " "
-    #comment "?lit$#$"
-    <div class="cell notes dim">
-      #text "\n            "
-      <button class="btn reveal" aria-label="Edit: Description">
-        #text "\n              "
-        #comment "?lit$#$"
-        #text "Edit"
-        #text "\n            "
-      #text "\n            "
-      <span class="lines">
-        #comment "?lit$#$"
-        #text "Description"
-      #text "\n          "
-    #text "\n          "
-    #comment "?lit$#$"
+    #comment "?"
     #text " "
     #comment "?lit$#$"
     #text " "
     #comment "?lit$#$"
     #text "\n          "
+    #comment "?lit$#$"
+    #text " "
     #comment "?lit$#$"
     #text "\n        "
   #text "\n        "

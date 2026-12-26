@@ -5,12 +5,14 @@
  */
 
 import * as AccentText from './accent-text';
+import { entryAvatar } from './avatar';
 import type { EventContentParts } from './leaves';
 import * as TextScale from './text-scale';
 import * as Constants from '../config/constants';
 import * as Types from '../config/types';
 import * as ViewConfig from '../config/view';
 import * as EventActions from '../interaction/event-actions';
+import type { AvatarData } from '../todos/avatar';
 import { getNowString } from '../translations/dayjs';
 import * as EntityColors from '../utils/entity-colors';
 import * as EventUtils from '../utils/events';
@@ -18,6 +20,7 @@ import * as FormatUtils from '../utils/format';
 import * as Helpers from '../utils/helpers';
 import { hiddenLabelNames } from '../utils/label-names';
 import * as TextDirection from '../utils/text-direction';
+import * as Zone from '../utils/zone';
 
 /**
  * Everything about a single event that is independent of the view rendering it.
@@ -86,7 +89,7 @@ export function isEventPast(event: Types.CalendarEventData): boolean {
   const isEmptyDay = Boolean(event._isEmptyDay);
 
   const now = new Date();
-  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const today = Zone.at(Zone.year(now), Zone.month(now), Zone.date(now));
 
   let isPastEvent = false;
 
@@ -121,13 +124,13 @@ export function isEventPast(event: Types.CalendarEventData): boolean {
 
       if (endDate) {
         const adjustedEndDate = new Date(endDate);
-        adjustedEndDate.setDate(adjustedEndDate.getDate() - 1);
+        Zone.setDate(adjustedEndDate, Zone.date(adjustedEndDate) - 1);
         endDate = adjustedEndDate;
       }
 
       isPastEvent = endDate !== null && today > endDate;
     } else {
-      const endDateTime = event.end.dateTime ? new Date(event.end.dateTime) : null;
+      const endDateTime = event.end.dateTime ? Zone.parse(event.end.dateTime) : null;
       isPastEvent = endDateTime !== null && now > endDateTime;
     }
   }
@@ -344,7 +347,7 @@ export function movingCountdownWords(
       return true;
     }
     if (!countdowns || !settings.show_countdown || !event.start?.dateTime) return false;
-    const start = new Date(event.start.dateTime).getTime();
+    const start = Zone.parse(event.start.dateTime).getTime();
     return (
       (start > now.getTime() && start < midnight) ||
       (countsUp && FormatUtils.countsUpTheClock(event, now))
@@ -396,7 +399,7 @@ export function repeatedCountdowns(
 
     const countsTheClock =
       (event.start.dateTime !== undefined &&
-        FormatUtils.getCalendarDayDiff(now, new Date(event.start.dateTime)) === 0) ||
+        FormatUtils.getCalendarDayDiff(now, Zone.parse(event.start.dateTime)) === 0) ||
       FormatUtils.countsUpTheClock(event, now);
     if (countdown === above && !countsTheClock && oncePerDay(settings[index])) {
       repeated.add(index);
@@ -438,7 +441,25 @@ export function withoutLaneLabel(
   presentation: EventPresentation,
   label: { readonly value: string; readonly type: Helpers.LabelType } | undefined,
   labelType: unknown,
+  avatarProfile?: string,
+  ownerId?: string,
 ): EventPresentation {
+  // A lane one profile has heads itself with its avatar, which its rows then leave out; a row of
+  // another profile in a lane it shares keeps its own (backlog item 821).
+  if (avatarProfile !== undefined && presentation.contentParts.avatar !== undefined) {
+    if (avatarProfile !== ownerId) return presentation;
+    // The header's profile goes; another profile that holds the row too keeps its face.
+    const contentParts = { ...presentation.contentParts };
+    const [next, ...rest] = contentParts.moreAvatars ?? [];
+    delete contentParts.avatar;
+    delete contentParts.avatarSize;
+    delete contentParts.moreAvatars;
+    if (next !== undefined) {
+      contentParts.avatar = next;
+      if (rest.length > 0) contentParts.moreAvatars = rest;
+    }
+    return { ...presentation, contentParts };
+  }
   const own = presentation.contentParts.entityLabel;
   if (
     label === undefined ||
@@ -447,10 +468,112 @@ export function withoutLaneLabel(
   ) {
     return presentation;
   }
+  // A lone tag is drawn through the merged labels (`resolveMergedLabels`), so it goes from there too.
+  const merged = presentation.contentParts.mergedLabels;
+  const lone =
+    merged?.length === 1 && merged[0].value === label.value && merged[0].type === label.type;
   return {
     ...presentation,
-    contentParts: { ...presentation.contentParts, entityLabel: undefined, entityLabelAlt: '' },
+    contentParts: {
+      ...presentation.contentParts,
+      entityLabel: undefined,
+      entityLabelAlt: '',
+      ...(lone && { mergedLabels: undefined }),
+    },
   };
+}
+
+/**
+ * The avatar ahead of an event: its profile's (`rendering/avatar.ts` › `entryAvatar`), as a part
+ * to spread into the content, so a row without one carries no key at all.
+ *
+ * @param event - The event
+ * @param config - Card configuration
+ * @param language - The card's language
+ * @param hass - Home Assistant
+ * @returns `{ avatar, avatarSize }`, or nothing
+ */
+function avatarOf(
+  event: Types.CalendarEventData,
+  config: Types.Config,
+  language: string,
+  hass?: Types.Hass | null,
+): { avatar: AvatarData; avatarSize?: string; moreAvatars?: AvatarData[] } | undefined {
+  if (event._isEmptyDay) return undefined;
+  // A row several calendars hold draws each one's profile once, its own first, as its merged
+  // labels name each calendar; each calendar's own `show_avatar` still decides.
+  const entries = [
+    event._matchedConfig,
+    ...(event._mergedFrom ?? []).map((calendar) => calendar.config),
+  ];
+  const seen = new Set<string>();
+  const drawn: Array<{ data: AvatarData; size?: string }> = [];
+  for (const entry of entries) {
+    const owner = entry?._ownerId;
+    if (owner !== undefined && seen.has(owner)) continue;
+    const avatar = entryAvatar(entry, config, hass, language);
+    // A profile is drawn once, by its first calendar here that draws its avatar: one that sets
+    // `show_avatar: false` leaves the profile to its next calendar.
+    if (avatar !== undefined) {
+      drawn.push(avatar);
+      if (owner !== undefined) seen.add(owner);
+    }
+    if (event._mergedFrom === undefined || event._mergedFrom.length < 2) break;
+  }
+  const [first, ...more] = drawn;
+  if (first === undefined) return undefined;
+  return {
+    avatar: first.data,
+    ...(first.size !== undefined && { avatarSize: first.size }),
+    ...(more.length > 0 && { moreAvatars: more.map((each) => each.data) }),
+  };
+}
+
+/**
+ * The avatars an event's row draws ahead of its title, for a surface that names the event apart
+ * from its row, as the search panel's results do (A43). Its own calendar's profile
+ * first, then each other profile a merge drew it for, once; none while `show_labels: false` hides
+ * the row's label run, as the row draws none then.
+ *
+ * @param event - The event
+ * @param config - The configuration its row is drawn with
+ * @param language - The card's language
+ * @param hass - Home Assistant
+ * @returns The avatars, or undefined where its row draws none
+ */
+export function eventAvatars(
+  event: Types.CalendarEventData,
+  config: Types.Config,
+  language: string,
+  hass?: Types.Hass | null,
+): AvatarData[] | undefined {
+  if (config.show_labels === false) return undefined;
+  const drawn = avatarOf(event, config, language, hass);
+  return drawn && [drawn.avatar, ...(drawn.moreAvatars ?? [])];
+}
+
+/**
+ * The names a row keeps for a screen reader while `show_labels: false` hides its label run: its
+ * avatars' profiles first, which an upgraded card's moved labels became, then its labels' own.
+ *
+ * @param event - The row's event
+ * @param config - Card configuration
+ * @param language - The card's language
+ * @param hass - Home Assistant instance
+ * @returns The names, or undefined where there are none
+ */
+function namesWhileHidden(
+  event: Types.CalendarEventData,
+  config: Types.Config,
+  language: string,
+  hass?: Types.Hass | null,
+): string[] | undefined {
+  const avatars = avatarOf(event, config, language, hass);
+  const names = [
+    ...(avatars ? [avatars.avatar, ...(avatars.moreAvatars ?? [])].map((each) => each.name) : []),
+    ...(hiddenLabelNames(event, config, hass) ?? []),
+  ].filter((name, at, all) => name !== '' && all.indexOf(name) === at);
+  return names.length ? names : undefined;
 }
 
 /**
@@ -683,7 +806,9 @@ export function buildEventPresentation(
       ? EventUtils.resolveLabelAlt(event._entityId, config, event, hass)
       : undefined,
     mergedLabels: labelsShown ? EventUtils.resolveMergedLabels(event, config, hass) : undefined,
-    hiddenLabelNames: labelsShown ? undefined : hiddenLabelNames(event, config, hass),
+    // Hidden with the labels: `show_labels: false` takes the whole run ahead of a title away.
+    ...(labelsShown && avatarOf(event, config, language, hass)),
+    hiddenLabelNames: labelsShown ? undefined : namesWhileHidden(event, config, language, hass),
     shouldShowTime,
     countdownStr,
     dayCounter,

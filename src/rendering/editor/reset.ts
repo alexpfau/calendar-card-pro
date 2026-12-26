@@ -46,8 +46,16 @@ export type ResetTarget =
   | { readonly kind: 'family'; readonly family: FamilyId; readonly workspace: EditorWorkspace }
   /** One line by its path in the configuration: an audit line, a misplaced line. */
   | { readonly kind: 'path'; readonly path: ReadonlyArray<string> }
-  /** Options of one calendar entry, by its key. */
-  | { readonly kind: 'entry'; readonly key: number; readonly keys: ReadonlyArray<string> }
+  /**
+   * Options of one calendar entry, by its key; with `alone`, from that entry only, even an option
+   * the calendar has once.
+   */
+  | {
+      readonly kind: 'entry';
+      readonly key: number;
+      readonly keys: ReadonlyArray<string>;
+      readonly alone?: boolean;
+    }
   /** Every member of a family on one calendar entry, by its key. */
   | { readonly kind: 'entry-family'; readonly key: number; readonly family: FamilyId }
   /** A layout's whole block: Reset All in Grid. */
@@ -330,11 +338,12 @@ function removeFromEntry(
   state: WriteState,
   key: number,
   keys: ReadonlyArray<string>,
+  alone = false,
 ): void {
   const entities = (draft.config.entities ?? []) as ReadonlyArray<string | Types.EntityConfig>;
   const index = state.entryKeys.indexOf(key);
   if (index < 0 || index >= entities.length) return;
-  const next = Entities.resetEntry(entities, index, keys);
+  const next = Entities.resetEntry(entities, index, keys, alone);
   if (next.every((entry, at) => entry === entities[at])) return;
   draft.config = { ...draft.config, entities: next };
 }
@@ -393,7 +402,7 @@ export function reset(state: WriteState, target: ResetTarget): ResetResult {
       removePath(draft, target.path);
       break;
     case 'entry':
-      removeFromEntry(draft, state, target.key, target.keys);
+      removeFromEntry(draft, state, target.key, target.keys, target.alone);
       clearAdded = entryFieldsWriting(target.key, target.keys);
       break;
     case 'entry-family': {

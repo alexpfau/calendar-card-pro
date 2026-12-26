@@ -74,7 +74,7 @@
         #comment "?lit$#$"
         #comment "?lit$#$"
         #comment ""
-        <div class="lane-cell" data-lane="calendar.anna" role="group" aria-labelledby="calendar-card-lane-0" style="grid-area:2 / 1;">
+        <div class="lane-cell" data-lane="profile:anna" role="group" aria-labelledby="calendar-card-lane-0" style="grid-area:2 / 1;">
           #text "\n      "
           <div class="column-events">
             #text "\n        "
@@ -157,14 +157,14 @@
           #text "\n    "
         #comment ""
         #comment ""
-        <div class="lane-cell" data-lane="calendar.ben" role="group" aria-labelledby="calendar-card-lane-1" style="grid-area:3 / 1;">
+        <div class="lane-cell" data-lane="profile:ben" role="group" aria-labelledby="calendar-card-lane-1" style="grid-area:3 / 1;">
           #text "\n      "
           <div class="column-events">
             #text "\n        "
             #comment "?lit$#$"
             #comment ""
             #text "\n    "
-            <div class=" event event-first event-last event-interactive " style="--calendar-card-event-accent-bar-color: var(--primary-color, #03a9f4); background-color: ;" role="button" tabindex="0" aria-describedby="calendar-card-day-2026-06-17 calendar-card-lane-1">
+            <div class=" event event-first event-last event-interactive " style="--calendar-card-event-accent-bar-color: var(--red-color); background-color: ;" role="button" tabindex="0" aria-describedby="calendar-card-day-2026-06-17 calendar-card-lane-1">
               #text "\n      "
               #comment "?lit$#$"
               <span class="event-accent-bar">
@@ -283,7 +283,7 @@
         #comment "?lit$#$"
         #comment "?lit$#$"
         #comment ""
-        <div class="lane-cell" data-lane="calendar.anna" role="group" aria-labelledby="calendar-card-lane-0" style="grid-area:2 / 1;">
+        <div class="lane-cell" data-lane="profile:anna" role="group" aria-labelledby="calendar-card-lane-0" style="grid-area:2 / 1;">
           #text "\n      "
           <div class="column-events">
             #text "\n        "
@@ -484,14 +484,14 @@
           #text "\n    "
         #comment ""
         #comment ""
-        <div class="lane-cell" data-lane="calendar.ben" role="group" aria-labelledby="calendar-card-lane-1" style="grid-area:3 / 1;">
+        <div class="lane-cell" data-lane="profile:ben" role="group" aria-labelledby="calendar-card-lane-1" style="grid-area:3 / 1;">
           #text "\n      "
           <div class="column-events">
             #text "\n        "
             #comment "?lit$#$"
             #comment ""
             #text "\n    "
-            <div class=" event event-first event-interactive " style="--calendar-card-event-accent-bar-color: var(--primary-color, #03a9f4); background-color: ;" role="button" tabindex="0" aria-describedby="calendar-card-day-2026-06-18 calendar-card-lane-1">
+            <div class=" event event-first event-interactive " style="--calendar-card-event-accent-bar-color: var(--red-color); background-color: ;" role="button" tabindex="0" aria-describedby="calendar-card-day-2026-06-18 calendar-card-lane-1">
               #text "\n      "
               #comment "?lit$#$"
               <span class="event-accent-bar">
@@ -555,7 +555,7 @@
             #comment ""
             #comment ""
             #text "\n    "
-            <div class=" event event-last event-interactive " style="--calendar-card-event-accent-bar-color: var(--primary-color, #03a9f4); background-color: ;" role="button" tabindex="0" aria-describedby="calendar-card-day-2026-06-18 calendar-card-lane-1">
+            <div class=" event event-last event-interactive " style="--calendar-card-event-accent-bar-color: var(--red-color); background-color: ;" role="button" tabindex="0" aria-describedby="calendar-card-day-2026-06-18 calendar-card-lane-1">
               #text "\n      "
               #comment "?lit$#$"
               <span class="event-accent-bar">
@@ -674,7 +674,7 @@
         #comment "?lit$#$"
         #comment "?lit$#$"
         #comment ""
-        <div class="lane-cell" data-lane="calendar.anna" style="grid-area:2 / 1;">
+        <div class="lane-cell" data-lane="profile:anna" style="grid-area:2 / 1;">
           #text "\n      "
           <div class="column-events">
             #text "\n        "
@@ -683,14 +683,14 @@
           #text "\n    "
         #comment ""
         #comment ""
-        <div class="lane-cell" data-lane="calendar.ben" role="group" aria-labelledby="calendar-card-lane-1" style="grid-area:3 / 1;">
+        <div class="lane-cell" data-lane="profile:ben" role="group" aria-labelledby="calendar-card-lane-1" style="grid-area:3 / 1;">
           #text "\n      "
           <div class="column-events">
             #text "\n        "
             #comment "?lit$#$"
             #comment ""
             #text "\n    "
-            <div class=" event event-first event-last event-interactive " style="--calendar-card-event-accent-bar-color: var(--primary-color, #03a9f4); background-color: ;" role="button" tabindex="0" aria-describedby="calendar-card-day-2026-06-19 calendar-card-lane-1">
+            <div class=" event event-first event-last event-interactive " style="--calendar-card-event-accent-bar-color: var(--red-color); background-color: ;" role="button" tabindex="0" aria-describedby="calendar-card-day-2026-06-19 calendar-card-lane-1">
               #text "\n      "
               #comment "?lit$#$"
               <span class="event-accent-bar">
@@ -775,7 +775,7 @@
     #comment ""
     #comment "?lit$#$"
     #comment ""
-    <div class="lane-header" data-lane="calendar.anna" style="--calendar-card-lane-accent:var(--primary-color, #03a9f4);grid-row:3;">
+    <div class="lane-header" data-lane="profile:anna" style="--calendar-card-lane-accent:var(--primary-color, #03a9f4);grid-row:3;">
       #text "\n    "
       <span class="lane-label" aria-hidden="true">
         #comment "?lit$#$"
@@ -788,7 +788,7 @@
       #text "\n  "
     #comment ""
     #comment ""
-    <div class="lane-header" data-lane="calendar.ben" style="--calendar-card-lane-accent:var(--primary-color, #03a9f4);grid-row:4;">
+    <div class="lane-header" data-lane="profile:ben" style="--calendar-card-lane-accent:var(--red-color);grid-row:4;">
       #text "\n    "
       <span class="lane-label" aria-hidden="true">
         #comment "?lit$#$"
@@ -877,7 +877,7 @@
         #comment "?lit$#$"
         #comment "?lit$#$"
         #comment ""
-        <div class="lane-cell" data-lane="calendar.anna" role="group" aria-labelledby="calendar-card-lane-0" style="grid-area: 2 / 1">
+        <div class="lane-cell" data-lane="profile:anna" role="group" aria-labelledby="calendar-card-lane-0" style="grid-area: 2 / 1">
           #text "\n      "
           <div class="column-events">
             #text "\n        "
@@ -960,14 +960,14 @@
           #text "\n    "
         #comment ""
         #comment ""
-        <div class="lane-cell" data-lane="calendar.ben" role="group" aria-labelledby="calendar-card-lane-1" style="grid-area: 3 / 1">
+        <div class="lane-cell" data-lane="profile:ben" role="group" aria-labelledby="calendar-card-lane-1" style="grid-area: 3 / 1">
           #text "\n      "
           <div class="column-events">
             #text "\n        "
             #comment "?lit$#$"
             #comment ""
             #text "\n    "
-            <div class=" event event-first event-last event-interactive " style="--calendar-card-event-accent-bar-color: var(--primary-color, #03a9f4)" role="button" tabindex="0" aria-describedby="calendar-card-day-2026-06-17 calendar-card-lane-1">
+            <div class=" event event-first event-last event-interactive " style="--calendar-card-event-accent-bar-color: var(--red-color)" role="button" tabindex="0" aria-describedby="calendar-card-day-2026-06-17 calendar-card-lane-1">
               #text "\n      "
               #comment "?lit$#$"
               <span class="event-accent-bar">
@@ -1086,7 +1086,7 @@
         #comment "?lit$#$"
         #comment "?lit$#$"
         #comment ""
-        <div class="lane-cell" data-lane="calendar.anna" role="group" aria-labelledby="calendar-card-lane-0" style="grid-area: 2 / 1">
+        <div class="lane-cell" data-lane="profile:anna" role="group" aria-labelledby="calendar-card-lane-0" style="grid-area: 2 / 1">
           #text "\n      "
           <div class="column-events">
             #text "\n        "
@@ -1287,14 +1287,14 @@
           #text "\n    "
         #comment ""
         #comment ""
-        <div class="lane-cell" data-lane="calendar.ben" role="group" aria-labelledby="calendar-card-lane-1" style="grid-area: 3 / 1">
+        <div class="lane-cell" data-lane="profile:ben" role="group" aria-labelledby="calendar-card-lane-1" style="grid-area: 3 / 1">
           #text "\n      "
           <div class="column-events">
             #text "\n        "
             #comment "?lit$#$"
             #comment ""
             #text "\n    "
-            <div class=" event event-first event-interactive " style="--calendar-card-event-accent-bar-color: var(--primary-color, #03a9f4)" role="button" tabindex="0" aria-describedby="calendar-card-day-2026-06-18 calendar-card-lane-1">
+            <div class=" event event-first event-interactive " style="--calendar-card-event-accent-bar-color: var(--red-color)" role="button" tabindex="0" aria-describedby="calendar-card-day-2026-06-18 calendar-card-lane-1">
               #text "\n      "
               #comment "?lit$#$"
               <span class="event-accent-bar">
@@ -1358,7 +1358,7 @@
             #comment ""
             #comment ""
             #text "\n    "
-            <div class=" event event-last event-interactive " style="--calendar-card-event-accent-bar-color: var(--primary-color, #03a9f4)" role="button" tabindex="0" aria-describedby="calendar-card-day-2026-06-18 calendar-card-lane-1">
+            <div class=" event event-last event-interactive " style="--calendar-card-event-accent-bar-color: var(--red-color)" role="button" tabindex="0" aria-describedby="calendar-card-day-2026-06-18 calendar-card-lane-1">
               #text "\n      "
               #comment "?lit$#$"
               <span class="event-accent-bar">
@@ -1477,7 +1477,7 @@
         #comment "?lit$#$"
         #comment "?lit$#$"
         #comment ""
-        <div class="lane-cell" data-lane="calendar.anna" style="grid-area: 2 / 1">
+        <div class="lane-cell" data-lane="profile:anna" style="grid-area: 2 / 1">
           #text "\n      "
           <div class="column-events">
             #text "\n        "
@@ -1486,14 +1486,14 @@
           #text "\n    "
         #comment ""
         #comment ""
-        <div class="lane-cell" data-lane="calendar.ben" role="group" aria-labelledby="calendar-card-lane-1" style="grid-area: 3 / 1">
+        <div class="lane-cell" data-lane="profile:ben" role="group" aria-labelledby="calendar-card-lane-1" style="grid-area: 3 / 1">
           #text "\n      "
           <div class="column-events">
             #text "\n        "
             #comment "?lit$#$"
             #comment ""
             #text "\n    "
-            <div class=" event event-first event-last event-interactive " style="--calendar-card-event-accent-bar-color: var(--primary-color, #03a9f4)" role="button" tabindex="0" aria-describedby="calendar-card-day-2026-06-19 calendar-card-lane-1">
+            <div class=" event event-first event-last event-interactive " style="--calendar-card-event-accent-bar-color: var(--red-color)" role="button" tabindex="0" aria-describedby="calendar-card-day-2026-06-19 calendar-card-lane-1">
               #text "\n      "
               #comment "?lit$#$"
               <span class="event-accent-bar">
@@ -1578,7 +1578,7 @@
     #comment ""
     #comment "?lit$#$"
     #comment ""
-    <div class="lane-header" data-lane="calendar.anna" style="--calendar-card-lane-accent: var(--primary-color, #03a9f4); grid-row: 3">
+    <div class="lane-header" data-lane="profile:anna" style="--calendar-card-lane-accent: var(--primary-color, #03a9f4); grid-row: 3">
       #text "\n    "
       <span class="lane-label" aria-hidden="true">
         #comment "?lit$#$"
@@ -1591,7 +1591,7 @@
       #text "\n  "
     #comment ""
     #comment ""
-    <div class="lane-header" data-lane="calendar.ben" style="--calendar-card-lane-accent: var(--primary-color, #03a9f4); grid-row: 4">
+    <div class="lane-header" data-lane="profile:ben" style="--calendar-card-lane-accent: var(--red-color); grid-row: 4">
       #text "\n    "
       <span class="lane-label" aria-hidden="true">
         #comment "?lit$#$"

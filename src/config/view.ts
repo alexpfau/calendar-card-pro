@@ -43,6 +43,7 @@ import {
   showsEventWeather,
   weatherEntityOf,
 } from '../utils/weather-position';
+import * as Zone from '../utils/zone';
 
 export { VIEWS };
 
@@ -892,8 +893,14 @@ export function entityScopeFor(key: string): ReadonlySet<Types.EffectiveView> | 
 // every layout draws from: each decides the forecast subscription, which is shared by every
 // view. A view block's own `weather:` is per view (`RESOLVED_BLOCK_KEYS`), and the forecasts it
 // needs are subscribed for every view the card can show at once (`weatherForecastTypes`).
+//
+// `profiles` holds the card's calendars and lists since v7.2, as `entities` and `todo_lists` did
+// before it, so each decides what is loaded for every view; written inside a view block, it is
+// reported as an option to move to the top level rather than as one the card does not know.
 export const FETCH_TIME_KEYS: ReadonlySet<string> = new Set([
   'entities',
+  'profiles',
+  'todo_lists',
   'start_date',
   'first_day_of_week',
   'weather',
@@ -4159,7 +4166,7 @@ export function loadedDaysToShow(config: Types.Config): number {
  */
 export function monthRowsStart(day: Date, firstDayOfWeek: number): Date {
   const first = ((Math.trunc(firstDayOfWeek) % 7) + 7) % 7;
-  return addDays(day, -((day.getDay() - first + 7) % 7));
+  return addDays(day, -((Zone.day(day) - first + 7) % 7));
 }
 
 /**
@@ -4170,7 +4177,7 @@ export function monthRowsStart(day: Date, firstDayOfWeek: number): Date {
  * @returns The grid's first day, at local midnight
  */
 export function monthHomeRowsStart(day: Date, firstDayOfWeek: number): Date {
-  return monthRowsStart(new Date(day.getFullYear(), day.getMonth(), 1), firstDayOfWeek);
+  return monthRowsStart(Zone.at(Zone.year(day), Zone.month(day), 1), firstDayOfWeek);
 }
 
 /**
@@ -4255,7 +4262,7 @@ export function monthOpensToday(startDate: string | undefined): boolean {
  * @returns The day, at local midnight
  */
 export function monthHomeDay(start: Date, opensToday: boolean, now: Date): Date {
-  return opensToday ? new Date(now.getFullYear(), now.getMonth(), now.getDate()) : start;
+  return opensToday ? Zone.at(Zone.year(now), Zone.month(now), Zone.date(now)) : start;
 }
 
 /**
@@ -4635,7 +4642,7 @@ export function visibleDayWindowStart(
     return 0;
   }
 
-  const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+  const startOfToday = Zone.at(Zone.year(now), Zone.month(now), Zone.date(now)).getTime();
   const firstFromToday = days.findIndex((day) => day.timestamp >= startOfToday);
 
   return Math.min(firstFromToday === -1 ? days.length : firstFromToday, days.length - count);

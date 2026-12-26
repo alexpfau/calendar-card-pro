@@ -10,13 +10,22 @@
  */
 
 import type { TemplateResult } from 'lit';
-import type { ChildPart } from 'lit/directive.js';
 
+import { canonicalToken, limitedGate, notesLimit, toggleAssignee } from './assignees';
 import type { Intent, Press } from './checkoff';
 import { isComposing } from './composition';
 import { type Due, NO_DUE, dueState, timeFieldStep } from './due';
+import {
+  ICON_CHEVRON,
+  ICON_CLOCK,
+  ICON_DUE,
+  ICON_LIST,
+  ICON_PERSON,
+  ICON_PRIORITY,
+  ICON_UPDOWN,
+} from './icons';
 import type { TodoKit } from './kit';
-import type { ListModel, Model, RowModel } from './model';
+import { type ListModel, type Model, type RowModel, notesOf } from './model';
 import {
   type MoveDraft,
   type MoveOffer,
@@ -26,13 +35,27 @@ import {
   placeholderTime,
   repeats,
 } from './move';
+import { type Priority, sameAssigneeOrder, sameAssignees } from './notes-line';
 import type { AddOperation, Operation, Outcome, Reason } from './ops';
+import { faces, peopleNames, personTile, priorityMarks } from './people';
 import type { Session } from './session';
 import type { TodoItem } from './store';
 import type { TodoStrings } from './strings';
-import { completedText, dueLong, fill, laidOut, relativeDay, timePassedText } from './text';
-import { type Change, FEATURE, addData, deleteWrite, editWrite, sameDue } from './writes';
+import { completedWhen, dueLong, fill, laidOut, relativeDay, timePassedText } from './text';
+import {
+  type Change,
+  FEATURE,
+  addData,
+  deleteWrite,
+  editWrite,
+  editedNotes,
+  losesLine,
+  notesToSend,
+  sameDue,
+} from './writes';
+import { Zone } from './zone';
 import type { TodoPopoverSession } from '../interaction/popover-model';
+import type { ChoiceOption } from '../rendering/choice-menu';
 
 /** A due as the form edits it: a switch for the date, its value, and the time's. */
 export interface DueDraft {
@@ -51,7 +74,7 @@ const pad = (n: number) => String(n).padStart(2, '0');
  * @returns `YYYY-MM-DD`
  */
 export const dateValue = (at: Date) =>
-  `${at.getFullYear()}-${pad(at.getMonth() + 1)}-${pad(at.getDate())}`;
+  `${Zone.year(at)}-${pad(Zone.month(at) + 1)}-${pad(Zone.date(at))}`;
 
 /**
  * A due as the form's draft.
@@ -70,7 +93,7 @@ export function draftOf(due: Due, fallback: Date): DueDraft {
       on: true,
       date: dateValue(at),
       timeOn: true,
-      time: `${pad(at.getHours())}:${pad(at.getMinutes())}`,
+      time: `${pad(Zone.hours(at))}:${pad(Zone.minutes(at))}`,
     };
   }
   return { on: false, date: dateValue(fallback), timeOn: false, time: '' };
@@ -92,9 +115,9 @@ export function startTime(date: string, now: number): string {
   const [y, m, d] = date.split('-').map(Number);
   if (!y || !m || !d) return '';
   const next = new Date(now);
-  next.setMinutes(60, 0, 0);
-  const at = dateValue(next) === date ? next : new Date(y, m - 1, d, new Date(now).getHours());
-  return `${pad(at.getHours())}:${pad(at.getMinutes())}`;
+  Zone.setMinutes(next, 60, 0, 0);
+  const at = dateValue(next) === date ? next : Zone.at(y, m - 1, d, Zone.hours(new Date(now)));
+  return `${pad(Zone.hours(at))}:${pad(Zone.minutes(at))}`;
 }
 
 /**
@@ -144,7 +167,7 @@ export function dueFrom(draft: DueDraft, list: ListModel): Due | null {
   if (!timed) return { kind: 'date', y, m, d };
   if (!/^\d{2}:\d{2}$/.test(draft.time)) return null;
   const [hh, mm] = draft.time.split(':').map(Number);
-  return { kind: 'datetime', at: new Date(y, m - 1, d, hh, mm).getTime() };
+  return { kind: 'datetime', at: Zone.at(y, m - 1, d, hh, mm).getTime() };
 }
 
 /**
@@ -162,31 +185,58 @@ function listDot(session: Session, list: ListModel | undefined, blank?: string):
   return html`<span class="dot" style="background:${list?.color ?? blank}"></span>`;
 }
 
-/** A picker's options, with the live value set after Lit applies their insertions and removals. */
-function listPicker({ html, repeat, Directive, directive, nothing }: TodoKit['lit']) {
-  const choose = directive(
-    class extends Directive {
-      render(_selected: string): typeof nothing {
-        return nothing;
-      }
+/**
+ * A field row's leading icon (backlog item 827), hidden from assistive technology, which reads the
+ * row's label; without a path, an empty slot of the same size, so a sub-row's label lines up.
+ *
+ * @param lit - The kit's Lit
+ * @param path - The icon's path data
+ * @returns The icon
+ */
+function fieldIcon({ html, svg }: TodoKit['lit'], path?: string): TemplateResult {
+  return path
+    ? html`<svg class="field-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+        ${svg`<path d=${path}></path>`}
+      </svg>`
+    : html`<span class="field-icon blank" aria-hidden="true"></span>`;
+}
 
-      update(part: ChildPart, [selected]: [string]): typeof nothing {
-        const select = part.parentNode;
-        if (select instanceof HTMLSelectElement && select.value !== selected)
-          select.value = selected;
-        return nothing;
-      }
-    },
-  );
-  const options = (
-    lists: readonly { readonly id: string; readonly name: string; readonly disabled?: boolean }[],
-  ) =>
-    repeat(
-      lists,
-      (list) => list.id,
-      (list) => html`<option value=${list.id} ?disabled=${list.disabled}>${list.name}</option>`,
-    );
-  return { options, choose };
+/**
+ * A field row's end: the chevron of a row that opens something, the up-and-down mark of one that
+ * opens a choice.
+ *
+ * @param lit - The kit's Lit
+ * @param path - The mark's path data
+ * @returns The mark
+ */
+function fieldEnd({ html, svg }: TodoKit['lit'], path: string): TemplateResult {
+  return html`<svg class="field-end" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+    ${svg`<path d=${path}></path>`}
+  </svg>`;
+}
+
+/**
+ * A list as a choice's option: its dot and its name.
+ *
+ * @param session - The surface's session
+ * @param list - The list, its id and name, and whether it cannot be picked now
+ * @param selected - Whether it is the list held
+ * @returns The option
+ */
+function listOption(
+  session: Session,
+  list: { readonly id: string; readonly name: string; readonly disabled?: boolean },
+  selected: boolean,
+): ChoiceOption {
+  const color = session.model().lists.find((each) => each.id === list.id)?.color;
+  return {
+    key: list.id,
+    label: list.name,
+    lead: session.kit.lit
+      .html`<span class="dot" style="background:${color ?? 'transparent'}"></span>`,
+    selected,
+    ...(list.disabled && { disabled: true }),
+  };
 }
 
 /** A reason that is a token rather than words: the card's own, or Home Assistant's error code. */
@@ -224,6 +274,12 @@ export function reasonText(reason: Reason | undefined, strings: TodoStrings): st
       return strings.reasonEditing;
     case 'unconfigured':
       return strings.reasonNotOnCard;
+    case 'changed':
+      return strings.reasonChanged;
+    case 'newer':
+      return strings.reasonNewer;
+    case 'too_long':
+      return strings.reasonTooLong;
     default:
       return reason && !TOKEN.test(reason) ? reason : strings.reasonUnknown;
   }
@@ -411,8 +467,8 @@ function dueEditor(
     const [y, m, d] = draft.date.split('-').map(Number);
     if (!y || !/^\d{2}:\d{2}$/.test(time)) return time;
     const [hh, mm] = time.split(':').map(Number);
-    const at = new Date(y, m - 1, d, hh, mm);
-    return `${pad(at.getHours())}:${pad(at.getMinutes())}`;
+    const at = Zone.at(y, m - 1, d, hh, mm);
+    return `${pad(Zone.hours(at))}:${pad(Zone.minutes(at))}`;
   };
   // Both fields are read as they are typed into (`input`) and as the browser commits them
   // (`change`, with every key in Chromium, only once the field is left in Safari): read on `change`
@@ -425,9 +481,10 @@ function dueEditor(
   // and an empty date as today, in an ink it derives from the text and the background, which on the
   // popover's translucent field is the text's own: a blank time read as one already set.
   const blank = (value: string) => (value ? nothing : 'todo-blank');
+  const lit = parts.session.kit.lit;
   return html`<div class="cell todo-due open" role="group" aria-label=${label}>
     <label class="row">
-      <span class="key">${label}</span>
+      ${fieldIcon(lit, ICON_DUE)}<span class="key">${label}</span>
       <input
         type="checkbox"
         role="switch"
@@ -446,7 +503,7 @@ function dueEditor(
     ${
       draft.on
         ? html`<div class="row">
-              <span class="key"></span>
+              ${fieldIcon(lit)}<span class="key"></span>
               <span class="fields">
                 <input
                   type="date"
@@ -500,7 +557,7 @@ function dueEditor(
             ${
               list.keeps.time && !needsTime
                 ? html`<label class="row">
-                    <span class="key">${strings.time}</span>
+                    ${fieldIcon(lit, ICON_CLOCK)}<span class="key">${strings.time}</span>
                     <input
                       type="checkbox"
                       role="switch"
@@ -563,11 +620,163 @@ function sameRecord(a: TodoItem, b: TodoItem): boolean {
   );
 }
 
+/** What the details' Assigned to and Priority show, and how they change the draft. */
+interface Picks {
+  /** What the to-do holds now: its assignees as its line names them, and its priority. */
+  readonly held: { readonly assignees: readonly string[]; readonly priority?: Priority };
+  /** The people picked, where they differ from the to-do's. */
+  readonly assignees?: readonly string[];
+  /** The priority picked; null for none. */
+  readonly priority?: Priority | null;
+  /** Whether they can be changed here. */
+  readonly editable: boolean;
+  /** Whether Assigned To is offered: the list assigns and the card has two or more profiles. */
+  readonly offersAssignees: boolean;
+  /** Whether Priority is offered. */
+  readonly offersPriority: boolean;
+  set(next: { assignees?: readonly string[]; priority?: Priority | null }): void;
+}
+
+/**
+ * The details' Assigned To and Priority (backlog item 817, DESIGN §3) as dropdown rows, as
+ * Reminders draws its own: a field row with its icon, its label, its value and the up-and-down
+ * mark, which opens a menu under it. Assigned To's menu is None, a line, then every profile with
+ * its face and name, in the card's order; Priority's is None, a line, then Low, Medium and High.
+ *
+ * Assigned To takes any number of profiles (backlog item 849): a press on a profile adds or takes
+ * it off and the menu stays open, the line keeping the order they were picked in; None takes
+ * everyone off and closes it. Its value is one face and name, or the faces of several, every name
+ * in its accessible name and tooltip. Tokens the card does not know are never shown and are kept
+ * on every write. The menus are the card's one dropdown (`kit.menu.choice`).
+ *
+ * @param session - The surface's session
+ * @param picks - What is held and picked, and how a pick changes it
+ * @returns The rows, or nothing where neither is offered
+ */
+function pickers(session: Session, picks: Picks): TemplateResult | typeof nothing {
+  const { html, nothing } = session.kit.lit;
+  const lit = session.kit.lit;
+  const s = session.strings();
+  if (!picks.offersAssignees && !picks.offersPriority) return nothing;
+  const roster = session.model().notesLine?.roster;
+  const tokens = roster?.people.map((person) => person.token) ?? [];
+  const raw = picks.assignees ?? picks.held.assignees;
+  const canonical = (token: string) => (roster ? canonicalToken(roster, token) : token);
+  // Recognized: by the roster's token, once, in the order the line names them.
+  const held = [...new Set(raw.map(canonical).filter((token) => tokens.includes(token)))];
+  // Kept on every write, never shown (DESIGN §3).
+  const unknown = raw.filter((token) => !tokens.includes(canonical(token)));
+  const level = picks.priority !== undefined ? (picks.priority ?? undefined) : picks.held.priority;
+
+  /** A dropdown row: its icon, its label, its value and the up-and-down mark, opening its menu. */
+  const dropdownRow = (
+    menu: 'assignees' | 'priority',
+    icon: string,
+    label: string,
+    value: TemplateResult | string,
+    words: string,
+    options: readonly ChoiceOption[],
+    pick: (key: string) => void,
+    title?: string,
+  ) =>
+    html`<div class="todo-pick" data-pick=${menu}>
+      ${session.kit.menu.choice({
+        id: `todo-pick-${menu}-menu`,
+        name: label,
+        align: 'end',
+        options,
+        pick,
+        ...(menu === 'assignees' && { multiple: true }),
+        trigger: {
+          className: 'cell field todo-pick-row',
+          label: `${label}, ${words}`,
+          ...(title !== undefined && { title }),
+          disabled: !picks.editable,
+          content: html`${fieldIcon(lit, icon)}<span class="field-label">${label}</span
+            ><span class="field-value">${value}</span>${fieldEnd(lit, ICON_UPDOWN)}`,
+        },
+      })}
+    </div>`;
+
+  // One assignee reads as her face and name; several as their faces, every name in the words.
+  const names = held.length ? peopleNames(session, held) : '';
+  const assigned = picks.offersAssignees
+    ? dropdownRow(
+        'assignees',
+        ICON_PERSON,
+        s.assignedTo,
+        held.length > 1
+          ? faces(session, held, 'tile', 3)
+          : held.length
+            ? html`${faces(session, held, 'tile', 3)}<span dir="auto">${names}</span>`
+            : s.assigneeNone,
+        held.length ? names : s.assigneeNone,
+        [
+          { key: '', label: s.assigneeNone, selected: held.length === 0, closes: true },
+          ...tokens.map((token, index) => {
+            const tile = personTile(session, token);
+            return {
+              key: token,
+              label: tile.name,
+              lead: html`<span class="todo-pick-face">${tile.face}</span>`,
+              selected: held.includes(token),
+              lineBefore: index === 0,
+            };
+          }),
+        ],
+        (token) =>
+          picks.set({ assignees: token ? [...toggleAssignee(held, token), ...unknown] : unknown }),
+        held.length > 1 ? session.inDirection(`${s.assignedTo}, ${names}`) : undefined,
+      )
+    : nothing;
+  if (!picks.offersPriority) return assigned as TemplateResult;
+  const words = [s.priorityLow, s.priorityMedium, s.priorityHigh];
+  const levels: readonly Priority[] = [1, 2, 3];
+  const prioritized = dropdownRow(
+    'priority',
+    ICON_PRIORITY,
+    s.priority,
+    level === undefined
+      ? s.priorityNone
+      : html`${priorityMarks(session, level)}<span>${words[level - 1]}</span>`,
+    level === undefined ? s.priorityNone : words[level - 1],
+    [
+      { key: '', label: s.priorityNone, selected: level === undefined },
+      ...levels.map((each, index) => ({
+        key: String(each),
+        label: words[each - 1],
+        lead: priorityMarks(session, each),
+        selected: each === level,
+        lineBefore: index === 0,
+      })),
+    ],
+    (key) => picks.set({ priority: key ? (Number(key) as Priority) : null }),
+  );
+  return html`${prioritized}${assigned}`;
+}
+
 /** What a row edited in place hands its details: the fields it changed, as it holds them. */
 export interface ItemSeed {
   readonly summary?: string;
   readonly description?: string | null;
+  /**
+   * The notes as shown when the row's edit opened, beside `description` on a card that reads the
+   * notes line: what a save checks they still are (backlog item 817).
+   */
+  readonly notesFrom?: string | null;
   readonly due?: DueDraft;
+  /** Whom the row assigned it to, every token it goes with (backlog item 847). */
+  readonly assignees?: readonly string[];
+  /** The priority the row picked; null for none. */
+  readonly priority?: Priority | null;
+  /**
+   * The assignees and the priority the row opened on, for each it changed: what Save checks the
+   * to-do still holds, as an inline save does.
+   */
+  readonly pickedFrom?: {
+    readonly assignees?: readonly string[];
+    readonly priority?: Priority | undefined;
+  };
 }
 
 /**
@@ -595,7 +804,6 @@ export function itemSession(
   moveTo?: string,
   seed?: ItemSeed,
 ): TodoPopoverSession {
-  const { options: listOptions, choose: selectList } = listPicker(session.kit.lit);
   let update = () => {};
   const held: HeldStep = {};
   /** The popover's root, once attached, where its growing fields are measured. */
@@ -615,13 +823,31 @@ export function itemSession(
   };
   let phase: Phase = 'edit';
   let error = '';
+  const { notesFrom: seededFrom, pickedFrom: seededPicks, ...seeded }: ItemSeed = seed ?? {};
   let draft: {
     summary?: string;
     description?: string | null;
     due?: DueDraft;
     /** The list chosen in the List row, which Save moves the to-do to. */
     list?: string;
-  } = { ...seed, ...(moveTo !== undefined && { list: moveTo }) };
+    /** Who it is assigned to, as picked in Assigned to (backlog item 817). */
+    assignees?: readonly string[];
+    /** Its priority as picked; null for none. */
+    priority?: Priority | null;
+  } = { ...seeded, ...(moveTo !== undefined && { list: moveTo }) };
+  /**
+   * The notes as shown when typing in them began, on a card that reads the notes line: what a save
+   * checks they still are before it sends the new ones (backlog item 817).
+   */
+  let draftedFrom: string | null | undefined =
+    seeded.description !== undefined ? seededFrom : undefined;
+  /**
+   * The people and priority as Assigned to and Priority showed them when each was first picked: what
+   * a save checks they still are, so a change made elsewhere meanwhile stops it (backlog item 817).
+   */
+  let pickedFrom: { assignees?: readonly string[]; priority?: Priority | undefined } = {
+    ...seededPicks,
+  };
   /** The move this popover started, while it runs and after it moved the item. */
   let moving: MoveOperation | undefined;
   /** What that move carries, which the popover shows while it runs and once it settled. */
@@ -715,17 +941,20 @@ export function itemSession(
   const movable = (): Model => {
     const model = session.model();
     const shown = session.shown();
+    // By id: a list the people filter took rows of is a copy (backlog item 823).
+    const ids = new Set(shown.lists.map((list) => list.id));
     return shown === model
       ? model
       : {
           ...model,
-          lists: model.lists.filter((list) => list.id === listId || shown.lists.includes(list)),
+          lists: model.lists.filter((list) => list.id === listId || ids.has(list.id)),
         };
   };
 
   const close = (closeIt: () => void) => {
     draft = {};
     setAside = {};
+    pickedFrom = {};
     closeIt();
   };
 
@@ -803,6 +1032,30 @@ export function itemSession(
   };
 
   /**
+   * The people and priority picked that differ from what the to-do holds, where the list they go
+   * to takes them (backlog item 817).
+   *
+   * @param row - Its row
+   * @param to - The list it is saved on
+   * @returns What changes; empty where nothing does
+   */
+  const picked = (
+    row: RowModel,
+    to: ListModel,
+  ): { assignees?: readonly string[]; priority?: Priority | null } => {
+    const held = row.meta?.assignees ?? [];
+    const level = row.meta?.priority;
+    return {
+      ...(draft.assignees !== undefined &&
+        to.assigns &&
+        !sameAssigneeOrder(draft.assignees, held) && { assignees: draft.assignees }),
+      ...(draft.priority !== undefined &&
+        to.prioritizes &&
+        (draft.priority ?? undefined) !== level && { priority: draft.priority }),
+    };
+  };
+
+  /**
    * Moves the to-do to the list chosen, with the draft's edits (spec §12.2, decision 27).
    *
    * @param list - Its list
@@ -827,8 +1080,28 @@ export function itemSession(
     // An untouched due goes as the instant it is, which the move shapes for the list: rebuilt from
     // the form's wall time, a time in a clock change's repeated hour could land an hour off.
     const due = draft.due !== undefined ? gated : row.item.due;
-    const description =
-      draft.description !== undefined ? draft.description || null : row.item.description;
+    // Its notes as stored, line and all, where none were drafted; drafted notes take its line along
+    // on a card that reads one, and so do the people and priority picked (backlog item 817).
+    const set = picked(row, target);
+    // People or a priority picked that changed elsewhere since stop the move, as they stop an edit.
+    if (
+      (set.assignees &&
+        pickedFrom.assignees &&
+        !sameAssignees(row.meta?.assignees ?? [], pickedFrom.assignees)) ||
+      (set.priority !== undefined &&
+        'priority' in pickedFrom &&
+        row.meta?.priority !== pickedFrom.priority)
+    ) {
+      error = fill(session.strings().saveFailed, {
+        reason: reasonText('changed', session.strings()),
+      });
+      update();
+      return;
+    }
+    const description = notesToSend(row.item.description, {
+      ...set,
+      ...(draft.description !== undefined && { body: draft.description || null }),
+    });
     submitted = { summary, due, description };
     phase = 'moving';
     error = '';
@@ -866,7 +1139,7 @@ export function itemSession(
     if (
       (list.mask & FEATURE.notes) !== 0 &&
       draft.description !== undefined &&
-      (draft.description || null) !== row.item.description
+      (draft.description || null) !== notesOf(row)
     ) {
       change.description = draft.description || null;
     }
@@ -879,7 +1152,8 @@ export function itemSession(
       }
       if (!sameDue(due, row.item.due)) change.due = due;
     }
-    if (!Object.keys(change).length) {
+    const set = picked(row, list);
+    if (!Object.keys(change).length && !Object.keys(set).length) {
       close(closeIt);
       return;
     }
@@ -889,8 +1163,37 @@ export function itemSession(
     error = '';
     update();
     const later = laterOutcome(session, row.item.summary);
+    const edited = editedNotes(change, draftedFrom !== undefined ? draftedFrom : notesOf(row));
+    // People and priority are parts of the notes line, each from what it showed (backlog item 817).
+    const sent: Change = Object.keys(set).length
+      ? {
+          ...edited,
+          notes: {
+            ...edited.notes,
+            ...(set.assignees && {
+              assignees: {
+                from: pickedFrom.assignees ?? row.meta?.assignees ?? [],
+                to: set.assignees,
+              },
+            }),
+            ...(set.priority !== undefined && {
+              priority: {
+                from: 'priority' in pickedFrom ? pickedFrom.priority : row.meta?.priority,
+                to: set.priority ?? undefined,
+              },
+            }),
+          },
+        }
+      : edited;
     ops.start({
-      ...editWrite(listId, row.item.uid, change, list.mask, session.gate(listId, 'allow_edit')),
+      ...editWrite(
+        listId,
+        row.item.uid,
+        sent,
+        list.mask,
+        session.gate(listId, 'allow_edit'),
+        notesLimit(session.host.hass(), listId),
+      ),
       onChange: (write) => settle(write, closeIt, later, false),
     });
   };
@@ -978,6 +1281,8 @@ export function itemSession(
       // A list chosen that can no longer take the to-do holds Save until another is picked.
       const moveIntent = !!draft.list && draft.list !== listId;
       const chosenGone = moveIntent && !target && !settledMove;
+      const chosenName =
+        session.model().lists.find((each) => each.id === draft.list)?.name ?? draft.list;
       const writable =
         list.writable && item.identity && !gone && phase !== 'unknown' && !settledMove;
       const updates = writable && (list.mask & FEATURE.update) !== 0;
@@ -1020,15 +1325,16 @@ export function itemSession(
       const draftedNotes = (shape.mask & FEATURE.notes) !== 0 ? draft.description : undefined;
       const shown = {
         summary: draft.summary ?? item.summary,
-        description: draftedNotes !== undefined ? draftedNotes : item.description,
+        description: draftedNotes !== undefined ? draftedNotes : notesOf(row),
       };
       const restored =
         target && draft.due === undefined ? placeholderTime(item.due, target.mask) : undefined;
       const dueDraft = draft.due ?? draftOf(restored ?? item.due, new Date(clock.now));
       const moveDue = target ? (restored ?? dueFrom(dueDraft, target)) : undefined;
       const dirty =
+        Object.keys(picked(row, shape)).length > 0 ||
         (draft.summary !== undefined && draft.summary.trim() !== item.summary) ||
-        (draftedNotes !== undefined && (draftedNotes || null) !== item.description) ||
+        (draftedNotes !== undefined && (draftedNotes || null) !== notesOf(row)) ||
         (draft.due !== undefined && !sameDue(dueFrom(draft.due, list) ?? NO_DUE, item.due)) ||
         !!target ||
         chosenGone;
@@ -1037,9 +1343,18 @@ export function itemSession(
       // What the chosen list cannot keep, then what a move is, and a repeating list's warning.
       const moveLines: string[] = [];
       if (target || chosenGone) {
-        const notes = draft.description !== undefined ? draft.description : item.description;
+        const notes = draft.description !== undefined ? draft.description : notesOf(row);
         if (target && notes && !target.keeps.notes) {
           moveLines.push(fill(strings.descriptionNotKept, { list: target.name }));
+        }
+        // Assignees and priority are kept in the notes, and lost with them (DESIGN A3).
+        // Its line as it would go, the assignee and priority picked here included.
+        const sent = notesToSend(row.item.description, {
+          ...(draft.assignees !== undefined && { assignees: draft.assignees }),
+          ...(draft.priority !== undefined && { priority: draft.priority }),
+        });
+        if (target && losesLine(sent, target.keeps.notes)) {
+          moveLines.push(fill(strings.lineNotKept, { list: target.name }));
         }
         if (target && dueDraft.on && !target.keeps.date) {
           moveLines.push(fill(strings.dateNotKept, { list: target.name }));
@@ -1077,14 +1392,16 @@ export function itemSession(
         if (result !== 'held' && result !== 'canceled') box.checked = row.done;
         update();
       };
-      // The completion row's words: when it was completed where that is known, else "Completed",
-      // which names its checkbox while open too.
-      const doneWords =
+      // When it was completed, where the list says: the ring's name, and a line under the title
+      // and notes, which a touch screen can read without pointing at anything. Else the ring is
+      // named "Completed".
+      const completedTime =
         row.done && item.completedAt !== undefined
           ? session.ha('ui.components.todo.item.completed_time', 'Completed {datetime}', {
-              datetime: completedText(item.completedAt, clock),
+              datetime: completedWhen(item.completedAt, clock),
             })
-          : strings.completed;
+          : undefined;
+      const doneWords = completedTime ?? strings.completed;
       const shownDue =
         settledMove && submitted
           ? submitted.due
@@ -1139,142 +1456,192 @@ export function itemSession(
         <div class="group todo-pop-head">
           <span class="bar"></span>
           <div class="stack">
-            ${
-              editable() && !busy
-                ? html`<textarea
-                    class="cell title todo-grow"
-                    dir="auto"
-                    rows="1"
-                    .value=${shown.summary}
-                    aria-label=${strings.todo}
-                    @input=${(ev: Event) => {
-                      draft = { ...draft, summary: oneLine(ev.target as HTMLTextAreaElement) };
-                      update();
-                    }}
-                    @keydown=${(ev: KeyboardEvent) => {
-                      if (ev.key === 'Enter' && !isComposing(ev)) {
-                        ev.preventDefault();
-                        save(closeIt);
-                      }
-                    }}
-                  ></textarea>`
-                : html`<div class="cell title" dir="auto">${shown.summary}${readOnlyTag()}</div>`
-            }
-            ${
-              target && !target.keeps.date
-                ? nothing
-                : canDue && dueOpen
-                  ? dueEditor(
-                      { session, update, held },
-                      shape,
-                      dueDraft,
-                      (next) => {
-                        draft = { ...draft, due: next };
-                        update();
-                      },
-                      () => {
-                        touched = true;
-                        update();
-                      },
-                      touched,
-                    )
-                  : canDue
-                    ? html`<button
-                        class="cell todo-due-summary"
-                        aria-expanded="false"
-                        aria-label=${`${session.ha('ui.components.todo.item.due', 'Due date')}, ${dueWords}`}
-                        @click=${() => {
-                          requireTime(shape);
-                          dueOpen = true;
-                          updateFocusing('.todo-due.open input');
+            <div class="cell todo-joined">
+              <div class="todo-joined-head">
+                ${
+                  // Completed is the ring beside the title, as a row draws it; its name says when it
+                  // was completed where that is known.
+                  row.checkable && !gone && !settledMove
+                    ? html`<label class="todo-check"
+                        ><input
+                          type="checkbox"
+                          aria-label=${doneWords}
+                          class="todo-ring"
+                          style="--calendar-card-todo-ring:${list.ring}"
+                          .checked=${row.done}
+                          aria-disabled=${intent?.state === 'sending' || intent?.state === 'acknowledged' ? 'true' : nothing}
+                          @click=${check}
+                      /></label>`
+                    : row.done
+                      ? html`<span class="todo-check"
+                          ><span
+                            class="todo-ring thin done"
+                            role="img"
+                            aria-label=${doneWords}
+                            style="--calendar-card-todo-ring:${list.ring}"
+                          ></span
+                        ></span>`
+                      : nothing
+                }
+                ${
+                  editable() && !busy
+                    ? html`<textarea
+                        class="cell title todo-grow"
+                        dir="auto"
+                        rows="1"
+                        .value=${shown.summary}
+                        aria-label=${strings.todo}
+                        @input=${(ev: Event) => {
+                          draft = { ...draft, summary: oneLine(ev.target as HTMLTextAreaElement) };
+                          update();
                         }}
-                      >
-                        <span class="key"
-                          >${session.ha('ui.components.todo.item.due', 'Due date')}</span
-                        >
-                        <span class=${shownState.overdue ? 'todo-overdue' : ''}
-                          >${laidOut(dueWords)}</span
-                        >
-                      </button>`
-                    : html`<div class="cell todo-due-summary">
-                        <span class="key"
-                          >${session.ha('ui.components.todo.item.due', 'Due date')}${list.keeps.date ? nothing : readOnlyTag(FEATURE.date)}</span
-                        >
-                        <span class=${shownState.overdue ? 'todo-overdue' : ''}
-                          >${laidOut(dueWords)}</span
-                        >
+                        @keydown=${(ev: KeyboardEvent) => {
+                          if (ev.key === 'Enter' && !isComposing(ev)) {
+                            ev.preventDefault();
+                            save(closeIt);
+                          }
+                        }}
+                      ></textarea>`
+                    : html`<div class="cell title" dir="auto">
+                        ${shown.summary}${readOnlyTag()}
                       </div>`
-            }
+                }
+              </div>
+              ${
+                (target && !target.keeps.notes) ||
+                (!(editable(FEATURE.notes) && !busy) && !shown.description)
+                  ? nothing
+                  : html`<div class="todo-joined-rule"></div>`
+              }
+              ${
+                target && !target.keeps.notes
+                  ? nothing
+                  : editable(FEATURE.notes) && !busy
+                    ? html`<textarea
+                        class="cell notes todo-grow"
+                        dir="auto"
+                        .value=${shown.description ?? ''}
+                        placeholder=${session.strings().notes}
+                        aria-label=${session.strings().notes}
+                        @input=${(ev: Event) => {
+                          if (draft.description === undefined) draftedFrom = shown.description;
+                          draft = {
+                            ...draft,
+                            description: (ev.target as HTMLTextAreaElement).value,
+                          };
+                          grow(ev.target as HTMLTextAreaElement);
+                          update();
+                        }}
+                      ></textarea>`
+                    : shown.description
+                      ? html`<div class="cell notes" dir="auto">
+                          <span class="lines">${links(session, shown.description)}</span>
+                        </div>`
+                      : nothing
+              }
+            </div>
           </div>
         </div>
         ${
-          row.checkable && !gone && !settledMove
-            ? html`<label class="cell todo-done-row">
-                <span aria-hidden="true">${laidOut(doneWords)}</span>
-                <input
-                  type="checkbox"
-                  aria-label=${doneWords}
-                  class="todo-ring"
-                  style="--calendar-card-todo-ring:${list.ring}"
-                  .checked=${row.done}
-                  aria-disabled=${intent?.state === 'sending' || intent?.state === 'acknowledged' ? 'true' : nothing}
-                  @click=${check}
-                />
-              </label>`
-            : row.done
-              ? html`<div class="cell todo-done-row">
-                  <span>${laidOut(doneWords)}</span>
-                  <span
-                    class="todo-ring thin done"
-                    style="--calendar-card-todo-ring:${list.ring}"
-                  ></span>
-                </div>`
-              : nothing
+          // The ring's name already says it, so a screen reader is not told twice.
+          completedTime
+            ? html`<div class="todo-done-line" aria-hidden="true">${laidOut(completedTime)}</div>`
+            : nothing
+        }
+        ${
+          target && !target.keeps.date
+            ? nothing
+            : canDue && dueOpen
+              ? dueEditor(
+                  { session, update, held },
+                  shape,
+                  dueDraft,
+                  (next) => {
+                    draft = { ...draft, due: next };
+                    update();
+                  },
+                  () => {
+                    touched = true;
+                    update();
+                  },
+                  touched,
+                )
+              : canDue
+                ? html`<button
+                    class="cell todo-due-summary field"
+                    aria-expanded="false"
+                    aria-label=${`${session.ha('ui.components.todo.item.due', 'Due date')}, ${dueWords}`}
+                    @click=${() => {
+                      requireTime(shape);
+                      dueOpen = true;
+                      updateFocusing('.todo-due.open input');
+                    }}
+                  >
+                    ${fieldIcon(session.kit.lit, ICON_DUE)}<span class="key field-label"
+                      >${session.ha('ui.components.todo.item.due', 'Due date')}</span
+                    >
+                    <span class=${shownState.overdue ? 'field-value todo-overdue' : 'field-value'}
+                      ><span>${laidOut(dueWords)}</span></span
+                    >${fieldEnd(session.kit.lit, ICON_CHEVRON)}
+                  </button>`
+                : html`<div class="cell todo-due-summary field">
+                    ${fieldIcon(session.kit.lit, ICON_DUE)}<span class="key field-label"
+                      >${session.ha('ui.components.todo.item.due', 'Due date')}${list.keeps.date ? nothing : readOnlyTag(FEATURE.date)}</span
+                    >
+                    <span class=${shownState.overdue ? 'field-value todo-overdue' : 'field-value'}
+                      ><span>${laidOut(dueWords)}</span></span
+                    >
+                  </div>`
         }
         ${item.noStatus ? html`<div class="sub todo-status-line">${strings.noStatus}</div>` : nothing}
         ${
           offer.kind === 'move' || chosenGone
-            ? html`<label class="cell calendar popup">
-                ${listDot(session, shape)}
-                <select
-                  aria-label=${session.ha('ui.panel.lovelace.editor.card.todo-list.name', 'To-do list')}
-                  aria-describedby=${moveLines.length ? 'todo-move-lines' : nothing}
-                  @change=${(ev: Event) => {
-                    const select = ev.target as HTMLSelectElement;
-                    const chosen = select.value;
-                    // A list the filter hid since the menu was drawn is no target (backlog item 670).
-                    if (
-                      chosen !== listId &&
-                      !moveTargetsNow(row).some((each) => each.id === chosen)
-                    ) {
-                      select.value = draft.list ?? listId;
-                      return;
-                    }
-                    draft = { ...draft, list: chosen };
-                    droppedOn = undefined;
-                    shapeFor(chosen === listId);
-                    requireTime(session.model().lists.find((each) => each.id === chosen));
-                    update();
-                  }}
+            ? session.kit.menu.choice({
+                id: 'todo-list-menu',
+                name: strings.list,
+                align: 'end',
+                options: [
+                  list,
+                  ...(chosenGone && draft.list
+                    ? [
+                        {
+                          id: draft.list,
+                          name: `${session.model().lists.find((each) => each.id === draft.list)?.name ?? draft.list} · ${strings.unavailable}`,
+                          disabled: true,
+                        },
+                      ]
+                    : []),
+                  ...(offer.kind === 'move' ? offer.targets : []),
+                ].map((each) => listOption(session, each, each.id === (draft.list ?? listId))),
+                pick: (chosen) => {
+                  // A list the filter hid since the menu was drawn is no target (backlog item 670).
+                  if (chosen !== listId && !moveTargetsNow(row).some((each) => each.id === chosen))
+                    return;
+                  draft = { ...draft, list: chosen };
+                  droppedOn = undefined;
+                  shapeFor(chosen === listId);
+                  requireTime(session.model().lists.find((each) => each.id === chosen));
+                  update();
+                },
+                trigger: {
+                  className: 'cell calendar popup field',
+                  label: `${strings.list}, ${chosenGone ? `${chosenName} · ${strings.unavailable}` : shape.name}`,
+                  ...(moveLines.length && { describedBy: 'todo-move-lines' }),
+                  content: html`${fieldIcon(session.kit.lit, ICON_LIST)}<span class="field-label"
+                      >${strings.list}</span
+                    ><span class="field-value"
+                      >${listDot(session, shape)}<span dir="auto"
+                        >${chosenGone ? `${chosenName} · ${strings.unavailable}` : shape.name}</span
+                      ></span
+                    >${fieldEnd(session.kit.lit, ICON_UPDOWN)}`,
+                },
+              })
+            : html`<div class="cell calendar field">
+                ${fieldIcon(session.kit.lit, ICON_LIST)}<span class="field-label"
+                  >${strings.list}</span
+                ><span class="field-value"
+                  >${listDot(session, list)}<span dir="auto">${list.name}</span></span
                 >
-                  ${listOptions([
-                    list,
-                    ...(chosenGone && draft.list
-                      ? [
-                          {
-                            id: draft.list,
-                            name: `${session.model().lists.find((each) => each.id === draft.list)?.name ?? draft.list} · ${strings.unavailable}`,
-                            disabled: true,
-                          },
-                        ]
-                      : []),
-                    ...(offer.kind === 'move' ? offer.targets : []),
-                  ])}${selectList(draft.list ?? listId)}
-                </select>
-              </label>`
-            : html`<div class="cell calendar">
-                ${listDot(session, list)}
-                <span dir="auto">${list.name}</span>
               </div>`
         }
         ${
@@ -1282,35 +1649,33 @@ export function itemSession(
             ? html`<div class="sub todo-move-line">${strings.reopenToMove}</div>`
             : nothing
         }
-        ${
+        ${((lines) =>
+          shape.assigns || shape.prioritizes
+            ? html`${lines}${pickers(session, {
+                held: { assignees: row.meta?.assignees ?? [], priority: row.meta?.priority },
+                assignees: draft.assignees,
+                priority: draft.priority,
+                editable: editable(FEATURE.notes) && !busy && !row.meta?.newer,
+                offersAssignees: !!shape.assigns && !!session.model().notesLine?.offersAssignees,
+                offersPriority: !!shape.prioritizes,
+                set: (next) => {
+                  if (next.assignees && draft.assignees === undefined) {
+                    pickedFrom = { ...pickedFrom, assignees: row.meta?.assignees ?? [] };
+                  }
+                  if (next.priority !== undefined && draft.priority === undefined) {
+                    pickedFrom = { ...pickedFrom, priority: row.meta?.priority };
+                  }
+                  draft = { ...draft, ...next };
+                  update();
+                },
+              })}`
+            : lines)(
           moveLines.length
             ? html`<div class="sub todo-move-line" id="todo-move-lines">
                 ${moveLines.join(' ')}
               </div>`
-            : nothing
-        }
-        ${
-          target && !target.keeps.notes
-            ? nothing
-            : editable(FEATURE.notes) && !busy
-              ? html`<textarea
-                  class="cell notes todo-grow"
-                  dir="auto"
-                  .value=${shown.description ?? ''}
-                  placeholder=${session.strings().notes}
-                  aria-label=${session.strings().notes}
-                  @input=${(ev: Event) => {
-                    draft = { ...draft, description: (ev.target as HTMLTextAreaElement).value };
-                    grow(ev.target as HTMLTextAreaElement);
-                    update();
-                  }}
-                ></textarea>`
-              : shown.description
-                ? html`<div class="cell notes" dir="auto">
-                    <span class="lines">${links(session, shown.description)}</span>
-                  </div>`
-                : nothing
-        }
+            : nothing,
+        )}
         ${!list.available ? html`<div class="sub">${list.name} · ${strings.unavailable}</div>` : nothing}
         ${
           !list.writable && list.available && !gone
@@ -1422,14 +1787,26 @@ export function itemSession(
 
 /** Where the add form starts (spec §10.3). */
 export interface AddSeed {
-  /** The list it opens on. */
-  readonly listId: string;
+  /**
+   * The list it opens on; none, with `choices`, for "Which list?" (RD8 §3), where nothing is
+   * chosen until the viewer picks one.
+   */
+  readonly listId?: string;
+  /**
+   * The lists "Which list?" offers, in order: a profile's own, from its block's + (backlog item
+   * 821). Only these are offered, as one-tap choices, and Add waits until one is picked.
+   */
+  readonly choices?: readonly string[];
   /** Its due, or none. */
   readonly due: Due;
   /** A title already typed, as an add row's draft carries it. */
   readonly title?: string;
   /** Notes already typed, as an add row's draft carries them. */
   readonly notes?: string;
+  /** Whom an add row's draft assigned it to (backlog item 847). */
+  readonly assignees?: readonly string[];
+  /** The priority an add row's draft picked. */
+  readonly priority?: Priority;
   /** Whether the due came from the press or the destination, so a list without dates says so. */
   readonly seeded: boolean;
   /**
@@ -1437,6 +1814,71 @@ export interface AddSeed {
    * keeps times, until the viewer sets the time themselves (backlog item 503).
    */
   readonly time?: string;
+}
+
+/**
+ * "Which list?" (RD8 §3): the lists a profile's + offers, as one-tap choices, each its mark (its
+ * label, else its dot) and its name, none chosen until one is pressed. A radio group, so arrows
+ * move the choice and Tab leaves it, as the add form's other choices do.
+ *
+ * @param session - The host's session
+ * @param choices - The lists offered, in order
+ * @param chosen - The list chosen, if any
+ * @param disabled - Whether nothing can be chosen now, while an add is sent
+ * @param choose - Takes a list chosen
+ * @returns The choices
+ */
+function whichList(
+  session: Session,
+  choices: readonly ListModel[],
+  chosen: string | undefined,
+  disabled: boolean,
+  choose: (id: string) => void,
+): TemplateResult {
+  const { html } = session.kit.lit;
+  const strings = session.strings();
+  const at = choices.findIndex((list) => list.id === chosen);
+  const keydown = (ev: KeyboardEvent) => {
+    const rtl = getComputedStyle(ev.currentTarget as Element).direction === 'rtl';
+    const step =
+      ev.key === 'ArrowDown' || ev.key === (rtl ? 'ArrowLeft' : 'ArrowRight')
+        ? 1
+        : ev.key === 'ArrowUp' || ev.key === (rtl ? 'ArrowRight' : 'ArrowLeft')
+          ? -1
+          : 0;
+    if (!step || disabled || !choices.length) return;
+    ev.preventDefault();
+    const from = Math.max(
+      0,
+      choices.findIndex((list) => list.id === (ev.target as HTMLElement).dataset.list),
+    );
+    choose(choices[(from + step + choices.length) % choices.length].id);
+  };
+  return html`<div
+    class="cell todo-which"
+    role="radiogroup"
+    aria-labelledby="todo-which-label"
+    @keydown=${keydown}
+  >
+    <span class="todo-which-label" id="todo-which-label">${strings.whichList}</span>
+    <div class="todo-which-choices">
+      ${choices.map(
+        (list, index) =>
+          html`<button
+            type="button"
+            role="radio"
+            class="todo-which-choice"
+            data-list=${list.id}
+            aria-checked=${list.id === chosen ? 'true' : 'false'}
+            tabindex=${index === (at < 0 ? 0 : at) ? '0' : '-1'}
+            ?disabled=${disabled}
+            @click=${() => choose(list.id)}
+          >
+            ${session.mark(list)}<span class="todo-which-name" dir="auto">${list.name}</span>
+          </button>`,
+      )}
+    </div>
+  </div>`;
 }
 
 /**
@@ -1455,12 +1897,27 @@ export function addSession(
   seed: AddSeed,
   added?: (add: AddOperation) => void,
 ): TodoPopoverSession {
-  const { options: listOptions, choose: selectList } = listPicker(session.kit.lit);
   let update = () => {};
   const held: HeldStep = {};
   /** The popover's root, once attached, where its growing fields are measured. */
   let drawnIn: ShadowRoot | undefined;
-  let listId = seed.listId;
+  let listId: string | undefined = seed.listId;
+  /**
+   * Draws again, then focuses what took the pressed control's place (spec §13.3).
+   *
+   * @param selector - The control to focus, in the popover
+   */
+  const updateFocusing = (selector: string) => {
+    update();
+    const root = drawnIn;
+    void (root?.host as { updateComplete?: Promise<unknown> } | undefined)?.updateComplete?.then(
+      () => root?.querySelector<HTMLElement>(selector)?.focus(),
+    );
+  };
+  // "Which list?": the lists offered as choices, and none chosen yet (RD8 §3).
+  const asks = seed.listId === undefined && !!seed.choices?.length;
+  let assignees: readonly string[] = seed.assignees ?? [];
+  let priority: Priority | undefined = seed.priority;
   let title = seed.title ?? '';
   let notes = seed.notes ?? '';
   let due: DueDraft = draftOf(seed.due, new Date());
@@ -1487,10 +1944,16 @@ export function addSession(
   // The lists the filter shows (backlog item 670), and the one chosen, which a filter changed by
   // another card or tab while the form is open leaves chosen rather than moving the to-do unasked.
   const lists = () => {
-    const shown = session.shown().lists;
+    // By id: a list the people filter took rows of is a copy (backlog item 823).
+    const shown = new Set(session.shown().lists.map((list) => list.id));
     return session
       .model()
-      .lists.filter((list) => list.can.add && (list.id === listId || shown.includes(list)));
+      .lists.filter(
+        (list) =>
+          list.can.add &&
+          (list.id === listId || shown.has(list.id)) &&
+          (!asks || seed.choices!.includes(list.id)),
+      );
   };
   // A list that requires a time starts it as Time does (`withRequiredTime`), as the form opens on
   // one and as one is picked.
@@ -1513,7 +1976,21 @@ export function addSession(
       update();
       return;
     }
-    const fields = addData(value, list.keeps.notes && notes.trim() ? notes.trim() : null);
+    const kept = list.keeps.notes && notes.trim() ? notes.trim() : null;
+    // A line typed into new notes stays notes; the assignee and priority picked go in the notes
+    // line, on a list that takes them (backlog item 817, DESIGN A3).
+    const fields = addData(
+      value,
+      notesToSend(
+        null,
+        {
+          body: kept,
+          ...(list.assigns && assignees.length && { assignees }),
+          ...(list.prioritizes && priority !== undefined && { priority }),
+        },
+        list.keeps.notes,
+      ),
+    );
     phase = 'sending';
     error = '';
     update();
@@ -1550,7 +2027,12 @@ export function addSession(
         title: title.trim(),
         data: fields.data,
         bits: fields.bits,
-        gate: session.gate(list.id),
+        gate: limitedGate(
+          session.host.hass(),
+          list.id,
+          fields.data.description as string | null | undefined,
+          session.gate(list.id),
+        ),
         onChange: follow,
       }),
     );
@@ -1563,7 +2045,7 @@ export function addSession(
       session.attach(root);
     },
     get label() {
-      return session.ha('ui.components.todo.item.add', 'Add item');
+      return session.strings().addTodo;
     },
     get color() {
       return session.model().lists.find((each) => each.id === listId)?.color;
@@ -1604,11 +2086,15 @@ export function addSession(
       const addable = choices.some((each) => each.id === listId);
       picker ||= choices.length > 1 || !addable;
       if (!list && !choices.length) return html`<div class="cell">${strings.readOnly}</div>`;
+      // Until "Which list?" is answered, the fields are those of the first list offered.
+      const form = list ?? choices[0];
       const busy = phase === 'sending';
       const editing = phase === 'edit';
       const kept: string[] = [];
       if (list && notes.trim() && !list.keeps.notes)
         kept.push(fill(strings.descriptionNotKept, { list: list.name }));
+      if (list && (assignees.length > 0 || priority !== undefined) && !list.keeps.notes)
+        kept.push(fill(strings.lineNotKept, { list: list.name }));
       if (list && due.on && dueSet && !list.keeps.date)
         kept.push(fill(strings.dateNotKept, { list: list.name }));
       else if (list && due.on && due.timeOn && list.keeps.date && !list.keeps.time) {
@@ -1617,114 +2103,146 @@ export function addSession(
       const ready = editing && addable && !!list && !!title.trim() && dueFrom(due, list) !== null;
       queueMicrotask(() => growAll(drawnIn));
       return html`
-        <h2 id="popover-title" class="visually-hidden" tabindex="-1">
-          ${session.ha('ui.components.todo.item.add', 'Add item')}
-        </h2>
+        <h2 id="popover-title" class="visually-hidden" tabindex="-1">${strings.addTodo}</h2>
         <button class="btn reveal" @click=${() => closeIt()}>
           ${session.ha('ui.common.close', 'Close')}
         </button>
         <div class="group todo-pop-head">
           <span class="bar"></span>
           <div class="stack">
-            <textarea
-              class="cell title todo-grow"
-              dir="auto"
-              rows="1"
-              autofocus
-              .value=${title}
-              ?disabled=${!editing}
-              placeholder=${session.ha('ui.panel.lovelace.cards.todo-list.add_item', 'Add item')}
-              aria-label=${session.ha('ui.panel.lovelace.cards.todo-list.add_item', 'Add item')}
-              @input=${(ev: Event) => {
-                title = oneLine(ev.target as HTMLTextAreaElement);
-                update();
-              }}
-              @keydown=${(ev: KeyboardEvent) => {
-                if (ev.key === 'Enter' && !isComposing(ev)) {
-                  ev.preventDefault();
-                  submit(closeIt);
-                }
-              }}
-            ></textarea>
-            ${
-              list?.keeps.date
-                ? dueEditor(
-                    { session, update, held },
-                    list,
-                    due,
-                    (next) => {
-                      timeSet ||= next.timeOn !== due.timeOn || next.time !== due.time;
-                      due = next;
-                      dueSet = true;
-                      update();
-                    },
-                    () => {
-                      touched = true;
-                      update();
-                    },
-                    touched,
-                  )
-                : nothing
-            }
+            <div class="cell todo-joined">
+              <textarea
+                class="cell title todo-grow"
+                dir="auto"
+                rows="1"
+                autofocus
+                .value=${title}
+                ?disabled=${!editing}
+                placeholder=${strings.addTodo}
+                aria-label=${strings.addTodo}
+                @input=${(ev: Event) => {
+                  title = oneLine(ev.target as HTMLTextAreaElement);
+                  update();
+                }}
+                @keydown=${(ev: KeyboardEvent) => {
+                  if (ev.key === 'Enter' && !isComposing(ev)) {
+                    ev.preventDefault();
+                    submit(closeIt);
+                  }
+                }}
+              ></textarea>
+              ${form?.keeps.notes ? html`<div class="todo-joined-rule"></div>` : nothing}
+              ${
+                form?.keeps.notes
+                  ? html`<textarea
+                      class="cell notes todo-grow"
+                      dir="auto"
+                      .value=${notes}
+                      ?disabled=${!editing}
+                      placeholder=${session.strings().notes}
+                      aria-label=${session.strings().notes}
+                      @input=${(ev: Event) => {
+                        notes = (ev.target as HTMLTextAreaElement).value;
+                        grow(ev.target as HTMLTextAreaElement);
+                        update();
+                      }}
+                    ></textarea>`
+                  : nothing
+              }
+            </div>
           </div>
         </div>
         ${
-          picker
-            ? html`<label class="cell calendar popup">
-                ${listDot(session, list, 'transparent')}
-                <select
-                  aria-label=${session.ha('ui.panel.lovelace.editor.card.todo-list.name', 'To-do list')}
-                  aria-describedby=${kept.length ? 'todo-kept' : nothing}
-                  ?disabled=${!editing}
-                  @change=${(ev: Event) => {
-                    const select = ev.target as HTMLSelectElement;
-                    // A list the filter hid since the picker was drawn is not taken; the one chosen
+          form?.keeps.date
+            ? dueEditor(
+                { session, update, held },
+                form,
+                due,
+                (next) => {
+                  timeSet ||= next.timeOn !== due.timeOn || next.time !== due.time;
+                  due = next;
+                  dueSet = true;
+                  update();
+                },
+                () => {
+                  touched = true;
+                  update();
+                },
+                touched,
+              )
+            : nothing
+        }
+        ${
+          asks
+            ? whichList(session, choices, listId, !editing, (id) => {
+                listId = id;
+                followTime();
+                requireTime();
+                updateFocusing(`.todo-which-choice[data-list="${CSS.escape(id)}"]`);
+              })
+            : picker
+              ? session.kit.menu.choice({
+                  id: 'todo-add-list-menu',
+                  name: strings.list,
+                  align: 'end',
+                  options: (addable
+                    ? choices
+                    : [
+                        {
+                          id: listId ?? '',
+                          name: `${list?.name ?? listId} · ${strings.unavailable}`,
+                          disabled: true,
+                        },
+                        ...choices,
+                      ]
+                  ).map((each) => listOption(session, each, each.id === listId)),
+                  pick: (chosen) => {
+                    // A list the filter hid since the menu was drawn is not taken; the one chosen
                     // before stays (backlog item 670).
-                    if (!lists().some((each) => each.id === select.value)) {
-                      select.value = listId;
-                      return;
-                    }
-                    listId = select.value;
+                    if (!lists().some((each) => each.id === chosen)) return;
+                    listId = chosen;
                     followTime();
                     requireTime();
                     update();
-                  }}
-                >
-                  ${listOptions(
-                    addable
-                      ? choices
-                      : [
-                          {
-                            id: listId,
-                            name: `${list?.name ?? listId} · ${strings.unavailable}`,
-                            disabled: true,
-                          },
-                          ...choices,
-                        ],
-                  )}${selectList(listId)}
-                </select>
-              </label>`
-            : html`<div class="cell calendar">
-                ${listDot(session, list)}
-                <span dir="auto">${list?.name}</span>
-              </div>`
+                  },
+                  trigger: {
+                    className: 'cell calendar popup field',
+                    label: `${strings.list}, ${addable ? list?.name : `${list?.name ?? listId} · ${strings.unavailable}`}`,
+                    disabled: !editing,
+                    ...(kept.length && { describedBy: 'todo-kept' }),
+                    content: html`${fieldIcon(session.kit.lit, ICON_LIST)}<span class="field-label"
+                        >${strings.list}</span
+                      ><span class="field-value"
+                        >${listDot(session, list, 'transparent')}<span dir="auto"
+                          >${addable ? list?.name : `${list?.name ?? listId} · ${strings.unavailable}`}</span
+                        ></span
+                      >${fieldEnd(session.kit.lit, ICON_UPDOWN)}`,
+                  },
+                })
+              : html`<div class="cell calendar field">
+                  ${fieldIcon(session.kit.lit, ICON_LIST)}<span class="field-label"
+                    >${strings.list}</span
+                  ><span class="field-value"
+                    >${listDot(session, list)}<span dir="auto">${list?.name}</span></span
+                  >
+                </div>`
         }
         ${kept.length ? html`<div class="sub" id="todo-kept">${kept.join(' ')}</div>` : nothing}
         ${
-          list?.keeps.notes
-            ? html`<textarea
-                class="cell notes todo-grow"
-                dir="auto"
-                .value=${notes}
-                ?disabled=${!editing}
-                placeholder=${session.strings().notes}
-                aria-label=${session.strings().notes}
-                @input=${(ev: Event) => {
-                  notes = (ev.target as HTMLTextAreaElement).value;
-                  grow(ev.target as HTMLTextAreaElement);
+          list && (list.assigns || list.prioritizes)
+            ? pickers(session, {
+                held: { assignees: [] },
+                assignees,
+                ...(priority !== undefined && { priority }),
+                editable: editing,
+                offersAssignees: !!list.assigns && !!session.model().notesLine?.offersAssignees,
+                offersPriority: !!list.prioritizes,
+                set: (next) => {
+                  if (next.assignees) assignees = next.assignees;
+                  if (next.priority !== undefined) priority = next.priority ?? undefined;
                   update();
-                }}
-              ></textarea>`
+                },
+              })
             : nothing
         }
         ${error ? html`<div class="error" role="alert">${error}</div>` : nothing}

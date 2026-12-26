@@ -406,6 +406,8 @@ const CUTS_INLINE_AXIS: Record<string, string[] | string> = {
   '.toolbar-month-text': [OUTSIDE_TEXT],
   '.toolbar-range-text, .label-name': 'the dates and the calendar names read out, never drawn',
   '.toolbar-legend': "the chips' box, whose padding and the chips' own keep their names off it",
+  '.toolbar-heading .toolbar-legend.scrolls':
+    "the chips' box as a strip that scrolls, padded as the box always is",
   '.legend-chip-label': [OUTSIDE_TEXT],
   '.legend-menu, .custom-menu, .layout-menu': 'a menu, whose own padding is its room',
   '.column-date-content .weather': [OUTSIDE_TEXT],
@@ -442,7 +444,7 @@ const CUTS_INLINE_AXIS: Record<string, string[] | string> = {
     'the overlay’s scrolling day list, whose rows keep their own padding',
   '.month-day-list-name': 'the day named in full, read out, never drawn',
   '.month-day-list-fit': [OUTSIDE_TEXT],
-  '.lane-header': "a lane's header, whose own padding holds its picture's ring",
+  '.lane-header': "a lane's header, which cuts only a label or a name too wide for it",
   '.lane-name': [OUTSIDE_TEXT],
   // A name in Columns' track, which takes two lines before it is cut.
   '.column-grid.with-lanes > .lane-header > .lane-name': [OUTSIDE_TEXT],

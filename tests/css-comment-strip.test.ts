@@ -279,17 +279,46 @@ describe('stripComments', () => {
     const share = saved / body.length;
 
     expect(saved).toBeGreaterThan(26_000);
-    expect(saved).toBeLessThan(332_000);
-    // The notes on the line naming the calendars a load still waits for, revealed by a delayed
-    // animation rather than a timer, and on List lanes' lines starting under the band's rule,
-    // move it to 332,000 (backlog item 837). The reading went to 331,368, taken with
+    expect(saved).toBeLessThan(342_000);
+    // The notes on forced colors' outline for a selected layout and the filtered dot, a lane's
+    // initials in a wide script and the filter menu's width with a profile's chevron (DESIGN A45,
+    // A46) move it to 342,000: the reading went to 340,891, taken with stripComments after the
+    // last comment was written.
+    // The notes on an untinted event's washes starting before its edge on every card, moved from
+    // the to-do file with its search ring's own layer and the date's wash stopping short of it
+    // (backlog items 866, 867 and 870), move it to 340,000: the reading went to 339,092, taken with
     // stripComments after the last comment was written.
-    // The notes on the day's wash as a layer fitted to the lines around the day, on why a header's
-    // layer is not isolated, on Grid's column box carrying it, on a scrolling date's strip keeping a
-    // translucent ground single and its ground in forced colors, and on browsers without :has(),
-    // move it to 331,000 (backlog items 842 and 854). The reading went to 330,258, taken with
+    // The filter's profile names in their color (DESIGN A41) move it to 337,000: the reading went
+    // to 336,191, taken with stripComments after the last comment was written.
+    // Wave S's one look for the card's menus (DESIGN A37), the reasoning behind its check, its
+    // rows and its frame, and the filter's checks wired to it, moved it to 336,000: the reading
+    // went to 335,275.
+    // Merging v7.1's notes on the line naming the calendars a load still waits for (backlog item
+    // 837) into v7.2 with the profile colors, the editor's Profiles block and the overdue and
+    // completed to-dos moves it to 334,000: the combined reading went to 333,081, taken with
+    // stripComments after the merge.
+    // On v7.1, the notes on the line naming the calendars a load still waits for, revealed by a
+    // delayed animation rather than a timer, and on List lanes' lines starting under the band's
+    // rule, moved it to 332,000 (backlog item 837). The reading went to 331,368, taken with
     // stripComments after the last comment was written.
-    // The paired List date and marker geometry moved the reading to 324,158 (issue 155).
+    // Merging v7.1's notes on the day's wash (backlog items 842 and 854) into v7.2 with the popover
+    // menu, avatar, All view and inline pill work moves it to 332,000: the combined reading went to
+    // 331,658, taken with stripComments after the merge.
+    // On v7.1, the notes on the day's wash as a layer fitted to the lines around the day, on why a
+    // header's layer is not isolated, on Grid's column box carrying it, on a scrolling date's strip
+    // keeping a translucent ground single and its ground in forced colors, and on browsers without
+    // :has(), moved it to 331,000 (backlog items 842 and 854). The reading went to 330,258, taken
+    // with stripComments after the last comment was written.
+    // Merging v7.1's list accents and List lanes' countdown notes (backlog items 838 to 841) into
+    // v7.2 with the popover menu, avatar, All view, editor and inline pill work leaves it at
+    // 327,000: the combined reading went to 326,136, taken with stripComments after the merge.
+    // Merging v7.1's paired List date and marker notes (issue 155) into v7.2 leaves it at 327,000:
+    // the combined reading went to 325,558, taken with stripComments after the merge.
+    // The notes on the filter's chips scrolling sideways while three of them fit move it to 327,000:
+    // the strip's gaps and gutter, its fade, a drag, and the lines forced colors draw in place of
+    // the fade. The reading went to 325,091, taken with stripComments after the last comment was
+    // written.
+    // On v7.1, the paired List date and marker geometry moved the reading to 324,158 (issue 155).
     // The notes on the now pill reaching into the card's padding rather than widening the axis, and
     // on today's first day starting its line at the pill, move it to 324,000 (backlog item 798).
     // The reading went to 323,125, taken with stripComments after the last comment was written.

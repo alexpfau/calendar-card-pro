@@ -8,7 +8,7 @@
 import { type TemplateResult, html, nothing } from 'lit';
 import { styleMap } from 'lit/directives/style-map.js';
 
-import { type StripAction, strip } from './calendars';
+import { type StripAction, rowLabel, strip } from './calendars';
 
 /** One stored line, as its row shows it. */
 export interface AuditRow {
@@ -101,15 +101,19 @@ export interface AuditGroupView {
   readonly rows: ReadonlyArray<unknown>;
   /** A calendar's group, under the Calendars heading. */
   readonly sub?: boolean;
-  /** A calendar group's dot color, as its row on the overview draws it. */
+  /**
+   * The dot's color, as the row under All Calendars & Lists draws it: its profile's, for a profile,
+   * a calendar and a list alike.
+   */
   readonly color?: string;
   /** A calendar group's text or emoji label. */
   readonly badge?: string;
 }
 
 /**
- * A group: its title and action, the line under its title, and its rows. A calendar's
- * group leads with its dot and label, as its row on the overview does.
+ * A group: its title and action, the line under its title, and its rows. A profile's, a
+ * calendar's or a list's group leads with its dot, and a calendar's with its label, as its row
+ * under All Calendars & Lists does.
  *
  * @param group - What it shows
  * @returns The group
@@ -125,11 +129,7 @@ export function auditGroup(group: AuditGroupView): TemplateResult {
                 aria-hidden="true"
                 style=${styleMap(group.color ? { '--cal-dot': group.color } : {})}
               ></span>
-              ${
-                group.badge
-                  ? html`<span class="cal-badge" aria-hidden="true">${group.badge}</span>`
-                  : nothing
-              }
+              ${rowLabel(group.badge ? { type: 'text', value: group.badge } : undefined, false)}
               <h4 class="heading" tabindex="-1">${group.title}</h4>`
           : html`<h3 class="heading" tabindex="-1">${group.title}</h3>`
       }

@@ -15,19 +15,27 @@
 
 import { afterEach, describe, expect, it } from 'vitest';
 
+import '../src/calendar-card-pro';
 import {
+  entryAction,
   fakeHass,
   goEntry,
   goOverview,
   keysOf,
   lastConfig,
   mountEditor,
+  openEntryMenu,
   reportsOf,
+  storedEntries,
 } from './helpers/editor-host';
 import * as Config from '../src/config/config';
 import type * as Types from '../src/config/types';
 import { freeSwatch } from '../src/rendering/editor/colors';
+import { toNested } from '../src/rendering/editor/profiles';
 import { refusals, splitEntry, splitInList } from '../src/rendering/editor/split';
+import { getEntityAccentColorWithOpacity } from '../src/utils/events';
+import * as Zone from '../src/utils/zone';
+import { createZoneEngine } from '../src/zone/engine';
 
 afterEach(() => document.body.replaceChildren());
 
@@ -97,6 +105,29 @@ describe('when Split refuses', () => {
       undefined,
     );
   });
+
+  it('holds Match Words to how the entry’s own blocklist matches', () => {
+    expect(
+      refusals({ entity: 'calendar.ben', blocklist: 'T', filter_match: 'start' }, card()).match,
+    ).toBe('start');
+    expect(refusals({ entity: 'calendar.ben', blocklist: 'Soccer' }, card()).match).toBe(
+      'anywhere',
+    );
+    expect(
+      refusals({ entity: 'calendar.ben', filter_match: 'whole_words' }, card()).match,
+    ).toBeUndefined();
+  });
+
+  it('reads a list in the entry’s Match Words, where the `u` flag refuses what `i` alone takes', () => {
+    // `\-` compiles anywhere and not under the flag the whole-word modes add.
+    expect(
+      refusals({ entity: 'calendar.ben', blocklist: 'A\\-B' }, card()).pattern,
+    ).toBeUndefined();
+    expect(
+      refusals({ entity: 'calendar.ben', blocklist: 'A\\-B', filter_match: 'whole_words' }, card())
+        .pattern,
+    ).toBe('split.refused.blocklist');
+  });
 });
 
 describe('what Split writes', () => {
@@ -156,6 +187,27 @@ describe('what Split writes', () => {
     expect(titled).toEqual({ entity: 'calendar.ben', allowlist: 'Training' });
   });
 
+  it('writes how the words match on both parts, and nothing for anywhere', () => {
+    const [worded, other] = splitEntry(
+      { entity: 'calendar.ben' },
+      { kind: 'words', terms: ['T'], field: 'title', match: 'start' },
+      [{}, {}],
+    );
+    expect(worded).toEqual({ entity: 'calendar.ben', allowlist: 'T', filter_match: 'start' });
+    expect(other).toEqual({ entity: 'calendar.ben', blocklist: 'T', filter_match: 'start' });
+
+    // The split's own choice governs both parts' lists, so an entry's other mode does not stay.
+    const anywhere = splitEntry(
+      { entity: 'calendar.ben', filter_match: 'whole_words' },
+      { kind: 'words', terms: ['T'], field: 'title', match: 'anywhere' },
+      [{}, {}],
+    );
+    expect(anywhere).toEqual([
+      { entity: 'calendar.ben', allowlist: 'T' },
+      { entity: 'calendar.ben', blocklist: 'T' },
+    ]);
+  });
+
   it('joins the words to a blocklist the entry has, and keeps it beside the allowlist', () => {
     const [worded, other] = splitEntry(
       { entity: 'calendar.ben', blocklist: 'Soccer' },
@@ -171,7 +223,7 @@ describe('what Split writes', () => {
         { kind: 'words', terms: ['Training'], field: 'title' },
         [{}, {}],
       )[1].blocklist,
-    ).toBe('(?:^Bin)|(?:Training)');
+    ).toBe('^Bin|Training');
   });
 
   it('takes a part’s label off where it is cleared, and its color where it follows the card', () => {
@@ -239,7 +291,26 @@ function upcoming(): Types.CalendarEventData[] {
 }
 
 /**
- * The editor on a card with Ben and Anna, on Ben's page.
+ * A calendar entry as its profile stores it: the entry's own color is the child's `color`, and its
+ * event color the child's `event_color` (DESIGN §1).
+ *
+ * @param entry - The entry, in the entry's spelling
+ * @returns The child
+ */
+function asChild(entry: Types.EntityConfig): Record<string, unknown> {
+  const { accent_color: own, color: events, ...rest } = entry as unknown as Record<string, unknown>;
+  return {
+    ...rest,
+    ...(own === undefined ? {} : { color: own }),
+    ...(events === undefined ? {} : { event_color: events }),
+  };
+}
+
+/** The calendars a configuration the editor reported holds, in the entry's spelling. */
+const written = (editor: Editor): unknown[] => storedEntries(lastConfig(editor));
+
+/**
+ * The editor on a card with Ben and Anna, each a profile of their own, on Ben's calendar's page.
  *
  * @param ben - Ben's entry
  * @param options - The card's own options, and a REST answer
@@ -256,7 +327,10 @@ async function onBensPage(
   const editor = await mountEditor(
     {
       config_version: Config.CURRENT_CONFIG_VERSION,
-      entities: [ben, 'calendar.anna'],
+      profiles: [
+        { id: 'ben', calendars: [asChild(ben)] },
+        { id: 'anna', calendars: ['calendar.anna'] },
+      ],
       ...options.card,
     },
     {
@@ -298,7 +372,113 @@ const text = (element: Element | null | undefined): string =>
   (element?.textContent ?? '').replace(/\s+/g, ' ').trim();
 
 describe('Split This Calendar on an entry’s page', () => {
-  it('opens from the row under Which Events and as the first item of the page’s ⋮', async () => {
+  it.each([
+    {
+      name: 'Anna',
+      from: [
+        { id: 'ben', calendars: ['calendar.ben'] },
+        { id: 'anna', calendars: ['calendar.anna'] },
+      ],
+      switchSource: false,
+    },
+    {
+      name: 'Ben',
+      from: [{ id: 'ben', calendars: [{ entity: 'calendar.ben', color: 'var(--blue-color)' }] }],
+      switchSource: true,
+    },
+  ])(
+    'uses the color the split draft gives Automatic for $name',
+    async ({ name, from, switchSource }) => {
+      const { editor } = await onBensPage(undefined, { card: { profiles: from } });
+      const entity = `calendar.${name.toLowerCase()}`;
+      if (!switchSource) await goEntry(editor, keysOf(editor, 'entry')[1]);
+      await press(editor, 'split-row');
+      await press(editor, 'split-next');
+      const first = root(editor).querySelector<HTMLElement>('.split-part')!;
+      if (switchSource) {
+        first.querySelector<HTMLButtonElement>('.color-toggle')!.click();
+        await editor.updateComplete;
+        first.querySelector<HTMLInputElement>('[data-color-row="follow-card"] input')!.click();
+        await editor.updateComplete;
+      }
+
+      const asDrawn = () => {
+        const card = document.createElement('calendar-card-pro-dev');
+        card.setConfig(lastConfig(editor)! as unknown as Types.Config);
+        return getEntityAccentColorWithOpacity(entity, card.config);
+      };
+      const expected = asDrawn();
+      expect(expected).toBe(
+        switchSource ? Config.DEFAULT_CONFIG.accent_color : 'var(--deep-purple-color)',
+      );
+      expect(
+        first
+          .querySelector<HTMLElement>('.color-toggle .color-dot')
+          ?.style.getPropertyValue('--dot')
+          .trim(),
+      ).toBe(expected);
+      const headDot = () =>
+        root(editor)
+          .querySelector<HTMLElement>('.split-part-head .cal-dot')
+          ?.style.getPropertyValue('--cal-dot');
+      expect(headDot()).toBe(expected);
+      await press(editor, 'split-next');
+      expect(headDot()).toBe(expected);
+      await settle(editor);
+      await press(editor, 'split-apply');
+      expect(asDrawn()).toBe(expected);
+      const saved = written(editor) as Array<string | Types.EntityConfig>;
+      expect(
+        saved.find((entry) => typeof entry !== 'string' && entry.entity === entity),
+      ).not.toHaveProperty('accent_color');
+    },
+  );
+
+  it.each([
+    { profileColor: '#5b6abf', inherited: '#5b6abf' },
+    { profileColor: undefined, inherited: '#17354d' },
+  ])(
+    'preview and review follow Ben’s profile with color $profileColor',
+    async ({ profileColor, inherited }) => {
+      const { editor } = await onBensPage(undefined, {
+        card: {
+          accent_color: '#17354d',
+          profiles: [{ id: 'ben', name: 'Ben', color: profileColor, calendars: ['calendar.ben'] }],
+        },
+      });
+      const headDots = () =>
+        [...root(editor).querySelectorAll<HTMLElement>('.split-part-head .cal-dot')].map((dot) =>
+          dot.style.getPropertyValue('--cal-dot'),
+        );
+      await press(editor, 'split-row');
+      await press(editor, 'split-next');
+
+      const first = root(editor).querySelector<HTMLElement>('.split-part .color-toggle')!;
+      expect(text(first.querySelector('.color-value'))).toBe('Same as Ben');
+      expect(
+        first.querySelector<HTMLElement>('.color-dot')?.style.getPropertyValue('--dot').trim(),
+      ).toBe(inherited);
+      const [, free] = written(editor) as Types.EntityConfig[];
+      expect(free.accent_color).toMatch(/^var\(--.+-color\)$/);
+      expect(headDots()).toEqual([inherited, free.accent_color]);
+
+      first.click();
+      await editor.updateComplete;
+      const row = root(editor).querySelector('[data-color-row="follow-card"]')!;
+      expect(text(row.querySelector('.color-row-label'))).toBe('Same as Ben');
+      expect(row.querySelector('input')).toHaveProperty('checked', true);
+      await press(editor, 'split-next');
+      await settle(editor);
+      expect(headDots()).toEqual([inherited, free.accent_color]);
+      await press(editor, 'split-apply');
+      expect(written(editor)).toEqual([
+        { entity: 'calendar.ben', event_type: 'all_day' },
+        { entity: 'calendar.ben', event_type: 'timed', accent_color: free.accent_color },
+      ]);
+    },
+  );
+
+  it('opens from the row under Which Events and as the first item of its row’s ⋮', async () => {
     const { editor } = await onBensPage();
 
     expect(
@@ -306,14 +486,19 @@ describe('Split This Calendar on an entry’s page', () => {
         .querySelector('[data-heading="page.which_events"] .split-row')
         ?.getAttribute('aria-label'),
     ).toBe('Split This Calendar: Ben');
-    await press(editor, 'more:page');
+    // On its profile's page, the row's ⋮ offers it first (A34), and opens it on the entry's page.
+    const ben = Number(root(editor).querySelector('.entry-page')!.getAttribute('data-entry-key'));
+    await openEntryMenu(editor, ben);
     const first = root(editor).querySelector('.strip button');
-    expect(first?.getAttribute('data-focus')).toBe('strip:page:split');
+    expect(first?.getAttribute('data-focus')).toBe(`strip:child:entry:${ben}:split`);
     // Starting with the words it shows, so a speech user can say them (WCAG 2.5.3).
     expect(first?.textContent?.trim()).toBe('Split This Calendar');
     expect(first?.getAttribute('aria-label')).toBe('Split This Calendar: Ben');
 
-    await press(editor, 'strip:page:split');
+    await press(editor, `strip:child:entry:${ben}:split`);
+    expect(root(editor).querySelector('.entry-page')?.getAttribute('data-entry-key')).toBe(
+      String(ben),
+    );
     expect(task(editor)?.getAttribute('role')).toBe('group');
     expect(task(editor)?.getAttribute('aria-label')).toBe('Split This Calendar');
     expect(root(editor).querySelector('.split-steps')?.getAttribute('aria-label')).toBe(
@@ -382,8 +567,7 @@ describe('Split This Calendar on an entry’s page', () => {
     const { editor, paths } = await onBensPage();
     const [benKey, annaKey] = keysOf(editor, 'entry');
     await press(editor, 'split-row');
-    const reported = (): number =>
-      (lastConfig(editor)?.entities as unknown[] | undefined)?.length ?? 1;
+    const reported = (): number => (lastConfig(editor) === undefined ? 1 : written(editor).length);
 
     // How: All-Day vs. With a Time is chosen; nothing is sent yet.
     expect(
@@ -393,7 +577,7 @@ describe('Split This Calendar on an entry’s page', () => {
 
     // Colors: the card previews both parts, while the editor keeps the one entry.
     await press(editor, 'split-next');
-    const preview = lastConfig(editor)!.entities as Types.EntityConfig[];
+    const preview = written(editor) as Types.EntityConfig[];
     expect(preview.map((each) => (typeof each === 'string' ? each : each.event_type))).toEqual([
       'all_day',
       'timed',
@@ -432,8 +616,12 @@ describe('Split This Calendar on an entry’s page', () => {
     );
 
     await press(editor, 'split-apply');
-    const written = lastConfig(editor)!.entities as Types.EntityConfig[];
-    expect(written).toEqual([preview[0], preview[1], 'calendar.anna']);
+    expect(written(editor)).toEqual([preview[0], preview[1], 'calendar.anna']);
+    // Both parts under Ben's profile, Anna's untouched.
+    expect(lastConfig(editor)!.profiles).toEqual([
+      { id: 'ben', calendars: [asChild(preview[0]), asChild(preview[1])] },
+      { id: 'anna', calendars: ['calendar.anna'] },
+    ]);
     const keys = keysOf(editor, 'entry');
     expect(keys[0]).toBe(benKey);
     expect(keys[2]).toBe(annaKey);
@@ -445,7 +633,7 @@ describe('Split This Calendar on an entry’s page', () => {
 
     // One step back, to the one entry.
     await press(editor, 'split-undo');
-    expect(lastConfig(editor)!.entities).toEqual([
+    expect(written(editor)).toEqual([
       { entity: 'calendar.ben', accent_color: 'var(--blue-color)' },
       'calendar.anna',
     ]);
@@ -453,18 +641,26 @@ describe('Split This Calendar on an entry’s page', () => {
     expect(root(editor).querySelector('.split-done')).toBeNull();
   });
 
-  it('lists the two entries on the overview, tagged New', async () => {
+  it('lists the two entries on their profile’s page, tagged New', async () => {
     const { editor } = await onBensPage();
     await press(editor, 'split-row');
     await press(editor, 'split-next');
     await press(editor, 'split-next');
     await press(editor, 'split-apply');
-    await press(editor, 'back-top');
+    await goOverview(editor);
+    await press(editor, 'profile-row:ben');
 
-    const tagged = [...root(editor).querySelectorAll('.cal-row')]
+    // Both are Ben's profile's calendars now, listed on its page.
+    const page = root(editor).querySelector('[data-page="profile:ben"]')!;
+    expect(page.querySelectorAll('.cal-row')).toHaveLength(2);
+    const tagged = [...page.querySelectorAll('.cal-row')]
       .filter((row) => row.querySelector('.tag') !== null)
       .map((row) => text(row.querySelector('.cal-title')));
-    expect(tagged).toEqual(['1 · All-day events New', '2 · Events with a time New']);
+    // Each row stands alone on the page, so it names its calendar.
+    expect(tagged).toEqual([
+      'Ben, entry 1, All-day events New',
+      'Ben, entry 2, Events with a time New',
+    ]);
   });
 
   it('splits by words over the entry’s own blocklist, Match Against held to its field', async () => {
@@ -481,7 +677,7 @@ describe('Split This Calendar on an entry’s page', () => {
     const form = root(editor).querySelector<HTMLElement & { data: Record<string, unknown> }>(
       'ha-form.split-words',
     )!;
-    expect(form.data).toEqual({ filter_field: 'location', words: [''] });
+    expect(form.data).toEqual({ filter_field: 'location', filter_match: 'anywhere', words: [''] });
     // The field is shown as held, not as a choice that is then ignored.
     expect(matchAgainst(form).disabled).toBe(true);
     expect(
@@ -506,9 +702,71 @@ describe('Split This Calendar on an entry’s page', () => {
     );
 
     await press(editor, 'split-apply');
-    expect((lastConfig(editor)!.entities as unknown[]).slice(0, 2)).toEqual([
+    expect(written(editor).slice(0, 2)).toEqual([
       { entity: 'calendar.ben', blocklist: 'Field', filter_field: 'location', allowlist: 'Lake' },
       expect.objectContaining({ blocklist: 'Field|Lake', filter_field: 'location' }),
+    ]);
+  });
+
+  it('splits by whole words at the start, and says so before it writes', async () => {
+    const { editor } = await onBensPage();
+    await press(editor, 'split-row');
+    const words = root(editor).querySelector<HTMLInputElement>('[data-focus="split-how:words"]')!;
+    words.checked = true;
+    words.dispatchEvent(new Event('change'));
+    await editor.updateComplete;
+    const form = root(editor).querySelector<HTMLElement>('ha-form.split-words')!;
+    expect(matchWords(form).disabled).toBe(false);
+    form.dispatchEvent(
+      new CustomEvent('value-changed', {
+        detail: { value: { filter_field: 'title', filter_match: 'start', words: ['T'] } },
+      }),
+    );
+    await editor.updateComplete;
+    await press(editor, 'split-next');
+    await press(editor, 'split-next');
+    await settle(editor);
+    expect(text(task(editor))).toContain('Event title contains T, as whole words at the start');
+    expect(text(task(editor))).toContain(
+      'Writes Only Show Events Containing: T, matching the event title, Match Words: As whole words at the start',
+    );
+
+    await press(editor, 'split-apply');
+    expect(written(editor).slice(0, 2)).toEqual([
+      expect.objectContaining({ allowlist: 'T', filter_match: 'start' }),
+      expect.objectContaining({ blocklist: 'T', filter_match: 'start' }),
+    ]);
+  });
+
+  it('holds Match Words to the entry’s blocklist, whatever the form sends', async () => {
+    const { editor } = await onBensPage({
+      entity: 'calendar.ben',
+      blocklist: 'Field',
+      filter_match: 'whole_words',
+    });
+    await press(editor, 'split-row');
+    const words = root(editor).querySelector<HTMLInputElement>('[data-focus="split-how:words"]')!;
+    words.checked = true;
+    words.dispatchEvent(new Event('change'));
+    await editor.updateComplete;
+    const form = root(editor).querySelector<HTMLElement & { data: Record<string, unknown> }>(
+      'ha-form.split-words',
+    )!;
+    expect(form.data.filter_match).toBe('whole_words');
+    expect(matchWords(form).disabled).toBe(true);
+    form.dispatchEvent(
+      new CustomEvent('value-changed', {
+        detail: { value: { filter_field: 'title', filter_match: 'anywhere', words: ['Lake'] } },
+      }),
+    );
+    await editor.updateComplete;
+    await press(editor, 'split-next');
+    await press(editor, 'split-next');
+    await settle(editor);
+    await press(editor, 'split-apply');
+    expect(written(editor).slice(0, 2)).toEqual([
+      expect.objectContaining({ allowlist: 'Lake', filter_match: 'whole_words' }),
+      expect.objectContaining({ blocklist: 'Field|Lake', filter_match: 'whole_words' }),
     ]);
   });
 
@@ -563,7 +821,7 @@ describe('Split This Calendar on an entry’s page', () => {
     await close(editor);
 
     expect(task(editor)).toBeNull();
-    expect(lastConfig(editor)!.entities).toEqual([
+    expect(written(editor)).toEqual([
       { entity: 'calendar.ben', accent_color: 'var(--blue-color)' },
       'calendar.anna',
     ]);
@@ -611,7 +869,9 @@ describe('Split This Calendar on an entry’s page', () => {
     }
 
     expect(
-      (editor as unknown as { _rawConfig: Record<string, unknown> })._rawConfig.entities,
+      storedEntries(
+        toNested((editor as unknown as { _rawConfig: Record<string, unknown> })._rawConfig),
+      ),
     ).toEqual([{ entity: 'calendar.ben', accent_color: 'var(--blue-color)' }, 'calendar.anna']);
   });
 
@@ -620,11 +880,12 @@ describe('Split This Calendar on an entry’s page', () => {
     await press(editor, 'split-row');
     await press(editor, 'split-next');
 
-    await press(editor, 'more:page');
-    await press(editor, 'strip:page:duplicate');
+    // Any other change: here the calendar's Show Twice Here, from its row on its profile's page.
+    const ben = Number(root(editor).querySelector('.entry-page')!.getAttribute('data-entry-key'));
+    await entryAction(editor, ben, 'twice');
 
     expect(task(editor)).toBeNull();
-    expect(lastConfig(editor)!.entities).toEqual([
+    expect(written(editor)).toEqual([
       { entity: 'calendar.ben', accent_color: 'var(--blue-color)' },
       { entity: 'calendar.ben', accent_color: 'var(--blue-color)' },
       'calendar.anna',
@@ -688,25 +949,37 @@ describe('Split This Calendar in Stored Settings', () => {
       ._history;
 
     const split = await audit(editor);
-    expect(Object.keys(split).filter((path) => path.startsWith('entities'))).toEqual([
-      'entities[0].days_of_week',
-      'entities[0].event_type',
+    // Ben's two entries, under his profile (backlog item 821); the upgrade's own Show Avatar
+    // lines aside.
+    const ben = (paths: Record<string, string>) =>
+      Object.keys(paths).filter(
+        (path) => path.startsWith('profiles[0].calendars') && !path.endsWith('.show_avatar'),
+      );
+    expect(ben(split)).toEqual([
+      'profiles[0].calendars[0].days_of_week',
+      'profiles[0].calendars[0].event_type',
       // Part 1 keeps Ben's color, which follows the card; part 2 takes a free swatch.
-      'entities[1].days_of_week',
-      'entities[1].event_type',
-      'entities[1].accent_color',
+      'profiles[0].calendars[1].days_of_week',
+      'profiles[0].calendars[1].event_type',
+      'profiles[0].calendars[1].color',
     ]);
-    expect(split['entities[0].event_type']).not.toBe(split['entities[1].event_type']);
+    expect(split['profiles[0].calendars[0].event_type']).not.toBe(
+      split['profiles[0].calendars[1].event_type'],
+    );
 
     // One step: Undo takes the whole split back, and nothing further is left to undo.
     await press(editor, 'undo');
     const undone = await audit(editor);
-    expect(Object.keys(undone).filter((path) => path.startsWith('entities'))).toEqual([
-      'entities[0].days_of_week',
-    ]);
+    expect(ben(undone)).toEqual(['profiles[0].calendars[0].days_of_week']);
     expect(history.undo()).toBeUndefined();
   });
 });
+
+/** The Match Words node of a By Words form's schema. */
+function matchWords(form: HTMLElement): { disabled?: boolean } {
+  const schema = (form as unknown as { schema: { name: string; disabled?: boolean }[] }).schema;
+  return schema.find((node) => node.name === 'filter_match')!;
+}
 
 /** The Match Against node of a By Words form's schema. */
 function matchAgainst(form: HTMLElement): { disabled?: boolean } {
@@ -719,11 +992,11 @@ describe('Split This Calendar when the editor goes away or a run is left behind'
     const { editor } = await onBensPage();
     await press(editor, 'split-row');
     await press(editor, 'split-next');
-    expect((lastConfig(editor)!.entities as unknown[]).length).toBe(3);
+    expect(written(editor)).toHaveLength(3);
 
     editor.remove();
 
-    expect(lastConfig(editor)!.entities).toEqual([
+    expect(written(editor)).toEqual([
       { entity: 'calendar.ben', accent_color: 'var(--blue-color)' },
       'calendar.anna',
     ]);
@@ -739,7 +1012,7 @@ describe('Split This Calendar when the editor goes away or a run is left behind'
     await press(editor, 'split-close');
     await press(editor, 'split-row');
     await press(editor, 'split-next');
-    const sent = (): unknown => (lastConfig(editor)!.entities as Types.EntityConfig[])[0].label;
+    const sent = (): unknown => (written(editor) as Types.EntityConfig[])[0].label;
     const before = sent();
 
     stale.dispatchEvent(new CustomEvent('value-changed', { detail: { value: { label: 'Old' } } }));
@@ -774,5 +1047,45 @@ describe('a word list the card cannot read', () => {
       '[data-field="calendar:blocklist"] ha-form',
     );
     expect(form?.error).toBeUndefined();
+  });
+});
+
+describe('Review across a change of the time zone (backlog item 900)', () => {
+  afterEach(() => {
+    Zone.use(undefined);
+  });
+
+  it('reads the events again for the window the new zone gives, and drops the old reply', async () => {
+    const replies: Array<(events: Types.CalendarEventData[]) => void> = [];
+    const { editor, paths } = await onBensPage(undefined, {
+      callApi: () => new Promise((resolve) => replies.push(resolve)),
+    });
+    await press(editor, 'split-row');
+    await press(editor, 'split-next');
+    await press(editor, 'split-next');
+    await settle(editor);
+    expect(paths).toHaveLength(1);
+
+    // The card's zone moves while the first read is still out; the editor draws again once it has.
+    Zone.use(createZoneEngine('Pacific/Honolulu')!);
+    editor.requestUpdate();
+    await settle(editor);
+    expect(paths).toHaveLength(2);
+    const start = (path: string): number =>
+      Date.parse(new URLSearchParams(path.split('?')[1]).get('start')!);
+    // Honolulu's midnight is ten hours after UTC's, on today or the day before.
+    expect([10, -14]).toContain((start(paths[1]) - start(paths[0])) / 3_600_000);
+
+    replies[1](upcoming());
+    await settle(editor);
+    replies[0]([]);
+    await settle(editor);
+    const cards = [...root(editor).querySelectorAll('.split-part')].map(text);
+    expect(cards[0]).toContain('· Soccer Tournament');
+
+    // Nothing moved since: drawing again reads nothing more.
+    editor.requestUpdate();
+    await settle(editor);
+    expect(paths).toHaveLength(2);
   });
 });

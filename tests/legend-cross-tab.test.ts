@@ -16,6 +16,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { buildConfig } from './fixtures';
+import { migrate } from '../src/config/migrate';
 import type * as Types from '../src/config/types';
 import * as EventUtils from '../src/utils/events';
 import {
@@ -45,6 +46,10 @@ const NOW = new Date(Date.UTC(2026, 5, 17, 10, 0));
 
 const ANNA = 'calendar.anna';
 const BEN = 'calendar.ben';
+
+/** The filter's key for each calendar's profile, named for the calendar's object id. */
+const ANNA_KEY = 'profile:anna';
+const BEN_KEY = 'profile:ben';
 
 const HELD: Record<string, Types.CalendarEventData[]> = {
   [ANNA]: [
@@ -79,7 +84,8 @@ const CONFIG = buildConfig({
   },
 });
 
-const FINGERPRINT = configFingerprint(CONFIG);
+/** What the card keys its device's choices by: its configuration's profile shape. */
+const FINGERPRINT = configFingerprint(migrate(CONFIG as unknown as Record<string, unknown>).config);
 
 interface CardUnderTest extends HTMLElement {
   setConfig(config: unknown): void;
@@ -182,26 +188,26 @@ afterEach(() => {
 describe('a card and the same card in another tab', () => {
   /** The reported case: the other tab's reset, then a press here. */
   it('keeps a reset made in another tab when a calendar is hidden here next', async () => {
-    writeHiddenCalendars(FINGERPRINT, [ANNA]);
+    writeHiddenCalendars(FINGERPRINT, [ANNA_KEY]);
     const card = await mount();
-    expect(hiddenOn(card)).toEqual([ANNA]);
+    expect(hiddenOn(card)).toEqual([ANNA_KEY]);
 
     inAnotherTab(() => forgetChoice(FINGERPRINT));
     await settle(card);
     expect(hiddenOn(card)).toEqual([]);
     expect(titles(card)).toContain('Dentist');
 
-    await press(card, BEN);
-    expect(readHiddenCalendars(FINGERPRINT)).toEqual([BEN]);
+    await press(card, BEN_KEY);
+    expect(readHiddenCalendars(FINGERPRINT)).toEqual([BEN_KEY]);
     expect(callApi).toHaveBeenCalledTimes(2);
   });
 
   it('hides a calendar another tab hides, and shows it when that tab does', async () => {
     const card = await mount();
 
-    inAnotherTab(() => writeHiddenCalendars(FINGERPRINT, [BEN]));
+    inAnotherTab(() => writeHiddenCalendars(FINGERPRINT, [BEN_KEY]));
     await settle(card);
-    expect(hiddenOn(card)).toEqual([BEN]);
+    expect(hiddenOn(card)).toEqual([BEN_KEY]);
     expect(titles(card)).not.toContain('Football');
 
     inAnotherTab(() => writeHiddenCalendars(FINGERPRINT, []));
@@ -210,20 +216,20 @@ describe('a card and the same card in another tab', () => {
   });
 
   it('ignores a write for another configuration, the view alone, or another storage', async () => {
-    writeHiddenCalendars(FINGERPRINT, [ANNA]);
+    writeHiddenCalendars(FINGERPRINT, [ANNA_KEY]);
     const card = await mount();
 
-    inAnotherTab(() => writeHiddenCalendars('another-card', [ANNA, BEN]));
+    inAnotherTab(() => writeHiddenCalendars('another-card', [ANNA_KEY, BEN_KEY]));
     inAnotherTab(() => writeViewChoice(FINGERPRINT, 'column'));
     localStorage.removeItem(VIEW_CHOICE_STORAGE_KEY);
     window.dispatchEvent(new StorageEvent('storage', { key: null, storageArea: sessionStorage }));
     await settle(card);
 
-    expect(hiddenOn(card)).toEqual([ANNA]);
+    expect(hiddenOn(card)).toEqual([ANNA_KEY]);
   });
 
   it('shows every calendar when another tab clears the storage', async () => {
-    writeHiddenCalendars(FINGERPRINT, [ANNA]);
+    writeHiddenCalendars(FINGERPRINT, [ANNA_KEY]);
     const card = await mount();
 
     localStorage.clear();
@@ -234,7 +240,7 @@ describe('a card and the same card in another tab', () => {
   });
 
   it('catches up when attached again, having heard nothing while detached', async () => {
-    writeHiddenCalendars(FINGERPRINT, [ANNA]);
+    writeHiddenCalendars(FINGERPRINT, [ANNA_KEY]);
     const card = await mount();
     card.remove();
 
@@ -243,17 +249,17 @@ describe('a card and the same card in another tab', () => {
     await settle(card);
     expect(hiddenOn(card)).toEqual([]);
 
-    await press(card, BEN);
-    expect(readHiddenCalendars(FINGERPRINT)).toEqual([BEN]);
+    await press(card, BEN_KEY);
+    expect(readHiddenCalendars(FINGERPRINT)).toEqual([BEN_KEY]);
   });
 
   it('catches up when its tab comes back, for a write no event reached', async () => {
-    writeHiddenCalendars(FINGERPRINT, [ANNA]);
+    writeHiddenCalendars(FINGERPRINT, [ANNA_KEY]);
     const card = await mount();
 
     forgetChoice(FINGERPRINT);
     await settle(card);
-    expect(hiddenOn(card)).toEqual([ANNA]);
+    expect(hiddenOn(card)).toEqual([ANNA_KEY]);
 
     document.dispatchEvent(new Event('visibilitychange'));
     await settle(card);
@@ -276,19 +282,19 @@ describe('a card and the same card in another tab', () => {
     };
     vi.stubGlobal('localStorage', refusing);
 
-    await press(first, ANNA);
-    expect(hiddenOn(second)).toEqual([ANNA]);
+    await press(first, ANNA_KEY);
+    expect(hiddenOn(second)).toEqual([ANNA_KEY]);
 
     second.remove();
     document.body.appendChild(second);
     document.dispatchEvent(new Event('visibilitychange'));
     await settle(second);
-    expect(hiddenOn(second)).toEqual([ANNA]);
+    expect(hiddenOn(second)).toEqual([ANNA_KEY]);
 
     // Once the storage takes a press again, both catch up with it again.
     vi.stubGlobal('localStorage', real);
-    await press(first, BEN);
-    expect(readHiddenCalendars(FINGERPRINT)).toEqual([ANNA, BEN]);
+    await press(first, BEN_KEY);
+    expect(readHiddenCalendars(FINGERPRINT)).toEqual([ANNA_KEY, BEN_KEY]);
     second.remove();
     inAnotherTab(() => forgetChoice(FINGERPRINT));
     document.body.appendChild(second);
@@ -309,15 +315,15 @@ describe('a card and the same card in another tab', () => {
       },
     });
 
-    await press(card, ANNA);
-    expect(hiddenOn(card)).toEqual([ANNA]);
+    await press(card, ANNA_KEY);
+    expect(hiddenOn(card)).toEqual([ANNA_KEY]);
     expect(readHiddenCalendars(FINGERPRINT)).toEqual([]);
 
     card.remove();
     document.body.appendChild(card);
     document.dispatchEvent(new Event('visibilitychange'));
     await settle(card);
-    expect(hiddenOn(card)).toEqual([ANNA]);
+    expect(hiddenOn(card)).toEqual([ANNA_KEY]);
   });
 });
 

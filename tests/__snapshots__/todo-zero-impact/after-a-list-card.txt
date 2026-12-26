@@ -17,7 +17,8 @@ todos: policy and lock: dom 1, activity 1
 <body>
   <calendar-card-pro-dev class="">
     #shadow-root
-      #adopted 171882 fb27b11cb9e0c72f
+      #adopted 185715 e7a35d5edd4e62db
+      #adopted 17621 0b50a4cdbf7a136e
       #comment ""
       #text "\n    "
       <ha-card class="calendar-card-pro swipe-paging" style="--calendar-card-background-color: var(--ha-card-background); --calendar-card-font-size-weekday: 14px; --calendar-card-font-size-day: 26px; --calendar-card-font-size-month: 12px; --calendar-card-font-size-event: 14px; --calendar-card-font-size-time: 12px; --calendar-card-font-size-location: 12px; --calendar-card-font-size-description: 12px; --calendar-card-color-event: var(--primary-text-color); --calendar-card-color-time: var(--secondary-text-color); --calendar-card-color-location: var(--secondary-text-color); --calendar-card-color-description: var(--secondary-text-color); --calendar-card-line-color-vertical: var(--primary-color, #03a9f4); --calendar-card-line-width-vertical: 2px; --calendar-card-day-spacing: 10px; --calendar-card-event-spacing: 4px; --calendar-card-past-event-opacity: 0.6; --calendar-card-spacing-additional: 0px; --calendar-card-height: auto; --calendar-card-max-height: none; --calendar-card-progress-bar-color: var(--secondary-text-color); --calendar-card-now-color: #34d399; --calendar-card-progress-bar-height: 0.75em; --calendar-card-icon-size-time: 14px; --calendar-card-icon-size-location: 14px; --calendar-card-icon-size-description: 14px; --calendar-card-description-max-lines: none; --calendar-card-title-max-lines: none; --calendar-card-grid-title-lines-compact: none; --calendar-card-grid-title-lines-medium: none; --calendar-card-grid-title-lines-expanded: none; --calendar-card-time-max-lines: none; --calendar-card-location-max-lines: none; --calendar-card-title-display: inline; --calendar-card-time-display: inline; --calendar-card-title-overflow: visible; --calendar-card-time-overflow: visible; --calendar-card-location-overflow: visible; --calendar-card-description-overflow: visible; --calendar-card-title-ink-room: 0px; --calendar-card-time-ink-room: 0px; --calendar-card-title-inline-room: 0px; --calendar-card-time-inline-room: 0px; --calendar-card-event-inline-room: 1.75px; --calendar-card-grid-text-inline-room: max(1.75px, 1.5px, 1.5px, 1.5px); --calendar-card-summary-end-margin: 0px; --calendar-card-title-end-margin: 0px; --calendar-card-date-column-width: 45.5px; --calendar-card-date-column-vertical-alignment: middle; --calendar-card-event-icon-vertical-alignment: flex-start; --calendar-card-event-border-radius: calc(var(--ha-card-border-radius, 10px) / 2); --ha-ripple-hover-opacity: 0.04; --ha-ripple-hover-color: var(--primary-color, #03a9f4); --ha-ripple-pressed-opacity: 0.12; --ha-ripple-pressed-color: var(--primary-color, #03a9f4); --calendar-card-today-indicator-color: var(--primary-color, #03a9f4); --calendar-card-today-indicator-size: 6px; --calendar-card-week-number-font-size: 12px; --calendar-card-month-separator-label-font-size: 12px; --calendar-card-empty-day-color: color-mix(in srgb, var(--primary-text-color) 60%, transparent); --calendar-card-weather-date-icon-size: 14px; --calendar-card-weather-date-font-size: 12px; --calendar-card-weather-date-color: var(--primary-text-color); --calendar-card-weather-event-icon-size: 14px; --calendar-card-weather-event-font-size: 12px; --calendar-card-weather-event-max-lines: none; --calendar-card-weather-event-condition-display: inline; --calendar-card-weather-condition-inline-room: 0px;" aria-busy="false">
@@ -35,7 +36,7 @@ todos: policy and lock: dom 1, activity 1
             <div class="toolbar-start">
               #comment "?lit$#$"
               #comment ""
-              <button type="button" aria-haspopup="dialog" aria-expanded="false" class="toolbar-button legend-button" aria-label="My calendars" title="My calendars">
+              <button type="button" aria-haspopup="dialog" aria-expanded="false" class="toolbar-button legend-button" aria-label="Calendar filter, 2 calendars" title="My calendars">
                 #text "\n      "
                 <svg class="toolbar-button-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
                   #text "\n        "
@@ -43,7 +44,7 @@ todos: policy and lock: dom 1, activity 1
                   #text "\n      "
                 #text "\n    "
               #text "\n    "
-              <dialog class="legend-menu" tabindex="-1" aria-label="My calendars">
+              <dialog tabindex="-1" class="legend-menu checks" aria-label="My calendars">
                 #text "\n      "
                 <div class="legend-menu-actions">
                   #comment "?lit$#$"
@@ -63,27 +64,45 @@ todos: policy and lock: dom 1, activity 1
                   #text "\n        "
                   #comment "?lit$#$"
                   #comment ""
-                  <label class="legend-menu-row" style="--calendar-card-legend-color: var(--primary-color, #03a9f4);" data-calendar="calendar.anna">
+                  <label class="legend-menu-row" style="--calendar-card-legend-color: var(--primary-color, #03a9f4);" data-calendar="profile:anna">
                     #text "\n              "
                     <input type="checkbox" class="legend-menu-check">
                       @checked true
                       @value "on"
                       @indeterminate false
                     #text "\n              "
-                    <span class="legend-menu-label">
+                    #comment "?lit$#$"
+                    <span class="legend-menu-face legend-chip-face" aria-hidden="true">
+                      #comment "?lit$#$"
+                      <span aria-hidden="true" class="ccp-avatar ccp-avatar-initials" style="--ccp-avatar-color: var(--primary-color, #03a9f4)">
+                        #comment "?lit$#$"
+                        <svg viewBox="0 0 100 100" focusable="false" class="ccp-avatar-letters">
+                          <text x="50" y="50" text-anchor="middle" dominant-baseline="central" font-size="56">
+                            #comment "?lit$#$"
+                            #text "A"
+                    <span class="legend-menu-label legend-menu-name">
                       #comment "?lit$#$"
                       #text "Anna"
                     #text "\n            "
                   #comment ""
                   #comment ""
-                  <label class="legend-menu-row" style="--calendar-card-legend-color: var(--primary-color, #03a9f4);" data-calendar="calendar.ben">
+                  <label class="legend-menu-row" style="--calendar-card-legend-color: var(--red-color);" data-calendar="profile:ben">
                     #text "\n              "
                     <input type="checkbox" class="legend-menu-check">
                       @checked true
                       @value "on"
                       @indeterminate false
                     #text "\n              "
-                    <span class="legend-menu-label">
+                    #comment "?lit$#$"
+                    <span class="legend-menu-face legend-chip-face" aria-hidden="true">
+                      #comment "?lit$#$"
+                      <span aria-hidden="true" class="ccp-avatar ccp-avatar-initials" style="--ccp-avatar-color: var(--red-color)">
+                        #comment "?lit$#$"
+                        <svg viewBox="0 0 100 100" focusable="false" class="ccp-avatar-letters">
+                          <text x="50" y="50" text-anchor="middle" dominant-baseline="central" font-size="56">
+                            #comment "?lit$#$"
+                            #text "B"
+                    <span class="legend-menu-label legend-menu-name">
                       #comment "?lit$#$"
                       #text "Ben"
                     #text "\n            "
@@ -697,7 +716,7 @@ todos: policy and lock: dom 1, activity 1
               #text "\n      "
               #comment "?lit$#$"
               #text "\n      "
-              <td class=" event event-last event-tappable " style="--calendar-card-event-accent-bar-color: var(--primary-color, #03a9f4); background-color: ;">
+              <td class=" event event-last event-tappable " style="--calendar-card-event-accent-bar-color: var(--red-color); background-color: ;">
                 #text "\n        "
                 #comment "?lit$#$"
                 <span class="event-accent-bar">
@@ -963,7 +982,7 @@ todos: policy and lock: dom 1, activity 1
               #text "\n      "
               #comment "?lit$#$"
               #text "\n      "
-              <td class=" event event-middle event-tappable " style="--calendar-card-event-accent-bar-color: var(--primary-color, #03a9f4); background-color: ;">
+              <td class=" event event-middle event-tappable " style="--calendar-card-event-accent-bar-color: var(--red-color); background-color: ;">
                 #text "\n        "
                 #comment "?lit$#$"
                 <span class="event-accent-bar">
@@ -1036,7 +1055,7 @@ todos: policy and lock: dom 1, activity 1
               #text "\n      "
               #comment "?lit$#$"
               #text "\n      "
-              <td class=" event event-middle event-tappable " style="--calendar-card-event-accent-bar-color: var(--primary-color, #03a9f4); background-color: ;">
+              <td class=" event event-middle event-tappable " style="--calendar-card-event-accent-bar-color: var(--red-color); background-color: ;">
                 #text "\n        "
                 #comment "?lit$#$"
                 <span class="event-accent-bar">
@@ -1229,7 +1248,7 @@ todos: policy and lock: dom 1, activity 1
                 #text "\n            "
               #text "\n          "
               #text "\n      "
-              <td class=" event event-first event-last event-tappable " style="--calendar-card-event-accent-bar-color: var(--primary-color, #03a9f4); background-color: ;">
+              <td class=" event event-first event-last event-tappable " style="--calendar-card-event-accent-bar-color: var(--red-color); background-color: ;">
                 #text "\n        "
                 #comment "?lit$#$"
                 <span class="event-accent-bar">
@@ -1309,18 +1328,19 @@ todos: policy and lock: dom 1, activity 1
 {
   "hassReads": {
     "callApi": 2,
-    "config": 44,
+    "config": 46,
     "config.country": 42,
-    "config.time_zone": 2,
+    "config.time_zone": 4,
     "connection": 11,
     "connection.addEventListener": 1,
     "connection.connected": 3,
     "connection.subscribeMessage": 10,
     "language": 39,
-    "locale": 108,
+    "locale": 110,
     "locale.first_weekday": 86,
     "locale.language": 1,
     "locale.time_format": 21,
+    "locale.time_zone": 2,
     "localize": 18,
     "states": 15,
     "states.calendar.anna": 6,
@@ -1331,8 +1351,8 @@ todos: policy and lock: dom 1, activity 1
     "states.calendar.ben.attributes": 6,
     "states.calendar.ben.attributes.friendly_name": 3,
     "states.calendar.ben.attributes.supported_features": 3,
-    "themes": 3,
-    "themes.darkMode": 3,
+    "themes": 6,
+    "themes.darkMode": 6,
     "translationMetadata": 39
   },
   "messages": [
@@ -1396,6 +1416,9 @@ todos: policy and lock: dom 1, activity 1
     "window remove storage by CalendarCardPro.disconnectedCallback @ src/calendar-card-pro.ts"
   ],
   "storage": [
+    "getItem calendar_card_pro_view_choice",
+    "getItem calendar_card_pro_view_choice",
+    "getItem calendar_card_pro_view_choice",
     "getItem calendar_card_pro_view_choice",
     "getItem calendar_card_pro_view_choice",
     "getItem cache_data_wc4v7z_calendar.anna_calendar.ben_3_month1vPLACEHOLDER",

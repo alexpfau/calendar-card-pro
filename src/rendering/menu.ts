@@ -1,8 +1,8 @@
 /**
  * The toolbar's menus: a native `<dialog>` floating over the events beside the button that opens
- * it, placed, painted and closed by one controller. Three menus use it: the calendar filter's
- * (`legend.ts`), and on a narrow card the one the start of the action row folds its last controls
- * into and the one the collapsed view switcher lists its views in (`toolbar.ts`).
+ * it, placed, painted and closed by one controller. The calendar filter's uses it (`legend.ts`),
+ * Only's choices among its rows, and on a narrow card the one the start of the action row folds its
+ * last controls into and the one the collapsed view switcher lists its views in (`toolbar.ts`).
  *
  * Each is opened with `showModal()`. That reaches the browser's top layer, so `ha-card`'s
  * `overflow: hidden` cannot clip it, in every browser Home Assistant still serves; the popover API
@@ -13,14 +13,15 @@
  * is painted when it opens and after every update while it is open (`paintMenu`).
  */
 
-import { setSurfaceColor, surfaceColor } from './surface';
+import { type ViewportReading, inLayout, isPinched, readViewport } from './pinch-zoom';
+import { checkFallback, setSurfaceColor, surfaceColor } from './surface';
 
 //-----------------------------------------------------------------------------
 // TYPES
 //-----------------------------------------------------------------------------
 
 /** Which menu a dialog is, so the card can close one without the other. */
-export type MenuKind = 'legend' | 'overflow' | 'layout' | 'todos';
+export type MenuKind = 'legend' | 'overflow' | 'layout' | 'todos' | 'choice';
 
 /**
  * What the controller needs of a menu besides its dialog: which menu it is, and the classes of
@@ -32,6 +33,11 @@ export interface MenuParts {
   surface: string;
   /** The stand-in carrying the theme's page color. */
   page: string;
+  /**
+   * Which edge of its button the menu lines up with: the inline start, as the toolbar's do, or the
+   * inline end, as a field row's choice does, whose value sits at the row's end (`choice-menu.ts`).
+   */
+  align?: 'start' | 'end';
 }
 
 /**
@@ -64,6 +70,8 @@ export interface MenuPlacement {
 /** Room kept between the menu and the viewport's edges, and between it and its button. */
 const MENU_VIEWPORT_INSET = 8;
 const MENU_GAP = 4;
+/** The least room a menu on a pinch-zoomed page takes beside its button: a row and its padding. */
+const MENU_MIN_ROOM = 56;
 
 /**
  * The custom property the menu's opaque color is handed to the stylesheet in, which paints the
@@ -71,6 +79,33 @@ const MENU_GAP = 4;
  * the legend, whose menu came first; every menu's background reads it.
  */
 const MENU_SURFACE = '--calendar-card-legend-menu-surface';
+
+/**
+ * The custom property a menu's check reads its ink from first, set to the menu's text color where
+ * the check's tinted ink would not hold 3:1 on the menu (`surface.ts` › `checkHolds`).
+ */
+const MENU_CHECK_FALLBACK = '--calendar-card-menu-check-fallback';
+
+/**
+ * The property a filter row's check reads its ink from first, set to the menu's text color where
+ * its tint would not hold 3:1 on that row, whose press wash is its own color.
+ */
+const ROW_CHECK_FALLBACK = '--calendar-card-menu-row-check-fallback';
+
+/** The filter's checks, where FILTER_MENU_CHECK draws checks rather than boxes (A41). */
+const ROW_CHECKS = ':scope.checks .legend-menu-check';
+
+/**
+ * The property a filter profile's chevron reads its ink from first, set to the menu's text color
+ * where the secondary text color would not hold 3:1 on the menu or under its press wash.
+ */
+const DISCLOSE_FALLBACK = '--calendar-card-menu-disclose-fallback';
+
+/** The chevrons opening a profile's calendars and lists in the filter's menu (A23). */
+const DISCLOSES = ':scope .legend-menu-disclose';
+
+/** The profiles' names in the filter's menu, cut after two lines (identity-styles.ts). */
+const PROFILE_NAMES = ':scope .legend-menu-name';
 
 //-----------------------------------------------------------------------------
 // PLACEMENT
@@ -80,37 +115,62 @@ const MENU_SURFACE = '--calendar-card-legend-menu-surface';
  * Where the menu goes beside its button.
  *
  * Its inline start lines up with the button's, because the button sits at the start of the
- * action row: the left edge in a left-to-right card, the right edge in a right-to-left one. It
- * is then kept inside the viewport. It opens below the button where it fits, else above where it
+ * action row: the left edge in a left-to-right card, the right edge in a right-to-left one. A
+ * menu aligned to the end lines its inline end up with the button's instead. It is then kept
+ * inside the viewport, or while the page is pinch-zoomed inside the part of it in sight, which
+ * starts at `left` and `top`. It opens below the button where it fits, else above where it
  * fits, else on the roomier side with a height that fits there, scrolling inside.
  *
  * @param anchor - The button's rectangle
  * @param menu - The menu's natural size
- * @param viewport - The viewport's size
+ * @param viewport - The viewport's size, or the part of it in sight and where that starts
  * @param rtl - Whether the card reads right to left
+ * @param align - Which of the button's inline edges the menu lines up with
  * @returns The menu's position, and a maximum height when it needs one
  */
 export function placeMenu(
   anchor: Rect,
   menu: { width: number; height: number },
-  viewport: { width: number; height: number },
+  viewport: { width: number; height: number; left?: number; top?: number },
   rtl: boolean,
+  align: 'start' | 'end' = 'start',
 ): MenuPlacement {
-  const inlineStart = rtl ? anchor.right - menu.width : anchor.left;
-  const maxLeft = Math.max(MENU_VIEWPORT_INSET, viewport.width - MENU_VIEWPORT_INSET - menu.width);
-  const left = Math.min(Math.max(inlineStart, MENU_VIEWPORT_INSET), maxLeft);
+  const x0 = viewport.left ?? 0;
+  const y0 = viewport.top ?? 0;
+  const rightAligned = rtl !== (align === 'end');
+  const inlineStart = rightAligned ? anchor.right - menu.width : anchor.left;
+  const maxLeft =
+    x0 + Math.max(MENU_VIEWPORT_INSET, viewport.width - MENU_VIEWPORT_INSET - menu.width);
+  const left = Math.min(Math.max(inlineStart, x0 + MENU_VIEWPORT_INSET), maxLeft);
 
-  const below = viewport.height - anchor.bottom - MENU_GAP - MENU_VIEWPORT_INSET;
-  const above = anchor.top - MENU_GAP - MENU_VIEWPORT_INSET;
-  if (menu.height <= below) return { left, top: anchor.bottom + MENU_GAP, maxHeight: undefined };
-  if (menu.height <= above) {
-    return { left, top: anchor.top - MENU_GAP - menu.height, maxHeight: undefined };
-  }
-  if (below >= above) {
-    return { left, top: anchor.bottom + MENU_GAP, maxHeight: Math.max(0, below) };
-  }
+  const below = y0 + viewport.height - anchor.bottom - MENU_GAP - MENU_VIEWPORT_INSET;
+  const above = anchor.top - MENU_GAP - MENU_VIEWPORT_INSET - y0;
+  const placed = (top: number, maxHeight: number | undefined): MenuPlacement => {
+    // While the page is pinch-zoomed its button can be panned out of sight above or below: the
+    // menu stays in sight, at the edge nearest the button. Zoomed so far that neither side of the
+    // button has room for a row, it takes all of what is in sight.
+    if (viewport.top === undefined) return { left, top, maxHeight };
+    if (maxHeight !== undefined && maxHeight < MENU_MIN_ROOM) {
+      return {
+        left,
+        top: y0 + MENU_VIEWPORT_INSET,
+        maxHeight: Math.max(0, viewport.height - 2 * MENU_VIEWPORT_INSET),
+      };
+    }
+    const height = Math.min(maxHeight ?? menu.height, viewport.height - 2 * MENU_VIEWPORT_INSET);
+    const lowest = y0 + viewport.height - MENU_VIEWPORT_INSET - height;
+    const kept = Math.max(y0 + MENU_VIEWPORT_INSET, Math.min(top, lowest));
+    return {
+      left,
+      top: kept,
+      maxHeight: kept === top && height === (maxHeight ?? menu.height) ? maxHeight : height,
+    };
+  };
+  if (menu.height <= below) return placed(anchor.bottom + MENU_GAP, undefined);
+  if (menu.height <= above) return placed(anchor.top - MENU_GAP - menu.height, undefined);
+  if (below >= above) return placed(anchor.bottom + MENU_GAP, Math.max(0, below));
   const height = Math.max(0, above);
-  return { left, top: anchor.top - MENU_GAP - height, maxHeight: height };
+  return placed(anchor.top - MENU_GAP - height, height);
 }
 
 //-----------------------------------------------------------------------------
@@ -132,6 +192,8 @@ interface OpenMenu {
   pickPressed?: boolean;
   /** Where its button was when it was last placed beside it, in the viewport. */
   placedAt: { top: number; left: number };
+  /** Whether the page was pinch-zoomed when it was last placed. */
+  pinched: boolean;
   /** Removes every listener the open menu holds. */
   stop: () => void;
 }
@@ -186,6 +248,31 @@ function grow(dialog: HTMLDialogElement, opener: HTMLElement): void {
 }
 
 /**
+ * The rectangle a menu is kept in: the window, or while the page is pinch-zoomed the part of it
+ * in sight (`readViewport`). Without a window, the menu's own size, which keeps it where it is.
+ *
+ * @param view - The menu's window
+ * @param menu - The menu's size
+ * @param reading - The window's viewport, as read now
+ * @returns Where to keep it
+ */
+function menuViewport(
+  view: Window | null,
+  menu: { width: number; height: number },
+  reading: ViewportReading | undefined,
+): { width: number; height: number; left?: number; top?: number } {
+  if (!view) return { width: menu.width, height: menu.height };
+  const sight = reading?.sight;
+  if (!sight) return { width: view.innerWidth, height: view.innerHeight };
+  return {
+    left: sight.left,
+    top: sight.top,
+    width: sight.right - sight.left,
+    height: sight.bottom - sight.top,
+  };
+}
+
+/**
  * Places an open menu beside its button.
  *
  * The maximum height is cleared before the menu is measured, so a menu once squeezed grows
@@ -196,11 +283,13 @@ function grow(dialog: HTMLDialogElement, opener: HTMLElement): void {
  *
  * @param dialog - The open menu
  * @param opener - Its button
+ * @param align - Which of the button's inline edges the menu lines up with
  * @returns Where the button was, which the menu now sits beside
  */
 function positionMenu(
   dialog: HTMLDialogElement,
   opener: HTMLElement,
+  align: 'start' | 'end' = 'start',
 ): { top: number; left: number } {
   const scrollTop = dialog.scrollTop;
   dialog.style.maxHeight = '';
@@ -209,12 +298,14 @@ function positionMenu(
   const menu = { width: drawn.width / scale, height: drawn.height / scale };
   const view = dialog.ownerDocument.defaultView;
   const rtl = getComputedStyle(opener).direction === 'rtl';
-  const button = opener.getBoundingClientRect();
+  const reading = view ? readViewport(view) : undefined;
+  const button = buttonBox(opener, reading);
   const placement = placeMenu(
     button,
     { width: menu.width, height: menu.height },
-    { width: view?.innerWidth ?? menu.width, height: view?.innerHeight ?? menu.height },
+    menuViewport(view, menu, reading),
     rtl,
+    align,
   );
   dialog.style.left = `${placement.left}px`;
   dialog.style.top = `${placement.top}px`;
@@ -224,15 +315,38 @@ function positionMenu(
 }
 
 /**
+ * A menu's button where the menu is placed: in client coordinates at rest, and while the page is
+ * pinch-zoomed in the layout viewport's, which a pan of the part in sight does not move, though
+ * some browsers measure client coordinates from that part (`inLayout`).
+ *
+ * @param opener - The button
+ * @param reading - Its window's viewport, as read now
+ * @returns Its box
+ */
+function buttonBox(
+  opener: HTMLElement,
+  reading: ViewportReading | undefined,
+): { left: number; right: number; top: number; bottom: number } {
+  const button = opener.getBoundingClientRect();
+  const origin = reading?.origin;
+  if (!origin) return button;
+  return inLayout(
+    { left: button.left, right: button.right, top: button.top, bottom: button.bottom },
+    origin,
+  );
+}
+
+/**
  * Whether a button has moved in the viewport since its menu was placed beside it, by half a
- * pixel or more.
+ * pixel or more: in the layout viewport while the page is pinch-zoomed (`buttonBox`).
  *
  * @param opener - The button
  * @param placedAt - Where it was then
  * @returns True where the menu no longer sits beside it
  */
 function moved(opener: HTMLElement, placedAt: { top: number; left: number }): boolean {
-  const now = opener.getBoundingClientRect();
+  const view = opener.ownerDocument.defaultView;
+  const now = buttonBox(opener, view ? readViewport(view) : undefined);
   return Math.abs(now.top - placedAt.top) >= 0.5 || Math.abs(now.left - placedAt.left) >= 0.5;
 }
 
@@ -261,6 +375,70 @@ function paintMenu(dialog: HTMLDialogElement, parts: MenuParts): void {
     MENU_SURFACE,
     own && page ? (color ?? getComputedStyle(own).backgroundColor) : undefined,
   );
+  // The check's tinted ink and a row's press wash, as the stylesheet hands them to the surface's
+  // stand-in, against the surface just painted: the text color where it would not hold 3:1
+  // (menu-look.ts).
+  const menu = getComputedStyle(dialog);
+  const stand = own ? getComputedStyle(own) : undefined;
+  setSurfaceColor(
+    dialog,
+    MENU_CHECK_FALLBACK,
+    stand
+      ? checkFallback(dialog.ownerDocument, {
+          check: stand.color,
+          pressed: stand.outlineColor,
+          surface: menu.backgroundColor,
+          text: menu.color,
+        })
+      : undefined,
+  );
+  // The filter's checks, each tinted on its own and washed in its row's color: each tested on its
+  // own row, its tint and its wash carried in two colors a check does not draw (styles.ts).
+  for (const check of dialog.querySelectorAll<HTMLElement>(ROW_CHECKS)) {
+    const row = getComputedStyle(check);
+    setSurfaceColor(
+      check,
+      ROW_CHECK_FALLBACK,
+      checkFallback(dialog.ownerDocument, {
+        check: row.textDecorationColor,
+        pressed: row.columnRuleColor,
+        surface: menu.backgroundColor,
+        text: menu.color,
+      }),
+    );
+  }
+  // A profile's chevron, tested as a check is: its ink and its press wash carried the same way
+  // (identity-styles.ts).
+  for (const disclose of dialog.querySelectorAll<HTMLElement>(DISCLOSES)) {
+    const button = getComputedStyle(disclose);
+    setSurfaceColor(
+      disclose,
+      DISCLOSE_FALLBACK,
+      checkFallback(dialog.ownerDocument, {
+        check: button.textDecorationColor,
+        pressed: button.columnRuleColor,
+        surface: menu.backgroundColor,
+        text: menu.color,
+      }),
+    );
+  }
+  // A profile's name cut short shows in full as its row's tooltip, as a chip's does
+  // (`markShortenedChips`): only layout says which are cut, and the menu has layout only while open.
+  // A cut name also takes its own text's direction, so its ellipsis ends the name: in a
+  // right-to-left menu a Latin name's ellipsis otherwise fell on its left and covered its first
+  // letter. A name that fits is left as it is drawn.
+  for (const name of dialog.querySelectorAll<HTMLElement>(PROFILE_NAMES)) {
+    const row = name.closest('.legend-menu-row');
+    if (!row) continue;
+    // Measured as the menu draws it, before a direction of its own changes nothing but the ellipsis.
+    if (name.scrollHeight > name.clientHeight + 0.5) {
+      row.setAttribute('title', name.textContent?.trim() ?? '');
+      name.setAttribute('dir', 'auto');
+    } else {
+      row.removeAttribute('title');
+      name.removeAttribute('dir');
+    }
+  }
 }
 
 /**
@@ -360,7 +538,7 @@ function activeIn(button: HTMLElement): Element | null {
  * @param pressed - Whether a press opened it, rather than a key
  * @param parts - Which menu it is, and where its stand-ins are
  */
-function openMenu(
+export function openMenu(
   dialog: HTMLDialogElement,
   opener: HTMLElement,
   pressed: boolean,
@@ -375,7 +553,7 @@ function openMenu(
   }
   // In the same task as showModal, so the menu is never painted where the browser first puts
   // it, in the middle of the viewport, nor see-through for a frame.
-  const placedAt = positionMenu(dialog, opener);
+  const placedAt = positionMenu(dialog, opener, parts.align);
   paintMenu(dialog, parts);
   grow(dialog, opener);
   if (pressed) dialog.focus({ preventScroll: true });
@@ -392,10 +570,39 @@ function openMenu(
     if (open && !moved(opener, open.placedAt)) return;
     closeMenu(dialog, 'scroll');
   };
-  const onResize = () => closeMenu(dialog, 'resize');
+  const visual = view.visualViewport;
+  // Safari reports a pinch as a resize of the window too; it moves the menu (`onViewport`).
+  const onResize = () => {
+    if (openMenus.get(dialog)?.pinched || isPinched(visual)) onViewport();
+    else closeMenu(dialog, 'resize');
+  };
+  // While the page is pinch-zoomed, a pinch or a pan moves the part in sight, and the menu with
+  // it, once more as the zoom ends. At rest the visual viewport moves only for an on-screen
+  // keyboard, which leaves the menu as it was.
+  const onViewport = () => {
+    const open = openMenus.get(dialog);
+    if (!open || (!open.pinched && !isPinched(visual))) return;
+    open.placedAt = positionMenu(dialog, opener, parts.align);
+    open.pinched = isPinched(visual);
+  };
   const onClose = () => finishClose(dialog);
+  // A scroll inside a shadow root never reaches the window, as a row of pills scrolled sideways
+  // in the card's does, so each root the button is drawn in hears for it too.
+  const roots: ShadowRoot[] = [];
+  for (
+    let root = opener.getRootNode();
+    root instanceof ShadowRoot;
+    root = root.host.getRootNode()
+  ) {
+    roots.push(root);
+  }
+  for (const root of roots) {
+    root.addEventListener('scroll', onScroll, { capture: true, passive: true });
+  }
   view.addEventListener('scroll', onScroll, { capture: true, passive: true });
   view.addEventListener('resize', onResize);
+  visual?.addEventListener('resize', onViewport);
+  visual?.addEventListener('scroll', onViewport);
   dialog.addEventListener('close', onClose);
 
   openMenus.set(dialog, {
@@ -404,9 +611,13 @@ function openMenu(
     parts,
     reason: undefined,
     placedAt,
+    pinched: isPinched(visual),
     stop: () => {
+      for (const root of roots) root.removeEventListener('scroll', onScroll, { capture: true });
       view.removeEventListener('scroll', onScroll, { capture: true });
       view.removeEventListener('resize', onResize);
+      visual?.removeEventListener('resize', onViewport);
+      visual?.removeEventListener('scroll', onViewport);
       dialog.removeEventListener('close', onClose);
     },
   });
@@ -483,7 +694,8 @@ export function repositionMenus(root: ParentNode): void {
     if (!dialog.isConnected || !open.opener.isConnected) {
       closeMenu(dialog, 'gone');
     } else if (root.contains(dialog)) {
-      open.placedAt = positionMenu(dialog, open.opener);
+      open.placedAt = positionMenu(dialog, open.opener, open.parts.align);
+      open.pinched = isPinched(dialog.ownerDocument.defaultView?.visualViewport);
       paintMenu(dialog, open.parts);
     }
   }

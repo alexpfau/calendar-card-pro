@@ -4,7 +4,7 @@ Grid view places the days side by side on an hour axis, so an event sits at the 
 starts and is as tall as it is long. It is the same agenda the other layouts show,
 measured against a clock instead of listed.
 
-<img src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/story_family_hub.png" alt="A family's week in grid view beside a to-do panel: the panel's Today and Lists tabs list Demo Anna's, Demo Ben's, the household's and the shopping to-dos with their due dates, two of them overdue in orange; the toolbar holds a view switcher with List, Columns, Grid, Month and To-dos and a chip for each calendar; each person's events are in their own color with their face in front of the title, shared plans in gold, to-dos as ringed pills in the all-day strip and among the hours, an overdue badge on today's date, and a forecast in each date header"><br>
+<img src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/story_family_hub.png" alt="A family's week in grid view beside a to-do panel: the panel's Today and Lists tabs list Anna's, Ben's, the household's and the shopping to-dos with their due dates, three of them overdue in orange; the toolbar holds a view switcher with List, Columns, Grid, Month and To-dos and a chip each for Anna, Ben, Leo, the family, the trash pickup and the household; each person's events are in their own color with their face in front of the title, shared plans in gold, to-dos as ringed pills in the all-day strip and among the hours, an overdue badge on today's date, and a forecast in each date header"><br>
 
 The [Family Hub](/guide/family-calendar) story: a fully configured grid card on a wall tablet. The YAML below is all it takes to switch a card to grid.
 
@@ -31,7 +31,7 @@ column, and a single day makes a compact "what's left of today" card.
 
 Three days on a dashboard column, from one calendar. Every event keeps a single accent
 color, and the lanes stay wide enough for each block to show its title and its time.
-[Today & Tomorrow](/guide/today-and-tomorrow) shows two days by the hour on anything from a
+[Today & Tomorrow by the Hour](/guide/family-calendar#today-tomorrow-by-the-hour) shows two days by the hour on anything from a
 phone to a kitchen tablet.
 
 Grid view reads its colors from the active theme, so an unstyled card follows light and dark
@@ -50,8 +50,9 @@ midnight at the end of the day rather than the start of it:
 
 ```yaml
 type: custom:calendar-card-pro
-entities:
-  - calendar.family
+profiles:
+  - calendars:
+      - calendar.family
 view: grid
 days_to_show: 3
 time_grid:
@@ -401,7 +402,7 @@ beside a weekday, and a window that shows only one half of a weekend tints only 
 `today_background_color` tints today's column the way the weekend shading tints a weekend's, so
 today stands out before you read a single date.
 
-<img src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/example_grid_today.png" alt="A Monday-to-Sunday week in grid view on a Wednesday: Wednesday's column tinted from under the date row to the foot of the hours, with the now line across it, and Saturday and Sunday in the weekend's own gray"><br>
+<img src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/example_grid_today.png" alt="A Monday-to-Sunday week in grid view on a Wednesday: Wednesday's column tinted from under the date row to the foot of the hours, a pill reading 12:10 beside the hours with the now line running from it, and Saturday and Sunday in the weekend's own gray"><br>
 
 It is off by default, and any CSS color turns it on:
 
@@ -517,12 +518,13 @@ time_grid:
   calendar twice with opposite filters:
 
 ```yaml
-entities:
-  - entity: calendar.work
-    allowlist: Shift
-    multiday_banners: false # long shifts stay in the hours
-  - entity: calendar.work
-    blocklist: Shift # everything else follows the card
+profiles:
+  - calendars:
+      - entity: calendar.work
+        allowlist: Shift
+        multiday_banners: false # long shifts stay in the hours
+      - entity: calendar.work
+        blocklist: Shift # everything else follows the card
 ```
 
 - A banner cannot be [dragged](#moving-events-by-drag); change its times in the popover.
@@ -541,19 +543,19 @@ entities:
 
 :::
 
-## 🏊 A Lane per Calendar
+## 🏊 A Lane per Profile
 
-`lanes: true` gives each calendar a fixed slice of every day, so a calendar's events stay in one
-place whatever the others hold. Set in `time_grid:`, it draws lanes in grid view alone:
+`lanes: true` gives each [profile](/features/people#one-lane-per-profile) a fixed slice of every
+day, so a profile's events stay in one place whatever the others hold. Set in `time_grid:`, it draws lanes in grid view alone:
 
 ```yaml
 view: grid
 lanes: true
 ```
 
-Events that overlap within one calendar share its slice, as the next section describes. See
-[Calendar Lanes](/features/lanes) for grouping calendars into one person's lane, telling lanes
-apart and how narrow a lane may be.
+Events that overlap within one profile share its slice, as the next section describes. See
+[Calendar Lanes](/features/lanes) for sharing a lane between profiles, telling lanes apart and
+how narrow a lane may be.
 
 ## 🔀 Overlapping Events
 
@@ -743,11 +745,15 @@ shows:
 
 ```yaml
 view: grid
-entities:
-  - entity: calendar.anna
-    label: Anna
-  - entity: calendar.ben
-    label: 'mdi:calendar'
+profiles:
+  - calendars:
+      - entity: calendar.anna
+        label: Anna
+        show_avatar: false
+  - calendars:
+      - entity: calendar.ben
+        label: 'mdi:calendar'
+        show_avatar: false
 time_grid:
   event_font_size: 20px
   hour_height: 48px
@@ -817,14 +823,15 @@ can change it; there is no option of its own, and
 [`allow_event_edit: false`](/features/actions#narrowing-what-the-popover-offers) turns it off
 along with editing.
 
-<video class="clip" src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/clip_grid_drag.mp4#t=0.001" width="740" height="742" loop muted playsinline controls preload="auto" aria-label="A family's week in grid view on a tablet: a finger holds Bike repair on Friday at 16:30 until it lifts, drags it to Saturday at 11:00, lets go, and later drags it back, with Home Assistant's Undo notice after each move"></video><br>
+<video class="clip" src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/clip_grid_drag.mp4#t=0.001" width="800" height="742" loop muted playsinline controls preload="auto" aria-label="A family's week in grid view on a tablet: a finger holds Bike repair on Friday at 16:30 until it lifts, drags it to Saturday at 11:00, lets go, and later drags it back, with Home Assistant's Undo notice after each move"></video><br>
 
 Hold the event until it lifts, drag it to another day and time, and let go: it is saved there at once. The second drag puts it back.
 
 ```yaml
 type: custom:calendar-card-pro
-entities:
-  - calendar.family
+profiles:
+  - calendars:
+      - calendar.family
 view: grid
 ```
 
@@ -964,7 +971,7 @@ Anything the block does not mention keeps its top-level value, except for the fo
 options listed below. In the visual editor, open Grid under **Layouts** to edit these values
 directly without changing the card.
 
-Options that decide which events the card loads, such as `start_date` and `entities`, are
+Options that decide which events the card loads, such as `start_date` and `profiles`, are
 card-wide and ignored inside `time_grid:`, and so are others that act on the card as a whole,
 such as the actions and the `toolbar`; see
 [Options That Cannot Be Overridden](/features/column-view#options-that-cannot-be-overridden).
@@ -986,8 +993,9 @@ contents throughout the week without changing the other views:
 
 ```yaml
 type: custom:calendar-card-pro
-entities:
-  - calendar.family
+profiles:
+  - calendars:
+      - calendar.family
 view: grid
 start_date: start_of_week
 first_day_of_week: monday

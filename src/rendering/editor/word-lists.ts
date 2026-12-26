@@ -6,6 +6,8 @@
  * compile is flagged at its field through `compiles`, which builds it exactly as the card does.
  */
 
+import { wordPattern } from '../../utils/word-match';
+
 /** The word lists, drawn as one term at a time while their pattern reads as terms. */
 export const WORD_LIST_FIELDS: ReadonlySet<string> = new Set([
   'calendar:blocklist',
@@ -67,7 +69,8 @@ export function fromPattern(pattern: string): ReadonlyArray<string> | undefined 
 
 /**
  * A pattern matching whatever either matches. Two plain lists of terms join as one list, so a
- * merged blocklist still reads as words; anything else is grouped, `(?:a)|(?:b)`.
+ * merged blocklist still reads as words; anything else is joined as written, `a|b`, never grouped,
+ * so each alternative keeps the edges `wordPattern` reads for its word boundaries.
  *
  * @param a - A pattern
  * @param b - Another
@@ -81,20 +84,21 @@ export function orPatterns(a: string, b: string): string {
   if (first !== undefined && second !== undefined) {
     return toPattern([...first, ...second.filter((term) => !first.includes(term))]);
   }
-  return `(?:${a})|(?:${b})`;
+  return `${a}|${b}`;
 }
 
 /**
- * Whether the card can read a pattern: built exactly as it builds a word list,
- * `new RegExp(pattern, 'i')`. A pattern that throws there is skipped by the card, with only a
- * warning in the browser's console.
+ * Whether the card can read a pattern: built exactly as it builds a word list
+ * (`utils/word-match.ts` › `wordPattern`), in the entry's `filter_match`. A pattern that throws
+ * there is skipped by the card, with only a warning in the browser's console.
  *
  * @param pattern - A stored pattern
+ * @param match - The entry's `filter_match`; unset matches anywhere
  * @returns False where the card ignores it
  */
-export function compiles(pattern: string): boolean {
+export function compiles(pattern: string, match?: unknown): boolean {
   try {
-    new RegExp(pattern, 'i');
+    wordPattern(pattern, match);
     return true;
   } catch {
     return false;

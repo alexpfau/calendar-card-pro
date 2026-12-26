@@ -111,8 +111,11 @@ export default defineConfig({
           extends: true,
           test: {
             name: `dst-${timeZone.split('/')[1].toLowerCase()}`,
-            include: ['tests/**/*.dst.test.ts'],
-            exclude: ['tests/list-repeated-evening.dst.test.ts'],
+            include: ['tests/**/*.dst.test.ts', 'tests/**/*.zone.test.ts'],
+            exclude: [
+              'tests/list-repeated-evening.dst.test.ts',
+              'tests/grid-move-midnight-change.dst.test.ts',
+            ],
             env: {
               TZ: timeZone,
             },
@@ -120,12 +123,22 @@ export default defineConfig({
         }),
       ),
       // Unlike the four general DST projects, Santiago repeats 23:xx before midnight.
-      // Only that transition can invert the List splitter's first timed segment.
+      // Only that transition can invert the List splitter's first timed segment, or let a late
+      // grid drop end in the day's last, repeated hour.
+      //
+      // The `*.zone.test.ts` files run here too, and under `unit`: they read the card in a
+      // time zone other than the browser's (backlog item 900), and each project's zone is one
+      // more browser that zone can be read from. Santiago is the browser whose repeated
+      // evening hour no other project has, and UTC the one with no change at all.
       {
         extends: true,
         test: {
           name: 'dst-santiago',
-          include: ['tests/list-repeated-evening.dst.test.ts'],
+          include: [
+            'tests/list-repeated-evening.dst.test.ts',
+            'tests/grid-move-midnight-change.dst.test.ts',
+            'tests/**/*.zone.test.ts',
+          ],
           env: { TZ: 'America/Santiago' },
         },
       },

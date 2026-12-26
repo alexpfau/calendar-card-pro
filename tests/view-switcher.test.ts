@@ -20,6 +20,7 @@ import { withoutComments } from './helpers/without-comments';
 import { expectTapControl } from './tap-control';
 import * as Config from '../src/config/config';
 import * as Constants from '../src/config/constants';
+import { migrate } from '../src/config/migrate';
 import type * as Types from '../src/config/types';
 import {
   computeColumnThresholdPxFor,
@@ -98,6 +99,10 @@ interface CardUnderTest extends HTMLElement {
   _columnCount: number;
   readonly updateComplete: Promise<boolean>;
 }
+
+/** The fingerprint a card keys its device's choices by: its configuration's profile shape's. */
+const cardFingerprint = (config: unknown): string =>
+  configFingerprint(migrate(config as Record<string, unknown>).config);
 
 describe('layout trial in the paired editor preview', () => {
   it('uses the dashboard fit at startup and when explicitly picking Starting Layout', async () => {
@@ -478,7 +483,7 @@ describe('swiping across the view switcher', () => {
       flick(list, towardNext);
       await card.updateComplete;
       expect(drawnView(card)).toBe('grid');
-      expect(readViewChoice(configFingerprint(configFor(raw)))).toBe('grid');
+      expect(readViewChoice(cardFingerprint(configFor(raw)))).toBe('grid');
       flick(list, towardNext);
       list.dispatchEvent(
         new MouseEvent('click', { bubbles: true, composed: true, cancelable: true, detail: 1 }),
@@ -821,7 +826,7 @@ describe('narrow cards', () => {
       { view: 'grid', pressed: 'false' },
       { view: 'month', pressed: 'false' },
     ]);
-    expect(readViewChoice(configFingerprint(config))).toBe('column');
+    expect(readViewChoice(cardFingerprint(config))).toBe('column');
     expectAllPressable(card);
   });
 
@@ -864,7 +869,7 @@ describe('narrow cards', () => {
     expect(segment(card, 'list').getAttribute('aria-pressed')).toBe('true');
 
     await press(card, 'list');
-    expect(readViewChoice(configFingerprint(config))).toBeUndefined();
+    expect(readViewChoice(cardFingerprint(config))).toBeUndefined();
     expect(card.requestedView).toBe('list');
     expect(segment(card, 'list').getAttribute('aria-pressed')).toBe('true');
 
@@ -2122,16 +2127,20 @@ describe('collapsing on a narrow card', () => {
       rows(card).map((row) => [
         row.dataset.view,
         row.textContent!.trim(),
-        row.getAttribute('aria-pressed'),
+        row.getAttribute('role'),
+        row.getAttribute('aria-selected'),
+        row.hasAttribute('aria-pressed'),
         row.hasAttribute('autofocus'),
         row.querySelector('.layout-menu-check') !== null,
       ]),
     ).toEqual([
-      ['list', 'List', 'true', true, true],
-      ['column', 'Columns', 'false', false, false],
-      ['grid', 'Grid', 'false', false, false],
-      ['month', 'Month', 'false', false, false],
+      ['list', 'List', 'option', 'true', false, true, true],
+      ['column', 'Columns', 'option', 'false', false, false, false],
+      ['grid', 'Grid', 'option', 'false', false, false, false],
+      ['month', 'Month', 'option', 'false', false, false, false],
     ]);
+    // It picks one value, so it reads as a list of options rather than a group of toggles.
+    expect(menu(card)!.querySelector('.layout-menu-list')!.getAttribute('role')).toBe('listbox');
   });
 
   it('switches to the view picked, closes, and shows that view on the button', async () => {

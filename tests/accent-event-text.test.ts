@@ -270,13 +270,18 @@ describe('the ink an accent-colored surface is painted in', () => {
     expect(css).toContain('@supports (color: color-mix(in oklab, red, blue))');
     expect(css).toContain('@supports (color: oklch(from red l c h))');
 
-    // ...and every tier is hung on the event element, where this module writes the source, and
-    // on the filter menu's Show all and Hide all, whose source is the theme's primary (backlog
-    // item 571). Reading the declarations alone cannot see a tier whose selector stopped
-    // matching, and a dead upper tier is silent: the floor below it still paints.
+    // ...and every tier is hung on the event element, where this module writes the source, on
+    // the filter menu's Show all and Hide all, whose source is the theme's primary (backlog item
+    // 571), and on the menus, whose check takes the same ink (DESIGN A37). Reading the
+    // declarations alone cannot see a tier whose selector stopped matching, and a dead upper tier
+    // is silent: the floor below it still paints.
     const flat = css.replace(/\s+/g, '');
 
-    expect(flat.split(`.event,.legend-menu-action{${ACCENT_INK_PROPERTY}:`).length - 1).toBe(4);
+    expect(
+      flat.split(
+        `.event,.legend-menu-action,.legend-menu,.custom-menu,.layout-menu,.choice-menu{${ACCENT_INK_PROPERTY}:`,
+      ).length - 1,
+    ).toBe(4);
   });
 });
 

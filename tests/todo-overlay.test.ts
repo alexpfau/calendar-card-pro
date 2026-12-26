@@ -12,6 +12,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import '../src/calendar-card-pro';
 import '../src/rendering/overlay';
+import { choiceAt } from './helpers/choice';
 import { templateConnection } from './helpers/template-connection';
 import { fakeTodoHass, pushed } from './helpers/todo-fakes';
 import { Recorder, deliverWidth, settle } from './helpers/zero-impact';
@@ -229,6 +230,23 @@ describe('the full-size card of a card with lists', () => {
     expect(all(inner.shadowRoot, '.todo-title').map(text)).not.toContain('Milk');
   });
 
+  it('gives no setup guidance where its block leaves no calendar but the lists stay', async () => {
+    // Backlog item 896: the guidance is for a card holding nothing, and this one holds a list.
+    const at = home();
+    const card = await mount(
+      {
+        entities: [ANNA],
+        todo_lists: [CHORES],
+        toolbar: { show: true },
+        overlay: { entities: [] },
+      },
+      at,
+    );
+    const inner = await overlay(card, at);
+    expect(subscribed(at)).toEqual([CHORES]);
+    expect(inner.shadowRoot!.querySelector('.setup')).toBeNull();
+  });
+
   it('takes a linked list’s label as the opener read it, whatever its own calendars', async () => {
     const at = home();
     const card = await mount(
@@ -249,7 +267,7 @@ describe('the full-size card of a card with lists', () => {
     expect(text(head?.querySelector('.todo-head-label'))).toBe('🧹');
   });
 
-  it('draws a linked list at the scale its own calendars set, as their events (backlog item 680)', async () => {
+  it('draws a linked list at its own scale, whatever the full-size card’s calendars set', async () => {
     const at = home();
     const size = (root: Card) =>
       // The overlay draws Grid, its default layout full size.
@@ -268,8 +286,9 @@ describe('the full-size card of a card with lists', () => {
     );
     expect(size(card)).toEqual(['28px']);
     const inner = await overlay(card, at);
-    // Grid's 12px at the overlay's 0.75, where the opener's 2 would draw 24px.
-    expect(size(inner)).toEqual(['9px']);
+    // The calendar's 2 is the list's own scale since the upgrade into profiles, so Grid's 12px at
+    // 2, which the overlay's 0.75 for the calendar leaves alone (DESIGN A5).
+    expect(size(inner)).toEqual(['24px']);
   });
 
   /** The ring color of the overlay's sidebar head for Chores. */
@@ -427,7 +446,7 @@ describe('the full-size card of a card with lists', () => {
     );
     const inner = await overlay(card, at);
     expect(all(inner.shadowRoot, '.lane-header').map((head) => head.dataset.lane)).toEqual([
-      ANNA,
+      'profile:anna',
       'Household',
     ]);
     // Its width is fitted for the lanes it draws, the opener's.
@@ -467,7 +486,7 @@ describe('the full-size card of a card with lists', () => {
     expect(params.shared?.mode).toBe('todo');
     const form = await shown(inner, at);
     const root = form.shadowRoot!;
-    expect(root.querySelector<HTMLSelectElement>('.cell.calendar select')?.value).toBe(SHOPPING);
+    expect(choiceAt(root, '.cell.calendar')?.value).toBe(SHOPPING);
     const title = root.querySelector<HTMLTextAreaElement>('textarea.cell.title')!;
     title.value = 'Bins out';
     title.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
@@ -496,7 +515,9 @@ describe('the full-size card of a card with lists', () => {
       at,
     );
     const inner = await overlay(card, at);
-    expect(all(inner.shadowRoot, '.lane-header').map((head) => head.dataset.lane)).toEqual([ANNA]);
+    expect(all(inner.shadowRoot, '.lane-header').map((head) => head.dataset.lane)).toEqual([
+      'profile:anna',
+    ]);
     const fitted = (inner as unknown as { _fitConfig: Types.Config })._fitConfig;
     expect(ViewConfig.laneFit(fitted, 'list')?.count).toBe(1);
   });

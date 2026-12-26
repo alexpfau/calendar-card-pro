@@ -377,6 +377,26 @@ describe('rowParts', () => {
     }
   });
 
+  it('says how the word lists match where they match other than anywhere', () => {
+    expect(parts({ entity: 'x', allowlist: 'T', filter_match: 'whole_words' })).toEqual([
+      'Only: T, as whole words',
+    ]);
+    expect(parts({ entity: 'x', blocklist: 'T|Tea', filter_match: 'start' })).toEqual([
+      'Without: T, Tea, at the start',
+    ]);
+    expect(
+      parts({ entity: 'x', allowlist: 'T', blocklist: 'Tennis', filter_match: 'start' }),
+    ).toEqual(['Only: T, at the start', 'Without: Tennis, at the start']);
+    // Anywhere, unset or unreadable read as the card reads them: anywhere, so nothing is added.
+    for (const filter_match of ['anywhere', undefined, 'prefix']) {
+      expect(parts({ entity: 'x', allowlist: 'T', filter_match } as Types.EntityConfig)).toEqual([
+        'Only: T',
+      ]);
+    }
+    // The mode qualifies a list and is never a part of its own.
+    expect(parts({ entity: 'x', filter_match: 'whole_words' })).toEqual(['All events']);
+  });
+
   it('keeps the hours beside the event type, ahead of the word lists that would push them out', () => {
     expect(
       parts({ entity: 'x', event_type: 'timed', starts_after: '16:00', allowlist: 'Help' }),

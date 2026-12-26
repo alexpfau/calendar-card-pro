@@ -1,0 +1,29 @@
+{
+  "chips": [
+    {
+      "id": "profile:anna",
+      "name": "Anna",
+      "color": "var(--primary-color, #03a9f4)",
+      "face": true,
+      "sources": null,
+      "state": "true"
+    }
+  ],
+  "menu": [],
+  "filter": [
+    "profile:anna"
+  ],
+  "lanes": [],
+  "entries": [
+    {
+      "entity": "calendar.anna",
+      "accent": "var(--primary-color, #03a9f4)",
+      "marks": [],
+      "avatar": null,
+      "lane": "profile:anna",
+      "size": null,
+      "scale": null
+    }
+  ],
+  "lists": []
+}

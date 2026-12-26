@@ -417,7 +417,7 @@ describe("the configuration's own buttons", () => {
 
     expect(controls(card, '.toolbar-start')).toEqual([
       'toolbar-button legend-button',
-      'legend-menu',
+      'legend-menu checks',
       'toolbar-button add-event-button',
       'toolbar-button custom-button',
       'toolbar-button custom-button',
@@ -806,7 +806,7 @@ describe('the start group where the row runs out of room', () => {
 
     expect(controls(card, '.toolbar-start')).toEqual([
       'toolbar-button legend-button',
-      'legend-menu',
+      'legend-menu checks',
       'toolbar-button add-event-button',
       'toolbar-button custom-button',
       'toolbar-button custom-button',
@@ -841,7 +841,7 @@ describe('the start group where the row runs out of room', () => {
 
     expect(controls(card, '.toolbar-start')).toEqual([
       'toolbar-button legend-button',
-      'legend-menu',
+      'legend-menu checks',
       'toolbar-button add-event-button',
       'toolbar-button custom-button',
       'toolbar-button custom-menu-button',
@@ -877,7 +877,7 @@ describe('the start group where the row runs out of room', () => {
 
     expect(controls(card, '.toolbar-start')).toEqual([
       'toolbar-button legend-button',
-      'legend-menu',
+      'legend-menu checks',
       'toolbar-button custom-menu-button',
       'custom-menu',
     ]);
@@ -1267,6 +1267,42 @@ describe("the start group's menu", () => {
       ['mdi:view-dashboard-outline', 'Main dashboard', 'button'],
       ['mdi:calendar-plus', 'Add event', 'button'],
     ]);
+  });
+
+  it('reads as a menu of items the arrows, Home and End move through, wrapping', async () => {
+    const card = await mountFolded();
+    await open(card, 0);
+    expect(menu(card).querySelector('.custom-menu-list')!.getAttribute('role')).toBe('menu');
+    expect(rows(card).map((row) => row.getAttribute('role'))).toEqual([
+      'menuitem',
+      'menuitem',
+      'menuitem',
+    ]);
+    const key = (key: string) => {
+      const target = (root(card).activeElement as HTMLElement | null) ?? menu(card);
+      const ev = new KeyboardEvent('keydown', {
+        key,
+        bubbles: true,
+        composed: true,
+        cancelable: true,
+      });
+      target.dispatchEvent(ev);
+      return ev.defaultPrevented;
+    };
+    const focused = () => rows(card).indexOf(root(card).activeElement as HTMLButtonElement);
+    rows(card)[0].focus();
+    expect(key('ArrowDown')).toBe(true);
+    expect(focused()).toBe(1);
+    key('End');
+    expect(focused()).toBe(2);
+    key('ArrowDown');
+    expect(focused()).toBe(0);
+    key('ArrowUp');
+    expect(focused()).toBe(2);
+    key('Home');
+    expect(focused()).toBe(0);
+    // Any other key keeps its meaning.
+    expect(key('a')).toBe(false);
   });
 
   it("runs a row's action and closes", async () => {

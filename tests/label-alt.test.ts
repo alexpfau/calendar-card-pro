@@ -42,7 +42,7 @@ function hassWithPeople(people: Record<string, string | null>): Types.Hass {
         entityId,
         {
           attributes: {
-            entity_picture: `/api/image/serve/${entityId}/512x512`,
+            entity_picture: `/api/image/serve/${entityId}/256x256`,
             ...(name === null ? {} : { friendly_name: name }),
           },
         },
@@ -106,7 +106,7 @@ describe.each(['list', 'grid'] as const)('label pictures in %s view', (view) => 
       hassWithPeople({ 'person.anna': 'Anna' }),
     );
 
-    expect(pictures(container)).toEqual([['/api/image/serve/person.anna/512x512', 'Anna']]);
+    expect(pictures(container)).toEqual([['/api/image/serve/person.anna/256x256', 'Anna']]);
   });
 
   it('marks a person with no name in Home Assistant as decorative rather than omitting alt', () => {
@@ -118,7 +118,7 @@ describe.each(['list', 'grid'] as const)('label pictures in %s view', (view) => 
       hassWithPeople({ 'person.anna': null }),
     );
 
-    expect(pictures(container)).toEqual([['/api/image/serve/person.anna/512x512', '']]);
+    expect(pictures(container)).toEqual([['/api/image/serve/person.anna/256x256', '']]);
   });
 
   it('marks any other picture as decorative', () => {
@@ -164,8 +164,8 @@ describe.each(['list', 'grid'] as const)('label pictures in %s view', (view) => 
     );
 
     expect(pictures(container)).toEqual([
-      ['/api/image/serve/person.anna/512x512', 'Anna'],
-      ['/api/image/serve/person.ben/512x512', 'Ben'],
+      ['/api/image/serve/person.anna/256x256', 'Anna'],
+      ['/api/image/serve/person.ben/256x256', 'Ben'],
     ]);
   });
 });

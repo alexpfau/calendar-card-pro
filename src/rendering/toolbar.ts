@@ -48,7 +48,13 @@ import { TemplateResult, html, nothing, svg } from 'lit';
 import { Directive, type ElementPart, directive } from 'lit/directive.js';
 import { repeat } from 'lit/directives/repeat.js';
 
-import { CalendarLegend, drawsFilterButton, renderLegendButton, renderLegendChips } from './legend';
+import {
+  CalendarLegend,
+  drawsFilterButton,
+  renderLegendButton,
+  renderLegendChips,
+  renderOnlyLine,
+} from './legend';
 import * as Menu from './menu';
 import { setSurfaceColor, surfaceColor } from './surface';
 import { TODOS_PICTOGRAM, VIEW_PICTOGRAMS, VIEW_PICTOGRAM_VIEWBOX } from './view-pictograms';
@@ -383,13 +389,6 @@ export interface HeaderToolbar {
    * plan serves both.
    */
   addSlot?: boolean;
-  /**
-   * The filter button's room, where the calendar body draws the filter as chips alone but the
-   * To-dos view, which never draws them, draws its button (backlog item 708): kept empty in the
-   * calendar and holding the button in the To-dos view, at the start group's end in both
-   * (`renderStartGroup`), so one fold plan serves both and a switch moves nothing.
-   */
-  filterSlot?: boolean;
   /** Whether the card has a title, without which the To-dos body draws no heading row. */
   titled?: boolean;
   /** The reset button, at the end of the action row, before refresh. */
@@ -668,7 +667,7 @@ function renderCustomButton(button: CustomButton): TemplateResult {
 
 /**
  * The start group's controls in the order the action row draws them: `◧` on a card with to-do
- * lists, the filter's button where the filter is folded or its room (`filterSlot`), add, then the
+ * lists, the filter's button where the filter is folded or drawn beside the chips, add, then the
  * configuration's own buttons in the order written, in both bodies (backlog item 670). The planner
  * folds from the end of this list, and never its pinned controls.
  *
@@ -678,7 +677,7 @@ function renderCustomButton(button: CustomButton): TemplateResult {
 export function startControls(toolbar: Omit<HeaderToolbar, 'labeled'>): StartControl[] {
   return [
     ...(toolbar.todos ? [{ kind: 'todos' as const }] : []),
-    ...(foldedLegend(toolbar) || toolbar.filterSlot ? [{ kind: 'filter' as const }] : []),
+    ...(foldedLegend(toolbar) ? [{ kind: 'filter' as const }] : []),
     ...(toolbar.addEvent || toolbar.addSlot ? [{ kind: 'add' as const }] : []),
     ...(toolbar.customButtons ?? []).map((_button, index) => ({ kind: 'button' as const, index })),
   ];
@@ -702,8 +701,7 @@ function renderStartControl(
       return toolbar.todos ? renderTodosButton(toolbar.todos) : nothing;
     case 'filter': {
       const legend = foldedLegend(toolbar);
-      if (legend) return renderLegendButton(legend);
-      return toolbar.filterSlot ? SLOT : nothing;
+      return legend ? renderLegendButton(legend) : nothing;
     }
     case 'add': {
       const add = addButtonOf(toolbar);
@@ -783,7 +781,8 @@ function menuRowFor(
  * and its name in words, which a folded control has room for. A press on a row closes the menu
  * and then runs the control's action, handed the menu button to point at. Focus follows the
  * filter menu's rules: a key that opens it focuses the first row, a press the menu itself, and
- * Escape the menu button.
+ * Escape the menu button. It reads as a menu of items, since the arrows, Home and End move between
+ * them (`moveInMenu`).
  *
  * `aria-expanded` is written once by the template and then kept by the menu itself, so a
  * re-render while the menu is open does not reset it.
@@ -832,12 +831,18 @@ function renderStartMenu(toolbar: HeaderToolbar, fold: StartFold): TemplateResul
       aria-label=${name}
       @pointerdown=${stopCardGesture}
       @click=${Menu.closeOnPressOutside}
+      @keydown=${moveInStartMenu}
     >
-      <div class="custom-menu-list" role="group" aria-label=${name}>
+      <div class="custom-menu-list" role="menu" aria-label=${name}>
         ${fold.plan.overflow.map((control) => {
           const row = menuRowFor(toolbar, control);
           return row
-            ? html`<button type="button" class="custom-menu-row" @click=${pick(row.onActivate)}>
+            ? html`<button
+                type="button"
+                class="custom-menu-row"
+                role="menuitem"
+                @click=${pick(row.onActivate)}
+              >
                 ${row.icon}
                 <span class="custom-menu-label">${row.label}</span>
               </button>`
@@ -891,12 +896,8 @@ function renderStartGroup(toolbar: HeaderToolbar): unknown {
   for (const control of folded ? fold.plan.visible : startControls(toolbar)) {
     const rendered = renderStartControl(toolbar, control);
     const key = control.kind === 'button' ? `button:${control.index}` : control.kind;
-    if (
-      (rendered === SLOT && control.kind !== 'todos') ||
-      (control.kind === 'filter' && toolbar.filterSlot)
-    ) {
-      // The control keeps its place, empty, beside its room's at the end. The filter's room
-      // holds its button in the To-dos view (backlog item 708), so a switch moves nothing.
+    if (rendered === SLOT && control.kind !== 'todos') {
+      // The control keeps its place, empty, beside its room's at the end.
       drawn.push([key, nothing]);
       rooms.push([`room:${key}`, rendered]);
     } else drawn.push([key, rendered]);
@@ -1270,16 +1271,16 @@ function switcherSide(target: EventTarget | null): SwitchSide | undefined {
 }
 
 /**
- * Moves focus between the rows of the collapsed switcher's menu with the arrow keys, Home and
- * End, wrapping at either end. Only those keys, and only in this menu: Tab, Enter, Space and
- * Escape keep their native meaning, and every other key reaches Home Assistant's shortcuts.
+ * Moves focus between the rows of a toolbar menu with the arrow keys, Home and End, wrapping at
+ * either end: the collapsed switcher's and the start group's. Only those keys, and only in the
+ * menu: Tab, Enter, Space and Escape keep their native meaning, and every other key reaches Home
+ * Assistant's shortcuts.
  *
  * @param ev - A key pressed in the menu
+ * @param selector - The menu's rows
  */
-function moveInLayoutMenu(ev: KeyboardEvent): void {
-  const rows = [
-    ...(ev.currentTarget as HTMLElement).querySelectorAll<HTMLButtonElement>('.layout-menu-row'),
-  ];
+function moveInMenu(ev: KeyboardEvent, selector: string): void {
+  const rows = [...(ev.currentTarget as HTMLElement).querySelectorAll<HTMLButtonElement>(selector)];
   if (rows.length === 0) return;
   const at = rows.indexOf(ev.target as HTMLButtonElement);
   let next: number;
@@ -1303,6 +1304,12 @@ function moveInLayoutMenu(ev: KeyboardEvent): void {
   rows[next].focus();
 }
 
+/** The collapsed switcher's menu's keys (`moveInMenu`). */
+const moveInLayoutMenu = (ev: KeyboardEvent): void => moveInMenu(ev, '.layout-menu-row');
+
+/** The start group's menu's keys (`moveInMenu`). */
+const moveInStartMenu = (ev: KeyboardEvent): void => moveInMenu(ev, '.custom-menu-row');
+
 /**
  * Render the view switcher collapsed into one button, and the menu it opens: a narrow card's
  * switcher, once its start group has folded all it can (`utils/toolbar-fold.ts`).
@@ -1313,10 +1320,10 @@ function moveInLayoutMenu(ev: KeyboardEvent): void {
  *
  * The menu is the toolbar's: a modal `<dialog>` in the top layer, placed, painted and closed by
  * the controller every toolbar menu shares (`menu.ts`), a row per view in the switcher's order,
- * its pictogram and its word, the selected one washed and checked. Each row is a toggle with
- * `aria-pressed`, as each segment is, so the switcher reads alike in both forms. A key that opens
- * it focuses the selected row, a press the menu itself; the arrows, Home and End move between
- * rows (`moveInLayoutMenu`); Escape focuses the button. A row picked closes the menu and selects
+ * its pictogram and its word, the selected one checked. It reads as a list of options, the
+ * selected one selected, since it picks one value; the full-width switcher's segments stay toggles
+ * with `aria-pressed`. A key that opens it focuses the selected row, a press the menu itself; the
+ * arrows, Home and End move between rows (`moveInLayoutMenu`); Escape focuses the button. A row picked closes the menu and selects
  * its view, and a key's pick hands focus back to the button, which a press's leaves to the
  * browser, as every toolbar menu does.
  *
@@ -1394,14 +1401,15 @@ function renderCollapsedSwitcher(switcher: ViewSwitcher, returns = false): Templ
       @click=${Menu.closeOnPressOutside}
       @keydown=${moveInLayoutMenu}
     >
-      <div class="layout-menu-list" role="group" aria-label=${switcher.name}>
+      <div class="layout-menu-list" role="listbox" aria-label=${switcher.name}>
         ${switcher.views.map((option) => {
           const selected = option.view === switcher.selected;
           return html`<button
             type="button"
             class=${selected ? 'layout-menu-row selected' : 'layout-menu-row'}
             data-view=${option.view}
-            aria-pressed=${selected ? 'true' : 'false'}
+            role="option"
+            aria-selected=${selected ? 'true' : 'false'}
             ?autofocus=${selected}
             @click=${pick(option.view)}
           >
@@ -1788,8 +1796,8 @@ function renderMonth(heading: MonthHeading, nav: DateNavigation | undefined): Te
 }
 
 /**
- * The legend, when its button is drawn in the action row: folded, beside chips that hold a
- * person's (`drawsFilterButton`), or in the To-dos body, which draws the button alone whatever
+ * The legend, when its button is drawn in the action row: folded, beside chips that scroll or hold
+ * a person's (`drawsFilterButton`), or in the To-dos body, which draws the button alone whatever
  * `legend` says (backlog item 708).
  *
  * @param toolbar - The controls the card wants
@@ -1885,8 +1893,9 @@ function renderActionRow(
 }
 
 /**
- * Render the heading row: the title over the month at its start, the chips where they fit, and
- * the date navigation at its end.
+ * Render the heading row: the title over the month at its start, the chips where they fit or
+ * where three of them do, in a strip that scrolls (`chip-strip.ts`), and the date navigation at its
+ * end.
  *
  * The title and the month are one block, the title a small label over the month, so a long
  * title wraps within it and the controls beside it never move. Those controls are smaller than
@@ -1919,6 +1928,8 @@ function renderHeadingRow(toolbar: HeaderToolbar, title: TemplateResult): Templa
     'card-toolbar',
     'toolbar-heading',
     chips ? 'chips-shown' : '',
+    // Chips that scroll stand further from the title and the arrows (`chip-strip.ts`).
+    chips?.scrolls ? 'chips-scroll' : '',
     // Only the overlay's Close, alone, draws the row without a month (`closeInActionRow`).
     heading || todos ? '' : 'no-month',
     todos ? 'todos-body' : '',
@@ -1928,6 +1939,23 @@ function renderHeadingRow(toolbar: HeaderToolbar, title: TemplateResult): Templa
     .filter((cls) => cls !== '')
     .join(' ');
 
+  // A card that offers Only draws the line saying what it shows under the row while the chips are
+  // not drawn (backlog item 823); Only itself is chosen in the filter's menu (RD3 §8). Two
+  // templates, so a card without it draws the row node for node as it always did.
+  const line = onlyLine(toolbar);
+  if (toolbar.legend?.only) {
+    return html`<div class=${className}>
+        <div class="toolbar-identity">
+          ${title}${heading ? renderMonth(heading, toolbar.navigation) : nothing}
+        </div>
+        ${chips ? renderLegendChips(chips) : nothing}
+        <div class="toolbar-heading-end">
+          ${toolbar.navigation ? renderDateNavigation(toolbar.navigation) : nothing}
+          ${toolbar.close && !closeInActionRow(toolbar) ? renderCloseButton(toolbar.close) : nothing}
+        </div>
+      </div>
+      ${line}`;
+  }
   return html`<div class=${className}>
     <div class="toolbar-identity">
       ${title}${heading ? renderMonth(heading, toolbar.navigation) : nothing}
@@ -1938,6 +1966,20 @@ function renderHeadingRow(toolbar: HeaderToolbar, title: TemplateResult): Templa
       ${toolbar.close && !closeInActionRow(toolbar) ? renderCloseButton(toolbar.close) : nothing}
     </div>
   </div>`;
+}
+
+/**
+ * The line saying what Only shows, where its control is not drawn: the chips folded, or the To-dos
+ * body (backlog item 823).
+ *
+ * @param toolbar - The controls the card wants
+ * @returns The line, or nothing
+ */
+function onlyLine(toolbar: HeaderToolbar): TemplateResult | typeof nothing {
+  const legend = toolbar.legend;
+  return legend?.only?.chosen !== undefined && !drawsLegendChips(toolbar)
+    ? renderOnlyLine(legend)
+    : nothing;
 }
 
 /**
@@ -1976,9 +2018,14 @@ export function toolbarRows(
   title: TemplateResult,
 ): [TemplateResult | typeof nothing, TemplateResult] | undefined {
   if (!drawsToolbar(toolbar)) return undefined;
+  const line = drawsHeadingRow(toolbar) ? undefined : onlyLine(toolbar);
   return [
     renderActionRow(toolbar, toolbar.labeled === true),
-    drawsHeadingRow(toolbar) ? renderHeadingRow(toolbar, title) : html``,
+    drawsHeadingRow(toolbar)
+      ? renderHeadingRow(toolbar, title)
+      : line === undefined || line === nothing
+        ? html``
+        : html`${line}`,
   ];
 }
 
@@ -2025,7 +2072,7 @@ export function renderHeaderToolbar(
   if (!drawsToolbar(toolbar)) return undefined;
 
   const labeled = toolbar.labeled === true;
-  return html`${renderActionRow(toolbar, labeled)}${drawsHeadingRow(toolbar) ? renderHeadingRow(toolbar, title) : nothing}`;
+  return html`${renderActionRow(toolbar, labeled)}${drawsHeadingRow(toolbar) ? renderHeadingRow(toolbar, title) : onlyLine(toolbar)}`;
 }
 
 /**

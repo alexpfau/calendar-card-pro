@@ -2,12 +2,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { FROZEN_NOW } from './fixtures';
 import { declarations as cssDeclarations } from './helpers/css-declarations';
+import { measureInk } from './helpers/ink-canvas';
 import type { PopoverRequest } from './popover-spy';
 import { stripComments } from '../rollup.config.mjs';
 import type * as Types from '../src/config/types';
 import * as Activation from '../src/rendering/activation';
 import { EVENT_POPOVER_TAG } from '../src/rendering/event-popover';
+import { laneInitials } from '../src/rendering/lanes';
 import { cardStyles } from '../src/rendering/styles';
+import { initialsOf } from '../src/todos/avatar';
 import '../src/calendar-card-pro';
 
 vi.mock('../src/utils/logger', () => ({
@@ -38,6 +41,8 @@ interface Card extends HTMLElement {
 const ANNA = 'calendar.anna';
 const ANNA_WORK = 'calendar.anna_work';
 const BEN = 'calendar.ben';
+/** Ben's lane, his profile's: a lane no entry names is its profile's. */
+const BEN_LANE = 'profile:ben';
 const state = (id: string, name: string) => ({
   entity_id: id,
   state: 'off',
@@ -161,7 +166,7 @@ describe('a list drawing lanes', () => {
     // The date, then a cell per lane in the lanes' order, each placed in its own column.
     const cells = Array.from(first.querySelectorAll<HTMLElement>(':scope > .lane-cell'));
     expect(first.firstElementChild?.classList.contains('date-column')).toBe(true);
-    expect(cells.map((cell) => cell.dataset.lane)).toEqual(['Anna', BEN]);
+    expect(cells.map((cell) => cell.dataset.lane)).toEqual(['Anna', BEN_LANE]);
     expect(cells.map((cell) => cell.style.getPropertyValue('grid-area'))).toEqual([
       '1 / 2',
       '1 / 3',
@@ -186,21 +191,78 @@ describe('a list drawing lanes', () => {
     expect($(plain.card, '.lane-matrix')).toBeNull();
   });
 
-  it('leaves out the label its header shows, and keeps a calendar’s own', async () => {
+  it('heads a lane two calendars share by its name alone, and keeps each row’s own label', async () => {
+    // A lane named in free text is shared: each calendar is a profile of its own there, so the
+    // header names the lane and no row gives its label up to it (backlog item 821, A12).
     const { card } = await mount();
     const head = $$(card, '.lane-heads > .lane-header')[0];
-    expect(text(head.querySelector('.lane-label'))).toBe('🎒');
-    // Anna's own events carry no 🎒 under the header that shows it; her work's keep 💼.
+    expect(text(head.querySelector('.lane-label'))).toBe('');
+    expect(head.querySelector('.lane-initial, .ccp-avatar')).toBeNull();
+    expect(text(head.querySelector('.lane-name'))).toBe('Anna');
     const anna = $$(card, '.lane-day.today > .lane-cell')[0];
-    const labelOf = (title: string) =>
+    // Each row keeps its own: the emoji its calendar drew, now its profile's avatar (backlog
+    // item 845).
+    const avatarOf = (title: string) =>
       Array.from(anna.querySelectorAll('.event'))
         .find((event) => text(event.querySelector('.event-title')) === title)!
-        .querySelector('.calendar-label');
-    expect(labelOf('Dentist')).toBeNull();
-    expect(text(labelOf('Standup'))).toBe('💼');
-    // Ben has no label: his header draws his initial.
+        .querySelector('.ccp-avatar.ccp-avatar-emoji');
+    expect(text(avatarOf('Dentist'))).toBe('🎒');
+    expect(text(avatarOf('Standup'))).toBe('💼');
+    // Ben has no label: an older card's calendar draws no avatar (show_avatar: false, from its
+    // migrate), so his header draws his initial as it did.
     expect(text($$(card, '.lane-heads > .lane-header')[1].querySelector('.lane-initial'))).toBe(
       'B',
+    );
+  });
+
+  it('draws a lane’s initials as its chip does: two words give two letters (DESIGN A45, N25)', async () => {
+    // Ben's calendar named "Shifts & Bookings": an older card's calendar draws no avatar, so its
+    // header draws its letters, by the rule an avatar draws a name's by (`initialsOf`), which
+    // skips the "&" as its chip and its filter row do.
+    const { card } = await mount({
+      entities: [ENTITIES[0], ENTITIES[1], { entity: BEN, name: 'Shifts & Bookings' }],
+    });
+    const head = $$(card, '.lane-heads > .lane-header')[1];
+    expect(text(head.querySelector('.lane-name'))).toBe('Shifts & Bookings');
+    const initial = head.querySelector('.lane-initial')!;
+    expect(text(initial)).toBe(initialsOf('Shifts & Bookings'));
+    expect(text(initial)).toBe('SB');
+    expect(initial.classList.contains('lane-initial-wide')).toBe(false);
+    // A name with no letter in it keeps its first character, as before.
+    expect(laneInitials('2026')).toBe('2');
+    // Two letters of a wide script take an avatar's smaller size.
+    const { card: wide } = await mount({
+      entities: [ENTITIES[0], ENTITIES[1], { entity: BEN, name: '山田 花子' }],
+    });
+    const han = $$(wide, '.lane-heads > .lane-header')[1].querySelector('.lane-initial')!;
+    expect(text(han)).toBe('山花');
+    expect(han.classList.contains('lane-initial-wide')).toBe(true);
+  });
+
+  it('keeps a lane’s letters whole and inside its circle (backlog item 894)', async () => {
+    // A name with no letter keeps its first character whole: a toned emoji, a flag.
+    expect(laneInitials('👍🏽')).toBe('👍🏽');
+    expect(laneInitials('🇩🇪')).toBe('🇩🇪');
+    // Where nothing can measure them, a wide pair keeps the stylesheet's size.
+    const { card: plain } = await mount({
+      entities: [ENTITIES[0], ENTITIES[1], { entity: BEN, name: 'கௌதம் மொழி' }],
+    });
+    const unmeasured = $$(plain, '.lane-heads > .lane-header')[1].querySelector('.lane-initial')!;
+    expect(text(unmeasured)).toBe('கௌமொ');
+    expect(unmeasured.hasAttribute('style')).toBe(false);
+    // Each letter's ink 70 either side of its center at 100px: two reach 1.456 font sizes from
+    // it, past the stylesheet's 38/44em in a 2.25em circle, 38.4 hundredths of it.
+    measureInk();
+    const { card } = await mount({
+      entities: [ENTITIES[0], ENTITIES[1], { entity: BEN, name: 'ಝೂಮ ಮೊ' }],
+    });
+    const initial = $$(card, '.lane-heads > .lane-header')[1].querySelector('.lane-initial')!;
+    expect(text(initial)).toBe('ಝೂಮೊ');
+    expect(initial.classList.contains('lane-initial-wide')).toBe(true);
+    // 45 / 1.456 = 30.9 hundredths of the circle, 0.695em, in a circle kept 2.25 of the
+    // header's ems across.
+    expect(initial.getAttribute('style')).toBe(
+      'font-size: 0.695em; width: 3.236em; height: 3.236em',
     );
   });
 
@@ -220,7 +282,7 @@ describe('a list drawing lanes', () => {
       ),
     ).toEqual([
       ['Anna', '1 / 2', 0],
-      [BEN, '1 / 3', 0],
+      [BEN_LANE, '1 / 3', 0],
     ]);
   });
 
@@ -405,9 +467,10 @@ describe('a list drawing lanes', () => {
     expect(empty.hasAttribute('aria-labelledby')).toBe(false);
   });
 
-  it('heads a lane with the first label it can draw, and leaves out only that, drawn alike', async () => {
+  it('keeps each row’s own label in a shared lane, drawn alike, and none its calendar hides', async () => {
     const icon = 'mdi:briefcase';
-    // The first entry draws no label, so the header takes the second's icon.
+    // A lane named in free text heads with its name alone (backlog item 821, A12), so no row's
+    // label moves to its header, the one drawing none included.
     const skipped = await mount({
       entities: [
         { entity: ANNA, lane: 'Anna', label: icon, label_type: 'none' },
@@ -416,10 +479,16 @@ describe('a list drawing lanes', () => {
       ],
     });
     const head = $$(skipped.card, '.lane-heads > .lane-header')[0];
-    expect(head.querySelector('ha-icon')?.getAttribute('icon')).toBe(icon);
-    expect(head.querySelector('.lane-initial')).toBeNull();
+    expect(head.querySelector('ha-icon, .lane-initial')).toBeNull();
+    const cell = $$(skipped.card, '.lane-day.today > .lane-cell')[0];
+    const rowOf = (title: string) =>
+      Array.from(cell.querySelectorAll('.event')).find(
+        (event) => text(event.querySelector('.event-title')) === title,
+      )!;
+    expect(rowOf('Dentist').querySelector('.calendar-label')).toBeNull();
+    expect(rowOf('Standup').querySelector('ha-icon')?.getAttribute('icon')).toBe(icon);
 
-    // The header draws the value as text; the work calendar's icon is another label, and stays.
+    // A calendar drawing the value as text keeps it as text; the work calendar's stays an icon.
     const text_ = await mount({
       entities: [
         { entity: ANNA, lane: 'Anna', label: icon, label_type: 'text' },
@@ -433,7 +502,8 @@ describe('a list drawing lanes', () => {
         (event) => text(event.querySelector('.event-title')) === title,
       )!;
     expect(eventOf('Standup').querySelector('ha-icon')?.getAttribute('icon')).toBe(icon);
-    expect(eventOf('Dentist').querySelector('.calendar-label')).toBeNull();
+    expect(text(eventOf('Dentist').querySelector('.calendar-label'))).toBe(icon);
+    expect(eventOf('Dentist').querySelector('.summary ha-icon')).toBeNull();
   });
 
   it('is each layout’s own: lanes in List alone, none in Columns or Month', async () => {
@@ -552,7 +622,7 @@ describe('a list drawing lanes, its weeks numbered', () => {
         'var(--calendar-card-lane-band-pad-top) var(--calendar-card-lane-band-pad-bottom)',
     });
     // A date's width and inline paddings beside the lanes (`.lane-matrix > .lane-day >
-    // .date-column`), and the band's padding and a header's 2px below it.
+    // .date-column`), and the band's padding below it, which a header's names end on.
     expect(declarations('.lane-matrix > .lane-week-number')).toEqual({
       'grid-area': '1 / 1',
       position: 'relative',
@@ -561,7 +631,7 @@ describe('a list drawing lanes, its weeks numbered', () => {
       width: 'var(--calendar-card-date-column-width)',
       'padding-inline-start': '16px',
       'padding-inline-end': 'max(0px, calc(8px - (var(--calendar-card-lane-gap) - 1px) / 2))',
-      'padding-bottom': 'calc(var(--calendar-card-lane-band-pad-bottom) + 2px)',
+      'padding-bottom': 'var(--calendar-card-lane-band-pad-bottom)',
       'pointer-events': 'none',
     });
     expect(declarations('.lane-matrix > .lane-week-number > .week-number')).toEqual({
@@ -668,7 +738,7 @@ describe('columns drawing lanes', () => {
       cells.map((cell) => [cell.dataset.lane, cell.style.getPropertyValue('grid-area')]),
     ).toEqual([
       ['Anna', '2 / 1'],
-      [BEN, '3 / 1'],
+      [BEN_LANE, '3 / 1'],
     ]);
     expect(titles(cells[0])).toEqual(['Standup', 'Dentist', 'Dinner']);
     expect(titles(cells[1])).toEqual(['Football', 'Dinner']);
@@ -742,7 +812,7 @@ describe('columns drawing lanes', () => {
       day_tap_action: { action: 'add-event' },
     });
     const tomorrow = $$(card, '.column-grid > .day-column')[1];
-    const ben = tomorrow.querySelector(`.lane-cell[data-lane="${BEN}"]`)!;
+    const ben = tomorrow.querySelector(`.lane-cell[data-lane="${BEN_LANE}"]`)!;
 
     pointer(ben, 'pointerdown');
     pointer(ben, 'pointerup');

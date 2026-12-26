@@ -4,14 +4,27 @@
 
 import { DEFAULT_LANGUAGE } from './language-codes';
 import enTranslations from './languages/en.json';
+import type { StarterName } from '../config/config';
 import * as Types from '../config/types';
 
 /**
- * Includes the notice drawn before the card starts, and the label before the calendars a load
- * still waits for (backlog item 837); the to-do kit uses `Types.Translations`, whose shape is part
- * of its contract, so strings only the card reads stay here.
+ * Includes the notice drawn before the card starts, the label before the calendars a load still
+ * waits for (backlog item 837), the event popover's names for its title and notes fields,
+ * where Home Assistant's dialog says Summary and Description, "Add event" where a new event's
+ * title is empty, the names of the starters Home Assistant offers under By entity (backlog
+ * item 897), and what to do on a card holding no calendar and no list yet (backlog item 896).
+ * The to-do kit uses `Types.Translations`, whose shape is part of its contract, so
+ * strings only the card reads stay here.
  */
-export type CardTranslations = Types.Translations & { futureConfig: string; stillLoading: string };
+export type CardTranslations = Types.Translations &
+  Record<StarterName, string> & {
+    futureConfig: string;
+    stillLoading: string;
+    eventTitle: string;
+    eventNotes: string;
+    addEvent: string;
+    setup: string;
+  };
 
 /**
  * The card's strings in each language it holds right now, by lowercase language code.

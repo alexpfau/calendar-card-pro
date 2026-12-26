@@ -15,10 +15,18 @@ import { compiles, orPatterns, toPattern } from './word-lists';
 import * as Config from '../../config/config';
 import type * as Types from '../../config/types';
 import { labelParts } from '../../utils/helpers';
+import { filterMatchOf } from '../../utils/word-match';
 
-/** How to split: by event type, or by words in one field. */
+/** How to split: by event type, or by words in one field, matched one way. */
 export type SplitHow =
-  { kind: 'type' } | { kind: 'words'; terms: ReadonlyArray<string>; field: Types.FilterField };
+  | { kind: 'type' }
+  | {
+      kind: 'words';
+      terms: ReadonlyArray<string>;
+      field: Types.FilterField;
+      /** How the words match; absent, anywhere. */
+      match?: Types.FilterMatch;
+    };
 
 /** What one part is given besides its rule. */
 export interface SplitPart {
@@ -29,7 +37,8 @@ export interface SplitPart {
   readonly color?: string;
 }
 
-/** Why a method cannot be used, by string key, and the field Match Against is held to. */
+/** Why a method cannot be used, by string key, and what Match Against and Match Words are held
+ * to. */
 export interface SplitRefusals {
   /** An effective all-day or timed event type, the entry's own or the card's: by type only. */
   readonly type?: string;
@@ -41,6 +50,8 @@ export interface SplitRefusals {
   readonly budget?: string;
   /** Match Against held to the field the entry's own blocklist looks in. */
   readonly field?: Types.FilterField;
+  /** Match Words held to how the entry's own blocklist matches. */
+  readonly match?: Types.FilterMatch;
 }
 
 /**
@@ -75,7 +86,7 @@ export function effectiveEventType(
  *
  * @param entry - The entry as stored
  * @param card - The card's configuration
- * @returns The refusals that apply, and the field Match Against is held to
+ * @returns The refusals that apply, and what Match Against and Match Words are held to
  */
 export function refusals(
   entry: string | Types.EntityConfig,
@@ -90,13 +101,20 @@ export function refusals(
   // Truthiness, as the card tests a list before building it (`filterEventsForEntity`).
   const blocklist = own.blocklist ? String(own.blocklist) : '';
   const allowlist = own.allowlist ? String(own.allowlist) : '';
-  if (blocklist && !compiles(blocklist)) result.pattern = 'split.refused.blocklist';
-  else if (allowlist && !compiles(allowlist)) result.pattern = 'split.refused.allowlist';
+  if (blocklist && !compiles(blocklist, own.filter_match)) {
+    result.pattern = 'split.refused.blocklist';
+  } else if (allowlist && !compiles(allowlist, own.filter_match)) {
+    result.pattern = 'split.refused.allowlist';
+  }
   if (allowlist) result.words = 'split.refused.words';
   if (Config.toValidNumber(own.compact_events_to_show, 0) !== undefined) {
     result.budget = 'split.refused.budget';
   }
-  if (blocklist && result.pattern === undefined) result.field = filterFieldOf(own.filter_field);
+  // Part 2 joins the words to the blocklist, and one entry matches both one way, in one field.
+  if (blocklist && result.pattern === undefined) {
+    result.field = filterFieldOf(own.filter_field);
+    result.match = filterMatchOf(own.filter_match);
+  }
   return result;
 }
 
@@ -107,7 +125,7 @@ export function refusals(
  *
  * By words, part 1 keeps the words as its allowlist, beside a blocklist it already has; part 2
  * takes them as its blocklist, joined to one it already has. `filter_field` is written on both
- * unless the words are matched against the title.
+ * unless the words are matched against the title, and `filter_match` unless they match anywhere.
  *
  * @param entry - The entry as stored
  * @param how - How to split it
@@ -135,6 +153,9 @@ export function splitEntry(
     for (const part of [first, second]) {
       if (how.field === 'title') delete part.filter_field;
       else part.filter_field = how.field;
+      const match = how.match ?? 'anywhere';
+      if (match === 'anywhere') delete part.filter_match;
+      else part.filter_match = match;
     }
   }
   const finish = (part: Types.EntityConfig, given: SplitPart): Types.EntityConfig => {

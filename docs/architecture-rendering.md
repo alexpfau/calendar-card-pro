@@ -194,7 +194,7 @@ arrives, takes the renderer's own path, untouched.
   drops only the synthesized empty-day row, so "No events" never stands beside a to-do; a List or
   Columns day gaining only the overdue entry, which its date draws, keeps it. On a laned layout
   (`TodoCalendar.lanes`) a list in no lane drawn is left off every day first, its effective lane read
-  through `Session.laneOf`, `link_calendar`'s included. A collapsed compact List then spends its
+  through `Session.laneOf`, its profile's included. A collapsed compact List then spends its
   budget on to-do rows as on events, in the order drawn (`budgetDays`, `TodoCalendar.compact`): the
   one place composing draws fewer events than grouping kept, never more, since grouping spent the
   same budget on events alone.
@@ -237,7 +237,8 @@ arrives, takes the renderer's own path, untouched.
   font's metrics, `--day-line-ring-gap` its gap, and where anchors are not read the ring's em box
   stands in; every other length is the bar's inset and width. The leaves hand each event row where it starts
   or ends a run of events (`EventRun`), which a tinted event rounds there. Where the layout tints
-  its events the card adds `.day-stems` and `.events-tinted` beside `.day-line`, and on a Month
+  its events the card adds `.day-stems` beside `.day-line`, and `.events-tinted`, which every card
+  whose List or Columns events are tinted carries; on a Month
   day's rows always `.day-stems`, with `.events-tinted` where Month tints
   (`DayLine.dayRowsClasses`, `DayPanelSource.tinted` for the panel's rows). Under `.day-stems`
   the line keeps out of the events and their gaps: a to-do's `::before`
@@ -261,7 +262,8 @@ arrives, takes the renderer's own path, untouched.
   every card's and keeps the to-do stylesheet once a card with lists has attached it, which a card
   whose days take to-dos does for every panel it opens (`DayPanelSource.axis`). The Day Panel's
   styles are Month's whichever layout opened it.
-  An overdue row's time line leads with the overdue mark in place of the clock (`meta`); today's
+  An overdue row draws no mark: its title takes the overdue ink (`styles.ts`) and its time line is
+  any row's (`meta`), as Month's lines and Grid's pills draw it (decision A33); today's
   count is the pill on a List or Columns date, drawn in the Day Panel's head before its close
   button (`DayPanelSource.head`) and beside the Day List's header (`TodoLeaves.beside`).
 - **Month.** After laying out events, `monthWeeks` may free the first timed track for an earlier
@@ -416,17 +418,25 @@ the card's whole body.
   the ring in a check cell, 40 px in the sidebar and the To-dos view and 26 px in the days, then a
   details button over the rest; a read-only item is one button. In the sidebar and the To-dos view
   the row washes under the pointer and takes the keyboard's ring as a List view event does. On a card
-  whose events are untinted (no `todo-days-tinted` class), List's and Columns' days start the row's
-  wash and ring 8 px before the events' edge, or past a larger ring by 1 px, and an event's wash and
-  rings start there too, the wash on a layer of its own rather than its hit area (the cell's in
-  List, its content's in Columns), so the date beside it keeps its presses. In Columns the reach
-  stops 4 px short of the line before a day (the lane rule, or without lanes the day separator drawn
-  before it), down to none, so Columns' fit is unchanged. A to-do's wash still reaches as far as its
-  ring needs, up to the line, and where the ring meets the line it is washed and ringed as on base.
-  Without lanes the card writes each ruled day's room on the day. With or without lanes, a gutter or
-  rule given as a percentage, which the stylesheet reads against another box, leaves no room, so
-  those washes are drawn as on base, a lane's to-do no further than the line. A tinted card keeps the
-  washes it had. Each
+  whose events are untinted (no `events-tinted` class), List's and Columns' days start the row's
+  wash and ring 8 px before the events' edge, or past a larger ring by 1 px, where an event's wash
+  and rings start on every card (the card's stylesheet, backlog item 870): the wash on a layer of
+  its own rather than its hit area (the cell's in List, its content's in Columns), so the date
+  beside it keeps its presses, and a List event's search ring on its button's ring layer, so the
+  wash keeps its reach under it. In a lane on a card without to-dos on its days the reach is what
+  keeps the wash 4 px from the line, so no lane moves; with them, the lane starts later instead. In
+  Columns the reach stops 4 px short of the line before a day (the lane rule, or without lanes the
+  day separator drawn before it), down to none, so Columns' fit is unchanged. A to-do's wash still
+  reaches as far as its ring needs, up to the line, and where the ring meets the line it is washed
+  and ringed as on base. Without lanes the card writes each ruled day's room on the day. With or
+  without lanes, a gutter or rule given as a percentage, which the stylesheet reads against another
+  box, leaves no room, so those washes are drawn as on base, a lane's to-do no further than the
+  line. A List date's wash stops 2 px short of the reach. A tinted card keeps the washes it had. The
+  To-dos view's rows also draw an ⓘ for a fine pointer that hovers, in no column of their own: the
+  faces slide inward and the ⓘ fades in over the row's end, by a transform, an opacity and a mask
+  the rows carry at rest too, so a hover lays nothing out (DESIGN A35, `tests/todo-info-slide.test.ts`);
+  `row.ts` › `holdInfo` keeps a pointer come to rest on a face from landing on the ⓘ, and the
+  slide's hovers are among `pointer-feedback.ts` › `REVEALS`. Each
   to-do declares its washes from its list's color by the card's own formula (OWN-COLOR WASHES in
   `styles.ts`), because a custom property holding `var()` resolves where it is declared, and one
   inherited from the card would be the card's accent; `tests/hover-harmony.test.ts` holds the two

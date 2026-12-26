@@ -27,6 +27,7 @@ import { todoStrings, useTodoLanguages } from './strings';
 import { todoStyles } from './styles';
 import { countText } from './text';
 import { type ViewSurface, createView } from './view';
+import { useZone } from './zone';
 
 /**
  * The unseen copy a narrow month's Day List measures its fit on (`utils/month-list-fit.ts` ›
@@ -58,13 +59,14 @@ let runtime: TodoRuntime | undefined;
 export function install(kit: TodoKit): TodoRuntime {
   if (runtime) return runtime;
   useIntlLocales(kit.intlLocales);
+  useZone(kit.zone);
   useCardTime(kit.formatTime, kit.isolateClockReadings);
   useTodoLanguages({
     table: kit.todoLanguage,
     fingerprint: kit.keyFingerprint,
     error: (message) => kit.Logger.error(message),
   });
-  const styles = todoStyles(kit.lit.css);
+  const styles = todoStyles(kit.lit.css, kit.menu.choiceStyles);
   const attached = new WeakSet<ShadowRoot | Document>();
   const store = createTodoStore(kit.Logger);
   const sessions = new WeakMap<TodoHost, Session>();
@@ -234,10 +236,16 @@ export function install(kit: TodoKit): TodoRuntime {
     },
     chrome(host): TodoChrome {
       if (!onPage(host)) {
-        return { overdue: false, canAdd: false, overdueText: '' };
+        return {
+          overdue: false,
+          canAdd: false,
+          overdueText: '',
+          addText: todoStrings(host.language()).addTodo,
+        };
       }
       const session = sessionOf(host);
-      const model = session.model();
+      // The rows the people filter shows (backlog item 823): every list, each with its counts.
+      const model = session.filtered();
       const hidden = new Set(host.hiddenLists());
       // ◧'s dot belongs to the calendar view, so it follows the filter (spec §3.6).
       const counts = railCounts({
@@ -255,6 +263,7 @@ export function install(kit: TodoKit): TodoRuntime {
         overdueText: counts.overdueCount
           ? countText(strings.overdueCount, language, counts.overdueCount)
           : '',
+        addText: strings.addTodo,
         ...(sidebar && { sidebarDiffers: sidebar.differs() }),
         lists: model.lists.map(({ id, name, color, label, labelFrom, can }) => ({
           id,

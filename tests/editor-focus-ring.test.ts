@@ -25,7 +25,22 @@ const RING = '--calendar-card-editor-focus-ring';
 const SUPPORTS = '@supports (color: color-mix(in oklab, red, blue))';
 const SHEET = declarations(styles.cssText);
 
+/**
+ * A declaration forced colors draw in a system color (backlog item 874): a swatch's ring, a dot,
+ * the chosen chip's outline. The system's colors are the user's, which no theme check measures,
+ * and none of them is the keyboard's ring.
+ *
+ * @param d - The declaration
+ * @returns True for one drawn in a system color in forced colors
+ */
+const systemDrawn = (d: { readonly at: readonly string[]; readonly value: string }): boolean =>
+  d.at.includes('@media (forced-colors: active)') &&
+  /\b(CanvasText|Highlight|ButtonText|GrayText)\b/.test(d.value);
+
 type Rgb = readonly [number, number, number];
+
+/** The white over a dialog's surface on a dark theme (`.add-dialog`'s background-image). */
+const DIALOG_LIFT = 0.06;
 
 /** Home Assistant's default theme, frontend `color.globals.ts` and `semantic.globals.ts` at dev 4d8eca22. */
 const THEMES: Readonly<Record<'light' | 'dark', Readonly<Record<string, Rgb>>>> = {
@@ -35,6 +50,8 @@ const THEMES: Readonly<Record<'light' | 'dark', Readonly<Record<string, Rgb>>>> 
     '--card-background-color': [255, 255, 255],
     '--primary-background-color': [250, 250, 250],
     '--secondary-background-color': [229, 229, 229],
+    // Home Assistant's field fill, read in 2026.12.
+    '--ha-color-form-background': [243, 243, 243],
     // rgba(0, 0, 0, 0.12) over the card.
     '--divider-color': [224, 224, 224],
   },
@@ -44,6 +61,7 @@ const THEMES: Readonly<Record<'light' | 'dark', Readonly<Record<string, Rgb>>>> 
     '--card-background-color': [28, 28, 28],
     '--primary-background-color': [17, 17, 17],
     '--secondary-background-color': [40, 40, 40],
+    '--ha-color-form-background': [54, 54, 54],
     // rgba(225, 225, 225, 0.12) over the card.
     '--divider-color': [52, 52, 52],
   },
@@ -131,8 +149,11 @@ const OUTLINE_PROPERTIES = new Set([
   'box-shadow',
 ]);
 
+/** A surface the sheet paints: a theme's background, a tint of the primary, or of the text. */
+type Surface = { readonly selectors: string[]; readonly tint?: number; readonly ink?: number };
+
 /** The surfaces a ring can be drawn on: every background the sheet paints that is not a fill. */
-function surfaces(): Map<string, { readonly selectors: string[]; readonly tint?: number }> {
+function surfaces(): Map<string, Surface> {
   // Fills of small marks a ring never touches: a badge, a dot, a check, a tooltip, a stripe.
   const FILLS = new Set([
     'none',
@@ -140,24 +161,43 @@ function surfaces(): Map<string, { readonly selectors: string[]; readonly tint?:
     'var(--primary-text-color)',
     'var(--cal-dot, var(--primary-color))',
     'var(--dot)',
-    'var(--disabled-color, #bdbdbd)',
+    // A dialog's scrim, and a disabled filled button, which takes no focus.
+    'rgba(0, 0, 0, 0.32)',
+    'rgba(127, 127, 127, 0.12)',
     'var(--divider-color)',
     'rgba(var(--rgb-warning-color, 255, 166, 0), 0.24)',
     'linear-gradient( 135deg, transparent 46%, var(--secondary-text-color) 46% 54%, transparent 54% )',
     // A destructive text button pressed: its own pill, under its words, which no ring lies on.
     'color-mix(in srgb, var(--error-color, #db4437) 14%, transparent)',
+    // The hue wheel of the swatch of a color of one's own, a swatch's dot like `var(--dot)`.
+    'conic-gradient( from 90deg, #f44336, #ffeb3b, #4caf50, #00bcd4, #3f51b5, #9c27b0, #f44336 ) border-box',
   ]);
-  const found = new Map<string, { selectors: string[]; tint?: number }>();
+  const found = new Map<string, Surface>();
   for (const declaration of SHEET) {
     if (declaration.property !== 'background' && declaration.property !== 'background-color') {
       continue;
     }
-    if (FILLS.has(declaration.value)) continue;
+    if (FILLS.has(declaration.value) || systemDrawn(declaration)) continue;
+    // The text color laid thinly over what is below: All Calendars & Lists' heads.
+    const ink = /^color-mix\(in srgb, var\(--primary-text-color\) (\d+)%, transparent\)$/.exec(
+      declaration.value,
+    );
+    if (ink) {
+      const key = `ink ${ink[1]}`;
+      const entry = found.get(key) ?? { selectors: [], ink: Number(ink[1]) / 100 };
+      entry.selectors.push(...declaration.selectors);
+      found.set(key, entry);
+      continue;
+    }
     const tint = /^rgba\(var\(--rgb-primary-color, 3, 169, 244\), (0?\.\d+)\)$/.exec(
       declaration.value,
     );
     const theme =
       /^var\((--(?:card|primary|secondary)-background-color)(?:, var\(--[\w-]+\))?\)$/.exec(
+        declaration.value,
+      ) ??
+      // Home Assistant's field fill, with the fills before 2026.5 behind it.
+      /^var\( (--ha-color-form-background), var\(--mdc-text-field-fill-color, var\(--secondary-background-color\)\) \)$/.exec(
         declaration.value,
       );
     if (tint === null && theme === null) {
@@ -190,6 +230,16 @@ const FRAMES: Readonly<Record<string, ReadonlyArray<readonly [string, string]>>>
   '.setting-target:focus-visible': [],
   '.cal-block .cal-group.grabbed': [['.cal-block .cal-group', 'border-bottom']],
   '.cal-block .cal-body:focus-visible': [['.cal-block .cal-group', 'border-bottom']],
+  // All Calendars & Lists' rows: a head's rule above, the list's frame at the sides. The inset
+  // hairline between rows is the divider at 0.65, nearer the card than either.
+  '.src-list .cal-body:focus-visible': [
+    ['.src-head', 'border-bottom'],
+    ['.src-list', 'border'],
+  ],
+  '.src-list > .cal-group.grabbed': [
+    ['.src-head', 'border-bottom'],
+    ['.src-list', 'border'],
+  ],
 };
 
 /** The value that applies: the last declaration of a property under a selector. */
@@ -229,6 +279,8 @@ type Paint = { readonly color: Rgb; readonly alpha: number };
 function paint(value: string, theme: Readonly<Record<string, Rgb>>, name: 'light' | 'dark'): Paint {
   const tint = /^rgba\(var\(--rgb-primary-color, 3, 169, 244\), (0?\.\d+)\)$/.exec(value);
   if (tint) return { color: theme['--primary-color'], alpha: Number(tint[1]) };
+  const ink = /^color-mix\(in srgb, var\(--primary-text-color\) (\d+)%, transparent\)$/.exec(value);
+  if (ink) return { color: theme['--primary-text-color'], alpha: Number(ink[1]) / 100 };
   // Home Assistant's divider: rgba(0, 0, 0, 0.12) in light, rgba(225, 225, 225, 0.12) in dark.
   if (value === 'var(--divider-color)') {
     return { color: name === 'light' ? [0, 0, 0] : [225, 225, 225], alpha: 0.12 };
@@ -331,6 +383,7 @@ describe('the editor’s focus rings', () => {
       `.icon-button:focus-visible, .audit-edit:focus-visible, .nav-row:focus-visible, .text-button:focus-visible, .link:focus-visible, .field:focus-visible, .heading:focus-visible, .page-title:focus-visible, .wizard-title:focus-visible, .display-choice:has(input:focus-visible), .chip-choice:has(input:focus-visible) | outline: 2px solid ${ring}`,
       '.icon-button:focus-visible, .audit-edit:focus-visible, .nav-row:focus-visible, .text-button:focus-visible, .link:focus-visible, .field:focus-visible, .heading:focus-visible, .page-title:focus-visible, .wizard-title:focus-visible, .display-choice:has(input:focus-visible), .chip-choice:has(input:focus-visible) | outline-offset: 2px',
       '.heading:focus:not(:focus-visible), .page-title:focus:not(:focus-visible), .wizard-title:focus:not(:focus-visible), .field:focus:not(:focus-visible) | outline: none',
+      ':host([pointer]) .heading:focus, :host([pointer]) .page-title:focus, :host([pointer]) .wizard-title:focus, :host([pointer]) .field:focus, :host([pointer]) .add-dialog-head h2:focus | outline: none',
       `.layout-open:focus-visible | outline: 2px solid ${ring}`,
       '.layout-open:focus-visible | outline-offset: -4px',
       '.menu | box-shadow: var(--ha-card-box-shadow, 0 2px 8px rgba(0, 0, 0, 0.2))',
@@ -343,6 +396,8 @@ describe('the editor’s focus rings', () => {
       '.setting-target:focus-visible | outline-offset: -2px',
       `.cal-block .cal-group.grabbed | outline: 2px solid ${ring}`,
       '.cal-block .cal-group.grabbed | outline-offset: -2px',
+      `.profile-child-list > .cal-group.grabbed | outline: 2px solid ${ring}`,
+      '.profile-child-list > .cal-group.grabbed | outline-offset: 2px',
       // A row's body and its drag handle answer the pointer with a fill, not the keyboard's ring.
       `.cal-body:focus-visible, .cal-filter:focus-visible | outline: 2px solid ${ring}`,
       '.cal-body:focus-visible, .cal-filter:focus-visible | outline-offset: 2px',
@@ -354,24 +409,45 @@ describe('the editor’s focus rings', () => {
       `.button-row.grabbed | box-shadow: 0 0 0 1px ${ring}`,
       '.cal-block .cal-body:focus-visible | outline-offset: -2px',
       '.cal-list.dragging > .lifted | box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3)',
+      // All Calendars & Lists: a profile's head, the profile a drag points into, its rows.
+      `.src-head-button:focus-visible | outline: 2px solid ${ring}`,
+      '.src-head-button:focus-visible | outline-offset: -4px',
+      '.src-head.target | box-shadow: inset 4px 0 0 var(--src-color, var(--calendar-card-editor-focus-ring))',
+      '.src-list .cal-body:focus-visible | outline-offset: -2px',
+      `.src-list > .cal-group.grabbed | outline: 2px solid ${ring}`,
+      '.src-list > .cal-group.grabbed | outline-offset: -2px',
       `.jumped | outline: 2px solid ${ring}`,
       '.jumped | outline-offset: 4px',
       `.color-toggle:focus-visible, .color-row:has(input:focus-visible), .color-swatch:has(input:focus-visible) | outline: 2px solid ${ring}`,
       '.color-toggle:focus-visible, .color-row:has(input:focus-visible), .color-swatch:has(input:focus-visible) | outline-offset: 2px',
       '.color-swatch:has(input:checked) .color-dot | outline: 2px solid var(--primary-text-color)',
       '.color-swatch:has(input:checked) .color-dot | outline-offset: 2px',
+      '.custom-swatch:not(.add) .color-dot | outline: 2px solid var(--primary-text-color)',
+      '.custom-swatch:not(.add) .color-dot | outline-offset: 2px',
+      // Forced colors: a kept swatch's ring and the chosen one's, and the chosen chip's outline.
+      '@media (forced-colors: active) .move-swatch:not(.neutral) | box-shadow: 0 0 0 1px CanvasText',
+      '@media (forced-colors: active) .color-swatch:has(input:checked) .color-dot, .custom-swatch:not(.add) .color-dot | outline-color: Highlight',
+      '@media (forced-colors: active) .quick-setup-swatches .cal-dot, .split-part-head .cal-dot, .split-done-row .cal-dot | box-shadow: 0 0 0 1px CanvasText',
+      '@media (forced-colors: active) .chip-choice:has(input:checked):not(:has(input:focus-visible)) | outline: 2px solid Highlight',
+      '@media (forced-colors: active) .chip-choice:has(input:checked):not(:has(input:focus-visible)) | outline-offset: -2px',
     ]);
   });
 
   it('draws every ring in the ring color, never the primary color alone', () => {
     // A ring: an outline that draws, or a spread shadow with no blur (`0 0 0 2px`). A checked
     // swatch's mark is not a ring around a control; it is drawn in the text color it clears.
-    const MARKS = new Set(['.color-swatch:has(input:checked) .color-dot']);
+    const MARKS = new Set([
+      '.color-swatch:has(input:checked) .color-dot',
+      // A color of one's own is drawn only while it is chosen, marked as a checked swatch is.
+      '.custom-swatch:not(.add) .color-dot',
+    ]);
     const rings = SHEET.filter(
       (d) =>
         ((d.property === 'outline' || d.property === 'outline-color') && d.value !== 'none') ||
         (d.property === 'box-shadow' && /^0 0 0 \d+px /.test(d.value)),
-    ).filter((d) => !d.selectors.every((selector) => MARKS.has(selector)));
+    )
+      .filter((d) => !d.selectors.every((selector) => MARKS.has(selector)))
+      .filter((d) => !systemDrawn(d));
     expect(rings.length).toBeGreaterThan(10);
     expect(
       rings
@@ -442,18 +518,28 @@ describe('the editor’s focus rings', () => {
       // The sheet paints the theme's three backgrounds and at least five primary tints.
       expect([...found.keys()].filter((key) => key.startsWith('--')).sort()).toEqual([
         '--card-background-color',
+        '--ha-color-form-background',
         '--secondary-background-color',
       ]);
       expect([...found.keys()].filter((key) => key.startsWith('tint')).length).toBeGreaterThan(4);
       // The dialog behind the editor, which no rule here paints.
       const painted: Array<[string, Rgb]> = [
         ['--primary-background-color', theme['--primary-background-color']],
+        // The editor's dialogs, raised on a dark theme by a white overlay (`.add-dialog`).
+        ...(name === 'dark'
+          ? [['raised dialog', over([255, 255, 255], DIALOG_LIFT, card)] as [string, Rgb]]
+          : []),
         // The rows' and cards' frames, which a ring drawn at its element's edge can touch.
         ['--divider-color', theme['--divider-color']],
         ...frameColors(theme, name),
       ];
       for (const [key, entry] of found) {
-        if (entry.tint === undefined) {
+        if (entry.ink !== undefined) {
+          painted.push([
+            `${key} over the card`,
+            over(theme['--primary-text-color'], entry.ink, card),
+          ]);
+        } else if (entry.tint === undefined) {
           painted.push([key, theme[key]]);
         } else {
           // A tint over the card, and over the gray it can also sit on.
@@ -507,6 +593,10 @@ describe('the editor’s focus rings', () => {
       const tints = [...surfaces().values()].flatMap((entry) =>
         entry.tint === undefined ? [] : [entry.tint],
       );
+      const inks = [...surfaces().values()].flatMap((entry) =>
+        entry.ink === undefined ? [] : [entry.ink],
+      );
+      expect(inks).toEqual([0.04]);
       expect(tints.length).toBeGreaterThan(4);
       const failing: string[] = [];
       for (const [hue, primary] of Object.entries(MATERIAL)) {
@@ -517,10 +607,13 @@ describe('the editor’s focus rings', () => {
         const painted = [
           card,
           gray,
+          theme['--ha-color-form-background'],
+          ...(name === 'dark' ? [over([255, 255, 255], DIALOG_LIFT, card)] : []),
           theme['--primary-background-color'],
           theme['--divider-color'],
           ...frameColors(theme, name).map(([, color]) => color),
           ...tints.flatMap((tint) => [over(primary, tint, card), over(primary, tint, gray)]),
+          ...inks.map((ink) => over(theme['--primary-text-color'], ink, card)),
         ];
         const weakest = Math.min(...painted.map((color) => contrast(ring, color)));
         if (weakest < 3) failing.push(`${hue} ${weakest.toFixed(2)}`);
@@ -529,13 +622,25 @@ describe('the editor’s focus rings', () => {
     },
   );
 
+  it('raises a dialog on a dark theme by the white the surface checks assume, and not in light', () => {
+    const lift = SHEET.filter(
+      (d) => d.property === 'background-image' && d.selectors.includes('.add-dialog'),
+    );
+    expect(lift.map((d) => d.value)).toEqual([
+      `linear-gradient( rgba(255, 255, 255, calc(var(--calendar-card-avatar-dark, 0) * ${DIALOG_LIFT})), rgba(255, 255, 255, calc(var(--calendar-card-avatar-dark, 0) * ${DIALOG_LIFT})) )`,
+    ]);
+  });
+
   it('names the frames of every ring that reaches its element’s edge', () => {
     // Every ring is 2px wide, so a ring reaches its edge at an offset above -4px.
     const widths = SHEET.filter(
       (d) => d.property === 'outline' && d.value.includes(`var(${RING})`),
     ).map((d) => d.value.split(' ')[0]);
     expect(new Set(widths)).toEqual(new Set(['2px']));
+    // An outline forced colors draw in a system color is no ring of the theme's.
+    const system = new Set(SHEET.filter(systemDrawn).flatMap((d) => d.selectors));
     const reaching = SHEET.filter((d) => d.property === 'outline-offset')
+      .filter((d) => !(d.at.length > 0 && d.selectors.every((selector) => system.has(selector))))
       .filter((d) => {
         const offset = Number(/^(-?\d+)px$/.exec(d.value)![1]);
         return offset < 0 && offset > -4;
@@ -578,6 +683,20 @@ describe('the editor’s focus rings', () => {
     const chosen = over(theme['--primary-color'], 0.08, theme['--card-background-color']);
     expect(Math.round(contrast(theme['--primary-color'], strip) * 100) / 100).toBe(2.59);
     expect(Math.round(contrast(theme['--primary-color'], chosen) * 100) / 100).toBe(2.98);
+  });
+});
+
+describe('a page’s title', () => {
+  it('stands as far above its subtitle as its focus ring reaches below it (DESIGN A45, N24)', () => {
+    // A page focuses its title as it opens; the ring is drawn outside it, its offset and its width
+    // beyond its edge, so the subtitle under it starts that far down and never under the ring.
+    const px = (value: string | undefined) => Number(/^(-?\d+)px$/.exec(value ?? '')?.[1]);
+    const reach =
+      px(declared('.page-title:focus-visible', 'outline-offset')) +
+      px(declared('.page-title:focus-visible', 'outline')?.split(' ')[0]);
+    expect(reach).toBe(4);
+    expect(px(declared('.page-titles', 'gap'))).toBe(reach);
+    expect(declared('.page-title', 'margin')).toBe('0');
   });
 });
 

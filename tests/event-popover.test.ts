@@ -1,13 +1,16 @@
 import { html } from 'lit';
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 
+import { choiceAt, choose } from './helpers/choice';
 import { declarations } from './helpers/css-declarations';
-import { fakeViewport } from './helpers/visual-viewport';
+import { fakePinch, fakeViewport } from './helpers/visual-viewport';
 import type * as Types from '../src/config/types';
 import { PLACES_STORAGE_KEY, resetMapTilesToken } from '../src/interaction/event-map';
 import type { PopoverParams } from '../src/interaction/popover-model';
 import { BEAK_EDGE, EVENT_POPOVER_TAG } from '../src/rendering/event-popover';
 import { keepInView, roomOf, shellStyles } from '../src/rendering/popover-shell';
+import * as Zone from '../src/utils/zone';
+import { createZoneEngine } from '../src/zone/engine';
 
 /**
  * The event popover as Home Assistant's dialog manager drives it: `showDialog` before the
@@ -772,11 +775,7 @@ describe('saving and closing', () => {
       entry: { ...WEEKLY, rrule: 'FREQ=WEEKLY;BYDAY=TU;COUNT=6' },
     });
     await press(root.querySelector('button.time')!);
-    const end = Array.from(root.querySelectorAll<HTMLSelectElement>('select')).find((select) =>
-      Array.from(select.options).some((option) => option.value === 'on'),
-    )!;
-    end.value = 'on';
-    end.dispatchEvent(new Event('change'));
+    choose(root, '[aria-controls="event-repeat-end-menu-list"]', 'on');
     await el.updateComplete;
     const until = Array.from(root.querySelectorAll<HTMLInputElement>('input[type="date"]'))[2];
     until.value = '2026-12-29';
@@ -1199,6 +1198,82 @@ describe('what an event may not do', () => {
     ]);
   });
 
+  it("opens each calendar's own copy of a merged duplicate, to change or delete it there", async () => {
+    const annaCopy: PopoverParams = {
+      mode: 'event',
+      calendarId: ANNA.id,
+      entry: { ...SWIM, uid: 'u-swim-anna' },
+      display: { title: 'Swim', location: SWIM.location, description: SWIM.description },
+      canEdit: true,
+      canDelete: true,
+      color: ANNA.color,
+      calendars: [ANNA, BEN],
+      language: 'en',
+      hour24: true,
+      dark: false,
+      updated: vi.fn((..._calendarIds: string[]) => undefined),
+    };
+    const copy = vi.fn((id: string) => (id === ANNA.id ? annaCopy : undefined));
+    const { el, root, buttons, button, press, writes } = await open({
+      canEdit: false,
+      canDelete: false,
+      merged: [BEN, ANNA],
+      copy,
+    });
+    expect(root.querySelector('textarea.title')).toBeNull();
+    const names = buttons('.cell.calendar .one.copy');
+    expect(names.map((name) => name.textContent?.trim())).toEqual(['Ben', 'Anna']);
+
+    await press(names[1]);
+    await el.updateComplete;
+    expect(copy).toHaveBeenCalledWith(ANNA.id);
+    expect(root.querySelector('dialog')!.open).toBe(true);
+    expect(root.querySelector('.cell.calendar.merged')).toBeNull();
+    expect(root.querySelector('textarea.title')).not.toBeNull();
+
+    await press(button('Delete'));
+    await press(button('Delete'));
+    await vi.waitFor(() => expect(annaCopy.updated).toHaveBeenCalledWith(ANNA.id));
+    expect(writes()).toEqual([
+      { type: 'calendar/event/delete', entity_id: ANNA.id, uid: 'u-swim-anna' },
+    ]);
+  });
+
+  it('keeps a copy opened from a merged duplicate above the Day Panel it opened over', async () => {
+    const detach = vi.fn();
+    const attach = vi.fn((_close: () => void) => detach);
+    const copy = vi.fn((id: string): PopoverParams => ({
+      mode: 'event',
+      calendarId: id,
+      entry: SWIM,
+      canEdit: true,
+      canDelete: true,
+      calendars: [BEN],
+      language: 'en',
+      hour24: true,
+      dark: false,
+      updated: () => undefined,
+    }));
+    const { el, buttons, press } = await open({
+      canEdit: false,
+      canDelete: false,
+      merged: [BEN, ANNA],
+      copy,
+      attach,
+    });
+    await press(buttons('.cell.calendar .one.copy')[0]);
+    await el.updateComplete;
+    expect(attach).toHaveBeenCalledTimes(1);
+    expect(detach).not.toHaveBeenCalled();
+    expect(el.closeDialog()).toBe(true);
+    await vi.waitFor(() => expect(detach).toHaveBeenCalledTimes(1));
+  });
+
+  it('names a merged duplicate’s calendars as text where no copy can be opened', async () => {
+    const { buttons } = await open({ canEdit: false, canDelete: false, merged: [BEN, ANNA] });
+    expect(buttons('.cell.calendar button')).toEqual([]);
+  });
+
   it('draws a location listing several places as text, with no map and no pin', async () => {
     const several = 'Riverside Pool · Hall B';
     const { el, root, callWS } = await open(
@@ -1260,12 +1335,14 @@ describe('a new event', () => {
     expect(closed).toHaveBeenCalledTimes(1);
   });
 
-  it('adds it on Save, to the calendar picked', async () => {
+  it('adds it on Save, to the calendar picked in place of the one it opened on', async () => {
     const { el, root, type, writes, updated } = await open(fresh);
-    const picker = root.querySelector<HTMLSelectElement>('select')!;
-    expect(Array.from(picker.options).map((o) => o.textContent?.trim())).toEqual(['Ben', 'Anna']);
-    picker.value = 'calendar.anna';
-    picker.dispatchEvent(new Event('change'));
+    expect(choiceAt(root, '.cell.calendar')!.labels).toEqual(['Ben', 'Anna']);
+    // A choice of several (backlog item 861): Anna is added, then Ben taken off.
+    choose(root, '.cell.calendar', 'calendar.anna');
+    await el.updateComplete;
+    choose(root, '.cell.calendar', 'calendar.ben');
+    await el.updateComplete;
     await type('textarea.title', 'Piano');
 
     expect(save(el)).toBe(false);
@@ -1298,10 +1375,341 @@ describe('a new event', () => {
     expect(closed).toHaveBeenCalledTimes(1);
   });
 
+  describe('on several calendars (backlog item 861)', () => {
+    const MIA = { id: 'calendar.mia', name: 'Mia', color: 'rgb(51, 153, 51)' };
+    const several = { ...fresh, calendars: [BEN, ANNA, MIA] };
+    /** The calendars the Calendar menu holds checked. */
+    const held = (root: ShadowRoot) =>
+      choiceAt(root, '.cell.calendar')!
+        .options.filter((option) => option.getAttribute('aria-selected') === 'true')
+        .map((option) => option.dataset.key);
+    const creates = (writes: () => Record<string, unknown>[]) =>
+      writes()
+        .filter((message) => message.type === 'calendar/event/create')
+        .map((message) => message.entity_id);
+
+    it('opens on the calendar preselected alone, and adds to it alone', async () => {
+      const { el, root, type, writes, updated, closed } = await open(several);
+      expect(held(root)).toEqual([BEN.id]);
+      const list = choiceAt(root, '.cell.calendar')!.options[0].closest('[role="listbox"]');
+      expect(list?.getAttribute('aria-multiselectable')).toBe('true');
+      await type('textarea.title', 'Piano');
+      save(el);
+      await vi.waitFor(() => expect(closed).toHaveBeenCalled());
+      expect(creates(writes)).toEqual([BEN.id]);
+      expect(updated).toHaveBeenCalledWith(BEN.id);
+    });
+
+    it('adds a copy to every calendar checked, and names them all', async () => {
+      const { el, root, type, writes, updated, closed } = await open(several);
+      choose(root, '.cell.calendar', MIA.id);
+      await el.updateComplete;
+      expect(choiceAt(root, '.cell.calendar')!.menu.open).toBe(true);
+      choose(root, '.cell.calendar', ANNA.id);
+      await el.updateComplete;
+      expect(held(root)).toEqual([BEN.id, ANNA.id, MIA.id]);
+      const trigger = choiceAt(root, '.cell.calendar')!.trigger;
+      expect(trigger.getAttribute('aria-label')).toBe('Calendar, Ben, Anna, and Mia');
+      expect(trigger.querySelectorAll('.dots .dot')).toHaveLength(3);
+
+      await type('textarea.title', 'Parents’ evening');
+      save(el);
+      await vi.waitFor(() => expect(closed).toHaveBeenCalled());
+      expect(creates(writes)).toEqual([BEN.id, ANNA.id, MIA.id]);
+      expect(new Set(writes().map((message) => JSON.stringify(message.event))).size).toBe(1);
+      expect(updated).toHaveBeenCalledWith(BEN.id, ANNA.id, MIA.id);
+    });
+
+    it('keeps the last calendar: pressing it closes the menu and changes nothing', async () => {
+      const { el, root } = await open(several);
+      choose(root, '.cell.calendar', BEN.id);
+      await el.updateComplete;
+      expect(choiceAt(root, '.cell.calendar')!.menu.open).toBe(false);
+      expect(held(root)).toEqual([BEN.id]);
+    });
+
+    it('stays open on the calendars that refused it, and tries those alone again', async () => {
+      let refuse = true;
+      const { el, root, type, writes, updated, closed } = await open(several, {
+        write: async (message) => {
+          if (refuse && message.entity_id !== BEN.id) throw { message: 'Calendar is read-only' };
+          return null;
+        },
+      });
+      choose(root, '.cell.calendar', ANNA.id);
+      await el.updateComplete;
+      choose(root, '.cell.calendar', MIA.id);
+      await el.updateComplete;
+      await type('textarea.title', 'Piano');
+      save(el);
+
+      await vi.waitFor(() =>
+        expect(root.querySelector('.error')?.textContent?.trim()).toBe(
+          'Not added to Anna and Mia: Calendar is read-only',
+        ),
+      );
+      expect(updated).toHaveBeenCalledWith(BEN.id);
+      expect(closed).not.toHaveBeenCalled();
+      expect(choiceAt(root, '.cell.calendar')!.trigger.getAttribute('aria-label')).toBe(
+        'Calendar, Anna and Mia',
+      );
+
+      refuse = false;
+      save(el);
+      await vi.waitFor(() => expect(closed).toHaveBeenCalled());
+      expect(creates(writes)).toEqual([BEN.id, ANNA.id, MIA.id, ANNA.id, MIA.id]);
+      expect(updated).toHaveBeenLastCalledWith(ANNA.id, MIA.id);
+    });
+
+    it('never offers again a calendar it was added to, or may have been', async () => {
+      const unconfirmed = vi.fn((_calendarId: string) => undefined);
+      let refuse = true;
+      const { el, root, type, writes, closed } = await open(
+        { ...several, unconfirmed },
+        {
+          write: async (message) => {
+            if (message.entity_id === ANNA.id && refuse) throw { message: 'Busy' };
+            if (message.entity_id === MIA.id && refuse) throw { code: 3 };
+            return null;
+          },
+        },
+      );
+      choose(root, '.cell.calendar', ANNA.id);
+      await el.updateComplete;
+      choose(root, '.cell.calendar', MIA.id);
+      await el.updateComplete;
+      await type('textarea.title', 'Piano');
+      save(el);
+      await vi.waitFor(() =>
+        expect(root.querySelector('.error')?.textContent?.trim()).toBe(
+          'Not added to Anna: Busy Not confirmed yet: Mia',
+        ),
+      );
+      expect(unconfirmed).toHaveBeenCalledWith(MIA.id);
+
+      // Ben's copy landed and Mia's may have: both stay checked, and neither can be pressed.
+      const menu = choiceAt(root, '.cell.calendar')!;
+      expect(
+        menu.options.map((option) => [
+          option.dataset.key,
+          option.getAttribute('aria-selected'),
+          option.getAttribute('aria-disabled'),
+        ]),
+      ).toEqual([
+        [BEN.id, 'true', 'true'],
+        [ANNA.id, 'true', null],
+        [MIA.id, 'true', 'true'],
+      ]);
+      choose(root, '.cell.calendar', BEN.id);
+      await el.updateComplete;
+      expect(held(root)).toEqual([BEN.id, ANNA.id, MIA.id]);
+
+      // Anna takes it this time; Mia is still unconfirmed, so the popover keeps saying so.
+      refuse = false;
+      save(el);
+      await vi.waitFor(() =>
+        expect(root.querySelector('.error')?.textContent?.trim()).toBe('Not confirmed yet: Mia'),
+      );
+      expect(creates(writes)).toEqual([BEN.id, ANNA.id, MIA.id, ANNA.id]);
+      expect(closed).not.toHaveBeenCalled();
+      expect(el.closeDialog()).toBe(true);
+    });
+
+    it('names each reason with the calendars that gave it', async () => {
+      const { el, root, type } = await open(several, {
+        write: async (message) => {
+          if (message.entity_id === ANNA.id) throw { message: 'Busy' };
+          if (message.entity_id === MIA.id) throw { message: 'Read-only' };
+          return null;
+        },
+      });
+      choose(root, '.cell.calendar', ANNA.id);
+      await el.updateComplete;
+      choose(root, '.cell.calendar', MIA.id);
+      await el.updateComplete;
+      await type('textarea.title', 'Piano');
+      save(el);
+      await vi.waitFor(() =>
+        expect(root.querySelector('.error')?.textContent?.trim()).toBe(
+          'Not added to Anna: Busy Not added to Mia: Read-only',
+        ),
+      );
+    });
+
+    it('refreshes a calendar whose write went unanswered, and offers no retry for it', async () => {
+      const unconfirmed = vi.fn((_calendarId: string) => undefined);
+      const { el, root, type, writes, updated } = await open(
+        { ...several, unconfirmed },
+        {
+          write: async (message) => {
+            if (message.entity_id === ANNA.id) throw { code: 3 };
+            return null;
+          },
+        },
+      );
+      choose(root, '.cell.calendar', ANNA.id);
+      await el.updateComplete;
+      await type('textarea.title', 'Piano');
+      save(el);
+      await vi.waitFor(() =>
+        expect(root.querySelector('.error')?.textContent?.trim()).toBe('Not confirmed yet: Anna'),
+      );
+      expect(updated).toHaveBeenCalledWith(BEN.id);
+      expect(unconfirmed).toHaveBeenCalledWith(ANNA.id);
+      expect(root.querySelector('textarea.title')).toBeNull();
+      expect(creates(writes)).toEqual([BEN.id, ANNA.id]);
+    });
+  });
+
   it('names its one calendar without a picker', async () => {
     const { root } = await open({ ...fresh, calendars: [BEN] });
-    expect(root.querySelector('select')).toBeNull();
-    expect(root.querySelector('.cell.calendar')?.textContent?.trim()).toBe('Ben');
+    expect(choiceAt(root, '.cell.calendar')).toBeNull();
+    expect(root.querySelector('.cell.calendar .field-value')?.textContent?.trim()).toBe('Ben');
+  });
+});
+
+describe('its fields, in a to-do’s order', () => {
+  const fresh: Partial<PopoverParams> = {
+    mode: 'new',
+    entry: undefined,
+    display: undefined,
+    times: {
+      allDay: false,
+      start: new Date('2026-11-04T09:00:00Z'),
+      end: new Date('2026-11-04T10:00:00Z'),
+    },
+    canDelete: false,
+    calendars: [BEN, ANNA],
+  };
+  /** The panel's rows and the title tile's parts, each named by its tag and first two classes. */
+  const layout = (root: ShadowRoot) => {
+    const name = (el: Element) =>
+      [el.tagName.toLowerCase(), ...Array.from(el.classList).slice(0, 2)].join('.');
+    return {
+      rows: Array.from(root.querySelector('.panel')!.children)
+        .filter((el) => el.matches('.group, .cell'))
+        .map(name),
+      tile: Array.from(root.querySelector('.group > .stack > .joined')!.children).map(name),
+    };
+  };
+
+  it('draws the title and the notes in one tile, then the time, the calendar and the location', async () => {
+    const { root } = await open({ calendars: [BEN, ANNA] });
+    expect(layout(root)).toEqual({
+      rows: ['div.group', 'button.cell.time', 'button.cell.calendar', 'div.cell.with-pin'],
+      tile: ['textarea.cell.title', 'div.joined-rule', 'div.cell.notes'],
+    });
+    // A new event's form is the same, its notes still empty.
+    document.body.innerHTML = '';
+    const added = await open(fresh);
+    expect(layout(added.root)).toEqual({
+      rows: ['div.group', 'button.cell.time', 'button.cell.calendar', 'div.cell.with-pin'],
+      tile: ['textarea.cell.title', 'div.joined-rule', 'div.cell.notes'],
+    });
+  });
+
+  it('leaves the title alone in its tile where there are no notes to show', async () => {
+    const { root } = await open({
+      canEdit: false,
+      canDelete: false,
+      entry: { ...SWIM, description: '' },
+      display: { title: 'Swim', location: SWIM.location, description: '' },
+    });
+    expect(layout(root).tile).toEqual(['div.cell.title']);
+  });
+
+  it('names a new event’s title Add event, an existing one’s Title, and its notes Notes, in the card’s language', async () => {
+    const strings = {
+      'ui.components.calendar.event.summary': 'Zusammenfassung',
+      'ui.components.calendar.event.description': 'Beschreibung',
+      'ui.components.calendar.event.add': 'Ereignis hinzufügen',
+    };
+    const english = await open(fresh, { strings });
+    const title = english.root.querySelector('textarea.title')!;
+    // The field and the dialog it names, as the add form's to-do half says "Add to-do".
+    expect([title.getAttribute('placeholder'), title.getAttribute('aria-label')]).toEqual([
+      'Add event',
+      'Add event',
+    ]);
+    expect(english.root.querySelector('#popover-title')!.textContent!.trim()).toBe('Add event');
+    expect(english.root.querySelector('.cell.notes .lines')!.textContent!.trim()).toBe('Notes');
+    expect(
+      english.root.querySelector('.cell.notes button.reveal')!.getAttribute('aria-label'),
+    ).toBe('Edit: Notes');
+    document.body.innerHTML = '';
+    const german = await open({ ...fresh, language: 'de' }, { strings });
+    expect(german.root.querySelector('textarea.title')!.getAttribute('placeholder')).toBe(
+      'Termin hinzufügen',
+    );
+    expect(german.root.querySelector('.cell.notes .lines')!.textContent!.trim()).toBe('Notizen');
+    document.body.innerHTML = '';
+    // An event that exists, its title emptied, keeps the field's name: it adds nothing.
+    const existing = await open(
+      { display: { title: '', location: SWIM.location, description: SWIM.description } },
+      { strings },
+    );
+    const named = existing.root.querySelector('textarea.title')!;
+    expect([named.getAttribute('placeholder'), named.getAttribute('aria-label')]).toEqual([
+      'Title',
+      'Title',
+    ]);
+    expect(existing.root.querySelector('#popover-title')!.textContent!.trim()).toBe('Title');
+  });
+
+  it('reads its own words in the card’s language where Home Assistant speaks another or a region of it', async () => {
+    // Home Assistant in English, the card in German: the card's words follow the card, as the add
+    // form's to-do half does, and Home Assistant's own stay in English.
+    const existing = await open({
+      language: 'en',
+      cardLanguage: 'de',
+      display: { title: '', location: SWIM.location, description: '' },
+    });
+    expect(existing.root.querySelector('textarea.title')!.getAttribute('placeholder')).toBe(
+      'Titel',
+    );
+    expect(existing.root.querySelector('.cell.notes .lines')!.textContent!.trim()).toBe('Notizen');
+    document.body.innerHTML = '';
+    // A regional locale Home Assistant names, which the card resolves to its language.
+    const brazil = await open({ ...fresh, language: 'pt-BR', cardLanguage: 'pt' });
+    expect(brazil.root.querySelector('textarea.title')!.getAttribute('placeholder')).toBe(
+      'Adicionar evento',
+    );
+  });
+
+  it('says how it repeats under the time, and nothing under one that does not repeat', async () => {
+    const once = await open({});
+    expect(once.root.querySelector('button.cell.time .sub')).toBeNull();
+    document.body.innerHTML = '';
+    const weekly = await open({ entry: WEEKLY });
+    expect(weekly.root.querySelector('button.cell.time .sub')!.textContent!.trim()).not.toBe('');
+  });
+
+  it('insets a tentative event’s badge in its tile on the side its words start, in either direction', async () => {
+    const { root } = await open({
+      canEdit: false,
+      canDelete: false,
+      entry: { ...SWIM, status: 'tentative' },
+    });
+    expect(root.querySelector('.joined > .badge')).not.toBeNull();
+    const badge = declarations(
+      (customElements.get(EVENT_POPOVER_TAG) as unknown as { styles: { cssText: string } }).styles
+        .cssText,
+    )
+      .filter((d) => d.selectors.join() === '.joined > .badge')
+      .map((d) => `${d.property}: ${d.value}`);
+    expect(badge).toEqual(['margin-block: 0 10px', 'margin-inline: 14px 0']);
+  });
+
+  it('folds the open time editor from its range, which points up and saves nothing', async () => {
+    const { root, press, writes } = await open({});
+    await press(root.querySelector('button.cell.time')!);
+    const fold = root.querySelector<HTMLButtonElement>('.cell.time.open button.done')!;
+    expect(fold.getAttribute('aria-expanded')).toBe('true');
+    expect(fold.querySelector('svg.field-end')).not.toBeNull();
+    await press(fold);
+    expect(root.querySelector('.cell.time.open')).toBeNull();
+    expect(root.querySelector('button.cell.time')!.getAttribute('aria-expanded')).toBe('false');
+    expect(writes()).toEqual([]);
   });
 });
 
@@ -1581,7 +1989,11 @@ describe('a panel taller than the screen', () => {
         { states: POOL_ZONE },
       );
       await vi.waitFor(() => expect(root.querySelector('.map')).not.toBeNull());
-      const rows = () => Array.from(root.querySelector('.panel')!.children);
+      // The notes share the title's tile, so its children are rows of the panel's as well.
+      const rows = () => [
+        ...Array.from(root.querySelector('.panel')!.children),
+        ...Array.from(root.querySelector('.joined')!.children),
+      ];
       const shrinking = () =>
         rows()
           .filter((row) => getComputedStyle(row).flexShrink !== '0')
@@ -1742,9 +2154,7 @@ describe('a new event changed but not titled', () => {
       canDelete: false,
       calendars: [BEN, ANNA],
     });
-    const picker = root.querySelector<HTMLSelectElement>('select')!;
-    picker.value = 'calendar.anna';
-    picker.dispatchEvent(new Event('change'));
+    choose(root, '.cell.calendar', 'calendar.anna');
     await el.updateComplete;
 
     expect(save(el)).toBe(false);
@@ -1980,7 +2390,7 @@ describe('the keyboard', () => {
     const notes = root.querySelector('.notes')!;
     expect(notes.getAttribute('role')).toBeNull();
     const edit = notes.querySelector<HTMLButtonElement>('button.reveal')!;
-    expect(edit.getAttribute('aria-label')).toBe('Edit: Description');
+    expect(edit.getAttribute('aria-label')).toBe('Edit: Notes');
     edit.click();
     await el.updateComplete;
     expect(root.querySelector<HTMLTextAreaElement>('textarea.notes')?.value).toBe('Bring goggles');
@@ -2263,25 +2673,23 @@ describe('placing at the press', () => {
 
 describe('moving to another calendar', () => {
   const pick = async (root: ShadowRoot, el: Popover, id: string) => {
-    const picker = root.querySelector<HTMLSelectElement>('.cell.calendar select')!;
-    picker.value = id;
-    picker.dispatchEvent(new Event('change'));
+    choose(root, '.cell.calendar', id);
     await el.updateComplete;
   };
 
   it("offers the calendars the card names, the event's own first", async () => {
     const { root } = await open({ calendars: [BEN, ANNA] });
-    const picker = root.querySelector<HTMLSelectElement>('.cell.calendar select')!;
-    expect(Array.from(picker.options).map((o) => [o.value, o.selected])).toEqual([
-      ['calendar.ben', true],
-      ['calendar.anna', false],
+    const picker = choiceAt(root, '.cell.calendar')!;
+    expect(picker.options.map((o) => [o.dataset.key, o.getAttribute('aria-selected')])).toEqual([
+      ['calendar.ben', 'true'],
+      ['calendar.anna', 'false'],
     ]);
   });
 
   it('offers no picker on an event that may not be changed', async () => {
     const { root } = await open({ calendars: [BEN, ANNA], canEdit: false });
-    expect(root.querySelector('.cell.calendar select')).toBeNull();
-    expect(root.querySelector('.cell.calendar')?.textContent?.trim()).toBe('Ben');
+    expect(choiceAt(root, '.cell.calendar')).toBeNull();
+    expect(root.querySelector('.cell.calendar .field-value')?.textContent?.trim()).toBe('Ben');
   });
 
   it('adds the event to the new calendar, then deletes it from its own, and refreshes both', async () => {
@@ -2391,11 +2799,7 @@ describe('moving to another calendar', () => {
     });
     await pick(root, el, 'calendar.anna');
     await press(root.querySelector('button.time')!);
-    const end = Array.from(root.querySelectorAll<HTMLSelectElement>('select')).find((select) =>
-      Array.from(select.options).some((option) => option.value === 'on'),
-    )!;
-    end.value = 'on';
-    end.dispatchEvent(new Event('change'));
+    choose(root, '[aria-controls="event-repeat-end-menu-list"]', 'on');
     await el.updateComplete;
     save(el);
     await el.updateComplete;
@@ -2442,7 +2846,7 @@ describe('moving to another calendar', () => {
     );
     expect(writes().map((w) => w.type)).toEqual(['calendar/event/create']);
     expect(closed).not.toHaveBeenCalled();
-    expect(root.querySelector('.cell.calendar select')).not.toBeNull();
+    expect(choiceAt(root, '.cell.calendar')).not.toBeNull();
   });
 
   it('offers nothing more to write once it is in both calendars, after the delete failed', async () => {
@@ -3388,7 +3792,7 @@ describe('keeping in sight on the screen', () => {
     expect(dialog.style.bottom).toBe('300px');
 
     // From the title to the calendar list, while the browser still reports the keyboard's room.
-    const list = root.querySelector<HTMLSelectElement>('.cell.calendar select')!;
+    const list = choiceAt(root, '.cell.calendar')!.trigger;
     list.focus();
     try {
       await vi.waitFor(() => expect(dialog.style.bottom).toBe(''));
@@ -3531,14 +3935,17 @@ describe('the page behind', () => {
     const toggle = root.querySelector<HTMLInputElement>('input.switch')!;
     const date = root.querySelector<HTMLInputElement>('input[type="date"]')!;
     const time = root.querySelector<HTMLInputElement>('input[type="time"]')!;
-    const select = root.querySelector('select')!;
+    const choice = choiceAt(root, '[aria-controls="event-repeat-menu-list"]')!.trigger;
 
-    // A switch takes Space, and nothing that pages.
-    expect(key(toggle, ' ')).toBe(false);
+    // A switch, and a choice's button, take Space, and nothing that pages.
+    for (const control of [toggle, choice]) {
+      expect(key(control, ' ')).toBe(false);
+      expect(key(control, 'PageDown')).toBe(true);
+      expect(key(control, 'End')).toBe(true);
+    }
     expect(key(toggle, 'ArrowDown')).toBe(true);
-    expect(key(toggle, 'PageDown')).toBe(true);
-    // A date, a time or a list of choices takes them all, to change its value.
-    for (const control of [date, time, select]) {
+    // A date or a time takes them all, to change its value.
+    for (const control of [date, time]) {
       for (const name of [' ', 'ArrowDown', 'PageDown', 'End']) {
         expect(key(control, name)).toBe(false);
       }
@@ -3570,11 +3977,9 @@ describe('the page behind', () => {
 });
 
 describe('lists of choices', () => {
-  // A select's open list is drawn by the browser outside the panel, where its glass does not
-  // reach. Chrome on Windows and Linux copies the select's own background into that list and
-  // lays it over white, and every select here is transparent or translucent, so in dark mode
-  // the options came out as light text on white. They draw on the color scheme's canvas
-  // instead, which resolves against the scheme the panel sets.
+  // Every choice opens the card's own menu (backlog item 843), never the browser's select list,
+  // which drew as the system's beside the card's menus. Over the panel its surface is the
+  // palette's own, opaque, whichever scheme the panel sets.
   const css = () =>
     (
       customElements.get(EVENT_POPOVER_TAG) as unknown as { styles: { cssText: string } }
@@ -3585,29 +3990,53 @@ describe('lists of choices', () => {
       body: body.replace(/\s+/g, ' ').trim(),
     }));
 
-  it('draws every option on the canvas of the scheme the panel sets', () => {
-    expect(rules().filter((rule) => /\boption\b/.test(rule.selector))).toEqual([
-      { selector: 'option', body: 'background-color: Canvas; color: CanvasText;' },
-    ]);
-    const scheme = (selector: string) =>
+  it('paints the menu on an opaque surface of the scheme the panel sets', () => {
+    const surface = (selector: string) =>
       rules()
         .find((rule) => rule.selector === selector)
-        ?.body.match(/color-scheme: (\w+);/)?.[1];
-    expect([scheme('.dark'), scheme('.light')]).toEqual(['dark', 'light']);
+        ?.body.match(/--choice-menu-surface: ([^;]+);/)?.[1];
+    expect([surface('.light .choice-menu'), surface('.dark .choice-menu')]).toEqual([
+      '#fff',
+      '#2c2c2e',
+    ]);
+    expect(rules().some((rule) => /(^|[\s,>])(option|select)\b/.test(rule.selector))).toBe(false);
   });
 
-  it('has options for that rule to reach, the calendars and the repeat list among them', async () => {
+  it('opens the menu for the calendar and every repeat choice, and draws no select', async () => {
     const { root, press } = await open({ calendars: [BEN, ANNA] });
     await press(root.querySelector('button.time')!);
-    const lists = Array.from(root.querySelectorAll('select'), (select) => select.options.length);
-    expect(lists.length).toBeGreaterThanOrEqual(2);
-    expect(lists.every((count) => count > 1)).toBe(true);
-    expect(root.querySelector('.cell.calendar select')).not.toBeNull();
+    choose(root, '[aria-controls="event-repeat-menu-list"]', 'weekly');
+    await press(root.querySelector('button.time') ?? root.querySelector('.cell.time')!);
+    expect(root.querySelector('select')).toBeNull();
+    const menus = [...root.querySelectorAll('dialog.choice-menu')].map((menu) => menu.id);
+    expect(menus).toEqual(
+      expect.arrayContaining(['event-calendar-menu', 'event-repeat-menu', 'event-repeat-end-menu']),
+    );
+    expect(choiceAt(root, '.cell.calendar')!.keys).toEqual(['calendar.ben', 'calendar.anna']);
+  });
+});
+
+describe('field tiles', () => {
+  // Every field tile is one height (backlog item 843): a value, a choice or a switch. Read from the
+  // stylesheets' text, since happy-dom lays nothing out; the browser measures 44px for each.
+  const flat = (text: string) => text.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\s+/g, ' ');
+
+  it('holds a field row to 44px with the cell’s padding, and its words to one line', () => {
+    const popover = flat(
+      (customElements.get(EVENT_POPOVER_TAG) as unknown as { styles: { cssText: string } }).styles
+        .cssText,
+    );
+    expect(popover).toContain('.cell.field { min-block-size: 44px; }');
+    expect(popover).toMatch(/\.cell \{[^}]*padding: 10px 14px;/);
+    // A long name is cut short rather than growing the tile.
+    expect(popover).toMatch(
+      /\.cell\.field:not\(\.merged, \.time\) > \.field-value > span:last-child:not\(\.dot\) \{[^}]*text-overflow: ellipsis;/,
+    );
   });
 });
 
 describe('the words that step back', () => {
-  // A field's label ("Due date", "Start"), a prompt in an empty field ("Notes", "Add item") and a
+  // A field's label ("Due date", "Start"), a prompt in an empty field ("Notes", "Add to-do") and a
   // tag read in the shell's --dim-text, never in --dim, which a word read 2.5:1 in on a light
   // panel's field. Read from the stylesheet's text: happy-dom computes no translucent ink.
   const sheet = () =>
@@ -3637,9 +4066,12 @@ describe('the words that step back', () => {
   it('writes every label, prompt and tag in --dim-text, and keeps --dim for marks', () => {
     const words = sheet().filter((d) => d.property === 'color' && /var\(--dim/.test(d.value));
     expect(words.map((d) => `${d.selectors.join(', ')} | ${d.value}`)).toEqual([
+      // A menu's option that cannot be picked (choice-menu.ts).
+      ".choice-option[aria-disabled='true'] | var(--dim-text, var(--secondary-text-color))",
       '.title::placeholder, input::placeholder, textarea::placeholder, .dim | var(--dim-text)',
       '.badge | var(--dim-text)',
       '.key | var(--dim-text)',
+      'button.done | var(--dim-text)',
       '.btn.words.cancel | var(--dim-text)',
     ]);
     expect(last('.grabber::after', 'background')).toBe('var(--dim)');
@@ -3723,5 +4155,272 @@ describe('the words that step back', () => {
         expect(ratio(red, tinted)).toBeGreaterThanOrEqual(4.5);
       }
     }
+  });
+});
+
+describe('on a pinch-zoomed page (backlog item 859)', () => {
+  // A 1280 × 800 window magnified 2.5 times: 512 × 320 of it in sight, from (355, 274).
+  const ZOOM = { width: 1280, height: 800, scale: 2.5, left: 355, top: 274 };
+  const placed = (root: ShadowRoot) => ({
+    dialog: root.querySelector('dialog')!.getAttribute('style'),
+    className: root.querySelector('dialog')!.className,
+    maxHeight: root.querySelector<HTMLElement>('.panel')!.style.maxHeight,
+    arrow: root.querySelector('.arrow')?.className ?? null,
+  });
+
+  beforeEach(() => {
+    // happy-dom lays nothing out; the panel is given the height a browser would measure.
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(400);
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  /** A press at a point of the page, in client coordinates as each browser measures them. */
+  const press = (webkit: boolean, x: number, y: number, at = ZOOM) =>
+    webkit ? { x: x - at.left, y: y - at.top } : { x, y };
+
+  for (const webkit of [false, true]) {
+    it(`opens beside the press inside the part in sight, as ${webkit ? 'Safari' : 'Chrome'} reports it`, async () => {
+      fakePinch({ ...ZOOM, webkit });
+      const { root } = await open({ anchor: press(webkit, 400, 300) });
+      // Not a sheet, however small Safari says the window is, and no taller than what is in sight.
+      expect(placed(root)).toEqual({
+        dialog: 'left:410px;top:286px;',
+        className: 'light popover',
+        maxHeight: '296px',
+        arrow: 'arrow left',
+      });
+    });
+  }
+
+  it('follows the part in sight as a pinch moves it, and comes back beside the press', async () => {
+    const viewport = fakePinch({ ...ZOOM, webkit: true });
+    const { el, root } = await open({ anchor: press(true, 400, 300) });
+
+    // Client coordinates move with the pan in Safari; where the panel opened beside does not.
+    viewport.pan(555, 274);
+    await el.updateComplete;
+    expect(placed(root)).toMatchObject({ dialog: 'left:567px;top:286px;', arrow: null });
+
+    viewport.pan(355, 274);
+    await el.updateComplete;
+    expect(placed(root)).toMatchObject({ dialog: 'left:410px;top:286px;', arrow: 'arrow left' });
+  });
+
+  it('stays a panel on a tablet, where Safari would report a phone', async () => {
+    const tablet = { width: 820, height: 1180, scale: 2, left: 200, top: 300 };
+    fakePinch({ ...tablet, webkit: true });
+    const { root } = await open({ anchor: press(true, 300, 500, tablet) });
+    // Neither side of the press has room in the 410 pixels in sight: in the middle of them.
+    expect(placed(root)).toEqual({
+      dialog: 'left:235px;top:312px;',
+      className: 'light popover',
+      maxHeight: '566px',
+      arrow: null,
+    });
+  });
+
+  it('stands a sheet at the foot of the part in sight, and lowers it as the pinch lets go', async () => {
+    const viewport = fakePinch({
+      width: 390,
+      height: 844,
+      scale: 2,
+      left: 100,
+      top: 200,
+      webkit: true,
+    });
+    const { el, root } = await open({ anchor: { x: 150, y: 300 } });
+    // 422 pixels in sight from 200 down: its foot stands 844 - 622 above the screen's. Drawn at
+    // the screen's foot all the same, it keeps the strip a phone keeps clear there.
+    expect(placed(root)).toEqual({
+      dialog: 'bottom:222px;',
+      className: 'light sheet',
+      maxHeight: '410px',
+      arrow: null,
+    });
+
+    viewport.zoom(1, 0, 0);
+    await el.updateComplete;
+    expect(placed(root)).toEqual({
+      dialog: '',
+      className: 'light sheet',
+      maxHeight: '',
+      arrow: null,
+    });
+  });
+
+  it('stays a panel where a scrollbar leaves the page just under a sheet’s width', async () => {
+    // Safari with a scrollbar that takes room: 610 wide with it, 595 without.
+    const narrow = { width: 610, height: 800, scale: 2, left: 100, top: 100, scrollbar: 15 };
+    fakePinch({ ...narrow, webkit: true });
+    const { root } = await open({ anchor: press(true, 150, 200, narrow) });
+    expect(placed(root).className).toBe('light popover');
+  });
+
+  it('keeps its form through a pinch where Safari’s media queries leave its scrollbar out', async () => {
+    // 610 wide with a scrollbar that takes 15; WebKit's media queries measure 595.
+    const viewport = fakePinch({
+      width: 610,
+      height: 800,
+      scale: 1,
+      left: 0,
+      top: 0,
+      scrollbar: 15,
+      media: 595,
+      webkit: true,
+    });
+    const { el, root } = await open({ anchor: { x: 150, y: 200 } });
+    expect(placed(root).className).toBe('light popover');
+
+    // Step by step, as a pinch goes: Safari's window narrows with every step.
+    for (const scale of [1.005, 1.5, 2]) {
+      viewport.zoom(scale, 100, 100);
+      await el.updateComplete;
+      await el.updateComplete;
+      expect(placed(root).className).toBe('light popover');
+    }
+
+    viewport.zoom(1, 0, 0);
+    await el.updateComplete;
+    await el.updateComplete;
+    expect(placed(root).className).toBe('light popover');
+  });
+
+  it('opens where its press is now once the page has scrolled under a pinch', async () => {
+    const viewport = fakePinch({ ...ZOOM, webkit: true });
+    const { el, root } = await open({ anchor: press(true, 400, 300) });
+    const popover = el as unknown as { _anchorNow(): { x: number; y: number } };
+
+    // A pan moves Safari's client coordinates; a press handed on is where it is now.
+    viewport.pan(455, 274);
+    expect(popover._anchorNow()).toMatchObject({ x: 400 - 455, y: 300 - 274 });
+
+    // The page scrolls 100 down under the pinch, which then lets go: the press is 100 higher.
+    viewport.pan(355, 274);
+    viewport.scrollPage(0, 100);
+    await el.updateComplete;
+    viewport.zoom(1, 0, 0);
+    await el.updateComplete;
+    await el.updateComplete;
+    expect(placed(root)).toMatchObject({ dialog: 'left:410px;top:12px;', arrow: 'arrow left' });
+  });
+
+  it('follows its press once it has been through a pinch, though it opened at rest', async () => {
+    const viewport = fakePinch({ ...ZOOM, scale: 1, left: 0, top: 0 });
+    const { el, root } = await open({ anchor: { x: 400, y: 300 } });
+    viewport.zoom(2.5, 355, 274);
+    await el.updateComplete;
+    viewport.scrollPage(0, 100);
+    await el.updateComplete;
+    viewport.zoom(1, 0, 0);
+    await el.updateComplete;
+    await el.updateComplete;
+    expect(placed(root)).toMatchObject({ dialog: 'left:410px;top:12px;' });
+  });
+
+  it('places itself afresh as a pinch starts and as it ends', async () => {
+    const viewport = fakePinch({ ...ZOOM, scale: 1, left: 0, top: 0, webkit: true });
+    const { el, root } = await open({ anchor: { x: 400, y: 300 } });
+    const atRest = placed(root);
+    expect(atRest).toMatchObject({ dialog: 'left:410px;top:100px;', arrow: 'arrow left' });
+
+    viewport.zoom(2.5, 355, 274);
+    await el.updateComplete;
+    await el.updateComplete;
+    expect(placed(root)).toMatchObject({ dialog: 'left:410px;top:286px;', maxHeight: '296px' });
+
+    viewport.zoom(1, 0, 0);
+    await el.updateComplete;
+    await el.updateComplete;
+    expect(placed(root)).toEqual(atRest);
+  });
+
+  it('is placed at rest exactly as without a visual viewport', async () => {
+    const sizes = { width: window.innerWidth, height: window.innerHeight };
+    onTestFinished(() => {
+      Object.defineProperty(window, 'innerWidth', { configurable: true, value: sizes.width });
+      Object.defineProperty(window, 'innerHeight', { configurable: true, value: sizes.height });
+    });
+    Object.defineProperty(window, 'innerWidth', { configurable: true, value: 1280 });
+    Object.defineProperty(window, 'innerHeight', { configurable: true, value: 800 });
+    // Its right side fits a 1280 window and not the 1265 its root leaves beside a scrollbar.
+    const anchor = { x: 400, y: 700, rect: { left: 380, right: 912, top: 690, bottom: 710 } };
+    const before = placed((await open({ anchor })).root);
+    document.body.innerHTML = '';
+
+    // A scale of 1, a root narrower by a scrollbar, and offsets no page at rest has: none is read.
+    const viewport = fakePinch({ ...ZOOM, scale: 1, scrollbar: 15, webkit: true });
+    viewport.offsetLeft = 355;
+    viewport.offsetTop = 274;
+    expect(placed((await open({ anchor })).root)).toEqual(before);
+    expect(before.dialog).toBe('left:922px;top:388px;');
+  });
+});
+
+describe('a change of the time zone (backlog item 900)', () => {
+  // The fields hold wall times read in the zone the popover opened in; saved in another they
+  // would move the event.
+  afterEach(() => {
+    Zone.use(undefined);
+  });
+
+  it('closes without writing while it asks which occurrences to change', async () => {
+    const { el, root, type, writes, closed } = await open({ entry: WEEKLY });
+    await type('textarea.title', 'Swim lesson');
+    expect(save(el)).toBe(false);
+    await el.updateComplete;
+    expect(root.querySelector('.ask')).not.toBeNull();
+
+    Zone.use(createZoneEngine('Pacific/Honolulu')!);
+    await vi.waitFor(() => expect(closed).toHaveBeenCalledTimes(1));
+    expect(writes()).toEqual([]);
+  });
+
+  it('lets a write under way finish, then closes rather than offer its fields again', async () => {
+    let fail!: (reason: unknown) => void;
+    const { el, type, writes, closed } = await open(
+      {},
+      { write: () => new Promise((_resolve, reject) => (fail = reject)) },
+    );
+    await type('textarea.title', 'Swim lesson');
+    save(el);
+    await el.updateComplete;
+    expect(writes()).toHaveLength(1);
+
+    Zone.use(createZoneEngine('Pacific/Honolulu')!);
+    await el.updateComplete;
+    expect(closed).not.toHaveBeenCalled();
+
+    fail({ message: 'Not found' });
+    await vi.waitFor(() => expect(closed).toHaveBeenCalledTimes(1));
+    expect(writes()).toHaveLength(1);
+  });
+
+  it('opens again undisturbed after the zone moved while it was closed', async () => {
+    const { el, closed } = await open({});
+    el.closeDialog();
+    await vi.waitFor(() => expect(closed).toHaveBeenCalledTimes(1));
+    Zone.use(createZoneEngine('Pacific/Honolulu')!);
+    el.showDialog({
+      mode: 'event',
+      calendarId: BEN.id,
+      entry: SWIM,
+      display: { title: 'Swim', location: SWIM.location, description: SWIM.description },
+      canEdit: true,
+      canDelete: true,
+      color: BEN.color,
+      calendars: [BEN],
+      language: 'en',
+      hour24: true,
+      dark: false,
+      updated: () => undefined,
+    });
+    await el.updateComplete;
+    await el.updateComplete;
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(closed).toHaveBeenCalledTimes(1);
+    expect((el as unknown as { _params?: unknown })._params).toBeDefined();
   });
 });

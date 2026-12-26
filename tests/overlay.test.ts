@@ -11,6 +11,7 @@ import { declarations } from './helpers/css-declarations';
 import { memoryStorage } from './memory-storage';
 import { spyOnPopovers } from './popover-spy';
 import * as Constants from '../src/config/constants';
+import { migrate } from '../src/config/migrate';
 import { DOCK_MIN_WIDTH } from '../src/config/todo-config';
 import type * as Types from '../src/config/types';
 import { resolveColumnFit } from '../src/config/view';
@@ -459,6 +460,85 @@ describe('opening the overlay', () => {
   });
 });
 
+/** A pointer's press and release where it started, as a mouse's tap. */
+function tap(target: Element, clientX = 0): void {
+  for (const type of ['pointerdown', 'pointerup']) {
+    const ev = new Event(type, { bubbles: true, composed: true });
+    target.dispatchEvent(
+      Object.assign(ev, {
+        pointerId: 1,
+        button: 0,
+        isPrimary: true,
+        pointerType: 'mouse',
+        clientX,
+        clientY: 0,
+      }),
+    );
+  }
+}
+
+/** The month's cell for a day of November 2026. */
+const monthCell = (card: CardUnderTest, day: number): HTMLElement =>
+  [...card.shadowRoot!.querySelectorAll<HTMLElement>('.month-day')].find(
+    (cell) =>
+      (cell as unknown as { calendarCardMonthCell?: number }).calendarCardMonthCell ===
+      new Date(2026, 10, day).getTime(),
+  )!;
+
+describe('opening on the day pressed', () => {
+  it('opens on the day a tap lands on, a month’s day included, where the card’s tap opens it', async () => {
+    const card = await mount({ view: 'month' });
+    tap(monthCell(card, 24));
+    await settle();
+
+    expect(lastParams().day).toEqual(new Date(2026, 10, 24));
+    expect((inner() as unknown as { _pageRequested: string | null })._pageRequested).toBe(
+      '2026-11-24',
+    );
+  });
+
+  it('opens on the day under the pointer from an event’s line a wide month lays across its week', async () => {
+    const card = await mount({ view: 'month', event_tap_action: { action: 'none' } });
+    // Each day of the month a hundred pixels wide, Monday first: Thursday the 19th from 300.
+    for (const cell of card.shadowRoot!.querySelectorAll<HTMLElement>('.month-day')) {
+      const day = (cell as unknown as { calendarCardMonthCell: number }).calendarCardMonthCell;
+      const column = (new Date(day).getDay() + 6) % 7;
+      vi.spyOn(cell, 'getBoundingClientRect').mockReturnValue(
+        new DOMRect(column * 100, 0, 100, 100),
+      );
+    }
+    const line = [...card.shadowRoot!.querySelectorAll<HTMLElement>('*')].find(
+      (node) => node.children.length === 0 && node.textContent?.includes('Football'),
+    )!;
+    expect(line.closest('.month-day')).toBe(null);
+    tap(line, 350);
+    await settle();
+    expect(lastParams().day).toEqual(new Date(2026, 10, 19));
+  });
+
+  it('opens on the day a list’s day tap lands on', async () => {
+    const card = await mount({ show_empty_days: true });
+    tap(card.shadowRoot!.querySelectorAll('.day-table')[2]);
+    await settle();
+    expect(lastParams().day).toEqual(new Date(2026, 10, 20));
+  });
+
+  it('leaves a day to the card’s tap where `day_tap_action` says `overlay`, which is nothing on a day', async () => {
+    const day_tap_action = { action: 'overlay' };
+    const still = await mount({ view: 'month', tap_action: { action: 'none' }, day_tap_action });
+    tap(monthCell(still, 27));
+    await settle();
+    expect(dialogs).toEqual([]);
+
+    document.body.replaceChildren();
+    const opening = await mount({ view: 'month', day_tap_action });
+    tap(monthCell(opening, 27));
+    await settle();
+    expect(lastParams().day).toEqual(new Date(2026, 10, 27));
+    expect(inner()!.config.day_tap_action).toEqual({ action: 'add-event' });
+  });
+});
+
 describe('the toolbar’s Open Full Size button', () => {
   it('is off until the toolbar asks for it', async () => {
     const card = await mount();
@@ -549,12 +629,16 @@ describe('what comes in and what stays out', () => {
 
   it('starts with the calendars the card’s legend hides, and stores nothing on the device', async () => {
     const config = { ...BASE, toolbar: { ...BASE.toolbar, view_switcher: true } };
-    ViewChoice.writeHiddenCalendars(ViewChoice.configFingerprint(config), [BEN]);
+    // Keyed by the configuration's profile shape, as the card keys it, and by Ben's profile.
+    const fingerprint = ViewChoice.configFingerprint(
+      migrate(config as unknown as Record<string, unknown>).config,
+    );
+    ViewChoice.writeHiddenCalendars(fingerprint, ['profile:ben']);
     const card = await mount({ toolbar: config.toolbar });
     const stored = localStorage.getItem(ViewChoice.VIEW_CHOICE_STORAGE_KEY);
     const opened = await open(card);
 
-    expect(lastParams().hidden).toEqual([BEN]);
+    expect(lastParams().hidden).toEqual(['profile:ben']);
     expect(opened.shadowRoot!.textContent).not.toContain('Football');
 
     // A layout picked inside is the overlay's alone. Unmeasured, the switcher is collapsed, so the
@@ -922,6 +1006,39 @@ describe('how the overlay opens and closes', () => {
       expect(widthAt(vw)).toBeGreaterThanOrEqual(DOCK_MIN_WIDTH);
     expect(widthAt(1000)).toBe(920);
     expect(widthAt(2400)).toBe(MAX_WIDTH);
+  });
+
+  it('fills the screen edge to edge where `size: screen` asks, as on a phone, and not otherwise', async () => {
+    const panel = await open(await mount());
+    expect(lastParams().screen).toBeUndefined();
+    expect(overlay!.shadowRoot!.querySelector('dialog')!.hasAttribute('data-screen')).toBe(false);
+    expect('size' in panel.config).toBe(false);
+
+    document.body.replaceChildren();
+    overlay = null;
+    const screen = await open(await mount({ overlay: { size: 'screen', view: 'month' } }));
+    expect(lastParams().screen).toBe(true);
+    expect(overlay!.shadowRoot!.querySelector('dialog')!.hasAttribute('data-screen')).toBe(true);
+    // The size is the overlay's; its card takes the rest of the block.
+    expect('size' in screen.config).toBe(false);
+    expect(screen.config.view).toBe('month');
+
+    // The phone's declarations, on any screen, after the rule for an opener with lists.
+    const sheet = declarations((CardOverlay.styles as CSSResult).cssText);
+    const PHONE = '@media (max-width: 599.98px), (max-height: 499.98px)';
+    const of = (at: string, selector: string) =>
+      sheet
+        .filter((d) => d.at.join() === at && d.selectors.join() === selector)
+        .map(({ property, value }) => [property, value]);
+    expect(of('', 'dialog[data-screen]')).toEqual(of(PHONE, 'dialog'));
+    expect(of('', 'dialog[data-screen] .frame')).toEqual(of(PHONE, '.frame'));
+    expect(of('', 'dialog[data-screen] .frame')).toContainEqual(['border-radius', '0']);
+    const docks = sheet.find((d) => d.selectors.join() === 'dialog[data-docks]')!;
+    const fills = sheet.find(
+      (d) => d.selectors.join() === 'dialog[data-screen]' && d.property === 'width',
+    )!;
+    expect(fills.value).toBe('100vw');
+    expect(fills.index).toBeGreaterThan(docks.index);
   });
 
   it('marks the dialog of an opener with lists, and no other', async () => {

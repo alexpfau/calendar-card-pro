@@ -163,10 +163,15 @@ function beforeAndAfter(
 }
 
 const TYPE: SplitHow = { kind: 'type' };
-const words = (terms: string[], field: Types.FilterField = 'title'): SplitHow => ({
+const words = (
+  terms: string[],
+  field: Types.FilterField = 'title',
+  match: Types.FilterMatch = 'anywhere',
+): SplitHow => ({
   kind: 'words',
   terms,
   field,
+  match,
 });
 
 /** Every split Split allows, with the entry it starts from. */
@@ -187,6 +192,13 @@ const SPLITS: ReadonlyArray<
   ['by a title word, any case', { entity: CALENDAR }, words(['school'])],
   ['by metacharacters', { entity: CALENDAR }, words(['Piano (2.5h)', 'C++'])],
   ['by a location word', { entity: CALENDAR }, words(['field'], 'location')],
+  ['by whole words', { entity: CALENDAR }, words(['school', 'C++'], 'title', 'whole_words')],
+  ['by whole words at the start', { entity: CALENDAR }, words(['school'], 'title', 'start')],
+  [
+    'by whole words over its own blocklist matched at the start',
+    { entity: CALENDAR, blocklist: 'Soccer', filter_match: 'start' },
+    words(['school'], 'title', 'start'),
+  ],
   ['by a description word', { entity: CALENDAR }, words(['SCHOOL'], 'description')],
   [
     'by words over a blocklist of one space',
@@ -238,6 +250,41 @@ describe('Split This Calendar keeps every row the entry draws, in exactly one pa
       new Date(2026, 6, 1).getTimezoneOffset(),
     );
   });
+
+  it.each<Types.FilterMatch>(['start', 'whole_words'])(
+    'keeps an event the blocklist hid out of both parts, matched %s',
+    (match) => {
+      const given = ['UB:Lunch', 'Cancelled Yoga', 'T Review', 'Lunch'].map((summary) => ({
+        summary,
+        start: { dateTime: at15(9) },
+        end: { dateTime: at15(10) },
+        _entityId: CALENDAR,
+      }));
+      const shown = (entities: ReadonlyArray<Types.EntityConfig>): string[] => {
+        const config = buildConfig({ days_to_show: 7, entities: [...entities] });
+        return EventUtils.groupEventsByDay(
+          EventUtils.processEvents(given, config),
+          config,
+          false,
+          'en',
+          'list',
+        )
+          .flatMap((day) => day.events.filter((row) => !row._isEmptyDay))
+          .map((row) => row.summary ?? '')
+          .sort();
+      };
+      const entry: Types.EntityConfig = {
+        entity: CALENDAR,
+        blocklist: '^Cancelled|UB:',
+        filter_match: match,
+      };
+
+      const parts = splitEntry(entry, words(['T'], 'title', match), [{}, {}]);
+
+      expect(shown([entry])).toEqual(['Lunch', 'T Review']);
+      expect(shown(parts)).toEqual(['Lunch', 'T Review']);
+    },
+  );
 
   describe.each(LAYOUTS)('in %s', (_, view, layout) => {
     it.each(SPLITS.map(([name, entry, how, card]) => ({ name, entry, how, card: card ?? {} })))(

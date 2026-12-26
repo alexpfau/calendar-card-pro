@@ -13,6 +13,7 @@ import {
 } from './dates';
 import * as Helpers from './helpers';
 import * as Logger from './logger';
+import * as Zone from './zone';
 import * as Constants from '../config/constants';
 import * as Types from '../config/types';
 import { getRelativeTimeString, getRelativeUnitString } from '../translations/dayjs';
@@ -38,9 +39,9 @@ export function isMultiDayAllDayEvent(event: Types.CalendarEventData): boolean {
 
   const startDate = parseAllDayDate(event.start.date || '');
   const inclusiveEndDate = parseAllDayDate(event.end.date || '');
-  inclusiveEndDate.setDate(inclusiveEndDate.getDate() - 1);
+  Zone.setDate(inclusiveEndDate, Zone.date(inclusiveEndDate) - 1);
 
-  return startDate.toDateString() !== inclusiveEndDate.toDateString();
+  return !Zone.sameDay(startDate, inclusiveEndDate);
 }
 
 /**
@@ -235,17 +236,17 @@ function timeTextParts(
     startDate = parseAllDayDate(event.start.date || '');
     endDate = parseAllDayDate(event.end.date || '');
   } else {
-    startDate = new Date(event.start.dateTime || '');
-    endDate = new Date(event.end.dateTime || '');
+    startDate = Zone.parse(event.start.dateTime || '');
+    endDate = Zone.parse(event.end.dateTime || '');
   }
 
   const translations = Localize.getTranslations(language);
 
   if (isAllDayEvent) {
     const adjustedEndDate = new Date(endDate);
-    adjustedEndDate.setDate(adjustedEndDate.getDate() - 1);
+    Zone.setDate(adjustedEndDate, Zone.date(adjustedEndDate) - 1);
 
-    if (startDate.toDateString() !== adjustedEndDate.toDateString()) {
+    if (!Zone.sameDay(startDate, adjustedEndDate)) {
       return {
         allDayLabel: translations.allDay,
         text: formatMultiDayAllDayEnd(adjustedEndDate, language, translations),
@@ -284,7 +285,7 @@ function timeTextParts(
     return { text: translations.untilTime.replace('{time}', () => end) };
   }
 
-  if (startDate.toDateString() !== endDate.toDateString()) {
+  if (!Zone.sameDay(startDate, endDate)) {
     return {
       text: formatMultiDayTime(
         startDate,
@@ -449,9 +450,10 @@ function splitTimedRow(
   const sourceEnd = event._sourceEnd?.dateTime;
   if (!sourceStart || !sourceEnd) return null;
 
-  const startsEvent = new Date(event.start.dateTime).getTime() === new Date(sourceStart).getTime();
-  const end = new Date(sourceEnd);
-  const endsEvent = new Date(event.end.dateTime).getTime() === end.getTime();
+  const startsEvent =
+    Zone.parse(event.start.dateTime).getTime() === Zone.parse(sourceStart).getTime();
+  const end = Zone.parse(sourceEnd);
+  const endsEvent = Zone.parse(event.end.dateTime).getTime() === end.getTime();
   if (startsEvent === endsEvent) return null;
   return { row: startsEvent ? 'first' : 'last', end };
 }
@@ -472,10 +474,10 @@ function splitTimedRow(
  * @returns True for an end at the midnight after the start
  */
 export function endsAtNextMidnight(start: Date, end: Date): boolean {
-  const readsMidnight = (date: Date) => date.getHours() === 0 && date.getMinutes() === 0;
+  const readsMidnight = (date: Date) => Zone.hours(date) === 0 && Zone.minutes(date) === 0;
   return (
     getCalendarDayDiff(start, end) === 1 &&
-    end.getTime() === new Date(end.getFullYear(), end.getMonth(), end.getDate()).getTime() &&
+    end.getTime() === Zone.at(Zone.year(end), Zone.month(end), Zone.date(end)).getTime() &&
     readsMidnight(end) &&
     !readsMidnight(start)
   );
@@ -524,8 +526,8 @@ function durationParts(
   }
 
   if (!start.dateTime || !end.dateTime) return null;
-  const from = new Date(start.dateTime);
-  const to = new Date(end.dateTime);
+  const from = Zone.parse(start.dateTime);
+  const to = Zone.parse(end.dateTime);
   // Written positively: an unreadable date compares false both ways, and must not pass.
   if (!(to.getTime() > from.getTime()) || isSameMinute(from, to)) return null;
 
@@ -555,6 +557,29 @@ type ListFormatConstructor = new (
 ) => { format(items: string[]): string };
 
 const durationFormatters = intlCache<string, ((parts: DurationParts) => string) | null>();
+
+/**
+ * Names joined as a sentence by the browser's list rules for the card's language: "Anna, Ben,
+ * and Mia" in American English, "Anna, Ben and Mia" in British English. Where the browser has no
+ * `Intl.ListFormat`, or cannot make one for the language, they are joined by commas.
+ *
+ * @param names The names, in the order they read
+ * @param language Language code
+ * @returns The joined names
+ */
+export function formatNameList(names: readonly string[], language: string): string {
+  const ListFormat = (Intl as unknown as { ListFormat?: ListFormatConstructor }).ListFormat;
+  try {
+    if (ListFormat) {
+      return new ListFormat(intlLocales(language), { type: 'conjunction', style: 'long' }).format([
+        ...names,
+      ]);
+    }
+  } catch {
+    // The polyfill without the data it needs, as `durationFormatter` guards too.
+  }
+  return names.join(', ');
+}
 
 /**
  * A duration in the card's language, in the browser's own words: short units with days written
@@ -661,7 +686,7 @@ export function getCountdownString(
 
   const now = new Date();
   const startDate = event.start.dateTime
-    ? new Date(event.start.dateTime)
+    ? Zone.parse(event.start.dateTime)
     : event.start.date
       ? parseAllDayDate(event.start.date)
       : null;
@@ -681,11 +706,11 @@ export function getCountdownString(
 
   if (days > 1) {
     // Anchor both dates so clock time cannot change Day.js's natural unit selection.
-    const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-    const startOfEventDay = new Date(
-      startDate.getFullYear(),
-      startDate.getMonth(),
-      startDate.getDate(),
+    const startOfToday = Zone.at(Zone.year(now), Zone.month(now), Zone.date(now));
+    const startOfEventDay = Zone.at(
+      Zone.year(startDate),
+      Zone.month(startDate),
+      Zone.date(startDate),
     );
     return getRelativeTimeString(startOfEventDay, language, startOfToday);
   }
@@ -737,8 +762,8 @@ function countUpSpan(
   now: Date,
 ): { end: Date; days: number } | null {
   if (event.end?.dateTime) {
-    const end = new Date(event.end.dateTime);
-    const start = event.start?.dateTime ? new Date(event.start.dateTime) : end;
+    const end = Zone.parse(event.end.dateTime);
+    const start = event.start?.dateTime ? Zone.parse(event.start.dateTime) : end;
     const last = end.getTime() > start.getTime() ? new Date(end.getTime() - 1) : end;
     // Written positively: an unreadable end compares false both ways, and must not count.
     if (!(now.getTime() > end.getTime())) return null;
@@ -747,7 +772,7 @@ function countUpSpan(
 
   if (event.end?.date) {
     const last = parseAllDayDate(event.end.date);
-    last.setDate(last.getDate() - 1);
+    Zone.setDate(last, Zone.date(last) - 1);
     const days = getCalendarDayDiff(last, now);
     return days >= 1 ? { end: parseAllDayDate(event.end.date), days } : null;
   }
@@ -800,8 +825,8 @@ export function getCountUpString(
 
   if (days > 1) {
     // Anchor both dates so clock time cannot change Day.js's natural unit selection.
-    const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-    const startOfLastDay = new Date(now.getFullYear(), now.getMonth(), now.getDate() - days);
+    const startOfToday = Zone.at(Zone.year(now), Zone.month(now), Zone.date(now));
+    const startOfLastDay = Zone.at(Zone.year(now), Zone.month(now), Zone.date(now) - days);
     return getRelativeTimeString(startOfLastDay, language, startOfToday);
   }
 
@@ -1248,11 +1273,10 @@ function nativeDayPeriod(language: string | undefined, hour: number): DayPeriod 
 
   let found: DayPeriod | null = null;
   try {
-    const parts = new Intl.DateTimeFormat(intlLocales(code), {
-      hour: 'numeric',
-      minute: '2-digit',
-      hour12: true,
-    }).formatToParts(new Date(2000, 0, 1, hour, 5));
+    const parts = new Intl.DateTimeFormat(
+      intlLocales(code),
+      Zone.intl({ hour: 'numeric', minute: '2-digit', hour12: true }),
+    ).formatToParts(Zone.at(2000, 0, 1, hour, 5));
     const periodAt = parts.findIndex((part) => part.type === 'dayPeriod');
     const hourAt = parts.findIndex((part) => part.type === 'hour');
     const period = parts[periodAt]?.value.trim();
@@ -1306,8 +1330,8 @@ export function formatTime(
   twoDigitHours = false,
   language?: string,
 ): string {
-  const hour = date.getHours();
-  const minutes = date.getMinutes();
+  const hour = Zone.hours(date);
+  const minutes = Zone.minutes(date);
 
   if (!use24h) {
     const hours = hour % 12 || 12;
@@ -1463,7 +1487,7 @@ function pad(n: number): string {
  * @returns ISO week number (1-53)
  */
 export function getISOWeekNumber(date: Date): number {
-  const d = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()));
+  const d = new Date(Date.UTC(Zone.year(date), Zone.month(date), Zone.date(date)));
 
   d.setUTCDate(d.getUTCDate() + 4 - (d.getUTCDay() || 7));
 
@@ -1486,9 +1510,9 @@ export function getISOWeekNumber(date: Date): number {
  * @returns Week number
  */
 export function getSimpleWeekNumber(date: Date, firstDayOfWeek: number = 0): number {
-  const d = Date.UTC(date.getFullYear(), date.getMonth(), date.getDate());
+  const d = Date.UTC(Zone.year(date), Zone.month(date), Zone.date(date));
 
-  const startOfYear = Date.UTC(date.getFullYear(), 0, 1);
+  const startOfYear = Date.UTC(Zone.year(date), 0, 1);
 
   const days = Math.round((d - startOfYear) / (24 * 60 * 60 * 1000));
 
@@ -1691,17 +1715,17 @@ function formatMultiDayTime(
   withStart: boolean = false,
 ): string {
   const now = new Date();
-  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const today = Zone.at(Zone.year(now), Zone.month(now), Zone.date(now));
   const tomorrow = new Date(today);
-  tomorrow.setDate(tomorrow.getDate() + 1);
+  Zone.setDate(tomorrow, Zone.date(tomorrow) + 1);
 
   const formatTimeStr = (date: Date) => formatTime(date, use24h, twoDigitHours, language);
 
   let endPart: string;
 
-  if (endDate.toDateString() === today.toDateString()) {
+  if (Zone.sameDay(endDate, today)) {
     endPart = endsAt(translations.endsToday, translations, formatTimeStr(endDate));
-  } else if (endDate.toDateString() === tomorrow.toDateString()) {
+  } else if (Zone.sameDay(endDate, tomorrow)) {
     endPart = endsAt(translations.endsTomorrow, translations, formatTimeStr(endDate));
   } else {
     const endTime = atTime(translations, formatTimeStr(endDate));
@@ -1715,10 +1739,7 @@ function formatMultiDayTime(
     // instead, as the all-day label does ("All day, ends tomorrow"): "22:30, ends tomorrow at
     // 0:30", "22:30，明天 0:30 结束". A later end keeps `multiDay`, since a date reads naturally
     // after it.
-    if (
-      endDate.toDateString() === today.toDateString() ||
-      endDate.toDateString() === tomorrow.toDateString()
-    ) {
+    if (Zone.sameDay(endDate, today) || Zone.sameDay(endDate, tomorrow)) {
       return `${startTimeStr}${translations.separator}${endPart}`;
     }
     // A `multiDay` that opens the language's own `endsToday` is that verb, "ends", rather than
@@ -1730,10 +1751,7 @@ function formatMultiDayTime(
       : ' ';
     return `${startTimeStr}${joiner}${translations.multiDay} ${endPart}`;
   } else {
-    if (
-      endDate.toDateString() === today.toDateString() ||
-      endDate.toDateString() === tomorrow.toDateString()
-    ) {
+    if (Zone.sameDay(endDate, today) || Zone.sameDay(endDate, tomorrow)) {
       return endPart;
     } else {
       return `${translations.multiDay} ${endPart}`;
@@ -1758,15 +1776,15 @@ function formatMultiDayAllDayEnd(
   translations: Types.Translations,
 ): string {
   const now = new Date();
-  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const today = Zone.at(Zone.year(now), Zone.month(now), Zone.date(now));
   const tomorrow = new Date(today);
-  tomorrow.setDate(tomorrow.getDate() + 1);
+  Zone.setDate(tomorrow, Zone.date(tomorrow) + 1);
 
-  if (endDate.toDateString() === today.toDateString()) {
+  if (Zone.sameDay(endDate, today)) {
     return endsWithoutTime(translations.endsToday);
   }
 
-  if (endDate.toDateString() === tomorrow.toDateString()) {
+  if (Zone.sameDay(endDate, tomorrow)) {
     return endsWithoutTime(translations.endsTomorrow);
   }
 
@@ -1835,7 +1853,7 @@ function sentenceDateFormat(language: string): Intl.DateTimeFormat | null {
  * @returns The day as it reads after `multiDay`
  */
 function sentenceDate(date: Date, language: string, translations: Types.Translations): string {
-  const weekday = translations.fullDaysOfWeek[date.getDay()];
+  const weekday = translations.fullDaysOfWeek[Zone.day(date)];
   const lang = language?.toLowerCase() || Localize.DEFAULT_LANGUAGE;
   const format = sentenceDateFormat(Localize.TRANSLATIONS[lang] ? lang : Localize.DEFAULT_LANGUAGE);
 
@@ -1843,15 +1861,15 @@ function sentenceDate(date: Date, language: string, translations: Types.Translat
     // The local day, written as noon UTC on the same date, for a format that reads it in UTC:
     // a format keeps the zone it was made in, and this one is kept for as long as the page is
     // open, so in the local zone it would name the wrong day once the device's zone changed.
-    const day = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate(), 12));
+    const day = new Date(Date.UTC(Zone.year(date), Zone.month(date), Zone.date(date), 12));
     return format
       .formatToParts(day)
       .map((part) => (part.type === 'weekday' ? weekday : part.value))
       .join('');
   }
 
-  const day = date.getDate();
-  const month = translations.months[date.getMonth()];
+  const day = Zone.date(date);
+  const month = translations.months[Zone.month(date)];
   switch (Localize.getDateFormatStyle(language)) {
     case 'day-dot-month':
       return `${weekday}, ${day}. ${month}`;

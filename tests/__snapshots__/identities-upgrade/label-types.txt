@@ -1,0 +1,59 @@
+{
+  "chips": [
+    {
+      "id": "profile:ben",
+      "name": "Ben",
+      "color": "#3f51b5",
+      "face": true,
+      "sources": null,
+      "state": "true"
+    },
+    {
+      "id": "profile:leo",
+      "name": "Leo",
+      "color": "#43a047",
+      "face": true,
+      "sources": null,
+      "state": "true"
+    }
+  ],
+  "menu": [],
+  "filter": [
+    "profile:ben",
+    "profile:leo"
+  ],
+  "lanes": [],
+  "entries": [
+    {
+      "entity": "calendar.ben",
+      "accent": "#3f51b5",
+      "marks": [
+        [
+          "person.ben",
+          "none",
+          null
+        ]
+      ],
+      "avatar": null,
+      "lane": "profile:ben",
+      "size": null,
+      "scale": null
+    },
+    {
+      "entity": "calendar.leo",
+      "accent": "#43a047",
+      "marks": [
+        [
+          "person.leo",
+          "icon",
+          null
+        ]
+      ],
+      "avatar": null,
+      "lane": "profile:leo",
+      "size": null,
+      "scale": null
+    }
+  ],
+  "lists": []
+}

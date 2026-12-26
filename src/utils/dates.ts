@@ -2,8 +2,10 @@
  * Day arithmetic on the local calendar: a day's midnight, steps of whole days, the days between
  * two dates, the `YYYY-MM-DD` key, and the full-day rule. The card's one copy of each.
  *
- * Imports nothing at runtime, so the editor and `config/view.ts` can use it without the
- * translation tables and Day.js locales `format.ts` brings with it (`check:bundle`).
+ * Imports nothing at runtime but `zone.ts`, which imports nothing itself, so the editor and
+ * `config/view.ts` can use it without the translation tables and Day.js locales `format.ts` brings
+ * with it (`check:bundle`). Every local field is read and built through `zone.ts`, so "local" here
+ * is the card's zone: the browser's own unless Home Assistant's profile asks for the server's.
  *
  * Every date here is read and built from local fields, never by adding milliseconds. A day with
  * a clock change is 23 or 25 hours long, and where the clocks go forward at midnight it has no
@@ -11,6 +13,7 @@
  * it. The `*.dst.test.ts` files hold them to that in four zones.
  */
 
+import * as Zone from './zone';
 import type * as Types from '../config/types';
 
 //-----------------------------------------------------------------------------
@@ -25,7 +28,7 @@ import type * as Types from '../config/types';
  * @returns A new Date at the start of that day
  */
 export function startOfDay(date: Date): Date {
-  return new Date(date.getFullYear(), date.getMonth(), date.getDate());
+  return Zone.at(Zone.year(date), Zone.month(date), Zone.date(date));
 }
 
 /**
@@ -40,7 +43,7 @@ export function startOfDay(date: Date): Date {
  * @returns Midnight of the day reached, or its first moment where that day has no midnight
  */
 export function addDays(date: Date, days: number): Date {
-  return new Date(date.getFullYear(), date.getMonth(), date.getDate() + days);
+  return Zone.at(Zone.year(date), Zone.month(date), Zone.date(date) + days);
 }
 
 /**
@@ -56,7 +59,7 @@ export function addDays(date: Date, days: number): Date {
  */
 export function addDaysKeepingTime(date: Date, days: number): Date {
   const next = new Date(date);
-  next.setDate(next.getDate() + days);
+  Zone.setDate(next, Zone.date(next) + days);
   return next;
 }
 
@@ -78,8 +81,8 @@ export function addDaysKeepingTime(date: Date, days: number): Date {
  * @returns Whole days from `start` to `end`, negative when `end` precedes `start`
  */
 export function getCalendarDayDiff(start: Date, end: Date): number {
-  const startDay = Date.UTC(start.getFullYear(), start.getMonth(), start.getDate());
-  const endDay = Date.UTC(end.getFullYear(), end.getMonth(), end.getDate());
+  const startDay = Date.UTC(Zone.year(start), Zone.month(start), Zone.date(start));
+  const endDay = Date.UTC(Zone.year(end), Zone.month(end), Zone.date(end));
 
   return Math.round((endDay - startDay) / 86400000);
 }
@@ -96,7 +99,7 @@ export function getCalendarDayDiff(start: Date, end: Date): number {
  * @returns The date key
  */
 export function getLocalDateKey(date: Date): string {
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+  return `${Zone.year(date)}-${String(Zone.month(date) + 1).padStart(2, '0')}-${String(Zone.date(date)).padStart(2, '0')}`;
 }
 
 /**
@@ -111,7 +114,7 @@ export function getLocalDateKey(date: Date): string {
 export function parseAllDayDate(dateString: string): Date {
   const [year, month, day] = dateString.split('-').map(Number);
 
-  return new Date(year, month - 1, day);
+  return Zone.at(year, month - 1, day);
 }
 
 //-----------------------------------------------------------------------------
@@ -153,10 +156,10 @@ export function fullDaySpan(
   if (start?.date && end?.date) {
     first = parseAllDayDate(start.date);
     last = parseAllDayDate(end.date);
-    last.setDate(last.getDate() - 1);
+    Zone.setDate(last, Zone.date(last) - 1);
   } else if (start?.dateTime && end?.dateTime) {
-    first = new Date(start.dateTime);
-    const endInstant = new Date(end.dateTime);
+    first = Zone.parse(start.dateTime);
+    const endInstant = Zone.parse(end.dateTime);
     if (!reachesFullDay(first, endInstant)) return null;
     last = new Date(endInstant.getTime() - 1);
   } else {
@@ -204,7 +207,7 @@ export function wallClock(date: Date): number {
  */
 function timeOfDay(date: Date): number {
   return (
-    ((date.getHours() * 60 + date.getMinutes()) * 60 + date.getSeconds()) * 1000 +
-    date.getMilliseconds()
+    ((Zone.hours(date) * 60 + Zone.minutes(date)) * 60 + Zone.seconds(date)) * 1000 +
+    Zone.milliseconds(date)
   );
 }

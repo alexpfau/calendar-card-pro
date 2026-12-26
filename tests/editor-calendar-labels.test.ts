@@ -1,15 +1,22 @@
 /**
- * Each calendar row on the overview shows the calendar's label as the card draws it beside an
- * event: text and emoji, a picture, a person's picture, and an icon, the icon through Home
- * Assistant's `ha-icon` only where it is defined. Every row keeps the same slot once any row has a
- * label, so the names align. The editor resolves labels with a mirror of the card's resolver
- * (`entities.ts` › `resolvedLabel`), held here to the card's answers.
+ * A calendar's label as the editor reads and writes it. The editor resolves labels with a mirror
+ * of the card's resolver (`entities.ts` › `resolvedLabel`), held here to the card's answers, and a
+ * label's shape and lines are stored as chosen on the calendar's page. Since the card holds its
+ * calendars under profiles (backlog item 821) the landing's rows are profiles, which show the
+ * profile's avatar rather than a calendar's label, so no row draws a calendar's label any more.
  */
 
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { declarations } from './helpers/css-declarations';
-import { changeField, entry, fakeHass, lastConfig, mountEditor } from './helpers/editor-host';
+import {
+  changeField,
+  entry,
+  fakeHass,
+  lastConfig,
+  mountEditor,
+  storedEntries,
+} from './helpers/editor-host';
 import * as Config from '../src/config/config';
 import type * as Types from '../src/config/types';
 import { resolvedLabel } from '../src/rendering/editor/entities';
@@ -17,8 +24,6 @@ import styles from '../src/rendering/editor/styles';
 import { wordValue } from '../src/rendering/editor/summary';
 import { resolveEntityLabel, resolveLabelParts } from '../src/utils/events';
 import { resolveLabelType } from '../src/utils/helpers';
-
-type Editor = Awaited<ReturnType<typeof mountEditor>>;
 
 /**
  * A calendar's state, with an icon where given.
@@ -42,7 +47,7 @@ const STATES = {
   'person.anna': {
     entity_id: 'person.anna',
     state: 'home',
-    attributes: { friendly_name: 'Anna', entity_picture: '/api/image/serve/anna/512x512' },
+    attributes: { friendly_name: 'Anna', entity_picture: '/api/image/serve/anna/256x256' },
   },
 };
 
@@ -59,85 +64,6 @@ const ENTITIES: ReadonlyArray<string | Types.EntityConfig> = [
 
 afterEach(() => {
   document.body.replaceChildren();
-});
-
-/**
- * Mounts the editor over the calendars.
- *
- * @param entities - Calendars as stored
- * @returns The editor
- */
-function mount(entities: ReadonlyArray<unknown>): Promise<Editor> {
-  return mountEditor(
-    { config_version: Config.CURRENT_CONFIG_VERSION, entities },
-    { hass: fakeHass({ states: STATES }) },
-  );
-}
-
-/**
- * Each row's label slot as drawn: what it holds, or `none` for an empty slot, or `absent`.
- *
- * @param editor - The editor
- * @returns One description per row
- */
-function slots(editor: Editor): string[] {
-  return [...editor.shadowRoot!.querySelectorAll('.cal-body')].map((row) => {
-    const slot = row.querySelector('.cal-badge');
-    if (slot === null) return 'absent';
-    const image = slot.querySelector('img');
-    if (image) return `img ${image.getAttribute('src')} alt="${image.getAttribute('alt')}"`;
-    const icon = slot.querySelector('ha-icon') as (HTMLElement & { icon?: string }) | null;
-    if (icon) return `icon ${icon.icon} ${icon.style.color}`.trim();
-    return slot.textContent?.trim() || 'none';
-  });
-}
-
-describe('a calendar row’s label', () => {
-  it('shows every kind, an icon only where Home Assistant defines ha-icon', async () => {
-    const editor = await mount(ENTITIES);
-
-    // No ha-icon here: an icon's slot stays empty rather than drawing an unknown element.
-    expect(slots(editor)).toEqual([
-      'none',
-      'img /api/image/serve/anna/512x512 alt=""',
-      'none',
-      'img /local/family.png alt=""',
-      '🗑️',
-      'W',
-      'none',
-    ]);
-    expect(editor.shadowRoot!.querySelector('.cal-badge ha-icon')).toBeNull();
-
-    customElements.define('ha-icon', class extends HTMLElement {});
-    editor.requestUpdate();
-    await editor.updateComplete;
-
-    expect(slots(editor)).toEqual([
-      'icon mdi:school',
-      'img /api/image/serve/anna/512x512 alt=""',
-      'icon mdi:soccer #ff0000',
-      'img /local/family.png alt=""',
-      '🗑️',
-      'W',
-      'none',
-    ]);
-  });
-
-  it('keeps no slot on a list where no calendar has a label', async () => {
-    const editor = await mount(['calendar.ben', { entity: 'calendar.leo', label: '' }]);
-
-    expect(slots(editor)).toEqual(['absent', 'absent']);
-  });
-
-  it('draws nothing for a sentinel Home Assistant holds nothing for, nor for label_type none', async () => {
-    const editor = await mount([
-      { entity: 'calendar.ben', label: 'home-assistant' },
-      { entity: 'calendar.leo', label: 'W', label_type: 'none' },
-      { entity: 'calendar.work', label: 'W' },
-    ]);
-
-    expect(slots(editor)).toEqual(['none', 'none', 'W']);
-  });
 });
 
 describe('the editor’s label resolution', () => {
@@ -161,22 +87,15 @@ describe('the editor’s label resolution', () => {
         hass,
       );
       const type = card ? resolveLabelType(card, entry.label_type) : 'none';
-      const expected = !card || type === 'none' ? undefined : { value: card, type };
+      const person = type === 'image' && card !== entry.label ? (entry.label as string) : undefined;
+      const expected =
+        !card || type === 'none' ? undefined : { value: card, type, ...(person && { person }) };
       expect(resolvedLabel(entry, hass), JSON.stringify(entry)).toEqual(expected);
     }
   });
 });
 
 describe('a label of several parts', () => {
-  it('shows its first part the card draws in the row’s one slot', async () => {
-    const editor = await mount([
-      { entity: 'calendar.ben', label: ['person.anna', 'mdi:soccer'] },
-      { entity: 'calendar.leo', label: ['person.nobody', '⚽', 'W'] },
-    ]);
-
-    expect(slots(editor)).toEqual(['img /api/image/serve/anna/512x512 alt=""', '⚽']);
-  });
-
   it('answers as the card’s first drawn part does', () => {
     const hass = fakeHass({ states: STATES });
     const entries: Types.EntityConfig[] = [
@@ -195,7 +114,10 @@ describe('a label of several parts', () => {
         hass,
       );
       const type = card ? resolveLabelType(card.value, entry.label_type) : 'none';
-      const expected = !card || type === 'none' ? undefined : { value: card.value, type };
+      const expected =
+        !card || type === 'none'
+          ? undefined
+          : { value: card.value, type, ...(card.person && { person: card.person }) };
       expect(resolvedLabel(entry, hass), JSON.stringify(entry)).toEqual(expected);
     }
   });
@@ -209,15 +131,16 @@ describe('a label of several parts', () => {
    * @returns The calendar as stored
    */
   const after = async (fields: Record<string, unknown>, id: string, value: unknown) => {
+    // Under a profile already: an older card's person, picture or icon label becomes its avatar.
     const editor = await mountEditor(
       {
         config_version: Config.CURRENT_CONFIG_VERSION,
-        entities: [{ entity: 'calendar.anna', ...fields }],
+        profiles: [{ id: 'anna', calendars: [{ entity: 'calendar.anna', ...fields }] }],
       },
       { hass: fakeHass({ states: STATES }) },
     );
     await changeField(editor, id, value, entry(0));
-    const stored = (lastConfig(editor)!.entities as unknown[])[0];
+    const stored = storedEntries(lastConfig(editor))[0];
     editor.remove();
     return stored;
   };
@@ -372,10 +295,10 @@ describe('an edit to another field of a calendar keeps what it did not touch', (
   const edited = async (fields: Record<string, unknown>, id: string, value: unknown) => {
     const editor = await mountEditor({
       config_version: Config.CURRENT_CONFIG_VERSION,
-      entities: [{ entity: 'calendar.anna', ...fields }],
+      profiles: [{ id: 'anna', calendars: [{ entity: 'calendar.anna', ...fields }] }],
     });
     await changeField(editor, id, value, entry(0));
-    const kept = (lastConfig(editor)!.entities as unknown[])[0];
+    const kept = storedEntries(lastConfig(editor))[0];
     editor.remove();
     return kept;
   };
@@ -398,13 +321,19 @@ describe('an edit to another field of a calendar keeps what it did not touch', (
     });
   });
 
-  it('keeps a visibility the card reads as unknown, which keeps the calendar hidden', async () => {
+  it('keeps its profile’s visibility as written, an empty one included', async () => {
     for (const visibility of [{}, []]) {
-      expect(await edited({ label: 'A', visibility }, 'calendar:label', 'B')).toEqual({
-        entity: 'calendar.anna',
-        label: 'B',
-        visibility,
+      const editor = await mountEditor({
+        config_version: Config.CURRENT_CONFIG_VERSION,
+        profiles: [
+          { id: 'anna', visibility, calendars: [{ entity: 'calendar.anna', label: 'A' }] },
+        ],
       });
+      await changeField(editor, 'calendar:label', 'B', entry(0));
+      expect(lastConfig(editor)!.profiles).toEqual([
+        { id: 'anna', visibility, calendars: [{ entity: 'calendar.anna', label: 'B' }] },
+      ]);
+      editor.remove();
     }
   });
 });

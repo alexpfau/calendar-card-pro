@@ -214,6 +214,16 @@ async function press(card: Card, selector: string): Promise<void> {
 /** A row's key, as the rows write it. */
 const key = (listId: string, uid: string) => `uid\n${listId}\n${uid}`;
 
+/**
+ * The filter's row that shows and hides a calendar or a list: each sits under a profile of its own
+ * here, keyed by its object id. A profile holding one list alone is drawn as that list, by the
+ * list's id.
+ */
+const filterRow = (id: string) =>
+  id.startsWith('todo.')
+    ? `.legend-menu-row[data-calendar="${id}"]`
+    : `.legend-menu-row[data-calendar="profile:${id.slice(id.indexOf('.') + 1)}"]`;
+
 /** What a block draws, by uid, a placeholder as `(gone uid)`. */
 function drawn(card: Card, block: string): string[] {
   return $$(card, `[data-block-key="${block}"] .todo-rows > *`).map((row) =>
@@ -1218,12 +1228,28 @@ describe('the sidebar', () => {
     expect(drawn(card, 'overdue')).toEqual(['w1']);
     expect(drawn(card, 'today')).toEqual(['b1', 't1']);
     expect(drawn(card, 'coming')).toEqual(['v1', 'p1']);
-    const meta = (block: string) => $$(card, `[data-block-key="${block}"] .todo-meta`).map(text);
+    // Each row names its list (backlog item 821), then what its due says; both on the line under
+    // its title, the due first, so a title that wraps keeps the row's width.
+    const meta = (block: string) =>
+      $$(card, `[data-block-key="${block}"] .todo-row`).map((row) =>
+        [
+          text(row.querySelector('.todo-source')),
+          text(row.querySelector('.todo-meta-due, .todo-meta:not(.todo-meta-sourced)')),
+        ]
+          .filter(Boolean)
+          .join(' · '),
+      );
     // Its date as the spec writes it in English, weekday first: "Thu 19" (§6.5).
     const thursday = new Intl.DateTimeFormat('en', { weekday: 'short', timeZone: 'UTC' }).format(
       Date.UTC(2026, 10, 19, 12),
     );
     expect(meta('overdue')).toEqual([`Chores · ${thursday} 19`]);
+    for (const row of $$(card, '[data-block-key="overdue"] .todo-row')) {
+      expect(row.querySelector('.todo-title-line')).toBeNull();
+      const line = row.querySelector('.todo-meta')!;
+      expect(line.querySelector(':scope > .todo-source')).not.toBeNull();
+      expect(line.firstElementChild!.classList.contains('todo-meta-due')).toBe(true);
+    }
     expect(meta('today')).toEqual(['Chores', 'Chores · 18:00']);
     expect(meta('coming')).toEqual(['Chores · Tomorrow', 'Chores · Tue']);
     const heading = (block: string) =>
@@ -1398,7 +1424,7 @@ describe('the sidebar', () => {
     await measure(card);
     await press(card, '.legend-button');
     for (const id of ['calendar.ben', CHORES, SHOPPING]) {
-      await press(card, `.legend-menu-row[data-calendar="${id}"] input`);
+      await press(card, `:is(${filterRow(id)}) input`);
     }
     expect(blocks(card)).toEqual([]);
     expect(text($(card, '.todo-sb-hidden p'))).toBe('Every to-do list is hidden by the filter.');
@@ -1407,10 +1433,7 @@ describe('the sidebar', () => {
     await measure(card);
     expect(blocks(card)).toEqual([`list:${CHORES}`, `list:${SHOPPING}`]);
     expect(choices().flatMap((choice) => (choice.hiddenLists as string[]) ?? [])).toEqual([]);
-    expect($(card, '.legend-menu-row[data-calendar="calendar.ben"] input')).toHaveProperty(
-      'checked',
-      false,
-    );
+    expect($(card, `:is(${filterRow('calendar.ben')}) input`)).toHaveProperty('checked', false);
   });
 
   it('draws its owner’s mode in the editor’s preview, inert, and stores nothing', async () => {
@@ -1752,7 +1775,7 @@ describe('the sidebar under the filter', () => {
   const MENU = { ...CARD, toolbar: { show: true, legend: 'menu', reset: true } };
   const toggle = async (card: Card, id: string) => {
     if (!$(card, '.legend-menu-row')) await press(card, '.legend-button');
-    $(card, `.legend-menu-row[data-calendar="${id}"] input`)!.click();
+    $(card, `:is(${filterRow(id)}) input`)!.click();
     await settle([card]);
   };
 
@@ -2288,7 +2311,8 @@ describe('the sidebar’s slots and geometry', () => {
     });
     expect(winning(head.querySelector('h3 > .todo-counts')!, 'margin-inline-start')).toBe('auto');
     expect(winning(head.querySelector('h3 > .todo-route')!, 'flex')).toBe('0 1 auto');
-    // The board's cards draw the same header, a zero count drawing nothing.
+    // The board's cards draw the same header, a zero count drawing nothing, and no +: a list adds
+    // in its card's add row (backlog item 848).
     await press(card, '.view-switcher-segment[data-view="todos"]');
     await press(card, '.todo-tile[data-at="all"]');
     const board = $(card, `.todo-board-card .todo-card-head`)!;
@@ -2303,7 +2327,8 @@ describe('the sidebar’s slots and geometry', () => {
       'todo-count-sep',
       'todo-count',
     ]);
-    expect(board.lastElementChild?.className).toBe('todo-add-to');
+    expect(board.lastElementChild?.className).toBe('todo-card-heading');
+    expect(board.querySelector('.todo-add-to')).toBeNull();
     // The counts sit at the inline end, the title shrinking to its words, here and in the sidebar.
     expect(winning(counts, 'margin-inline-start')).toBe('auto');
     expect(winning(route, 'flex')).toBe('0 1 auto');
@@ -2323,7 +2348,6 @@ describe('the sidebar’s slots and geometry', () => {
       'board title': { element: '.todo-card-head button.todo-route', paint: '::before' },
       'Completed fold': { element: '.todo-fold', paint: '::before' },
       'sidebar +': { element: '.todo-sb-head .todo-add-to', paint: '::before' },
-      'board +': { element: '.todo-card-head .todo-add-to', paint: '::before' },
     };
     const fills = (selector: string) =>
       rules.filter(
@@ -2356,7 +2380,7 @@ describe('the sidebar’s slots and geometry', () => {
       expect(ring.length, name).toBeGreaterThan(0);
     }
     // The +'s 36 px target leaves the counts uncovered: no rule pulls it over them.
-    for (const element of ['.todo-sb-head .todo-add-to', '.todo-card-head .todo-add-to']) {
+    for (const element of ['.todo-sb-head .todo-add-to']) {
       const own = rules.filter((rule) => rule.selector === element);
       expect(own.map((rule) => rule.body).join(';'), element).toMatch(/inline-size:\s*36px/);
       expect(own.map((rule) => rule.body).join(';'), element).not.toMatch(
@@ -2735,8 +2759,8 @@ describe('the filter’s list rows', () => {
     );
     await measure(card);
     await press(card, '.legend-button');
-    const row = $(card, `.legend-menu-row[data-calendar="${CHORES}"]`)!;
-    expect(text(row)).toBe('Chores');
+    const row = $(card, filterRow(CHORES))!;
+    expect(text(row.querySelector('.legend-menu-label')!)).toBe('Chores');
     const ring = $(card, `[data-block-key="list:${CHORES}"] .todo-dot`)!
       .getAttribute('style')!
       .replace('--calendar-card-todo-ring:', '');
@@ -2882,11 +2906,7 @@ describe('a to-do ring beside words (backlog items 510 and 512)', () => {
     ]);
     // A ring standing among its words' boxes, a narrow Columns row's drawn ring among them: on
     // their baseline, its bottom edge its own, moved down by the same amount.
-    for (const ring of [
-      '.todo-done-row > .todo-ring',
-      '.todo-line-ring',
-      '.todo-cell .todo-body::before',
-    ]) {
+    for (const ring of ['.todo-line-ring', '.todo-cell .todo-body::before']) {
       expect(at(ring, '').slice(0, 3), ring).toEqual([
         'align-self: baseline',
         'position: relative',
@@ -2910,7 +2930,6 @@ describe('a to-do ring beside words (backlog items 510 and 512)', () => {
       '.todo-cell .todo-body > .todo-text',
       '.todo-add-row > .todo-check',
       '.todo-add-field',
-      '.todo-done-row > span:not(.todo-ring)',
       '.todo-line > .month-line-title',
       '.todo-grid-pill > .todo-grid-title',
       '.todo-grid-marker > .todo-grid-title',
@@ -2931,10 +2950,11 @@ describe('a to-do ring beside words (backlog items 510 and 512)', () => {
       'min-block-size: 44px',
       'border-radius: 10px',
     ]);
-    // The text in its own column, even where a narrow row hides the check cell.
+    // The text in its own column, even where a narrow row hides the check cell, as tall as the
+    // row's own minimum: a percentage put a one-line row's title 10px high in WebKit.
     expect(of('.todo-row > .todo-body').filter((decl) => !decl.startsWith('transition'))).toEqual([
       'grid-column: 2',
-      'min-block-size: 100%',
+      'min-block-size: inherit',
     ]);
     // The dot lies over the ring, so the ring holds nothing to take a baseline from.
     expect(of('.todo-ring::before').slice(0, 4)).toEqual([
@@ -3026,7 +3046,10 @@ describe('a sidebar block’s peek', () => {
   const rowsOf = (panel: HTMLElement) =>
     [...panel.shadowRoot!.querySelectorAll<HTMLElement>('.todo-peek .todo-row')].map((row) => ({
       title: text(row.querySelector('.todo-title')),
-      meta: text(row.querySelector('.todo-meta')) ?? '',
+      // The list it names after its title (backlog item 821), then its line.
+      meta: [text(row.querySelector('.todo-source-name')), text(row.querySelector('.todo-meta'))]
+        .filter(Boolean)
+        .join(' · '),
     }));
   /** Whether the peek is open: its modal open, and the card holding it as its Day Panel. */
   const isOpen = (card: Card, panel: HTMLElement) =>
@@ -3486,10 +3509,11 @@ describe('a sidebar block’s peek', () => {
         .style.getPropertyValue('--calendar-card-todo-ring'),
     ).toBe('var(--warning-color, #ffa600)');
     expect(rowsOf(panel)).toHaveLength(5);
-    // Each row's list named under its title, its picture leading the line, as in the sidebar.
+    // Each row's list named after its title, its profile's avatar leading the source, as in the
+    // sidebar: the picture its label held, which is its profile's avatar now (backlog item 821).
     expect(rowsOf(panel)[0].meta).toMatch(/^Chores · /);
     expect(
-      [...root.querySelectorAll('.todo-peek .todo-meta > .todo-label img')].map((img) =>
+      [...root.querySelectorAll('.todo-peek .todo-source > .ccp-avatar img')].map((img) =>
         img.getAttribute('src'),
       ),
     ).toEqual(Array(5).fill('/local/anna.png'));

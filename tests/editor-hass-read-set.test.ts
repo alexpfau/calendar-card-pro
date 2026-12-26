@@ -35,6 +35,7 @@ import {
   editLayout,
   fakeHass,
   formsOf,
+  goOverview,
   mountEditor,
   openPanels,
 } from './helpers/editor-host';
@@ -57,6 +58,8 @@ const recorder = vi.hoisted(() => {
     /** How often an editor checked its title template (`TemplateSubscription.update`). */
     templates: 0,
     members: new Set<string>(),
+    /** What is read inside `hass.config`, which the editor's key holds only `time_zone` of. */
+    config: new Set<string>(),
     states: new Set<string>(),
     /** Runs a wrapper's copy with the recorder disarmed. */
     disarmed<T>(copy: () => T): T {
@@ -158,6 +161,17 @@ vi.mock('../src/utils/templates', async (importOriginal) => {
 /** An editor. */
 type Editor = Awaited<ReturnType<typeof mountEditor>>;
 
+/**
+ * The entities the editor keys its renders on: `editorEntityIds` over the configuration it holds,
+ * the working form `shouldUpdate` reads, not over the YAML it was handed.
+ *
+ * @param editor - Editor element
+ * @returns The ids
+ */
+function keyedEntities(editor: Editor): ReadonlySet<string> {
+  return editorEntityIds((editor as unknown as { _config: Types.Config })._config);
+}
+
 /** The parts of an editor's update cycle the recorder is armed around. */
 const STEPS = ['willUpdate', 'update', 'updated'] as const;
 
@@ -189,7 +203,8 @@ function recordedHass(): Types.Hass {
     states: STATES,
     localize: (key: string) => key,
     themes: { darkMode: false },
-    config: { country: 'DE' },
+    // A zone of Home Assistant's own, so the editor resolves its zone rather than stopping short.
+    config: { country: 'DE', time_zone: 'Europe/Berlin' },
     user: { id: 'anna', name: 'Anna' },
   });
   const states = new Proxy(hass.states, {
@@ -206,9 +221,24 @@ function recordedHass(): Types.Hass {
       return Reflect.ownKeys(target);
     },
   });
+  const config = new Proxy(hass.config!, {
+    get(target, key, receiver) {
+      if (recorder.armed > 0 && typeof key === 'string') recorder.config.add(key);
+      return Reflect.get(target, key, receiver);
+    },
+    has(target, key) {
+      if (recorder.armed > 0 && typeof key === 'string') recorder.config.add(key);
+      return Reflect.has(target, key);
+    },
+    ownKeys(target) {
+      if (recorder.armed > 0) recorder.config.add('*');
+      return Reflect.ownKeys(target);
+    },
+  });
   return new Proxy(hass, {
     get(target, member, receiver) {
       recorder.member(member);
+      if (member === 'config') return config;
       return member === 'states' ? states : Reflect.get(target, member, receiver);
     },
     has(target, member) {
@@ -308,6 +338,7 @@ afterEach(() => {
   disarm();
   document.body.replaceChildren();
   recorder.members.clear();
+  recorder.config.clear();
   recorder.states.clear();
   recorder.registry = 0;
   recorder.templates = 0;
@@ -346,8 +377,13 @@ describe('what the editor reads of hass while it renders', () => {
         await settle();
       }
 
-      const allowed = new Set<string>([...EDITOR_HASS_MEMBERS, 'states']);
-      const drawn = editorEntityIds({ ...Config.DEFAULT_CONFIG, ...config } as Types.Config);
+      const allowed = new Set<string>([
+        ...EDITOR_HASS_MEMBERS,
+        // Home Assistant's own zone alone, which the key compares (`serverZoneMoved`).
+        'config',
+        'states',
+      ]);
+      const drawn = keyedEntities(editor);
       console.info(
         `Read set: ${recorder.members.size} members and ${recorder.states.size} states, ` +
           `over ${renders} renders and ${forms} forms read; ` +
@@ -360,6 +396,8 @@ describe('what the editor reads of hass while it renders', () => {
       expect(recorder.members).toContain('locale');
       expect(recorder.states).toContain('calendar.anna');
       expect([...recorder.members].filter((member) => !allowed.has(member))).toEqual([]);
+      expect(recorder.config).toContain('time_zone');
+      expect([...recorder.config].filter((key) => key !== 'time_zone')).toEqual([]);
       expect([...recorder.states].filter((id) => !drawn.has(id))).toEqual([]);
       // Over a second in a full local run; the limit is set for CI's slower runner under load
       // rather than for a hang.
@@ -370,11 +408,15 @@ describe('what the editor reads of hass while it renders', () => {
   it('reads the registry and the core configuration on a card with lists, and its lists', async () => {
     const config = {
       config_version: Config.CURRENT_CONFIG_VERSION,
-      entities: ['calendar.anna'],
-      todo_lists: [
-        'todo.chores',
-        // A link to a calendar the card does not show, which the list's page names.
-        { entity: 'todo.groceries', name: 'Shopping', link_calendar: 'calendar.work' },
+      profiles: [
+        // A profile linking a person, whose picture its avatar and its row show.
+        {
+          id: 'anna',
+          person: 'person.leo',
+          calendars: ['calendar.anna'],
+          todo_lists: ['todo.chores'],
+        },
+        { id: 'shopping', todo_lists: [{ entity: 'todo.groceries', name: 'Shopping' }] },
       ],
       toolbar: { show: true },
     };
@@ -389,20 +431,25 @@ describe('what the editor reads of hass while it renders', () => {
     readForms(editor);
     await openPanels(editor);
     readForms(editor);
-    // Each list's page, which names what the list can do and the hints its platform needs.
-    for (const key of [0, 1]) {
-      await press(`todo-row:${key}`);
+    // Each list's page, opened from its profile's, which names what the list can do and the
+    // hints its platform needs.
+    for (const [profile, list] of [
+      ['anna', 'todo.chores'],
+      ['shopping', 'todo.groceries'],
+    ] as const) {
+      await goOverview(editor);
+      await press(`profile-row:${profile}`);
+      await press(`child:list:${list}`);
       expect(editor.shadowRoot!.querySelector('.todo-list-page')).not.toBeNull();
-      await press('back-top');
     }
 
     const allowed = new Set<string>([...EDITOR_HASS_MEMBERS, ...TODO_HASS_MEMBERS, 'states']);
-    const drawn = editorEntityIds({ ...Config.DEFAULT_CONFIG, ...config } as Types.Config);
+    const drawn = keyedEntities(editor);
     // What only a card with lists reads, which the cards above never do (spec §18.10).
     for (const member of TODO_HASS_MEMBERS) expect(recorder.members).toContain(member);
     expect(recorder.states).toContain('todo.chores');
     expect(recorder.states).toContain('todo.groceries');
-    expect(recorder.states).toContain('calendar.work');
+    expect(recorder.states).toContain('person.leo');
     expect([...recorder.members].filter((member) => !allowed.has(member))).toEqual([]);
     expect([...recorder.states].filter((id) => !drawn.has(id))).toEqual([]);
   }, 30_000);
@@ -431,10 +478,12 @@ describe('what the editor reads of hass while it renders', () => {
     expect(recorder.states).toContain('calendar.anna');
     expect(recorder.states).toContain('weather.home');
     expect([...recorder.members].filter((member) => member !== 'states')).toEqual(
-      [...recorder.members].filter((member) =>
-        (EDITOR_HASS_MEMBERS as ReadonlyArray<string>).includes(member),
+      [...recorder.members].filter(
+        (member) =>
+          (EDITOR_HASS_MEMBERS as ReadonlyArray<string>).includes(member) || member === 'config',
       ),
     );
+    expect([...recorder.config].filter((key) => key !== 'time_zone')).toEqual([]);
     expect([...recorder.states].filter((id) => !drawn.has(id))).toEqual([]);
   });
 });

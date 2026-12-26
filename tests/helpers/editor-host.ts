@@ -25,9 +25,10 @@
  * | `button-form`                     | button  | `button`                                       |
  * | `filter-form`                     | chassis | `filter` (the search field)                    |
  * | `quick-setup-form`                | chassis | `quick_setup`                                  |
- * | `add-calendar-form`               | chassis | `add_calendar` (Add Calendar's picker)         |
+ * | `add-calendar-form`               | chassis | `add_calendar` (Add's picker)                  |
  * | `entry-calendar-form`             | chassis | `entry_calendar` (an entry page's Calendar)    |
  * | `split-form`                      | chassis | `split` (Split This Calendar's own fields)     |
+ * | `people-form`                     | chassis | `people` (Add's and an identity page's fields) |
  *
  * Starting Layout is the editor's own radio group rather than a form. The id `display:view` still
  * names it, for `changeField` and `valueOf`, which choose and read it as a user does. Which layout
@@ -87,6 +88,7 @@ import {
 } from '../../src/rendering/editor/pages';
 import { type SchemaCtx, walkSchema } from '../../src/rendering/editor/panels';
 import { PREFS_KEY } from '../../src/rendering/editor/prefs';
+import { toWorking } from '../../src/rendering/editor/profiles';
 import * as Routing from '../../src/rendering/editor/routing';
 import {
   TOOLBAR_BUTTON_PATH,
@@ -178,6 +180,7 @@ const CHASSIS_FORMS: Readonly<Record<string, string>> = {
   'add-calendar-form': 'add_calendar',
   'entry-calendar-form': 'entry_calendar',
   'split-form': 'split',
+  'people-form': 'people',
 };
 
 /** The editor's own radio groups, by the id a test names them with, with each input's name. */
@@ -1281,7 +1284,82 @@ export async function goPage(editor: EditorElement, page: string): Promise<void>
 export async function goEntry(editor: EditorElement, key: number): Promise<void> {
   if (openPage(editor) === `entry:${key}`) return;
   await goOverview(editor);
-  await press(editor, `[data-focus="row:${key}"]`, `row for the entry keyed ${key}`);
+  const owner = ownerOfEntryKey(editor, key);
+  await press(editor, `[data-focus="profile-row:${owner}"]`, `row for the profile ${owner}`);
+  await press(editor, `[data-focus="child:entry:${key}"]`, `row for the entry keyed ${key}`);
+}
+
+/**
+ * Opens the ⋮ of a calendar entry's row on its profile's page, where its actions live (A34),
+ * unless it is open.
+ *
+ * @param editor - Editor element
+ * @param key - The entry's key
+ */
+export async function openEntryMenu(editor: EditorElement, key: number): Promise<void> {
+  const owner = ownerOfEntryKey(editor, key);
+  if (openPage(editor) !== `profile:${owner}`) {
+    await goOverview(editor);
+    await press(editor, `[data-focus="profile-row:${owner}"]`, `row for the profile ${owner}`);
+  }
+  const more = editor.shadowRoot!.querySelector(`[data-focus="more:child:entry:${key}"]`);
+  if (more?.getAttribute('aria-expanded') !== 'true') {
+    await press(editor, `[data-focus="more:child:entry:${key}"]`, `⋮ of the entry keyed ${key}`);
+  }
+}
+
+/**
+ * Presses one action of a calendar entry's row ⋮ on its profile's page (A34).
+ *
+ * @param editor - Editor element
+ * @param key - The entry's key
+ * @param action - The action's id: `split`, `twice`, `move`, `copy` or `paste`
+ */
+export async function entryAction(
+  editor: EditorElement,
+  key: number,
+  action: string,
+): Promise<void> {
+  await openEntryMenu(editor, key);
+  await press(
+    editor,
+    `[data-focus="strip:child:entry:${key}:${action}"]`,
+    `${action} of the entry keyed ${key}`,
+  );
+}
+
+/**
+ * The profile a calendar entry is under, by the entry's key (backlog item 821): the landing lists
+ * profiles, and an entry's page opens from its profile's.
+ *
+ * @param editor - Editor element
+ * @param key - The entry's key
+ * @returns The profile's id
+ */
+export function ownerOfEntryKey(editor: EditorElement, key: number): string {
+  const reads = editor as unknown as { _config?: { entities?: unknown[] } };
+  const at = keysOf(editor, 'entry').indexOf(key);
+  const entry = reads._config?.entities?.[at] as { _ownerId?: unknown } | undefined;
+  if (typeof entry?._ownerId !== 'string')
+    throw new Error(`no profile holds the entry keyed ${key}`);
+  return entry._ownerId;
+}
+
+/**
+ * Whether the landing lists the profile an entry is under, from which its page opens.
+ *
+ * @param editor - Editor element
+ * @param key - The entry's key
+ * @returns True where its profile's row is drawn
+ */
+export function entryListed(editor: EditorElement, key: number): boolean {
+  const reads = editor as unknown as { _config?: { entities?: unknown[] } };
+  const at = keysOf(editor, 'entry').indexOf(key);
+  const owner = (reads._config?.entities?.[at] as { _ownerId?: unknown } | undefined)?._ownerId;
+  return (
+    typeof owner === 'string' &&
+    editor.shadowRoot?.querySelector(`[data-focus="profile-row:${owner}"]`) != null
+  );
 }
 
 /**
@@ -1377,6 +1455,9 @@ function knownIds(): ReadonlySet<FieldId> {
     ['quick_setup', QUICK_SETUP_TAPS_SCHEMA],
     ['add_calendar', chassis.addCalendar],
     ['entry_calendar', chassis.entryCalendar],
+    ...[chassis.peopleName, chassis.peoplePerson, chassis.peopleFilter, chassis.addCalendar].map(
+      (schema) => ['people', schema] as const,
+    ),
     ...cardSubforms(ctx)
       .filter((subform) => subform.path.join('.') === TOOLBAR_BUTTON_PATH.join('.'))
       .map((subform) => ['button', subform.schema] as const),
@@ -1914,8 +1995,7 @@ export async function openPageOf(editor: EditorElement, id: FieldId, owner?: Own
       else if (openPage(editor) !== `entry:${keys[0]}`) {
         await goOverview(editor);
         // A filter can leave the entry's row out, and with it every form of the entry.
-        const listed = editor.shadowRoot?.querySelector(`[data-focus="row:${keys[0]}"]`);
-        if (listed) await goEntry(editor, keys[0]);
+        if (entryListed(editor, keys[0])) await goEntry(editor, keys[0]);
       }
     } else if (page === undefined || page === 'overview' || page === 'entry')
       await goOverview(editor);
@@ -2087,10 +2167,24 @@ export async function openPanels(editor: EditorElement): Promise<void> {
     // A copy is the same field as its home's form, which this visit keeps.
     kept.push(...liveForms(editor, root, page).filter((drawn) => !drawn.copy));
   }
+  // Each profile's page, which holds its own settings and Who Sees It.
+  await goOverview(editor);
+  const profiles = [...root.querySelectorAll<HTMLElement>('[data-profile]')].map(
+    (row) => row.dataset.profile!,
+  );
+  for (const id of profiles) {
+    await goOverview(editor);
+    const row = root.querySelector<HTMLElement>(`[data-focus="profile-row:${CSS.escape(id)}"]`);
+    if (row === null) continue;
+    row.click();
+    await editor.updateComplete;
+    await expandAll(editor);
+    kept.push(...liveForms(editor, root, `profile:${id}`));
+  }
   for (const key of keysOf(editor, 'entry')) {
     await goOverview(editor);
     // A search or Filter Calendars can leave an entry's row out, and its page with it.
-    if (root.querySelector(`[data-focus="row:${key}"]`) === null) continue;
+    if (!entryListed(editor, key)) continue;
     await goEntry(editor, key);
     await expandAll(editor);
     kept.push(...liveForms(editor, root, `entry:${key}`));
@@ -2118,7 +2212,7 @@ async function keepEntries(editor: EditorElement): Promise<void> {
     : [];
   for (const key of keysOf(editor, 'entry')) {
     await goOverview(editor);
-    if (root.querySelector(`[data-focus="row:${key}"]`) === null) continue;
+    if (!entryListed(editor, key)) continue;
     await goEntry(editor, key);
     await expandAll(editor);
     kept.push(...liveForms(editor, root, `entry:${key}`));
@@ -2573,4 +2667,53 @@ export async function mountEditor(
     localStorage.removeItem(PREFS_KEY);
   }
   return editor;
+}
+
+/**
+ * The calendar entries a configuration the editor reported holds, read back in the calendar entry's
+ * spelling (`rendering/editor/profiles.ts` › `toWorking`): every profile's calendars flattened in
+ * order, an entry holding only its calendar as the bare id. The upgrade's `show_avatar: false`,
+ * which keeps a migrated calendar's titles as they drew, is left out unless asked for, so a test
+ * written against a v7.1 card reads what it always read.
+ *
+ * @param config - The configuration as reported
+ * @param options - Whether to keep `show_avatar`
+ * @returns The entries
+ */
+export function storedEntries(
+  config: Record<string, unknown> | undefined,
+  options: { readonly keepAvatar?: boolean } = {},
+): unknown[] {
+  return flatItems(config, 'entities', options.keepAvatar === true);
+}
+
+/**
+ * The to-do lists a configuration the editor reported holds, flattened as
+ * {@link storedEntries} flattens calendars.
+ *
+ * @param config - The configuration as reported
+ * @param options - Whether to keep `show_avatar`
+ * @returns The lists
+ */
+export function storedLists(
+  config: Record<string, unknown> | undefined,
+  options: { readonly keepAvatar?: boolean } = {},
+): unknown[] {
+  return flatItems(config, 'todo_lists', options.keepAvatar === true);
+}
+
+function flatItems(
+  config: Record<string, unknown> | undefined,
+  key: 'entities' | 'todo_lists',
+  keepAvatar: boolean,
+): unknown[] {
+  if (config === undefined) return [];
+  const items = (toWorking(config)[key] as Array<Record<string, unknown>> | undefined) ?? [];
+  return items.map((item) => {
+    const rest: Record<string, unknown> = { ...item };
+    delete rest._ownerId;
+    if (!keepAvatar && rest.show_avatar === false) delete rest.show_avatar;
+    const keys = Object.keys(rest);
+    return keys.length === 1 && keys[0] === 'entity' ? rest.entity : rest;
+  });
 }

@@ -73,7 +73,6 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   // Week Numbers until this heading took the first day of the week as well.
   'heading.weeks': 'Weeks',
   'heading.name_and_look': 'Name & Look',
-  'heading.who_sees_it': 'Who Sees It',
   'heading.refresh': 'Refresh',
   // The first group of a page, a card of its own like every other heading.
   'heading.selection_and_order': 'Selection & Order',
@@ -121,6 +120,11 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'audit.remove_named': 'Remove {label}',
   'audit.go_to': 'Go to {name}',
   'audit.go_to_list': 'Go to {name}',
+  'audit.profile_note': 'Its calendars and lists follow. Change these on its page.',
+  // A key its profile holds, left on a calendar or a list in YAML, which the card ignores there.
+  'audit.profile_held': '{name}’s setting. The card ignores it here; set it on {name}’s page.',
+  'audit.profile_held_any': 'A profile’s setting. The card ignores it here.',
+  'audit.not_read': 'No longer read. The card ignores it.',
   'audit.go_setting': 'Go to Setting',
   'audit.in_layout': '{label} in {layout}',
   'audit.on_calendar': '{label} on {name}',
@@ -148,7 +152,6 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'value.follow_card': 'Follow the card',
   'value.end_of_day': 'End of Day',
   'value.none': 'None',
-  'value.own_lane': 'Its Own',
   // An action set to `null`, worded before Home Assistant has named its `none`. "Nothing" is the
   // word Home Assistant's action editor uses for it, and each translation takes Home Assistant's
   // own word, so the editor says it one way in every language.
@@ -174,7 +177,6 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'nav.crumb': '{page} › {heading}',
   'nav.cross_link.past_days': 'Dates of past days:',
   'nav.cross_link.past_events': 'Whether past events show:',
-  'nav.cross_link.days_of_week': 'Which days its events show:',
   // Layout Defaults' page line.
   'settings_for.help_shared':
     'Every layout uses these unless it has its own value. Settings marked Whole Card have one value for every layout.',
@@ -344,7 +346,6 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'pick.tap': '{label} · Tap to Edit',
   // The line a removal or an applied story leaves, beside its Undo, until the next change.
   'status.removed': 'Removed {name}',
-  'status.removed_calendar': 'Removed {name} · Entries: {count}',
   'status.applied': 'Applied {story}',
   // The jump list: its count line, the scope it shows values for, and what a row and a jump say.
   'search.results': 'Results for “{query}”: {count}',
@@ -395,6 +396,8 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'color.custom.description':
     'Any color the card can draw: #e91e63, a CSS name, or a theme variable',
   'color.custom_field': 'Custom {setting}',
+  'color.custom_swatch': 'Choose a color of your own',
+  'color.custom_swatch_named': 'Your own color, {color}',
   'color.template': 'Template',
   'color.invalid': 'Not a color the card can draw',
   // A size typed in a unit the card cannot use is held, not written, and the stored one stays.
@@ -473,8 +476,6 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'gate.when.countdown_shown': 'this calendar shows countdowns',
   // What a card with to-do lists and no calendar withholds waits on (`gates.ts` › `HAS_CALENDAR`).
   'gate.when.calendar': 'the card has a calendar',
-  // What a to-do list's Lane waits on (`gates.ts` › `LANES_DRAWN`).
-  'gate.when.lanes_drawn': 'a layout draws Calendar Lanes',
   // What a card with to-do lists withholds, as it ignores it there (`gates.ts` › `NO_TODO_LIST`).
   'gate.when.no_todo_list': 'the card has no to-do lists',
   // The same, as noun phrases for search's Needs tag, where the control's own label does not say
@@ -491,7 +492,6 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'gate.needs.events_limit': 'an Events limit under Compact Mode',
   'gate.needs.calendar_filter': 'a calendar filter in the toolbar',
   'gate.needs.calendar': 'a calendar on the card',
-  'gate.needs.lanes_drawn': 'Calendar Lanes in a layout',
   'gate.needs.no_todo_list': 'a card without to-do lists',
 
   // --- View -----------------------------------------------------------------
@@ -535,7 +535,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'misplaced.no_effect': 'Has no effect in this layout, here or at the top level.',
   'misplaced.wrong_view': 'Belongs to another layout: {places}.',
   'misplaced.view_only': 'Works only in a layout’s own settings: {places}.',
-  'misplaced.calendar': 'Works only on a calendar: set it on the one it is for, under entities.',
+  'misplaced.calendar': 'Works only on a calendar: set it on the one it is for, under its profile.',
   'misplaced.unknown': 'Not an option of this card. Check its spelling and where it is.',
   'misplaced.move': 'Move to {place}',
   'misplaced.taken': '{place} already sets it.',
@@ -572,9 +572,6 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'quick_setup.story.now_and_next': 'Now & Next',
   'quick_setup.story.now_and_next.best_for': 'What is on now and what comes next',
   'quick_setup.story.now_and_next.space': 'A small tile on a phone',
-  'quick_setup.story.today_and_tomorrow': 'Today & Tomorrow',
-  'quick_setup.story.today_and_tomorrow.best_for': 'Where the day stands, hour by hour',
-  'quick_setup.story.today_and_tomorrow.space': 'A phone, a section or a portrait tablet',
   'quick_setup.story.birthdays_and_holidays': 'Birthdays & Holidays',
   'quick_setup.story.birthdays_and_holidays.best_for':
     'Birthdays with ages, anniversaries and the next holidays',
@@ -762,12 +759,13 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'column.day_header_gap': 'Day Header Gap',
   'time_grid.day_header_gap': 'Day Header Gap',
 
-  // --- Calendars ------------------------------------------------------------
+  // --- Profiles -------------------------------------------------------------
   //
-  // The panel helper earns its line by naming the half of this panel the title does
-  // not: it is not only *which* calendars, it is where each one's label, colors and
-  // filters live. "The calendars this card shows" was *Calendars* with more words in it.
-  'panel.calendars': 'Calendars',
+  // The landing's block of profiles (A34), and the line under its title: the rows are profiles,
+  // each with its calendars and lists, so the title names the rows and the line names what they
+  // hold. It also heads the profiles' settings in Stored Settings.
+  'panel.profiles': 'Profiles',
+  'profiles.hint': 'Each person or topic, with its calendars and lists.',
   // --- Calendar list --------------------------------------------------------
   //
   // The overview's list of calendars (`views/calendars.ts`): a row per entry, a calendar row
@@ -776,39 +774,276 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   // summary, so "Edit {row}" receives "Anna, Without: Homework, Set: 4", already joined.
   'calendars.entries': 'Entries: {count}',
   'calendars.missing': 'Not found in Home Assistant',
-  'calendars.edit': 'Edit {row}',
-  'calendars.position': 'entry {position} of {total}',
   'calendars.actions': 'Actions for {name}',
-  'calendars.add': 'Add Calendar',
-  'calendars.pick': 'Calendar',
-  'calendars.pick.helper':
-    'Choose a calendar, then press Add: it joins the card and its page opens.',
-  'calendars.add_confirm': 'Add',
   'calendars.cancel': 'Cancel',
-  'calendars.chose': 'Chose {name}. Add puts it on the card and opens its page.',
-  'calendars.already': '{name} is already on the card.',
-  'calendars.open': 'Open {name}',
   'calendars.started_with': 'Home Assistant started this card with {name}.',
   'calendars.started_with_multiple': 'Home Assistant selected the calendars below.',
   'calendars.change': 'Change Calendar',
   'calendars.change_multiple': 'Change Calendars',
-  'calendars.empty': 'No Calendars Yet',
-  'calendars.empty_note': 'Add the calendars this card shows.',
-  'calendars.filter': 'Filter Calendars',
-  'calendars.no_match': 'No calendars match.',
+  // --- Profiles (backlog item 821) ----------------------------------------------------------
+  //
+  // The landing's Profiles block, the Add dialog, a profile's page, and the From Anna
+  // facts a calendar's or a list's page opens with. Every key is looked up by a literal in code.
+  'profiles.add': 'Add',
+  'profiles.move_copy': 'Move & Copy',
+  'profiles.all_sources': 'All Calendars & Lists',
+  'profiles.all_sources.summary': 'Search, reorder, move and copy every calendar and list',
+  'profiles.empty': 'Nothing on This Card Yet',
+  'profiles.empty_note': 'Add a calendar or to-do list to start.',
+  'profiles.edit_row': 'Edit {row}',
+  'profiles.private_named': '{name}, private',
+  'profiles.summary.empty': 'No calendars or lists',
+  'profiles.upgrade':
+    'This card was written in an older format. It looks the same, and Save writes the new one.',
+  'profiles.upgrade.link': 'What Changed',
+  'profiles.upgrade.left_out':
+    'Saving leaves out what drew nothing on this card: {items}. Copy it from the YAML first if you need it.',
+  'profiles.move_to': 'Move To…',
+  // Named by the words it shows first, as the strip's other moves are (`strip.move_top`).
+  'profiles.move_to_named': 'Move To…: {name}',
+  // A row's ⋮ on a profile's page and on All Calendars & Lists: Copy Settings To… opens Move &
+  // Copy with the row chosen; Show Twice Here lists a calendar again right after it.
+  'profiles.copy_to': 'Copy Settings To…',
+  'profiles.copy_to_named': 'Copy Settings To…: {name}',
+  'profiles.twice_here': 'Show Twice Here',
+  'profiles.twice_here_named': 'Show Twice Here: {name}',
+  'profiles.move_first': 'Move Them First',
+  'profiles.move_here': 'Move Here',
+  // Move & Copy (A9): its steps, the three actions, why a row cannot be chosen, the review, and
+  // the line it leaves on the landing.
+  'profiles.flow.close': 'Close Move & Copy',
+  'profiles.flow.step': 'Step {step} of {total} · {name}',
+  'profiles.flow.progress': 'Step {step} of {total}',
+  'profiles.flow.steps.action': 'Action',
+  'profiles.flow.steps.pick': 'Choose',
+  'profiles.flow.steps.target': 'Where',
+  'profiles.flow.steps.review': 'Review',
+  'profiles.flow.action.legend': 'What do you want to do?',
+  'profiles.flow.action.move': 'Move calendars or lists to another profile',
+  'profiles.flow.action.move.note':
+    'They take that profile’s avatar, color and chip, and keep their own settings.',
+  'profiles.flow.action.twice': 'Show a calendar twice',
+  'profiles.flow.action.twice.note':
+    'Add a second entry of it, under another profile or the same one, with settings of its own. A list can be on the card once.',
+  'profiles.flow.action.copy': 'Copy settings between calendars or lists',
+  'profiles.flow.action.copy.note':
+    'Give others one calendar’s or list’s settings, such as its days or title rules.',
+  'profiles.flow.why.list_once': 'A list can be on the card once.',
+  'profiles.flow.why.already_there': 'Already under {name}.',
+  'profiles.flow.why.same_source': 'Its settings are the ones copied.',
+  'profiles.flow.why.other_kind': 'Settings copy between calendars, or between lists.',
+  'profiles.flow.why.no_settings': 'Has no settings of its own to copy.',
+  'profiles.flow.why.no_calendar': 'Add a calendar first.',
+  'profiles.flow.pick.move': 'Choose the calendars and lists to move.',
+  'profiles.flow.pick.twice': 'Choose the calendars to show a second time.',
+  'profiles.flow.pick.copy': 'Choose the calendar or list whose settings to copy.',
+  'profiles.flow.search': 'Search calendars, lists and profiles',
+  'profiles.flow.only.legend': 'Show',
+  'profiles.flow.only.all': 'All',
+  'profiles.flow.only.calendar': 'Calendars',
+  'profiles.flow.only.list': 'Lists',
+  'profiles.flow.no_match': 'Nothing matches.',
+  'profiles.flow.chosen_none': 'None chosen yet.',
+  'profiles.flow.chosen': '{count} chosen.',
+  'profiles.flow.entry_of': 'Entry {at} of {of}',
+  'profiles.flow.target.move': 'Move them to',
+  'profiles.flow.target.twice': 'Show it again under',
+  'profiles.flow.new': 'New Profile',
+  'profiles.flow.new.note': 'Make one for them, with a name and a color.',
+  'profiles.flow.copy_to': 'Copy {name}’s settings onto:',
+  'profiles.flow.look.visibility': 'Who Sees It',
+  'profiles.flow.review.who': 'Who Sees It',
+  'profiles.flow.review.who_same': 'No change.',
+  'profiles.flow.review.who_change':
+    'Who Sees It for {items} changes from {from}’s to {to}’s, so other people may see these events.',
+  'profiles.flow.review.who_narrow':
+    'Who Sees It for {items} changes from {from}’s to {to}’s, so fewer people may see these events.',
+  'profiles.flow.review.acknowledge': 'I understand other people may see these events.',
+  // The review's comparison of each calendar and list moved: its columns and rows, and their values.
+  'profiles.flow.review.col_from': 'From',
+  'profiles.flow.review.col_to': 'To',
+  'profiles.flow.review.col_now': 'Now',
+  'profiles.flow.review.col_also': 'Also Under',
+  'profiles.flow.review.prefix': 'Before Titles',
+  'profiles.flow.review.avatar_of': '{name}’s avatar',
+  'profiles.flow.review.no_avatar': 'No avatar',
+  'profiles.flow.review.everyone': 'Everyone',
+  'profiles.flow.review.conditions_one': '1 condition',
+  'profiles.flow.review.conditions': '{count} conditions',
+  'profiles.flow.review.chip_off': 'Not in it',
+  'profiles.flow.review.chip_hidden': '{name}, hidden at first',
+  'profiles.flow.review.no_change': 'no change',
+  'profiles.flow.review.todos': 'To-dos',
+  'profiles.flow.review.todos_owner':
+    'Under Only, an unassigned to-do on {lists} counts as {to}’s; an assigned one still counts as its assignees’. No to-do is changed.',
+  'profiles.flow.review.stays': 'What Stays',
+  'profiles.flow.review.move_stays': 'The settings of {items} stay as they are.',
+  'profiles.flow.review.twice_stays':
+    'The new entry starts with the settings of {items}. Both show the same events until you change one.',
+  'profiles.flow.review.first': 'Shared Events',
+  'profiles.flow.review.first_change':
+    '{name} is under several profiles. {to} now comes first, so an event they share takes {to}’s color.',
+  'profiles.flow.review.empties': 'Left Empty',
+  'profiles.flow.review.empty':
+    '{name} will hold no calendars or lists. It stays on the card, and you can remove it next.',
+  'profiles.flow.review.copy_change': '{setting}: {before} → {after}',
+  'profiles.flow.review.copy_same': 'Already the same.',
+  'profiles.flow.review.copy_stays':
+    'Each keeps its calendar or list, its name and its profile. Only the settings of {name} are copied.',
+  'profiles.flow.review.unset': 'not set',
+  'profiles.flow.apply.move': 'Move',
+  'profiles.flow.apply.twice': 'Show Twice',
+  'profiles.flow.apply.copy': 'Copy Settings',
+  'profiles.flow.done.move': 'Moved {items} to {name}',
+  'profiles.flow.done.twice': 'Showed {items} again under {name}',
+  'profiles.flow.done.copy': 'Copied the settings of {name} to {targets}',
+  'profiles.flow.emptied': '{name} holds no calendars or lists now.',
+  'profiles.flow.emptied.remove': 'Remove {name}',
+  'profiles.flow.emptied.keep': 'Keep',
+  // Creating a Local To-do list or a Local Calendar in Home Assistant, from Add.
+  'profiles.create.offer_list': 'Create a New To-do List in Home Assistant…',
+  'profiles.create.offer_calendar': 'Create a New Calendar in Home Assistant…',
+  'profiles.create.admin_only':
+    'Only a Home Assistant administrator can create lists and calendars.',
+  'profiles.create.title_list': 'New To-do List',
+  'profiles.create.title_calendar': 'New Calendar',
+  'profiles.create.entity': 'Becomes {entity}',
+  'profiles.create.icon': 'Icon',
+  'profiles.create.icon_helper_list': 'Shown for this list in Home Assistant.',
+  'profiles.create.icon_helper_calendar': 'Shown for this calendar in Home Assistant.',
+  'profiles.create.note_list':
+    'Creates a Local To-do list in Home Assistant. You can rename or delete it there.',
+  'profiles.create.note_calendar':
+    'Creates an empty Local Calendar in Home Assistant. You can rename or delete it there.',
+  'profiles.create.confirm': 'Create',
+  'profiles.create.busy': 'Creating…',
+  'profiles.create.created': 'Created {name} in Home Assistant.',
+  'profiles.create.use': 'Use {name}',
+  'profiles.create.exists_list': 'Home Assistant already has a list named {name}.',
+  'profiles.create.exists_calendar': 'Home Assistant already has a calendar named {name}.',
+  'profiles.create.slow':
+    'Created, but Home Assistant hasn’t listed it yet. It will appear in the picker shortly.',
+  'profiles.create.failed_list': 'Home Assistant couldn’t create the list. {message}',
+  'profiles.create.failed_calendar': 'Home Assistant couldn’t create the calendar. {message}',
+  'profiles.create.icon_failed': 'Created {name}, but its icon wasn’t set.',
+  // All Calendars & Lists: every calendar entry and list on the card, under its profile, each
+  // moved by its handle within its profile or into another one (backlog item 852).
+  'profiles.sources.intro': 'Every calendar and list on this card, under the profile it is in.',
+  'profiles.sources.place': 'Under {profile}, {position} of {total}',
+  'profiles.sources.place_join': 'Under {profile}, after its other entries',
+  'profiles.sources.status': '{name}: {place}.',
+  'profiles.sources.takes': 'Takes from {profile}: {looks}',
+  'profiles.sources.asks': 'More people may see it there, so dropping it asks first.',
+  'profiles.sources.put_back': 'Put {name} back: {place}.',
+  'profiles.sources.moved': 'Moved {name}: {place}',
+  'profiles.sources.no_drag': 'Show all, with no search, to drag calendars and lists.',
+  'profiles.sources.ask_list':
+    'Who Sees It for {items} changes from {from}’s to {to}’s, so other people may see its to-dos.',
+  'profiles.sources.twice_named': 'Show Twice: {name}',
+  'profiles.removed': 'Removed {name}, with {count}, from this card.',
+  'profiles.removed_empty': 'Removed {name} from this card.',
+  'profiles.remove_hint':
+    'Removes {name} and {count} from this card. Nothing is deleted in Home Assistant.',
+  'profiles.remove_hint_empty': 'Nothing is deleted in Home Assistant.',
+  'profiles.history.add': 'Add {name}',
+  'profiles.history.change': 'Change {setting} for {name}',
+  'profiles.added': 'Added {name}.',
+  'profiles.added_here': 'Put {name} under {owner}.',
+  'profiles.page.sub': 'Profile',
+  'profiles.heading.own': 'Profile',
+  'profiles.heading.children': 'Calendars & Lists',
+  'profiles.heading.filter': 'Calendar Filter & Lane',
+  'profiles.name': 'Name',
+  'profiles.name.helper': 'What the card calls it. Leave it empty to use its first calendar’s.',
+  'profiles.name.taken': '{name} already goes by this name on the card.',
+  'profiles.person': 'Home Assistant Person',
+  'profiles.person.helper': 'Uses their name and picture. Doesn’t change who can see the card.',
+  'profiles.avatar': 'Avatar',
+  'profile_form.avatar_kind.option.automatic.label': 'Automatic',
+  'profile_form.avatar_kind.option.person.label': 'A Person’s Picture',
+  'profile_form.avatar_kind.option.picture.label': 'Picture',
+  'profile_form.avatar_kind.option.icon.label': 'Icon',
+  'profile_form.avatar_kind.option.emoji.label': 'Emoji',
+  'profile_form.avatar_kind.option.letters.label': 'Letters',
+  'profile_form.avatar_kind.option.none.label': 'None',
+  'profile_form.avatar_helper.automatic':
+    'The Home Assistant person’s picture, else the initials of the name.',
+  'profile_form.avatar_helper.person': 'That person’s picture, else the initials of the name.',
+  'profile_form.avatar_helper.picture': 'A picture’s address, drawn in a circle.',
+  'profile_form.avatar_helper.icon': 'The icon on a circle in the profile’s color.',
+  'profile_form.avatar_helper.emoji': 'The emoji on a circle in the profile’s color.',
+  'profile_form.avatar_helper.letters': 'One or two letters on a circle in the profile’s color.',
+  'profile_form.avatar_helper.none': 'No avatar before its events’ titles.',
+  'profile_form.avatar_value.person': 'Person',
+  'profile_form.avatar_value.picture': 'Picture Address',
+  'profile_form.avatar_value.icon': 'Icon',
+  'profile_form.avatar_value.emoji': 'Emoji',
+  'profile_form.avatar_value.letters': 'Letters',
+  'profiles.avatar_size': 'Picture Size',
+  'profiles.avatar_size.helper': 'How tall its picture is where it leads an event’s title.',
+  'profiles.color': 'Color',
+  'profiles.color_note': 'Its chip, lane, avatar and the bar beside its events.',
+  'profiles.lane': 'Lane',
+  'profile_form.lane_mode.option.own.label': 'Its Own Lane',
+  'profile_form.lane_mode.option.share.label': 'Share a Lane',
+  'profile_form.lane_mode.option.none.label': 'No Lane',
+  'profile_form.lane_mode.option.named.label': 'Named in YAML',
+  'profiles.lane.with': 'Share With',
+  'profiles.lane_note': 'Where its events and to-dos go while a layout draws lanes.',
+  'profiles.lane.named': 'Its events share the lane {lane}, named in YAML.',
+  // A profile's page's heading over its conditions, and the words search finds it by.
+  'profiles.who_sees_it': 'Who Sees It',
+  'profiles.who_sees_it.aliases': 'conditions, visibility, specific users, per user, person',
+  'profiles.visibility_note': 'Who sees its calendars, its lists, its chip and its lane, and when.',
+  'profiles.children.none': 'No calendars or lists yet.',
+  'profiles.add_here': 'Add Here',
+  'profiles.list_here': '{name} is already here.',
+  'profiles.list_elsewhere': '{name} is under {owner}. A list can be on the card once.',
+  'profiles.from': 'From {name}',
+  'profiles.from.calendar': 'Takes {name}’s avatar, color, chip, lane and who sees it.',
+  'profiles.from.list': 'Takes {name}’s avatar, color, chip, lane and who sees it.',
+  'profiles.add.title': 'Add',
+  'profiles.add.name': 'Name',
+  'profiles.add.name_note':
+    'Who or what is it? Matching people, calendars and lists from Home Assistant appear below.',
+  'profiles.add.name_from': 'From {name}, picked below.',
+  'profiles.add.found': 'Found in Home Assistant',
+  'profile_form.offer.person': 'Link {name}',
+  'profile_form.offer.calendar': 'Add {name}',
+  'profile_form.offer.list': 'Add {name}',
+  'profiles.add.offer_all': 'Use All {count}',
+  'profiles.add.taken': '{name} is already on this card.',
+  'profiles.add.open': 'Open {name}',
+  'profiles.add.none_yet': 'Optional. Add any number, or none.',
+  'profiles.add.first':
+    'Your card has no calendars yet. Add one here, or keep this as a name only.',
+  'profiles.add.moves': 'Under {owner} now. It moves here.',
+  'profiles.add.cancel': 'Cancel',
+  'profiles.pick': 'Add a calendar or list',
+  'profiles.avatar_kind': 'Avatar',
+  'profiles.lane_mode': 'Lane',
+  'profile_form.avatar_kind': 'Avatar',
+  'profile_form.lane_mode': 'Lane',
+  'profiles.summary.calendars_one': '1 calendar',
+  'profiles.summary.calendars': '{count} calendars',
+  'profiles.summary.lists_one': '1 list',
+  'profiles.summary.lists': '{count} lists',
+  'profiles.edit': 'Edit {name}',
+  'profiles.show_in_legend': 'Show in Calendar Filter',
+  // A profile's filter holds its calendars and its lists alike; Only, one profile alone, still
+  // hides one left out (`header-toolbar.md` › More About Only).
+  'profiles.show_in_legend_hint':
+    'Off leaves {name} out of the calendar filter, so their events and to-dos show unless the filter shows one profile alone.',
+  'profiles.hidden_by_default': 'Hidden by Default',
+  'profiles.hidden_by_default_hint':
+    'On hides {name}’s events and to-dos until someone shows them in the calendar filter.',
+  'profiles.remove': 'Remove {name}',
+  'profiles.sources.remove': 'Remove {name} from this',
+  'profiles.color.automatic': 'Automatic',
   // The To-do Lists block, on a card with a list, and Add To-do List beside Add Calendar until then
   // (spec §18.1). Every key is looked up by a literal in code.
   'todo_lists.title': 'To-do Lists',
-  'todo_lists.add': 'Add To-do List',
-  'todo_lists.pick': 'To-do List',
-  'todo_lists.pick.helper':
-    'Choose a to-do list, then press Add: it joins the card and its page opens.',
-  'todo_lists.chose': 'Chose {name}. Add puts it on the card and opens its page.',
-  'todo_lists.already': '{name} is already on the card.',
-  'todo_lists.open': 'Open {name}',
   // The line under a list's row, from Show on Calendar Days alone.
-  'todo_lists.on_days': 'On calendar days',
-  'todo_lists.off_days': 'Not on calendar days',
   'todo_lists.unavailable': 'Unavailable in Home Assistant',
   // A to-do list's page (spec §18.2). Its title is the list's name; this names the page in search.
   'todo_list.page': 'To-do List',
@@ -818,23 +1053,15 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'todo_list.name': 'Name',
   'todo_list.name.helper':
     'What the card calls this list. Left empty, it takes Home Assistant’s name.',
-  // Whom a list belongs to (backlog item 504): a calendar it takes its label, color and lane from
-  // where it sets none (backlog item 481), or a lane of its own by name (backlog item 494).
-  'todo_list.lane_mode': 'Belongs To',
-  'todo_list.lane_mode.helper':
-    'A calendar gives the list its label, color and lane where the list has none of its own. Without a fitting calendar, a lane of its own holds the list’s dated to-dos where lanes are drawn.',
-  'todo_list.lane_mode.option.calendar.label': 'A calendar',
-  'todo_list.lane_mode.option.own.label': 'A lane of its own',
-  'todo_list.lane_mode.option.none.label': 'Neither',
-  'todo_list.link_calendar': 'Calendar',
-  'todo_list.link_calendar.helper':
-    'One of this card’s calendars. A label or color set below for the list takes the place of the calendar’s.',
-  // Under Calendar where the calendar written there is not one of the card's.
-  'todo_list.link_calendar.off_card':
-    '{calendar} isn’t on the card, so the list takes nothing from it.',
-  'todo_list.color': 'Color',
+  'todo_list.color': 'Own Color',
+  'todo_list.show_avatar': 'Show Avatar',
+  'todo_list.show_avatar.helper':
+    'Its profile’s avatar before its to-dos’ titles, ahead of its own label.',
+  'todo_list.text_scale': 'Text Scale',
+  'todo_list.text_scale.helper':
+    'How large its to-dos draw on calendar days. 1 is the day’s own size.',
   'todo_list.color.helper':
-    'The color of the list’s rings, dots and heading. Automatic picks one that stands apart from the calendars.',
+    'The color of the list’s rings, dots and heading. Automatic takes its profile’s color, or picks one that stands apart from the calendars where the profile has none.',
   // The list's own icon, as a calendar's follows its own; a calendar's other label strings serve
   // a list's fields as they are (`schemas/todo-list.ts` › `LABEL_TITLE_KEYS`).
   'todo_list.label_icon_source': 'Icon Source',
@@ -849,22 +1076,9 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
     'Dated to-dos appear on calendar days, in a lane where a layout draws lanes. This doesn’t change the sidebar or the To-dos view.',
   // Under Show on Calendar Days while a layout draws lanes and the list has none.
   'todo_list.show_in_calendar.needs_lane':
-    'Needs a lane to show in {layouts}. Choose one under Belongs To.',
+    'Needs a lane to show in {layouts}. Choose one under its profile’s Lane.',
   'todo_list.show_in_calendar.no_dates':
     '{list} can’t set due dates here. Dates its integration sends still appear on calendar days.',
-  // A list's Who Sees It, worded as a calendar's (`entity.visibility`), and saying what it replaces.
-  'todo_list.visibility': 'Conditions',
-  'todo_list.visibility.helper':
-    'Shows this list only while all of these conditions hold. Without any, it follows the conditions of the calendar it belongs to. Not applied while you edit the card.',
-  'todo_list.lane': 'Lane Name',
-  'todo_list.lane.helper':
-    'Heads the list’s lane, after the calendars’ lanes. Lists with the same name share one.',
-  // Under the lane's name where a lane written by hand is a calendar's.
-  'todo_list.lane.joins': 'This is {calendar}’s lane, so the list joins it.',
-  'todo_list.lane.replaces':
-    'The list goes in this lane rather than the one it would take from {calendar}.',
-  'todo_list.lane.redundant':
-    'This is the lane the list takes from {calendar} anyway, so the name isn’t needed.',
   // What a list can do, read from Home Assistant: only what the card uses.
   'todo_list.fact.add': 'Add',
   'todo_list.fact.check_off': 'Check off',
@@ -913,20 +1127,15 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   // the words the button shows, so a name a person speaks to reach it holds them (WCAG 2.5.3).
   'strip.move_up': 'Move Up: {name}',
   'strip.move_down': 'Move Down: {name}',
-  'strip.move_top': 'Move to Top: {name}',
-  'strip.move_top_label': 'Move to Top',
   'strip.duplicate': 'Duplicate {name}',
   'strip.copy': 'Copy settings from {name}',
   'strip.paste': 'Paste settings into {name}',
   'strip.paste_empty': 'Copy settings first',
   'strip.paste_from': 'From {name}',
   'strip.remove': 'Remove {name}',
-  'strip.remove_calendar': 'Remove {name} ({count} entries)',
   'strip.remove_entry': 'Remove This Entry',
   'strip.remove_entry_named': 'Remove This Entry: {name}',
   // The keys beside a move in an entry page's menu.
-  'strip.key_up': 'Alt ↑',
-  'strip.key_down': 'Alt ↓',
   // Reordering: a calendar's drag handle, and the keyboard grab's line under the
   // list, which the announcement queue also speaks. In `reorder.keys` each `{…}` is drawn as a key
   // cap: `{up}` and `{down}` as arrows, `{space}` and `{esc}` as `reorder.space` and `reorder.esc`.
@@ -990,8 +1199,40 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'entry.duplicated': 'Duplicated {name}.',
   'entry.repointed': '{name} now reads {calendar}.',
   'entry.repointed_adopted':
-    '{name} now reads {calendar}, so it uses that calendar’s name and calendar filter setting.',
+    '{name} now reads {calendar}, so it uses the name that calendar already has under this profile.',
   'entry.remove': 'Remove {name}',
+
+  // A calendar entry's rules, Label & Color by Words, under its Name & Look (`rules.ts`), and the
+  // offer to fold a calendar listed once per keyword into them.
+  'rules.title': 'Label & Color by Words',
+  'rules.intro':
+    "An event takes the first rule whose words are in its title. Events no rule matches keep this calendar's look.",
+  'rules.private': "A private calendar's events keep its own look, so its rules do nothing.",
+  'rules.add': 'Add Rule',
+  'rules.no_words': 'No words yet',
+  'rules.invalid': 'Not words the card can read, so it skips this rule',
+  'rules.label_kept': "This rule's label is kept as written in YAML.",
+  'rules.kept': 'This rule is not one the card can read, so it is kept as written in YAML.',
+  'rules.search_words':
+    'keyword, keywords, icon by word, color by word, label by word, label by title, rules, mapping, pattern',
+  'rules.match.anywhere': 'Anywhere',
+  'rules.match.whole_words': 'As Whole Words',
+  'rules.match.start': 'At the Start',
+  'rules.field.words': 'Words',
+  'rules.words_hint':
+    "Words in the event's title, in any capitalization. Separate alternatives with |, as in garbage|recycling.",
+  'rules.field.match': 'Match Words',
+  'rules.field.label_mode': 'Label Type',
+  'rules.label_mode.icon': 'Icon',
+  'rules.label_mode.text': 'Text or Emoji',
+  'rules.field.label': 'Label',
+  'rules.label_hint': "Shown in place of the calendar's label. Empty keeps the calendar's.",
+  'rules.field.color': 'Color',
+  'rules.color_hint': "Any CSS color, such as #e91e63 or teal. Empty keeps the calendar's color.",
+  'rules.fold.offer':
+    "These {count} entries give {name}'s events a label or a color by their words. Fold Into Rules makes them one entry with a rule each: every event draws as now, and {name}'s lane heading and filter dot then show its own look.",
+  'rules.fold.button': 'Fold Into Rules',
+  'rules.fold.done': 'Folded {name} into rules',
 
   // --- Split This Calendar --------------------------------------------------
   //
@@ -1027,6 +1268,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'split.field.location': 'location',
   'split.field.description': 'description',
   'split.locked': 'Locked to {field}, where this entry’s Hide Events Containing looks.',
+  'split.locked_match': 'Locked to {match}, as this entry’s Hide Events Containing matches.',
   'split.refused.all_day':
     'Can’t split {name} into all-day and timed events: it already shows only all-day events. ' +
     'Duplicate it to add an entry for events with a time.',
@@ -1083,9 +1325,12 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'split.rule.words.title': 'Event title contains {words}',
   'split.rule.words.location': 'Location contains {words}',
   'split.rule.words.description': 'Description contains {words}',
+  'split.rule.whole_words': '{rule}, as whole words',
+  'split.rule.start': '{rule}, as whole words at the start',
   'split.rule.other': 'Every other event',
   'split.writes.allowlist': 'Writes Only Show Events Containing: {words}, matching the {field}',
   'split.writes.blocklist': 'Writes Hide Events Containing: {words}, matching the {field}',
+  'split.writes.match': '{writes}, Match Words: {match}',
   'split.apply': 'Split',
   'split.done': 'Split {name} into 2 entries. This page now edits the first.',
   'split.done_button': 'Done',
@@ -1104,6 +1349,10 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'row.timed': 'Events with a time',
   'row.only': 'Only: {words}',
   'row.without': 'Without: {words}',
+  'row.only.whole_words': 'Only: {words}, as whole words',
+  'row.only.start': 'Only: {words}, at the start',
+  'row.without.whole_words': 'Without: {words}, as whole words',
+  'row.without.start': 'Without: {words}, at the start',
   'row.weekdays': 'Weekdays',
   'row.weekends': 'Weekend days',
   'row.starts_after': 'Starts from {time}',
@@ -1137,20 +1386,15 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'entity.name': 'Name',
   'entity.name.helper':
     'Every entry for this calendar shares it. Left empty, the card uses Home Assistant’s name.',
-  'entity.lane': 'Lane',
-  'entity.lane.helper':
-    'Entries with the same lane share one. Left empty, this calendar keeps a lane of its own.',
-  'entity.show_in_legend': 'Show in Calendar Filter',
-  'entity.show_in_legend.helper':
-    'Off leaves this calendar out of the calendar filter, so its events always show. Every entry for it shares this.',
-  'entity.hidden_by_default': 'Hidden by Default',
-  'entity.hidden_by_default.helper':
-    'On hides its events until someone shows them in the calendar filter. Every entry for it shares this.',
+  'entity.show_avatar': 'Show Avatar',
+  'entity.show_avatar.helper':
+    'Its profile’s avatar before each event’s title, ahead of its own label.',
   'entity.label_type': 'Label Type',
   'entity.label_type.helper':
     'An image label is a path the browser can reach, such as /local/work.png.',
   'entity.label_type.option.none.label': 'None',
   'entity.label_type.option.text.label': 'Text or Emoji',
+  'entity.label_type.option.tag.label': 'A Tag',
   'entity.label_type.option.icon.label': 'An Icon',
   'entity.label_type.option.image.label': 'An Image',
   'entity.label_type.option.parts.label': 'Several Parts',
@@ -1166,16 +1410,16 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'entity.label_image_source.option.person.label': "A person's picture",
   'entity.label': 'Label',
   'entity.label.helper':
-    'One part per line: text or an emoji, an icon such as mdi:star, an image path, or a person such as person.anna.',
-  'entity.color': 'Event Color',
+    'One part per line: text or an emoji, a tag such as [Work], an icon such as mdi:star, an image path, or a person such as person.anna.',
+  'entity.color': 'Event Title Color',
   'entity.color.helper': 'Event titles from this calendar. Overrides the card color.',
   'entity.accent_color': 'Custom Accent Color',
   'entity.accent_color.helper':
     'The line beside each event, and its background where the opacity is above zero.',
-  'entity.accent_color_mode': 'Accent Color',
+  'entity.accent_color_mode': 'Own Color',
   'entity.accent_color_mode.helper':
     'Home Assistant’s color under Settings, Devices & Services, Entities. Calendars without one fall back to the card.',
-  'entity.accent_color_mode.option.inherit.label': 'Follow the card',
+  'entity.accent_color_mode.option.inherit.label': 'Same as Its Profile',
   'entity.accent_color_mode.option.home_assistant.label': 'Follow Home Assistant',
   'entity.accent_color_mode.option.custom.label': 'Custom color',
   'entity.label_icon_color': 'Label Icon Color',
@@ -1307,15 +1551,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   heading_event_state: 'Event State',
   heading_toolbar: 'Toolbar',
 
-  // Home Assistant's own word for a card's conditions, under its own Visibility heading. The
-  // helper serves both editors: above Home Assistant's own Visibility editor, which carries no
-  // label, and under the YAML box where that editor is missing.
-  'entity.visibility': 'Conditions',
-  'entity.visibility.aliases': 'who sees it, specific users, per user, person',
-  'entity.visibility.helper':
-    'Shows this calendar’s events only while all of these conditions hold. Not applied while you edit the card.',
-  // Under Who Sees It, after the conditions: whether the events show at all, then what everyone
-  // who sees them reads. The word is the one the card draws on the events (`private` in the
+  // Last under Name & Look. The word is the one the card draws on the events (`private` in the
   // card's translations), so the switch and what it does read the same.
   'entity.private': 'Private',
   'entity.private.aliases': 'privacy, hide titles, hide details, confidential',
@@ -1345,6 +1581,13 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'entity.filter_field.option.description.label': 'Description',
   'entity.filter_field.helper':
     'One at a time: list the same calendar twice to filter on a second.',
+  'entity.filter_match': 'Match Words',
+  'entity.filter_match.aliases': 'whole word, word boundary, starts with, prefix, exact word',
+  'entity.filter_match.option.anywhere.label': 'Anywhere, even inside a word',
+  'entity.filter_match.option.whole_words.label': 'As whole words',
+  'entity.filter_match.option.start.label': 'As whole words at the start',
+  'entity.filter_match.helper':
+    'As whole words, T matches “T: Dentist” and “Lunch with T” but not “Tennis”. At the start, only “T: Dentist”.',
   'entity.starts_after': 'Starts At or After',
   'entity.starts_after.helper':
     'All-day events always show, and an event over several days follows its start.',
@@ -1497,16 +1740,20 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'days_to_show.helper':
     'Each layout can set its own. The card loads the longest once, so switching layouts never reloads.',
   start_date_mode: 'Start Date',
-  'start_date_mode.aliases': 'tomorrow, yesterday, begin on, first day shown',
+  'start_date_mode.aliases':
+    'tomorrow, yesterday, begin on, first day shown, url, address, query, link',
   'start_date_mode.option.default.label': 'Today',
   'start_date_mode.option.tomorrow.label': 'Tomorrow',
   'start_date_mode.option.start_of_week.label': 'Start of Week',
+  'start_date_mode.option.url.label': 'From the Page URL',
+  'start_date_mode.option.url.description':
+    'Starts on the day the page URL names, as ?date=2026-12-22, and on today where it names none. A Day Tap Action that navigates to this view can name the tapped day there.',
   'start_date_mode.option.fixed.label': 'A Fixed Date',
   'start_date_mode.option.offset.label': 'Relative to Today',
   start_date_fixed: 'Date',
   start_date_offset: 'Expression',
   'start_date_offset.helper':
-    'An anchor (today, start_of_week or a weekday), then +N or -N days, +Nw weeks or +weekday. For example today+7, saturday, monday+1w.',
+    'An anchor (today, start_of_week, a weekday, or url for the day the page URL names), then +N or -N days, +Nw weeks or +weekday. For example today+7, saturday, monday+1w, url-mon.',
   first_day_of_week: 'First Day Of Week',
   'first_day_of_week.aliases': 'week start',
   'first_day_of_week.option.system.label': 'Follow Home Assistant',
@@ -1692,6 +1939,13 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'overlay.days_to_show': 'Days To Show',
   'overlay.days_to_show.helper':
     'In List, Columns and Grid. Where fewer fit, Columns and Grid show as many as fit.',
+  // How large it is drawn: a panel over the dimmed dashboard, or the whole screen edge to edge.
+  'overlay.size': 'Size',
+  'overlay.size.helper':
+    'Whole Screen covers the dashboard edge to edge, as on a phone. Panel leaves the dashboard dimmed around it.',
+  'overlay.size.aliases': 'full screen, fullscreen, kiosk',
+  'overlay.size.option.panel.label': 'Panel',
+  'overlay.size.option.screen.label': 'Whole Screen',
   'overlay.toolbar.show': 'Show Toolbar',
   'overlay.toolbar.show.helper': 'Off leaves Close alone: no arrows, and no other layout.',
   // Only the date navigation and the calendar chips change size; the label says so, since the

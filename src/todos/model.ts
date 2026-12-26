@@ -8,16 +8,19 @@
  * acknowledged is done at once, in its counts too, and a cancel or failure restores it.
  */
 
+import { NO_ROSTER, assigns } from './assignees';
 import { boardFloor } from './board-plan';
 import type { Intent } from './checkoff';
 import { linkedColor, listColors, ringColor } from './colors';
 import { type ResolvedTodos, listLabel } from './config';
 import { type DueState, dueState } from './due';
 import { intlLocales } from './intl-locales';
-import type { TodoListLabel } from './kit';
+import type { TodoListLabel, TodoRoster } from './kit';
+import { type Priority, assigneesOf, parseNotes, priorityOf } from './notes-line';
 import type { TodoConsumer, TodoItem, TodoListStatus } from './store';
 import { canWrite } from './version';
 import { FEATURE } from './writes';
+import { Zone } from './zone';
 import type { Hass, ResolvedTodoList, TodoSortOrder } from '../config/types';
 
 /** One list as a card reads it. */
@@ -65,6 +68,34 @@ export interface ListModel {
   readonly overdueCount: number;
   /** Whether its first snapshot has arrived: before that it is loading, never empty. */
   readonly fresh: boolean;
+  /**
+   * Whether its to-dos are assigned here: the card assigns and the list keeps notes (backlog item
+   * 817). Absent only on a model built by hand.
+   */
+  readonly assigns?: boolean;
+  /**
+   * Whether its to-dos take a priority here: `todos.priority`, else on wherever the card assigns,
+   * on a list that keeps notes.
+   */
+  readonly prioritizes?: boolean;
+}
+
+/**
+ * What a card reads off a to-do's notes line (`notes-line.ts`, backlog item 817). Every card reads
+ * and hides the line, whether or not it assigns or takes a priority, and every write keeps it.
+ */
+export interface RowMeta {
+  /** The notes without the line, as the card shows them; null where nothing is left. */
+  readonly notes: string | null;
+  /**
+   * Who it is assigned to, as the line stores them, whether or not its list takes assignees here:
+   * an assignment made on another card is kept, and drawn only where `ListModel.assigns` says.
+   */
+  readonly assignees: readonly string[];
+  /** Its priority, where the line names one. */
+  readonly priority?: Priority;
+  /** A newer version's line stands in its notes: neither is written here. */
+  readonly newer: boolean;
 }
 
 /** One item as rows draw it. */
@@ -85,12 +116,30 @@ export interface RowModel {
    * move ends (backlog item 606): busy, and nothing in it can be pressed.
    */
   readonly moving?: boolean;
+  /** Its notes line, read; absent only on a row built by hand, whose notes are drawn as stored. */
+  readonly meta?: RowMeta;
 }
 
 /** Everything a card's to-do surfaces draw. */
 export interface Model {
   readonly lists: readonly ListModel[];
   readonly now: number;
+  /**
+   * How the card reads its to-dos' notes line (backlog item 817): whether it assigns, whether it
+   * takes priorities, and whom it can assign. Every card reads the line; absent only on a model
+   * built by hand.
+   */
+  readonly notesLine?: {
+    readonly assigning: boolean;
+    readonly priority: boolean;
+    readonly roster: TodoRoster;
+    /**
+     * Whether the details offer Assigned To: the card assigns and has two or more profiles, so
+     * there is someone else to give a to-do to (DESIGN §3). A to-do already assigned still shows
+     * its assignee on a card with one.
+     */
+    readonly offersAssignees?: boolean;
+  };
 }
 
 /** What {@link buildModel} reads. */
@@ -107,6 +156,35 @@ export interface ModelInput {
   readonly mixes?: boolean;
   /** Each calendar's color in Home Assistant's registry, resolved for CSS. */
   readonly registry?: ReadonlyMap<string, string>;
+  /** Whom the card can assign to-dos to; no one where it does not say. */
+  readonly roster?: TodoRoster;
+}
+
+/**
+ * A to-do's notes as the card shows them: without the notes line.
+ *
+ * @param row - The row
+ * @returns Its notes; null for none
+ */
+export function notesOf(row: RowModel): string | null {
+  return row.meta ? row.meta.notes : row.item.description;
+}
+
+/**
+ * What a card reads off a to-do's notes.
+ *
+ * @param description - Its notes as stored
+ * @returns The notes line, read
+ */
+export function metaOf(description: string | null): RowMeta {
+  const { body, line, newer } = parseNotes(description);
+  const priority = priorityOf(line);
+  return {
+    notes: body,
+    assignees: assigneesOf(line),
+    ...(priority !== undefined && { priority }),
+    newer,
+  };
 }
 
 /**
@@ -117,12 +195,26 @@ export interface ModelInput {
  */
 export function buildModel(input: ModelInput): Model {
   const { consumer, hass, now, todos } = input;
-  const colors = listColors(
-    input.lists.map((list) => list.color ?? linkedColor(list.linked, input.registry)),
-    input.calendarColors,
-    input.mixes,
+  // What each list draws in of its own, its profile's color included, which the palette keeps
+  // clear of; a list with neither takes the next palette color.
+  const own = input.lists.map(
+    (list) => list.color ?? linkedColor(list.look ?? list.linked, input.registry),
   );
+  const colors = listColors(own, input.calendarColors, input.mixes);
   const writes = canWrite(hass);
+  const roster = input.roster ?? NO_ROSTER;
+  const keepsNotes = (id: string) =>
+    (Number(hass?.states?.[id]?.attributes?.supported_features) & FEATURE.notes) !== 0;
+  // Assigning is on by itself wherever the card has someone else to give a to-do to and a list
+  // that keeps notes; `todos.assignees: false` turns it off (DESIGN §3). Every profile is an
+  // assignee, and every list that keeps notes hands its to-dos out (`TodoRoster.takesAssignees`).
+  const assigning = assigns(
+    todos,
+    roster,
+    input.lists.map((list) => ({ id: list.entity, notes: keepsNotes(list.entity) })),
+  );
+  // Priority follows assigning unless the card sets it.
+  const prioritizing = todos.priority ?? assigning;
   const lists = input.lists.map((config, order): ListModel => {
     const id = config.entity;
     const state = hass?.states?.[id];
@@ -151,17 +243,19 @@ export function buildModel(input: ModelInput): Model {
         due: dueState(item.due, !done, now),
         intent,
         checkable: item.identity && writable && has(FEATURE.update),
+        meta: metaOf(item.description),
       };
     });
     const open = rows.filter((row) => !row.done);
+    const color = identityColor(config, own[order] ?? colors[order], input.registry);
     return {
       id,
       name,
-      color: colors[order],
-      ring: ringColor(colors[order], input.mixes),
+      color,
+      ring: ringColor(color, input.mixes),
       label: listLabel(config)?.label,
       labelFrom: listLabel(config)?.from,
-      scale: config.linked?.text_scale ?? 1,
+      scale: config.look?.text_scale ?? config.text_scale ?? config.linked?.text_scale ?? 1,
       order,
       status: list?.status ?? 'loading',
       available,
@@ -186,9 +280,20 @@ export function buildModel(input: ModelInput): Model {
       openCount: available ? open.length : 0,
       overdueCount: available ? open.filter((row) => row.due.overdue).length : 0,
       fresh: list?.fresh ?? false,
+      assigns: assigning && has(FEATURE.notes) && roster.takesAssignees(id),
+      prioritizes: prioritizing && has(FEATURE.notes),
     };
   });
-  return { lists, now };
+  return {
+    lists,
+    now,
+    notesLine: {
+      assigning,
+      priority: prioritizing,
+      roster,
+      offersAssignees: assigning && roster.people.length >= 2,
+    },
+  };
 }
 
 //-----------------------------------------------------------------------------
@@ -201,7 +306,7 @@ function dueRank(row: RowModel): readonly [number, number, number] {
   if (due.kind === 'date') return [Date.UTC(due.y, due.m - 1, due.d), 0, 0];
   if (due.kind === 'datetime') {
     const at = new Date(due.at);
-    return [Date.UTC(at.getFullYear(), at.getMonth(), at.getDate()), 1, due.at];
+    return [Date.UTC(Zone.year(at), Zone.month(at), Zone.date(at)), 1, due.at];
   }
   return [Infinity, 0, 0];
 }
@@ -252,7 +357,14 @@ const byDueKept =
 //-----------------------------------------------------------------------------
 
 /** Where the To-dos view's pane is: a destination of the rail, or one list. */
-export type Destination = 'today' | 'scheduled' | 'all' | 'completed' | `list:${string}`;
+export type Destination =
+  | 'today'
+  | 'scheduled'
+  | 'all'
+  | 'completed'
+  | `list:${string}`
+  /** A profile's overview, the board of its lists (backlog item 821). */
+  | `profile:${string}`;
 
 /**
  * A row a press in the pane keeps in its place until it folds (spec §7.7): a row checked among
@@ -515,4 +627,21 @@ export function emptyOfOpen(list: ListModel): boolean {
  */
 export function settled(model: Model): boolean {
   return model.lists.every((list) => list.status !== 'loading');
+}
+
+/**
+ * A list's color under an identity with a look: the identity's, else, while a template or a
+ * registry color it follows has no value yet, the one the list takes without it.
+ *
+ * @param config - The list
+ * @param color - Its color without the identity
+ * @param registry - Each entity's color in Home Assistant's registry
+ * @returns The color
+ */
+function identityColor(
+  config: ResolvedTodoList,
+  color: string,
+  registry: ReadonlyMap<string, string> | undefined,
+): string {
+  return (config.look && linkedColor(config.look, registry)) ?? color;
 }

@@ -1,9 +1,50 @@
 # Upgrading & Going Back
 
-v7 keeps every card written for v6 working, and so does v6 for v5. A major release still changes
-some things on a card you already have, and this page lists them, newest first: v7 first, then
-v6. It also says what the visual editor changes when it first opens an older card, and how to go
-back to the previous version if you need to.
+v7 keeps every card written for v6 working, and so does v6 for v5. A release still changes
+some things on a card you already have, and this page lists them, newest first: v7.2's profiles,
+then v7, then v6. It also says what the visual editor changes when it first opens an older card,
+and how to go back to the previous version if you need to.
+
+## 🪪 Upgrading to Profiles in v7.2
+
+v7.2 puts a card's calendars and to-do lists under [profiles](/features/people). A card written
+for an earlier version keeps working: the card reads its `entities`, `todo_lists` and
+`identities` as profiles each time it loads, in memory, and your YAML stays as it is. The few
+things that look different, such as avatars on the filter's chips and lists in profile order, are
+listed under [Older Configurations](/features/people#older-configurations). What else v7.2 changes on
+a card you already have, such as a new to-do that starts without a date, is under _Changes to
+Existing Cards_ in the [release notes](/RELEASE_NOTES#calendar-card-pro-v720).
+
+### Conditions Belong on the Profile
+
+If you move a card from `entities` to `profiles` by hand, move each calendar's `visibility` to its
+profile. `visibility` written on a calendar inside a profile does nothing, and the calendar is shown.
+The visual editor moves it for you; see [Who Sees a Profile](/features/people#who-sees-a-profile).
+
+### The Editor Writes the New Format
+
+Open an older card in the visual editor and a line on its overview says the card is written in an
+older format, with **What Changed** linking to those changes. The card is upgraded on your first
+edit, and saving writes `profiles:` with `config_version: 7`. Nothing is stored until you press
+**Save**, and Undo back to where you started gives the card back as it opened. Some cards from before
+v6, and some written by hand without a `config_version`, are upgraded as soon as the editor opens
+them, so close such a card with **Cancel** if you only came to look.
+
+### Update Rather Than Going Back
+
+A card saved with `config_version: 7` is read only by v7.2 and later. v7.1.0 draws a notice in its
+place, saying the card was saved with a newer version and asking you to update Calendar Card Pro,
+and v7.0.0 and earlier show their error for a calendar that is not found, because neither reads
+`profiles:`. So once the editor has saved a card, update every browser and dashboard that shows it
+rather than installing an earlier version.
+
+To keep a way back, copy your YAML before you change a card in the visual editor, from the
+dashboard's **Raw configuration editor**. A card's own **Show code editor** works too, unless the
+visual editor upgraded the card as it opened. Pasting that YAML back into an earlier version restores
+the card, and a card never saved by the v7.2 editor keeps its old YAML; see
+[Going Back to v6.2](#going-back-to-v62) for how to install another version. Either way, a device that
+has shown the card on v7.2 starts over with what it remembered, such as hidden calendars, the layout
+and the sidebar's width.
 
 ## 🚀 Upgrading From v6.2 to v7
 
@@ -158,9 +199,9 @@ To install v6.2.0:
   different version? → v6.2.0**, and turn off the card's **Pre-release** switch if you turned it
   on.
 
-Then reload the browser. On a manual install, the language files v7 added
-(`calendar-card-pro-de.js` and the others) and `todos.js` stay in the card's folder if you copy
-v6.2's files over it; v6.2 never loads them.
+Then reload the browser. On a manual install, the files v7 added, its language files
+(`calendar-card-pro-de.js` and the others), `todos.js` and `zone.js`, stay in the card's folder if
+you copy v6.2's files over it; v6.2 never loads them.
 
 ## 🔙 Upgrading From v5.3 to v6
 
@@ -180,9 +221,10 @@ Since v6 a tap on an event opens its details, and the details show the whole eve
 location and description included, even where the calendar hides them in its rows.
 
 ```yaml
-entities:
-  - entity: calendar.anna
-    private: true
+profiles:
+  - calendars:
+      - entity: calendar.anna
+        private: true
 ```
 
 - **`show_location: false` and `show_description: false`** on a calendar, **Never Show** in the

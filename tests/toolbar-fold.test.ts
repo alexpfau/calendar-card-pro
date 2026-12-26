@@ -17,11 +17,14 @@ import {
   type EndControl,
   type StartControl,
   cardWidthFor,
+  chipStripPlan,
   collapseBelow,
+  fitRoomFromStrip,
   groupWidth,
   narrowestStartIcons,
   planRow,
   planStartGroup,
+  stripRoom,
   switcherLabelWidth,
   switcherWidth,
 } from '../src/utils/toolbar-fold';
@@ -373,6 +376,77 @@ describe('collapsing the switcher', () => {
     expect(planRow(ROW, 784, { atLeast: 3, collapse: false })).toEqual({
       ...planStartGroup(ROW, 784, 3),
       collapsed: false,
+    });
+  });
+});
+
+describe("the legend's chips: fit, scroll or fold", () => {
+  // Anna, Ben and Leo as Chromium draws them, 5px apart: three complete chips need 197.34375px
+  // of strip. The fades mask its ends and take none of it.
+  const THREE = [68.140625, 60.140625, 59.0625];
+  const MINIMUM = 68.140625 + 60.140625 + 59.0625 + 2 * 5;
+  const measure = (fitRoomPx: number, neededPx = 900, firstChipsPx = THREE) => ({
+    neededPx,
+    fitRoomPx,
+    firstChipsPx,
+    chipGapPx: 5,
+  });
+
+  it('gives a strip the room chips that fit have, less its wider gaps and its end gutter', () => {
+    // 16px either side where chips that fit stand 8px, and 4px kept for a focus ring.
+    expect(stripRoom(500)).toBe(500 - 2 * 8 - 4);
+    expect(fitRoomFromStrip(stripRoom(500))).toBe(500);
+  });
+
+  it('draws chips that fit as they are, to half a pixel', () => {
+    expect(chipStripPlan(measure(400, 400.5))).toEqual({ mode: 'fit', shortPx: 0 });
+    expect(chipStripPlan(measure(400, 400.6)).mode).not.toBe('fit');
+  });
+
+  it('scrolls while three complete chips fit the strip, and folds below', () => {
+    const exact = fitRoomFromStrip(MINIMUM);
+    expect(chipStripPlan(measure(exact))).toEqual({ mode: 'scroll', shortPx: 0 });
+    expect(chipStripPlan(measure(exact - 0.25))).toEqual({ mode: 'fold', shortPx: 0.25 });
+  });
+
+  it('scrolls the chips of a card with people at tablet width, its fades charged nothing', () => {
+    // Two cards' first three chips with their faces, as Chromium drew them beside a docked sidebar
+    // on a 960px card, Only's control taking its room first: 247px for chips that fit, 227px of
+    // strip, and three chips with their gaps in 205px and 214px. Charging both 16px fades too
+    // asked for 237px and 246px, and neither card drew a chip.
+    const row = { fitRoomPx: 247.015625, chipGapPx: 5 };
+    const cafe = { ...row, neededPx: 417.421875, firstChipsPx: [72.015625, 62.140625, 61.0625] };
+    const many = { ...row, neededPx: 884.203125, firstChipsPx: [72.015625, 70.140625, 62.140625] };
+    expect(chipStripPlan(cafe)).toEqual({ mode: 'scroll', shortPx: 0 });
+    expect(chipStripPlan(many)).toEqual({ mode: 'scroll', shortPx: 0 });
+  });
+
+  it('measures the first three chips, so long names fold where short ones scroll', () => {
+    const room = fitRoomFromStrip(MINIMUM) + 10;
+    expect(chipStripPlan(measure(room)).mode).toBe('scroll');
+    expect(chipStripPlan(measure(room, 900, [160, 170, 150])).mode).toBe('fold');
+    // Only the first three count: a long fourth changes nothing.
+    expect(chipStripPlan(measure(room, 900, [...THREE, 400])).mode).toBe('scroll');
+  });
+
+  it('never scrolls fewer than three chips, nor chips it cannot measure', () => {
+    for (const firstChipsPx of [THREE.slice(0, 2), [68, 0, 59], []]) {
+      // Short by the chips' own width less the room, as a fold always was.
+      expect(chipStripPlan(measure(300, 400, firstChipsPx))).toEqual({
+        mode: 'fold',
+        shortPx: 100,
+      });
+    }
+  });
+
+  it('reopens at whichever comes first, the chips all fitting or the strip', () => {
+    // Folded 20px short of the strip and 600px short of every chip: the strip decides.
+    const room = fitRoomFromStrip(MINIMUM) - 20;
+    expect(chipStripPlan(measure(room))).toEqual({ mode: 'fold', shortPx: 20 });
+    // Folded 5px short of every chip: nothing to scroll for, so they all fit first.
+    expect(chipStripPlan(measure(300, 305, [200, 200, 200]))).toEqual({
+      mode: 'fold',
+      shortPx: 5,
     });
   });
 });

@@ -48,8 +48,8 @@ one, from two columns to a wall tablet.
 <p class="showcase-hint">The same card at two sizes: switch to see how it adapts.</p>
 <div v-show="size === 'narrow'" class="showcase-grid narrow">
 <figure>
-<img class="light-only" src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/showcase_list_narrow.png" alt="A narrow list card for Wednesday, October 21: Ben's business trip and the compost collection all day, Anna at the office now, Leo's nap at 12:30 and coffee with Jana at 16:00, each with the face of whose it is" width="380">
-<img class="dark-only" src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/showcase_list_narrow_dark.png" alt="A narrow list card for Wednesday, October 21: Ben's business trip and the compost collection all day, Anna at the office now, Leo's nap at 12:30 and coffee with Jana at 16:00, each with the face of whose it is" width="380">
+<img class="light-only" src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/showcase_list_narrow.png" alt="A narrow list card for Wednesday, October 21: Ben's business trip and the compost collection all day, Anna at the office now, coffee with Jana at 16:00 and Pilates at 19:00, each with the face of whose it is" width="380">
+<img class="dark-only" src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/showcase_list_narrow_dark.png" alt="A narrow list card for Wednesday, October 21: Ben's business trip and the compost collection all day, Anna at the office now, coffee with Jana at 16:00 and Pilates at 19:00, each with the face of whose it is" width="380">
 <figcaption><b>List</b> · what is next, in a few lines</figcaption>
 </figure>
 <figure>
@@ -90,6 +90,11 @@ one, from two columns to a wall tablet.
 <figcaption><b>Grid</b> · a family's week and to-dos, hour by hour</figcaption>
 </figure>
 <figure>
+<img class="light-only" src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/showcase_profiles_wide.png" alt="The coffee shop's tablet after a press on Only beside Elif in the calendar filter: Wednesday to Sunday with just her shifts and the party set-up she shares with Kofi, both their initials on it, every name button but hers gray, and that one to-do in the sidebar" width="1100">
+<img class="dark-only" src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/showcase_profiles_wide_dark.png" alt="The coffee shop's tablet after a press on Only beside Elif in the calendar filter: Wednesday to Sunday with just her shifts and the party set-up she shares with Kofi, both their initials on it, every name button but hers gray, and that one to-do in the sidebar" width="1100">
+<figcaption><b>Profiles</b> · who does what, and <b>Only</b> in the calendar filter shows one person's part</figcaption>
+</figure>
+<figure>
 <img class="light-only" src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/showcase_month_wide_v7.png" alt="A wide month beside the to-do sidebar: October 2026 in six weeks, a count of 2 overdue to-dos on today, multi-day plans such as a business trip and a weekend at the lake as bars across the days, the rest as lines, and +N more where a day is full" width="1100">
 <img class="dark-only" src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/showcase_month_wide_v7_dark.png" alt="A wide month beside the to-do sidebar: October 2026 in six weeks, a count of 2 overdue to-dos on today, multi-day plans such as a business trip and a weekend at the lake as bars across the days, the rest as lines, and +N more where a day is full" width="1100">
 <figcaption><b>Month</b> · six weeks at a glance</figcaption>
@@ -105,7 +110,8 @@ one, from two columns to a wall tablet.
 Each layout has a page of its own: [List](/features/list-view), [Columns](/features/column-view),
 [Grid](/features/grid-view) and [Month](/features/month-view), with its
 [narrow form](/features/month-view#the-narrow-month). [To-dos](/features/todos) covers the lists, the
-sidebar and the To-dos view.
+sidebar and the To-dos view, and [Profiles](/features/people) who owns each calendar and list, and who is assigned each
+to-do.
 
 ## 🎬 See It Move
 
@@ -166,10 +172,11 @@ This motivated me to create a **dedicated calendar card**.
 ## ✨ Features
 
 - 🗓️ **[Four Layouts & a To-dos View](/features/layouts)** – Stack the days as an agenda, lay them [side by side](/features/column-view), draw them [hour by hour](/features/grid-view), each event sized by how long it runs, show [the whole month](/features/month-view), or work through [your to-do lists](/features/todos#the-to-dos-view).
-- ☑️ **To-do Lists Beside Your Events** – Put Home Assistant's [to-do lists](/features/todos) on the card, each dated to-do [on its day](/features/todos#on-calendar-days) and in [a sidebar](/features/todos#the-sidebar), to add, check off, edit and move as each list allows, with [a list linked to a person's calendar](/features/todos#linking-a-list-to-a-calendar) taking their face and color.
+- ☑️ **To-do Lists Beside Your Events** – Put Home Assistant's [to-do lists](/features/todos) on the card, each dated to-do [on its day](/features/todos#on-calendar-days) and in [a sidebar](/features/todos#the-sidebar), to add, check off, edit and move as each list allows, with [a list under a person's profile](/features/todos#putting-a-list-with-a-calendar) taking their face and color.
 - 🧰 **A Toolbar on the Card** – [Page through the dates, switch layouts, show or hide each calendar and list, and refresh](/features/header-toolbar), each device remembering its layout and which calendars it shows.
 - ✏️ **Add & Edit Events** – Open, add, edit and delete events from the card in [its own popover](/features/actions#the-event-popover), as far as each calendar allows.
-- ✅ **Many Calendars, One Card** – Give each calendar its own color, label or [a person's photo](/features/core-settings#showing-a-persons-picture) and its own filters; an event on several calendars [can be merged into one](/features/filtering#labeling-coloring-shared-events).
+- 🪪 **Profiles & Who Does What** – Put each person's or place's [calendars and lists under a profile](/features/people), for one color, one face and one button that shows or hides them all, [assign to-dos to one or several people](/features/todos#assignees-priority), and press [Only](/features/header-toolbar#showing-one-profile-with-only) beside a name in the calendar filter to see that person's part alone.
+- ✅ **Many Calendars, One Card** – Each with its own filters, and an event on several calendars [merged into one](/features/filtering#labeling-coloring-shared-events) with its profiles' faces on it.
 - ⚙️ **Visual Editor** – Set the card up in the UI, with a [search box](/features/editor#search) that finds any setting by name or YAML key.
 - 🌦️ **Weather** – [Forecasts](/features/weather) in the date column or beside each event.
 - 🎨 **Fits Your Theme** – Follows your Home Assistant theme and its primary color, with [custom properties](/features/theming) for finer styling.
@@ -180,4 +187,4 @@ This motivated me to create a **dedicated calendar card**.
 
 **Calendar Card Pro** needs at least one **calendar entity** or **to-do list** in Home Assistant. Calendars come from any integration that creates `calendar.*` entities, such as Local Calendar, Google Calendar or CalDAV. Whether you can add, edit and delete events from the card depends on the calendar's integration and on the event itself; [Editing & Deleting Events](/features/actions#editing-deleting-events) has the details.
 
-**To-do lists** come from any integration that creates `todo.*` entities, such as Local To-do or Shopping List, and show beside the calendars or on a card of their own from Home Assistant 2023.12. From 2024.1 you can change them from the card, as far as each list's integration allows. [To-dos](/features/todos) has the details.
+**To-do lists** come from any integration that creates `todo.*` entities, such as Local To-do or Shopping List, and show beside the calendars or on a card of their own from Home Assistant 2023.12. From 2024.1 you can change them from the card, as far as each list's integration allows. Assigning a to-do to someone needs a list whose integration keeps notes, such as Local To-do, Google Tasks or Todoist; a Shopping List keeps none. [To-dos](/features/todos) has the details.

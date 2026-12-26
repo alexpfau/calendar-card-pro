@@ -789,6 +789,17 @@ export default css`
     outline: none;
   }
 
+  /* Headings and titles take focus only when the editor moves it there, and show its ring only
+     after the keyboard. WebKit matches focus-visible on that focus after a press or a tap too, so
+     the editor marks a pointer as the last input itself (pointer, set in element.ts). */
+  :host([pointer]) .heading:focus,
+  :host([pointer]) .page-title:focus,
+  :host([pointer]) .wizard-title:focus,
+  :host([pointer]) .field:focus,
+  :host([pointer]) .add-dialog-head h2:focus {
+    outline: none;
+  }
+
   .label {
     padding: 0;
     color: var(--primary-text-color);
@@ -1402,9 +1413,12 @@ export default css`
     transform: scaleX(-1);
   }
 
+  /* A title focused when its page opens draws its ring 4 px out (2 px off its edge, 2 px wide), so
+     the subtitle starts that far under it, clear of the ring. */
   .page-titles {
     display: flex;
     flex-direction: column;
+    gap: 4px;
     min-width: 0;
   }
 
@@ -1551,6 +1565,18 @@ export default css`
      than squeezing the calendar's name into a narrow column beside it. */
   .audit-head .heading {
     flex: 1 1 12em;
+  }
+
+  .audit-head > .cal-badge-text + .heading {
+    flex-basis: min(12em, 50%);
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .audit-head > .cal-badge-text ~ .text-button {
+    max-inline-size: 100%;
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
   }
 
   .audit-meta {
@@ -2162,6 +2188,14 @@ export default css`
     outline-offset: -2px;
   }
 
+  /* A profile's page frames each of its calendars' and lists' rows on their own, so the one the
+     keyboard grab holds is ringed outside its rows, in the gap between them. */
+  .profile-child-list > .cal-group.grabbed {
+    border-radius: 12px;
+    outline: 2px solid var(--calendar-card-editor-focus-ring);
+    outline-offset: 2px;
+  }
+
   .cal-body {
     flex: 1;
     display: flex;
@@ -2179,7 +2213,8 @@ export default css`
     text-align: start;
   }
 
-  .drag-handle + .cal-body {
+  .drag-handle + .cal-body,
+  .drag-spacer + .cal-body {
     padding-inline-start: 4px;
   }
 
@@ -2427,6 +2462,42 @@ export default css`
     padding: 0 12px 12px;
   }
 
+  /* A calendar entry's rules under its Name & Look: a title and what rules do, the rows, which
+     share the toolbar buttons' look, and Add Rule. */
+  .rules {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-top: 16px;
+  }
+
+  .rules-title {
+    margin: 0;
+    font-size: var(--ha-font-size-l, 16px);
+    font-weight: var(--ha-font-weight-medium, 500);
+  }
+
+  .rules .hint {
+    margin: 0;
+  }
+
+  .rules .add-rule {
+    align-self: flex-start;
+  }
+
+  /* The offer under a calendar's entries on its profile's page, indented to the rows' text. */
+  .fold-offer {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+    padding: 4px 12px 8px 48px;
+  }
+
+  .fold-offer .hint {
+    margin: 0;
+  }
+
   .cal-list > :not([data-reorder]) {
     order: var(--bar, 0);
   }
@@ -2482,8 +2553,7 @@ export default css`
     background: var(--cal-dot, var(--primary-color));
   }
 
-  /* One slot on every row of a list where any calendar has a label, so the names align. A text
-     label wider than it is cut. */
+  /* Keep the compact slot for glyphs, pictures and rows without a label. */
   .cal-badge {
     flex: none;
     display: inline-flex;
@@ -2502,6 +2572,21 @@ export default css`
     width: 24px;
     height: 24px;
     object-fit: contain;
+  }
+
+  .cal-badge-text {
+    flex: 0 1 auto;
+    inline-size: auto;
+    min-inline-size: 24px;
+    max-inline-size: min(40%, 7em);
+  }
+
+  .cal-badge-word {
+    min-inline-size: 0;
+    line-height: 24px;
+    overflow: hidden;
+    text-align: start;
+    text-overflow: ellipsis;
   }
 
   .cal-text {
@@ -2534,6 +2619,13 @@ export default css`
     padding: 4px;
     border-radius: 12px;
     background: var(--secondary-background-color);
+  }
+
+  /* On a phone a row's menu is one column, an action a line, rather than wrapping into ragged
+     columns of two. */
+  :host([narrow]) .strip {
+    flex-direction: column;
+    flex-wrap: nowrap;
   }
 
   .strip-button {
@@ -2586,6 +2678,13 @@ export default css`
     margin: 0;
   }
 
+  /* A prompt in an empty field of the editor's own, in the secondary text color in every engine:
+     WebKit's default gray held 2.35:1 on the card, Chromium's 4.6:1. */
+  input::placeholder {
+    color: var(--secondary-text-color);
+    opacity: 1;
+  }
+
   .cal-filter {
     min-height: 44px;
     padding: 0 12px;
@@ -2597,6 +2696,1006 @@ export default css`
   }
 
   .add-calendar {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  /* --- People and shared spaces (backlog item 821) ------------------------------
+     A face is a round mark in its color: a picture, an icon or an initial. It is decorative, the
+     name beside it says who it is. A shared space with no look of its own draws a gray one. */
+  .face {
+    flex: none;
+    box-sizing: border-box;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    overflow: hidden;
+    border: 2px solid var(--face-color, var(--divider-color));
+    border-radius: 50%;
+    color: var(--face-color, var(--secondary-text-color));
+    font-size: 16px;
+    font-weight: 500;
+    --mdc-icon-size: 22px;
+  }
+
+  .face img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  .face .icon {
+    fill: currentcolor;
+  }
+
+  .people-kind {
+    color: var(--secondary-text-color);
+    font-size: 13px;
+    font-weight: 400;
+  }
+
+  .people-sources {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px 12px;
+  }
+
+  .people-source {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    --mdc-icon-size: 16px;
+  }
+
+  .people-source .icon,
+  .people-source-icon {
+    fill: var(--secondary-text-color);
+  }
+
+  .people-sources-list {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .people-source-row .cal-body.static {
+    cursor: default;
+  }
+
+  .people-note,
+  .people-ask {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 8px;
+    margin: 4px 0 8px;
+    color: var(--secondary-text-color);
+    font-size: 14px;
+  }
+
+  .people-belongs {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 16px;
+    border-radius: 12px;
+    background: var(--secondary-background-color);
+  }
+
+  .people-belongs .cal-text {
+    flex: 1;
+  }
+
+  .people-page-face {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .people-page-face .cal-title {
+    font-size: 16px;
+    font-weight: 500;
+  }
+
+  /* --- Profiles (backlog item 821) --------------------------------------------------------
+     The landing's Profiles block (A34): its title with Add at the header's end and the line under
+     it, a profile's row with its bold name, its avatar and the calendars and lists it holds, a
+     lock after a private one, then All Calendars & Lists as a row shaped like the overview's
+     others; and the Add dialog, the editor's own, over Home Assistant's. */
+  .profiles-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px 12px;
+  }
+
+  .profiles-block > .profiles-hint {
+    margin-block: -8px 0;
+  }
+
+  .profile-list .cal-title {
+    font-weight: 500;
+  }
+
+  /* All Calendars & Lists spans the block, as the profiles' rows do, 4px under the last one's
+     divider and 4px above the frame's edge, rounding its bottom corners as a list's last row does
+     (.row-group): the frame's radius less its border and those 4px. */
+  .cal-block > .profiles-all {
+    margin-inline: 0;
+    margin-block: -8px -8px;
+  }
+
+  .profiles-all > .nav-row {
+    border-bottom-left-radius: calc(var(--ha-card-border-radius, 12px) - 5px);
+    border-bottom-right-radius: calc(var(--ha-card-border-radius, 12px) - 5px);
+  }
+
+  /* A calendar's later entries on a profile's page keep the place of the handle its first one
+     carries, which moves them all. */
+  .drag-spacer {
+    flex: none;
+    width: 40px;
+  }
+
+  .profiles-upgrade {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 4px 0 8px;
+    color: var(--secondary-text-color);
+    font-size: 14px;
+    --mdc-icon-size: 18px;
+  }
+
+  .profiles-upgrade .icon {
+    flex: none;
+    fill: currentcolor;
+  }
+
+  .ccp-avatar.profile-avatar {
+    --ccp-avatar-size: 36px;
+    font-size: 15px;
+  }
+
+  .profile-children {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px 12px;
+  }
+
+  .profile-child {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    --mdc-icon-size: 16px;
+  }
+
+  .profile-child .icon,
+  .profile-lock {
+    fill: var(--secondary-text-color);
+  }
+
+  /* A private calendar's lock, secondary to the name it follows, at one size on every row. */
+  .profile-lock {
+    --mdc-icon-size: 15px;
+    flex: none;
+  }
+
+  .add-dialog {
+    box-sizing: border-box;
+    inline-size: min(560px, calc(100vw - 32px));
+    max-block-size: calc(100vh - 64px);
+    padding: 0;
+    border: none;
+    border-radius: 16px;
+    background: var(--card-background-color, var(--primary-background-color));
+    /* Raised on a dark theme, as Material lifts a dialog there: a white overlay over the card's
+       surface, 6% while the editor is drawn dark (--calendar-card-avatar-dark is 1 then, and unset
+       in light). Home Assistant's dark card gray sat 28 against a page of 19 under the scrim. */
+    background-image: linear-gradient(
+      rgba(255, 255, 255, calc(var(--calendar-card-avatar-dark, 0) * 0.06)),
+      rgba(255, 255, 255, calc(var(--calendar-card-avatar-dark, 0) * 0.06))
+    );
+    color: var(--primary-text-color);
+  }
+
+  .add-dialog[open] {
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* Home Assistant's own scrim. The browser's tenth of black left a dark theme's dialog the
+     page's own gray beside it (1.04:1), as if it were part of the editor. */
+  .add-dialog::backdrop {
+    background: rgba(0, 0, 0, 0.32);
+  }
+
+  .add-dialog-head,
+  .add-dialog-actions {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 12px 16px;
+  }
+
+  .add-dialog-head h2 {
+    margin: 0;
+    font-size: 20px;
+    font-weight: 500;
+  }
+
+  .add-dialog-body {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 0 16px;
+    overflow: auto;
+  }
+
+  .add-dialog-actions {
+    justify-content: flex-end;
+  }
+
+  .add-offers {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 8px;
+  }
+
+  /* Move & Copy (A9) and All Calendars & Lists: the step header and progress in the dialog's
+     head, radio and checkbox rows grouped under each profile's avatar and name, the review's
+     sections, and the line a move leaves beside a profile it emptied. */
+  .move-dialog-head {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .move-dialog-head .wizard-head {
+    margin: 0;
+  }
+
+  .move-spacer {
+    flex: 1;
+  }
+
+  .move-finder {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .move-search input,
+  .move-new-name input {
+    box-sizing: border-box;
+    inline-size: 100%;
+    min-block-size: 44px;
+    padding: 8px 12px;
+    border: 1px solid var(--divider-color);
+    border-radius: 8px;
+    background: var(--card-background-color, var(--primary-background-color));
+    color: var(--primary-text-color);
+    font: inherit;
+  }
+
+  .move-new {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding-inline-start: 32px;
+  }
+
+  .move-new-name {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .move-groups {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .move-group-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0 0 4px;
+    font-size: 15px;
+    font-weight: 500;
+  }
+
+  .move-group-head .ccp-avatar,
+  .move-choices .ccp-avatar {
+    --ccp-avatar-size: 28px;
+    font-size: 12px;
+    flex: none;
+  }
+
+  .move-source-label {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-block-size: 44px;
+    padding: 4px 8px;
+    cursor: pointer;
+  }
+
+  .move-source-label input {
+    flex: none;
+    inline-size: 20px;
+    block-size: 20px;
+    margin: 0;
+  }
+
+  .move-source.checked {
+    border-radius: 8px;
+    background: rgba(var(--rgb-primary-color, 3, 169, 244), 0.08);
+  }
+
+  .move-reason {
+    color: var(--secondary-text-color);
+    font-style: italic;
+  }
+
+  .move-review {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .move-review-head {
+    margin: 0;
+    font-size: 15px;
+    font-weight: 500;
+  }
+
+  .move-review-lines {
+    margin: 0;
+    padding-inline-start: 20px;
+  }
+
+  .move-check {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-block-size: 44px;
+    cursor: pointer;
+  }
+
+  .move-check input {
+    flex: none;
+    inline-size: 20px;
+    block-size: 20px;
+    margin: 0;
+  }
+
+  /* The review: Who Sees It and the to-dos as tinted boxes, the warning one in the warning color
+     with its checkbox inside, a line between it and its checkbox. */
+  .move-review {
+    gap: 12px;
+  }
+
+  .move-review-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .move-review-text {
+    margin: 0;
+  }
+
+  .move-callout {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 12px 16px;
+    border-radius: var(--ha-card-border-radius, 12px);
+    background: var(--secondary-background-color);
+  }
+
+  .move-callout .move-review-text {
+    color: var(--secondary-text-color);
+  }
+
+  .move-callout.warning {
+    background: rgba(var(--rgb-warning-color, 255, 166, 0), 0.24);
+  }
+
+  .move-callout.warning .move-review-text {
+    color: var(--primary-text-color);
+  }
+
+  .move-callout-icon {
+    --mdc-icon-size: 22px;
+    flex: none;
+    color: color-mix(in oklab, var(--warning-color, #ffa600) 55%, var(--primary-text-color));
+  }
+
+  .move-callout .move-check {
+    margin-block-start: 4px;
+    border-block-start: 1px solid var(--divider-color);
+  }
+
+  .move-review-line {
+    margin: 0;
+    color: var(--secondary-text-color);
+  }
+
+  .move-review-line strong {
+    color: var(--primary-text-color);
+    font-weight: 500;
+  }
+
+  /* Each calendar or list moved: its name, then its looks under the profile it leaves and the one
+     it goes to, the new side tinted, as the design's review draws them. */
+  .move-compare {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .move-compare-head {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin: 0;
+    font-size: 15px;
+    font-weight: 500;
+  }
+
+  .move-compare-table {
+    inline-size: 100%;
+    border-collapse: separate;
+    border-spacing: 0;
+    table-layout: fixed;
+  }
+
+  .move-compare-table th,
+  .move-compare-table td {
+    padding: 8px;
+    border-block-end: 1px solid var(--divider-color);
+    text-align: start;
+    vertical-align: middle;
+    font-weight: 400;
+    overflow-wrap: anywhere;
+  }
+
+  .move-compare-table tbody tr:last-child > * {
+    border-block-end: none;
+  }
+
+  .move-compare-table thead th,
+  .move-compare-table thead td {
+    vertical-align: bottom;
+  }
+
+  .move-compare-table tbody th {
+    inline-size: 30%;
+    padding-inline-start: 0;
+    color: var(--secondary-text-color);
+  }
+
+  .move-compare-table .to {
+    background: rgba(var(--rgb-primary-color, 3, 169, 244), 0.1);
+  }
+
+  .move-compare-table thead .to {
+    border-start-start-radius: 12px;
+    border-start-end-radius: 12px;
+  }
+
+  .move-compare-table tbody tr:last-child .to {
+    border-end-start-radius: 12px;
+    border-end-end-radius: 12px;
+  }
+
+  .move-compare-table tr.same td {
+    color: var(--secondary-text-color);
+  }
+
+  .move-compare-table tr.changed td.to {
+    font-weight: 500;
+  }
+
+  .move-compare-side {
+    display: block;
+    color: var(--secondary-text-color);
+    font-size: 13px;
+  }
+
+  .move-compare-who {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--primary-text-color);
+    font-weight: 500;
+  }
+
+  .move-compare-who .ccp-avatar {
+    --ccp-avatar-size: 28px;
+    font-size: 12px;
+    flex: none;
+  }
+
+  .move-compare-value {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .move-prefix {
+    min-inline-size: 0;
+    max-inline-size: 100%;
+  }
+
+  .move-prefix .ccp-avatar {
+    --ccp-avatar-size: 24px;
+    font-size: 11px;
+    flex: none;
+  }
+
+  .move-prefix .cal-badge:not(.cal-badge-text) {
+    inline-size: auto;
+    min-inline-size: 24px;
+    max-inline-size: 100%;
+  }
+
+  .move-prefix .cal-badge {
+    font-size: 15px;
+  }
+
+  .move-prefix .cal-badge-text {
+    max-inline-size: 100%;
+  }
+
+  .move-swatch {
+    flex: none;
+    inline-size: 14px;
+    block-size: 14px;
+    border-radius: 50%;
+  }
+
+  .move-swatch.neutral {
+    box-sizing: border-box;
+    border: 2px solid var(--secondary-text-color);
+  }
+
+  .create-offers {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 8px;
+  }
+
+  .create-offers .hint {
+    flex-basis: 100%;
+    margin: 0;
+  }
+
+  .create-dialog {
+    inline-size: min(440px, calc(100vw - 32px));
+  }
+
+  .create-warning {
+    color: var(--warning-color, var(--secondary-text-color));
+  }
+
+  /* --- All Calendars & Lists ------------------------------------------------
+     One framed list, as the overview's Calendars & Lists block: each profile's head on a tint,
+     its avatar ringed as on the Profiles list, its calendars and lists as 44px rows indented under
+     it, with an inset hairline between them, their kind icons neutral (backlog items 852 and 868,
+     DESIGN A42). Heads, rows and the line beside a held row are siblings placed by CSS order, so
+     the keyboard grab shows a row in another profile without taking its handle out of the DOM. */
+  .sources-move-copy {
+    margin-inline-start: auto;
+  }
+
+  .move-search {
+    position: relative;
+  }
+
+  .move-search-icon {
+    position: absolute;
+    inset-inline-start: 12px;
+    top: 50%;
+    transform: translateY(-50%);
+    color: var(--secondary-text-color);
+    pointer-events: none;
+  }
+
+  .move-search:has(.move-search-icon) input {
+    padding-inline-start: 44px;
+  }
+
+  .src-list {
+    gap: 0;
+    border: 1px solid var(--divider-color);
+    border-radius: var(--ha-card-border-radius, 12px);
+  }
+
+  /* A head is ruled above and below, full width; the row drawn before it has no hairline of its
+     own, which would show through the head's translucent tint and rule, and a head drawn under
+     another takes that one's rule (move-copy.ts › drawnPlaces). */
+  .src-head {
+    margin: 0;
+    border-top: 1px solid var(--divider-color);
+    border-bottom: 1px solid var(--divider-color);
+    background: var(--secondary-background-color);
+    font: inherit;
+  }
+
+  @supports (color: color-mix(in srgb, red, blue)) {
+    .src-head {
+      background: color-mix(in srgb, var(--primary-text-color) 4%, transparent);
+    }
+  }
+
+  .src-head:first-child {
+    border-top: none;
+    border-start-start-radius: inherit;
+    border-start-end-radius: inherit;
+  }
+
+  .src-head.stacked {
+    border-top: none;
+  }
+
+  .src-head.last {
+    border-bottom: none;
+    border-end-start-radius: inherit;
+    border-end-end-radius: inherit;
+  }
+
+  .src-head-button {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    box-sizing: border-box;
+    inline-size: 100%;
+    min-block-size: 48px;
+    padding: 6px 12px 6px 14px;
+    border: none;
+    border-radius: inherit;
+    background: none;
+    color: var(--primary-text-color);
+    cursor: pointer;
+    font: inherit;
+    font-size: 15px;
+    font-weight: 600;
+    text-align: start;
+  }
+
+  .src-head-button:focus-visible {
+    outline: 2px solid var(--calendar-card-editor-focus-ring);
+    outline-offset: -4px;
+  }
+
+  .src-head .ccp-avatar {
+    --ccp-avatar-size: 32px;
+    flex: none;
+    font-size: 13px;
+  }
+
+  /* The count, or what a dragged row would take from the profile, on one line, so the head keeps
+     its height while a drag measures the list once. */
+  .src-head-name {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* The count keeps its room where the head is short of it, as on a phone, and the name gives way:
+     "Grandparents Weekend House" ellipsized rather than "· 1 list" lost. Capped, so the longer
+     words of a drag never take the name whole. */
+  .src-head-count {
+    flex-shrink: 0;
+    min-width: 0;
+    max-inline-size: 70%;
+    margin-inline-start: auto;
+    overflow: hidden;
+    color: var(--secondary-text-color);
+    font-size: 12px;
+    font-weight: 400;
+    letter-spacing: 0.01em;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .src-list .nav-chevron {
+    --mdc-icon-size: 18px;
+    fill: var(--secondary-text-color);
+  }
+
+  /* A drag into another profile marks its head with a bar in that profile's color, else the
+     focus ring's. */
+  .src-head.target {
+    box-shadow: inset 4px 0 0 var(--src-color, var(--calendar-card-editor-focus-ring));
+  }
+
+  .src-list > .cal-group {
+    position: relative;
+    gap: 0;
+  }
+
+  /* A border rather than a fill, so forced colors keep it. */
+  .src-list > .cal-group::after {
+    content: '';
+    position: absolute;
+    inset-block-end: 0;
+    inset-inline: 56px 16px;
+    border-bottom: 1px solid var(--divider-color);
+    opacity: 0.65;
+    pointer-events: none;
+  }
+
+  /* Nor does a held row, whose ring it would cross. */
+  .src-list > .cal-group.end::after,
+  .src-list > .cal-group.grabbed::after {
+    display: none;
+  }
+
+  /* The last row's hover and press fill keep to the frame's rounded corners. */
+  .src-list > .cal-group.last > .cal-row:last-child {
+    border-end-start-radius: calc(var(--ha-card-border-radius, 12px) - 1px);
+    border-end-end-radius: calc(var(--ha-card-border-radius, 12px) - 1px);
+  }
+
+  .src-list .cal-row,
+  .src-list .cal-body {
+    min-height: 44px;
+    border: none;
+    border-radius: 0;
+  }
+
+  .src-list .cal-row {
+    gap: 2px;
+    padding-inline: 10px 4px;
+  }
+
+  .src-list .cal-body {
+    gap: 10px;
+    padding: 6px 4px;
+  }
+
+  /* The handle keeps the full secondary ink: dimmed, it measured under 3:1. */
+  .src-list .drag-handle {
+    --mdc-icon-size: 18px;
+    width: 36px;
+  }
+
+  .src-list .row-more {
+    --mdc-icon-size: 20px;
+    width: 40px;
+    height: 40px;
+    color: var(--secondary-text-color);
+  }
+
+  .src-list .cal-body:focus-visible {
+    outline-offset: -2px;
+  }
+
+  @media (hover: hover) {
+    .src-list .cal-row:has(> .cal-body:hover) {
+      background: var(--secondary-background-color);
+    }
+  }
+
+  /* The row draws the body's hover and press, so the body draws neither. */
+  .src-list .cal-body {
+    background: none;
+  }
+
+  .src-list > .cal-group.grabbed {
+    border-radius: 8px;
+    outline: 2px solid var(--calendar-card-editor-focus-ring);
+    outline-offset: -2px;
+  }
+
+  .src-gap {
+    flex: none;
+    inline-size: 8px;
+  }
+
+  /* A row's kind, neutral as the Profiles list draws it: the color is its profile's avatar's. */
+  .src-kind {
+    --mdc-icon-size: 18px;
+    flex: none;
+    fill: var(--secondary-text-color);
+  }
+
+  .src-name {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 14px;
+    font-weight: 400;
+  }
+
+  .src-list .strip {
+    margin: 0 8px 8px;
+  }
+
+  /* No rule under it: a head or the frame's edge always follows. */
+  .src-empty {
+    margin: 0;
+    padding: 12px 16px;
+    padding-inline-start: 48px;
+    color: var(--secondary-text-color);
+    font-size: 13px;
+  }
+
+  .src-extra > .grab-status,
+  .src-extra > .src-question {
+    margin: 4px 8px;
+  }
+
+  /* Where a pointer drag would drop: a line at no height, so drawing it moves no row. */
+  .src-drop {
+    position: relative;
+    z-index: 2;
+    block-size: 0;
+  }
+
+  .src-drop::before {
+    content: '';
+    position: absolute;
+    inset-inline: 8px;
+    top: -1px;
+    border-top: 2px solid var(--calendar-card-editor-focus-ring);
+  }
+
+  .src-drop-tag {
+    position: absolute;
+    inset-inline-end: 16px;
+    top: 0;
+    transform: translateY(-50%);
+    padding: 0 8px;
+    border: 1px solid var(--calendar-card-editor-focus-ring);
+    border-radius: 10px;
+    background: var(--card-background-color, var(--primary-background-color));
+    color: var(--primary-text-color);
+    font-size: 12px;
+    line-height: 18px;
+    white-space: nowrap;
+  }
+
+  .src-question {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 8px 12px;
+    border-radius: 8px;
+    background: var(--secondary-background-color);
+  }
+
+  .src-question > p {
+    display: flex;
+    gap: 8px;
+    margin: 0;
+    font-size: 13px;
+    --mdc-icon-size: 18px;
+  }
+
+  .src-question > p > svg {
+    flex: none;
+    color: var(--warning-color, var(--secondary-text-color));
+  }
+
+  .src-question-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+  }
+
+  .people-look-toggle {
+    align-self: stretch;
+    justify-content: flex-start;
+  }
+
+  .people-look-value {
+    margin-inline-start: auto;
+    color: var(--secondary-text-color);
+  }
+
+  .people-subheading {
+    margin: 8px 0 0;
+    font-size: 15px;
+    font-weight: 500;
+  }
+
+  /* A profile's Color is a group of choices, not a box: no frame, as every field around it has
+     none. Doubled to win over .color-panel, which comes later and frames the Own Color panel; and
+     WebKit drew that frame broken beside the legend. */
+  .people-color.people-color {
+    margin: 0;
+    padding: 0;
+    border: none;
+    border-radius: 0;
+  }
+
+  /* --- Converting an existing card (backlog item 822) ---------------------------
+     A candidate's before and after: a small table, its chip drawn as a dot or a face before its
+     name. The faces and dots are the people block's and the color control's, smaller. */
+  .conversion-line {
+    --mdc-icon-size: 18px;
+  }
+
+  .conversion-line > .icon {
+    fill: var(--secondary-text-color);
+  }
+
+  .conversion-candidates {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .conversion-candidate {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+  }
+
+  .conversion-preview {
+    border-collapse: collapse;
+    font-size: 14px;
+  }
+
+  .conversion-preview th,
+  .conversion-preview td {
+    padding: 4px 16px 4px 0;
+    text-align: start;
+    vertical-align: middle;
+  }
+
+  .conversion-preview th {
+    color: var(--secondary-text-color);
+    font-size: 12px;
+    font-weight: 500;
+  }
+
+  .conversion-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .conversion-chip .face,
+  .conversion-chip .color-dot {
+    width: 20px;
+    height: 20px;
+    border-width: 1px;
+    font-size: 11px;
+    --mdc-icon-size: 14px;
+  }
+
+  .conversion-changes {
+    margin: 0;
+    padding-inline-start: 20px;
+    color: var(--secondary-text-color);
+    font-size: 13px;
+    line-height: 1.45;
+  }
+
+  .conversion-shared {
+    gap: 12px;
+  }
+
+  .conversion-shortcut {
+    align-items: flex-start;
+  }
+
+  .conversion-shortcut .cal-text {
     display: flex;
     flex-direction: column;
     gap: 8px;
@@ -2624,8 +3723,12 @@ export default css`
     fill: currentcolor;
   }
 
+  /* Disabled, a filled button steps back as a plain one does: a faint fill of the text color and
+     the disabled ink. The theme's disabled color under white text read as enabled on a dark theme,
+     where it is a dark gray (9.4:1). */
   .text-button.filled:disabled {
-    background: var(--disabled-color, #bdbdbd);
+    background: rgba(127, 127, 127, 0.12);
+    color: var(--disabled-text-color);
   }
 
   /* An add action (Add Calendar, Add Button) is its list's one primary action, so it is a tonal
@@ -3014,7 +4117,12 @@ export default css`
     border: none;
     border-bottom: 1px solid var(--divider-color);
     border-radius: 4px 4px 0 0;
-    background: var(--secondary-background-color);
+    /* Home Assistant's own field fill, so Own Color reads as the Name field beside it does:
+       ha-input's since 2026.5, mwc's before it. */
+    background: var(
+      --ha-color-form-background,
+      var(--mdc-text-field-fill-color, var(--secondary-background-color))
+    );
     color: var(--primary-text-color);
     cursor: pointer;
     font: inherit;
@@ -3154,6 +4262,79 @@ export default css`
     outline-offset: 2px;
   }
 
+  /* The swatch of a color of the user's own while none is chosen: a hue wheel behind a plus, in the
+     text color, which reads on its every hue. Chosen, it is that color, checked as a swatch is.
+     The wheel is sized to the border box: sized to the padding box, as a background is by default,
+     it repeats under the translucent border, which then shows the opposite edge's hue on each side
+     and cuts the circle flat at top, bottom, left and right. */
+  .custom-swatch.add .color-dot {
+    background: conic-gradient(
+        from 90deg,
+        #f44336,
+        #ffeb3b,
+        #4caf50,
+        #00bcd4,
+        #3f51b5,
+        #9c27b0,
+        #f44336
+      )
+      border-box;
+  }
+
+  .custom-swatch.add .color-dot .icon {
+    fill: #fff;
+  }
+
+  .custom-swatch:not(.add) .color-dot {
+    outline: 2px solid var(--primary-text-color);
+    outline-offset: 2px;
+  }
+
+  /* Forced colors would drop every swatch's fill, and with it the one thing that tells one color
+     from the next. Where the color is what a dot shows, a choice or a value (the color control,
+     Quick Setup's colors, Split's parts, Move & Copy's comparison), it keeps its color, ringed in
+     the system's text color so it stands apart from any system background, the chosen one ringed
+     in the selection's color; None is crossed in the text color. Where a dot only marks a calendar
+     beside its name, it is a disc in the text color, as a list's dot is on the card. */
+  @media (forced-colors: active) {
+    .color-dot,
+    .move-swatch {
+      forced-color-adjust: none;
+      border-color: CanvasText;
+    }
+
+    .color-dot.crossed {
+      background: linear-gradient(135deg, transparent 46%, CanvasText 46% 54%, transparent 54%);
+    }
+
+    .move-swatch:not(.neutral) {
+      box-shadow: 0 0 0 1px CanvasText;
+    }
+
+    .color-swatch:has(input:checked) .color-dot,
+    .custom-swatch:not(.add) .color-dot {
+      outline-color: Highlight;
+    }
+
+    .cal-dot {
+      forced-color-adjust: none;
+      background: CanvasText;
+    }
+
+    .quick-setup-swatches .cal-dot,
+    .split-part-head .cal-dot,
+    .split-done-row .cal-dot {
+      background: var(--cal-dot, var(--primary-color));
+      box-shadow: 0 0 0 1px CanvasText;
+    }
+
+    /* A chosen chip, whose tint is dropped, says so in the selection's color. */
+    .chip-choice:has(input:checked):not(:has(input:focus-visible)) {
+      outline: 2px solid Highlight;
+      outline-offset: -2px;
+    }
+  }
+
   /* Clear of a focused swatch's ring, which reaches 4px past it: the tip is the text color, which
      the ring does not clear. */
   .color-tip {
@@ -3278,6 +4459,17 @@ export default css`
   /* A toolbar button's row is not inside a calendar block, so the rule above never reaches it. It
      fills the same way, to the same four classes' worth, and its hover is an outline alone. */
   .button-list .cal-row:has(> .cal-body:active) {
+    background: rgba(var(--rgb-primary-color, 3, 169, 244), 0.14);
+  }
+
+  /* A profile's page lists its calendars and lists outside a calendar block, so each row's body
+     answers a press for itself, after the hover it outranks. */
+  .profile-child-list .cal-row > .cal-body:active {
+    background: rgba(var(--rgb-primary-color, 3, 169, 244), 0.14);
+  }
+
+  /* All Calendars & Lists' rows fill whole under a press, as the overview's block's rows do. */
+  .src-list .cal-row:has(> .cal-body:active) {
     background: rgba(var(--rgb-primary-color, 3, 169, 244), 0.14);
   }
 

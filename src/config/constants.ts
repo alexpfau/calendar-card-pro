@@ -486,6 +486,31 @@ export const UI = {
    */
   LEGEND_UNFOLD_MARGIN: 2,
 
+  /**
+   * The heading row's gap either side of chips that all fit, and of every other control in it
+   * (`.card-toolbar.toolbar-heading`).
+   */
+  LEGEND_ROW_GAP: 8,
+
+  /**
+   * The gap either side of chips that scroll: from the title's block to the strip, and from the
+   * strip's fade to the arrows (`.toolbar-heading.chips-scroll`). The header's next spacing step
+   * above the row's own gap, so the strip reads as a part of its own.
+   */
+  LEGEND_STRIP_GAP: 16,
+
+  /**
+   * The room the strip keeps at its end for a focus ring, where chips that fit give it back with
+   * a negative margin (`.toolbar-legend.scrolls`).
+   */
+  LEGEND_STRIP_GUTTER: 4,
+
+  /**
+   * How far a scrolling strip fades out on a side with more chips beyond it, as its stylesheet
+   * draws it. A mask over the strip's ends, so its minimum charges it nothing (`stripMinimum`).
+   */
+  LEGEND_STRIP_FADE: 16,
+
   SEPARATOR_SPACING: {
     WEEK: 1,
     MONTH: 1.5,

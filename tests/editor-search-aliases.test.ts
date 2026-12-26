@@ -36,7 +36,7 @@ interface Family {
   field: string;
   /** Where it is set: on the card, or in one calendar's form; or a page, a tab, or a block of the
    * overview's own. */
-  scope: 'card' | 'calendar' | 'page' | 'ha-tab' | 'overview' | 'todo-list';
+  scope: 'card' | 'calendar' | 'page' | 'ha-tab' | 'overview' | 'todo-list' | 'profile';
   /** Users' words for it, none of which its label, helper or key contains. */
   queries: ReadonlyArray<string>;
   /** Searched on a card with to-do lists, its toolbar shown, which alone builds the setting. */
@@ -55,10 +55,12 @@ const FAMILIES: Readonly<Record<string, Family>> = {
     scope: 'calendar',
     queries: ['text size', 'bigger text'],
   },
-  'entity.visibility.aliases': {
+  // Who Sees It is a profile's (backlog item 821, DESIGN A28): its words find the profile's own
+  // setting.
+  'profiles.who_sees_it.aliases': {
     field: 'visibility',
-    scope: 'calendar',
-    queries: ['who sees', 'specific users'],
+    scope: 'profile',
+    queries: ['conditions', 'specific users'],
   },
   // The words for what the switch does, which its label, one adjective, leaves out.
   'entity.private.aliases': {
@@ -68,6 +70,11 @@ const FAMILIES: Readonly<Record<string, Family>> = {
   },
   'entity.blocklist.aliases': { field: 'blocklist', scope: 'calendar', queries: ['exclude'] },
   'entity.allowlist.aliases': { field: 'allowlist', scope: 'calendar', queries: ['include only'] },
+  'entity.filter_match.aliases': {
+    field: 'filter_match',
+    scope: 'calendar',
+    queries: ['whole word', 'starts with'],
+  },
   'entity.year_pattern.aliases': {
     field: 'year_pattern',
     scope: 'calendar',
@@ -156,6 +163,11 @@ const FAMILIES: Readonly<Record<string, Family>> = {
   },
   // The YAML's own word for what the editor calls Full Size, the name of the toolbar chip and the
   // action that open it, and what people call it elsewhere.
+  'overlay.size.aliases': {
+    field: 'size',
+    scope: 'card',
+    queries: ['full screen', 'kiosk'],
+  },
   'page.full_size.aliases': {
     field: 'full_size',
     scope: 'page',
@@ -282,6 +294,7 @@ function rows(language: string, query: string, todos = false): Record<Family['sc
     'ha-tab': [],
     overview: [],
     'todo-list': [],
+    profile: [],
   } as Record<Family['scope'], string[]>;
   for (const { entry } of search(searchIndex(config, { workspace: 'list', language }), query)) {
     const { target } = entry;
@@ -289,8 +302,11 @@ function rows(language: string, query: string, todos = false): Record<Family['sc
     else if (target.kind === 'ha-tab') found['ha-tab'].push(target.tab);
     else if (target.kind === 'overview') found.overview.push(target.block);
     else if (target.kind === 'todo-list') found['todo-list'].push(entry.label);
-    else if (target.kind === 'split') continue;
-    else {
+    else if (target.kind === 'split' || target.kind === 'rules') continue;
+    else if (target.kind === 'profile') {
+      // A profile's own setting, by the key its row writes; its page's row, by its name.
+      if (target.focus !== undefined) found.profile.push(entry.yamlPath.split('.').pop()!);
+    } else {
       found[target.kind === 'field' ? 'card' : 'calendar'].push(parseFieldId(target.id).name);
     }
   }
