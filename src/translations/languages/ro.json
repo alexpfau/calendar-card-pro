@@ -97,6 +97,8 @@
   "notAddedTo": "Nu s-a adăugat în {calendars}: {reason}",
   "notConfirmedIn": "Încă neconfirmat: {calendars}",
   "eventSeriesChanged": "Această serie a fost modificată în altă parte. Această modificare nu a fost salvată.",
+  "eventSeriesUnchecked": "Această serie nu a putut fi verificată, așa că nu s-a salvat nimic. Încearcă din nou.",
+  "eventSeriesBound": "Din această zi nu se pot modifica toate evenimentele viitoare ale seriei. Se poate modifica doar acest eveniment.",
   "filterTotal": "Filtru calendare, calendare: {count}",
   "filterHidden": "Ascunse: {names}",
   "showAll": "Arată toate",

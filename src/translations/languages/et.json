@@ -118,6 +118,8 @@
   "notAddedTo": "Ei lisatud – {calendars}: {reason}",
   "notConfirmedIn": "Pole veel kinnitatud: {calendars}",
   "eventSeriesChanged": "Seda sarja muudeti mujal. Seda muudatust ei salvestatud.",
+  "eventSeriesUnchecked": "Seda sarja ei saanud kontrollida, seega ei salvestatud midagi. Proovi uuesti.",
+  "eventSeriesBound": "Sellest päevast alates ei saa muuta kõiki sarja tulevasi sündmusi. Muuta saab ainult seda sündmust.",
   "filterTotal": "Kalendrite filter, {count} kalendrit",
   "filterHidden": "Peidetud: {names}",
   "showAll": "Näita kõiki",

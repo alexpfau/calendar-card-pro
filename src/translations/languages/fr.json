@@ -97,6 +97,8 @@
   "notAddedTo": "Non ajouté à {calendars} : {reason}",
   "notConfirmedIn": "Pas encore confirmé : {calendars}",
   "eventSeriesChanged": "Cette série a été modifiée ailleurs. Cette modification n’a pas été enregistrée.",
+  "eventSeriesUnchecked": "Cette série n’a pas pu être vérifiée, rien n’a donc été enregistré. Veuillez réessayer.",
+  "eventSeriesBound": "À partir de ce jour, tous les événements futurs de la série ne peuvent pas être modifiés. Seul cet événement peut l’être.",
   "filterTotal": "Filtre des calendriers, {count} calendriers",
   "filterHidden": "Masqués : {names}",
   "showAll": "Tout afficher",

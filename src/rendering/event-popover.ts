@@ -48,12 +48,12 @@ import * as Writes from '../interaction/calendar-writes';
 import * as EventMap from '../interaction/event-map';
 import * as Times from '../interaction/event-times';
 import * as Model from '../interaction/popover-model';
+import { readEvents } from '../interaction/read-events';
 import * as RRule from '../interaction/rrule';
 import type { AvatarData } from '../todos/avatar';
 import * as Localize from '../translations/localize';
-import { addDaysKeepingTime, getLocalDateKey } from '../utils/dates';
+import { getLocalDateKey } from '../utils/dates';
 import * as EventAge from '../utils/event-age';
-import { fetchEvents } from '../utils/events';
 import { formatNameList, isolateClockReadings } from '../utils/format';
 import * as Links from '../utils/links';
 import * as Logger from '../utils/logger';
@@ -176,8 +176,8 @@ type StringKey = keyof typeof T;
  */
 const UNKNOWN_ERROR = 'Unknown error';
 
-/** How long a save of a series waits to hear whether it was changed elsewhere, in milliseconds. */
-const SERIES_TIMEOUT = 5000;
+/** Why a change to a series is not saved, by the sentence that says so. */
+type SeriesProblem = 'eventSeriesChanged' | 'eventSeriesUnchecked' | 'eventSeriesBound';
 
 const FREQUENCIES = ['none', 'daily', 'weekly', 'monthly', 'yearly'] as const;
 const WEEKDAYS: RRule.Weekday[] = ['MO', 'TU', 'WE', 'TH', 'FR', 'SA', 'SU'];
@@ -316,11 +316,6 @@ export class EventPopover extends Shell.PopoverShell {
   };
 
   private _original?: Model.Draft;
-  /**
-   * Whether the series is known to have changed since the popover opened (`_seriesChanged`), so that
-   * no later save writes over it, though its question fails. One occurrence can still be saved.
-   */
-  private _seriesStale = false;
   /**
    * The times the event had before All day was last switched on, which switching it off gives
    * back (`_setAllDay`): a slot tapped in a grid, or an event's own. None for a draft that has
@@ -512,7 +507,6 @@ export class EventPopover extends Shell.PopoverShell {
     this._timeLeftOpen = false;
     this._carriedDay = undefined;
     this._original = { ...draft, times: { ...draft.times } };
-    this._seriesStale = false;
     // Dropped by a drag: the move is the change, and the only question left is which
     // occurrences it covers (`_requestClose` asks it for a repeating event).
     this._draft =
@@ -861,22 +855,19 @@ export class EventPopover extends Shell.PopoverShell {
     this._editing = undefined;
     this._error = undefined;
     if (original && Model.changesSeries(params.entry, range)) {
-      if (!this._seriesStale) {
-        const revision = Zone.currentRevision();
-        const changed = await this._seriesChanged(hass, params, original);
-        // Outdated meanwhile, it closes without writing, as it would have before Save (`updated`).
-        if (this._outdated || Zone.currentRevision() !== revision) {
-          if (openId === this._openId) this._phase = 'edit';
-          return;
-        }
-        // The card may not know either, and would open the event as it was once more.
-        if (changed) params.updated(params.calendarId);
-        if (openId === this._openId) this._seriesStale = changed;
-        else if (changed) return;
+      const revision = Zone.currentRevision();
+      const problem = await this._seriesProblem(hass, params, draft, original);
+      // Outdated meanwhile, it closes without writing, as it would have before Save (`updated`).
+      if (this._outdated || Zone.currentRevision() !== revision) {
+        if (openId === this._openId) this._phase = 'edit';
+        return;
       }
-      if (this._seriesStale && openId === this._openId) {
+      if (problem) {
+        // The card may not know either, and would open the event as it was once more.
+        if (problem === 'eventSeriesChanged') params.updated(params.calendarId);
+        if (openId !== this._openId) return;
         this._phase = 'edit';
-        this._error = this._card('eventSeriesChanged');
+        this._error = this._card(problem);
         this._refocusAfterFailure(focused, openId);
         return;
       }
@@ -926,43 +917,38 @@ export class EventPopover extends Shell.PopoverShell {
   }
 
   /**
-   * Whether a series no longer repeats as it did when the popover opened on it (backlog item 983),
-   * asked of Home Assistant before a write that covers more than one occurrence. Changed from a later
-   * day on elsewhere, the series ends its rule there. Written over with the rule it had, those days
-   * came twice; written with the rule it has now, from its first day on, they were erased. So nothing
-   * is written over a series that changed.
+   * Asks Home Assistant whether a series still repeats as it did when the popover opened on it,
+   * before a write that covers more than one occurrence (backlog item 983). Changed from a later day
+   * on elsewhere, a series ends its rule there. Written over with the rule it had, those days came
+   * twice; written with the rule it has now, from its first day on, they were erased. So nothing is
+   * written over a series that changed, nor over one nobody could ask about: a day lost this way
+   * can't be brought back. Nor from a day that would take others along (`Model.losesDays`), except
+   * to another calendar, since a move adds the series there and deletes no more than it here.
    *
    * @param hass - Home Assistant
    * @param params - What the popover opened with
+   * @param draft - The draft
    * @param original - The draft the popover opened with
-   * @returns True where the calendar answers with another rule, or without the event. False where it
-   *   doesn't answer in time, so no save fails for the question alone
+   * @returns Why nothing may be written, or undefined
    */
-  private async _seriesChanged(
+  private async _seriesProblem(
     hass: Types.Hass,
     { entry, calendarId }: Model.PopoverParams,
+    draft: Model.Draft,
     original: Model.Draft,
-  ): Promise<boolean> {
-    let timer: number | undefined;
-    const answer = await Promise.race([
-      // A day around it: an all-day event ends on its last day here, and at the next one there.
-      fetchEvents(hass, [{ entity: calendarId }], {
-        start: addDaysKeepingTime(original.times.start, -1),
-        end: addDaysKeepingTime(original.times.end, 2),
-      }),
-      new Promise<undefined>((resolve) => {
-        timer = window.setTimeout(resolve, SERIES_TIMEOUT);
-      }),
-    ]);
-    clearTimeout(timer);
-    if (!answer || answer.failedEntities.length > 0) return false;
+  ): Promise<SeriesProblem | undefined> {
+    const rows = await readEvents(hass, calendarId, Model.seriesWindow(original));
+    if (!rows) return 'eventSeriesUnchecked';
     // An integration may name several rows alike, of which one is the event.
-    return !answer.events.some(
+    const now = rows.find(
       (each) =>
         each.uid === entry?.uid &&
         (each.recurrence_id || undefined) === (entry?.recurrence_id || undefined) &&
         (each.rrule || undefined) === original.storedRule,
     );
+    if (!now) return 'eventSeriesChanged';
+    const stays = Boolean(entry?.recurrence_id) && draft.calendarId === calendarId;
+    return stays && Model.losesDays(rows, now) ? 'eventSeriesBound' : undefined;
   }
 
   /**
@@ -1710,7 +1696,7 @@ export class EventPopover extends Shell.PopoverShell {
       | 'addEvent'
       | 'notAddedTo'
       | 'notConfirmedIn'
-      | 'eventSeriesChanged',
+      | SeriesProblem,
   ): string {
     return Localize.getTranslations(this._cardLanguage)[key];
   }

@@ -97,6 +97,8 @@
   "notAddedTo": "לא נוסף – {calendars}: {reason}",
   "notConfirmedIn": "טרם אושר: {calendars}",
   "eventSeriesChanged": "הסדרה הזו שונתה במקום אחר. השינוי הזה לא נשמר.",
+  "eventSeriesUnchecked": "לא ניתן היה לבדוק את הסדרה הזו, ולכן דבר לא נשמר. יש לנסות שוב.",
+  "eventSeriesBound": "אי אפשר לשנות מהיום הזה את כל האירועים העתידיים בסדרה. אפשר לשנות רק את האירוע הזה.",
   "filterTotal": "מסנן לוחות שנה, {count} לוחות שנה",
   "filterHidden": "מוסתרים: {names}",
   "showAll": "הצגת הכל",

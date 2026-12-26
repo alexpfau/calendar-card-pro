@@ -97,6 +97,8 @@
   "notAddedTo": "Nije dodano – {calendars}: {reason}",
   "notConfirmedIn": "Još nije potvrđeno: {calendars}",
   "eventSeriesChanged": "Ova je serija promijenjena drugdje. Ova promjena nije spremljena.",
+  "eventSeriesUnchecked": "Ovu seriju nije bilo moguće provjeriti pa ništa nije spremljeno. Pokušajte ponovno.",
+  "eventSeriesBound": "Od ovog dana nije moguće promijeniti sve buduće događaje serije. Može se promijeniti samo ovaj događaj.",
   "filterTotal": "Filtar kalendara, kalendari: {count}",
   "filterHidden": "Skriveno: {names}",
   "showAll": "Pokaži sve",

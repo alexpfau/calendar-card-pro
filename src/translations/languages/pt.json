@@ -105,6 +105,8 @@
   "notAddedTo": "Não adicionado a {calendars}: {reason}",
   "notConfirmedIn": "Ainda não confirmado: {calendars}",
   "eventSeriesChanged": "Esta série foi alterada noutro local. Esta alteração não foi guardada.",
+  "eventSeriesUnchecked": "Não foi possível verificar esta série, por isso nada foi guardado. Tente novamente.",
+  "eventSeriesBound": "A partir deste dia, não é possível alterar todos os eventos futuros da série. Só é possível alterar este evento.",
   "filterTotal": "Filtro de calendários, {count} calendários",
   "filterHidden": "Ocultos: {names}",
   "showAll": "Mostrar todos",

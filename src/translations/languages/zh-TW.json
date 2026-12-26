@@ -110,6 +110,8 @@
   "notAddedTo": "未新增至{calendars}：{reason}",
   "notConfirmedIn": "尚未確認：{calendars}",
   "eventSeriesChanged": "此系列已在別處變更。此變更未儲存。",
+  "eventSeriesUnchecked": "無法檢查此系列，因此未儲存任何內容。請再試一次。",
+  "eventSeriesBound": "無法從這一天起變更此系列的所有後續活動。只能變更此活動。",
   "filterTotal": "日曆篩選，{count} 個日曆",
   "filterHidden": "已隱藏：{names}",
   "showAll": "顯示全部",

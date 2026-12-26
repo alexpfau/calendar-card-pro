@@ -545,6 +545,66 @@ export function changesSeries(
   return entry.recurrence_id ? range === 'THISANDFUTURE' : Boolean(entry.rrule);
 }
 
+/** How many days one repeat takes at most, by its frequency. */
+const REPEAT_DAYS: Record<string, number> = { DAILY: 1, WEEKLY: 7, MONTHLY: 31, YEARLY: 366 };
+
+/**
+ * The days a series is read over before all its future events are changed (`losesDays`): a repeat
+ * back and forward, at least 13 months, and forward past the end of its rule, where a part changed
+ * earlier goes on. Never more than five years either way.
+ *
+ * @param original - The draft the popover opened with
+ * @returns The span to ask Home Assistant for
+ */
+export function seriesWindow({ times, storedRule = '' }: Draft): { start: Date; end: Date } {
+  const part = (name: string) =>
+    new RegExp(`(?:^|;)${name}=(\\w+)`, 'i').exec(storedRule)?.[1] ?? '';
+  const repeat = (REPEAT_DAYS[part('FREQ').toUpperCase()] ?? 0) * (Number(part('INTERVAL')) || 1);
+  const [, year, month, day] = /^(\d{4})(\d\d)(\d\d)/.exec(part('UNTIL')) ?? [];
+  const toEnd = year
+    ? (Date.UTC(+year, +month - 1, +day) - times.start.getTime()) / 86400000 + repeat
+    : 0;
+  const days = (count: number) => Math.min(Math.max(403, Math.ceil(count)), 1827);
+  return {
+    start: addDaysKeepingTime(times.start, -days(repeat)),
+    end: addDaysKeepingTime(times.end, days(Math.max(repeat, toEnd))),
+  };
+}
+
+/**
+ * Whether changing this and all future events of a series would lose days of it that the change
+ * doesn't cover (backlog item 984). Home Assistant keeps a series in one record, and one more for
+ * each part changed from a day on and each day changed alone, all under one identifier. In two
+ * places its Local Calendar then replaces all of them by the one written, up to `ical` 14.4:
+ *
+ * - from the first day of a record, which every other record goes with;
+ * - from a day changed alone, which has no rule to go on with.
+ *
+ * A row without a rule tells a day changed alone only beside others that have one: some
+ * integrations name no rule at all.
+ *
+ * @param rows - The calendar's events over `seriesWindow`
+ * @param event - The one among them the popover is on
+ * @returns True where days would be lost
+ */
+export function losesDays(rows: readonly SeriesRow[], event: SeriesRow): boolean {
+  const start = (row: SeriesRow) =>
+    Zone.parse(row.start.dateTime ?? row.start.date ?? '').getTime();
+  const others = rows.filter((row) => row.uid === event.uid);
+  if (!event.rrule) return others.some((row) => row.rrule);
+  return (
+    others.some((row) => row.rrule !== event.rrule) &&
+    !others.some((row) => row.rrule === event.rrule && start(row) < start(event))
+  );
+}
+
+/** What `losesDays` reads of a calendar's event. */
+interface SeriesRow {
+  readonly uid?: string | null;
+  readonly rrule?: string | null;
+  readonly start: { readonly dateTime?: string; readonly date?: string };
+}
+
 /** Why Home Assistant would refuse a draft: no title, or an end that is not after the start. */
 export type DraftProblem = 'missing' | 'duration';
 
