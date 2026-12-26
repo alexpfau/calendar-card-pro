@@ -187,6 +187,11 @@ export interface AddRequest {
   readonly title: string;
   /** The fields beside `item`: one due key at most, and notes. */
   readonly data?: Readonly<Record<string, unknown>>;
+  /**
+   * The same fields read again right before it goes, in place of `data`: an add may wait long for
+   * its turn, and whom it is given to is read by whom the viewer sees then (backlog item 953).
+   */
+  readonly compose?: () => Readonly<Record<string, unknown>>;
   /** The feature bits it needs: 1, and each field's. */
   readonly bits: number;
   /** The starting card's own gates, as a write's. */
@@ -828,6 +833,8 @@ export class TodoOps {
    */
   private sendAdd(add: Add): void {
     const { request } = add;
+    // Before its gates, as what it reads may take a list away.
+    const data = request.compose?.() ?? request.data;
     // Never against a list as it stood before a reconnect, which lacks what changed meanwhile: an
     // ordinary add waits for it in the list's line, and a move's copy is refused.
     const blocked = this.addGate(add) ?? (this.behind(request.listId) ? 'lease' : null);
@@ -854,7 +861,7 @@ export class TodoOps {
     );
     add.sentAt = this.ledger.clock;
     add.timer = setTimeout(() => add.move('unknown', 'timeout'), SEND_TIMEOUT);
-    this.call(request.listId, 'add_item', { ...request.data, item: request.title }).then(
+    this.call(request.listId, 'add_item', { ...data, item: request.title }).then(
       () => {
         if (add.outcome !== 'sending') return;
         if (add.seen) {

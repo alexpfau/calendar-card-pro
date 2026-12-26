@@ -823,17 +823,24 @@ describe('the notes limit on adds and moves', () => {
   const open = () => null;
 
   it('refuses notes longer than the list’s integration keeps', () => {
-    expect(limitedGate(hass, 'todo.tasks', 'x'.repeat(8193), open)()).toBe('too_long');
-    expect(limitedGate(hass, 'todo.tasks', 'x'.repeat(8192), open)()).toBeNull();
+    expect(limitedGate(hass, 'todo.tasks', () => 'x'.repeat(8193), open)()).toBe('too_long');
+    expect(limitedGate(hass, 'todo.tasks', () => 'x'.repeat(8192), open)()).toBeNull();
   });
 
   it('counts characters, not code units, and leaves a list with no known limit alone', () => {
-    expect(limitedGate(hass, 'todo.tasks', '😀'.repeat(8192), open)()).toBeNull();
-    expect(limitedGate(hass, 'todo.other', 'x'.repeat(20000), open)()).toBeNull();
+    expect(limitedGate(hass, 'todo.tasks', () => '😀'.repeat(8192), open)()).toBeNull();
+    expect(limitedGate(hass, 'todo.other', () => 'x'.repeat(20000), open)()).toBeNull();
   });
 
   it('says the card’s own reason first', () => {
-    expect(limitedGate(hass, 'todo.tasks', 'x'.repeat(9000), () => 'offline')()).toBe('offline');
+    expect(
+      limitedGate(
+        hass,
+        'todo.tasks',
+        () => 'x'.repeat(9000),
+        () => 'offline',
+      )(),
+    ).toBe('offline');
   });
 });
 

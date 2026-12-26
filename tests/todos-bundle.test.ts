@@ -298,6 +298,9 @@ const KIT_SHAPES: Readonly<Record<number, readonly string[]>> = {
   // A narrow day's to-dos say their titles and whose they are, and a fade may end short at the
   // inline end as at the start (backlog item 784).
   229: ['1a128d9d8eb8969f'],
+  // A write asks the card to judge the viewer's conditions before it reads whom it goes to (backlog
+  // item 953).
+  230: ['12f721bfd57f969e'],
 };
 
 describe('the kit version', () => {

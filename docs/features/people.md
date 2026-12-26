@@ -387,6 +387,8 @@ profiles:
 - **Hidden, a profile takes no to-dos either.** For someone who doesn't see Anna, **Assigned to**,
   the filter and search leave her out. A to-do already assigned to her stays hers whatever they
   change in it, and shows them no name for her; with nobody else on it, it reads as not assigned.
+  Only a move to a list that keeps no notes takes her off, as it does anyone, and it says so before
+  **Save**.
 - A calendar can be [private](/features/core-settings#keeping-a-calendar-private) while the rest of
   its profile is not: Ben's work calendar shows when he is busy and nothing it says.
 
