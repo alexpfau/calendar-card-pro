@@ -348,29 +348,13 @@ describe('the fit summary', () => {
     expect(year({})).toEqual(['Dates', 'Dates', 'Planner', 'Planner']);
     expect(year({ mode: 'dates' })).toEqual(['Dates', 'Dates', 'Dates', 'Dates']);
     const columns = { mode: 'month_columns' };
-    expect(year(columns)).toEqual([
-      '2 of 12 months',
-      '2 of 12 months',
-      '4 of 12 months',
-      '8 of 12 months',
-    ]);
-    // Twelve asked for are drawn where a month keeps 96 px.
-    expect(year({ ...columns, month_columns: { months: 12 } })?.[3]).toBe('All 12 months');
-    // How many fit goes by the text and the height, which only a card of default ones tells.
-    for (const size of [
-      { event_font_size: '28px' },
-      { height: '400px' },
-      { max_height: '400px' },
-      { card_height: '500px' },
-      { card_max_height: '500px' },
-      { grid_options: { rows: 8 } },
-    ]) {
-      const cells = year(columns, size);
-      expect(new Set(cells), JSON.stringify(size)).toEqual(new Set(['Month Columns']));
+    // How many months goes by the text and the height too, which no width tells.
+    for (const block of [columns, { ...columns, month_columns: { months: 12 } }]) {
+      expect(new Set(year(block))).toEqual(new Set(['Month Columns']));
     }
     // A narrow card can start in another of its modes.
     const narrow = { narrow: { view: 'year', mode: 'month_columns' } };
-    expect(year({}, narrow)?.slice(0, 3)).toEqual(['2 of 12 months', '2 of 12 months', 'Planner']);
+    expect(year({}, narrow)?.slice(0, 3)).toEqual(['Month Columns', 'Month Columns', 'Planner']);
     const alone = summary({ view: 'year' as Types.EffectiveView, toolbar: { show: false } });
     expect(alone?.layouts).toEqual(['Year']);
   });

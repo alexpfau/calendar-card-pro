@@ -169,6 +169,47 @@ describe('days the preview’s card leaves out', () => {
     expect(readOf(editor)).toBeUndefined();
   });
 
+  it('is gone with its card, and says of the next one what that shows', async () => {
+    const { editor, preview, draw } = await at(week(), 'grid');
+    const settle = async (ms = 200) => {
+      await new Promise((done) => setTimeout(done, ms));
+      await editor.updateComplete;
+    };
+    const dialog = editor.getRootNode() as ShadowRoot;
+    expect($(editor, HINT)).not.toBeNull();
+    // A stack takes the card out and puts the next in a moment later.
+    preview.remove();
+    Object.defineProperty(preview, 'offsetWidth', { value: 0, configurable: true });
+    await settle();
+    expect(readOf(editor)).toBeUndefined();
+    expect($(editor, HINT)).toBeNull();
+
+    const next = Object.assign(document.createElement(preview.localName), { preview: true });
+    next.attachShadow({ mode: 'open' }).innerHTML =
+      '<ha-card><div class="grid-day-header"></div><div class="grid-day-header"></div></ha-card>';
+    Object.defineProperty(next, 'offsetWidth', { value: 425 });
+    const config = { ...DEFAULT_CONFIG, days_to_show: 2 };
+    Object.assign(next, { effectiveView: 'grid', config });
+    dialog.append(next);
+    await settle();
+    expect(readOf(editor)).toMatchObject({ widthPx: 425, days: { count: 2, total: 2 } });
+    expect($(editor, HINT)).toBeNull();
+    // What the first card does off the page is read no more.
+    await expect(draw({ px: 300 })).rejects.toThrow();
+    expect(readOf(editor)?.widthPx).toBe(425);
+  });
+
+  it('follows a card put in another’s place, whose reading stands no longer than it settles', async () => {
+    const { editor, preview } = await at(week(), 'grid');
+    const next = Object.assign(document.createElement(preview.localName), { preview: true });
+    next.attachShadow({ mode: 'open' });
+    Object.assign(next, { effectiveView: 'grid', config: { ...DEFAULT_CONFIG } });
+    preview.replaceWith(next);
+    await new Promise((done) => setTimeout(done, 200));
+    await editor.updateComplete;
+    expect($(editor, HINT)).toBeNull();
+  });
+
   it('says so of the mode that draws them alone', async () => {
     const cards = week({ agenda: { mode: 'day_cards', day_cards: { min_days_to_show: 1 } } });
     const { editor } = await at(cards, 'agenda', { view: 'column', days: 2 });

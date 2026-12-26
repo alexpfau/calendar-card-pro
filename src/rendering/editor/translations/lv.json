@@ -546,8 +546,6 @@
   "fit_summary.list_one": "Saraksts, 1 diena",
   "fit_summary.month_wide": "Plats",
   "fit_summary.month_narrow": "Šaurs",
-  "fit_summary.year_months": "{count} no 12 mēnešiem",
-  "fit_summary.year_all": "Visi 12 mēneši",
   "fit_summary.sidebar": "Ieskaitīta uzdevumu sānjosla tur, kur šī karte to atver kādam, kas redz tās sarakstus.",
   "fit_summary.lanes_scroll": "{layout}, joslas ritinās",
   "day_spacing": "Dienas atstarpe",

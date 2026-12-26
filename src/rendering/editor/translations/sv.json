@@ -548,8 +548,6 @@
   "fit_summary.list_one": "Lista, 1 dag",
   "fit_summary.month_wide": "Bred",
   "fit_summary.month_narrow": "Smal",
-  "fit_summary.year_months": "{count} av 12 månader",
-  "fit_summary.year_all": "Alla 12 månader",
   "fit_summary.sidebar": "Räknar med sidofältet med uppgifter där kortet öppnar det för någon som ser dess listor.",
   "fit_summary.lanes_scroll": "{layout}, banor rullar",
   "day_spacing": "Dagavstånd",

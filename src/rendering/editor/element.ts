@@ -3003,22 +3003,18 @@ export class CalendarCardProEditor extends LitElement {
   }
 
   /**
-   * Follows what the preview's card shows, for what a page says of it: read anew a moment after it was
-   * resized or drew something else, so a card still settling is not read.
+   * Follows what the preview's card shows, for what a page says of it. A card off the page takes its
+   * reading with it, unless another stands in its place once that would have settled.
    *
-   * @param card - The card, where a look found it; the last one is kept while a stack swaps it
+   * @param card - The card, where a look found it
    */
   private _watchPreview(card: HTMLElement | undefined): void {
-    if (card === undefined || card === this._previewWatched) return;
+    if (card === this._previewWatched) return;
     this._unfollowPreview();
     this._previewWatched = card;
-    const read = () => {
-      this._previewRead ??= setTimeout(() => {
-        this._previewRead = undefined;
-        const reading = PickView.readPreview(card);
-        if (!Value.deepEqual(reading, this._previewReading)) this._previewReading = reading;
-      }, PREVIEW_SETTLES);
-    };
+    this._readPreview();
+    if (card === undefined) return;
+    const read = () => this._readPreview();
     const draws = new MutationObserver(read);
     if (card.shadowRoot) {
       const attributeFilter = ['class'];
@@ -3027,21 +3023,32 @@ export class CalendarCardProEditor extends LitElement {
     const resizes = typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(read);
     resizes?.observe(card);
     this._previewObservers = resizes ? [draws, resizes] : [draws];
-    read();
   }
 
-  /** Stops following the card watched, whose last reading stands until another is read. */
+  /**
+   * Reads the preview's card a moment after it was found, resized or drew something else, so one still
+   * settling is not read. A look already waiting is not put off, so no reading outlives its card longer.
+   */
+  private _readPreview(): void {
+    this._previewRead ??= setTimeout(() => {
+      this._previewRead = undefined;
+      const card = this._previewWatched;
+      const reading = card && PickView.readPreview(card);
+      if (!Value.deepEqual(reading, this._previewReading)) this._previewReading = reading;
+    }, PREVIEW_SETTLES);
+  }
+
+  /** Stops following the card watched. */
   private _unfollowPreview(): void {
     for (const each of this._previewObservers) each.disconnect();
     this._previewObservers = [];
-    clearTimeout(this._previewRead);
-    this._previewRead = this._previewWatched = undefined;
   }
 
-  /** Lets go of the preview's card. */
+  /** Lets go of the preview's card, and of what was read of it. */
   private _unwatchPreview(): void {
     this._unfollowPreview();
-    this._previewReading = undefined;
+    clearTimeout(this._previewRead);
+    this._previewRead = this._previewWatched = this._previewReading = undefined;
   }
 
   /** The Pick From Preview button: turns a pick on, or off again. */

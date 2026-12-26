@@ -565,8 +565,6 @@
   "fit_summary.list_one": "Lista, 1 día",
   "fit_summary.month_wide": "Ancho",
   "fit_summary.month_narrow": "Estrecho",
-  "fit_summary.year_months": "{count} de 12 meses",
-  "fit_summary.year_all": "Los 12 meses",
   "fit_summary.sidebar": "Cuenta la barra lateral de tareas donde esta tarjeta la abre para quien ve sus listas.",
   "fit_summary.lanes_scroll": "{layout}, desplazamiento de carriles",
   "day_spacing": "Espaciado entre días",

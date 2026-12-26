@@ -547,8 +547,6 @@
   "fit_summary.list_one": "Sąrašas, 1 diena",
   "fit_summary.month_wide": "Platus",
   "fit_summary.month_narrow": "Siauras",
-  "fit_summary.year_months": "{count} iš 12 mėnesių",
-  "fit_summary.year_all": "Visi 12 mėnesių",
   "fit_summary.sidebar": "Įskaičiuojama užduočių šoninė juosta, kai ši kortelė ją atidaro tam, kas mato jos sąrašus.",
   "fit_summary.lanes_scroll": "{layout}, juostos slenka",
   "day_spacing": "Dienos tarpas",

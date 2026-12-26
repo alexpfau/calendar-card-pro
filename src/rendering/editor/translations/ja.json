@@ -550,8 +550,6 @@
   "fit_summary.list_one": "リスト（1日分）",
   "fit_summary.month_wide": "幅の広い表示",
   "fit_summary.month_narrow": "幅の狭い表示",
-  "fit_summary.year_months": "12か月中{count}か月",
-  "fit_summary.year_all": "12か月すべて",
   "fit_summary.sidebar": "このカードがToDoのサイドバーを開く幅では、リストが見える人の場合としてその分も含めています。",
   "fit_summary.lanes_scroll": "{layout}、レーンは横スクロール",
   "day_spacing": "日の間隔",

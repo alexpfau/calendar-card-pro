@@ -529,8 +529,6 @@
   "fit_summary.list_one": "목록, 1일",
   "fit_summary.month_wide": "넓은 형식",
   "fit_summary.month_narrow": "좁은 형식",
-  "fit_summary.year_months": "12개월 중 {count}개월",
-  "fit_summary.year_all": "12개월 모두",
   "fit_summary.sidebar": "이 카드가 할 일 사이드바를 여는 너비에서는 목록이 보이는 사람을 기준으로 사이드바도 포함합니다.",
   "fit_summary.lanes_scroll": "{layout}, 레인 가로 스크롤",
   "day_spacing": "일자 간격",

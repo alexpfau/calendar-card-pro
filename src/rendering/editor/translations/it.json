@@ -545,8 +545,6 @@
   "fit_summary.list_one": "Lista, 1 giorno",
   "fit_summary.month_wide": "Largo",
   "fit_summary.month_narrow": "Stretto",
-  "fit_summary.year_months": "{count} mesi su 12",
-  "fit_summary.year_all": "Tutti i 12 mesi",
   "fit_summary.sidebar": "Conta la barra laterale delle attività dove questa scheda la apre a chi ne vede le liste.",
   "fit_summary.lanes_scroll": "{layout}, corsie a scorrimento",
   "day_spacing": "Spaziatura giorni",

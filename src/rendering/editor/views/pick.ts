@@ -509,10 +509,11 @@ export interface PreviewReading {
  * draw them at, so only the card knows how many there are.
  *
  * @param card - The card
- * @returns What it shows
+ * @returns What it shows, or nothing of a card off the page or not laid out
  */
-export function readPreview(card: HTMLElement): PreviewReading {
+export function readPreview(card: HTMLElement): PreviewReading | undefined {
   const widthPx = card.offsetWidth;
+  if (!card.isConnected || widthPx === 0) return undefined;
   const root = card.shadowRoot;
   const part =
     root?.querySelector(YEAR_ROOTS.map(([, selector]) => selector).join()) ??

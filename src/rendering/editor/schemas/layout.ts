@@ -14,7 +14,6 @@ import { intlLocales } from '../../../translations/intl-locales';
 import * as Helpers from '../../../utils/helpers';
 import { sectionRows } from '../../../utils/sections';
 import { WIDE_LINE, isWideAt } from '../../../utils/wide-line';
-import { askedMonths, fitColumns } from '../../../year/columns-fit';
 import {
   TODOS_PICTOGRAM,
   VIEW_PICTOGRAM_VIEWBOX,
@@ -39,7 +38,6 @@ import { interpolate } from '../strings';
 import { SUMMARY_SEPARATOR } from '../summary';
 import * as Synthetic from '../synthetic';
 import { todoSetupOf, todosMixed } from '../todos';
-import { yearFormBlock } from '../value';
 import { SWITCHER_LAYOUTS, type SwitcherLayout, viewForWorkspace } from '../workspace';
 
 /**
@@ -663,24 +661,10 @@ function fitCell(ctx: SchemaCtx, fit: ViewConfig.LayoutFit): string {
   return fit.lanes === 'scroll' ? t('fit_summary.lanes_scroll', { layout }) : layout;
 }
 
-/** The settings that change how large Year's text is or how much height it has. */
-const YEAR_SIZES = [
-  'event_font_size',
-  'height',
-  'max_height',
-  'card_height',
-  'card_max_height',
-] as const;
-
-/** Whether Year has the text and the height of a card that sets neither, which its months fit by. */
-const isDefaultSized = (config: Types.Config): boolean =>
-  typeof sectionRows(config) !== 'number' &&
-  YEAR_SIZES.every((key) => config[key] === Config.DEFAULT_CONFIG[key]);
-
 /**
- * What Year draws at one width: its Planner or the Dates a narrow card has in its place, or how many of
- * Month Columns' months stand side by side, which only a card of default text and height tells. How many months of a Planner are in view is its height's to
- * say, which no width tells.
+ * What Year draws at one width: the mode it opens in, or the Dates a narrow card has in place of its
+ * Planner. How many months are in view goes by the text and the height as well, which a dashboard can
+ * give the card, so no width tells.
  *
  * @param ctx - Schema context
  * @param mode - The mode Year opens in at that width
@@ -688,15 +672,7 @@ const isDefaultSized = (config: Types.Config): boolean =>
  * @returns The cell's text
  */
 function yearCell(ctx: SchemaCtx, mode: Mode, width: number): string {
-  if (mode === 'month_columns' && isDefaultSized(cardConfig(ctx))) {
-    const { months } = yearFormBlock(ctx.rawConfig ?? ctx.config);
-    const asked = askedMonths(months);
-    const { count } = fitColumns({ width, room: null, most: true, scale: 1, asked });
-    return count === 12
-      ? translate(ctx, 'fit_summary.year_all')
-      : translate(ctx, 'fit_summary.year_months', { count });
-  }
-  const isDrawn = mode === 'month_columns' || isWideAt(width, false);
+  const isDrawn = mode !== 'planner' || isWideAt(width, false);
   return translate(ctx, modeNameKey('year', isDrawn ? mode : 'dates'));
 }
 
