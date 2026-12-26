@@ -21,7 +21,14 @@ import type { TemplateResult } from 'lit';
 import { sharedAdd } from './add';
 import { type SectionList, createAddRows } from './add-row';
 import { type BoardMetrics, boardColumns, boardFloor, columnsFit, planBoard } from './board-plan';
-import { type PressResult, deepActive, inClosedDialog, modality } from './checkoff';
+import {
+  type PressResult,
+  deepActive,
+  handOnRing,
+  inClosedDialog,
+  modality,
+  ringIn,
+} from './checkoff';
 import { TODO_SORT_ORDERS } from './config';
 import { densityOf, densityStyle } from './density';
 import { type Due, dueState } from './due';
@@ -377,7 +384,7 @@ export function createView(
    * fold's button, else to the pane's title, never to the page.
    */
   let clearFocusHeld = false;
-  let focusMemo: { key: string; group: string; order: string[] } | undefined;
+  let focusMemo: { key: string; group: string; order: string[]; ring?: HTMLElement } | undefined;
   /** Whether focus was in the rail, which hands it to the title menu when the rail goes. */
   let railFocused = false;
   /** Whether a handoff asked for the pane's title to take focus once drawn (spec §8.7). */
@@ -3061,6 +3068,7 @@ export function createView(
               ? {
                   key: row.dataset.key!,
                   group: group.dataset.group!,
+                  ring: ringIn(target),
                   order: [...group.querySelectorAll<HTMLElement>(':scope [data-key]')].map(
                     (each) => each.dataset.key!,
                   ),
@@ -3279,7 +3287,9 @@ export function createView(
       // Focus after a row leaves (spec §13.3): never to the page, a checkbox or a field. A row
       // that left under its details, moved or deleted, is handed on once they close.
       const memo = focusMemo;
-      if (memo && !popoverOpen && !surface.querySelector(`[data-key="${CSS.escape(memo.key)}"]`)) {
+      const memoRow = memo ? surface.querySelector(`[data-key="${CSS.escape(memo.key)}"]`) : null;
+      handOnRing(memo, memoRow, session.focusTarget());
+      if (memo && !popoverOpen && !memoRow) {
         const active = deepActive();
         if (
           !active ||

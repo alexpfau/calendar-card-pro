@@ -355,7 +355,8 @@ todos:
   as tall as the band's banners so the band keeps its height, and one with a time at that time,
   wherever no event is drawn, lined up with an event starting then and with its lane's events.
   To-dos that would touch are drawn
-  as one, such as **Feed the cat · +1 more**. What Grid cannot draw is counted in the day's
+  as one, such as **Feed the cat · +1 more**, with a small list in place of the circle: a press on
+  it opens the day's panel, which lists them all. What Grid cannot draw is counted in the day's
   **+N more**, or **+N** after the day's last item, in the all-day band, with the all-day events the band has no row for, and opens the
   day's panel; it takes the lowest row the day leaves free, or its last, as Month's takes a day's
   last line. Where the band has no row for today's overdue count, Grid puts the count beside
@@ -1329,7 +1330,7 @@ a press [edits it in place](#editing-in-place), and its **ⓘ** opens its detail
 - With a mouse, every circle you can check off lights up in its list's color when you point at
   it, a disc that grows in behind it, in every layout, the sidebar, the To-dos view and a to-do's
   details. The row under it washes in the same color. Only a checked circle holds a check. A
-  read-only list's circles don't light up.
+  to-do you can't check off has [a lock](#what-each-list-can-do) in place of its circle.
 - On a dense Month or Grid line, click the circle to check off the to-do. A tap with a finger or
   pen opens Details instead.
 - A to-do's details open where [an event's](/features/actions#the-event-popover) would in the same
@@ -1544,8 +1545,9 @@ profiles:
 | Due dates, or dates and times | A due date in the add row, the add form and the details, and a time where the list keeps one           |
 | Notes                         | **Notes** in the add row, a row edited in place, the add form and the details                          |
 
-- A list that takes none of them shows its to-dos read only, with a thinner circle and **Read
-  only** beside its name.
+- A list that takes no changes shows a **lock** in the circle's place, in the list's color, wherever
+  the card draws its to-dos. Pressing it opens the to-do's details. A completed one has its check
+  alone. A list that takes nothing at all says **Read only** beside its name.
 - What a to-do brings with it is always shown, even where the list cannot change it, such as a
   due date on a list that takes none.
 - A list's page in the [visual editor](/features/editor#to-do-lists) lists what it takes, under

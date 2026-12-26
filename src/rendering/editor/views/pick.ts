@@ -21,6 +21,8 @@ import { mdiCursorDefaultClickOutline } from '@mdi/js';
 import { type TemplateResult, css, html } from 'lit';
 
 import { icon } from './icon';
+import type * as Types from '../../../config/types';
+import { VIEWS } from '../../../config/views';
 import { PICK_ORDER, type PickTarget } from '../pick';
 import { equalConfigs } from '../value';
 
@@ -403,6 +405,18 @@ export interface PickerHooks {
   pick(part: PickedPart): void;
   /** Escape in the preview. */
   cancel(): void;
+}
+
+/**
+ * The layout a part's card draws at the moment, which its width may have chosen.
+ *
+ * @param element - The part, in the card
+ * @returns The layout, or undefined where the card doesn't say, or draws one no page edits
+ */
+export function drawnView(element: Element): Types.BlockView | undefined {
+  const root = element.getRootNode();
+  const card = root instanceof ShadowRoot ? (root.host as { effectiveView?: unknown }) : undefined;
+  return VIEWS.find((view) => view === card?.effectiveView);
 }
 
 /**

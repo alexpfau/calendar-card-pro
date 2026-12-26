@@ -236,6 +236,7 @@ export async function cardWithDays(
     loads: () => calls,
     actions: () => actions,
     dialogs: () => dialogs.map((each) => each.params),
+    dialogTags: () => dialogs.map((each) => each.tag),
     stored: () => Object.entries({ ...localStorage }),
   };
 }

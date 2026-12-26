@@ -133,16 +133,23 @@ describe('the results', () => {
       { hass: fakeHass({ states: STATES }) },
     );
     await searchFor(editor, 'event font size');
-    expect(row(editor, 'events:event_font_size').meta).toMatch(/^List: /);
+    expect(row(editor, 'events:event_font_size').meta).toMatch(/^Agenda: /);
     // The same everywhere: no layout.
     await searchFor(editor, 'days to show');
     expect(row(editor, 'content:days_to_show').meta).toBe('3');
-    // Begun from Columns' page, a search names Columns' value, and its result opens there.
+    // Begun from any page of Agenda's, a search names what a mode has of its own beside what all of
+    // Agenda has, and that result opens there.
     await changeField(editor, 'filter:search', '');
     await goPage(editor, 'events');
     await editLayout(editor, 'column');
     await searchFor(editor, 'event font size');
-    expect(row(editor, 'events:event_font_size').meta).toMatch(/^Day Cards: 13px/);
+    const found = resultRows(editor).filter((each) => each.id === 'events:event_font_size');
+    expect(found.map((each) => each.meta)).toEqual([
+      expect.stringMatching(/^Agenda: 14px/),
+      expect.stringMatching(/^Day Cards: 13px/),
+    ]);
+    await chooseResult(editor, found[1].key);
+    expect(text($(editor, '.page-title'))).toBe('Event Appearance · Day Cards');
   });
 
   it('give every row a breadcrumb, a value and, with Show YAML Option Names on, a YAML path', async () => {
@@ -171,13 +178,13 @@ describe('the results', () => {
       'day_spacing',
       'layout:day_spacing',
       'Size & Spacing › Between Days',
-      'List: 10px · YAML: agenda.list.day_spacing',
+      'Agenda: 10px · YAML: agenda.day_spacing',
     ],
     [
       'show_location',
       'events:show_location',
       'Event Appearance › Visible Event Parts',
-      'List: On · YAML: agenda.list.show_location',
+      'Agenda: On · YAML: agenda.show_location',
     ],
     // At home on a Whole Card page, where no setting says Whole Card.
     [
@@ -186,12 +193,7 @@ describe('the results', () => {
       'Events, Weather & Language › Format & Language',
       'Follow Home Assistant · YAML: time_24h',
     ],
-    [
-      'days',
-      'content:days_to_show',
-      'Which Events › Date Range',
-      '3 · YAML: agenda.list.days_to_show',
-    ],
+    ['days', 'content:days_to_show', 'Which Events › Date Range', '3 · YAML: agenda.days_to_show'],
     [
       'lights',
       'button:name',
@@ -297,7 +299,7 @@ describe('choosing a result', () => {
     await searchFor(editor, 'column.day_spacing');
     expect(row(editor, 'layout:day_spacing').meta).toMatch(/^Day Cards: 20px/);
     await chooseResult(editor, 'result:layout:day_spacing');
-    expect(text($(editor, '.page-sub'))).toBe('Agenda · Day Cards');
+    expect(text($(editor, '.page-title'))).toBe('Size & Spacing · Day Cards');
     await changeField(editor, 'layout:day_spacing', '30px');
     expect(lastConfig(editor)).toMatchObject({
       list: { day_spacing: '10px' },
@@ -426,7 +428,7 @@ describe('Return to Results', () => {
       };
 
       await up();
-      expect($(editor, '.layout-page')?.getAttribute('data-layout')).toBe('list');
+      expect($(editor, '.layout-page')?.getAttribute('data-layout')).toBe('agenda');
       expect(editor.shadowRoot!.activeElement).toBe($(editor, '[data-focus="nav:events"]'));
       expect($(editor, '[data-focus="return"]')?.textContent?.trim()).toBe('Return to Results');
 
@@ -610,11 +612,11 @@ describe('Search Settings in a page header', () => {
       { hass: fakeHass({ states: STATES }) },
     );
     const [key] = (editor as unknown as { _entryKeys: number[] })._entryKeys;
-    for (const row of ['layout:list', 'nav:which_events']) {
+    for (const row of ['layout:agenda', 'nav:which_events']) {
       $(editor, `[data-focus="${row}"]`)!.click();
       await editor.updateComplete;
     }
-    expect($(editor, '.page-sub')?.textContent).toContain('List');
+    expect($(editor, '.page-sub')?.textContent).toContain('Agenda');
     await searchFromHeader(editor);
     await searchFor(editor, 'split multi');
     const hit = resultRows(editor).find(
@@ -706,9 +708,9 @@ describe('Search Settings in a page header', () => {
     )!;
     await chooseResult(editor, hit.key);
     await editor.updateComplete;
-    // List's Event Appearance, where turning locations on lets Anna's icon apply.
+    // Agenda's Event Appearance, where turning locations on lets Anna's icon apply.
     expect(text($(editor, '.page-title'))).toBe('Event Appearance');
-    expect(text($(editor, '.page-sub'))).toBe('Agenda · List');
+    expect(text($(editor, '.page-sub'))).toBe('Agenda');
   });
 
   it('says what a calendar’s option waits on as its page reads it, from any layout’s search', async () => {
@@ -740,7 +742,7 @@ describe('Search Settings in a page header', () => {
       );
       return anna?.needs as string | undefined;
     };
-    for (const row of ['layout:column', 'nav:events']) {
+    for (const row of ['layout:agenda', 'nav:events']) {
       $(editor, `[data-focus="${row}"]`)!.click();
       await editor.updateComplete;
     }

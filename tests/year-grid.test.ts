@@ -54,6 +54,23 @@ describe('a key on a day of the Planner', () => {
     expect(said('ArrowLeft', name, true)).toBeUndefined();
   });
 
+  it('is turned with the months where they stand side by side', () => {
+    const turned = (key: string, day: Date, onName = false, rightToLeft = false) => {
+      const move = gridMove(key, day, onName, rightToLeft, true)!;
+      const date = 'to' in move ? move.to : 'name' in move ? move.name : undefined;
+      return `${'name' in move ? 'name ' : ''}${date?.toLocaleDateString('en-CA')}`;
+    };
+    const day = at(2027, 1, 31);
+    expect(turned('ArrowDown', day)).toBe('2027-02-01');
+    expect(turned('ArrowRight', day)).toBe('2027-02-28');
+    expect(turned('ArrowLeft', day)).toBe('2026-12-31');
+    expect(turned('ArrowLeft', day, false, true)).toBe('2027-02-28');
+    expect(turned('ArrowUp', at(2027, 1, 1))).toBe('name 2027-01-01');
+    expect(turned('ArrowDown', at(2027, 1, 1), true)).toBe('2027-01-01');
+    expect(turned('ArrowRight', at(2027, 1, 1), true)).toBe('name 2027-02-01');
+    expect(gridMove('ArrowUp', at(2027, 1, 1), true, false, true)).toBeUndefined();
+  });
+
   it('keeps the date a year on, February 29 aside', () => {
     expect(yearsOn(at(2028, 2, 29), 1)).toEqual(at(2029, 2, 28));
     expect(yearsOn(at(2027, 12, 31), -1)).toEqual(at(2026, 12, 31));

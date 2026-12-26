@@ -81,8 +81,8 @@ configuration reference.
 
 The date navigation lets anyone look ahead or back without editing the card. Arrows at the end
 of the month's row page through the days, the month opens a date picker, and the house between
-the arrows returns to the days the card opens with. It comes with the toolbar, and on a touch
-screen a swipe pages too.
+the arrows returns to the days the card opens with, or scrolls back up to them. It comes with the
+toolbar, and on a touch screen a swipe pages too.
 
 <video class="clip" src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/clip_swipe.mp4#t=0.001" width="390" height="685" loop muted playsinline controls preload="auto" aria-label="A two-day list card on a phone: two swipes to the left page forward to Wednesday and then Friday, and two swipes to the right page back to Monday"></video><br>
 
@@ -259,6 +259,7 @@ See [What Else Changes on an Existing Card](/guide/upgrading#what-else-changes-o
   starts the card there.
 - **In the visual editor** the View Switcher chip on Card & Header turns it on and off, and while
   it is pressed, **View Switcher offers**, under the controls, has a checkbox per layout.
+  Agenda is one: which of its modes viewers get is **Viewers Can Pick**, on Agenda's Which Events.
 
 ::: details More About Switching
 
@@ -398,8 +399,8 @@ profiles:
 | `narrow → mode`  | string | the layout's own | One of that layout's modes, such as `day_cards`, `day` or `weeks`                                |
 | `narrow → below` | number | `600`            | The card is narrow below this many pixels of its own width                                       |
 
-In the visual editor these are on **Narrow Start**, under Layouts: **Narrow Cards Open In**, then the
-mode, for Grid and Month, and **Narrower Than**.
+In the visual editor these are on **Narrow Start**, under Layouts: **Narrow Cards Open In**, then its
+mode, for all but Year and To-dos, and **Narrower Than**.
 
 - **It is the card's own width that counts**, not the screen's. A phone held upright is narrow, and so
   is a card in a dashboard column under 600 px.
@@ -811,8 +812,10 @@ very setting you change starts over, on every device:
 | `todos → sidebar_width`                                        | the sidebar's width                          |
 | `todos → default_sort`                                         | each list's order                            |
 
-The full-size card's own choices answer the same way to what you set under `overlay`. A layout picked
-on a card narrow enough to start as [`narrow`](#starting-another-way-on-a-narrow-card) says answers to that start and not to `view`.
+[Full size](/features/actions#opening-the-card-full-size) remembers a layout of its own, beside the
+card's. What is chosen there answers the same way to what you set under `overlay`. A layout picked
+on a card narrow enough to start as
+[`narrow`](#starting-another-way-on-a-narrow-card) says answers to that start and not to `view`.
 
 A calendar hidden by itself, inside its profile, stays hidden when you move it to another profile. A
 choice also goes when what it is about leaves the card, such as a profile you remove. Take an edit
@@ -928,6 +931,8 @@ idle_return:
   minutes: 5
   devices: all
 ```
+
+In the visual editor, it is **Return to Start** on the **Taps & Refresh** page.
 
 ::: warning Name Your Devices
 `devices: all` includes the phones that show this card. Without `devices`, nothing goes back anywhere.

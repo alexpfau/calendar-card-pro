@@ -21,7 +21,7 @@ import {
 import type * as Types from '../src/config/types';
 import { topicsFor } from '../src/rendering/editor/pages';
 import { FOLLOWS, unsetWord } from '../src/rendering/editor/unset';
-import { WORKSPACES } from '../src/rendering/editor/workspace';
+import { WORKSPACES, scopeOf } from '../src/rendering/editor/workspace';
 
 /** A Home Assistant that names its own actions, as the real one does: "Nothing" for `none`. */
 const HASS = fakeHass({
@@ -146,7 +146,7 @@ async function walk(config: Record<string, unknown>): Promise<{ folded: number; 
       ...[...root.querySelectorAll('[data-focus^="nav:"]')].map((row) =>
         row.getAttribute('data-focus')!.slice('nav:'.length),
       ),
-      ...topicsFor(scope).map((page) => page.id),
+      ...topicsFor(scopeOf(scope)).map((page) => page.id),
     ];
     for (const page of pages) {
       await goPage(editor, page);

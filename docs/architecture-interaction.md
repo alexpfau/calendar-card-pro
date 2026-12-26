@@ -116,7 +116,10 @@ The recognizer lives in the card's pointer handlers (`_handlePointerDown`, `_han
   second card built from `config/v8/overlay.ts` › `composeFullSize` and opened on `PagesController.dateInView`
   (`openOn`). That card carries `overlayFrame`: it fills the dialog as a Sections slot would
   (`_holdsSectionsSlot`), draws Close, closes the overlay for `back`, and keeps
-  `_configFingerprint` null, so it reads and writes no device choice. Its config takes the
+  `_configFingerprint` and `_choosing` null, so it neither reads nor writes the card's own device
+  choices. The layouts, modes and numbers picked in it are remembered apart, as full size's of the
+  card that opened it (`_layoutsOf`), and read as it opens but over a pressed day. Everything else
+  chosen in it ends with it, which its filter menu says (`filterScopeFullSize`). Its config takes the
   `overlay` action out, so it never opens another. The dialog's guard on the page behind hears the
   paging keys after the card (`_pagingKeysFirst`), or Month's arrows would be refused. The dialog
   hands the card its width before the card's first render (`fitToWidth`, from `_position`), since

@@ -412,7 +412,7 @@ const CUTS_INLINE_AXIS: Record<string, string[] | string> = {
     'a calendar’s label in words on a Summary’s line, cut after a short one, no event text',
   '.now-next .now-next-title': ['.now-next .now-next-title'],
   '.now-next-word::after': 'the other word of Now & Next, unseen, for its width alone',
-  '.now-next-label > .calendar-label:not(.label-emoji)':
+  '.now-next:not([data-one-line]) .now-next-line:not([data-whole]) .now-next-label > .calendar-label:not(.label-emoji)':
     'a calendar’s label in words in Now & Next, cut after a short one, no event text',
   '.day-facts': 'an opened day’s forecast, week and second date, no event text',
   '.toolbar-range-text, .month-days-status, .lane-failed-status, .label-name':
@@ -466,6 +466,8 @@ const CUTS_INLINE_AXIS: Record<string, string[] | string> = {
   '.month-day-list-fit': [OUTSIDE_TEXT],
   '.lane-header': "a lane's header, which cuts only a label or a name too wide for it",
   '.lane-name': [OUTSIDE_TEXT],
+  // A name over a failed lane's note, where a card draws no names over its lanes.
+  '.grid-lane-says .lane-name': [OUTSIDE_TEXT],
   // A name in Columns' track, which takes two lines before it is cut.
   '.column-grid.with-lanes > .lane-header .lane-name': [OUTSIDE_TEXT],
   '.lane-matrix-scrolls':

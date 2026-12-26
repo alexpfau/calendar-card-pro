@@ -224,6 +224,11 @@ describe('the rewrite', () => {
       // An event being drawn by a drag in Grid, which a drag needs to see.
       'data-add-draft',
       // The sidebar's line naming a list with something overdue further down (backlog item 912).
+      // How Now & Next stand on their tile: words over an event, side by side, on one line, uncut.
+      'data-above',
+      'data-beside',
+      'data-one-line',
+      'data-whole',
       'data-ahead',
       'data-at',
       // A Summary's line that gives up its trips' days or its times for a title (backlog item 769).

@@ -2469,7 +2469,8 @@ exist, and they are one option each, never two:
   the chip and then picking in the line.
 - **View Switcher offers** is Layouts in Switcher (`toolbar.view_switcher_layouts`), placed with
   the appearance `{ qualifies: 'card:toolbar.view_switcher' }`: no head row, no gate line while
-  its chip is off, its facts and Reset the Controls' own. It is a checkbox per layout
+  its chip is off, its facts and Reset the Controls' own. It is a checkbox per layout, one for Agenda,
+  whose views the list names and whose offered modes only Viewers Can Pick changes
   (`chips.ts` › `layoutChips`, `data-composed="layouts"` and `data-field` on the line, each box's
   layout in `data-value`). A check writes the whole list through `_writeFieldValue`. Two boxes can
   be kept checked, `aria-disabled` but focusable, a click on them changing nothing, with the
@@ -2819,7 +2820,11 @@ Four things follow for new code:
 - **Every Reset and Remove goes through `reset.ts` › `reset`**, applied by `_applyReset`, which
   updates the YAML, the authored root keys, the held text and the added set together, as one undo
   step. Do not delete a key from `_config` for a reset by hand: a root key left among the authored
-  ones is written back by the next unrelated edit.
+  ones is written back by the next unrelated edit. **A line of the layouts goes from the YAML
+  itself** (`reset.ts` › `layoutLine`, `layout-lines.ts` › `withoutLines`), and every page is read
+  again from what is left: the start and the switcher's list are worked out from a layout's `mode`
+  and `modes`, so a line taken out of a page's block alone comes back. What Reset says applies then is
+  read the same way (`plan.ts` › `withoutLayoutLine`).
   `plan.ts` › `resetAction` decides Reset (the control stays) or Remove (it leaves) by planning
   the state the reset would leave; its one shortcut, Reset for an essential field, rests on
   resetting a field's own line never withholding it, which `tests/editor-shown-set.test.ts`
@@ -2865,7 +2870,7 @@ Columns too. Place a field by the rule above and let Month's split follow;
 registry's.
 
 **A layout with modes is edited one mode at a time, by the bar at the top of its topics**
-(`modes.ts` › `BAR_SCOPES`, Month alone so far). In All, a page edits the line the modes share
+(`modes.ts` › `BAR_SCOPES`, Agenda and Month). In All, a page edits the line the modes share
 (`layout-lines.ts` › `paged`), and a mode's own, `month.day_list.event_gap`, stands under its field as
 a link into that mode. The mode is part of the route, and three rules follow. **Read and write a page
 through the place it is open in** (`SchemaCtx.place`, `element.ts` › `_seen`, `inMode`): `undefined`
@@ -2873,6 +2878,15 @@ means the open page's, `null` all modes, and a form keeps the place it was drawn
 arrives after the bar was pressed still goes to its own mode. **A mode's page draws only what that mode
 can hold**; what a single mode reads, such as Weeks' count, is that mode's in All as well. **Pages
 without a bar stay as they were, node for node**, so put a new binding only where a bar is drawn.
+
+**Agenda is one layout built in two workspaces.** Two views draw its modes, `list` (List and Summary) and
+`column` (Day Cards), so its fields are built in both (`workspace.ts` › `workspacesOf`): All draws List's
+page with the fields only Day Cards reads placed among them (`element.ts` › `_pageRest`), a mode its
+own view's page. A form keeps the workspace its field was built in, so write a field through that one.
+Name a layout by `scopeOf`, never by comparing a view with `'list'` or `'column'`; a test fails on that
+outside `layout-lines.ts`. Its topics open on one mode where the card says more for the mode it opens in
+than for all of Agenda (`layout-lines.ts` › `homeMode`), as every card from before v8 does: on All such
+a card's own values would stand under their settings as another mode's.
 
 **The bar is the one thing in the editor that stays in view**, as `.mode-slot`, by `position: sticky`
 where Home Assistant's dialog lets it and by `views/pinned-bar.ts` where it does not: below 900 px the

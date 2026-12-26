@@ -28,7 +28,7 @@ const heights = (room: number | null, more: Partial<HeightsAsk> = {}) => {
 
 describe('the months’ heights', () => {
   it('take the largest size twelve quiet months fit in, and share what is left', () => {
-    const sizes = [null, 767, 768, 600, 491, 492, 400].map((room) => {
+    const sizes = [null, 767, 768, 600, 503, 504, 400].map((room) => {
       const { size, total, scrolls } = heights(room);
       return [room, size, total, scrolls];
     });
@@ -38,8 +38,8 @@ describe('the months’ heights', () => {
       [768, 62, 768, false],
       [600, 46, 600, false],
       // Not even the smallest fits: the months keep their normal size and scroll.
-      [491, 62, 768, true],
-      [492, 39, 492, false],
+      [503, 62, 768, true],
+      [504, 40, 504, false],
       [400, 62, 768, true],
     ]);
   });
@@ -56,7 +56,7 @@ describe('the months’ heights', () => {
 
   it('settle where the room is what they themselves drew', () => {
     for (const rows of [QUIET, QUIET.map((_, at) => (at % 3 ? 1 : 4))]) {
-      for (const first of [400, 492, 576, 640, 800, 1200]) {
+      for (const first of [400, 504, 576, 640, 800, 1200]) {
         let room = first;
         const seen = Array.from({ length: 8 }, () => (room = heights(room, { rows }).total));
         expect(new Set(seen.slice(4)).size, `${first}`).toBe(1);
@@ -91,18 +91,20 @@ describe('the months’ heights', () => {
     const busy = QUIET.map(() => 9);
     const textOf = (room: number, rows: number[]) =>
       plannerHeights({ room, scale: 1, rows, maxRows: 4 }).size.text;
-    for (const room of [492, 576, 720, 820, 940]) {
+    for (const room of [504, 576, 720, 820, 940]) {
       expect(textOf(room, busy)).toBe(textOf(room, QUIET));
     }
   });
 
   it('leave a line at the foot, under every bar, where a calendar shades days', () => {
-    for (const room of [768, 700, 600, 492]) {
+    for (const room of [768, 700, 600, 504]) {
       for (const iconLine of [false, true]) {
         const ask = { room, scale: 1, rows: QUIET, maxRows: 4, iconLine };
         const { size, months } = plannerHeights({ ...ask, tinted: true });
         expect(size.bar + size.foot).toBeLessThanOrEqual(size.bars);
         expect(size.foot).toBeGreaterThanOrEqual(2);
+        // A title's line is 1.2 of its size, and none of its letters are cut off.
+        expect(size.bar).toBeGreaterThanOrEqual(size.text * 1.2);
         expect(months).toEqual(plannerHeights(ask).months);
         expect(plannerHeights(ask).size.foot).toBe(0);
       }

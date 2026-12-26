@@ -2,6 +2,7 @@
 
 import { css } from 'lit';
 
+import { columnsStyles } from './columns-styles';
 import { datesStyles } from './dates-styles';
 import { todayTileFill, todayTileInk } from '../rendering/month-marks';
 import { EVENT_WASH_HOVER, WASH_GROUND } from '../rendering/styles/wash';
@@ -513,4 +514,6 @@ export const yearStyles = css`
   }
 
   ${datesStyles}
+
+  ${columnsStyles}
 `;

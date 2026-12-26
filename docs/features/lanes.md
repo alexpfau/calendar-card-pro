@@ -216,9 +216,8 @@ lanes: true
   out. A name that doesn't fit is cut with "…"; where fewer than about three letters would fit, the
   avatar stands alone. On a card so low that the names scroll out of view with the date, as under
   very large text, the events keep their avatars.
-- On one day alone, a lane with nothing on says **Nothing scheduled**, once its calendars and
-  to-do lists have loaded, and a lane whose lists hold overdue to-dos counts them beside its name.
-  Press the count to see them.
+- On one day alone, a lane whose lists hold overdue to-dos counts them beside its name. Press the
+  count to see them. A lane with nothing on stays blank, and a screen reader says so after its name.
 - `lane_headers: never` leaves the names out, each event shows whose it is again, and one day's
   all-day events share one band:
 

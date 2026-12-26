@@ -69,8 +69,8 @@ describe('the choice', () => {
     const row = () => editor.shadowRoot!.querySelector(`[data-setting="${COLUMNS}"]`)!;
     expect(row().textContent).toContain('One column');
     // Shown, not written, whatever else on the page changes.
-    await changeField(editor, 'layout:event_gap', '6px');
-    expect(listOf(editor)).toEqual({ event_gap: '6px' });
+    await changeField(editor, 'layout:event_gap', '9px');
+    expect(listOf(editor)).toEqual({ event_gap: '9px' });
     await changeField(editor, COLUMNS, 'auto');
     const back = [...editor.shadowRoot!.querySelectorAll('button')].filter((button) =>
       button.textContent?.includes('Reset (One column)'),
@@ -78,7 +78,7 @@ describe('the choice', () => {
     expect(back).toHaveLength(1);
     back[0].click();
     await editor.updateComplete;
-    expect(listOf(editor)).toEqual({ event_gap: '6px' });
+    expect(listOf(editor)).toEqual({ event_gap: '9px' });
   });
 
   it('is on no other layout’s pages', () => {

@@ -34,6 +34,7 @@ import { DRAWN_VIEWS } from '../src/config/views';
 import { fullSizeLayoutsOwn, fullSizeSource } from '../src/rendering/editor/full-size';
 import { toNested } from '../src/rendering/editor/profiles';
 import { overlayFormBlock, stripOverlayDefaults } from '../src/rendering/editor/value';
+import { SWITCHER_LAYOUTS } from '../src/rendering/editor/workspace';
 
 const VIEW = 'actions:overlay.view';
 const DAYS = 'actions:overlay.days_to_show';
@@ -259,16 +260,26 @@ describe('Also Set for Full Size', () => {
   });
 
   it('is not drawn while the block holds only the page’s own settings', async () => {
-    const editor = await mountEditor({
-      ...CARD,
-      overlay: {
-        view: 'list',
-        days_to_show: 3,
-        toolbar: { search: false, legend: 'chips', size: 'large', view_switcher_layouts: ['list'] },
-      },
-    });
-    await goPage(editor, 'full_size');
-    expect($(editor, '[data-heading="heading.full_size_more"]')).toBeNull();
+    const more = async (layouts: string[]) => {
+      const editor = await mountEditor({
+        ...CARD,
+        overlay: {
+          view: 'list',
+          days_to_show: 3,
+          toolbar: {
+            search: false,
+            legend: 'chips',
+            size: 'large',
+            view_switcher_layouts: layouts,
+          },
+        },
+      });
+      await goPage(editor, 'full_size');
+      return text($(editor, '[data-heading="heading.full_size_more"]'));
+    };
+    expect(await more(['list', 'column', 'month'])).toBe('');
+    // Which of Agenda's modes full size offers has no field there.
+    expect(await more(['list', 'month'])).toContain('Viewers Can Pick in AgendaList · Summary');
   });
 });
 
@@ -389,18 +400,17 @@ describe('the full-size toolbar', () => {
       ),
     ];
     expect(boxes.map((box) => box.getAttribute('aria-label') ?? box.value)).toEqual([
-      'list',
-      'column',
+      'agenda',
       'grid',
       'Month, Starting Layout',
       'year',
     ]);
-    expect(valueOf(editor, LAYOUTS)).toEqual([...DRAWN_VIEWS]);
+    expect(valueOf(editor, LAYOUTS)).toEqual([...SWITCHER_LAYOUTS]);
 
-    await changeField(editor, LAYOUTS, ['list', 'grid', 'month']);
+    await changeField(editor, LAYOUTS, ['agenda', 'grid', 'month']);
     expect(lastOverlay(editor)).toEqual({
       view: 'month',
-      toolbar: { view_switcher_layouts: ['list', 'grid', 'month'] },
+      toolbar: { view_switcher_layouts: ['list', 'column', 'grid', 'month'] },
     });
     expect(reportsOf(editor).slice(-1)[0]).not.toHaveProperty('toolbar');
     // Every layout again is what full size offers anyway.

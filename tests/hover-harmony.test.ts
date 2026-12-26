@@ -219,6 +219,8 @@ describe('every hover and press, by family (backlog item 558)', () => {
       'card | .lane-matrix-scrolls > .lane-day > .date-column:has(.day-add-button):hover::after | clear',
       'card | .lane-matrix-scrolls > .lane-day > .date-column:has(.day-add-button):hover::after | wash',
       'card | .grid-day-header:has(> .column-day-header.day-add-button:hover) | wash',
+      // With its lanes' names, but for a count or a Retry in one.
+      "card | .grid-day-named:has(> .grid-day-header > .day-add-button):has(> :hover):where( :not(:has(.grid-lane-heads :is(button, [role='button']):hover)) ) | wash",
       'card | .grid-more:hover | wash',
       'card | .grid-more:active | wash',
       'card | button.grid-event-overflow-label:hover | wash',
@@ -237,9 +239,20 @@ describe('every hover and press, by family (backlog item 558)', () => {
       // A Summary day's "+N" is a filled chip, a step up its gray (backlog item 769).
       'card | .summary-more:hover | fill',
       'card | .summary-more:active | fill',
+      // The way back in the toolbar's row steps its own tint, as Close does.
+      'card | .day-way-back.in-row:hover | color-mix(in srgb, var(--primary-color) 22%, var(--calendar-card-toolbar-fill))',
+      'card | .day-way-back.in-row:active | color-mix(in srgb, var(--primary-color) 30%, var(--calendar-card-toolbar-fill))',
       // A date that opens its day on a day that adds (backlog item 772).
       'card | .day-opens-apart:hover | wash as an image',
       'card | .day-opens-apart:active | wash as an image',
+      // Over a day's list the form of the date that is shown answers, not the button around the forms.
+      'card | .month-day-list-header > .day-opens-apart:hover | clear',
+      'card | .month-day-list-header > .day-opens-apart:active | clear',
+      'card | .month-day-list-header .day-opens-apart:hover :is(.month-day-list-form, .secondary-date) | wash as an image',
+      'card | .month-day-list-header .day-opens-apart:active :is(.month-day-list-form, .secondary-date) | wash as an image',
+      // A number on a fill of its own.
+      'card | .month-date > .day.day-opens-apart:is(.today-tile, .month-picked):hover | linear-gradient( var(--calendar-card-filled-day-hover), var(--calendar-card-filled-day-hover) )',
+      'card | .month-date > .day.day-opens-apart:is(.today-tile, .month-picked):active | linear-gradient( var(--calendar-card-filled-day-pressed), var(--calendar-card-filled-day-pressed) )',
       // The open sidebar button steps over its own fill.
       'seams | .todos-button.pressed:hover | step',
       'seams | .todos-button.pressed:active | step',
@@ -936,6 +949,7 @@ describe('every hover and press, by family (backlog item 558)', () => {
       '.month-day-list-header.day-add-button:STATE',
       '.lane-matrix-scrolls > .lane-day > .date-column:has(.day-add-button):STATE::after',
       '.grid-day-header:has(> .column-day-header.day-add-button:STATE)',
+      ".grid-day-named:has(> .grid-day-header > .day-add-button):has(> :STATE):where( :not(:has(.grid-lane-heads :is(button, [role='button']):hover)) )",
       ':where(.month-container[data-opens]) .month-day:STATE',
       '.cell:STATE',
     ];
@@ -1481,6 +1495,11 @@ describe('every hover and press, in motion and in forced colors (backlog item 73
       '.grid-day-header:has(> .column-day-header.day-add-button:hover)': [
         '.grid-day-header:hover::before',
       ],
+      ".grid-day-named:has(> .grid-day-header > .day-add-button):has(> :hover):where( :not(:has(.grid-lane-heads :is(button, [role='button']):hover)) )":
+        [
+          '.grid-day-named:hover > .grid-day-header::before',
+          '.grid-day-named:hover > .grid-lane-heads::before',
+        ],
     };
     const named = new Set(
       all.filter((d) => d.property === '--calendar-card-day-add-wash').flatMap((d) => d.selectors),
@@ -1697,7 +1716,8 @@ describe('every hover and press, in motion and in forced colors (backlog item 73
   // under it. A date column or a header holds no ring, so it washes as any control does.
   it('lays the ground wash wherever a press washes under a day’s or an hour’s contents', () => {
     // Grid's column box holds nothing but its header, and washes as the header does.
-    const HEADS = /(date-column|day-header|day-list-header)(\[data-add-pressed\])?(::[\w-]+)?$/;
+    const HEADS =
+      /(date-column|day-header|day-named|day-list-header)(\[data-add-pressed\])?(::[\w-]+)?$/;
     const bodies = all
       .filter(
         (d) =>

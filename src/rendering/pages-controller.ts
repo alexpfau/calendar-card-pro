@@ -54,12 +54,16 @@ export interface PagesHost {
   isBeingEdited(): boolean;
   listLaneMode(): ViewConfig.ListLaneMode | null;
   openPageDatePicker(button: HTMLElement, pressed: Toolbar.ButtonPress | undefined): void;
+  /** Hears a press begin on the date picker's button, whose click is its own then. */
+  pressPageDatePicker(): void;
   writtenConfig(): Readonly<Record<string, unknown>>;
   requestUpdate(): void;
   /** Turns the page where List's days run in columns; false for any other view. */
   turnColumns(direction: -1 | 1): boolean;
   /** Brings List's columns back to the page's first. */
   columnsToStart(): void;
+  /** Scrolls the days to where they start, a year aside, which finds its day alone. */
+  daysToStart(smooth: boolean): void;
   /** Whether List's columns turn whole windows, whose limits count from their first day. */
   columnsReadWindows(): boolean;
   /** Puts the column of a day picked first in List's columns. */
@@ -597,6 +601,7 @@ export class PagesController {
       onHome: () => this.slidePage(() => this._pressHome()),
       onNext: () => this.slidePage(() => this.turnPage(1)),
       onOpenPicker: (button, pressed) => this._host.openPageDatePicker(button, pressed),
+      onPressPicker: () => this._host.pressPageDatePicker(),
     };
   }
 
@@ -623,15 +628,18 @@ export class PagesController {
 
   /**
    * Goes home from a press on the home button, and shows that it did for `HOME_CONFIRMATION`.
-   * A press with the card already home, or while it is being edited, moves nothing and shows
-   * nothing.
+   * A press with the card already home scrolls its days back to where they start, and shows
+   * nothing else; while the card is being edited it does nothing.
    */
   private _pressHome(): void {
     const away = this.pageRequested !== null;
     // Home lists Month's home day on a narrow month, whichever day was selected, on home's page
     // or not, and puts a month's tab stop back on its own day. Nor does a day a switch carried here
     // carry on from it.
-    if (!this._host.isBeingEdited()) this.carriedDay = null;
+    if (!this._host.isBeingEdited()) {
+      this.carriedDay = null;
+      this._month.leaveReading();
+    }
     if (
       (this._month.headingSelection || this._month.monthSelection || this._month.monthFocusDay) &&
       !this._host.isBeingEdited()
@@ -642,6 +650,7 @@ export class PagesController {
       this._host.requestUpdate();
     }
     this._host.columnsToStart();
+    if (!this._host.isBeingEdited()) this._host.daysToStart(!away);
     this.goToPage(null);
     if (!away || this.pageRequested !== null) return;
 

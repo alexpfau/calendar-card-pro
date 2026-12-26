@@ -26,14 +26,22 @@ import { FULL_SIZE_KEY, FULL_SIZE_PATHS } from './full-size';
 import type { Gate, Prereq } from './gates';
 import type { SelectOption, SelectorSchema } from './ha-form';
 import {
+  type Edited,
   HELD,
   type START_OF,
+  editedOf,
+  isSeen,
   monthModeOf,
+  offersByModes,
+  oneMode,
   otherLines,
   seenIn,
   unopenedStart,
+  viewsOf,
+  writesStart,
   yamlLine,
 } from './layout-lines';
+import { isOnlyOf, readsLine } from './modes';
 import { stateIn } from './one-mode';
 import type { PageId } from './pages';
 import { type PlanCtx, appearanceOf, fieldState, hasLayoutCopy, todoListGate } from './plan';
@@ -44,11 +52,13 @@ import { isSet as holdsValue, isSyntheticKey } from './synthetic';
 import { labelShape, listFormData, listRows } from './todo-list';
 import { isTodoField, todosApply } from './todos';
 import { universeIndex } from './universe';
+import { asPicked } from './value';
 import { type EditorWorkspace, WORKSPACES, storedPath } from './workspace';
 import { yamlPathOf } from './yaml-paths';
 import * as Config from '../../config/config';
 import { ignoredInOverlay } from '../../config/overlay';
 import type * as Types from '../../config/types';
+import { modesOf } from '../../config/v8/layouts';
 import { VIEWS, viewBlockFor } from '../../config/view';
 import { isConfigBlock, memoizeLast } from '../../utils/helpers';
 
@@ -95,6 +105,14 @@ export interface AuditLine {
   readonly forMode?: MonthMode;
   /** Of a mode's line: another of the same setting decides, as a fixed height does over a maximum. */
   readonly behind?: true;
+  /**
+   * Of a layout whose pages edit its modes together or one at a time ({@link layoutLines}): the mode
+   * the line is written for, or the layout, for one all of its modes share. Its path is then the one
+   * the page that edits it has.
+   */
+  readonly edited?: Edited;
+  /** The workspace that page's field is built in, where it is not the group's. */
+  readonly workspace?: EditorWorkspace;
   /**
    * A key its profile holds, written on a calendar or a list in YAML, which the card ignores there
    * (DESIGN A28): flagged, with Remove and the way to the profile's page.
@@ -171,6 +189,13 @@ export interface AuditCtx {
    * written, as on a card without lists it always was (spec §21).
    */
   readonly todos?: boolean;
+  /**
+   * Whether Agenda and Month are a group each, what a mode of theirs has of its own under the lines
+   * its modes share, as their pages edit them. `overlay:` and Quick Setup read them a view at a time.
+   */
+  readonly byLayout?: boolean;
+  /** Whether `raw` is the block under `overlay:`, whose page has no field for what Agenda opens in. */
+  readonly full?: boolean;
 }
 
 /** Root lines the page does not list: the card's type, version and id, and its calendar list. */
@@ -302,6 +327,9 @@ export function anyField(id: FieldId, language: string): IndexedField | undefine
  * @returns The context
  */
 function planCtx(ctx: AuditCtx, workspace: EditorWorkspace): PlanCtx {
+  const seen = editedOf(ctx.raw);
+  const edited = seen && viewsOf(seen).some((view) => view === workspace) ? seen : undefined;
+  const place = oneMode(edited);
   return {
     workspace,
     config: ctx.config,
@@ -312,6 +340,8 @@ function planCtx(ctx: AuditCtx, workspace: EditorWorkspace): PlanCtx {
     showEverySetting: true,
     pending: ctx.pending,
     entryKeys: ctx.entryKeys,
+    ...(edited && { edited }),
+    ...(place && { place }),
   };
 }
 
@@ -365,6 +395,8 @@ function ownedLine(
     text,
     value,
     field,
+    // Its choice answers for a value none of its controls draws: another line decides.
+    ...(isChoice(field) && ids.some((id) => !isChoice(id)) && { behind: true as const }),
     inactive:
       state.kind === 'inactive' && state.source === 'here'
         ? { gate: state.gate, unmet: state.unmet }
@@ -381,35 +413,18 @@ function ownedLine(
  */
 export function monthModeLines(ctx: AuditCtx): AuditLine[] {
   const lines: AuditLine[] = [];
-  // Each mode's lines are judged as its own page draws them.
-  const judged = new Map<MonthMode, PlanCtx>();
-  const contextOf = (mode: MonthMode): PlanCtx => {
-    let known = judged.get(mode);
-    if (known === undefined) {
-      const place = { layout: 'month', mode } as const;
-      const { config } = stateIn({ config: ctx.config as Types.Config, pending: {} }, place);
-      known = { ...planCtx({ ...ctx, config, raw: seenIn(ctx.raw, place) }, 'month'), place };
-      judged.set(mode, known);
-    }
-    return known;
-  };
+  let pctx: PlanCtx | undefined;
   for (const { path, value } of otherLines(ctx.raw)) {
     const mode = monthModeOf(path) as MonthMode | undefined;
     if (mode === undefined) continue;
     const map = ownersIn('month');
     const walk = (at: ReadonlyArray<string>, held: unknown): void => {
       if (!listed(held)) return;
-      const option = at.slice(3).join('.');
-      // An empty forecast is none, which Show the Forecast says.
-      const ids = map.get(
-        option === 'weather' && !saysForecast(held) ? 'month.weather.position' : `month.${option}`,
-      );
+      const ids = map.get(['month', ...at.slice(3)].join('.'));
       const line = { path: at, text: yamlLine(ctx.raw, at).join('.'), value: held };
       if (ids?.length) {
-        const { field, inactive } = ownedLine(at, line.text, held, ids, contextOf(mode));
-        // Its choice answers for a value none of its controls draws: another line decides.
-        const behind = isChoice(field!) && ids.some((id) => !isChoice(id));
-        lines.push({ ...line, field, inactive, forMode: mode, ...(behind && { behind }) });
+        const { field } = ownedLine(at, line.text, held, ids, (pctx ??= planCtx(ctx, 'month')));
+        lines.push({ ...line, field, forMode: mode });
       } else if (isConfigBlock(held) && Object.keys(held).length > 0) {
         for (const [key, inner] of Object.entries(held)) walk([...at, key], inner);
       } else lines.push(line);
@@ -418,6 +433,71 @@ export function monthModeLines(ctx: AuditCtx): AuditLine[] {
   }
   return lines;
 }
+
+/** The layouts whose pages edit their modes together and one at a time, each with a group of its own. */
+const BY_LAYOUT = ['agenda', 'month'] as const;
+
+/** The YAML without what holds no layout's lines, so none of it is walked for them. */
+const layoutsAlone = (raw: AuditCtx['raw']): AuditCtx['raw'] =>
+  Object.fromEntries(
+    Object.entries(raw).filter(
+      ([key]) => !['entities', 'todo_lists', 'profiles', FULL_SIZE_KEY].includes(key),
+    ),
+  );
+
+/**
+ * A layout's lines as its pages edit them: those its modes share, then what each mode has of its own,
+ * each with the setting it stands in for. One the editor has no setting for has none.
+ *
+ * @param ctx - The editor's state
+ * @param layout - The layout
+ * @returns The lines
+ */
+function layoutLines(ctx: AuditCtx, layout: (typeof BY_LAYOUT)[number]): AuditLine[] {
+  return [{ layout }, ...modesOf(layout).map((mode) => ({ layout, mode }))].flatMap((edited) => {
+    const { config, pending } = stateIn({ config: ctx.config, pending: ctx.pending ?? {} }, edited);
+    const place = oneMode(edited);
+    const groups = auditGroups({
+      ...ctx,
+      raw: layoutsAlone(seenIn(ctx.raw, edited)),
+      config,
+      pending,
+      byLayout: false,
+    });
+    const seen = new Set<string>();
+    return viewsOf(edited).flatMap((view) => {
+      const block = viewBlockFor(view)!.blockKey;
+      return (
+        groups
+          .filter(({ kind, workspace }) => kind === 'kept' || workspace === view)
+          .flatMap(({ lines }) => lines)
+          // All of Agenda stands in both of its views' blocks.
+          .filter(({ path, text }) => path[0] === block && !seen.has(text) && seen.add(text))
+          .filter(({ field }) => {
+            // What one mode alone reads is said with what they share: its page edits the same line.
+            const found = place && field && universeIndex('en', view).fields.get(field);
+            return !found || !isOnlyOf(found, place);
+          })
+          .map((line): AuditLine => ({ ...line, edited, workspace: view }))
+      );
+    });
+  });
+}
+
+/**
+ * What the modes of the layouts have of their own that their pages show: the lines the bar counts, the
+ * layout's page names and a setting links to.
+ *
+ * @param ctx - The editor's state
+ * @returns The lines
+ */
+export const modeLines = (ctx: AuditCtx): AuditLine[] =>
+  BY_LAYOUT.flatMap((layout) => layoutLines(ctx, layout)).filter(
+    ({ field, edited, behind, path: [, key] }) => {
+      const place = oneMode(edited);
+      return field !== undefined && !behind && place !== undefined && readsLine(key, place);
+    },
+  );
 
 /**
  * Whether a top-level line has one value for every layout: one the editor owns with no field (the
@@ -461,7 +541,7 @@ function listed(value: unknown): boolean {
  * @returns The groups, in page order
  */
 export function auditGroups(ctx: AuditCtx): AuditGroup[] {
-  const raw = ctx.raw;
+  const { raw, byLayout = false } = ctx;
   const todos = ctx.todos ?? todosApply(ctx.config);
   // A list of lists is walked a list at a time, below, as `entities` is: anything else that
   // `todo_lists` holds is kept as written, as on a card without lists.
@@ -493,8 +573,14 @@ export function auditGroups(ctx: AuditCtx): AuditGroup[] {
         at === 'todos.view_in' &&
         isConfigBlock(raw.toolbar) &&
         raw.toolbar.view_switcher_layouts !== undefined;
+      // A list the YAML does not write only follows Agenda's modes, which have a line of their own.
+      const surface = prefix[0] === FULL_SIZE_KEY ? raw[FULL_SIZE_KEY] : raw;
+      const saidByModes =
+        key === 'view_switcher_layouts' && isConfigBlock(surface) && offersByModes(surface);
       if (
         saidByList ||
+        saidByModes ||
+        (at === 'view' && !writesStart(raw)) ||
         !listed(value) ||
         (prefix.length === 0 &&
           (SKIPPED.has(key) ||
@@ -506,7 +592,10 @@ export function auditGroups(ctx: AuditCtx): AuditGroup[] {
       ) {
         continue;
       }
-      const owned = map.get(at);
+      // A mode's empty forecast is none, which Show the Forecast says.
+      const isNone =
+        prefix.length === 1 && key === 'weather' && isSeen(raw) && !saysForecast(value);
+      const owned = map.get(isNone ? `${at}.position` : at);
       const ids = todos ? owned : owned?.filter((id) => !isTodoField(id));
       if (ids?.length) {
         lines.push(ownedLine(path, text, value, ids, (pctx ??= planCtx(ctx, workspace))));
@@ -535,22 +624,46 @@ export function auditGroups(ctx: AuditCtx): AuditGroup[] {
   // What stands in the layouts' blocks beside each page's own lines: for all of Agenda, which both
   // its pages read, and for modes no page shows, which are kept as written.
   const shared: AuditLine[] = [];
-  const ofModes = monthModeLines(ctx);
+  const ofLayouts = byLayout
+    ? new Map(BY_LAYOUT.map((layout) => [layout, layoutLines(ctx, layout)]))
+    : undefined;
+  for (const lines of ofLayouts?.values() ?? []) {
+    kept.push(...lines.filter((line) => line.field === undefined));
+  }
+  const covered = [...(ofLayouts?.values() ?? [])].flat().map(({ text }) => `${text}.`);
+  const ofModes = byLayout ? [] : monthModeLines(ctx);
   kept.push(...ofModes.filter((line) => line.field === undefined));
   const isOfMode = (path: ReadonlyArray<string>) =>
     ofModes.some((line) => path.every((key, at) => line.path[at] === key));
-  for (const { path, value } of otherLines(raw)) {
+  for (const { path, value } of otherLines(raw, undefined, ctx.full)) {
     if (isOfMode(path)) continue;
-    const field = path.length === 3 && path[1] === 'agenda' ? agendaField(path[2]) : undefined;
+    const yaml = `${yamlLine(raw, path).join('.')}.`;
+    if (covered.some((text) => text.startsWith(yaml) || yaml.startsWith(text))) continue;
+    const ofAgenda = path.length === 3 && path[1] === 'agenda';
+    const field = ofAgenda ? agendaField(path[2] === 'mode' ? 'start' : path[2]) : undefined;
     const line = { path, text: yamlLine(raw, path).join('.'), value };
     if (field === undefined) kept.push(line);
     else shared.push({ ...line, field, forAgenda: true });
   }
   groups.push({ kind: 'agenda', workspace: 'list', lines: shared });
+  const layoutGroup = (layout: (typeof BY_LAYOUT)[number], workspace: EditorWorkspace) =>
+    groups.push({
+      kind: 'layout',
+      workspace,
+      lines: ofLayouts!.get(layout)!.filter((line) => line.field !== undefined),
+    });
+  if (byLayout) layoutGroup('agenda', 'list');
   for (const [block, view] of blocks) {
+    if (byLayout && view !== 'grid') {
+      if (view === 'month') layoutGroup('month', view);
+      continue;
+    }
     const held = raw[block];
     const own = (isConfigBlock(held) ? walk(held, [block], view) : []).map((line) => {
-      const written = line.path.join('.') === 'month.start' ? unopenedStart(raw) : undefined;
+      const written =
+        line.path[1] !== 'start' || view === 'grid' || view === 'year'
+          ? undefined
+          : unopenedStart(raw, view === 'month' ? 'month' : 'agenda');
       return written === undefined ? line : { ...line, value: written, applies: line.value };
     });
     // Month's own, then what is written for one of its modes.
@@ -776,7 +889,7 @@ const FULL_SIZE_OWN_WITHOUT_LISTS: ReadonlySet<string> = new Set(
 export const fullSizeLines = memoizeLast(
   (block: unknown, config: Readonly<Types.Config>): ReadonlyArray<FullSizeLine> => {
     if (!isConfigBlock(block)) return [];
-    const groups = auditGroups({ raw: block, config, entryKeys: [], todos: false });
+    const groups = auditGroups({ raw: block, config, entryKeys: [], todos: false, full: true });
     const lines: FullSizeLine[] = groups.flatMap((group) =>
       group.kind === 'entry'
         ? []
@@ -789,8 +902,14 @@ export const fullSizeLines = memoizeLast(
           ),
     );
     const covered = new Set(lines.map((line) => line.path[0]));
-    for (const [key, value] of Object.entries(block)) {
-      const empty = isConfigBlock(value) && Object.keys(value).length === 0;
+    for (const [key, held] of Object.entries(block)) {
+      // A list of the switcher's that only follows Agenda's modes, which have lines of their own.
+      const value =
+        key === 'toolbar' && isConfigBlock(held) && offersByModes(block)
+          ? { ...held, view_switcher_layouts: undefined }
+          : held;
+      const empty =
+        isConfigBlock(value) && Object.values(value).every((each) => each === undefined);
       if (value !== undefined && !empty && !covered.has(key) && key !== HELD) {
         lines.push({ path: [key], text: key, value });
       }
@@ -895,6 +1014,7 @@ export function buttonNames(value: unknown, untitled: string): string {
  * @returns `true` for a value from YAML
  */
 export function outsideOptions(node: SelectorSchema, value: unknown): boolean {
+  value = asPicked(node.name, value);
   const select = 'select' in node.selector ? node.selector.select : undefined;
   if (!select || select.multiple || select.custom_value || !holdsValue(value)) return false;
   if (typeof value !== 'string' && typeof value !== 'number') return false;

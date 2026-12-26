@@ -14,7 +14,6 @@
  *   off the same two properties, so it finds the view's date without knowing the view.
  */
 
-import { mdiArrowLeft } from '@mdi/js';
 import { TemplateResult, html, nothing } from 'lit';
 
 import * as Activation from './activation';
@@ -26,6 +25,7 @@ import * as MonthRender from './month';
 import type { MonthController } from './month-controller';
 import type { PagesController } from './pages-controller';
 import * as Toolbar from './toolbar';
+import { type Opened, hearEscape, ignoreEscape, leaveOnEscape, renderWayBack } from './way-back';
 import { TIMING } from '../config/constants';
 import * as Types from '../config/types';
 import * as ViewConfig from '../config/view';
@@ -34,7 +34,6 @@ import * as Localize from '../translations/localize';
 import { computedPx } from '../utils/content-box';
 import * as Dates from '../utils/dates';
 import * as EventUtils from '../utils/events';
-import { deepActiveElement } from '../utils/focus';
 import * as FormatUtils from '../utils/format';
 import * as Grid from '../utils/grid';
 import type { HeadingStep } from '../utils/heading-fit';
@@ -42,7 +41,7 @@ import * as Helpers from '../utils/helpers';
 import * as Lanes from '../utils/lanes';
 import * as Logger from '../utils/logger';
 import * as MonthDay from '../utils/month-day';
-import { hostOf, scrollBehind, verticalScrollerOf } from '../utils/page-scroll';
+import { scrollBehind, verticalScrollerOf } from '../utils/page-scroll';
 import * as Paging from '../utils/paging';
 import { focusOn, guardPress } from '../utils/press-focus';
 import * as TextDirection from '../utils/text-direction';
@@ -66,9 +65,6 @@ const SCREEN_FOOT = 8;
 /** Keeps the card's top clear of Home Assistant's own header, which stays over the page. */
 const SCREEN_HEAD =
   'calc(var(--header-height, 56px) + var(--safe-area-inset-top, env(safe-area-inset-top, 0px)) + 8px)';
-
-/** Home Assistant's own word for the way back, before `hass` has it. */
-const UNLOCALIZED_BACK = 'Back';
 
 //-----------------------------------------------------------------------------
 // THE CARD
@@ -136,27 +132,6 @@ interface PendingFocus {
   /** Whether it shows its ring: the way there was the keyboard's. */
   readonly ring: boolean;
 }
-
-/** The days open on this page, in the order they were opened, across its cards. */
-const OPENED: OpenedDayController[] = [];
-
-/** What takes focus as a control of its own, or holds what does. */
-const HOLDS_KEYS = 'a, button, input, select, textarea, [tabindex]:not([tabindex^="-"]), dialog';
-
-/**
- * Escape with focus on no control of the page, as after a press on an empty hour: the day opened
- * last. Focus on a control, or anywhere in a dialog, keeps its key.
- */
-const onPageKey = (ev: KeyboardEvent): void => {
-  if (ev.key !== 'Escape' || ev.defaultPrevented) return;
-  for (let node: Element | null = deepActiveElement(); node; node = hostOf(node)) {
-    if (node.closest(HOLDS_KEYS)) return;
-  }
-  const last = OPENED[OPENED.length - 1];
-  if (!last) return;
-  ev.preventDefault();
-  last.leaveDay(true);
-};
 
 //-----------------------------------------------------------------------------
 // THE CONTROLLER
@@ -231,6 +206,9 @@ export class OpenedDayController {
       else this._close();
     },
   };
+
+  /** The day as its way back and Escape leave it. */
+  private readonly _opened: Opened = { leave: (keyboard) => this.leaveDay(keyboard) };
 
   /** The address of the page the day was opened on. */
   private _at = '';
@@ -348,7 +326,7 @@ export class OpenedDayController {
     this._returned = null;
     this._room.placeAgain();
     this._focus = { day: null, ring: keyboard };
-    if (OPENED.push(this) === 1) window.addEventListener('keydown', onPageKey);
+    hearEscape(this._opened);
     this._load(day);
     this._unguard?.();
     if (!keyboard) {
@@ -417,13 +395,18 @@ export class OpenedDayController {
     return day;
   }
 
+  /** Closes the day with the month it was opened in, which the browser went back past. */
+  closeDay(): void {
+    this._close();
+  }
+
   /** Lets go of the day drawn. */
   private _close(): Date | null {
     const day = this.dayDrawn;
     if (!day) return null;
     this._last = day;
     this._asked = this._drawn = this._held = this._focus = this._config = null;
-    this._release();
+    ignoreEscape(this._opened);
     this._unguard?.();
     this._unguard = undefined;
     this._area?.style.removeProperty('overflow-anchor');
@@ -834,28 +817,15 @@ export class OpenedDayController {
   }
 
   /**
-   * The way back, on the line above the day: an arrow and the name of the view it leads to.
+   * The way back.
    *
+   * @param inRow - Where it stands (`renderWayBack`)
    * @returns The button, or undefined while no day is open
    */
-  get wayBack(): TemplateResult | undefined {
+  wayBack(inRow: boolean): TemplateResult | undefined {
     if (!this.dayIsOpen) return undefined;
-    const name = this._host.layoutName();
-    const back = this._host.haString('ui.common.back') ?? UNLOCALIZED_BACK;
-    return html`<button
-      type="button"
-      class="day-way-back"
-      aria-label=${`${back}, ${name}`}
-      @pointerdown=${Toolbar.stopCardGesture}
-      @click=${(ev: MouseEvent) => {
-        ev.stopPropagation();
-        this.leaveDay(ev.detail === 0);
-      }}
-    >
-      <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-        <path d=${mdiArrowLeft}></path></svg
-      ><span>${name}</span>
-    </button>`;
+    const back = this._host.haString('ui.common.back');
+    return renderWayBack(this._opened, this._host.layoutName(), inRow, back);
   }
 
   /**
@@ -904,15 +874,7 @@ export class OpenedDayController {
    * @returns Whether it left the day
    */
   handleDayKey(ev: KeyboardEvent): boolean {
-    if (ev.key !== 'Escape' || !this.dayIsOpen || ev.defaultPrevented) return false;
-    // A menu's or a picker's own, which is a dialog of the card's.
-    const path = ev.composedPath();
-    const card = path.indexOf(ev.currentTarget as EventTarget);
-    if (path.slice(0, card).some((node) => (node as Element).localName === 'dialog')) return false;
-    ev.preventDefault();
-    ev.stopPropagation();
-    this.leaveDay(true);
-    return true;
+    return this.dayIsOpen && leaveOnEscape(ev, this._opened);
   }
 
   //---------------------------------------------------------------------------
@@ -1085,15 +1047,7 @@ export class OpenedDayController {
   dayDetached(): void {
     const kept = dayHistory.detached(this.inHistory);
     if (this.dayIsOpen && !kept && location.pathname !== this._at) this.dropDay();
-    this._release();
-  }
-
-  /** Takes this card's day off those the page's Escape leaves. */
-  private _release(): void {
-    const at = OPENED.indexOf(this);
-    if (at < 0) return;
-    OPENED.splice(at, 1);
-    if (OPENED.length === 0) window.removeEventListener('keydown', onPageKey);
+    ignoreEscape(this._opened);
   }
 
   /**
@@ -1105,8 +1059,7 @@ export class OpenedDayController {
       this._owesEntry = false;
       void dayHistory.opened(this.inHistory);
     } else dayHistory.attached(this.inHistory);
-    if (!this.dayIsOpen || OPENED.includes(this)) return;
-    if (OPENED.push(this) === 1) window.addEventListener('keydown', onPageKey);
+    if (this.dayIsOpen) hearEscape(this._opened);
   }
 }
 

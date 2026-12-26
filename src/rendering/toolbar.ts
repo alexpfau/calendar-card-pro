@@ -355,6 +355,8 @@ export interface DateNavigation {
   nextName: string | undefined;
   /** True while the card is being edited: everything is drawn, and nothing opens or moves. */
   inert: boolean;
+  /** Which way there is no other page; absent where pages go on both ways. */
+  ends?: { readonly previous: boolean; readonly next: boolean };
   /**
    * True for a moment after a press on home brought the card back: home then shows a filled
    * house on the success wash, as reset and refresh show a check.
@@ -364,6 +366,8 @@ export interface DateNavigation {
   onHome: () => void;
   onNext: () => void;
   onOpenPicker: (button: HTMLElement, pressed: ButtonPress | undefined) => void;
+  /** Hears a pointer come down on the picker's button itself. */
+  onPressPicker?: () => void;
 }
 
 /** The controls the card wants in its header toolbar. No control draws no toolbar. */
@@ -385,6 +389,11 @@ export interface HeaderToolbar {
   navigation?: DateNavigation;
   /** The mode button before them, where the layout on screen has something to choose. */
   modes?: ModeMenu;
+  /**
+   * The way back from what was opened inside the card, before both; `nothing` where it stands over the
+   * heading for want of room, so that its coming and going leaves the buttons after it as they are.
+   */
+  wayBack?: TemplateResult | typeof nothing;
   /**
    * The calendar filter: chips in the middle of the heading row, or, folded, a button leading the
    * action row.
@@ -1547,11 +1556,13 @@ function renderDateNavigation(nav: DateNavigation): TemplateResult {
     handler: () => void,
     direction: boolean,
     done = false,
+    ended = false,
   ) =>
     html`<button
       type="button"
       class=${done ? 'date-navigation-segment home-done' : 'date-navigation-segment'}
       aria-label=${name ?? fallback}
+      aria-disabled=${ended ? 'true' : nothing}
       title=${name ?? nothing}
       @pointerdown=${stopCardGesture}
       @click=${press(handler)}
@@ -1575,13 +1586,13 @@ function renderDateNavigation(nav: DateNavigation): TemplateResult {
     @pointerdown=${stopCardGesture}
     @click=${stopCardGesture}
   >
-    ${segment(nav.previousName, UNLOCALIZED_PREVIOUS_NAME, mdiChevronLeft, nav.onPrevious, true)}
+    ${segment(nav.previousName, UNLOCALIZED_PREVIOUS_NAME, mdiChevronLeft, nav.onPrevious, true, false, nav.ends?.previous)}
     ${
       nav.homeConfirming
         ? segment(homeName, homeName, mdiHome, nav.onHome, false, true)
         : segment(homeName, homeName, mdiHomeOutline, nav.onHome, false)
     }
-    ${segment(nav.nextName, UNLOCALIZED_NEXT_NAME, mdiChevronRight, nav.onNext, true)}
+    ${segment(nav.nextName, UNLOCALIZED_NEXT_NAME, mdiChevronRight, nav.onNext, true, false, nav.ends?.next)}
   </div>`;
 }
 
@@ -1677,6 +1688,10 @@ function renderMonth(heading: MonthHeading, nav: DateNavigation | undefined): Te
     ev.stopPropagation();
     if (!nav.inert) nav.onOpenPicker(ev.currentTarget as HTMLElement, pressOf(ev));
   };
+  const pressPicker = (ev: Event) => {
+    stopCardGesture(ev);
+    nav.onPressPicker?.();
+  };
 
   return html`<div class="toolbar-month with-picker">
     ${reserve}
@@ -1687,7 +1702,7 @@ function renderMonth(heading: MonthHeading, nav: DateNavigation | undefined): Te
         title=${range}
         aria-describedby="toolbar-range-text"
         aria-haspopup="dialog"
-        @pointerdown=${stopCardGesture}
+        @pointerdown=${pressPicker}
         @click=${openPicker}
       >
         <span class="toolbar-month-label"
@@ -1882,12 +1897,14 @@ function renderHeadingRow(toolbar: HeaderToolbar, title: TemplateResult): Templa
   const chips = drawsLegendChips(toolbar) ? toolbar.legend : undefined;
   const heading = toolbar.heading;
   // One binding before the arrows' own, so a card with nothing to choose draws the row as before.
-  const end = (nav: DateNavigation | undefined) =>
+  const steps = (nav: DateNavigation | undefined) =>
     toolbar.modes
       ? html`${renderModeMenu(toolbar.modes)}${nav ? renderDateNavigation(nav) : nothing}`
       : nav
         ? renderDateNavigation(nav)
         : nothing;
+  const end = (nav: DateNavigation | undefined) =>
+    toolbar.wayBack && !todos ? html`${toolbar.wayBack}${steps(nav)}` : steps(nav);
   const className = [
     'card-toolbar',
     'toolbar-heading',

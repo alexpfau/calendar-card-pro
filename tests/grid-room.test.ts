@@ -379,6 +379,13 @@ describe('where one day’s hours open', () => {
     expect(top()).toBeCloseTo(at(9), 1);
   });
 
+  it('comes back to now by a press on home with today in the card already', async () => {
+    const { card, scroll, top } = await opened();
+    await scroll(300);
+    await card.click(`${PREVIOUS} + *`);
+    expect(top()).toBeCloseTo(at(9), 1);
+  });
+
   it('is the first hour again where several days follow one', async () => {
     const { card, area, scroll, top } = await opened();
     const days = async (days_to_show: number) => {

@@ -231,7 +231,11 @@ async function play(card: Card | null, ms = 1000): Promise<void> {
   await settle(elements());
 }
 
-async function mount(config: Record<string, unknown> = {}, width = 1200): Promise<Card> {
+async function mount(
+  config: Record<string, unknown> = {},
+  width = 1200,
+  hass = fakeHass(),
+): Promise<Card> {
   const card = document.createElement('calendar-card-pro-dev') as Card;
   card.setConfig({
     type: 'custom:calendar-card-pro',
@@ -242,7 +246,7 @@ async function mount(config: Record<string, unknown> = {}, width = 1200): Promis
     todos: { sidebar: 'closed' },
     ...config,
   });
-  card.hass = fakeHass();
+  card.hass = hass;
   document.body.appendChild(card);
   await play(card, 0);
   deliverWidth(card, width);
@@ -818,6 +822,24 @@ describe('Grid’s to-dos', { timeout: 30_000 }, () => {
     const label = $(card, '.todo-grid-group')!.getAttribute('aria-label');
     expect(label).toMatch(/^Feed the cat · 10:30 has passed · \+1 more/);
     expect(label).not.toMatch(/Chores|Shopping/);
+    expect(label).toMatch(/, Show all$/);
+  });
+
+  it('draws a collapsed marker neither a ring nor a lock, as a press on it opens them all', async () => {
+    unlayOut = layOutGrid();
+    lists = {
+      [CHORES]: [pushed('early', 'Feed the cat', { due: '2026-06-17T10:30:00Z' })],
+      [SHOPPING]: [pushed('later', 'Buy bread', { due: '2026-06-17T10:40:00Z' })],
+    };
+    for (const first of [15, 0]) {
+      const hass = fakeHass();
+      hass.states[CHORES].attributes.supported_features = first;
+      const card = await mount({}, undefined, hass);
+      const group = $(card, '.todo-grid-group')!;
+      expect(group.querySelector('.todo-line-ring')!.className).toBe('todo-line-ring group');
+      expect(group.getAttribute('aria-haspopup')).toBe('dialog');
+      card.remove();
+    }
   });
 
   it('opens a marker’s details, and the Day Panel from a collapsed marker or the mark', async () => {
@@ -1301,7 +1323,7 @@ describe('Grid’s to-dos', { timeout: 30_000 }, () => {
     };
     const card = await mount(config);
     const notes = (of = card) =>
-      $$(of, '.lane-header').map((head) => head.querySelector('.lane-note') !== null);
+      $$(of, '.lane-header').map((head) => head.querySelector('.label-name') !== null);
     expect(notes()).toEqual([false, false]);
     await push(card, CHORES, [pushed('g1', 'Call the dentist', { due: '2026-06-17' })]);
     expect(notes()).toEqual([false, false]);

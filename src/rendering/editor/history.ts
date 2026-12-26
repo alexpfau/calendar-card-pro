@@ -28,6 +28,10 @@ export interface Snapshot {
   readonly ruleKeys?: ReadonlyArray<readonly [number, ReadonlyArray<number>]>;
   /** The Label Type each rule's form holds, by the rule's `entry:rule` key. */
   readonly ruleLabelModes?: ReadonlyArray<readonly [string, LabelMode]>;
+  /** Whether On Which Devices shows Only Some without a condition, which the YAML can't say. */
+  readonly returnSome?: boolean;
+  /** The conditions Every Device replaced, which Only Some brings back. */
+  readonly returnConditions?: unknown;
 }
 
 /** Where a change was made, which Undo and Redo return to. */

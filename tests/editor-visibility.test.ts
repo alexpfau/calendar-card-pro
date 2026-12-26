@@ -486,6 +486,27 @@ describe("which editor a profile's page shows", () => {
     expect(drawn(await editor.editorOn('ben')).conditions).toEqual(moved);
   });
 
+  it('hears nothing from an editor drawn before the conditions were changed elsewhere', async () => {
+    const editor = await render([{ id: 'anna', visibility: CONDITIONS, calendars: [ANNA] }]);
+    const old = drawn(await editor.editorOn('anna'));
+    const changed = [{ condition: 'user', users: ['c3e5'] }];
+    editor.element.setConfig({
+      config_version: Config.CURRENT_CONFIG_VERSION,
+      profiles: [{ id: 'anna', visibility: changed, calendars: [ANNA] }],
+    });
+    const before = editor.emitted.length;
+    old.dispatchEvent(new CustomEvent('value-changed', { detail: { value: [CONDITIONS[0]] } }));
+    expect(editor.emitted.length).toBe(before);
+    // Drawn again, the same editor writes as ever.
+    await editor.element.updateComplete;
+    drawn(await editor.editorOn('anna')).dispatchEvent(
+      new CustomEvent('value-changed', { detail: { value: [CONDITIONS[0]] } }),
+    );
+    expect(written(editor.emitted)).toEqual([
+      { id: 'anna', visibility: [CONDITIONS[0]], calendars: [ANNA] },
+    ]);
+  });
+
   it('stores nothing once the last condition is removed', async () => {
     const editor = await render([
       {

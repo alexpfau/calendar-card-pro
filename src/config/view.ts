@@ -1539,8 +1539,17 @@ export const SUMMARY_LINES: ReadonlyArray<Types.SummaryLines> = [1, 2, 3, 0];
 export function summaryLines(config: Types.Config): Types.SummaryLines | undefined {
   const block = blockValues(config, 'list') as Types.SummaryBlock | undefined;
   if (block?.mode !== 'summary') return undefined;
-  return SUMMARY_LINES.find((lines) => lines === toValidNumber(block.lines, 0)) ?? 1;
+  return linesOf(block.lines);
 }
+
+/**
+ * The lines `agenda.summary.lines` allows a day.
+ *
+ * @param written - Its value
+ * @returns The lines, one where it is unwritten or no number a day can have
+ */
+export const linesOf = (written: unknown): Types.SummaryLines =>
+  SUMMARY_LINES.find((lines) => lines === toValidNumber(written, 0)) ?? 1;
 
 /**
  * The two forms a month draws, its weeks at full width or the narrow form with a day list, and the

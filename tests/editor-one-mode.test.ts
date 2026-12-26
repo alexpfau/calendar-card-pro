@@ -16,22 +16,30 @@ import { readCorpus } from '../scripts/v7-oracle/corpus.mjs';
 import { generatedCards } from '../scripts/v7-oracle/generated.mjs';
 import * as Config from '../src/config/config';
 import type * as Types from '../src/config/types';
-import { type Place, appliesToMode, modesOf, viewOf } from '../src/config/v8/layouts';
+import {
+  LAYOUTS,
+  OLD_BLOCKS,
+  type Place,
+  appliesToMode,
+  modesOf,
+  viewOf,
+} from '../src/config/v8/layouts';
 import { composeFullSize } from '../src/config/v8/overlay';
 import { nearest } from '../src/config/v8/resolve';
 import { toRuntime } from '../src/config/v8/runtime';
 import { shapeOf } from '../src/config/v8/shape';
 import type { Mode } from '../src/config/v8/types';
-import { VIEW_BLOCKS, layoutWeather, resolveEffectiveConfig } from '../src/config/view';
+import { VIEW_BLOCKS, VIEW_SCOPE, layoutWeather, resolveEffectiveConfig } from '../src/config/view';
 import type { IndexedField } from '../src/rendering/editor/field-index';
 import * as LayoutLines from '../src/rendering/editor/layout-lines';
-import { MODES_TO_EDIT, inMode, stateIn } from '../src/rendering/editor/one-mode';
+import { LAYOUTS_TO_EDIT, MODES_TO_EDIT, inMode, stateIn } from '../src/rendering/editor/one-mode';
 import { toNested, toWorking } from '../src/rendering/editor/profiles';
 import { reset } from '../src/rendering/editor/reset';
 import * as Routing from '../src/rendering/editor/routing';
 import { universeIndex } from '../src/rendering/editor/universe';
 import * as Value from '../src/rendering/editor/value';
 import type { WriteState } from '../src/rendering/editor/write-frames';
+import { hasOwn } from '../src/utils/helpers';
 
 /** A card as the editor holds it once it is open, and what a change to it saves. */
 function open(card: Raw) {
@@ -343,6 +351,23 @@ describe('one mode of a layout, edited by itself', () => {
     expect(checked).toBeGreaterThan(250);
   });
 
+  it('keeps what full size says for the layout as one mode of the card’s gets a line', () => {
+    for (const place of MODES_TO_EDIT) {
+      const { layout, mode } = place;
+      const change = (overlay: Raw): Raw => {
+        const { state, saved } = open({ ...ANNA, overlay, config_version: 8 });
+        const time = fieldOf(place, 'show_time');
+        return saved(inMode(state, place, writing(place, time, false)));
+      };
+      expect(change({ [layout]: { show_time: true } })).toMatchObject({
+        [layout]: { [mode]: { show_time: false } },
+        overlay: { [layout]: { show_time: true, [mode]: { show_time: true } } },
+      });
+      // Nothing to hold where full size takes the card's anyway.
+      expect(change({ days_to_show: 5 }).overlay).toEqual({ days_to_show: 5 });
+    }
+  });
+
   it('keeps full size as it was as the card’s mode loses a line', () => {
     const card = {
       ...ANNA,
@@ -486,6 +511,144 @@ describe('one mode of a layout, edited by itself', () => {
 });
 
 /** On a card with lists the day line brings a date on top and, with a tint, a gap (`day-line.ts`). */
+/** What each mode of Agenda has to itself, which stands under it whatever page changes it. */
+const ownOf = (key: string) =>
+  modesOf('agenda').find((mode) => LAYOUTS.agenda.modes[mode].own.includes(key));
+
+describe('all of a layout two views draw, edited together', () => {
+  /** The fields of the page, each with the view its block and its form are: Columns' own beside List's. */
+  const FIELDS = (['list', 'column'] as const).flatMap((view) => {
+    const place = OLD_BLOCKS[view].place;
+    const listed = new Set(fieldsOf(OLD_BLOCKS.list.place).map(({ id }) => id));
+    return fieldsOf(place)
+      .filter(({ id }) => view === 'list' || !listed.has(id))
+      .map((field) => ({ field, view, place }));
+  });
+  const EDITED = LAYOUTS_TO_EDIT[0];
+  /** A card without what a mode of Agenda sets apart, opening in one. */
+  const shared = (yaml: Raw, mode: Mode): Raw => {
+    const agenda = { ...(yaml.agenda as Raw) } as Raw;
+    delete agenda.modes;
+    for (const each of modesOf('agenda')) {
+      const own = Object.entries((agenda[each] ?? {}) as Raw).filter(
+        ([key]) => ownOf(key) === each,
+      );
+      agenda[each] = Object.fromEntries(own);
+    }
+    return { ...yaml, view: 'agenda', agenda: { ...agenda, mode } };
+  };
+
+  it('is Agenda, and leaves a card nobody changed as it was', { timeout: 120_000 }, () => {
+    expect(LAYOUTS_TO_EDIT).toEqual([{ layout: 'agenda' }]);
+    const corpus = (readCorpus() as Card[]).filter((_, at) => at % 2 === 0).map(({ card }) => card);
+    for (const card of [...(corpus as Raw[]), ...CARDS]) {
+      if (shapeOf(card) === 'future') continue;
+      const { state, saved } = open(card);
+      expect([card, saved(inMode(state, EDITED, (seen) => seen))]).toEqual([card, saved(state)]);
+    }
+  });
+
+  it('shows what a mode without lines of its own draws', { timeout: 120_000 }, () => {
+    for (const card of CARDS) {
+      const { state } = open(card);
+      const yaml = migrate(card);
+      const seen = stateIn(state, EDITED);
+      for (const { field, view, place } of FIELDS) {
+        const { node, dataPath } = field;
+        const [key] = lineOf(place, field);
+        const alone = shared(yaml, place.mode);
+        if (nearest(alone, place, key)?.value === null) continue;
+        const { merged } = configure(toRuntime(alone));
+        const drawn = {
+          ...(resolveEffectiveConfig(merged, view) as unknown as Raw),
+          weather: layoutWeather(merged, view),
+          [blockOf(place)]: Value.VIEW_FORM_BLOCKS[view]?.(merged),
+        };
+        const shown = Routing.workspaceFormData(seen.config, view, seen.pending) as Raw;
+        const path = [...dataPath, node.name];
+        expect([card, path, Routing.atPath(shown, dataPath, node.name) ?? null]).toEqual([
+          card,
+          path,
+          path.reduce<unknown>((from, each) => (from as Raw)?.[each], drawn) ?? null,
+        ]);
+      }
+    }
+  });
+
+  it(
+    'writes the line all modes share and no other, and a reset takes it out',
+    { timeout: 120_000 },
+    () => {
+      let written = 0;
+      for (const [round, card] of CARDS.entries()) {
+        const { state, saved } = open(card);
+        const before = saved(state);
+        for (const [at, { field, view, place }] of FIELDS.entries()) {
+          if ((at + round) % 2 !== 0) continue;
+          const { node, dataPath } = field;
+          const shownIn = (of: WriteState) => {
+            const seen = stateIn(of, EDITED);
+            const data = Routing.workspaceFormData(seen.config, view, seen.pending);
+            return { data, value: Routing.atPath(data, dataPath, node.name) };
+          };
+          const value = another(field, shownIn(state).value);
+          if (value === undefined) continue;
+          const after = inMode(state, EDITED, (seen) => {
+            const { data } = shownIn(state);
+            const frame = { workspace: view, schema: Routing.nestedSchema(node, dataPath), data };
+            const incoming = Routing.writePath(data, dataPath, node.name, value);
+            return { ...seen, ...Routing.applyWorkspaceChange(seen.config, frame, incoming, {}) };
+          });
+          const yaml = saved(after);
+          const lines = moved(before, yaml);
+          const line = lineOf(place, field);
+          const own = ownOf(line[0]);
+          // A line only List reads may stand for the whole card, where an older card wrote it.
+          const stood =
+            own === undefined && !hasOwn(before.agenda ?? {}, line[0]) && hasOwn(before, line[0]);
+          const path =
+            stood && VIEW_SCOPE[line[0]]?.size === 1
+              ? line.join('.')
+              : ['agenda', ...(own ? [own] : []), ...line].join('.');
+          if (Object.keys(lines).length === 0) continue;
+          written += 1;
+          expect([card, path, Object.keys(lines).filter((each) => each !== path)]).toEqual([
+            card,
+            path,
+            [],
+          ]);
+          expect([path, shownIn(after).value]).toEqual([path, value]);
+          if (lines[path] === undefined) continue;
+          const cleared = inMode(
+            after,
+            EDITED,
+            (seen) => reset(seen, { kind: 'field', field, workspace: view }).state,
+          );
+          expect([path, moved(yaml, saved(cleared))]).toEqual([path, { [path]: undefined }]);
+        }
+      }
+      expect(written).toBeGreaterThan(1000);
+    },
+  );
+
+  it('keeps a value one mode would draw otherwise without it', () => {
+    // List hides empty days by default and Day Cards shows them, so off says something for all of Agenda.
+    const { state, saved } = open({ ...ANNA, view: 'agenda', config_version: 8 });
+    const { field } = FIELDS.find(({ field: { node } }) => node.name === 'show_empty_days')!;
+    const set = (from: WriteState, value: boolean) =>
+      inMode(from, EDITED, (seen) => {
+        const data = Routing.workspaceFormData(seen.config, 'list', seen.pending);
+        const schema = Routing.nestedSchema(field.node, field.dataPath);
+        const incoming = { ...data, show_empty_days: value };
+        const frame = { workspace: 'list' as const, schema, data };
+        return { ...seen, ...Routing.applyWorkspaceChange(seen.config, frame, incoming, {}) };
+      });
+    const on = set(state, true);
+    expect(saved(on).agenda).toEqual({ show_empty_days: true });
+    expect(saved(set(on, false)).agenda).toEqual({ show_empty_days: false });
+  });
+});
+
 describe('what the day line brings, on every layout’s page', () => {
   const lists = {
     profiles: [{ id: 'anna', calendars: ['calendar.anna'], todo_lists: ['todo.a'] }],

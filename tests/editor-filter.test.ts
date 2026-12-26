@@ -408,13 +408,13 @@ describe('editor filter: the chassis', () => {
     await changeField(element, 'content:days_to_show', 10);
 
     expect(dispatched).toHaveLength(1);
-    // The List workspace owns this edit, so the new count is the list block's and the
+    // Agenda's page owns this edit, so the new count is Agenda's and the
     // shared count is left as it was — exactly what the unfiltered edit writes.
     expect(dispatched[0]).toEqual({
       config_version: CURRENT_CONFIG_VERSION,
       profiles: [{ id: 'a', calendars: ['calendar.a'] }],
       days_to_show: 7,
-      list: { days_to_show: 10 },
+      agenda: { days_to_show: 10 },
     });
   });
 });

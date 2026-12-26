@@ -9,6 +9,7 @@ import type { SelectOption } from './ha-form';
 import { lookup } from './localize';
 import { isColorNode } from './schemas/common';
 import { SYNTHETIC_FIELDS, isSet, refinementHolds } from './synthetic';
+import { isAgendaView } from './workspace';
 
 /** Joins the parts of a summary. */
 export const SUMMARY_SEPARATOR = ' · ';
@@ -59,19 +60,25 @@ export function wordValue(
     return refined === undefined ? on : `${on}, ${lookup(language, refined)}`;
   }
   if ('select' in selector && selector.select?.multiple) {
+    // What Returns, which may name one part alone, or something the card does not know.
+    if (field.node.name === 'to') return describe?.(field, value);
     return Array.isArray(value)
       ? listWords(field, value, (selector.select.options ?? []) as Options, language)
       : undefined;
   }
   if ('select' in selector) {
     const options = (selector.select?.options ?? []) as Options;
+    // The name of On Which Devices' second answer, which stands for conditions and is none.
+    if (field.node.name === 'devices' && value === 'some') return describe?.(field, value);
     for (const option of options) {
       if (typeof option === 'string') {
         if (option === value) return option;
-      } else if (option.value === value) {
+      } else if (option.value === value || option.value === String(value)) {
         return option.label;
       }
     }
+    // Not one of its choices but what one of them holds, as On Which Devices' conditions.
+    if (typeof value === 'object' && value !== null) return describe?.(field, value);
     return value === undefined || value === null || value === '' ? undefined : String(value);
   }
   if ('number' in selector) {
@@ -129,15 +136,23 @@ function listWords(
   options: Options,
   language: string,
 ): string | undefined {
+  // The switcher's list names Agenda by the views that draw its modes, its checkboxes as one layout.
+  const switcher = field.node.name === 'view_switcher_layouts';
+  const wordOf = (option: SelectOption | string): string => {
+    const { value: each, label } =
+      typeof option === 'string' ? { value: option, label: option } : option;
+    return switcher && isAgendaView(each)
+      ? (lookup(language, 'view.option.agenda.label') ?? label)
+      : label;
+  };
   const chosen = options.filter((option) =>
     value.includes(typeof option === 'string' ? option : option.value),
   );
   if (chosen.length === 0) return undefined;
-  if (chosen.length === options.length) {
-    if (field.node.name === 'view_switcher_layouts') return lookup(language, 'summary.all_layouts');
+  const words = [...new Set(chosen.map(wordOf))];
+  if (words.length === new Set(options.map(wordOf)).size) {
+    if (switcher) return lookup(language, 'summary.all_layouts');
     if (field.node.name === 'modes') return lookup(language, 'summary.all_modes');
   }
-  return chosen
-    .map((option) => (typeof option === 'string' ? option : option.label))
-    .join(SUMMARY_SEPARATOR);
+  return words.join(SUMMARY_SEPARATOR);
 }

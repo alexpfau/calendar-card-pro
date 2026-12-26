@@ -447,6 +447,38 @@ describe('drawing a new event in a grid', () => {
   });
 
   it.each([
+    ['the page scrolls back past a pinned card', 56, 0, false],
+    ['the page scrolls back past a pinned card and a row arrives', 56, 0, true],
+    ['the page scrolls on', 252, -98, false],
+    ['the page scrolls on and a row arrives', 252, -98, true],
+  ])('goes on unless the hours moved inside the card: %s', async (_, scrolled, by, arrives) => {
+    const page = document.documentElement;
+    const { card, dialogs } = await mount(ADD, false, [EVENTS[0]]);
+    page.scrollTop = 154;
+    const moved = () => (page.scrollTop === 154 ? 0 : by);
+    let row = 0;
+    vi.spyOn(card, 'getBoundingClientRect').mockImplementation(
+      () => new DOMRect(0, moved(), 400, 1000),
+    );
+    for (const [index, body] of all(card, '.grid-day-body').entries()) {
+      vi.spyOn(body, 'getBoundingClientRect').mockImplementation(
+        () => new DOMRect(50 + index * 100, 80 + moved() + row, 100, 900),
+      );
+    }
+    const start = plane(card, 1);
+    pointer(start, 'pointerdown', X(1), Y(10));
+    hold();
+    pointer(start, 'pointermove', X(1), Y(12));
+    page.scrollTop = scrolled;
+    if (arrives) row = 18;
+    pointer(start, 'pointermove', X(1) + 1, Y(12));
+    pointer(start, 'pointerup', X(1) + 1, Y(12));
+    page.scrollTop = 0;
+    await settle();
+    expect(adds(dialogs)).toHaveLength(arrives ? 0 : 1);
+  });
+
+  it.each([
     ['in the band', EVENTS],
     ['that opens the band', [EVENTS[0]]],
   ])('goes on past a day, though its own banner %s moves the hours', async (_, events) => {

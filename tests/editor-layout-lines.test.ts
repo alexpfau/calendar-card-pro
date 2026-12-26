@@ -70,21 +70,21 @@ describe('where a narrow card opens', () => {
     return written;
   };
 
-  it('is List or Columns by Agenda’s mode, its own or the layout’s', () => {
-    expect(shown({ ...START, narrow: { view: 'agenda', mode: 'list', below: 700 } })).toEqual({
-      view: 'list',
-      below: 700,
+  it('is the layout by its page’s name, and its mode as written', () => {
+    const list = { view: 'agenda', mode: 'list', below: 700 };
+    expect(shown({ ...START, narrow: list })).toEqual(list);
+    expect(shown({ ...START, narrow: { view: 'agenda' } })).toEqual({ view: 'agenda' });
+    const several = { mode: 'days' };
+    expect(shown({ narrow: { view: 'time_grid', ...several } })).toEqual({
+      view: 'grid',
+      ...several,
     });
-    expect(shown({ ...START, narrow: { view: 'agenda' } })).toEqual({ view: 'column' });
-    expect(shown({ narrow: { view: 'agenda' } })).toEqual({ view: 'list' });
-    expect(shown({ narrow: { view: 'month', mode: 'weeks' } })).toEqual({
-      view: 'month',
-      mode: 'weeks',
-    });
+    // One the layout has not has no choice there.
+    expect(shown({ narrow: { view: 'agenda', mode: 'weeks' } })).toEqual({ view: 'agenda' });
   });
 
   it('is written as the layout and its mode, and nothing for none', () => {
-    expect(picked(START, { view: 'list' })).toEqual({
+    expect(picked(START, { view: 'agenda', mode: 'list' })).toEqual({
       ...START,
       narrow: { view: 'agenda', mode: 'list' },
     });
@@ -103,9 +103,9 @@ describe('where a narrow card opens', () => {
       ...START,
       narrow: { view: 'time_grid', below: 700 },
     });
-    expect(picked(month, { view: 'column' })).toEqual({
+    expect(picked(month, { view: 'agenda' })).toEqual({
       ...START,
-      narrow: { view: 'agenda', mode: 'day_cards', below: 700 },
+      narrow: { view: 'agenda', below: 700 },
     });
   });
 
@@ -116,7 +116,7 @@ describe('where a narrow card opens', () => {
       agenda: { modes: ['day_cards'] },
       overlay: { views: ['month', 'agenda'] },
     };
-    expect(picked(few, { view: 'list' })).toEqual({
+    expect(picked(few, { view: 'agenda', mode: 'list' })).toEqual({
       ...few,
       narrow: { view: 'agenda', mode: 'list' },
     });
