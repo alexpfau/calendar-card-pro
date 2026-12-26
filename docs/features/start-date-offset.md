@@ -49,8 +49,9 @@ An expression is a day, and what to add to it:
 
 ### Common Setups
 
-**This week,** from its first day, is the example at the top. In Day Cards and Grid, a card too narrow for all seven days
-[shows those around today](/features/grid-view#fitting-narrow-cards) instead.
+**This week,** from its first day, is the example at the top. In Grid, a card too narrow for all seven days
+[shows those around today](/features/grid-view#fitting-narrow-cards) instead. Day Cards do so with the
+[toolbar](/features/header-toolbar) on, and turn into a List without it.
 
 **The weekend:**
 

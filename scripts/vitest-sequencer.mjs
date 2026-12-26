@@ -69,6 +69,10 @@ import { relative, sep } from 'node:path';
  * `month-run`, split since into itself and `month-run-weeks`, and `weeks-run`: from run 51895741904,
  * each by the speed of its job's other files.
  *
+ * `grid-overflow-strip-sweep-<n>`, split from `grid-overflow-strip`: the 97.6 s it took as one file
+ * in run 52001491705, by the speed of that job's corpus files, less what stayed behind by what each
+ * part takes locally, a quarter each.
+ *
  * `font-size-nesting`, which lets each card go once it has read it: its time before, by what it took
  * locally before and after.
  *
@@ -172,6 +176,10 @@ export const WEIGHTS = {
   'tests/editor-saves-v8.test.ts': 20,
   'tests/editor-layout-lines.test.ts': 19,
   'tests/month-modes.test.ts': 18,
+  'tests/grid-overflow-strip-sweep-1.test.ts': 18,
+  'tests/grid-overflow-strip-sweep-2.test.ts': 18,
+  'tests/grid-overflow-strip-sweep-3.test.ts': 18,
+  'tests/grid-overflow-strip-sweep-4.test.ts': 18,
   'tests/editor-shown-set.test.ts': 17,
   'tests/editor-pick-todos.test.ts': 17,
   'tests/todo-grid-preview.test.ts': 17,

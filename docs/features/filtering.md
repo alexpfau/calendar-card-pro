@@ -182,7 +182,7 @@ Two events that only look alike are one for the card, in the same calendar too. 
 
 ### Labeling & Coloring Shared Events
 
-An event that is in the calendars of several profiles shows all their [avatars](/features/people#avatars-before-a-title). `duplicate_accent_color` gives
+An event that is in the calendars of several profiles shows their [avatars](/features/people#avatars-before-a-title), three at most and then "+2". `duplicate_accent_color` gives
 it a color of its own as well:
 
 <img src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/example_shared_event_color.png" alt="One calendar's events in pink and another's in blue, with the events both calendars share drawn in gold and led by both people's faces, overlapping" width="600"><br>
