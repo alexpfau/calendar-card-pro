@@ -13,6 +13,7 @@ import { styleMap } from 'lit/directives/style-map.js';
 
 import { addDaysKeepingTime, getCalendarDayDiff, getLocalDateKey, startOfDay } from './dates';
 import { appendAgeCount, cutMarker, digitsOf, resolveAgeCount, splitNotes } from './event-age';
+import { fetchEvents } from './events';
 import { deepActiveElement } from './focus';
 import { endsAtNextMidnight, formatNameList, formatTime, isolateClockReadings } from './format';
 import { reserveScrollingLabelWidths } from './grid-title-fit';
@@ -125,6 +126,7 @@ const cardKit = () => ({
   getCalendarDayDiff,
   getLocalDateKey,
   startOfDay,
+  fetchEvents,
   deepActiveElement,
   followKey,
   appendAgeCount,

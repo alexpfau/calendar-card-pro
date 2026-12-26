@@ -96,6 +96,7 @@
   "undo": "ביטול",
   "notAddedTo": "לא נוסף – {calendars}: {reason}",
   "notConfirmedIn": "טרם אושר: {calendars}",
+  "eventSeriesChanged": "הסדרה הזו שונתה במקום אחר. השינוי הזה לא נשמר.",
   "filterTotal": "מסנן לוחות שנה, {count} לוחות שנה",
   "filterHidden": "מוסתרים: {names}",
   "showAll": "הצגת הכל",

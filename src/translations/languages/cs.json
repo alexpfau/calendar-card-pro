@@ -96,6 +96,7 @@
   "undo": "Zpět",
   "notAddedTo": "Nepřidáno – {calendars}: {reason}",
   "notConfirmedIn": "Zatím nepotvrzeno: {calendars}",
+  "eventSeriesChanged": "Tato řada byla změněna jinde. Tato změna nebyla uložena.",
   "filterTotal": "Filtr kalendářů, kalendáře: {count}",
   "filterHidden": "Skryto: {names}",
   "showAll": "Zobrazit všechny",

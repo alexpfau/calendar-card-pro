@@ -28,6 +28,8 @@ export type CardTranslations = Types.Translations &
     /** What that field takes, once it was left with anything else in it. */
     eventSinceRange: string;
     addEvent: string;
+    /** Said in place of saving a series that was changed elsewhere while its details were open. */
+    eventSeriesChanged: string;
     setup: string;
     datePickerTitle: string;
     datePickerMonth: string;

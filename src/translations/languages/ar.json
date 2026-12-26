@@ -109,6 +109,7 @@
   "undo": "تراجع",
   "notAddedTo": "لم تتم الإضافة إلى {calendars}: {reason}",
   "notConfirmedIn": "لم يُؤكَّد بعد: {calendars}",
+  "eventSeriesChanged": "تغيّرت هذه السلسلة في مكان آخر. لم يُحفظ هذا التغيير.",
   "filterTotal": "عامل تصفية التقويمات، عدد التقويمات: {count}",
   "filterHidden": "المخفي: {names}",
   "showAll": "إظهار الكل",

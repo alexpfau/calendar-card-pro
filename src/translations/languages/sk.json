@@ -96,6 +96,7 @@
   "undo": "Späť",
   "notAddedTo": "Nepridané – {calendars}: {reason}",
   "notConfirmedIn": "Zatiaľ nepotvrdené: {calendars}",
+  "eventSeriesChanged": "Táto séria bola zmenená inde. Táto zmena nebola uložená.",
   "filterTotal": "Filter kalendárov, kalendáre: {count}",
   "filterHidden": "Skryté: {names}",
   "showAll": "Zobraziť všetky",

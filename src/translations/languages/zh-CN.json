@@ -109,6 +109,7 @@
   "undo": "撤销",
   "notAddedTo": "未添加到{calendars}：{reason}",
   "notConfirmedIn": "尚未确认：{calendars}",
+  "eventSeriesChanged": "此系列已在别处更改。此更改未保存。",
   "filterTotal": "日历筛选，{count} 个日历",
   "filterHidden": "已隐藏：{names}",
   "showAll": "全部显示",

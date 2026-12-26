@@ -104,6 +104,7 @@
   "undo": "Desegin",
   "notAddedTo": "Ez da gehitu – {calendars}: {reason}",
   "notConfirmedIn": "Oraindik berretsi gabe: {calendars}",
+  "eventSeriesChanged": "Serie hau beste leku batean aldatu da. Aldaketa hau ez da gorde.",
   "filterTotal": "Egutegi-iragazkia, {count} egutegi",
   "filterHidden": "Ezkutatuta: {names}",
   "showAll": "Erakutsi guztiak",

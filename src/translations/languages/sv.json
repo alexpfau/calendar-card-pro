@@ -96,6 +96,7 @@
   "undo": "Ångra",
   "notAddedTo": "Inte tillagt i {calendars}: {reason}",
   "notConfirmedIn": "Inte bekräftad än: {calendars}",
+  "eventSeriesChanged": "Den här serien ändrades på ett annat ställe. Den här ändringen sparades inte.",
   "filterTotal": "Kalenderfilter, {count} kalendrar",
   "filterHidden": "Dolda: {names}",
   "showAll": "Visa alla",

@@ -96,6 +96,7 @@
   "undo": "Angre",
   "notAddedTo": "Ikke lagt til i {calendars}: {reason}",
   "notConfirmedIn": "Ikke bekreftet ennå: {calendars}",
+  "eventSeriesChanged": "Denne serien ble endret et annet sted. Denne endringen ble ikke lagret.",
   "filterTotal": "Kalenderfilter, {count} kalendere",
   "filterHidden": "Skjult: {names}",
   "showAll": "Vis alle",

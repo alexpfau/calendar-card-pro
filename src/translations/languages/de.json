@@ -104,6 +104,7 @@
   "undo": "Rückgängig",
   "notAddedTo": "Nicht zu {calendars} hinzugefügt: {reason}",
   "notConfirmedIn": "Noch nicht bestätigt: {calendars}",
+  "eventSeriesChanged": "Diese Serie wurde anderswo geändert. Diese Änderung wurde nicht gespeichert.",
   "filterTotal": "Kalenderfilter, {count} Kalender",
   "filterHidden": "Ausgeblendet: {names}",
   "showAll": "Alle anzeigen",

@@ -96,6 +96,7 @@
   "undo": "Hoàn tác",
   "notAddedTo": "Không thêm được vào {calendars}: {reason}",
   "notConfirmedIn": "Chưa được xác nhận: {calendars}",
+  "eventSeriesChanged": "Chuỗi này đã được thay đổi ở nơi khác. Thay đổi này chưa được lưu.",
   "filterTotal": "Bộ lọc lịch, {count} lịch",
   "filterHidden": "Đang ẩn: {names}",
   "showAll": "Hiện tất cả",

@@ -96,6 +96,7 @@
   "undo": "Geri al",
   "notAddedTo": "Eklenmedi – {calendars}: {reason}",
   "notConfirmedIn": "Henüz onaylanmadı: {calendars}",
+  "eventSeriesChanged": "Bu seri başka bir yerde değiştirildi. Bu değişiklik kaydedilmedi.",
   "filterTotal": "Takvim filtresi, {count} takvim",
   "filterHidden": "Gizli: {names}",
   "showAll": "Tümünü göster",
