@@ -173,6 +173,8 @@ which width.
   closed.
 - The [add button](/features/actions#add-event-button) dates a new event on the chosen day.
 - On a card too low for a list, the weeks stand alone, and a press on a day opens the [Day Panel](#the-day-panel).
+- Where larger text leaves no room for a weekday, on a phone set to it or with a large `weekday_font_size`, all seven go to
+  fewer letters: "Tu" and "Th", and one letter each only where two don't fit.
 
 :::
 

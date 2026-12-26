@@ -22,6 +22,7 @@ import * as DayLine from '../config/day-line';
 import * as TodoConfig from '../config/todo-config';
 import * as Types from '../config/types';
 import * as ViewConfig from '../config/view';
+import * as Localize from '../translations/localize';
 import * as Dates from '../utils/dates';
 import * as EventUtils from '../utils/events';
 import * as EventsRoom from '../utils/events-room';
@@ -32,6 +33,7 @@ import { WEEKS_DRAWN } from '../utils/month-follow';
 import * as MonthListFit from '../utils/month-list-fit';
 import * as Paging from '../utils/paging';
 import * as Search from '../utils/search';
+import { weekdayForms } from '../utils/weekday-forms';
 import * as WideLine from '../utils/wide-line';
 import * as Zone from '../utils/zone';
 
@@ -176,6 +178,12 @@ export class MonthController {
     () => this._host.shadowRoot(),
     () => this.syncMonthRoom(),
   );
+
+  /** Which of its shorter forms (`weekdayForms`) a small month's weekdays are in, 0 for none. */
+  private _weekdayStep = 0;
+
+  /** What that was found for (`syncWeekdays`). */
+  private _weekdayRoom = '';
 
   /**
    * Whether the card is too low for the day's list under the weeks (`_syncShortSlot`), which then
@@ -1130,6 +1138,45 @@ export class MonthController {
     }
   }
 
+  /** The weekdays in the letters they were found to fit in, or undefined for the short names. */
+  private _weekdayNames(): ReadonlyArray<string> | undefined {
+    return this._weekdayStep === 0 ? undefined : this._weekdayForms()[this._weekdayStep - 1];
+  }
+
+  /** The names' shorter forms, each shorter than the last: Catalan's own shortest ("dl.") isn't. */
+  private _weekdayForms(): ReadonlyArray<string>[] {
+    const language = this._host.effectiveLanguage();
+    const forms = weekdayForms(Localize.getTranslations(language).daysOfWeek, language);
+    const longest = (names: ReadonlyArray<string>) => Math.max(...names.map((name) => name.length));
+    return forms
+      .map(({ names }) => names)
+      .filter((names, at) => at === 0 || longest(names) < longest(forms[at - 1].names));
+  }
+
+  /**
+   * Draws a small month's weekdays in fewer letters where one is cut, as text a device enlarges is:
+   * "T…" names two days. All seven step down together, and start again from the short names once
+   * their column, their text's height or the language is another. Called after every update.
+   */
+  syncWeekdays(): void {
+    if (!this._host.isConnected() || !this.drawsNarrowMonth) return;
+    const cells = [
+      ...this._host.renderRoot().querySelectorAll<HTMLElement>('.month-narrow .month-weekday'),
+    ];
+    if (!cells[0]?.clientWidth) return;
+    const { clientWidth, clientHeight } = cells[0];
+    const room = `${this._host.effectiveLanguage()}|${clientWidth}|${clientHeight}`;
+    const before = this._weekdayStep;
+    if (room !== this._weekdayRoom) {
+      this._weekdayRoom = room;
+      this._weekdayStep = 0;
+    }
+    if (this._weekdayStep === before && cells.some((cell) => cell.scrollWidth > cell.clientWidth)) {
+      this._weekdayStep = Math.min(before + 1, this._weekdayForms().length);
+    }
+    if (this._weekdayStep !== before) this._host.requestUpdate();
+  }
+
   /** Stops watching a narrow month's list, and the viewport for it, leaving its fit. */
   stopMonthList(): void {
     this._monthListWatch?.disconnect();
@@ -2046,6 +2093,7 @@ export class MonthController {
         emptied: count === 0 ? this._host.emptiedDay(selected) : undefined,
         short: alone,
         tapLists: alone && this._host.monthTapLists(),
+        weekdays: this._weekdayNames(),
         beside: beside
           ? {
               run,

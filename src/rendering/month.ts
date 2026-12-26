@@ -231,6 +231,8 @@ export interface MonthNarrow {
    * card's lists put to-dos on its days; none otherwise.
    */
   readonly todoRows?: MonthDayRows;
+  /** The weekdays in fewer letters, Sunday first, where the short names have no room. */
+  readonly weekdays?: ReadonlyArray<string>;
   /** What the list says of a day the calendar filter emptied, with the way back. */
   readonly emptied?: TemplateResult;
   /**
@@ -1919,6 +1921,7 @@ function weekdayStyle(day: Date, config: Types.Config, hass?: Types.Hass | null)
  * @param language - Card language
  * @param hass - Home Assistant, whose country or language decides the weekend
  * @param gutter - Whether a gutter for week numbers comes first
+ * @param names - The names to draw, Sunday first; the language's short ones without
  * @returns The names
  */
 function renderWeekdays(
@@ -1927,8 +1930,8 @@ function renderWeekdays(
   language: string,
   hass?: Types.Hass | null,
   gutter = false,
+  names: ReadonlyArray<string> = Localize.getTranslations(language).daysOfWeek,
 ): TemplateResult {
-  const translations = Localize.getTranslations(language);
   const mark = TextDirection.languageMark(language, hass);
   return html`<div class="month-weekdays" role="row">
     ${gutter ? html`<div class="month-weekday-gutter" aria-hidden="true"></div>` : nothing}
@@ -1943,7 +1946,7 @@ function renderWeekdays(
           role="columnheader"
           aria-label=${weekdayName(start, language)}
         >
-          ${TextDirection.inLanguageDirection(translations.daysOfWeek[Zone.day(start)], mark)}
+          ${TextDirection.inLanguageDirection(names[Zone.day(start)], mark)}
         </div>`,
     )}
   </div>`;
@@ -2635,7 +2638,7 @@ function renderNarrowMonth(
         ...(under && run ? { [MONTH_SHOWN_PROPERTY]: String(run.shown) } : {}),
       })}
     >
-      ${renderWeekdays(weeks[0], config, language, hass, weekNumbers)}
+      ${renderWeekdays(weeks[0], config, language, hass, weekNumbers, narrow.weekdays)}
       ${
         beside !== undefined
           ? run

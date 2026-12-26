@@ -409,6 +409,9 @@
  * filter's status says it once. Dates that change by themselves are kept from a screen reader for a
  * second, so the one card here whose edit changes them, `reconfigured-from-a-list` with `view: todos`,
  * sets a timer and is drawn once more after it.
+ *
+ * Text a device draws larger than asked then moves the stylesheet's fingerprint alone: List's column of
+ * dates is as wide as its number is drawn, and a small month's weekdays go to fewer letters.
  */
 
 import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';

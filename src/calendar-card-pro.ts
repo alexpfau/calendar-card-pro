@@ -184,6 +184,7 @@ import type { SwitchSide } from './utils/switch-motion';
 import * as TemplateValues from './utils/template-values';
 import * as Templates from './utils/templates';
 import * as TextDirection from './utils/text-direction';
+import { syncTextZoom } from './utils/text-zoom';
 import * as TitleFit from './utils/title-fit';
 import {
   TitleMotionController,
@@ -4065,6 +4066,11 @@ class CalendarCardPro extends LitElement {
   /** What the hours are drawn at where Grid's lanes share what they leave (`_gridTimeFontPx`). */
   private _gridTimeFontPx: number | undefined;
 
+  /** Has List's dates take the width their numbers do in text a device enlarges by itself. */
+  private _syncTextZoom(): void {
+    if (this.effectiveView === 'list') syncTextZoom(this.renderRoot.querySelector('ha-card'));
+  }
+
   /** After every update: measures those sizes where the card can draw Grid with one. */
   private _syncFontProbe(): void {
     const { config } = this;
@@ -6161,6 +6167,8 @@ class CalendarCardPro extends LitElement {
       // moves is heard here, where it clamps the card or lets it grow again (`_month._watchMonthList`).
       if (this._month.monthListGrows) this._month.syncMonthListFit();
       this._month.syncMonthHeights();
+      this._month.syncWeekdays();
+      this._syncTextZoom();
     });
 
     this._resizeObserver.observe(this);
@@ -7952,6 +7960,7 @@ class CalendarCardPro extends LitElement {
     this._syncClockTimer();
     this._syncVisibilityWatch();
     this._scroll.syncDaysScrollStart();
+    this._syncTextZoom();
     if (calendarShown) this._listColumns?.sync();
     else this._listColumns?.rest();
     this._swipe.syncSwipeArrival();
@@ -8006,7 +8015,10 @@ class CalendarCardPro extends LitElement {
     const todosPlaceListFocus = listFocusTaken?.sameDay === true && this._todoDays;
     if (listFocusTaken && !todosPlaceListFocus) this._month.keepMonthListFocus();
     this._month.keepMonthFormFocus();
-    if (calendarShown) this._month.syncMonthListFit();
+    if (calendarShown) {
+      this._month.syncWeekdays();
+      this._month.syncMonthListFit();
+    }
     this._month.syncMonthDays();
     this._followGridDate();
     const bring = this._itemToBring;
