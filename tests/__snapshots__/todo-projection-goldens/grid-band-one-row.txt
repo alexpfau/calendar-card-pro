@@ -384,21 +384,45 @@
         <button class="grid-more" type="button" style="grid-column:4;grid-row:1;" aria-label="+2 more, Friday, June 19">
           #text "\n    "
           #comment "?lit$#$"
-          #text "+2 more"
+          #comment "?lit$#$"
+          <span>
+            #comment "?lit$#$"
+            #text "+2"
+          #comment "?lit$#$"
+          <span class="grid-more-words">
+            #comment "?lit$#$"
+            #text " more"
+          #comment "?"
           #text "\n  "
         #comment ""
         #comment ""
         <button class="grid-more" type="button" style="grid-column:5;grid-row:1;" aria-label="+2 more, Saturday, June 20">
           #text "\n    "
           #comment "?lit$#$"
-          #text "+2 more"
+          #comment "?lit$#$"
+          <span>
+            #comment "?lit$#$"
+            #text "+2"
+          #comment "?lit$#$"
+          <span class="grid-more-words">
+            #comment "?lit$#$"
+            #text " more"
+          #comment "?"
           #text "\n  "
         #comment ""
         #comment ""
         <button class="grid-more" type="button" style="grid-column:6;grid-row:1;" aria-label="+1 more, Sunday, June 21">
           #text "\n    "
           #comment "?lit$#$"
-          #text "+1 more"
+          #comment "?lit$#$"
+          <span>
+            #comment "?lit$#$"
+            #text "+1"
+          #comment "?lit$#$"
+          <span class="grid-more-words">
+            #comment "?lit$#$"
+            #text " more"
+          #comment "?"
           #text "\n  "
         #comment ""
         #text "\n                "
@@ -2112,21 +2136,45 @@
         <button class="grid-more" type="button" style="grid-column: 4; grid-row: 1" aria-label="+2 more, Friday, June 19">
           #text "\n    "
           #comment "?lit$#$"
-          #text "+2 more"
+          #comment "?lit$#$"
+          <span>
+            #comment "?lit$#$"
+            #text "+2"
+          #comment "?lit$#$"
+          <span class="grid-more-words">
+            #comment "?lit$#$"
+            #text " more"
+          #comment "?"
           #text "\n  "
         #comment ""
         #comment ""
         <button class="grid-more" type="button" style="grid-column: 5; grid-row: 1" aria-label="+2 more, Saturday, June 20">
           #text "\n    "
           #comment "?lit$#$"
-          #text "+2 more"
+          #comment "?lit$#$"
+          <span>
+            #comment "?lit$#$"
+            #text "+2"
+          #comment "?lit$#$"
+          <span class="grid-more-words">
+            #comment "?lit$#$"
+            #text " more"
+          #comment "?"
           #text "\n  "
         #comment ""
         #comment ""
         <button class="grid-more" type="button" style="grid-column: 6; grid-row: 1" aria-label="+1 more, Sunday, June 21">
           #text "\n    "
           #comment "?lit$#$"
-          #text "+1 more"
+          #comment "?lit$#$"
+          <span>
+            #comment "?lit$#$"
+            #text "+1"
+          #comment "?lit$#$"
+          <span class="grid-more-words">
+            #comment "?lit$#$"
+            #text " more"
+          #comment "?"
           #text "\n  "
         #comment ""
         #text "\n                "
