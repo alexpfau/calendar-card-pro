@@ -14,7 +14,7 @@ import { Recorder, deliverWidth, settle } from './helpers/zero-impact';
 import * as Constants from '../src/config/constants';
 import type * as Types from '../src/config/types';
 import { tapTargetOn } from '../src/rendering/activation';
-import { eventKey } from '../src/utils/event-key';
+import { eventIdentity, eventKey } from '../src/utils/event-key';
 import * as Loader from '../src/utils/todos-loader';
 import { setYearImporter } from '../src/utils/year-loader';
 import * as YearFile from '../src/year/index';
@@ -939,8 +939,8 @@ it('is the day open over the list, not the row behind it', async () => {
 });
 
 it('tells an event of a calendar two people have by whose it is', () => {
-  const key = (owner: string, more: object = {}) =>
-    eventKey({
+  const swim = (owner: string, more: object = {}) =>
+    ({
       summary: 'Swim',
       start: { dateTime: '2026-12-09T08:00:00Z' },
       end: { dateTime: '2026-12-09T09:00:00Z' },
@@ -948,7 +948,9 @@ it('tells an event of a calendar two people have by whose it is', () => {
       _entityId: 'calendar.family',
       _matchedConfig: { entity: 'calendar.family', _ownerId: owner },
       ...more,
-    } as Types.CalendarEventData);
+    }) as Types.CalendarEventData;
+  const key = (owner: string, more?: object) => eventKey(swim(owner, more));
+  const identity = (owner: string, more?: object) => eventIdentity(swim(owner, more));
   expect(key('anna')).not.toBe(key('ben'));
   expect(key('anna')).not.toBe(key('anna', { recurrence_id: '20261209' }));
   // Two trips that overlap, from a calendar that gives neither an id, on a day of both.
@@ -958,4 +960,10 @@ it('tells an event of a calendar two people have by whose it is', () => {
   expect(key('anna')).toBe(
     key('anna', { summary: 'Swim (3)', _source: { uid: 'swim', summary: 'Swim' } }),
   );
+  // An edited title is another key, and the same event.
+  expect(key('anna')).not.toBe(key('anna', { summary: 'Swim early' }));
+  expect(identity('anna')).toBe(identity('anna', { summary: 'Swim early' }));
+  expect(identity('anna')).not.toBe(identity('ben'));
+  expect(identity('anna')).not.toBe(identity('anna', { recurrence_id: '20261209' }));
+  expect(identity('anna', { uid: undefined })).toBeUndefined();
 });
