@@ -148,7 +148,7 @@ it('toggles End of Day and its clock without moving focus or converting a revers
     entities: ['calendar.anna'],
     time_grid: { start_time: '19:00', end_time: '08:30' },
   });
-  await goPage(editor, 'which_events');
+  await goPage(editor, 'opening');
   const lastHour = 'layout:time_grid.end_time';
   const field = editor.shadowRoot!.querySelector(`[data-field="${lastHour}"]`)!;
   const midnight = field.querySelector<HTMLButtonElement>('[aria-pressed]')!;
@@ -198,7 +198,7 @@ it('returns from an authored End of Day to the default end clock', async () => {
     entities: ['calendar.anna'],
     time_grid: { start_time: '08:00', end_time: '24:00' },
   });
-  await goPage(editor, 'which_events');
+  await goPage(editor, 'opening');
   const last = editor.shadowRoot!.querySelector('[data-field="layout:time_grid.end_time"]')!;
   expect(last.querySelector('ha-form')).toBeNull();
   last.querySelector<HTMLButtonElement>('[aria-pressed="true"]')!.click();
@@ -214,7 +214,7 @@ it('holds a focused empty clock, ignores 24:00 in the first clock, and removes o
     entities: ['calendar.anna'],
     time_grid: { start_time: '08:30', end_time: '23:30' },
   });
-  await goPage(editor, 'which_events');
+  await goPage(editor, 'opening');
   const id = 'layout:time_grid.start_time';
   const form = formOf(editor, id)!;
   form.tabIndex = 0;
@@ -247,7 +247,7 @@ it('shows the stored clock again after leaving an empty input without focusout',
     entities: ['calendar.anna'],
     time_grid: { start_time: '08:00' },
   });
-  await goPage(editor, 'which_events');
+  await goPage(editor, 'opening');
   const id = 'layout:time_grid.start_time';
   const form = formOf(editor, id)!;
   const focusout = vi.fn();
@@ -259,7 +259,7 @@ it('shows the stored clock again after leaving an empty input without focusout',
   await goPage(editor, 'card_header');
   expect(form.isConnected).toBe(false);
   expect(focusout).not.toHaveBeenCalled();
-  await goPage(editor, 'which_events');
+  await goPage(editor, 'opening');
   expect(valueOf(editor, 'layout:time_grid')).toHaveProperty('start_time', '08:00');
   expect(reportsOf(editor)).toHaveLength(0);
 });

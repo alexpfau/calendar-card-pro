@@ -5,7 +5,7 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
 <body>
   <calendar-card-pro-zero-impact-editor>
     #shadow-root
-      #adopted 81020 1a7fe8ffc06c59be
+      #adopted 81226 3a0276f006772339
       #adopted 5632 b14d76a42d80e5a6
       #adopted 831 a7023a8605d16640
       #comment ""
@@ -388,7 +388,7 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
               #text "\n      "
               <span class="nav-title">
                 #comment "?lit$#$"
-                #text "Grid · Which Events"
+                #text "Grid · How It Opens"
               #text "\n    "
             #text "\n    "
             #comment "?lit$#$"

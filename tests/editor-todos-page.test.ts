@@ -1126,7 +1126,7 @@ describe('the card opened full size, and a card with lists alone (backlog item 6
     };
     // The control: a card with a calendar finds the layouts' Days To Show.
     const beside = await mountEditor(mixed());
-    expect(await crumbs(beside, 'days to show')).toContain('Which Events › Date Range');
+    expect(await crumbs(beside, 'days to show')).toContain('How It Opens › Date Range');
     beside.remove();
 
     const alone = await mountEditor(todoOnly());

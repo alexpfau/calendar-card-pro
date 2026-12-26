@@ -14,7 +14,7 @@
  * events") with German's "Ganztagsereignisse", and "full width" (forum, "expand this card to take
  * full width of the section"), which is a job of Home Assistant's Layout tab. A page carries the
  * titles of the panels whose settings it took, on its title key: Layout and Separators on Size &
- * Spacing, Time Range & Content on Which Events, Actions & Refresh on Taps & Refresh.
+ * Spacing, Actions & Refresh on Taps & Refresh.
  *
  * Three things are pinned. The families by value against `strings.ts`, so an alias string that
  * appears or disappears fails here. Each family's words finding its setting, page or tab as a
@@ -60,7 +60,7 @@ const FAMILIES: Readonly<Record<string, Family>> = {
   'profiles.who_sees_it.aliases': {
     field: 'visibility',
     scope: 'profile',
-    queries: ['conditions', 'specific users'],
+    queries: ['conditions', 'specific users', 'visitors'],
   },
   // School breaks and holidays are what it is for, and its label names neither.
   'entity.day_tint.aliases': {
@@ -72,7 +72,7 @@ const FAMILIES: Readonly<Record<string, Family>> = {
   'entity.private.aliases': {
     field: 'private',
     scope: 'calendar',
-    queries: ['privacy', 'hide titles', 'confidential'],
+    queries: ['privacy', 'hide titles', 'confidential', 'busy'],
   },
   'entity.blocklist.aliases': { field: 'blocklist', scope: 'calendar', queries: ['exclude'] },
   'entity.allowlist.aliases': { field: 'allowlist', scope: 'calendar', queries: ['include only'] },
@@ -135,7 +135,15 @@ const FAMILIES: Readonly<Record<string, Family>> = {
   'idle_return.minutes.aliases': {
     field: 'minutes',
     scope: 'card',
-    queries: ['kiosk', 'inactivity', 'wall tablet', 'timeout'],
+    queries: [
+      'kiosk',
+      'inactivity',
+      'wall tablet',
+      'timeout',
+      'minutes',
+      'five minutes',
+      'visitors',
+    ],
   },
   // The names the choice's two options had before When Too Narrow stood over them.
   'narrow_fit.aliases': {
@@ -195,11 +203,12 @@ const FAMILIES: Readonly<Record<string, Family>> = {
     scope: 'page',
     queries: ['Layout', 'Separators', 'separator'],
   },
-  'page.which_events.aliases': {
-    field: 'which_events',
+  'page.opening.aliases': {
+    field: 'opening',
     scope: 'page',
-    queries: ['Time Range & Content'],
+    queries: ['time range', 'modes', 'lanes', 'weeks', 'scrolling'],
   },
+  'page.which_events.aliases': { field: 'which_events', scope: 'page', queries: ['content'] },
   'panel.events.aliases': {
     field: 'events',
     scope: 'page',
@@ -324,6 +333,23 @@ const FAMILIES: Readonly<Record<string, Family>> = {
     field: 'show_completed',
     scope: 'card',
     queries: ['finished', 'checked'],
+    todos: true,
+  },
+  'time_grid.start_time.aliases': {
+    field: 'start_time',
+    scope: 'card',
+    queries: ['start hour', 'opening hours'],
+  },
+  'time_grid.end_time.aliases': {
+    field: 'end_time',
+    scope: 'card',
+    queries: ['end hour', 'opening hours'],
+  },
+  'profiles.lane.aliases': { field: 'lane', scope: 'profile', queries: ['column for a person'] },
+  'todo_list.show_in_calendar.aliases': {
+    field: 'show_in_calendar',
+    scope: 'calendar',
+    queries: ['to-dos under', 'to-dos under the calendar'],
     todos: true,
   },
   'todos.show_notes.aliases': {

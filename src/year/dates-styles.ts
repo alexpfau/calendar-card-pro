@@ -38,7 +38,8 @@ export const datesStyles = css`
     cursor: pointer;
   }
 
-  .year-earlier-mark {
+  .year-earlier-mark,
+  .year-often-mark {
     flex: none;
     width: 2em;
     height: 1.45em;
@@ -46,32 +47,81 @@ export const datesStyles = css`
     transition: transform 180ms cubic-bezier(0.33, 1, 0.68, 1);
   }
 
-  .year-earlier-mark:dir(rtl) {
+  .year-earlier-mark:dir(rtl),
+  .year-often-mark:dir(rtl) {
     transform: rotate(180deg);
   }
 
-  .year-earlier[aria-expanded='true'] > .year-earlier-mark {
+  .year-earlier[aria-expanded='true'] > .year-earlier-mark,
+  .year-often[aria-expanded='true'] > .year-often-mark {
     transform: rotate(90deg);
   }
 
+  /* What comes round in a month, in one line at its end. */
+  .year-often {
+    display: flex;
+    align-items: center;
+    gap: 0.7em;
+    width: 100%;
+    min-height: 36px;
+    margin: 0;
+    padding: 0.3em 0;
+    border: 0;
+    border-radius: 8px;
+    background: none;
+    color: var(--secondary-text-color);
+    font: inherit;
+    font-size: 0.86em;
+    text-align: start;
+    cursor: pointer;
+  }
+
+  .year-often-mark {
+    width: 2.33em;
+  }
+
+  .year-often-things {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25em 1em;
+    min-width: 0;
+  }
+
+  .year-often-thing {
+    --ccp-avatar-size: 1.25em;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35em;
+    min-width: 0;
+  }
+
+  .year-often-thing > b {
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+  }
+
   @media (hover: hover) {
+    .year-often:hover,
     .year-earlier:hover {
       color: var(--primary-text-color);
     }
   }
 
+  .year-often:active,
   .year-earlier:active {
     color: var(--primary-text-color);
   }
 
   .year-earlier:focus-visible,
+  .year-often:focus-visible,
   .year-item-day:focus-visible {
     outline: 2px solid var(--calendar-card-focus-ring-color);
     outline-offset: -2px;
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .year-earlier-mark {
+    .year-earlier-mark,
+    .year-often-mark {
       transition: none;
     }
   }

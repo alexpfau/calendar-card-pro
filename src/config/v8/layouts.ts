@@ -33,6 +33,8 @@ export interface ModeDef {
   readonly reads?: ReadonlyArray<string>;
   /** What the layout's other modes share, or the view reads, and this mode doesn't. */
   readonly skips?: ReadonlyArray<string>;
+  /** Whether viewers can pick it only where the layout's `mode` or `modes` names it. */
+  readonly named?: boolean;
 }
 
 /** One layout. */
@@ -160,7 +162,8 @@ export const LAYOUTS: Readonly<Record<Layout, LayoutDef>> = {
     modes: {
       planner: { view: 'year', own: [], reads: COUNTDOWNS },
       month_columns: { view: 'year', own: ['months'], reads: COUNTDOWNS },
-      dates: { view: 'year', own: [], reads: COUNTDOWNS, skips: ['max_rows'] },
+      // A narrow card draws it whatever is offered; a wide one has the year on one page instead.
+      dates: { view: 'year', own: [], reads: COUNTDOWNS, skips: ['max_rows'], named: true },
     },
     opens: 'planner',
     shared: ['start_month', 'sources', 'max_rows'],

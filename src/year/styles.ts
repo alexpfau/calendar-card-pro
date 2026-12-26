@@ -316,6 +316,38 @@ export const yearStyles = css`
     height: var(--year-marks);
   }
 
+  /* A press on it reaches as far as a finger needs, where nothing else stands (targets.ts). */
+  .year-mark::before {
+    position: absolute;
+    inset-block: var(--year-press-down, 0);
+    inset-inline: var(--year-press-across, 0);
+    content: '';
+  }
+
+  @media (hover: hover) {
+    .year-mark.opens:hover::before {
+      border-radius: 6px;
+      background: ${EVENT_WASH_HOVER};
+    }
+  }
+
+  /* How many things a mark stands for: dashed, as what else lists more than one. */
+  .year-count {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    width: var(--year-face);
+    height: var(--year-face);
+    border: 1px dashed var(--secondary-text-color);
+    border-radius: 4px;
+    background: rgba(128, 128, 128, 0.08);
+    color: var(--secondary-text-color);
+    font-size: var(--year-title);
+    font-weight: 500;
+  }
+
   .year-items > .year-repeat {
     top: calc(var(--year-weekday) + var(--year-icons));
     color: var(--secondary-text-color);

@@ -261,6 +261,8 @@ export interface StateWords {
   readonly onlyIn?: ReadonlyArray<Named>;
   /** On the page of all of a layout's modes, those that read the setting, where not every one does. */
   readonly readBy?: ReadonlyArray<Place>;
+  /** With `readBy`, the mode the layout opens in where it is none of them, so the setting waits. */
+  readonly opensAs?: Place;
   /** On Grid's pages, a start for its lanes that viewers can't turn on or off (`lanes_switch: false`). */
   readonly fixed?: true;
   /** Where Grid opens, on a card that counts one day: nothing said there makes it several. */
@@ -1892,7 +1894,10 @@ export function stateOf(field: IndexedField, ctx: PlanCtx): StateWords | undefin
     ? readersOf(field, ofAll.layout)
     : field.dataPath[0] === LayoutLines.YEAR_KEY && isYearsPart(field)
       ? LayoutLines.yearReaders(field.node.name).map((mode) => ({ layout: 'year', mode }) as const)
-      : undefined;
+      : month && place === undefined
+        ? readersOf(field, 'month')
+        : undefined;
+  const waits = readers && waitsFor(readers, ctx);
   const fixed = view === 'grid' && field.id === LANES && keepsLanes(ctx);
   const oneDay =
     field.id === GRID_START &&
@@ -1901,7 +1906,7 @@ export function stateOf(field: IndexedField, ctx: PlanCtx): StateWords | undefin
     !fixed &&
     !oneDay &&
     words === undefined &&
-    readers === undefined &&
+    (readers === undefined || (month && !ofAll && !waits)) &&
     layoutsOwn === undefined &&
     calendars.length === 0 &&
     notIn === undefined &&
@@ -1914,11 +1919,27 @@ export function stateOf(field: IndexedField, ctx: PlanCtx): StateWords | undefin
     ...(layoutsOwn ? { layoutsOwn } : {}),
     ...(calendars.length > 0 ? { calendars } : {}),
     ...(notIn ? { notIn } : {}),
-    ...(readers && { readBy: readers }),
+    // Month's pages say it only of what waits: their marks name the form a setting acts in.
+    ...(readers && (!month || ofAll || waits) && { readBy: readers }),
+    ...(waits && { opensAs: waits }),
     ...(fixed && { fixed: true as const }),
     ...(oneDay && { oneDay: true as const }),
-    ...monthMark,
+    ...(waits ? {} : monthMark),
   };
+}
+
+/**
+ * The mode a layout opens in where it reads none of what these do. Not for what Month's Day List reads,
+ * which a month too narrow for any other mode draws as well.
+ */
+function waitsFor(readers: ReadonlyArray<Place>, ctx: PlanCtx): Place | undefined {
+  const [{ layout }] = readers;
+  const mode = LayoutLines.opensIn(
+    layout as LayoutLines.ModePage,
+    ctx.raw as Record<string, unknown>,
+  );
+  const reaches = readers.some((each) => each.mode === mode || each.mode === 'day_list');
+  return reaches ? undefined : { layout, mode };
 }
 
 /** Calendar Lanes, which starts Grid's lanes, or decides them where viewers can't. */

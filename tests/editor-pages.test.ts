@@ -206,6 +206,7 @@ describe('a layout’s own settings', () => {
     await click(editor, '[data-focus="layout:grid"]');
     const grid = listed();
     expect(grid).toEqual([
+      'nav:opening',
       'nav:which_events',
       'nav:day_header',
       'nav:events',
@@ -223,17 +224,17 @@ describe('a layout’s own settings', () => {
       view: 'month',
       time_grid: { start_time: '06:00' },
     });
-    await goPage(editor, 'which_events');
+    await goPage(editor, 'opening');
     expect($(editor, '[data-heading="heading_hours"]')).toBeNull();
     await editLayout(editor, 'grid');
-    await goPage(editor, 'which_events');
+    await goPage(editor, 'opening');
     expect($(editor, '[data-heading="heading_hours"]')).not.toBeNull();
     expect($(editor, '[data-field="layout:time_grid.start_time"]')).not.toBeNull();
-    // Grid's page says what the topic holds, in every layout alike.
+    // Grid's page says what the topic holds there.
     await goOverview(editor);
     await click(editor, '[data-focus="layout:grid"]');
-    expect($(editor, '[data-focus="nav:which_events"] .nav-summary')?.textContent).toBe(
-      'Date range, filters and empty days',
+    expect($(editor, '[data-focus="nav:opening"] .nav-summary')?.textContent).toBe(
+      'Modes, how many days, hours and lanes',
     );
   });
 });

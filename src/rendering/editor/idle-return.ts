@@ -48,6 +48,17 @@ export function devicesPicked(devices: unknown, some: boolean): ReturnDevices | 
 }
 
 /**
+ * Whether there are minutes and no device goes by them yet, which Return After says where they are
+ * typed.
+ *
+ * @param block - `idle_return` as stored
+ * @returns `true` while nothing would return for that reason
+ */
+export function waitsForDevice(block: Readonly<Record<string, unknown>>): boolean {
+  return returnsAfter(block.minutes) && block.devices !== 'all' && !holdsConditions(block.devices);
+}
+
+/**
  * The lines under On Which Devices, by string key.
  *
  * @param devices - `idle_return.devices` as stored

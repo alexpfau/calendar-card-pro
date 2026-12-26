@@ -75,9 +75,9 @@ export function nowNextTakesPresses(
 /** What sets two parts of a line apart. */
 const DOT = html`<span class="now-next-dot"></span>`;
 
-/** A color of the card's text, or the one it ships with where each event's own calendar decides it. */
-const inkOf = (config: Types.Config, key: 'event_color' | 'time_color') =>
-  EntityColors.isAccentTextSentinel(config[key]) ? Config.DEFAULT_CONFIG[key] : config[key];
+/** The color of what comes next: the titles', or the one they ship with where each calendar has its own. */
+const inkOf = ({ event_color: color }: Types.Config) =>
+  EntityColors.isAccentTextSentinel(color) ? Config.DEFAULT_CONFIG.event_color : color;
 
 /** Words around a name, the one part of them the line may cut: "{name} unavailable". */
 function aroundName(words: string, name: string): TemplateResult {
@@ -89,7 +89,8 @@ function aroundName(words: string, name: string): TemplateResult {
 }
 
 /**
- * One event of a line: whose it is, its title, and its time before it or after.
+ * One event of a line: whose it is, its title, and its time before it or after, all in the line's own
+ * color, whatever its calendar's or `time_color` says.
  *
  * @param event - The event
  * @param key - Which event it is (`keysOf`)
@@ -110,11 +111,12 @@ function renderEvent(
   const presentation = Presentation.buildEventPresentation(event, config, language, hass);
   const tap = Activation.eventTapTarget(event, presentation.entityAccentColor, eventsTappable);
   const names = Presentation.lineNames(event, presentation);
-  const { labels, titleColor } = EventLine.lineLabels(
+  const { labels } = EventLine.lineLabels(
     event,
     presentation,
     hass,
     names !== undefined || tap !== undefined,
+    true,
   );
   const said =
     tap &&
@@ -131,10 +133,7 @@ function renderEvent(
   return html`<div
     class=${tap ? 'event now-next-event event-interactive' : 'event now-next-event'}
     data-now-next=${tap ? key : nothing}
-    style=${styleMap({
-      '--calendar-card-event-accent-bar-color': presentation.entityAccentColor,
-      ...presentation.accentTextProperties,
-    })}
+    style=${styleMap({ '--calendar-card-event-accent-bar-color': presentation.entityAccentColor })}
     role=${tap ? 'button' : nothing}
     tabindex=${tap ? '0' : nothing}
     aria-label=${said ?? nothing}
@@ -146,12 +145,7 @@ function renderEvent(
       >${Leaves.withHiddenLabelNames(
         tap ? undefined : names,
         labels === nothing ? nothing : html`<span class="now-next-label">${labels}</span>`,
-      )}<span
-        class="now-next-title"
-        dir="auto"
-        style=${titleColor ? styleMap({ color: titleColor }) : nothing}
-        >${event.summary ?? ''}</span
-      ></span
+      )}<span class="now-next-title" dir="auto">${event.summary ?? ''}</span></span
     >${after === undefined ? nothing : html`<span class="now-next-time">${DOT}${after}</span>`}
   </div>`;
 }
@@ -288,8 +282,7 @@ export function renderNowNext(
     style=${styleMap({
       '--now-next-size': ViewConfig.scaleFontSize(text, 1.5),
       '--now-next-least': ViewConfig.scaleFontSize(text, 1.2),
-      '--calendar-card-color-event': inkOf(config, 'event_color'),
-      '--calendar-card-color-time': inkOf(config, 'time_color'),
+      '--calendar-card-color-event': inkOf(config),
     })}
   >
     <dl>

@@ -7,7 +7,7 @@
 import { describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
 
-import { CURRENT_CONFIG_VERSION } from '../src/config/config';
+import { CURRENT_CONFIG_VERSION, resolveToolbar } from '../src/config/config';
 import { LAYOUT_NAMES } from '../src/config/v8/layouts';
 import { layoutModes } from '../src/config/v8/resolve';
 import { misplacedIn } from '../src/rendering/editor/misplaced';
@@ -396,8 +396,14 @@ describe('a press on a day', () => {
       'birthdays_and_holidays',
     ]);
     for (const id of own) expect(initialAnswers(open(CARD), id, {}).dayTap, id).toBe('card');
-    expect(initialAnswers(open(CARD), 'family_hub', {}).dayTap).toBe('add-event');
+    expect(initialAnswers(open(CARD), 'family_hub', {}).dayTap).toBe('open-day');
     expect(initialAnswers(open(CARD), 'house_log', {}).dayTap).toBe('open-day');
+  });
+
+  it('leaves Add Event in Family Hub’s toolbar, the way to a new event there', () => {
+    const { toolbar, ...card } = written(CARD, 'family_hub', (answers) => answers);
+    expect(card).not.toHaveProperty('day_tap_action');
+    expect(resolveToolbar({ toolbar } as never)).toMatchObject({ show: true, addEvent: true });
   });
 
   it('writes Open Day only over a tap of the card’s, and the others always', () => {
@@ -433,7 +439,7 @@ describe('what the review lists', () => {
     ]).toEqual([
       'Opening & Switching › Start & Layout Switcher',
       'Opening & Switching › Start & Layout Switcher',
-      'Layouts › Which Events',
+      'Layouts › How It Opens',
       'Whole Card › Card & Header',
       'Whole Card › Card & Header',
       'Whole Card › Events, Weather & Language',

@@ -786,6 +786,7 @@ export class YearView {
           waits,
           sure,
           holds: (turned) => this._holdsOf(turned),
+          todosOn: (day) => this._host.todosSay(day, 1),
           sight: this._sightNow(),
           stop,
           tappable,
@@ -867,6 +868,7 @@ export class YearView {
       family: look.family,
       weekdays: weekdays.names.map(weekdayWidth),
       more,
+      separator: words.separator,
     });
     const holds = this.complete ? this._counted(this._holds, months) : undefined;
     const config = this._host.config();
@@ -955,7 +957,12 @@ export class YearView {
     const plan = all.find(
       ({ month }) => month.year === Zone.year(on) && month.month === Zone.month(on),
     );
-    const now = plan ? [...plan.runs, ...plan.tints].map(({ event }) => event) : [];
+    const now = plan
+      ? [
+          ...[...plan.runs, ...plan.tints].map(({ event }) => event),
+          ...plan.days.flatMap(({ once }) => once),
+        ]
+      : [];
     if (events.every((event) => now.includes(event))) return [...events];
     // Each is found once: without ids of their own, two may differ in their end alone.
     return events.flatMap((event) => {
@@ -975,11 +982,13 @@ export class YearView {
       family,
       weekdays,
       more,
+      separator,
       ...sizes
     }: PlaceSizes & {
       family: string;
       weekdays: ReadonlyArray<number>;
       more: (count: number) => string;
+      separator: string;
     },
   ): PlacedMonth[] {
     const said = looks.said;
@@ -990,6 +999,7 @@ export class YearView {
         rows,
         family,
         more(0),
+        separator,
         ...months,
         ...weekdays,
         ...Object.values(size),
@@ -1002,6 +1012,7 @@ export class YearView {
           weekday: (weekday: number) => weekdays[weekday],
           faces: (event: CalendarEventData) => looks.of(event).faces.length,
           more,
+          list: (titles: ReadonlyArray<string>) => titles.join(separator),
         };
         return plan.map((month) => placeMonth(month, rows, sizes, words));
       },
