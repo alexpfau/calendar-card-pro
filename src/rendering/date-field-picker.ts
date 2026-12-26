@@ -4,7 +4,10 @@ import { startOfDay } from '../utils/dates';
 import * as Logger from '../utils/logger';
 import * as Zone from '../utils/zone';
 
-type FieldPickerOptions = Pick<DatePickerParams, 'dark' | 'feedback' | 'language' | 'didClose'> & {
+type FieldPickerOptions = Pick<
+  DatePickerParams,
+  'dark' | 'feedback' | 'language' | 'keyboard' | 'didClose'
+> & {
   calendar: DatePickerCalendar;
   openerRect?: DOMRectReadOnly;
   pick: (value: string) => void;
@@ -36,6 +39,7 @@ export function openDateFieldPicker(
     dark: options.dark,
     feedback: options.feedback,
     language: options.language,
+    keyboard: options.keyboard,
     anchor: { x: rect.x + rect.width / 2, y: rect.bottom, rect, below: true },
     openerRect: options.openerRect,
     date,

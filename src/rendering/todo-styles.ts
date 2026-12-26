@@ -15,6 +15,7 @@ import {
   EVENT_WASH_HOVER_WITHOUT_COLOR_MIX,
   EVENT_WASH_PRESSED,
   EVENT_WASH_PRESSED_WITHOUT_COLOR_MIX,
+  WASHED_INK,
 } from './styles/wash';
 
 export const todoSeamStyles: CSSResult = css`
@@ -64,12 +65,13 @@ export const todoSeamStyles: CSSResult = css`
   .todos-button.pressed {
     --calendar-card-accent-ink-source: var(--primary-color);
     background: color-mix(in srgb, var(--primary-color) 16%, var(--calendar-card-toolbar-fill));
-    color: var(--calendar-card-accent-ink);
+    color: ${WASHED_INK};
   }
 
   @supports not (color: color-mix(in srgb, red, blue)) {
     .todos-button.pressed {
       background: var(--calendar-card-toolbar-fill-pressed);
+      color: var(--primary-text-color);
     }
   }
 

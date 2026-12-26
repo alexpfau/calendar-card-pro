@@ -6,7 +6,7 @@ import * as Config from '../src/config/config';
 import * as Constants from '../src/config/constants';
 import { TIME_GRID_DEFAULT_OVERRIDES } from '../src/config/view';
 import { cardStyles, darkStrengths, generateCustomPropertiesObject } from '../src/rendering/styles';
-import { EVENT_WASH_HOVER } from '../src/rendering/styles/wash';
+import { EVENT_WASH_HOVER, WASHED_INK } from '../src/rendering/styles/wash';
 import {
   PINNED_HEAD_HEIGHT_PROPERTY,
   PINNED_WEEK_ROW_HEIGHT_PROPERTY,
@@ -3848,13 +3848,12 @@ describe('the legend and refresh', () => {
 
   it('colors the check and the alert, on the button and in the corner alike', () => {
     // The ink of each color, which reads where the color alone does not (backlog item 784).
-    const ink = 'var(--calendar-card-accent-ink)';
     for (const icon of [
       '.refresh-done .toolbar-button-icon',
       '.refresh-failed .toolbar-button-icon',
       '.loading-indicator-icon',
     ]) {
-      expect(declared(icon, 'fill')).toBe(ink);
+      expect(declared(icon, 'fill')).toBe(WASHED_INK.cssText);
     }
     const source = '--calendar-card-accent-ink-source';
     for (const [phase, color] of [
@@ -4108,9 +4107,7 @@ describe('the toolbar layout', () => {
     const wash = (selector: string) => flat(declared(selector, 'background'));
     const homeDone = '.date-navigation .date-navigation-segment.home-done';
     expect(wash(homeDone)).toBe(wash('.toolbar-button.refresh-button.refresh-done'));
-    expect(declared('.home-done .toolbar-button-icon', 'fill')).toBe(
-      'var(--calendar-card-accent-ink)',
-    );
+    expect(declared('.home-done .toolbar-button-icon', 'fill')).toBe(WASHED_INK.cssText);
     expect(declared(homeDone, '--calendar-card-accent-ink-source')).toBe(
       'var(--success-color, #4caf50)',
     );
@@ -4125,9 +4122,7 @@ describe('the toolbar layout', () => {
     expect(wash('.toolbar-button.reset-button.reset-done')).toBe(
       wash('.toolbar-button.refresh-button.refresh-done'),
     );
-    expect(declared('.reset-done .toolbar-button-icon', 'fill')).toBe(
-      'var(--calendar-card-accent-ink)',
-    );
+    expect(declared('.reset-done .toolbar-button-icon', 'fill')).toBe(WASHED_INK.cssText);
   });
 
   it('sets the title close over the month, so the two read as one heading', () => {

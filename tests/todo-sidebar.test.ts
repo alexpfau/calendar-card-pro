@@ -1652,6 +1652,18 @@ describe('◧ and the sidebar’s life', () => {
     expect($(card, '.todo-status')!.textContent).toBe('Sidebar closed');
   });
 
+  it('hands focus on from its divider as from the sidebar', async () => {
+    const card = await mount(CARD, home());
+    await measure(card);
+    $(card, '.todo-resize')!.focus();
+    deliverWidth(card, 700);
+    vi.advanceTimersByTime(Constants.TIMING.WIDTH_SETTLE_DELAY);
+    await settle([card]);
+    expect($(card, '.todo-resize')).toBeNull();
+    expect(card.shadowRoot!.activeElement).toBe($(card, '[data-view="todos"]'));
+    expect($(card, '.todo-status')!.textContent).toBe('Sidebar closed');
+  });
+
   it('keeps the sidebar open on the way back from To-dos and after a reconnect', async () => {
     const card = await mount(CARD, home());
     await measure(card);

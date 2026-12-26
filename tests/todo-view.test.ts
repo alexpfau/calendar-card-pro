@@ -1447,16 +1447,19 @@ describe('the To-dos view', () => {
     }
   });
 
-  it('hands focus to the title menu when the rail goes from under it', async () => {
-    const card = await mount(LIST_CARD, home());
-    await press(card, '[data-view="todos"]');
-    $(card, '.todo-tile[data-at="all"]')!.focus();
-    deliverWidth(card, 600);
-    vi.advanceTimersByTime(Constants.TIMING.WIDTH_SETTLE_DELAY);
-    await settle([card]);
-    expect($(card, '.todo-rail')).toBeNull();
-    expect(card.shadowRoot!.activeElement?.classList.contains('todo-title-menu')).toBe(true);
-  });
+  it.each(['.todo-tile[data-at="all"]', '.todo-resize'])(
+    'hands focus from %s to the title menu when the rail goes',
+    async (held) => {
+      const card = await mount(LIST_CARD, home());
+      await press(card, '[data-view="todos"]');
+      $(card, held)!.focus();
+      deliverWidth(card, 600);
+      vi.advanceTimersByTime(Constants.TIMING.WIDTH_SETTLE_DELAY);
+      await settle([card]);
+      expect($(card, '.todo-rail')).toBeNull();
+      expect(card.shadowRoot!.activeElement?.classList.contains('todo-title-menu')).toBe(true);
+    },
+  );
 
   it.each([
     ['a key', true],

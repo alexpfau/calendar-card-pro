@@ -373,6 +373,7 @@ export interface TodoHost {
     pick: (value: string) => void,
     didClose: () => void,
     openerRect: DOMRectReadOnly,
+    keyboard: boolean,
   ): (() => void) | undefined;
   /** Whether the card can add an event now, which draws the add form's switch (spec §10.1). */
   addsEvents(): boolean;
