@@ -42,7 +42,7 @@ Each row is a month and each column a date, 1 to 31, with the weekday in every d
 - **A trip or a break** is a bar over its days, with its profile's avatar and its title. An arrow says that it goes
   on in the next month.
 - **What happens once,** such as a birthday, is an avatar on its day with the title beside it, as far as there is
-  room.
+  room. Where a day has several, their number stands in the avatar's place.
 - **What repeats** more than twelve times a year, such as the bins, is a small icon on each of its days, its name once
   a month. The icon is the calendar's own [`label`](/features/core-settings#available-options-for-entity-configuration-objects),
   such as `mdi:recycle`, else the profile's avatar.
@@ -91,7 +91,8 @@ year:
 
 - **Each event** has its face, its title and its days, and one of several days says how long it is: "Wed, Dec 23 –
   Wed, Jan 6 · lasts 15 days". One that runs on into another month is named there too.
-- **What repeats often** is gathered in one line at the end of each month.
+- **What repeats** more than twelve times a year stands in one line at the end of each month, with its dates: "Recycling
+  17, 31". A press on the line gives each date a row.
 - **What is over** is folded away behind "Earlier" at the top.
 - **A press on an event** opens its details, and the calendar button beside it [its day](/features/actions#opening-a-day).
 
@@ -99,18 +100,22 @@ With [`show_countdown`](/features/event-content#countdown-display) under `year`,
 
 ## 👆 Looking Closer
 
-- **A press on a trip, a birthday or a holiday** opens its [details](/features/actions#event-details).
+- **A press on a trip, a birthday or a holiday** opens its [details](/features/actions#event-details), or what
+  [`event_tap_action`](/features/actions#tapping-an-event) says.
 - **A press anywhere else on a day** opens [the whole day](/features/actions#opening-a-day), appointments included. **← Year**
   leads back, as Escape and the browser's Back do.
-- **A press on "+3 more"** lists those three.
+- **A press on "+3 more",** or on a number in an avatar's place, lists those events.
 - **A press on a month's name** goes to that month in [Month](/features/month-view), where the switcher offers it, with **←
   Year** back.
+
+Of the choices for [`day_tap_action`](/features/actions#running-another-action-from-a-day), only `day-panel` counts in Year: a
+press on a day then lists it.
 
 ::: details From the Keyboard
 The year is one stop for Tab. The arrows move by a day and by a month, Home and End go to the ends of the month, and
 Page Up and Page Down turn the year. With months side by side, up and down move by a day, left and right by a month.
-Enter does what a press does, and Space lists the day. Before the 1st is the month's name, where Enter goes to the
-month.
+Enter opens the day, and Space lists its events. Before the 1st is the month's name, where Enter goes to the month and
+Space lists what "+3 more" stands for.
 :::
 
 ## 🎚️ Which Calendars a Year Shows
