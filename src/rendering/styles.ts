@@ -1095,8 +1095,10 @@ const frameStyles = css`
     pointer-events: none;
   }
 
-  /* One drawn among the days stands over the header, where the days' own fade would take it too. */
+  /* One drawn among the days stands over the header, where the days' own fade would take it too, and
+     what is pinned at their top would have the browser scroll them out from under it. */
   .content-container:has(.key-control:focus-visible) {
+    scroll-padding-block: 0 !important;
     -webkit-mask-image: none !important;
     mask-image: none !important;
   }

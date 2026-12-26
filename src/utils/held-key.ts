@@ -5,35 +5,41 @@
  * getting it, and decides for itself.
  */
 
-/** Ends following the key held now. */
-let letGo: (() => void) | undefined;
+/** What ends following each key held now, by the key: both can be. */
+const following = new Map<string, () => void>();
 
 /**
- * Follows a key from the press that sent it, for as long as it is held.
+ * Follows a key from the press that sent it, for as long as it is held: until its own release, a fresh
+ * press of it where that was missed, or the window losing the keyboard. Any other key let go or pressed
+ * meanwhile, Shift above all, changes nothing.
  *
  * @param ev - A keydown of the card's, or of a dialog of its own
  */
 export function followKey(ev: KeyboardEvent): void {
-  if (ev.repeat || (ev.key !== 'Enter' && ev.key !== ' ')) return;
-  letGo?.();
   const { key } = ev;
+  if (ev.repeat || (key !== 'Enter' && key !== ' ')) return;
+  following.get(key)?.();
   const on = ev.composedPath()[0];
-  const held = (later: KeyboardEvent): void => {
+  const down = (later: KeyboardEvent): void => {
+    if (later.key !== key) return;
     if (!later.repeat) {
-      letGo?.();
-    } else if (later.key === key && later.composedPath()[0] !== on) {
+      letGo();
+    } else if (later.composedPath()[0] !== on) {
       later.preventDefault();
       later.stopImmediatePropagation();
     }
   };
-  letGo = () => {
-    window.removeEventListener('keydown', held, true);
-    window.removeEventListener('keyup', done, true);
-    window.removeEventListener('blur', done);
-    letGo = undefined;
+  const up = (later: KeyboardEvent): void => {
+    if (later.key === key) letGo();
   };
-  const done = letGo;
-  window.addEventListener('keydown', held, true);
-  window.addEventListener('keyup', done, true);
-  window.addEventListener('blur', done);
+  const letGo = (): void => {
+    window.removeEventListener('keydown', down, true);
+    window.removeEventListener('keyup', up, true);
+    window.removeEventListener('blur', letGo);
+    following.delete(key);
+  };
+  following.set(key, letGo);
+  window.addEventListener('keydown', down, true);
+  window.addEventListener('keyup', up, true);
+  window.addEventListener('blur', letGo);
 }
