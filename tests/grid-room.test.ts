@@ -479,6 +479,29 @@ describe('the all-day band’s share', () => {
     expect(drawn(card)).toBe(5);
   });
 
+  it('leaves the hours two of them, with fewer rows where the dates are tall', async () => {
+    const card = await cardWithDays(day({ time_grid: { allday_band_max_rows: 5 } }), 900, FAIRS);
+    const { area, size } = layOut(card);
+    let head = 55;
+    const of = vi.mocked(
+      Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetHeight')!.get!,
+    );
+    const drawnAt = of.getMockImplementation()!;
+    of.mockImplementation(function (this: HTMLElement) {
+      return this.classList.contains('grid-head') ? head : drawnAt.call(this);
+    });
+    rows();
+    // A third of 150 px holds two rows; under 55 px of dates and over 48 of hours there is one.
+    size.visible = 150;
+    await redraw(card);
+    expect(drawn(card)).toBe(1);
+    head = 30;
+    size.visible = 151;
+    card.resized(area());
+    await card.settle();
+    expect(drawn(card)).toBe(2);
+  });
+
   it('is the author’s on a card that grows with its events', async () => {
     const card = await cardWithDays(
       day({ height: 'auto', time_grid: { allday_band_max_rows: 5 } }),

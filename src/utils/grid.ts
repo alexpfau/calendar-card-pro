@@ -665,31 +665,22 @@ export function overflowStripWidth(regionPct: number, cap: number, preferredPct:
 }
 
 /** What overlapping events need to be read, as percentages of the day column. */
-export interface ReadableWidths {
-  /** The narrowest block that still shows any of a title. */
-  readonly lanePct: number;
-  /** The same for a block of one line, whose title stands beside its avatar or icon. */
-  readonly lowLanePct: number;
-  /** Events shorter than this, in minutes, are drawn with one line. */
-  readonly lowMin: number;
-  /** The narrowest `+N` strip that still shows its count. */
-  readonly stripPct: number;
-}
-
-/** The widths overlapping events are shared out by, as percentages of the day column. */
-export interface OverflowWidths {
-  /** What the `+N` strip prefers; see {@link overflowStripWidth}. */
-  readonly stripPct: number;
-  /** What a block and the strip need to be read, once measured. */
-  readonly readable?: ReadableWidths;
+export interface ReadableWidths<T = LaneInput> {
+  /** The narrowest block that still shows any of an event's title, from the event alone. */
+  lanePct(event: T): number;
+  /** The narrowest `+N` strip that holds its whole count. */
+  stripPct(count: number): number;
 }
 
 /**
- * How many of a group's lanes to draw: as many as its cap allows while each can still show a title,
- * else as many as can, the rest going into the `+N` strip. Where not even one could beside a strip,
- * the group is drawn as its cap says, since hiding events would show no more of any.
+ * How many of a group's lanes to draw: as many as its cap allows while every event drawn can still
+ * show a title, else as many as can, the rest going into the `+N` strip. Where not even one could
+ * beside a strip, the group is drawn as its cap says, since hiding events would show no more of any.
  *
- * @param members - The group's events
+ * Every number of lanes is tried with the events it would draw, and asks nothing of the ones drawn
+ * now.
+ *
+ * @param members - The group's events, in start order
  * @param regionPct - Width of the region the group's lanes share
  * @param needed - Lanes the group needs
  * @param cap - Resolved lane cap
@@ -697,24 +688,53 @@ export interface OverflowWidths {
  * @param readable - What is needed to read a block and the strip, once measured
  * @returns The group's own cap
  */
-function readableLanes(
-  members: ReadonlyArray<{ startMin: number; endMin: number }>,
+function readableLanes<T extends LaneInput>(
+  members: T[],
   regionPct: number,
   needed: number,
   cap: number,
   stripPct: number,
-  readable: ReadableWidths | undefined,
+  readable: ReadableWidths<T> | undefined,
 ): number {
-  if (!readable) return cap;
-  const low = members.some(({ startMin, endMin }) => endMin - startMin < readable.lowMin);
-  const least = low ? readable.lowLanePct : readable.lanePct;
+  if (!readable || needed < 2) return cap;
   for (let lanes = Math.min(needed, cap); lanes > 0; lanes--) {
-    const strip = lanes < Math.min(needed, cap) ? readable.stripPct : 0;
-    const { share } = shareRegion(0, regionPct, needed, lanes, stripPct, strip);
-    if (share >= least) return lanes < needed ? lanes : cap;
+    const assigned = assignLanes(members, lanes);
+    const hidden = assigned.filter(({ laneIndex }) => laneIndex >= lanes);
+    const { share } = shareRegion(
+      0,
+      regionPct,
+      hidden.length > 0 ? lanes + 1 : lanes,
+      lanes,
+      stripPct,
+      leastStripPct(hidden, ({ event }) => event, readable),
+    );
+    const reads = assigned.every(
+      ({ event, laneIndex }) => laneIndex >= lanes || share >= readable.lanePct(event),
+    );
+    if (reads) return lanes < needed ? lanes : cap;
   }
   return cap;
 }
+
+/**
+ * What a group's strip needs for the longest count in it.
+ *
+ * @param hidden - The group's hidden items, in start order
+ * @param eventOf - The event an item stands for
+ * @param readable - What is needed to read it, once measured
+ * @returns The width, `0` without a strip or a measurement
+ */
+function leastStripPct<I, T extends LaneInput>(
+  hidden: I[],
+  eventOf: (item: I) => T,
+  readable: ReadableWidths<T> | undefined,
+): number {
+  if (!readable || hidden.length === 0) return 0;
+  return readable.stripPct(Math.max(...overlappingRuns(hidden, eventOf).map((run) => run.length)));
+}
+
+/** Most of its region a strip takes for a count that needs more, which is then drawn smaller. */
+const COUNT_MAX_SHARE = 0.5;
 
 /** How one group's region is shared out; see {@link shareRegion}. */
 interface RegionShares {
@@ -742,8 +762,7 @@ interface RegionShares {
  * @param needed - Lanes the group needs, at least one
  * @param cap - Resolved lane cap
  * @param stripPct - The strip's preferred width; see {@link overflowStripWidth}
- * @param leastStripPct - What the strip gets at least, where a narrow region draws fewer lanes than the
- *   cap allows
+ * @param least - What the strip needs for its count, which it gets up to half of the region
  * @returns The region, the width of each lane and where the strip begins
  */
 function shareRegion(
@@ -752,9 +771,12 @@ function shareRegion(
   needed: number,
   cap: number,
   stripPct: number,
-  leastStripPct = 0,
+  least = 0,
 ): RegionShares {
-  const strip = Math.max(leastStripPct, overflowStripWidth(end - start, cap, stripPct));
+  const strip = Math.max(
+    Math.min(least, (end - start) * COUNT_MAX_SHARE),
+    overflowStripWidth(end - start, cap, stripPct),
+  );
   const overflowStart = needed > cap ? end - strip : end;
 
   return { start, end, share: (overflowStart - start) / Math.min(needed, cap), overflowStart };
@@ -793,7 +815,7 @@ export function layoutLanes<T extends LaneInput>(
   events: T[],
   maxLanes: number,
   stripPct = Infinity,
-  readable?: ReadableWidths,
+  readable?: ReadableWidths<T>,
 ): LaneLayout<T> {
   const most = Number.isFinite(maxLanes) ? Math.max(1, Math.floor(maxLanes)) : 1;
 
@@ -829,7 +851,8 @@ export function layoutLanes<T extends LaneInput>(
     const cap = readableLanes(members, 100, lanesOf(), most, stripPct, readable);
     if (cap < most) assigned = assignLanes(members, cap);
     const needed = lanesOf();
-    const least = cap < most ? readable?.stripPct : 0;
+    const hidden = assigned.filter((entry) => entry.laneIndex >= cap).map((entry) => entry.event);
+    const least = leastStripPct(hidden, (event) => event, readable);
     const { share, overflowStart } = shareRegion(0, 100, needed, cap, stripPct, least);
     const lane = (laneIndex: number) => ({
       laneIndex,
@@ -849,7 +872,6 @@ export function layoutLanes<T extends LaneInput>(
     // transitively joined cluster can hide lane 0's later event while showing lane 2's
     // first one, leaving an empty gutter beside the overflow block.
     const visible = assigned.filter((entry) => entry.laneIndex < cap);
-    const hidden = assigned.filter((entry) => entry.laneIndex >= cap).map((entry) => entry.event);
     const laneCount = cap + 1;
 
     for (const entry of visible) {
@@ -959,7 +981,7 @@ export interface CascadeOptions<T extends LaneInput = LaneInput> {
   stripPct?: number;
 
   /** What a block and the strip need to be read; see {@link readableLanes}. */
-  readable?: ReadableWidths;
+  readable?: ReadableWidths<T>;
 }
 
 /** An event with cascaded geometry: percentages of the day column, minutes of the day. */
@@ -1308,7 +1330,11 @@ function runCascade<T extends LaneInput>(
         cluster.needed,
         cluster.cap,
         options.stripPct ?? Infinity,
-        cluster.cap < cap ? options.readable?.stripPct : 0,
+        leastStripPct(
+          cluster.members.filter((member) => member.hidden),
+          (member) => member.event,
+          options.readable,
+        ),
       );
     }
 

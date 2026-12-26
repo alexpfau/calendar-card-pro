@@ -4033,8 +4033,24 @@ export function dayLanesScrollPx(
   const room = gridDayRoomPx(config, widthPx);
   const { fits, scrolls } = dayLanePx(config, opened);
   if (lanes * fits <= room) return 0;
-  const whole = Math.max(1, Math.floor(room / scrolls - LANE_PEEK));
+  // Two whole ones wherever there is room for them, whatever is left of the next.
+  const whole = Math.max(room >= 2 * scrolls ? 2 : 1, Math.floor(room / scrolls - LANE_PEEK));
   return Math.round(lanes * Math.max(scrolls, room / (whole + LANE_PEEK)));
+}
+
+/**
+ * How many lanes of one day are whole in view as it is drawn at a width: all of them where they fit,
+ * else those `dayLanesScrollPx` leaves.
+ *
+ * @param config - Merged configuration
+ * @param widthPx - The width the day is drawn in
+ * @param lanes - How many lanes it has
+ * @returns Their number
+ */
+function dayLanesWhole(config: Types.Config, widthPx: number, lanes: number): number {
+  const across = dayLanesScrollPx(config, widthPx, lanes);
+  // A width is rounded as it is written.
+  return across === 0 ? lanes : Math.floor((gridDayRoomPx(config, widthPx) * lanes + 1) / across);
 }
 
 /**
@@ -5031,13 +5047,15 @@ export function columnFitCrams(
 
 /**
  * Whether a day-column view gives up its form beside the to-do lists: crammed there
- * ({@link columnFitCrams}), except for Grid's one day, whose lanes scroll. Two of them side by side
- * are enough for it ({@link dayHoldsLanes}). A Grid of several days left with one is crammed as ever.
+ * ({@link columnFitCrams}), except for Grid's one day, whose lanes scroll. Two whole lanes are enough
+ * for it where the lists are asked for; lists that open by themselves leave at least half of them. A
+ * Grid of several days left with one is crammed as ever.
  *
  * @param view - The day-column view
  * @param config - Merged configuration, defaults already applied
  * @param calendarPx - The width beside the lists
  * @param current - Layout currently rendered
+ * @param unasked - Whether the lists open by themselves
  * @returns True where the lists would cram it
  */
 export function cramsBesideLists(
@@ -5045,15 +5063,12 @@ export function cramsBesideLists(
   config: Types.Config,
   calendarPx: number,
   current: ColumnFit,
+  unasked = false,
 ): boolean {
-  return (
-    columnFitCrams(view, config, calendarPx, current) &&
-    !(
-      lanesMayScroll(config, view) &&
-      layoutDays(config, view) === 1 &&
-      dayHoldsLanes(config, calendarPx)
-    )
-  );
+  if (!columnFitCrams(view, config, calendarPx, current)) return false;
+  const lanes = laneFit(config, view)?.count ?? 0;
+  if (!lanesMayScroll(config, view) || layoutDays(config, view) !== 1 || lanes < 2) return true;
+  return dayLanesWhole(config, calendarPx, lanes) < Math.max(2, unasked ? lanes / 2 : 2);
 }
 
 /**

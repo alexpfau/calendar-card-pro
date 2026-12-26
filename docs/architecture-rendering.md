@@ -383,9 +383,13 @@ layout engine.
   track and writes on the area (`ScrollController._applyHeadPin`, `PINNED_WEEK_ROW_HEIGHT_PROPERTY`). A browser without subgrid draws neither with lanes
   (`Lanes.lanesOn`).
 - **`grid-cascade-threshold.ts` and `grid-overflow-strip.ts`** turn post-render measurements into
-  the inputs it needs: the cascade threshold in minutes, and as shares of the column the `+N` strip's
-  width and what a block needs to show any of its title (`measureReadableWidths`), below which a group
-  draws fewer lanes (`readableLanes`).
+  the inputs it needs: the cascade threshold in minutes, and the column's size and fonts
+  (`measureOverlapScale`). From those and each event's own data, `grid-overlaps.ts` says how wide the
+  `+N` strip is and what an event needs to show any of its title, below which a group draws fewer lanes
+  (`readableLanes`). 🚨 Never read any of that off the blocks drawn: which are drawn is decided with it,
+  so one hidden for want of room would change the answer, and the card would hide and show it without
+  end. Drawing, "+N", search and `drawsMore` all read the one layout (`layoutDayBlocks`), and
+  `OverlapFocus` moves the keyboard's focus between an event and the count it joins.
 - **`grid-time-fit.ts`** picks each block's time row from a fixed ladder and never truncates a
   clock reading.
 - **`grid-title-fit.ts`** fits labels and titles after the grid's disclosure pass, in batched,
@@ -501,7 +505,7 @@ state on the card and nowhere else.
 - **Height.** A card that grows with its events keeps the height it had, at least what the all-day
   band and four hours need (`_growToLeast`) and at most the screen's (`_bringOnScreen`). A card a
   slot or `card_height` holds too low for a day (`hasRoomForDay`) opens the Day Panel instead. The band
-  takes a third of the area, in rows as tall as the tallest it has held that day (`GridRoom.fitBand`).
+  takes a third of the area and leaves the hours 48 px, in rows as tall as the tallest it has held that day (`GridRoom.fitBand`).
   Where a height leaves less than two hours under the dates and one row of it, Grid draws both on one
   line (`GridRoom.fitHead`, `Config._gridLow`), told from what they took at full height for these days at
   this width, so what the one line changes never brings them back.
@@ -703,7 +707,8 @@ the card's whole body.
   `dockFits`, `calendarWidth`), entering `DOCK_HYSTERESIS` pixels past that line. For Columns and
   Grid that is their own fit at that width, the one the card then draws (`_layoutKeeps`, `_fitAt`):
   the day count may drop, but not into List or `cramp`. One day of Grid keeps the dock while two of
-  its lanes fit, since its lanes scroll (`cramsBesideLists`), and a day opened in place never moves
+  its lanes are whole, since its lanes scroll, and by itself while half of them are too
+  (`cramsBesideLists`), counted as `dayLanesScrollPx` draws them. A day opened in place never moves
   it: the dock asks the layout behind (`_sidebarLayout`). Every width rule of the layouts then
   applies to the calendar column unchanged. Whether it shows is the device's
   choice where ◧ is drawn, else `todos.sidebar`, whose `auto` keeps a Month card under 1,000 px

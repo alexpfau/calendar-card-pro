@@ -22,6 +22,7 @@ import * as Activation from './activation';
 import { type DaySeparator, computeDayBoundaries, resolveSeparator } from './day-separators';
 import { gridBannerAccessibleName, gridEventAccessibleName } from './grid-accessibility';
 import { GRID_BLOCK_GAP_ABOVE, GRID_BLOCK_TOP } from './grid-block';
+import * as Overlaps from './grid-overlaps';
 import type * as LaneRender from './lanes';
 import * as Leaves from './leaves';
 import * as Presentation from './presentation';
@@ -1275,6 +1276,7 @@ function gridTimedEventContentParts(
  * @param horizontal - Where it sits across the column
  * @param mark - The card language's mark, from `TextDirection.languageMark`
  * @param more - What the count opens, the day's panel, and what it is called
+ * @param size - How large the count is drawn, as a share of its own size
  * @returns Rendered overflow block
  */
 function renderOverflow(
@@ -1284,7 +1286,12 @@ function renderOverflow(
   horizontal: BlockHorizontal,
   mark: TextDirection.LanguageMark,
   more?: { readonly name: string; open(button: HTMLElement): void },
+  size = 1,
 ): TemplateResult {
+  const small =
+    size < 1
+      ? styleMap({ 'font-size': `calc(var(--calendar-card-font-size-time) * ${size.toFixed(3)})` })
+      : nothing;
   // A bare numeral, deliberately: the strip is often a sliver too narrow for a word, and the card's
   // "+N more" (`moreEvents`) would ellipsize to nothing there. The hidden summaries are on the
   // title attribute. Its sign still sides with the line it is on, so a card whose language runs
@@ -1306,7 +1313,9 @@ function renderOverflow(
           ? html`<button
               class="grid-event-overflow-label"
               type="button"
+              style=${small}
               aria-label=${more.name}
+              .calendarCardHidden=${overflow.hidden}
               @pointerdown=${stopCardGesture}
               @click=${(ev: MouseEvent) => {
                 stopCardGesture(ev);
@@ -1315,7 +1324,7 @@ function renderOverflow(
             >
               ${label}
             </button>`
-          : html`<div class="grid-event-overflow-label">${label}</div>`
+          : html`<div class="grid-event-overflow-label" style=${small}>${label}</div>`
       }
     </div>
   `;
@@ -2070,7 +2079,7 @@ export function gridDrawsMore(
   config: Types.Config,
   cascadeThresholdMin:
     number | CascadeThreshold.CascadeThresholds = CascadeThreshold.CASCADE_THRESHOLD_FLOOR_MIN,
-  overflowStripPct: number | Grid.OverflowWidths = Infinity,
+  overflowStripPct: number | Overlaps.OverlapMeasures = Infinity,
   lanes: ReadonlyArray<LaneRender.LaneHead> = [],
 ): boolean {
   if (gridDays.length === 0) return false;
@@ -2154,7 +2163,7 @@ export function gridDrawsRing(
   gridDays: Types.EventsByDay[],
   config: Types.Config,
   cascadeThresholdMin: number | CascadeThreshold.CascadeThresholds,
-  overflowStripPct: number | Grid.OverflowWidths,
+  overflowStripPct: number | Overlaps.OverlapMeasures,
   lanes: ReadonlyArray<LaneRender.LaneHead> = [],
 ): boolean {
   // An all-day event is the band's to judge: where its rows leave the event out, its day's "+N more"
@@ -2203,7 +2212,8 @@ export function ringedMoreColumn(
   config: Types.Config,
   lanes: ReadonlyArray<LaneRender.LaneHead>,
 ): string {
-  const across = bandLanes(gridDays, config, lanes);
+  // On one line with the dates a day has one count, whatever its lanes.
+  const across = config._gridLow ? null : bandLanes(gridDays, config, lanes);
   const ringed = gridDays[column].events.find((event) => event._searchRing === true);
   if (!across || !ringed) return String(column + 2);
   const [first] = overLanes({ event: ringed, placement: OWN_DAY }, across);
@@ -2271,7 +2281,7 @@ export function renderGridGroupedEvents(
   now: Date = new Date(),
   cascadeThresholdMin:
     number | CascadeThreshold.CascadeThresholds = CascadeThreshold.CASCADE_THRESHOLD_FLOOR_MIN,
-  overflowStripPct: number | Grid.OverflowWidths = Infinity,
+  overflowStripPct: number | Overlaps.OverlapMeasures = Infinity,
   eventsTappable = false,
   dayAdd?: Activation.DayAddButtons,
   bandOpenForNew = false,
@@ -3056,6 +3066,8 @@ interface DayBlocks {
   overflowBlocks: Array<{
     overflow: { startMin: number; endMin: number; hidden: Types.CalendarEventData[] };
     horizontal: BlockHorizontal;
+    /** The strip's share of the column. */
+    widthPct: number;
     span: Grid.BlockSpan;
   }>;
 }
@@ -3063,7 +3075,12 @@ interface DayBlocks {
 /** What each day was last laid out into, and by what (`layoutDayBlocks`). */
 const laidOut = new WeakMap<
   Types.EventsByDay,
-  { readonly config: Types.Config; readonly by: string; readonly blocks: DayBlocks }
+  {
+    readonly config: Types.Config;
+    readonly by: string;
+    readonly blocks: DayBlocks;
+    readonly shares: boolean;
+  }
 >();
 
 /**
@@ -3078,8 +3095,8 @@ const laidOut = new WeakMap<
  * @param maxLanes - Overlap cap
  * @param cascadeThresholdMin - Minutes below an earlier event a later one must start to be
  *   drawn over it, under the cascade: one for every event, or one per `text_scale`
- * @param overflowStripPct - Width the `+N` strip prefers, as a percentage of the column, or that and
- *   what a block and the strip need to be read
+ * @param overflowStripPct - Width the `+N` strip prefers, as a percentage of the column, or what
+ *   overlapping events are laid out by
  * @param lanes - The lanes the day is divided among, in order, or none
  * @returns The blocks and the strips
  */
@@ -3089,26 +3106,28 @@ function layoutDayBlocks(
   config: Types.Config,
   maxLanes: number,
   cascadeThresholdMin: number | CascadeThreshold.CascadeThresholds,
-  overflowStripPct: number | Grid.OverflowWidths,
+  overflowStripPct: number | Overlaps.OverlapMeasures,
   lanes: ReadonlyArray<LaneRender.LaneHead>,
 ): DayBlocks {
-  const widths =
-    typeof overflowStripPct === 'number' ? { stripPct: overflowStripPct } : overflowStripPct;
-  const { readable } = widths as Grid.OverflowWidths;
+  const measures = typeof overflowStripPct === 'number' ? null : overflowStripPct;
+  const scale = measures?.scale ?? null;
+  const headed = ViewConfig.resolveTimeGridOption(config, 'lane_headers') !== 'never';
   const by = [
     band.startMin,
     band.endMin,
     maxLanes,
-    widths.stripPct,
-    readable?.lanePct,
-    readable?.lowLanePct,
-    readable?.lowMin,
-    readable?.stripPct,
+    typeof overflowStripPct === 'number' ? overflowStripPct : '',
+    scale && Object.values(scale).join(),
     typeof cascadeThresholdMin === 'number' ? cascadeThresholdMin : [...cascadeThresholdMin].join(),
-    ...lanes.map((lane) => `${lane.key}\n${lane.name}`),
+    ...lanes.map(({ key, name, avatar, labels }) =>
+      [key, name, avatar?.profile, ...labels.map(({ value }) => value)].join('\n'),
+    ),
   ].join('\n');
   const known = laidOut.get(day);
-  if (known?.config === config && known.by === by) return known.blocks;
+  if (known?.config === config && known.by === by) {
+    if (measures && known.shares) measures.shares = true;
+    return known.blocks;
+  }
   const { timed } = sortDayEvents(day);
   // Lanes are shared out among events that overlap, so the set they are computed over
   // decides how wide each drawn block is. Handing `layoutLanes` the whole day let an event
@@ -3127,6 +3146,8 @@ function layoutDayBlocks(
   const overflowBlocks: Array<{
     overflow: { startMin: number; endMin: number; hidden: Types.CalendarEventData[] };
     horizontal: BlockHorizontal;
+    /** The strip's share of the column. */
+    widthPct: number;
     span: Grid.BlockSpan;
   }> = [];
 
@@ -3139,19 +3160,17 @@ function layoutDayBlocks(
       ? lanes.map((lane) => visible.filter((event) => Lanes.eventLaneKey(event) === lane.key))
       : [visible];
   const count = groups.length;
+  let shares = false;
 
   groups.forEach((members, laneIndex) => {
     const at = (pct: number) => (count === 1 ? pct : Grid.intoLane(pct, laneIndex, count));
     const lane = lanes[laneIndex] && { key: lanes[laneIndex].key, name: lanes[laneIndex].name };
-    // The strip's preferred width is a share of the whole day, and the layouts below share out
-    // one lane as though it were the day.
-    const stripPct = widths.stripPct * count;
-    const needs = readable && {
-      ...readable,
-      lanePct: readable.lanePct * count,
-      lowLanePct: readable.lowLanePct * count,
-      stripPct: readable.stripPct * count,
-    };
+    // Both are shares of the whole day, and the layouts below share out one lane as though it
+    // were the day.
+    const { stripPct, readable } =
+      typeof overflowStripPct === 'number'
+        ? { stripPct: overflowStripPct * count, readable: undefined }
+        : Overlaps.overlapWidths(scale, band, config, count, headed ? lanes[laneIndex] : undefined);
 
     if (cascade) {
       const layout = Grid.layoutCascade(members, band, {
@@ -3165,9 +3184,10 @@ function layoutDayBlocks(
         maxDepth: Grid.CASCADE_MAX_DEPTH,
         maxLanes,
         stripPct,
-        readable: needs,
+        readable,
       });
 
+      shares ||= layout.placed.some(({ x0Pct, contentX1Pct }) => contentX1Pct - x0Pct < 100);
       for (const placed of layout.placed) {
         const event =
           count === 1
@@ -3187,12 +3207,14 @@ function layoutDayBlocks(
         overflowBlocks.push({
           overflow,
           horizontal: spanHorizontal(overflow.x0Pct, overflow.x1Pct),
+          widthPct: overflow.x1Pct - overflow.x0Pct,
           span: overflow,
         });
       }
     } else {
-      const { placed, overflows } = Grid.layoutLanes(members, maxLanes, stripPct, needs);
+      const { placed, overflows } = Grid.layoutLanes(members, maxLanes, stripPct, readable);
 
+      shares ||= placed.some(({ laneCount }) => laneCount > 1);
       for (const side of placed) {
         const event =
           count === 1 ? side : { ...side, x0Pct: at(side.x0Pct), x1Pct: at(side.x1Pct) };
@@ -3210,6 +3232,7 @@ function layoutDayBlocks(
         overflowBlocks.push({
           overflow,
           horizontal: spanHorizontal(overflow.x0Pct, overflow.x1Pct),
+          widthPct: overflow.x1Pct - overflow.x0Pct,
           span: overflow,
         });
       }
@@ -3217,7 +3240,8 @@ function layoutDayBlocks(
   });
 
   const result = { blocks, overflowBlocks };
-  laidOut.set(day, { config, by, blocks: result });
+  laidOut.set(day, { config, by, blocks: result, shares });
+  if (measures && shares) measures.shares = true;
   return result;
 }
 
@@ -3232,8 +3256,8 @@ function layoutDayBlocks(
  * @param maxLanes - Overlap cap
  * @param cascadeThresholdMin - Minutes below an earlier event a later one must start to be
  *   drawn over it, under the cascade: one for every event, or one per `text_scale`
- * @param overflowStripPct - Width the `+N` strip prefers, as a percentage of the column, or that and
- *   what a block and the strip need to be read
+ * @param overflowStripPct - Width the `+N` strip prefers, as a percentage of the column, or what
+ *   overlapping events are laid out by
  * @param showNowLine - Whether the now line is enabled
  * @param now - Instant to draw the now line at
  * @param weatherForecasts - Weather forecasts for event badges
@@ -3255,7 +3279,7 @@ function renderDayBody(
   columnIndex: number,
   maxLanes: number,
   cascadeThresholdMin: number | CascadeThreshold.CascadeThresholds,
-  overflowStripPct: number | Grid.OverflowWidths,
+  overflowStripPct: number | Overlaps.OverlapMeasures,
   showNowLine: boolean,
   now: Date,
   weatherForecasts?: Types.WeatherForecasts,
@@ -3387,7 +3411,7 @@ function renderDayBody(
               : nothing;
           },
         )}
-        ${overflowBlocks.map(({ overflow, horizontal }, index) => {
+        ${overflowBlocks.map(({ overflow, horizontal, widthPct }, index) => {
           const placement = Grid.computeEventPlacement(overflow.startMin, overflow.endMin, band);
 
           return placement
@@ -3403,6 +3427,9 @@ function renderDayBody(
                   )}, ${Leaves.dayName(dayDate, language)}`,
                   open: (button) => openDay(Dates.startOfDay(dayDate), button),
                 },
+                typeof overflowStripPct === 'number'
+                  ? 1
+                  : Overlaps.countScale(overflowStripPct.scale, widthPct, overflow.hidden.length),
               )
             : nothing;
         })}

@@ -283,8 +283,8 @@ export class GridRoom {
   }
 
   /**
-   * Gives the all-day band as many rows as a third of the events area holds, and never fewer than
-   * one: what a day has besides its hours is hidden only where there is no room for it, and never
+   * Gives the all-day band as many rows as a third of the events area holds and two hours leave it,
+   * and never fewer than one: what a day has besides its hours is hidden only where there is no room for it, and never
    * leaves the hours without theirs. Only in an area whose height its content doesn't decide, and
    * not under a hand moving an event, whose hour would move with the rows over it.
    *
@@ -327,7 +327,10 @@ export class GridRoom {
     const was = this._row;
     const row = Math.max(drawn, was?.key === key && was.config === config ? was.px : 0);
     this._row = { key, config, px: row };
-    const fit = Math.floor((area.clientHeight * BAND_SHARE - around + gap) / (row + gap));
+    // No row at the cost of the two hours: with one they have them, or the dates give way (`fitHead`).
+    const head = area.querySelector<HTMLElement>('.grid-head')?.offsetHeight ?? 0;
+    const most = Math.min(area.clientHeight * BAND_SHARE, area.clientHeight - head - HOURS_KEPT);
+    const fit = Math.floor((most - around + gap) / (row + gap));
     const rows = Math.max(1, fit);
     if (rows === this.rows) return;
     this.rows = rows;

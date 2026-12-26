@@ -20,6 +20,7 @@ import { Recorder, deliverWidth, settle } from './helpers/zero-impact';
 import * as Constants from '../src/config/constants';
 import * as TodoConfig from '../src/config/todo-config';
 import type * as Types from '../src/config/types';
+import * as ViewConfig from '../src/config/view';
 import { HOLD_MS } from '../src/todos/drag';
 import { todoStyles } from '../src/todos/styles';
 import * as Loader from '../src/utils/todos-loader';
@@ -1062,22 +1063,42 @@ describe('the sidebar’s fit check against Columns and Grid', () => {
     expect(drawn(one).docked).toBe(false);
   });
 
-  it('docks beside one day only while two of its lanes fit there', async () => {
-    const hass = home();
-    // 240 px a lane is two lanes in 480 px of hours, which the column has from about 850 px on.
-    const card = await mount(
-      { ...EIGHT_LANES, days_to_show: 1, time_grid: { min_lane_width: 240 } },
-      hass,
-    );
-    const states: string[] = [];
-    for (const width of sweep(720, 1000, 8)) {
-      await widen([card], width);
-      const { view, days, docked } = drawn(card);
-      expect({ view, days }, `${width} px`).toEqual({ view: 'grid', days: 1 });
-      states.push(docked ? '1' : '0');
-    }
-    expect(states.join('')).toMatch(/^0+1+0+$/);
-  });
+  it.each([
+    // Lists that open by themselves leave half of the eight lanes whole; asked for, two are enough.
+    ['auto', 4],
+    ['open', 2],
+  ])(
+    'docks beside one day while enough of its lanes are whole there (%s)',
+    async (sidebar, least) => {
+      const lane = 180;
+      const card = await mount(
+        {
+          ...EIGHT_LANES,
+          days_to_show: 1,
+          time_grid: { min_lane_width: lane },
+          todos: { sidebar },
+        },
+        home(),
+      );
+      const states: string[] = [];
+      for (const width of sweep(720, 1320, 24)) {
+        await widen([card], width);
+        const { view, days, docked } = drawn(card);
+        expect({ view, days }, `${width} px`).toEqual({ view: 'grid', days: 1 });
+        states.push(docked ? '1' : '0');
+        if (!docked) continue;
+        // What a day has beside the hour axis and the card's padding, in lanes as wide as drawn.
+        const { _scroll, config } = card as unknown as {
+          _scroll: { daysScrollPx: number };
+          config: Types.Config;
+        };
+        const beside = ViewConfig.computeColumnThresholdPxFor(config, 1, 'grid') - 8 * lane;
+        const room = TodoConfig.calendarWidth(width) - beside;
+        expect((room * 8) / _scroll.daysScrollPx, `${width} px`).toBeGreaterThan(least - 0.01);
+      }
+      expect(states.join('')).toMatch(least === 2 ? /^0*1+0*$/ : /^0+1+0+$/);
+    },
+  );
 
   it('keeps the dock as it was while a day is open over another layout', async () => {
     type Opening = Card & { _day: { openDay(day: Date, focus: boolean): void; dropDay(): void } };

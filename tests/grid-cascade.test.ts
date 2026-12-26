@@ -718,14 +718,12 @@ describe('overlaps in a column too narrow to read them', () => {
   const at = (id: string, startMin: number, endMin: number): Ev => ({ id, startMin, endMin });
   const ids = (events: ReadonlyArray<Ev>) => events.map(({ id }) => id).sort();
   /**
-   * A day column of `px`, where a block needs 32 px to show any title, or 55 where it has one line,
-   * and a strip 16.
+   * A day column of `px`, where a block needs 32 px to show any title, or 55 where it is shorter than
+   * `lowMin`, and a strip 9 and 7 for each digit.
    */
   const column = (px: number, lowMin = 0) => ({
-    lanePct: (32 / px) * 100,
-    lowLanePct: (55 / px) * 100,
-    lowMin,
-    stripPct: (16 / px) * 100,
+    lanePct: ({ startMin, endMin }: Ev) => ((endMin - startMin < lowMin ? 55 : 32) / px) * 100,
+    stripPct: (count: number) => ((9 + 7 * String(count).length) / px) * 100,
   });
   const cascaded = (day: Ev[], threshold: number, px?: number) =>
     layoutCascade(day, BAND, {
@@ -755,14 +753,34 @@ describe('overlaps in a column too narrow to read them', () => {
     expect(drawn(40)).toEqual(['abc', '']);
   });
 
-  it('needs more where a block has one line for its title and its avatar', () => {
-    const day = [at('a', 540, 600), at('b', 545, 630), at('c', 550, 640)];
-    const drawn = (px: number, lowMin: number) =>
-      ids(layoutLanes(day, 3, (28 / px) * 100, column(px, lowMin)).placed).join('');
-    // Only the first is shorter than 70 minutes, and it shares the column with the others.
-    expect([120, 170].map((px) => drawn(px, 60))).toEqual(['abc', 'abc']);
-    expect([100, 120, 138, 170].map((px) => drawn(px, 70))).toEqual(['a', 'a', 'ab', 'abc']);
-    expect(drawn(50, 70)).toBe('abc');
+  it('asks each event it would draw what that one needs, and none it would hide', () => {
+    const day = [at('a', 540, 600), at('b', 540, 590), at('c', 540, 580)];
+    const drawn = (px: number, short: string) => {
+      const { stripPct } = column(px);
+      const lanePct = ({ id }: Ev) => ((short.includes(id) ? 55 : 32) / px) * 100;
+      const readable = { lanePct, stripPct };
+      const { placed } = layoutLanes(day, 3, (28 / px) * 100, readable);
+      return ids(placed).join('');
+    };
+    expect([100, 120, 138, 170].map((px) => drawn(px, 'a'))).toEqual(['a', 'a', 'ab', 'abc']);
+    // The last one's need is no reason to hide the second.
+    expect([100, 120, 170].map((px) => drawn(px, 'c'))).toEqual(['ab', 'ab', 'abc']);
+    expect(drawn(50, 'abc')).toBe('abc');
+  });
+
+  it('holds a long count whole, in up to half of the column', () => {
+    const day = Array.from({ length: 40 }, (_, index) => at(`e${index}`, 540, 600));
+    for (const px of [60, 100, 200]) {
+      for (const { overflows } of [
+        layoutLanes(day, 1, (28 / px) * 100, column(px)),
+        cascaded(day, 60, px),
+      ]) {
+        const [{ x0Pct, x1Pct }] = overflows;
+        expect(((x1Pct - x0Pct) * px) / 100).toBeGreaterThanOrEqual(23 - EPS);
+      }
+    }
+    const [{ x0Pct, x1Pct }] = layoutLanes(day, 1, (28 / 40) * 100, column(40)).overflows;
+    expect(x1Pct - x0Pct).toBeCloseTo(50, 9);
   });
 
   it('gives the strip room for its count, in the narrowest column that draws one', () => {

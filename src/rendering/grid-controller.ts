@@ -8,6 +8,7 @@ import type { PropertyValues } from 'lit';
 
 import * as Activation from './activation';
 import * as GridRender from './grid';
+import type { OverlapMeasures } from './grid-overlaps';
 import * as TextScale from './text-scale';
 import * as Constants from '../config/constants';
 import * as Types from '../config/types';
@@ -83,13 +84,12 @@ export interface GridHost {
 /** What was measured of a grid, which its next measurement is held against. */
 interface GridMeasures {
   thresholds: CascadeThreshold.CascadeThresholds;
-  stripPct: number;
-  readable?: GridUtils.ReadableWidths;
+  readonly overlaps: OverlapMeasures;
 }
 
 const unmeasured = (): GridMeasures => ({
   thresholds: new Map([[1, CascadeThreshold.CASCADE_THRESHOLD_FLOOR_MIN]]),
-  stripPct: Infinity,
+  overlaps: { scale: null, shares: false },
 });
 
 /**
@@ -121,18 +121,9 @@ export class GridController {
     return this._measures.thresholds;
   }
 
-  /**
-   * Share of a day column the grid's `+N` strip prefers, as a percentage. `Infinity` until a
-   * strip on screen has been measured, which leaves it as wide as its bounds allow; see
-   * `syncOverflowStrip`.
-   */
-  get overflowStripPct(): number {
-    return this._measures.stripPct;
-  }
-
-  /** What the overlaps of this grid are shared out by: the strip's width, and what can be read. */
-  get overflowWidths(): GridUtils.OverflowWidths {
-    return this._measures;
+  /** What this grid's overlapping events are laid out by; see `syncOverflowStrip`. */
+  get overlaps(): OverlapMeasures {
+    return this._measures.overlaps;
   }
 
   gridDisclosureObserver: ResizeObserver | null = null;
@@ -336,64 +327,26 @@ export class GridController {
   }
 
   /**
-   * Re-reads the width the grid's `+N` strip needs and re-renders once if it moved.
+   * Re-reads what overlapping events are laid out by, and re-renders once where that moved and any of
+   * them share a column.
    *
    * Both overlap layouts draw the strip, so unlike the threshold this is not gated on the
-   * cascade. Stable for the same reason: a day column's width and the label's font do not
-   * depend on how wide the strip is drawn, so the render this triggers measures the same
-   * and stops. Nothing is measured, or redrawn, while no strip is on screen. See
-   * `grid-overflow-strip.ts`.
+   * cascade. Stable for the same reason: nothing measured depends on which events are drawn or how
+   * wide, so the render this triggers measures the same and stops. See `grid-overflow-strip.ts`.
    */
   syncOverflowStrip(): void {
     if (!this._host.isConnected() || this._host.effectiveView() !== 'grid') {
       return;
     }
 
-    const next = OverflowStrip.overflowStripPct(
-      OverflowStrip.measureOverflowStrip(this._host.renderRoot()),
-      this.overflowStripPct,
-    );
-
-    if (next !== this.overflowStripPct) {
-      Logger.debug(`Overflow strip ${this.overflowStripPct} -> ${next}% of a day column`);
-      this._measures.stripPct = next;
-      this._host.requestUpdate();
-    }
-
-    this._syncReadableWidths();
-  }
-
-  /**
-   * Re-reads what a block needs to show any of its title, and renders once more where that changes how
-   * many share a column: where one is narrower, or some already went into the strip.
-   */
-  private _syncReadableWidths(): void {
     const root = this._host.renderRoot();
-    const day = root.querySelector('.grid-day-body');
-    const hours = day && Activation.daySlotOn(day);
+    const hours = Activation.daySlotOn(root.querySelector('.grid-day-body'));
     if (hours?.kind !== 'time') return;
-    const next = OverflowStrip.measureReadableWidths(root, hours.endMin - hours.startMin);
-    const was = this._measures.readable;
-    const near = (from: number, to: number) => Math.abs(from - to) <= from / 200;
-    if (
-      !next ||
-      (was &&
-        near(was.lanePct, next.lanePct) &&
-        near(was.lowLanePct, next.lowLanePct) &&
-        near(was.lowMin, next.lowMin))
-    ) {
-      return;
-    }
-    this._measures.readable = next;
-    const drawn = (part: Element | null) =>
-      ((part as HTMLElement | null)?.clientWidth ?? 0) /
-      ((part?.closest('.grid-day-body') as HTMLElement | null)?.clientWidth || Infinity);
-    const matters =
-      root.querySelector('.grid-event-overflow-label') !== null ||
-      [...root.querySelectorAll('.grid-event-disclosure')].some(
-        (text) => drawn(text) * 100 < next.lowLanePct,
-      );
-    if (matters) this._host.requestUpdate();
+    const measures = this._measures.overlaps;
+    const next = OverflowStrip.measureOverlapScale(root, hours.endMin - hours.startMin);
+    if (!next || JSON.stringify(next) === JSON.stringify(measures.scale)) return;
+    measures.scale = next;
+    if (measures.shares) this._host.requestUpdate();
   }
 
   /**

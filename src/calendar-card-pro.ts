@@ -78,6 +78,7 @@ import {
   type GridEditsHost,
   type NewShown,
 } from './rendering/grid-edits-controller';
+import { OverlapFocus } from './rendering/grid-overlaps';
 import { GridRoom } from './rendering/grid-room';
 import {
   hasIdentityStyles,
@@ -2780,6 +2781,11 @@ class CalendarCardPro extends LitElement {
     requestUpdate: () => this.requestUpdate(),
     showsPick: () => this._searchRing !== null,
   });
+  /** The focus of Grid's overlapping events and their counts. */
+  private readonly _overlapFocus = new OverlapFocus({
+    focusedInCard: () => this._focusedInCard(),
+    renderRoot: () => this.renderRoot,
+  });
   /** A day opened over the view on screen. */
   private readonly _day = new OpenedDayController(
     this._viewHost,
@@ -4781,7 +4787,7 @@ class CalendarCardPro extends LitElement {
     return (
       fit.view === view &&
       fit.columns >= least &&
-      !ViewConfig.cramsBesideLists(view, this._widthConfig, calendarPx, { view, columns: 0 })
+      !ViewConfig.cramsBesideLists(view, this._widthConfig, calendarPx, { view, columns: 0 }, true)
     );
   }
 
@@ -6635,11 +6641,12 @@ class CalendarCardPro extends LitElement {
             this._dayPanelOrigin = null;
             const lost = origin && !origin.anchor.isConnected ? origin.day : undefined;
             this._todos?.panelClosed?.(this._todoHost, lost);
-            if (!lost || this._todos || this.effectiveView !== 'grid') return;
+            if (!lost || this.effectiveView !== 'grid') return;
             // Once closing has put focus back, which finds no count to put it on.
             requestAnimationFrame(() => {
-              if (this.ownerDocument.activeElement !== this.ownerDocument.body) return;
-              if (origin?.anchor) this._gridRoom.focusAfter(origin.anchor);
+              if (this.ownerDocument.activeElement !== this.ownerDocument.body || !origin) return;
+              if (this._overlapFocus.keepAfterPanel(origin.anchor, lost.getTime())) return;
+              if (!this._todos) this._gridRoom.focusAfter(origin.anchor);
             });
           };
         },
@@ -7330,6 +7337,7 @@ class CalendarCardPro extends LitElement {
     this._tapFocusBefore = this._focusedTapTarget();
     this._lines.beforeDraw();
     this._gridRoom.beforeDraw();
+    this._overlapFocus.beforeDraw();
     const listPart = this._month.focusedMonthListPart();
     this._month.monthListFocus = listPart
       ? { part: listPart, day: this._month.monthListDrawn?.day ?? null }
@@ -7597,6 +7605,7 @@ class CalendarCardPro extends LitElement {
     this._visit.monthUpdated();
     if (calendarShown && !this._listColumns?.unsettled) this._day.dayUpdated();
     this._gridRoom.keepMoreFocus();
+    this._overlapFocus.keep();
     if (!calendarShown || this.effectiveView !== 'grid') this._gridRoom.release();
     else if (!this._day.dayIsOpen) {
       this._gridRoom.fitBand();
@@ -11679,7 +11688,7 @@ class CalendarCardPro extends LitElement {
           this.safeHass,
           undefined,
           this._grid.cascadeThresholds,
-          this._grid.overflowWidths,
+          this._grid.overlaps,
           this._eventsActivatable,
           dayAdd,
           this._edits.bandOpenForNew,
@@ -11819,7 +11828,7 @@ class CalendarCardPro extends LitElement {
           days,
           this.effectiveConfig,
           this._grid.cascadeThresholds,
-          this._grid.overflowWidths,
+          this._grid.overlaps,
           LaneRender.laneHeads(
             this._lanes.lanesDrawn,
             this.effectiveConfig,
@@ -11872,7 +11881,7 @@ class CalendarCardPro extends LitElement {
           days,
           this.effectiveConfig,
           this._grid.cascadeThresholds,
-          this._grid.overflowWidths,
+          this._grid.overlaps,
           this._lanes.laneHeadings(this._lanes.lanesDrawn),
         ) ||
         Render.drawsLink(this.effectiveView, days, this.effectiveConfig);

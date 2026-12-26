@@ -573,18 +573,28 @@ export const gridStyles: CSSResult = css`
      takes one line, its weekday and number, and a count of the day's all-day items stands beside it
      in place of the band. The month is left to a screen reader. */
 
+  /* Where the column is too narrow for all of it, the weekday goes, never a digit: it wraps onto a
+     line of its own, which wrap-reverse puts under the number's, out of the one line shown. */
   .grid-low .column-date-content {
     display: flex;
+    flex-wrap: wrap-reverse;
     align-items: center;
-    column-gap: 4px;
+    align-content: flex-end;
+    gap: 24px 4px;
     height: 24px;
     overflow: hidden;
     white-space: nowrap;
   }
 
-  .grid-low .column-date-content::before,
-  .grid-low .column-date-content::after {
+  .grid-low .column-date-content::before {
     content: none;
+  }
+
+  /* Holds the number's line as tall as the row, with the weekday beside it or gone. */
+  .grid-low .column-date-content::after {
+    content: '';
+    height: 24px;
+    margin-inline-start: -4px;
   }
 
   .grid-low .column-date-content .weekday,
@@ -617,7 +627,9 @@ export const gridStyles: CSSResult = css`
   }
 
   .grid-low .grid-day-header > .grid-more {
+    flex: none;
     height: 24px;
+    font-size: min(14px, 1em);
     z-index: 3;
   }
 

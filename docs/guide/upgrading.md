@@ -166,9 +166,10 @@ counts it.
 
 ### One Day With Lanes Keeps the To-do Sidebar
 
-Grid showing one day with lanes hid the to-do sidebar wherever the lanes didn't all fit beside it. It now
-shows from a card 720 pixels wide on, while two lanes fit, and the other lanes are a sideways scroll away.
-The sidebar button hides it and gives the lanes the whole card.
+Grid showing one day with lanes hid the to-do sidebar wherever the lanes didn't all fit beside it. From a
+card 720 pixels wide on, it now opens by itself while at least two lanes, and half of all of them, stay whole
+beside it; the others are a sideways scroll away. Where fewer would, it stays closed, and its button opens it
+while two lanes fit.
 
 ### Overlapping Events in a Narrow Grid Keep a Title
 
