@@ -23,6 +23,7 @@
  * DOM-free, so the tests read it as the element does.
  */
 
+import { fullSizeLines } from './audit';
 import * as Buttons from './buttons';
 import * as Chips from './chips';
 import * as Colors from './colors';
@@ -37,6 +38,7 @@ import {
   schemaCtx,
   todoListFieldIndex,
 } from './field-index';
+import { fullSizeModeWords } from './full-size';
 import {
   CALENDAR_FILTER_GATE,
   CALENDAR_GATE,
@@ -79,7 +81,6 @@ import { type EditorWorkspace, type Scope, isAgendaView, scopeOf, storedPath } f
 import { yamlPathOf } from './yaml-paths';
 import * as Config from '../../config/config';
 import type * as Types from '../../config/types';
-import { LAYOUT_NAMES } from '../../config/v8/layouts';
 import { OLD_BLOCKS, type Place, modesOf } from '../../config/v8/layouts';
 import type { Mode } from '../../config/v8/types';
 import * as ViewConfig from '../../config/view';
@@ -109,7 +110,8 @@ export type SearchTarget =
   | { readonly kind: 'button-field'; readonly id: FieldId; readonly key: number }
   /** A field of one to-do list, by the list's key. */
   | { readonly kind: 'todo-list-field'; readonly id: FieldId; readonly key: number }
-  | { readonly kind: 'page'; readonly page: PageId }
+  /** A page, and what on it takes focus where that is not its title. */
+  | { readonly kind: 'page'; readonly page: PageId; readonly focus?: string }
   | { readonly kind: 'ha-tab'; readonly tab: HaTab }
   /** Split This Calendar, at the top of an entry's Which Events. */
   | { readonly kind: 'split'; readonly key: number }
@@ -937,13 +939,6 @@ function cardRow(place: Placed, ctx: SearchCtx): SearchEntry | undefined {
   const texts: Texts = [
     ...fieldTexts(field, ctx, 'card'),
     [yamlPath, 'key'],
-    // Each layout has a line of its own for these, which the page lists where it opens in another.
-    ...(/^overlay\.[a-z_]+\.modes?$/.test(yamlPath)
-      ? LAYOUT_NAMES.map((layout): Texts[number] => [
-          ['overlay', layout, working[1]].join('.'),
-          'key',
-        ])
-      : []),
     [working.join('.'), 'key'],
   ];
   const spec = absorbingSpec(place.id, ctx);
@@ -1015,6 +1010,42 @@ function ownRows(place: Placed, ctx: SearchCtx): SearchEntry[] {
       [heading?.key && ctx.t(heading.key), 'heading'],
     ]),
   }));
+}
+
+/**
+ * What full size opens in and offers in the layouts it doesn't open in, each a row leading to its line
+ * under Also Set for Full Size: the page's own two settings are for the layout it opens in alone.
+ *
+ * @param ctx - The index's context
+ * @returns The rows, one per line `overlay` holds
+ */
+function fullSizeModeRows(ctx: SearchCtx): SearchEntry[] {
+  const page = PAGES.find((each) => each.id === 'full_size')!;
+  const lines = fullSizeLines(ctx.plan.raw.overlay, ctx.plan.config as Types.Config);
+  return lines.flatMap((line): SearchEntry[] => {
+    const words = fullSizeModeWords(line, ctx.t);
+    if (words === undefined) return [];
+    const crumbs = [ctx.t(page.titleKey), ctx.t('heading.full_size_more')];
+    return [
+      {
+        target: { kind: 'page', page: page.id, focus: `full-size:remove:${line.text}` },
+        label: words.label,
+        yamlPath: line.text,
+        crumbs,
+        value: words.value,
+        words: ctx.t('state.set_full_size'),
+        status: { kind: 'info' },
+        tier: 0,
+        essential: false,
+        stored: true,
+        text: folded([
+          [words.label, 'label'],
+          [line.text, 'key'],
+          ...crumbs.map((crumb): Texts[number] => [crumb, 'heading']),
+        ]),
+      },
+    ];
+  });
 }
 
 /**
@@ -1398,6 +1429,7 @@ export function buildSearchIndex(ctx: SearchCtx): ReadonlyArray<SearchEntry> {
     )
       continue;
     rows.push(pageRow(page, ctx));
+    if (page.id === 'full_size') rows.push(...fullSizeModeRows(ctx));
     for (const heading of page.headings) {
       // A copy or a reference is found once, where its home is. But on a card of lists alone,
       // Card Height is found where that card draws it, on Card & Header in Layout Defaults'

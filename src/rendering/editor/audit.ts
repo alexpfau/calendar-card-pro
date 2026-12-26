@@ -41,6 +41,7 @@ import {
   unopenedStart,
   viewsOf,
   writesStart,
+  writtenFullModes,
   yamlLine,
 } from './layout-lines';
 import { isOnlyOf, readsLine } from './modes';
@@ -794,9 +795,11 @@ export function auditGroups(ctx: AuditCtx): AuditGroup[] {
     const own = walk(fullSize, [FULL_SIZE_KEY], 'shared', []).map((line) =>
       written !== undefined && line.path[1] === 'mode'
         ? { ...line, value: written, applies: line.value }
-        : line.path[1] === 'view'
-          ? { ...line, value: switcherLayout(line.value as Types.EffectiveView) }
-          : line,
+        : line.path[1] === 'modes'
+          ? { ...line, value: writtenFullModes(raw) ?? line.value }
+          : line.path[1] === 'view'
+            ? { ...line, value: switcherLayout(line.value as Types.EffectiveView) }
+            : line,
     );
     const ownTexts = new Set(own.map((line) => line.text));
     const also = fullSizeLines(fullSize, ctx.config)

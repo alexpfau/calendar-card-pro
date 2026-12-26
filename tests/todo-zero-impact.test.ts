@@ -383,6 +383,9 @@
  * offer Agenda and Year where they had List and Day Cards, with Opens In and Viewers Can Pick below for
  * the layout chosen, Search has those two settings, and `editor-activity` one draw more. Nothing in a
  * card's own record moved.
+ *
+ * On Full-Size Settings, Days To Show's help names Agenda once rather than two of its modes, and search
+ * no longer finds the layout full size opens in by the line of another (backlog item 764).
  */
 
 import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';

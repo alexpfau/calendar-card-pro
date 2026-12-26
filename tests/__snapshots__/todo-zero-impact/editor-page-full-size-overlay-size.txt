@@ -438,7 +438,7 @@
               #comment "?lit$#$"
               <p class="hint setting-help" id="help-actions_overlay_days_to_show" hidden="">
                 #comment "?lit$#$"
-                #text "In List, Day Cards and Grid. Where fewer fit, Day Cards and Grid show as many as fit."
+                #text "In Agenda and Grid. Where fewer fit, Day Cards and Grid show as many as fit."
               #text "\n            "
             #comment ""
             #comment ""

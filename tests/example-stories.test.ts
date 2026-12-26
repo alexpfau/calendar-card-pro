@@ -7,11 +7,15 @@
  * a per-calendar option that `normalizeEntities` drops would ship in a copy-paste card that
  * renders, looks plausible, and silently does less than its page says.
  *
+ * The stories are written in v8's shape, whose layouts the card's own report checks
+ * (`src/config/v8/report.ts`), over every line as the page has it; a line v8 gave a new place is
+ * one too, though the card still reads it. A card in v7's shape is held to v7's blocks.
+ *
  * Each rule reconciles against the code's own tables rather than a list kept here, so a new
  * option is covered the day it lands. A planted card runs first and must trip every rule, so a
  * clean page means the rules ran rather than that they could not fire.
  */
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { buildConfig } from './fixtures';
 import { STORY_GUIDES, readGuideCard } from './guide-config';
@@ -25,6 +29,11 @@ import { PROFILES_CONFIG_VERSION, migrate } from '../src/config/migrate';
 import { ignoredInOverlay, overlayConfig } from '../src/config/overlay';
 import { flattenProfiles, readProfiles } from '../src/config/profiles';
 import type * as Types from '../src/config/types';
+import { LAYOUT_NAMES, modesOf } from '../src/config/v8/layouts';
+import { composeFullSize } from '../src/config/v8/overlay';
+import { reportConfig } from '../src/config/v8/report';
+import { V8_CONFIG_VERSION, shapeOf } from '../src/config/v8/shape';
+import { V8_KEYS } from '../src/config/v8/types';
 import {
   COLUMN_ONLY_KEYS,
   COLUMN_OVERRIDE_KEYS,
@@ -37,6 +46,7 @@ import {
 } from '../src/config/view';
 import { TODO_DEFAULTS, normalizeTodoLists, resolveTodos } from '../src/todos/config';
 import { hasOwn, isConfigBlock } from '../src/utils/helpers';
+import * as Logger from '../src/utils/logger';
 
 type Card = Record<string, unknown>;
 
@@ -65,15 +75,35 @@ const ROOT_KEYS = new Set([
   'month',
 ]);
 
+/** What stands at the top level of a card in v8's shape. */
+const V8_ROOT_KEYS = new Set([...ROOT_KEYS, ...Object.keys(V8_KEYS.root)]);
+
+/** What the card reports of the lines of its layouts, and of its `overlay`'s, as they are written. */
+function reported(card: Card): string[] {
+  const warn = vi.spyOn(Logger, 'warn').mockImplementation(() => {});
+  try {
+    reportConfig(card, true);
+    return warn.mock.calls.map(([message]) => message);
+  } finally {
+    warn.mockRestore();
+  }
+}
+
 const keysOf = (value: unknown): string[] =>
   value && typeof value === 'object' ? Object.keys(value as object) : [];
 
 /** Every way the card would misread `card`, as one line each. */
 function problems(card: Card): string[] {
   const out: string[] = [];
+  const isV8 = card.config_version === V8_CONFIG_VERSION;
+  const rootKeys = isV8 ? V8_ROOT_KEYS : ROOT_KEYS;
   for (const key of Object.keys(card)) {
     if (key in DEPRECATED_CONFIG_MAP) out.push(`deprecated ${key}`);
-    else if (!ROOT_KEYS.has(key)) out.push(`unknown ${key}`);
+    else if (!rootKeys.has(key)) out.push(`unknown ${key}`);
+  }
+  if (isV8) {
+    if (shapeOf(card) !== 'v8') out.push('a line v8 has a new place for');
+    out.push(...reported(card));
   }
   for (const key of keysOf(card.toolbar)) {
     if (!TOOLBAR_KEYS.has(key)) out.push(`unknown toolbar.${key}`);
@@ -117,7 +147,16 @@ function problems(card: Card): string[] {
   // The same card still draws, but the editor converts it the moment a reader opens what they
   // have just pasted, with an upgrade receipt; a story writes `weather_entity` and each layout's.
   if ('weather' in card) out.push('weather written before v6');
-  for (const [block, allowed] of Object.entries(VIEW_BLOCK_KEYS)) {
+  // v8 writes a forecast under a layout or one of its modes.
+  for (const layout of isV8 ? LAYOUT_NAMES : []) {
+    const block = isConfigBlock(card[layout]) ? card[layout] : {};
+    weatherProblems(`${layout}.weather`, block.weather, false);
+    for (const mode of modesOf(layout)) {
+      const own = isConfigBlock(block[mode]) ? block[mode].weather : undefined;
+      weatherProblems(`${layout}.${mode}.weather`, own, false);
+    }
+  }
+  for (const [block, allowed] of isV8 ? [] : Object.entries(VIEW_BLOCK_KEYS)) {
     for (const key of keysOf(card[block])) {
       if (key === 'weather')
         weatherProblems(`${block}.weather`, (card[block] as Card).weather, false);
@@ -187,6 +226,9 @@ function problems(card: Card): string[] {
     });
   });
 
+  // v8's layouts take the card's value over their own default.
+  if (isV8) return out;
+
   // A root value never reaches a view whose block carries its own default for that key, so
   // a page describing it as card-wide would be describing nothing in that view.
   const merged = buildConfig(card as unknown as Partial<Types.Config>);
@@ -211,6 +253,56 @@ function opensFullSize(card: Card): boolean {
 }
 
 describe('the Example Stories cards', () => {
+  it('trips every rule on a card planted in v8’s shape', () => {
+    const base = { type: 'custom:calendar-card-pro', config_version: V8_CONFIG_VERSION };
+    const profiles = [{ id: 'anna', calendars: ['calendar.anna'] }];
+    expect(problems({ ...base, profiles, agenda: { list: { columns: 'auto' } } })).toEqual([]);
+
+    // A line v7 wrote elsewhere, each on its own.
+    const moved: Card[] = [
+      { view: 'list' },
+      { list: { days_to_show: 3 } },
+      { column: { lanes: true } },
+      { month: { start: 'week' } },
+      { time_grid: { min_days_to_show: 3 } },
+      { todos: { view_in: 'full_size' } },
+      { toolbar: { view_switcher_layouts: ['list'] } },
+      { overlay: { view: 'grid' } },
+      { entities: ['calendar.anna'] },
+    ];
+    for (const lines of moved) {
+      expect(problems({ ...base, ...lines }), JSON.stringify(lines)).toContain(
+        'a line v8 has a new place for',
+      );
+    }
+
+    // A name nobody knows, or one in a place that does not read it.
+    const wrong: ReadonlyArray<readonly [Card, string]> = [
+      [{ tint: 'red' }, 'unknown tint'],
+      [{ toolbar: { labels: true } }, 'unknown toolbar.labels'],
+      [{ agenda: { tint: 'red' } }, 'agenda.tint'],
+      [{ agenda: { list: { start_time: '07:00' } } }, 'agenda.list.start_time'],
+      [{ agenda: { mode: 'column' } }, 'agenda.mode'],
+      [{ agenda: { modes: ['column'] } }, 'agenda.modes'],
+      [{ agenda: { weather: { date: { show_low: true } } } }, 'agenda.weather.date.show_low'],
+      [
+        { time_grid: { days: { weather: { entity: 'weather.home' } } } },
+        'time_grid.days.weather.entity',
+      ],
+      [{ month: { full_month: { columns: 'auto' } } }, 'month.full_month.columns'],
+      [{ year: { dates: { tint: 'red' } } }, 'year.dates.tint'],
+      [{ views: ['agenda', 'column'] }, 'left out of views'],
+      [{ overlay: { time_grid: { tint: 'red' } } }, 'overlay.time_grid.tint'],
+      [{ profiles: [{ id: 'anna', tint: 'red' }] }, 'profiles[0].tint is dropped'],
+    ];
+    for (const [lines, expected] of wrong) {
+      const found = problems({ ...base, ...lines });
+      // A forecast's entity is caught here and by the card's own report.
+      expect(found.length, JSON.stringify(lines)).toBeGreaterThan(0);
+      for (const each of found) expect(each).toContain(expected);
+    }
+  });
+
   it('trips every rule on a planted card, so a clean page means the rules ran', () => {
     const planted = problems({
       type: 'custom:calendar-card-pro',
@@ -334,15 +426,11 @@ describe('the Example Stories cards', () => {
         ? flattenProfiles(config.profiles, config.accent_color).todo_lists
         : normalizeTodoLists(config.todo_lists);
       expect(entities.length + lists.length).toBeGreaterThan(0);
-      // The pages print version 7's shape, which every later version reads as it is.
-      expect(config.config_version).toBe(PROFILES_CONFIG_VERSION);
+      expect(config.config_version).toBe(V8_CONFIG_VERSION);
       expect(problems(config)).toEqual([]);
       // What full size opens with is a card of its own, every layout a press away on its switcher.
-      // A card-wide value a layout's own default shadows there is left alone: the page
-      // describes the card, not the layouts full size switches to.
       if (opensFullSize(config)) {
-        const fullSize = problems(overlayConfig(config)).filter((p) => !/ is shadowed in /.test(p));
-        expect(fullSize, 'full size').toEqual([]);
+        expect(problems(composeFullSize(config)), 'full size').toEqual([]);
       }
     },
   );

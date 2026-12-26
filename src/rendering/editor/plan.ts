@@ -1674,11 +1674,7 @@ function fullSizeState(path: ReadonlyArray<string>, ctx: PlanCtx): StateWords {
             kind: 'follows-card',
             value: Routing.atPath(ctx.config, path.slice(0, -1), path[path.length - 1]),
           };
-  const own = FullSize.fullSizeLayoutsOwn(ctx.raw, path).map(({ view, value }) => ({
-    view,
-    value,
-    stored: true,
-  }));
+  const own = FullSize.fullSizeLayoutsOwn(ctx.raw, path).map((each) => ({ ...each, stored: true }));
   // The card's own mode where full size cannot open in it: its list, or its count, says another.
   if (path.join() === 'mode' && source !== 'set') {
     const { layout, mode, card } = LayoutLines.fullStart(

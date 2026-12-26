@@ -137,7 +137,7 @@ and the jobs list. See [Adding a Profile](/features/people#adding-a-profile).
   specials board here. **Only** pressed again or the × on its line brings everyone back, with the
   chips as they were, and Reset starts the whole card over. See
   [Showing One Profile With Only](/features/header-toolbar#showing-one-profile-with-only).
-- **On a phone**, `days_to_show: 3` under `list:` gives List three days once the
+- **On a phone**, `days_to_show: 3` under `agenda` › `list` gives List three days once the
   [mode button](/features/header-toolbar#choosing-how-a-layout-is-drawn) picks it, the chips fold into the filter menu, and each of its rows ends in **Only**.
 
 ::: tip Where the Names Are Kept

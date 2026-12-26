@@ -139,7 +139,7 @@ describe('the House Log card behaves as its page describes', () => {
       show_countdown: true,
       show_time: false,
       time_position: 'title',
-      list: { event_order: 'latest_first' },
+      agenda: { list: { event_order: 'latest_first' } },
     });
   });
 
@@ -149,7 +149,7 @@ describe('the House Log card behaves as its page describes', () => {
 
     // Controls. Without the order the same entries run oldest first. Without past events no
     // entry is drawn, since every one has ended; the card says so on today.
-    const oldest = await mountStory(dropOption(CARD, 'list.event_order'), LOG);
+    const oldest = await mountStory(dropOption(CARD, 'agenda.list.event_order'), LOG);
     expect(drawn(oldest)).toEqual([
       'May 23 · Smoke alarms tested · a month ago',
       'Jun 7 · Lawn mowed · 14 days ago',
