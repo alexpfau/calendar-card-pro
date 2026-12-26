@@ -288,8 +288,8 @@ describe('a profile named after a calendar this viewer does not see', () => {
       places(),
     )) as Viewed;
     const names = () => card._todoRoster().people.map(({ name }) => name);
-    // Ben has a name of his own, which says nothing hidden.
-    expect(names()).toEqual(['Anna', 'Ben']);
+    // Ben is hidden too, and a name of his own makes no difference (backlog item 953).
+    expect(names()).toEqual(['Anna']);
     expect(said(card.shadowRoot!)).not.toMatch(HIDDEN);
     await signIn(card, 'mia');
     expect(names()).toEqual([NAME, 'Anna', 'Ben']);

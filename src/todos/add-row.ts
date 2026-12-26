@@ -1428,7 +1428,7 @@ export function createAddRows(parts: AddRowParts): AddRows {
   ): readonly string[] | undefined => {
     if (picked === undefined) return undefined;
     const { tokens, canonical } = rosterTokens();
-    return [...picked, ...held.filter((token) => !tokens.includes(canonical(token)))];
+    return [...new Set([...picked, ...held.filter((token) => !tokens.includes(canonical(token)))])];
   };
 
   const picksOf = (
@@ -1442,6 +1442,9 @@ export function createAddRows(parts: AddRowParts): AddRows {
     return {
       tokens,
       people: [...new Set(raw.map(canonical).filter((token) => tokens.includes(token)))],
+      // Kept with every pick, so one hidden from this viewer stays even if they see them by the time
+      // the row is sent.
+      unknown: raw.filter((token) => !tokens.includes(canonical(token))),
       level: draft.priority !== undefined ? (draft.priority ?? undefined) : held.priority,
       offersAssignees: !locked && !!list.assigns && !!session.model().notesLine?.offersAssignees,
       offersPriority: !locked && !!list.prioritizes,
@@ -1528,7 +1531,10 @@ export function createAddRows(parts: AddRowParts): AddRows {
             }),
           ],
           multiple: true,
-          pick: (key) => write(rowKey, { assignees: key ? toggleAssignee(picks.people, key) : [] }),
+          pick: (key) =>
+            write(rowKey, {
+              assignees: [...(key ? toggleAssignee(picks.people, key) : []), ...picks.unknown],
+            }),
           trigger: picks.people.length
             ? {
                 className: pill(
@@ -1574,7 +1580,7 @@ export function createAddRows(parts: AddRowParts): AddRows {
         ? {
             field: s.assignedTo,
             focus: '.todo-picker-assignees',
-            run: () => write(rowKey, { assignees: [] }),
+            run: () => write(rowKey, { assignees: picks.unknown }),
           }
         : undefined,
     )}`;
