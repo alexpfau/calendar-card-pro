@@ -2791,6 +2791,8 @@ class CalendarCardPro extends LitElement {
 
   /** The part of the dock that held focus before the coming render (`_focusedDockPart`). */
   private _dockFocusBefore: 'button' | 'sidebar' | null = null;
+  /** Whether that was a divider somebody dragged, which showed no ring (`resize.ts`). */
+  private _dockDragged = false;
 
   /** What the to-do surfaces last said in the card's status region (`TodoStructure.status`). */
   private _todoStatus: string | Text = '';
@@ -14761,6 +14763,7 @@ class CalendarCardPro extends LitElement {
   private _focusedDockPart(): 'button' | 'sidebar' | null {
     const active = this._focusedInCard();
     if (!(active instanceof HTMLElement)) return null;
+    this._dockDragged = active.classList.contains('pointer-focus');
     if (active.classList.contains('todos-button')) return 'button';
     return active.closest('.todo-sidebar, .todo-resize') ? 'sidebar' : null;
   }
@@ -14786,7 +14789,7 @@ class CalendarCardPro extends LitElement {
       root.querySelector<HTMLElement>('.view-switcher-pill') ??
       root.querySelector<HTMLElement>('.toolbar-start > button') ??
       root.querySelector<HTMLElement>('ha-card');
-    target?.focus({ preventScroll: true });
+    target?.focus({ preventScroll: true, ...(this._dockDragged && { focusVisible: false }) });
   }
 
   /**

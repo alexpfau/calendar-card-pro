@@ -1652,15 +1652,23 @@ describe('◧ and the sidebar’s life', () => {
     expect($(card, '.todo-status')!.textContent).toBe('Sidebar closed');
   });
 
-  it('hands focus on from its divider as from the sidebar', async () => {
+  it.each([
+    ['a key moved', false, [{ preventScroll: true }]],
+    ['a mouse dragged', true, [{ preventScroll: true, focusVisible: false }]],
+  ])('hands focus on from a divider %s as from the sidebar', async (_how, dragged, asked) => {
     const card = await mount(CARD, home());
     await measure(card);
-    $(card, '.todo-resize')!.focus();
+    const divider = $(card, '.todo-resize')!;
+    divider.focus();
+    // What a drag marks it with, since it shows no ring then (`resize.ts`).
+    if (dragged) divider.classList.add('pointer-focus');
+    const focus = vi.spyOn($(card, '[data-view="todos"]')!, 'focus');
     deliverWidth(card, 700);
     vi.advanceTimersByTime(Constants.TIMING.WIDTH_SETTLE_DELAY);
     await settle([card]);
     expect($(card, '.todo-resize')).toBeNull();
     expect(card.shadowRoot!.activeElement).toBe($(card, '[data-view="todos"]'));
+    expect(focus.mock.calls).toEqual([asked]);
     expect($(card, '.todo-status')!.textContent).toBe('Sidebar closed');
   });
 
