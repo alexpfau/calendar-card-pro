@@ -205,7 +205,7 @@ it(
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(FROZEN_NOW);
     const { config } = readStoryCard('family-calendar');
-    expect(config.view).toBe('grid');
+    expect(config.view).toBe('time_grid');
     const card = await mountStory(config, {
       payload: {},
       states: {

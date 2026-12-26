@@ -42,19 +42,21 @@ where the card writes who a job is for; see
 
 ```yaml
 type: custom:calendar-card-pro
-view: column
+config_version: 8
+view: agenda
 days_to_show: 5
 toolbar:
   show: true
   legend: chips
   reset: true
-column:
-  lanes: true
-list:
-  days_to_show: 3
+agenda:
+  mode: day_cards
+  list:
+    days_to_show: 3
+  day_cards:
+    lanes: true
 todos:
   sidebar_mode: today
-config_version: 7
 profiles:
   - id: sami
     name: Sami
@@ -97,15 +99,15 @@ and the jobs list. See [Adding a Profile](/features/people#adding-a-profile).
 
 ## 🧭 What It Adds
 
-| Editor                           | YAML                                   | What it adds                                                          |
-| -------------------------------- | -------------------------------------- | --------------------------------------------------------------------- |
-| Profiles › Sami, Kofi and Elif   | `profiles` with `name`, `color`        | The staff, each with a chip, a lane and their initials                |
-| Profiles › each one's shifts     | a calendar's `allowlist`               | One schedule, each shift under the person it names                    |
-| Profiles › the Café              | a profile's `calendars`, `todo_lists`  | The bookings and the jobs under one chip, color and coffee-cup avatar |
-| To-dos                           | nothing: it comes on with assigning    | Low, medium or high on any job, shown as one to three `!` before it   |
-| A layout's page › Calendar Lanes | `column: lanes: true`                  | A lane each for Sami, Kofi, Elif and the Café across the week         |
-| To-dos › Sidebar                 | `todos: sidebar_mode: today`           | The sidebar opens on Today: what is overdue, due today and coming up  |
-| Card & Header › Toolbar          | `show: true`, `legend: chips`, `reset` | The chips, the filter button with **Only** in its menu, and Reset     |
+| Editor                                                    | YAML                                   | What it adds                                                          |
+| --------------------------------------------------------- | -------------------------------------- | --------------------------------------------------------------------- |
+| Profiles › Sami, Kofi and Elif                            | `profiles` with `name`, `color`        | The staff, each with a chip, a lane and their initials                |
+| Profiles › each one's shifts                              | a calendar's `allowlist`               | One schedule, each shift under the person it names                    |
+| Profiles › the Café                                       | a profile's `calendars`, `todo_lists`  | The bookings and the jobs under one chip, color and coffee-cup avatar |
+| To-dos                                                    | nothing: it comes on with assigning    | Low, medium or high on any job, shown as one to three `!` before it   |
+| Agenda › Event Appearance › Calendar Lanes, for Day Cards | `agenda → day_cards → lanes: true`     | A lane each for Sami, Kofi, Elif and the Café across the week         |
+| To-dos › Sidebar                                          | `todos: sidebar_mode: today`           | The sidebar opens on Today: what is overdue, due today and coming up  |
+| Card & Header › Toolbar                                   | `show: true`, `legend: chips`, `reset` | The chips, the filter button with **Only** in its menu, and Reset     |
 
 - **One schedule, a shift under each person.** The shifts are one calendar, as a shared schedule is, and each
   person's profile holds it with `allowlist` set to their name, so Kofi's shifts stand in his lane,
@@ -135,8 +137,8 @@ and the jobs list. See [Adding a Profile](/features/people#adding-a-profile).
   specials board here. **Only** pressed again or the × on its line brings everyone back, with the
   chips as they were, and Reset starts the whole card over. See
   [Showing One Profile With Only](/features/header-toolbar#showing-one-profile-with-only).
-- **On a phone**, `list: days_to_show: 3` and the switcher give List three days, the chips fold
-  into the filter menu, and each of its rows ends in **Only**.
+- **On a phone**, `days_to_show: 3` under `list:` gives List three days once the
+  [mode button](/features/header-toolbar#choosing-how-a-layout-is-drawn) picks it, the chips fold into the filter menu, and each of its rows ends in **Only**.
 
 ::: tip Where the Names Are Kept
 Who a job is for is written as a line at the end of its notes, such as

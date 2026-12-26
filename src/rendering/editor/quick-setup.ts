@@ -451,7 +451,9 @@ export function buildQuickSetupConfig(
   found: QuickSetupOpening = {},
 ): Record<string, unknown> {
   const story: Story = storyById(answers.story);
-  const shell = story.shell();
+  const weather = answers.weather.trim();
+  // A story's weather per layout, only where the card has an entity to draw it from.
+  const shell = story.shell(weather !== '');
   const desired: Record<string, unknown> = {};
 
   if (opening.type !== undefined) desired.type = structuredClone(opening.type);
@@ -467,7 +469,6 @@ export function buildQuickSetupConfig(
     desired[key] = value;
   }
 
-  const weather = answers.weather.trim();
   if (weather !== '') desired.weather_entity = weather;
 
   if (Helpers.isConfigBlock(shell.toolbar) || answers.toolbar) {
@@ -497,30 +498,17 @@ export function buildQuickSetupConfig(
   for (const key of Value.VIEW_BLOCK_KEYS) {
     const block = shell[key];
     if (block === undefined) continue;
-    // A story's weather per layout, only where the card has an entity to draw it from.
-    if (weather === '' && Helpers.isConfigBlock(block) && Helpers.hasOwn(block, 'weather')) {
-      const rest: Record<string, unknown> = { ...block };
-      delete rest.weather;
-      if (Object.keys(rest).length > 0) desired[key] = rest;
-      continue;
-    }
     desired[key] = block;
-  }
-
-  // A new card that opens in its list, the layout every card starts in, gives it the width it has,
-  // unless its people already stand side by side in lanes.
-  const { view: first } = Config.DEFAULT_CONFIG;
-  const list = Helpers.isConfigBlock(desired.list) ? desired.list : {};
-  if ((shell.view ?? first) === first && (list.lanes ?? desired.lanes) !== true) {
-    desired.list = { columns: 'auto', ...list };
   }
 
   // A story that draws no forecast of its own shows the chosen entity's in the layout it starts
   // in, as choosing an entity on a layout's Weather page does: beside its days, or in Month,
   // which has none, beside its events.
-  const storyWeather = Value.VIEW_BLOCK_KEYS.some(
-    (key) => Helpers.isConfigBlock(shell[key]) && Helpers.hasOwn(shell[key], 'weather'),
-  );
+  const yaml = story.yaml();
+  const storyWeather = LAYOUT_NAMES.some((layout) => {
+    const block = yaml[layout];
+    return Helpers.isConfigBlock(block) && Helpers.hasOwn(block, 'weather');
+  });
   if (weather !== '' && !storyWeather) {
     const view = ViewConfig.VIEWS.find((each) => each === shell.view) ?? 'list';
     const key = ViewConfig.OVERRIDE_BLOCK_BY_VIEW[view] as string;

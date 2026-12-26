@@ -14,10 +14,10 @@ Replace each `todo.*` with a to-do list of your own. Both lists here are Local T
 
 ```yaml
 type: custom:calendar-card-pro
+config_version: 8
 title: Chores & Shopping
 toolbar:
   show: true
-config_version: 7
 profiles:
   - id: shopping
     color: '#26a69a'

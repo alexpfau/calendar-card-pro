@@ -4,19 +4,19 @@ Anna, Ben and their baby son Leo are an invented family with a tablet on the kit
 
 ## 🖼️ See It
 
-The kitchen wall in use, then three stills: the wall in grid view, the same card switched to Columns with a row per person, and the card on a phone and in a dashboard section.
+The kitchen wall in use, then three stills: the wall in Grid, the same card in Day Cards with a row per person, and the card on a phone and in a dashboard section.
 
 <video class="clip" src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/journey_family_hub_wall.mp4" poster="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/journey_family_hub_wall_poster_v7.3.jpg" width="800" height="500" loop muted playsinline controls preload="metadata" aria-label="A wall tablet with the family's week in grid view beside a panel of to-dos: a finger taps Thursday's zoo trip, whose popover shows its time, that it repeats every 4 weeks, its location, London, on a small map, and Ben's and Leo's calendars; then it draws Bike repair into Tuesday at 17:00, drags it to Wednesday at 10:00, moves it to Ben's calendar so it turns blue with his face, switches to List, with a column for each of Anna, Ben, Leo and Home and each event tinted in its owner's color, then to Columns, with a row for each, and back to Grid, pages to the next week and swipes back, searches for ducks and picks Feed the ducks on Tuesday, October 20, hides Anna's and Ben's calendars, presses Reset, and deletes Bike repair"></video><br>
 
-Tap the zoo trip to see where it is on a map, draw an event into Tuesday afternoon, drag it to Wednesday, move it to Ben's calendar, switch to List and Columns, a lane for each person in both, and back, page a week ahead and swipe back, search for the ducks, hide two calendars, reset the card and delete the event.
+Tap the zoo trip to see where it is on a map, draw an event into Tuesday afternoon, drag it to Wednesday, move it to Ben's calendar, switch to List and Day Cards, a lane for each person in both, and back, page a week ahead and swipe back, search for the ducks, hide two calendars, reset the card and delete the event.
 
 <img src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/story_family_hub.png" alt="A wall tablet showing the family's week in grid view beside a to-do panel: the panel's Today and Lists tabs list Anna's, Ben's, the household's and the shopping to-dos with their due dates, three of them overdue in orange; the toolbar holds a view switcher with List, Columns, Grid, Month and To-dos and a chip each for Anna, Ben, Leo, the family, the trash pickup and the household; each person's events are in their own color with their face in front of the title, shared plans in gold, to-dos as ringed pills in the all-day strip and among the hours, an overdue badge on today's date, and a forecast in each date header"><br>
 
-The wall in grid view. Anna is pink, Ben is blue and Leo is green, each face in front of its events, and anything on more than one of their calendars is gold.
+The wall in Grid. Anna is pink, Ben is blue and Leo is green, each face in front of its events, and anything on more than one of their calendars is gold.
 
 <img src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/story_family_hub_lanes.png" alt="The same wall tablet switched to Columns beside the same to-do panel: a row for each of Anna, Ben, Leo and Home across Monday to Friday, with their faces beside their names in the start column, ruled apart by light lines under a band of dates, with events as tinted boxes and to-dos as ringed rows in their person's row, one of them checked off, and an overdue badge on today's date"><br>
 
-Switched to Columns on the toolbar: a row per person across the week, the household's own plans in the Home row, the morning's finished events faded, and Reset ready to undo the switch.
+In Day Cards, one of Agenda's modes: a row per person across the week, the household's own plans in the Home row, the morning's finished events faded, and Reset ready to undo the switch.
 
 <img src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/story_family_hub_screens.png" alt="The same card twice more, each with its to-do rings and overdue badge: on a phone switched to List, showing three days of events tinted in each person's color, with the layout switcher folded into an icon dropdown showing a list icon, and in a dashboard section in Grid, showing three days with to-dos among the all-day events and the layout switcher as icon buttons"><br>
 
@@ -32,8 +32,9 @@ Replace the `calendar.*` ids with your own calendars, each `person.*` with someo
 
 ```yaml
 type: custom:calendar-card-pro
+config_version: 8
 title: Family
-view: grid
+view: time_grid
 days_to_show: 7
 event_gap: 4px
 filter_duplicates: true
@@ -45,23 +46,20 @@ toolbar:
   reset: true
 day_tap_action:
   action: add-event
-list:
-  days_to_show: 3
-  event_background_opacity: 15
+agenda:
   lanes: true
   lanes_fallback: list
-  weather:
-    position: date
-column:
-  min_days_to_show: 3
-  show_past_events: true
-  past_event_opacity: 40
   event_background_opacity: 15
-  lanes: true
-  show_location: false
-  event_spacing: 2px
   weather:
     position: date
+  list:
+    days_to_show: 3
+  day_cards:
+    min_days_to_show: 3
+    show_past_events: true
+    past_event_opacity: 40
+    show_location: false
+    event_spacing: 2px
 time_grid:
   start_time: '07:00'
   end_time: '22:00'
@@ -69,10 +67,7 @@ time_grid:
   weather:
     position: date
 month:
-  event_gap: 4px
-  start: week
-  weeks: 4
-config_version: 7
+  mode: weeks
 profiles:
   - id: anna
     color: '#ff6c92'
@@ -136,23 +131,25 @@ profiles:
 
 ## 🧭 Across Different Screens
 
-`view: grid` is only where the card starts. The toolbar's switcher offers Agenda, Grid, Month, Year and To-dos, and [each device remembers its own choice](/features/header-toolbar#what-each-device-remembers), so the wall stays on Grid while a phone keeps List. Grid answers when things happen, Columns and the wall's List whose plans they are, Month the weeks ahead, and To-dos what is left to do. See [Switching Between Layouts](/features/header-toolbar#switching-between-layouts).
+`view: time_grid` is only where the card starts. The toolbar's switcher offers Agenda, Grid, Month, Year and To-dos, and [each device remembers its own choice](/features/header-toolbar#what-each-device-remembers), so the wall stays on Grid while a phone keeps List.
 
 <video class="clip portrait" src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/journey_family_hub_phone.mp4" poster="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/journey_family_hub_phone_poster.jpg" width="430" height="1080" loop muted playsinline controls preload="metadata" aria-label="The same card on a phone, in grid view for Monday to Wednesday, with to-dos among its events: a finger switches it to List, its events tinted in each person's color, swipes to Thursday to Saturday, taps Friday's date and adds Swim lesson on Anna's calendar at 11:00, deletes it, swipes back, unchecks Ben in the filter menu so the filter button shows a dot, searches for zoo and picks the zoo trip on Thursday, October 15, and presses Reset, which brings back the grid, today and every calendar"></video><br>
 
 On a phone: switch to List, swipe to the next three days, tap Friday to add a swim lesson and delete it, swipe back, hide Ben's calendar in the filter menu, search for the zoo, pick Thursday, October 15, and reset the card.
 
+The [mode button](/features/header-toolbar#choosing-how-a-layout-is-drawn) picks how a layout is drawn, such as List, Summary or Day Cards for Agenda. Grid answers when things happen, Day Cards and the wall's List whose plans they are, Month the weeks ahead, Year the holidays and trips, and To-dos what is left to do. See [Switching Between Layouts](/features/header-toolbar#switching-between-layouts).
+
 On Home Assistant 2026.5 or later, every screen shows a change as soon as Home Assistant knows of it: an event added on a phone to a Local Calendar is on the wall a few seconds later, and one added to a Google calendar at its next sync. See [Live Updates](/features/performance#live-updates).
 
-### Grid, Columns & List
+### Grid, Day Cards & List
 
-`days_to_show: 7` is the week the grid and the columns show, and `list.days_to_show: 3` gives a phone's List today and the next two days, as it does the wall's. Grid sheds days one at a time as the card narrows, always keeping today. See [Showing a Different Number of Days in Each Layout](/features/layouts#showing-a-different-number-of-days-in-each-layout) and [Fitting Narrow Cards](/features/grid-view#fitting-narrow-cards).
+`days_to_show: 7` is the week Grid and Day Cards show, and `days_to_show: 3` under `agenda → list` gives a phone's List today and the next two days, as it does the wall's. Grid sheds days one at a time as the card narrows, always keeping today. See [Showing a Different Number of Days in Each Layout](/features/layouts#showing-a-different-number-of-days-in-each-layout) and [Fitting Narrow Cards](/features/grid-view#fitting-narrow-cards).
 
-[`lanes: true`](/features/lanes) in the `column:` and `list:` blocks gives each person a place of their own: a row across the week in Columns, and a column beside the dates in the wall's List. `lane: Home` on the Family, Trash pickup and Household profiles puts the household's own plans and chores in one lane, named Home. Where List's four lanes do not fit, as on a phone, `lanes_fallback: list` draws the plain list instead. Grid keeps its days whole, since a slice per person in seven days leaves no room for a title. See [One Lane per Profile](/features/people#one-lane-per-profile).
+What stands right under `agenda:` is for each of its modes, and what stands under `list:` or `day_cards:` for that one alone. So one [`lanes: true`](/features/lanes) gives each person a place of their own in both: a row across the week in Day Cards, and a column beside the dates in the wall's List. `lane: Home` on the Family, Trash pickup and Household profiles puts the household's own plans and chores in one lane, named Home. Where List's four lanes do not fit, as on a phone, `lanes_fallback: list` draws the plain list instead. Grid keeps its days whole, since a slice per person in seven days leaves no room for a title. See [One Lane per Profile](/features/people#one-lane-per-profile).
 
-`event_background_opacity: 15` in the `list:` and `column:` blocks tints each event in its calendar's color, as Grid does. In Columns, `show_past_events: true` keeps today's finished events and `past_event_opacity: 40` fades them. `show_location: false` and `event_spacing: 2px`, a little less padding in each event, keep the week inside the wall's 800px; a tap still shows where an event is. `min_days_to_show: 3` keeps at least three days in Columns on a narrower screen, and where three do not fit, the card turns into a list. See [Showing Fewer Columns Instead](/features/column-view#showing-fewer-columns-on-narrow-cards).
+`event_background_opacity: 15` tints each event in its calendar's color, as Grid does. In Day Cards, `show_past_events: true` keeps today's finished events and `past_event_opacity: 40` fades them. `show_location: false` and `event_spacing: 2px`, a little less padding in each event, keep the week inside the wall's 800px; a tap still shows where an event is. `min_days_to_show: 3` keeps at least three days in Day Cards on a narrower screen, and where three do not fit, the card turns into a list. See [Showing Fewer Columns Instead](/features/column-view#showing-fewer-columns-on-narrow-cards).
 
-`event_gap: 4px` gives each event its own rounded box in List and Columns, and the `month:` block gives Month's lists the same 4px. In Month, `start: week` and `weeks: 4` show the four weeks from this one on, so the wall never spends half the month on weeks already gone. See [The Coming Weeks](/features/month-view#the-coming-weeks).
+`event_gap: 4px` gives each event its own rounded box in List, in Day Cards and in Month's lists. In Month, `mode: weeks` shows the four weeks from this one on, so the wall never spends half the month on weeks already gone. See [The Coming Weeks](/features/month-view#the-coming-weeks).
 
 ### The Toolbar
 
@@ -167,7 +164,7 @@ With `show: true`, `toolbar` adds two rows of controls:
 
 ### Adding & Moving on the Wall
 
-`day_tap_action: add-event` makes every free spot a way in: tap an empty hour, or hold it and drag down to where the plan ends, and the popover opens beside it for a title. A tap also offers **To-do**, due at the hour you tapped. In Columns and List, a tap on a day's empty space does the same. A tap on the date itself [opens the day](/features/actions#opening-a-day) large inside the card. See [Tapping a Day to Add an Event](/features/actions#tapping-a-day-to-add-an-event).
+`day_tap_action: add-event` makes every free spot a way in: tap an empty hour, or hold it and drag down to where the plan ends, and the popover opens beside it for a title. A tap also offers **To-do**, due at the hour you tapped. In Day Cards and List, a tap on a day's empty space does the same. A tap on the date itself [opens the day](/features/actions#opening-a-day) large inside the card. See [Tapping a Day to Add an Event](/features/actions#tapping-a-day-to-add-an-event).
 
 An event on a calendar that [allows changing events](/features/actions#what-each-integration-allows), such as a Local Calendar, moves in the grid by a drag: hold it for half a second on a touch screen, then drag it to another time or day. See [Moving Events by Drag](/features/grid-view#moving-events-by-drag).
 
@@ -196,13 +193,13 @@ Four lists go in, one per person and two for the household:
 | `todo.household` | the chores that belong to no one | the Home lane, the sidebar, To-dos        |
 | `todo.shopping`  | what to buy, with no dates       | the sidebar and To-dos only               |
 
-Anna's and Ben's lists sit under their profiles, beside their calendars, so each takes its profile's avatar, color, lane and chip: in Columns and the wall's List _Call the garage_ stands in Anna's lane beside her dentist visit, and elsewhere her face is on the row itself. The household's list has a profile of its own in the Home lane, and `show_in_calendar: false` keeps the shopping list off the days, since milk has no date worth showing there. See [A Profile's Lists](/features/people#a-profiles-lists).
+Anna's and Ben's lists sit under their profiles, beside their calendars, so each takes its profile's avatar, color, lane and chip: in Day Cards and the wall's List _Call the garage_ stands in Anna's lane beside her dentist visit, and elsewhere her face is on the row itself. The household's list has a profile of its own in the Home lane, and `show_in_calendar: false` keeps the shopping list off the days, since milk has no date worth showing there. See [A Profile's Lists](/features/people#a-profiles-lists).
 
-A to-do with a due date stands on its day in every layout: Grid puts one with a time at its minute and one with a date alone in the all-day band. An overdue one's title shows in the overdue color, and today counts them, such as **⊙ 2**. In List and Columns a tap on a to-do's circle checks it off, with 3 seconds to take it back; on the wall, a tap on a to-do in Grid or Month opens its details, where the ring beside its title checks it off. See [On Calendar Days](/features/todos#on-calendar-days) and [Checking Off & Editing](/features/todos#checking-off-editing).
+A to-do with a due date stands on its day in every layout: Grid puts one with a time at its minute and one with a date alone in the all-day band. An overdue one's title shows in the overdue color, and today counts them, such as **⊙ 2**. In List and Day Cards a tap on a to-do's circle checks it off, with 3 seconds to take it back; on the wall, a tap on a to-do in Grid or Month opens its details, where the ring beside its title checks it off. See [On Calendar Days](/features/todos#on-calendar-days) and [Checking Off & Editing](/features/todos#checking-off-editing).
 
 A to-do's details offer **Assigned to**, one profile or several, and their faces join the row: a household chore for Anna and Ben both carries both faces, and checking it off checks it off for both. See [Assigning To-dos](/features/people#assigning-to-dos).
 
-On the wall the [sidebar](/features/todos#the-sidebar) docks beside the calendar: **Today** with what is overdue, due today and coming up, and **Lists** with every list's next to-dos, the shopping list among them. On the 1280px wall, Grid keeps its whole week beside it and Columns five of its seven days. To keep the week whole, add `sidebar: closed` under a `todos:` block, and the sidebar waits for its button. **To-dos** in the switcher gives the lists the whole card. See [The To-dos View](/features/todos#the-to-dos-view).
+On the wall the [sidebar](/features/todos#the-sidebar) docks beside the calendar: **Today** with what is overdue, due today and coming up, and **Lists** with every list's next to-dos, the shopping list among them. On the 1280px wall, Grid keeps its whole week beside it and Day Cards five of its seven days. To keep the week whole, add `sidebar: closed` under a `todos:` block, and the sidebar waits for its button. **To-dos** in the switcher gives the lists the whole card. See [The To-dos View](/features/todos#the-to-dos-view).
 
 ## 🧩 How It Works
 
@@ -218,7 +215,7 @@ Family lunch is on Anna's, Ben's and Leo's calendars at once. [`filter_duplicate
 
 [`duplicate_accent_color`](/features/filtering#labeling-coloring-shared-events) colors those merged plans in the Family calendar's gold, so a plan on more than one person's calendar reads as a family plan, wherever it lives: the zoo trip on Ben's and Leo's calendars is gold, though nobody filed it anywhere special. The [Hallway Agenda](/guide/one-calendar-many-purposes#shared-plans-in-the-hallway-agenda) uses the same gold.
 
-That holds in Grid and in a phone's List. In Columns and the wall's List, where each person has a lane, a shared plan stands in each of their lanes in that person's color instead. See [Shared Events](/features/lanes#shared-events).
+That holds in Grid and in a phone's List. In Day Cards and the wall's List, where each person has a lane, a shared plan stands in each of their lanes in that person's color instead. See [Shared Events](/features/lanes#shared-events).
 
 ### A Birthday That Counts Itself
 
@@ -226,15 +223,15 @@ Grandma's birthday is a yearly all-day event on the Family calendar, called _�
 
 ### The All-Day Band
 
-In grid view, all-day events get a band between the dates and the hours, and an event that runs for several days is one banner across them, like daycare closing for two days. A trip entered with times goes there too once it lasts a full day or longer, such as Ben flying out on Tuesday at 08:00 and back on Thursday at 18:00. See [All-Day Events](/features/grid-view#all-day-events) and [Long Timed Events as Banners](/features/grid-view#long-timed-events-as-banners).
+In Grid, all-day events get a band between the dates and the hours, and an event that runs for several days is one banner across them, like daycare closing for two days. A trip entered with times goes there too once it lasts a full day or longer, such as Ben flying out on Tuesday at 08:00 and back on Thursday at 18:00. See [All-Day Events](/features/grid-view#all-day-events) and [Long Timed Events as Banners](/features/grid-view#long-timed-events-as-banners).
 
 A banner shows its profile's avatar as a timed block does. The Family and Trash pickup calendars draw none, so the emoji in _🗑️ Recycling collection_ and _🏫 Daycare closed_ are written into the titles in the calendars themselves, doing the job a face does on the others.
 
-The [Hallway Agenda](/guide/one-calendar-many-purposes#a-reminder-that-retires-itself) retires the trash pickup at 11:00 with `allday_expires_at`. That option acts only where past events are hidden, and the grid and the columns here keep them.
+The [Hallway Agenda](/guide/one-calendar-many-purposes#a-reminder-that-retires-itself) retires the trash pickup at 11:00 with `allday_expires_at`. That option acts only where past events are hidden, and Grid and Day Cards here keep them.
 
 ### The Next Seven Days on an Hour Axis
 
-`view: grid` gives each day a column and puts every timed event at the time it starts, as tall as it is long. With no `start_date`, the seven days start today and move on at midnight; a wall that shows Monday to Sunday is the [first variation](#a-fixed-week-on-a-dedicated-wall). Grid keeps today's finished events on screen, and a green pill on the hour axis gives the current time. `weather_entity` with `position: date` in the List, Columns and Grid blocks puts each day's forecast in its date header; Month shows none. See [Grid View](/features/grid-view) and [Weather in the Grid Layout](/features/weather#weather-in-the-grid-layout).
+`view: time_grid` gives each day a column and puts every timed event at the time it starts, as tall as it is long. With no `start_date`, the seven days start today and move on at midnight; a wall that shows Monday to Sunday is the [first variation](#a-fixed-week-on-a-dedicated-wall). Grid keeps today's finished events on screen, and a green pill on the hour axis gives the current time. `weather_entity` with `position: date` under `agenda:` and `time_grid:` puts each day's forecast in its date header; Month shows none. See [Grid View](/features/grid-view) and [Weather in the Grid Layout](/features/weather#weather-in-the-grid-layout).
 
 The axis runs from 07:00 to 22:00, the hours a family is awake. See [Choosing the Hours the Card Shows](/features/grid-view#choosing-the-hours-the-card-shows).
 
@@ -256,7 +253,7 @@ To-dos have a lock of their own: `allow_edit: false` and `allow_delete: false` u
 
 A tablet that only ever shows the week can drop the toolbar and hold the calendar week, Monday to Sunday. Give it a card of its own: `start_date` is shared by every layout, so on the card above `start_of_week` would make a phone's List show Monday to Wednesday, even on a Friday.
 
-Add these lines to the card, replace its `time_grid:` block with this one, and delete its `toolbar:`, `list:` and `column:` blocks:
+Add these lines to the card, replace its `time_grid:` block with this one, and delete its `toolbar:` and `agenda:` blocks:
 
 ```yaml
 start_date: start_of_week
@@ -268,11 +265,12 @@ past_date_opacity: 50
 time_grid:
   start_time: '07:00'
   end_time: '22:00'
-  min_days_to_show: 7
   past_event_opacity: 100
   hour_height: 40px
   event_font_size: 13px
   today_background_color: 'color-mix(in srgb, #34d399 12%, transparent)'
+  days:
+    min_days_to_show: 7
 ```
 
 `start_date: start_of_week` holds the current week, and `first_day_of_week: monday` starts it on Monday rather than wherever Home Assistant does. `past_event_opacity: 100` keeps the week's finished events at full strength, and `min_days_to_show: 7` never shows fewer than seven days, turning the card into a list where they do not fit. Without the toolbar there is room for 40px hours and 13px type. The `today_*` colors paint today's date in emerald, `today_background_color` tints today's column in the same green, which finds it from across the room, and `past_date_opacity: 50` fades the dates already behind it. See [A Full Week Without Dimming](/features/grid-view#a-full-week-without-dimming), [Shading Today](/features/grid-view#shading-today) and [Today & Past Days](/features/layout-appearance#today-past-days).
@@ -285,10 +283,11 @@ A phone or a portrait kitchen tablet can answer the breakfast question instead: 
 
 A phone, a dashboard section and an 800px portrait tablet, with a bar filling on the event under way.
 
-Change or add these lines on the card above, replace its `toolbar:` and `time_grid:` blocks with these, add the `todos:` block, and delete its `list:`, `column:` and `month:` blocks:
+Change or add these lines on the card above, replace its `toolbar:` and `time_grid:` blocks with these, add the `views:` and `todos:` blocks, and delete its `agenda:` and `month:` blocks:
 
 ```yaml
 title: Today & Tomorrow
+views: [agenda, time_grid, month, year] # and To-dos full size alone
 days_to_show: 2
 show_progress_bar: true
 toolbar:
@@ -298,7 +297,6 @@ toolbar:
   overlay: true
 todos:
   sidebar: closed
-  view_in: full_size
   show_completed: false
 time_grid:
   start_time: '07:00'
@@ -315,7 +313,7 @@ time_grid:
 - **Two days on the hours.** `hour_height: 56px` and `event_font_size: 13px` read across a kitchen, `slot_minutes: 30` rules every half hour, and `show_progress_bar` fills a bar on the event under way. `start_time` and `end_time` are hard bounds: an event wholly outside them is not drawn.
 - **The forecast twice.** `position: both` puts the day's forecast over each column and the hour's temperature in each timed event with room for it; `show_conditions: false` leaves the icon to the header.
 - **A lean toolbar.** No layout switch and no filter, and Open Full Size for the whole week, where the layout switcher is back.
-- **To-dos among the hours.** Each person's dated to-dos stand at their time with their face, while `sidebar: closed` and `view_in: full_size` give the two days the card's whole width, and `show_completed: false` takes a checked to-do off its day.
+- **To-dos among the hours.** Each person's dated to-dos stand at their time with their face, while `sidebar: closed`, and `views:` without `todos`, give the two days the card's whole width, and `show_completed: false` takes a checked to-do off its day.
 - **A slice per person.** On the tablet, `lanes: true` in the `time_grid:` block gives each profile a slice of both days, so whose plan is whose reads straight down the hours. A slice is narrow, so keep it off a phone. See [A Slice per Lane in Grid View](/features/lanes#a-slice-per-lane-in-grid-view).
 
 ### A Private Work Calendar
@@ -337,7 +335,7 @@ profiles:
   # family, trash_pickup and the lists as above
 ```
 
-[`private: true`](/features/core-settings#keeping-a-calendar-private) keeps everything a work event says off the wall and the phones: its title, its location and its description, on the card and in the [event popover](/features/actions#event-details), where each reads Private behind a lock and nobody can edit or delete the event. Its time stays, and Ben's face says whose it is. [`replace_with: Work`](/features/filtering#hiding-what-an-event-is-about) puts _Work_ in place of Private in the title. `lane: ben`, his profile's `id`, puts the work calendar in Ben's row in Columns and his column in the wall's List, beside his own plans; see [One Lane per Profile](/features/people#one-lane-per-profile).
+[`private: true`](/features/core-settings#keeping-a-calendar-private) keeps everything a work event says off the wall and the phones: its title, its location and its description, on the card and in the [event popover](/features/actions#event-details), where each reads Private behind a lock and nobody can edit or delete the event. Its time stays, and Ben's face says whose it is. [`replace_with: Work`](/features/filtering#hiding-what-an-event-is-about) puts _Work_ in place of Private in the title. `lane: ben`, his profile's `id`, puts the work calendar in Ben's row in Day Cards and his column in the wall's List, beside his own plans; see [One Lane per Profile](/features/people#one-lane-per-profile).
 
 To let some work events keep their real title, such as a late finish the family plans around, split the calendar into two blocks on a marker, as the Hallway Agenda's [Busy & Nothing Else](/guide/one-calendar-many-purposes#busy-nothing-else) does.
 
@@ -349,6 +347,6 @@ To let some work events keep their real title, such as a late finish the family 
 - [To-dos](/features/todos) — the lists on the days, the sidebar and the To-dos view in full
 - [Chores & Shopping](/guide/chores-and-shopping) — the same lists on a card of their own
 - [Grid View](/features/grid-view) — every grid option, from the hours to overlapping events
-- [Column View](/features/column-view) — what Columns overrides, and how it falls back on narrow screens
+- [Day Cards](/features/column-view) — what Day Cards overrides, and how it falls back on narrow screens
 - [Actions](/features/actions) — the event popover, editing, deleting and the add button
 - [Configuration Reference](/reference/configuration) — the complete option table
