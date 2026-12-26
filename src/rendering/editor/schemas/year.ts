@@ -8,7 +8,7 @@ import { bool, multiSelect, select } from './common';
 import { LAYOUTS } from '../../../config/v8/layouts';
 import { isConfigBlock } from '../../../utils/helpers';
 import type { HaFormSchema } from '../ha-form';
-import { YEAR_KEY, wordOf } from '../layout-lines';
+import { YEAR_KEY, narrowMode, wordOf } from '../layout-lines';
 import type { SchemaCtx } from '../panels';
 import { OWNER } from '../profiles';
 import { ROWS_ALL, yearFormBlock } from '../value';
@@ -36,7 +36,9 @@ export function yearSchema({ language, config }: SchemaCtx): HaFormSchema[] {
     multiSelect(language, 'sources', []),
     pick('start', modes.map(wordOf)),
     multiSelect(language, 'modes', modes.map(wordOf), `${YEAR_KEY}.start`),
-    ...((yearFormBlock(config).modes as string[]).includes('month_columns')
+    // What a narrow card opens in is drawn there, whether or not the list names it.
+    ...((yearFormBlock(config).modes as string[]).includes('month_columns') ||
+    narrowMode(config as unknown as Record<string, unknown>, 'year') === 'month_columns'
       ? [pick('months', MONTHS_SHOWN)]
       : []),
     pick('start_month', START_MONTHS),

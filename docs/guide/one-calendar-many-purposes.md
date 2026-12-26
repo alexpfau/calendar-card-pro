@@ -28,7 +28,9 @@ Change the patterns in the YAML where your calendars write these differently:
 
 ```yaml
 type: custom:calendar-card-pro
+config_version: 8
 title: Family
+views: [agenda, time_grid, month, year] # To-dos full size alone
 days_to_show: 3
 filter_duplicates: true # a plan on several calendars is drawn once, with every face
 duplicate_accent_color: '#ffb74d' # and in the Family calendar's gold
@@ -48,15 +50,14 @@ toolbar:
   view_switcher: false
   reset: true
   overlay: true
-list:
-  date_vertical_alignment: top
-  day_separator_width: 1px
-  weather:
-    position: date
+agenda:
+  list:
+    date_vertical_alignment: top
+    day_separator_width: 1px
+    weather:
+      position: date
 todos:
   show_completed: false
-  view_in: full_size
-config_version: 7
 profiles:
   # Anna's own calendar, under her face
   - id: anna
@@ -156,7 +157,7 @@ A calendar is a source, not a category. The four calendars that already mean one
 
 ### The Same Week, Laid Out as a List
 
-The card shows three days, today first, in the default list layout. Finished timed events drop off as they end, and one under way has a green "Now ·" before its time, unless it lasts a full day or longer and runs into a second date. Late in the evening the list starts at tomorrow; add [`show_empty_today: true`](/features/event-content#showing-today-when-it-is-empty) to keep today's row.
+The card shows three days, today first, in List, the mode every card starts in. Finished timed events drop off as they end, and one under way has a green "Now ·" before its time, unless it lasts a full day or longer and runs into a second date. Late in the evening the list starts at tomorrow; add [`show_empty_today: true`](/features/event-content#showing-today-when-it-is-empty) to keep today's row.
 
 Every list row has a label, so the 🎂 and the 🗑️ that the Family Hub's all-day banners need in their titles become labels here, taken out of the titles. The visit keeps its 🧳: its label says whose it is, and the 🧳 says what.
 
@@ -180,7 +181,7 @@ A hallway is where the house is left, so the card carries one to-do list, **Erra
 
 - [`show_completed: false`](/features/todos#on-calendar-days) lets a checked errand leave its day after the 3 seconds it can be taken back, as collection day leaves at 11:00.
 - An overdue errand's title shows in the overdue color, and today counts them, such as **⊙ 1**, opening a panel of them.
-- [`view_in: full_size`](/features/todos#the-to-dos-view-full-size-only) keeps the To-dos view for the card opened full size, so the hallway list draws no switcher of its own. The tablet is too narrow for the sidebar, which docks full size wherever there is room.
+- `views:` leaves out `todos`, which [keeps the To-dos view](/features/todos#the-to-dos-view-full-size-only) for the card opened full size, so the hallway list draws no switcher of its own. The tablet is too narrow for the sidebar, which docks full size wherever there is room.
 
 ### Three People, One Card
 
@@ -238,8 +239,8 @@ The lines above `profiles:` apply to every block at once, so a box, a color or a
 
 ::: details Dates, Weather, Long Titles & All-Day Rows
 
-- [`today_indicator`](/features/layout-appearance#today-indicator) takes any text, so a hallway screen can mark today with the word _Today_ rather than the [date tile](/features/layout-appearance#the-date-tile). A word is drawn over the date column, so give it `today_indicator_size: 13px`, and under `list:` center the date with `date_vertical_alignment: middle` and lift the word above the weekday with `today_indicator_position: '50% 8%'`.
-- `date_vertical_alignment: top` puts each date beside its day's first event, and [`weather_entity`](/features/weather#weather-per-layout) with `position: date` in the `list:` block puts the forecast under each date.
+- [`today_indicator`](/features/layout-appearance#today-indicator) takes any text, so a hallway screen can mark today with the word _Today_ rather than the [date tile](/features/layout-appearance#the-date-tile). A word is drawn over the date column, so give it `today_indicator_size: 13px`, and under `agenda → list` center the date with `date_vertical_alignment: middle` and lift the word above the weekday with `today_indicator_position: '50% 8%'`.
+- `date_vertical_alignment: top` puts each date beside its day's first event, and [`weather_entity`](/features/weather#weather-per-layout) with `position: date` under `agenda → list` puts the forecast under each date.
 - A hallway list is read in passing, which is why the times sit beside the titles. A title too long for its line wraps, and a time that no longer fits beside it takes a line of its own.
 - The pills come out gold for the whole family, purple for collection day, and pink, blue or green for Anna's, Ben's or Leo's own day. A quieter dashboard can use the default `subtle` style, but keep the color `accent`, or the pills stop telling the calendars apart.
 - `show_single_allday_time: false` drops the _All day_ row under a one-day pill, and `show_location_allday: false` the location under every pill, once for every block. `show_multiday_allday_time` stays on, because _All day, until Sunday, Oct 18_ carries the end of the grandparents' visit, which the pill cannot.
@@ -316,7 +317,7 @@ Errands stay checkable either way. To keep them from being renamed or deleted, a
 
 The zoo trip on Thursday is on Ben's and Leo's calendars. [`filter_duplicates: true`](/features/filtering#filtering-duplicate-events) draws it once, with both faces in front of the title, and [`duplicate_accent_color`](/features/filtering#labeling-coloring-shared-events) colors it the Family calendar's gold, as on the Family Hub; see [Gold Means the Whole Family](/guide/family-calendar#gold-means-the-whole-family). The copies have to match exactly, in title, start, end and location.
 
-Every block on this page also works in grid view, apart from the all-day layer, so the [Family Hub](/guide/family-calendar) can take any of them onto its hour axis.
+Every block on this page also works in Grid, apart from the all-day layer, so the [Family Hub](/guide/family-calendar) can take any of them onto its hour axis.
 
 ## 📚 Next Steps
 

@@ -247,11 +247,11 @@ describe('the Small Card, Big Picture card behaves as its page describes', () =>
     await tap(card, haCard(card));
     expect(rows(await fullSize())).toBe(4);
 
-    // Control: without `start` and `weeks`, Month draws the calendar month's six weeks in both.
+    // Control: without `mode: weeks`, Month draws the calendar month's six weeks in both.
     document.body.innerHTML = '';
     opened = [];
     overlay = null;
-    const calendarMonth = dropOption(dropOption(CARD, 'month.start'), 'month.weeks');
+    const calendarMonth = dropOption(CARD, 'month.mode');
     expect(rows(await mountStory(withOptions(calendarMonth, { view: 'month' }), WEEK))).toBe(6);
     const whole = await mountStory(calendarMonth, WEEK);
     await tap(whole, haCard(whole));

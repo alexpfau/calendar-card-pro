@@ -204,6 +204,17 @@ describe('the page’s settings', () => {
   });
 });
 
+it('names Summary’s own count beside Days To Show', async () => {
+  const editor = await mountEditor({
+    type: 'custom:calendar-card-pro',
+    config_version: 8,
+    profiles: [{ id: 'anna', calendars: ['calendar.anna'] }],
+    overlay: { view: 'agenda', agenda: { summary: { days_to_show: 5 } } },
+  });
+  await goPage(editor, 'full_size');
+  expect(factsOf(editor, DAYS).join()).toContain('Summary Has Its Own: 5');
+});
+
 describe('Also Set for Full Size', () => {
   it('lists what else the block holds, each with its value, and removes one', async () => {
     const editor = await mountEditor({
@@ -505,6 +516,34 @@ describe('the lines leading to Full-Size Settings', () => {
     link!.click();
     await hold.updateComplete;
     expect($(hold, '.page[data-page="full_size"]')).not.toBeNull();
+  });
+
+  it('name the mode it opens in, and the days that mode draws', async () => {
+    const line = async (overlay: Record<string, unknown>) => {
+      const editor = await mountEditor({
+        type: 'custom:calendar-card-pro',
+        config_version: 8,
+        profiles: [{ id: 'anna', calendars: ['calendar.anna'] }],
+        hold_action: { action: 'overlay' },
+        overlay,
+      });
+      await goPage(editor, 'taps_refresh');
+      const link = $(editor, '[data-focus="xlink:full_size"]');
+      return text(link?.closest('.page-line'));
+    };
+    const summary = { days_to_show: 5 };
+    expect(await line({ view: 'agenda', agenda: { mode: 'summary', summary } })).toBe(
+      'Opens full size in Summary, 5 days: Full-Size Settings',
+    );
+    expect(await line({ view: 'agenda', agenda: { mode: 'list', summary } })).toBe(
+      'Opens full size in List, 7 days: Full-Size Settings',
+    );
+    expect(await line({ time_grid: { days_to_show: 2 } })).toBe(
+      'Opens full size in Grid, 2 days: Full-Size Settings',
+    );
+    expect(await line({ view: 'time_grid', time_grid: { mode: 'day' } })).toBe(
+      'Opens full size in Grid, 1 day: Full-Size Settings',
+    );
   });
 
   it('lead there from the toolbar’s chips while Open Full Size is pressed', async () => {

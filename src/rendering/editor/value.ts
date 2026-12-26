@@ -1354,7 +1354,11 @@ export function stripOverlayDefaults(config: Readonly<Types.Config>, authored?: 
     if (key === 'mode' && value === SAME_START) continue;
     result[key] = value;
   }
-  if ('modes' in result && !holdsLine(authored, 'modes', result.modes)) {
+  if (
+    'modes' in result &&
+    !holdsLine(authored, 'modes', result.modes) &&
+    !LayoutLines.namesUnknownFullMode(asRaw(config))
+  ) {
     // The modes the card offers there anyway, with the start it has now, need no list.
     const rest = { ...result };
     delete rest.modes;

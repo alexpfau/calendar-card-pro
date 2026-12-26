@@ -14,6 +14,7 @@ Replace the two `calendar.*` ids with your own birthday and holiday calendars. T
 
 ```yaml
 type: custom:calendar-card-pro
+config_version: 8
 title: Coming Up
 days_to_show: 60
 show_countdown: true
@@ -34,9 +35,10 @@ toolbar:
   view_switcher: false
 overlay:
   view: month
-list:
-  month_separator_label: true
-config_version: 7
+agenda:
+  list:
+    columns: auto
+    month_separator_label: true
 profiles:
   - id: birthdays
     color: '#f06292'
@@ -64,15 +66,16 @@ The toolbar names the first month, and each month after it opens under a rule wi
 
 ## 🧭 What It Adds
 
-| Editor                           | YAML                                                                                                   | What it adds                                                                                                                                                                                           |
-| -------------------------------- | ------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| List › Which Events › Date Range | `days_to_show: 60`                                                                                     | 60 days, about two months ahead; days with nothing on them stay hidden                                                                                                                                 |
-| Event Appearance                 | `show_countdown`, `countdown_exact_days`, `show_single_allday_time: false`, `vertical_line_width: 4px` | How many days away each event still to come is, "in 36 days" rather than "in a month"; no "All day" line under a one-day event, while a holiday of several days still shows when it ends; a bolder bar |
-| Size & Spacing                   | `month_separator_width: 1px`, `day_spacing: 4px`, `event_gap: 4px`                                     | A rule between months; days close together, each event with a bar of its own                                                                                                                           |
-| Days · Size & Spacing            | `show_month: false`, `list` › `month_separator_label: true`                                            | The month's name on each rule, "Aug 2026", in place of the month on every date                                                                                                                         |
-| Profiles                         | `label`, `show_avatar: false`, a profile's `color`                                                     | A 🎂 or 🎉 before each title, in its calendar's color                                                                                                                                                  |
-| Card & Header › Toolbar          | `toolbar` with `legend`, `add_event`, `refresh` and `view_switcher` off                                | A search for any birthday or holiday a year back or ahead, and the arrows it comes with                                                                                                                |
-| Taps & Refresh · Full Size       | `tap_action: overlay`, `overlay` › `view: month`                                                       | A tap anywhere but on an event opens the card full size, with the birthdays and the breaks on a month                                                                                                  |
+| Editor                             | YAML                                                                                                   | What it adds                                                                                                                                                                                           |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Agenda › Which Events › Date Range | `days_to_show: 60`                                                                                     | 60 days, about two months ahead; days with nothing on them stay hidden                                                                                                                                 |
+| Event Appearance                   | `show_countdown`, `countdown_exact_days`, `show_single_allday_time: false`, `vertical_line_width: 4px` | How many days away each event still to come is, "in 36 days" rather than "in a month"; no "All day" line under a one-day event, while a holiday of several days still shows when it ends; a bolder bar |
+| Size & Spacing                     | `month_separator_width: 1px`, `day_spacing: 4px`, `event_gap: 4px`                                     | A rule between months; days close together, each event with a bar of its own                                                                                                                           |
+| Days · Size & Spacing              | `show_month: false`, `agenda` › `list` › `month_separator_label: true`                                 | The month's name on each rule, "Aug 2026", in place of the month on every date                                                                                                                         |
+| Agenda › Size & Spacing, for List  | `agenda` › `list` › `columns: auto`                                                                    | On a wide card, the days run on in a second column                                                                                                                                                     |
+| Profiles                           | `label`, `show_avatar: false`, a profile's `color`                                                     | A 🎂 or 🎉 before each title, in its calendar's color                                                                                                                                                  |
+| Card & Header › Toolbar            | `toolbar` with `legend`, `add_event`, `refresh` and `view_switcher` off                                | A search for any birthday or holiday a year back or ahead, and the arrows it comes with                                                                                                                |
+| Taps & Refresh · Full Size         | `tap_action: overlay`, `overlay` › `view: month`                                                       | A tap anywhere but on an event opens the card full size, with the birthdays and the breaks on a month                                                                                                  |
 
 ## 🔀 Adapt It
 
@@ -82,7 +85,7 @@ The toolbar names the first month, and each month after it opens under a rule wi
 - **Countdowns only when close.** [`countdown_max_days: 14`](/features/event-content#countdowns-for-one-calendar) on the birthdays calendar counts down only the last two weeks to a birthday, and the holidays keep counting from 60 days out, for a break that needs planning.
 - **One family calendar.** Where birthdays and holidays share a calendar, give it the 🎉 as its `label` and a [rule](/features/filtering#labels-colors-by-words) with `words: birthday` and the 🎂. The [Hallway Agenda](/guide/one-calendar-many-purposes#a-birthday-should-read-like-a-name) lists its family calendar twice instead, because its birthday entry also rewrites the title, which a rule does not.
 - **Further ahead.** Raise `days_to_show`; the month rules keep a long list readable.
-- **A gifts list.** A to-do list that keeps due dates, such as a Local To-do list of presents to buy, wrap or send, given a profile of its own that holds it under `todo_lists` with `label: 🎁`, puts each one on its due date among the birthdays. Its dates are the deadlines you set, such as wrapping Mia's present the day before her birthday, not the birthdays themselves. Add `show_completed: false` under `todos:` so a wrapped present leaves the list, and `view_in: full_size` so the card draws no switcher of its own. See [On Calendar Days](/features/todos#on-calendar-days).
+- **A gifts list.** A to-do list that keeps due dates, such as a Local To-do list of presents to buy, wrap or send, given a profile of its own that holds it under `todo_lists` with `label: 🎁`, puts each one on its due date among the birthdays. Its dates are the deadlines you set, such as wrapping Mia's present the day before her birthday, not the birthdays themselves. Add `show_completed: false` under `todos:` so a wrapped present leaves the list, and `views: [agenda, time_grid, month, year]` at the card's top level, which leaves the To-dos view to full size, so the card draws no switcher of its own. See [On Calendar Days](/features/todos#on-calendar-days).
 - **Days into a break.** `show_progress_bar: true` writes "Day 3 of 5" on a holiday of several days once it has begun, so the family can see how much of the break is left. Before it starts, the countdown stays. See [Day Counter](/features/multi-day-events#day-counter).
 
 ## 📚 Next Steps

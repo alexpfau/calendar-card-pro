@@ -2437,7 +2437,7 @@ export function getEntitySuggestion(
   return [
     {
       label: name('starterSimpleAgenda'),
-      config: config({ ...simpleAgenda(), agenda: { list: { columns: 'auto' } } }),
+      config: config(simpleAgenda()),
     },
     {
       label: name('starterTwoDays'),

@@ -161,7 +161,7 @@ describe('the two family stories describe one family', () => {
 
   it('show the window and the hours each page describes', () => {
     // The Hub is seven days from today in grid view on a 07:00-22:00 axis, with a phone's List
-    // at three days and a lane per person in Columns and the wall's List, and the agenda three
+    // at three days and a lane per person in Day Cards and the wall's List, and the agenda three
     // days from today. These are the numbers the prose and
     // the screenshots quote, so each is pinned beside the sentence that quotes it: a card that
     // changed one would leave its page describing a picture the card no longer draws.
@@ -169,21 +169,25 @@ describe('the two family stories describe one family', () => {
     const agenda = readFileSync(PAGES.agenda, 'utf8');
 
     expect(CARDS.hub.config).toMatchObject({
-      view: 'grid',
+      view: 'time_grid',
       days_to_show: 7,
-      list: { days_to_show: 3, lanes: true, lanes_fallback: 'list' },
-      column: { min_days_to_show: 3, lanes: true, show_location: false, event_spacing: '2px' },
+      agenda: {
+        lanes: true,
+        lanes_fallback: 'list',
+        list: { days_to_show: 3 },
+        day_cards: { min_days_to_show: 3, show_location: false, event_spacing: '2px' },
+      },
       time_grid: { start_time: '07:00', end_time: '22:00', hour_height: '36px' },
     });
     expect(CARDS.hub.config.start_date).toBeUndefined();
     expect(hub).toContain('The axis runs from 07:00 to 22:00');
     expect(hub).toContain('With no `start_date`, the seven days start today');
     expect(hub).toContain(
-      "`list.days_to_show: 3` gives a phone's List today and the next two days",
+      "`days_to_show: 3` under `agenda → list` gives a phone's List today and the next two days",
     );
-    // A lane per person in Columns and the wall's List, and the plain list where they don't fit.
+    // A lane per person in Day Cards and the wall's List, and the plain list where they don't fit.
     expect(hub).toContain('`lanes_fallback: list` draws the plain list instead');
-    // Lanes in Columns (#1176) add 26px on the wall: without the event padding the 800px screen
+    // Lanes in Day Cards (#1176) add 26px on the wall: without the event padding the 800px screen
     // scrolls, so the sentence that promises the fit names both options.
     expect(hub).toContain(
       '`show_location: false` and `event_spacing: 2px`, a little less padding in each event, keep the week inside the wall',

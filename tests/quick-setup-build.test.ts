@@ -6,7 +6,6 @@
  */
 import { describe, expect, it } from 'vitest';
 
-import { pagesOf } from './helpers/editor-host';
 import { CURRENT_CONFIG_VERSION, pickerStarter } from '../src/config/config';
 import { migrate } from '../src/config/migrate';
 import * as Profiles from '../src/rendering/editor/profiles';
@@ -47,6 +46,7 @@ const OPENING: Record<string, unknown> = {
   _description: 'from the picker',
 };
 
+type Raw = Record<string, unknown>;
 const ONE_WEATHER = { 'weather.home': {}, 'calendar.anna': {} };
 
 describe('buildQuickSetupConfig', () => {
@@ -282,22 +282,17 @@ describe('buildQuickSetupConfig', () => {
         },
       ],
       agenda: {
+        lanes: true,
         lanes_fallback: 'list',
-        list: {
-          days_to_show: 3,
-          event_background_opacity: 15,
-          lanes: true,
-          weather: { position: 'date' },
-        },
+        event_background_opacity: 15,
+        weather: { position: 'date' },
+        list: { days_to_show: 3 },
         day_cards: {
           min_days_to_show: 3,
           show_past_events: true,
           past_event_opacity: 40,
-          event_background_opacity: 15,
-          lanes: true,
           show_location: false,
           event_spacing: '2px',
-          weather: { position: 'date' },
         },
       },
       time_grid: {
@@ -306,7 +301,7 @@ describe('buildQuickSetupConfig', () => {
         hour_height: '36px',
         weather: { position: 'date' },
       },
-      month: { event_gap: '4px', mode: 'weeks', weeks: { count: 4 } },
+      month: { mode: 'weeks' },
       grid_options: { columns: 'full', rows: 'auto' },
       view_layout: { position: 'main' },
       card_mod: { style: 'ha-card { border: none; }' },
@@ -318,28 +313,20 @@ describe('buildQuickSetupConfig', () => {
     (id) => {
       const opening = opened({ entities: ['calendar.anna'] });
       const answers = initialAnswers(opening, id, ONE_WEATHER);
-      // By page, as the stories are written.
-      const built = pagesOf(Profiles.toNested(buildQuickSetupConfig(opening, answers)))!;
-      // What only List reads stands under Agenda and on List's page alike.
-      delete built.agenda;
-      const shell = storyById(id).shell();
+      const { config_version, profiles, ...built } = Profiles.toNested(
+        buildQuickSetupConfig(opening, answers),
+      );
+      expect(config_version).toBe(8);
+      expect(profiles).toHaveLength(1);
+      const story = storyById(id).yaml();
       // A story's event tap that opens details is the default, which the card leaves unwritten.
-      const opensByDefault = (key: string, value: unknown) =>
-        key === 'event_tap_action' && (value as { action?: unknown }).action === 'details';
-      // A card that opens in its list, without lanes, starts with its days in columns.
-      const list = shell.view === undefined &&
-        shell.lanes !== true && { list: { columns: 'auto', ...(shell.list as object) } };
-      const written = Object.entries({ ...shell, ...list }).filter(
-        ([key, value]) => !opensByDefault(key, value),
-      );
-
-      for (const [key, value] of written) {
-        if (key === 'weather_entity') continue;
-        expect(built[key], key).toEqual(value);
+      if ((story.event_tap_action as { action?: unknown })?.action === 'details') {
+        delete story.event_tap_action;
       }
-      expect(Object.keys(built).sort()).toEqual(
-        [...written.map(([key]) => key), 'config_version', 'profiles'].sort(),
-      );
+      expect(built).toEqual({
+        ...story,
+        ...('weather_entity' in story && { weather_entity: answers.weather }),
+      });
     },
   );
 
@@ -355,13 +342,11 @@ describe('buildQuickSetupConfig', () => {
 
     expect(built).not.toHaveProperty('weather_entity');
     // The story's weather per layout goes with it: nothing would draw it.
-    expect(built.list).toEqual({
-      days_to_show: 3,
-      event_background_opacity: 15,
-      lanes: true,
-      lanes_fallback: 'list',
-    });
-    expect(built.time_grid).not.toHaveProperty('weather');
+    const nested = Profiles.toNested(built);
+    const { weather: _weather, ...agenda } = storyById('family_hub').yaml().agenda as Raw;
+    expect(_weather).toBeDefined();
+    expect(nested.agenda).toEqual(agenda);
+    expect(nested.time_grid).not.toHaveProperty('weather');
     // Events open by default, so "no" is the answer that has to be written.
     expect(built.event_tap_action).toEqual({ action: 'none' });
     expect(built).not.toHaveProperty('day_tap_action');
@@ -385,8 +370,8 @@ describe('buildQuickSetupConfig', () => {
 
     expect(built.weather_entity).toBe('weather.cabin');
     expect(built).not.toHaveProperty('weather');
-    for (const block of ['list', 'column', 'time_grid']) {
-      expect((built[block] as Record<string, unknown>).weather, block).toEqual({
+    for (const layout of ['agenda', 'time_grid']) {
+      expect((Profiles.toNested(built)[layout] as Raw).weather, layout).toEqual({
         position: 'date',
       });
     }

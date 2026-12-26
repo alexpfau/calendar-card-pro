@@ -9,15 +9,17 @@
  * are `audit.ts` › `fullSizeLines`, since Stored Settings already walks a card-shaped block.
  */
 
-import { HELD, fromAgenda, inheritedLayouts } from './layout-lines';
+import { HELD, fromAgenda, inheritedLayouts, modeNameKey, wordOf } from './layout-lines';
 import { toNested, toWorking } from './profiles';
+import { interpolate } from './strings';
 import { DEFAULT_CONFIG, mergeConfig, toValidNumber } from '../../config/config';
 import { overlayConfig, overlayView, pressActionReaches } from '../../config/overlay';
 import { resolveTodoSetup } from '../../config/todo-config';
 import type * as Types from '../../config/types';
-import { OLD_BLOCKS, VIEW_NAMES } from '../../config/v8/layouts';
+import { LAYOUT_NAMES, type Place, VIEW_NAMES, modesOf, viewOf } from '../../config/v8/layouts';
 import { composeFullSize } from '../../config/v8/overlay';
-import { layoutModes, readStarts } from '../../config/v8/resolve';
+import { layoutModes, nearest, readStarts } from '../../config/v8/resolve';
+import { openingView, placeOf } from '../../config/v8/runtime';
 import { routeForKey, viewBlockFor } from '../../config/view';
 import { VIEWS } from '../../config/views';
 import { isConfigBlock, memoizeLast } from '../../utils/helpers';
@@ -299,10 +301,17 @@ export function fullSizeSource(
 export function fullSizeLayoutsOwn(
   raw: Readonly<Record<string, unknown>>,
   path: ReadonlyArray<string>,
-): ReadonlyArray<{ readonly view: Types.EffectiveView; readonly value: unknown }> {
+): ReadonlyArray<{
+  readonly view: Types.EffectiveView;
+  readonly place?: Place;
+  readonly value: unknown;
+}> {
   if (path.length !== 1) return [];
   const block = raw[FULL_SIZE_KEY];
-  return VIEWS.flatMap((view) => {
+  // Summary draws in List's view, with lines of its own.
+  const summary = atPath(block, [HELD, 'agenda', 'summary', path[0]]);
+  const place = { layout: 'agenda', mode: 'summary' } as const;
+  const layouts = VIEWS.flatMap((view) => {
     const blockKey = viewBlockFor(view)?.blockKey;
     if (blockKey === undefined || routeForKey(path[0], view) !== 'block') return [];
     const value =
@@ -310,11 +319,16 @@ export function fullSizeLayoutsOwn(
       (isConfigBlock(block) ? fromAgenda(block, view, path[0])?.value : undefined);
     return value === undefined ? [] : [{ view, value }];
   });
+  return summary === undefined
+    ? layouts
+    : [{ view: viewOf(place)!, place, value: summary }, ...layouts];
 }
 
 /** What the full-size card opens with, as the lines leading to its page name it. */
 export interface FullSizeSummary {
   readonly view: Types.EffectiveView;
+  /** The layout, and the mode it opens in. */
+  readonly place: Place;
   readonly days: number;
 }
 
@@ -325,13 +339,54 @@ export interface FullSizeSummary {
  * @returns The summary
  */
 export function fullSizeSummary(raw: Readonly<Record<string, unknown>>): FullSizeSummary {
-  const config = overlayConfig(raw);
+  const full = composeFullSize(toNested(raw));
+  const { layout } = placeOf(full, openingView(full));
+  const place: Place = { layout, mode: layoutModes(full, layout).opens };
   // Read as the card reads it: a count below one, or none, is the card's default.
-  const days = toValidNumber(config.days_to_show, 1) ?? DEFAULT_CONFIG.days_to_show;
-  const view = fullSizeView(raw);
-  // One day is a mode of Grid's, whatever the count for every layout says.
-  const oneDay =
-    view === 'grid' &&
-    layoutModes(composeFullSize(toNested(raw)), OLD_BLOCKS.grid.place.layout).opens === 'day';
-  return { view, days: oneDay ? 1 : Math.floor(days) };
+  const count = nearest(full, place, 'days_to_show')?.value ?? overlayConfig(raw).days_to_show;
+  const days = toValidNumber(count, 1) ?? DEFAULT_CONFIG.days_to_show;
+  return {
+    view: fullSizeView(raw),
+    place,
+    // One day is a mode of Grid's, whatever the count for every layout says.
+    days: place.mode === 'day' ? 1 : Math.floor(days),
+  };
+}
+
+/**
+ * A line of `overlay` for the mode a layout opens in, or those viewers can pick there, in words:
+ * "Viewers Can Pick in Month", "Weeks, Day List".
+ *
+ * @param line - The line, by its path in the YAML
+ * @param t - The editor's strings
+ * @returns Its label and value, or undefined for any other line
+ */
+export function fullSizeModeWords(
+  { text, value }: { readonly text: string; readonly value: unknown },
+  t: (key: string) => string,
+): { readonly label: string; readonly value: string } | undefined {
+  const [first, key, member, ...deeper] = text.split('.');
+  const layout = LAYOUT_NAMES.find((each) => each === key);
+  if (first !== FULL_SIZE_KEY || layout === undefined || deeper.length > 0) return undefined;
+  if (member !== 'mode' && member !== 'modes') return undefined;
+  const all = modesOf(layout);
+  const known = (mode: unknown) => all.find((each) => each === mode || wordOf(each) === mode);
+  const nameOf = (mode: unknown): string => {
+    const each = known(mode);
+    return each === undefined
+      ? interpolate(t('value.from_yaml'), { value: String(mode) })
+      : t(modeNameKey(layout, wordOf(each)));
+  };
+  const list: ReadonlyArray<unknown> = Array.isArray(value) ? value : [value];
+  const isEvery =
+    member === 'modes' &&
+    list.length === all.length &&
+    all.every((each) => list.map(known).includes(each));
+  return {
+    label: interpolate(t('audit.in_layout'), {
+      label: t(`overlay.${member}`),
+      layout: t(`view.option.${layout === 'time_grid' ? 'grid' : layout}.label`),
+    }),
+    value: isEvery ? t('summary.all_modes') : list.map(nameOf).join(', '),
+  };
 }

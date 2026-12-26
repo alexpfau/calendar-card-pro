@@ -42,64 +42,68 @@ const COUNTS: Array<[Raw, Raw]> = [
   [{}, { days: { days_to_show: 1 } }],
 ];
 
-it.each<Layout>(['agenda', 'time_grid', 'month', 'year'])(
-  'opens and offers what the page says, for %s',
-  (layout) => {
+const LAYOUTS: ReadonlyArray<Layout> = ['agenda', 'time_grid', 'month', 'year'];
+
+it.each(
+  LAYOUTS.flatMap((layout) =>
+    [undefined, ...modesOf(layout)].map((cardMode) => ({ layout, cardMode })),
+  ),
+)(
+  'opens and offers what the page says, for $layout on a card with $cardMode',
+  ({ layout, cardMode }) => {
     const all = modesOf(layout);
     const wrong: string[] = [];
     let changes = 0;
     for (const cardModes of subsets(all)) {
-      for (const cardMode of [undefined, ...all]) {
-        for (const modes of subsets(all)) {
-          for (const mode of [undefined, ...all]) {
-            for (const [beside, inside] of layout === 'time_grid' ? COUNTS : COUNTS.slice(0, 1)) {
-              const card: Raw = {
-                config_version: 8,
-                profiles: [{ id: 'anna', calendars: ['calendar.anna'] }],
-                [layout]: block(cardMode, cardModes),
-                overlay: { view: layout, ...beside, [layout]: block(mode, modes, inside) },
-              };
-              const { opens, offered } = layoutModes(composeFullSize(card), layout);
-              const page = LayoutLines.fullStart(Profiles.open(card).working);
-              const check = (what: string, yaml: Raw, start: Mode, list: ReadonlyArray<Mode>) => {
-                changes += 1;
-                const after = layoutModes(composeFullSize(yaml), layout);
-                const same = [...after.offered].sort().join() === [...list].sort().join();
-                if (after.opens === start && same) return;
-                wrong.push(
-                  `${JSON.stringify([card[layout], card.overlay])} ${what}: ${JSON.stringify([yaml[layout], yaml.overlay])}`,
-                );
-              };
-              if (page.mode !== LayoutLines.wordOf(opens))
-                wrong.push(`${JSON.stringify(card)} start`);
-              if (page.modes.join() !== offered.map(LayoutLines.wordOf).join())
-                wrong.push(`${JSON.stringify(card)} list`);
-              for (const each of page.every) {
-                const has = offered.includes(each);
-                if (each !== opens) {
-                  const next = has ? offered.filter((one) => one !== each) : [...offered, each];
-                  const words = next.map(LayoutLines.wordOf);
-                  check(
-                    `${has ? 'un' : ''}checks ${each}`,
-                    saved(card, { modes: words }),
-                    opens,
-                    next,
-                  );
-                }
+      for (const modes of subsets(all)) {
+        for (const mode of [undefined, ...all]) {
+          for (const [beside, inside] of layout === 'time_grid' ? COUNTS : COUNTS.slice(0, 1)) {
+            const card: Raw = {
+              config_version: 8,
+              profiles: [{ id: 'anna', calendars: ['calendar.anna'] }],
+              [layout]: block(cardMode, cardModes),
+              overlay: { view: layout, ...beside, [layout]: block(mode, modes, inside) },
+            };
+            const { opens, offered } = layoutModes(composeFullSize(card), layout);
+            const page = LayoutLines.fullStart(Profiles.open(card).working);
+            const check = (what: string, yaml: Raw, start: Mode, list: ReadonlyArray<Mode>) => {
+              changes += 1;
+              const after = layoutModes(composeFullSize(yaml), layout);
+              const same = [...after.offered].sort().join() === [...list].sort().join();
+              if (after.opens === start && same) return;
+              wrong.push(
+                `${JSON.stringify([card[layout], card.overlay])} ${what}: ${JSON.stringify([yaml[layout], yaml.overlay])}`,
+              );
+            };
+            if (page.mode !== LayoutLines.wordOf(opens))
+              wrong.push(`${JSON.stringify(card)} start`);
+            if (page.modes.join() !== offered.map(LayoutLines.wordOf).join())
+              wrong.push(`${JSON.stringify(card)} list`);
+            for (const each of page.every) {
+              const has = offered.includes(each);
+              if (each !== opens) {
+                const next = has ? offered.filter((one) => one !== each) : [...offered, each];
+                const words = next.map(LayoutLines.wordOf);
                 check(
-                  `picks ${each}`,
-                  saved(card, { mode: LayoutLines.wordOf(each) }),
-                  each,
-                  has ? offered : [...offered, each],
+                  `${has ? 'un' : ''}checks ${each}`,
+                  saved(card, { modes: words }),
+                  opens,
+                  next,
                 );
               }
+              check(
+                `picks ${each}`,
+                saved(card, { mode: LayoutLines.wordOf(each) }),
+                each,
+                has ? offered : [...offered, each],
+              );
             }
           }
         }
       }
     }
     expect(wrong.slice(0, 8), `${wrong.length} of ${changes}`).toEqual([]);
-    expect(changes).toBeGreaterThan(300);
+    expect(changes).toBeGreaterThan(150);
   },
 );
 
