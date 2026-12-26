@@ -842,7 +842,7 @@ describe('a priority this card does not know', () => {
     const notes = 'Milk\nCCP-META/1: priority=high\nCCP-META/1: priority=urgent';
     const parsed = parseNotes(notes);
     expect(priorityOf(parsed.line)).toBe(3);
-    expect(parsed.body).toBe('Milk\nCCP-META/1: priority=urgent');
+    expect(parsed.body).toBe('Milk');
   });
 
   it('is still read as the line where no earlier one is valid', () => {

@@ -17,6 +17,8 @@ import {
   composeNotes,
   parseNotes,
   priorityOf,
+  sameNotes,
+  storedBody,
   withAssignees,
   withPriority,
 } from '../src/todos/notes-line';
@@ -66,11 +68,19 @@ describe('reading the line', () => {
     expect(assigneesOf(read.line)).toEqual(['person.anna', 'person.ben']);
   });
 
-  it('reads the last line of the shape, and keeps an earlier one as notes', () => {
+  it('reads the last line of the shape, and shows no other', () => {
     const earlier = 'CCP-META/1: assignee=person.clara';
     const read = parseNotes(`${earlier}\nPaint first\n${LINE}`);
-    expect(read.body).toBe(`${earlier}\nPaint first`);
+    expect(read.body).toBe('Paint first');
     expect(assigneesOf(read.line)).toEqual(['person.anna', 'person.ben']);
+    expect(parseNotes(`${earlier}\n${LINE}`).body).toBeNull();
+    // Nor a later one that gives way for a priority this card does not know.
+    const urgent = parseNotes(`Paint\n${LINE}\nCCP-META/1: assignee=person.clara; priority=urgent`);
+    expect(urgent.body).toBe('Paint');
+    expect(assigneesOf(urgent.line)).toEqual(['person.anna', 'person.ben']);
+    // A newer version's line is shown beside it, as it is alone.
+    const newer = 'CCP-META/2: owner=person.clara';
+    expect(parseNotes(`${newer}\n${earlier}\n${LINE}`).body).toBe(newer);
   });
 
   it('keeps a malformed line, or a newer version’s, as notes', () => {
@@ -175,15 +185,46 @@ describe('writing the line', () => {
     expect(composeNotes('Kitchen sink', null)).toBe('Kitchen sink');
   });
 
-  it('holds an earlier line of the shape down as notes with an empty line, rather than promote it', () => {
+  it('keeps an earlier line of the shape from counting with an empty line, rather than promote it', () => {
     const earlier = 'CCP-META/1: assignee=person.clara';
     const read = parseNotes(`${earlier}\n${'CCP-META/1: assignee=person.anna'}`);
-    const written = composeNotes(read.body, withAssignees(read.line, []));
+    const written = composeNotes(storedBody(read), withAssignees(read.line, []));
     expect(written).toBe(`${earlier}\nCCP-META/1:`);
     expect(assigneesOf(parseNotes(written).line)).toEqual([]);
     // As it does for such a line typed into notes that had none.
     expect(composeNotes(earlier, null)).toBe(`${earlier}\nCCP-META/1:`);
     expect(notesWith(earlier, null)).toBe(`${earlier}\nCCP-META/1:`);
+  });
+
+  it('keeps a line it does not show where it stands, and in the notes however they are edited', () => {
+    const older = '  CCP-META/1: assignee=person.clara ;x=1';
+    const stored = `Saved receipt\n${older}\nFrom March\n${LINE}\n`;
+    const shown = 'Saved receipt\nFrom March\n';
+    expect(parseNotes(stored).body).toBe(shown);
+    // An edit of anything else leaves it where it was.
+    expect(notesToSend(stored, { priority: 1 })).toBe(
+      `Saved receipt\n${older}\nFrom March\n\nCCP-META/1: assignee=person.anna,person.ben; priority=low`,
+    );
+    expect(notesToSend(stored, { body: shown, priority: 3 })).toBe(
+      notesToSend(stored, { priority: 3 }),
+    );
+    for (const [to, written] of [
+      ['Lost it', `Lost it\n${older}\n${LINE}`],
+      [null, `${older}\n${LINE}`],
+    ] as const) {
+      const change = { body: { from: shown, to } };
+      expect(composeChange(stored, change)).toEqual({ description: written });
+      expect(showsChange(written, change)).toBe(true);
+      expect(parseNotes(written).body).toBe(to);
+      expect(assigneesOf(parseNotes(written).line)).toEqual(['person.anna', 'person.ben']);
+    }
+    // One the integration dropped is not what was sent.
+    expect(sameNotes(`Lost it\n${LINE}`, `Lost it\n${older}\n${LINE}`)).toBe(false);
+    expect(
+      composeChange(stored.replace(/\n/g, '\r\n'), {
+        body: { from: 'Saved receipt\r\nFrom March', to: 'Lost' },
+      }),
+    ).toEqual({ description: `Lost\r\n${older}\r\n${LINE}` });
   });
 
   it('takes a to-do’s line along with notes drafted for it', () => {

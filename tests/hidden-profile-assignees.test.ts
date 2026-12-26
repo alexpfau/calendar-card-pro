@@ -297,6 +297,108 @@ describe('a named profile hidden from this viewer', () => {
     expect(said(root)).not.toMatch(HIDDEN);
   });
 
+  it('leaves the details open as the conditions hide her, and keeps what None took off', async () => {
+    const {
+      at,
+      card,
+      element,
+      root,
+      draw,
+      type,
+      press: button,
+    } = await details('v1', {
+      config: CARD,
+      chores: ITEMS,
+      beforeShow: () => {},
+    });
+    const seen = async (id: string) => {
+      await signIn(card, id);
+      await draw();
+    };
+    await seen('mia');
+    const people = () => choiceAt(root, '.todo-pick[data-pick="assignees"]')!;
+    expect(people().labels).toContain('Dana Quinn');
+    people().trigger.click();
+    await draw();
+    people()
+      .options.find((each) => each.dataset.label === 'None')!
+      .click();
+    await draw();
+    await seen('ben');
+    expect(element.isConnected).toBe(true);
+    expect(people().labels).toEqual(OFFERED);
+    expect(said(root)).not.toMatch(HIDDEN);
+    await type('textarea', 'Book the checkup');
+    await button('Save');
+    expect(updates(at)).toEqual([{ item: 'v1', rename: 'Book the checkup' }]);
+  });
+
+  it('leaves an open add form as the conditions hide her, and is given nothing by it', async () => {
+    const { at, card } = await shown();
+    await signIn(card, 'mia');
+    await onChores(card);
+    const adding = `.todo-pane .todo-add-row[data-list="${CHORES}"]`;
+    const field = $<HTMLTextAreaElement>(card, `${adding} .todo-add-field`)!;
+    field.focus();
+    field.value = 'Buy bulbs';
+    field.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
+    await settle([card]);
+    let asked: { dialogTag: string; dialogParams: unknown } | undefined;
+    card.addEventListener('show-dialog', (event) => {
+      asked = (event as CustomEvent<typeof asked>).detail;
+    });
+    await press(card, `${adding} .todo-add-info`);
+    const form = document.createElement(asked!.dialogTag) as Card & {
+      showDialog(params: unknown): void;
+    };
+    form.hass = card.hass;
+    form.showDialog(asked!.dialogParams);
+    document.body.append(form);
+    const draw = () => settle([form, card]);
+    await draw();
+    const root = form.shadowRoot!;
+    const people = () => choiceAt(root, '.todo-pick[data-pick="assignees"]')!;
+    const pickHere = async (who: string) => {
+      people()
+        .options.find((each) => each.dataset.label === who)!
+        .click();
+      await draw();
+    };
+    people().trigger.click();
+    await draw();
+    await pickHere('Dana Quinn');
+    await pickHere('Ben');
+    await signIn(card, 'ben');
+    await draw();
+    expect(people().labels).toEqual(OFFERED);
+    expect(said(root)).not.toMatch(HIDDEN);
+    [...root.querySelectorAll<HTMLButtonElement>('button')]
+      .find((each) => text(each) === 'Add')!
+      .click();
+    await draw();
+    expect(adds(at)[0].message.service_data).toMatchObject({
+      item: 'Buy bulbs',
+      description: line('ben'),
+    });
+  });
+
+  it('is no longer named by what the filter said last', async () => {
+    const { card } = await shown();
+    await signIn(card, 'mia');
+    const filter = (
+      card as unknown as {
+        _calendarFilter: { setOnly(key: string | null, said?: boolean): void };
+      }
+    )._calendarFilter;
+    const status = () => text($(card, '.legend-status, .legend-menu-status'));
+    filter.setOnly('profile:dana', true);
+    await settle([card]);
+    expect(status()).toBe('Only Dana Quinn shown.');
+    await signIn(card, 'ben');
+    expect(status()).toBe('');
+    expect(said(card.shadowRoot!)).not.toMatch(HIDDEN);
+  });
+
   it('is not named by a search’s results', async () => {
     const { card } = await shown();
     let params: SearchPanelParams | undefined;
@@ -314,6 +416,47 @@ describe('a named profile hidden from this viewer', () => {
     );
     expect(people).toEqual([['Anna'], ['Ben'], ['Anna']]);
     expect(found('Dana')).toEqual([]);
+  });
+
+  it('is not named by an older line in the notes, which every edit keeps', async () => {
+    const older = line(PERSON);
+    const receipt = pushed('r1', 'Keep the receipt', {
+      due: TODAY,
+      description: `Saved in March\n${older}\n${line('ben')}`,
+    });
+    const {
+      at,
+      root,
+      card,
+      type,
+      press: button,
+    } = await details('r1', {
+      config: CARD,
+      chores: [receipt],
+    });
+    const notes = () => root.querySelector<HTMLTextAreaElement>('textarea.notes, .notes textarea');
+    const field =
+      notes() ?? root.querySelectorAll('textarea')[1] ?? root.querySelector('textarea')!;
+    expect(field.value).toBe('Saved in March');
+    for (const each of [root, card.shadowRoot!]) {
+      expect(said(each)).not.toContain('CCP-META');
+      expect(said(each)).not.toMatch(/dana/i);
+    }
+    let params: SearchPanelParams | undefined;
+    card.addEventListener('show-dialog', (event) => {
+      params = (event as CustomEvent<{ dialogParams: SearchPanelParams }>).detail.dialogParams;
+    });
+    await press(card, '.search-button');
+    params!.source.attach({ changed: () => {}, close: () => {} });
+    await settle([card]);
+    expect(params!.source.find('dana').groups).toEqual([]);
+    expect(params!.source.find('march').groups).toHaveLength(1);
+    field.dataset.test = 'notes';
+    await type('[data-test="notes"]', 'Saved in April');
+    await button('Save');
+    expect(updates(at)).toEqual([
+      { item: 'r1', description: `Saved in April\n${older}\n${line('ben')}` },
+    ]);
   });
 
   it('is not named by what another device sends, nor touched by an edit begun before it', async () => {

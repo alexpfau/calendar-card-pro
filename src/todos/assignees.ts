@@ -66,6 +66,31 @@ export function toggleAssignee(held: readonly string[], token: string): string[]
 }
 
 /**
+ * Whom a write gives a to-do (backlog item 953): the profiles picked, in the order they were picked,
+ * then every token its line holds that the card doesn't know, which no pick ever drops (DESIGN §3).
+ * Read as it is sent, by whom the viewer sees then: someone hidden since they were picked is given
+ * nothing new, and keeps what was theirs, even where the pick took them off.
+ *
+ * @param roster - Whom the card can assign
+ * @param picked - The tokens picked
+ * @param held - The tokens its line holds; none for a new to-do
+ * @returns The tokens to write
+ */
+export function assigneesSent(
+  roster: TodoRoster | undefined,
+  picked: readonly string[],
+  held: readonly string[] = [],
+): string[] {
+  const known = (token: string) => !!roster && knownToken(roster, token);
+  return [
+    ...new Set([
+      ...picked.filter((token) => known(token) || held.includes(token)),
+      ...held.filter((token) => !known(token)),
+    ]),
+  ];
+}
+
+/**
  * Whether a card assigns to-dos (decision D12): on by itself once it has two or more profiles and
  * a list that keeps notes; `todos.assignees: false` turns it off.
  *
