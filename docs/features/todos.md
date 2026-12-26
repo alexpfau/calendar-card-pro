@@ -83,7 +83,7 @@ for the card or [for one layout](/features/layouts#per-view-options).
 ### In a Profile's Lane
 
 With [lanes](/features/lanes), a list's to-dos stand in its profile's lane, and a profile with lists alone has a lane of
-its own, after the calendars'. `lane: false` on the profile keeps them out: they are then in the sidebar and the To-dos
+its own, after the calendars'. `lane: false` on the profile keeps them out: they are then in the sidebar and the To-do
 view, and on no day that has lanes.
 
 With [`day_tap_action: add-event`](/features/actions#tapping-a-day-to-add-an-event), a press in a lane of lists alone

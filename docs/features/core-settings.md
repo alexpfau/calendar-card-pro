@@ -93,10 +93,35 @@ profiles:
 
 - **Everywhere on the card:** in search and at full size too. An event's details say "Private" in place of what it has, and
   nobody can change it there.
-- **For one entry.** A calendar listed twice can be private in one place and not in the other.
+- **For everybody,** you too. To keep your own titles, see [below](#private-for-everyone-but-you).
 - **Another word:** [`replace_with: Busy`](/features/filtering#hiding-what-an-event-is-about) beside it takes the place of "Private". With a `replace_pattern`, it does nothing.
 
 In the visual editor it is **Private**, on the calendar's page. No copying or pasting of settings ever changes it.
+
+#### Private for Everyone but You
+
+Put the calendar in two profiles, and choose [who sees each](/features/people#who-sees-a-profile): one for you as it is, and
+one for the others with `private`.
+
+```yaml
+profiles:
+  - name: Ben
+    visibility:
+      - condition: user
+        users:
+          - 8a1c3f2e9b0d4c6a # you
+    calendars:
+      - calendar.ben_work
+  - name: Ben
+    visibility:
+      - condition: user
+        users:
+          - 1f7b0c5d2e8a4936 # everybody else
+          - 6d3e9a1b7c2f4058
+    calendars:
+      - entity: calendar.ben_work
+        private: true
+```
 
 ::: warning Only `private` Hides What an Event Says
 `show_location: false` and `show_description: false`, **Never Show** in the visual editor, leave a line off the card, and a

@@ -312,8 +312,7 @@ Each setting is a row with its value. Press it to open it, and **ⓘ** for help.
 
 ## 🔎 Search
 
-It finds settings by name, by what they do, by the words people use for them, and by their YAML name: "12h", "hide past" and
-`time_24h` all work. A result opens its page at the setting, and **Return to Results** leads back. **Edit Here** changes them
+It finds settings by name, by what they do, by the words people use for them, and by their YAML name: "12h", "hide past" and `time_24h` all work, and so do "return after 5 minutes" and "8 to 18". A result opens its page at the setting, and **Return to Results** leads back. **Edit Here** changes them
 in the list itself.
 
 It searches your profiles and calendars too. **Show YAML Option Names**, under **⋯** beside it, puts each option's name beside
