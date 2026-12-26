@@ -48,6 +48,7 @@
   "notConfirmedIn": "Jeszcze nie potwierdzono: {calendars}",
   "eventSeriesChanged": "Ta seria została zmieniona gdzie indziej. Ta zmiana nie została zapisana.",
   "eventSeriesUnchecked": "Nie udało się sprawdzić tej serii, więc nic nie zostało zapisane. Spróbuj ponownie.",
+  "eventSeriesBound": "Zmiana przyszłych wydarzeń od tej daty może usunąć inne daty. Wybierz „{choice}”.",
   "filterTotal": "Filtr kalendarzy, kalendarze: {count}",
   "showAll": "Pokaż wszystkie",
   "hideAll": "Ukryj wszystkie",

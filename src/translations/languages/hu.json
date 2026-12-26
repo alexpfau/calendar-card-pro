@@ -40,6 +40,7 @@
   "notConfirmedIn": "Még nincs megerősítve: {calendars}",
   "eventSeriesChanged": "Ezt a sorozatot máshol módosították. Ez a módosítás nem lett mentve.",
   "eventSeriesUnchecked": "Ezt a sorozatot nem sikerült ellenőrizni, ezért semmi sem lett mentve. Próbálja újra.",
+  "eventSeriesBound": "A jövőbeli események módosítása ettől a dátumtól más dátumokat törölhet. Válassza ezt: „{choice}”.",
   "filterTotal": "Naptárszűrő, {count} naptár",
   "showAll": "Összes megjelenítése",
   "hideAll": "Összes elrejtése",

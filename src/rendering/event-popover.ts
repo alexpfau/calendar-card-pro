@@ -172,8 +172,11 @@ type StringKey = keyof typeof T;
  */
 const UNKNOWN_ERROR = 'Unknown error';
 
+/** How long a write over a series waits for its calendar to answer first, in milliseconds. */
+const SERIES_WAIT = 15000;
+
 /** Why a change to a series is not saved, by the sentence that says so. */
-type SeriesProblem = 'eventSeriesChanged' | 'eventSeriesUnchecked';
+type SeriesProblem = 'eventSeriesChanged' | 'eventSeriesUnchecked' | 'eventSeriesBound';
 
 const FREQUENCIES = ['none', 'daily', 'weekly', 'monthly', 'yearly'] as const;
 const WEEKDAYS: RRule.Weekday[] = ['MO', 'TU', 'WE', 'TH', 'FR', 'SA', 'SU'];
@@ -830,7 +833,7 @@ export class EventPopover extends Shell.PopoverShell {
     this._error = undefined;
     if (original && Model.changesSeries(params.entry, range)) {
       const revision = Zone.currentRevision();
-      const problem = await this._seriesProblem(hass, params, original);
+      const problem = await this._seriesProblem(hass, params, draft, original);
       // Outdated meanwhile, it closes without writing, as it would have before Save (`updated`).
       if (this._outdated || Zone.currentRevision() !== revision) {
         if (openId === this._openId) this._phase = 'edit';
@@ -841,7 +844,7 @@ export class EventPopover extends Shell.PopoverShell {
         if (problem === 'eventSeriesChanged') params.updated(params.calendarId);
         if (openId !== this._openId) return;
         this._phase = 'edit';
-        this._error = this._card(problem);
+        this._error = this._card(problem).replace('{choice}', () => this._t('thisEvent'));
         this._refocusAfterFailure(focused, openId);
         return;
       }
@@ -896,28 +899,45 @@ export class EventPopover extends Shell.PopoverShell {
    * on elsewhere, a series ends its rule there. Written over with the rule it had, those days came
    * twice; written with the rule it has now, from its first day on, they were erased. So nothing is
    * written over a series that changed, nor over one nobody could ask about: a day lost this way
-   * can't be brought back.
+   * can't be brought back. Nor from a day that would take others along (`Model.losesDays`), except
+   * to another calendar, since a move adds the series there and deletes no more than it here.
    *
    * @param hass - Home Assistant
    * @param params - What the popover opened with
+   * @param draft - The draft
    * @param original - The draft the popover opened with
    * @returns Why nothing may be written, or undefined
    */
   private async _seriesProblem(
     hass: Types.Hass,
     { entry, calendarId }: Model.PopoverParams,
+    draft: Model.Draft,
     original: Model.Draft,
   ): Promise<SeriesProblem | undefined> {
-    const rows = await readEvents(hass, calendarId, Model.seriesWindow(original));
-    if (!rows) return 'eventSeriesUnchecked';
+    const stays = Boolean(entry?.recurrence_id) && draft.calendarId === calendarId;
+    const until = Date.now() + SERIES_WAIT;
+    const rows: Types.CalendarEventData[] = [];
+    let here: Types.CalendarEventData[] = [];
+    // An integration may answer for fewer days than it is asked, from the first on. So a long
+    // answer without the event says nothing of it, and the days around it are asked for alone.
+    for (const span of [
+      ...(stays ? [Model.partsWindow(original)] : []),
+      Model.seriesWindow(original),
+    ]) {
+      const answer = await readEvents(hass, calendarId, span, until - Date.now());
+      if (!answer) return 'eventSeriesUnchecked';
+      rows.push(...answer);
+      here = answer.filter(
+        (row) =>
+          row.uid === entry?.uid &&
+          (row.recurrence_id || undefined) === (entry?.recurrence_id || undefined),
+      );
+      if (here.length > 0) break;
+    }
     // An integration may name several rows alike, of which one is the event.
-    const stands = rows.some(
-      (each) =>
-        each.uid === entry?.uid &&
-        (each.recurrence_id || undefined) === (entry?.recurrence_id || undefined) &&
-        (each.rrule || undefined) === original.storedRule,
-    );
-    return stands ? undefined : 'eventSeriesChanged';
+    const now = here.find((row) => (row.rrule || undefined) === original.storedRule);
+    if (!now) return 'eventSeriesChanged';
+    return stays && Model.losesDays(rows, now) ? 'eventSeriesBound' : undefined;
   }
 
   /**

@@ -40,6 +40,7 @@
   "notConfirmedIn": "Još nije potvrđeno: {calendars}",
   "eventSeriesChanged": "Ova serija je promenjena na drugom mestu. Ova promena nije sačuvana.",
   "eventSeriesUnchecked": "Ova serija nije mogla da se proveri, pa ništa nije sačuvano. Pokušajte ponovo.",
+  "eventSeriesBound": "Promena budućih događaja od ovog datuma mogla bi da ukloni druge datume. Izaberite „{choice}“.",
   "filterTotal": "Filter kalendara, kalendari: {count}",
   "showAll": "Prikaži sve",
   "hideAll": "Sakrij sve",

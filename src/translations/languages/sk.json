@@ -40,6 +40,7 @@
   "notConfirmedIn": "Zatiaľ nepotvrdené: {calendars}",
   "eventSeriesChanged": "Táto séria bola zmenená inde. Táto zmena nebola uložená.",
   "eventSeriesUnchecked": "Túto sériu sa nepodarilo overiť, preto sa nič neuložilo. Skúste to znova.",
+  "eventSeriesBound": "Zmena budúcich udalostí od tohto dátumu by mohla odstrániť iné dátumy. Vyberte „{choice}“.",
   "filterTotal": "Filter kalendárov, kalendáre: {count}",
   "showAll": "Zobraziť všetky",
   "hideAll": "Skryť všetky",

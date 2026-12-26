@@ -48,6 +48,7 @@
   "notConfirmedIn": "Ekki staðfest enn: {calendars}",
   "eventSeriesChanged": "Þessari röð var breytt annars staðar. Þessi breyting var ekki vistuð.",
   "eventSeriesUnchecked": "Ekki var hægt að athuga þessa röð og því var ekkert vistað. Reyndu aftur.",
+  "eventSeriesBound": "Ef síðari viðburðum er breytt frá þessari dagsetningu gætu aðrar dagsetningar horfið. Veldu „{choice}“.",
   "filterTotal": "Dagatalasía, dagatöl: {count}",
   "showAll": "Sýna öll",
   "hideAll": "Fela öll",

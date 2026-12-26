@@ -40,6 +40,7 @@
   "notConfirmedIn": "未確認: {calendars}",
   "eventSeriesChanged": "この繰り返しは別の場所で変更されました。今回の変更は保存されていません。",
   "eventSeriesUnchecked": "この繰り返しを確認できなかったため、何も保存されていません。もう一度お試しください。",
+  "eventSeriesBound": "この日から先の予定を変更すると、ほかの日の予定が消えることがあります。「{choice}」を選んでください。",
   "filterTotal": "カレンダーフィルター、{count}件のカレンダー",
   "showAll": "すべて表示",
   "hideAll": "すべて非表示",

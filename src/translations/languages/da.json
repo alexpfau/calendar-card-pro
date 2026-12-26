@@ -40,6 +40,7 @@
   "notConfirmedIn": "Endnu ikke bekræftet: {calendars}",
   "eventSeriesChanged": "Denne serie blev ændret et andet sted. Denne ændring blev ikke gemt.",
   "eventSeriesUnchecked": "Denne serie kunne ikke kontrolleres, så intet blev gemt. Prøv igen.",
+  "eventSeriesBound": "Hvis du ændrer fremtidige begivenheder fra denne dato, kan andre datoer blive fjernet. Vælg “{choice}”.",
   "filterTotal": "Kalenderfilter, {count} kalendere",
   "showAll": "Vis alle",
   "hideAll": "Skjul alle",
