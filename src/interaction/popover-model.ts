@@ -12,7 +12,6 @@
 import * as Writes from './calendar-writes';
 import * as Times from './event-times';
 import * as RRule from './rrule';
-import type { CalendarEventData } from '../config/types';
 import type { DatePickerCalendar } from '../rendering/date-picker';
 import type { PointerFeedback } from '../rendering/pointer-feedback';
 import type { AvatarData } from '../todos/avatar';
@@ -321,6 +320,8 @@ export interface Draft {
   repeat: RepeatState;
   /** The rule as stored, written back unchanged while the repeat is not touched. */
   storedRule?: string;
+  /** Whether the title is its calendar's, taken as it stands there (`overNow`), spaces included. */
+  storedTitle?: boolean;
 }
 
 //-----------------------------------------------------------------------------
@@ -546,7 +547,7 @@ export function changesSeries(
   return entry.recurrence_id ? range === 'THISANDFUTURE' : Boolean(entry.rrule);
 }
 
-/** What an event's details can change of it, each on its own. An event's times are one. */
+/** What an event's details can change of it, each on its own. Its times are one, with its repeat. */
 export const EVENT_FIELDS = ['summary', 'times', 'location', 'description'] as const;
 export type EventField = (typeof EVENT_FIELDS)[number];
 
@@ -558,33 +559,10 @@ export function fieldValue(draft: Draft, field: EventField): string {
 }
 
 /**
- * The draft the popover would open with now, from the event its calendar holds.
- *
- * @param original - The draft it opened with
- * @param row - The event, as the calendar answers with it
- * @returns The draft, or undefined for an event whose times cannot be read
- */
-export function draftNow(original: Draft, row: CalendarEventData): Draft | undefined {
-  const { start, end } = row;
-  const times = Times.timesFromEntry(
-    start?.dateTime ?? start?.date ?? '',
-    end?.dateTime ?? end?.date ?? '',
-  );
-  return (
-    times && {
-      ...original,
-      summary: row.summary ?? '',
-      location: row.location ?? '',
-      description: row.description ?? '',
-      times,
-    }
-  );
-}
-
-/**
  * A draft over the event as it stands now (backlog item 983): each field as it was changed here,
  * and as its calendar holds it now where it wasn't. A field changed in both places, to something
- * else, is kept as it was changed here and named.
+ * else, is kept as it was changed here and named. A repeat chosen here belongs to the day it was
+ * chosen for, so it counts as a change of the times: neither is fitted to the other quietly.
  *
  * @param draft - The draft
  * @param original - The draft the popover opened with
@@ -601,10 +579,24 @@ export function overNow(
   for (const field of EVENT_FIELDS) {
     const [here, opened, there] = [draft, original, now].map((each) => fieldValue(each, field));
     if (there === opened || there === here) continue;
-    if (here === opened) Object.assign(merged, { [field]: now[field] });
-    else both.push(field);
+    if (here !== opened || (field === 'times' && repeatKey(draft) !== repeatKey(original))) {
+      both.push(field);
+    } else {
+      Object.assign(merged, { [field]: now[field] }, field === 'summary' && { storedTitle: true });
+    }
   }
   return { draft: merged, both };
+}
+
+/**
+ * The days a series is read over before it is written: a day around the event, since an all-day
+ * event ends on its last day here, and at the next one there.
+ *
+ * @param original - The draft the popover opened with
+ * @returns The span to ask Home Assistant for
+ */
+export function seriesWindow({ times }: Draft): { start: Date; end: Date } {
+  return { start: addDaysKeepingTime(times.start, -1), end: addDaysKeepingTime(times.end, 2) };
 }
 
 /** How many days one repeat takes at most, by its frequency. */
@@ -618,7 +610,7 @@ const REPEAT_DAYS: Record<string, number> = { DAILY: 1, WEEKLY: 7, MONTHLY: 31, 
  * @param original - The draft the popover opened with
  * @returns The span to ask Home Assistant for
  */
-export function seriesWindow({ times, storedRule = '' }: Draft): { start: Date; end: Date } {
+export function partsWindow({ times, storedRule = '' }: Draft): { start: Date; end: Date } {
   const part = (name: string) =>
     new RegExp(`(?:^|;)${name}=(\\w+)`, 'i').exec(storedRule)?.[1] ?? '';
   const repeat = (REPEAT_DAYS[part('FREQ').toUpperCase()] ?? 0) * (Number(part('INTERVAL')) || 1);
@@ -645,7 +637,7 @@ export function seriesWindow({ times, storedRule = '' }: Draft): { start: Date; 
  * A row without a rule tells a day changed alone only beside others that have one: some
  * integrations name no rule at all.
  *
- * @param rows - The calendar's events over `seriesWindow`
+ * @param rows - The calendar's events over `partsWindow`
  * @param event - The one among them the popover is on
  * @returns True where days would be lost
  */
@@ -740,7 +732,7 @@ export function eventWrite(
   const rule =
     original && repeatKey(draft) === repeatKey(original) ? original.storedRule : writtenRule(draft);
   return {
-    summary: draft.summary.trim(),
+    summary: draft.storedTitle ? draft.summary : draft.summary.trim(),
     dtstart: times.dtstart,
     dtend: times.dtend,
     description: draft.description,
