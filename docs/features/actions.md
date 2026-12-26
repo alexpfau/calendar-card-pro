@@ -465,6 +465,8 @@ people, or use the [Summary](/features/summary-view), which counts the rest. See
 
 ## ⌨️ From the Keyboard
 
+Everything a press does works without a mouse.
+
 - **The first Tab** finds **Skip to events**, or **Skip to to-dos** in the To-do view: past the toolbar and the sidebar, to what
   the card is about.
 - **Tab** goes from event to event, and to each day's date. A month, a year and Grid's row of dates are one stop each, where

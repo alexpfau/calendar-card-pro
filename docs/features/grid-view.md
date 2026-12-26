@@ -19,6 +19,8 @@ It is called Grid everywhere, and `time_grid` in the YAML.
 
 ## 🗓️ One Day or Several
 
+Grid has two ways to be drawn, and viewers can switch between them.
+
 | Mode         | `mode` | Good for                                                              |
 | ------------ | ------ | --------------------------------------------------------------------- |
 | Day          | `day`  | One day hour by hour, with a place for each person: a phone, a wall   |
@@ -232,6 +234,8 @@ time_grid:
 | `time_grid → axis_width`         | string  | `max-content` | Room for them: as wide as the widest, or a length in pixels       |
 
 ### Grid Lines
+
+Grid has four kinds of lines, each with a width and a color. `0px` takes one away.
 
 | Line                     | Its width and color                                        | Width |
 | ------------------------ | ---------------------------------------------------------- | ----- |

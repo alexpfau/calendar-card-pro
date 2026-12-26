@@ -22,7 +22,7 @@ import * as Paging from '../src/utils/paging';
  * The day container's state classes are public API.
  *
  * `today`, `tomorrow`, `future-day` and `weekend` are what every card-mod recipe in
- * `docs/features/theming.md` selects on, so they are a contract with users rather than
+ * `docs/features/class-names.md` lists, so they are a contract with users rather than
  * an implementation detail — renaming one or dropping it from a view breaks styling in
  * a way that produces no error, no warning and no failing render.
  *
@@ -221,7 +221,8 @@ describe('day container state classes', () => {
 });
 
 /**
- * Every class named in a `docs/features/theming.md` card-mod recipe has to exist.
+ * Every class named on `docs/features/class-names.md`, or in a recipe on `theming.md` beside it, has
+ * to exist.
  *
  * This is the gate that was missing. All three original recipes selected `.day-table`,
  * which only list view emits, so they silently did nothing in column view — no error, no
@@ -316,7 +317,7 @@ describe('theming.md card-mod selectors', () => {
   };
 
   /**
-   * Every class `theming.md` names, from four places.
+   * Every class the two pages name, from four places.
    *
    * - Code blocks, anywhere a dot follows a boundary. The leading boundary matters: without
    *   it `calendar.family` in an `entities:` list reads as a class named `family`.
@@ -377,7 +378,7 @@ describe('theming.md card-mod selectors', () => {
    * @returns The page, that section left out
    */
   function withoutTodoClasses(markdown: string): string {
-    const section = /^### To-do Classes\n[\s\S]*?(?=^#{2,3} )/m;
+    const section = /^## \S+ To-do Classes\n[\s\S]*?(?=^#{2,3} )/m;
     expect(markdown).toMatch(section);
     return markdown.replace(section, '');
   }
@@ -385,7 +386,11 @@ describe('theming.md card-mod selectors', () => {
   function documentedClasses(): string[] {
     // `process.cwd()` matches `editor-schema.test.ts`; vitest runs from the repo root.
     return extractDocumentedClasses(
-      withoutTodoClasses(readFileSync(join(process.cwd(), 'docs/features/theming.md'), 'utf8')),
+      withoutTodoClasses(
+        ['theming.md', 'class-names.md']
+          .map((page) => readFileSync(join(process.cwd(), 'docs/features', page), 'utf8'))
+          .join('\n'),
+      ),
     );
   }
 
@@ -484,6 +489,19 @@ describe('theming.md card-mod selectors', () => {
         container,
       );
       expect(container.querySelector('.grid-now-dot')).not.toBeNull();
+      collect(container);
+    }
+    // A date that is a button stands in a heading, which in Day Cards has a class of its own.
+    {
+      const config = buildConfig({ ...base, view: 'column' });
+      const days = EventUtils.groupEventsByDay(EVENTS, config, false, 'en', 'column');
+      const container = document.createElement('div');
+      litRender(
+        Column.renderColumnGroupedEvents(days, config, 'en', undefined, null, true, {
+          name: () => 'Open Day',
+        }),
+        container,
+      );
       collect(container);
     }
     // `time_position: title` marks each event body whose time it puts on the title's line, and
