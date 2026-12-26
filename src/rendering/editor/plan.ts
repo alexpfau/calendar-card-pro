@@ -58,6 +58,7 @@ import {
   PAGES,
   type PageDef,
   type PageId,
+  START_PAGES,
   TODO_LIST_GROUPS,
   TODO_ONLY_COPIES,
   TODO_PAGES,
@@ -636,7 +637,7 @@ export function storedAt(
     if (isConfigBlock(surface) && LayoutLines.offersByModes(surface)) return false;
   }
   // The view that draws the mode Agenda opens in is no starting layout anybody wrote.
-  if (field.id === 'display:view' && !LayoutLines.writesStart(raw)) return false;
+  if (field.id === 'card:starting_layout' && !LayoutLines.writesStart(raw)) return false;
   if (field.dataPath.length > 0) {
     // A layout group is stored in the block of the layout being edited, and in none for All Layouts.
     const path = storedPath(field.dataPath, workspace);
@@ -1593,11 +1594,14 @@ export function planEntry(
  *
  * @param id - Field id
  * @param ctx - Plan context
- * @returns `true` on Card & Header, Events, Weather & Language, Taps & Refresh, To-dos and Year
+ * @returns `true` on Card & Header, Events, Weather & Language, Taps & Refresh, Start & Layout Switcher, To-dos
+ *   and Year
  */
 function onWholeCardPage(id: FieldId, ctx: PlanCtx): boolean {
   const page = ctx.page ?? placementOf(id)?.page;
-  return [WHOLE_CARD_PAGES, TODO_PAGES, YEAR_PAGES].some((pages) => pages.has(page as never));
+  return [WHOLE_CARD_PAGES, START_PAGES, TODO_PAGES, YEAR_PAGES].some((pages) =>
+    pages.has(page as never),
+  );
 }
 
 /**

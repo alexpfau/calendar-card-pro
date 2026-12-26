@@ -43,7 +43,6 @@ import {
   LAYOUT_NAMES,
   LIST_READS_FOR_AGENDA,
   type ModeDef,
-  NARROW_CARD_KEYS,
   OLD_BLOCKS,
   type Place,
   VIEW_NAMES,
@@ -204,12 +203,12 @@ function withLine(from: Raw, path: Path, value: unknown): Block {
 const UNSHOWN: ReadonlySet<string> = new Set([
   'mode',
   'modes',
-  'narrow_scroll',
   ...LAYOUT_NAMES.flatMap((layout) => modesOf(layout) as ReadonlyArray<string>),
 ]);
 
 const FIT: ReadonlyArray<string> = DAYS_FIT_KEYS;
-const NARROW: ReadonlyArray<string> = NARROW_CARD_KEYS;
+/** What Month's Day List alone reads, so its block is where each is written. */
+const NARROW: ReadonlyArray<string> = LAYOUTS.month.modes.day_list.own;
 const LIST_READS: ReadonlyArray<string> = LIST_READS_FOR_AGENDA;
 
 /**
@@ -405,6 +404,20 @@ export function narrowMode(raw: Raw, layout: ModePage): string | undefined {
   const narrow = block(block(raw[HELD])[NARROW_START]);
   const mode = modesOf(layout).find((each) => each === narrow.mode);
   return narrow.view === layout && mode !== undefined ? wordOf(mode) : undefined;
+}
+
+/**
+ * The mode a narrow card opens in, and the width it is narrow below.
+ *
+ * @param raw - The working form
+ * @returns The mode, where `narrow` names one, and the width
+ */
+export function narrowPlace(raw: Raw): { readonly place?: Place; readonly below: number } {
+  const { config, below } = narrowStart(block(raw[HELD]));
+  const { view, mode } = block(config[NARROW_START]);
+  const layout = LAYOUT_NAMES.find((each) => each === view);
+  const named = layout && modesOf(layout).find((each) => each === mode);
+  return { below, ...(layout && named && { place: { layout, mode: named } }) };
 }
 
 /**

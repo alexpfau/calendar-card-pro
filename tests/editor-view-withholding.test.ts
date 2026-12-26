@@ -11,6 +11,7 @@ import {
   fakeHass,
   forgetLayout,
   formsOf,
+  goOverview,
   mountEditor,
   openPanels,
   pagesOf,
@@ -26,7 +27,7 @@ import type { CalendarCardProEditor } from '../src/rendering/editor/element';
 import { entryViews, parseFieldId } from '../src/rendering/editor/field-index';
 import * as Filter from '../src/rendering/editor/filter';
 import type { HaFormSchema, SelectorSchema } from '../src/rendering/editor/ha-form';
-import { PAGES, WHOLE_CARD_PAGES } from '../src/rendering/editor/pages';
+import { PAGES, START_PAGES, WHOLE_CARD_PAGES } from '../src/rendering/editor/pages';
 import { PANELS, type SchemaCtx } from '../src/rendering/editor/panels';
 import { leavesKeptOut } from '../src/rendering/editor/plan';
 import { destination } from '../src/rendering/editor/routing';
@@ -202,9 +203,9 @@ function expectedAcross(
  * @param built - The fields in builder order
  * @returns The drawn fields, in that order
  */
-/** The fields Whole Card's pages draw, by their path in the form's data. */
+/** The fields Whole Card's pages and the start's draw, by their path in the form's data. */
 const WHOLE_CARD_FIELDS: ReadonlySet<string> = new Set(
-  PAGES.filter((page) => WHOLE_CARD_PAGES.has(page.id)).flatMap((page) =>
+  PAGES.filter(({ id }) => WHOLE_CARD_PAGES.has(id) || START_PAGES.has(id)).flatMap((page) =>
     page.headings.flatMap((heading) =>
       heading.fields.map(([id]) => {
         const { dataPath, name } = parseFieldId(id);
@@ -509,7 +510,7 @@ describe('view withholding reconciles both directions', () => {
 });
 
 describe('withholding is not a search filter or a config edit', () => {
-  // Starting Layout has one row for both of Agenda's views, List's.
+  // Starting Layout has one choice for both of Agenda's views.
   const starts = ViewConfig.VIEWS.filter((view) => view !== 'column');
   const transitions = ViewConfig.VIEWS.flatMap((from) =>
     starts
@@ -535,7 +536,8 @@ describe('withholding is not a search filter or a config edit', () => {
 
     // No layout is chosen by itself any more: the pages follow the start.
     forgetLayout(editor);
-    await changeField(editor, 'display:view', to);
+    await changeField(editor, 'card:starting_layout', to === 'list' ? 'agenda' : to);
+    await goOverview(editor);
     expect(seen).toHaveLength(1);
     expect(seen[0].view).toBe(to);
     if (isAgendaView(to)) await editLayout(editor, to);
@@ -686,9 +688,10 @@ describe('withholding is not a search filter or a config edit', () => {
 
     await changeField(editor, 'content:days_to_show', 7);
     await changeField(editor, 'calendar:label', 'Ben', entry(0));
-    await changeField(editor, 'display:view', 'list');
+    await changeField(editor, 'card:starting_layout', 'agenda');
+    await goOverview(editor);
     expect(valueOf(editor, 'content:empty_day_color')).toBe('#607d8b');
-    await changeField(editor, 'display:view', 'grid');
+    await changeField(editor, 'card:starting_layout', 'grid');
 
     expect(seen).toHaveLength(4);
     for (const saved of seen) {

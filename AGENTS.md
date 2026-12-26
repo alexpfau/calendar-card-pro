@@ -2467,9 +2467,10 @@ exist, and they are one option each, never two:
   result's Edit Here mount it, it is the chip and, while pressed, its line
   (`_renderLegendAlone`). The harness's `changeField` takes `off`, `menu` or `chips`, pressing
   the chip and then picking in the line.
-- **View Switcher offers** is Layouts in Switcher (`toolbar.view_switcher_layouts`), placed with
-  the appearance `{ qualifies: 'card:toolbar.view_switcher' }`: no head row, no gate line while
-  its chip is off, its facts and Reset the Controls' own. It is a checkbox per layout, one for Agenda,
+- **Layouts in Switcher** (`toolbar.view_switcher_layouts`) is drawn by the same function under a head
+  row of its own on Start & Layout Switcher; full size's stays under its chips as **View Switcher
+  offers**, placed with `{ qualifies: … }`: no head row, no gate line while its chip is off, its facts
+  and Reset the Controls' own. It is a checkbox per layout, one for Agenda,
   whose views the list names and whose offered modes only Viewers Can Pick changes
   (`chips.ts` › `layoutChips`, `data-composed="layouts"` and `data-field` on the line, each box's
   layout in `data-value`). A check writes the whole list through `_writeFieldValue`. Two boxes can
@@ -2484,6 +2485,17 @@ exist, and they are one option each, never two:
   each box that differs, drawing between clicks. On a card with lists and a calendar, To-do is a
   box after the layouts, which v8's `views` lists like any other: unchecking it leaves full size
   alone, so Offered On then reads Full Size Only, and checking it takes that back.
+
+### Where the card opens has a page of its own
+
+Start & Layout Switcher (`pages.ts` › `START_PAGES`) holds every answer to what the card opens in, so
+the overview picks nothing: a layout's row is one button, and its facts say what the card does with it
+(`element.ts` › `_layoutFacts`). Each start is one control, native radios with a picture and a line
+(`views/overview.ts` › `startList`), whose choices come from `schemas/layout.ts` › `startOptions`.
+Starting Layout is a synthetic field over `view` (`synthetic.ts` › `starting_layout`) that knows
+layouts, not views: `agenda` for either of Agenda's. Never import `workspace.ts` there, which imports
+it: the build refuses the cycle, and neither `tsc` nor the suite does. Which of the two starts the
+preview draws is one switch, shared with Quick Setup (`_renderWhichStart`).
 
 ### Pick From Preview reads the card's class names
 

@@ -419,6 +419,29 @@ describe('elsewhere in the editor', () => {
     expect(await said({ mode: 'day', modes: ['day'], days_to_show: 5 })).toHaveLength(0);
   });
 
+  it('says at which widths a narrow card’s own mode fits, below its width alone', async () => {
+    const grid = async (time_grid: Raw, narrow?: Raw) => {
+      const editor = await on(
+        card(
+          { days_to_show: 5, ...time_grid },
+          { toolbar: { show: true }, ...(narrow && { narrow }) },
+        ),
+        HEIGHT,
+      );
+      const [head, ...rows] = [...editor.shadowRoot!.querySelectorAll('.fit-summary tr')];
+      const at = [...head.children].findIndex((cell) => text(cell) === 'Grid');
+      return rows.map((row) => text(row.children[at]));
+    };
+    const days = await grid({});
+    const day = await grid({ mode: 'day', modes: ['day', 'days'] }, { view: 'agenda' });
+    expect(day).not.toEqual(days);
+    const [phone, column, wide, wider] = await grid({}, { view: 'time_grid', mode: 'day' });
+    expect([phone, column, wide, wider]).toEqual([day[0], day[1], days[2], days[3]]);
+    const other = await grid({ mode: 'day' }, { view: 'time_grid', mode: 'days', below: 1000 });
+    expect(other).toEqual([days[0], days[1], days[2], day[3]]);
+    expect(await grid({}, { mode: 'day' })).toEqual(days);
+  });
+
   it.each([
     ['time_grid.day.start_time', 'time_grid.day.start_time'],
     ['time_grid.days.start_time', 'time_grid.days.start_time'],

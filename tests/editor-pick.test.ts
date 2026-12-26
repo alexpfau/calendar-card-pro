@@ -336,7 +336,7 @@ describe('Pick From Preview', () => {
     expect(said).toContain('Showing Event Appearance › Location.');
   });
 
-  it('opens Layouts in Switcher for the view switcher, under the Controls that turn it off', async () => {
+  it('opens Layouts in Switcher for the view switcher, on the page of the start', async () => {
     const { editor, card } = await dialog();
     pickButton(editor)!.click();
     await settle(editor, card);
@@ -348,18 +348,17 @@ describe('Pick From Preview', () => {
     )!;
     fire(switcher, 'pointermove', { pointerType: 'mouse' });
     expect(card.shadowRoot!.querySelector('.ccp-pick-label')!.textContent).toBe(
-      'Card & Header › Toolbar · Click to Edit',
+      'Start & Layout Switcher › Layout Switcher · Click to Edit',
     );
     fire(switcher, 'click');
     await settle(editor, card);
-    // Not the toolbar's first setting, Show Toolbar: the line that says what the switcher offers,
-    // a checkbox per layout under the Controls.
-    const jump = $(editor, '.page-group[data-heading="heading_toolbar"] .jump [data-field]');
+    // Not the toolbar's switches: a checkbox per layout the switcher offers.
+    const jump = $(editor, '.page-group[data-heading="heading.switching"] .jump [data-field]');
     expect(jump?.getAttribute('data-field')).toBe('card:toolbar.view_switcher_layouts');
     expect(
       editor.shadowRoot!.querySelectorAll('[data-composed="layouts"] input[type="checkbox"]'),
     ).toHaveLength(4);
-    expect(said).toContain('Showing Card & Header › Toolbar.');
+    expect(said).toContain('Showing Start & Layout Switcher › Layout Switcher.');
   });
 
   // On Full-Size Settings the preview draws the card as full size opens it, so a part of its

@@ -707,11 +707,9 @@ describe('a page’s title', () => {
   });
 });
 
-describe('the starting layout’s rows', () => {
-  it('draw a Settings button’s ring inside the row’s frame, with the row’s own fill on both sides', () => {
-    // The frame of the chosen row is the primary color, which no ring color clears in both
-    // themes; at 4px in, 2px of the row's fill lies between the ring and the frame. The last
-    // declaration is the one that applies.
+describe('the layouts’ rows', () => {
+  it('draw their ring clear of the row’s edge, with the row’s own fill on both sides', () => {
+    // The last declaration is the one that applies.
     const offset = SHEET.filter(
       (d) => d.selectors.includes('.layout-open:focus-visible') && d.property === 'outline-offset',
     ).slice(-1)[0];

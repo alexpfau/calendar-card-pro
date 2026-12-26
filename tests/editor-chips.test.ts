@@ -642,18 +642,17 @@ describe('the toolbar on Card & Header', () => {
       [...editor.shadowRoot!.querySelectorAll<HTMLElement>('.qualifier')].map(
         (line) => line.dataset.qualifies,
       );
-    expect(lines()).toEqual(['card:toolbar.view_switcher', 'card:toolbar.legend']);
-    // Drawn alike, a legend over native controls, and unlike the chips above them.
+    // View Switcher's own is on Start & Layout Switcher.
+    expect(lines()).toEqual(['card:toolbar.legend']);
+    // A legend over native controls, unlike the chips above them.
     expect(
       [...editor.shadowRoot!.querySelectorAll('.qualifier')].map((line) =>
         [...line.querySelectorAll('input')].map((input) => input.type).join(','),
       ),
-    ).toEqual(['checkbox,checkbox,checkbox,checkbox', 'radio,radio']);
-    chips(editor, 'Controls')
-      .find((chip) => chip.dataset.field === 'card:toolbar.view_switcher')!
-      .click();
+    ).toEqual(['radio,radio']);
+    filterChip(editor).click();
     await editor.updateComplete;
-    expect(lines()).toEqual(['card:toolbar.legend']);
+    expect(lines()).toEqual([]);
   });
 
   it('presses Calendar Filter on in the form the YAML named, and Undo takes each press back', async () => {

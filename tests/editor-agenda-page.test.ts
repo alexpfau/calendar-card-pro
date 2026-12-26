@@ -211,7 +211,7 @@ describe('what Agenda opens in', () => {
 
   it('keeps its mode as Starting Layout picks Agenda again', async () => {
     const editor = await mountEditor(card({ mode: 'day_cards' }, { view: 'time_grid' }));
-    await changeField(editor, 'display:view', 'list');
+    await changeField(editor, 'card:starting_layout', 'agenda');
     expect(lastConfig(editor)).toEqual(card({ mode: 'day_cards' }, { view: 'agenda' }));
   });
 });
@@ -319,9 +319,10 @@ describe('the overview', () => {
       await goOverview(editor);
       const rows = $$(editor, '[data-focus^="layout:"]').map((row) => row.dataset.focus);
       expect(rows).toEqual(['layout:agenda', 'layout:grid', 'layout:month', 'layout:shared']);
-      expect(
-        $$(editor, 'input[name="view"]').map((row) => (row as HTMLInputElement).checked),
-      ).toEqual([true, false, false, false]);
+      const starts = $$(editor, '[data-focus^="layout:"]').map((row) =>
+        text(row).includes('The card starts here'),
+      );
+      expect(starts).toEqual([true, false, false, false]);
     }
   });
 });

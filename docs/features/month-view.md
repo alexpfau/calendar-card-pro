@@ -77,8 +77,8 @@ beside the month where the card is wide. Where not even
 the small month and a line of its list fit, the weeks stand alone and scroll, and a tap on a date
 opens its events in the [Day Panel](#the-day-panel).
 
-In the [visual editor](/features/editor#options-for-the-selected-view), the circle on a layout's
-row under **Layouts** chooses the layout the card opens with. Select the **Month** row itself to
+In the visual editor, [Start & Layout Switcher](/features/editor#where-the-card-opens) chooses the
+layout the card opens in. Open the **Month** row under **Layouts** to
 change how the month looks, such as its weekend and today shading under **Days**. Its height is
 on **Size & Spacing**; see [How Tall the Month Is](#how-tall-the-month-is).
 
@@ -803,8 +803,8 @@ toolbar:
   view_switcher_layouts: [list, grid]
 ```
 
-In the visual editor, that is **View Switcher offers** under Card & Header › Toolbar: uncheck
-Month to take it out.
+In the visual editor, that is **Layouts in Switcher** on
+[Start & Layout Switcher](/features/editor#where-the-card-opens): uncheck Month to take it out.
 
 `hide_when_empty` counts Month's events only from its `start_date` on, or from today for Tomorrow,
 Start of Week or no `start_date`, so earlier events in the month never keep an otherwise empty
