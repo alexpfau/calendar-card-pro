@@ -204,6 +204,19 @@ Write the year of birth into the event in your calendar. Not every form counts:
 
 No spaces around the `=` or the `:`, four digits, and a word of its own.
 
+### Changing the Year Later
+
+An event's details show the count in the title, and the year in a row of its own, **Since**. Type another year there, up
+to the event's own, or empty the field to take the marker out. The row then goes once you leave it, and to count again
+you add a marker to the notes. The notes appear without the marker until you edit them: then they stand there as they
+are stored, marker included.
+
+With several markers in one description, the first one counts. Take it out, and the next one does.
+
+In notes that hold formatting or links as HTML, **Since** only shows the year. Change it in the notes there.
+
+A search for `1976` finds the event too.
+
 ### Reading Birth Years From a Read-Only Calendar
 
 Where you can't write a marker, tell the card where the year stands, with a regular expression whose first group is the
