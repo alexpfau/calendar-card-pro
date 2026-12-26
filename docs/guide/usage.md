@@ -19,20 +19,13 @@ Once **Calendar Card Pro** is [installed](/guide/installation), this page takes 
    - To change the card later, edit the dashboard again and choose the card's **Edit**
 
 ::: tip Shortcut (Home Assistant 2026.6+)
-Choose **By entity** and pick a `calendar.*` entity. Calendar Card Pro appears under **Community** with three starting points, each using the calendar you selected and named in your Home Assistant language:
+Choose **By entity** and pick a calendar. Under **Community** there are three finished cards with it, and one press puts it on the dashboard:
 
-- **Simple Agenda**: a three-day [List](/features/list-view) without a toolbar. Tap an event for its details or tap elsewhere on the card to open it full size.
-- **Two Days by the Hour**: a two-day [Grid](/features/grid-view) from 7 a.m. to 9 p.m., with the toolbar, progress, and day-tap Add on calendars that support it.
-- **Everything**: starts in [Month](/features/month-view) and offers every calendar layout in the switcher. The toolbar includes date navigation, the calendar filter, search, Add where available, and Full Size, without Reset or Refresh. [Lanes](/features/lanes) are enabled for List, Day Cards and Grid and can separate calendars as you add them.
+- **Simple Agenda**: a three-day [List](/features/list-view). A press opens it full size.
+- **Two Days by the Hour**: a two-day [Grid](/features/grid-view) with the toolbar.
+- **Everything**: starts in [Month](/features/month-view), with every layout, [lanes](/features/lanes) and up to three of your [to-do lists](/features/todos).
 
-**Everything** also suggests up to three available [to-do lists](/features/todos), putting lists with open items first and ordering ties by entity ID. It opens the sidebar where it fits and offers the To-dos view. With no available lists, it stays calendar-only. Each list is a [profile](/features/people) of its own, outside the lanes; to control which tasks appear on the dashboard, change or remove them under **Profiles**. If Home Assistant has exactly one working weather entity (one that is not unavailable or unknown), **Two Days by the Hour** and **Everything** add a [forecast](/features/weather) in List, Day Cards and Grid. Everything's starting Month view does not show that forecast.
-
-Pick a `todo.*` entity instead and Calendar Card Pro offers the list under a profile of its own, even while the list is unavailable:
-
-- **To-dos**: the list alone, which the card shows as its [To-dos view](/features/todos#a-card-of-to-do-lists-alone), with the toolbar.
-- **To-dos & Calendars**: a three-day [List](/features/list-view) of up to three calendars, chosen as the **By card** preview chooses them, with the toolbar. The list's dated to-dos show on their days; the list opens in the sidebar where it fits, and the card offers the To-dos view. It is offered only where Home Assistant has an available calendar.
-
-Selecting a starter puts it straight on the dashboard. Use the card's **Edit** to add calendars or choose **More → Start From an Example** for more [Example Stories](/reference/examples). The picker shows the same configuration the dashboard gets, but its narrow tile can crop the Grid and shows the Narrow Month. Toolbar actions and event editing are available on the dashboard; editing depends on what the calendar integration supports.
+If you pick a to-do list, there are two: **To-dos**, the list alone, and **To-dos & Calendars**, with up to three of your calendars. Use the card's **Edit** afterward to change anything.
 :::
 
 ## 🚀 Your First Card
@@ -57,9 +50,9 @@ agenda:
 
 <img src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/example_1_basic_native.png" alt="Basic Configuration" width="600">
 
-A tap on an event opens it, and a tap anywhere else on the card, a date included, opens it [full size](/features/actions#opening-the-card-full-size), on the week ahead. On a wide card, `columns: auto` lets the days run on in a [second column](/features/list-view#list-in-columns).
+It is plainer than what the editor starts with, which has a toolbar too. A tap on an event opens it, and a tap anywhere else on the card, a date included, opens it [full size](/features/actions#opening-the-card-full-size), on the week ahead. On a wide card, `columns: auto` lets the days run on in a [second column](/features/list-view#list-in-columns).
 
-The calendar sits under a [profile](/features/people), the card's way of saying whose it is. On a card with two or more profiles, each event's title starts with its profile's avatar, its initials unless the profile has a `person` or an `avatar`; write `show_avatar: false` on a calendar to leave the avatar out there, and a [label](/features/core-settings#choosing-how-a-label-is-read) on the calendar still shows.
+The calendar is under a [profile](/features/people), which says whose it is. Give it a `name`, a `color` or a `person`, and add a profile for everybody else. `config_version: 8` says how the card reads its YAML, so [keep it on every card](/reference/configuration#why-every-card-says-8).
 
 ::: info Reading Examples in These Docs
 Configuration snippets on the feature pages usually show **only the options being discussed**, so the relevant option is easy to spot. To use one, add it to a card that already has `type:` and `profiles:` — like the one above.

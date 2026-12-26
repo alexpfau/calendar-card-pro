@@ -107,4 +107,4 @@ A title cannot show `{{` or `{%` as plain text: any title containing them is ren
 Error reporting for templates that fail _after_ they were accepted requires Home Assistant 2023.9 or newer. On older versions templating still works, but a template that starts failing later will simply stop updating.
 :::
 
-See [Header](/reference/configuration#header) and [Per-Entity Options](/reference/configuration#per-entity-options) in the configuration reference.
+See [Header & Toolbar](/reference/configuration#header-toolbar) and [A Profile's Calendars](/reference/configuration#a-profiles-calendars) in the configuration reference.
