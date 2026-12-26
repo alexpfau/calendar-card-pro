@@ -34,6 +34,7 @@ import * as Config from '../config/config';
 import * as Constants from '../config/constants';
 import * as Types from '../config/types';
 import * as ViewConfig from '../config/view';
+import { languageDirection } from '../translations/language-codes';
 import * as Localize from '../translations/localize';
 import * as ColorMix from '../utils/color-mix';
 import * as Dates from '../utils/dates';
@@ -2004,15 +2005,25 @@ function renderBandMore(
   ends = false,
 ): TemplateResult {
   const drawn = `+${count}`;
+  const phrase = Localize.getTranslations(language).moreEvents;
+  const mark = TextDirection.languageMark(language, hass);
   const text = TextDirection.inLanguageDirection(
-    Localize.getTranslations(language).moreEvents.replace('{count}', () => String(count)),
-    TextDirection.languageMark(language, hass),
+    phrase.replace('{count}', () => String(count)),
+    mark,
   );
+  // The number is a box of its own, which stays whole while the words around it are cut.
+  const [, before, sign, after] = /^(.*?)(\+?)\{count\}(.*)$/.exec(phrase) ?? [];
+  const words = (part?: string) =>
+    part ? html`<span class="grid-more-words">${part}</span>` : nothing;
+  // Boxes run the button's way rather than their text's, so it takes the language's, and keeps
+  // them on the dashboard's side.
+  const against =
+    mark && !ends ? { direction: languageDirection(language), justifyContent: 'flex-end' } : {};
   return html`<button
     class="grid-more"
     ?data-ends=${ends}
     type="button"
-    style=${styleMap({ gridColumn: String(column + (lane ? 1 : 2)), gridRow: String(row) })}
+    style=${styleMap({ gridColumn: String(column + (lane ? 1 : 2)), gridRow: String(row), ...against })}
     aria-label=${`${ends && !text.includes(drawn) ? `${drawn} ` : ''}${text}${parts}, ${lane ? `${lane.name}, ` : ''}${Leaves.dayName(date, language)}`}
     @pointerdown=${stopCardGesture}
     @click=${(ev: MouseEvent) => {
@@ -2021,7 +2032,7 @@ function renderBandMore(
     }}
     .calendarCardDaySlot=${Activation.COVERED}
   >
-    ${ends ? html`<bdi dir="ltr">${drawn}</bdi>` : text}
+    ${ends ? html`<bdi dir="ltr">${drawn}</bdi>` : html`${words(before)}<span>${`${sign}${count}`}</span>${words(after)}`}
   </button>`;
 }
 

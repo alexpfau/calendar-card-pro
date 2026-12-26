@@ -246,7 +246,10 @@ export interface TodoLeaves {
   rows(layout: 'list' | 'column' | 'day-rows', todos: unknown, rows: TodoRows): unknown;
   /** A Summary day's snippets, its events among them, in the day's order (backlog item 769). */
   summary(todos: unknown, snippets: TodoSnippets): unknown;
-  /** Whether a day drawn in lanes draws any of its to-dos in a lane, by its key (spec §5). */
+  /**
+   * Whether a day drawn in lanes draws any of its to-dos in a lane, by its key (spec §5), or by '' any
+   * across them all, whose list has no lane.
+   */
   inLane(todos: unknown, lane: string, lanes: ReadonlyArray<string>): boolean;
   /** What one of a List day's rows draws: which of its events, or a to-do's key. */
   rowAt(

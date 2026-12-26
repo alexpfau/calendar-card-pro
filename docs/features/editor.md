@@ -53,7 +53,7 @@ setting has a value for every layout:
 
 [Year](/features/year-view) has one page for all it has. **Calendars in Year** is a checkbox per calendar,
 to leave out what fills every week. **Opens In** chooses Planner, Month Columns or Dates, **Viewers Can
-Pick** which of them viewers get, **Months Side by Side** how many Month Columns shows, and **First
+Pick** which of them viewers get, **Scroll Through Months** whether the Planner runs on through the years or shows **One Year at a Time**, **Months Side by Side** how many Month Columns shows, and **First
 Month** where the year begins. Then come **Trips Stacked per Month** and, for Dates, the countdowns.
 A value set in YAML for one mode alone, as under `year: { dates: … }`, is named under its setting, with
 a link to it on Stored Settings.
@@ -141,7 +141,8 @@ Open Full Size button opens it over the dashboard.
 The page starts with **Layout**: Agenda, Grid, Month or Year. Under it, **Opens In** and **Viewers Can
 Pick** choose the mode full size opens in and the ones its switcher offers for that layout. Left at
 **Same as on the Card**, it opens as the card's own layout page says. **Days To Show** comes next,
-which Agenda and Grid read, and **Size**, Panel or Whole Screen, then **Toolbar**: Show Toolbar, the toolbar's controls as chips, the Sidebar Button among
+which Agenda and Grid read: where full size opens in Month or Year, it is folded and says **Only in Agenda
+and Grid**, and it is left out where the full-size switcher offers neither. Then **Size**, Panel or Whole Screen, then **Toolbar**: Show Toolbar, the toolbar's controls as chips, the Sidebar Button among
 them on a card with lists, with their lines and Arrow & Chip Size, as Card & Header draws the
 card's own, which write `toolbar` under `overlay`. Open Full Size is not among them, since the
 full-size card draws Close in its place. So a small card with a lean toolbar can open a full-size
@@ -208,6 +209,12 @@ list's page to its profile's page, and from every other page to the overview. It
 the page scrolled as you left it on the way down. Nothing goes deeper than a layout's topic. At
 the top, Back and the title share the first row, and **Search Settings**, **Undo**, **Redo** and
 **Pick From Preview** sit on the row under it, at every width.
+
+**Reset This Page**, at the foot of a page where something is set, takes every setting of the page back in
+one step and says how many, as in **Reset This Page (3 Settings)**. On a layout's topic it takes what
+all of its modes share, or what the one mode in the bar has of its own. A setting another page is home
+to stays, as Start Date does on How It Opens, and so do your own toolbar buttons. **Undo** brings all of
+it back.
 
 - A page you reached another way than by its row says how to return under its header:
   **Return to Results** after a search result, and **Back to** and the page's name after a link

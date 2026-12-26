@@ -158,6 +158,21 @@ In a Grid with a height of its own, the all-day band takes [at most a third](/fe
 of the events area, so the hours keep their room. Where that leaves out an event, the band's last row
 counts it.
 
+### To-dos Without a Lane Stay in View
+
+With [lanes](/features/lanes) on, the to-dos of a list without a lane left the days and stood in the
+sidebar alone. They now run across all the lanes, on their day and at their time, in Grid, List and Day
+Cards. To keep a list off the days, as before, turn it off there:
+
+```yaml
+profiles:
+  - name: Shopping
+    lane: false
+    todo_lists:
+      - entity: todo.shopping
+        show_in_calendar: false
+```
+
 ### One Day With Lanes Keeps the To-do Sidebar
 
 Grid showing one day with lanes hid the to-do sidebar wherever the lanes didn't all fit beside it. From a

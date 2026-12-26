@@ -401,17 +401,20 @@ export const openedDayStyles: CSSResult = css`
   /* ----- A date of one line, for a finger -----
 
      Its words are about 20px tall, and just past them a press starts an event or opens one. So it
-     answers over the empty room around it too: over a day's name, what the day before leaves under its
-     rows, and under it as far as the rule. Nothing drawn moves for it or changes; the wash and the
-     focus keep to the words. The boxes that hide the name's other forms are given that room above,
-     and take it back, or they would cut it off. */
+     answers over the empty room around it too: over a day's name, what the last row of the day before
+     and its own reach leave, and under it as far as its line, never over the row there, which may have scrolled under a
+     name that stays. Nothing drawn moves for it or changes; the wash and the focus keep to the words.
+     The boxes that hide the name's other forms are given that room above, and take it back, or they
+     would cut it off, and the hidden forms stand that much further away, or theirs would reach into
+     the line beside the one shown. */
   .month-days .month-day-list-header {
-    --calendar-card-date-reach: 16px;
+    --calendar-card-date-reach: 14px;
   }
 
   .day-opens-apart .month-day-list-fit {
     margin-block-start: calc(-1 * var(--calendar-card-date-reach, 12px));
     padding-block-start: var(--calendar-card-date-reach, 12px);
+    row-gap: calc(0.75em + var(--calendar-card-date-reach, 12px));
   }
 
   .day-opens-apart .month-day-list-form,
@@ -423,13 +426,22 @@ export const openedDayStyles: CSSResult = css`
   .month-day-list-header.day-add-button::after {
     content: '';
     position: absolute;
-    inset: calc(-1 * var(--calendar-card-date-reach, 12px)) 0 -6px;
+    inset: calc(-1 * var(--calendar-card-date-reach, 12px)) 0 -2px;
+  }
+
+  .month-day-list-header.day-add-button::after {
+    inset-block-end: 0;
+  }
+
+  /* The next day's name on its way up, whose room above would lie over the one that stays. */
+  .month-days-day[data-pinned] .month-day-list-heading {
+    z-index: 2;
   }
 
   .summary-day .day-opens-apart::before {
     content: '';
     position: absolute;
-    inset: -10px -6px;
+    inset: -7px -6px;
   }
 
   @media (hover: hover) {

@@ -5,7 +5,7 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
 <body>
   <calendar-card-pro-zero-impact-editor>
     #shadow-root
-      #adopted 81020 1a7fe8ffc06c59be
+      #adopted 81349 19c7103909a7334c
       #adopted 5632 b14d76a42d80e5a6
       #adopted 831 a7023a8605d16640
       #comment ""
@@ -94,6 +94,34 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
             <div class="rows">
               #comment "?lit$#$"
               #comment ""
+              <button type="button" class="nav-row" data-focus="nav:opening" aria-labelledby="nav-nav-opening-title" aria-describedby="nav-nav-opening-summary">
+                #text "\n    "
+                #comment "?lit$#$"
+                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon nav-icon">
+                  #text "\n    "
+                  <path d="M19,5V7H15V5H19M9,5V11H5V5H9M19,13V19H15V13H19M9,17V19H5V17H9M21,3H13V9H21V3M11,3H3V13H11V3M21,11H13V21H21V11M11,15H3V21H11V15Z">
+                  #text "\n  "
+                #text "\n    "
+                <span class="nav-text">
+                  #text "\n      "
+                  <span class="nav-title" id="nav-nav-opening-title">
+                    #comment "?lit$#$"
+                    #text "How It Opens"
+                  #text "\n      "
+                  #comment "?lit$#$"
+                  <span class="nav-summary" id="nav-nav-opening-summary">
+                    #comment "?lit$#$"
+                    #text "Modes, how many days, and lanes"
+                  #text "\n    "
+                #text "\n    "
+                #comment "?lit$#$"
+                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon nav-chevron">
+                  #text "\n    "
+                  <path d="M8.59,16.58L13.17,12L8.59,7.41L10,6L16,12L10,18L8.59,16.58Z">
+                  #text "\n  "
+                #text "\n  "
+              #comment ""
+              #comment ""
               <button type="button" class="nav-row" data-focus="nav:which_events" aria-labelledby="nav-nav-which_events-title" aria-describedby="nav-nav-which_events-summary">
                 #text "\n    "
                 #comment "?lit$#$"
@@ -111,7 +139,7 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
                   #comment "?lit$#$"
                   <span class="nav-summary" id="nav-nav-which_events-summary">
                     #comment "?lit$#$"
-                    #text "Date range, filters and empty days"
+                    #text "Filters, order and past events"
                   #text "\n    "
                 #text "\n    "
                 #comment "?lit$#$"

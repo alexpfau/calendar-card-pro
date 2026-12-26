@@ -343,12 +343,14 @@ export function laneRuleProperties(config: Types.Config): Record<string, string>
  * @param config - Configuration resolved for the layout
  * @param place - Where the line before a lane goes, by the lane's place among those drawn, from 0;
  *   the rail is the line before the first; null for one the layout has no place for
+ * @param over - Where the line goes that stands over the first lane, under what is drawn across them all
  * @returns The lines
  */
 export function renderLaneRules(
   count: number,
   config: Types.Config,
   place: (index: number) => Record<string, string> | null,
+  over?: Record<string, string>,
 ): TemplateResult[] {
   const ruled = !ViewConfig.isZeroLength(config.lane_separator_width);
   const lines: TemplateResult[] = [];
@@ -362,6 +364,9 @@ export function renderLaneRules(
         style=${styleMap(at)}
       ></span>`,
     );
+  }
+  if (over && ruled) {
+    lines.push(html`<span class="lane-rule" aria-hidden="true" style=${styleMap(over)}></span>`);
   }
   return lines;
 }

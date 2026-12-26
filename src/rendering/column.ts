@@ -460,18 +460,34 @@ function renderColumnEvent(
  *
  * @param index - The lane's place among those drawn, from 0
  * @param namesOver - Whether each lane's name stands in a row of its own over its cells
+ * @param shared - Whether a row over the lanes holds what belongs to none
  * @returns The row
  */
-function laneRow(index: number, namesOver: boolean): number {
-  return namesOver ? 2 * index + 4 : index + 3;
+function laneRow(index: number, namesOver: boolean, shared: boolean): number {
+  return (namesOver ? 2 * index + 4 : index + 3) + Number(shared);
 }
+
+/**
+ * Whether a day holds to-dos of a list without a lane, drawn across them all (backlog item 970).
+ *
+ * @param day - The day
+ * @param heads - The lanes drawn
+ * @returns True where it does
+ */
+const holdsShared = (day: Types.EventsByDay, heads: ReadonlyArray<LaneRender.LaneHead>): boolean =>
+  heads.length > 0 &&
+  todoLeaves(day.todos)?.inLane(
+    day.todos,
+    '',
+    heads.map(({ key }) => key),
+  ) === true;
 
 /**
  * One day's events in a column drawing lanes, divided among the lanes: a cell per lane, each
  * holding that lane's events as the column draws them, in the lane's row of the day's column
  * (`.column-lanes`). A cell with nothing on keeps its row, and a press there adds an event in the
- * lane's calendar. What belongs to no lane, the day's "No events" notice, runs down every lane's
- * row over the empty cells.
+ * lane's calendar. What belongs to no lane runs across them: the day's "No events" notice down every
+ * lane's row over the empty cells, the to-dos of a list without one in a row over the lanes.
  *
  * @param day - The day
  * @param heads - The lanes drawn, in order
@@ -483,6 +499,7 @@ function laneRow(index: number, namesOver: boolean): number {
  * @param dayLabelId - The id of the day's header, which describes a tappable event
  * @param before - The lane headers drawn before this row of days' own
  * @param namesOver - Whether each lane's name stands in a row of its own over its cells
+ * @param shared - Whether the days have a row over the lanes
  * @returns The cells
  */
 function renderColumnLaneCells(
@@ -496,6 +513,7 @@ function renderColumnLaneCells(
   dayLabelId?: string,
   before = 0,
   namesOver = false,
+  shared = false,
 ): TemplateResult {
   const { lanes, rest } = LaneRender.eventsByLane(day.events, heads);
   const eventsClass = ViewConfig.hasEventGap(config)
@@ -503,6 +521,7 @@ function renderColumnLaneCells(
     : 'column-events';
   const keys = heads.map((head) => head.key);
   const leaves = todoLeaves(day.todos);
+  const across = holdsShared(day, heads);
 
   // Each lane's cell is placed outright, in its lane's row, so the notice laid down the lanes
   // over the empty cells cannot move one out of its place.
@@ -514,7 +533,9 @@ function renderColumnLaneCells(
     const repeated = Presentation.repeatedCountdowns(laneDay.events, config, language);
     const ofEvent = lane ? LaneRender.laneOfEvent(lane.head, before + lane.index) : undefined;
     // The to-dos of the lists drawn in this lane, among its events (spec §5).
-    const todos = lane && leaves?.inLane(day.todos, lane.head.key, keys) ? leaves : undefined;
+    const todos = (lane ? leaves?.inLane(day.todos, lane.head.key, keys) : across)
+      ? leaves
+      : undefined;
     // A lane's cell holding events or to-dos is a group named by its header, as a list's is.
     const grouped = ofEvent !== undefined && (events.length > 0 || todos !== undefined);
     const event = (index: number, at = index, rows?: number, run?: EventRun) =>
@@ -534,22 +555,30 @@ function renderColumnLaneCells(
         run,
       );
     return html`<div
-      class=${lane ? LaneRender.laneCellClass(lane.head, events) : 'lane-cell lane-across'}
+      class=${
+        lane
+          ? LaneRender.laneCellClass(lane.head, events)
+          : across
+            ? 'lane-cell lane-across lane-shared'
+            : 'lane-cell lane-across'
+      }
       data-lane=${lane?.head.key ?? nothing}
       role=${grouped ? 'group' : nothing}
       aria-labelledby=${grouped ? ofEvent.id : nothing}
-      style=${styleMap({ gridArea: lane ? `${laneRow(lane.index, namesOver) - 1} / 1` : undefined })}
+      style=${styleMap({
+        gridArea: lane ? `${laneRow(lane.index, namesOver, shared) - 1} / 1` : undefined,
+      })}
       .calendarCardDaySlot=${lane ? Activation.daySlot(day.timestamp, lane.head.key) : undefined}
     >
       <div class=${eventsClass}>
         ${
-          todos && lane
+          todos
             ? todos.rows('column', day.todos, {
                 events,
                 showLabels: config.show_labels !== false,
                 scaled: TextScale.scalerFor(config),
                 event,
-                lane: lane.head.key,
+                lane: lane?.head.key ?? '',
                 lanes: keys,
                 laneLabel: ofEvent?.label,
               })
@@ -564,7 +593,7 @@ function renderColumnLaneCells(
   };
 
   return html`${heads.map((head, index) => cell(lanes[index], { head, index }))}${
-    rest.length > 0 ? cell(rest) : nothing
+    rest.length > 0 || across ? cell(rest) : nothing
   }`;
 }
 
@@ -588,6 +617,7 @@ function renderColumnLaneCells(
  *   undefined
  * @param before - The lane headers drawn before this row of days' own
  * @param namesOver - Whether each lane's name stands in a row of its own over its cells
+ * @param shared - Whether the days have a row over the lanes
  * @returns Rendered day column
  */
 function renderDayColumn(
@@ -603,6 +633,7 @@ function renderDayColumn(
   ruleWidth?: string,
   before = 0,
   namesOver = false,
+  shared = false,
 ): TemplateResult {
   const dayDate = new Date(day.timestamp);
   const { isToday, isTomorrow, isPast } = Leaves.classifyDay(day.timestamp);
@@ -639,7 +670,9 @@ function renderDayColumn(
       })}
       style=${styleMap({
         gridColumn: String(columnIndex + 1),
-        gridRow: lanes ? `2 / span ${heads.length * (namesOver ? 2 : 1) + 1}` : '2',
+        gridRow: lanes
+          ? `2 / span ${heads.length * (namesOver ? 2 : 1) + 1 + Number(shared)}`
+          : '2',
         ...(ruleWidth !== undefined && {
           '--todo-day-rule-room': ruleRoom(
             gutterLength(ViewConfig.sanitizeGutter(config.day_spacing)),
@@ -675,6 +708,7 @@ function renderDayColumn(
                 dayLabelId,
                 before,
                 namesOver,
+                shared,
               )
             : leaves
               ? leaves.rows('column', day.todos, {
@@ -888,6 +922,7 @@ function renderDayRow(
       : [];
   const gutter = gutterLength(ViewConfig.sanitizeGutter(config.day_spacing));
   const lanes = heads.length > 0;
+  const shared = days.some((day) => holdsShared(day, heads));
   // The lane track comes first, so every day moves one track along.
   const offset = lanes && !namesOver ? 1 : 0;
   const weekRows = buildWeekRows(days, boundaries, config, offset, !second);
@@ -903,8 +938,8 @@ function renderDayRow(
   // Names over the days run across them, so each rule is drawn anew in every lane's own row.
   const separators = drawn.flatMap(({ separator, index }) =>
     namesOver
-      ? heads.map((_, lane) =>
-          renderDaySeparator(separator, index, gutter, lanes, laneRow(lane, namesOver)),
+      ? [...(shared ? [3] : []), ...heads.map((_, lane) => laneRow(lane, namesOver, shared))].map(
+          (row) => renderDaySeparator(separator, index, gutter, lanes, row),
         )
       : renderDaySeparator(separator, index + offset, gutter, lanes),
   );
@@ -922,7 +957,7 @@ function renderDayRow(
             ? `${Constants.UI.LANE_TRACK}px repeat(${tracks}, ${dayTrack})`
             : `repeat(${tracks}, ${dayTrack})`,
         gridTemplateRows: lanes
-          ? `auto auto repeat(${heads.length * (namesOver ? 2 : 1)}, auto)`
+          ? `auto auto repeat(${heads.length * (namesOver ? 2 : 1) + Number(shared)}, auto)`
           : undefined,
         columnGap: gutter,
         ...(over &&
@@ -960,8 +995,14 @@ function renderDayRow(
                       : { gridColumn: '2', gridRow: '3 / -1' }
                     : {
                         gridColumn: '1 / -1',
-                        gridRow: String(laneRow(index, namesOver) - +namesOver),
+                        gridRow: String(laneRow(index, namesOver, shared) - +namesOver),
                       },
+                shared
+                  ? {
+                      gridColumn: '1 / -1',
+                      gridRow: String(laneRow(0, namesOver, shared) - +namesOver),
+                    }
+                  : undefined,
               )}`
           : nothing
       }
@@ -982,13 +1023,14 @@ function renderDayRow(
             : ruleBefore.get(index),
           before,
           namesOver,
+          shared,
         ),
       )}
       ${[...corners, ...separators]}${heads.map((head, index) =>
         LaneRender.renderLaneHeader(
           head,
           before + index,
-          laneRow(index, namesOver) - +namesOver,
+          laneRow(index, namesOver, shared) - +namesOver,
           Activation.OFF_DAYS,
           second,
         ),

@@ -372,7 +372,7 @@ todos:
   horizontal space, it sits above the weather, even when the month label is hidden. Wide Month
   and Grid's all-day band can show **2 overdue** at the top of today. A Grid that shows one day in
   [lanes](#in-a-profiles-lane) counts them lane by lane instead, beside each name, and the panel lists
-  that lane's. What the lists in no lane hold stays beside the date.
+  that lane's. What the lists without a lane hold stays beside the date.
   The day's panel shows it as **⊙ 2** beside today's title, and a narrow month's list under its
   weeks beside the selected day's, as **Today · ⊙ 2** on another day. It opens a panel at the count
   with every overdue to-do, oldest first, as the sidebar's **+N more** opens its section: check one
@@ -397,8 +397,7 @@ todos:
 ::: details When a To-do Is Not on Its Day
 A to-do shows on a day only with a due date, from a list without `show_in_calendar: false`, on a
 day the card shows. A compact card that is folded adds a day for to-dos alone no later than the last
-day its events reach, and hides what its limits leave out until it is unfolded. On a card that draws
-[lanes](#in-a-profiles-lane), a list in no lane shows on no day. With
+day its events reach, and hides what its limits leave out until it is unfolded. With
 `show_completed: false`, a checked to-do stays on its day for the 3 seconds it can be taken back,
 then leaves. The overdue count on today covers every list, including those kept off the days.
 
@@ -513,9 +512,9 @@ profiles:
       - todo.groceries
 ```
 
-| Option            | Type            | Default      | Description                                                                                                        |
-| ----------------- | --------------- | ------------ | ------------------------------------------------------------------------------------------------------------------ |
-| `profiles → lane` | string or false | its own lane | Another profile's `id` to share its lane, a name several profiles share, or `false` to keep its lists out of lanes |
+| Option            | Type            | Default      | Description                                                                                                             |
+| ----------------- | --------------- | ------------ | ----------------------------------------------------------------------------------------------------------------------- |
+| `profiles → lane` | string or false | its own lane | Another profile's `id` to share its lane, a name several profiles share, or `false` to draw its to-dos across all lanes |
 
 - A lane that holds lists and no calendar, such as Household's, comes after the calendars' lanes.
   Its header shows the profile's avatar and name, and the
@@ -530,11 +529,10 @@ profiles:
   with a time is drawn in that lane's part of the day; one with a date alone stays in the all-day
   band, which the lanes share. On one day alone the band is divided too: a to-do with a date alone
   stands under its lane's name.
-- `lane: false` keeps the profile's lists out of the lanes, and its calendars in a lane of their
-  own. Such a list is on no day while the card draws lanes, and nothing counts it there. It stays in
-  the sidebar and the To-dos view, and the overdue count on today's date still counts it. In the
-  visual editor, **Show on Calendar Days** says so under its switch, naming the layouts that draw
-  lanes. The switch keeps its meaning, so a layout that draws no lanes still shows the list.
+- `lane: false` draws the profile's to-dos across all the lanes, as they are everybody's, and leaves
+  its calendars in a lane of their own. List and Day Cards show them in a row over the lanes, and
+  Grid as wide as the day, at their time. In Grid, one with no room among the events is in the day's
+  **+N more**. To keep a list off the days altogether, set `show_in_calendar: false`.
 
 With [`day_tap_action: add-event`](/features/actions#tapping-a-day-to-add-an-event), a tap in a
 lane of lists alone adds a to-do to its list instead of an event: the add form opens on **To-do**,

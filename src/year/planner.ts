@@ -21,6 +21,7 @@ import {
   renderUnnamed,
 } from './grid-parts';
 import type { PlannerHeights } from './heights';
+import { firstOf, monthNumber } from './months';
 import type {
   PlaceSizes,
   PlacedBar,
@@ -48,7 +49,7 @@ const MONTH_LINE = 1;
 /** The dots of a pill, one for each calendar it hides something of. */
 const DOTS = 4;
 
-/** What a Planner is drawn from. */
+/** What a year of a Planner is drawn from. */
 export interface PlannerDraw extends GridWords {
   readonly plan: ReadonlyArray<MonthPlan>;
   readonly placed: ReadonlyArray<PlacedMonth>;
@@ -61,12 +62,6 @@ export interface PlannerDraw extends GridWords {
   /** Which weekdays make a weekend, 0 for Sunday. */
   readonly weekend: ReadonlyArray<number>;
   readonly today: Date;
-  /** What the year is called. */
-  readonly name: string;
-  /** Whether events are still on their way. */
-  readonly busy: boolean;
-  /** What the year says over its days, where it holds nothing. */
-  readonly says?: unknown;
   /** What each day's list holds, month by month; undefined until it is counted. */
   readonly holds?: ReadonlyArray<ReadonlyArray<DayHolds>>;
   /** The day Tab goes to, by its first moment. */
@@ -82,78 +77,120 @@ const px = (value: number) => `${Math.round(value * 10) / 10}px`;
 const faces = (data: ReadonlyArray<AvatarData>, count: number) =>
   html`<span class="year-faces">${data.slice(0, count).map((each) => drawAvatar(each))}</span>`;
 
+/** What a Planner's lines and faces are sized by, for its stylesheet. */
+export const plannerLines = ({ size, dates }: PlannerHeights, { face, barFace }: PlaceSizes) => ({
+  '--year-dates': px(dates),
+  '--year-weekday': px(size.weekday),
+  '--year-icons': px(size.icons),
+  '--year-marks': px(size.marks),
+  '--year-bar': px(size.bar),
+  '--year-title': px(size.text),
+  '--year-face': px(face),
+  '--year-bar-face': px(barFace),
+});
+
 /**
- * Draws it.
+ * Draws the dates over the months.
+ *
+ * @param today - Today's date, or null where its month isn't among them
+ * @param row - Which row of a longer grid it is
+ * @returns The row
+ */
+export const renderDates = (today: number | null, row?: number): TemplateResult =>
+  html`<div class="year-dates" role="row" aria-rowindex=${row ?? nothing}>
+    <span role="columnheader"></span>
+    ${DATES.map(
+      (day) =>
+        html`<span class=${day === today ? 'year-date today' : 'year-date'} role="columnheader"
+          ><b>${day}</b></span
+        >`,
+    )}
+  </div>`;
+
+/** What a year says over its days. */
+export const renderSays = (says: unknown) =>
+  says === undefined
+    ? nothing
+    : html`<div class="year-says"><span role="status">${says}</span></div>`;
+
+/**
+ * Draws a month.
+ *
+ * @param draw - The year it is in
+ * @param at - Which of its months
+ * @param own - Which row of a longer grid it is, and what stands under its name: its year, or nothing
+ * @returns The row
+ */
+export function renderMonthRow(
+  draw: PlannerDraw,
+  at: number,
+  { row, under }: { readonly row?: number; readonly under: string | undefined },
+): TemplateResult {
+  const { month } = draw.plan[at];
+  const { today } = draw;
+  const first = Zone.at(month.year, month.month, 1);
+  const from =
+    monthNumber(month) - monthNumber({ year: Zone.year(today), month: Zone.month(today) });
+  // The days that are over: all of an earlier month, and none of a later one.
+  const over = from < 0 ? month.days : from === 0 ? Zone.date(today) - 1 : 0;
+  const name = monthName(month, monthChoiceLabel(first, draw.language), draw.placed[at]);
+  return html`<div
+    class=${from === 0 ? 'year-month current' : 'year-month'}
+    role="row"
+    aria-rowindex=${row ?? nothing}
+    style=${styleMap({ height: `${draw.heights.months[at]}px` })}
+  >
+    <div class="year-name" role="rowheader">
+      ${renderMonthName(draw, name)}${
+        under === undefined
+          ? renderUnnamed(draw, name)
+          : html`<span>${under}${renderUnnamed(draw, name)}</span>`
+      }
+    </div>
+    ${renderDays(draw, at, from === 0 ? Zone.date(today) : null, over)}${renderItems(draw, at, over)}
+  </div>`;
+}
+
+/** What a year alone is drawn from. */
+export interface YearDraw extends PlannerDraw {
+  /** What the year is called. */
+  readonly name: string;
+  /** Whether events are still on their way. */
+  readonly busy: boolean;
+  /** What the year says over its days, where it holds nothing. */
+  readonly says?: unknown;
+}
+
+/**
+ * Draws a year alone.
  *
  * @param draw - What from
  * @returns The Planner
  */
-export function renderPlanner(draw: PlannerDraw): TemplateResult {
-  const { plan, heights, language, today } = draw;
-  const now = { year: Zone.year(today), month: Zone.month(today), day: Zone.date(today) };
-  const thisMonth = plan.findIndex(
-    ({ month: { year, month } }) => year === now.year && month === now.month,
-  );
-  const { size, dates } = heights;
-  const lines = {
-    '--year-dates': px(dates),
-    '--year-weekday': px(size.weekday),
-    '--year-icons': px(size.icons),
-    '--year-marks': px(size.marks),
-    '--year-bar': px(size.bar),
-    '--year-title': px(size.text),
-    '--year-face': px(draw.sizes.face),
-    '--year-bar-face': px(draw.sizes.barFace),
-  };
+export function renderPlanner(draw: YearDraw): TemplateResult {
+  const { plan, language, today } = draw;
+  const now = monthNumber({ year: Zone.year(today), month: Zone.month(today) });
+  const hasToday = plan.some(({ month }) => monthNumber(month) === now);
   return html`<div
     class="year-planner"
     role="grid"
     aria-label=${draw.name}
     aria-busy=${draw.busy ? 'true' : 'false'}
-    style=${styleMap(lines)}
+    style=${styleMap(plannerLines(draw.heights, draw.sizes))}
     @keydown=${draw.press.key}
     @focusin=${draw.press.focus}
   >
-    <div class="year-dates" role="row">
-      <span role="columnheader"></span>
-      ${DATES.map(
-        (day) =>
-          html`<span
-            class=${thisMonth >= 0 && day === now.day ? 'year-date today' : 'year-date'}
-            role="columnheader"
-            ><b>${day}</b></span
-          >`,
-      )}
-    </div>
-    ${
-      draw.says === undefined
-        ? nothing
-        : html`<div class="year-says"><span role="status">${draw.says}</span></div>`
-    }${repeat(plan, monthKey, ({ month }, at) => {
-      const first = Zone.at(month.year, month.month, 1);
-      // The days that are over: all of an earlier month, none where today isn't in the year.
-      const name = monthName(month, monthChoiceLabel(first, language), draw.placed[at]);
-      const over = at < thisMonth ? month.days : at === thisMonth ? now.day - 1 : 0;
-      return html`<div
-        class=${at === thisMonth ? 'year-month current' : 'year-month'}
-        role="row"
-        style=${styleMap({ height: `${heights.months[at]}px` })}
-      >
-        <div class="year-name" role="rowheader">
-          ${renderMonthName(draw, name)}${
-            at === 0 || month.month === 0
-              ? html`<span>${monthHeadingYear(first, language)}${renderUnnamed(draw, name)}</span>`
-              : renderUnnamed(draw, name)
-          }
-        </div>
-        ${renderDays(draw, at, at === thisMonth ? now.day : null, over)}${renderItems(draw, at, over)}
-      </div>`;
-    })}
+    ${renderDates(hasToday ? Zone.date(today) : null)}${renderSays(draw.says)}${repeat(
+      plan,
+      ({ month }) => monthNumber(month),
+      ({ month }, at) =>
+        renderMonthRow(draw, at, {
+          under:
+            at === 0 || month.month === 0 ? monthHeadingYear(firstOf(month), language) : undefined,
+        }),
+    )}
   </div>`;
 }
-
-/** A month keeps its elements as the year turns or a month ends, so what has focus stays its day. */
-const monthKey = ({ month: { year, month } }: MonthPlan): number => year * 12 + month;
 
 function renderDays(draw: PlannerDraw, at: number, today: number | null, over: number) {
   const {
@@ -433,7 +470,7 @@ function renderMark(
     })}
     .calendarCardEventTap=${tap}
     .calendarCardSource=${source}
-    .calendarCardDaySlot=${several || tap ? COVERED : daySlot(midnight)}
+    .calendarCardDaySlot=${COVERED}
     .calendarCardYearDays=${[day, day] satisfies DaysPressed}
     @pointerdown=${down}
     @click=${click}

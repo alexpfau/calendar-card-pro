@@ -246,22 +246,21 @@ profiles:
     calendars:
       - calendar.anna_work
   - name: Chores
-    lane: false # its to-dos stay in the sidebar
+    lane: false # its to-dos run across all lanes
     todo_lists:
       - todo.chores
 ```
 
-| Option            | Type            | Default      | Description                                                                                                        |
-| ----------------- | --------------- | ------------ | ------------------------------------------------------------------------------------------------------------------ |
-| `profiles → lane` | string or false | its own lane | Another profile's `id` to share its lane, a name several profiles share, or `false` to keep its lists out of lanes |
+| Option            | Type            | Default      | Description                                                                                                             |
+| ----------------- | --------------- | ------------ | ----------------------------------------------------------------------------------------------------------------------- |
+| `profiles → lane` | string or false | its own lane | Another profile's `id` to share its lane, a name several profiles share, or `false` to draw its to-dos across all lanes |
 
 - **A lane one profile holds** shows that profile's avatar in its header, and its rows drop theirs.
 - **A lane several profiles share**, by naming one profile's `id` or the same free text, shows
   the named profile's avatar, or the free text alone, and each row keeps its own avatar and label,
   so Ben's rows in a shared lane still read as Ben's.
-- **`lane: false`** keeps the profile's lists out of the lanes, and its calendars in a lane of
-  their own. While a layout draws lanes, such a list's to-dos are on no day; they stay in the
-  sidebar and the To-dos view. See [In a Profile's Lane](/features/todos#in-a-profiles-lane).
+- **`lane: false`** draws the profile's to-dos across all the lanes, and leaves its calendars in a
+  lane of their own. See [In a Profile's Lane](/features/todos#in-a-profiles-lane).
 
 ## 👯 One Calendar in Two Profiles
 

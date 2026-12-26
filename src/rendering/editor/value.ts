@@ -1166,6 +1166,8 @@ export function yearFormBlock(config: Readonly<Types.Config>): Record<string, un
     ...block,
     start: block.start ?? LayoutLines.opensUnnamed('year', asRaw(config)),
     modes: block.modes ?? LayoutLines.offeredIn('year', asRaw(config)),
+    // YAML reads a bare `off` as false, and so does the card.
+    scroll: block.scroll === 'off' || block.scroll === false ? 'off' : 'auto',
     months: String(block.months ?? 'auto'),
     start_month: Number(month) === 1 ? 'january' : String(month),
     max_rows: block.max_rows === 0 ? ROWS_ALL : String(block.max_rows ?? YEAR_ROWS),

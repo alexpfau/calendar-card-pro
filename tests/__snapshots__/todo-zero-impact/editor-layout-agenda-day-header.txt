@@ -5,7 +5,7 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
 <body>
   <calendar-card-pro-zero-impact-editor>
     #shadow-root
-      #adopted 81020 1a7fe8ffc06c59be
+      #adopted 81349 19c7103909a7334c
       #adopted 5632 b14d76a42d80e5a6
       #adopted 831 a7023a8605d16640
       #comment ""
@@ -736,7 +736,7 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
               <div class="setting-head folds has-facts">
                 #text "\n    "
                 #comment "?lit$#$"
-                <button type="button" class="setting-text setting-toggle" data-focus="fold:day_header:column.day_header_gap" data-field="day_header:column.day_header_gap" aria-expanded="false" aria-label="Day Header Gap, Day Cards, 8px">
+                <button type="button" class="setting-text setting-toggle" data-focus="fold:day_header:column.day_header_gap" data-field="day_header:column.day_header_gap" aria-expanded="false" aria-label="Day Header Gap, Only in Day Cards. Agenda opens in List., 8px">
                   #text "\n            "
                   #comment "?lit$#$"
                   <span class="setting-name">
@@ -778,7 +778,7 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
                       #text "\n  "
                     <span>
                       #comment "?lit$#$"
-                      #text "Day Cards"
+                      #text "Only in Day Cards. Agenda opens in List."
                   #comment ""
                   #text "\n  "
                 #text "\n    "
@@ -800,7 +800,7 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
               <div class="setting-head folds has-facts">
                 #text "\n    "
                 #comment "?lit$#$"
-                <button type="button" class="setting-text setting-toggle" data-focus="fold:day_header:column.day_header_separator_width" data-field="day_header:column.day_header_separator_width" aria-expanded="false" aria-label="Day Header Rule Width, Day Cards, 0px">
+                <button type="button" class="setting-text setting-toggle" data-focus="fold:day_header:column.day_header_separator_width" data-field="day_header:column.day_header_separator_width" aria-expanded="false" aria-label="Day Header Rule Width, Only in Day Cards. Agenda opens in List., 0px">
                   #text "\n            "
                   #comment "?lit$#$"
                   <span class="setting-name">
@@ -849,7 +849,7 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
                       #text "\n  "
                     <span>
                       #comment "?lit$#$"
-                      #text "Day Cards"
+                      #text "Only in Day Cards. Agenda opens in List."
                   #comment ""
                   #text "\n  "
                 #text "\n    "
@@ -874,7 +874,7 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
               <div class="setting-head folds has-facts">
                 #text "\n    "
                 #comment "?lit$#$"
-                <button type="button" class="setting-text setting-toggle" data-focus="fold:day_header:column.day_header_separator_color" data-field="day_header:column.day_header_separator_color" aria-expanded="false" aria-label="Day Header Rule Color, Day Cards, Primary Text, 18%">
+                <button type="button" class="setting-text setting-toggle" data-focus="fold:day_header:column.day_header_separator_color" data-field="day_header:column.day_header_separator_color" aria-expanded="false" aria-label="Day Header Rule Color, Only in Day Cards. Agenda opens in List., Primary Text, 18%">
                   #text "\n            "
                   #comment "?lit$#$"
                   <span class="setting-name">
@@ -916,7 +916,7 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
                       #text "\n  "
                     <span>
                       #comment "?lit$#$"
-                      #text "Day Cards"
+                      #text "Only in Day Cards. Agenda opens in List."
                   #comment ""
                   #text "\n  "
                 #text "\n    "
@@ -2001,6 +2001,8 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
               <path d="M8.59,16.58L13.17,12L8.59,7.41L10,6L16,12L10,18L8.59,16.58Z">
               #text "\n  "
             #text "\n  "
+          #text "\n      "
+          #comment "?lit$#$"
           #text "\n      "
           #comment "?lit$#$"
           <div class="page-foot">

@@ -19,6 +19,8 @@ const words = (from: number, to: number) =>
 /** Where a year begins: this month, or one of the twelve. */
 const START_MONTHS = ['current', 'january', ...words(2, 12)];
 const MONTHS_SHOWN = ['auto', ...words(1, 12)];
+/** Whether the Planner runs on through the years, or shows one at a time. */
+const SCROLLS = ['auto', 'off'];
 const ROWS = [...words(2, 8), ROWS_ALL];
 
 /**
@@ -31,16 +33,17 @@ export function yearSchema({ language, config }: SchemaCtx): HaFormSchema[] {
   const pick = (name: string, values: ReadonlyArray<string>) =>
     select(language, name, values, `${YEAR_KEY}.${name}`);
   const modes = Object.keys(LAYOUTS.year.modes) as Array<Parameters<typeof wordOf>[0]>;
+  const { modes: offered } = yearFormBlock(config);
+  const narrow = narrowMode(config as unknown as Record<string, unknown>, 'year');
+  // What a narrow card opens in is drawn there, whether or not the list names it.
+  const reaches = (mode: string) => (offered as string[]).includes(mode) || narrow === mode;
   return [
     // The editor's own checkboxes, one per calendar (`element.ts` › `_renderYearSources`).
     multiSelect(language, 'sources', []),
     pick('start', modes.map(wordOf)),
     multiSelect(language, 'modes', modes.map(wordOf), `${YEAR_KEY}.start`),
-    // What a narrow card opens in is drawn there, whether or not the list names it.
-    ...((yearFormBlock(config).modes as string[]).includes('month_columns') ||
-    narrowMode(config as unknown as Record<string, unknown>, 'year') === 'month_columns'
-      ? [pick('months', MONTHS_SHOWN)]
-      : []),
+    ...(reaches('planner') ? [pick('scroll', SCROLLS)] : []),
+    ...(reaches('month_columns') ? [pick('months', MONTHS_SHOWN)] : []),
     pick('start_month', START_MONTHS),
     pick('max_rows', ROWS),
     bool('countdown'),
