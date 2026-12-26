@@ -636,7 +636,10 @@ months and is told how far one is from another, so the Planner's may each have a
 What both do with it is `track-form.ts`: `YearColumns` and `YearRows` are what each draws on it. While
 somebody scrolls, nothing in the track is drawn anew, since WebKit snaps at once where anything in a
 scroller is laid out, and a month's height stays what it was even as its events arrive (`YearRows._geo`).
-The track then puts the month on top where it stands. `year.planner.scroll: off` is a year alone, which
+The track then stands where it was asked to: it keeps
+that as months (`Stop`), the first in view, the last, or one to be shown, so ‹ into a year whose events
+are still to come ends with the month before this page whatever they add. A page is what stands whole in
+view, and the next one begins right after it. `year.planner.scroll: off` is a year alone, which
 grows with its months or shares the room it is given, and finds its place by `reading.ts`.
 
 Months side by side are elements of their own, which stick, snap and are drawn by themselves, so the

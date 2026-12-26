@@ -10,7 +10,7 @@ import { type ColumnsHost, YearColumns } from './columns';
 import { YearDates } from './dates';
 import { YearEvents, type YearViewer, isSource } from './events';
 import { GridFocus } from './grid-focus';
-import { monthsOn, yearsOn } from './grid-keys';
+import { yearsOn } from './grid-keys';
 import type { GridPress } from './grid-parts';
 import { type YearHeading, yearHeading } from './heading';
 import { type PlannerHeights, plannerHeights } from './heights';
@@ -110,6 +110,9 @@ const isEmpty = ({ runs, tints, days }: MonthPlan): boolean =>
   !tints.length &&
   days.every(({ once, repeats }) => !once.length && !repeats.length);
 
+const isIn = (day: Date) => (month: YearMonth) =>
+  month.year === Zone.year(day) && month.month === Zone.month(day);
+
 /** When an event ends, as its calendar has it. */
 const endOf = ({ end, _source }: CalendarEventData): string | undefined => {
   const own = _source?.end ?? end;
@@ -201,9 +204,13 @@ export class YearView {
       enter: (day, cell) => this._host.enterDay(day, cell),
       arm: (cell) => this._host.armDay(cell),
       turn: (by, from) => {
-        const { first } = track();
+        const { first, inView } = track();
+        const at = inView.findIndex(isIn(from));
         if (!this._host.turnYear(by) || track().first === first) return undefined;
-        const to = monthsOn(from, track().first - first);
+        // The same row or column of the page turned to, which may have fewer.
+        const months = track().inView;
+        const { year, month, days } = months[Math.min(Math.max(at, 0), months.length - 1)];
+        const to = Zone.at(year, month, Math.min(Zone.date(from), days));
         track().reach(to, false);
         return to;
       },

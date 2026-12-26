@@ -1,7 +1,7 @@
 /**
  * The Planner as it scrolls: the months of four years under one another, the dates staying at their
- * top. It rests on whole months. A card that has the room shows twelve of them, and every other year takes
- * the height of that one, so a page is a year there. In less room fewer are in view, each as high as it
+ * top. It rests on whole months. A card that has the room shows twelve of them, and other years take the
+ * height of that one as far as their trips let them. In less room fewer are in view, each as high as it
  * reads well.
  *
  * What is in view and where it goes is a track's (`track-form.ts`); each month is drawn as a year alone
@@ -75,6 +75,8 @@ export class YearRows extends TrackForm<ColumnsHost, ReadonlyArray<TemplateResul
   private _made = 0;
   private readonly _fit = new Last<PlannerFit>();
   private readonly _placed = new Map<number, Last<PlacedMonth>>();
+  /** Whether other months came into view as their heights were read, once the card had named them. */
+  private _isRenamed = false;
   /** How far the months were scrolled as that was last heard. */
   private _at = 0;
 
@@ -134,16 +136,11 @@ export class YearRows extends TrackForm<ColumnsHost, ReadonlyArray<TemplateResul
     const view = Math.max(1, Math.min(sum(home.months), free));
     const years = new Map(
       [...plans].map(([year, plan]) => {
-        const heights =
-          year === 0
-            ? home
-            : plannerHeights({
-                ...ask,
-                rows: rows(plan),
-                // Every year fills the height this one does, so a page is a year.
-                room: holdsYear ? view + home.dates : null,
-                as: home.size,
-              });
+        if (year === 0) return [year, { plan, heights: home }];
+        const own = { ...ask, rows: rows(plan), as: home.size };
+        const filled = holdsYear && plannerHeights({ ...own, room: view + home.dates });
+        // One that has no room for twelve months, however few of their rows, draws them all.
+        const heights = filled && !filled.scrolls ? filled : plannerHeights({ ...own, room: null });
         return [year, { plan, heights }];
       }),
     );
@@ -161,12 +158,14 @@ export class YearRows extends TrackForm<ColumnsHost, ReadonlyArray<TemplateResul
 
   protected _lay(draws = false): Geometry {
     const geometry = this._geo(draws);
-    const { view, holdsYear, places, start } = geometry;
-    /** How many months one way fit, from one on. */
+    const { view, holdsYear, places, start, room } = geometry;
+    /** How many months one way fit, from one on; no more than a year, so that its pages are years. */
     const fit = (from: number, by: -1 | 1) => {
       let left = view - this._heightOf(from);
       let count = 1;
-      while (left >= this._heightOf(from + by * count)) left -= this._heightOf(from + by * count++);
+      while (count < YEAR && left >= this._heightOf(from + by * count)) {
+        left -= this._heightOf(from + by * count++);
+      }
       return count;
     };
     this._track.lay({
@@ -174,8 +173,6 @@ export class YearRows extends TrackForm<ColumnsHost, ReadonlyArray<TemplateResul
       now: numberOf(new Date()),
       whole: (first) => fit(first, 1),
       upTo: (last) => last - fit(last, -1) + 1,
-      page: (first, by) =>
-        holdsYear ? first + by * YEAR : by > 0 ? first + fit(first, 1) : first - fit(first - 1, -1),
       // A year stands as a year where it fits, so what is picked is found in the one that holds it.
       lands: (month) => (holdsYear ? start + Math.floor((month - start) / YEAR) * YEAR : month),
       between: (from, to) => {
@@ -186,6 +183,7 @@ export class YearRows extends TrackForm<ColumnsHost, ReadonlyArray<TemplateResul
       // Rows are lower than months side by side are wide: a thousand pixels pass sixteen.
       ahead: 18,
       byYear: false,
+      room,
       places,
     });
     return geometry;
@@ -245,7 +243,9 @@ export class YearRows extends TrackForm<ColumnsHost, ReadonlyArray<TemplateResul
   draw(by: RowsDraw): TemplateResult {
     const { loading, press } = by;
     const says = this._saysNow(by.says);
+    const named = this._named;
     const { home, view, places, repeats } = this._lay(true);
+    this._isRenamed = named !== this._named;
     const look = this._look ?? this._guess();
     const language = this._host.language();
     const fit = this._fit.of([places, language], () =>
@@ -286,6 +286,10 @@ export class YearRows extends TrackForm<ColumnsHost, ReadonlyArray<TemplateResul
       </div>
       ${renderSays(says)}
     </div>`;
+  }
+
+  private get _named(): string {
+    return this._geometry ? `${this._track.first} ${this._track.count}` : '';
   }
 
   /** The dates stay over the months. */
@@ -447,6 +451,8 @@ export class YearRows extends TrackForm<ColumnsHost, ReadonlyArray<TemplateResul
       return false;
     }
     this._track.place(track);
+    if (this._isRenamed) this._host.requestUpdate();
+    this._isRenamed = false;
     // Where it was put is nobody's scroll.
     if (!this._track.glides) this._at = track.scrollTop;
     this._fillSoon();

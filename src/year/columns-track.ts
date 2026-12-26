@@ -32,9 +32,7 @@ export interface TrackLayout {
   whole(first: number): number;
   /** The first month in view where one is the last. */
   upTo(last: number): number;
-  /** The first month of the page before one, or after it. */
-  page(first: number, by: -1 | 1): number;
-  /** The first month as one out of view is brought there: that month, or the first of its year. */
+  /** The first month to show one from where that is in view: itself, or the first of its year. */
   lands(month: number): number;
   /** How far it is from one month to a later one, in pixels. */
   between(from: number, to: number): number;
@@ -45,9 +43,18 @@ export interface TrackLayout {
   readonly ahead: number;
   /** Whether it rests on whole years alone, each from where years begin. */
   readonly byYear: boolean;
+  /** What it was laid out for, however much its months hold. */
+  readonly room: string;
   /** What its months' places come from: it stands where it did as long as this is the same. */
   readonly places: string;
 }
+
+/**
+ * Where a track stands, as months rather than pixels. A year's events may arrive once it is there and
+ * change how many months fit, so it is held by what was asked for: a month at its top, and maybe one
+ * that is to be in view with it, or the last one in view.
+ */
+type Stop = { readonly from: number; readonly keeps?: number } | { readonly to: number };
 
 /**
  * The layout of months all as wide as one another.
@@ -70,12 +77,12 @@ export const evenly = ({
   now,
   whole: () => count,
   upTo: (last) => last - count + 1,
-  page: (first, by) => first + by * count,
   lands: (month) => month,
   between: (from, to) => (to - from) * month,
   // Of the narrowest there are, a thousand pixels pass ten; and a whole year goes on to all of the next.
   ahead: 12,
   byYear: count === YEAR,
+  room: `${count} ${month}`,
   places: String(month),
 });
 
@@ -91,8 +98,8 @@ export interface TrackHost {
 export class Track {
   constructor(private readonly _host: TrackHost) {}
 
-  /** The first month in view, or undefined at home. */
-  private _first: number | undefined;
+  /** Where it stands, or undefined at home. */
+  private _stop: Stop | undefined;
   /** Whether somebody turned or scrolled it since a month was last brought into view. */
   private _isRead = false;
   /** Whether the months further out are drawn too, once what is in view stands ({@link TrackLayout.ahead}). */
@@ -118,6 +125,10 @@ export class Track {
    * @param layout - How many fit, how far apart they are, and where today is
    */
   lay(layout: TrackLayout): void {
+    // In another room the month at the top stays there.
+    if (this._stop && this._layout && this._layout.room !== layout.room) {
+      this._stop = { ...this._stop, from: this.first };
+    }
     this._layout = layout;
   }
 
@@ -143,7 +154,23 @@ export class Track {
 
   /** The first month in view. */
   get first(): number {
-    return this._aligned(this._first ?? this.home);
+    return this._firstAt(this._stop);
+  }
+
+  private _firstAt(stop: Stop | undefined): number {
+    if (!stop) return this._aligned(this.home);
+    if ('from' in stop) {
+      const { from, keeps = from } = stop;
+      const isKept = keeps >= from && keeps < from + this._laid.whole(from);
+      return this._aligned(isKept ? from : keeps);
+    }
+    return this._aligned(this._laid.upTo(stop.to));
+  }
+
+  /** The page before the months in view or after them: no month between is left out. */
+  private _page(by: -1 | 1): Stop {
+    const { first } = this;
+    return by > 0 ? { from: first + this.count } : { to: first - 1 };
   }
 
   /** How many whole months are in view. */
@@ -228,7 +255,7 @@ export class Track {
    */
   turn(by: -1 | 1, glides = true): boolean {
     const before = this.first;
-    this._go(this._laid.page(before, by));
+    this._go(this._page(by));
     this._glides &&= glides;
     this._isRead ||= this.first !== before;
     return this.first !== before;
@@ -236,7 +263,7 @@ export class Track {
 
   /** The first month of the page that way, or undefined where there is none. */
   pageBeside(by: -1 | 1): number | undefined {
-    const first = this._aligned(this._laid.page(this.first, by));
+    const first = this._firstAt(this._page(by));
     return first === this.first ? undefined : first;
   }
 
@@ -259,7 +286,9 @@ export class Track {
     this._isRead = false;
     const [first, last] = this.ends;
     if (month < first || month > last) this._around = Math.floor((month - start) / YEAR);
-    if (month < before || month >= before + this.count) this._go(this._laid.lands(month), before);
+    if (month < before || month >= before + this.count) {
+      this._go({ from: this._laid.lands(month), keeps: month }, before);
+    }
   }
 
   /**
@@ -275,20 +304,20 @@ export class Track {
     if (month >= before && month < before + this.count) return true;
     this._isRead = true;
     // A whole year is turned to; of fewer months it comes in from its side.
-    this._go(month < before || this._laid.byYear ? month : this._laid.upTo(month), before);
+    this._go(month < before || this._laid.byYear ? { from: month } : { to: month }, before);
     return true;
   }
 
-  /** The month to keep as the first: none where that is home, which goes on with the days. */
-  private _asFirst(month: number): number | undefined {
+  /** Where to stand: nowhere of its own where that is home, which goes on with the days. */
+  private _standing(stop: Stop): Stop | undefined {
     const { home } = this;
     const [first, last] = this.ends;
-    const isHome = home >= first && home <= last && this._aligned(month) === this._aligned(home);
-    return isHome ? undefined : month;
+    const isHome = home >= first && home <= last && this._firstAt(stop) === this._aligned(home);
+    return isHome ? undefined : stop;
   }
 
-  private _go(month: number | undefined, before = this.first): void {
-    this._first = month === undefined ? undefined : this._asFirst(month);
+  private _go(stop: Stop | undefined, before = this.first): void {
+    this._stop = stop && this._standing(stop);
     const { first } = this;
     if (first === before) return;
     // From far away it comes in over its last pages alone: what is between is worth no drawing.
@@ -424,7 +453,7 @@ export class Track {
     const near = byYear ? start + Math.round((at - start) / YEAR) * YEAR : at;
     const first = this._aligned(near);
     if (first === this.first) return;
-    this._first = this._asFirst(first);
+    this._stop = this._standing({ from: first });
     this._at = first;
     this._isRead = true;
     this._host.moved();
