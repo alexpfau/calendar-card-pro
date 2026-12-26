@@ -1571,6 +1571,7 @@
   "full_size.days": "{count} Tage",
   "full_size.days_one": "1 Tag",
   "full_size.one_day": "1 wird nicht gespeichert, da sonst jedes Layout nur einen Tag zeigt. Wähle für einen Tag unter „{layout}“ {grid} und unter „{opens}“ {day}.",
+  "full_size.days_held": "Keine Anzahl von Tagen, die die Karte verwenden kann, daher bleibt es bei {value}.",
   "full_size.link": "Öffnet in voller Größe in „{layout}“, {days}:",
   "full_size.link_month": "Öffnet in voller Größe in „{layout}“:",
   "full_size.preview": "Die Vorschau zeigt die Großansicht, so breit wie dieser Dialog. In der Großansicht kommt „Schließen“ hinzu.",

@@ -82,7 +82,7 @@ export function dayTapShown(
  * @param config.overlay - Its `overlay:` block
  * @returns `true` where `overlay.tap_action` runs something there
  */
-export function fullSizeTapIsSet({ overlay }: { readonly overlay?: unknown }): boolean {
+function fullSizeTapIsSet({ overlay }: { readonly overlay?: unknown }): boolean {
   const own = Helpers.isConfigBlock(overlay) ? overlay.tap_action : undefined;
   // Full size opens no other, so the action that would does nothing there.
   return cardTapIsSet(own) && (own as Types.ActionConfig).action !== OVERLAY_ACTION;
@@ -99,6 +99,8 @@ function fullSizeDayTap(config: Readonly<Types.Config>): unknown {
   const own: unknown = Helpers.isConfigBlock(config.overlay)
     ? (config.overlay as Record<string, unknown>).day_tap_action
     : undefined;
+  // Written as nothing, it does nothing, which Home Assistant's selector would show as a default.
+  if (own === null) return { action: 'none' };
   if (own !== undefined) return own;
   const card: Types.ActionConfig | undefined = config.day_tap_action;
   // The default is no choice of the author's, and neither is what stands in for it.
@@ -107,6 +109,33 @@ function fullSizeDayTap(config: Readonly<Types.Config>): unknown {
   if (isWritten && pressActionReaches('day_tap_action', card)) return card;
   return { action: fullSizeTapIsSet(config) ? CARD_TAP_ACTION : OPEN_DAY_ACTION };
 }
+
+/**
+ * The same with no `overlay.day_tap_action` written: what a day does at full size anyway, and what
+ * leaving the line out, or resetting it, comes to.
+ *
+ * @param config - Merged configuration
+ * @returns The action
+ */
+const fullSizeDayTapAnyway = (config: Readonly<Types.Config>): unknown =>
+  fullSizeDayTap({
+    ...config,
+    overlay: {
+      ...(Helpers.isConfigBlock(config.overlay) ? config.overlay : {}),
+      day_tap_action: undefined,
+    },
+  } as Types.Config);
+
+/**
+ * Whether a day at full size takes full size's own tap where nothing says otherwise. Only then is
+ * that a choice for it: leaving the line out is the one way to write it, and on a card whose own day
+ * does something that leads there instead.
+ *
+ * @param config - Merged configuration
+ * @returns `true` where it does
+ */
+export const fullSizeDayTakesTap = (config: Readonly<Types.Config>): boolean =>
+  (fullSizeDayTapAnyway(config) as { action?: unknown } | undefined)?.action === CARD_TAP_ACTION;
 
 /** The nested groups of a `weather:` block, each defaulted option by option. */
 const WEATHER_GROUPS = ['date', 'event'] as const;
@@ -1401,10 +1430,7 @@ export function stripOverlayDefaults(config: Readonly<Types.Config>, authored?: 
       continue;
     }
     if (key === 'day_tap_action' && !holdsLine(authored, key, value)) {
-      const without = fullSizeDayTap({
-        ...config,
-        overlay: { ...(block as Record<string, unknown>), day_tap_action: undefined },
-      } as Types.Config);
+      const without = fullSizeDayTapAnyway(config);
       const standsIn = Helpers.isConfigBlock(value) && value.action === CARD_TAP_ACTION;
       if (standsIn || deepEqual(value, without)) continue;
     }

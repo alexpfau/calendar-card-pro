@@ -276,75 +276,75 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
                   #comment "?lit$#$"
                   #comment ""
                   <label class="display-choice">
-                    #text "\n          "
+                    #text "\n            "
                     <input type="radio" name="start-card-year-start" value="planner" data-focus="card:year.start:planner" aria-label="Planner" aria-describedby="start-card-year-start-planner-line">
                       @checked true
                       @value "planner"
                       @indeterminate false
-                    #text "\n          "
+                    #text "\n            "
                     #comment "?lit$#$"
                     <img decoding="sync" src="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2048%2032%22%3E%3Cg%20fill%3D%22%238b8b8b%22%3E%3Crect%20x%3D%222%22%20y%3D%223%22%20width%3D%226%22%20height%3D%224.5%22%20rx%3D%221.5%22%2F%3E%3Crect%20x%3D%222%22%20y%3D%2210.25%22%20width%3D%226%22%20height%3D%224.5%22%20rx%3D%221.5%22%2F%3E%3Crect%20x%3D%222%22%20y%3D%2217.5%22%20width%3D%226%22%20height%3D%224.5%22%20rx%3D%221.5%22%2F%3E%3Crect%20x%3D%222%22%20y%3D%2224.75%22%20width%3D%226%22%20height%3D%224.5%22%20rx%3D%221.5%22%2F%3E%3Crect%20x%3D%2211%22%20y%3D%223%22%20width%3D%2235%22%20height%3D%224.5%22%20rx%3D%221%22%20opacity%3D%22.2%22%2F%3E%3Crect%20x%3D%2211%22%20y%3D%2210.25%22%20width%3D%2235%22%20height%3D%224.5%22%20rx%3D%221%22%20opacity%3D%22.2%22%2F%3E%3Crect%20x%3D%2211%22%20y%3D%2217.5%22%20width%3D%2235%22%20height%3D%224.5%22%20rx%3D%221%22%20opacity%3D%22.2%22%2F%3E%3Crect%20x%3D%2211%22%20y%3D%2224.75%22%20width%3D%2235%22%20height%3D%224.5%22%20rx%3D%221%22%20opacity%3D%22.2%22%2F%3E%3Crect%20x%3D%2217%22%20y%3D%223%22%20width%3D%2212%22%20height%3D%224.5%22%20rx%3D%221.5%22%20opacity%3D%22.7%22%2F%3E%3Crect%20x%3D%2230%22%20y%3D%2210.25%22%20width%3D%2216%22%20height%3D%224.5%22%20rx%3D%221.5%22%20opacity%3D%22.7%22%2F%3E%3Crect%20x%3D%2213%22%20y%3D%2224.75%22%20width%3D%229%22%20height%3D%224.5%22%20rx%3D%221.5%22%20opacity%3D%22.7%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E" class="display-image" alt="">
-                    #text "\n          "
+                    #text "\n            "
                     <span class="display-text">
-                      #text "\n            "
+                      #text "\n              "
                       <span class="display-label">
                         #comment "?lit$#$"
                         #text "Planner"
-                      #text "\n            "
+                      #text "\n              "
                       #comment "?lit$#$"
                       <span class="display-description" id="start-card-year-start-planner-line">
                         #comment "?lit$#$"
                         #text "A row per month"
-                      #text "\n          "
-                    #text "\n        "
+                      #text "\n            "
+                    #text "\n          "
                   #comment ""
                   #comment ""
                   <label class="display-choice">
-                    #text "\n          "
+                    #text "\n            "
                     <input type="radio" name="start-card-year-start" value="month_columns" data-focus="card:year.start:month_columns" aria-label="Month Columns" aria-describedby="start-card-year-start-month_columns-line">
                       @checked false
                       @value "month_columns"
                       @indeterminate false
-                    #text "\n          "
+                    #text "\n            "
                     #comment "?lit$#$"
                     <img decoding="sync" src="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2048%2032%22%3E%3Cg%20fill%3D%22%238b8b8b%22%3E%3Crect%20x%3D%222%22%20y%3D%223%22%20width%3D%2213%22%20height%3D%223.5%22%20rx%3D%221.5%22%2F%3E%3Crect%20x%3D%222%22%20y%3D%229%22%20width%3D%2213%22%20height%3D%2220%22%20rx%3D%221%22%20opacity%3D%22.2%22%2F%3E%3Crect%20x%3D%2217.5%22%20y%3D%223%22%20width%3D%2213%22%20height%3D%223.5%22%20rx%3D%221.5%22%2F%3E%3Crect%20x%3D%2217.5%22%20y%3D%229%22%20width%3D%2213%22%20height%3D%2220%22%20rx%3D%221%22%20opacity%3D%22.2%22%2F%3E%3Crect%20x%3D%2233%22%20y%3D%223%22%20width%3D%2213%22%20height%3D%223.5%22%20rx%3D%221.5%22%2F%3E%3Crect%20x%3D%2233%22%20y%3D%229%22%20width%3D%2213%22%20height%3D%2220%22%20rx%3D%221%22%20opacity%3D%22.2%22%2F%3E%3Crect%20x%3D%2211%22%20y%3D%2212%22%20width%3D%223%22%20height%3D%229%22%20rx%3D%221.5%22%20opacity%3D%22.7%22%2F%3E%3Crect%20x%3D%2226.5%22%20y%3D%2217%22%20width%3D%223%22%20height%3D%2212%22%20rx%3D%221.5%22%20opacity%3D%22.7%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E" class="display-image" alt="">
-                    #text "\n          "
+                    #text "\n            "
                     <span class="display-text">
-                      #text "\n            "
+                      #text "\n              "
                       <span class="display-label">
                         #comment "?lit$#$"
                         #text "Month Columns"
-                      #text "\n            "
+                      #text "\n              "
                       #comment "?lit$#$"
                       <span class="display-description" id="start-card-year-start-month_columns-line">
                         #comment "?lit$#$"
                         #text "Months side by side"
-                      #text "\n          "
-                    #text "\n        "
+                      #text "\n            "
+                    #text "\n          "
                   #comment ""
                   #comment ""
                   <label class="display-choice">
-                    #text "\n          "
+                    #text "\n            "
                     <input type="radio" name="start-card-year-start" value="dates" data-focus="card:year.start:dates" aria-label="Dates" aria-describedby="start-card-year-start-dates-line">
                       @checked false
                       @value "dates"
                       @indeterminate false
-                    #text "\n          "
+                    #text "\n            "
                     #comment "?lit$#$"
                     <img decoding="sync" src="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2048%2032%22%3E%3Cg%20fill%3D%22%238b8b8b%22%3E%3Crect%20x%3D%222%22%20y%3D%223%22%20width%3D%2220%22%20height%3D%224.5%22%20rx%3D%222%22%2F%3E%3Crect%20x%3D%222%22%20y%3D%2210.25%22%20width%3D%225%22%20height%3D%224.5%22%20rx%3D%222.25%22%20opacity%3D%22.7%22%2F%3E%3Crect%20x%3D%2210%22%20y%3D%2210.25%22%20width%3D%2230%22%20height%3D%224.5%22%20rx%3D%222%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%222%22%20y%3D%2217.5%22%20width%3D%225%22%20height%3D%224.5%22%20rx%3D%222.25%22%20opacity%3D%22.7%22%2F%3E%3Crect%20x%3D%2210%22%20y%3D%2217.5%22%20width%3D%2222%22%20height%3D%224.5%22%20rx%3D%222%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%222%22%20y%3D%2224.75%22%20width%3D%225%22%20height%3D%224.5%22%20rx%3D%222.25%22%20opacity%3D%22.7%22%2F%3E%3Crect%20x%3D%2210%22%20y%3D%2224.75%22%20width%3D%2234%22%20height%3D%224.5%22%20rx%3D%222%22%20opacity%3D%22.4%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E" class="display-image" alt="">
-                    #text "\n          "
+                    #text "\n            "
                     <span class="display-text">
-                      #text "\n            "
+                      #text "\n              "
                       <span class="display-label">
                         #comment "?lit$#$"
                         #text "Dates"
-                      #text "\n            "
+                      #text "\n              "
                       #comment "?lit$#$"
                       <span class="display-description" id="start-card-year-start-dates-line">
                         #comment "?lit$#$"
                         #text "A list of dates"
-                      #text "\n          "
-                    #text "\n        "
+                      #text "\n            "
+                    #text "\n          "
                   #comment ""
                   #text "\n    "
                 #text "\n    "

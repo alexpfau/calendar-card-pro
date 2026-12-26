@@ -1571,6 +1571,7 @@
   "full_size.days": "{count} dager",
   "full_size.days_one": "1 dag",
   "full_size.one_day": "1 lagres ikke, siden alle layouter da ville vise én dag. Velg {grid} under «{layout}» og {day} under «{opens}» for én dag.",
+  "full_size.days_held": "Ikke et antall dager kortet kan bruke, så det blir værende {value}.",
   "full_size.link": "Åpnes i full størrelse i «{layout}», {days}:",
   "full_size.link_month": "Åpnes i full størrelse i «{layout}»:",
   "full_size.preview": "Forhåndsvisningen viser fullstørrelsesvisningen, så bred som denne dialogen. I full størrelse kommer «Lukk» i tillegg.",

@@ -1569,6 +1569,7 @@
   "full_size.days": "Dni: {count}",
   "full_size.days_one": "1 dzień",
   "full_size.one_day": "1 nie jest zapisywane, bo każdy układ pokazywałby jeden dzień. Dla jednego dnia wybierz {grid} w „{layout}” i {day} w „{opens}”.",
+  "full_size.days_held": "Tej liczby dni karta nie obsługuje, więc zostaje {value}.",
   "full_size.link": "Otwiera się w pełnym rozmiarze w układzie „{layout}” ({days}):",
   "full_size.link_month": "Otwiera się w pełnym rozmiarze w układzie „{layout}”:",
   "full_size.preview": "Podgląd pokazuje widok w pełnym rozmiarze, tak szeroki jak to okno. W pełnym rozmiarze dochodzi przycisk „Zamknij”.",

@@ -1570,6 +1570,7 @@
   "full_size.days": "{count} dagar",
   "full_size.days_one": "1 dag",
   "full_size.one_day": "1 sparas inte, eftersom alla layouter då skulle visa en dag. Välj {grid} under ”{layout}” och {day} under ”{opens}” för en dag.",
+  "full_size.days_held": "Inte ett antal dagar som kortet kan använda, så det förblir {value}.",
   "full_size.link": "Öppnas i full storlek i {layout}, {days}:",
   "full_size.link_month": "Öppnas i full storlek i {layout}:",
   "full_size.preview": "Förhandsvisningen visar fullstorleksvyn, lika bred som den här dialogrutan. I full storlek tillkommer Stäng.",

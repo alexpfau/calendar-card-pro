@@ -130,6 +130,49 @@ describe('Narrow Start', () => {
     expect(valueOf(written, MODE)).toBe('planner');
   });
 
+  it.each([undefined, 480, 800])(
+    'moves through Year’s modes by arrow, Planner written, narrower than %s',
+    async (below) => {
+      const editor = await page(card({ narrow: { view: 'year', mode: 'planner', below } }));
+      const radios = () => [
+        ...editor.shadowRoot!.querySelectorAll<HTMLInputElement>(`[data-field="${MODE}"] input`),
+      ];
+      const focused = () => editor.shadowRoot!.activeElement as HTMLInputElement;
+      /** The browser's part of an arrow key: the next radio takes focus and the check. */
+      const down = async (): Promise<void> => {
+        const all = radios();
+        const next = all[all.indexOf(focused()) + 1];
+        next.focus();
+        next.click();
+        await editor.updateComplete;
+      };
+      radios()
+        .find(({ value }) => value === 'planner')!
+        .focus();
+      for (const mode of ['month_columns', 'dates']) {
+        await down();
+        expect([focused().value, radios().find(({ checked }) => checked)?.value]).toEqual([
+          mode,
+          mode,
+        ]);
+        expect(lastConfig(editor)!.narrow).toMatchObject({ view: 'year', mode });
+        expect(radios().map(({ value }) => value)).toEqual([
+          'same',
+          'planner',
+          'month_columns',
+          'dates',
+        ]);
+      }
+      // Another layout has its own modes, and a page opened anew offers what the card draws.
+      await changeField(editor, VIEW, 'month');
+      expect(radios().map(({ value }) => value)).not.toContain('planner');
+      await changeField(editor, VIEW, 'year');
+      await goPage(editor, 'card_header');
+      await goPage(editor, 'start');
+      expect(radios().some(({ value }) => value === 'planner')).toBe(below === 800);
+    },
+  );
+
   it('is gone with Reset, the mode and the width with it', async () => {
     const editor = await page(card({ narrow: { view: 'month', mode: 'weeks', below: 700 } }));
     expect(lineOf(editor, VIEW)?.textContent).toContain('Reset');

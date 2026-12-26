@@ -1570,6 +1570,7 @@
   "full_size.days": "Dienas: {count}",
   "full_size.days_one": "1 diena",
   "full_size.one_day": "1 netiek saglabāts, jo katrs izkārtojums rādītu vienu dienu. Vienai dienai izvēlieties {grid} pie „{layout}“ un {day} pie „{opens}“.",
+  "full_size.days_held": "Šādu dienu skaitu karte nevar izmantot, tāpēc paliek {value}.",
   "full_size.link": "Atveras pilnā izmērā izkārtojumā „{layout}“ ({days}):",
   "full_size.link_month": "Atveras pilnā izmērā izkārtojumā „{layout}“:",
   "full_size.preview": "Priekšskatījums rāda pilna izmēra skatu šī loga platumā. Pilnā izmērā tiek pievienota poga „Aizvērt“.",

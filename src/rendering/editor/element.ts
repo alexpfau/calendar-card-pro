@@ -832,9 +832,12 @@ const MODES_FIELDS: Readonly<Record<FieldId, LayoutLines.ModePage>> = {
 /** The same for the layout full size opens in. */
 const FULL_SIZE_MODES = 'actions:overlay.modes' as FieldId;
 
-/** Full size's Days To Show, and how long a 1 typed in it waits for a second digit (`_holdsOneDay`). */
+/** Full size's Days To Show, and how long a count it cannot take waits for more (`_holdsDays`). */
 const FULL_SIZE_DAYS = 'actions:overlay.days_to_show' as FieldId;
-const ONE_DAY_PAUSE = 1000;
+const DAYS_PAUSE = 1000;
+
+/** The mode a narrow card opens in, whose choices depend on what is written (`_narrowModes`). */
+const NARROW_MODE: FieldId = 'card:narrow.mode';
 
 /** Calendars in Year, drawn as a checkbox per calendar. */
 const YEAR_SOURCES = 'card:year.sources' as FieldId;
@@ -845,7 +848,7 @@ const FULL_SIZE_VIEW = 'actions:overlay.view' as FieldId;
 const START_FIELDS: ReadonlyArray<FieldId> = [
   STARTING_LAYOUT,
   'card:narrow.view',
-  'card:narrow.mode',
+  NARROW_MODE,
   FULL_SIZE_VIEW,
   'actions:overlay.mode',
   'layout:list.start',
@@ -972,7 +975,7 @@ export class CalendarCardProEditor extends LitElement {
     this._endPick(false);
     clearTimeout(this._pickRetry);
     this._pickRetry = undefined;
-    this._forgetOneDay();
+    this._forgetDays();
     // The code editor keeps the preview, which goes back to the card as written: the layout it
     // opens in, and none of a Quick Setup still open, whose answers Home Assistant never held.
     this._scopePreview.stop();
@@ -2306,6 +2309,8 @@ export class CalendarCardProEditor extends LitElement {
       this._wordDrafts = new Map();
       this._emptyGridHour = undefined;
       this._previousGridHour = undefined;
+      this._forgetDays();
+      this._narrowModes = undefined;
       this._entryNotice = undefined;
       this._returnSome = false;
       this._returnConditions = undefined;
@@ -2526,6 +2531,7 @@ export class CalendarCardProEditor extends LitElement {
     this._authoredRootKeys = new Set(snapshot.authoredRootKeys);
     this._previousGridHour = snapshot.previousGridHour;
     this._emptyGridHour = undefined;
+    this._forgetDays();
     this._pending = { ...snapshot.pending };
     this._entryKeys = [...snapshot.entryKeys];
     this._buttonKeys = [...snapshot.buttonKeys];
@@ -3738,7 +3744,7 @@ export class CalendarCardProEditor extends LitElement {
         : [...Routing.workspaceFields(frame.schema)].find(
             (field) => [...field.path, field.node.name].join('.') === path.join('.'),
           );
-    if (focusKey === `field:${FULL_SIZE_DAYS}` && this._holdsOneDay(incoming)) return;
+    if (focusKey === `field:${FULL_SIZE_DAYS}` && this._holdsDays(incoming)) return;
     const ctx = this._ctx;
     const setting = moved
       ? EditorLocalize.computeLabel(ctx.language, moved.node, labelPath ?? moved.labelPath)
@@ -3772,45 +3778,88 @@ export class CalendarCardProEditor extends LitElement {
     }
   }
 
-  /** Whether Full Size's Days To Show holds a 1 that was not written, which the line under it says. */
-  @state() private _fullSizeOneDay = false;
+  /**
+   * What Full Size's Days To Show holds that is not the saved count, which its box keeps: a 1, how 14
+   * begins, a number that is no count of days, or nothing, for a box emptied to type anew or one a
+   * browser reads as empty halfway through a number ("1.", "-"). `said` once the line under the field
+   * says that it was not written.
+   */
+  @state() private _daysDraft?: { readonly count?: number; readonly said: boolean };
 
-  /** What says so, once no second digit has come. */
-  private _oneDayPause?: ReturnType<typeof setTimeout>;
+  /** What says so, once nothing more is typed, or waits for a press to end (`_leaveDays`). */
+  private _daysPause?: ReturnType<typeof setTimeout>;
 
   /**
    * Whether a change of Full Size's Days To Show stays in its box: a 1 where the YAML has another
-   * count or none. One day for every layout is no choice there, since Grid has a mode for it, and it
-   * is also how 14 begins. The line under the field says where one day is, once nothing follows.
+   * count or none, anything that is no count of days, and an emptied box, whose line goes once it is
+   * left empty (`_leaveDays`). One day for every layout is no choice
+   * there, since Grid has a mode for it. The box keeps what is typed, since a redraw would otherwise
+   * put the saved count back under the cursor and the next digit would join that.
    *
    * @param incoming - The form's data, as it sent it
    * @returns `true` for a count to leave unwritten
    */
-  private _holdsOneDay(incoming: Record<string, unknown>): boolean {
-    this._forgetOneDay();
+  private _holdsDays(incoming: Record<string, unknown>): boolean {
+    this._forgetDays();
     const { overlay } = this._rawConfig;
-    const isWritten = Helpers.isConfigBlock(overlay) && Number(overlay.days_to_show) === 1;
-    const asked = Routing.atPath(incoming, [FullSize.FULL_SIZE_KEY], 'days_to_show');
-    if (isWritten || asked !== 1) return false;
-    this._oneDayPause = setTimeout(() => {
-      this._fullSizeOneDay = true;
-      this._say(this._oneDayWay(this._ctx));
-    }, ONE_DAY_PAUSE);
+    const written = Helpers.isConfigBlock(overlay) ? overlay.days_to_show : undefined;
+    const count = Routing.atPath(incoming, [FullSize.FULL_SIZE_KEY], 'days_to_show');
+    if (count === undefined) {
+      this._daysDraft = { said: false };
+      return true;
+    }
+    if (typeof count !== 'number' || Number(written) === count) return false;
+    if (Number.isInteger(count) && count > 1) return false;
+    this._daysDraft = { count, said: false };
+    this._daysPause = setTimeout(() => {
+      this._daysDraft = { count, said: true };
+      this._say(this._daysWords(count, this._ctx));
+    }, DAYS_PAUSE);
     return true;
   }
 
-  /** Lets go of a 1 that was not written, and of what waits to say so. */
-  private _forgetOneDay(): void {
-    clearTimeout(this._oneDayPause);
-    this._oneDayPause = undefined;
-    this._fullSizeOneDay = false;
+  /** Lets go of a count that was not written, of the line about it and of what waits to say it. */
+  private _forgetDays(): void {
+    clearTimeout(this._daysPause);
+    this._daysPause = undefined;
+    this._daysDraft = undefined;
   }
 
-  /** The line under Full Size's Days To Show while it holds a 1 that was not written. */
-  private _oneDayNote(field: IndexedField, ctx: SchemaCtx): ShownView.FieldLine['notes'] {
-    return field.id === FULL_SIZE_DAYS && this._fullSizeOneDay
-      ? [{ text: this._oneDayWay(ctx) }]
+  /**
+   * Lets go of it once focus has left the box, which then shows the saved count; one left empty takes
+   * the saved count with it. A press that took the focus ends first: the line under the field goes
+   * too, and what is pressed must not move from under it.
+   *
+   * @param form - The field's form
+   * @param clear - Takes the count out of the YAML
+   */
+  private _leaveDays(form: HTMLElement, clear: () => void): void {
+    if (this._daysDraft === undefined) return;
+    // The browser's own window losing focus leaves the box the focused one.
+    if ((this.renderRoot as ShadowRoot).activeElement === form) return;
+    const isEmpty = this._daysDraft.count === undefined;
+    if (isEmpty || !this.matches(':active')) {
+      this._forgetDays();
+      if (isEmpty) clear();
+      return;
+    }
+    clearTimeout(this._daysPause);
+    this._daysPause = setTimeout(() => this._leaveDays(form, clear), 50);
+  }
+
+  /** The line under Full Size's Days To Show while it holds a count that was not written. */
+  private _daysNote(field: IndexedField, ctx: SchemaCtx): ShownView.FieldLine['notes'] {
+    const { count, said } = this._daysDraft ?? {};
+    return field.id === FULL_SIZE_DAYS && said && count !== undefined
+      ? [{ text: this._daysWords(count, ctx) }]
       : [];
+  }
+
+  /** What it says: where one day is chosen, or which count stays. */
+  private _daysWords(count: number, ctx: SchemaCtx): string {
+    if (count === 1) return this._oneDayWay(ctx);
+    const { days_to_show: value } = Value.overlayFormBlock(this._config!);
+    return this._string(ctx, 'full_size.days_held', { value: String(value) });
   }
 
   /** Where one day is chosen at full size, by the names of the settings that do. */
@@ -4471,6 +4520,12 @@ export class CalendarCardProEditor extends LitElement {
       `${slot}.data`,
       gridHour ? WriteFrames.withValue(projected, field, heldEmpty ? '' : shownHour) : projected,
     );
+    const isDays = field.id === FULL_SIZE_DAYS;
+    // What the form is handed; a write compares with the data as saved.
+    const shown =
+      isDays && this._daysDraft !== undefined
+        ? this._intern(`${slot}.draft`, WriteFrames.withValue(data, field, this._daysDraft.count))
+        : data;
     const words = this._renderWords(WriteFrames.CARD_OWNER, field, all, ctx, slot, show);
     if (words !== undefined) return this._jumpedCardField(field, ctx, words);
     const [hass, feed] = this._feed(schema, ctx.language);
@@ -4555,7 +4610,7 @@ export class CalendarCardProEditor extends LitElement {
             this._heldError(slot, field, workspace, ctx) ??
             this._titleTemplateError(slot, field)
           }
-          .data=${data}
+          .data=${shown}
           .schema=${schema}
           .computeLabel=${text.label}
           .computeHelper=${text.helper}
@@ -4571,7 +4626,12 @@ export class CalendarCardProEditor extends LitElement {
               () => this._applyReset({ kind: 'field', field, workspace }, [], ctx.edited ?? null),
               `field:${field.id}`,
             );
-          } : nothing}
+          } : isDays ? (event: FocusEvent) => this._leaveDays(event.currentTarget as HTMLElement, () => this._commit(
+              this._string(ctx, 'history.change', { setting: fieldLabel(field, ctx.language) }),
+              undefined,
+              () => this._writeOwned(frame, WriteFrames.withValue(data, field, undefined)),
+              `field:${field.id}`,
+            )) : nothing}
           @value-changed=${(event: CustomEvent) => {
             if (clockRoute !== undefined) {
               const next = Routing.atPath(event.detail?.value, field.dataPath, name);
@@ -5210,7 +5270,7 @@ export class CalendarCardProEditor extends LitElement {
     // A control with no head row of its own (the overview's) says its facts on the line under it.
     return {
       line: ShownView.fieldLine({
-        notes: this._oneDayNote(field, ctx),
+        notes: this._daysNote(field, ctx),
         calendars,
         modes,
         actions,
@@ -5640,7 +5700,7 @@ export class CalendarCardProEditor extends LitElement {
       facts: ShownView.spokenFacts(facts, quiet),
       // Folded, only what a mode of the layout has for itself, which the value beside it leaves out.
       line: ShownView.fieldLine({
-        notes: this._oneDayNote(field, ctx),
+        notes: this._daysNote(field, ctx),
         calendars: open ? calendars : undefined,
         modes,
         actions: [],
@@ -6847,6 +6907,7 @@ export class CalendarCardProEditor extends LitElement {
     this._authoredRootKeys = new Set(state.authoredRootKeys);
     // A reset value is read from the YAML again, not from Custom or the text held for it.
     this._colorDrafts = new Map();
+    this._forgetDays();
     const gone = new Set([...clearAdded, ...retire]);
     const kept = [...this._added].filter((key) => !gone.has(key));
     if (kept.length !== this._added.size) this._added = new Set(kept);
@@ -7250,7 +7311,8 @@ export class CalendarCardProEditor extends LitElement {
     this._attachNote = undefined;
     this._addAsks = undefined;
     this._grab = undefined;
-    this._forgetOneDay();
+    this._forgetDays();
+    this._narrowModes = undefined;
     this._releaseSources();
   }
 
@@ -8165,6 +8227,16 @@ export class CalendarCardProEditor extends LitElement {
   }
 
   /**
+   * The modes Mode on Narrow Cards offered when one was picked, for the layout it is for. A written
+   * mode is a choice even where the card draws another, which picking the next one would take from the
+   * list under the cursor; it stays until the page is left.
+   */
+  private _narrowModes?: {
+    readonly entry: StartEntry;
+    readonly options: ReadonlyArray<SelectOption>;
+  };
+
+  /**
    * Where something opens, drawn as a list of radios: Starting Layout, Narrow Cards Open In and the mode
    * there, full size's two, and each layout's Opens In.
    *
@@ -8177,16 +8249,18 @@ export class CalendarCardProEditor extends LitElement {
     const workspace = ctx.workspace ?? ctx.view;
     const all = this._dataIn(workspace, ctx.edited);
     const name = fieldLabel(field, ctx.language);
-    const { options } = (
-      field.node.selector as { select: { options: ReadonlyArray<SelectOption> } }
-    ).select;
+    const own = (field.node.selector as { select: { options: ReadonlyArray<SelectOption> } }).select
+      .options;
     const { wide, narrow } = this._starts();
+    const kept = field.id === NARROW_MODE ? this._narrowModes : undefined;
+    const options =
+      kept && kept.entry === narrow?.entry && kept.options.length > own.length ? kept.options : own;
     // The first choice of a narrow start and of full size's mode follows another setting, whose value
     // its line says.
     const follows =
       field.id === 'card:narrow.view'
         ? this._string(ctx, 'start.same_layout', { start: this._startWords(wide, ctx) })
-        : field.id === 'card:narrow.mode'
+        : field.id === NARROW_MODE
           ? this._sameModeLine(narrow?.place, ctx)
           : field.id === 'actions:overlay.mode'
             ? this._sameModeLine(FullSize.fullSizeSummary(this._rawConfig).place, ctx)
@@ -8217,7 +8291,8 @@ export class CalendarCardProEditor extends LitElement {
           return;
         }
         if (field.dataPath[0] === Value.NARROW_KEY) this._startPreview = 'narrow';
-        const kept = field.id === FULL_SIZE_VIEW ? this._fullSizeLayoutsKept(value) : undefined;
+        if (field.id === NARROW_MODE) this._narrowModes = { entry: narrow!.entry, options };
+        const layouts = field.id === FULL_SIZE_VIEW ? this._fullSizeLayoutsKept(value) : undefined;
         this._commit(
           this._string(ctx, 'history.change', { setting: name }),
           undefined,
@@ -8229,7 +8304,7 @@ export class CalendarCardProEditor extends LitElement {
               workspace,
               ctx.edited ?? null,
             );
-            this._writeFullSizeLayouts(kept);
+            this._writeFullSizeLayouts(layouts);
           },
           `field:${field.id}`,
         );

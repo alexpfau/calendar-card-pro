@@ -237,6 +237,8 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   // over it, `{grid}` and `{day}` what to choose in them.
   'full_size.one_day':
     '1 is not saved, since every layout would show one day. For one day, choose {grid} under {layout} and {day} under {opens}.',
+  // The same for anything else that is no count of days there: 0, -1, 1.5.
+  'full_size.days_held': 'Not a number of days the card can use, so it stays {value}.',
   'full_size.link': 'Opens full size in {layout}, {days}:',
   'full_size.link_month': 'Opens full size in {layout}:',
   // Where only a wide or only a narrow card starts on To-do, which full size then opens on.

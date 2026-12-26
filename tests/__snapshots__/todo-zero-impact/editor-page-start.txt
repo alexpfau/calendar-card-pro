@@ -186,99 +186,99 @@ dom 2: switcher names todos
                   #comment "?lit$#$"
                   #comment ""
                   <label class="display-choice">
-                    #text "\n          "
+                    #text "\n            "
                     <input type="radio" name="start-card-starting_layout" value="agenda" data-focus="card:starting_layout:agenda" aria-label="Agenda" aria-describedby="start-card-starting_layout-agenda-line">
                       @checked true
                       @value "agenda"
                       @indeterminate false
-                    #text "\n          "
+                    #text "\n            "
                     #comment "?lit$#$"
                     <img decoding="sync" src="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2048%2032%22%3E%3Cg%20fill%3D%22%238b8b8b%22%3E%3Crect%20x%3D%222%22%20y%3D%223%22%20width%3D%2210%22%20height%3D%227%22%20rx%3D%222%22%2F%3E%3Crect%20x%3D%2215%22%20y%3D%223%22%20width%3D%2231%22%20height%3D%227%22%20rx%3D%222%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%222%22%20y%3D%2212.5%22%20width%3D%2210%22%20height%3D%227%22%20rx%3D%222%22%2F%3E%3Crect%20x%3D%2215%22%20y%3D%2212.5%22%20width%3D%2231%22%20height%3D%227%22%20rx%3D%222%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%222%22%20y%3D%2222%22%20width%3D%2210%22%20height%3D%227%22%20rx%3D%222%22%2F%3E%3Crect%20x%3D%2215%22%20y%3D%2222%22%20width%3D%2231%22%20height%3D%227%22%20rx%3D%222%22%20opacity%3D%22.4%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E" class="display-image" alt="">
-                    #text "\n          "
+                    #text "\n            "
                     <span class="display-text">
-                      #text "\n            "
+                      #text "\n              "
                       <span class="display-label">
                         #comment "?lit$#$"
                         #text "Agenda"
-                      #text "\n            "
+                      #text "\n              "
                       #comment "?lit$#$"
                       <span class="display-description" id="start-card-starting_layout-agenda-line">
                         #comment "?lit$#$"
                         #text "Your days in order: a list, a summary or side by side"
-                      #text "\n          "
-                    #text "\n        "
+                      #text "\n            "
+                    #text "\n          "
                   #comment ""
                   #comment ""
                   <label class="display-choice">
-                    #text "\n          "
+                    #text "\n            "
                     <input type="radio" name="start-card-starting_layout" value="grid" data-focus="card:starting_layout:grid" aria-label="Grid" aria-describedby="start-card-starting_layout-grid-line">
                       @checked false
                       @value "grid"
                       @indeterminate false
-                    #text "\n          "
+                    #text "\n            "
                     #comment "?lit$#$"
                     <img decoding="sync" src="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2048%2032%22%3E%3Cg%20fill%3D%22%238b8b8b%22%3E%3Crect%20x%3D%229%22%20y%3D%223%22%20width%3D%2211%22%20height%3D%224%22%20rx%3D%221.5%22%2F%3E%3Crect%20x%3D%2222%22%20y%3D%223%22%20width%3D%2211%22%20height%3D%224%22%20rx%3D%221.5%22%2F%3E%3Crect%20x%3D%2235%22%20y%3D%223%22%20width%3D%2211%22%20height%3D%224%22%20rx%3D%221.5%22%2F%3E%3Crect%20x%3D%229%22%20y%3D%229%22%20width%3D%2224%22%20height%3D%223%22%20rx%3D%221.5%22%20opacity%3D%22.55%22%2F%3E%3Crect%20x%3D%222%22%20y%3D%2215.5%22%20width%3D%225%22%20height%3D%221.5%22%20rx%3D%22.75%22%20opacity%3D%22.5%22%2F%3E%3Crect%20x%3D%222%22%20y%3D%2221%22%20width%3D%225%22%20height%3D%221.5%22%20rx%3D%22.75%22%20opacity%3D%22.5%22%2F%3E%3Crect%20x%3D%222%22%20y%3D%2226.5%22%20width%3D%225%22%20height%3D%221.5%22%20rx%3D%22.75%22%20opacity%3D%22.5%22%2F%3E%3Crect%20x%3D%229%22%20y%3D%2214.5%22%20width%3D%2211%22%20height%3D%226%22%20rx%3D%221.5%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%229%22%20y%3D%2223%22%20width%3D%2211%22%20height%3D%225%22%20rx%3D%221.5%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%2222%22%20y%3D%2214.5%22%20width%3D%2211%22%20height%3D%2213.5%22%20rx%3D%221.5%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%2235%22%20y%3D%2219%22%20width%3D%2211%22%20height%3D%227%22%20rx%3D%221.5%22%20opacity%3D%22.4%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E" class="display-image" alt="">
-                    #text "\n          "
+                    #text "\n            "
                     <span class="display-text">
-                      #text "\n            "
+                      #text "\n              "
                       <span class="display-label">
                         #comment "?lit$#$"
                         #text "Grid"
-                      #text "\n            "
+                      #text "\n              "
                       #comment "?lit$#$"
                       <span class="display-description" id="start-card-starting_layout-grid-line">
                         #comment "?lit$#$"
                         #text "Days side by side on an hour axis"
-                      #text "\n          "
-                    #text "\n        "
+                      #text "\n            "
+                    #text "\n          "
                   #comment ""
                   #comment ""
                   <label class="display-choice">
-                    #text "\n          "
+                    #text "\n            "
                     <input type="radio" name="start-card-starting_layout" value="month" data-focus="card:starting_layout:month" aria-label="Month" aria-describedby="start-card-starting_layout-month-line">
                       @checked false
                       @value "month"
                       @indeterminate false
-                    #text "\n          "
+                    #text "\n            "
                     #comment "?lit$#$"
                     <img decoding="sync" src="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2048%2032%22%3E%3Cg%20fill%3D%22%238b8b8b%22%3E%3Crect%20x%3D%222%22%20y%3D%223%22%20width%3D%2244%22%20height%3D%224%22%20rx%3D%221.5%22%2F%3E%3Crect%20x%3D%222%22%20y%3D%229.5%22%20width%3D%225%22%20height%3D%224%22%20rx%3D%221%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%228.5%22%20y%3D%229.5%22%20width%3D%225%22%20height%3D%224%22%20rx%3D%221%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%2215%22%20y%3D%229.5%22%20width%3D%225%22%20height%3D%224%22%20rx%3D%221%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%2221.5%22%20y%3D%229.5%22%20width%3D%225%22%20height%3D%224%22%20rx%3D%221%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%2228%22%20y%3D%229.5%22%20width%3D%225%22%20height%3D%224%22%20rx%3D%221%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%2234.5%22%20y%3D%229.5%22%20width%3D%225%22%20height%3D%224%22%20rx%3D%221%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%2241%22%20y%3D%229.5%22%20width%3D%225%22%20height%3D%224%22%20rx%3D%221%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%222%22%20y%3D%2215%22%20width%3D%225%22%20height%3D%224%22%20rx%3D%221%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%228.5%22%20y%3D%2215%22%20width%3D%2218%22%20height%3D%224%22%20rx%3D%221%22%20opacity%3D%22.55%22%2F%3E%3Crect%20x%3D%2228%22%20y%3D%2215%22%20width%3D%225%22%20height%3D%224%22%20rx%3D%221%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%2234.5%22%20y%3D%2215%22%20width%3D%225%22%20height%3D%224%22%20rx%3D%221%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%2241%22%20y%3D%2215%22%20width%3D%225%22%20height%3D%224%22%20rx%3D%221%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%222%22%20y%3D%2220.5%22%20width%3D%225%22%20height%3D%224%22%20rx%3D%221%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%228.5%22%20y%3D%2220.5%22%20width%3D%225%22%20height%3D%224%22%20rx%3D%221%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%2215%22%20y%3D%2220.5%22%20width%3D%225%22%20height%3D%224%22%20rx%3D%221%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%2221.5%22%20y%3D%2220.5%22%20width%3D%225%22%20height%3D%224%22%20rx%3D%221%22%2F%3E%3Crect%20x%3D%2228%22%20y%3D%2220.5%22%20width%3D%225%22%20height%3D%224%22%20rx%3D%221%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%2234.5%22%20y%3D%2220.5%22%20width%3D%225%22%20height%3D%224%22%20rx%3D%221%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%2241%22%20y%3D%2220.5%22%20width%3D%225%22%20height%3D%224%22%20rx%3D%221%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%222%22%20y%3D%2226%22%20width%3D%225%22%20height%3D%224%22%20rx%3D%221%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%228.5%22%20y%3D%2226%22%20width%3D%225%22%20height%3D%224%22%20rx%3D%221%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%2215%22%20y%3D%2226%22%20width%3D%225%22%20height%3D%224%22%20rx%3D%221%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%2221.5%22%20y%3D%2226%22%20width%3D%225%22%20height%3D%224%22%20rx%3D%221%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%2228%22%20y%3D%2226%22%20width%3D%225%22%20height%3D%224%22%20rx%3D%221%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%2234.5%22%20y%3D%2226%22%20width%3D%225%22%20height%3D%224%22%20rx%3D%221%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%2241%22%20y%3D%2226%22%20width%3D%225%22%20height%3D%224%22%20rx%3D%221%22%20opacity%3D%22.4%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E" class="display-image" alt="">
-                    #text "\n          "
+                    #text "\n            "
                     <span class="display-text">
-                      #text "\n            "
+                      #text "\n              "
                       <span class="display-label">
                         #comment "?lit$#$"
                         #text "Month"
-                      #text "\n            "
+                      #text "\n              "
                       #comment "?lit$#$"
                       <span class="display-description" id="start-card-starting_layout-month-line">
                         #comment "?lit$#$"
                         #text "A whole month, a row per week"
-                      #text "\n          "
-                    #text "\n        "
+                      #text "\n            "
+                    #text "\n          "
                   #comment ""
                   #comment ""
                   <label class="display-choice">
-                    #text "\n          "
+                    #text "\n            "
                     <input type="radio" name="start-card-starting_layout" value="year" data-focus="card:starting_layout:year" aria-label="Year" aria-describedby="start-card-starting_layout-year-line">
                       @checked false
                       @value "year"
                       @indeterminate false
-                    #text "\n          "
+                    #text "\n            "
                     #comment "?lit$#$"
                     <img decoding="sync" src="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2048%2032%22%3E%3Cg%20fill%3D%22%238b8b8b%22%3E%3Crect%20x%3D%222%22%20y%3D%223%22%20width%3D%229.5%22%20height%3D%227.5%22%20rx%3D%221.5%22%2F%3E%3Crect%20x%3D%2213.5%22%20y%3D%223%22%20width%3D%229.5%22%20height%3D%227.5%22%20rx%3D%221.5%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%2225%22%20y%3D%223%22%20width%3D%229.5%22%20height%3D%227.5%22%20rx%3D%221.5%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%2236.5%22%20y%3D%223%22%20width%3D%229.5%22%20height%3D%227.5%22%20rx%3D%221.5%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%222%22%20y%3D%2212.25%22%20width%3D%229.5%22%20height%3D%227.5%22%20rx%3D%221.5%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%2213.5%22%20y%3D%2212.25%22%20width%3D%229.5%22%20height%3D%227.5%22%20rx%3D%221.5%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%2225%22%20y%3D%2212.25%22%20width%3D%229.5%22%20height%3D%227.5%22%20rx%3D%221.5%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%2236.5%22%20y%3D%2212.25%22%20width%3D%229.5%22%20height%3D%227.5%22%20rx%3D%221.5%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%222%22%20y%3D%2221.5%22%20width%3D%229.5%22%20height%3D%227.5%22%20rx%3D%221.5%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%2213.5%22%20y%3D%2221.5%22%20width%3D%229.5%22%20height%3D%227.5%22%20rx%3D%221.5%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%2225%22%20y%3D%2221.5%22%20width%3D%229.5%22%20height%3D%227.5%22%20rx%3D%221.5%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%2236.5%22%20y%3D%2221.5%22%20width%3D%229.5%22%20height%3D%227.5%22%20rx%3D%221.5%22%20opacity%3D%22.4%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E" class="display-image" alt="">
-                    #text "\n          "
+                    #text "\n            "
                     <span class="display-text">
-                      #text "\n            "
+                      #text "\n              "
                       <span class="display-label">
                         #comment "?lit$#$"
                         #text "Year"
-                      #text "\n            "
+                      #text "\n              "
                       #comment "?lit$#$"
                       <span class="display-description" id="start-card-starting_layout-year-line">
                         #comment "?lit$#$"
                         #text "Twelve months at once, or a list of the year’s dates"
-                      #text "\n          "
-                    #text "\n        "
+                      #text "\n            "
+                    #text "\n          "
                   #comment ""
                   #text "\n    "
                 #text "\n    "
@@ -386,122 +386,122 @@ dom 2: switcher names todos
                   #comment "?lit$#$"
                   #comment ""
                   <label class="display-choice">
-                    #text "\n          "
+                    #text "\n            "
                     <input type="radio" name="start-card-narrow-view" value="same" data-focus="card:narrow.view:same" aria-label="Same as Wide Cards" aria-describedby="start-card-narrow-view-same-line">
                       @checked true
                       @value "same"
                       @indeterminate false
-                    #text "\n          "
+                    #text "\n            "
                     #comment "?lit$#$"
-                    #text "\n          "
+                    #text "\n            "
                     <span class="display-text">
-                      #text "\n            "
+                      #text "\n              "
                       <span class="display-label">
                         #comment "?lit$#$"
                         #text "Same as Wide Cards"
-                      #text "\n            "
+                      #text "\n              "
                       #comment "?lit$#$"
                       <span class="display-description" id="start-card-narrow-view-same-line">
                         #comment "?lit$#$"
                         #text "Now Agenda (List)"
-                      #text "\n          "
-                    #text "\n        "
+                      #text "\n            "
+                    #text "\n          "
                   #comment ""
                   #comment ""
                   <label class="display-choice">
-                    #text "\n          "
+                    #text "\n            "
                     <input type="radio" name="start-card-narrow-view" value="agenda" data-focus="card:narrow.view:agenda" aria-label="Agenda" aria-describedby="start-card-narrow-view-agenda-line">
                       @checked false
                       @value "agenda"
                       @indeterminate false
-                    #text "\n          "
+                    #text "\n            "
                     #comment "?lit$#$"
                     <img decoding="sync" src="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2048%2032%22%3E%3Cg%20fill%3D%22%238b8b8b%22%3E%3Crect%20x%3D%222%22%20y%3D%223%22%20width%3D%2210%22%20height%3D%227%22%20rx%3D%222%22%2F%3E%3Crect%20x%3D%2215%22%20y%3D%223%22%20width%3D%2231%22%20height%3D%227%22%20rx%3D%222%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%222%22%20y%3D%2212.5%22%20width%3D%2210%22%20height%3D%227%22%20rx%3D%222%22%2F%3E%3Crect%20x%3D%2215%22%20y%3D%2212.5%22%20width%3D%2231%22%20height%3D%227%22%20rx%3D%222%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%222%22%20y%3D%2222%22%20width%3D%2210%22%20height%3D%227%22%20rx%3D%222%22%2F%3E%3Crect%20x%3D%2215%22%20y%3D%2222%22%20width%3D%2231%22%20height%3D%227%22%20rx%3D%222%22%20opacity%3D%22.4%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E" class="display-image" alt="">
-                    #text "\n          "
+                    #text "\n            "
                     <span class="display-text">
-                      #text "\n            "
+                      #text "\n              "
                       <span class="display-label">
                         #comment "?lit$#$"
                         #text "Agenda"
-                      #text "\n            "
+                      #text "\n              "
                       #comment "?lit$#$"
                       <span class="display-description" id="start-card-narrow-view-agenda-line">
                         #comment "?lit$#$"
                         #text "Your days in order: a list, a summary or side by side"
-                      #text "\n          "
-                    #text "\n        "
+                      #text "\n            "
+                    #text "\n          "
                   #comment ""
                   #comment ""
                   <label class="display-choice">
-                    #text "\n          "
+                    #text "\n            "
                     <input type="radio" name="start-card-narrow-view" value="grid" data-focus="card:narrow.view:grid" aria-label="Grid" aria-describedby="start-card-narrow-view-grid-line">
                       @checked false
                       @value "grid"
                       @indeterminate false
-                    #text "\n          "
+                    #text "\n            "
                     #comment "?lit$#$"
                     <img decoding="sync" src="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2048%2032%22%3E%3Cg%20fill%3D%22%238b8b8b%22%3E%3Crect%20x%3D%229%22%20y%3D%223%22%20width%3D%2211%22%20height%3D%224%22%20rx%3D%221.5%22%2F%3E%3Crect%20x%3D%2222%22%20y%3D%223%22%20width%3D%2211%22%20height%3D%224%22%20rx%3D%221.5%22%2F%3E%3Crect%20x%3D%2235%22%20y%3D%223%22%20width%3D%2211%22%20height%3D%224%22%20rx%3D%221.5%22%2F%3E%3Crect%20x%3D%229%22%20y%3D%229%22%20width%3D%2224%22%20height%3D%223%22%20rx%3D%221.5%22%20opacity%3D%22.55%22%2F%3E%3Crect%20x%3D%222%22%20y%3D%2215.5%22%20width%3D%225%22%20height%3D%221.5%22%20rx%3D%22.75%22%20opacity%3D%22.5%22%2F%3E%3Crect%20x%3D%222%22%20y%3D%2221%22%20width%3D%225%22%20height%3D%221.5%22%20rx%3D%22.75%22%20opacity%3D%22.5%22%2F%3E%3Crect%20x%3D%222%22%20y%3D%2226.5%22%20width%3D%225%22%20height%3D%221.5%22%20rx%3D%22.75%22%20opacity%3D%22.5%22%2F%3E%3Crect%20x%3D%229%22%20y%3D%2214.5%22%20width%3D%2211%22%20height%3D%226%22%20rx%3D%221.5%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%229%22%20y%3D%2223%22%20width%3D%2211%22%20height%3D%225%22%20rx%3D%221.5%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%2222%22%20y%3D%2214.5%22%20width%3D%2211%22%20height%3D%2213.5%22%20rx%3D%221.5%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%2235%22%20y%3D%2219%22%20width%3D%2211%22%20height%3D%227%22%20rx%3D%221.5%22%20opacity%3D%22.4%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E" class="display-image" alt="">
-                    #text "\n          "
+                    #text "\n            "
                     <span class="display-text">
-                      #text "\n            "
+                      #text "\n              "
                       <span class="display-label">
                         #comment "?lit$#$"
                         #text "Grid"
-                      #text "\n            "
+                      #text "\n              "
                       #comment "?lit$#$"
                       <span class="display-description" id="start-card-narrow-view-grid-line">
                         #comment "?lit$#$"
                         #text "Days side by side on an hour axis"
-                      #text "\n          "
-                    #text "\n        "
+                      #text "\n            "
+                    #text "\n          "
                   #comment ""
                   #comment ""
                   <label class="display-choice">
-                    #text "\n          "
+                    #text "\n            "
                     <input type="radio" name="start-card-narrow-view" value="month" data-focus="card:narrow.view:month" aria-label="Month" aria-describedby="start-card-narrow-view-month-line">
                       @checked false
                       @value "month"
                       @indeterminate false
-                    #text "\n          "
+                    #text "\n            "
                     #comment "?lit$#$"
                     <img decoding="sync" src="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2048%2032%22%3E%3Cg%20fill%3D%22%238b8b8b%22%3E%3Crect%20x%3D%222%22%20y%3D%223%22%20width%3D%2244%22%20height%3D%224%22%20rx%3D%221.5%22%2F%3E%3Crect%20x%3D%222%22%20y%3D%229.5%22%20width%3D%225%22%20height%3D%224%22%20rx%3D%221%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%228.5%22%20y%3D%229.5%22%20width%3D%225%22%20height%3D%224%22%20rx%3D%221%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%2215%22%20y%3D%229.5%22%20width%3D%225%22%20height%3D%224%22%20rx%3D%221%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%2221.5%22%20y%3D%229.5%22%20width%3D%225%22%20height%3D%224%22%20rx%3D%221%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%2228%22%20y%3D%229.5%22%20width%3D%225%22%20height%3D%224%22%20rx%3D%221%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%2234.5%22%20y%3D%229.5%22%20width%3D%225%22%20height%3D%224%22%20rx%3D%221%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%2241%22%20y%3D%229.5%22%20width%3D%225%22%20height%3D%224%22%20rx%3D%221%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%222%22%20y%3D%2215%22%20width%3D%225%22%20height%3D%224%22%20rx%3D%221%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%228.5%22%20y%3D%2215%22%20width%3D%2218%22%20height%3D%224%22%20rx%3D%221%22%20opacity%3D%22.55%22%2F%3E%3Crect%20x%3D%2228%22%20y%3D%2215%22%20width%3D%225%22%20height%3D%224%22%20rx%3D%221%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%2234.5%22%20y%3D%2215%22%20width%3D%225%22%20height%3D%224%22%20rx%3D%221%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%2241%22%20y%3D%2215%22%20width%3D%225%22%20height%3D%224%22%20rx%3D%221%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%222%22%20y%3D%2220.5%22%20width%3D%225%22%20height%3D%224%22%20rx%3D%221%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%228.5%22%20y%3D%2220.5%22%20width%3D%225%22%20height%3D%224%22%20rx%3D%221%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%2215%22%20y%3D%2220.5%22%20width%3D%225%22%20height%3D%224%22%20rx%3D%221%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%2221.5%22%20y%3D%2220.5%22%20width%3D%225%22%20height%3D%224%22%20rx%3D%221%22%2F%3E%3Crect%20x%3D%2228%22%20y%3D%2220.5%22%20width%3D%225%22%20height%3D%224%22%20rx%3D%221%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%2234.5%22%20y%3D%2220.5%22%20width%3D%225%22%20height%3D%224%22%20rx%3D%221%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%2241%22%20y%3D%2220.5%22%20width%3D%225%22%20height%3D%224%22%20rx%3D%221%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%222%22%20y%3D%2226%22%20width%3D%225%22%20height%3D%224%22%20rx%3D%221%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%228.5%22%20y%3D%2226%22%20width%3D%225%22%20height%3D%224%22%20rx%3D%221%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%2215%22%20y%3D%2226%22%20width%3D%225%22%20height%3D%224%22%20rx%3D%221%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%2221.5%22%20y%3D%2226%22%20width%3D%225%22%20height%3D%224%22%20rx%3D%221%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%2228%22%20y%3D%2226%22%20width%3D%225%22%20height%3D%224%22%20rx%3D%221%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%2234.5%22%20y%3D%2226%22%20width%3D%225%22%20height%3D%224%22%20rx%3D%221%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%2241%22%20y%3D%2226%22%20width%3D%225%22%20height%3D%224%22%20rx%3D%221%22%20opacity%3D%22.4%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E" class="display-image" alt="">
-                    #text "\n          "
+                    #text "\n            "
                     <span class="display-text">
-                      #text "\n            "
+                      #text "\n              "
                       <span class="display-label">
                         #comment "?lit$#$"
                         #text "Month"
-                      #text "\n            "
+                      #text "\n              "
                       #comment "?lit$#$"
                       <span class="display-description" id="start-card-narrow-view-month-line">
                         #comment "?lit$#$"
                         #text "A whole month, a row per week"
-                      #text "\n          "
-                    #text "\n        "
+                      #text "\n            "
+                    #text "\n          "
                   #comment ""
                   #comment ""
                   <label class="display-choice">
-                    #text "\n          "
+                    #text "\n            "
                     <input type="radio" name="start-card-narrow-view" value="year" data-focus="card:narrow.view:year" aria-label="Year" aria-describedby="start-card-narrow-view-year-line">
                       @checked false
                       @value "year"
                       @indeterminate false
-                    #text "\n          "
+                    #text "\n            "
                     #comment "?lit$#$"
                     <img decoding="sync" src="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2048%2032%22%3E%3Cg%20fill%3D%22%238b8b8b%22%3E%3Crect%20x%3D%222%22%20y%3D%223%22%20width%3D%229.5%22%20height%3D%227.5%22%20rx%3D%221.5%22%2F%3E%3Crect%20x%3D%2213.5%22%20y%3D%223%22%20width%3D%229.5%22%20height%3D%227.5%22%20rx%3D%221.5%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%2225%22%20y%3D%223%22%20width%3D%229.5%22%20height%3D%227.5%22%20rx%3D%221.5%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%2236.5%22%20y%3D%223%22%20width%3D%229.5%22%20height%3D%227.5%22%20rx%3D%221.5%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%222%22%20y%3D%2212.25%22%20width%3D%229.5%22%20height%3D%227.5%22%20rx%3D%221.5%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%2213.5%22%20y%3D%2212.25%22%20width%3D%229.5%22%20height%3D%227.5%22%20rx%3D%221.5%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%2225%22%20y%3D%2212.25%22%20width%3D%229.5%22%20height%3D%227.5%22%20rx%3D%221.5%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%2236.5%22%20y%3D%2212.25%22%20width%3D%229.5%22%20height%3D%227.5%22%20rx%3D%221.5%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%222%22%20y%3D%2221.5%22%20width%3D%229.5%22%20height%3D%227.5%22%20rx%3D%221.5%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%2213.5%22%20y%3D%2221.5%22%20width%3D%229.5%22%20height%3D%227.5%22%20rx%3D%221.5%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%2225%22%20y%3D%2221.5%22%20width%3D%229.5%22%20height%3D%227.5%22%20rx%3D%221.5%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%2236.5%22%20y%3D%2221.5%22%20width%3D%229.5%22%20height%3D%227.5%22%20rx%3D%221.5%22%20opacity%3D%22.4%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E" class="display-image" alt="">
-                    #text "\n          "
+                    #text "\n            "
                     <span class="display-text">
-                      #text "\n            "
+                      #text "\n              "
                       <span class="display-label">
                         #comment "?lit$#$"
                         #text "Year"
-                      #text "\n            "
+                      #text "\n              "
                       #comment "?lit$#$"
                       <span class="display-description" id="start-card-narrow-view-year-line">
                         #comment "?lit$#$"
                         #text "Twelve months at once, or a list of the year’s dates"
-                      #text "\n          "
-                    #text "\n        "
+                      #text "\n            "
+                    #text "\n          "
                   #comment ""
                   #text "\n    "
                 #text "\n    "
@@ -948,99 +948,99 @@ dom 2: switcher names todos
                   #comment "?lit$#$"
                   #comment ""
                   <label class="display-choice">
-                    #text "\n          "
+                    #text "\n            "
                     <input type="radio" name="start-card-starting_layout" value="agenda" data-focus="card:starting_layout:agenda" aria-label="Agenda" aria-describedby="start-card-starting_layout-agenda-line">
                       @checked true
                       @value "agenda"
                       @indeterminate false
-                    #text "\n          "
+                    #text "\n            "
                     #comment "?lit$#$"
                     <img decoding="sync" src="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2048%2032%22%3E%3Cg%20fill%3D%22%238b8b8b%22%3E%3Crect%20x%3D%222%22%20y%3D%223%22%20width%3D%2210%22%20height%3D%227%22%20rx%3D%222%22%2F%3E%3Crect%20x%3D%2215%22%20y%3D%223%22%20width%3D%2231%22%20height%3D%227%22%20rx%3D%222%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%222%22%20y%3D%2212.5%22%20width%3D%2210%22%20height%3D%227%22%20rx%3D%222%22%2F%3E%3Crect%20x%3D%2215%22%20y%3D%2212.5%22%20width%3D%2231%22%20height%3D%227%22%20rx%3D%222%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%222%22%20y%3D%2222%22%20width%3D%2210%22%20height%3D%227%22%20rx%3D%222%22%2F%3E%3Crect%20x%3D%2215%22%20y%3D%2222%22%20width%3D%2231%22%20height%3D%227%22%20rx%3D%222%22%20opacity%3D%22.4%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E" class="display-image" alt="">
-                    #text "\n          "
+                    #text "\n            "
                     <span class="display-text">
-                      #text "\n            "
+                      #text "\n              "
                       <span class="display-label">
                         #comment "?lit$#$"
                         #text "Agenda"
-                      #text "\n            "
+                      #text "\n              "
                       #comment "?lit$#$"
                       <span class="display-description" id="start-card-starting_layout-agenda-line">
                         #comment "?lit$#$"
                         #text "Your days in order: a list, a summary or side by side"
-                      #text "\n          "
-                    #text "\n        "
+                      #text "\n            "
+                    #text "\n          "
                   #comment ""
                   #comment ""
                   <label class="display-choice">
-                    #text "\n          "
+                    #text "\n            "
                     <input type="radio" name="start-card-starting_layout" value="grid" data-focus="card:starting_layout:grid" aria-label="Grid" aria-describedby="start-card-starting_layout-grid-line">
                       @checked false
                       @value "grid"
                       @indeterminate false
-                    #text "\n          "
+                    #text "\n            "
                     #comment "?lit$#$"
                     <img decoding="sync" src="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2048%2032%22%3E%3Cg%20fill%3D%22%238b8b8b%22%3E%3Crect%20x%3D%229%22%20y%3D%223%22%20width%3D%2211%22%20height%3D%224%22%20rx%3D%221.5%22%2F%3E%3Crect%20x%3D%2222%22%20y%3D%223%22%20width%3D%2211%22%20height%3D%224%22%20rx%3D%221.5%22%2F%3E%3Crect%20x%3D%2235%22%20y%3D%223%22%20width%3D%2211%22%20height%3D%224%22%20rx%3D%221.5%22%2F%3E%3Crect%20x%3D%229%22%20y%3D%229%22%20width%3D%2224%22%20height%3D%223%22%20rx%3D%221.5%22%20opacity%3D%22.55%22%2F%3E%3Crect%20x%3D%222%22%20y%3D%2215.5%22%20width%3D%225%22%20height%3D%221.5%22%20rx%3D%22.75%22%20opacity%3D%22.5%22%2F%3E%3Crect%20x%3D%222%22%20y%3D%2221%22%20width%3D%225%22%20height%3D%221.5%22%20rx%3D%22.75%22%20opacity%3D%22.5%22%2F%3E%3Crect%20x%3D%222%22%20y%3D%2226.5%22%20width%3D%225%22%20height%3D%221.5%22%20rx%3D%22.75%22%20opacity%3D%22.5%22%2F%3E%3Crect%20x%3D%229%22%20y%3D%2214.5%22%20width%3D%2211%22%20height%3D%226%22%20rx%3D%221.5%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%229%22%20y%3D%2223%22%20width%3D%2211%22%20height%3D%225%22%20rx%3D%221.5%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%2222%22%20y%3D%2214.5%22%20width%3D%2211%22%20height%3D%2213.5%22%20rx%3D%221.5%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%2235%22%20y%3D%2219%22%20width%3D%2211%22%20height%3D%227%22%20rx%3D%221.5%22%20opacity%3D%22.4%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E" class="display-image" alt="">
-                    #text "\n          "
+                    #text "\n            "
                     <span class="display-text">
-                      #text "\n            "
+                      #text "\n              "
                       <span class="display-label">
                         #comment "?lit$#$"
                         #text "Grid"
-                      #text "\n            "
+                      #text "\n              "
                       #comment "?lit$#$"
                       <span class="display-description" id="start-card-starting_layout-grid-line">
                         #comment "?lit$#$"
                         #text "Days side by side on an hour axis"
-                      #text "\n          "
-                    #text "\n        "
+                      #text "\n            "
+                    #text "\n          "
                   #comment ""
                   #comment ""
                   <label class="display-choice">
-                    #text "\n          "
+                    #text "\n            "
                     <input type="radio" name="start-card-starting_layout" value="month" data-focus="card:starting_layout:month" aria-label="Month" aria-describedby="start-card-starting_layout-month-line">
                       @checked false
                       @value "month"
                       @indeterminate false
-                    #text "\n          "
+                    #text "\n            "
                     #comment "?lit$#$"
                     <img decoding="sync" src="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2048%2032%22%3E%3Cg%20fill%3D%22%238b8b8b%22%3E%3Crect%20x%3D%222%22%20y%3D%223%22%20width%3D%2244%22%20height%3D%224%22%20rx%3D%221.5%22%2F%3E%3Crect%20x%3D%222%22%20y%3D%229.5%22%20width%3D%225%22%20height%3D%224%22%20rx%3D%221%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%228.5%22%20y%3D%229.5%22%20width%3D%225%22%20height%3D%224%22%20rx%3D%221%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%2215%22%20y%3D%229.5%22%20width%3D%225%22%20height%3D%224%22%20rx%3D%221%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%2221.5%22%20y%3D%229.5%22%20width%3D%225%22%20height%3D%224%22%20rx%3D%221%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%2228%22%20y%3D%229.5%22%20width%3D%225%22%20height%3D%224%22%20rx%3D%221%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%2234.5%22%20y%3D%229.5%22%20width%3D%225%22%20height%3D%224%22%20rx%3D%221%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%2241%22%20y%3D%229.5%22%20width%3D%225%22%20height%3D%224%22%20rx%3D%221%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%222%22%20y%3D%2215%22%20width%3D%225%22%20height%3D%224%22%20rx%3D%221%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%228.5%22%20y%3D%2215%22%20width%3D%2218%22%20height%3D%224%22%20rx%3D%221%22%20opacity%3D%22.55%22%2F%3E%3Crect%20x%3D%2228%22%20y%3D%2215%22%20width%3D%225%22%20height%3D%224%22%20rx%3D%221%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%2234.5%22%20y%3D%2215%22%20width%3D%225%22%20height%3D%224%22%20rx%3D%221%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%2241%22%20y%3D%2215%22%20width%3D%225%22%20height%3D%224%22%20rx%3D%221%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%222%22%20y%3D%2220.5%22%20width%3D%225%22%20height%3D%224%22%20rx%3D%221%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%228.5%22%20y%3D%2220.5%22%20width%3D%225%22%20height%3D%224%22%20rx%3D%221%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%2215%22%20y%3D%2220.5%22%20width%3D%225%22%20height%3D%224%22%20rx%3D%221%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%2221.5%22%20y%3D%2220.5%22%20width%3D%225%22%20height%3D%224%22%20rx%3D%221%22%2F%3E%3Crect%20x%3D%2228%22%20y%3D%2220.5%22%20width%3D%225%22%20height%3D%224%22%20rx%3D%221%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%2234.5%22%20y%3D%2220.5%22%20width%3D%225%22%20height%3D%224%22%20rx%3D%221%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%2241%22%20y%3D%2220.5%22%20width%3D%225%22%20height%3D%224%22%20rx%3D%221%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%222%22%20y%3D%2226%22%20width%3D%225%22%20height%3D%224%22%20rx%3D%221%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%228.5%22%20y%3D%2226%22%20width%3D%225%22%20height%3D%224%22%20rx%3D%221%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%2215%22%20y%3D%2226%22%20width%3D%225%22%20height%3D%224%22%20rx%3D%221%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%2221.5%22%20y%3D%2226%22%20width%3D%225%22%20height%3D%224%22%20rx%3D%221%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%2228%22%20y%3D%2226%22%20width%3D%225%22%20height%3D%224%22%20rx%3D%221%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%2234.5%22%20y%3D%2226%22%20width%3D%225%22%20height%3D%224%22%20rx%3D%221%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%2241%22%20y%3D%2226%22%20width%3D%225%22%20height%3D%224%22%20rx%3D%221%22%20opacity%3D%22.4%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E" class="display-image" alt="">
-                    #text "\n          "
+                    #text "\n            "
                     <span class="display-text">
-                      #text "\n            "
+                      #text "\n              "
                       <span class="display-label">
                         #comment "?lit$#$"
                         #text "Month"
-                      #text "\n            "
+                      #text "\n              "
                       #comment "?lit$#$"
                       <span class="display-description" id="start-card-starting_layout-month-line">
                         #comment "?lit$#$"
                         #text "A whole month, a row per week"
-                      #text "\n          "
-                    #text "\n        "
+                      #text "\n            "
+                    #text "\n          "
                   #comment ""
                   #comment ""
                   <label class="display-choice">
-                    #text "\n          "
+                    #text "\n            "
                     <input type="radio" name="start-card-starting_layout" value="year" data-focus="card:starting_layout:year" aria-label="Year" aria-describedby="start-card-starting_layout-year-line">
                       @checked false
                       @value "year"
                       @indeterminate false
-                    #text "\n          "
+                    #text "\n            "
                     #comment "?lit$#$"
                     <img decoding="sync" src="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2048%2032%22%3E%3Cg%20fill%3D%22%238b8b8b%22%3E%3Crect%20x%3D%222%22%20y%3D%223%22%20width%3D%229.5%22%20height%3D%227.5%22%20rx%3D%221.5%22%2F%3E%3Crect%20x%3D%2213.5%22%20y%3D%223%22%20width%3D%229.5%22%20height%3D%227.5%22%20rx%3D%221.5%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%2225%22%20y%3D%223%22%20width%3D%229.5%22%20height%3D%227.5%22%20rx%3D%221.5%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%2236.5%22%20y%3D%223%22%20width%3D%229.5%22%20height%3D%227.5%22%20rx%3D%221.5%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%222%22%20y%3D%2212.25%22%20width%3D%229.5%22%20height%3D%227.5%22%20rx%3D%221.5%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%2213.5%22%20y%3D%2212.25%22%20width%3D%229.5%22%20height%3D%227.5%22%20rx%3D%221.5%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%2225%22%20y%3D%2212.25%22%20width%3D%229.5%22%20height%3D%227.5%22%20rx%3D%221.5%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%2236.5%22%20y%3D%2212.25%22%20width%3D%229.5%22%20height%3D%227.5%22%20rx%3D%221.5%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%222%22%20y%3D%2221.5%22%20width%3D%229.5%22%20height%3D%227.5%22%20rx%3D%221.5%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%2213.5%22%20y%3D%2221.5%22%20width%3D%229.5%22%20height%3D%227.5%22%20rx%3D%221.5%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%2225%22%20y%3D%2221.5%22%20width%3D%229.5%22%20height%3D%227.5%22%20rx%3D%221.5%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%2236.5%22%20y%3D%2221.5%22%20width%3D%229.5%22%20height%3D%227.5%22%20rx%3D%221.5%22%20opacity%3D%22.4%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E" class="display-image" alt="">
-                    #text "\n          "
+                    #text "\n            "
                     <span class="display-text">
-                      #text "\n            "
+                      #text "\n              "
                       <span class="display-label">
                         #comment "?lit$#$"
                         #text "Year"
-                      #text "\n            "
+                      #text "\n              "
                       #comment "?lit$#$"
                       <span class="display-description" id="start-card-starting_layout-year-line">
                         #comment "?lit$#$"
                         #text "Twelve months at once, or a list of the year’s dates"
-                      #text "\n          "
-                    #text "\n        "
+                      #text "\n            "
+                    #text "\n          "
                   #comment ""
                   #text "\n    "
                 #text "\n    "
@@ -1148,122 +1148,122 @@ dom 2: switcher names todos
                   #comment "?lit$#$"
                   #comment ""
                   <label class="display-choice">
-                    #text "\n          "
+                    #text "\n            "
                     <input type="radio" name="start-card-narrow-view" value="same" data-focus="card:narrow.view:same" aria-label="Same as Wide Cards" aria-describedby="start-card-narrow-view-same-line">
                       @checked true
                       @value "same"
                       @indeterminate false
-                    #text "\n          "
+                    #text "\n            "
                     #comment "?lit$#$"
-                    #text "\n          "
+                    #text "\n            "
                     <span class="display-text">
-                      #text "\n            "
+                      #text "\n              "
                       <span class="display-label">
                         #comment "?lit$#$"
                         #text "Same as Wide Cards"
-                      #text "\n            "
+                      #text "\n              "
                       #comment "?lit$#$"
                       <span class="display-description" id="start-card-narrow-view-same-line">
                         #comment "?lit$#$"
                         #text "Now Agenda (List)"
-                      #text "\n          "
-                    #text "\n        "
+                      #text "\n            "
+                    #text "\n          "
                   #comment ""
                   #comment ""
                   <label class="display-choice">
-                    #text "\n          "
+                    #text "\n            "
                     <input type="radio" name="start-card-narrow-view" value="agenda" data-focus="card:narrow.view:agenda" aria-label="Agenda" aria-describedby="start-card-narrow-view-agenda-line">
                       @checked false
                       @value "agenda"
                       @indeterminate false
-                    #text "\n          "
+                    #text "\n            "
                     #comment "?lit$#$"
                     <img decoding="sync" src="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2048%2032%22%3E%3Cg%20fill%3D%22%238b8b8b%22%3E%3Crect%20x%3D%222%22%20y%3D%223%22%20width%3D%2210%22%20height%3D%227%22%20rx%3D%222%22%2F%3E%3Crect%20x%3D%2215%22%20y%3D%223%22%20width%3D%2231%22%20height%3D%227%22%20rx%3D%222%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%222%22%20y%3D%2212.5%22%20width%3D%2210%22%20height%3D%227%22%20rx%3D%222%22%2F%3E%3Crect%20x%3D%2215%22%20y%3D%2212.5%22%20width%3D%2231%22%20height%3D%227%22%20rx%3D%222%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%222%22%20y%3D%2222%22%20width%3D%2210%22%20height%3D%227%22%20rx%3D%222%22%2F%3E%3Crect%20x%3D%2215%22%20y%3D%2222%22%20width%3D%2231%22%20height%3D%227%22%20rx%3D%222%22%20opacity%3D%22.4%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E" class="display-image" alt="">
-                    #text "\n          "
+                    #text "\n            "
                     <span class="display-text">
-                      #text "\n            "
+                      #text "\n              "
                       <span class="display-label">
                         #comment "?lit$#$"
                         #text "Agenda"
-                      #text "\n            "
+                      #text "\n              "
                       #comment "?lit$#$"
                       <span class="display-description" id="start-card-narrow-view-agenda-line">
                         #comment "?lit$#$"
                         #text "Your days in order: a list, a summary or side by side"
-                      #text "\n          "
-                    #text "\n        "
+                      #text "\n            "
+                    #text "\n          "
                   #comment ""
                   #comment ""
                   <label class="display-choice">
-                    #text "\n          "
+                    #text "\n            "
                     <input type="radio" name="start-card-narrow-view" value="grid" data-focus="card:narrow.view:grid" aria-label="Grid" aria-describedby="start-card-narrow-view-grid-line">
                       @checked false
                       @value "grid"
                       @indeterminate false
-                    #text "\n          "
+                    #text "\n            "
                     #comment "?lit$#$"
                     <img decoding="sync" src="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2048%2032%22%3E%3Cg%20fill%3D%22%238b8b8b%22%3E%3Crect%20x%3D%229%22%20y%3D%223%22%20width%3D%2211%22%20height%3D%224%22%20rx%3D%221.5%22%2F%3E%3Crect%20x%3D%2222%22%20y%3D%223%22%20width%3D%2211%22%20height%3D%224%22%20rx%3D%221.5%22%2F%3E%3Crect%20x%3D%2235%22%20y%3D%223%22%20width%3D%2211%22%20height%3D%224%22%20rx%3D%221.5%22%2F%3E%3Crect%20x%3D%229%22%20y%3D%229%22%20width%3D%2224%22%20height%3D%223%22%20rx%3D%221.5%22%20opacity%3D%22.55%22%2F%3E%3Crect%20x%3D%222%22%20y%3D%2215.5%22%20width%3D%225%22%20height%3D%221.5%22%20rx%3D%22.75%22%20opacity%3D%22.5%22%2F%3E%3Crect%20x%3D%222%22%20y%3D%2221%22%20width%3D%225%22%20height%3D%221.5%22%20rx%3D%22.75%22%20opacity%3D%22.5%22%2F%3E%3Crect%20x%3D%222%22%20y%3D%2226.5%22%20width%3D%225%22%20height%3D%221.5%22%20rx%3D%22.75%22%20opacity%3D%22.5%22%2F%3E%3Crect%20x%3D%229%22%20y%3D%2214.5%22%20width%3D%2211%22%20height%3D%226%22%20rx%3D%221.5%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%229%22%20y%3D%2223%22%20width%3D%2211%22%20height%3D%225%22%20rx%3D%221.5%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%2222%22%20y%3D%2214.5%22%20width%3D%2211%22%20height%3D%2213.5%22%20rx%3D%221.5%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%2235%22%20y%3D%2219%22%20width%3D%2211%22%20height%3D%227%22%20rx%3D%221.5%22%20opacity%3D%22.4%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E" class="display-image" alt="">
-                    #text "\n          "
+                    #text "\n            "
                     <span class="display-text">
-                      #text "\n            "
+                      #text "\n              "
                       <span class="display-label">
                         #comment "?lit$#$"
                         #text "Grid"
-                      #text "\n            "
+                      #text "\n              "
                       #comment "?lit$#$"
                       <span class="display-description" id="start-card-narrow-view-grid-line">
                         #comment "?lit$#$"
                         #text "Days side by side on an hour axis"
-                      #text "\n          "
-                    #text "\n        "
+                      #text "\n            "
+                    #text "\n          "
                   #comment ""
                   #comment ""
                   <label class="display-choice">
-                    #text "\n          "
+                    #text "\n            "
                     <input type="radio" name="start-card-narrow-view" value="month" data-focus="card:narrow.view:month" aria-label="Month" aria-describedby="start-card-narrow-view-month-line">
                       @checked false
                       @value "month"
                       @indeterminate false
-                    #text "\n          "
+                    #text "\n            "
                     #comment "?lit$#$"
                     <img decoding="sync" src="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2048%2032%22%3E%3Cg%20fill%3D%22%238b8b8b%22%3E%3Crect%20x%3D%222%22%20y%3D%223%22%20width%3D%2244%22%20height%3D%224%22%20rx%3D%221.5%22%2F%3E%3Crect%20x%3D%222%22%20y%3D%229.5%22%20width%3D%225%22%20height%3D%224%22%20rx%3D%221%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%228.5%22%20y%3D%229.5%22%20width%3D%225%22%20height%3D%224%22%20rx%3D%221%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%2215%22%20y%3D%229.5%22%20width%3D%225%22%20height%3D%224%22%20rx%3D%221%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%2221.5%22%20y%3D%229.5%22%20width%3D%225%22%20height%3D%224%22%20rx%3D%221%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%2228%22%20y%3D%229.5%22%20width%3D%225%22%20height%3D%224%22%20rx%3D%221%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%2234.5%22%20y%3D%229.5%22%20width%3D%225%22%20height%3D%224%22%20rx%3D%221%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%2241%22%20y%3D%229.5%22%20width%3D%225%22%20height%3D%224%22%20rx%3D%221%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%222%22%20y%3D%2215%22%20width%3D%225%22%20height%3D%224%22%20rx%3D%221%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%228.5%22%20y%3D%2215%22%20width%3D%2218%22%20height%3D%224%22%20rx%3D%221%22%20opacity%3D%22.55%22%2F%3E%3Crect%20x%3D%2228%22%20y%3D%2215%22%20width%3D%225%22%20height%3D%224%22%20rx%3D%221%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%2234.5%22%20y%3D%2215%22%20width%3D%225%22%20height%3D%224%22%20rx%3D%221%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%2241%22%20y%3D%2215%22%20width%3D%225%22%20height%3D%224%22%20rx%3D%221%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%222%22%20y%3D%2220.5%22%20width%3D%225%22%20height%3D%224%22%20rx%3D%221%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%228.5%22%20y%3D%2220.5%22%20width%3D%225%22%20height%3D%224%22%20rx%3D%221%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%2215%22%20y%3D%2220.5%22%20width%3D%225%22%20height%3D%224%22%20rx%3D%221%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%2221.5%22%20y%3D%2220.5%22%20width%3D%225%22%20height%3D%224%22%20rx%3D%221%22%2F%3E%3Crect%20x%3D%2228%22%20y%3D%2220.5%22%20width%3D%225%22%20height%3D%224%22%20rx%3D%221%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%2234.5%22%20y%3D%2220.5%22%20width%3D%225%22%20height%3D%224%22%20rx%3D%221%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%2241%22%20y%3D%2220.5%22%20width%3D%225%22%20height%3D%224%22%20rx%3D%221%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%222%22%20y%3D%2226%22%20width%3D%225%22%20height%3D%224%22%20rx%3D%221%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%228.5%22%20y%3D%2226%22%20width%3D%225%22%20height%3D%224%22%20rx%3D%221%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%2215%22%20y%3D%2226%22%20width%3D%225%22%20height%3D%224%22%20rx%3D%221%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%2221.5%22%20y%3D%2226%22%20width%3D%225%22%20height%3D%224%22%20rx%3D%221%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%2228%22%20y%3D%2226%22%20width%3D%225%22%20height%3D%224%22%20rx%3D%221%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%2234.5%22%20y%3D%2226%22%20width%3D%225%22%20height%3D%224%22%20rx%3D%221%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%2241%22%20y%3D%2226%22%20width%3D%225%22%20height%3D%224%22%20rx%3D%221%22%20opacity%3D%22.4%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E" class="display-image" alt="">
-                    #text "\n          "
+                    #text "\n            "
                     <span class="display-text">
-                      #text "\n            "
+                      #text "\n              "
                       <span class="display-label">
                         #comment "?lit$#$"
                         #text "Month"
-                      #text "\n            "
+                      #text "\n              "
                       #comment "?lit$#$"
                       <span class="display-description" id="start-card-narrow-view-month-line">
                         #comment "?lit$#$"
                         #text "A whole month, a row per week"
-                      #text "\n          "
-                    #text "\n        "
+                      #text "\n            "
+                    #text "\n          "
                   #comment ""
                   #comment ""
                   <label class="display-choice">
-                    #text "\n          "
+                    #text "\n            "
                     <input type="radio" name="start-card-narrow-view" value="year" data-focus="card:narrow.view:year" aria-label="Year" aria-describedby="start-card-narrow-view-year-line">
                       @checked false
                       @value "year"
                       @indeterminate false
-                    #text "\n          "
+                    #text "\n            "
                     #comment "?lit$#$"
                     <img decoding="sync" src="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2048%2032%22%3E%3Cg%20fill%3D%22%238b8b8b%22%3E%3Crect%20x%3D%222%22%20y%3D%223%22%20width%3D%229.5%22%20height%3D%227.5%22%20rx%3D%221.5%22%2F%3E%3Crect%20x%3D%2213.5%22%20y%3D%223%22%20width%3D%229.5%22%20height%3D%227.5%22%20rx%3D%221.5%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%2225%22%20y%3D%223%22%20width%3D%229.5%22%20height%3D%227.5%22%20rx%3D%221.5%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%2236.5%22%20y%3D%223%22%20width%3D%229.5%22%20height%3D%227.5%22%20rx%3D%221.5%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%222%22%20y%3D%2212.25%22%20width%3D%229.5%22%20height%3D%227.5%22%20rx%3D%221.5%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%2213.5%22%20y%3D%2212.25%22%20width%3D%229.5%22%20height%3D%227.5%22%20rx%3D%221.5%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%2225%22%20y%3D%2212.25%22%20width%3D%229.5%22%20height%3D%227.5%22%20rx%3D%221.5%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%2236.5%22%20y%3D%2212.25%22%20width%3D%229.5%22%20height%3D%227.5%22%20rx%3D%221.5%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%222%22%20y%3D%2221.5%22%20width%3D%229.5%22%20height%3D%227.5%22%20rx%3D%221.5%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%2213.5%22%20y%3D%2221.5%22%20width%3D%229.5%22%20height%3D%227.5%22%20rx%3D%221.5%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%2225%22%20y%3D%2221.5%22%20width%3D%229.5%22%20height%3D%227.5%22%20rx%3D%221.5%22%20opacity%3D%22.4%22%2F%3E%3Crect%20x%3D%2236.5%22%20y%3D%2221.5%22%20width%3D%229.5%22%20height%3D%227.5%22%20rx%3D%221.5%22%20opacity%3D%22.4%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E" class="display-image" alt="">
-                    #text "\n          "
+                    #text "\n            "
                     <span class="display-text">
-                      #text "\n            "
+                      #text "\n              "
                       <span class="display-label">
                         #comment "?lit$#$"
                         #text "Year"
-                      #text "\n            "
+                      #text "\n              "
                       #comment "?lit$#$"
                       <span class="display-description" id="start-card-narrow-view-year-line">
                         #comment "?lit$#$"
                         #text "Twelve months at once, or a list of the year’s dates"
-                      #text "\n          "
-                    #text "\n        "
+                      #text "\n            "
+                    #text "\n          "
                   #comment ""
                   #text "\n    "
                 #text "\n    "

@@ -23,7 +23,7 @@ import { LEGEND_EDITOR_VALUES } from '../normalize';
 import type { SchemaCtx } from '../panels';
 import * as Synthetic from '../synthetic';
 import { switcherValues, todoOnly, todosApply, todosMixed } from '../todos';
-import { CARD_TAP_ACTION, SAME_START, cardTapIsSet, fullSizeTapIsSet } from '../value';
+import { CARD_TAP_ACTION, SAME_START, cardTapIsSet, fullSizeDayTakesTap } from '../value';
 import { blockScope, bool, multiSelect, number, options, select } from './common';
 import { modeOptions, startOptions, startSelect } from './layout';
 
@@ -123,7 +123,7 @@ const DAY_ACTIONS_OR_CARD_TAP: ReadonlyArray<string> = [CARD_TAP_ACTION, ...DAY_
 /**
  * What a day's tap can be, on the card or at full size.
  *
- * @param cardTaps - Whether the card, or full size, has a tap of its own
+ * @param cardTaps - Whether a day left without one takes the tap of the card, or of full size
  * @returns The selector
  */
 const dayTapSelector = (cardTaps: boolean): { ui_action: { actions: ReadonlyArray<string> } } => ({
@@ -377,6 +377,6 @@ export function buildActionsSchema(ctx: SchemaCtx): HaFormSchema[] {
       : Number(ctx.config.overlay?.days_to_show) === 1
         ? 1
         : 2,
-    fullSizeTapIsSet(ctx.config),
+    fullSizeDayTakesTap(ctx.config),
   );
 }

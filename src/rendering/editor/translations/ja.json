@@ -1575,6 +1575,7 @@
   "full_size.days": "{count}日",
   "full_size.days_one": "1日",
   "full_size.one_day": "1は保存されません。すべてのレイアウトが1日だけの表示になるためです。1日を表示するには、「{layout}」で{grid}を、「{opens}」で{day}を選んでください。",
+  "full_size.days_held": "カードで使えない日数のため、{value}のままです。",
   "full_size.link": "拡大表示は{layout}・{days}で開きます:",
   "full_size.link_month": "拡大表示は{layout}で開きます:",
   "full_size.preview": "プレビューは拡大表示を、このダイアログの幅で表示します。拡大表示では「閉じる」が加わります。",
