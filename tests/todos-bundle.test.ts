@@ -301,7 +301,7 @@ const KIT_SHAPES: Readonly<Record<number, readonly string[]>> = {
   // A sidebar that goes from under focus says so (`TodoSurfaceHandle.dispose`), and the picker is told
   // whether a key opens it (`TodoHost.openDatePicker`, backlog item 784). Who has no lane of their own
   // on this device, a lane of theirs for the rest, and how many of a day's to-dos have a date alone (970).
-  240: ['0000000000000000'],
+  240: ['7f26bf3a145139f9'],
 };
 
 describe('the kit version', () => {
