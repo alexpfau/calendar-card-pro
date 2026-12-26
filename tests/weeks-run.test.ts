@@ -6,7 +6,7 @@
  * The page is `month-run-lab.ts`'s. The weeks' box is 432 px tall: four of 100 px and what is seen of
  * those around them.
  */
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
   $,
@@ -28,6 +28,8 @@ import {
   turn,
   words,
 } from './helpers/month-run-lab';
+import { setZoneImporter } from '../src/utils/zone-loader';
+import * as ZoneModule from '../src/zone/index';
 
 vi.mock('../src/utils/logger', () => ({
   warn: vi.fn(),
@@ -40,6 +42,13 @@ vi.mock('../src/utils/logger', () => ({
 }));
 
 setUpLab();
+
+/** What a test leaves to be put right, before the lab goes. */
+let atEnd: (() => Promise<void>) | null = null;
+afterEach(async () => {
+  await atEnd?.();
+  atEnd = null;
+});
 
 const wide = (month: Record<string, unknown> = {}, rest: Record<string, unknown> = {}) => {
   lab.trackPx = 432;
@@ -349,6 +358,143 @@ describe('weeks that scroll', () => {
     open();
     await settle(card, REST);
     expect(card._pages.pageShown).toBe('2027-02-08');
+  });
+
+  const located = (card: CardUnderTest, locale: Record<string, unknown>, config = {}) => {
+    card.hass = {
+      ...card.hass,
+      locale: { ...card.hass.locale, ...locale },
+      config: { ...card.hass.config, ...config },
+    } as typeof card.hass;
+  };
+
+  /** A card scrolled to weeks whose events are on their way, and what lets them come. */
+  const onTheWay = async () => {
+    const card = await wide({}, { first_day_of_week: 'system' });
+    let open = () => {};
+    lab.gate = new Promise((resolve) => (open = resolve));
+    // Whatever becomes of the test: the next one shares the browser's zone and every answer.
+    atEnd = async () => {
+      open();
+      located(card, { time_zone: 'local' });
+      await settle(card, REST);
+      setZoneImporter(undefined);
+    };
+    await scroll(card, 1200);
+    expect(shown(card)[0]).toBe('2027-02-08');
+    expect(card._pages.pageRequested).toBeNull();
+    return {
+      card,
+      come: async () => {
+        open();
+        // Those asked for before the change come first, and then those asked for after it.
+        await settle(card, REST);
+        await settle(card, REST);
+      },
+    };
+  };
+
+  it.each<[string, string, (card: CardUnderTest) => void | Promise<void>]>([
+    ['the week starts another day', '2027-02-07', (c) => located(c, { first_weekday: 'sunday' })],
+    [
+      'the time zone moves west',
+      '2027-02-08',
+      (c) => located(c, { time_zone: 'server' }, { time_zone: 'America/Los_Angeles' }),
+    ],
+    [
+      'the time zone moves east',
+      '2027-02-08',
+      (c) => located(c, { time_zone: 'server' }, { time_zone: 'Asia/Tokyo' }),
+    ],
+    [
+      'the card is moved on the page',
+      '2027-02-08',
+      (card) => {
+        const { parentElement } = card;
+        card.remove();
+        parentElement!.append(card);
+      },
+    ],
+  ])('stay where they are when %s before their events are there', async (_what, first, change) => {
+    setZoneImporter(() => Promise.resolve(ZoneModule));
+    const { card, come } = await onTheWay();
+    await change(card);
+    await settle(card, 100);
+    const firstDay = () =>
+      cells(card, '.month-week:not([aria-hidden]) .month-day')[0].getAttribute('aria-label');
+    const name = new Date(`${first}T12:00Z`).toLocaleDateString('en-US', {
+      weekday: 'long',
+      year: 'numeric',
+      month: 'long',
+      day: 'numeric',
+      timeZone: 'UTC',
+    });
+    expect(firstDay()).toContain(name);
+    await come();
+    expect(firstDay()).toContain(name);
+    expect(cells(card, '.month-week:not([aria-hidden]) .month-waits')).toHaveLength(0);
+    expect(card._pages.pageShown).toBe(first);
+  });
+
+  it('say what every day holds in another time zone, and ask for none of them twice', async () => {
+    setZoneImporter(() => Promise.resolve(ZoneModule));
+    const { card, come } = await onTheWay();
+    await come();
+    const asked = lab.spans.length;
+    located(card, { time_zone: 'server' }, { time_zone: 'America/Phoenix' });
+    await settle(card, REST);
+    await settle(card, REST);
+    // One event at noon in London, before dawn in Phoenix, whose clocks never change, on every day.
+    const days = cells(card).map((cell) => cell.getAttribute('aria-label')!);
+    expect(days.length).toBeGreaterThan(28);
+    expect(days.filter((name) => name.includes('No events'))).toEqual([]);
+    expect(days.filter((name) => name.includes('1 event')).length).toBeGreaterThanOrEqual(42);
+    const spans = lab.spans.slice(asked).sort(([one], [other]) => one - other);
+    expect(spans.map(([from, to]) => Math.round((to - from) * 24) % 24)).toEqual(
+      spans.map(() => 0),
+    );
+    expect(spans.filter(([from], at) => at > 0 && from < spans[at - 1][1])).toEqual([]);
+  });
+
+  it('stay where they were scrolled to from another page when the time zone moves', async () => {
+    setZoneImporter(() => Promise.resolve(ZoneModule));
+    const { card, come } = await onTheWay();
+    await come();
+    expect(card._pages.pageShown).toBe('2027-02-08');
+    lab.gate = new Promise(() => {});
+    await scroll(card, 1200);
+    expect(shown(card)[0]).toBe('2027-05-03');
+    lab.gate = null;
+    located(card, { time_zone: 'server' }, { time_zone: 'Asia/Tokyo' });
+    await settle(card, REST);
+    await settle(card, REST);
+    expect(card._pages.pageShown).toBe('2027-05-03');
+    expect(cells(card, '.month-week:not([aria-hidden]) .month-waits')).toHaveLength(0);
+  });
+
+  it('don’t wait for what was asked for in another time zone', async () => {
+    setZoneImporter(() => Promise.resolve(ZoneModule));
+    const { card } = await onTheWay();
+    // The answers from before never come, and those from now on at once.
+    lab.gate = null;
+    located(card, { time_zone: 'server' }, { time_zone: 'Asia/Tokyo' });
+    await settle(card, REST);
+    await settle(card, REST);
+    expect(cells(card, '.month-week:not([aria-hidden]) .month-waits')).toHaveLength(0);
+    expect(card._pages.pageShown).toBe('2027-02-08');
+  });
+
+  it('go home as the card is edited before their events are there, and stay there after', async () => {
+    const { card, come } = await onTheWay();
+    const edited = card as CardUnderTest & { editMode: boolean };
+    edited.editMode = true;
+    await settle(card, REST);
+    expect(shown(card)[0]).toBe('2026-11-16');
+    edited.editMode = false;
+    await come();
+    expect(shown(card)[0]).toBe('2026-11-16');
+    expect(card._pages.pageShown).toBeNull();
+    expect(askedTwice()).toBe(0);
   });
 
   it('say a day waits rather than that it is free, until its events are there', async () => {

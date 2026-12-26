@@ -119,9 +119,11 @@ the warning names a fault to fix.
   `EventsRoom` finds the height), on the same track. The week on top leads: the heading and the arrows
   go by it (`weekOnTop`), and at rest it is made the card's page. The page may come later than the
   weeks, so everything a viewer does goes by those in view: `PagesController.pageRange` answers with them
-  (`MonthController.weeksOver`), and so do Add, the date picker and a switch of the layout. They scroll
-  only where every week of a page fits with its dates and a line (`_weeksFitIn`), so the days named are
-  the days shown. A hand never waits for events: at most 14 weeks are drawn, each whole from one load,
+  (`MonthController.weeksOver`), and so do Add, the date picker and a switch of the layout. The week on
+  top is kept by its date (`_topKey`), so another first weekday or time zone, and a card taken off the page
+  and put back, leave it where it is; editing takes the weeks home, page or not. They scroll only where
+  every week of a page fits with its dates and a line (`_weeksFitIn`), so the days named are the days
+  shown. A hand never waits for events: at most 14 weeks are drawn, each whole from one load,
   the page's own or one `months-held.ts` holds (`heldWeeks`). Those loads are counted from where the card
   opens, at least four weeks each, so they stay the same however the reader moves. 32 pixels of the box
   show the weeks before and after, split anew once the week the card opens with has left the top
@@ -133,6 +135,8 @@ the warning names a fault to fix.
   only where they say the same of every event two of them should hold; else the page is asked for
   whole. And none is relied on from before a write, a refresh or a change its calendars told of
   (`readingOf`): a page turned to is drawn from it while it is asked for again, weeks scrolled to wait.
+  Loads are held for the time zone they were asked in (`keyOf`), and those still on their way as it
+  changes are waited for no more.
 - **A card's own number of weeks under a list that runs on** is the running month with that many weeks
   (`MonthRun.setWeeks`), none of whose days stand back. Its page is the weeks in view, or folded the
   page the week read is in, and its months are held by loads long enough for them.
