@@ -5724,8 +5724,12 @@ class CalendarCardPro extends LitElement {
     this._cleanupWeatherSubscriptions();
     if (this.hass) this._scheduleWeatherSetup();
     if (this._pages.pageRequested !== null) {
-      // Weeks scrolled on from the page stay where they are, and the page they left with them.
-      if (!this._month.weeksAway) {
+      // Weeks scrolled on from the page stay where they are, and the page they left with them; so does
+      // a day read or pressed in Month, which is a date.
+      const { weeksAway, monthSelection } = this._month;
+      const chosen =
+        this.effectiveView === 'month' && monthSelection?.page === this._pages.pageRequested;
+      if (!weeksAway && !chosen) {
         this._pages.openOnDate(
           Paging.pageStart(this._pages.carriedDay ?? this._pages.pageRequested),
         );

@@ -369,7 +369,7 @@ describe('weeks that scroll', () => {
   };
 
   /** A card scrolled to weeks whose events are on their way, and what lets them come. */
-  const onTheWay = async () => {
+  const onTheWay = async (first = '2027-02-08', px = 1200) => {
     const card = await wide({}, { first_day_of_week: 'system' });
     let open = () => {};
     lab.gate = new Promise((resolve) => (open = resolve));
@@ -380,8 +380,8 @@ describe('weeks that scroll', () => {
       await settle(card, REST);
       setZoneImporter(undefined);
     };
-    await scroll(card, 1200);
-    expect(shown(card)[0]).toBe('2027-02-08');
+    await scroll(card, px);
+    expect(shown(card)[0]).toBe(first);
     expect(card._pages.pageRequested).toBeNull();
     return {
       card,
@@ -482,6 +482,54 @@ describe('weeks that scroll', () => {
     await settle(card, REST);
     expect(cells(card, '.month-week:not([aria-hidden]) .month-waits')).toHaveLength(0);
     expect(card._pages.pageShown).toBe('2027-02-08');
+  });
+
+  it('don’t wait for it either where those days begin alike and only end at another moment', async () => {
+    setZoneImporter(() => Promise.resolve(ZoneModule));
+    // The Azores are at UTC until October 25 and an hour behind it from then on.
+    const { card } = await onTheWay('2026-10-19', -400);
+    lab.gate = null;
+    located(card, { time_zone: 'server' }, { time_zone: 'Atlantic/Azores' });
+    await settle(card, REST);
+    await settle(card, REST);
+    expect(shown(card).slice(0, 2)).toEqual(['2026-10-19', '2026-11-15']);
+    expect(cells(card, '.month-week:not([aria-hidden]) .month-waits')).toHaveLength(0);
+    expect(card._pages.pageShown).toBe('2026-10-19');
+  });
+
+  it.each<[string, (card: CardUnderTest) => void]>([
+    ['the week starts another day', (card) => located(card, { first_weekday: 'sunday' })],
+    [
+      'the time zone moves west',
+      (card) => located(card, { time_zone: 'server' }, { time_zone: 'America/Phoenix' }),
+    ],
+    [
+      'the time zone moves east',
+      (card) => located(card, { time_zone: 'server' }, { time_zone: 'Asia/Tokyo' }),
+    ],
+  ])('have the toolbar say the days they show when %s', async (_what, change) => {
+    setZoneImporter(() => Promise.resolve(ZoneModule));
+    const { card, come } = await onTheWay();
+    const dated = () => {
+      const seen = cells(card, '.month-week:not([aria-hidden]) .month-day');
+      return [seen[0], seen[seen.length - 1]].map((cell) => {
+        const [, date] = /, (\w+ \d+)/.exec(cell.getAttribute('aria-label')!)!;
+        return date.replace(/^(\w{3})\w*/, '$1');
+      });
+    };
+    // What is read out and names the arrows' group, and what the month's name is described with.
+    const ranges = () =>
+      [
+        $(card, '#toolbar-range-text').textContent,
+        $(card, '.toolbar-month-button').getAttribute('title'),
+      ].map((range) => range!.trim().replace(/\s/g, ' '));
+    change(card);
+    for (const wait of [100, 0]) {
+      await settle(card, wait);
+      const range = `${dated().join(' – ')}, 2027`;
+      expect(ranges()).toEqual([range, range]);
+      await come();
+    }
   });
 
   it('go home as the card is edited before their events are there, and stay there after', async () => {
