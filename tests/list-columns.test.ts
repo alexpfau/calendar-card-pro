@@ -106,8 +106,9 @@ describe('everything in view', () => {
     const of = days(rows(4), rows(4), rows(3));
     expect(plan(of, 2, 420, true)?.columns).toEqual(['0 1', '2']);
     expect(plan(of, 2, 409, true)?.columns).toEqual(['0 1[0-2]', '1[2-4] 2']);
-    // To its end even where a day of three then goes on with its last alone.
-    expect(plan(days(rows(3), rows(3), rows(1)), 2, 260, true)?.columns).toEqual([
+    // Not so full that a day of three goes on with its last alone, where it fits whole in the next.
+    expect(plan(days(rows(3), rows(3), rows(1)), 2, 260, true)?.columns).toEqual(['0', '1 2']);
+    expect(plan(days(rows(3), rows(3), rows(3)), 2, 260, true)?.columns).toEqual([
       '0 1[0-2]',
       '1[2-3] 2',
     ]);
@@ -168,14 +169,18 @@ describe('everything in view', () => {
 });
 
 describe('filling columns', () => {
+  /** Columns that scroll, this tall above the line at their foot. */
   const fill = (of: Columns.DayHeights[], height: number) =>
-    read({ columns: Columns.fillColumns(of, height) }, of);
+    read(Columns.planScrolling(of, height + Columns.COLUMN_FOOT), of);
 
   it('starts a day only where its date and first two items fit, or all of it', () => {
     const of = days(rows(3), rows(3));
     // 150 + 10 + 2 × 50.
-    expect(fill(of, 260)).toEqual(['0 1[0-2]', '1[2-3]']);
-    expect(fill(of, 259)).toEqual(['0', '1']);
+    const four = days(rows(3), rows(4));
+    expect(fill(four, 260)).toEqual(['0 1[0-2]', '1[2-4]']);
+    expect(fill(four, 259)).toEqual(['0', '1']);
+    // A day of three would go on with its last alone, and saves no column.
+    expect(fill(of, 260)).toEqual(['0', '1']);
     const single = days(rows(3), rows(1));
     expect(fill(single, 210)).toEqual(['0 1']);
     expect(fill(single, 209)).toEqual(['0', '1']);
@@ -219,8 +224,8 @@ describe('filling columns', () => {
   it('keeps every row once and in order, at any height', () => {
     const of = days(rows(7), rows(1), [30, 90, 210, 40], rows(12), rows(2));
     for (let height = 20; height < 900; height += 7) {
-      const seen = Columns.fillColumns(of, height)
-        .flat()
+      const seen = Columns.planScrolling(of, height + Columns.COLUMN_FOOT)
+        .columns.flat()
         .flatMap(({ day, from, to }) =>
           Array.from({ length: to - from }, (_, at) => `${day}.${from + at}`),
         );
@@ -235,7 +240,135 @@ describe('columns that scroll', () => {
     const plan = Columns.planScrolling(of, 218);
     expect(plan).toMatchObject({ scrolls: true, height: 218 });
     expect(read(plan, of)).toEqual(['0', '1', '2']);
-    expect(read(Columns.planScrolling(of, 217), of)[0]).toBe('0[0-2]');
+    expect(read(Columns.planScrolling(of, 217), of).length).toBeGreaterThan(3);
+  });
+
+  it('are as few as they can be, before a day keeps its last item company', () => {
+    // Whole, the second day would leave the third one no room beside it.
+    const of = days(rows(3), rows(3), rows(3));
+    expect(read(Columns.planScrolling(of, 278), of)).toEqual(['0 1[0-2]', '1[2-3] 2']);
+    // Never before a date keeps its first two: one item under the first date would save a column.
+    const dates = days(rows(1), rows(2), rows(1));
+    expect(read(Columns.planScrolling(dates, 128), dates)).toEqual(['0', '1', '2']);
+  });
+});
+
+describe('single items', () => {
+  /** Days as the card measures them: a date 60px high, 55 where it goes on, 10 between two days. */
+  const measured = (...each: number[][]): Columns.DayHeights[] =>
+    each.map((heights) => ({ rows: heights, gap: 0, date: 60, again: 55, lead: 10, top: 0 }));
+  /** In three columns 384px high, as many as are in view and where they scroll. */
+  const both = (of: Columns.DayHeights[]) => [
+    read(Columns.planInView(of, 3, 384, true)!, of),
+    read(Columns.planScrolling(of, 384 + Columns.COLUMN_FOOT), of),
+  ];
+
+  it('have no column of their own where the one before could take them', () => {
+    for (const columns of both(measured([46], [46, 350]))) {
+      expect(columns).toEqual(['0 1[0-1]', '1[1-2]']);
+    }
+  });
+
+  it('stand together in a middle column where the one before can spare one', () => {
+    for (const columns of both(measured([46, 46, 46, 260, 180, 180]))) {
+      expect(columns).toEqual(['0[0-2]', '0[2-4]', '0[4-6]']);
+    }
+  });
+
+  /** What an arrangement costs, by what counts most, and how full its columns are. */
+  const judge = (of: Columns.DayHeights[], columns: ReadonlyArray<readonly Columns.DayPart[]>) => {
+    const lone = columns
+      .flat()
+      .filter(({ day, from, to }) => to - from === 1 && of[day].rows.length > 1);
+    const dates = lone.filter(({ from }) => from === 0).length;
+    return {
+      dates,
+      columns: columns.length,
+      lone: lone.length - dates,
+      full: columns.map((parts) => parts.reduce((sum, { from, to }) => sum + to - from, 0)),
+      height: Math.max(
+        ...columns.map((parts) =>
+          parts.reduce((sum, { day, from, to }, at) => {
+            const taken = of[day].rows.slice(from, to).reduce((all, row) => all + row, 0);
+            return sum + (at ? 10 : 0) + Math.max(taken, from ? 55 : 60);
+          }, 0),
+        ),
+      ),
+    };
+  };
+
+  /** Every way to divide the days, whatever fits. */
+  const everySplit = (of: Columns.DayHeights[]) => {
+    const items = of.flatMap((day, at) => day.rows.map((_row, row) => ({ day: at, row })));
+    return Array.from({ length: 2 ** (items.length - 1) }, (_none, breaks) => {
+      const columns: Columns.DayPart[][] = [[]];
+      items.forEach(({ day, row }, at) => {
+        if (at > 0 && breaks & (2 ** (at - 1))) columns.push([]);
+        const column = columns[columns.length - 1];
+        const part = column[column.length - 1];
+        if (part?.day === day) column[column.length - 1] = { ...part, to: row + 1 };
+        else column.push({ day, from: row, to: row + 1 });
+      });
+      return judge(of, columns);
+    });
+  };
+  type Judged = ReturnType<typeof judge>;
+
+  /** The first of two by these numbers, one after the other. */
+  const order = (by: (of: Judged) => number[]) => (a: Judged, b: Judged) => {
+    const [one, other] = [by(a), by(b)];
+    const at = one.findIndex((value, place) => value !== other[place]);
+    return at < 0 ? 0 : one[at] - (other[at] ?? 0);
+  };
+  const inView = order((of) => [of.dates, of.lone]);
+  const fullest = (of: Judged) => of.full.map((items) => -items);
+
+  it('are as few as any way of dividing the days allows', () => {
+    // A fixed sequence, so that a failure comes back.
+    let seed = 972;
+    const pick = <T>(from: readonly T[]): T => {
+      seed = (seed * 16807) % 2147483647;
+      return from[seed % from.length];
+    };
+    let divided = 0;
+    for (let run = 0; run < 150; run += 1) {
+      const of = measured(
+        ...Array.from({ length: pick([1, 2, 3]) }, () =>
+          Array.from({ length: pick([1, 2, 3]) }, () => pick([46, 61, 76, 118, 180, 260, 350])),
+        ),
+      );
+      const all = everySplit(of);
+      const count = pick([2, 3, 4]);
+      const [scrolling] = all
+        .filter(({ height }) => height <= 384)
+        .sort(order((it) => [it.dates, it.columns, it.lone, ...fullest(it)]));
+      expect(judge(of, Columns.planScrolling(of, 384 + Columns.COLUMN_FOOT).columns)).toEqual(
+        scrolling,
+      );
+
+      let before: Judged | undefined;
+      for (const room of [300, 384, 460, 614]) {
+        const fits = all.filter((it) => it.columns <= count && it.height <= room).sort(inView);
+        const set = Columns.planInView(of, count, room, true);
+        const own = Columns.planInView(of, count, room, false);
+        if (!fits.length) {
+          expect([set, own]).toEqual([null, null]);
+          continue;
+        }
+        const least = fits.filter((it) => !inView(it, fits[0]));
+        expect(judge(of, set!.columns)).toEqual(
+          [...least].sort(order((it) => [...fullest(it), 0]))[0],
+        );
+        const judged = judge(of, own!.columns);
+        expect(inView(judged, fits[0])).toBe(0);
+        expect(judged.height).toBe(Math.min(...least.map(({ height }) => height)));
+        // More room makes the card no taller, unless fewer items are alone for it.
+        if (before && judged.height > before.height) expect(inView(judged, before)).toBeLessThan(0);
+        before = judged;
+        if (judged.columns > 1) divided += 1;
+      }
+    }
+    expect(divided).toBeGreaterThan(200);
   });
 });
 

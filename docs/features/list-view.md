@@ -50,7 +50,8 @@ In the visual editor it is **Columns Side by Side**, on Agenda's Size & Spacing.
 line. A written `columns: 1` takes that switch away.
 
 - **Every column is filled to its end.** A day that isn't through there goes on at the top of the next,
-  under its date again, in gray. Its first two events stay with its date.
+  under its date again, in gray. Its first two events stay with its date, and a column ends a little
+  early rather than leave the day's last event on its own.
 - **A card as tall as its events** is as low as they allow. With a height of your own, the first column
   fills first, so a quiet week may stand in one.
 - **Where more days wait,** the columns scroll sideways, and a line at the foot says so, such as
