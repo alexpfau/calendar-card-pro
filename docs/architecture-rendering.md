@@ -129,7 +129,10 @@ the warning names a fault to fix.
 - **No day of those weeks is asked for twice.** A page of weeks starts where a reader rests, so its load
   overlaps others. `joinLoad` asks only for the days no load holds or is about to
   (`EventUtils.missingDays`) and makes the page's entry of the rest (`joinHeldDays`), as old as its
-  oldest part. The page store lets such an entry go first, since it can be made again.
+  oldest part. The page store lets such an entry go first, since it can be made again. Loads are joined
+  only where they say the same of every event two of them should hold; else the page is asked for
+  whole. And none is relied on from before a write, a refresh or a change its calendars told of
+  (`readingOf`): a page turned to is drawn from it while it is asked for again, weeks scrolled to wait.
 - **A card's own number of weeks under a list that runs on** is the running month with that many weeks
   (`MonthRun.setWeeks`), none of whose days stand back. Its page is the weeks in view, or folded the
   page the week read is in, and its months are held by loads long enough for them.
