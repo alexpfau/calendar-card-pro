@@ -291,7 +291,7 @@ profiles:
   keeping its own events with a filter; see
   [One Calendar in Two Profiles](/features/people#one-calendar-in-two-profiles).
 - In the visual editor it is **Lane** on a profile's page, under **Calendar Filter & Lane**: **Its
-  Own Lane**, **Share a Lane** with another profile, or **No Lane**. See
+  Own Lane**, **Share a Lane** with another profile, or **No Lane for To-dos**. See
   [One Lane per Profile](/features/people#one-lane-per-profile).
 
 ## 🖼️ Telling Lanes Apart

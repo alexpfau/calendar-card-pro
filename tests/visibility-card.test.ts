@@ -870,3 +870,32 @@ describe('conditions only core can judge', () => {
     expect(core.subscriptions.map(({ unsubscribed }) => unsubscribed)).toEqual([1]);
   });
 });
+
+describe('one calendar in two profiles, Private in the one its owner doesn’t see', () => {
+  // What Private's help tells its owner to do, since it hides the words from them too.
+  const profiles = [
+    { id: 'mine', name: 'Work', visibility: [{ condition: 'user', users: ['u-anna'] }] },
+    { id: 'theirs', name: 'Work', visibility: [{ condition: 'user', users: ['u-ben'] }] },
+  ].map((profile, at) => ({ ...profile, calendars: [{ entity: ANNA, private: at === 1 }] }));
+  const card = async (user: string) => {
+    const element = document.createElement('calendar-card-pro-dev') as unknown as CardUnderTest;
+    element.setConfig({
+      type: 'custom:calendar-card-pro-dev',
+      config_version: 8,
+      profiles,
+      agenda: { days_to_show: 3 },
+      toolbar: { show: true, calendar_filter: 'chips' },
+    });
+    element.hass = makeHass({ user });
+    document.body.appendChild(element);
+    await settle(element);
+    return element;
+  };
+
+  it('shows its owner the titles once, and everyone else Private at the same times', async () => {
+    const [own, other] = [await card('u-anna'), await card('u-ben')];
+    expect(titles(own)).toEqual(['Dentist', 'Holiday']);
+    expect(titles(other)).toEqual(['Private', 'Private']);
+    expect(root(other).textContent).not.toMatch(/Dentist|Holiday/);
+  });
+});

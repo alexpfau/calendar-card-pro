@@ -37,7 +37,8 @@ a year of them would bury the trips.
   the bar's end. In a short bar the title takes the avatar's room, and where not even its first letters
   fit, the avatar stands alone. An arrow says that it goes on in the next month.
 - **What happens once,** such as a birthday or a public holiday, is an avatar on its day with the
-  title beside it, as far as there is room up to the next one.
+  title beside it, as far as there is room up to the next one. A day with several of them has their
+  number in the avatar's place, and their titles beside it.
 - **What repeats** steps back: a title that comes more than twelve times a year, such as the bins, is a
   small icon beside the weekday on each of its days, and its name stands once a month where there is
   room. The icon is the calendar's own [`label`](/features/event-content), such as `mdi:recycle`,
@@ -77,7 +78,8 @@ profiles:
 ```
 
 - **A light tint of the calendar's color** lies behind the days, with a line at their foot and the name
-  on the first of them, on a later one only where that has no room. A press on the name opens its details, and one on the days lists them.
+  on the first of them, on a later one only where that has no room. A press on the name opens its
+  details, and one on a day opens the day.
 - **A name longer than its days** runs on past them where nothing is in the way. Where no room is left,
   "+1" under the month's name counts it, and a press on that lists it.
 - **Up to three shades** lie over each other where breaks share a day, each lighter for it, with a line
@@ -98,28 +100,28 @@ together first, then a month draws fewer of them, two at the least, before the y
 
 ## 👆 Looking Closer
 
-In the twelve rows, and with months side by side, a day is small, so a press shows what doesn't fit:
+In every form of the year, what you press is what opens:
 
-- **A press on a trip** opens its [details](/features/actions#event-details), and so does one on a
-  birthday or a holiday that is alone on its day.
-- **A press on a day** lists everything on it, appointments included, and ends in **Open Day**, which
-  opens [the whole day](/features/actions#opening-a-day). A day that holds several things is
-  listed wherever you press it.
-- **A press on "+3 more"** lists those three.
+- **A trip, a birthday or a holiday,** its title too, opens its
+  [details](/features/actions#event-details), whatever else is on the day.
+- **Anywhere else on a day,** the small icons of what repeats too, opens
+  [the whole day](/features/actions#opening-a-day) inside the card, appointments included. **← Year**
+  leads back.
+- **A number** in an avatar's place lists the events it counts, and **"+3 more"** lists those three.
 - **A press on a month's name** goes to that month in [Month view](/features/month-view), on a card
   whose [layout switcher](/features/header-toolbar#switching-between-layouts) offers it. **← Year**
   leads back, as Escape and the browser's Back do, and a day opened there leads back to the month
   first. The card still remembers Year, so a reload shows the year.
 
-A press on a day lists it whatever [`day_tap_action`](/features/actions#running-another-action-from-a-day)
-says; with `add-event`, the day's name at the top of that list adds an event there.
+A press on a day opens it whatever [`day_tap_action`](/features/actions#running-another-action-from-a-day)
+says, or lists it with `day-panel`.
 [`event_tap_action`](/features/actions#tapping-an-event) applies as everywhere.
 
 ::: details From the Keyboard
 The year is one stop for Tab. The arrows move by a day and by a month, Home and End go to the ends of
 the month, and Page Up and Page Down turn a year. With [months side by side](#months-side-by-side), up
-and down move by a day, left and right by a month, and the Page keys turn the months you see. Space lists the day, and Enter does what a tap on a
-day does in the other layouts, so it opens the day unless you changed that. Before the 1st is the
+and down move by a day, left and right by a month, and the Page keys turn the months you see. Enter
+opens the day and Space lists it, each event a stop of its own there. Before the 1st is the
 month's name, where Enter goes to the month and Space lists what "+3 more" stands for. A screen reader
 hears how much each day holds and what, appointments and to-dos included, each person's after their
 name. Months side by side read as a table, a column for each month and a row for each date, ‹ and › say
@@ -139,13 +141,15 @@ year:
   mode: dates
 ```
 
-| Option         | Type   | Default   | Description                                                                                                                                     |
-| -------------- | ------ | --------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| `year → mode`  | string | `planner` | `planner`: a row per month where the card is wide enough, else the list. `month_columns`: months side by side. `dates`: the list at every width |
-| `year → modes` | list   | all       | The modes viewers can pick from the button beside the heading. The one Year opens in is always offered                                          |
+| Option         | Type   | Default   | Description                                                                                                                                                                                          |
+| -------------- | ------ | --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `year → mode`  | string | `planner` | `planner`: a row per month where the card is wide enough, else the list. `month_columns`: months side by side. `dates`: the list at every width                                                      |
+| `year → modes` | list   | -         | The modes viewers can pick from the button beside the heading. Unset, `planner` and `month_columns`; name `dates` here to offer the list on a wide card too. The one Year opens in is always offered |
 
 - **Each event has its face, its title and its days.** One of several days says how long it is: "Wed,
-  Dec 23 – Wed, Jan 6 · lasts 15 days". What repeats has a row for each date.
+  Dec 23 – Wed, Jan 6 · lasts 15 days".
+- **What repeats** more than twelve times a year, such as the bins, stands in one line at the end of
+  each month with its dates: "Recycling 17, 31". A press on the line gives every date a row under it.
 - **An event that runs into another month is named there too,** first in the month: "since Wed, Dec
   23, until Wed, Jan 6".
 - **What is over is folded away** behind "Earlier" at the top, with the number of events. Another year

@@ -5442,13 +5442,10 @@ const contentStyles = css`
   .allday-pill-tinted {
     color: var(--badge-ink);
     background-color: var(--badge-wash);
-    /* 🚨 --badge-solid, NOT currentColor. Outline's ring is written as currentColor and that
-       is correct there, because outline sets its own color to --badge-solid -- so the two
-       rules would read as identical rings and paint DIFFERENT ones, the only difference
-       being which token each rule's own color declaration happens to name. Measured: the bar beside the
-       event and outline's ring both draw #03a9f4, while tinted's currentColor ring drew
-       rgb(44,91,120), the legibility-mixed ink. Reported from a live card as the pill's
-       border not matching the bar, which it sits four pixels from.
+    /* 🚨 --badge-solid, NOT currentColor, here and in outline: each sets its own color to the
+       mixed ink, so currentColor draws the ring in that. Measured: the bar beside the event
+       draws #03a9f4, while a currentColor ring drew rgb(44,91,120). Reported from a live card as
+       the pill's border not matching the bar, which it sits four pixels from.
        A ring is a 1px boundary that nobody reads, so it has no legibility requirement and
        belongs with the bar. The LABEL is read, and keeps the mix: raw accent as text on this
        wash measures 2.33:1 on the default blue, 2.28:1 on pink and 1.92:1 on green, all
@@ -5717,35 +5714,21 @@ const contentStyles = css`
     box-shadow: none;
   }
 
-  /* Boundary with no wash, in the calendar's color exactly as configured.
+  /* Boundary with no wash: tinted's ring and tinted's label, over the ground as it is.
    *
-   * The mirror image of tinted, one step further: that one draws the same ring over a wash
-   * and mixes its LABEL for legibility, this one leaves the ground alone and leaves the
-   * label raw too. So both halves here are the color the user configured, exactly.
+   * The ring is the color exactly as configured, as the vertical bar beside every event is: a
+   * boundary nobody reads. The label is read, so it takes the ink the other styles mix for it.
+   * Until 8.0 the label was raw too, so that the pill was one color, and that measured badly: as
+   * small text on Home Assistant's default cards the default blue reads 3.26:1, orange 2.16 and
+   * yellow 1.22 on light, and deep purple 2.44 on dark, where 4.5 is the least. Mixed, the same
+   * four read 8.66, 7.69, 5.3 and 6.45. The price is that a name is no longer in exactly the
+   * calendar's color, which shows most with orange and yellow on a light card.
    *
-   * 🚨 That is a deliberate, maintainer-level decision and NOT an oversight, which is worth
-   * saying because it is measurable and it measures badly. Raw accent as text on the card
-   * is 2.63:1 for the default blue, 2.69 on pink and 2.10 on green -- all failing WCAG AA on
-   * a light theme, where tinted's mixed ink reads 6.9 / 7.86 / 6.3. Anyone auditing contrast
-   * will find this rule and it will look like the bug that tinted's ink was written to
-   * avoid.
-   *
-   * It is kept because outline promises WYSIWYG: a frame with text inside it, both in the
-   * color that was asked for. The card now offers four shapes, three color sources and a
-   * free-form color, so a user who cannot read this combination on their background has
-   * many ways to change it -- and every one of them is a choice they can see the result of,
-   * where a silent legibility mix is a choice made for them that makes the option not do
-   * what it says. Configurability is the answer here rather than correction.
-   *
-   * The ring follows the same logic and needs no argument of its own: the vertical bar
-   * beside every event is already the raw accent, and filled already paints it as its ground.
-   *
-   * Setting color rather than --badge-ink is also what keeps the chroma block below from
-   * reaching it: there is nothing here to correct. */
+   * The text source is unaffected: ink and solid are both the row's own color there. */
   .allday-pill-outline {
-    color: var(--badge-solid);
+    color: var(--badge-ink);
     background-color: transparent;
-    box-shadow: inset 0 0 0 1px currentColor;
+    box-shadow: inset 0 0 0 1px var(--badge-solid);
     --badge-ground: var(--calendar-card-background-color, var(--card-background-color));
   }
 
@@ -5948,18 +5931,12 @@ const contentStyles = css`
        page. Where the ground then lands near the circle's own color, the icon is gone. A
        color taken from the circle itself cannot meet it. On a light wash under a dark circle,
        or a dark wash under a light one, which are the pills almost every theme draws, black or
-       white is what the ground was anyway, so the look does not change; outline's raw accent
-       gains the most, a yellow circle reading 2.0:1 with a white icon and 10.7:1 with a black
-       one. Filled keeps its own fill, which is opaque and which its circle, set by this very
+       white is what the ground was anyway, so the look does not change. Filled keeps its own fill, which is opaque and which its circle, set by this very
        step, already contrasts with. Below this gate the reconstructed ground stands.
        The alpha is written out because a relative color keeps its origin's: a title color of
        rgba(0, 0, 0, 0.57) made the white a 57% white, gray over the copy under it. */
     .allday-title-pill {
       --badge-cut: oklch(from var(--badge-ink) clamp(0, calc((l - 0.55) * -1000), 1) 0 h / 1);
-    }
-
-    .allday-title-pill.allday-pill-outline {
-      --badge-cut: oklch(from var(--badge-solid) clamp(0, calc((l - 0.55) * -1000), 1) 0 h / 1);
     }
 
     .allday-title-pill.allday-pill-filled {

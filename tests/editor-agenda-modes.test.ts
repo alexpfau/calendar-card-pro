@@ -54,11 +54,11 @@ async function press(editor: EditorElement, key: string): Promise<void> {
   await editor.updateComplete;
 }
 
-/** Agenda's Which Events, where its modes are. */
+/** Agenda's How It Opens, where its modes are. */
 async function modesPage(config: Raw): Promise<EditorElement> {
   const editor = await mountEditor(config);
   await press(editor, 'layout:agenda');
-  await press(editor, 'nav:which_events');
+  await press(editor, 'nav:opening');
   if ($(editor, '[data-focus="mode:all"]')?.getAttribute('aria-pressed') === 'false') {
     await press(editor, 'mode:all');
   }
@@ -427,7 +427,7 @@ describe('a Reset or a Remove', () => {
     const layout = path.split('.')[0];
     const editor = await mountEditor(card(rest));
     await press(editor, `layout:${layout}`);
-    await press(editor, 'nav:which_events');
+    await press(editor, 'nav:opening');
     const start = layout === 'agenda' ? 'layout:list.start' : 'layout:month.start';
     expect(text($(editor, `[data-focus="reset:${start}"]`))).toBe(`Reset (${word})`);
     const stored = await mountEditor(card(rest));

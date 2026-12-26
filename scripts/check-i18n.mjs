@@ -243,6 +243,10 @@ export async function readEditorSchemaKeys() {
   for (const key of editor.PROFILE_ALIAS_KEYS) aliasKeys.add(key);
   // And a to-do list's page's on its own (`search.ts` › `listPageRow`).
   aliasKeys.add(editor.TODO_LIST_PAGE.titleKey);
+  // And the settings on it (`search.ts` › `listFieldRows`), drawn by the chassis as its page's.
+  for (const { fields } of editor.TODO_LIST_GROUPS) {
+    for (const [id] of fields) aliasKeys.add(`todo_list.${id.slice(id.indexOf(':') + 1)}`);
+  }
 
   for (const ctx of probeContexts(editor, 'en')) {
     for (const panel of PANELS) {
@@ -615,6 +619,9 @@ function readRegistryKeys(editor) {
       name(named, key, `page ${page.id}, its note in ${view}`);
     }
     name(named, page.descriptionKey, `page ${page.id}, its row's description`);
+    for (const [scope, key] of Object.entries(page.descriptionKeyByScope ?? {})) {
+      name(named, key, `page ${page.id}, its row's description in ${scope}`);
+    }
     page.headings.forEach((def, index) => heading(def, `page ${page.id}, heading ${index}`));
   }
   ENTRY_GROUPS.forEach((def, index) => heading(def, `calendar entry group ${index}`));

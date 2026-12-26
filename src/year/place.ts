@@ -38,6 +38,8 @@ export interface PlaceWords {
   faces(event: CalendarEventData): number;
   /** What a pill of so many events says where it has room. */
   more(count: number): string;
+  /** Several titles in one line. */
+  list(titles: ReadonlyArray<string>): string;
 }
 
 /** A title in a bar or beside a mark. */
@@ -75,11 +77,14 @@ export interface PlacedPill {
   readonly dots: boolean;
 }
 
-/** What happens once: a day's first, with its title where that has room. */
+/** What happens once on a day, with its title where that has room, or how many things do. */
 export interface PlacedMark {
   readonly day: number;
-  readonly event: CalendarEventData;
+  /** One event, or all a number stands for. */
+  readonly events: ReadonlyArray<CalendarEventData>;
   readonly x: number;
+  /** What it takes from there, its title included. */
+  readonly width: number;
   /** How many of its faces are drawn. */
   readonly faces: number;
   readonly title?: PlacedTitle;
@@ -116,6 +121,8 @@ export interface PlacedTintName extends PlacedTitle {
   readonly x: number;
   /** How many of its event's faces are drawn. */
   readonly faces: number;
+  /** What it takes from its start, faces and title. */
+  readonly takes: number;
 }
 
 /** Days that a calendar shades, with their name where that has room. */
@@ -304,6 +311,7 @@ function placeTints(
           width: room[1] - room[0] - face,
           text,
           faces: drawn,
+          takes,
         };
       }
       return undefined;
@@ -425,23 +433,28 @@ function placeMarks(
   };
 
   const held = days.flatMap(({ once }, index) => (once.length > 0 ? [{ once, index }] : []));
-  const marks = held.map(({ once: [event], index }, position): PlacedMark => {
+  const marks = held.map(({ once: events, index }, position): PlacedMark => {
+    const [event] = events;
+    const several = events.length > 1;
     const x = middle(index + 1) - face / 2;
     const next = held[position + 1];
     const stop = Math.min(next ? middle(next.index + 1) - face / 2 - gap : end, nextIcon(index));
     // Faces side by side only where they stay clear of the next day's.
-    const faces = Math.min(MOST_FACES, words.faces(event));
+    const faces = several ? 1 : Math.min(MOST_FACES, words.faces(event));
     const drawn = x + facesWidth(faces, face) <= stop ? faces : 1;
     const titleAt = x + facesWidth(drawn, face) + gap;
-    const text = event.summary ?? '';
+    const titles = events.flatMap(({ summary }) => (summary ? [summary] : []));
+    const text = several ? words.list(titles) : (titles[0] ?? '');
     const needs = words.title(text);
     const room = stop - titleAt;
     const fits = text !== '' && room >= Math.min(needs, LEAST_BESIDE * scale);
-    taken.push([x - gap, (fits ? titleAt + Math.min(room, needs) : titleAt - gap) + gap]);
+    const until = fits ? titleAt + Math.min(room, needs) : titleAt - gap;
+    taken.push([x - gap, until + gap]);
     return {
       day: index + 1,
-      event,
+      events,
       x,
+      width: until - x,
       faces: drawn,
       ...(fits && { title: { text, width: room } }),
     };

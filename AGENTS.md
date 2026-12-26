@@ -2886,6 +2886,12 @@ matching one event's text, then the budget capping how many survive. That is why
 `compact_events_to_show` closes a calendar's filters — it is a budget rather than a predicate,
 applied to the result set rather than to an event.
 
+What a layout shows before anyone presses it goes on **How It Opens**, the first page of Agenda, Grid,
+Month and Layout Defaults: its modes and which of them viewers get, how many days and from when, Grid's
+hours, and lanes with the switch viewers get for them. **Which Events** is for what decides among events. A
+setting the starting mode doesn't read says so in its facts, folded too (`plan.ts` › `waitsFor`), so
+nothing on that page has to move away for doing nothing yet.
+
 Do **not** order by the pipeline stage the options run in. It is a real ordering and it is
 invisible to the reader, who cannot tell which options are resolved at fetch time and which at
 render time, and should not have to. `days_of_week` is resolved last of the per-calendar filters
