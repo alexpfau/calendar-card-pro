@@ -726,9 +726,9 @@ describe('a Planner that scrolls', () => {
     expect(active().getAttribute('aria-label')).toContain('March 17, 2027');
   });
 
-  it('gives focus back where the card was narrow before the year was in, unless it left', async () => {
-    for (const leaves of [false, true]) {
-      forgetAll();
+  it.each([false, true])(
+    'gives focus back where the card was narrow before the year was in, unless it left (%s)',
+    async (leaves) => {
       answers = () => [];
       const year = await mount();
       answers = null;
@@ -746,9 +746,8 @@ describe('a Planner that scrolls', () => {
       await resize(year, 1000);
       if (leaves) expect(active()).toBe(year.one(home));
       else expect(active().getAttribute('aria-label')).toContain('March 17, 2028');
-      year.card.remove();
-    }
-  });
+    },
+  );
 
   it('brings the day with focus into view in a list of dates, in its own year', async () => {
     answers = () => [
