@@ -282,9 +282,16 @@ describe('a box that holds a line of text', () => {
   });
 
   it('spends the room a small month’s number has to spare before its weeks grow', () => {
-    // 28px around a 16px number: at 150% its line still fits, and at 200% the box is a line tall.
+    // 28px around a 16px number, whose digits are about 0.71em tall: at 200% they are 23px, and six
+    // weeks may grow by a few pixels, or the day's list under them loses its last row's room.
     const [height] = values(cardStyles.cssText, '.month-narrow .month-date > .day', 'height');
-    expect(height).toBe(`max(1.75em, calc(1.2 * ${EM}))`);
+    const [, rest, share] = new RegExp(
+      String.raw`^max\(([\d.]+)em, calc\(([\d.]+) \* var\(--calendar-card-text-em, 1em\)\)\)$`,
+    ).exec(height)!;
+    const at = (zoom: number) => Math.max(Number(rest) * 16, Number(share) * 16 * zoom);
+    expect([at(1), at(1.5)]).toEqual([28, 28]);
+    expect(at(2) - 0.71 * 32).toBeGreaterThanOrEqual(4);
+    expect(6 * (at(2) - at(1))).toBeLessThanOrEqual(6);
   });
 
   it.each([
