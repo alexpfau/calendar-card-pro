@@ -980,7 +980,7 @@ export function toolbarFormBlock(config: Readonly<Types.Config>): Record<string,
         return [key, DRAWN_VIEWS.filter((view) => view === start || named.includes(view))];
       }
       // Whether it is set or follows the switcher, which its chip works out (`chips.ts`): resolved,
-      // a press on View Switcher would write it.
+      // a press on Layout Switcher would write it.
       if (key === 'mode_button') {
         const written = Helpers.isConfigBlock(config.toolbar) && config.toolbar.mode_button;
         const set = Helpers.isConfigBlock(config.toolbar) && typeof written === 'boolean';

@@ -35,6 +35,7 @@ import {
   VIEW_SCOPE,
   layoutWeather,
   resolveEffectiveConfig,
+  smallMonthConfig,
 } from '../src/config/view';
 import type { IndexedField } from '../src/rendering/editor/field-index';
 import * as LayoutLines from '../src/rendering/editor/layout-lines';
@@ -391,6 +392,71 @@ describe('one mode of a layout, edited by itself', () => {
       // Nothing to hold where full size takes the card's anyway.
       expect(change({ days_to_show: 5 }).overlay).toEqual({ days_to_show: 5 });
     }
+  });
+
+  it('holds for full size only what a layout’s line decides there, option by option', () => {
+    const held: string[] = [];
+    const left: string[] = [];
+    const wrong: string[] = [];
+    for (const place of MODES_TO_EDIT) {
+      const { layout, mode } = place;
+      const view = viewOf(place)!;
+      const plain = stateIn(open({ ...ANNA, view: layout }).state, place);
+      const shown = Routing.workspaceFormData(plain.config, view, {}) as Raw;
+      for (const field of fieldsOf(place)) {
+        const { node, dataPath } = field;
+        const usual = Routing.atPath(shown, dataPath, node.name);
+        const other = another(field, usual);
+        const [key, ...deeper] = lineOf(place, field);
+        if (deeper.length > 0 || usual === undefined || other === undefined) continue;
+        const card = (value: unknown): Raw =>
+          migrate({
+            ...ANNA,
+            overlay: { view: layout, [layout]: { mode, [key]: value } },
+            config_version: 8,
+          });
+        const drawn = (yaml: Raw) => {
+          const { merged } = configure(toRuntime(composeFullSize(yaml)));
+          return JSON.stringify(resolveEffectiveConfig(smallMonthConfig(merged), view));
+        };
+        // Whether full size draws the mode by it, as the card reads it.
+        const decides = drawn(card(usual)) !== drawn(card(other));
+        (decides ? held : left).push(`${name(place)}.${key}`);
+
+        const { state, saved } = open(card(usual));
+        const after = saved(inMode(state, place, writing(place, field, other)));
+        const added = moved(card(usual).overlay, after.overlay);
+        const isRight = decides
+          ? drawn(after) === drawn(card(usual))
+          : Object.keys(added).length === 0;
+        if (!isRight) wrong.push(`${name(place)}.${key}: ${JSON.stringify(added)}`);
+      }
+    }
+    expect(wrong).toEqual([]);
+    expect(held.length).toBeGreaterThan(200);
+    // What full size takes from nowhere, or a mode from its own block alone.
+    expect(left.sort()).toEqual([
+      'agenda.day_cards.arrange',
+      'agenda.day_cards.day_header_gap',
+      'agenda.day_cards.day_header_separator_color',
+      'agenda.day_cards.day_header_separator_width',
+      'agenda.day_cards.height',
+      'agenda.day_cards.max_height',
+      'agenda.day_cards.min_day_width',
+      'agenda.day_cards.min_days_to_show',
+      'agenda.list.columns',
+      'agenda.list.height',
+      'agenda.list.max_height',
+      'agenda.summary.height',
+      'agenda.summary.lines',
+      'agenda.summary.max_height',
+      'month.day_list.narrow_scroll',
+      'month.weeks.count',
+      'time_grid.day.height',
+      'time_grid.day.max_height',
+      'time_grid.days.height',
+      'time_grid.days.max_height',
+    ]);
   });
 
   it('keeps full size as it was as the card’s mode loses a line', () => {

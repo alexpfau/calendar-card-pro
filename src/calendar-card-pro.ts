@@ -37,7 +37,6 @@ import * as Types from './config/types';
 import { LAYOUT_NAMES } from './config/v8/layouts';
 import * as UpgradeV8 from './config/v8/migrate';
 import * as OverlayV8 from './config/v8/overlay';
-import { reportConfig } from './config/v8/report';
 import * as ResolveV8 from './config/v8/resolve';
 import * as RuntimeV8 from './config/v8/runtime';
 import * as ShapeV8 from './config/v8/shape';
@@ -146,7 +145,7 @@ import { type Choices, wasEdited } from './utils/card-memory';
 import { keysOf } from './utils/choice-carry';
 import { inlineContentWidth } from './utils/content-box';
 import { CoreConditions } from './utils/core-conditions';
-import { type DashboardAround, dashboardAround } from './utils/dashboard-around';
+import { type DashboardAround, dashboardAround, standsOnDashboard } from './utils/dashboard-around';
 import * as Dates from './utils/dates';
 import * as DeviceChoices from './utils/device-choices';
 import * as DialogsLoader from './utils/dialogs-loader';
@@ -164,6 +163,7 @@ import * as LabelNames from './utils/label-names';
 import { lanesOn } from './utils/lanes';
 import { columnsLimit } from './utils/list-columns';
 import * as LiveCalendars from './utils/live-calendars';
+import { LogLevel, askedLogLevel } from './utils/log-level';
 import * as Logger from './utils/logger';
 import { mediaMatches, prefersReducedMotion } from './utils/media';
 import * as MonthDay from './utils/month-day';
@@ -505,6 +505,11 @@ class CalendarCardPro extends LitElement {
    */
   public overlayFrame?: Overlay.OverlayFrame;
 
+  /** Loads the editor's file, which holds what only an author needs. */
+  static async loadEditorFile(): Promise<typeof Editor> {
+    return (await import(editorModuleUrl(import.meta.url))) as typeof Editor;
+  }
+
   /**
    * Load the editor on demand.
    *
@@ -516,7 +521,7 @@ class CalendarCardPro extends LitElement {
   static async getConfigElement(): Promise<HTMLElement> {
     if (!customElements.get('calendar-card-pro-dev-editor')) {
       try {
-        const editor = (await import(editorModuleUrl(import.meta.url))) as typeof Editor;
+        const editor = await this.loadEditorFile();
 
         adoptEditorComponent(editor, 'calendar-card-pro-dev-editor');
       } catch (error) {
@@ -2330,6 +2335,7 @@ class CalendarCardPro extends LitElement {
       emptiedDay: (day, events) => this._filterEmptied(day, this.effectiveConfig, events),
       homeStale: () => this._homeStale,
       homeWindowStart: (now) => this._pages.homeWindowStart(now),
+      inPreview: () => this._isBeingEdited && !this._editedInPlace,
       isBeingEdited: () => this._isBeingEdited,
       modeWord: () => this._modeWord,
       isConnected: () => this.isConnected,
@@ -2434,9 +2440,9 @@ class CalendarCardPro extends LitElement {
       ],
       columnRow: () => this._listColumns?.firstRow(),
       columnFirst: (item) => this._listColumns?.columnFirst(item) === true,
-      bringItem: (item) => {
+      bringItem: (item, under) => {
         // The list beside a month's weeks is placed later in the same update.
-        if (this.effectiveView === 'month') this._itemToBring = item;
+        if (this.effectiveView === 'month') this._itemToBring = { item, under };
         else this._gridRoom.bringItem(item);
       },
       hours: () => {
@@ -2455,8 +2461,10 @@ class CalendarCardPro extends LitElement {
         carried: this._pages.carriedDay,
         selected: this._month.monthSelection,
         picked: this._month.headingSelection,
+        seen: new Date(),
       }),
-      openStand: (on) => this._openStand(on),
+      pageMoved: (on) => this._pageMoved(on),
+      openStand: (on, day) => this._openStand(on, day),
       goBackToPlace: () => this._reading.standAgain(),
       aimPlace: () => this._reading.aim(),
       holdPlace: (opened) => this._reading.hold(opened),
@@ -2514,7 +2522,9 @@ class CalendarCardPro extends LitElement {
       overlayFrame: () => this.overlayFrame,
       pagePartial: () => this._pagePartial,
       adoptPage: (day) => this._pages.adoptPage(day),
-      pageLoad: (day) => this._pages.pageLoad(day),
+      pageLoad: (day, days, alone) => this._pages.pageLoad(day, days, alone),
+      homeLoad: () => this._pages.homeLoad(),
+      loadPage: () => this._pages.loadPage(),
       pageRange: (page, now) => this._pages.pageRange(page, now),
       pageRequested: () => this._pages.pageRequested,
       pageShown: () => this._pages.pageShown,
@@ -2814,7 +2824,7 @@ class CalendarCardPro extends LitElement {
   private readonly _reading = new ReadingPlace(this._viewHost);
 
   /** What was read elsewhere, for the list beside a month's weeks to show once it is placed. */
-  private _itemToBring: Element | null = null;
+  private _itemToBring: { readonly item: Element; readonly under?: number } | null = null;
   /** Whether the height is enough for Day Cards. */
   private readonly _dayCards = new DayCardsFit(this._viewHost, () => this._fitDayCards());
   /** Grid's rows and where its hours open, in a height of its own. */
@@ -3384,6 +3394,15 @@ class CalendarCardPro extends LitElement {
   private get _previewCanSwitch(): boolean {
     return this.preview && this.editMode && this._previewSwitching;
   }
+
+  /** Whether the card is in its place on a dashboard that is being edited, not in a preview. */
+  private get _editedInPlace(): boolean {
+    if (!this._isBeingEdited || !this.isConnected) return false;
+    return (this._onDashboard ??= standsOnDashboard(this));
+  }
+
+  /** What {@link _editedInPlace} found around the card, for as long as it stays there. */
+  private _onDashboard?: boolean;
 
   private get _previewLayout(): Types.EffectiveView {
     const choice = this._previewChoice;
@@ -4010,10 +4029,19 @@ class CalendarCardPro extends LitElement {
    * Opens the page a layout was on as another took its place, with what was selected on it.
    *
    * @param on - The page and the selection
-   * @returns Whether it is that page still, and not home by now
+   * @param day - The day being read, or undefined where none is
+   * @returns Whether it is that page still, and not home by now, nor moved on past the day
    */
-  private _openStand(on: PageStand): boolean {
+  private _openStand(on: PageStand, day: string | undefined): boolean {
     const page = on.page === null ? null : Paging.pageStart(on.page);
+    if (
+      day !== undefined &&
+      this._layoutView !== 'year' &&
+      this._pageMoved(on) &&
+      !Paging.rangeContains(this._pages.pageRange(on.page), Paging.pageStart(day))
+    ) {
+      return false;
+    }
     this._takeRingAlong(() => this._pages.goToPage(page));
     if (this._pages.pageRequested !== on.page) return false;
     this._pages.carriedDay = on.carried;
@@ -4021,6 +4049,11 @@ class CalendarCardPro extends LitElement {
     this._month.headingSelection = on.picked;
     this._month.monthFocusDay = null;
     return true;
+  }
+
+  /** Whether a page may begin with another day by now, as home and Year do past midnight. */
+  private _pageMoved({ page, seen }: PageStand): boolean {
+    return page === null && !Zone.sameDay(seen, new Date());
   }
 
   /** Draws Day Cards again, or List in their place, as the height for them came or went. */
@@ -5058,7 +5091,7 @@ class CalendarCardPro extends LitElement {
   /** The view on screen, or behind the day opened over it. */
   private get _layoutView(): Types.EffectiveView {
     if (this._isBeingEdited) {
-      if (this._previewCanSwitch) {
+      if (this._previewCanSwitch || this._editedInPlace) {
         return (
           this._previewFit?.view ??
           (this.requestedView === this.config.view
@@ -5086,7 +5119,8 @@ class CalendarCardPro extends LitElement {
    *
    * The editor's preview shows `view` even where a card that size falls back to List, so there it
    * takes a fit of its own (`resolveColumnFitHeld`): List's draws every day, whatever the width. It
-   * asks the width alone, as a preview is no taller for the days it draws.
+   * asks the width alone, as a preview is no taller for the days it draws. A card in its place on the
+   * dashboard falls back while that is edited as it does otherwise.
    */
   private get _shownFit(): ViewConfig.ColumnFit {
     if (this._previewCanSwitch && this._previewFit) return this._previewFit;
@@ -5097,7 +5131,7 @@ class CalendarCardPro extends LitElement {
       this.requestedView === view
         ? this._fitDrawn
         : ViewConfig.resolveColumnFit(view, this._fitConfig, this._measuredWidthPx, null);
-    return this.preview && !this._previewCanSwitch && fit.view !== view
+    return !this._previewCanSwitch && !this._editedInPlace && fit.view !== view
       ? ViewConfig.resolveColumnFitHeld(view, this._widthConfig, this._measuredWidthPx)
       : fit;
   }
@@ -5789,6 +5823,7 @@ class CalendarCardPro extends LitElement {
 
   disconnectedCallback() {
     super.disconnectedCallback();
+    this._onDashboard = undefined;
     this._dropWaitingPress?.();
     // A card removed before it drew waits for nothing: the update it holds runs now, drawing
     // nothing off the page (`shouldUpdate`), its timer ends, and Lit is free to schedule the next
@@ -6858,7 +6893,7 @@ class CalendarCardPro extends LitElement {
     eligibility = this._panelEligibility(this._panelConfig),
   ): Types.CalendarEventData[] {
     return MonthDay.monthDayEvents(
-      this._drawnEvents,
+      this._month.eventsOn(day) ?? this._drawnEvents,
       eligibility,
       day,
       this.effectiveLanguage,
@@ -7626,8 +7661,7 @@ class CalendarCardPro extends LitElement {
     this._edits.syncNewShown();
     if (this._swipe.syncBodyArrival()) this._swipe.formFade = false;
     if (!this.isLoading && !this.isInitialLoad) {
-      if (this._report) setTimeout(this._report);
-      this._report = undefined;
+      this._reportIfAsked();
       // What a press opens comes in a file of its own, fetched once the card has drawn its events.
       if (!this._isBeingEdited) DialogsLoader.fetchWhenIdle(import.meta.url);
     }
@@ -7804,9 +7838,9 @@ class CalendarCardPro extends LitElement {
     this._month.keepMonthFormFocus();
     if (calendarShown) this._month.syncMonthListFit();
     this._month.syncMonthDays();
-    const item = this._itemToBring;
+    const bring = this._itemToBring;
     this._itemToBring = null;
-    if (item) this._month.bringItem(item);
+    if (bring) this._month.bringItem(bring.item, bring.under);
     this._summary.sync();
     // An open day panel draws its rows from what this update drew from: the events, the
     // configuration and the time; on a card with lists it goes with the anchor this update took
@@ -8500,7 +8534,7 @@ class CalendarCardPro extends LitElement {
         this._drawnForm(view),
         this._holdsSectionsSlot,
         !this.isExpanded,
-        view === 'month' && this._month.scrollsInside,
+        view === 'month' && this._month.keepsHeight,
       ),
       ...(panelHeight === undefined ? {} : { height: panelHeight, ...CardSize.FILL_CARD }),
       ...(most === undefined ? {} : { 'max-height': most }),
@@ -10226,7 +10260,7 @@ class CalendarCardPro extends LitElement {
     // Once the card has drawn (`updated`), since nothing drawn waits for it.
     this._report = this.overlayFrame
       ? undefined
-      : () => reportConfig(written, todos.kind !== 'none');
+      : () => void this._reportConfig(written, todos.kind !== 'none');
     Config.normalizeLengthOptions(this.config);
     ViewConfig.validateView(this.config);
     // Reported once per configuration, rather than by every render that leaves them out.
@@ -10520,6 +10554,52 @@ class CalendarCardPro extends LitElement {
 
   /** Reports what the configuration gets wrong, until it has. */
   private _report?: () => void;
+
+  /**
+   * Has the configuration reported, for somebody who asked for warnings in the console, which a
+   * released card prints for nobody else. Asked at every draw: Home Assistant keeps the cards of a
+   * dashboard view that is left, so one often stands there from before it was asked for.
+   */
+  private _reportIfAsked(): void {
+    if (!this._report || (askedLogLevel() ?? 0) < LogLevel.WARN) return;
+    setTimeout(this._report);
+    this._report = undefined;
+  }
+
+  /**
+   * Says in the console what the configuration gets wrong (`config/v8/report.ts`), which the editor's
+   * file does, so that no dashboard loads what only an author reads.
+   *
+   * @param written - The configuration as written
+   * @param hasLists - Whether the card has to-do lists
+   */
+  private async _reportConfig(
+    written: Readonly<Record<string, unknown>>,
+    hasLists: boolean,
+  ): Promise<void> {
+    let why: string;
+    try {
+      const editor: Partial<typeof Editor> = await CalendarCardPro.loadEditorFile();
+      const { EDITOR_VERSION: version = 'unknown', reportConfig } = editor;
+      if (version !== Constants.VERSION.CURRENT) {
+        why = `it is v${version} and the card v${Constants.VERSION.CURRENT}`;
+      } else if (typeof reportConfig !== 'function') {
+        why = `it is another build of v${version} than the card`;
+      } else {
+        reportConfig(written, hasLists);
+        return;
+      }
+    } catch (error) {
+      const detail = error instanceof Error ? error.message : String(error);
+      why = `the card is v${Constants.VERSION.CURRENT}, and it could not be loaded (${detail})`;
+    }
+    const [file] = editorModuleUrl(import.meta.url).split('?');
+    const line =
+      `The configuration was not checked, as ${file} does not go with the card: ${why}. Reload the ` +
+      'page without its cache; if that does not help, reinstall the card in HACS.';
+    // Home Assistant's address is nobody's but its owner's, and a console is posted in public.
+    Logger.error(line.replace(/\b[a-z]+:\/\/[^/\s]*/g, ''));
+  }
 
   /** The configuration as Home Assistant last passed it, which `_syncDeviceChoice` reads. */
   private _writtenConfig: Readonly<Record<string, unknown>> = {};
@@ -10962,9 +11042,11 @@ class CalendarCardPro extends LitElement {
       hasHeadingPick && keepPick ? this._month.headingDayOnPage(page, new Date()) : null;
     const openerDay = () =>
       sameLayout
-        ? page === null
+        ? page === null && !this._month.weeksAway
           ? null
-          : Paging.pageStart(page)
+          : this._month.weeksAway
+            ? this._month.weekOnTop
+            : Paging.pageStart(page!)
         : (headingDay ?? this._pages.dateInView());
     const todos = this._todoSetup.kind === 'none' ? undefined : this._overlayTodos(config);
     // What somebody scrolled to goes along, unless a day was pressed or is open.
@@ -11034,6 +11116,11 @@ class CalendarCardPro extends LitElement {
    * @returns Resolves once the new events are committed
    */
   refreshEvents(afterWrite?: number): Promise<void> {
+    // A write has every window from before it asked for again by its own count.
+    if (afterWrite === undefined) {
+      EventUtils.readAnew(EventUtils.calendarEntityIds(this.config.entities));
+      this._markHomeStaleIfAway();
+    }
     this._month.monthsChanged('reload', afterWrite);
     return this.updateEvents('reload', afterWrite);
   }
@@ -11887,6 +11974,7 @@ class CalendarCardPro extends LitElement {
 
       if (this.effectiveView === 'month') {
         const rowsStart = this._month.monthRowsStart(this._pages.pageShown);
+        const scrolls = this._month.scrollingWeeks(rowsStart, days);
         return Render.renderMonthGroupedEvents(
           days,
           rowsStart,
@@ -11904,6 +11992,7 @@ class CalendarCardPro extends LitElement {
             dateLines: this._month.monthDateLines,
             emptyDays,
             press: this._monthDayPress,
+            scrolls,
           },
         );
       }
@@ -13053,7 +13142,10 @@ class CalendarCardPro extends LitElement {
    */
   private _headerMonth(page: Paging.PageRange): Date {
     if (this.effectiveView === 'month' && this._month.monthStartsAtWeek) {
-      return Dates.addDays(Dates.startOfDay(page.start), 6);
+      return (
+        this._month.namedMonth ??
+        Dates.addDays(Dates.startOfDay(this._month.weekOnTop ?? page.start), 6)
+      );
     }
     return this.effectiveView === 'month'
       ? (this._month.namedMonth ?? Paging.majorityMonth(page))
@@ -13426,7 +13518,10 @@ class CalendarCardPro extends LitElement {
       !this._isBeingEdited &&
       this.config === config &&
       this.effectiveView === view &&
-      this._pages.pageRequested === requested &&
+      // Weeks scrolled to become the page once their events are there, which is no other page to a viewer.
+      (this._pages.pageRequested === requested ||
+        this._pages.pageRange(this._pages.pageRequested).start.getTime() ===
+          page.start.getTime()) &&
       this._day.dayAsked?.getTime() === opened?.getTime() &&
       this.effectiveLanguage === language &&
       this._firstDayOfWeek === calendar.firstDay &&
@@ -14297,7 +14392,7 @@ class CalendarCardPro extends LitElement {
     const words = Helpers.iconWords(icon) || icon;
     if (!unnamedButtonsReported.has(icon)) {
       unnamedButtonsReported.add(icon);
-      Logger.debug(`Toolbar button ${icon} has no name; screen readers hear "${words}"`);
+      Logger.warn(`Toolbar button ${icon} has no "name"; screen readers hear "${words}"`);
     }
     return { label: words, tooltip: undefined };
   }
@@ -15137,7 +15232,7 @@ class CalendarCardPro extends LitElement {
     this._listColumns?.toStart();
     const year = this._yearDrawn ? this.renderRoot.querySelector('.content-container') : null;
     for (const element of this.renderRoot.querySelectorAll<HTMLElement>(
-      ':not(.month-weeks):not(.month-days)',
+      ':not(.month-weeks, .month-track):not(.month-days)',
     )) {
       if (year?.contains(element)) continue;
       if (element.scrollTop !== 0) element.scrollTop = 0;

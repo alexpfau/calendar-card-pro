@@ -12,6 +12,7 @@ import {
 } from '../../config/constants';
 import { secondaryCalendarNamed } from '../../config/secondary-calendars';
 import * as Types from '../../config/types';
+import { OLD_BLOCKS } from '../../config/v8/layouts';
 import {
   OVERRIDE_BLOCK_BY_VIEW,
   VIEWS_WITH_WIDTH_FALLBACK,
@@ -766,6 +767,15 @@ export const SYNTHETIC_FIELDS: Readonly<Record<string, SyntheticField>> = {
         : { changes: { day_line: undefined } },
   },
 
+  // What the card opens in, by layout: which of Agenda's modes it opens in is Agenda's own. What it
+  // shows is the card's to say, not the layout a page is for, nor To-dos where the card can't open in
+  // them (`routing.ts` › `startingLayout`).
+  starting_layout: {
+    configKeys: ['view'],
+    derive: ({ view }) =>
+      OLD_BLOCKS[view as Types.BlockView]?.place.layout === 'agenda' ? 'agenda' : view,
+    apply: (value) => ({ changes: { view: value === 'agenda' ? 'list' : value } }),
+  },
   week_number_mode: {
     configKeys: ['show_week_numbers'],
     derive: (config) => config.show_week_numbers ?? 'none',

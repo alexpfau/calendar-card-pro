@@ -289,6 +289,12 @@ profiles:
 - Each profile reads the calendar through its own entry, with that entry's
   [filters](/features/filtering) and look. A calendar may sit twice under one profile too, as
   [splitting it by event type](/features/filtering#separating-all-day-from-timed-events) does.
+- In the visual editor a second place starts as [private](/features/core-settings#keeping-a-calendar-private)
+  and as filtered as one the calendar has already, and the editor says so, such as "Shifts (private, as under
+  Anna)". Of several it is like a private one, else one everybody sees, else the one that shows the least, or
+  the first where their filters differ. Change it on the entry's own page. Who sees a profile belongs to the
+  profile, so where only some viewers see Anna, the editor says that
+  more of them see the calendar now. **Add Here** on a profile's page asks first, and adds it once you check that.
 - Two profiles linking the same Home Assistant person are two profiles to assign: Anna and Anna
   Work are each offered in **Assigned to**, as each has a chip of its own.
 

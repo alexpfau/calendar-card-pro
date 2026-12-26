@@ -187,6 +187,7 @@ const MONTH_ONLY = [
   'layout:month.cell_time_font_size',
   'layout:month.min_day_width',
   'layout:month.modes',
+  'layout:month.narrow_scroll',
   'layout:month.scroll',
   'layout:month.start',
   'layout:month.weeks',
@@ -1105,11 +1106,11 @@ describe('the universe', () => {
     // Then Year's eight, whole-card settings too (777).
     // Then full size's mode and those viewers can pick, and Grid's with Lanes On and Off (764).
     expect(sizes).toEqual({
-      shared: { card: 204, calendar: 40 },
-      list: { card: 240, calendar: 40 },
-      column: { card: 227, calendar: 39 },
-      grid: { card: 227, calendar: 38 },
-      month: { card: 170, calendar: 34 },
+      shared: { card: 205, calendar: 40 },
+      list: { card: 241, calendar: 40 },
+      column: { card: 228, calendar: 39 },
+      grid: { card: 228, calendar: 38 },
+      month: { card: 172, calendar: 34 },
     });
   });
 

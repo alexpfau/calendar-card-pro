@@ -17,18 +17,18 @@ structural change.
 
 Find the change you are making, open the files named, and read the page beside them.
 
-| To change                                             | Start with                                                                                                                                                                                                                         | Read                                                                                                 |
-| ----------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
-| What is fetched, cached, refreshed or pushed live     | `utils/events.ts`, `utils/live-calendars.ts`, `calendar-card-pro.ts`                                                                                                                                                               | [Data Loading & Caching](/architecture-data)                                                         |
-| How events are filtered, deduplicated or split        | `utils/events.ts`                                                                                                                                                                                                                  | [Event Data Flow](/architecture-data#event-data-flow)                                                |
-| How an event looks in every view                      | `rendering/presentation.ts`, `rendering/leaves.ts`                                                                                                                                                                                 | [Rendering & Views](/architecture-rendering)                                                         |
-| One layout only                                       | `rendering/render.ts`, `rendering/column.ts`, `rendering/grid.ts` or `rendering/month.ts`, its styles in `rendering/styles/`, and `rendering/grid-controller.ts` or `rendering/month-controller.ts` for what it measures and keeps | [Rendering & Views](/architecture-rendering)                                                         |
-| What a tap, hold, swipe or drag does                  | `calendar-card-pro.ts`, `rendering/swipe-controller.ts`, `rendering/grid-edits-controller.ts`, `interaction/actions.ts`, `interaction/grid-draft.ts`, `interaction/grid-move.ts`                                                   | [Gesture Model](#gesture-model), then [Interaction & Event Writes](/architecture-interaction)        |
-| Adding, editing, moving or deleting events            | `rendering/event-popover.ts`, `interaction/popover-model.ts`, `interaction/event-details.ts`, `interaction/calendar-writes.ts`, `interaction/grid-move.ts`, and `rendering/grid-edits-controller.ts` for a dragged event           | [Interaction & Event Writes](/architecture-interaction)                                              |
-| The toolbar, paging, view switcher or calendar filter | `rendering/pages-controller.ts`, `rendering/toolbar.ts`, `rendering/switcher-controller.ts`, `rendering/modes-controller.ts`, `rendering/filter-controller.ts`, `rendering/legend.ts`, `utils/paging.ts`                           | [Toolbar & Navigation](/architecture-toolbar)                                                        |
-| A configuration option or the editor                  | `config/`, `rendering/editor/`, then the module that reads the option                                                                                                                                                              | [Configuration Layers](#configuration-layers-editor-adoption), [Adding an Option](#adding-an-option) |
-| To-do lists: their loading, writes or surfaces        | `todos/`, `config/todo-config.ts`, `utils/todos-loader.ts`                                                                                                                                                                         | [The To-do File](#the-to-do-file), [To-do Lists](#to-do-lists)                                       |
-| Translations                                          | `translations/` for the card, `rendering/editor/translations/` for the editor                                                                                                                                                      | [Adding Translations](/contributing#adding-translations)                                             |
+| To change                                               | Start with                                                                                                                                                                                                                         | Read                                                                                                 |
+| ------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| What is fetched, cached, refreshed or pushed live       | `utils/events.ts`, `utils/live-calendars.ts`, `calendar-card-pro.ts`                                                                                                                                                               | [Data Loading & Caching](/architecture-data)                                                         |
+| How events are filtered, deduplicated or split          | `utils/events.ts`                                                                                                                                                                                                                  | [Event Data Flow](/architecture-data#event-data-flow)                                                |
+| How an event looks in every view                        | `rendering/presentation.ts`, `rendering/leaves.ts`                                                                                                                                                                                 | [Rendering & Views](/architecture-rendering)                                                         |
+| One layout only                                         | `rendering/render.ts`, `rendering/column.ts`, `rendering/grid.ts` or `rendering/month.ts`, its styles in `rendering/styles/`, and `rendering/grid-controller.ts` or `rendering/month-controller.ts` for what it measures and keeps | [Rendering & Views](/architecture-rendering)                                                         |
+| What a tap, hold, swipe or drag does                    | `calendar-card-pro.ts`, `rendering/swipe-controller.ts`, `rendering/grid-edits-controller.ts`, `interaction/actions.ts`, `interaction/grid-draft.ts`, `interaction/grid-move.ts`                                                   | [Gesture Model](#gesture-model), then [Interaction & Event Writes](/architecture-interaction)        |
+| Adding, editing, moving or deleting events              | `rendering/event-popover.ts`, `interaction/popover-model.ts`, `interaction/event-details.ts`, `interaction/calendar-writes.ts`, `interaction/grid-move.ts`, and `rendering/grid-edits-controller.ts` for a dragged event           | [Interaction & Event Writes](/architecture-interaction)                                              |
+| The toolbar, paging, layout switcher or calendar filter | `rendering/pages-controller.ts`, `rendering/toolbar.ts`, `rendering/switcher-controller.ts`, `rendering/modes-controller.ts`, `rendering/filter-controller.ts`, `rendering/legend.ts`, `utils/paging.ts`                           | [Toolbar & Navigation](/architecture-toolbar)                                                        |
+| A configuration option or the editor                    | `config/`, `rendering/editor/`, then the module that reads the option                                                                                                                                                              | [Configuration Layers](#configuration-layers-editor-adoption), [Adding an Option](#adding-an-option) |
+| To-do lists: their loading, writes or surfaces          | `todos/`, `config/todo-config.ts`, `utils/todos-loader.ts`                                                                                                                                                                         | [The To-do File](#the-to-do-file), [To-do Lists](#to-do-lists)                                       |
+| Translations                                            | `translations/` for the card, `rendering/editor/translations/` for the editor                                                                                                                                                      | [Adding Translations](/contributing#adding-translations)                                             |
 
 ## 🗂️ Directory Structure
 
@@ -93,7 +93,9 @@ src/
 │   │   ├── misplaced.ts          # Moves an option the card ignores to where it works
 │   │   ├── deprecated.ts         # Removed options a card still holds, and their replacements
 │   │   ├── prefs.ts              # Show YAML Option Names
+│   │   ├── held-back.ts          # What a card keeps private or filtered, for a calendar's next place
 │   │   ├── quick-setup.ts        # Quick Setup's answers and the configuration they build
+│   │   ├── quick-setup-people.ts # Who uses the card: its members as profiles, and back
 │   │   ├── quick-setup-review.ts # What its review lists: each setting's page, and the YAML
 │   │   ├── stories.ts            # The Example Stories Quick Setup starts from
 │   │   ├── preview.ts            # Configurations previewed before a change is made
@@ -164,7 +166,8 @@ src/
 │   ├── month-days.ts             # The Day List beside the weeks: the day read, and its place in the list
 │   ├── month-run.ts              # The weeks that follow that list, and the months it holds
 │   ├── month-track.ts            # Those weeks' box: years of weeks, moved a week at a time
-│   ├── months-held.ts            # The months beside the page: loaded, followed live, let go
+│   ├── weeks-run.ts              # Weeks that scroll in a wide month, and where their events come from
+│   ├── months-held.ts            # The months and weeks beside the page: loaded, followed live, let go
 │   ├── year-controller.ts        # Year's part of the card: its file, its heading, its turns, its failures
 │   ├── list-columns.ts           # List's days side by side: its rows in one run, wrapped into columns
 │   ├── list-columns-controller.ts # What that needs of the page: measuring, scrolling, paging, the place kept
@@ -172,7 +175,7 @@ src/
 │   ├── lanes-controller.ts       # The card's lanes: which are drawn, and how List draws them
 │   ├── scroll-controller.ts      # The events area as it scrolls: sideways days, pinned rows, its tab stop
 │   ├── swipe-controller.ts       # A swipe to another page, and how a page arrives
-│   ├── switcher-controller.ts    # The view switcher: what it offers and what a press does
+│   ├── switcher-controller.ts    # The layout switcher: what it offers and what a press does
 │   ├── modes-controller.ts       # How each layout is drawn on this device: mode, days, lanes
 │   ├── idle-return-controller.ts # When a card nobody touches goes back to its start
 │   ├── mode-menu.ts              # The mode button beside the date, and its menu
@@ -271,8 +274,9 @@ src/
 │   ├── dayjs.ts                  # Relative-time localization
 │   ├── language-codes.ts         # Card-language codes and language selection, table-free
 │   ├── localize.ts               # Translation functions, over the languages the card holds now
-│   ├── card-language-files.ts    # Loads a card language's file, with its to-do strings
+│   ├── card-language-files.ts    # Loads a card language's file: its strings and relative times
 │   ├── language-file.ts          # What the card's and the editor's language files share
+│   ├── relative-grammar.ts       # How each loaded language words a relative time
 │   ├── registry.ts               # Every card language's table, for the tests and the gates
 │   ├── languages/                # Translation files (41 supported languages)
 │   │   ├── en.json               # English translations
@@ -385,7 +389,7 @@ Month alone (`monthWideLine`). Each layout with a wide form keeps it in a `WideF
 
 Switching layouts at home never fetches, because the load spans every view the card can show: the
 longest `days_to_show` from the shared start, and Month's weeks where it is reachable, which
-can start before it (`ViewConfig.loadConfig`; see [View Switcher](/architecture-toolbar#view-switcher)).
+can start before it (`ViewConfig.loadConfig`; see [Layout Switcher](/architecture-toolbar#layout-switcher)).
 A switch away from home carries the date in view, and a page's load holds the weeks of the month
 its day falls in, or under `month → start: week` the weeks from its own, so that switch lands on the same load wherever the next layout's days lie in
 those weeks. A day picked on a narrow month at home, or days running past the weeks, are loaded
@@ -702,9 +706,11 @@ the code, never the record.
 `scripts/compact-payloads.mjs` compacts data before compilation in both build variants, leaving the
 authored translations, browser requirements and the emitted file layout unchanged.
 
-- **Day.js.** Locales keep their names and complete relative-time definitions, and English stays
-  intact. The card uses Day.js for relative time only, and a build-time source guard rejects any
-  other Day.js API or plugin; expanding that surface means revisiting the subset.
+- **Day.js.** Each card language's file carries the language's Day.js locale, cut to its name and
+  its complete relative-time definitions, and the card hands it to Day.js; English is Day.js's own.
+  The card uses Day.js for relative time only, and a build-time source guard rejects any other
+  Day.js API or plugin, and a locale imported by the source; expanding that surface means
+  revisiting the subset.
 - **Editor strings.** The sorted English keys are stored once, with one aligned value array per
   language. A missing translation is `null` and an empty string stays empty, so partial
   translations, the British English delta and the fallback order use the same lookup code as

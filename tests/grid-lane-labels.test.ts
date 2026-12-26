@@ -175,7 +175,8 @@ function fitted({
     const box = () => layout().boxes[index];
     vi.spyOn(element, 'getBoundingClientRect').mockImplementation(box);
     if (label.kind === 'picture' || label.kind === 'lock') {
-      element.getClientRects = () => [box()] as unknown as DOMRectList;
+      element.getClientRects = () =>
+        (element.hasAttribute(LABEL_OMITTED) ? [] : [box()]) as unknown as DOMRectList;
     }
     if (label.kind === 'picture') {
       Object.defineProperty(element, 'complete', { value: picture !== 'loading' });
@@ -319,7 +320,8 @@ describe('a blank block in a lane', () => {
   });
 
   it('shows nothing for a private event with a lock and no calendar label', () => {
-    const block = fitted({ room: 28, labels: [{ kind: 'lock', width: 12 }] });
+    // No room for "S…" even without the lock.
+    const block = fitted({ room: 12, labels: [{ kind: 'lock', width: 12 }] });
 
     fit(block);
 
@@ -386,6 +388,35 @@ describe('a blank block in a lane', () => {
       'blank',
     ]);
     expect(blocks[2].hasAttribute(LABELS_ALONE)).toBe(true);
+  });
+
+  it('leaves a private event’s lock out where its title has no room beside it, and only there', () => {
+    // "S…" needs 16px. A 44px block has 12px left beside the picture and the lock, 28px without
+    // the lock; one of 28px has no room for it either way.
+    const lock: Label = { kind: 'lock', width: 12 };
+    const [narrow, wide, least, alone] = [
+      fitted({ room: 44, labels: [PICTURE, lock], lane: false }),
+      fitted({ room: 80, labels: [PICTURE, lock], lane: false }),
+      fitted({ room: 28, labels: [PICTURE, lock], lane: false }),
+      fitted({ room: 28, labels: [PICTURE, lock] }),
+    ];
+
+    fit(narrow, wide, least, alone);
+
+    const omitted = [narrow, wide, least, alone].map((block) =>
+      block.querySelector('.private-lock')!.hasAttribute(LABEL_OMITTED),
+    );
+    expect(omitted).toEqual([true, false, false, false]);
+    expect([narrow, wide, least, alone].map((block) => block.dataset.gridTitleFit)).toEqual([
+      'compact',
+      'compact',
+      'blank',
+      'blank',
+    ]);
+    expect(alone.hasAttribute(LABELS_ALONE)).toBe(true);
+    // The next pass begins with it again.
+    resetGridTitle(gridTitleTarget(narrow)!);
+    expect(narrow.querySelector(`[${LABEL_OMITTED}]`)).toBeNull();
   });
 
   it('decides each block of a pass on its own', () => {

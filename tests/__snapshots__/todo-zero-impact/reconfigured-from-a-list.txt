@@ -17,7 +17,7 @@ todos: policy and lock: dom 1, activity 1
 <body>
   <calendar-card-pro-dev class="">
     #shadow-root
-      #adopted 240627 0fb1baf07154dbee
+      #adopted 241254 a119b9e1abde0492
       #adopted 17480 d818a60ac6fa884b
       #comment ""
       #text "\n    "
@@ -2427,7 +2427,7 @@ todos: policy and lock: dom 1, activity 1
 <body>
   <calendar-card-pro-dev class="">
     #shadow-root
-      #adopted 240627 0fb1baf07154dbee
+      #adopted 241254 a119b9e1abde0492
       #adopted 17480 d818a60ac6fa884b
       #comment ""
       #text "\n    "
@@ -4345,17 +4345,16 @@ todos: policy and lock: dom 1, activity 1
   "messages": [],
   "requests": [],
   "timers": [
-    "#0 setTimeout(0) by CalendarCardPro.updated @ src/calendar-card-pro.ts",
     "clearTimeout(unknown) by CalendarCardPro._stopMidnightTimer @ src/calendar-card-pro.ts",
-    "#1 setTimeout(50399900) by CalendarCardPro._syncMidnightTimer @ src/calendar-card-pro.ts",
+    "#0 setTimeout(50399900) by CalendarCardPro._syncMidnightTimer @ src/calendar-card-pro.ts",
     "clearTimeout(unknown) by CalendarCardPro._stopNowBoundaryTimer @ src/calendar-card-pro.ts",
-    "#2 setTimeout(17999900) by CalendarCardPro._syncNowBoundaryTimer @ src/calendar-card-pro.ts",
+    "#1 setTimeout(17999900) by CalendarCardPro._syncNowBoundaryTimer @ src/calendar-card-pro.ts",
     "clearTimeout(unknown) by CalendarCardPro._stopClockTimer @ src/calendar-card-pro.ts",
-    "#3 setTimeout(50399900) by CalendarCardPro._syncClockTimer @ src/calendar-card-pro.ts",
+    "#2 setTimeout(50399900) by CalendarCardPro._syncClockTimer @ src/calendar-card-pro.ts",
     "clearTimeout(unknown) by CalendarCardPro.disconnectedCallback @ src/calendar-card-pro.ts",
-    "clearTimeout(#1) by CalendarCardPro._stopMidnightTimer @ src/calendar-card-pro.ts",
-    "clearTimeout(#2) by CalendarCardPro._stopNowBoundaryTimer @ src/calendar-card-pro.ts",
-    "clearTimeout(#3) by CalendarCardPro._stopClockTimer @ src/calendar-card-pro.ts"
+    "clearTimeout(#0) by CalendarCardPro._stopMidnightTimer @ src/calendar-card-pro.ts",
+    "clearTimeout(#1) by CalendarCardPro._stopNowBoundaryTimer @ src/calendar-card-pro.ts",
+    "clearTimeout(#2) by CalendarCardPro._stopClockTimer @ src/calendar-card-pro.ts"
   ],
   "observers": [
     "ResizeObserver #0 disconnect by CalendarCardPro._stopWidthObserver @ src/calendar-card-pro.ts",
@@ -4404,17 +4403,16 @@ todos: policy and lock: dom 1, activity 1
   "messages": [],
   "requests": [],
   "timers": [
-    "#0 setTimeout(0) by CalendarCardPro.updated @ src/calendar-card-pro.ts",
     "clearTimeout(unknown) by CalendarCardPro._stopMidnightTimer @ src/calendar-card-pro.ts",
-    "#1 setTimeout(50399900) by CalendarCardPro._syncMidnightTimer @ src/calendar-card-pro.ts",
+    "#0 setTimeout(50399900) by CalendarCardPro._syncMidnightTimer @ src/calendar-card-pro.ts",
     "clearTimeout(unknown) by CalendarCardPro._stopNowBoundaryTimer @ src/calendar-card-pro.ts",
-    "#2 setTimeout(17999900) by CalendarCardPro._syncNowBoundaryTimer @ src/calendar-card-pro.ts",
+    "#1 setTimeout(17999900) by CalendarCardPro._syncNowBoundaryTimer @ src/calendar-card-pro.ts",
     "clearTimeout(unknown) by CalendarCardPro._stopClockTimer @ src/calendar-card-pro.ts",
-    "#3 setTimeout(50399900) by CalendarCardPro._syncClockTimer @ src/calendar-card-pro.ts",
+    "#2 setTimeout(50399900) by CalendarCardPro._syncClockTimer @ src/calendar-card-pro.ts",
     "clearTimeout(unknown) by CalendarCardPro.disconnectedCallback @ src/calendar-card-pro.ts",
-    "clearTimeout(#1) by CalendarCardPro._stopMidnightTimer @ src/calendar-card-pro.ts",
-    "clearTimeout(#2) by CalendarCardPro._stopNowBoundaryTimer @ src/calendar-card-pro.ts",
-    "clearTimeout(#3) by CalendarCardPro._stopClockTimer @ src/calendar-card-pro.ts"
+    "clearTimeout(#0) by CalendarCardPro._stopMidnightTimer @ src/calendar-card-pro.ts",
+    "clearTimeout(#1) by CalendarCardPro._stopNowBoundaryTimer @ src/calendar-card-pro.ts",
+    "clearTimeout(#2) by CalendarCardPro._stopClockTimer @ src/calendar-card-pro.ts"
   ],
   "observers": [
     "ResizeObserver #1 disconnect by ScrollController.stopHeadPinObserver @ src/rendering/scroll-controller.ts",

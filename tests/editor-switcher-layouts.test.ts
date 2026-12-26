@@ -1,10 +1,10 @@
 /**
- * Layouts in Switcher: which layouts the toolbar's View Switcher offers, its qualifier line on
- * Card & Header › Toolbar, under the Controls while View Switcher is pressed.
+ * Layouts in Switcher: which layouts the toolbar's Layout Switcher offers, on Start & Layout Switcher
+ * beside what the card opens in, while Layout Switcher is on. Card & Header names it beside the chip.
  *
- * Two options, never one value: the View Switcher chip turns the switcher on and off
- * (`toolbar.view_switcher`), and this line writes `toolbar.view_switcher_layouts`, the list of
- * layouts, and nothing else. It is a checkbox per layout under the legend "View Switcher offers".
+ * Two options, never one value: the Layout Switcher chip turns the switcher on and off
+ * (`toolbar.view_switcher`), and this one writes `views`, the list of layouts, and nothing else. It is
+ * a checkbox per layout.
  * The starting layout's stays checked, as the card always offers it, and so does the one other
  * layout's beside it alone, since a switcher of one layout is not drawn: each says why after its
  * name and in it, focusable and `aria-disabled`. Read off the mounted editor, as a user meets it.
@@ -34,11 +34,12 @@ import { AGENDA_VIEWS, type SwitcherLayout, WORKSPACES } from '../src/rendering/
 type Editor = Awaited<ReturnType<typeof mountEditor>>;
 
 const ID = SWITCHER_LAYOUTS_FIELD;
+const RESET = `[data-focus="reset:${ID}"]`;
 
 afterEach(() => document.body.replaceChildren());
 
 /**
- * Mounts the editor over a card with one calendar and the toolbar shown, on Card & Header.
+ * Mounts the editor over a card with one calendar and the toolbar shown, on Start & Layout Switcher.
  *
  * @param toolbar - The toolbar block, beside `show: true`
  * @param extra - Further options
@@ -59,11 +60,11 @@ async function mount(
     },
     { hass: fakeHass({ language }) },
   );
-  await goPage(editor, 'card_header');
+  await goPage(editor, 'start');
   return editor;
 }
 
-/** View Switcher's qualifier line on the open page. */
+/** The setting on the open page. */
 function setting(editor: Editor): HTMLElement | null {
   return editor.shadowRoot!.querySelector<HTMLElement>(
     '.qualifier[data-qualifies="card:toolbar.view_switcher"]',
@@ -109,7 +110,7 @@ async function mountV8(extra: Record<string, unknown>): Promise<Editor> {
     },
     { hass: fakeHass({}) },
   );
-  await goPage(editor, 'card_header');
+  await goPage(editor, 'start');
   return editor;
 }
 
@@ -167,25 +168,22 @@ describe('the chips’ model', () => {
   });
 });
 
-describe('Layouts in Switcher on Card & Header', () => {
-  it('draws a checkbox per layout under the Controls and their hint', async () => {
+describe('Layouts in Switcher on Start & Layout Switcher', () => {
+  it('draws a checkbox per layout under its head row', async () => {
     const editor = await mount();
     const root = editor.shadowRoot!;
     const line = setting(editor)!;
-    expect(line.querySelector('legend')?.textContent?.trim()).toBe('View Switcher offers');
-    // No head row of its own any more: the line is the setting.
-    expect(root.querySelector(`[data-setting="${ID}"]`)).toBeNull();
-
-    // Under the chips and their hint, drawn unlike them: native checkboxes, never a chip.
-    const controls = root.querySelector('.chip-group[aria-label="Controls"]')!;
-    const hint = [...root.querySelectorAll('p.hint')].find((each) =>
-      each.textContent?.includes('Pressed controls show in the toolbar.'),
-    )!;
-    const follows = (a: Node, b: Node) =>
-      (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
-    expect(follows(controls, hint)).toBe(true);
-    expect(follows(hint, line)).toBe(true);
+    expect(line.querySelector('legend')?.textContent?.trim()).toBe('Layouts in Switcher, Default');
+    expect(line.closest('[data-setting]')?.getAttribute('data-setting')).toBe(ID);
     expect(line.querySelector('button.chip')).toBeNull();
+    // Whether the switcher is drawn is the toolbar's, which a line leads to.
+    root.querySelector<HTMLElement>('[data-focus="xlink:heading_toolbar"]')!.click();
+    await editor.updateComplete;
+    expect(root.querySelector('.page-title')?.textContent?.trim()).toBe('Card & Header');
+    // And back: the toolbar names the layouts, which its Controls' Reset has nothing to do with.
+    root.querySelector<HTMLElement>(`[data-focus="reference:${ID}"]`)!.click();
+    await editor.updateComplete;
+    expect(root.querySelector('.page-title')?.textContent?.trim()).toBe('Start & Layout Switcher');
 
     expect(read(editor)).toEqual([
       'agenda on kept: Agenda, Starting Layout',
@@ -233,12 +231,13 @@ describe('Layouts in Switcher on Card & Header', () => {
     await press(editor, 'grid');
     expect(reportsOf(editor)).toHaveLength(writes);
     expect(chips(editor).find((box) => box.dataset.value === 'grid')!.checked).toBe(true);
-    expect(valueOf(editor, 'card:toolbar.view_switcher')).toBe(true);
 
     // Every layout again is the default, so the key goes.
     await press(editor, 'month');
     await press(editor, 'year');
     expect(writtenToolbar(editor)).toEqual({ show: true });
+    await goPage(editor, 'card_header');
+    expect(valueOf(editor, 'card:toolbar.view_switcher')).toBe(true);
   });
 
   it('leaves Agenda’s modes to Agenda: unchecking and checking it, and Reset, keep them', async () => {
@@ -256,12 +255,12 @@ describe('Layouts in Switcher on Card & Header', () => {
     expect(lastYaml(editor)).not.toHaveProperty('views');
     await press(editor, 'year');
     expect(lastYaml(editor)?.agenda).toEqual(modes);
-    shadowRoot!.querySelector<HTMLElement>('[data-focus="reset-chips:toolbar"]')!.click();
+    shadowRoot!.querySelector<HTMLElement>(RESET)!.click();
     await editor.updateComplete;
     expect(lastYaml(editor)?.agenda).toEqual(modes);
     expect(lastYaml(editor)).not.toHaveProperty('views');
     // Nothing of the switcher's is set, though Agenda offers fewer modes than it has.
-    expect(shadowRoot!.querySelector('[data-focus="reset-chips:toolbar"]')).toBeNull();
+    expect(shadowRoot!.querySelector(RESET)).toBeNull();
   });
 
   it.each([['summary'], ['day_cards']])(
@@ -272,7 +271,7 @@ describe('Layouts in Switcher on Card & Header', () => {
       await press(editor, 'grid');
       expect(lastYaml(editor)?.agenda).toEqual(agenda);
       expect(lastYaml(editor)?.views).toEqual(['agenda', 'month', 'year']);
-      await changeField(editor, 'display:view', 'month');
+      await changeField(editor, 'card:starting_layout', 'month');
       expect(lastYaml(editor)?.agenda).toEqual(agenda);
     },
   );
@@ -288,11 +287,11 @@ describe('Layouts in Switcher on Card & Header', () => {
   });
 
   it('reads the card’s own starting layout whatever layout was edited last', async () => {
-    // A layout's page projects that layout as the view; Card & Header, opened after it, must still
-    // draw the switcher's chips as the card opens.
+    // A layout's page projects that layout as the view; Start & Layout
+    // Switcher, opened after it, must still draw the switcher's layouts as the card opens.
     const editor = await mount({ view_switcher_layouts: ['list', 'grid'] }, { view: 'list' });
     await editLayout(editor, 'month');
-    await goPage(editor, 'card_header');
+    await goPage(editor, 'start');
 
     expect(read(editor)).toEqual([
       'agenda on kept: Agenda, Starting Layout',
@@ -324,7 +323,7 @@ describe('Layouts in Switcher on Card & Header', () => {
     });
   });
 
-  it('resets to every layout with the Controls’ one Reset, by removing the key', async () => {
+  it('resets to every layout, by removing the key', async () => {
     const editor = await mount({ view_switcher_layouts: ['list', 'month'] });
     expect(read(editor)).toEqual([
       'agenda on kept: Agenda, Starting Layout',
@@ -332,18 +331,8 @@ describe('Layouts in Switcher on Card & Header', () => {
       'month on kept: Month, Switcher Needs Two',
       'year off: Year',
     ]);
-    // Its facts and Reset are the Controls' own, under the chips: one option of the toolbar's.
-    const reset = editor.shadowRoot!.querySelector<HTMLButtonElement>(
-      '[data-focus="reset-chips:toolbar"]',
-    )!;
-    expect(reset.getAttribute('aria-label')).toBe('Reset Controls: Layouts in Switcher');
-    expect(reset.dataset.resetKeys).toBe('view_switcher_layouts');
-    expect(
-      editor
-        .shadowRoot!.querySelector('[data-heading="heading_toolbar"] .chip-source')
-        ?.textContent?.replace(/\s+/g, ' ')
-        .trim(),
-    ).toContain('Chosen Here: Layouts in Switcher');
+    const reset = editor.shadowRoot!.querySelector<HTMLButtonElement>(RESET)!;
+    expect(reset.textContent?.replace(/\s+/g, ' ').trim()).toBe('Reset (All Layouts)');
     reset.click();
     await editor.updateComplete;
     // Agenda goes on offering List alone, which is its own setting.
@@ -385,7 +374,7 @@ describe('Starting Layout keeps the switcher it offered', () => {
     // layout is always offered. Starting in Month, the same list offers Month alone, and the card
     // draws no switcher, so the layout it leaves joins the list.
     const editor = await mount({ view_switcher_layouts: ['month'] }, { view: 'list' });
-    await changeField(editor, 'display:view', 'month');
+    await changeField(editor, 'card:starting_layout', 'month');
 
     expect(lastConfig(editor)).toMatchObject({
       view: 'month',
@@ -395,7 +384,7 @@ describe('Starting Layout keeps the switcher it offered', () => {
       'list',
       'month',
     ]);
-    await goPage(editor, 'card_header');
+    await goPage(editor, 'start');
     expect(read(editor)).toEqual([
       'agenda on kept: Agenda, Switcher Needs Two',
       'grid off: Grid',
@@ -418,12 +407,12 @@ describe('Starting Layout keeps the switcher it offered', () => {
     ['no list is stored, which offers every layout', {}],
     ['the list stored still offers two', { view_switcher_layouts: ['list', 'grid'] }],
     [
-      'View Switcher is off, so nothing was offered',
+      'Layout Switcher is off, so nothing was offered',
       { view_switcher: false, view_switcher_layouts: ['month', 'list'] },
     ],
   ])('writes the list as it was where %s', async (_case, toolbar) => {
     const editor = await mount(toolbar, { view: 'list' });
-    await changeField(editor, 'display:view', 'month');
+    await changeField(editor, 'card:starting_layout', 'month');
     expect(lastConfig(editor)).toMatchObject({ view: 'month' });
     expect(writtenToolbar(editor)).toEqual({ show: true, ...toolbar });
   });
@@ -494,30 +483,29 @@ describe('Layouts in Switcher reads the starting layout as the card does', () =>
   });
 });
 
-describe('Layouts in Switcher waits on View Switcher', () => {
-  it('is drawn only while View Switcher is pressed, with no line in its place', async () => {
+describe('Layouts in Switcher waits on Layout Switcher', () => {
+  it('says so while Layout Switcher or the toolbar is off, and turns the switcher on', async () => {
+    const hidden = await mount({ show: false });
+    expect(setting(hidden)).toBeNull();
+    expect(
+      hidden.shadowRoot!.querySelector(`.setting-gated[data-field="${ID}"]`)?.textContent,
+    ).toMatch(/Appears once Show Toolbar is on\./);
+
     const editor = await mount({ view_switcher: false });
     expect(setting(editor)).toBeNull();
-    expect(editor.shadowRoot!.querySelector(`[data-field="${ID}"]`)).toBeNull();
-    expect(editor.shadowRoot!.querySelector('.page')!.textContent).not.toContain(
-      'Layouts in Switcher',
-    );
+    const group = editor.shadowRoot!.querySelector('[data-heading="heading.switching"]')!;
+    const turnOn = [...group.querySelectorAll('button')].find(
+      (button) => button.textContent!.trim() === 'Turn On',
+    )!;
+    turnOn.click();
+    await editor.updateComplete;
+    expect(writtenToolbar(editor)).toEqual({ show: true });
+    expect(read(editor)).toHaveLength(4);
   });
 
-  it('is not named in the toolbar’s line while the toolbar is off', async () => {
-    const editor = await mountEditor({
-      config_version: Config.CURRENT_CONFIG_VERSION,
-      entities: ['calendar.anna'],
-    });
-    await goPage(editor, 'card_header');
-    expect(setting(editor)).toBeNull();
-    expect(editor.shadowRoot!.querySelector('.page')!.textContent).not.toContain(
-      'Layouts in Switcher',
-    );
-  });
-
-  it('keeps its list while View Switcher is off, and the chip alone turns it off', async () => {
+  it('keeps its list while Layout Switcher is off, and the chip alone turns it off', async () => {
     const editor = await mount({ view_switcher_layouts: ['list', 'month'] });
+    await goPage(editor, 'card_header');
     const chip = editor.shadowRoot!.querySelector<HTMLButtonElement>(
       'button.chip[data-field="card:toolbar.view_switcher"]',
     )!;
@@ -529,6 +517,7 @@ describe('Layouts in Switcher waits on View Switcher', () => {
       view_switcher_layouts: ['list', 'month'],
     });
     // Not in use, its value named where the setting would be, with its Reset.
+    await goPage(editor, 'start');
     const page = editor.shadowRoot!.querySelector('.page')!.textContent!.replace(/\s+/g, ' ');
     expect(page).toContain('Layouts in Switcher (Agenda · Month)');
   });
@@ -560,7 +549,7 @@ describe('Layouts in Switcher in words', () => {
   it('reads in the words of the editor’s language', async () => {
     const editor = await mount({}, {}, 'de');
     expect(setting(editor)!.querySelector('legend')?.textContent?.trim()).toBe(
-      'Der Layout-Umschalter bietet',
+      'Layouts im Umschalter, Standard',
     );
     expect(read(editor)).toEqual([
       'agenda on kept: Agenda, Startlayout',
@@ -701,15 +690,16 @@ describe('Layouts in Switcher on a card with to-do lists', () => {
     });
   });
 
-  it('is not drawn on a card with lists and no calendar, nor is View Switcher', async () => {
+  it('is not drawn on a card with lists and no calendar, nor is Layout Switcher', async () => {
     const editor = await mountEditor({
       config_version: Config.CURRENT_CONFIG_VERSION,
       entities: [],
       todo_lists: ['todo.chores'],
       toolbar: { show: true },
     });
-    await goPage(editor, 'card_header');
+    await goPage(editor, 'start');
     expect(setting(editor)).toBeNull();
+    await goPage(editor, 'card_header');
     expect(
       editor.shadowRoot!.querySelector('.chip[data-field="card:toolbar.view_switcher"]'),
     ).toBeNull();
@@ -718,6 +708,6 @@ describe('Layouts in Switcher on a card with to-do lists', () => {
       editor
         .shadowRoot!.querySelector('.setting-gated[data-field="card:toolbar.view_switcher"]')
         ?.textContent?.trim(),
-    ).toBe('Appears once the card has a calendar: View Switcher, Mode Button, Date Navigation.');
+    ).toBe('Appears once the card has a calendar: Layout Switcher, Mode Button, Date Navigation.');
   });
 });

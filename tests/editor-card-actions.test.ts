@@ -705,7 +705,7 @@ describe('the event tap action in the editor', () => {
       search: true,
       overlay: false,
       legend: 'menu',
-      // View Switcher is on, so its qualifier line is drawn, offering every layout.
+      // Layout Switcher is on, so its qualifier line is drawn, offering every layout.
       view_switcher_layouts: ['agenda', 'grid', 'month', 'year'],
     });
 
@@ -796,7 +796,7 @@ describe('the event tap action in the editor', () => {
   );
 
   // The layouts the switcher offers are an option of their own, `view_switcher_layouts`, so the
-  // View Switcher chip stays a plain on and off and an edit beside the list keeps it as written.
+  // Layout Switcher chip stays a plain on and off and an edit beside the list keeps it as written.
   it('keeps a stored list of switcher layouts through edits beside it', async () => {
     const toolbar = { show: true, view_switcher_layouts: ['list', 'month'] };
     const { element, reported } = await mount({ view: 'month', toolbar });

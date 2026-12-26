@@ -290,9 +290,14 @@ const KIT_SHAPES: Readonly<Record<number, readonly string[]>> = {
   223: ['72811c0941e4348a'],
   // The card's words for the button that folds a small month to one week, and shows it whole.
   224: ['f37af0ae95bdd0ae'],
+  // Its words where those are a card's own number of weeks, and a fade that covers no more than what is
+  // seen of the next row.
+  225: ['9562ad8e74f5693b'],
   // A narrow day's to-dos say their titles and whose they are, and a fade may end short at the
   // inline end as at the start (backlog item 784).
   226: ['1e97c8db8c43ad30'],
+  // Both of these at once.
+  227: ['99e09f2b012585e1'],
 };
 
 describe('the kit version', () => {

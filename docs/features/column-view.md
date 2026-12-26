@@ -16,8 +16,8 @@ view: column
 days_to_show: 5
 ```
 
-In the [visual editor](/features/editor#options-for-the-selected-view), the circle on a layout's
-row under **Layouts** chooses the layout the card opens with. Select the **Columns** row itself to
+In the visual editor, [Start & Layout Switcher](/features/editor#where-the-card-opens) chooses the
+layout the card opens in. Open the **Agenda** row under **Layouts** to
 edit column view's own values, including its column-only options, without changing the card.
 
 Column view is responsive by design. On a card too narrow for every configured day, one with the

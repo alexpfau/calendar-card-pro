@@ -360,6 +360,42 @@ export default css`
     line-height: 1.4;
   }
 
+  /* Who uses the card: a row each, its questions under it while it is open. */
+  .wizard-option.member {
+    gap: 0;
+    padding: 0;
+  }
+
+  .member-chevron {
+    flex: none;
+    margin-inline-start: auto;
+    fill: var(--secondary-text-color);
+  }
+
+  .member.open .member-chevron {
+    transform: rotate(180deg);
+  }
+
+  .member-body {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 0 16px 12px;
+  }
+
+  .member-shared {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .member-offers {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 8px;
+  }
+
   /* A question of a part that asks more than one. */
   .answer-question {
     margin: 8px 0 0;
@@ -450,6 +486,21 @@ export default css`
 
   .quick-setup-review .quick-setup-swatches {
     justify-content: flex-end;
+  }
+
+  /* People and shared spaces, one under the other: what each holds is a line, not a word. */
+  .quick-setup-review .quick-setup-swatches.listed {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .quick-setup-swatches.listed li {
+    align-items: baseline;
+    text-align: start;
+  }
+
+  .quick-setup-swatches.listed .cal-dot {
+    flex: none;
   }
 
   .quick-setup-colors {
@@ -1078,40 +1129,15 @@ export default css`
     overflow-wrap: break-word;
   }
 
-  /* Layouts: Starting Layout's rows, each split in two. The radio sits in a zone of its own at the
-     start, behind a divider, and is the one thing that picks the layout the card opens in; the rest
-     of the row is a button that opens the layout's page. The row keeps its frame and the chosen
-     one its tint, so the choice reads as before. */
-  .display-choice.layout-choice {
-    align-items: stretch;
-    gap: 0;
-    padding: 0;
-    cursor: default;
-  }
-
-  /* Each half draws its own fill under the pointer and while pressed, so the row draws none; the
-     chosen row keeps its tint. */
-  @media (hover: hover) {
-    .display-choice.layout-choice:not(:has(input:checked)):hover {
-      background: none;
-    }
-  }
-
-  /* Each half rounds the corners it shares with the row, to the row's 12px less its 1px border, so
-     its fill follows the frame rather than squaring off across it. The frame does not clip, so the
-     row's focus ring is never cut. Logical corners, so a right-to-left editor needs no rule of its
-     own. */
-  .layout-pick {
-    flex: none;
+  /* Layouts: a row per layout, one button, its picture where the heading starts. */
+  .layout-rows {
     display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 52px;
-    min-height: 48px;
-    border-inline-end: 1px solid var(--divider-color);
-    border-start-start-radius: 11px;
-    border-end-start-radius: 11px;
-    cursor: pointer;
+    flex-direction: column;
+  }
+
+  .layout-facts {
+    font-size: 12px;
+    line-height: 1.4;
   }
 
   .layout-open {
@@ -1121,11 +1147,8 @@ export default css`
     gap: 12px;
     min-width: 0;
     min-height: 48px;
-    padding: 8px 4px 8px 12px;
+    padding: 8px 16px;
     border: none;
-    border-radius: 0;
-    border-start-end-radius: 11px;
-    border-end-end-radius: 11px;
     background: none;
     color: var(--primary-text-color);
     cursor: pointer;
@@ -1134,14 +1157,11 @@ export default css`
   }
 
   @media (hover: hover) {
-    .layout-pick:hover,
     .layout-open:hover {
       background: var(--secondary-background-color);
     }
   }
 
-  /* Drawn 4px in, so the row's own fill lies on both sides of the ring: at 2px it touched the
-     chosen row's frame, which is the primary color itself. */
   .layout-open:focus-visible {
     outline: 2px solid var(--calendar-card-editor-focus-ring);
     outline-offset: -4px;
@@ -1156,6 +1176,7 @@ export default css`
     padding: 0 16px 4px;
   }
 
+  .layout-block > .layout-rows,
   .layout-block > .layout-defaults {
     margin-inline: 0;
   }
@@ -1166,21 +1187,6 @@ export default css`
   .layout-block > .layout-defaults:last-child > .nav-row:last-child {
     border-bottom-left-radius: calc(var(--ha-card-border-radius, 12px) - 13px);
     border-bottom-right-radius: calc(var(--ha-card-border-radius, 12px) - 13px);
-  }
-
-  .layouts-help {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-    margin-bottom: 4px;
-  }
-
-  .layouts-help .text-button {
-    display: inline;
-    min-height: 0;
-    padding: 0;
-    font-size: inherit;
-    vertical-align: baseline;
   }
 
   .row-group {
@@ -4654,12 +4660,12 @@ export default css`
      a press. */
   .icon-button:active:not(:disabled),
   .nav-row:active,
-  .layout-pick:active,
   .layout-open:active,
   .split-row:active,
   .drag-handle:active,
   .menu-item:active,
-  .display-choice:active:not(.layout-choice),
+  .display-choice:active,
+  .display-choice:has(input:checked):active,
   .chip-choice:not(:has(input:checked)):active,
   .color-row:active,
   .color-row:has(input:checked):active,

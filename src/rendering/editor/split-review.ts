@@ -1,5 +1,5 @@
 /**
- * Split This Calendar's review: which of an entry's upcoming events the card shows in the layout
+ * Split This Calendar's review: which of an entry's events the card shows in the layout
  * displayed, and the part each of them lands in once the entry is split.
  *
  * DOM-free. The window and the per-entry eligibility are the card's own, mirrored from
@@ -25,12 +25,19 @@ import * as Days from './calendar-days';
 import { asEntityConfig } from './entities';
 import { drawn } from './layout-lines';
 import { lookup } from './localize';
+import { ownerOf } from './profiles';
+import { showsEverything } from './schemas/year';
 import { effectiveEventType, filterFieldOf } from './split';
 import { interpolate } from './strings';
+import { yearFormBlock } from './value';
 import { compiles } from './word-lists';
 import * as Config from '../../config/config';
 import type * as Types from '../../config/types';
 import {
+  monthHomeDay,
+  monthOpensToday,
+  monthPageDays,
+  monthPageRowsStart,
   multidaySplitPolicy,
   resolveEffectiveConfig,
   resolveTimeGridOption,
@@ -42,6 +49,7 @@ import {
   fullDaySpan,
   getLocalDateKey,
   parseAllDayDate,
+  reachesFullDay,
   startOfDay,
 } from '../../utils/dates';
 import { parseStartDateExpression } from '../../utils/start-date';
@@ -63,6 +71,10 @@ export interface ReviewWindow {
   readonly start: Date;
   /** The local midnight after its last day. */
   readonly end: Date;
+  /** How many days that is. */
+  readonly days: number;
+  /** Year's: the calendars and profiles it shows (`year.sources`). */
+  readonly sources?: unknown;
 }
 
 /** One part's card in the review. */
@@ -74,6 +86,20 @@ export interface ReviewPart {
 }
 
 type Entry = string | Types.EntityConfig;
+
+const DAY_MS = 86_400_000;
+
+/**
+ * The month a year begins with, 0 for January, mirrored from `year/months.ts` rather than imported, which
+ * would carry the card's formatting and every Day.js locale into the editor.
+ *
+ * @param startMonth - `year.start_month` as Year's page shows it
+ * @returns The month, or undefined for the current one
+ */
+function firstMonth(startMonth: unknown): number | undefined {
+  const month = startMonth === 'january' ? 1 : Number(startMonth);
+  return Number.isInteger(month) && month >= 1 && month <= 12 ? month - 1 : undefined;
+}
 
 /**
  * The first day of the window, as `events.ts` › `getTimeWindow` resolves `start_date`: none is
@@ -124,7 +150,9 @@ function windowStart(startDate: unknown, firstDay: number, now: Date): Date {
  * The card's window for the layout displayed: that layout's configuration
  * (`resolveEffectiveConfig`), its first day of the week as the card resolves it, the start from
  * `start_date` in every form the card accepts, and the end that layout's `days_to_show` later
- * (`groupEventsByDay`'s `windowEnd`).
+ * (`groupEventsByDay`'s `windowEnd`). Month draws whole weeks instead, those of the month its
+ * start falls in or from the start's own week (`monthPageRowsStart`), and Year the twelve months
+ * that hold today, with what is over still among them (`plan.ts` › `grouping`).
  *
  * @param raw - The card's configuration
  * @param view - The layout displayed
@@ -138,15 +166,52 @@ export function reviewWindow(
   hass: Days.Home | undefined,
   now: Date = new Date(),
 ): ReviewWindow {
-  const config = resolveEffectiveConfig(Config.normalizeNumericOptions({ ...drawn(raw) }), view);
-  const start = windowStart(
-    config.start_date,
-    Days.firstDayOfWeek(config.first_day_of_week, hass?.locale),
-    now,
-  );
+  const card = Config.normalizeNumericOptions({ ...drawn(raw) });
+  if (view === 'year') {
+    const year = yearFormBlock(raw);
+    const first = firstMonth(year.start_month) ?? Zone.month(now);
+    // A year that begins later than today began last year (`year/months.ts` › `yearMonths`).
+    const from = Zone.year(now) - (first > Zone.month(now) ? 1 : 0);
+    const start = Zone.at(from, first, 1);
+    const days = Math.round((Date.UTC(from + 1, first) - Date.UTC(from, first)) / DAY_MS);
+    const config = { ...card, show_past_events: true };
+    return { config, start, end: addDays(start, days), days, sources: year.sources };
+  }
+  const config = resolveEffectiveConfig(card, view);
+  const weekday = Days.firstDayOfWeek(config.first_day_of_week, hass?.locale);
+  const from = windowStart(config.start_date, weekday, now);
+  if (view === 'month') {
+    const home = monthHomeDay(from, monthOpensToday(config.start_date), now);
+    const start = monthPageRowsStart(home, config, weekday);
+    const days = monthPageDays(config);
+    return { config, start, end: addDays(start, days), days };
+  }
   // Stepped as the card steps it, keeping the hour where a day has no midnight.
-  const end = addDaysKeepingTime(start, config.days_to_show);
-  return { config, start, end };
+  const days = config.days_to_show;
+  return { config, start: from, end: addDaysKeepingTime(from, days), days };
+}
+
+/**
+ * Whether Year draws an event for an entry: one that lasts a day or longer, of a calendar or a
+ * profile Year shows (`year/events.ts` › `lastsADay`, `isSource`).
+ *
+ * @param event - A well-formed event
+ * @param entry - The entry
+ * @param sources - `year.sources`
+ * @returns True where it does
+ */
+function yearDraws(
+  { start, end }: Types.CalendarEventData,
+  entry: Entry,
+  sources: unknown,
+): boolean {
+  const own = asEntityConfig(entry);
+  return (
+    showsEverything([{ entity: own.entity, owner: ownerOf(entry) }], sources) &&
+    (!start.dateTime ||
+      (end.dateTime !== undefined &&
+        reachesFullDay(Zone.parse(start.dateTime), Zone.parse(end.dateTime))))
+  );
 }
 
 /**
@@ -487,8 +552,9 @@ function firstShown(
   const own = asEntityConfig(entry);
   const kept = wellFormed(event);
   if (kept === null || !entryKeeps(kept, entry, config)) return undefined;
+  if (view === 'year' && !yearDraws(kept, entry, window.sources)) return undefined;
   const rows =
-    multidaySplitPolicy(view) === 'never'
+    view === 'year' || multidaySplitPolicy(view) === 'never'
       ? gridRows(
           kept,
           window,

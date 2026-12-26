@@ -5,6 +5,7 @@
  */
 import { describe, expect, it, vi } from 'vitest';
 
+import type * as Types from '../src/config/types';
 import type { PageLoad } from '../src/rendering/month-controller';
 import { MonthRun, type MonthRunHost } from '../src/rendering/month-run';
 import * as Dates from '../src/utils/dates';
@@ -14,6 +15,7 @@ const host: MonthRunHost = {
   cardFirstWeekday: () => firstWeekday,
   effectiveLanguage: () => 'en',
   focusedInCard: () => null,
+  homeLoad: () => ({ config: {} as Types.Config, instanceId: '' }),
   hass: () => undefined,
   // Nothing is loaded: a page is only named here.
   isInitialLoad: () => true,

@@ -18,7 +18,7 @@ todos: policy and lock: dom 1, activity 1
 <body>
   <calendar-card-pro-dev class="">
     #shadow-root
-      #adopted 240627 0fb1baf07154dbee
+      #adopted 241254 a119b9e1abde0492
       #adopted 17480 d818a60ac6fa884b
       #comment ""
       #text "\n    "
@@ -2427,7 +2427,7 @@ todos: policy and lock: dom 1, activity 1
     #shadow-root
       #adopted 6807 71678ef25d0bc473
       #adopted 1617 1289ff5a29fb5f1c
-      #adopted 240627 0fb1baf07154dbee
+      #adopted 241254 a119b9e1abde0492
       #adopted 4014 e7254b92a0ac6805
       #adopted 17480 d818a60ac6fa884b
       #comment ""
@@ -2856,7 +2856,7 @@ todos: policy and lock: dom 1, activity 1
 <body>
   <calendar-card-pro-dev class="">
     #shadow-root
-      #adopted 240627 0fb1baf07154dbee
+      #adopted 241254 a119b9e1abde0492
       #adopted 17480 d818a60ac6fa884b
       #comment ""
       #text "\n    "
@@ -4807,33 +4807,32 @@ todos: policy and lock: dom 1, activity 1
     "clearTimeout(#8) by CalendarCardPro._cancelPartialCommit @ src/calendar-card-pro.ts",
     "clearTimeout(#0) by CalendarCardPro._scheduleRefresh @ src/calendar-card-pro.ts",
     "#11 setTimeout(1800000) by CalendarCardPro._scheduleRefresh @ src/calendar-card-pro.ts",
-    "#12 setTimeout(0) by CalendarCardPro.updated @ src/calendar-card-pro.ts",
     "clearTimeout(#1) by CalendarCardPro._stopMidnightTimer @ src/calendar-card-pro.ts",
-    "#13 setTimeout(50401000) by CalendarCardPro._syncMidnightTimer @ src/calendar-card-pro.ts",
-    "#14 setTimeout(18001000) by CalendarCardPro._syncNowBoundaryTimer @ src/calendar-card-pro.ts",
+    "#12 setTimeout(50401000) by CalendarCardPro._syncMidnightTimer @ src/calendar-card-pro.ts",
+    "#13 setTimeout(18001000) by CalendarCardPro._syncNowBoundaryTimer @ src/calendar-card-pro.ts",
     "clearTimeout(#2) by CalendarCardPro._stopClockTimer @ src/calendar-card-pro.ts",
-    "#15 setTimeout(50401000) by CalendarCardPro._syncClockTimer @ src/calendar-card-pro.ts",
-    "#16 setTimeout(100) by CalendarCardPro._scheduleWidthMeasurement @ src/calendar-card-pro.ts",
-    "#17 requestAnimationFrame(\"-\") by CalendarCardPro._scheduleGridScaleSync @ src/calendar-card-pro.ts",
-    "clearTimeout(#13) by CalendarCardPro._stopMidnightTimer @ src/calendar-card-pro.ts",
-    "#18 setTimeout(50400900) by CalendarCardPro._syncMidnightTimer @ src/calendar-card-pro.ts",
-    "clearTimeout(#14) by CalendarCardPro._stopNowBoundaryTimer @ src/calendar-card-pro.ts",
-    "#19 setTimeout(18000900) by CalendarCardPro._syncNowBoundaryTimer @ src/calendar-card-pro.ts",
-    "clearTimeout(#15) by CalendarCardPro._stopClockTimer @ src/calendar-card-pro.ts",
-    "#20 setTimeout(50400900) by CalendarCardPro._syncClockTimer @ src/calendar-card-pro.ts",
-    "clearTimeout(#18) by CalendarCardPro._stopMidnightTimer @ src/calendar-card-pro.ts",
-    "#21 setTimeout(50399900) by CalendarCardPro._syncMidnightTimer @ src/calendar-card-pro.ts",
-    "clearTimeout(#19) by CalendarCardPro._stopNowBoundaryTimer @ src/calendar-card-pro.ts",
-    "#22 setTimeout(17999900) by CalendarCardPro._syncNowBoundaryTimer @ src/calendar-card-pro.ts",
-    "clearTimeout(#20) by CalendarCardPro._stopClockTimer @ src/calendar-card-pro.ts",
-    "#23 setTimeout(50399900) by CalendarCardPro._syncClockTimer @ src/calendar-card-pro.ts",
-    "#24 setTimeout(0) by PopoverShell._onFocusMove @ src/rendering/popover-shell.ts",
-    "#25 setTimeout(380) by (anonymous) @ src/rendering/popover-shell.ts",
+    "#14 setTimeout(50401000) by CalendarCardPro._syncClockTimer @ src/calendar-card-pro.ts",
+    "#15 setTimeout(100) by CalendarCardPro._scheduleWidthMeasurement @ src/calendar-card-pro.ts",
+    "#16 requestAnimationFrame(\"-\") by CalendarCardPro._scheduleGridScaleSync @ src/calendar-card-pro.ts",
+    "clearTimeout(#12) by CalendarCardPro._stopMidnightTimer @ src/calendar-card-pro.ts",
+    "#17 setTimeout(50400900) by CalendarCardPro._syncMidnightTimer @ src/calendar-card-pro.ts",
+    "clearTimeout(#13) by CalendarCardPro._stopNowBoundaryTimer @ src/calendar-card-pro.ts",
+    "#18 setTimeout(18000900) by CalendarCardPro._syncNowBoundaryTimer @ src/calendar-card-pro.ts",
+    "clearTimeout(#14) by CalendarCardPro._stopClockTimer @ src/calendar-card-pro.ts",
+    "#19 setTimeout(50400900) by CalendarCardPro._syncClockTimer @ src/calendar-card-pro.ts",
+    "clearTimeout(#17) by CalendarCardPro._stopMidnightTimer @ src/calendar-card-pro.ts",
+    "#20 setTimeout(50399900) by CalendarCardPro._syncMidnightTimer @ src/calendar-card-pro.ts",
+    "clearTimeout(#18) by CalendarCardPro._stopNowBoundaryTimer @ src/calendar-card-pro.ts",
+    "#21 setTimeout(17999900) by CalendarCardPro._syncNowBoundaryTimer @ src/calendar-card-pro.ts",
+    "clearTimeout(#19) by CalendarCardPro._stopClockTimer @ src/calendar-card-pro.ts",
+    "#22 setTimeout(50399900) by CalendarCardPro._syncClockTimer @ src/calendar-card-pro.ts",
+    "#23 setTimeout(0) by PopoverShell._onFocusMove @ src/rendering/popover-shell.ts",
+    "#24 setTimeout(380) by (anonymous) @ src/rendering/popover-shell.ts",
     "clearTimeout(#11) by CalendarCardPro.disconnectedCallback @ src/calendar-card-pro.ts",
-    "clearTimeout(#21) by CalendarCardPro._stopMidnightTimer @ src/calendar-card-pro.ts",
-    "clearTimeout(#22) by CalendarCardPro._stopNowBoundaryTimer @ src/calendar-card-pro.ts",
-    "clearTimeout(#23) by CalendarCardPro._stopClockTimer @ src/calendar-card-pro.ts",
-    "clearTimeout(#24) by DayPanel._watchRoom @ src/rendering/popover-shell.ts"
+    "clearTimeout(#20) by CalendarCardPro._stopMidnightTimer @ src/calendar-card-pro.ts",
+    "clearTimeout(#21) by CalendarCardPro._stopNowBoundaryTimer @ src/calendar-card-pro.ts",
+    "clearTimeout(#22) by CalendarCardPro._stopClockTimer @ src/calendar-card-pro.ts",
+    "clearTimeout(#23) by DayPanel._watchRoom @ src/rendering/popover-shell.ts"
   ],
   "observers": [
     "ResizeObserver #0 created by CalendarCardPro._startWidthObserver @ src/calendar-card-pro.ts",
@@ -5035,24 +5034,23 @@ todos: policy and lock: dom 1, activity 1
     "clearTimeout(#8) by CalendarCardPro._cancelPartialCommit @ src/calendar-card-pro.ts",
     "clearTimeout(#0) by CalendarCardPro._scheduleRefresh @ src/calendar-card-pro.ts",
     "#11 setTimeout(1800000) by CalendarCardPro._scheduleRefresh @ src/calendar-card-pro.ts",
-    "#12 setTimeout(0) by CalendarCardPro.updated @ src/calendar-card-pro.ts",
     "clearTimeout(#1) by CalendarCardPro._stopMidnightTimer @ src/calendar-card-pro.ts",
-    "#13 setTimeout(50401000) by CalendarCardPro._syncMidnightTimer @ src/calendar-card-pro.ts",
-    "#14 setTimeout(18001000) by CalendarCardPro._syncNowBoundaryTimer @ src/calendar-card-pro.ts",
+    "#12 setTimeout(50401000) by CalendarCardPro._syncMidnightTimer @ src/calendar-card-pro.ts",
+    "#13 setTimeout(18001000) by CalendarCardPro._syncNowBoundaryTimer @ src/calendar-card-pro.ts",
     "clearTimeout(#2) by CalendarCardPro._stopClockTimer @ src/calendar-card-pro.ts",
-    "#15 setTimeout(50401000) by CalendarCardPro._syncClockTimer @ src/calendar-card-pro.ts",
-    "#16 setTimeout(100) by CalendarCardPro._scheduleWidthMeasurement @ src/calendar-card-pro.ts",
-    "#17 requestAnimationFrame(\"-\") by CalendarCardPro._scheduleGridScaleSync @ src/calendar-card-pro.ts",
-    "clearTimeout(#13) by CalendarCardPro._stopMidnightTimer @ src/calendar-card-pro.ts",
-    "#18 setTimeout(50400900) by CalendarCardPro._syncMidnightTimer @ src/calendar-card-pro.ts",
-    "clearTimeout(#14) by CalendarCardPro._stopNowBoundaryTimer @ src/calendar-card-pro.ts",
-    "#19 setTimeout(18000900) by CalendarCardPro._syncNowBoundaryTimer @ src/calendar-card-pro.ts",
-    "clearTimeout(#15) by CalendarCardPro._stopClockTimer @ src/calendar-card-pro.ts",
-    "#20 setTimeout(50400900) by CalendarCardPro._syncClockTimer @ src/calendar-card-pro.ts",
+    "#14 setTimeout(50401000) by CalendarCardPro._syncClockTimer @ src/calendar-card-pro.ts",
+    "#15 setTimeout(100) by CalendarCardPro._scheduleWidthMeasurement @ src/calendar-card-pro.ts",
+    "#16 requestAnimationFrame(\"-\") by CalendarCardPro._scheduleGridScaleSync @ src/calendar-card-pro.ts",
+    "clearTimeout(#12) by CalendarCardPro._stopMidnightTimer @ src/calendar-card-pro.ts",
+    "#17 setTimeout(50400900) by CalendarCardPro._syncMidnightTimer @ src/calendar-card-pro.ts",
+    "clearTimeout(#13) by CalendarCardPro._stopNowBoundaryTimer @ src/calendar-card-pro.ts",
+    "#18 setTimeout(18000900) by CalendarCardPro._syncNowBoundaryTimer @ src/calendar-card-pro.ts",
+    "clearTimeout(#14) by CalendarCardPro._stopClockTimer @ src/calendar-card-pro.ts",
+    "#19 setTimeout(50400900) by CalendarCardPro._syncClockTimer @ src/calendar-card-pro.ts",
     "clearTimeout(#11) by CalendarCardPro.disconnectedCallback @ src/calendar-card-pro.ts",
-    "clearTimeout(#18) by CalendarCardPro._stopMidnightTimer @ src/calendar-card-pro.ts",
-    "clearTimeout(#19) by CalendarCardPro._stopNowBoundaryTimer @ src/calendar-card-pro.ts",
-    "clearTimeout(#20) by CalendarCardPro._stopClockTimer @ src/calendar-card-pro.ts"
+    "clearTimeout(#17) by CalendarCardPro._stopMidnightTimer @ src/calendar-card-pro.ts",
+    "clearTimeout(#18) by CalendarCardPro._stopNowBoundaryTimer @ src/calendar-card-pro.ts",
+    "clearTimeout(#19) by CalendarCardPro._stopClockTimer @ src/calendar-card-pro.ts"
   ],
   "observers": [
     "ResizeObserver #0 created by CalendarCardPro._startWidthObserver @ src/calendar-card-pro.ts",

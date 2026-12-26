@@ -486,6 +486,9 @@ describe('what the editor reads of hass while it renders', () => {
       ),
     );
     expect([...recorder.config].filter((key) => key !== 'time_zone')).toEqual([]);
-    expect([...recorder.states].filter((id) => !drawn.has(id))).toEqual([]);
+    // Asking who uses the card, it looks through Home Assistant's people and what goes by their
+    // names, as Add does: offers, which a later update may find changed.
+    const isOffer = (id: string) => id === '*' || /^(?:person|calendar|todo)\./.test(id);
+    expect([...recorder.states].filter((id) => !drawn.has(id) && !isOffer(id))).toEqual([]);
   });
 });

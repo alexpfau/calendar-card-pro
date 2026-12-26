@@ -14,7 +14,9 @@ import {
   buildQuickSetupConfig,
   initialAnswers,
   upgradeAvatarCalendars,
+  withPeople,
 } from '../src/rendering/editor/quick-setup';
+import { withCalendars } from '../src/rendering/editor/quick-setup-people';
 
 /** An older one-calendar card, as a card added before profiles stores it. */
 const OLDER = { type: 'custom:calendar-card-pro-dev', entities: ['calendar.family'] };
@@ -26,12 +28,25 @@ const WRITTEN = {
 };
 const CALENDARS = ['calendar.family', 'calendar.anna', 'calendar.ben'];
 
+/** Home Assistant with a name for each, which a new profile's id is made of. */
+const HOME = {
+  states: Object.fromEntries(
+    ['Family', 'Anna', 'Ben'].map((name) => [
+      `calendar.${name.toLowerCase()}`,
+      { attributes: { friendly_name: name } },
+    ]),
+  ),
+} as never;
+
 /** Family Hub on Family, Anna and Ben, built as the editor builds it, as the YAML holds it. */
 function hub(card: Record<string, unknown>): Record<string, unknown> {
   const opened = Profiles.open(card);
-  const answers = { ...initialAnswers(opened.working, 'family_hub', {}), calendars: CALENDARS };
+  const found = initialAnswers(opened.working, 'family_hub', {});
+  const answers = withPeople(found, withCalendars(found.members, CALENDARS));
   const upgradeAvatars = upgradeAvatarCalendars(card);
-  return Profiles.toNested(buildQuickSetupConfig(opened.working, answers, { upgradeAvatars }));
+  return Profiles.toNested(
+    buildQuickSetupConfig(opened.working, answers, { upgradeAvatars, hass: HOME }),
+  );
 }
 
 /** One timed event per calendar, this morning. */

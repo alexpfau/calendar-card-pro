@@ -53,6 +53,8 @@ const POLICY: Readonly<Record<string, ReadonlyArray<string>>> = {
     '_adding',
     // The line Add Here left on a profile's page.
     '_attachNote',
+    // The calendar Add Here asks about, while it does: nothing is written until it is acknowledged.
+    '_addAsks',
     // Move & Copy while open, and whether it stays on the page Move Here opened it from: nothing is
     // written until Apply, one undo step.
     '_moveCopy',
@@ -109,6 +111,9 @@ const POLICY: Readonly<Record<string, ReadonlyArray<string>>> = {
     '_togglePick',
     // The preview drawn in the layout being edited, which writes nothing.
     '_scopePreview',
+    // Which start the preview of Start & Layout Switcher draws, and the configuration it draws it from.
+    '_startPreview',
+    '_startConfig',
     // The bar of modes, held at the top of what scrolls.
     '_pinnedBar',
     // How the results are drawn: Edit Here, and the calendars' rows a folded result opened.
@@ -217,7 +222,6 @@ const POLICY: Readonly<Record<string, ReadonlyArray<string>>> = {
     '_back',
     '_returnBack',
     '_onKeydown',
-    '_openSwitcher',
     '_previewConfig',
     '_asWide',
     '_asNarrow',

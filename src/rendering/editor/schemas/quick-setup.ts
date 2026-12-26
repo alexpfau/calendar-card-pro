@@ -24,6 +24,16 @@ export const QUICK_SETUP_CALENDARS_SCHEMA: ReadonlyArray<HaFormSchema> = [
   },
 ];
 
+/** What the card is called, where who uses it is asked under it. */
+export const QUICK_SETUP_TITLE_SCHEMA: ReadonlyArray<HaFormSchema> = [
+  { name: 'card_title', selector: { text: {} } },
+];
+
+/** Whether those who share a calendar each show only the events that name them. */
+export const QUICK_SETUP_NAMED_SCHEMA: ReadonlyArray<HaFormSchema> = [
+  { name: 'only_named', selector: { boolean: {} } },
+];
+
 /** What a shared screen draws and lets its viewers do, in a story that shows days. */
 export const QUICK_SETUP_SHARED_SCHEMA: ReadonlyArray<HaFormSchema> = [
   { name: 'say_now_next', selector: { boolean: {} } },
