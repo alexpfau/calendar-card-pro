@@ -251,6 +251,7 @@ const FAMILIES: Readonly<Record<string, Family>> = {
   'year.sources.aliases': { field: 'sources', scope: 'card', queries: ['birthdays', 'trips'] },
   'year.start.aliases': { field: 'start', scope: 'card', queries: ['list of dates'] },
   'year.modes.aliases': { field: 'modes', scope: 'card', queries: ['mode menu', 'allowed modes'] },
+  'year.scroll.aliases': { field: 'scroll', scope: 'card', queries: ['endless', 'whole year'] },
   'year.months.aliases': { field: 'months', scope: 'card', queries: ['how many months'] },
   'year.start_month.aliases': {
     field: 'start_month',

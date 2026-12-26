@@ -256,9 +256,11 @@ export interface StateWords {
   readonly notIn?: ReadonlyArray<Named>;
   /**
    * For a calendar's option, the card's layouts it applies in, where that is not all of them:
-   * "Only in List".
+   * "Only in List". And full size's Days To Show, where it opens in a layout that counts none.
    */
   readonly onlyIn?: ReadonlyArray<Named>;
+  /** With `onlyIn`, that it does nothing where full size opens, so its row starts folded. */
+  readonly aside?: boolean;
   /** On the page of all of a layout's modes, those that read the setting, where not every one does. */
   readonly readBy?: ReadonlyArray<Place>;
   /** With `readBy`, the mode the layout opens in where it is none of them, so the setting waits. */
@@ -1696,13 +1698,14 @@ function fullSizeState(path: ReadonlyArray<string>, ctx: PlanCtx): StateWords {
     if (source === 'set') return { words };
     if (mode !== card) return { opensIn: { layout, word: mode } };
   }
-  // Month draws its weeks and Year its months, whatever the count says.
+  // Month draws its weeks and Year its months, whatever the count says: then it is for what viewers
+  // switch to.
   const { view } = FullSize.fullSizePreview(ctx.raw);
-  const ignores = path.join() === 'days_to_show' && (view === 'month' || view === 'year');
+  const aside = path.join() === 'days_to_show' && (view === 'month' || view === 'year');
   return {
     words,
     ...(own.length > 0 && { layoutsOwn: own }),
-    ...(ignores && { notIn: [view] }),
+    ...(aside && { onlyIn: FullSize.fullSizeCounts(ctx.config as Types.Config), aside }),
   };
 }
 

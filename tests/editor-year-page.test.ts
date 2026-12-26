@@ -338,9 +338,26 @@ describe('what the page says beside a setting', () => {
       text(each),
     );
     expect(facts).toEqual([
+      'Planner',
       'Only in Month Columns. Year opens in Planner.',
       'Planner · Month Columns',
     ]);
+  });
+
+  it('writes whether the Planner scrolls under it, and shows it while viewers can pick the Planner', async () => {
+    const SCROLL = field('scroll');
+    const editor = await yearPage(card());
+    await changeField(editor, SCROLL, 'off');
+    expect(lastConfig(editor)).toEqual(card({ year: { planner: { scroll: 'off' } } }));
+    await changeField(editor, SCROLL, 'auto');
+    expect(lastConfig(editor)).toEqual(card());
+    // A stored `on` is what nothing says, and stays as written.
+    const on = await yearPage(card({ year: { planner: { scroll: 'on' } } }));
+    expect(valueOf(on, SCROLL)).toBe('auto');
+    const dates = await yearPage(card({ year: { mode: 'dates', modes: ['dates'] } }));
+    expect(text($(dates, `.setting-gated[data-field="${SCROLL}"]`))).toBe(
+      'Scroll Through Months Appears once viewers can pick Planner.',
+    );
   });
 
   it('offers Months Side by Side while viewers can pick Month Columns', async () => {

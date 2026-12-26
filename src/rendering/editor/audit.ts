@@ -49,7 +49,7 @@ import {
 } from './layout-lines';
 import { isOnlyOf, readsLine } from './modes';
 import { stateIn } from './one-mode';
-import { type PageId, wayTo } from './pages';
+import { type PageId, placementOf, wayTo } from './pages';
 import { type PlanCtx, appearanceOf, fieldState, hasLayoutCopy, todoListGate } from './plan';
 import { OWNER } from './profiles';
 import { saysForecast } from './reset';
@@ -59,7 +59,14 @@ import { labelShape, listFormData, listRows } from './todo-list';
 import { isTodoField, todosApply } from './todos';
 import { universeIndex } from './universe';
 import { asPicked } from './value';
-import { type EditorWorkspace, WORKSPACES, storedPath, switcherLayout } from './workspace';
+import {
+  type EditorWorkspace,
+  type Scope,
+  WORKSPACES,
+  scopeOf,
+  storedPath,
+  switcherLayout,
+} from './workspace';
 import { yamlPathOf } from './yaml-paths';
 import * as Config from '../../config/config';
 import { ignoredInOverlay } from '../../config/overlay';
@@ -526,6 +533,49 @@ export const modeLines = (ctx: AuditCtx): AuditLine[] =>
       return field !== undefined && !behind && place !== undefined && readsLine(key, place);
     },
   );
+
+/**
+ * The lines one page can reset together: those it shows as Set, whose settings it is home to. On a
+ * layout's topic that is what the layout's modes share, or what the one mode edited has of its own with
+ * what only that mode reads; a copy or a reference stays with the page it belongs to, and so do the
+ * toolbar's own buttons, which are written rather than set.
+ *
+ * @param groups - Every stored line (`auditGroups`)
+ * @param page - The page
+ * @param at - The layout whose topic it is, with the one mode edited; none for a page of the card's own
+ * @returns The lines, in the YAML's order
+ */
+export function linesOn(
+  groups: ReadonlyArray<AuditGroup>,
+  page: PageId,
+  at?: { readonly scope: Scope; readonly place?: Place },
+): AuditLine[] {
+  const place = at?.place;
+  const here = (line: AuditLine, group: AuditGroup): boolean => {
+    const { field, edited, workspace, overruled } = line;
+    // What `overlay:` says for a layout, which Full-Size Settings lists and removes.
+    if (group.kind === 'full_size' && line.alsoForFullSize) return page === 'full_size';
+    if (field === undefined || overruled || placementOf(field)?.page !== page) return false;
+    if (at === undefined || group.kind === 'whole') return true;
+    if (place === undefined) return oneMode(edited) === undefined;
+    const found = universeIndex('en', workspace ?? group.workspace).fields.get(field);
+    return edited?.mode === place.mode || (found !== undefined && isOnlyOf(found, place));
+  };
+  return groups
+    .filter(
+      ({ kind, workspace }) =>
+        kind !== 'entry' &&
+        kind !== 'todo_list' &&
+        kind !== 'profile' &&
+        kind !== 'kept' &&
+        (at === undefined ||
+          kind === 'whole' ||
+          (at.scope === 'shared'
+            ? kind === 'card'
+            : (kind === 'layout' || kind === 'agenda') && scopeOf(workspace) === at.scope)),
+    )
+    .flatMap((group) => group.lines.filter((line) => here(line, group)));
+}
 
 /**
  * Whether a top-level line has one value for every layout: one the editor owns with no field (the

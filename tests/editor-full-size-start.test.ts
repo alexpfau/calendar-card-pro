@@ -39,10 +39,10 @@ const $$ = (editor: EditorElement, selector: string) => [
 ];
 const text = (node: Element | null | undefined) =>
   (node?.textContent ?? '').replace(/\s+/g, ' ').trim();
-async function page(config: Raw): Promise<EditorElement> {
+async function page(config: Raw, unfold = true): Promise<EditorElement> {
   const editor = await mountEditor(config);
   await goPage(editor, 'full_size');
-  await unfoldAll(editor);
+  if (unfold) await unfoldAll(editor);
   return editor;
 }
 async function press(editor: EditorElement, selector: string): Promise<void> {
@@ -135,17 +135,27 @@ describe('Opens In', () => {
     expect(await facts({ overlay: { view: 'agenda' } })).not.toContain('Opens in');
   });
 
-  it('says where Days To Show does nothing', async () => {
-    const facts = (editor: EditorElement) =>
-      editor.shadowRoot!.querySelector('[data-setting="actions:overlay.days_to_show"]')!
-        .textContent;
-    for (const [view, name] of [
-      ['month', 'Month'],
-      ['year', 'Year'],
-    ]) {
-      expect(facts(await page(card({ overlay: { view } })))).toContain(`Not in ${name}`);
+  it('folds Days To Show where it is only for what viewers switch to, and leaves it out where nothing counts days', async () => {
+    const DAYS = 'actions:overlay.days_to_show';
+    const row = (editor: EditorElement) =>
+      editor.shadowRoot!.querySelector(`[data-setting="${DAYS}"]`);
+    const facts = '.setting-facts';
+    for (const view of ['month', 'year']) {
+      const editor = await page(card({ overlay: { view } }), false);
+      expect(text(row(editor)!.querySelector(facts)!)).toContain('Only in Agenda and Grid');
+      expect(editor.shadowRoot!.querySelector(`button[data-field="${DAYS}"]`)).not.toBeNull();
+      // With no way to a layout that counts days, only a stored count is left, and its Reset.
+      const alone = { view, toolbar: { show: true, view_switcher: false } };
+      expect(row(await page(card({ overlay: alone })))).toBeNull();
+      const stored = await page(card({ overlay: { ...alone, days_to_show: 3 } }));
+      expect(row(stored)).toBeNull();
+      expect(text(stored.shadowRoot!.querySelector('.page')!)).toContain(
+        'Stored but not in use: Days To Show (3)',
+      );
     }
-    expect(facts(await page(card()))).not.toContain('Not in');
+    const grid = row(await page(card(), false))!;
+    expect(text(grid.querySelector(facts)!)).not.toContain('Only in');
+    expect(grid.querySelector('ha-form')).not.toBeNull();
   });
 
   it('has no Several Days in a Grid of one day', async () => {

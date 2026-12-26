@@ -1060,6 +1060,8 @@ export const PAGES: ReadonlyArray<PageDef> = [
         fields: [
           ['card:year.start', E],
           ['card:year.modes', A],
+          // What one mode has of its own, in the modes' order.
+          ['card:year.scroll', A],
           ['card:year.months', A],
           ['card:year.start_month', E],
         ],
