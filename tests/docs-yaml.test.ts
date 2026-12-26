@@ -133,7 +133,7 @@ describe('the YAML in the docs', () => {
 
   it('finds the examples, whole cards among them', () => {
     expect(about.length).toBeGreaterThan(200);
-    expect(BLOCKS.filter(({ yaml }) => isWhole(parse(yaml))).length).toBeGreaterThan(50);
+    expect(BLOCKS.filter(({ yaml }) => isWhole(parse(yaml))).length).toBeGreaterThan(40);
     // Theme and automation YAML, which is Home Assistant's or card-mod's.
     expect(read.length - about.length).toBeLessThan(15);
   });

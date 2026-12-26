@@ -117,7 +117,7 @@ day_tap_action:
 - **With [lanes](/features/lanes),** it goes into the calendar of the lane you pressed.
 - **The date itself** opens the day.
 
-### Drawing an Event in Grid View
+### Drawing an Event in Grid
 
 With `add-event`, you can also draw it: hold an empty place in [Grid](/features/grid-view), drag to where it ends, and let
 go. With a mouse, press and drag at once.

@@ -263,8 +263,8 @@ layout switcher:
 
 Most event-level classes are shared by every view, so usually only the day container
 needs repeating. They are listed under [Card & Event Classes](#card-event-classes), Grid's
-own under [Grid View Classes](#grid-view-classes), and Month's, whose day cells hold none of
-its events, under [Month View Classes](#month-view-classes).
+own under [Grid Classes](#grid-classes), and Month's, whose day cells hold none of
+its events, under [Month Classes](#month-classes).
 :::
 
 ### Card & Event Classes
@@ -352,7 +352,7 @@ event's start padding, which in List and Day Cards is
 `.event` can run the text under the bar.
 :::
 
-### Grid View Classes
+### Grid Classes
 
 [Grid](/features/grid-view) splits a day into the two containers above, and draws its
 events, its now line and its tints with classes of their own:
@@ -410,7 +410,7 @@ profile's `lane` writes, so `.lane-header[data-lane="profile:anna"]` and
 `.lane-day` carries the same `today`, `past-day` and `weekend` classes a list's `.day-table` does.
 In Day Cards the headers stand in the `.column-grid`, which carries `.with-lanes`.
 
-### Month View Classes
+### Month Classes
 
 [Month](/features/month-view) draws its weeks, its days and its events with classes of its
 own, in either form:
@@ -590,7 +590,7 @@ them alike and the heading keeps the right room.
 
 Make today's events stand out in List, Day Cards and Grid: larger, bold titles in the theme's
 accent color, and wider accent bars that pulse between two colors. In Grid this reaches
-today's timed events only, not its [all-day banners](#grid-view-classes). To tint today's whole
+today's timed events only, not its [all-day banners](#grid-classes). To tint today's whole
 grid column instead, use [`time_grid.today_background_color`](/features/grid-view#shading-the-weekend).
 The recipe reaches none of Month's events; to mark today there, use Month's
 [shading options](/features/month-view#shading-the-weekend-today).
@@ -634,8 +634,8 @@ card_mod:
 
 ### Highlight Tomorrow's Events
 
-This works like the today recipe above, using the `tomorrow` class. It covers list and column
-view: in Grid only the day's header, `.grid-day-header`, carries `tomorrow`, so no
+This works like the today recipe above, using the `tomorrow` class. It covers a List and
+Day Cards: in Grid only the day's header, `.grid-day-header`, carries `tomorrow`, so no
 selector reaches tomorrow's events by class. For example:
 
 ```yaml

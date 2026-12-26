@@ -106,7 +106,7 @@ profiles:
 ```
 
 Where they don't all fit, they scroll sideways under the dates. See
-[Calendar Lanes](/features/lanes#a-column-per-lane-in-list-view).
+[Calendar Lanes](/features/lanes#a-column-per-lane-in-a-list).
 
 ## 📊 Compact Mode & Event Limits
 

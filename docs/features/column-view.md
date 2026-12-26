@@ -134,7 +134,7 @@ agenda:
   lanes: true
 ```
 
-See [Calendar Lanes](/features/lanes#a-row-per-lane-in-column-view).
+See [Calendar Lanes](/features/lanes#a-row-per-lane-in-day-cards).
 
 ## 📊 Progress Bar & Countdown
 
@@ -152,7 +152,7 @@ agenda:
 [`time_position: title`](/features/event-content#time-beside-the-title) sets the time beside the title. A day is
 often too narrow for both, so it suits a List better.
 
-## 📐 Spacing Options That Only Exist in Column View
+## 📐 Spacing Options for Day Cards Alone
 
 <img src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/example_column_styling.png" alt="Days side by side with a wide rule in the primary color under each date, and events tinted in their calendars' colors"><br>
 

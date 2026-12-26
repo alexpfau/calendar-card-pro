@@ -25,9 +25,9 @@ lanes: true
 
 | Layout                                           | What a lane is              |
 | ------------------------------------------------ | --------------------------- |
-| [List](#a-column-per-lane-in-list-view)          | A column beside the dates   |
-| [Day Cards](#a-row-per-lane-in-column-view)      | A row across the days       |
-| [Grid](#a-slice-per-lane-in-grid-view)           | A part of every day's hours |
+| [List](#a-column-per-lane-in-a-list)             | A column beside the dates   |
+| [Day Cards](#a-row-per-lane-in-day-cards)        | A row across the days       |
+| [Grid](#a-slice-per-lane-in-grid)                | A part of every day's hours |
 | [A pressed day](/features/actions#opening-a-day) | The same, one day large     |
 
 Month, Year and the Summary have none. The lanes follow the order of `profiles`, and each has its profile's avatar and name
@@ -86,7 +86,7 @@ Every lane takes width from the others, so give one only to what needs it:
 - **To-do lists:** `lane: false` keeps a profile's lists out. They are then in the sidebar and the To-do view, and on no
   day that has lanes. Its calendars still have a lane.
 
-## 📜 A Column per Lane in List View
+## 📜 A Column per Lane in a List
 
 ```yaml
 view: agenda
@@ -97,12 +97,12 @@ agenda:
 Each day is a row and each person a column. Where the lanes don't fit, they scroll sideways and the dates stay. A day with
 nothing for anybody says so once.
 
-## 🗄️ A Row per Lane in Column View
+## 🗄️ A Row per Lane in Day Cards
 
 In [Day Cards](/features/column-view) the names stand before the first day, and on a phone over each row. Each row is as tall
 as its fullest day, so a week reads like a chart.
 
-## 🕐 A Slice per Lane in Grid View
+## 🕐 A Slice per Lane in Grid
 
 ```yaml
 view: time_grid

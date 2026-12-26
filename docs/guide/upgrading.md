@@ -505,7 +505,7 @@ See [Switching Between Layouts](/features/header-toolbar#switching-between-layou
   them.
 - While the hours scroll, the day headers and the all-day band stay at the top.
 
-See [Height in Grid View](/features/layout-appearance#height-in-grid-view).
+See [Height in Grid View](/features/layout-appearance#height-in-grid).
 
 ### Colors & Lines
 

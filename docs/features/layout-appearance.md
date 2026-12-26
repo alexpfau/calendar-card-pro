@@ -40,12 +40,12 @@ agenda:
     card_max_height: 320px
 ```
 
-### Height in Column View
+### Height in Day Cards
 
 Day Cards are as tall as the fullest day. The dates stay at the top while the events scroll. On a card with few rows, they
 [turn into a List](/features/column-view#cards-too-low-for-day-cards).
 
-### Height in Grid View
+### Height in Grid
 
 With a height, Grid fits its hours to the room, so a taller card has taller hours. An hour is never lower than 24 pixels;
 below that, the hours scroll. See [How Tall an Hour Is](/features/grid-view#how-tall-an-hour-is).
@@ -136,11 +136,11 @@ agenda:
 
 A List and a Summary do this. `month_separator_label_color` and `month_separator_label_font_size` style it.
 
-### Week Numbers in Column View
+### Week Numbers in Day Cards
 
 In Day Cards and Grid, the number stands over the day its week begins with, and over the first day shown.
 
-### Separators in Column View
+### Separators in Day Cards
 
 Between days side by side, a thin line is easily lost. Give it more there:
 

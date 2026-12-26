@@ -95,7 +95,7 @@ card_height: 600px
 - **A low card keeps two hours in view.** Its dates then take one line, and a count beside each stands for its all-day
   events.
 
-See [Height in Grid View](/features/layout-appearance#height-in-grid-view).
+See [Height in Grid](/features/layout-appearance#height-in-grid).
 
 ## 📅 All-Day Events
 
@@ -274,7 +274,7 @@ time_grid:
 ```
 
 On a phone, one day shows every lane, and you swipe to the ones without room. See
-[Calendar Lanes](/features/lanes#a-slice-per-lane-in-grid-view).
+[Calendar Lanes](/features/lanes#a-slice-per-lane-in-grid).
 
 ## 📱 Fitting Narrow Cards
 
@@ -322,7 +322,7 @@ Take a timed event and move it to another time or day:
 
 It works wherever the card can [change the event](/features/actions#editing-deleting-events).
 `allow_event_edit: false` turns it off. All-day events and ones that run into another day are changed in their details.
-To draw a new event, see [Drawing an Event](/features/actions#drawing-an-event-in-grid-view).
+To draw a new event, see [Drawing an Event](/features/actions#drawing-an-event-in-grid).
 
 ## 🔢 Week Numbers
 
