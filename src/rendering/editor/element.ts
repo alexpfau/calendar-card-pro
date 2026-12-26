@@ -135,7 +135,7 @@ import {
   labelFamily,
   labelFamilyFor,
 } from './schemas/entity';
-import { daysLeftOut, layoutName, startOptions } from './schemas/layout';
+import { daysLeftOut, layoutName, placeDrawn, startOptions } from './schemas/layout';
 import {
   QUICK_SETUP_CALENDARS_SCHEMA,
   QUICK_SETUP_NAMED_SCHEMA,
@@ -2069,7 +2069,9 @@ export class CalendarCardProEditor extends LitElement {
     const starts = Routing.switcherStart(this._config!);
     const titleOf = (view: Types.EffectiveView) =>
       this._layoutTitle(view === 'year' ? view : Workspace.scopeOf(view), ctx);
-    const layout = place === undefined ? titleOf(previewed) : this._modeName(place, ctx);
+    // A preview too narrow for the mode draws another, which the page's note explains.
+    const drawn = place && this._previewPx ? placeDrawn(ctx, place, this._previewPx) : place;
+    const layout = drawn === undefined ? titleOf(previewed) : this._modeName(drawn, ctx);
     const displayed = this._startsOnTodos()
       ? this._string(ctx, 'view.option.todos.label')
       : place !== undefined &&

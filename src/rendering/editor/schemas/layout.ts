@@ -699,6 +699,31 @@ export function daysLeftOut(
 }
 
 /**
+ * The mode a card this wide draws where it is asked for another: the Day List for one of Month's
+ * modes of weeks and Dates for Year's Planner, on a card too narrow for them (`modes.ts` ›
+ * `hasNarrowForm`).
+ *
+ * @param ctx - Schema context
+ * @param place - The mode asked for
+ * @param cardPx - The card's width
+ * @returns The mode drawn
+ */
+export function placeDrawn(ctx: SchemaCtx, place: Place, cardPx: number): Place {
+  const view = viewOf(place);
+  if (view !== 'month' && view !== 'year') return place;
+  const raw = (ctx.rawConfig ?? ctx.config) as unknown as Record<string, unknown>;
+  const config = asPlaced(cardConfig(ctx, place));
+  const width = freshCalendarWidth(todoSetupOf(config, raw), view, config, cardPx);
+  if (view === 'year') {
+    return place.mode === 'planner' && !isWideAt(width, false)
+      ? { ...place, mode: 'dates' }
+      : place;
+  }
+  const fit = ViewConfig.fitAtWidth(config, view, width);
+  return fit.kind === 'month' && fit.form === 'narrow' ? { ...place, mode: 'day_list' } : place;
+}
+
+/**
  * Month's width table: the card widths below which it draws its narrow form, and the one-way margin
  * it keeps once narrow (`ViewConfig.monthWideLine`).
  *

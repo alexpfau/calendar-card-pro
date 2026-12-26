@@ -162,6 +162,31 @@ describe('days the preview’s card leaves out for good', () => {
   });
 });
 
+describe('which mode the preview draws', () => {
+  it('names the one a preview too narrow for the edited mode draws in its place', async () => {
+    const said = async (config: Raw, open: string, mode: string, px: number) => {
+      const editor = await mountEditor(config);
+      await besidePreview(editor);
+      (editor as unknown as { _previewPx?: number })._previewPx = px;
+      for (const key of [...open.split(' '), `mode:${mode}`]) {
+        $(editor, `[data-focus="${key}"]`)!.click();
+        await editor.updateComplete;
+        await editor.updateComplete;
+      }
+      return text($(editor, '.scope-preview-text'));
+    };
+    const month = card({ view: 'month' });
+    const planner = [month, 'nav:year', 'planner'] as const;
+    expect(await said(...planner, 424)).toBe('Preview shows Dates · The card opens in Month');
+    expect(await said(...planner, 900)).toBe('Preview shows Planner · The card opens in Month');
+    // Side by side, one month fits any card.
+    expect(await said(month, 'nav:year', 'month_columns', 424)).toContain('shows Month Columns');
+    const weeks = [card(), 'layout:month nav:events', 'weeks'] as const;
+    expect(await said(...weeks, 424)).toBe('Preview shows Day List · The card opens in Agenda');
+    expect(await said(...weeks, 900)).toBe('Preview shows Weeks · The card opens in Agenda');
+  });
+});
+
 describe('what takes no lane of its own', () => {
   const LANES = 'layout:lanes' as FieldId;
   const family = [person('anna'), person('ben'), profile('bins'), profile('holidays')];
