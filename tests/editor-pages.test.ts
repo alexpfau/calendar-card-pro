@@ -375,7 +375,7 @@ describe('the Escape guard', () => {
     expect(editor.shadowRoot!.activeElement).toBe($(editor, '[data-quick-setup-open]'));
   });
 
-  it('reaches Quick Setup when a click focused nothing, as in Safari, and leaves Next focused', async () => {
+  it('reaches Quick Setup when a click focused nothing, as in Safari, and its heading on every step', async () => {
     const editor = await mountEditor(CARD);
     // A click focuses no button here, as in Safari: focus is on nothing in the editor.
     await click(editor, '[data-quick-setup-open]');
@@ -392,10 +392,10 @@ describe('the Escape guard', () => {
     await click(editor, '[data-quick-setup-next]');
     expect(editor.shadowRoot!.activeElement).toBe($(editor, '.quick-setup-title'));
 
-    // A keyboard user on Next stays on Next.
+    // A keyboard user on Next, which the next step may have far below, starts at its top as well.
     $(editor, '[data-quick-setup-next]')!.focus();
     await click(editor, '[data-quick-setup-next]');
-    expect(editor.shadowRoot!.activeElement).toBe($(editor, '[data-quick-setup-next]'));
+    expect(editor.shadowRoot!.activeElement).toBe($(editor, '.quick-setup-title'));
   });
 
   it('lets the key through on the overview with nothing open', async () => {

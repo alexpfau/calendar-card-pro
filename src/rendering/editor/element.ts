@@ -19429,11 +19429,11 @@ export class CalendarCardProEditor extends LitElement {
       !opensInYear ||
       entries.some(({ entry }) => entry === 'agenda') ||
       answers.narrow?.view === 'agenda' ||
-      (reached.includes('grid') && ViewConfig.resolveMinDaysFallback(merged, 'grid') === 'list');
+      (reached.includes('grid') && ViewConfig.resolveMinDaysFallback(merged, 'grid') !== 'cramp');
     const layouts = [
       view,
       ...reached.filter(
-        (each) => each !== view && (leadsToList || (each !== 'list' && each !== 'column')),
+        (each) => each !== view && (leadsToList || Workspace.scopeOf(each) !== 'agenda'),
       ),
     ];
     const gridOpensIn =

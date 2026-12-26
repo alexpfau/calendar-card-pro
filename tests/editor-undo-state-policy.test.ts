@@ -220,6 +220,7 @@ const POLICY: Readonly<Record<string, ReadonlyArray<string>>> = {
     '_openSwitcher',
     '_previewConfig',
     '_asWide',
+    '_asNarrow',
     '_narrowFields',
     '_ctxMemos',
     '_seenMemos',
