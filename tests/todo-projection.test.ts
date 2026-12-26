@@ -633,12 +633,11 @@ describe('List', () => {
     expect($$(card, '.todo-entry')).toEqual([entry]);
     // Each of today's events is described by the date alone: the id moves from the cell to a box
     // around the date, which the entry is not in. Other days keep it on their cell.
-    expect(label.classList.contains('date-label')).toBe(true);
+    expect(label.closest('.day-heading')).not.toBeNull();
     expect(date.hasAttribute('id')).toBe(false);
     expect(label.contains(entry)).toBe(false);
     const described = $$(card, '[aria-describedby~="calendar-card-day-2026-06-17"]');
     expect(described.length).toBeGreaterThan(0);
-    expect($(card, '#calendar-card-day-2026-06-18')!.localName).toBe('td');
   });
 
   it('reverses only the time under latest_first, events still first on a tie', async () => {
@@ -4398,7 +4397,7 @@ describe('the day line (backlog item 493)', () => {
   it('draws on a day of events alone too, and not with day_line: false', async () => {
     const card = await mount({ view: 'list', days_to_show: 7 });
     expect(drawsLine(card)).toBe(true);
-    // Friday holds Camp alone: its date is a heading as every day's is.
+    // Friday holds Camp alone: its date is a heading as every day's is, with the line or without.
     const friday = dayOf(card, '2026-06-19')!;
     expect(rowsOf(friday)).toEqual(['Camp']);
     expect(friday.querySelector('.day-heading')).not.toBeNull();
@@ -4406,7 +4405,7 @@ describe('the day line (backlog item 493)', () => {
     card.remove();
     const off = await mount({ view: 'list', days_to_show: 7, day_line: false });
     expect(drawsLine(off)).toBe(false);
-    expect($$(off, '.day-heading, [role="heading"]')).toEqual([]);
+    expect($$(off, '.day-heading')).toHaveLength($$(off, '.day-table').length);
     const grid = await mount({ view: 'grid', days_to_show: 3 }, 900);
     expect(drawsLine(grid)).toBe(false);
   });
@@ -4605,11 +4604,12 @@ describe('the day line (backlog item 493)', () => {
     const list = await mount({ view: 'list', days_to_show: 3 });
     const date = $(list, '#calendar-card-day-2026-06-17')!;
     expect(text(date)).toBe('Wed 17 Jun');
-    // The heading is named by the date, and the button in it by what it does.
+    // The heading is named by the whole date, and the button in it by what it does.
     const heading = date.closest<HTMLElement>('.day-heading')!;
     expect(heading.getAttribute('role')).toBe('heading');
     expect(heading.getAttribute('aria-level')).toBe('2');
-    expect(heading.getAttribute('aria-labelledby')).toBe(date.id);
+    expect(heading.getAttribute('aria-label')).toBe('Wednesday, June 17');
+    expect(heading.hasAttribute('aria-labelledby')).toBe(false);
     expect(heading.hasAttribute('id')).toBe(false);
     const button = heading.querySelector('[role="button"]')!;
     expect(button.contains(date)).toBe(true);
@@ -4625,12 +4625,8 @@ describe('the day line (backlog item 493)', () => {
       const headings = day.querySelectorAll('[role="heading"]');
       expect(headings).toHaveLength(1);
       expect(headings[0].getAttribute('aria-level')).toBe('2');
-      const named = columns.shadowRoot!.getElementById(
-        headings[0].getAttribute('aria-labelledby')!,
-      );
-      expect(text(named)).toMatch(/^\w{3} \d+ Jun$/);
+      expect(headings[0].getAttribute('aria-label')).toMatch(/^\w+day, June \d+$/);
       const opens = headings[0].querySelector('[role="button"]')!;
-      expect(opens.contains(named)).toBe(true);
       expect(opens.getAttribute('aria-label')).toMatch(/^Open Day, /);
     }
     // It has no box of its own, so the header is laid out as the day's own child.
@@ -4653,9 +4649,10 @@ describe('the day line (backlog item 493)', () => {
     expect(headings).toHaveLength($$(columns, '.day-column').length);
     for (const each of headings) {
       expect(each.querySelector('[role="button"]') !== null).toBe(action !== 'none');
-      const date = each.getAttribute('aria-labelledby');
-      const named = date === null ? each : columns.shadowRoot!.getElementById(date);
-      expect(text(named)).toMatch(/^\w{3} \d+ Jun$/);
+      expect(each.getAttribute('aria-label')).toMatch(/^\w+day, June \d+$/);
+      // With no button in it, it says the weather beside the date too, and names itself first.
+      const by = each.getAttribute('aria-labelledby');
+      expect(by).toBe(action === 'none' ? `${each.id} ${each.id}-weather` : null);
     }
   });
 });

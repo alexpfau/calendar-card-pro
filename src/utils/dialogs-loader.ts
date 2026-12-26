@@ -62,11 +62,11 @@ import {
   writeTimes,
 } from '../interaction/event-times';
 import { detailsBox } from '../interaction/feedback';
-import { ROW_LINK_CLASS, findEventTap, tapTargetOn } from '../rendering/activation';
+import { ROW_LINK_CLASS, findEventTap, sayHoldKeys, tapTargetOn } from '../rendering/activation';
 import { drawAvatarRun } from '../rendering/avatar';
 import { choiceStyles, renderChoice } from '../rendering/choice-menu';
 import { renderDateField } from '../rendering/date-field';
-import { FADE, fadeEdges, speakEdges } from '../rendering/edge-fade';
+import { FADE, fadeEdges, measureEdges, speakEdges } from '../rendering/edge-fade';
 import { syncIdentityStyles } from '../rendering/identity-styles';
 import { closeMenus, repositionMenus } from '../rendering/menu';
 import { weekdayName } from '../rendering/month';
@@ -178,6 +178,7 @@ const cardKit = () => ({
   detailsBox,
   ROW_LINK_CLASS,
   findEventTap,
+  sayHoldKeys,
   tapTargetOn,
   drawAvatarRun,
   choiceStyles,
@@ -186,6 +187,7 @@ const cardKit = () => ({
   FADE,
   layWindow,
   fadeEdges,
+  measureEdges,
   speakEdges,
   syncIdentityStyles,
   closeMenus,

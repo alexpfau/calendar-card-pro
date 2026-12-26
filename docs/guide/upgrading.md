@@ -114,6 +114,9 @@ Both keep their look but for long events, low cards and lanes. Columns are calle
 - **To-dos of a profile with `lane: false`** run across all the lanes, in Grid too, where they were in the sidebar alone. To
   keep a list off the days, write `show_in_calendar: false` on it.
 - **With lanes, the dates** stand on the card, no longer on a gray band.
+- **A card-mod rule for a date** that names it as a direct child no longer matches where the date is a button, since each date
+  now stands in a heading: write `.date-column .day-add-button` for `.date-column > .day-add-button`, and
+  `.day-column .column-day-header` for `.day-column > .column-day-header`.
 
 ### Grid
 
@@ -519,6 +522,8 @@ See [Switching Between Layouts](/features/header-toolbar#switching-between-layou
 
 #### Heights in Grid
 
+A Grid with a height of its own uses its room differently.
+
 - Under a short fixed `height`, Grid used to squeeze its hours until events were clipped. An
   hour now stays at least `24px` tall, or `hour_height` where that is smaller, and below that
   the events area scrolls.
@@ -529,6 +534,8 @@ See [Switching Between Layouts](/features/header-toolbar#switching-between-layou
 See [Height in Grid View](/features/layout-appearance#height-in-grid).
 
 #### Colors & Lines
+
+A few colors and lines are drawn differently.
 
 - **The week-number pill** above this week now takes the light wash of today's date tile, with
   its number in a deeper shade. For the v5 look, set:

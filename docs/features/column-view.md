@@ -156,6 +156,8 @@ often too narrow for both, so it suits a List better.
 
 ## 📐 Spacing Options for Day Cards Alone
 
+Between days, Day Cards have a gap and a line of their own.
+
 <img src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/example_column_styling.png" alt="Days side by side with a wide rule in the primary color under each date, and events tinted in their calendars' colors"><br>
 
 A thicker rule under each date, and more room below it:
@@ -178,7 +180,7 @@ agenda:
 
 [`day_spacing`](/reference/configuration#heights-spacing-colors) is the room between two days, `10px` unless you
 change it, and [`event_gap`](/features/layout-appearance#gaps-between-events) sets the events of a day apart. For
-card-mod, a day is `.day-column` here; see [Day Container Classes](/features/theming#day-container-classes).
+card-mod, a day is `.day-column` here; see [Day Container Classes](/features/class-names#day-container-classes).
 
 **→ [Agenda in the configuration reference](/reference/configuration#agenda)** — every option of Day Cards, and
 [what they leave out](/reference/configuration#in-day-cards).

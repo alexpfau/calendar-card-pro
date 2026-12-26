@@ -346,8 +346,8 @@ describe('open_links: a press on a link is the link', () => {
     expectTapControl(haCard);
     document.body.replaceChildren();
 
-    // The control: the same card with nothing to link is a button as before.
-    const without = await mount({ ...CARD_ACTIONS, open_links: false });
+    // The control: the same card with nothing to link, or to hold, is a button as before.
+    const without = await mount({ ...CARD_ACTIONS, hold_action: undefined, open_links: false });
     expect(all(without.card, 'ha-card')[0].getAttribute('role')).toBe('button');
   });
 });

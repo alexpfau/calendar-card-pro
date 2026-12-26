@@ -383,23 +383,26 @@ describe('a scroll past the first day drawn', () => {
   });
 });
 
-it('goes back from a day’s first event to its name with nothing scrolled for it', async () => {
+it('goes back from a day’s first event to what stands by its name with nothing scrolled for it', async () => {
   const card = await mount({}, 900, { event_tap_action: { action: 'more-info' } });
   scroll(card, '2026-11-20', 30);
   await settle(card, REST);
   const day = dayOf(card, '2026-11-20');
+  const back = day.querySelector<HTMLElement>('.month-days-back')!;
   const name = day.querySelector<HTMLElement>('.day-add-button')!;
   day.querySelector<HTMLElement>('.event-interactive')!.focus();
-  const focus = vi.spyOn(name, 'focus');
-  const ev = new KeyboardEvent('keydown', {
-    key: 'Tab',
-    shiftKey: true,
-    bubbles: true,
-    composed: true,
-    cancelable: true,
-  });
-  card.shadowRoot!.activeElement!.dispatchEvent(ev);
-  expect([ev.defaultPrevented, focus.mock.calls]).toEqual([true, [[{ preventScroll: true }]]]);
+  for (const target of [back, name]) {
+    const focus = vi.spyOn(target, 'focus');
+    const ev = new KeyboardEvent('keydown', {
+      key: 'Tab',
+      shiftKey: true,
+      bubbles: true,
+      composed: true,
+      cancelable: true,
+    });
+    card.shadowRoot!.activeElement!.dispatchEvent(ev);
+    expect([ev.defaultPrevented, focus.mock.calls]).toEqual([true, [[{ preventScroll: true }]]]);
+  }
 });
 
 describe('where a reader stands, for another layout', () => {
@@ -573,7 +576,7 @@ describe('what a screen reader is told of the weeks', () => {
     await settle(card, REST);
     expect(back.isConnected).toBe(false);
     const focused = card.shadowRoot!.activeElement!;
-    expect(focused.className).toBe('month-days-back');
+    expect(focused.matches('.month-days-back')).toBe(true);
     expect(focused.closest<HTMLElement>('[data-day]')!.dataset.day).toBe('2027-01-30');
   });
 });

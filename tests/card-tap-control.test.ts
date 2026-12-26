@@ -143,7 +143,8 @@ describe("the card's tap, while the card hosts controls", () => {
 
     expect(haCard(card).hasAttribute('tabindex')).toBe(false);
     expect(haCard(card).hasAttribute('role')).toBe(false);
-    const first = card.shadowRoot!.querySelector('button, [tabindex], a[href]');
+    // After the way past the toolbar, which is for the keyboard alone (backlog item 784).
+    const first = card.shadowRoot!.querySelector('button:not(.skip-control), [tabindex], a[href]');
     expect(first).toBe(control(card));
     // The denominator: the card does host a control, the refresh button after it.
     expect(card.shadowRoot!.querySelector('.refresh-button')).not.toBeNull();

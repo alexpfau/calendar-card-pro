@@ -111,6 +111,7 @@
   "reorderKeys": "Strelice pomeraju zadatak, razmaknica ga spušta, a Escape ga vraća nazad.",
   "reorderPutBack": "Vraćeno nazad: {title}, pozicija {position} od {total}.",
   "resizeSidebar": "Promeni širinu bočne trake",
+  "sidebarClosed": "Bočna traka je zatvorena",
   "widthAutomatic": "Automatski",
   "widthCardDefault": "Podrazumevana širina kartice",
   "widthResetHint": "Kliknite dvaput za vraćanje podrazumevane širine",

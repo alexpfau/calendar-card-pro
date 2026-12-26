@@ -115,6 +115,7 @@
   "reorderKeys": "Стрелки перемещают задачу, Пробел отпускает её, Escape возвращает её на место.",
   "reorderPutBack": "{title}: возвращено на место, позиция {position} из {total}.",
   "resizeSidebar": "Изменить ширину боковой панели",
+  "sidebarClosed": "Боковая панель закрыта",
   "widthAutomatic": "Автоматически",
   "widthCardDefault": "Ширина по умолчанию для карточки",
   "widthResetHint": "Дважды щёлкните для сброса",

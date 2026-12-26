@@ -61,6 +61,8 @@ The card is as tall as its tallest column, and at most as tall as a month or the
 
 ### When the List Keeps One Column
 
+With `columns: auto` too, a List has one column in a few cases.
+
 - **The card is narrower than 594 pixels.** Once a resize made it narrower, the columns come back at 622.
 - **It is too low,** with less than about 320 pixels for its events.
 - **It draws [lanes](#a-column-per-profile),** which already set people side by side.

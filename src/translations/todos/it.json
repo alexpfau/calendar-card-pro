@@ -107,6 +107,7 @@
   "reorderKeys": "Le frecce la spostano, Spazio la rilascia, Esc la rimette al suo posto.",
   "reorderPutBack": "{title} rimessa al suo posto, posizione {position} di {total}.",
   "resizeSidebar": "Ridimensiona la barra laterale",
+  "sidebarClosed": "Barra laterale chiusa",
   "widthAutomatic": "Automatico",
   "widthCardDefault": "Valore predefinito della scheda",
   "widthResetHint": "Fai doppio clic per ripristinare",

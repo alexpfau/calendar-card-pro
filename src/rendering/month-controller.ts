@@ -2035,6 +2035,7 @@ export class MonthController {
               emptied: (each, loaded) => this._host.emptiedDay(each, loaded),
               todosOn: (first, count) => this._host.todosOn(first, count),
               back: () => this._focusSelectedDay(),
+              past: () => this._afterList?.focus(),
             }
           : undefined,
       },
@@ -2267,6 +2268,11 @@ export class MonthController {
     if (ev.altKey || ev.ctrlKey || ev.metaKey || ev.isComposing) return false;
     const read = FormatUtils.getLocalDateKey(this.monthSelectedDay());
     if (ev.shiftKey) {
+      // Past the list, as the skip before it leads here.
+      if (ev.target === this._afterList) {
+        this._betweenLast?.focus();
+        return takeKey(ev);
+      }
       const back = this._days.leavesFrom(ev.target, read);
       if (back === false) {
         const name = this._days.nameBefore(ev.target);
@@ -2282,7 +2288,11 @@ export class MonthController {
     const onList = ev.target === this._days.box;
     const last = this._betweenLast;
     if (!onList && ev.target !== last) {
-      if (Activation.monthCellOn(ev.target) === undefined) return this._leaveList(ev.target);
+      if (Activation.monthCellOn(ev.target) === undefined) {
+        if (!this._days.endsMonth(ev.target)) return false;
+        this._afterList?.focus();
+        return takeKey(ev);
+      }
       if (last) return false;
     }
     const target = this._days.enter(read, onList);
@@ -2293,33 +2303,17 @@ export class MonthController {
     return takeKey(ev);
   }
 
-  /** The last button between the weeks and the list, the way back or the one that folds the month. */
+  /** The way back behind the list, where a skip past it and Tab from the end of its month lead. */
+  private get _afterList(): HTMLElement | null {
+    return this._host.renderRoot().querySelector<HTMLElement>('.month-days-end');
+  }
+
+  /** The last button between the weeks and the list, the one that passes it where it runs on. */
   private get _betweenLast(): HTMLElement | null {
     const buttons = this._host
       .renderRoot()
-      .querySelectorAll<HTMLElement>('.month-return, .month-fold');
+      .querySelectorAll<HTMLElement>('.month-return, .month-fold, .month-skip');
     return buttons[buttons.length - 1] ?? null;
-  }
-
-  /**
-   * Lets Tab out of a list without an end at the end of the month being read: from the last thing in it
-   * the browser goes on from behind the list.
-   *
-   * @param target - What has focus
-   * @returns False, so the browser takes the key
-   */
-  private _leaveList(target: EventTarget | null): false {
-    const day =
-      target instanceof Element && target.matches('.month-days-back') && target.parentElement;
-    const next = day && day.parentElement!.lastElementChild === day;
-    const status = next && this._host.renderRoot().querySelector<HTMLElement>('.month-days-status');
-    if (status) {
-      // A stop of its own meanwhile: from any other the browser starts over at the card's first.
-      status.tabIndex = 0;
-      status.addEventListener('blur', () => status.removeAttribute('tabindex'), { once: true });
-      status.focus({ preventScroll: true });
-    }
-    return false;
   }
 
   /**
@@ -2356,19 +2350,21 @@ export class MonthController {
   /**
    * A narrow month's day was pressed: selected, which its list shows. On the day selected already the
    * press does what one on the date over the list does, however soon it follows the press that
-   * selected it, but not from the keyboard, and not twice for a double tap. Without room for the
-   * list the press opens at once, as a wide month's does.
+   * selected it, but not for a key, which goes on to the list with Tab, and not twice for a double
+   * tap. Without room for the list the press opens at once, as a wide month's does.
    *
    * @param timestamp - The day's local midnight
    * @param cell - What was pressed
    * @param keyboard - Whether a key or assistive technology pressed it, which `none` still answers
+   * @param key - Whether it was a key: a screen reader's press opens the selected day as a finger's
+   *   does (backlog item 784)
    */
-  pressNarrowDay(timestamp: number, cell: HTMLElement, keyboard: boolean): void {
+  pressNarrowDay(timestamp: number, cell: HTMLElement, keyboard: boolean, key = false): void {
     // A day only scrolled to is chosen by its first press, which brings its start to the top.
     const chosen = this._runs
       ? this._reading === null || this.monthSelection !== this._reading
       : this.listsMonthDay;
-    const again = !keyboard && chosen && this.monthSelectedDay().getTime() === timestamp;
+    const again = !key && chosen && this.monthSelectedDay().getTime() === timestamp;
     const last = this._pressedLast;
     const at = Date.now();
     // A key's or a reader's press is no half of a double tap.
@@ -2377,7 +2373,8 @@ export class MonthController {
       this.selectMonthDay(timestamp);
       return;
     }
-    const soon = again && last?.day === timestamp && at - last.at < TIMING.DOUBLE_PRESS;
+    const soon =
+      again && !keyboard && last?.day === timestamp && at - last.at < TIMING.DOUBLE_PRESS;
     if (soon && last.again) return;
     this.doubleTapped = soon;
     this._host.pressMonthCell(timestamp, cell, keyboard);
@@ -2395,7 +2392,7 @@ export class MonthController {
    */
   activateMonthCell(timestamp: number, cell: HTMLElement, lists = false): void {
     if (this.drawsNarrowMonth) {
-      this.pressNarrowDay(timestamp, cell, true);
+      this.pressNarrowDay(timestamp, cell, true, true);
     } else if (lists) {
       this._host.openDayPanel(new Date(timestamp), cell);
     } else {

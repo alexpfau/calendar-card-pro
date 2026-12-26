@@ -378,26 +378,37 @@ describe('the weeks browsed by hand', () => {
       await settle(card);
       return ev.defaultPrevented;
     };
-    // The browser's own, to the way back, which comes next.
+    // The browser's own, to the way back, which comes next, and to the button that passes the list.
     expect(await tab()).toBe(false);
     chip(card)!.focus();
+    expect(await tab()).toBe(false);
+    const skip = $(card, '.month-skip');
+    skip.focus();
     expect(await tab()).toBe(true);
     const day = () =>
       card.shadowRoot!.activeElement!.closest<HTMLElement>('[data-day]')?.dataset.day;
     expect(day()).toBe('2026-11-18');
     expect(await tab(true)).toBe(true);
-    expect(card.shadowRoot!.activeElement).toBe(chip(card));
+    expect(card.shadowRoot!.activeElement).toBe(skip);
 
     // From the last thing in the month being read, on from behind the list.
-    dayOf(card, '2026-11-29').querySelector<HTMLElement>('.month-days-back')!.focus();
+    const last = (date: string) =>
+      [...dayOf(card, date).querySelectorAll<HTMLElement>('button, [tabindex="0"]')].pop()!;
+    last('2026-11-29').focus();
     expect(await tab()).toBe(false);
     expect(day()).toBe('2026-11-29');
-    dayOf(card, '2026-11-30').querySelector<HTMLElement>('.month-days-back')!.focus();
+    last('2026-11-30').focus();
+    expect(await tab()).toBe(true);
+    const end = $(card, '.month-days-end');
+    expect(card.shadowRoot!.activeElement).toBe(end);
+    // The browser's own from there, out of the card; and back over the list as the skip came.
     expect(await tab()).toBe(false);
-    const status = $(card, '.month-days-status');
-    expect([card.shadowRoot!.activeElement, status.tabIndex]).toEqual([status, 0]);
-    status.blur();
-    expect(status.hasAttribute('tabindex')).toBe(false);
+    expect(await tab(true)).toBe(true);
+    expect(card.shadowRoot!.activeElement).toBe(skip);
+    skip.click();
+    expect(card.shadowRoot!.activeElement).toBe(end);
+    end.click();
+    expect(keyOf(card.shadowRoot!.activeElement!)).toBe('2026-11-18');
   });
 
   it('cannot be browsed on a card that turns no pages', async () => {
@@ -569,7 +580,8 @@ describe('a list that runs on under the weeks', () => {
       '↑ Back to calendar Wed, Nov 18',
       'Show monthShow week',
     ]);
-    // The name behind it is nothing to go to: Tab leads to the day's first row, and back.
+    // The name behind it is nothing to go to: Tab leads to the day's first row, and back over the way
+    // to the weeks that stands by the name.
     const covered = () => $(card, '.month-days-covered');
     const tab = async (shiftKey: boolean) => {
       const ev = { key: 'Tab', shiftKey, bubbles: true, composed: true, cancelable: true };
@@ -579,9 +591,11 @@ describe('a list that runs on under the weeks', () => {
     };
     const day = dayOf(card, '2026-11-18');
     expect(covered()).toBe(day);
-    fold(card)!.focus();
+    const skip = $(card, '.month-skip');
+    skip.focus();
     expect(await tab(false)).toBe(day.querySelector('.event-button'));
-    expect(await tab(true)).toBe(fold(card));
+    expect(await tab(true)).toBe(day.querySelector('.month-days-back'));
+    expect(await tab(true)).toBe(skip);
 
     // Weeks that far away are not drawn once it folds, so the last one slides in alone.
     const slides: string[] = [];
@@ -673,14 +687,16 @@ describe('a list that runs on under the weeks', () => {
       await settle(card);
       return ev.defaultPrevented;
     };
-    // The browser's own, to the button, which comes next.
+    // The browser's own, to the button, which comes next, and to the one that passes the list.
     expect(await tab()).toBe(false);
     fold(card)!.focus();
+    expect(await tab()).toBe(false);
+    $(card, '.month-skip').focus();
     expect(await tab()).toBe(true);
     const focused = () => card.shadowRoot!.activeElement!;
     expect(focused().closest<HTMLElement>('[data-day]')?.dataset.day).toBe('2026-12-01');
     expect(await tab(true)).toBe(true);
-    expect(focused()).toBe(fold(card));
+    expect(focused()).toBe($(card, '.month-skip'));
   });
 
   it('shows the week read out of those of its page on a card that turns none', async () => {

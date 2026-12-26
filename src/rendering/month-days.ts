@@ -406,7 +406,9 @@ export class MonthDays {
     if (!at && box?.tabIndex === 0) return box;
     for (const section of box ? this._sections(box) : []) {
       if (dayOf(section) < from) continue;
-      const target = targetsOf(section)[0];
+      const targets = targetsOf(section);
+      // Its rows before the way back, on a day whose name takes no focus.
+      const target = targets.find((each) => !each.matches('.month-days-back')) ?? targets[0];
       if (!target) continue;
       this._entered = dayOf(section);
       return target;
@@ -445,6 +447,17 @@ export class MonthDays {
     this._entered = null;
     const box = this.box;
     return box?.tabIndex === 0 ? box : true;
+  }
+
+  /**
+   * Whether it is the last thing the keyboard can go to in its month, behind which a list without an
+   * end leads out rather than on.
+   *
+   * @param target - What has focus
+   */
+  endsMonth(target: EventTarget | null): boolean {
+    const day = target instanceof Element ? target.closest('.month-days-day') : null;
+    return !!day && day.parentElement!.lastElementChild === day && targetsOf(day).pop() === target;
   }
 
   private _scrollTo(box: HTMLElement, top: number): void {

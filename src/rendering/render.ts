@@ -231,13 +231,9 @@ function renderCorner(
                 `;
 }
 
-export interface TapControl {
-  /** Its accessible name: the action's own word where it has one, else the card's name. */
-  label: string;
+export interface TapControl extends Leaves.KeyControl {
   /** For `expand`, whether the card is expanded; undefined for any other action. */
   expanded?: boolean;
-  /** Runs the card's tap action, from the control. */
-  activate: (control: HTMLElement) => void;
 }
 
 /** The cards holding a tab stop only for the focus `focusCardItself` gave them. */
@@ -337,6 +333,7 @@ export function releaseCardItself(card: HTMLElement | null): void {
  * than are in view, which the events area scrolls sideways (`columns-scroll`)
  * @param nowNext Now & Next above the days (`now-next.ts`), null where the page on screen has
  * none, and undefined on a card without it, which keeps the header's nodes as they are
+ * @param holdControl The button that runs the card's hold for the keyboard, where no other control does
  * @returns TemplateResult for the complete card
  */
 export function renderMainCardStructure(
@@ -392,6 +389,8 @@ export function renderMainCardStructure(
   wayBack?: TemplateResult,
   listColumns?: 'beside' | 'scroll',
   nowNext?: TemplateResult | typeof nothing | null,
+  holdControl?: Leaves.KeyControl,
+  skipControl?: Leaves.KeyControl,
 ): TemplateResult {
   const isPointerInteractive = hasTapAction || hasHoldAction;
   // A button may not contain another. While the card hosts controls of its own it stops
@@ -408,6 +407,7 @@ export function renderMainCardStructure(
           type="button"
           aria-label=${tapControl.label}
           aria-expanded=${tapControl.expanded === undefined ? nothing : String(tapControl.expanded)}
+          @keydown=${Leaves.pressOnce}
           @click=${(ev: MouseEvent) => {
             ev.stopPropagation();
             tapControl.activate(ev.currentTarget as HTMLElement);
@@ -415,7 +415,15 @@ export function renderMainCardStructure(
         ></button>`
       : nothing;
   const ripple = isPointerInteractive ? html`<ha-ripple></ha-ripple>` : nothing;
-  const lead = tapButton === nothing ? ripple : html`${tapButton}${ripple}`;
+  // Past what stands over the days, for the keyboard, before anything else of the card.
+  const skipButton = skipControl ? Leaves.renderKeyControl(skipControl, 'skip-control') : nothing;
+  const holdButton = holdControl ? Leaves.renderKeyControl(holdControl) : nothing;
+  const lead =
+    skipControl || holdControl
+      ? html`${skipButton}${tapButton}${holdButton}${ripple}`
+      : tapButton === nothing
+        ? ripple
+        : html`${tapButton}${ripple}`;
   const hasTitle = Boolean(title || titlePending);
   const ownTitle = hasTitle
     ? html`<h1 class="card-header">${title}</h1>`
@@ -455,6 +463,8 @@ export function renderMainCardStructure(
     axis: columnsScroll ? 'x' : daysScroll || lanesScroll ? 'both' : 'y',
     name: areaName,
     group: scrollsHere,
+    // A card that is a button itself holds no landmark.
+    region: !isCardButton,
     pins: areaPins,
   });
   // `viewCssClass` returns '' for list view, so the filter is what keeps a stray
@@ -1288,9 +1298,8 @@ function rowKeys(): (event: Types.CalendarEventData) => string {
   };
 }
 
-/** What a list day's date cell draws: the id it carries, its date, and what follows the date. */
+/** What a list day's date cell draws: its date, and what follows the date. */
 interface ListDate {
-  readonly id: string | typeof nothing;
   readonly date: TemplateResult;
   readonly after: unknown;
 }
@@ -1300,10 +1309,9 @@ interface ListDate {
  * inside its add button while there is one, then its today indicator, and on today, where the day
  * holds it, the overdue entry after that (`TodoLeaves.dated`, backlog item 493).
  *
- * The day's events are described by its date's id, so the entry is kept out of what carries it:
- * on a day drawing the entry, the id moves from the cell to a box around the date alone, as it
- * moves into the add button where there is one. On every other day, and on a card without lists,
- * each part is the value it always was, so the cell draws what it drew.
+ * The date is the day's heading, on every card (backlog item 784). The day's events are described
+ * by the date's id, which the heading carries, or the button in it, so what follows the date stands
+ * outside both.
  *
  * @param day - The day
  * @param config - Card configuration
@@ -1313,7 +1321,7 @@ interface ListDate {
  * @param hass - Home Assistant instance
  * @param dayAdd - How to draw the day's add button, or undefined for none
  * @param dayLabelId - The id the date carries
- * @returns The cell's id, its date and what follows the date
+ * @returns Its date and what follows the date
  */
 function listDate(
   day: Types.EventsByDay,
@@ -1351,20 +1359,35 @@ function listDate(
     dayAdd,
     dayLabelId,
   );
-  if (config._dayLine) {
-    return dayLineDate(config._dayLine, date, indicator, entry, dayAdd, dayLabelId);
-  }
-  const after = entry === nothing ? indicator : html`${indicator}${entry}`;
-  const apart = entry !== nothing && !dayAdd && dayLabelId !== undefined;
+  const { name, id, ids } = Leaves.dayTitle(
+    new Date(day.timestamp),
+    language,
+    dayAdd !== undefined,
+  );
+  // The date alone, so a row is described by it and not by what follows it.
+  const heading = html`<div
+    class="day-heading"
+    role="heading"
+    aria-level="2"
+    id=${id ?? nothing}
+    aria-label=${name}
+    aria-labelledby=${ids ?? nothing}
+  >
+    ${date}
+  </div>`;
+  // Where a card with lists leaves the today indicator's position unwritten, a box holds it with
+  // the heading, so it sits by the date rather than the cell's middle (backlog item 493): the
+  // to-do stylesheet measures its place within that box.
+  const anchored = config._dayLine?.anchorToday && indicator !== nothing;
+  const shown = anchored ? nothing : indicator;
   return {
-    id: dayAdd || apart ? nothing : (dayLabelId ?? nothing),
-    date: apart ? html`<div class="date-label" id=${dayLabelId}>${date}</div>` : date,
-    after,
+    date: anchored ? html`<div class="day-anchor">${heading}${indicator}</div>` : heading,
+    after: entry === nothing ? shown : html`${shown}${entry}`,
   };
 }
 
 /** Says in full that a day goes on. */
-const goesOnName = (day: Types.EventsByDay, language: string): string =>
+export const goesOnName = (day: { readonly timestamp: number }, language: string): string =>
   Localize.getTranslations(language).dayContinues.replace(
     '{day}',
     Paging.longDayName(new Date(day.timestamp), language),
@@ -1388,7 +1411,7 @@ const goesOnName = (day: Types.EventsByDay, language: string): string =>
  * @param hass - Home Assistant instance
  * @param dayAdd - How to draw the day's button, or undefined for none
  * @param dayLabelId - The id the date carries
- * @returns The cell's id, its date and what follows the date
+ * @returns Its date and what follows the date
  */
 function dateGoingOn(
   day: Types.EventsByDay,
@@ -1432,7 +1455,6 @@ function dateGoingOn(
   </div>`;
   if (as === 'again') {
     return {
-      id: nothing,
       date: html`<div
         class=${dayAdd ? dayButtonClass(dayAdd) : 'day-again'}
         aria-hidden="true"
@@ -1448,7 +1470,6 @@ function dateGoingOn(
   if (dayAdd && !dayAdd.label) {
     const button = { ...dayAdd, name: () => dayAdd.name?.(day.timestamp, said) ?? said };
     return {
-      id: nothing,
       date: html`<div role="heading" aria-level="2">
         ${renderDayAddButton(date, day.timestamp, button, dayLabelId)}
       </div>`,
@@ -1456,7 +1477,6 @@ function dateGoingOn(
     };
   }
   return {
-    id: nothing,
     date: html`<div
         class="label-name"
         role="heading"
@@ -1468,48 +1488,6 @@ function dateGoingOn(
       </div>
       ${renderDayAddButton(date, day.timestamp, dayAdd, dayLabelId)}`,
     after: nothing,
-  };
-}
-
-/**
- * A list day's date on a card drawing the day line (backlog item 493): a heading naming the day's
- * group, which the line draws as one, and where the today indicator's position is unwritten, a
- * box holding the heading and the indicator, which the to-do stylesheet measures the indicator's
- * vertical position within, so it sits by the date rather than the cell's middle. The id moves
- * from the cell onto the heading, so a row is described by the date alone; where the day is a
- * button, the button carries it, as it does on any card, and names the heading.
- *
- * @param line - What the line brings (`Types.Config._dayLine`)
- * @param date - The day's date, inside its add button where there is one
- * @param indicator - The today indicator, or nothing
- * @param entry - Today's overdue entry (`TodoLeaves.dated`), or nothing
- * @param dayAdd - How to draw the day's add button, or undefined for none
- * @param dayLabelId - The id the date carries
- * @returns The cell's id, its date and what follows the date
- */
-function dayLineDate(
-  line: NonNullable<Types.Config['_dayLine']>,
-  date: TemplateResult,
-  indicator: TemplateResult | typeof nothing,
-  entry: unknown,
-  dayAdd?: Activation.DayAddButtons,
-  dayLabelId?: string,
-): ListDate {
-  const heading = html`<div
-    class="day-heading"
-    role="heading"
-    aria-level="2"
-    id=${dayAdd ? nothing : (dayLabelId ?? nothing)}
-    aria-labelledby=${dayAdd ? (dayLabelId ?? nothing) : nothing}
-  >
-    ${date}
-  </div>`;
-  const anchored = line.anchorToday && indicator !== nothing;
-  const shown = anchored ? nothing : indicator;
-  return {
-    id: nothing,
-    date: anchored ? html`<div class="day-anchor">${heading}${indicator}</div>` : heading,
-    after: entry === nothing ? shown : html`${shown}${entry}`,
   };
 }
 
@@ -1563,7 +1541,6 @@ function renderListDateCell(
               class="date-column ${isWeekendDay ? 'weekend' : ''}"
               rowspan="${rowSpan}"
               style="position: relative;"
-              id=${date.id}
             >
               ${date.date}
               ${date.after}
@@ -1897,7 +1874,6 @@ function renderLaneDay(
     >
       <div
         class=${isWeekendDay ? 'date-column weekend' : 'date-column'}
-        id=${date.id}
       >
         ${date.date}
         ${date.after}
@@ -2365,7 +2341,6 @@ function renderEvent(
               class="date-column ${isWeekendDay ? 'weekend' : ''}"
               rowspan="${rowSpan}"
               style="position: relative;"
-              id=${date!.id}
             >
               ${date!.date}
               ${date!.after}

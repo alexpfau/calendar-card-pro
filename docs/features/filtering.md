@@ -300,6 +300,8 @@ Change what an event says on the card. The calendar stays as it is.
 
 ### What Each Combination Does
 
+Two options say what is replaced, and by what.
+
 | `replace_pattern` | `replace_with` | Result                     |
 | ----------------- | -------------- | -------------------------- |
 | set               | -              | What fits is taken out     |

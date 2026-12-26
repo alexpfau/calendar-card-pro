@@ -19,6 +19,8 @@ toolbar:
 
 ## 🗂️ Full Month, Weeks & Day List
 
+Month has three ways to be drawn, and viewers can switch among them.
+
 | Mode       | `mode`       | Good for                                                                |
 | ---------- | ------------ | ----------------------------------------------------------------------- |
 | Full Month | `full_month` | The whole month, with its events in the days                            |
@@ -328,6 +330,8 @@ Lists and the Day Panel take `event_font_size` and `time_font_size`, as List doe
 
 ## ⌨️ Keyboard
 
+The month is one stop for Tab. From there:
+
 | Press              | What it does                                                                  |
 | ------------------ | ----------------------------------------------------------------------------- |
 | Arrows, Home, End  | Move by a day or a week, and to the ends of the week                          |
@@ -337,6 +341,9 @@ Lists and the Day Panel take `event_font_size` and `time_font_size`, as List doe
 | Escape             | Back to the day the list is at                                                |
 
 The month is one stop for Tab. The events in its days are reached through the panel.
+
+Where a list runs on under or beside a small month, Tab goes to **Skip the days**, which passes the list, and then into it.
+**Back to calendar** under each day's name returns to the month. Only the keyboard sees these buttons.
 
 ## 🔀 Options That Start From a Different Default
 

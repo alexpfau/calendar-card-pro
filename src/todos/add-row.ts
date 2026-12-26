@@ -43,6 +43,7 @@ import {
   notesLimit,
   toggleAssignee,
 } from './assignees';
+import { modality } from './checkoff';
 import { isComposing } from './composition';
 import { type Due, NO_DUE, dueState, timeFieldStep } from './due';
 import { type EditValues, editChange, pressedPart } from './edit';
@@ -1211,6 +1212,7 @@ export function createAddRows(parts: AddRowParts): AddRows {
         if (chosen && field.isConnected) setDate(list, rowKey, chosen);
       },
       openerRect,
+      modality.keyboard,
     );
     if (discard) datePicker = { rowKey, field, discard };
   };

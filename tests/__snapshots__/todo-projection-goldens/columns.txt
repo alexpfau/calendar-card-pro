@@ -1,7 +1,7 @@
 # columns
 # no lists
 ## region
-<div class="content-container">
+<div class="content-container" role="region" aria-label="Day Cards">
   #comment "?lit$#$"
   #text "\n    "
   <div class="column-grid" style="grid-template-columns:repeat(4, minmax(0, 1fr));column-gap:10px;--calendar-card-column-header-gap:8px;">
@@ -25,9 +25,9 @@
       #text "\n      "
       #comment "?lit$#$"
       #text "\n    "
-      <div class="column-day-header" id="calendar-card-day-2026-06-17">
+      <div class="column-day-header">
         #text "\n      "
-        <div class=" column-date-content with-today-tile ">
+        <div class=" column-date-content with-today-tile " id="calendar-card-day-2026-06-17" role="heading" aria-label="Wednesday, June 17" aria-labelledby="calendar-card-day-2026-06-17 calendar-card-day-2026-06-17-weather" aria-level="2">
           #text "\n        "
           #comment "?lit$#$"
           #text "\n        "
@@ -225,9 +225,9 @@
       #text "\n      "
       #comment "?lit$#$"
       #text "\n    "
-      <div class="column-day-header" id="calendar-card-day-2026-06-18">
+      <div class="column-day-header">
         #text "\n      "
-        <div class=" column-date-content with-today-tile ">
+        <div class=" column-date-content with-today-tile " id="calendar-card-day-2026-06-18" role="heading" aria-label="Thursday, June 18" aria-labelledby="calendar-card-day-2026-06-18 calendar-card-day-2026-06-18-weather" aria-level="2">
           #text "\n        "
           #comment "?lit$#$"
           #text "\n        "
@@ -625,9 +625,9 @@
       #text "\n      "
       #comment "?lit$#$"
       #text "\n    "
-      <div class="column-day-header" id="calendar-card-day-2026-06-19">
+      <div class="column-day-header">
         #text "\n      "
-        <div class=" column-date-content with-today-tile ">
+        <div class=" column-date-content with-today-tile " id="calendar-card-day-2026-06-19" role="heading" aria-label="Friday, June 19" aria-labelledby="calendar-card-day-2026-06-19 calendar-card-day-2026-06-19-weather" aria-level="2">
           #text "\n        "
           #comment "?lit$#$"
           #text "\n        "
@@ -745,9 +745,9 @@
       #text "\n      "
       #comment "?lit$#$"
       #text "\n    "
-      <div class="column-day-header" id="calendar-card-day-2026-06-20">
+      <div class="column-day-header">
         #text "\n      "
-        <div class=" column-date-content with-today-tile ">
+        <div class=" column-date-content with-today-tile " id="calendar-card-day-2026-06-20" role="heading" aria-label="Saturday, June 20" aria-labelledby="calendar-card-day-2026-06-20 calendar-card-day-2026-06-20-weather" aria-level="2">
           #text "\n        "
           #comment "?lit$#$"
           #text "\n        "

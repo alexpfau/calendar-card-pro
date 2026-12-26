@@ -841,15 +841,20 @@ export class OpenedDayController {
    *
    * @param days - The day as grouped, on its own
    * @param headed - Whether the toolbar draws its heading
+   * @param add - The button that adds on it for the keyboard, where no other control does
    * @returns What to draw
    */
-  dayNote(days: ReadonlyArray<Types.EventsByDay>, headed: boolean): GridRender.DayNote | undefined {
+  dayNote(
+    days: ReadonlyArray<Types.EventsByDay>,
+    headed: boolean,
+    add?: TemplateResult,
+  ): GridRender.DayNote | undefined {
     const day = this.dayDrawn;
     if (!day) return undefined;
     const empty = days.every((each) =>
       Boolean(!each.todos && each.events.every((event) => event._isEmptyDay)),
     );
-    return { headed, note: empty ? this._emptyNote(day) : nothing };
+    return { headed, note: empty ? this._emptyNote(day) : nothing, ...(add && { add }) };
   }
 
   /**
