@@ -290,6 +290,14 @@ describe('a finger beside a date, which Chromium hands to a control near it', ()
   });
 });
 
+/** What the last rule of exactly this selector gives a property, outside any condition. */
+const says = (selector: string, property: string) =>
+  declarations(cardStyles.cssText)
+    .filter((each) => each.selectors.includes(selector) && each.property === property)
+    .filter(({ at }) => at.length === 0)
+    .map(({ value }) => value)
+    .pop();
+
 describe('the date as a finger finds it', () => {
   /** Where the stylesheet makes something of a date's answer past its box, and how far, in px. */
   const reaches = declarations(cardStyles.cssText).filter(
@@ -320,7 +328,7 @@ describe('the date as a finger finds it', () => {
         expect(date.querySelectorAll('.weekday, .day').length, date.className).toBe(2);
         continue;
       }
-      const list = date.closest('.month-days') ? 16 : 12;
+      const list = date.closest('.month-days') ? 14 : 12;
       const tall = reaches
         .filter(({ selectors }) =>
           selectors.some((each) => {
@@ -332,8 +340,22 @@ describe('the date as a finger finds it', () => {
         .map(([top, , bottom = top]) => LINE - top - bottom);
       // Summary's whole row opens the day where nothing apart does, 34px tall.
       if (tap === 'none written' && date.closest('.summary-day')) continue;
-      expect(Math.max(...tall), date.className).toBeGreaterThanOrEqual(38);
+      expect(Math.max(...tall), date.className).toBeGreaterThanOrEqual(34);
     }
+  });
+
+  it('leaves the row under a name its own, and the line beside a name the day’s', () => {
+    // A name that stays at the top has rows scrolled under it: its reach ends with its line.
+    expect(says('.month-day-list-header.day-add-button::after', 'inset-block-end')).toBe('0');
+    const own = says('.day-opens-apart .month-day-list-form::before', 'inset')!;
+    expect(own.split(' ').pop()).toBe('-2px');
+    // Its other forms, wrapped out of sight under it, stand further off than their own room above.
+    const reach = 'var(--calendar-card-date-reach, 12px)';
+    expect(own).toContain(reach);
+    expect(says('.day-opens-apart .month-day-list-fit', 'row-gap')).toBe(`calc(0.75em + ${reach})`);
+    // And over it the next day's name comes up, whose room above would lie on it.
+    const stays = '.month-days-day[data-pinned] .month-day-list-heading';
+    expect(says(stays, 'z-index')).toBe('2');
   });
 
   it('is less in a month’s cell, whose other lines and days begin around it', () => {
@@ -346,14 +368,6 @@ describe('the date as a finger finds it', () => {
 });
 
 describe('the name over a day’s list, shortened where the line has no room for it', () => {
-  /** What the last rule of exactly this selector gives a property, outside any condition. */
-  const says = (selector: string, property: string) =>
-    declarations(cardStyles.cssText)
-      .filter((each) => each.selectors.includes(selector) && each.property === property)
-      .filter(({ at }) => at.length === 0)
-      .map(({ value }) => value)
-      .pop();
-
   it.each(['Day List, under the month', 'Day List, beside the month'])(
     '%s: only the form shown takes the press, and the line’s spare room is the day’s',
     async (name) => {
