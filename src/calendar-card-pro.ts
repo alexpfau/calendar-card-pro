@@ -6040,6 +6040,7 @@ class CalendarCardPro extends LitElement {
     this._toolbarFontsCleanup = null;
     this._settleResetConfirmation();
     this._pages.settleHomeConfirmation();
+    this._pages.hearDates();
     this._calendarFilter.cancelLegendFit();
 
     this._weatherSetupVersion++;
