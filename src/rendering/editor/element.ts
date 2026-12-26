@@ -530,7 +530,7 @@ interface QuickSetupSession extends Preview.PreviewSession {
   /** Unset until a story is picked; nothing is previewed before that. */
   readonly answers?: QuickSetup.QuickSetupAnswers;
   /** What the answers build, which the steps read their own state from. */
-  readonly built?: Record<string, unknown>;
+  readonly builtCard?: Record<string, unknown>;
   /** Whether the preview shows what a narrow card opens in, as it does once that was answered. */
   readonly showsNarrow?: boolean;
   /** The card's id, its own or the one Apply gives it, so the review shows what Apply writes. */
@@ -1895,8 +1895,8 @@ export class CalendarCardProEditor extends LitElement {
   private _previewedScope(): ScopePreviewWant | undefined {
     if (!this._config) return undefined;
     const session = this._quickSetup ?? this._split;
-    if (this._quickSetup?.built !== undefined) {
-      const { built, drawn, showsNarrow } = this._quickSetup;
+    if (this._quickSetup?.builtCard !== undefined) {
+      const { builtCard: built, drawn, showsNarrow } = this._quickSetup;
       // The preview is narrower than a narrow card's line, so it would never show the other start.
       const config = showsNarrow ? built : this._asWide(built);
       return drawn !== undefined || config !== built
@@ -19036,7 +19036,7 @@ export class CalendarCardProEditor extends LitElement {
     answers: QuickSetup.QuickSetupAnswers,
   ): TemplateResult {
     const t = this._t(ctx);
-    const { opening, built = opening } = session;
+    const { opening, builtCard: built = opening } = session;
     const merged = { ...Config.DEFAULT_CONFIG, ...built } as unknown as Types.Config;
     const { layout, mode } = answers;
     const answer = (next: QuickSetup.QuickSetupAnswers): void => {
@@ -19311,7 +19311,7 @@ export class CalendarCardProEditor extends LitElement {
     const list = (items: ReadonlyArray<string>): string =>
       EditorLocalize.formatList(ctx.language, items, 'conjunction');
     const none = t('quick_setup.review.none');
-    const { built = session.opening } = session;
+    const { builtCard: built = session.opening } = session;
     const merged = LayoutLines.drawn({
       ...Config.DEFAULT_CONFIG,
       ...built,
@@ -19703,7 +19703,7 @@ export class CalendarCardProEditor extends LitElement {
     this._quickSetup = {
       ...Preview.withPreview(session, preview),
       answers,
-      built: preview,
+      builtCard: preview,
       showsNarrow: ofNarrow && answers.narrow?.view !== undefined,
     };
   }
@@ -19776,7 +19776,10 @@ export class CalendarCardProEditor extends LitElement {
    * @param session - The run
    * @returns The configuration
    */
-  private _quickSetupWrites({ built, cardId }: QuickSetupSession): Record<string, unknown> {
+  private _quickSetupWrites({
+    builtCard: built,
+    cardId,
+  }: QuickSetupSession): Record<string, unknown> {
     return Profiles.toNested({ ...built, card_id: cardId });
   }
 
