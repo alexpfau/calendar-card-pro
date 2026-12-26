@@ -106,13 +106,25 @@ export class Track {
     return this._aligned(this._first ?? this.home);
   }
 
-  /** The months to draw days for: those in view, those a scroll passes, and those one may bring. */
-  get drawn(): readonly [first: number, last: number] {
+  /**
+   * The months to draw days for: those in view, those a scroll passes, and those one may bring. Until
+   * nothing moves that is the nearest of these alone, and what is drawn of the others stays.
+   *
+   * @param drawn - The first and the last month drawn before, where they were as wide
+   * @returns The first and the last
+   */
+  reach(drawn?: readonly [first: number, last: number]): readonly [first: number, last: number] {
     const { count } = this._laid;
     const [from, to] = [this.first, this._from ?? this.first].sort((a, b) => a - b);
-    const waits = !this.isFilled || this._from !== undefined;
-    const beside = waits ? NEAR : count === YEAR ? YEAR : BESIDE;
-    return [from - beside, to + count - 1 + beside];
+    const last = to + count - 1;
+    const most = count === YEAR ? YEAR : BESIDE;
+    if (this.isFilled) return [from - most, last + most];
+    const near = [from - NEAR, last + NEAR] as const;
+    if (!drawn || drawn[0] > near[1] || drawn[1] < near[0]) return near;
+    return [
+      Math.min(near[0], Math.max(drawn[0], from - most)),
+      Math.max(near[1], Math.min(drawn[1], last + most)),
+    ];
   }
 
   /** Whether a scroll begun here is still on its way. */
@@ -215,6 +227,7 @@ export class Track {
     if (this.first === before) return;
     this._from = before;
     this._glides = true;
+    this.isFilled = false;
     this._host.moved();
   }
 

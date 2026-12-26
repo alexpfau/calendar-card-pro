@@ -174,6 +174,8 @@ export class YearView {
   private readonly _columns: YearColumns;
   /** What of each year the months side by side draw, by how many on from today's it is. */
   private readonly _plans = new Map<number, Last<ReadonlyArray<MonthPlan>>>();
+  /** The same during a draw, whose months all ask for it: reading a full year's events takes a while. */
+  private _plansNow: Map<number, ReadonlyArray<MonthPlan>> | undefined;
   /** What each day's list holds in those years, a year counted at a time. */
   private readonly _yearHolds = new Map<number, YearHolds>();
   private readonly _form = new WideForm();
@@ -683,6 +685,12 @@ export class YearView {
 
   /** What of a year the months side by side draw, or nothing where it isn't asked for. */
   private _planOf(turned: number): ReadonlyArray<MonthPlan> {
+    const plan = this._plansNow?.get(turned) ?? this._readPlan(turned);
+    this._plansNow?.set(turned, plan);
+    return plan;
+  }
+
+  private _readPlan(turned: number): ReadonlyArray<MonthPlan> {
     const months = this._months(turned);
     const { key } = this._windowOf(months);
     if (!this._events.has(key)) return this._plans.get(turned)?.last ?? [];
@@ -723,6 +731,13 @@ export class YearView {
   draw(): TemplateResult {
     this._attachStyles();
     this._countedBy.clear();
+    this._plansNow = new Map();
+    const drawn = this._draw();
+    this._plansNow = undefined;
+    return drawn;
+  }
+
+  private _draw(): TemplateResult {
     const language = this._host.language();
     const words = getTranslations(language);
     const hass = this._host.hass();

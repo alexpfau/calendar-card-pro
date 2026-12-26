@@ -1829,6 +1829,12 @@ describe('a press in the Planner', () => {
       says.mockReturnValue('Milk');
       expect(await draw()).toContain('Loading');
       expect(focused(year)).toBe(cell15);
+      // That once, and not as focus goes elsewhere: the scroll goes on.
+      const drawn = vi.spyOn(view._columns, '_drawMonths');
+      await draw();
+      year.one('.date-navigation button')!.focus();
+      await draw();
+      expect(drawn).not.toHaveBeenCalled();
     });
 
     it('draws the months further out once the first picture stands and nobody scrolls', async () => {
