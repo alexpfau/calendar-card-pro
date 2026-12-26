@@ -33,13 +33,20 @@ const planned = (months: ReadonlyArray<YearMonth>, busy: Record<number, number>)
     days: Array.from({ length: month.days }, () => ({ once: [], repeats: [] })),
   }));
 
+/** Every calendar of every year has answered. */
+const READ = { load: {}, version: 1 };
+
 /**
  * A Planner in a room, or in as much as it needs.
  *
  * @param room - The room, in pixels
  * @param years - How many trips at once each month of a year has, by how many on from today's it is
  */
-function rowsIn(room: number | null, years: Record<number, Record<number, number>> = {}) {
+function rowsIn(
+  room: number | null,
+  years: Record<number, Record<number, number>> = {},
+  read: ColumnsHost['read'] = () => READ,
+) {
   const months = (turned: number) => yearMonths('current', new Date(), turned);
   const plans = new Map<number, MonthPlan[]>();
   for (const [turned, busy] of Object.entries(years)) {
@@ -59,7 +66,7 @@ function rowsIn(room: number | null, years: Record<number, Record<number, number
     rested: () => {},
     months,
     plan: (turned) => plans.get(turned) ?? [],
-    waits: () => false,
+    read,
   };
   const rows = new YearRows(host);
   return { rows };
@@ -171,6 +178,24 @@ describe('a Planner that scrolls', () => {
       [9, 'Oct 2026', 'Jun 2027'],
     ]);
     expect(rows.reach(new Date(2025, 10, 30), false)).toBe(false);
+  });
+
+  it('is sure of its heights for as long as they were read from what there is by now', () => {
+    let next: ReturnType<ColumnsHost['read']> = READ;
+    const { rows } = rowsIn(619, {}, (year) => (year === 1 ? next : READ));
+    expect([rows.isSure, rows.leadsOn(1), rows.beside(1)]).toEqual([
+      true,
+      true,
+      'September 2027 – May 2028',
+    ]);
+    rows.turn(1);
+    // Asked again, answered already, and loaded anew: another height may be on its way each time.
+    for (const read of [undefined, { ...READ, version: 2 }, { ...READ, load: {} }]) {
+      next = read;
+      expect([rows.isSure, rows.leadsOn(1), rows.beside(1)]).toEqual([false, true, undefined]);
+    }
+    next = READ;
+    expect(rows.isSure).toBe(true);
   });
 
   it('goes on with the months at home, and keeps to those a viewer went to', () => {

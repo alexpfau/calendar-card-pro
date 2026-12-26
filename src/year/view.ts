@@ -8,7 +8,7 @@ import { guard } from 'lit/directives/guard.js';
 
 import { type ColumnsHost, YearColumns } from './columns';
 import { YearDates } from './dates';
-import { YearEvents, type YearViewer, isSource } from './events';
+import { YearEvents, type YearRead, type YearViewer, isSource } from './events';
 import { GridFocus, type Held } from './grid-focus';
 import { yearsOn } from './grid-keys';
 import type { GridPress } from './grid-parts';
@@ -145,7 +145,7 @@ export class YearView {
       requestUpdate: () => _host.requestUpdate(),
       months: (turned) => this._months(turned),
       plan: (turned) => this._planOf(turned),
-      waits: (turned) => !this._hasAnswers(turned),
+      read: (turned) => this._readOf(turned),
       scrolled: () => this._forgetTurns(),
     };
     this._columns = new YearColumns(track);
@@ -338,6 +338,11 @@ export class YearView {
 
   private _forgetTurns(): void {
     this._turns = [];
+  }
+
+  /** How many turns wait: less than 0 for those back, more for those on. */
+  get turnsWaiting(): number {
+    return this._turns.reduce((sum, { by }) => sum + by, 0);
   }
 
   /** Makes the next of the turns that wait, once it is sure where it leads. */
@@ -538,7 +543,7 @@ export class YearView {
     this._drawnAs = as;
     if (was === undefined) return;
     const day = this._dayRead(was);
-    const held = was === 'dates' ? this._heldInDates() : this._focusOf(was).held;
+    const held = was === 'dates' ? this._heldInDates() : this._heldInGrid(was);
     const left = this._left;
     this._left = this._toFocus = this._gave = undefined;
     this._forgetTurns();
@@ -573,6 +578,13 @@ export class YearView {
     this._dates.show(shown);
     this._left = { as: was, day: shown };
     this._toFocus = held;
+  }
+
+  /** What has focus in a grid, or is to have it once it is drawn. */
+  private _heldInGrid(was: YearForm): Held | undefined {
+    const focus = this._focusOf(was);
+    const now = deepActiveElement();
+    return focus.held ?? (now === null || now === document.body ? focus.awaited : undefined);
   }
 
   /** What a grid gave focus to a row for, while that row has it still, else the day of the one that has. */
@@ -796,6 +808,27 @@ export class YearView {
     const { calendars } = this._host.viewer().visibility;
     const { key } = this._windowOf(this._months(turned));
     return this._events.has(key) && !this._events.waitingFor(key).some((id) => !calendars.has(id));
+  }
+
+  /**
+   * What there is of a year to draw, once each calendar drawn in it for this viewer has answered. What
+   * its days list may still wait for others.
+   */
+  private _readOf(turned: number): YearRead | undefined {
+    const { hidden, visibility } = this._host.viewer();
+    const { sources } = this._host.options();
+    const { key } = this._windowOf(this._months(turned));
+    return this._events.readOf(key, (id) =>
+      this._host
+        .config()
+        .entities.some(
+          (entry) =>
+            (typeof entry === 'string' ? entry : entry.entity) === id &&
+            isSource(entry, sources) &&
+            !configEntryHidden(entry, visibility) &&
+            !entryFiltered(entry, hidden, id),
+        ),
+    );
   }
 
   /** Counts what each day of a year holds, unless that is known. */
@@ -1169,9 +1202,11 @@ export class YearView {
     if (area && this._drawnAs === 'dates') {
       this._dates.updated();
       const from = this._toFocus;
-      if (from && this._dates.focusDay(new Date(from.at))) {
-        this._toFocus = undefined;
-        this._gave = { from, to: this._dates.heldDay?.getTime(), on: deepActiveElement() };
+      if (from) {
+        const took = this._dates.focusDay(new Date(from.at), this._gave?.on);
+        const to = this._dates.heldDay?.getTime();
+        this._gave = took === 'nothing' ? undefined : { from, to, on: deepActiveElement() };
+        if (took !== 'meanwhile') this._toFocus = undefined;
       }
       this._pinned(area, this._dates.pinned);
       const list = area.querySelector<HTMLElement>('.year-list, .year-size');

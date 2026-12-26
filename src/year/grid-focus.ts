@@ -193,6 +193,12 @@ export class GridFocus {
     this._toName = onName;
   }
 
+  /** What is to have focus once it is drawn. */
+  get awaited(): Held | undefined {
+    if (!this._pending || !this._day) return undefined;
+    return { at: this._day.getTime(), onName: this._toName };
+  }
+
   /** Focuses the day asked for, once the year that holds it is drawn. */
   settle(): void {
     if (!this._pending || !this._day) return;
