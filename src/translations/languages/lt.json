@@ -108,6 +108,7 @@
   "eventSeriesChanged": "Ši serija pakeista kitur. Šis pakeitimas neišsaugotas.",
   "eventSeriesUnchecked": "Šios serijos nepavyko patikrinti, todėl niekas neišsaugota. Bandykite dar kartą.",
   "eventSeriesBound": "Keičiant būsimus įvykius nuo šios datos, gali būti pašalintos kitos datos. Pasirinkite „{choice}“.",
+  "eventSeriesMoveBound": "Perkeliant būsimus įvykius, data gali pasikartoti arba pakeitimas gali būti prarastas. Pasirinkite „{choice}“.",
   "eventGone": "Šis įvykis pakeistas arba ištrintas kitur. Šis pakeitimas neišsaugotas.",
   "eventBothChanged": "Pakeista ir kitur: {fields}.",
   "eventSaveMine": "Išsaugoti mano versiją",

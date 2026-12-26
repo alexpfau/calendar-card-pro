@@ -108,6 +108,7 @@
   "eventSeriesChanged": "Þessari röð var breytt annars staðar. Þessi breyting var ekki vistuð.",
   "eventSeriesUnchecked": "Ekki var hægt að athuga þessa röð og því var ekkert vistað. Reyndu aftur.",
   "eventSeriesBound": "Ef síðari viðburðum er breytt frá þessari dagsetningu gætu aðrar dagsetningar horfið. Veldu „{choice}“.",
+  "eventSeriesMoveBound": "Ef síðari viðburðir eru færðir gæti dagsetning tvöfaldast eða breyting tapast. Veldu „{choice}“.",
   "eventGone": "Þessum viðburði var breytt eða eytt annars staðar. Þessi breyting var ekki vistuð.",
   "eventBothChanged": "Einnig breytt annars staðar: {fields}.",
   "eventSaveMine": "Vista mína útgáfu",

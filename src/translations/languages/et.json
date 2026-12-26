@@ -121,6 +121,7 @@
   "eventSeriesChanged": "Seda sarja muudeti mujal. Seda muudatust ei salvestatud.",
   "eventSeriesUnchecked": "Seda sarja ei saanud kontrollida, seega ei salvestatud midagi. Proovi uuesti.",
   "eventSeriesBound": "Tulevaste sündmuste muutmine alates sellest kuupäevast võib eemaldada teisi kuupäevi. Vali „{choice}“.",
+  "eventSeriesMoveBound": "Tulevaste sündmuste teisaldamine võib kuupäeva kahekordistada või muudatuse kaotada. Vali „{choice}“.",
   "eventGone": "Seda sündmust muudeti või see kustutati mujal. Seda muudatust ei salvestatud.",
   "eventBothChanged": "Muudetud ka mujal: {fields}.",
   "eventSaveMine": "Salvesta minu versioon",

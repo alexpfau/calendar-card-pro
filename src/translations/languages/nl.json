@@ -108,6 +108,7 @@
   "eventSeriesChanged": "Deze reeks is elders gewijzigd. Deze wijziging is niet opgeslagen.",
   "eventSeriesUnchecked": "Deze reeks kon niet worden gecontroleerd, dus er is niets opgeslagen. Probeer het opnieuw.",
   "eventSeriesBound": "Als je toekomstige afspraken vanaf deze datum wijzigt, kunnen andere datums verdwijnen. Kies ‘{choice}’.",
+  "eventSeriesMoveBound": "Als je toekomstige afspraken verplaatst, kan een datum dubbel voorkomen of een wijziging verloren gaan. Kies ‘{choice}’.",
   "eventGone": "Deze afspraak is elders gewijzigd of verwijderd. Deze wijziging is niet opgeslagen.",
   "eventBothChanged": "Ook elders gewijzigd: {fields}.",
   "eventSaveMine": "Mijn versie opslaan",

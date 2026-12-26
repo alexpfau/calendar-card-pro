@@ -113,6 +113,7 @@
   "eventSeriesChanged": "此系列已在别处更改。此更改未保存。",
   "eventSeriesUnchecked": "无法检查此系列，因此未保存任何内容。请重试。",
   "eventSeriesBound": "从此日期起更改后续日程可能会移除其他日期的日程。请选择“{choice}”。",
+  "eventSeriesMoveBound": "移动后续日程可能会使某个日期重复，或丢失一处更改。请选择“{choice}”。",
   "eventGone": "此日程已在别处更改或删除。此更改未保存。",
   "eventBothChanged": "别处也更改了：{fields}。",
   "eventSaveMine": "保存我的版本",
