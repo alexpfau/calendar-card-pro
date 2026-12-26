@@ -166,6 +166,21 @@ describe('a card nobody touches', () => {
     expect(range(card)).toBe('Mar 30 – May 10');
   });
 
+  it('starts no wait for its dates once it has left the page, and ends one under way', async () => {
+    const card = await cardWithDays({ view: 'month' }, 360);
+    const waits = () => card.element._pages._unsaid !== null;
+    const start = async (start_date: string) => {
+      card.element.setConfig({ ...card.config, view: 'month', start_date });
+      await card.element.updateComplete;
+    };
+    await start('2026-04-09');
+    expect(waits()).toBe(true);
+    card.element.remove();
+    expect(waits()).toBe(false);
+    await start('2026-06-09');
+    expect(waits()).toBe(false);
+  });
+
   it('says nothing as it returns to its start, which its Home button says', async () => {
     const card = await cardWithDays({ view: 'list' });
     await card.click(NEXT);
