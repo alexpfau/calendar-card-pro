@@ -1721,7 +1721,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'time_grid.lanes_switch': 'Lanes On and Off',
   'time_grid.lanes_switch.aliases': 'lanes switch, lock lanes, turn lanes off, toggle lanes',
   'time_grid.lanes_switch.helper':
-    'Lets viewers turn lanes on and off in that button’s menu, once the card has two lanes. Off, everyone gets what Calendar Lanes says.',
+    'Lets viewers turn lanes on and off in the menu beside the date, once the card has two lanes. Off, everyone gets what Calendar Lanes says.',
   'time_grid.min_day_width': 'Minimum Day Width',
   'time_grid.min_day_width.helper': 'The default, 100px, fits three days at 383px.',
   'time_grid.min_days_to_show': 'Down To',

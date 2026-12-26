@@ -42,6 +42,34 @@ theme variables; see [Theming](/features/theming) for the ones you can override.
 
 <img src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/example_grid_theme_dark.png" alt="Grid view on the default Home Assistant theme in dark mode"><br>
 
+## 🗓️ One Day or Several
+
+Grid draws several days side by side, or one day hour by hour. `time_grid → mode` says which it opens in:
+
+```yaml
+view: time_grid
+time_grid:
+  mode: day
+```
+
+| Option                     | Type    | Default | Description                                                                                                 |
+| -------------------------- | ------- | ------- | ----------------------------------------------------------------------------------------------------------- |
+| `time_grid → mode`         | string  | `days`  | `day`: one day by the hour. `days`: as many as `days_to_show` says, or as fit                               |
+| `time_grid → modes`        | list    | both    | The modes viewers can pick. Where the list leaves `mode` out, Grid opens in its first                       |
+| `time_grid → lanes_switch` | boolean | `true`  | Let viewers turn [lanes](/features/lanes) on and off in the mode button's menu, once the card has two lanes |
+
+In the visual editor these are **Opens In**, **Viewers Can Pick** and **Lanes On and Off**, under
+**Modes** at the top of Grid's Which Events.
+
+- **Viewers go from one to the other** with the
+  [mode button](/features/header-toolbar#choosing-how-a-layout-is-drawn) beside the date, which each
+  device remembers.
+- **A [pressed day](/features/actions#opening-a-day) still opens by the hour** where `modes` leaves
+  `day` out.
+- **Each mode can look different.** Write an option under `time_grid → day` or `time_grid → days`, or
+  pick the mode in the bar at the top of [Grid's pages](/features/editor#one-mode-at-a-time).
+- **With `days_to_show: 1`** Grid is always one day, whatever `mode` says.
+
 ## 🕒 Choosing the Hours the Card Shows
 
 `start_time` and `end_time` set the hours the axis draws, `07:00` to `22:00` by default.
