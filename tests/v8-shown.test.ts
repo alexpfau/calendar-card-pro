@@ -124,8 +124,10 @@ describe('a card with picks', () => {
     };
     const lanes = (picks: Picks) =>
       ViewConfig.resolveViewOption(shown(raw, picks).result, 'lanes', 'grid');
-    expect([lanes({}), lanes({ lanes: false })]).toEqual([true, false]);
-    expect(lanes({ lanes: false, modes: { time_grid: 'day' } })).toBe(false);
+    const day = { modes: { time_grid: 'day' } } as const;
+    expect([lanes({}), lanes({ lanes: { days: false } })]).toEqual([true, false]);
+    expect(lanes({ ...day, lanes: { days: false } })).toBe(true);
+    expect(lanes({ ...day, lanes: { day: false } })).toBe(false);
   });
 
   it('keeps the weeks of a card set to them while Month is narrow', () => {
@@ -186,12 +188,12 @@ describe('stored picks', () => {
       readPicks({
         modes: { agenda: 'day_cards', time_grid: 'weeks', month: 'planner', year: 'planner' },
         counts: { days: 31, day_cards: 32, weeks: 7, list: 2 },
-        lanes: false,
+        lanes: { days: false, list: 'on', month: true },
       }),
     ).toEqual({
       modes: { agenda: 'day_cards', year: 'planner' },
       counts: { days: 31 },
-      lanes: false,
+      lanes: { days: false },
     });
     for (const junk of [undefined, null, 'day', [], {}, { modes: [] }, { counts: { days: '3' } }]) {
       expect(readPicks(junk)).toBeUndefined();
@@ -203,5 +205,43 @@ describe('stored picks', () => {
     const picks: Picks = { modes: { agenda: 'day_cards' } };
     expect(modeIn({}, 'agenda', picks)).toBe('day_cards');
     expect(modeIn({ agenda: { modes: ['list'] } }, 'agenda', picks)).toBe('list');
+  });
+});
+
+describe('who has a lane of their own', () => {
+  const lanes = (others: string[], picks: Picks = {}, show = true) => {
+    const { card } = shown({ toolbar: { show } });
+    const profiles = { profiles: [], lists: {}, firstSource: {}, others };
+    const result = shownConfig({
+      card: { ...card, _profiles: profiles } as Types.Config,
+      config: { config_version: 8, toolbar: { show } },
+      picks,
+    });
+    return result._shown?.lanesShown;
+  };
+
+  it('is the author’s start but for what this device chose', () => {
+    expect(lanes([])).toBeUndefined();
+    expect(lanes(['bins'])).toEqual({ without: ['bins'], others: true });
+    expect(lanes(['bins'], { who: { own: { bins: true } } })).toBeUndefined();
+    const own = { bins: true, mia: false, anna: false };
+    expect(lanes(['bins', 'post'], { who: { own, others: false } })).toEqual({
+      without: ['anna', 'mia', 'post'],
+      others: false,
+    });
+  });
+
+  it('is the author’s on a card without the menu, whatever was chosen before', () => {
+    expect(lanes(['bins'], { who: { own: { mia: false }, others: false } }, false)).toEqual({
+      without: ['bins'],
+      others: true,
+    });
+  });
+
+  it('is read from a store as it can be', () => {
+    expect(readPicks({ who: { own: { anna: false, ben: 'no' }, others: 'x' } })).toEqual({
+      who: { own: { anna: false } },
+    });
+    expect(readPicks({ who: { own: [], others: true } })).toBeUndefined();
   });
 });

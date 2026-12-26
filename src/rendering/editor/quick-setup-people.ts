@@ -41,7 +41,7 @@ export interface Member {
    * The key of the member whose lane it shares, or what its profile says that is no choice of the
    * step's: no lane, or one named in YAML. Absent for a lane of its own.
    */
-  readonly lane?: number | 'none' | 'named';
+  readonly lane?: number | 'others' | 'none' | 'named';
   /**
    * The key of the member whose lane it shared until they were taken off, while nobody chose another
    * since: it is shared again once they are back.

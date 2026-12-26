@@ -197,7 +197,7 @@ The event markup is held stable because card-mod rules and the snapshot tests de
 accent stripe is the one structural exception: an `.event-accent-bar` element, the first child of
 every list and column event and every timed grid event, painted from
 `--calendar-card-event-accent-bar-color` (see
-[Card & Event Classes](/features/theming#card-event-classes)). An intentional markup change means
+[Card & Event Classes](/features/class-names#card-event-classes)). An intentional markup change means
 reading the snapshot diff and committing it, never `vitest -u`.
 
 - **Tap targets.** `activation.ts` marks a tappable event with a Lit property
@@ -320,6 +320,15 @@ column as on a narrow card, so the row read stays where it was.
   where it happens to fit. Reading order, Tab order and DOM order are therefore one, and a day keeps
   its elements from one plan to another and between one column and several. A day that is divided
   carries the run it draws (`EventsByDay._part`).
+- **Each column is filled to its end** (`utils/list-columns.ts` › `arrange`), and a day goes on in the
+  next. `arrange` goes over every place a column could end and takes what costs least (`COST`): first
+  no date left with one item of a day that has more, then, where the columns scroll, as few of them as
+  it takes, then as few items as can be that stand in a column without the rest of their day; among
+  equals the first columns are the fullest. So a column may end early to keep a day of three whole.
+  Filling one column after the other can't do this: a height with room for one item more may leave the
+  next one alone, or need a column more. A self-sizing card takes the lowest height that costs no more
+  than the greatest it may have, so it grows by an item where that keeps a day whole. Columns left
+  without anything give their width to the others (`_work`).
 - **One answer to whether they fit** (`columns-fit.ts` › `ColumnsFit`), which the menu's switch, the
   card's form and the columns all go by. Columns need the one wide line and a floor under the height
   the events area _could_ have (`utils/events-room.ts`): the height the card is given or wrote, else a
@@ -363,9 +372,8 @@ column as on a narrow card, so the row read stays where it was.
   as in another, so one reading at the columns' width is enough. Where the plan differs from what was
   drawn, the days are drawn once more in the same frame. A width measured before is not laid out
   again until a row at the current one changes.
-- **Three plans, in this order.** Whole days, spread for the lowest card (`spreadDays`); a day
-  running on, still all in view (`fillColumns`); and columns filled to the room, scrolling sideways.
-  A day starts in a column only with its date and two items, or whole.
+- **Two plans, in this order.** All of it in the columns in view (`planInView`), or as many columns as
+  it takes, scrolling sideways (`planScrolling`).
 - **Sizes are written on elements**, never as custom properties, which every row would inherit and
   be restyled for.
 - **The events area scrolls**, as it does for lanes, snapping to columns. The place is the first row
@@ -406,6 +414,12 @@ layout engine.
   resolves each lane's name, label and accent, and which of a day's events go into it
   (`eventsByLane`). With lanes on, `groupEventsByDay` merges duplicates only within a lane
   (`drawsInLane`), and the fit counts a grid day as wide as its lanes (`ViewConfig.laneFit`).
+  Whom the device leaves out, or `lane: others` does until it chooses (`_shown.lanesShown`), shares
+  one lane at the end: `laneDrawnFor` is the one place that maps a lane's key to the lane drawn, and
+  `laneUniverse` puts theirs together. While that lane is hidden, `LanesController.othersHidden` says
+  whom the card leaves out with the filter's. `lane: false` gives its entries `NO_LANE`, which no
+  lane takes, so their events are what `eventsByLane` calls `rest`; Grid has the timed ones in its
+  band (`_gridBanner`), and a copy somebody with a lane holds too stands in that lane alone.
   Lanes never send Grid to the list: one day holds them all and scrolls sideways
   (`ViewConfig.dayLanesScrollPx`), as an opened day does, with its date and the
   axis held in place over them (`.lanes-across`, `ScrollController._holdDayHead`) and out of the
@@ -578,6 +592,13 @@ state on the card and nowhere else.
   Where a height leaves less than two hours under the dates and one row of it, Grid draws both on one
   line (`GridRoom.fitHead`, `Config._gridLow`), told from what they took at full height for these days at
   this width, so what the one line changes never brings them back.
+- **The step.** A day grows out of the date pressed, and the view behind settles back around it, over
+  `TIMING.STEP` (`utils/switch-motion.ts` › `step`), as full size grows out of what opened it. Every way
+  in and out runs through `_open` and `_leave`, which note the step. It begins right after the draw, in
+  the same task (`CalendarCardPro.performUpdate` › `playStep`), so no frame can paint the day at rest
+  first, whatever asked for the draw. A scaled box measures otherwise, so a later draw finds the step held
+  where it ends (`SwipeController.atRest`), and the card draws once more when it is over. Without motion
+  the day and the view are simply there, and a full-size card that opens on a day grows by itself.
 - **The keyboard.** Focus goes to the heading, and back to the day on the view behind. Escape is one
   layer: a menu, a picker or a dialog takes it first, then the day, then the full-size dialog, which
   asks the card for one before it closes (`leaveOpenedDay`). With focus on nothing, one listener on

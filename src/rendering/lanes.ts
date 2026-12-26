@@ -13,6 +13,7 @@ import { styleMap } from 'lit/directives/style-map.js';
 import type { DaySlot } from './activation';
 import { drawAvatar, profileAvatar } from './avatar';
 import * as Leaves from './leaves';
+import { todoLeaves } from './todo-seam';
 import * as Profiles from '../config/profiles';
 import type * as Types from '../config/types';
 import * as ViewConfig from '../config/view';
@@ -25,6 +26,7 @@ import {
 } from '../todos/avatar';
 import type { TodoChrome } from '../todos/kit';
 import { laneIsOnly, laneOwners } from '../todos/lane-owners';
+import * as Localize from '../translations/localize';
 import { calendarName } from '../utils/calendar-names';
 import * as ColorMix from '../utils/color-mix';
 import * as EntityColors from '../utils/entity-colors';
@@ -253,6 +255,17 @@ export function laneHeads(
   const registryColors = EntityColors.entityColors();
 
   return lanes.map((lane) => {
+    // Everybody left out shares it, so it is named alone, and each row keeps its own avatar.
+    if (lane.key === Lanes.OTHERS_LANE) {
+      return {
+        key: lane.key,
+        entityIds: lane.entityIds,
+        name: Localize.getTranslations(language ?? 'en').othersLane,
+        labels: [],
+        accent: LIST_LANE_ACCENT,
+        bare: true,
+      };
+    }
     if (lane.lists) {
       const drawn = lane.lists.map((id) => lists?.get(id));
       let labels: Types.ResolvedLabel[] = [];
@@ -472,7 +485,7 @@ function laneInitial(letters: string): TemplateResult {
  * @param head - The lane
  * @returns The mark, or nothing
  */
-function laneMark(head: LaneHead): unknown {
+export function laneMark(head: LaneHead): unknown {
   if (head.avatar !== undefined) {
     return drawAvatar(head.avatar.data, { className: 'lane-avatar' });
   }
@@ -585,23 +598,42 @@ export interface LaneEvents {
 }
 
 /**
+ * Whether a day holds something without a lane, drawn across them all: events, or to-dos.
+ *
+ * @param day - The day
+ * @param rest - Its events in no lane ({@link eventsByLane})
+ * @param keys - The lanes drawn, by key
+ * @returns True where it does; the "No events" notice alone is none
+ */
+export const holdsShared = (
+  day: Types.EventsByDay,
+  rest: ReadonlyArray<Types.CalendarEventData>,
+  keys: ReadonlyArray<string>,
+): boolean =>
+  keys.length > 0 &&
+  (rest.some((event) => !event._isEmptyDay) ||
+    todoLeaves(day.todos)?.inLane(day.todos, '', keys) === true);
+
+/**
  * Divides a day's events among the lanes drawn, each event into the lane of the entry that
  * admitted it, keeping the day's order within each lane.
  *
  * @param events - The day's events, as grouping ordered them
  * @param heads - The lanes drawn, in order
+ * @param config - The configuration drawn
  * @returns The events of each lane, and what belongs to none
  */
 export function eventsByLane(
   events: ReadonlyArray<Types.CalendarEventData>,
   heads: ReadonlyArray<Pick<LaneHead, 'key'>>,
+  config: Pick<Types.Config, '_shown'>,
 ): LaneEvents {
   const place = new Map(heads.map((head, index) => [head.key, index]));
   const lanes: Types.CalendarEventData[][] = heads.map(() => []);
   const rest: Types.CalendarEventData[] = [];
 
   for (const event of events) {
-    const index = event._isEmptyDay ? undefined : place.get(Lanes.eventLaneKey(event));
+    const index = event._isEmptyDay ? undefined : place.get(Lanes.eventLaneKey(event, config));
     if (index === undefined) rest.push(event);
     else lanes[index].push(event);
   }

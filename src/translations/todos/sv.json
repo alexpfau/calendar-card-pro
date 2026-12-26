@@ -107,6 +107,7 @@
   "reorderKeys": "Piltangenterna flyttar uppgiften, blanksteg släpper den och Escape lägger tillbaka den.",
   "reorderPutBack": "{title} lades tillbaka, position {position} av {total}.",
   "resizeSidebar": "Ändra sidopanelens bredd",
+  "sidebarClosed": "Sidopanelen är stängd",
   "widthAutomatic": "Automatiskt",
   "widthCardDefault": "Kortets standard",
   "widthResetHint": "Dubbelklicka för att återställa",

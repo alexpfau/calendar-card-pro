@@ -205,6 +205,8 @@ export interface MarkerTodo {
    * day's {@link MarkerInput.markerHeight} where it is not measured.
    */
   readonly height?: number;
+  /** Whether it runs across every lane, its list having none. */
+  readonly across?: boolean;
 }
 
 /** What placing a day's markers reads. */
@@ -293,7 +295,14 @@ export function placeMarkers(input: MarkerInput): MarkerPlan {
   if (!(input.height > 0) || !(input.width > 0) || !(span > 0)) {
     return { markers: [], hidden: input.todos.map((todo) => todo.id) };
   }
+  // Those of a lane first: one across them all joins none of theirs, whose lane it isn't in, so it has
+  // no room beside them, in whatever order the lists stand.
+  const todos = [
+    ...input.todos.filter(({ across }) => !across),
+    ...input.todos.filter(({ across }) => across),
+  ];
   const markers: Array<{
+    across: boolean;
     minute: number;
     top: number;
     left: number;
@@ -302,7 +311,7 @@ export function placeMarkers(input: MarkerInput): MarkerPlan {
     height: number;
   }> = [];
   const hidden: string[] = [];
-  for (const todo of input.todos) {
+  for (const todo of todos) {
     if (
       todo.minute < input.startMin ||
       todo.minute >= input.endMin ||
@@ -327,14 +336,26 @@ export function placeMarkers(input: MarkerInput): MarkerPlan {
       continue;
     }
     const joined = markers.find((marker) => overlaps(hitBox(marker, marker.height), hit));
+    if (joined && todo.across && !joined.across) {
+      hidden.push(todo.id);
+      continue;
+    }
     if (joined) {
       joined.ids.push(todo.id);
       continue;
     }
-    markers.push({ minute: todo.minute, ...at, ids: [todo.id], height });
+    markers.push({
+      across: todo.across === true,
+      minute: todo.minute,
+      ...at,
+      ids: [todo.id],
+      height,
+    });
   }
   return {
-    markers: markers.map(({ height: _height, ...marker }) => marker),
+    markers: markers
+      .map(({ height: _height, across: _across, ...marker }) => marker)
+      .sort((a, b) => a.minute - b.minute),
     hidden,
   };
 }

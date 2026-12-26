@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { FROZEN_NOW, buildConfig } from './fixtures';
 import { declarations } from './helpers/css-declarations';
+import { NO_LANE } from '../src/config/profiles';
 import type * as Types from '../src/config/types';
 import { resolveEffectiveConfig } from '../src/config/view';
 import { renderGridGroupedEvents } from '../src/rendering/grid';
@@ -92,6 +93,35 @@ beforeEach(() => {
   vi.setSystemTime(FROZEN_NOW);
 });
 afterEach(() => vi.useRealTimers());
+
+describe('a timed banner’s start in a narrow day (backlog item 970)', () => {
+  /** The selectors a narrow banner hides its start by. */
+  const hidden = [
+    ...cardStyles.cssText.matchAll(
+      /@container calendar-card-grid-banner \(width < \d+em\) \{\s*([^{]*\.grid-banner-time) \{\s*display: none/g,
+    ),
+  ].map(([, selector]) => selector);
+  const hides = (banner: HTMLElement) =>
+    hidden.some((selector) => banner.querySelector(selector) !== null);
+
+  it('stays on an event shorter than a day, which would read as all-day without it', () => {
+    expect(hidden).toHaveLength(2);
+    const climbing = {
+      ...conference,
+      summary: 'Climbing',
+      start: { dateTime: '2026-06-17T20:00:00' },
+      end: { dateTime: '2026-06-17T21:30:00' },
+    };
+    for (const time_format of ['12', '24'] as const) {
+      const over = { lanes: true, time_format, time_grid: { multiday_banners: true } };
+      const [short] = banners({ lane: NO_LANE }, [climbing], over as Partial<Types.Config>);
+      expect(text(short.querySelector('.grid-banner-time'))).toMatch(/8:00|20:00/);
+      expect(hides(short)).toBe(false);
+      const [long] = banners({ lane: NO_LANE }, [conference], over as Partial<Types.Config>);
+      expect(hides(long)).toBe(true);
+    }
+  });
+});
 
 describe('a banner’s label (backlog item 486)', () => {
   it('leads the title with each kind of label, inside it', () => {

@@ -49,8 +49,11 @@ In the visual editor it is **Columns Side by Side**, on Agenda's Size & Spacing.
 [mode button](/features/header-toolbar#choosing-how-a-layout-is-drawn)'s menu, also on a card without the
 line. A written `columns: 1` takes that switch away.
 
-- **While every day fits,** each column starts with a new day.
-- **A day too long for its column** goes on at the top of the next, under its date again, in gray.
+- **Every column is filled to its end.** A day that isn't through there goes on at the top of the next,
+  under its date again, in gray. Its first two events stay with its date, and a column ends a little
+  early rather than leave the day's last event on its own.
+- **A card as tall as its events** is as low as they allow. With a height of your own, the first column
+  fills first, so a quiet week may stand in one.
 - **Where more days wait,** the columns scroll sideways, and a line at the foot says so, such as
   "Fri continues ›". The arrows turn to the first day you haven't seen in full.
 - **`auto` keeps columns from 250 to 400 pixels wide:** two on a tablet held upright, three or more on a
@@ -60,6 +63,8 @@ The card is as tall as its tallest column, and at most as tall as a month or the
 [`card_height`](/features/layout-appearance#card-dimensions-scrolling).
 
 ### When the List Keeps One Column
+
+With `columns: auto` too, a List has one column in a few cases.
 
 - **The card is narrower than 594 pixels.** Once a resize made it narrower, the columns come back at 622.
 - **It is too low,** with less than about 320 pixels for its events.

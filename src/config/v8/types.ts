@@ -131,7 +131,7 @@ export interface TimeGridDaysBlock
 
 /** `time_grid`. */
 export interface TimeGridBlock extends TimeGridDayBlock, Modes<'time_grid'> {
-  /** Whether the mode menu offers the Lanes switch, which `lanes` starts. */
+  /** Whether the mode menu lets viewers change the lanes `lanes` starts, in every layout. */
   lanes_switch?: boolean;
   day?: TimeGridDayBlock;
   days?: TimeGridDaysBlock;

@@ -109,8 +109,9 @@ way.
 
 ## 🛤️ One Lane per Profile
 
-Where a layout draws [lanes](/features/lanes), each profile has one. `lane` puts it into another's, or draws its to-dos across all:
-see [One Lane for Several Calendars](/features/lanes#one-lane-for-several-calendars).
+Where a layout draws [lanes](/features/lanes), each profile has one. `lane` puts it into
+[another's](/features/lanes#one-lane-for-several-calendars), has it start in the lane [Others](/features/lanes#a-lane-for-everybody-else),
+or draws its events and to-dos [across all of them](/features/lanes#across-all-lanes).
 
 ## 👯 One Calendar in Two Profiles
 

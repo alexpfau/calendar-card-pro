@@ -13425,7 +13425,7 @@ export class CalendarCardProEditor extends LitElement {
         : name;
     };
     const laneOf = (id: string, at: Record<string, unknown>) => {
-      const lane = MoveCopy.laneOf(at, id, compared.kind);
+      const lane = MoveCopy.laneOf(at, id);
       if (lane === false) return t('profile_form.lane_mode.option.none.label');
       return 'text' in lane ? lane.text : nameIn(lane.profile, at);
     };
@@ -14885,9 +14885,11 @@ export class CalendarCardProEditor extends LitElement {
             ? ''
             : lane.mode === 'named'
               ? this._string(ctx, 'profiles.lane.named', { lane: String(head.lane) })
-              : lane.mode === 'none'
-                ? this._string(ctx, 'profiles.lane_none_note')
-                : this._string(ctx, 'profiles.lane_note'),
+              : lane.mode === 'others'
+                ? this._string(ctx, 'profiles.lane_others_note')
+                : lane.mode === 'none'
+                  ? this._string(ctx, 'profiles.lane_none_note')
+                  : this._string(ctx, 'profiles.lane_note'),
         (value) => {
           const next = Profiles.laneFor(
             value.lane_mode as Profiles.LaneMode,

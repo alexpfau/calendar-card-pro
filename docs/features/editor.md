@@ -232,6 +232,8 @@ list from here.
 
 ### A Profile's Page
 
+Everything about one person or one shared space is on one page, under four headings.
+
 | Heading                    | What is there                                                                                                     |
 | -------------------------- | ----------------------------------------------------------------------------------------------------------------- |
 | **Profile**                | Name, person, [avatar and color](/features/people#name-color-avatar)                                              |

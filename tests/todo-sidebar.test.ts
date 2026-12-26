@@ -1628,13 +1628,16 @@ describe('◧ and the sidebar’s life', () => {
     const card = await mount(CARD, home());
     await measure(card);
     $(card, '.todos-button')!.focus();
-    // Narrower than the sidebar fits: ◧ goes, focus to the start group's next control, the
-    // filter's button (backlog item 670).
+    // Narrower than the sidebar fits: ◧ goes, focus to what still leads to the to-dos, the
+    // switcher's To-do (backlog item 784).
     deliverWidth(card, 700);
     vi.advanceTimersByTime(Constants.TIMING.WIDTH_SETTLE_DELAY);
     await settle([card]);
     expect($(card, '.todos-button')).toBeNull();
-    expect(card.shadowRoot!.activeElement?.classList.contains('legend-button')).toBe(true);
+    expect(card.shadowRoot!.activeElement).toBe($(card, '[data-view="todos"]'));
+
+    // Said by nothing: the button that went was no part of the sidebar.
+    expect($(card, '.todo-status')!.textContent).toBe('');
 
     deliverWidth(card, 1200);
     vi.advanceTimersByTime(Constants.TIMING.WIDTH_SETTLE_DELAY);
@@ -1645,7 +1648,28 @@ describe('◧ and the sidebar’s life', () => {
     vi.advanceTimersByTime(Constants.TIMING.WIDTH_SETTLE_DELAY);
     await settle([card]);
     expect($(card, '.todo-sidebar')).toBeNull();
-    expect(card.shadowRoot!.activeElement?.classList.contains('legend-button')).toBe(true);
+    expect(card.shadowRoot!.activeElement).toBe($(card, '[data-view="todos"]'));
+    expect($(card, '.todo-status')!.textContent).toBe('Sidebar closed');
+  });
+
+  it.each([
+    ['a key moved', false, [{ preventScroll: true }]],
+    ['a mouse dragged', true, [{ preventScroll: true, focusVisible: false }]],
+  ])('hands focus on from a divider %s as from the sidebar', async (_how, dragged, asked) => {
+    const card = await mount(CARD, home());
+    await measure(card);
+    const divider = $(card, '.todo-resize')!;
+    divider.focus();
+    // What a drag marks it with, since it shows no ring then (`resize.ts`).
+    if (dragged) divider.classList.add('pointer-focus');
+    const focus = vi.spyOn($(card, '[data-view="todos"]')!, 'focus');
+    deliverWidth(card, 700);
+    vi.advanceTimersByTime(Constants.TIMING.WIDTH_SETTLE_DELAY);
+    await settle([card]);
+    expect($(card, '.todo-resize')).toBeNull();
+    expect(card.shadowRoot!.activeElement).toBe($(card, '[data-view="todos"]'));
+    expect(focus.mock.calls).toEqual([asked]);
+    expect($(card, '.todo-status')!.textContent).toBe('Sidebar closed');
   });
 
   it('keeps the sidebar open on the way back from To-dos and after a reconnect', async () => {

@@ -65,6 +65,8 @@ The card names it at its foot, such as "Couldn't load: Ben", with a **Retry** bu
 
 ### What to Check
 
+Go through these in order:
+
 1. **Is the name right?** An entity ID in parentheses, as in "Ben (calendar.bne)", means Home Assistant doesn't know such a
    calendar. Correct it under `profiles`.
 2. **Does the calendar work in Home Assistant?** Check its integration under **Settings → Devices & services**, and
