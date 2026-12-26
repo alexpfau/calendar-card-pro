@@ -154,7 +154,8 @@ card_height: 600px
   under the headers. See [Height in Grid View](/features/layout-appearance#height-in-grid-view).
 - **One day opens where it is worth reading.** Where its hours scroll, today opens an hour before now
   and moves on with the time, and any other day opens at its first event. Once you scroll, the hours
-  stay where you put them until you turn to another day, also through another layout. Several days open at `start_time`.
+  stay where you put them until you turn to another day, also through another layout. Coming from a
+  layout you scrolled, they open at the event you were reading there. Several days open at `start_time`.
 - **`card_height` counts the title and the toolbar**; `height` sizes the events area alone, and
   the header comes on top of it.
 

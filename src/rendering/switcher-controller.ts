@@ -26,8 +26,11 @@ export interface SwitcherHost {
   fitConfig(): Types.Config;
   focusedInCard(): Element | null;
   headerToolbar(): Toolbar.HeaderToolbar;
-  /** The place read (`ReadingPlace`): noted before the days are drawn another way, and then aimed. */
-  holdPlace(): ReadingRow | null;
+  /**
+   * The place read (`ReadingPlace`): noted before the days are drawn another way, and then aimed. A day
+   * open over the view goes before what is read behind it.
+   */
+  holdPlace(opened?: Date): ReadingRow | null;
   aimPlace(): void;
   /** Opens the page on a day read, where the one asked for would leave it out. */
   keepDayRead(day: string | null): void;
@@ -404,7 +407,7 @@ export class SwitcherController {
       ? this._month.headingDayOnPage(this._pages.pageRequested, now)
       : null;
     const carried = motion.day ?? headingDay ?? this._pages.dateInView(now);
-    const held = this._host.holdPlace();
+    const held = this._host.holdPlace(motion.day);
     const read = motion.day ? null : held;
     const before = this._host.layoutDrawn();
     const config = this._host.config();

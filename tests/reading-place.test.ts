@@ -47,7 +47,11 @@ interface Card extends HTMLElement {
   openOn(day: Date | null, heading?: Date, opened?: boolean, read?: unknown): void;
   overlayFrame?: { close(): void; hidden: string[] };
   _openOverlay(): void;
-  _year: { readonly yearDay?: Date; turnYear(direction: 1 | -1): boolean };
+  _year: {
+    readonly yearDay?: Date;
+    showYearOf(day: Date): void;
+    turnYear(direction: 1 | -1): boolean;
+  };
   _pages: {
     readonly pageRequested: string | null;
     readonly pageShown: string | null;
@@ -56,6 +60,10 @@ interface Card extends HTMLElement {
     keepHeadingDay(day: Date): void;
   };
   _reading: { readonly row: { readonly day: string } | null; hold(): unknown; aim(): void };
+  _day: {
+    readonly dayIsOpen: boolean;
+    openDay(day: Date, keyboard: boolean): void;
+  };
   _searchRing: object | null;
   _switcher: { chooseLayout(view: string, side?: undefined, mode?: string): void };
 }
@@ -114,6 +122,9 @@ beforeEach(() => {
       const at = (standsAt(this as HTMLElement) - area.scrollTop) * scale;
       return rect(TOP + at, ROW * scale, card!.effectiveView === 'grid' ? over : 0);
     }
+    if (area?.contains(this) && this.matches('.grid-day-body')) {
+      return rect(TOP - area.scrollTop, 24 * ROW);
+    }
     return rect(0, 0);
   });
   tall = 40 * ROW;
@@ -125,7 +136,10 @@ beforeEach(() => {
     Object.defineProperty(HTMLElement.prototype, name, {
       configurable: true,
       get(this: Element) {
-        return this.classList.contains('content-container') ? px() : 0;
+        if (name === 'offsetHeight' && this.classList.contains('grid-day-body')) return 24 * ROW;
+        if (!this.classList.contains('content-container')) return 0;
+        const alone = this.querySelectorAll('.grid-day-body').length === 1;
+        return name === 'scrollHeight' && alone ? 24 * ROW : px();
       },
     });
     restore.push(() => {
@@ -352,6 +366,12 @@ describe('the row read', () => {
     await settle([card]);
     await show(card, 'list');
     expect(card._pages.pageRequested).toBe('2028-12-01');
+    // A date picked there as well.
+    await show(card, 'year');
+    card._year.showYearOf(new Date('2027-03-10T00:00:00'));
+    await settle([card]);
+    await show(card, 'list');
+    expect(card._pages.pageRequested).toBe('2027-03-10');
     // From home it is at home again.
     await turn(card, 1);
     await show(card, 'year');
@@ -564,6 +584,122 @@ describe('the scroll', () => {
     await show(card, 'list');
     expect(under(card, 'Dec 9 b')).toBe(0);
   });
+});
+
+describe('one day’s hours in Grid', () => {
+  const times = (mode: string) => ({
+    time_grid: { mode, start_time: '00:00', end_time: '24:00' },
+  });
+  const both = () => mount({ ...times('day'), height: '400px' });
+  /** Scrolls the hours as a hand does. */
+  const wheel = async (card: Card, top: number) => {
+    areaOf(card).dispatchEvent(new Event('wheel'));
+    areaOf(card).scrollTop = top;
+    areaOf(card).dispatchEvent(new Event('scroll'));
+    await settle([card]);
+  };
+  const shown = (card: Card, title: string) => {
+    const at = under(card, title);
+    expect(at, title).toBeGreaterThanOrEqual(0);
+    expect(at, title).toBeLessThanOrEqual(ROOM - ROW);
+  };
+
+  it('open at what was read in the list, and lead back to it', async () => {
+    const card = await both();
+    for (const title of ['Dec 14 d', 'Dec 14 a']) {
+      scrollTo(card, title);
+      await show(card, 'grid');
+      expect(card.shadowRoot!.querySelectorAll('.grid-day-body')).toHaveLength(1);
+      shown(card, title);
+      // They stand there, and nobody has scrolled them.
+      expect(areaOf(card).scrollTop, title).toBeGreaterThan(100);
+      await show(card, 'list');
+      expect(under(card, title)).toBe(0);
+    }
+  });
+
+  it('are where somebody left them, while the same is read in the list', async () => {
+    const card = await both();
+    scrollTo(card, 'Dec 14 a');
+    await show(card, 'grid');
+    await wheel(card, 590);
+    await show(card, 'list');
+    expect(under(card, 'Dec 14 b')).toBe(0);
+    await show(card, 'grid');
+    expect(areaOf(card).scrollTop).toBe(590);
+    // Another one read since goes before the hour, and again where Grid was turned away meanwhile.
+    for (const turns of [false, true]) {
+      if (turns) await turn(card, -1);
+      await show(card, 'list');
+      card._pages.goToDay(new Date('2026-12-14T00:00:00'));
+      await settle([card]);
+      scrollTo(card, 'Dec 14 d', 5);
+      await show(card, 'grid');
+      shown(card, 'Dec 14 d');
+    }
+  });
+
+  it('open at it where several days become one', async () => {
+    const card = await mount({ height: '400px', ...times('days') });
+    await show(card, 'grid');
+    expect(card.shadowRoot!.querySelectorAll('.grid-day-body').length).toBeGreaterThan(1);
+    areaOf(card).scrollTop = 14 * ROW;
+    const { day } = card._reading.row!;
+    deliverWidth(card, 200);
+    await vi.advanceTimersByTimeAsync(Constants.TIMING.WIDTH_SETTLE_DELAY);
+    await settle([card]);
+    expect(card.shadowRoot!.querySelectorAll('.grid-day-body')).toHaveLength(1);
+    expect([day, card._reading.row?.day]).toEqual(['2026-12-09', '2026-12-09']);
+    shown(card, 'Dec 9 c');
+  });
+
+  it('say nothing of what is read where they opened by themselves', async () => {
+    const card = await both();
+    const tops: Array<[string, number]> = [];
+    const top = Object.getOwnPropertyDescriptor(Element.prototype, 'scrollTop')!;
+    vi.spyOn(Element.prototype, 'scrollTop', 'set').mockImplementation(function (
+      this: Element,
+      to: number,
+    ) {
+      tops.push([card.effectiveView, to]);
+      top.set!.call(this, to);
+    });
+    await show(card, 'grid');
+    expect(areaOf(card).scrollTop).toBeGreaterThan(0);
+    // Not for a moment at the start of the day either.
+    expect(tops.filter(([view, to]) => view === 'grid' && to === 0)).toEqual([]);
+    expect(card._reading.row).toBeNull();
+    await vi.advanceTimersByTimeAsync(20 * 60_000);
+    expect(card._reading.row).toBeNull();
+    await show(card, 'list');
+    expect([card._pages.pageRequested, areaOf(card).scrollTop]).toEqual([null, 0]);
+  });
+});
+
+it('is nothing any more once home was pressed, though nothing was scrolled there', async () => {
+  const card = await mount();
+  scrollTo(card, 'Dec 14 a');
+  // The first of its column.
+  await show(card, 'column');
+  expect([card._reading.row?.day, areaOf(card).scrollTop]).toEqual(['2026-12-14', 0]);
+  await turn(card, 1);
+  expect(card._reading.row).toBeNull();
+  await show(card, 'list');
+  expect([card._pages.pageRequested, areaOf(card).scrollTop]).toEqual([null, 0]);
+});
+
+it('is the day open over the list, not the row behind it', async () => {
+  const card = await mount();
+  scrollTo(card, 'Dec 14 c');
+  card._day.openDay(new Date('2026-12-10T00:00:00'), false);
+  await settle([card]);
+  expect(card._day.dayIsOpen).toBe(true);
+  await show(card, 'grid');
+  // Which draws that row as well.
+  expect(titled(card, 'Dec 14 c')).toBeDefined();
+  expect(card._reading.row?.day).toBe('2026-12-10');
+  // Nothing scrolled the hours down to it: the day’s name has no place in this layout.
+  expect(areaOf(card).scrollTop).toBeLessThanOrEqual(0);
 });
 
 it('tells an event of a calendar two people have by whose it is', () => {

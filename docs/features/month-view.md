@@ -125,7 +125,8 @@ while that month is today's, and otherwise by the month it goes to, such as "Jan
 - **Switching layouts keeps your place.** Into Month, the day you scrolled to in another layout, or
   the date you chose in the picker, goes along and is marked. Otherwise Month opens on the month
   containing the other layout's first day, without adding a mark in Wide Month. Out of Month, List, Columns
-  and Grid carry the day selected in either form, else open on today
+  and Grid carry the day selected in either form, or the day and event you scrolled the
+  [list beside the month](#the-list-beside-the-month) to, else open on today
   where the month shows it, else on the month's 1st. From home, with no day selected, each layout
   opens on its own home, and the home button returns each one there. Paging back to the month the
   card opens with is home again.
@@ -560,7 +561,7 @@ month:
   scrolled away. The date picker opens on that month as well. Tap a date there and the list goes to
   it, or tap the small button at the month's foot, such as "↑ Fri, Dec 25", to go back to the day you
   were reading. On a low card that button takes the place of the sixth week. Scrolling the list on
-  brings the month back too.
+  brings the month back too, and another layout opens at the day you were reading.
 - **Turn the month** with the arrows, a sideways swipe or the home button, and the list goes along.
 
 `month → scroll` says whether the list runs on:

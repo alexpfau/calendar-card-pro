@@ -24,6 +24,8 @@ const ITEMS = `${EVENT}, [data-todo-day][data-key]`;
 const DATES = ['.day-add-button', '.day-opens-apart'];
 /** A day as each form draws it, with its slot on it (`daySlotOn`). */
 const DAY = '.day-table, .lane-day, .day-column, .grid-day-header';
+/** The list that runs on beside a month's weeks, a scroller of its own. */
+const LIST = '.month-days';
 /** What a hand does as it scrolls. */
 const HANDS = ['wheel', 'touchmove', 'pointerdown', 'keydown'] as const;
 /** The menu the form is picked in, and a row of it. */
@@ -41,17 +43,30 @@ export interface ReadingPlaceHost {
    * days don't stand side by side. A page may be drawn from a later day on, with nothing scrolled.
    */
   columnRow(): Element | null | undefined;
-  /** The day somebody went to in a view with a place of its own, a month or a year; else null. */
-  dayRead(): Date | null;
+  /**
+   * Has a view that scrolls by itself show an item, as the hours of one day in Grid and the list
+   * beside a month's weeks do.
+   */
+  bringItem(item: Element): void;
   focusedInCard(): Element | null;
   /** The view drawn, and which of the modes that draw alike. */
   form(): string;
+  /**
+   * Where Grid places the hours of one day itself: whether somebody scrolled them, and whether they
+   * stand at what was read, by that or by `bringItem`. Null anywhere else.
+   */
+  hours(): { readonly scrolled: boolean; readonly read: boolean } | null;
   /** Whether the page asked for is the one drawn, its events in. */
   pageDrawn(): boolean;
   pageRequested(): string | null;
   renderRoot(): HTMLElement | DocumentFragment;
   /** The day of the search result ringed now, `YYYY-MM-DD`, or null. */
   ringedDay(): string | null;
+  /**
+   * The day somebody went to in a view with a place of its own, a month or a year, and the first item
+   * in view of it; else null.
+   */
+  wentTo(): { readonly day: Date; readonly item?: Element | null } | null;
 }
 
 /** What is read: an item, or where none is wholly in view, a day. */
@@ -78,8 +93,9 @@ interface Place {
   readonly row: ReadingRow | null;
   /** What stood at the top, read or not, which the same form has where it stood. */
   readonly stood: ReadingRow | null;
-  /** The form it was read in. */
+  /** The form it was read in, and whether Grid placed the hours there. */
   readonly form: string;
+  readonly hours: boolean;
   /** How far under the area's top it stood, and how much of the days was scrolled away. */
   readonly under: number;
   readonly share: number;
@@ -111,6 +127,8 @@ export class ReadingPlace {
   /** What was read last, and where the card left it. */
   private _row: ReadingRow | null = null;
   private _left: Left | null = null;
+  /** What Grid's hours stand at, which it keeps by itself through other views. */
+  private _hoursAt: ReadingRow | null = null;
   /** What stands around the days, as last drawn, and the page. */
   private _around: string | undefined;
   private _page: string | null | undefined;
@@ -135,10 +153,11 @@ export class ReadingPlace {
   /**
    * Notes the place, before the days are drawn another way.
    *
+   * @param opened - A day open over the view, which goes before what is read behind it
    * @returns What is read: a search result's day, what has focus, or the first item in view of an
    *   area somebody scrolled; null where none is
    */
-  hold(): ReadingRow | null {
+  hold(opened?: Date): ReadingRow | null {
     const area = this._area;
     // Another page or day was asked for before the place was given back: that is where the card goes.
     if (this._place?.anchors && !same(this._place.anchors, this._host.anchors())) {
@@ -163,9 +182,11 @@ export class ReadingPlace {
     const at = active && this._days().find((each) => each.contains(active));
     const ringed = this._ringed();
     const day = at ? this._keyOf(at) : null;
-    this._row = this._read(area);
     const page = this._host.pageRequested();
-    const row = ringed ?? event ?? (day ? { day, page } : this._row);
+    this._row = opened ? { day: getLocalDateKey(opened), page } : this._read(area);
+    const hours = this._host.hours();
+    if (hours?.scrolled) this._hoursAt = this._row;
+    const row = opened ? this._row : (ringed ?? event ?? (day ? { day, page } : this._row));
     const stood = this._row ?? this._top(area);
     const item = stood && (this._find(stood) ?? this._dayOf(stood.day));
     const menu = active?.closest(MENU);
@@ -174,6 +195,7 @@ export class ReadingPlace {
       row,
       stood,
       form: this._host.form(),
+      hours: hours !== null,
       under: item ? this._from(area, item) : 0,
       share: area.scrollTop / area.scrollHeight,
       across: area.scrollLeft,
@@ -207,6 +229,7 @@ export class ReadingPlace {
       row,
       stood: null,
       form: '',
+      hours: false,
       under: 0,
       share: 0,
       across: 0,
@@ -234,7 +257,7 @@ export class ReadingPlace {
 
   /** Nothing is read any more, as the card goes back to its start. */
   forget(): void {
-    this._row = this._place = null;
+    this._row = this._place = this._hoursAt = null;
   }
 
   /**
@@ -280,9 +303,7 @@ export class ReadingPlace {
       // Somebody reads on in the days that waited, and is where they are.
       this._row = this._left = null;
     } else if (wins) {
-      if (area && form !== place.form && !form.startsWith('year')) {
-        area.scrollTop = area.scrollLeft = 0;
-      }
+      if (area && form !== place.form && !form.startsWith('year')) this._toTop(area);
       this._mark(area, null);
     } else {
       if (area) this._restore(area, place, form);
@@ -320,24 +341,40 @@ export class ReadingPlace {
     return (item && this._rowOf(item)) || { day, page: this._host.pageRequested() };
   }
 
+  /** Takes back what the view before had scrolled, but for the hours, which Grid has placed by now. */
+  private _toTop(area: HTMLElement): void {
+    area.scrollLeft = 0;
+    if (!this._host.hours()) area.scrollTop = 0;
+  }
+
   /** Scrolls the events area to where the row stood, or where another form draws it, to have it first. */
   private _restore(area: HTMLElement, { under, share, across, ...was }: Place, form: string) {
     // The year finds its own place, and knows nothing of this one.
     if (form.startsWith('year')) return;
-    const again = form === was.form;
+    const hours = this._host.hours();
+    const again = form === was.form && !!hours === was.hours;
     const grid = form.startsWith('grid');
     const row = again ? was.stood : was.row;
     const at = row && (this._find(row) ?? this._dayOf(row.day));
     // Left scrolled for the view before, which was of other days there.
-    if (!again) area.scrollTop = area.scrollLeft = 0;
+    if (!again) this._toTop(area);
     if (this._host.columnFirst(at)) return;
     if (again && grid) {
       // Its hours stand where they stood, whatever is on them.
-      area.scrollTop = share * area.scrollHeight;
+      if (!hours) area.scrollTop = share * area.scrollHeight;
       area.scrollLeft = across;
       return;
     }
     if (!at) return;
+    if (hours) {
+      const stands = this._hoursAt;
+      if (hours.read && stands?.day === row.day && stands.key === row.key) return;
+      this._hoursAt = row;
+    }
+    if (hours || at.closest(LIST)) {
+      if (!again) this._host.bringItem(at);
+      return;
+    }
     if (grid || form.startsWith('month')) {
       this._reveal(at);
       return;
@@ -384,14 +421,19 @@ export class ReadingPlace {
 
   /** What is read in the events area: the row before, unless somebody has scrolled or gone on since. */
   private _read(area: HTMLElement): ReadingRow | null {
-    const went = this._host.dayRead();
-    if (went) return { day: getLocalDateKey(went), page: this._host.pageRequested() };
+    const went = this._host.wentTo();
+    if (went) {
+      const key = went.item ? this._rowOf(went.item)?.key : undefined;
+      return { day: getLocalDateKey(went.day), key, page: this._host.pageRequested() };
+    }
     // Asked for since the last draw, which the days on screen don't show yet.
     if (this._anchors && !same(this._anchors, this._host.anchors())) return null;
     const left = this._left;
+    const unmoved = left !== null && same(left.anchors, this._host.anchors());
+    // The hours open further down by themselves, and go on with the time.
+    if (this._host.hours()?.scrolled === false) return unmoved ? this._row : null;
     const stays =
-      left !== null &&
-      same(left.anchors, this._host.anchors()) &&
+      unmoved &&
       (this._host.form().startsWith('year') ||
         (left.area === area &&
           this._isAt(area, left.top, left.across) &&
@@ -502,7 +544,8 @@ export class ReadingPlace {
    */
   private _past(target: Element): [number, number] | null {
     const area = target.closest<HTMLElement>('.content-container');
-    if (!area) return null;
+    // The list beside a month's weeks scrolls by itself.
+    if (!area || target.closest(LIST)) return null;
     const [at, view] = [target.getBoundingClientRect(), this._clear(area)];
     const scale = drawnAt(area);
     const past = (from: number, to: number, start: number, end: number) =>

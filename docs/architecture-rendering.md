@@ -305,8 +305,13 @@ column as on a narrow card, so the row read stays where it was.
   read as long as the page, the selection and the scroll are what the card left them at (`anchors`,
   `_left`), so nothing has to end it but a return to the start (`forget`). A switch asks for it itself
   (`SwitcherController.redraw`); the sidebar and To-do, which build the events area anew, are told
-  apart before each draw (`beforeDraw`). List's columns, the Day List and the Planner know their own
-  geometry and keep places of their own.
+  apart before each draw (`beforeDraw`). List's columns, the Day List, one day's hours in Grid and the
+  Planner know their own geometry and keep places of their own. Each says what was read there
+  (`wentTo`, `hours`), and the first three show an item read elsewhere (`columnFirst`, `bringItem`):
+  the reading place never scrolls them itself. `GridRoom.placeHours` runs before `give`, so the hours
+  stand already, and are moved only where the row is another than they stand at (`_hoursAt`); the Day
+  List is placed after it, so its item waits for that (`_itemToBring`). The day read in it is the one
+  its weeks go back to from wherever they were browsed to, and so the one another layout opens at.
 - **Measured before the paint.** `sync` runs in the card's `updated`. A row is as tall in any column
   as in another, so one reading at the columns' width is enough. Where the plan differs from what was
   drawn, the days are drawn once more in the same frame. A width measured before is not laid out
