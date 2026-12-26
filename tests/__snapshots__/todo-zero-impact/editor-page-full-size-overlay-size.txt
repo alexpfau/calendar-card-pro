@@ -86,7 +86,7 @@
           <p class="page-line">
             <span>
               #comment "?lit$#$"
-              #text "What the card opens with when Open Full Size opens it over the dashboard. The rest comes from the card but its height, its day count and its compact limits, since it fills the overlay. There a tap on an event or a day opens it, unless the card’s own tap on an event or a day runs something else."
+              #text "What the card opens with when Open Full Size opens it over the dashboard. The rest comes from the card but its height, its day count and its compact limits, since it fills the overlay. There a tap on an event opens it, unless the card’s own tap on an event runs something else."
           #text "\n      "
           #comment "?lit$#$"
           #text " "
@@ -439,6 +439,81 @@
               <p class="hint setting-help" id="help-actions_overlay_days_to_show" hidden="">
                 #comment "?lit$#$"
                 #text "In Agenda and Grid. Where fewer fit, Day Cards and Grid show as many as fit."
+              #text "\n            "
+            #comment ""
+            #comment ""
+            <div class="setting open" data-setting="actions:overlay.day_tap_action">
+              #text "\n              "
+              #comment "?lit$#$"
+              <div class="setting-head has-facts">
+                #text "\n    "
+                #comment "?lit$#$"
+                <span class="setting-text">
+                  #comment "?lit$#$"
+                  <span class="setting-name">
+                    <span class="setting-label" lang="en">
+                      #comment "?lit$#$"
+                      #text "Day Tap Action"
+                  #comment "?lit$#$"
+                  #comment "?"
+                #text "\n    "
+                <span class="setting-tools">
+                  #text "\n      "
+                  <span class="setting-end" aria-hidden="true">
+                    #comment "?lit$#$"
+                  #text "\n      "
+                  #comment "?lit$#$"
+                  <button type="button" class="setting-target setting-info" aria-expanded="false" aria-controls="help-actions_overlay_day_tap_action" aria-label="About Day Tap Action">
+                    #text "\n              "
+                    #comment "?lit$#$"
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
+                      #text "\n    "
+                      <path d="M11,9H13V7H11M12,20C7.59,20 4,16.41 4,12C4,7.59 7.59,4 12,4C16.41,4 20,7.59 20,12C20,16.41 16.41,20 12,20M12,2A10,10 0 0,0 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2M11,17H13V11H11V17Z">
+                      #text "\n  "
+                    #text "\n            "
+                  #text "\n    "
+                #text "\n    "
+                #comment "?lit$#$"
+                <div class="setting-facts">
+                  #text "\n    "
+                  #comment "?lit$#$"
+                  #comment "?lit$#$"
+                  #comment "?lit$#$"
+                  #comment ""
+                  <span class="fact fact-source setting-state">
+                    #comment "?lit$#$"
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
+                      #text "\n    "
+                      <path d="M19,15L13,21L11.58,19.58L15.17,16H4V4H6V14H15.17L11.58,10.42L13,9L19,15Z">
+                      #text "\n  "
+                    <span>
+                      #comment "?lit$#$"
+                      #text "Full-Size Default"
+                  #comment ""
+                  #text "\n  "
+                #text "\n    "
+                #comment "?lit$#$"
+                #text "\n  "
+              #text "\n              "
+              #comment "?lit$#$"
+              <div class="field" tabindex="-1" role="group" data-field="actions:overlay.day_tap_action" aria-label="Day Tap Action, Full-Size Default" aria-describedby="help-actions_overlay_day_tap_action">
+                #text "\n      "
+                #comment "?lit$#$"
+                <ha-form class="field-form" data-hass="live">
+                  @schema [{"type":"grid","name":"overlay","column_min_width":"100%","schema":[{"name":"day_tap_action","selector":{"ui_action":{"actions":["open-day","day-panel","add-event","more-info","navigate","url","perform-action","assist","none"]}},"titleKey":"overlay.day_tap_action"}]}]
+                  @data {"overlay":{"day_tap_action":{"action":"open-day"}}}
+                #text "\n      "
+                #comment "?lit$#$"
+                #text "\n      "
+                #comment "?lit$#$"
+                #text " "
+                #comment "?lit$#$"
+                #text "\n    "
+              #text "\n              "
+              #comment "?lit$#$"
+              <p class="hint setting-help" id="help-actions_overlay_day_tap_action" hidden="">
+                #comment "?lit$#$"
+                #text "What a tap on a day does at full size. With Add Event, its date still opens the day."
               #text "\n            "
             #comment ""
             #comment ""

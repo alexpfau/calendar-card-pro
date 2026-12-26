@@ -62,6 +62,7 @@ export const FULL_SIZE_PATHS: ReadonlyArray<ReadonlyArray<string>> = [
   ['mode'],
   ['modes'],
   ['days_to_show'],
+  ['day_tap_action'],
   ['size'],
   ...FULL_SIZE_TOOLBAR_KEYS.map((key) => ['toolbar', key]),
 ];
@@ -327,6 +328,8 @@ export function fullSizeSource(
 ): FullSizeSource {
   const own = atPath(raw[FULL_SIZE_KEY], path);
   if (own !== undefined && own !== null && own !== '') return 'set';
+  // A day's tap written as nothing does nothing there.
+  if (own === null && path.join() === 'day_tap_action') return 'set';
   // How large the overlay is drawn is its own, never the card's (`overlaySize`).
   if (path.length === 1 && path[0] === 'size') return 'default';
   const held = atPath(raw, path);

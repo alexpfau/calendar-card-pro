@@ -47,7 +47,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'page.full_size.aliases':
     'overlay, open full size, fullscreen, full screen, expand, enlarge, maximize, popup',
   'page.full_size.note':
-    'What the card opens with when Open Full Size opens it over the dashboard. The rest comes from the card but its height, its day count and its compact limits, since it fills the overlay. There a tap on an event or a day opens it, unless the card’s own tap on an event or a day runs something else.',
+    'What the card opens with when Open Full Size opens it over the dashboard. The rest comes from the card but its height, its day count and its compact limits, since it fills the overlay. There a tap on an event opens it, unless the card’s own tap on an event runs something else.',
   // The page of what a narrow card opens in, opened by a row under Layouts.
   'page.start': 'Start & Layout Switcher',
   'page.start.aliases':
@@ -2318,6 +2318,9 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'overlay.days_to_show': 'Days To Show',
   'overlay.days_to_show.helper':
     'In Agenda and Grid. Where fewer fit, Day Cards and Grid show as many as fit.',
+  'overlay.day_tap_action': 'Day Tap Action',
+  'overlay.day_tap_action.helper':
+    'What a tap on a day does at full size. With Add Event, its date still opens the day.',
   // What a narrow card opens in. The layouts' names are Starting Layout's.
   'narrow.view': 'Narrow Cards Open In',
   'narrow.view.aliases': 'starting layout, phone layout',

@@ -425,7 +425,7 @@ overlay:
   and **Close** stays. The
   other controls are as on the card; to have one at full size alone, write it there.
 - **A press on a day** opens the day, and on an hour in Grid adds an event, whatever the card's `tap_action` is. A
-  `day_tap_action` of the card counts here too, and one under `overlay` wins. For days
+  `day_tap_action` of the card counts here too, and one under `overlay` wins, **Day Tap Action** in the visual editor. For days
   that do nothing, give both `tap_action` and `day_tap_action` the action `none` there.
 - **Close it** with **Close**, Back, Escape or a press beside it.
 - **Each device remembers** the layout it was in. What else you choose there is gone when you close it.

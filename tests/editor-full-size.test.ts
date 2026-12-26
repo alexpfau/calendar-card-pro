@@ -210,6 +210,93 @@ describe('the page’s settings', () => {
   });
 });
 
+describe('Day Tap Action at full size', () => {
+  const DAY_TAP = 'actions:overlay.day_tap_action';
+  const tap = (action: string) => ({ action });
+  /** What the card opened full size does with a day, as the card itself works it out. */
+  const drawn = (editor: Editor): unknown =>
+    overlayConfig(reportsOf(editor).slice(-1)[0]).day_tap_action;
+
+  it('says what a day does there: the card’s own tap where that runs something, else Open Day', async () => {
+    const said = async (config: Record<string, unknown>) => {
+      const editor = await mountEditor({ ...CARD, ...config });
+      await goPage(editor, 'full_size');
+      expect(labelOf(editor, DAY_TAP)).toBe('Day Tap Action');
+      return [valueOf(editor, DAY_TAP), ...factsOf(editor, DAY_TAP)];
+    };
+    expect(await said({})).toEqual([tap('open-day'), 'Full-Size Default']);
+    // The small card's own tap stays with the small card, and so does a day that does nothing there.
+    expect(await said({ tap_action: tap('overlay') })).toEqual([
+      tap('open-day'),
+      'Full-Size Default',
+    ]);
+    expect(await said({ day_tap_action: tap('none') })).toEqual([
+      tap('open-day'),
+      'Full-Size Default',
+    ]);
+    expect(await said({ day_tap_action: tap('add-event') })).toEqual([
+      tap('add-event'),
+      'From the Card',
+    ]);
+    expect(await said({ overlay: { day_tap_action: tap('none') } })).toEqual([
+      tap('none'),
+      'Set for Full Size',
+    ]);
+  });
+
+  it('brings adding on an empty day back, for full size alone, and resets to what it did', async () => {
+    const editor = await mountEditor({ ...CARD, tap_action: tap('overlay') });
+    await openPageOf(editor, DAY_TAP);
+    await changeField(editor, DAY_TAP, tap('add-event'));
+    expect(lastOverlay(editor)).toEqual({ day_tap_action: tap('add-event') });
+    expect(reportsOf(editor).slice(-1)[0]).not.toHaveProperty('day_tap_action');
+    expect(drawn(editor)).toEqual(tap('add-event'));
+    // The page draws it, so it stands under nothing else.
+    expect(lines(editor)).toEqual([]);
+
+    await pressReset(editor, DAY_TAP);
+    expect(reportsOf(editor).slice(-1)[0]).not.toHaveProperty('overlay');
+    expect(valueOf(editor, DAY_TAP)).toEqual(tap('open-day'));
+  });
+
+  it('writes Open Day where the card’s own day does something else, and nothing where it is so anyway', async () => {
+    const editor = await mountEditor({ ...CARD, day_tap_action: tap('add-event') });
+    await openPageOf(editor, DAY_TAP);
+    await changeField(editor, DAY_TAP, tap('open-day'));
+    expect(lastOverlay(editor)).toEqual({ day_tap_action: tap('open-day') });
+    expect(drawn(editor)).toEqual(tap('open-day'));
+    // Reset says what the day goes back to.
+    expect(text($(editor, `[data-setting="${DAY_TAP}"] .line-button`))).toBe('Reset (Add Event)');
+    await changeField(editor, DAY_TAP, tap('add-event'));
+    expect(reportsOf(editor).slice(-1)[0]).not.toHaveProperty('overlay');
+  });
+
+  it('writes an action whole, in place of the one before', async () => {
+    const editor = await mountEditor({ ...CARD, overlay: { title: 'Big' } });
+    await openPageOf(editor, DAY_TAP);
+    const runs = { action: 'perform-action', perform_action: 'script.day', data: {} };
+    await changeField(editor, DAY_TAP, runs);
+    expect(lastOverlay(editor)).toEqual({ title: 'Big', day_tap_action: runs });
+    await changeField(editor, DAY_TAP, tap('day-panel'));
+    expect(lastOverlay(editor)).toEqual({ title: 'Big', day_tap_action: tap('day-panel') });
+  });
+
+  it('follows a tap full size has of its own, which only YAML gives it', async () => {
+    const own = { ...CARD, overlay: { tap_action: tap('refresh') } };
+    const editor = await mountEditor(own);
+    await openPageOf(editor, DAY_TAP);
+    expect(valueOf(editor, DAY_TAP)).toEqual(tap('card-tap'));
+    await changeField(editor, DAY_TAP, tap('open-day'));
+    expect(lastOverlay(editor)).toEqual({ ...own.overlay, day_tap_action: tap('open-day') });
+    await changeField(editor, DAY_TAP, tap('card-tap'));
+    expect(lastOverlay(editor)).toEqual(own.overlay);
+    // One that would open full size again runs nothing there.
+    const none = await mountEditor({ ...CARD, overlay: { tap_action: tap('overlay') } });
+    await openPageOf(none, DAY_TAP);
+    expect(valueOf(none, DAY_TAP)).toEqual(tap('open-day'));
+  });
+});
+
 it('names Summary’s own count beside Days To Show', async () => {
   const editor = await mountEditor({
     type: 'custom:calendar-card-pro',
@@ -798,6 +885,7 @@ describe('the overlay block as stored', () => {
       mode: 'same',
       modes: ['day', 'days'],
       days_to_show: 7,
+      day_tap_action: { action: 'open-day' },
       size: 'panel',
       toolbar,
     });
@@ -815,6 +903,7 @@ describe('the overlay block as stored', () => {
       modes: ['month', 'week', 'day_list'],
       title: 'Big',
       days_to_show: 7,
+      day_tap_action: { action: 'open-day' },
       size: 'panel',
       toolbar: { ...toolbar, show: false, search: false, legend: 'off', size: 'large' },
     });

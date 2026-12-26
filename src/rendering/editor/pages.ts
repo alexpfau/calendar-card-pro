@@ -1078,9 +1078,9 @@ export const PAGES: ReadonlyArray<PageDef> = [
     ],
   },
   {
-    // What the card opens full size with, a section of the overview of its own: what it opens in
-    // and how many days, each always drawn, since each has a value of its own there
-    // (`OVERLAY_DEFAULTS`). Then its toolbar, drawn as the card's own is on Card & Header, its
+    // What the card opens full size with, a section of the overview of its own: what it opens in,
+    // how many days and what a tap on one does, each always drawn, since each has a value of its own
+    // there (`config/overlay.ts` › `overlayConfig`). Then its toolbar, drawn as the card's own is on Card & Header, its
     // Sidebar Button included, but without Open Full Size, which the full-size card never draws,
     // and without its own buttons, which stay YAML's. Then whatever else `overlay:` holds, which is
     // YAML's.
@@ -1097,6 +1097,7 @@ export const PAGES: ReadonlyArray<PageDef> = [
           ['actions:overlay.mode', E],
           ['actions:overlay.modes', A],
           ['actions:overlay.days_to_show', E],
+          ['actions:overlay.day_tap_action', E],
           ['actions:overlay.size', A],
         ],
       },
