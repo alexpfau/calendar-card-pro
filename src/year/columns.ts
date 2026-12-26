@@ -18,7 +18,7 @@ import {
   type PlacedColumn,
   placeColumn,
 } from './columns-place';
-import { evenly } from './columns-track';
+import { type MonthRange, evenly } from './columns-track';
 import type { DaysPressed } from './grid-focus';
 import {
   type GridPress,
@@ -278,7 +278,7 @@ export class YearColumns extends TrackForm<ColumnsHost, DrawnMonths> {
     const { months, rows } = this._monthsNow(
       [...Object.values(sizes), fit.count, fit.month, begins].join(),
       by,
-      () => this._drawMonths(fit, by),
+      (range) => this._drawMonths(fit, by, range),
     );
     return html`<div
       class=${classesOf('year-columns', { stacked: sizes.stacked, scrolls: fit.scrolls })}
@@ -330,7 +330,7 @@ export class YearColumns extends TrackForm<ColumnsHost, DrawnMonths> {
    * assistive technology reads a month down a column, as it is drawn, though each is an element of
    * its own that sticks, snaps and is drawn by itself. The rows stand outside what scrolls.
    */
-  private _drawMonths(fit: ColumnsFit, by: ColumnsDraw): DrawnMonths {
+  private _drawMonths(fit: ColumnsFit, by: ColumnsDraw, [from, to]: MonthRange): DrawnMonths {
     const { count, sizes } = fit;
     const language = this._host.language();
     const hass = this._host.hass();
@@ -338,7 +338,6 @@ export class YearColumns extends TrackForm<ColumnsHost, DrawnMonths> {
     const { maxRows } = this._host.options();
     const { family } = this._look ?? this._guess();
     const [begins, ends] = this._track.ends;
-    const [from, to] = this._track.drawn;
     const { first, home } = this._track;
     const today = new Date();
     const now = numberOf(today);

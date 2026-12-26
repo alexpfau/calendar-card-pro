@@ -13,6 +13,7 @@ import { guard } from 'lit/directives/guard.js';
 import { repeat } from 'lit/directives/repeat.js';
 
 import type { ColumnsDraw, ColumnsHost } from './columns';
+import type { MonthRange } from './columns-track';
 import { type PlannerHeights, plannerHeights } from './heights';
 import { showIcons } from './icons';
 import { Last } from './last';
@@ -249,8 +250,8 @@ export class YearRows extends TrackForm<ColumnsHost, ReadonlyArray<TemplateResul
       fitPlanner(look, home, repeats, language, by.more),
     );
     const [begins, ends] = this._track.ends;
-    const months = this._monthsNow([places, begins, ...fit.by].join(), by, () =>
-      this._drawMonths(fit, by),
+    const months = this._monthsNow([places, begins, ...fit.by].join(), by, (range) =>
+      this._drawMonths(fit, by, range),
     );
     const { first, count } = this._track;
     // The last page has room under it where its months leave some, so that it rests on a whole one too.
@@ -289,7 +290,7 @@ export class YearRows extends TrackForm<ColumnsHost, ReadonlyArray<TemplateResul
   private readonly _pins = (): FadePins => ({ top: this._geometry!.home.dates });
 
   /** The dates and the months, held as they were while anybody scrolls. */
-  private _drawMonths(fit: PlannerFit, by: RowsDraw): TemplateResult[] {
+  private _drawMonths(fit: PlannerFit, by: RowsDraw, [from, to]: MonthRange): TemplateResult[] {
     const { home } = this._geometry!;
     const { maxRows } = this._host.options();
     const language = this._host.language();
@@ -298,7 +299,6 @@ export class YearRows extends TrackForm<ColumnsHost, ReadonlyArray<TemplateResul
     const today = new Date();
     const now = numberOf(today);
     const [begins, ends] = this._track.ends;
-    const [from, to] = this._track.drawn;
     const { first, count } = this._track;
     const last = by.last && numberOf(by.last);
     const isDrawn = (at: number) => (at >= from && at <= to) || at === last;

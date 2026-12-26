@@ -4,7 +4,7 @@
  * nothing is drawn anew while somebody scrolls.
  */
 
-import { Track } from './columns-track';
+import { type MonthRange, Track } from './columns-track';
 import type { DayHolds } from './grid-parts';
 import { type YearHeading, monthsHeading } from './heading';
 import { type YearMonth, firstOf, monthNumber } from './months';
@@ -85,8 +85,8 @@ export abstract class TrackForm<Host extends TrackFormHost, Drawn> {
 
   /** The day that has focus. */
   protected _held: Date | undefined;
-  /** What the to-dos of that day said of themselves as a scroll began. */
-  private _heldSays: string | undefined;
+  /** That day during a scroll, and what its to-dos said as it was last drawn. */
+  private _heldSays: { readonly day: Date; readonly says: string } | undefined;
   /** What was said over the months as they were last drawn. */
   private _said: string | undefined;
 
@@ -302,26 +302,30 @@ export abstract class TrackForm<Host extends TrackFormHost, Drawn> {
    *
    * @param of - What they are sized by
    * @param by - What their days are named with
-   * @param draw - Draws them
+   * @param draw - Draws those of the track from one month to another
    * @returns What was drawn last, or is drawn now
    */
-  protected _monthsNow(of: string, by: NamedBy, draw: () => Drawn): Drawn {
+  protected _monthsNow(of: string, by: NamedBy, draw: (range: MonthRange) => Drawn): Drawn {
     const { first, passing, glides, count } = this._track;
     const last = first + count - 1;
     const was = this._shown;
     const isThere = was?.of === of && first >= was.from && last <= was.to;
     const { shown } = this.years;
     // A year that went out of view is counted no longer, but a day of it may have focus still.
-    const held = this._rolls && this._held ? by.todosOn(this._held) : undefined;
-    this._heldSays ??= held;
+    const day = this._rolls ? this._held : undefined;
+    const held = day && { day, says: by.todosOn(day) };
+    const before = this._heldSays;
+    this._heldSays = held;
+    const isSame =
+      !held || before?.day.getTime() !== held.day.getTime() || before.says === held.says;
     const isStill = () =>
       was!.sight === by.sight &&
-      this._heldSays === held &&
+      isSame &&
       shown.every((year) => !was!.holds.has(year) || by.holds(year) === was!.holds.get(year));
     const waits = this._rolls && passing === undefined && !glides;
     if (was && isThere && waits && isStill()) return was.drawn;
-    const [from, to] = this._track.drawn;
-    const drawn = draw();
+    const [from, to] = this._track.reach(was?.of === of ? [was.from, was.to] : undefined);
+    const drawn = draw([from, to]);
     const holds = new Map<number, DaysHeld>();
     for (const year of new Set([from, first, last, to].map((at) => this._yearOf(at)))) {
       const held = by.holds(year);

@@ -10,10 +10,10 @@ const YEAR = 12;
 
 /**
  * How many months on each side have their days before a scroll begins, since none is drawn on its way
- * (`YearColumns._monthsNow`): more than a turn of a mouse's wheel or a flick brings. A whole year goes
- * on to all of the next.
+ * (`TrackForm._monthsNow`): more than a strong turn of a mouse's wheel or a flick brings, and all of
+ * the next year where a whole one is in view.
  */
-const BESIDE = 8;
+const BESIDE = 12;
 
 /** How many of them come with the first picture and with a page turned: what one flick brings. */
 const NEAR = 4;
@@ -23,6 +23,9 @@ const FAR = 2;
 
 /** How long a scroll begun here may stand still before it is taken to have ended somewhere else. */
 const STILL = 160;
+
+/** Months from the first of them to the last. */
+export type MonthRange = readonly [first: number, last: number];
 
 /** What the track is laid out by. */
 export interface TrackLayout {
@@ -155,12 +158,23 @@ export class Track {
     return this._laid.upTo(this.ends[1]);
   }
 
-  /** The months to draw days for: those in view, those a scroll passes, and those one may bring. */
-  get drawn(): readonly [first: number, last: number] {
+  /**
+   * The months to draw days for: those in view, those a scroll passes, and those one may bring. Until
+   * nothing moves that is the nearest of these alone, and what is drawn of the others stays.
+   *
+   * @param drawn - The first and the last month drawn before, where they were as large
+   * @returns The first and the last
+   */
+  reach(drawn?: MonthRange): MonthRange {
     const [from, to] = [this.first, this._from ?? this.first].sort((a, b) => a - b);
-    const waits = !this.isFilled || this._from !== undefined;
-    const beside = waits ? NEAR : this._laid.byYear ? YEAR : BESIDE;
-    return [from - beside, to + this._laid.whole(to) - 1 + beside];
+    const last = to + this._laid.whole(to) - 1;
+    if (this.isFilled) return [from - BESIDE, last + BESIDE];
+    const near = [from - NEAR, last + NEAR] as const;
+    if (!drawn || drawn[0] > near[1] || drawn[1] < near[0]) return near;
+    return [
+      Math.min(near[0], Math.max(drawn[0], from - BESIDE)),
+      Math.max(near[1], Math.min(drawn[1], last + BESIDE)),
+    ];
   }
 
   /** Whether a scroll begun here is still on its way. */
@@ -277,6 +291,7 @@ export class Track {
     const far = FAR * this.count;
     this._from = Math.min(first + far, Math.max(first - far, before));
     this._glides = true;
+    this.isFilled = false;
     this._host.moved();
   }
 

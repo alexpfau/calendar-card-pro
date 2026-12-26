@@ -158,10 +158,16 @@ describe('the track', () => {
     // What it passes on the way says nothing of a reader.
     scroll(1600);
     expect(track.first).toBe(DECEMBER + 8);
-    track.isFilled = true;
-    expect(track.drawn).toEqual([DECEMBER - 4, DECEMBER + 8 + 7 + 4]);
+    expect(track.reach()).toEqual([DECEMBER - 4, DECEMBER + 8 + 7 + 4]);
     arrive();
-    expect(track.drawn).toEqual([DECEMBER, DECEMBER + 8 + 7 + 8]);
+    // Until it has come to rest it draws the nearest, and keeps what is there of the others.
+    const [from, to] = [DECEMBER + 4, DECEMBER + 8 + 7 + 4];
+    expect(track.reach()).toEqual([from, to]);
+    expect(track.reach([DECEMBER - 12, to - 2])).toEqual([DECEMBER - 4, to]);
+    expect(track.reach([from + 2, to + 13])).toEqual([from, to + 8]);
+    expect(track.reach([DECEMBER - 30, DECEMBER - 20])).toEqual([from, to]);
+    track.isFilled = true;
+    expect(track.reach()).toEqual([DECEMBER - 4, to + 8]);
     for (let at = 0; at < 5; at++) track.turn(1);
     expect([track.first, track.turn(1), track.pageBeside(1)]).toEqual([
       DECEMBER + 28,
