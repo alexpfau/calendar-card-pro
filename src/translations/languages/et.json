@@ -106,6 +106,7 @@
   "eventTitle": "Pealkiri",
   "eventNotes": "Märkmed",
   "eventSince": "Alates",
+  "eventSinceRange": "Sisesta aasta vahemikus 1000 kuni {year}.",
   "addEvent": "Lisa sündmus",
   "movedTo": "Teisaldatud: {time}",
   "undo": "Võta tagasi",

@@ -85,6 +85,7 @@
   "eventTitle": "Cím",
   "eventNotes": "Jegyzetek",
   "eventSince": "Kezdete",
+  "eventSinceRange": "Adj meg egy évet 1000 és {year} között.",
   "addEvent": "Esemény hozzáadása",
   "movedTo": "Áthelyezve: {time}",
   "undo": "Visszavonás",

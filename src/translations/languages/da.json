@@ -85,6 +85,7 @@
   "eventTitle": "Titel",
   "eventNotes": "Noter",
   "eventSince": "Siden",
+  "eventSinceRange": "Skriv et årstal fra 1000 til {year}.",
   "addEvent": "Tilføj begivenhed",
   "movedTo": "Flyttet til {time}",
   "undo": "Fortryd",

@@ -19,7 +19,7 @@
  * and edited without the marker, and written back with it.
  */
 
-import { stripHtmlTags } from './format';
+import { decodeReferences, eachMarkup, removeMarkup } from './format';
 import { LINE_ENDING_MARKUP } from './links';
 import * as Logger from './logger';
 import * as Types from '../config/types';
@@ -137,17 +137,19 @@ export function readPatternYear(text: string, pattern: string | undefined): numb
  * The cheapest test that can rule a description out, used to avoid stripping HTML from
  * every event's description on every render when almost none carries a marker.
  *
- * 🚨 This must not be able to produce a false negative, which holds only because HTML
- * stripping cannot *introduce* the letters `year` — tags and entities surround text, they
- * do not spell it. The two inputs that would defeat it are a description entity-encoding
- * the letters themselves (`&#89;EAR=1976`) or a tag inside the word (`Y<b>EAR</b>=1976`).
- * Neither is something a calendar produces.
+ * It must not produce a false negative. Markup can hide the word (`Y<b>EAR</b>=1976`), so a
+ * description holding any is read without it. One that spells the letters as entities
+ * (`&#89;EAR=1976`) is missed; no calendar produces that.
  *
  * @param rawDescription Description exactly as the calendar delivered it
  * @returns Whether the description is worth stripping and scanning
  */
 export function mayCarryAgeMarker(rawDescription: string): boolean {
-  return rawDescription.length > 0 && /year/i.test(rawDescription);
+  if (rawDescription.length === 0) return false;
+  return (
+    /year/i.test(rawDescription) ||
+    (rawDescription.includes('<') && /year/i.test(removeMarkup(rawDescription)))
+  );
 }
 
 /**
@@ -294,12 +296,21 @@ export function withholdsCount(
 //-----------------------------------------------------------------------------
 
 /**
- * A tag, skipped whole, or a marker as notes hold it before their markup is stripped, with the
- * space before it. A tag's text stops at the next `<`, so notes full of `<` stay cheap to read.
+ * The stored notes are the truth. The event's details show them without their markers, and an edit
+ * there is one small operation on the raw text: {@link editNotes} puts the words changed in their
+ * place, {@link writeYear} replaces four digits, or takes the first marker out. Whatever an
+ * operation doesn't name stays byte for byte, markup, line endings and further markers included.
  */
-const STORED = /<[^<>]*>|(\r\n|\s|&nbsp;|&#160;|&#xa0;)?(year[:=])(\d{4})(?!\w)/gi;
 
-/** An event's notes, its marker told apart from its words. */
+/** Where one marker stands in the notes as stored. */
+interface Marker {
+  /** The marker as read, `YEAR=1976`, whatever markup runs through it. */
+  readonly text: string;
+  /** Its characters, each from where to where in the raw notes. The last four are its digits. */
+  readonly chars: ReadonlyArray<readonly [at: number, end: number]>;
+}
+
+/** An event's notes, told apart from their markers. */
 export interface MarkedNotes {
   /** The notes as the details show them: the words, their markup kept, without any marker. */
   readonly body: string;
@@ -307,104 +318,329 @@ export interface MarkedNotes {
   readonly year: number | null;
   /** Every marker as written, the one that counts first. */
   readonly markers: readonly string[];
-  /** Set where markup runs through a marker, so `body` is the notes' plain text. */
-  readonly plain?: true;
 }
 
+/** The four digits of a marker as written, `0089` as such. */
+export const digitsOf = (marker: string): string => marker.slice(-4);
+
+/** A character reference, or what a browser may read as one. */
+const REFERENCE = /&(?:#\d+|#x[\da-f]+|[a-z][a-z\d]*);?/giy;
+
+/** Whether a tag ends a line, `LINE_ENDING_MARKUP` as a test of one piece. */
+const endsLine = (tag: string): boolean => tag.replace(LINE_ENDING_MARKUP, '') === '';
+
 /**
- * Rewrites the markers of stored notes and leaves the rest as it is, byte for byte.
+ * The markers in stored notes, found in the text a reader sees and led back to the raw one.
+ *
+ * What a reader sees is the notes with their markup removed and their references decoded, a line of
+ * markup read as a line: the rows run `Cake<br>YEAR=1971` together, where the marker would be no
+ * word of its own.
  *
  * @param raw The notes as stored
- * @param write What to put in a marker's place, given the space before it and the marker's two parts
- * @returns The notes
+ * @returns The markers, in order
  */
-function rewriteMarkers(
-  raw: string,
-  write: (space: string, key: string, digits: string) => string,
-): string {
-  return raw.replace(
-    STORED,
-    (
-      all: string,
-      space: string | undefined,
-      key: string | undefined,
-      digits: string,
-      at: number,
-    ) =>
-      key === undefined || (!space && at > 0 && raw[at - 1] !== '>')
-        ? all
-        : write(space ?? '', key, digits),
-  );
+function markersIn(raw: string): Marker[] {
+  if (!mayCarryAgeMarker(raw)) return [];
+  let text = '';
+  const at: number[] = [];
+  const end: number[] = [];
+  const put = (shown: string, from: number, to: number) => {
+    for (const unit of shown.split('')) {
+      text += unit;
+      at.push(from);
+      end.push(to);
+    }
+  };
+  const read = (from: number, to: number) => {
+    for (let index = from; index < to;) {
+      REFERENCE.lastIndex = index;
+      const reference = raw[index] === '&' ? REFERENCE.exec(raw)?.[0] : undefined;
+      const next = index + (reference && index + reference.length <= to ? reference.length : 1);
+      put(next > index + 1 ? decodeReferences(raw.slice(index, next)) : raw[index], index, next);
+      index = next;
+    }
+  };
+  let done = 0;
+  eachMarkup(raw, (from, to) => {
+    read(done, from);
+    if (endsLine(raw.slice(from, to))) put('\n', from, to);
+    done = to;
+  });
+  read(done, raw.length);
+
+  const markers: Marker[] = [];
+  for (const match of text.matchAll(MARKER_GLOBAL)) {
+    const last = match.index! + match[0].length;
+    const first = last - match[0].trimStart().length;
+    markers.push({
+      text: text.slice(first, last),
+      chars: at.slice(first, last).map((from, index) => [from, end[first + index]] as const),
+    });
+  }
+  return markers;
 }
 
+/** Horizontal space, a non-breaking one included. */
+const SPACE = /[^\S\r\n]/;
+/** What ends a line right before a place, and right after one. */
+const BREAK_BEFORE = /(?:\r\n|\n|\r|<br\s*\/?>)$/i;
+const BREAK_AFTER = /^(?:\r\n|\n|\r|<br\s*\/?>)/i;
+/** A space right before a place: one character, or the reference HTML writes for it. */
+const SPACE_BEFORE = /(?:[^\S\r\n]|&nbsp;|&#160;|&#xa0;)$/i;
+/** An element opened right before a place. */
+const OPENED = /<(p|div|li)(?:\s[^<>]*)?>$/i;
+
+/** How far around a marker its seam is looked for: past the longest tag that opens a paragraph. */
+const AROUND = 500;
+
 /**
- * Tells an event's notes apart from their marker: the one reading of a marker, which the rows count
- * by and the details show and edit by.
+ * Marks what goes with a marker taken out: its characters, and the seam it leaves. One alone on its
+ * line takes its line along, one alone in its paragraph the paragraph, and one among words the
+ * space that parted it from them. Nothing else is touched.
  *
- * It is what `readMarkerYear` finds in the notes' plain text, a line of markup read as a line: the
- * rows run `Cake<br>YEAR=1971` together, where the marker would be no word of its own.
+ * @param raw The notes as stored
+ * @param marker The marker
+ * @param gone What is taken out so far, a flag for every character; marked here
+ */
+function takeOut(raw: string, marker: Marker, gone: Uint8Array): void {
+  for (const [from, to] of marker.chars) gone.fill(1, from, to);
+  const from = marker.chars[0][0];
+  const to = marker.chars[marker.chars.length - 1][1];
+  // What still stands on either side, and where each of its characters is.
+  const before: number[] = [];
+  for (let at = from - 1; at >= 0 && before.length < AROUND; at--) if (!gone[at]) before.push(at);
+  before.reverse();
+  const after: number[] = [];
+  for (let at = to; at < raw.length && after.length < AROUND; at++) if (!gone[at]) after.push(at);
+  const left = before.map((at) => raw[at]).join('');
+  const right = after.map((at) => raw[at]).join('');
+  const drop = (places: number[]) => places.forEach((at) => (gone[at] = 1));
+  const dropLeft = (count: number) => count && drop(before.slice(-count));
+
+  // Markup inside the marker stays, so what is around it stays its neighbor too.
+  const whole = marker.chars.every(([at], index, all) => index === 0 || at === all[index - 1][1]);
+  let indent = 0;
+  while (indent < left.length && SPACE.test(left[left.length - 1 - indent])) indent++;
+  let trail = 0;
+  while (trail < right.length && SPACE.test(right[trail])) trail++;
+  const start = left.slice(0, left.length - indent);
+  const rest = right.slice(trail);
+  const breakBefore = BREAK_BEFORE.exec(start)?.[0] ?? '';
+  const breakAfter = BREAK_AFTER.exec(rest)?.[0] ?? '';
+
+  const element = whole ? OPENED.exec(start) : null;
+  const close = element && new RegExp(`^</${element[1]}\\s*>`, 'i').exec(rest);
+  if (element && close) {
+    dropLeft(indent + element[0].length);
+    drop(after.slice(0, trail + close[0].length));
+  } else if (whole && (breakBefore || start === '') && (breakAfter || rest === '')) {
+    dropLeft(indent + breakBefore.length);
+    drop(after.slice(0, trail + (breakBefore ? 0 : breakAfter.length)));
+  } else {
+    const space = SPACE_BEFORE.exec(left)?.[0].length ?? 0;
+    if (space) dropLeft(space);
+    else if (trail && (breakBefore || start === '')) drop(after.slice(0, 1));
+  }
+}
+
+/** Notes read once: the same few are read again on every draw, by each row and by the details. */
+const readNotes = new Map<string, MarkedNotes & { readonly gone: Uint8Array | null }>();
+
+/**
+ * Tells an event's notes apart from their markers: the one reading of a marker, which the rows count
+ * by and the details show and edit by.
  *
  * @param raw The notes as stored
  * @returns The words, the year and the markers
  */
 export function splitNotes(raw: string): MarkedNotes {
-  const none: MarkedNotes = { body: raw, year: null, markers: [] };
-  if (!mayCarryAgeMarker(raw)) return none;
-  const plain = stripHtmlTags(raw.replace(LINE_ENDING_MARKUP, '\n'));
-  const year = readMarkerYear(plain);
-  if (year === null) return none;
+  return read(raw);
+}
 
-  const markers: string[] = [];
-  const body = rewriteMarkers(raw, (_space, key, digits) => {
-    markers.push(key + digits);
-    return '';
-  }).replace(/^(?:[^\S\n]*\r?\n)+/, '');
-  const words = (text: string) => text.replace(/\s+/g, '');
-  if (words(stripHtmlTags(body)) === words(plain.replace(MARKER_GLOBAL, ''))) {
-    return { body: body.trim() === '' ? '' : body, year, markers };
+/** {@link splitNotes}, with a flag for every character the words leave out. */
+function read(raw: string): MarkedNotes & { readonly gone: Uint8Array | null } {
+  const known = readNotes.get(raw);
+  if (known) return known;
+  const markers = markersIn(raw);
+  if (markers.length === 0) return { body: raw, year: null, markers: [], gone: null };
+  const gone = new Uint8Array(raw.length);
+  // From the last, so a marker's neighbor is what stays once those after it are out.
+  for (let index = markers.length - 1; index >= 0; index--) takeOut(raw, markers[index], gone);
+  const body = keep(raw, gone);
+  const texts = markers.map((marker) => marker.text);
+  const notes = {
+    body: body.trim() === '' ? '' : body,
+    year: Number(digitsOf(texts[0])),
+    markers: texts,
+    gone,
+  };
+  if (readNotes.size >= 200) readNotes.clear();
+  if (raw.length < 10_000) readNotes.set(raw, notes);
+  return notes;
+}
+
+/** Raw text without the characters flagged. */
+function keep(raw: string, gone: Uint8Array): string {
+  let kept = '';
+  let from = 0;
+  for (let at = 0; at <= raw.length; at++) {
+    if (at < raw.length && !gone[at]) continue;
+    kept += raw.slice(from, at);
+    from = at + 1;
   }
-  return { body: stripAgeMarker(plain), year, markers: [`YEAR=${year}`], plain: true };
+  return kept;
+}
+
+/** Text with the line breaks a text field gives back: a `<textarea>` turns every one into `\n`. */
+export const fieldText = (text: string): string => text.replace(/\r\n?/g, '\n');
+
+/** Whether two notes say the same to who edits them: the same words, and the same markers. */
+const sameNotes = (one: MarkedNotes, other: MarkedNotes): boolean =>
+  fieldText(one.body) === fieldText(other.body) &&
+  one.markers.length === other.markers.length &&
+  one.markers.every((marker, index) => marker === other.markers[index]);
+
+/**
+ * The notes to store after an edit: as they were when the details opened, byte for byte, once words
+ * and markers are what they were then, however the edit got back there.
+ *
+ * @param edited The notes after the edit
+ * @param opened The notes as they were when the details opened
+ * @returns The notes to store
+ */
+export function settleNotes(edited: string, opened: string): string {
+  return sameNotes(splitNotes(edited), splitNotes(opened)) ? opened : edited;
 }
 
 /**
- * The notes to store once their words were edited: the words as written, then the markers the
- * edit did not show, on a line of their own. A marker typed among the words takes their place.
+ * The notes to store once their words were edited. Only what changed between the old words and the
+ * new changes in the raw notes, so the markers keep their places and their spelling. Where an edit
+ * leaves a marker no place to stand as a word of its own, the markers go to a line at the end. A
+ * marker typed among the words takes the place of all of them.
  *
  * @param raw The notes as they were stored
- * @param body The words as edited
+ * @param words The words as edited, their line breaks `\n`
  * @returns The notes to store; as they were, byte for byte, where the words did not change
  */
-export function editNotes(raw: string, body: string): string {
-  const was = splitNotes(raw);
-  if (body === was.body) return raw;
-  if (was.year === null || splitNotes(body).year !== null) return body;
-  const markers = was.markers.join(' ');
-  if (body.trim() === '') return markers;
-  return `${body}${raw.includes('\r\n') ? '\r\n' : '\n'}${markers}`;
+export function editNotes(raw: string, words: string): string {
+  const { body, markers, gone } = read(raw);
+  const old = fieldText(body);
+  if (words === old) return raw;
+  const eol = raw.includes('\r\n') ? '\r\n' : '\n';
+  const typed = words.replace(/\n/g, eol);
+
+  // Where each of the old words' characters stands in the raw notes; a line break is one of them.
+  const at: number[] = [];
+  const end: number[] = [];
+  if (body !== '') {
+    for (let index = 0; index < raw.length; index++) {
+      if (gone?.[index]) continue;
+      const pair = raw[index] === '\r' && raw[index + 1] === '\n' && !gone?.[index + 1];
+      at.push(index);
+      end.push(index + (pair ? 2 : 1));
+      if (pair) index++;
+    }
+  }
+  let same = 0;
+  const shorter = Math.min(old.length, words.length);
+  while (same < shorter && old[same] === words[same]) same++;
+  let tail = 0;
+  while (tail < shorter - same && old[old.length - 1 - tail] === words[words.length - 1 - tail])
+    tail++;
+  const from = same ? end[same - 1] : 0;
+  const to = tail ? at[old.length - tail] : raw.length;
+  const put = words.slice(same, words.length - tail).replace(/\n/g, eol);
+  // What stood between without being shown stays: before what was typed there, or after it.
+  let unseen = '';
+  for (let index = from; index < to; index++) if (gone?.[index]) unseen += raw[index];
+  const head = raw.slice(0, from);
+  const foot = raw.slice(to);
+
+  if (markers.length === 0) return head + put + foot;
+  if (splitNotes(typed).year !== null) return typed;
+  if (words.trim() === '') return markers.join(' ');
+  const wanted: MarkedNotes = { body: words, year: null, markers };
+  for (const edited of [head + put + unseen + foot, head + unseen + put + foot]) {
+    if (sameNotes(splitNotes(edited), wanted)) return edited;
+  }
+  return withLine(typed, markers.join(' '), eol);
 }
 
+/** Notes with a line at their end. */
+const withLine = (notes: string, line: string, eol: string): string =>
+  notes.trim() === '' ? line : notes + eol + line;
+
 /**
- * The notes to store with another year in their marker, or with none.
+ * The notes to store with another year in the marker that counts, or with that marker taken out.
  *
- * Only the marker that counts changes its year, in its place. Without a year every marker goes, as
- * the next one would count in its place otherwise.
+ * A year replaces four digits and nothing else. Taken out, a marker goes with its own line where it
+ * stood alone; a further one stays, and the card counts from it then.
  *
  * @param raw The notes as stored
- * @param year The year to count from, or null for none
+ * @param year The year to count from, or null to take the marker out
  * @returns The notes to store
  */
 export function writeYear(raw: string, year: number | null): string {
-  const was = splitNotes(raw);
-  if (year === was.year) return raw;
-  if (year === null) return was.body;
-  const digits = String(year).padStart(4, '0');
-  if (was.year === null || was.plain) {
-    return was.body.trim() === '' ? `YEAR=${digits}` : `${was.body}\nYEAR=${digits}`;
+  const [marker] = markersIn(raw);
+  if (year === null) {
+    if (!marker) return raw;
+    const gone = new Uint8Array(raw.length);
+    takeOut(raw, marker, gone);
+    return keep(raw, gone);
   }
-  let first = true;
-  return rewriteMarkers(raw, (space, key, old) => {
-    const marker = space + key + (first ? digits : old);
-    first = false;
-    return marker;
+  const digits = String(year).padStart(4, '0');
+  if (!marker) return withLine(raw, `YEAR=${digits}`, raw.includes('\r\n') ? '\r\n' : '\n');
+  if (digitsOf(marker.text) === digits) return raw;
+  return marker.chars
+    .slice(-4)
+    .reduceRight(
+      (text, [at, end], index) => text.slice(0, at) + digits[index] + text.slice(end),
+      raw,
+    );
+}
+
+/** The zero of each script a keyboard types digits in: Arabic, Persian, Hindi, Bengali, Thai, wide. */
+const ZEROS = [0x660, 0x6f0, 0x966, 0x9e6, 0xe50, 0xff10];
+
+/**
+ * A year as typed: four digits, in any script a keyboard types them in, from 1000 to a year that
+ * can still count something.
+ *
+ * @param typed What was typed
+ * @param latest The latest year there is anything to count from, the event's own
+ * @returns The year; null for an empty field, undefined for anything that is no such year
+ */
+export function typedYear(typed: string, latest: number): number | null | undefined {
+  if (typed === '') return null;
+  const plain = typed.trim().replace(/[\u0660-\uff19]/g, (unit) => {
+    const zero = ZEROS.find((each) => unit.charCodeAt(0) >= each && unit.charCodeAt(0) < each + 10);
+    return zero === undefined ? unit : String(unit.charCodeAt(0) - zero);
   });
+  if (!/^\d{4}$/.test(plain)) return undefined;
+  const year = Number(plain);
+  return year >= 1000 && year <= latest ? year : undefined;
+}
+
+/**
+ * The year an event counts from: the one its calendar's `year_pattern` finds, else its marker's.
+ *
+ * @param event The event's own title and notes, as stored
+ * @param plain Its notes without markup, read only for a pattern that looks there
+ * @param entry The calendar's options
+ * @returns The year, or null for none
+ */
+export function countedFrom(
+  event: { readonly summary?: string | null; readonly description?: string | null },
+  plain: () => string,
+  entry: { readonly year_pattern?: string; readonly year_field?: Types.YearField } | undefined,
+): number | null {
+  const pattern = entry?.year_pattern;
+  const found =
+    typeof pattern === 'string' && pattern.length > 0
+      ? readPatternYear(
+          resolveYearField(entry?.year_field) === 'title' ? (event.summary ?? '') : plain(),
+          pattern,
+        )
+      : null;
+  return found ?? splitNotes(event.description ?? '').year;
 }

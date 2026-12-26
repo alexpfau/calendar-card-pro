@@ -98,6 +98,7 @@
   "eventTitle": "Заглавие",
   "eventNotes": "Бележки",
   "eventSince": "От",
+  "eventSinceRange": "Въведете година от 1000 до {year}.",
   "addEvent": "Добавяне на събитие",
   "movedTo": "Преместено за {time}",
   "undo": "Отмяна",

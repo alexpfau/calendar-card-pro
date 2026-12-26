@@ -106,6 +106,7 @@
   "eventTitle": "Otsikko",
   "eventNotes": "Muistiinpanot",
   "eventSince": "Vuodesta",
+  "eventSinceRange": "Anna vuosi väliltä 1000–{year}.",
   "addEvent": "Lisää tapahtuma",
   "movedTo": "Siirretty: {time}",
   "undo": "Kumoa",

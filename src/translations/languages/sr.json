@@ -85,6 +85,7 @@
   "eventTitle": "Наслов",
   "eventNotes": "Белешке",
   "eventSince": "Од",
+  "eventSinceRange": "Унесите годину од 1000 до {year}.",
   "addEvent": "Додај догађај",
   "movedTo": "Премештено на {time}",
   "undo": "Опозови",

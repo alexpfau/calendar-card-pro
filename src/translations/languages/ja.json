@@ -85,6 +85,7 @@
   "eventTitle": "タイトル",
   "eventNotes": "メモ",
   "eventSince": "開始年",
+  "eventSinceRange": "1000から{year}までの年を入力してください。",
   "addEvent": "予定を追加",
   "movedTo": "{time} に移動しました",
   "undo": "元に戻す",

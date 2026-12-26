@@ -93,6 +93,7 @@
   "eventTitle": "Tytuł",
   "eventNotes": "Notatki",
   "eventSince": "Od",
+  "eventSinceRange": "Wpisz rok od 1000 do {year}.",
   "addEvent": "Dodaj wydarzenie",
   "movedTo": "Przeniesiono na {time}",
   "undo": "Cofnij",

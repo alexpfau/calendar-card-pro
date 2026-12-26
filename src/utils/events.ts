@@ -2313,16 +2313,15 @@ export function groupEventsByDay(
 
       // Read `year_pattern` before `TextReplace` so a title-based calendar (e.g. Nextcloud's
       // `Anna (1976)`) can both extract the birth year from the raw title and strip `(1976)`
-      // with `replace_pattern` before `appendAgeCount` adds `(50)`. `markerYear` is still read
-      // independently so an explicit `YEAR=` token is stripped from the displayed description
-      // even when `year_pattern` matched; when `patternYear` is non-null, it is authoritative
-      // and does not fall through to `markerYear` even if `resolveAgeCount` suppresses it.
-      const patternYear = hasYearPattern
-        ? EventAge.readPatternYear(yearField === 'title' ? summary : plainDescription, yearPattern)
-        : null;
+      // with `replace_pattern` before `appendAgeCount` adds `(50)`. The marker is still read on its
+      // own, so an explicit `YEAR=` token is left out of the displayed description even when
+      // `year_pattern` matched; a year the pattern finds is authoritative, and does not fall
+      // through to the marker's even if `resolveAgeCount` suppresses it.
       const marked = mayCarryMarker ? EventAge.splitNotes(rawDescription) : null;
-      const markerYear = marked?.year ?? null;
-      const birthYear = patternYear ?? markerYear;
+      const birthYear = EventAge.countedFrom(event, () => plainDescription, {
+        year_pattern: yearPattern,
+        year_field: yearField,
+      });
 
       // The occurrence's own year, not the day the row lands on. With
       // `split_multiday_events: false` an ongoing event's display date is clamped to the
@@ -2417,7 +2416,7 @@ export function groupEventsByDay(
           !showDescription || privateText
             ? ''
             : TextReplace.applyTextReplacement(
-                marked === null || markerYear === null
+                !marked || marked.year === null
                   ? plainDescription
                   : EventAge.stripAgeMarker(FormatUtils.stripHtmlTags(marked.body)),
                 replacement,

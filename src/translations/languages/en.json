@@ -85,6 +85,7 @@
   "eventTitle": "Title",
   "eventNotes": "Notes",
   "eventSince": "Since",
+  "eventSinceRange": "Enter a year from 1000 to {year}.",
   "addEvent": "Add event",
   "movedTo": "Moved to {time}",
   "undo": "Undo",

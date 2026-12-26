@@ -93,6 +93,7 @@
   "eventTitle": "Titel",
   "eventNotes": "Notities",
   "eventSince": "Sinds",
+  "eventSinceRange": "Voer een jaar in van 1000 tot en met {year}.",
   "addEvent": "Afspraak toevoegen",
   "movedTo": "Verplaatst naar {time}",
   "undo": "Ongedaan maken",

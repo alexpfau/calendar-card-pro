@@ -179,6 +179,9 @@ const FREQUENCIES = ['none', 'daily', 'weekly', 'monthly', 'yearly'] as const;
 const WEEKDAYS: RRule.Weekday[] = ['MO', 'TU', 'WE', 'TH', 'FR', 'SA', 'SU'];
 
 /** A cell being edited; the rest show their values. */
+/** How long after a year is refused a press on Save still belongs to leaving its field. */
+const YEAR_REFUSED_MS = 700;
+
 type Cell = 'title' | 'time' | 'location' | 'description';
 
 /** What the popover is doing: editing, asking which occurrences, or waiting on a write. */
@@ -515,7 +518,9 @@ export class EventPopover extends Shell.PopoverShell {
     // title, as macOS does; by finger or pen it does not, since a field taking the focus raises
     // a phone's keyboard over the popover before anyone asked to type.
     this._editing = undefined;
-    this._yearTyped = undefined;
+    this._year = undefined;
+    this._hadYear = false;
+    this._yearRefused = -Infinity;
     this._followPress(false);
     this._press = undefined;
     this._leftDuringPress = undefined;
@@ -794,7 +799,13 @@ export class EventPopover extends Shell.PopoverShell {
     const draft = this._draft;
     if (!params || !draft) return this._finish();
 
-    if (mode === 'discard' || !this._editable || !this._dirty) return this._finish();
+    if (mode === 'discard' || !this._editable) return this._finish();
+    // The press that left the year's field with no year in it: what it says is read first.
+    if (Date.now() - this._yearRefused < YEAR_REFUSED_MS) {
+      this._yearRefused = -Infinity;
+      return false;
+    }
+    if (!this._dirty) return this._finish();
 
     const problem = Model.draftProblem(draft);
     if (problem) {
@@ -1617,6 +1628,7 @@ export class EventPopover extends Shell.PopoverShell {
       | 'eventTitle'
       | 'eventNotes'
       | 'eventSince'
+      | 'eventSinceRange'
       | 'datePickerYear'
       | 'addEvent'
       | 'notAddedTo'
@@ -1990,10 +2002,12 @@ export class EventPopover extends Shell.PopoverShell {
    * @returns The title, with its count where the event has one
    */
   private _counted(title: string, draft: Model.Draft): string {
-    const age = this._params?.age;
     // An empty title field shows what it is for, not a number alone.
-    if (age === false || (this._editable && !title.trim())) return title;
-    const from = age ?? EventAge.splitNotes(draft.description).year;
+    if (this._editable && !title.trim()) return title;
+    const countsFrom = this._params?.countsFrom;
+    const from = countsFrom
+      ? countsFrom(draft.calendarId, draft.summary, draft.description)
+      : EventAge.splitNotes(draft.description).year;
     const count =
       from === null ? null : EventAge.resolveAgeCount(Zone.year(draft.times.start), from);
     return count === null ? title : EventAge.appendAgeCount(title, count);
@@ -2052,22 +2066,23 @@ export class EventPopover extends Shell.PopoverShell {
   }
 
   /**
-   * The year the title's count is taken from, where the notes hold the marker that says it
-   * (`event-age.ts`): the notes are shown without it, so here is where it is read, changed and,
-   * emptied, removed. Read aloud it is "Since, Year", which says what the field takes. The row stays while an event that had a year is open, so one removed can be
-   * typed again.
+   * The year in the notes' marker (`event-age.ts`): the notes are shown without it, so here is where
+   * it is read, changed and, emptied, taken out. Read aloud it is "Since, Year", which says what the
+   * field takes. The row stays once the form has shown a year, so one taken out can be typed again.
    *
    * @returns The row, or nothing for an event without a marker
    */
   private _renderYear(): TemplateResult | typeof nothing {
-    const year = EventAge.splitNotes(this._draft!.description).year;
-    const had = EventAge.splitNotes(this._original?.description ?? '').year;
-    if (year === null && had === null) return nothing;
+    const [marker] = EventAge.splitNotes(this._draft!.description).markers;
+    // Not while the notes are typed, where a marker may be half of what will stand there.
+    if (marker && this._editing !== 'description') this._hadYear = true;
+    if (!marker && !this._hadYear) return nothing;
+    const digits = marker ? EventAge.digitsOf(marker) : '';
     const name = this._card('eventSince');
     if (!this._editable) {
       return html`<div class="cell since field">
         ${fieldIcon(mdiCakeVariantOutline)}<span class="field-label">${name}</span
-        ><span class="field-value"><span>${year}</span></span>
+        ><span class="field-value"><span>${digits}</span></span>
       </div>`;
     }
     return html`<label class="cell since field">
@@ -2075,38 +2090,69 @@ export class EventPopover extends Shell.PopoverShell {
       ><input
         class="plain year"
         inputmode="numeric"
-        maxlength="4"
         autocomplete="off"
         placeholder="–"
         aria-label=${`${name}, ${this._card('datePickerYear')}`}
-        .value=${this._yearTyped ?? (year === null ? '' : String(year).padStart(4, '0'))}
+        .value=${this._year?.typed ?? digits}
         @input=${this._onYearInput}
-        @blur=${() => {
-          this._yearTyped = undefined;
-          this.requestUpdate();
-        }}
+        @blur=${this._onYearLeft}
       />
     </label>`;
   }
 
-  /** The year as typed so far, until the focus leaves its field. */
-  private _yearTyped?: string;
+  /** Whether the form has shown a year, and so keeps its row. */
+  private _hadYear = false;
 
-  /** Four digits are a year and none is no year; anything between waits for the rest. */
+  /**
+   * The year while it is typed: the notes as they stood when typing began, which every keystroke is
+   * worked out from anew, and what the field holds. So half a year, or none that counts, changes
+   * nothing.
+   */
+  private _year?: { readonly notes: string; readonly typed: string };
+
+  /** When a year was last refused, for the press that left its field not to save over it. */
+  private _yearRefused = -Infinity;
+
+  /**
+   * What the year's field asks for.
+   *
+   * @param year - The notes the typing began with, and what is typed
+   * @returns The notes to store; undefined where what is typed is no year to count from
+   */
+  private _yearNotes({ notes, typed }: NonNullable<typeof this._year>): string | undefined {
+    const [marker] = EventAge.splitNotes(notes).markers;
+    // The one that stands there already may be any, such as one yet to come.
+    if (marker && typed.trim() === EventAge.digitsOf(marker)) return notes;
+    const year = EventAge.typedYear(typed, Zone.year(this._draft!.times.start));
+    return year === undefined ? undefined : EventAge.writeYear(notes, year);
+  }
+
   private readonly _onYearInput = (ev: Event): void => {
-    const field = ev.target as HTMLInputElement;
-    const typed = field.value.replace(/\D/g, '');
-    field.value = typed;
-    this._yearTyped = typed;
-    this.requestUpdate();
-    if (typed.length !== 0 && typed.length !== 4) return;
-    const now = this._draft!.description;
-    const stored = this._original?.description ?? '';
-    // From the notes as stored while their words are the same, so a year typed again finds the
-    // marker's own place, and the same one leaves nothing to save.
-    const from = EventAge.splitNotes(now).body === EventAge.splitNotes(stored).body ? stored : now;
-    this._update({ description: EventAge.writeYear(from, typed === '' ? null : Number(typed)) });
+    const notes = this._year?.notes ?? this._draft!.description;
+    this._year = { notes, typed: (ev.target as HTMLInputElement).value };
+    this._setNotes(this._yearNotes(this._year) ?? notes);
   };
+
+  private readonly _onYearLeft = (): void => {
+    const refused = this._year && this._yearNotes(this._year) === undefined;
+    this._year = undefined;
+    this.requestUpdate();
+    if (!refused) return;
+    this._yearRefused = Date.now();
+    this._error = this._card('eventSinceRange').replace('{year}', () =>
+      String(Zone.year(this._draft!.times.start)),
+    );
+  };
+
+  /**
+   * Takes notes to store, the ones the form opened with once an edit has led back to them.
+   *
+   * @param description - The notes, as stored
+   */
+  private _setNotes(description: string): void {
+    const opened = this._original?.description ?? '';
+    this._update({ description: EventAge.settleNotes(description, opened) });
+  }
 
   /**
    * Who the event is for, as the title draws them: its row's (`PopoverParams.people`), or once
@@ -2757,7 +2803,7 @@ export class EventPopover extends Shell.PopoverShell {
           </div>`;
     }
     const stored = this._draft!.description;
-    const notes = (this._notes ??= { stored, words: text });
+    const notes = (this._notes ??= { stored, words: EventAge.fieldText(text) });
     return html`<textarea
       class="cell notes"
       rows="3"
@@ -2768,7 +2814,7 @@ export class EventPopover extends Shell.PopoverShell {
       @blur=${() => this._leaveCell('description')}
       @input=${(ev: Event) => {
         notes.words = (ev.target as HTMLTextAreaElement).value;
-        this._update({ description: EventAge.editNotes(notes.stored, notes.words) });
+        this._setNotes(EventAge.editNotes(notes.stored, notes.words));
       }}
     ></textarea>`;
   }

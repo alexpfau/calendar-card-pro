@@ -85,6 +85,7 @@
   "eventTitle": "Başlık",
   "eventNotes": "Notlar",
   "eventSince": "Başlangıç",
+  "eventSinceRange": "1000 ile {year} arasında bir yıl girin.",
   "addEvent": "Etkinlik ekle",
   "movedTo": "Yeni saat: {time}",
   "undo": "Geri al",

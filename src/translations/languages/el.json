@@ -93,6 +93,7 @@
   "eventTitle": "Τίτλος",
   "eventNotes": "Σημειώσεις",
   "eventSince": "Από",
+  "eventSinceRange": "Εισαγάγετε ένα έτος από 1000 έως {year}.",
   "addEvent": "Προσθήκη γεγονότος",
   "movedTo": "Μετακινήθηκε: {time}",
   "undo": "Αναίρεση",

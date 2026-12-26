@@ -98,6 +98,7 @@
   "eventTitle": "العنوان",
   "eventNotes": "ملاحظات",
   "eventSince": "منذ",
+  "eventSinceRange": "أدخل سنة من 1000 إلى {year}.",
   "addEvent": "إضافة حدث",
   "movedTo": "نُقل إلى {time}",
   "undo": "تراجع",

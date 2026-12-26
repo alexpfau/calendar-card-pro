@@ -399,8 +399,8 @@ export class SearchSession implements SearchSource {
       // What the popover shows of a location and a description, whatever the rows draw of them.
       // A private entry's event shows Private there, which is no word of its own to find.
       const shown = isPrivate(event) ? null : EventDetails.displayText(event, language);
-      // The year its details show in a row of its own, which stands in none of the three.
-      const year = shown && EventAge.splitNotes((event._source ?? event).description ?? '').year;
+      // The years of its markers: its details show the first in a row of its own, not in the three.
+      const { markers } = EventAge.splitNotes((event._source ?? event).description ?? '');
       const people = host.peopleOf?.(event);
       return {
         id: JSON.stringify([
@@ -421,7 +421,7 @@ export class SearchSession implements SearchSource {
           location: Search.foldText(location, language),
           unmarked: shown
             ? Search.foldText(
-                `${shown.location}\n${stripHtmlTags(shown.description)}\n${year ?? ''}`,
+                `${shown.location}\n${stripHtmlTags(shown.description)}\n${markers.map(EventAge.digitsOf).join('\n')}`,
                 language,
               ).text
             : '',

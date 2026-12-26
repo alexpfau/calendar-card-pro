@@ -98,6 +98,7 @@
   "eventTitle": "ชื่อเรื่อง",
   "eventNotes": "โน้ต",
   "eventSince": "ตั้งแต่ปี",
+  "eventSinceRange": "ป้อนปีตั้งแต่ 1000 ถึง {year}",
   "addEvent": "เพิ่มเหตุการณ์",
   "movedTo": "ย้ายไปที่ {time}",
   "undo": "เลิกทำ",

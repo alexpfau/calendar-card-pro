@@ -85,6 +85,7 @@
   "eventTitle": "Naslov",
   "eventNotes": "Opombe",
   "eventSince": "Od",
+  "eventSinceRange": "Vnesite leto od 1000 do {year}.",
   "addEvent": "Dodaj dogodek",
   "movedTo": "Premaknjeno na {time}",
   "undo": "Razveljavi",

@@ -93,6 +93,7 @@
   "eventTitle": "Títol",
   "eventNotes": "Notes",
   "eventSince": "Des de",
+  "eventSinceRange": "Introdueix un any entre 1000 i {year}.",
   "addEvent": "Afegeix un esdeveniment",
   "movedTo": "Nova hora: {time}",
   "undo": "Desfés",

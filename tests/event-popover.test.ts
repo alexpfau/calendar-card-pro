@@ -2074,15 +2074,154 @@ describe('an event that counts its years', () => {
     expect(sent(popover).description).toBe('Loves lemon cake');
   });
 
-  it('counts from the year a pattern found, and not on a title withheld', async () => {
-    const pattern = await open(params({ age: 1966 }, { description: '' }));
-    expect(titleOf(pattern)).toBe('Anna’s Birthday (60)');
-    expect(yearOf(pattern)).toBeNull();
-    pattern.el.remove();
-    const withheld = await open(
-      params({ age: false, display: { title: 'Busy', location: '', description: '' } }),
+  /** Edits, each saved from the notes given, as a viewer makes them: a field entered, typed in, left. */
+  const saved = async (description: string, edits: Array<['notes' | 'year' | 'title', string]>) => {
+    const popover = await open(params({}, { ...ONCE, description }));
+    for (const [field, value] of edits) {
+      if (field === 'notes') {
+        await editNotes(popover, value);
+        await leave(popover, 'textarea.notes');
+      } else {
+        const selector = field === 'year' ? 'input.year' : 'textarea.title';
+        await popover.type(selector, value);
+        await leave(popover, selector);
+      }
+    }
+    return popover;
+  };
+  const written = async (popover: Opened) => {
+    save(popover.el);
+    await vi.waitFor(() => expect(popover.writes()).toHaveLength(1));
+    return sent(popover).description;
+  };
+
+  const TICKETS = '<a href="https://example.org">Tickets</a><br>YEAR=<i>1976</i> year:1980';
+
+  it.each<[string, string, Array<['notes' | 'year' | 'title', string]>, string]>([
+    [
+      'a year changed, markup through it and another after it',
+      TICKETS,
+      [['year', '1999']],
+      '<a href="https://example.org">Tickets</a><br>YEAR=<i>1999</i> year:1980',
+    ],
+    [
+      'that year emptied',
+      TICKETS,
+      [['year', '']],
+      '<a href="https://example.org">Tickets</a><br><i></i> year:1980',
+    ],
+    ['the title alone, over that', TICKETS, [['title', 'Anna']], TICKETS],
+    [
+      'markers typed over, then a year',
+      'Cake YEAR=1976 YEAR=1980',
+      [
+        ['notes', 'Cake year:1990'],
+        ['year', '1999'],
+      ],
+      'Cake year:1999',
+    ],
+    [
+      'two markers typed, then a year',
+      'Cake',
+      [
+        ['notes', 'Cake YEAR=1976 year:1985'],
+        ['year', '1999'],
+      ],
+      'Cake YEAR=1999 year:1985',
+    ],
+    [
+      'the notes emptied, then a year',
+      'Cake\nYEAR=1976',
+      [
+        ['notes', ''],
+        ['year', '1999'],
+      ],
+      'YEAR=1999',
+    ],
+    ['digits of another script', 'Cake YEAR=1976', [['year', '١٩٨٥']], 'Cake YEAR=1985'],
+  ])('sends whole: %s', async (_name, description, edits, expected) => {
+    expect(await written(await saved(description, edits))).toBe(expected);
+  });
+
+  it.each(['x', ' ', '19', '19876', '2090', '0976'])(
+    'refuses %j as a year, says why, and changes nothing',
+    async (typed) => {
+      const popover = await saved('Cake\nyear:1976\nYEAR=1980', [['year', typed]]);
+      expect(yearOf(popover)!.value).toBe('1976');
+      expect(popover.root.querySelector('.error')!.textContent).toBe(
+        'Enter a year from 1000 to 2026.',
+      );
+      // The press that left the field does not close over what it says; the next one does.
+      expect(save(popover.el)).toBe(false);
+      expect(save(popover.el)).toBe(true);
+      expect(popover.writes()).toEqual([]);
+    },
+  );
+
+  it('reads half a year after an emptied field as neither', async () => {
+    const popover = await open(params({}, ONCE));
+    await popover.type('input.year', '');
+    await popover.type('input.year', '19');
+    await leave(popover, 'input.year');
+    expect(yearOf(popover)!.value).toBe('1976');
+    expect(titleOf(popover)).toBe('Anna’s Birthday (50)');
+    expect(save(popover.el)).toBe(false);
+    expect(save(popover.el)).toBe(true);
+  });
+
+  it('keeps a year to come that stands there, typed again or not', async () => {
+    const popover = await saved('YEAR=2090', [['year', '2090']]);
+    expect(popover.root.querySelector('.error')).toBeNull();
+    expect(save(popover.el)).toBe(true);
+  });
+
+  it.each<[string, string, string[]]>([
+    [
+      'line endings a text field changes',
+      'Cake\r\nTea\r\nYEAR=1976\r\nRoses  ',
+      ['Cake\nTea\nRoses  !', 'Cake\nTea\nRoses  '],
+    ],
+    ['a marker among the words', 'Cake YEAR=1976 today.', ['Cake today.!', 'Cake today.']],
+    ['a marker on a line of HTML', 'Cake<br>YEAR=1976', ['Cake!', '', 'Cake']],
+  ])(
+    'leaves nothing to save once an edit is taken back, over: %s',
+    async (_name, description, typed) => {
+      const popover = await saved(
+        description,
+        typed.map((words) => ['notes', words]),
+      );
+      expect(popover.buttons('.foot .primary')).toEqual([]);
+      await popover.type('textarea.title', 'Anna');
+      expect(await written(popover)).toBe(description);
+    },
+  );
+
+  it('keeps the row, and the focus in it, for a year only typed since it opened', async () => {
+    const popover = await saved('Cake', [['notes', 'Cake YEAR=1990']]);
+    const field = yearOf(popover)!;
+    await popover.type('input.year', '');
+    expect(yearOf(popover)).toBe(field);
+    await popover.type('input.year', '1986');
+    await leave(popover, 'input.year');
+    expect(await written(popover)).toBe('Cake YEAR=1986');
+  });
+
+  it('counts by what the card would, as title, notes and calendar stand now', async () => {
+    const countsFrom = vi.fn((id: string, title: string, notes: string) =>
+      id === ANNA.id ? null : Number(/\d{4}/.exec(title + notes)?.[0] ?? 0) || null,
     );
-    expect(titleOf(withheld)).toBe('Busy');
+    const popover = await open(
+      params({ countsFrom, calendars: [BEN, ANNA] }, { ...ONCE, description: 'YEAR=1976' }),
+    );
+    expect(titleOf(popover)).toBe('Anna’s Birthday (50)');
+    await popover.type('input.year', '1986');
+    expect(titleOf(popover)).toBe('Anna’s Birthday (40)');
+    await popover.type('textarea.title', 'Birthday 1996');
+    await leave(popover, 'textarea.title');
+    expect(titleOf(popover)).toBe('Birthday 1996 (30)');
+    choose(popover.root, '.cell.calendar', ANNA.id);
+    await popover.el.updateComplete;
+    expect(titleOf(popover)).toBe('Birthday 1996');
   });
 });
 

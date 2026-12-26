@@ -85,6 +85,7 @@
   "eventTitle": "Titel",
   "eventNotes": "Anteckningar",
   "eventSince": "Sedan",
+  "eventSinceRange": "Ange ett år från 1000 till {year}.",
   "addEvent": "Lägg till händelse",
   "movedTo": "Flyttad till {time}",
   "undo": "Ångra",

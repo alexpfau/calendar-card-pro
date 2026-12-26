@@ -93,6 +93,7 @@
   "eventTitle": "Pavadinimas",
   "eventNotes": "Pastabos",
   "eventSince": "Nuo",
+  "eventSinceRange": "Įveskite metus nuo 1000 iki {year}.",
   "addEvent": "Pridėti įvykį",
   "movedTo": "Perkelta į {time}",
   "undo": "Anuliuoti",

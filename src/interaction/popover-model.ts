@@ -190,10 +190,10 @@ export interface PopoverParams {
    */
   display?: { title: string; location: string; description: string };
   /**
-   * What the title's count of years is taken from where the notes' own marker is not: the year a
-   * calendar's `year_pattern` found, or false for a title that takes no count.
+   * The year the card would count the event from in a calendar, with a title and notes as they would
+   * be stored, or null. Left out, the notes' own marker says.
    */
-  age?: number | false;
+  countsFrom?: (calendarId: string, title: string, notes: string) => number | null;
   /**
    * Set for a private entry's event (`EntityConfig.private`): which fields `display` shows as
    * Private, after a lock. Such an event is drawn as text, with no map and nothing to change.

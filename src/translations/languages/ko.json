@@ -85,6 +85,7 @@
   "eventTitle": "제목",
   "eventNotes": "메모",
   "eventSince": "시작 연도",
+  "eventSinceRange": "1000부터 {year}까지의 연도를 입력하세요.",
   "addEvent": "일정 추가",
   "movedTo": "이동됨: {time}",
   "undo": "실행 취소",

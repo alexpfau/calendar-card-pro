@@ -1234,7 +1234,6 @@ class CalendarCardPro extends LitElement {
 
     const language = this.effectiveLanguage;
     const display = EventDetails.displayText(event, language);
-    const age = EventDetails.ageBase(event);
     const locked = EventDetails.privateFields(event, language);
     // A private event's own words never reach the popover; see `privateEntry`.
     const entry = locked ? EventDetails.privateEntry(stored, display) : stored;
@@ -1275,7 +1274,12 @@ class CalendarCardPro extends LitElement {
       calendarId,
       entry,
       display,
-      ...(age !== undefined && { age }),
+      countsFrom: (id, title, notes) =>
+        EventDetails.countedFrom(
+          id === calendarId ? event : this._eventIn(event, id),
+          title,
+          notes,
+        ),
       ...(locked && { private: { ...locked } }),
       color: calendar.color,
       calendars: [
@@ -13042,6 +13046,11 @@ class CalendarCardPro extends LitElement {
         times,
         canEdit: true,
         canDelete: false,
+        // Only where a calendar has a say in it; elsewhere the notes' marker alone does.
+        ...(this.config.entities.some(EventDetails.decidesCount) && {
+          countsFrom: (id, title, notes) =>
+            EventDetails.countedFrom(this._eventIn({ start: {}, end: {} }, id), title, notes),
+        }),
         anchor: origin,
         // The block stands for the event half: while the form shows a to-do, the grid shows that
         // to-do in its place, and the block comes back with the length it had.

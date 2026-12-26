@@ -85,6 +85,7 @@
   "eventTitle": "Título",
   "eventNotes": "Notas",
   "eventSince": "Desde",
+  "eventSinceRange": "Escribe un año entre 1000 y {year}.",
   "addEvent": "Añadir evento",
   "movedTo": "Nueva hora: {time}",
   "undo": "Deshacer",

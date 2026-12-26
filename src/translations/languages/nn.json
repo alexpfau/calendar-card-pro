@@ -85,6 +85,7 @@
   "eventTitle": "Tittel",
   "eventNotes": "Notat",
   "eventSince": "Sidan",
+  "eventSinceRange": "Skriv eit årstal frå 1000 til {year}.",
   "addEvent": "Legg til hending",
   "movedTo": "Flytta til {time}",
   "undo": "Angre",

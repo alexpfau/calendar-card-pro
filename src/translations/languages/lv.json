@@ -93,6 +93,7 @@
   "eventTitle": "Nosaukums",
   "eventNotes": "Piezīmes",
   "eventSince": "Kopš",
+  "eventSinceRange": "Ievadiet gadu no 1000 līdz {year}.",
   "addEvent": "Pievienot notikumu",
   "movedTo": "Pārvietots uz {time}",
   "undo": "Atsaukt",

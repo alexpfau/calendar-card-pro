@@ -85,6 +85,7 @@
   "eventTitle": "כותרת",
   "eventNotes": "הערות",
   "eventSince": "מאז",
+  "eventSinceRange": "יש להזין שנה בין 1000 ל-{year}.",
   "addEvent": "הוספת אירוע",
   "movedTo": "הועבר ל־{time}",
   "undo": "ביטול",

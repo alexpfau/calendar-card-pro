@@ -200,7 +200,7 @@ export function listsSeveralPlaces(event: Types.CalendarEventData, language: str
  * Built from `_source` rather than the row, which carries only what the card draws: a
  * location the grid hides, or any description while `show_description` is off, would be
  * empty there, and the title would carry the age count of the year the row was drawn with, where
- * the popover counts again as the event is edited (`ageBase`). So the popover shows
+ * the popover counts again as the event is edited (`countedFrom`). So the popover shows
  * every field the event has, whatever the card, a layout or the calendar leaves out of the rows.
  * A calendar's `show_location: false` and `show_description: false` tidy its rows and nothing
  * else; only `private` keeps a field out of the popover. A description keeps its markup, so the
@@ -248,30 +248,43 @@ export function displayText(
 }
 
 /**
- * What the popover counts an event's age or anniversary from, beside the marker in its notes, which
- * it reads itself: the year a calendar's `year_pattern` finds, and whether the title takes no count.
+ * Whether a calendar's options decide what its events count from, or that they count nothing.
  *
- * @param event - A rendered event
- * @returns The year, or false for a title that takes no count; undefined for neither
+ * @param entry - The calendar's entry
+ * @returns Whether {@link countedFrom} may differ from what the notes' marker says
  */
-export function ageBase(event: Types.CalendarEventData): number | false | undefined {
-  if (PrivateEvents.isPrivate(event)) return false;
-  const source = event._source ?? event;
+export const decidesCount = (entry: string | Types.EntityConfig): boolean =>
+  typeof entry !== 'string' &&
+  (entry.private === true ||
+    entry.year_pattern !== undefined ||
+    entry.replace_pattern !== undefined ||
+    entry.replace_with !== undefined);
+
+/**
+ * The year the card would count an event from with another title and other notes, for its details to
+ * count by as it is edited: by its calendar's `year_pattern` or the notes' marker, and by neither
+ * where the title takes no count.
+ *
+ * @param event - The event, stamped with its calendar's entry
+ * @param summary - The title, as it would be stored
+ * @param description - The notes, as they would be stored
+ * @returns The year, or null for none
+ */
+export function countedFrom(
+  event: Types.CalendarEventData,
+  summary: string,
+  description: string,
+): number | null {
+  if (PrivateEvents.isPrivate(event)) return null;
   const matched = event._matchedConfig;
-  const summary = source.summary ?? '';
   const rule = TextReplace.resolveTextReplacement(
     matched?.replace_field,
     matched?.replace_pattern,
     matched?.replace_with,
   );
   const title = TextReplace.applyTextReplacement(summary, rule, 'title');
-  if (EventAge.withholdsCount(summary, title)) return false;
-  if (!matched?.year_pattern) return undefined;
-  const text =
-    EventAge.resolveYearField(matched.year_field) === 'title'
-      ? summary
-      : stripHtmlTags(source.description ?? '');
-  return EventAge.readPatternYear(text, matched.year_pattern) ?? undefined;
+  if (EventAge.withholdsCount(summary, title)) return null;
+  return EventAge.countedFrom({ summary, description }, () => stripHtmlTags(description), matched);
 }
 
 /**

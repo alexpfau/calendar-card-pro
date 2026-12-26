@@ -98,6 +98,7 @@
   "eventTitle": "标题",
   "eventNotes": "备注",
   "eventSince": "始于",
+  "eventSinceRange": "请输入1000到{year}之间的年份。",
   "addEvent": "添加活动",
   "movedTo": "已移至 {time}",
   "undo": "撤销",
