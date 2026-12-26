@@ -482,6 +482,334 @@ describe('moving an event in a grid by drag', () => {
     );
   });
 
+  describe('while the days or their hours move under it', () => {
+    const FAIR = { summary: 'Fair', start: { date: '2026-06-17' }, end: { date: '2026-06-18' } };
+    /** Where the days lie: 40 px lower under an all-day event, and by `move` for anything else. */
+    const layOut = (card: Card, move: () => [number, number] = () => [0, 0]) => {
+      const top = card.shadowRoot!;
+      vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (
+        this: Element,
+      ) {
+        const index = [...top.querySelectorAll('.grid-day-body')].indexOf(this);
+        if (index < 0) return new DOMRect();
+        const [x, y] = move();
+        const band = top.querySelector('.grid-allday-band') ? 40 : 0;
+        return new DOMRect(50 + index * 100 + x, 80 + band + y, 100, 900);
+      });
+      for (const body of bodies(card)) vi.mocked(body.getBoundingClientRect).mockRestore();
+    };
+    const arrive = async (card: Card, events: unknown[]) => {
+      vi.mocked(card.hass.callApi).mockResolvedValue(events);
+      await (card as Card & { updateEvents(mode: string): Promise<void> }).updateEvents('reload');
+      await settle();
+      await card.updateComplete;
+    };
+    const actionsOf = (card: Card) => {
+      const actions: string[] = [];
+      card.addEventListener('hass-action', (ev) =>
+        actions.push((ev as Event & { detail: { action: string } }).detail.action),
+      );
+      return actions;
+    };
+    /** What a press that ended without a word leaves: nothing written, opened, run or drawn. */
+    const nothingOf = async (ran: Awaited<ReturnType<typeof mount>>, actions: string[]) => {
+      await settle();
+      ran.card.shadowRoot!.querySelector('ha-card')!.dispatchEvent(new MouseEvent('click'));
+      expect(ran.writes()).toEqual([]);
+      expect(ran.dialogs).toEqual([]);
+      expect(actions).toEqual([]);
+      expect(drawn(ran.card)).toEqual([]);
+      expect(origin(ran.card, 'Dentist')).toBeNull();
+    };
+
+    it.each(['mouse', 'touch'])(
+      'ends a %s drag with nothing written as an all-day event pushes the hours down',
+      async (pointerType) => {
+        const ran = await mount(DETAILS);
+        const { card } = ran;
+        const actions = actionsOf(card);
+        layOut(card);
+        const dentist = block(card, 'Dentist');
+        pointer(dentist, 'pointerdown', X(0), Y(14, 30), pointerType);
+        if (pointerType === 'touch') hold();
+        else pointer(dentist, 'pointermove', X(0), Y(14, 50), pointerType);
+        expect(drawn(card)).toHaveLength(1);
+        await arrive(card, [DENTIST, FAIR]);
+        expect(card.shadowRoot!.querySelector('.grid-allday-band')!.textContent).toContain('Fair');
+
+        pointer(dentist, 'pointermove', X(1), Y(14, 30), pointerType);
+        expect(drawn(card)).toEqual([]);
+        pointer(dentist, 'pointerup', X(1), Y(14, 30), pointerType);
+        await nothingOf(ran, actions);
+      },
+    );
+
+    it('lifts nothing where they moved between the press and the drag', async () => {
+      const ran = await mount(DETAILS);
+      const actions = actionsOf(ran.card);
+      layOut(ran.card);
+      const dentist = block(ran.card, 'Dentist');
+      pointer(dentist, 'pointerdown', X(0), Y(14, 30));
+      await arrive(ran.card, [DENTIST, FAIR]);
+      pointer(dentist, 'pointermove', X(0), Y(15, 30));
+      pointer(dentist, 'pointerup', X(0), Y(15, 30));
+      await nothingOf(ran, actions);
+    });
+
+    it.each([
+      ['down by a pixel', [0, 1]],
+      ['across', [100, 0]],
+    ] as const)('runs nothing at a release they moved %s before', async (_, by) => {
+      const ran = await mount({ event_tap_action: { action: 'more-info' }, ...ON_HOLD });
+      const actions = actionsOf(ran.card);
+      let moved: readonly [number, number] = [0, 0];
+      layOut(ran.card, () => [...moved]);
+      const dentist = block(ran.card, 'Dentist');
+      pointer(dentist, 'pointerdown', X(0), Y(14, 30));
+      pointer(dentist, 'pointermove', X(0), Y(15, 30));
+      expect(drawn(ran.card)).toHaveLength(1);
+      moved = by;
+      pointer(dentist, 'pointerup', X(0), Y(15, 30));
+      await nothingOf(ran, actions);
+    });
+
+    it('ends with the day it began on, though the grid starts a day later', async () => {
+      const ran = await mount(DETAILS);
+      const actions = actionsOf(ran.card);
+      layOut(ran.card);
+      const dentist = block(ran.card, 'Dentist');
+      pointer(dentist, 'pointerdown', X(0), Y(14, 30));
+      pointer(dentist, 'pointermove', X(0), Y(15, 30));
+      vi.setSystemTime(new Date('2026-06-18T00:00:05Z'));
+      await arrive(ran.card, [DENTIST, LUNCH]);
+      pointer(dentist, 'pointermove', X(0), Y(15, 31));
+      pointer(dentist, 'pointerup', X(0), Y(15, 31));
+      await settle();
+      expect(ran.writes()).toEqual([]);
+      expect(ran.dialogs).toEqual([]);
+      expect(actions).toEqual([]);
+      expect(drawn(ran.card)).toEqual([]);
+    });
+
+    it('goes on through an update that moves nothing', async () => {
+      const { card, writes } = await mount(DETAILS, [DENTIST, LUNCH]);
+      layOut(card);
+      const dentist = block(card, 'Dentist');
+      pointer(dentist, 'pointerdown', X(0), Y(14, 30));
+      pointer(dentist, 'pointermove', X(0), Y(14, 50));
+      await arrive(card, [DENTIST, LUNCH, SWIM]);
+      expect(card.shadowRoot!.textContent).toContain(SWIM.summary);
+      pointer(dentist, 'pointermove', X(1), Y(14, 30));
+      pointer(dentist, 'pointerup', X(1), Y(14, 30));
+      await settle();
+      expect(writes()).toEqual([dentistMovedTo('2026-06-18T14:00:00Z', '2026-06-18T15:00:00Z')]);
+    });
+
+    it('goes on where someone scrolls the hours under it', async () => {
+      const { card, writes } = await mount(DETAILS);
+      const area = card.shadowRoot!.querySelector('.content-container')!;
+      layOut(card, () => [0, -area.scrollTop]);
+      const dentist = block(card, 'Dentist');
+      pointer(dentist, 'pointerdown', X(0), Y(14, 30));
+      pointer(dentist, 'pointermove', X(0), Y(14, 50));
+      area.scrollTop = 60;
+      pointer(dentist, 'pointermove', X(0), Y(14, 30));
+      pointer(dentist, 'pointerup', X(0), Y(14, 30));
+      await settle();
+      expect(writes()).toEqual([dentistMovedTo('2026-06-17T15:00:00Z', '2026-06-17T16:00:00Z')]);
+    });
+
+    it('goes on through a scroll in a scaled dashboard, and one that leaves a pinned card', async () => {
+      const { card, writes } = await mount(DETAILS);
+      const area = card.shadowRoot!.querySelector('.content-container')!;
+      layOut(card, () => [0, -0.9 * area.scrollTop]);
+      const boxOf = vi.mocked(Element.prototype.getBoundingClientRect).getMockImplementation()!;
+      vi.mocked(Element.prototype.getBoundingClientRect).mockImplementation(function (
+        this: Element,
+      ) {
+        return this === area ? new DOMRect(0, 0, 450, 270) : boxOf.call(this);
+      });
+      Object.defineProperty(area, 'offsetWidth', { configurable: true, value: 500 });
+      const dentist = block(card, 'Dentist');
+      pointer(dentist, 'pointerdown', X(0), Y(14, 30));
+      pointer(dentist, 'pointermove', X(0), Y(14, 50));
+      area.scrollTop = 100;
+      document.documentElement.scrollTop = 44;
+      pointer(dentist, 'pointermove', X(0), Y(14, 30));
+      pointer(dentist, 'pointerup', X(0), Y(14, 30));
+      document.documentElement.scrollTop = 0;
+      await settle();
+      expect(writes()).toEqual([dentistMovedTo('2026-06-17T15:30:00Z', '2026-06-17T16:30:00Z')]);
+    });
+
+    it.each([
+      ['the page scrolls back past a pinned card', 56, 0, false],
+      ['the page scrolls back past a pinned card and a row arrives', 56, 0, true],
+      ['the page scrolls on', 252, -98, false],
+      ['the page scrolls on and a row arrives', 252, -98, true],
+    ])('ends only where the hours moved inside the card: %s', async (_, scrolled, by, arrives) => {
+      const page = document.documentElement;
+      const ran = await mount(DETAILS);
+      const { card } = ran;
+      const actions = actionsOf(card);
+      page.scrollTop = 154;
+      const moved = () => (page.scrollTop === 154 ? 0 : by);
+      layOut(card, () => [0, moved()]);
+      const boxOf = vi.mocked(Element.prototype.getBoundingClientRect).getMockImplementation()!;
+      vi.mocked(Element.prototype.getBoundingClientRect).mockImplementation(function (
+        this: Element,
+      ) {
+        return this === card ? new DOMRect(0, moved(), 400, 1000) : boxOf.call(this);
+      });
+      const dentist = block(card, 'Dentist');
+      pointer(dentist, 'pointerdown', X(0), Y(14, 30));
+      pointer(dentist, 'pointermove', X(0), Y(15, 30));
+      page.scrollTop = scrolled;
+      if (arrives) await arrive(card, [DENTIST, FAIR]);
+      pointer(dentist, 'pointermove', X(0) + 1, Y(15, 30));
+      pointer(dentist, 'pointerup', X(0) + 1, Y(15, 30));
+      page.scrollTop = 0;
+      if (arrives) return nothingOf(ran, actions);
+      await settle();
+      expect(ran.writes()).toHaveLength(1);
+    });
+
+    it('ends where a scroll cannot have carried the hours as far as they went', async () => {
+      const ran = await mount(DETAILS);
+      const actions = actionsOf(ran.card);
+      const area = ran.card.shadowRoot!.querySelector('.content-container')!;
+      layOut(ran.card, () => [0, area.scrollTop ? -60 : 0]);
+      const dentist = block(ran.card, 'Dentist');
+      pointer(dentist, 'pointerdown', X(0), Y(14, 30));
+      pointer(dentist, 'pointermove', X(0), Y(14, 50));
+      area.scrollTop = 40;
+      pointer(dentist, 'pointermove', X(0), Y(14, 40));
+      pointer(dentist, 'pointerup', X(0), Y(14, 40));
+      await nothingOf(ran, actions);
+    });
+
+    it('ends where a card that grows cuts the scroll of its hours short', async () => {
+      const ran = await mount(DETAILS);
+      const actions = actionsOf(ran.card);
+      const area = ran.card.shadowRoot!.querySelector('.content-container')!;
+      let visible = 300;
+      Object.defineProperty(area, 'scrollHeight', { configurable: true, value: 900 });
+      Object.defineProperty(area, 'clientHeight', { configurable: true, get: () => visible });
+      layOut(ran.card, () => [0, -area.scrollTop]);
+      area.scrollTop = 200;
+      const dentist = block(ran.card, 'Dentist');
+      pointer(dentist, 'pointerdown', X(0), Y(14, 30) - 200);
+      pointer(dentist, 'pointermove', X(0), Y(14, 50) - 200);
+      expect(drawn(ran.card)).toHaveLength(1);
+      // Someone scrolls on, and the card grows: the browser holds the scroll to what is left of it.
+      visible = 650;
+      area.scrollTop = 250;
+      pointer(dentist, 'pointermove', X(0) + 1, Y(14, 50) - 200);
+      pointer(dentist, 'pointerup', X(0) + 1, Y(14, 50) - 200);
+      await nothingOf(ran, actions);
+    });
+
+    it('ends as the grid draws other hours in the same place', async () => {
+      const ran = await mount(DETAILS);
+      const actions = actionsOf(ran.card);
+      layOut(ran.card);
+      const dentist = block(ran.card, 'Dentist');
+      pointer(dentist, 'pointerdown', X(0), Y(14, 30));
+      pointer(dentist, 'pointermove', X(0), Y(14, 50));
+      ran.card.setConfig({
+        entities: [ANNA],
+        days_to_show: 3,
+        show_empty_days: true,
+        view: 'grid',
+        time_grid: { start_time: '06:00', end_time: '21:00' },
+        ...DETAILS,
+      });
+      await settle();
+      await ran.card.updateComplete;
+      pointer(dentist, 'pointermove', X(0), Y(14, 51));
+      pointer(dentist, 'pointerup', X(0), Y(14, 51));
+      await nothingOf(ran, actions);
+    });
+
+    it('keeps the click of a finger let go where it was from what came under it, and no other', async () => {
+      const { card, writes, dialogs } = await mount(DETAILS);
+      layOut(card);
+      const dentist = block(card, 'Dentist');
+      pointer(dentist, 'pointerdown', X(0), Y(14, 30), 'touch', 1);
+      hold();
+      await arrive(card, [DENTIST, FAIR]);
+      const fair = card.shadowRoot!.querySelector('.grid-banner')!;
+      const clicked = (pointerId: number) => {
+        const click = new MouseEvent('click', {
+          bubbles: true,
+          composed: true,
+          cancelable: true,
+          detail: 1,
+        });
+        fair.dispatchEvent(Object.assign(click, { pointerId }));
+        return click.defaultPrevented;
+      };
+      // Not moved, it is let go over the event that came, which a browser clicks.
+      pointer(card.shadowRoot!.querySelector('ha-card')!, 'pointerup', X(0), Y(14, 30), 'touch', 1);
+      expect(clicked(1)).toBe(true);
+      await settle();
+      expect(writes()).toEqual([]);
+      expect(dialogs).toEqual([]);
+      // It was that one click.
+      clicked(1);
+      await settle();
+      expect(dialogs).toHaveLength(1);
+    });
+
+    it('lets the click of the next press through', async () => {
+      const { card, dialogs } = await mount(DETAILS);
+      layOut(card);
+      const dentist = block(card, 'Dentist');
+      pointer(dentist, 'pointerdown', X(0), Y(14, 30));
+      pointer(dentist, 'pointermove', X(0), Y(15, 30));
+      await arrive(card, [DENTIST, FAIR]);
+      pointer(dentist, 'pointermove', X(0), Y(15, 31));
+      pointer(document.body, 'pointerup', X(0), Y(15, 31));
+      const fair = card.shadowRoot!.querySelector('.grid-banner')!;
+      pointer(fair, 'pointerdown', X(0), 60);
+      const click = new MouseEvent('click', { bubbles: true, composed: true, detail: 1 });
+      pointer(fair, 'pointerup', X(0), 60);
+      fair.dispatchEvent(Object.assign(click, { pointerId: 1 }));
+      await settle();
+      expect(dialogs).toHaveLength(1);
+    });
+
+    it('ends as the element that captured the pointer is replaced', async () => {
+      const ran = await mount(DETAILS);
+      const { card } = ran;
+      layOut(card);
+      const dentist = block(card, 'Dentist');
+      const held = card.shadowRoot!.querySelector('ha-card')!;
+      pointer(dentist, 'pointerdown', X(0), Y(14, 30));
+      pointer(dentist, 'pointermove', X(0), Y(15, 30));
+      // The first to-do list draws a card of its own kind.
+      card.setConfig({
+        entities: [ANNA],
+        days_to_show: 3,
+        show_empty_days: true,
+        view: 'grid',
+        todo_lists: ['todo.chores'],
+        ...DETAILS,
+      });
+      await settle();
+      await card.updateComplete;
+      expect(held.isConnected).toBe(false);
+      expect(drawn(card)).toEqual([]);
+      // Released outside, it says nothing; the pointer only passes over the card afterwards.
+      const across = card.shadowRoot!.querySelector('ha-card')!;
+      pointer(across, 'pointermove', X(1), Y(12));
+      pointer(across, 'pointerup', X(1), Y(12));
+      await settle();
+      expect(ran.writes()).toEqual([]);
+      expect(ran.dialogs).toEqual([]);
+    });
+  });
+
   it('writes nothing for an event let go where it was taken from', async () => {
     const { card, writes, dialogs } = await mount(DETAILS);
     const dentist = block(card, 'Dentist');
@@ -549,7 +877,7 @@ describe('moving an event in a grid by drag', () => {
     ]);
   });
 
-  it('keeps the day the last move placed where nothing scrolled before the release', async () => {
+  it('writes nothing where the days moved before the release with nothing scrolled', async () => {
     const { card, writes } = await mount(DETAILS, [DENTIST, LUNCH]);
     pinAxis(card);
     const place = (offset: number) => {
@@ -562,20 +890,11 @@ describe('moving an event in a grid by drag', () => {
     pointer(lunch, 'pointerdown', 200, Y(12, 30));
     pointer(lunch, 'pointermove', 200, Y(12, 50));
     pointer(lunch, 'pointermove', 100, Y(15, 30));
-    // The boxes read differently at the release, the area unscrolled: the drop is where it was
-    // drawn, on June 17, not read again.
+    // The days read differently at the release, the area unscrolled: they moved by themselves.
     place(-50);
     pointer(lunch, 'pointerup', 100, Y(15, 30));
     await settle();
-    expect(writes()).toEqual([
-      expect.objectContaining({
-        uid: 'uid-lunch',
-        event: expect.objectContaining({
-          dtstart: '2026-06-17T15:00:00Z',
-          dtend: '2026-06-17T16:00:00Z',
-        }),
-      }),
-    ]);
+    expect(writes()).toEqual([]);
   });
 
   it("refuses the browser's text selection and drag while a press may move an event", async () => {
