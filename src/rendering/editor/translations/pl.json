@@ -1884,5 +1884,13 @@
   "month.narrow_scroll.helper": "Czy lista biegnie dalej dzień po dniu, a miesiąc można zwinąć do jednego tygodnia. Na pulpicie strona nie przewija się wtedy w tym miejscu palcem, więc Zawsze pasuje do tabletu na ścianie, którego strona nigdy się nie przewija. W przeciwnym razie pokazuje jeden dzień naraz.",
   "month.narrow_scroll.option.auto.label": "Tylko w pełnym rozmiarze",
   "month.narrow_scroll.option.on.label": "Zawsze",
-  "month.narrow_scroll.option.off.label": "Nigdy"
+  "month.narrow_scroll.option.off.label": "Nigdy",
+  "layouts.offered_narrow": "W przełączniku układu tylko na wąskich kartach",
+  "layouts.offered_wide": "W przełączniku układu tylko na szerokich kartach",
+  "layouts.todos_not_wide": "Dostępny tylko w pełnym rozmiarze i na wąskich kartach, więc szeroka karta nie może się w nim otworzyć",
+  "overview.start.offers_each": "Układy w przełączniku: {wide}, na wąskich kartach: {narrow}",
+  "overview.start.offers_narrow": "Układy w przełączniku na wąskich kartach: {count}",
+  "overview.start.offers_wide": "Układy w przełączniku na szerokich kartach: {count}",
+  "start.wide_offers": "Tylko szeroka karta oferuje {layout}, bo w tym układzie się otwiera.",
+  "chip.switcher_alone_wide": "Na szerokiej karcie przełącznik nie pojawi się, dopóki nie zostanie zaznaczony drugi układ."
 }

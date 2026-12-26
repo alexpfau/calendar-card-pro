@@ -1886,5 +1886,13 @@
   "month.narrow_scroll.helper": "Zerrendak egunez egun jarraitzen duen, hilabetea aste bakarrera tolestu daitekeela. Panel batean, orduan, orria ez da hor hatzarekin korritzen; beraz, Beti egokia da orria inoiz korritzen ez den hormako tableta baterako. Bestela, egun bat erakusten du aldiko.",
   "month.narrow_scroll.option.auto.label": "Tamaina osoan bakarrik",
   "month.narrow_scroll.option.on.label": "Beti",
-  "month.narrow_scroll.option.off.label": "Inoiz ez"
+  "month.narrow_scroll.option.off.label": "Inoiz ez",
+  "layouts.offered_narrow": "Antolamendu-hautatzailean txartel estuetan bakarrik",
+  "layouts.offered_wide": "Antolamendu-hautatzailean txartel zabaletan bakarrik",
+  "layouts.todos_not_wide": "Tamaina osoan eta txartel estuetan soilik eskaintzen da, beraz, txartel zabal bat ezin da horretan ireki",
+  "overview.start.offers_each": "{wide} antolamendu hautatzailean, {narrow} txartel estuetan",
+  "overview.start.offers_narrow": "{count} antolamendu hautatzailean txartel estuetan",
+  "overview.start.offers_wide": "{count} antolamendu hautatzailean txartel zabaletan",
+  "start.wide_offers": "Txartel zabal batek bakarrik eskaintzen du {layout}, hor irekitzen delako.",
+  "chip.switcher_alone_wide": "Txartel zabal batek ez du hautatzailerik marrazten bigarren antolamendu bat markatu arte."
 }

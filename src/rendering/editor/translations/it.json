@@ -1883,5 +1883,13 @@
   "month.narrow_scroll.helper": "Se l’elenco prosegue giorno dopo giorno, con il mese che si può comprimere a una settimana. Su una plancia la pagina allora non scorre più con il dito in quel punto, quindi Sempre è adatto a un tablet a parete la cui pagina non scorre mai. Altrimenti mostra un giorno alla volta.",
   "month.narrow_scroll.option.auto.label": "Solo a dimensione intera",
   "month.narrow_scroll.option.on.label": "Sempre",
-  "month.narrow_scroll.option.off.label": "Mai"
+  "month.narrow_scroll.option.off.label": "Mai",
+  "layouts.offered_narrow": "Nel selettore di layout solo sulle schede strette",
+  "layouts.offered_wide": "Nel selettore di layout solo sulle schede larghe",
+  "layouts.todos_not_wide": "Offerta solo a dimensione intera e sulle schede strette, quindi una scheda larga non può aprirsi in questa vista",
+  "overview.start.offers_each": "{wide} layout nel selettore, {narrow} sulle schede strette",
+  "overview.start.offers_narrow": "{count} layout nel selettore sulle schede strette",
+  "overview.start.offers_wide": "{count} layout nel selettore sulle schede larghe",
+  "start.wide_offers": "Solo una scheda larga offre {layout}, perché si apre lì.",
+  "chip.switcher_alone_wide": "Su una scheda larga il selettore non compare finché non è spuntato un secondo layout."
 }

@@ -1885,5 +1885,13 @@
   "month.narrow_scroll.helper": "Či zoznam pokračuje deň za dňom a mesiac sa dá zbaliť na jeden týždeň. Na paneli sa tam potom stránka neposúva prstom, takže Vždy sa hodí pre nástenný tablet, ktorého stránka sa nikdy neposúva. Inak zobrazuje vždy jeden deň.",
   "month.narrow_scroll.option.auto.label": "Iba v plnej veľkosti",
   "month.narrow_scroll.option.on.label": "Vždy",
-  "month.narrow_scroll.option.off.label": "Nikdy"
+  "month.narrow_scroll.option.off.label": "Nikdy",
+  "layouts.offered_narrow": "V prepínači rozloženia len na úzkych kartách",
+  "layouts.offered_wide": "V prepínači rozloženia len na širokých kartách",
+  "layouts.todos_not_wide": "Ponúka sa len v plnej veľkosti a na úzkych kartách, takže široká karta sa v ňom nemôže otvoriť",
+  "overview.start.offers_each": "Rozloženia v prepínači: {wide}, na úzkych kartách: {narrow}",
+  "overview.start.offers_narrow": "Rozloženia v prepínači na úzkych kartách: {count}",
+  "overview.start.offers_wide": "Rozloženia v prepínači na širokých kartách: {count}",
+  "start.wide_offers": "Len široká karta ponúka {layout}, pretože sa v ňom otvára.",
+  "chip.switcher_alone_wide": "Na širokej karte sa prepínač nezobrazí, kým nebude začiarknuté druhé rozloženie."
 }

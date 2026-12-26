@@ -676,7 +676,8 @@ const sharedForms = new WeakMap<SearchCtx, Readonly<Record<string, unknown>>>();
 function sharedData(ctx: SearchCtx): Readonly<Record<string, unknown>> {
   let data = sharedForms.get(ctx);
   if (data === undefined) {
-    data = Routing.workspaceFormData(ctx.config, 'shared', ctx.plan.pending);
+    // The card's own configuration: the one projected for the search's layout starts in that layout.
+    data = Routing.workspaceFormData(ctx.plan.config as Types.Config, 'shared', ctx.plan.pending);
     sharedForms.set(ctx, data);
   }
   return data;
@@ -777,7 +778,7 @@ function standing(
       return {
         field,
         status: { kind: state.kind, by: state.unmet.field },
-        data: top ? Routing.workspaceFormData(ctx.config, 'shared', ctx.plan.pending) : ctx.data,
+        data: top ? sharedData(ctx) : ctx.data,
         tag:
           state.kind === 'gated'
             ? Plan.needsTag(state.gate, gateData, ctx.language, labelNamer(ctx))

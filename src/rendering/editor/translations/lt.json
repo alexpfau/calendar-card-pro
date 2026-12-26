@@ -1885,5 +1885,13 @@
   "month.narrow_scroll.helper": "Ar sąrašas tęsiasi diena po dienos, o mėnesį galima suskleisti iki vienos savaitės. Skydelyje puslapis ten nebeslenka pirštu, todėl „Visada“ tinka sieninei planšetei, kurios puslapis niekada neslenka. Kitaip rodoma po vieną dieną.",
   "month.narrow_scroll.option.auto.label": "Tik rodinyje visu dydžiu",
   "month.narrow_scroll.option.on.label": "Visada",
-  "month.narrow_scroll.option.off.label": "Niekada"
+  "month.narrow_scroll.option.off.label": "Niekada",
+  "layouts.offered_narrow": "Išdėstymo perjungiklyje tik siaurose kortelėse",
+  "layouts.offered_wide": "Išdėstymo perjungiklyje tik plačiose kortelėse",
+  "layouts.todos_not_wide": "Siūloma tik visu dydžiu ir siaurose kortelėse, todėl plati kortelė negali atsidaryti šiuo išdėstymu",
+  "overview.start.offers_each": "Išdėstymų perjungiklyje: {wide}, siaurose kortelėse: {narrow}",
+  "overview.start.offers_narrow": "Išdėstymų siaurų kortelių perjungiklyje: {count}",
+  "overview.start.offers_wide": "Išdėstymų plačių kortelių perjungiklyje: {count}",
+  "start.wide_offers": "Tik plati kortelė siūlo „{layout}“, nes ja atsidaro.",
+  "chip.switcher_alone_wide": "Plačioje kortelėje perjungiklis nerodomas, kol nepažymėtas antras išdėstymas."
 }

@@ -1885,5 +1885,13 @@
   "month.narrow_scroll.helper": "Om listan fortsätter dag efter dag, med en månad som kan fällas ihop till en vecka. På en kontrollpanel rullar sidan då inte längre under fingret där, så Alltid passar en väggplatta vars sida aldrig rullar. Annars visas en dag i taget.",
   "month.narrow_scroll.option.auto.label": "Bara i full storlek",
   "month.narrow_scroll.option.on.label": "Alltid",
-  "month.narrow_scroll.option.off.label": "Aldrig"
+  "month.narrow_scroll.option.off.label": "Aldrig",
+  "layouts.offered_narrow": "I layoutväljaren bara på smala kort",
+  "layouts.offered_wide": "I layoutväljaren bara på breda kort",
+  "layouts.todos_not_wide": "Erbjuds bara i full storlek och på smala kort, så ett brett kort kan inte öppnas med den",
+  "overview.start.offers_each": "{wide} layouter i väljaren, {narrow} på smala kort",
+  "overview.start.offers_narrow": "{count} layouter i väljaren på smala kort",
+  "overview.start.offers_wide": "{count} layouter i väljaren på breda kort",
+  "start.wide_offers": "Bara ett brett kort erbjuder {layout}, eftersom det öppnas där.",
+  "chip.switcher_alone_wide": "På ett brett kort visas väljaren inte förrän ytterligare en layout är markerad."
 }

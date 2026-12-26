@@ -1885,5 +1885,13 @@
   "month.narrow_scroll.helper": "목록을 날마다 이어서 표시하고 월을 한 주로 접을 수 있게 할지 정합니다. 대시보드에서는 그 부분을 손가락으로 밀어도 페이지가 스크롤되지 않으므로, 항상은 페이지가 스크롤되지 않는 벽걸이 태블릿에 알맞습니다. 그렇지 않으면 한 번에 하루씩 표시합니다.",
   "month.narrow_scroll.option.auto.label": "크게 보기에서만",
   "month.narrow_scroll.option.on.label": "항상",
-  "month.narrow_scroll.option.off.label": "안 함"
+  "month.narrow_scroll.option.off.label": "안 함",
+  "layouts.offered_narrow": "좁은 카드의 레이아웃 전환기에만 있음",
+  "layouts.offered_wide": "넓은 카드의 레이아웃 전환기에만 있음",
+  "layouts.todos_not_wide": "크게 보기와 좁은 카드에서만 제공되므로 넓은 카드를 이 레이아웃으로 열 수 없습니다",
+  "overview.start.offers_each": "전환기에 레이아웃 {wide}개, 좁은 카드에서는 {narrow}개",
+  "overview.start.offers_narrow": "좁은 카드의 전환기에 레이아웃 {count}개",
+  "overview.start.offers_wide": "넓은 카드의 전환기에 레이아웃 {count}개",
+  "start.wide_offers": "넓은 카드만 {layout}(으)로 열리므로 넓은 카드에서만 제공합니다.",
+  "chip.switcher_alone_wide": "넓은 카드에서는 두 번째 레이아웃을 선택할 때까지 전환기가 표시되지 않습니다."
 }

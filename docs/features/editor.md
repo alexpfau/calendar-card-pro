@@ -382,7 +382,8 @@ Cards), narrow cards in Month (Day List) · 4 layouts in the switcher**.
 - **Layout Switcher** has a checkbox per layout, under **Layouts in Switcher**. The layout the card opens
   in stays checked. Picking a start the switcher did not offer adds it there, and a line names the
   layouts it offers now. The switcher itself is turned on and off with the **View Switcher** chip on
-  Card & Header.
+  Card & Header. A narrow card also offers what it opens in; where that makes its switcher another than
+  a wide card's, the page and the layouts' rows say which card offers what.
 - **Where the two starts differ, a switch at the top says which one the preview draws:** press **Wide
   Cards** or **Narrow Cards** to see either. It stays in view as you scroll.
 
@@ -1393,7 +1394,8 @@ a search result opens one.
   on Start & Layout Switcher. A part only one layout has, such as
   the Grid's hour labels, opens on that layout's page; any other opens under the layout the
   preview shows. On Full-Size Settings, where the preview shows the full-size card, a part of its
-  toolbar opens that page's **Toolbar**.
+  toolbar opens that page's **Toolbar**, and a part whose setting full size has its own value for opens
+  that value under **Also Set for Full Size**.
 - A heading's first setting opens there, as a search result does, even where it was folded.
 - On a phone the preview sits below the editor. Tap a part once to outline it, then tap it again
   to open it; the editor scrolls back up to the setting.

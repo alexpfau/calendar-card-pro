@@ -32,6 +32,8 @@ export type PickTarget =
        * the first one drawn there; the first again where it is not drawn.
        */
       readonly field?: FieldId;
+      /** The line of `overlay:` it is, under Also Set for Full Size, by its path in the YAML. */
+      readonly line?: string;
     }
   /**
    * The page of what a legend chip stands for: the profile its `data-calendar` names
@@ -75,11 +77,20 @@ const TOOLBAR_HEADINGS: ReadonlySet<string> = new Set([
  * the to-do parts its opener owns, the sidebar, the rail and the rows. The sidebar's button is the
  * full-size card's own, as its other controls are.
  *
+ * A part whose one setting `overlay:` has a line of its own for opens that line, since a change of
+ * the card's would leave full size as it is.
+ *
  * @param target - Where the part opens on the card's own pages
+ * @param ownLine - The line `overlay:` holds for a setting, by its path in the YAML
  * @returns Where it opens for the full-size card
  */
-export function fullSizeTarget(target: PickTarget): PickTarget {
+export function fullSizeTarget(
+  target: PickTarget,
+  ownLine: (field: FieldId) => string | undefined = () => undefined,
+): PickTarget {
   if (!('page' in target)) return target;
+  const line = target.field && ownLine(target.field);
+  if (line !== undefined) return { page: 'full_size', heading: 'heading.full_size_more', line };
   if (!TOOLBAR_HEADINGS.has(`${target.page}/${target.heading}`)) return target;
   const field = target.field?.replace(/^card:toolbar\./, 'actions:overlay.toolbar.');
   return { page: 'full_size', heading: 'heading_toolbar', ...(field !== undefined && { field }) };

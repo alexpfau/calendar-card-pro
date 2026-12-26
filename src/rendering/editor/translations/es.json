@@ -1883,5 +1883,13 @@
   "month.narrow_scroll.helper": "Si la lista sigue día tras día, con el mes plegable a una semana. En un panel, la página deja entonces de desplazarse con el dedo en esa zona, así que Siempre conviene a una tableta de pared cuya página nunca se desplaza. Si no, muestra un día cada vez.",
   "month.narrow_scroll.option.auto.label": "Solo a tamaño completo",
   "month.narrow_scroll.option.on.label": "Siempre",
-  "month.narrow_scroll.option.off.label": "Nunca"
+  "month.narrow_scroll.option.off.label": "Nunca",
+  "layouts.offered_narrow": "En el selector de diseño solo en tarjetas estrechas",
+  "layouts.offered_wide": "En el selector de diseño solo en tarjetas anchas",
+  "layouts.todos_not_wide": "Solo se ofrece a tamaño completo y en tarjetas estrechas, así que una tarjeta ancha no puede abrirse en él",
+  "overview.start.offers_each": "{wide} diseños en el selector, {narrow} en tarjetas estrechas",
+  "overview.start.offers_narrow": "{count} diseños en el selector en tarjetas estrechas",
+  "overview.start.offers_wide": "{count} diseños en el selector en tarjetas anchas",
+  "start.wide_offers": "Solo una tarjeta ancha ofrece {layout}, porque se abre ahí.",
+  "chip.switcher_alone_wide": "Una tarjeta ancha no muestra el selector hasta que se marque un segundo diseño."
 }

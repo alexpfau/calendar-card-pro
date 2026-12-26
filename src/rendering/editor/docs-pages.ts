@@ -25,7 +25,7 @@ export const PAGE_DOCS: Readonly<Record<DocsPage, string>> = {
   weather: '/features/weather',
   taps_refresh: '/features/actions',
   full_size: '/features/actions#opening-the-card-full-size',
-  start: '/features/header-toolbar#starting-another-way-on-a-narrow-card',
+  start: '/features/editor#where-the-card-opens',
   year: '/features/year-view',
   todos: '/features/todos',
   entry: '/features/core-settings#entity-configuration',

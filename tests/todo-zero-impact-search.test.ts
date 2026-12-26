@@ -46,7 +46,7 @@
  * Start & Layout Switcher then took the place of Narrow Start's page (backlog item 764): its row, the
  * three settings of a narrow card and Layouts in Switcher moved there with their trails, and Starting
  * Layout, found on the overview until then, is a setting of that page, which says Agenda for either of
- * its views. Day List Under the Month (backlog item 776) adds a row per workspace.
+ * its views, wherever the search began: the card's own start, never the layout searched in. Day List Under the Month (backlog item 776) adds a row per workspace.
  *
  * Every name is invented.
  */

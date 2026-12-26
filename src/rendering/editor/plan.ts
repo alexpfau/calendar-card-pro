@@ -2028,8 +2028,8 @@ function defaultHere(field: IndexedField, ctx: PlanCtx): { readonly value: unkno
   const target = { kind: 'field', field, workspace: ctx.workspace } as const;
   const said = withoutLayoutLine(target, ctx);
   if (said) return { value: shownValue(said.config, ctx.workspace, field, said.pending) };
-  const here = Reset.reset(impliedState(ctx), target);
-  const bare = Reset.reset(here.state, { kind: 'field', field, workspace: 'shared' });
+  const here = withoutLine(field, ctx);
+  const bare = Reset.reset(here, { kind: 'field', field, workspace: 'shared' });
   return appliesAfter(field, ctx, bare.state);
 }
 

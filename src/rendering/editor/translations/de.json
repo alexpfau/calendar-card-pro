@@ -1885,5 +1885,13 @@
   "month.narrow_scroll.helper": "Ob die Liste Tag für Tag weiterläuft, wobei sich der Monat auf eine Woche einklappen lässt. Auf einem Dashboard scrollt die Seite dort dann nicht mehr mit dem Finger, daher passt „Immer“ zu einem Wandtablet, dessen Seite nie scrollt. Sonst zeigt sie immer nur einen Tag.",
   "month.narrow_scroll.option.auto.label": "Nur in der Großansicht",
   "month.narrow_scroll.option.on.label": "Immer",
-  "month.narrow_scroll.option.off.label": "Nie"
+  "month.narrow_scroll.option.off.label": "Nie",
+  "layouts.offered_narrow": "Nur auf schmalen Karten im Layout-Umschalter",
+  "layouts.offered_wide": "Nur auf breiten Karten im Layout-Umschalter",
+  "layouts.todos_not_wide": "Nur in der Großansicht und auf schmalen Karten angeboten, daher kann eine breite Karte nicht damit starten",
+  "overview.start.offers_each": "{wide} Layouts im Umschalter, {narrow} auf schmalen Karten",
+  "overview.start.offers_narrow": "{count} Layouts im Umschalter schmaler Karten",
+  "overview.start.offers_wide": "{count} Layouts im Umschalter breiter Karten",
+  "start.wide_offers": "Nur eine breite Karte bietet {layout} an, da sie sich damit öffnet.",
+  "chip.switcher_alone_wide": "Auf einer breiten Karte erscheint der Umschalter erst, wenn ein zweites Layout angehakt ist."
 }

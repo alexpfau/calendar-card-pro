@@ -150,6 +150,8 @@ import * as Shown from './shown';
 import * as SourceMove from './source-move';
 import * as Split from './split';
 import * as SplitReview from './split-review';
+import * as Starts from './starts';
+import { type StartsIn, layoutOf } from './starts';
 import { DOCS_SITE, STORIES, type StoryId } from './stories';
 import { EDITOR_STRINGS, interpolate } from './strings';
 import styles from './styles';
@@ -200,7 +202,7 @@ import { RETURN_PARTS } from '../../config/idle-return';
 import * as CardProfiles from '../../config/profiles';
 import { type TodoSetup, viewFullSizeOnly } from '../../config/todo-config';
 import * as Types from '../../config/types';
-import { LAYOUT_NAMES, type Place, modesOf } from '../../config/v8/layouts';
+import { LAYOUT_NAMES, type Place } from '../../config/v8/layouts';
 import { NARROW_BELOW, narrowStart, spelledOut } from '../../config/v8/resolve';
 import type { Mode } from '../../config/v8/types';
 import * as ViewConfig from '../../config/view';
@@ -835,18 +837,7 @@ const START_FIELDS: ReadonlyArray<FieldId> = [
 
 /** What Starting Layout offers, and what it writes. */
 type StartEntry = Workspace.SwitcherLayout | 'todos';
-const START_ENTRIES: ReadonlyArray<StartEntry> = [...Workspace.SWITCHER_LAYOUTS, 'todos'];
 const START_SCHEMA: ReadonlyArray<HaFormSchema> = [{ name: 'view', selector: { text: {} } }];
-
-/** Where a card opens: a layout and its mode, or To-dos, which has none. */
-interface StartsIn {
-  readonly entry: StartEntry;
-  readonly place?: Place;
-}
-
-/** The layout a start names, in the YAML's word; To-dos is none. */
-const layoutOf = (entry: StartEntry): LayoutLines.ModePage | undefined =>
-  entry === 'todos' ? undefined : entry === 'grid' ? 'time_grid' : entry;
 
 /** The toolbar's Open Full Size chip, which leads to what it opens the card with while pressed. */
 const OPEN_FULL_SIZE = 'card:toolbar.overlay' as FieldId;
@@ -1929,7 +1920,7 @@ export class CalendarCardProEditor extends LitElement {
     }
     if (route.kind === 'page' && START_PAGES.has(route.page)) {
       // The preview is a narrow card's width, so it draws either start whatever its width is.
-      if (this._narrowStartsIn() === undefined) return undefined;
+      if (!this._starts().differs) return undefined;
       return {
         config: this._startConfig(this._rawConfig, this._startPreview),
         authored: this._rawConfig,
@@ -2084,7 +2075,7 @@ export class CalendarCardProEditor extends LitElement {
   private _renderPreviewLine(ctx: SchemaCtx): TemplateResult | typeof nothing {
     const route = this._nav.route;
     if (route.kind === 'page' && START_PAGES.has(route.page)) {
-      if (!this._canPick || this._narrowStartsIn() === undefined) return nothing;
+      if (!this._canPick || !this._starts().differs) return nothing;
       return this._renderWhichStart(ctx, this._startPreview, (start) => {
         this._startPreview = start;
       });
@@ -3001,14 +2992,19 @@ export class CalendarCardProEditor extends LitElement {
 
   /**
    * Where a part opens: where the part map says, or, while the preview draws the card as full size
-   * opens it, the full-size card's own Toolbar for a part of its toolbar (`pick.ts` ›
-   * `fullSizeTarget`).
+   * opens it, the full-size card's own Toolbar for a part of its toolbar and its own line for a
+   * setting `overlay:` holds one for (`pick.ts` › `fullSizeTarget`).
    *
    * @param part - The part
    * @returns Where it opens
    */
   private _pickTarget(part: PickView.PickedPart): Pick.PickTarget {
-    return this._previewedScope()?.fullSize ? Pick.fullSizeTarget(part.target) : part.target;
+    if (!this._previewedScope()?.fullSize) return part.target;
+    const lines = Audit.fullSizeLines(this._rawConfig.overlay, this._config!);
+    return Pick.fullSizeTarget(
+      part.target,
+      (field) => lines.find((line) => line.field === field)?.text,
+    );
   }
 
   /**
@@ -3126,6 +3122,7 @@ export class CalendarCardProEditor extends LitElement {
     let route: Navigation.Route;
     let heading: string | undefined;
     let field: FieldId | undefined;
+    let line: string | undefined;
     if ('profile' in target) {
       const id = PickView.profileOf(part.element);
       if (id === undefined || !this._profileList().some((each) => each.id === id)) return;
@@ -3192,6 +3189,7 @@ export class CalendarCardProEditor extends LitElement {
       }
       heading = target.heading;
       field = target.field;
+      line = target.line;
     }
     this._open(route, 'pick', 'push', heading ?? '');
     const opened = this._nav.route;
@@ -3199,6 +3197,16 @@ export class CalendarCardProEditor extends LitElement {
       const group = this.renderRoot.querySelector(
         `.page-group[data-heading="${CSS.escape(heading ?? '')}"]`,
       );
+      const own =
+        line === undefined
+          ? null
+          : (group?.querySelector<HTMLElement>(`[data-full-size="${CSS.escape(line)}"]`) ?? null);
+      if (own) {
+        Focus.scrollToTopSettled(this, own);
+        own.querySelector<HTMLElement>('button')?.focus({ preventScroll: true });
+        this._say(this._string(ctx, 'search.showing', { label }));
+        return;
+      }
       const named =
         field !== undefined && group?.querySelector(`[data-field="${CSS.escape(field)}"]`)
           ? field
@@ -7753,12 +7761,9 @@ export class CalendarCardProEditor extends LitElement {
       const mode = this._modeName({ layout, mode: this._opensIn({ layout }) }, ctx);
       facts.push(t('layouts.opens_in').replace('{mode}', mode));
     }
-    const wide = this._startsIn();
-    const narrow = this._narrowStartsIn();
-    if (wide.entry === entry) {
-      facts.push(narrow === undefined ? t('layouts.starts') : t('layouts.starts_wide'));
-    }
-    if (narrow?.entry === entry) {
+    const { wide, narrow, differs } = this._starts();
+    if (wide.entry === entry) facts.push(differs ? t('layouts.starts_wide') : t('layouts.starts'));
+    if (differs && narrow?.entry === entry) {
       const mode = modeOf(narrow);
       facts.push(
         mode === undefined
@@ -7767,9 +7772,10 @@ export class CalendarCardProEditor extends LitElement {
       );
     }
     if (QuickSetup.opensFullSize(this._rawConfig)) {
+      const onTodos = FullSize.fullSizePreview(this._rawConfig).start === 'todos';
       const { place } = FullSize.fullSizeSummary(this._rawConfig);
-      if (place.layout === layout) {
-        const mode = modeOf({ entry, place });
+      if (onTodos ? entry === 'todos' : place.layout === layout) {
+        const mode = onTodos ? undefined : modeOf({ entry, place });
         facts.push(
           mode === undefined
             ? t('layouts.starts_full')
@@ -7777,38 +7783,40 @@ export class CalendarCardProEditor extends LitElement {
         );
       }
     }
-    if (entry === 'todos') {
-      if (viewFullSizeOnly(this._config!)) facts.push(t('layouts.todos_full_size_only'));
-    } else {
-      const offered = Config.switcherOffers({
-        toolbar: this._config!.toolbar,
-        view: Routing.switcherStart(this._config!),
-      }).map(Workspace.switcherLayout);
-      if (offered.length > 0 && !offered.includes(entry)) facts.push(t('layouts.not_offered'));
-    }
+    const offers = this._offersOf(entry, t);
+    if (offers !== undefined) facts.push(offers);
     return facts;
   }
 
-  /** What the card opens in: the layout and its mode, or To-dos. */
-  private _startsIn(): StartsIn {
-    const entry = Routing.startingLayout(this._config!);
-    const layout = layoutOf(entry);
-    return {
-      entry,
-      ...(layout && { place: { layout, mode: this._opensIn({ layout }) } }),
-    };
+  /**
+   * Which switcher of the card's leaves a layout or To-dos out, a wide card's, a narrow one's or both,
+   * where it is drawn: a start is always offered where it is one, so the two can differ.
+   *
+   * @param entry - The layout, or To-dos
+   * @param t - The editor's strings
+   * @returns What its row says, or undefined where it is offered wherever a switcher is drawn
+   */
+  private _offersOf(entry: StartEntry, t: (key: string) => string): string | undefined {
+    const { wide, narrow = wide } = this._starts();
+    const holds = ({ offered }: Starts.CardStart) =>
+      Starts.isDrawn(offered) && offered.includes(entry);
+    if (holds(wide) !== holds(narrow)) {
+      return holds(narrow) ? t('layouts.offered_narrow') : t('layouts.offered_wide');
+    }
+    if (holds(wide)) return undefined;
+    if (entry === 'todos') {
+      return viewFullSizeOnly(this._config!) && narrow.entry !== 'todos'
+        ? t('layouts.todos_full_size_only')
+        : undefined;
+    }
+    const isLeftOut = ({ offered }: Starts.CardStart) =>
+      offered.length > 0 && !offered.includes(entry);
+    return isLeftOut(wide) || isLeftOut(narrow) ? t('layouts.not_offered') : undefined;
   }
 
-  /** What a narrow card opens in, or undefined where that is what a wide one does. */
-  private _narrowStartsIn(): StartsIn | undefined {
-    if (Todos.todoOnly(this._config!)) return undefined;
-    const { view, mode } = Value.narrowFormBlock(this._config!);
-    const entry = START_ENTRIES.find((each) => each === view);
-    if (entry === undefined) return undefined;
-    const layout = layoutOf(entry);
-    if (layout === undefined) return { entry };
-    const picked = modesOf(layout).find((each) => each === mode);
-    return { entry, place: { layout, mode: picked ?? this._opensIn({ layout }) } };
+  /** What the card opens in and offers, wide and narrow (`starts.ts`). */
+  private _starts(): Starts.CardStarts {
+    return Starts.cardStarts(this._rawConfig);
   }
 
   /** A start in words: "Agenda (Day Cards)", or "To-do". */
@@ -7848,29 +7856,27 @@ export class CalendarCardProEditor extends LitElement {
   /** What Start & Layout Switcher's row says: where the card opens, and how many layouts it offers. */
   private _startSummary(ctx: SchemaCtx): string {
     if (Todos.todoOnly(this._config!)) return this._string(ctx, 'overview.start.todo_only');
-    const narrow = this._narrowStartsIn();
-    const start = this._startWords(this._startsIn(), ctx);
-    const opens =
-      narrow === undefined
-        ? this._string(ctx, 'overview.start.opens', { start })
-        : this._string(ctx, 'overview.start.opens_narrow', {
-            start,
-            narrow: this._startWords(narrow, ctx),
-          });
-    const count = this._offeredCount();
-    return count < 2
-      ? opens
-      : [opens, this._string(ctx, 'overview.start.offers', { count })].join(
-          Summary.SUMMARY_SEPARATOR,
-        );
-  }
-
-  /** How many layouts the card's switcher offers, To-dos among them; none where it draws none. */
-  private _offeredCount(): number {
-    const setup = Todos.todoSetupOf(this._config!, this._rawConfig);
-    const views = Config.switcherEntries(this._config!, setup);
-    return new Set(views.map((view) => (view === 'todos' ? view : Workspace.switcherLayout(view))))
-      .size;
+    const { wide, narrow = wide, differs } = this._starts();
+    const start = this._startWords(wide, ctx);
+    const opens = differs
+      ? this._string(ctx, 'overview.start.opens_narrow', {
+          start,
+          narrow: this._startWords(narrow, ctx),
+        })
+      : this._string(ctx, 'overview.start.opens', { start });
+    const [onWide, onNarrow] = [wide, narrow].map(({ offered }) =>
+      Starts.isDrawn(offered) ? offered.length : 0,
+    );
+    if (onWide === 0 && onNarrow === 0) return opens;
+    const offers =
+      onWide === onNarrow
+        ? this._string(ctx, 'overview.start.offers', { count: onWide })
+        : onNarrow === 0
+          ? this._string(ctx, 'overview.start.offers_wide', { count: onWide })
+          : onWide === 0
+            ? this._string(ctx, 'overview.start.offers_narrow', { count: onNarrow })
+            : this._string(ctx, 'overview.start.offers_each', { wide: onWide, narrow: onNarrow });
+    return [opens, offers].join(Summary.SUMMARY_SEPARATOR);
   }
 
   /**
@@ -7884,16 +7890,20 @@ export class CalendarCardProEditor extends LitElement {
   private _fullSizeLinkTo(key: string, ctx: SchemaCtx): PageView.CrossLink {
     const page = PAGES.find((each) => FULL_SIZE_PAGES.has(each.id))!;
     const { view, place, days } = FullSize.fullSizeSummary(this._rawConfig);
+    const onTodos = FullSize.fullSizePreview(this._rawConfig).start === 'todos';
     // Agenda by the mode it opens in, which its days are for.
-    const layout =
-      place.layout === 'agenda' ? this._modeName(place, ctx) : this._layoutTitle(view, ctx);
+    const layout = onTodos
+      ? this._string(ctx, 'view.option.todos.label')
+      : place.layout === 'agenda'
+        ? this._modeName(place, ctx)
+        : this._layoutTitle(view, ctx);
     const count =
       days === 1
         ? this._string(ctx, 'full_size.days_one')
         : this._string(ctx, 'full_size.days', { count: days });
     return {
       text:
-        view === 'month' || view === 'year'
+        onTodos || view === 'month' || view === 'year'
           ? this._string(ctx, 'full_size.link_month', { layout })
           : this._string(ctx, 'full_size.link', { layout, days: count }),
       // The page's title alone, which names full size itself, so the link reads the same wherever
@@ -7912,7 +7922,7 @@ export class CalendarCardProEditor extends LitElement {
    */
   private _renderStartModes(ctx: SchemaCtx): TemplateResult | typeof nothing {
     if (Todos.todoOnly(this._config!)) return nothing;
-    const { entry, place } = this._startsIn();
+    const { entry, place } = this._starts().wide;
     if (place === undefined) return nothing;
     const layout = this._string(ctx, `view.option.${entry}.label`);
     const route: Navigation.Route =
@@ -7935,14 +7945,14 @@ export class CalendarCardProEditor extends LitElement {
    * @returns The line, or nothing
    */
   private _renderStartWidths(ctx: SchemaCtx): TemplateResult | typeof nothing {
-    const narrow = this._narrowStartsIn();
-    if (narrow === undefined) return nothing;
+    const { wide, narrow, differs } = this._starts();
+    if (!differs || narrow === undefined) return nothing;
     const { below } = narrowStart({ narrow: this._rawConfig.narrow });
     return html`<p class="hint start-widths">
       ${this._string(ctx, 'start.widths', {
         width: below,
         narrow: this._startWords(narrow, ctx),
-        wide: this._startWords(this._startsIn(), ctx),
+        wide: this._startWords(wide, ctx),
       })}
     </p>`;
   }
@@ -7963,7 +7973,7 @@ export class CalendarCardProEditor extends LitElement {
     const { options } = (
       field.node.selector as { select: { options: ReadonlyArray<SelectOption> } }
     ).select;
-    const wide = this._startsIn();
+    const { wide, narrow } = this._starts();
     // The first choice of a narrow start follows another setting, whose value its line says.
     const follows =
       field.id === STARTING_LAYOUT
@@ -7971,7 +7981,12 @@ export class CalendarCardProEditor extends LitElement {
         : field.id === 'card:narrow.view'
           ? this._string(ctx, 'start.same_layout', { start: this._startWords(wide, ctx) })
           : this._sameModeLine(ctx);
-    const fullSizeOnly = viewFullSizeOnly(this._config!);
+    // Offered On holds a wide card back alone: a narrow one opens on To-dos where its start says so.
+    const wideOnly = field.id === STARTING_LAYOUT && viewFullSizeOnly(this._config!);
+    const keptOut =
+      narrow?.entry === 'todos'
+        ? this._string(ctx, 'layouts.todos_not_wide')
+        : this._string(ctx, 'layouts.todos_full_size_only');
     return Overview.startList({
       field: field.id,
       legend: groupName(name, show),
@@ -7981,8 +7996,7 @@ export class CalendarCardProEditor extends LitElement {
         label: option.label,
         image: option.image as string | undefined,
         description: option.value === Value.SAME_START ? follows : option.description,
-        ...(option.value === 'todos' &&
-          fullSizeOnly && { disabled: this._string(ctx, 'layouts.todos_full_size_only') }),
+        ...(option.value === 'todos' && wideOnly && { disabled: keptOut }),
       })),
       value: String(Routing.atPath(all, field.dataPath, field.node.name)),
       line: show?.line,
@@ -8004,7 +8018,7 @@ export class CalendarCardProEditor extends LitElement {
 
   /** What the first choice of a narrow card's mode follows: "Now Day Cards, as set on Agenda's page". */
   private _sameModeLine(ctx: SchemaCtx): string | undefined {
-    const narrow = this._narrowStartsIn();
+    const { narrow } = this._starts();
     if (narrow?.place === undefined) return undefined;
     const { layout } = narrow.place;
     return this._string(ctx, 'start.same_mode', {
@@ -8213,7 +8227,7 @@ export class CalendarCardProEditor extends LitElement {
     const keptEntries = lists
       ? Chips.entriesKeptOnStart(this._config!, Chips.cardSwitcher(this._config!, setup), view)
       : undefined;
-    const offered = Config.switcherOffers(this._config!);
+    const before = this._starts().wide.offered;
     // The view, the Grid notice it brings and the switcher's list it keeps are one step.
     const done = this._commit(
       this._string(ctx, 'history.change', { setting: this._string(ctx, 'view') }),
@@ -8240,13 +8254,8 @@ export class CalendarCardProEditor extends LitElement {
     );
     // The starting layout is always one the switcher offers, so picking another can add it to
     // what the switcher offers: a line says which layouts it offers now.
-    const now = Config.switcherOffers(this._config!);
-    const layoutsOf = (views: ReadonlyArray<Types.EffectiveView>) => [
-      ...new Set(views.map(Workspace.switcherLayout)),
-    ];
-    const before = layoutsOf(offered);
-    const after = layoutsOf(now);
-    if (!done || after.length < 2 || after.every((each) => before.includes(each))) return;
+    const after = this._starts().wide.offered;
+    if (!done || !Starts.isDrawn(after) || after.every((each) => before.includes(each))) return;
     const layouts = EditorLocalize.formatList(
       ctx.language,
       after.map((each) => this._switcherName(each, ctx)),
@@ -10377,20 +10386,25 @@ export class CalendarCardProEditor extends LitElement {
     fullSize: boolean,
     ctx: SchemaCtx,
   ): Array<{ id?: string; text: string }> {
+    const { wide, narrow, differs } = this._starts();
+    const each = !fullSize && differs && narrow !== undefined;
     const notes: Array<{ id?: string; text: string }> = [];
-    if (alone !== undefined)
-      notes.push({ id: alone, text: this._string(ctx, 'chip.switcher_alone') });
+    if (alone !== undefined) {
+      const key =
+        each && Starts.isDrawn(narrow.offered) ? 'chip.switcher_alone_wide' : 'chip.switcher_alone';
+      notes.push({ id: alone, text: this._string(ctx, key) });
+    }
     if (fullSize) return notes;
     if (this._layoutsNotice !== undefined) notes.push({ text: this._layoutsNotice });
-    const narrow = this._narrowStartsIn();
-    const setup = Todos.todoSetupOf(this._config!, this._rawConfig);
-    const offered = Config.switcherEntries(this._config!, setup).map((view) =>
-      view === 'todos' ? view : Workspace.switcherLayout(view),
-    );
-    if (narrow !== undefined && offered.length > 0 && !offered.includes(narrow.entry)) {
-      const layout = this._string(ctx, `view.option.${narrow.entry}.label`);
-      notes.push({ text: this._string(ctx, 'start.narrow_offers', { layout }) });
-    }
+    if (!each) return notes;
+    const note = (key: string, entry: StartEntry) =>
+      notes.push({
+        text: this._string(ctx, key, { layout: this._string(ctx, `view.option.${entry}.label`) }),
+      });
+    const offersAlone = (one: Starts.CardStart, other: Starts.CardStart) =>
+      Starts.isDrawn(one.offered) && !other.offered.includes(one.entry);
+    if (offersAlone(narrow, wide)) note('start.narrow_offers', narrow.entry);
+    if (offersAlone(wide, narrow)) note('start.wide_offers', wide.entry);
     return notes;
   }
 

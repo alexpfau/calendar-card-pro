@@ -1885,5 +1885,13 @@
   "month.narrow_scroll.helper": "Vai saraksts turpinās dienu pēc dienas un mēnesi var sakļaut līdz vienai nedēļai. Infopanelī lapa tur vairs neritinās ar pirkstu, tāpēc “Vienmēr” der sienas planšetei, kuras lapa nekad neritinās. Citādi tas rāda pa vienai dienai.",
   "month.narrow_scroll.option.auto.label": "Tikai pilna izmēra skatā",
   "month.narrow_scroll.option.on.label": "Vienmēr",
-  "month.narrow_scroll.option.off.label": "Nekad"
+  "month.narrow_scroll.option.off.label": "Nekad",
+  "layouts.offered_narrow": "Izkārtojuma pārslēdzējā tikai šaurās kartēs",
+  "layouts.offered_wide": "Izkārtojuma pārslēdzējā tikai platās kartēs",
+  "layouts.todos_not_wide": "Piedāvāts tikai pilnā izmērā un šaurās kartēs, tāpēc plata karte nevar atvērties šajā izkārtojumā",
+  "overview.start.offers_each": "Izkārtojumi pārslēdzējā: {wide}, šaurās kartēs: {narrow}",
+  "overview.start.offers_narrow": "Izkārtojumi pārslēdzējā šaurās kartēs: {count}",
+  "overview.start.offers_wide": "Izkārtojumi pārslēdzējā platās kartēs: {count}",
+  "start.wide_offers": "Tikai plata karte piedāvā „{layout}“, jo tā atveras tajā.",
+  "chip.switcher_alone_wide": "Platā kartē pārslēdzējs netiek rādīts, kamēr nav atzīmēts otrs izkārtojums."
 }

@@ -1885,5 +1885,13 @@
   "month.narrow_scroll.helper": "Kas loend jätkub päev päeva järel ja kuu saab ühele nädalale kokku voltida. Töölaual ei keri leht seal siis enam sõrmega, seega sobib Alati seinatahvlile, mille leht ei keri kunagi. Muidu näitab see korraga üht päeva.",
   "month.narrow_scroll.option.auto.label": "Ainult täissuuruses vaates",
   "month.narrow_scroll.option.on.label": "Alati",
-  "month.narrow_scroll.option.off.label": "Mitte kunagi"
+  "month.narrow_scroll.option.off.label": "Mitte kunagi",
+  "layouts.offered_narrow": "Paigutuse vahetajas ainult kitsastel kaartidel",
+  "layouts.offered_wide": "Paigutuse vahetajas ainult laiadel kaartidel",
+  "layouts.todos_not_wide": "Pakutakse ainult täissuuruses ja kitsastel kaartidel, seega ei saa lai kaart selles avaneda",
+  "overview.start.offers_each": "{wide} paigutust vahetajas, kitsastel kaartidel {narrow}",
+  "overview.start.offers_narrow": "{count} paigutust vahetajas kitsastel kaartidel",
+  "overview.start.offers_wide": "{count} paigutust vahetajas laiadel kaartidel",
+  "start.wide_offers": "Ainult lai kaart pakub paigutust {layout}, sest see avaneb selles.",
+  "chip.switcher_alone_wide": "Laial kaardil ei kuvata vahetajat enne, kui teine paigutus on märgitud."
 }

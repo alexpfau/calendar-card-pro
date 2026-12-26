@@ -1891,5 +1891,13 @@
   "month.narrow_scroll.option.auto.label": "拡大表示のみ",
   "month.narrow_scroll.option.on.label": "常に",
   "month.narrow_scroll.option.off.label": "しない",
-  "start.layout_mode": "{layout}（{mode}）"
+  "start.layout_mode": "{layout}（{mode}）",
+  "layouts.offered_narrow": "幅の狭いカードのレイアウト切り替えにのみあります",
+  "layouts.offered_wide": "幅の広いカードのレイアウト切り替えにのみあります",
+  "layouts.todos_not_wide": "拡大表示と幅の狭いカードでのみ使えるため、幅の広いカードをこのレイアウトで開くことはできません",
+  "overview.start.offers_each": "切り替えに{wide}個のレイアウト、幅の狭いカードでは{narrow}個",
+  "overview.start.offers_narrow": "幅の狭いカードの切り替えに{count}個のレイアウト",
+  "overview.start.offers_wide": "幅の広いカードの切り替えに{count}個のレイアウト",
+  "start.wide_offers": "{layout}を選べるのは、それで開く幅の広いカードだけです。",
+  "chip.switcher_alone_wide": "幅の広いカードでは、2つ目のレイアウトにチェックを入れるまでレイアウト切り替えは表示されません。"
 }

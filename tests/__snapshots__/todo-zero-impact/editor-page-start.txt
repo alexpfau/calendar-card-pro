@@ -719,7 +719,7 @@ dom 2: switcher names todos
               #text "\n    "
             #text "\n    "
             #comment "?lit$#$"
-            <a class="docs-link" target="_blank" rel="noopener noreferrer" href="https://calendar-card-pro.alexpfau.com/features/header-toolbar#starting-another-way-on-a-narrow-card">
+            <a class="docs-link" target="_blank" rel="noopener noreferrer" href="https://calendar-card-pro.alexpfau.com/features/editor#where-the-card-opens">
               #comment "?lit$#$"
               <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
                 #text "\n    "
@@ -1486,7 +1486,7 @@ dom 2: switcher names todos
               #text "\n    "
             #text "\n    "
             #comment "?lit$#$"
-            <a class="docs-link" target="_blank" rel="noopener noreferrer" href="https://calendar-card-pro.alexpfau.com/features/header-toolbar#starting-another-way-on-a-narrow-card">
+            <a class="docs-link" target="_blank" rel="noopener noreferrer" href="https://calendar-card-pro.alexpfau.com/features/editor#where-the-card-opens">
               #comment "?lit$#$"
               <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
                 #text "\n    "

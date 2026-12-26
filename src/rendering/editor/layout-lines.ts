@@ -245,7 +245,8 @@ function ownBlocks(
   if (view === 'month') {
     return [
       [['month', 'day_list'], (key) => NARROW.includes(key)],
-      [['month'], () => true],
+      // One of those the YAML holds for all of Month is read by nothing, so it is no line of a page's.
+      [['month'], (key) => !NARROW.includes(key)],
     ];
   }
   const { onlyKeys } = VIEW_BLOCKS[view]!;

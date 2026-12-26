@@ -215,6 +215,9 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'overview.start.opens': 'Opens in {start}',
   'overview.start.opens_narrow': 'Opens in {start}, narrow cards in {narrow}',
   'overview.start.offers': '{count} layouts in the switcher',
+  'overview.start.offers_each': '{wide} layouts in the switcher, {narrow} on narrow cards',
+  'overview.start.offers_narrow': '{count} layouts in the switcher on narrow cards',
+  'overview.start.offers_wide': '{count} layouts in the switcher on wide cards',
   'overview.start.todo_only': 'Applies once the card has a calendar',
   'overview.full_size': 'Full Size',
   // The line leading to the Full-Size Settings page, from Taps and from the toolbar's chips: what
@@ -237,6 +240,8 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   // A layout row's button, which opens the layout's page.
   'layouts.settings_named': '{layout} Settings',
   'layouts.todos_full_size_only': 'Offered full size only, so the card cannot open in it',
+  'layouts.todos_not_wide':
+    'Offered full size and on narrow cards only, so a wide card cannot open in it',
   // Under a layout's name on its row: what the card does with it, each a phrase of its own.
   'layouts.opens_in': 'Opens in {mode}',
   'layouts.starts': 'The card starts here',
@@ -246,6 +251,8 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'layouts.starts_full': 'Full size starts here',
   'layouts.starts_full_in': 'Full size starts here, in {mode}',
   'layouts.not_offered': 'Not in the layout switcher',
+  'layouts.offered_narrow': 'In the layout switcher on narrow cards only',
+  'layouts.offered_wide': 'In the layout switcher on wide cards only',
   // Start & Layout Switcher. A start in a sentence: "Agenda (Day Cards)".
   'start.layout_mode': '{layout} ({mode})',
   'start.opens_in': '{layout} opens in {mode}, set with the modes viewers can pick:',
@@ -256,6 +263,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   // Under a narrow card's start: which one applies at which width.
   'start.widths': 'Under {width} px: {narrow}. From {width} px: {wide}.',
   'start.narrow_offers': 'A narrow card offers {layout} too, since it opens there.',
+  'start.wide_offers': 'Only a wide card offers {layout}, since it opens there.',
   // Under a layout's name on its page, and the line there.
   'layouts.layout': 'Layout',
   'layouts.page_note': "This layout's own settings. Opening them changes nothing on the card.",
@@ -1344,6 +1352,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   // Under "View Switcher offers", where the list stored offers the starting layout alone, so View
   // Switcher is on and the card draws no switcher; "checked" as its checkboxes are.
   'chip.switcher_alone': 'No switcher is drawn until a second layout is checked.',
+  'chip.switcher_alone_wide': 'A wide card draws no switcher until a second layout is checked.',
   // The qualifier lines under the toolbar's chips, one for each pressed control with a choice.
   'chip.qualifier.layouts': 'View Switcher offers',
   'chip.qualifier.legend': 'Calendar Filter shows',
