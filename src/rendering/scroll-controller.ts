@@ -54,6 +54,8 @@ const LANE_START = 8;
 
 /** What the scrolling body asks of the card. */
 export interface ScrollHost {
+  /** Runs what measures with a day's motion held where it ends. */
+  atRest(run: () => void): void;
   dayIsOpen(): boolean;
   effectiveConfig(): Types.Config;
   effectiveView(): Types.EffectiveView;
@@ -275,7 +277,7 @@ export class ScrollController {
     this._headPinWatched = parts;
     this._headPinObserver = new ResizeObserver(() => {
       const current = this._headPinWatched;
-      if (current) this._applyHeadPin(current);
+      if (current) this._host.atRest(() => this._applyHeadPin(current));
     });
     for (const target of new Set([parts.head, parts.band, parts.grid, parts.area])) {
       if (target) this._headPinObserver.observe(target);

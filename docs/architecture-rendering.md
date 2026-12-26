@@ -592,6 +592,13 @@ state on the card and nowhere else.
   Where a height leaves less than two hours under the dates and one row of it, Grid draws both on one
   line (`GridRoom.fitHead`, `Config._gridLow`), told from what they took at full height for these days at
   this width, so what the one line changes never brings them back.
+- **The step.** A day grows out of the date pressed, and the view behind settles back around it, over
+  `TIMING.STEP` (`utils/switch-motion.ts` › `step`), as full size grows out of what opened it. Every way
+  in and out runs through `_open` and `_leave`, which note the step. It begins right after the draw, in
+  the same task (`CalendarCardPro.performUpdate` › `playStep`), so no frame can paint the day at rest
+  first, whatever asked for the draw. A scaled box measures otherwise, so a later draw finds the step held
+  where it ends (`SwipeController.atRest`), and the card draws once more when it is over. Without motion
+  the day and the view are simply there, and a full-size card that opens on a day grows by itself.
 - **The keyboard.** Focus goes to the heading, and back to the day on the view behind. Escape is one
   layer: a menu, a picker or a dialog takes it first, then the day, then the full-size dialog, which
   asks the card for one before it closes (`leaveOpenedDay`). With focus on nothing, one listener on
