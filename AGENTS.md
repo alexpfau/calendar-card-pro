@@ -93,12 +93,13 @@ dashboard for nobody. The card loads `editor.js` for it (`_reportConfig`) only w
 too, asked at every draw, since Home Assistant keeps the cards of a view that is left. `docs/contributing.md` tells a bug reporter how. Import it
 from nothing the card loads: `check:bundle` reads one such warning from the built pair.
 
-**A released build holds no `Logger.debug` or `Logger.info` call** (`dropQuietLogs`, 3.5 KB gzip -9);
-only a dev build prints those. A message someone needs for a bug report is a `Logger.warn`, which a
-released card prints at level 1: one line, once, naming no event, entity or template. The build
-fails on a dropped call holding a call or a getter it does not know to change nothing
-(`PURE_IN_LOGS`, `READ_IN_LOGS`: add one only after reading it), and on a logger imported or used
-under any name but `Logger`, whose calls would stay.
+**A released build holds no `Logger.debug` or `Logger.info` call** (`dropQuietLogs`, 3.5 KB gzip
+-9); only a dev build prints those. A message someone needs for a bug report is a `Logger.warn`,
+which a released card prints at level 1: one line naming no event, entity or template, and said once
+through `warnOnce` (`utils/warn-once.ts`), which counts it only when it prints, since the level is
+mostly set on an open page. The build fails on a dropped call holding more than plain values and the
+calls and getters known to change nothing (`PURE_IN_LOGS`, `READ_IN_LOGS`: add one only after
+reading it), and on a logger imported or used under any name but `Logger`, whose calls would stay.
 
 **The dialogs' file.** What a press opens over the page is `dialogs.js`: the event popover, the Day
 Panel, search, the date picker, full size and their shell. It is about 40 KB gzip -9 that no first

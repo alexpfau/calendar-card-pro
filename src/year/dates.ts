@@ -557,12 +557,12 @@ export class YearDates {
     if (!buttons) return nothing;
     const at = day.getTime();
     const title = monthDayTitle(day, language);
+    // The tooltip is the button's name: beside a label with the same words it would be read twice.
     const name = buttons.name?.(at) ?? (buttons.label ? `${buttons.label}, ${title}` : title);
     return html`<div
       class="year-item-day"
       role="button"
       tabindex="0"
-      aria-label=${name}
       title=${name}
       .calendarCardDaySlot=${Activation.daySlot(at)}
       .calendarCardDayAdd=${at}

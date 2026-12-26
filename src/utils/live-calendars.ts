@@ -17,6 +17,7 @@
  */
 
 import * as Logger from './logger';
+import { warnOnce } from './warn-once';
 import * as Zone from './zone';
 import * as Constants from '../config/constants';
 import * as Types from '../config/types';
@@ -507,7 +508,7 @@ function open(
             registry.support = 'no';
             registry.unsupportedAt = Date.now();
             rememberSupport(registry, false);
-            Logger.warn('Home Assistant cannot push calendar changes; polling instead');
+            warnOfPolling(registry);
           } else if (code) {
             registry.support = 'yes';
             rememberSupport(registry, true);
@@ -539,6 +540,14 @@ function open(
     registry.probe = gate;
     subscription.unsubscribe = send();
   }
+}
+
+/** The connections whose calendars are said to be polled. */
+const polled = new WeakSet<Registry>();
+
+/** Says that Home Assistant, before 2026.5, cannot push calendar changes. */
+function warnOfPolling(registry: Registry): void {
+  warnOnce(polled, registry, 'Home Assistant cannot push calendar changes; polling instead');
 }
 
 /**
@@ -574,7 +583,10 @@ function acquire(
   if (registry.support === 'no' && Date.now() - registry.unsupportedAt >= PROBE_AGAIN_AFTER) {
     registry.support = 'unknown';
   }
-  if (registry.support === 'no') return null;
+  if (registry.support === 'no') {
+    warnOfPolling(registry);
+    return null;
+  }
 
   const key = keyOf(entityId, window);
   let subscription = registry.subscriptions.get(key);

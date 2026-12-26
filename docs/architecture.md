@@ -257,7 +257,7 @@ src/
 │   ├── grid-parts.ts             # What both grids share: day names, month names, what a press opens
 │   ├── heading.ts                # A year's name in the toolbar
 │   ├── heights.ts                # How high a month is, from the card's room alone
-│   ├── holds.ts                  # How much each day's list holds, counted after the paint
+│   ├── holds.ts                  # What each day's list holds, counted after the paint
 │   ├── last.ts                   # Something worked out, kept until what it came from changes
 │   ├── looks.ts                  # Each calendar's color, faces and icon, read once per draw
 │   ├── measure.ts                # The room a year was drawn in, and what its words measure
@@ -619,11 +619,18 @@ of dates asks for the plan without them (`PlanAsk.shades`) and has those events 
 A day, a trip and a mark carry the same press targets as the other layouts' (`rendering/activation.ts`),
 so the card's own recognizer runs them. A day of the Planner is listed whatever `day_tap_action`
 says (`_dayPressOn`), in the Day Panel, which reads the year's events in place of the page's
-(`_drawnEvents`). How much each list holds is counted by that same reading, a month at a time once the
-year is on screen (`year/holds.ts`): a day is named with it, and a mark opens itself only where it is all
-its day holds. It is counted only once every
-calendar and to-do list has answered, those outside `year.sources` too; until then a mark lists its
-day, and no day is said to be empty.
+(`_drawnEvents`). What each list holds is counted by that same reading, a month at a time once the
+year is on screen (`year/holds.ts`): a day is named with it, in number and in words (`_countDays`,
+`label-names.ts` › `sayHeld`), and a mark opens itself only where it is all its day holds. It is counted
+only once every calendar and to-do list has answered, those outside `year.sources` too; until then a
+mark lists its day, and a day says that it is loading and what the year draws of it, never that it is
+empty.
+
+Months side by side are elements of their own, which stick, snap and are drawn by themselves, so the
+rows of their table can hold none of them. Thirty-two empty rows beside the track take the dates and
+the names out of the months by `aria-owns` (`YearColumns._drawMonths`). What reads a table counts a
+row's cells and doesn't go by `aria-colindex`, so every row has a cell for every month that is drawn:
+an empty one where the month has no such date, and none at all for months too far away to have days.
 
 ### The To-do File
 

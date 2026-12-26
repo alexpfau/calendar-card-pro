@@ -278,18 +278,14 @@ export interface MonthLastLine {
  * The last lines of a short grid's busy days: on each day that hides something, the first hidden
  * item, and how much is left. A bar that found no line in its row is drawn there as its day's
  * piece, and goes on through the days after it until one has a count to end with, so a trip hidden
- * by one busy day still reads as one bar on the others. Grid's all-day band ends by the same rule
- * (`bandLastRows` in `rendering/grid.ts`).
+ * by one busy day still reads as one bar on the others.
  *
  * @param layout - The row, laid out with every busy day's last line kept free
  * @param onMore - The to-dos each day's count takes in beside its events, by column
  * @returns The lines, in column order
  */
 export function monthLastLines(
-  layout: {
-    readonly placements: ReadonlyArray<Pick<MonthPlacement, 'item' | 'lines'>>;
-    readonly days: readonly MonthDayLayout[];
-  },
+  layout: MonthWeekLayout,
   onMore: (column: number) => number = () => 0,
 ): MonthLastLine[] {
   const tall = new Set(

@@ -5,6 +5,7 @@
 
 import * as FormatUtils from './format';
 import * as Logger from './logger';
+import { warnOnce } from './warn-once';
 import * as WeatherI18n from './weather-i18n';
 import { weatherEntityOf } from './weather-position';
 import * as Zone from './zone';
@@ -271,9 +272,10 @@ export function formatCondition(
     return undefined;
   }
 
-  if (text === condition && !untranslatedConditions.has(condition)) {
-    untranslatedConditions.add(condition);
-    Logger.warn(
+  if (text === condition) {
+    warnOnce(
+      untranslatedConditions,
+      condition,
       `Home Assistant has no translation for the weather condition "${condition}", so the card ` +
         'shows it as it is',
     );

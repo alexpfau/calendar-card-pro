@@ -45,7 +45,7 @@ import type { arriveFrom, switchSide } from '../utils/switch-motion';
 import type { ChoiceMembers, TodoChoice } from '../utils/todo-choice';
 
 /** The kit's shape; a change to it is a new version, which the card and module must share. */
-export const KIT_VERSION = 225;
+export const KIT_VERSION = 229;
 
 /**
  * What the card hands `todos.js`: the card's own Lit, and its logger. Only what the card already
@@ -193,12 +193,12 @@ export interface TodoKit {
 }
 
 /**
- * Whom a card's to-dos can be assigned to (backlog items 817, 821): every profile, once each, in
- * profile order, and which of its lists take assignees. Resolved by the card from its profiles.
+ * Whom a card's to-dos can be assigned to (backlog items 817, 821): every profile this viewer sees,
+ * once each, in profile order, and which of its lists take assignees. Resolved by the card from its profiles.
  */
 export interface TodoRoster {
   /**
-   * Every profile, in the card's order, each with the token a to-do's notes store for it: the
+   * Every profile this viewer sees, in the card's order, each with the token a to-do's notes store for it: the
    * profile's id. One Home Assistant person linked by two profiles is two people here.
    */
   readonly people: ReadonlyArray<RosterPerson>;
@@ -225,8 +225,9 @@ export interface RosterPerson {
   /** The profile's id, the same as `token`. */
   readonly profile: string;
   /**
-   * The Home Assistant person the profile links, where it does: an older build stored this as the
-   * token, which reads as the first profile in order linking that person (`canonicalToken`).
+   * The Home Assistant person the profile links, where it is the first of the card's profiles to: an
+   * older build stored this as the token, which reads as that profile (`canonicalToken`), and as
+   * no one while it is hidden from this viewer.
    */
   readonly person?: string;
   /** Its name as the card shows it: written, else its person's, else its first calendar's or list's. */
@@ -674,7 +675,7 @@ export interface TodoRuntime {
   sync?(host: TodoHost): void;
   /**
    * The card drew again: where the filter's hidden lists changed since, from this card, another or
-   * another tab, an open add form or details of the host are told on a channel of their own
+   * another tab, or whom the viewer sees did, an open add form or details of the host are told on a channel of their own
    * (`Session.filterWatchers`), so they read the lists the filter shows now (backlog item 670).
    */
   filtered?(host: TodoHost): void;

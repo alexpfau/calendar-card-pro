@@ -171,8 +171,10 @@ profiles:
 ```
 
 Write it on the profile. On a calendar inside one it does nothing. The conditions are those of a card's **Visibility** tab,
-in [Showing a Calendar Under Conditions](/features/core-settings#showing-a-calendar-under-conditions). In the visual editor
-it is **Who Sees It** on the profile's page.
+in [Showing a Calendar Under Conditions](/features/core-settings#showing-a-calendar-under-conditions). In the visual editor it is **Who Sees It** on the profile's page.
+
+Who doesn't see a profile can't assign a to-do to it either. One assigned to it already stays so, and reads to them as
+not assigned if it is nobody else's.
 
 ::: warning Tidy, Not Secret
 The card still loads what it hides. To keep what a calendar says off the card, use

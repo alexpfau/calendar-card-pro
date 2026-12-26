@@ -115,7 +115,6 @@ card then reaches layouts that kept their own.
   `min_lane_width` makes room.
 - **A new lane is 56 pixels wide** at least over several days, so that a name fits. A card that draws lanes already
   keeps 40. For more days on a new one, write `min_lane_width: 40`.
-- **The last row of all-day events** ends in the next event and "+1", not in "+2 more".
 - **One day opens at now,** or at its first event on another day, where a card with a height of its own opened at
   `start_time`.
 - **On a low card** the all-day events take a third of the room at most, and where less than two hours would stay

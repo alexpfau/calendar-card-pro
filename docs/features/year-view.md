@@ -143,7 +143,7 @@ profiles:
         day_tint: true
 ```
 
-The break's name stands in the first place with room, and a line marks its days. Up to three shades lie over each
+The break's name stands on its first day, or on the first with room, and a line marks its days. Up to three shades lie over each
 other. The list of dates shows a break as any other event. [Month](/features/month-view#shading-the-days-of-a-school-break)
 shades it too.
 

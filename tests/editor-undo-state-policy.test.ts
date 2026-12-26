@@ -53,6 +53,8 @@ const POLICY: Readonly<Record<string, ReadonlyArray<string>>> = {
     '_adding',
     // The line Add Here left on a profile's page.
     '_attachNote',
+    // The calendar Add Here asks about, while it does: nothing is written until it is acknowledged.
+    '_addAsks',
     // Move & Copy while open, and whether it stays on the page Move Here opened it from: nothing is
     // written until Apply, one undo step.
     '_moveCopy',
@@ -135,8 +137,6 @@ const POLICY: Readonly<Record<string, ReadonlyArray<string>>> = {
     '_split',
     '_splitDone',
     '_newEntries',
-    // Quick Setup's review listing every setting Apply replaces.
-    '_reviewAll',
     // The calendars that hide what an event's details show, until the line naming them is drawn.
     '_pendingDetails',
     // Calendar Filter's form last named this session, for its chip pressed on again, the card's

@@ -89,7 +89,7 @@ card_height: 600px
 ```
 
 - **An hour is never lower than 24 pixels.** Below that, the hours scroll, and the dates stay at the top.
-- **All-day events take a third of the room at most.**
+- **All-day events take a third of the room at most,** or two rows.
 - **One day opens where it is worth reading:** today an hour before now, moving on with the time, and any other day at
   its first event. Once you scroll, the hours stay where you put them. Several days open at `start_time`.
 - **A low card keeps two hours in view.** Its dates then take one line, and a count beside each stands for its all-day
@@ -107,9 +107,9 @@ time_grid:
   allday_band_max_rows: 5
 ```
 
-| Option                             | Type   | Default | Description                                                                                                                    |
-| ---------------------------------- | ------ | ------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| `time_grid → allday_band_max_rows` | number | `3`     | Most rows. Where a day has more, its last one ends in "+2", from four rows on it says "+2 more"; a press opens the day's panel |
+| Option                             | Type   | Default | Description                                                                             |
+| ---------------------------------- | ------ | ------- | --------------------------------------------------------------------------------------- |
+| `time_grid → allday_band_max_rows` | number | `3`     | Most rows. Where a day has more, its last one is "+2 more", which opens the day's panel |
 
 - **An arrow** at a banner's end says that the event goes on past the days shown.
 - **A banner** shows a label and a title, and with [`show_duration`](/features/event-content#event-duration) how long it is.
@@ -180,7 +180,7 @@ side.
 ### What a Block Shows
 
 What fits, in this order: the title, the time, then location and the rest. A short event shows up to two lines of its
-title and then when it starts. What doesn't fit is left out whole, and a press on the event shows it all.
+title, then when it starts, then more of the title if there is room. What doesn't fit is left out whole, and a press on the event shows it all.
 
 - **Where even one line doesn't fit,** the title is drawn smaller, down to 10 pixels.
 - **A narrow block** leaves out the clock icon first, then the end time. It never shows half a time.

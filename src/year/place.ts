@@ -247,10 +247,11 @@ export function placeMonth(
 }
 
 /**
- * Where the names of shaded days stand: whole and inside their days, on the lowest row of bars with
- * room, so that they are near the line at the foot, else on the marks' line. A name longer than its
- * days begins in them and runs on, as a mark's does, where nothing is in its way; else it is cut. The
- * shortest range chooses first, since it has the fewest places.
+ * Where the names of shaded days stand: on the first of them, on the lowest row of bars with room
+ * there, so that they are near the line at the foot, else on the marks' line. A name longer than its
+ * days begins in them and runs on, as a mark's does, where nothing is in its way; else it is cut. Only
+ * where the first day has no room for any of it does it begin on a later one. The shortest range
+ * chooses first, since it has the fewest places.
  */
 function placeTints(
   { tints }: MonthPlan,
@@ -282,17 +283,18 @@ function placeTints(
   for (const tint of [...tints].sort((a, b) => a.to - a.from - (b.to - b.from))) {
     const x = (tint.from - 1) * day;
     const width = tint.to * day - x;
+    const first = x + day;
     const text = tint.event.summary ?? '';
     const from = x + BAR_PAD * scale;
     const faces = Math.min(MOST_FACES, words.faces(tint.event));
     const besideTitle = (count: number) => facesWidth(count, barFace) + GAP * scale;
     const whole = besideTitle(faces) + words.title(text);
     const least = besideTitle(1) + Math.min(words.title(text), LEAST_SHADE * scale);
-    const find = (needs: number, until: number): PlacedTintName | undefined => {
+    const find = (needs: number, until: number, to = x + width): PlacedTintName | undefined => {
       const drawn = needs === least ? 1 : faces;
       const face = besideTitle(drawn);
       for (const line of lines) {
-        const room = stretches(line.taken, from, x + width, until).find(([a, b]) => b - a >= needs);
+        const room = stretches(line.taken, from, to, until).find(([a, b]) => b - a >= needs);
         if (!room) continue;
         const takes = Math.min(whole, room[1] - room[0]);
         line.taken.push([room[0], room[0] + takes]);
@@ -307,7 +309,14 @@ function placeTints(
       return undefined;
     };
     const name =
-      text === '' ? undefined : (find(whole, x + width) ?? find(whole, end) ?? find(least, end));
+      text === ''
+        ? undefined
+        : (find(whole, x + width, first) ??
+          find(whole, end, first) ??
+          find(least, end, first) ??
+          find(whole, x + width) ??
+          find(whole, end) ??
+          find(least, end));
     placed.set(tint, { tint, ...(name && { name }) });
   }
   return tints.map((tint) => placed.get(tint)!);

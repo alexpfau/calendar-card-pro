@@ -237,7 +237,7 @@ list from here.
 ### Move & Copy
 
 Move calendars and lists to another profile, show a calendar a second time, or copy one calendar's settings to others. It
-shows what will change before it does. If more people would see a calendar after a move, it asks first, and a copy never
+shows what will change before it does. If more people would see a calendar than now, it asks first, and a copy never
 makes a private calendar public.
 
 ### All Calendars & Lists

@@ -10,6 +10,16 @@ import type { YearMonth } from './months';
 
 const YEAR = 12;
 
+/**
+ * How many months on each side have their days before a scroll begins, since none is drawn on its way
+ * (`YearColumns._monthsNow`): more than a turn of a mouse's wheel or a flick brings. A whole year goes
+ * on to all of the next.
+ */
+const BESIDE = 8;
+
+/** How many of them come with the first picture and with a page turned: what one flick brings. */
+const NEAR = 4;
+
 /** How long a scroll begun here may stand still before it is taken to have ended somewhere else. */
 const STILL = 160;
 
@@ -46,6 +56,8 @@ export class Track {
   private _first: number | undefined;
   /** Whether somebody turned or scrolled it since a month was last brought into view. */
   private _isRead = false;
+  /** Whether the months further out are drawn too, once what is in view stands ({@link BESIDE}). */
+  isFilled = false;
   /** How many years on the track's own four begin, for a day that lies past them. */
   private _around = 0;
   private _layout: TrackLayout | undefined;
@@ -94,11 +106,12 @@ export class Track {
     return this._aligned(this._first ?? this.home);
   }
 
-  /** The months to draw days for: those in view, those a scroll passes, and some on each side. */
+  /** The months to draw days for: those in view, those a scroll passes, and those one may bring. */
   get drawn(): readonly [first: number, last: number] {
     const { count } = this._laid;
     const [from, to] = [this.first, this._from ?? this.first].sort((a, b) => a - b);
-    const beside = Math.min(count, 4);
+    const waits = !this.isFilled || this._from !== undefined;
+    const beside = waits ? NEAR : count === YEAR ? YEAR : BESIDE;
     return [from - beside, to + count - 1 + beside];
   }
 
@@ -143,9 +156,10 @@ export class Track {
     return this.first !== before;
   }
 
-  /** Whether a page can be turned that way. */
-  leadsOn(by: -1 | 1): boolean {
-    return this._aligned(this.first + by * this._laid.count) !== this.first;
+  /** The first month of the page that way, or undefined where there is none. */
+  pageBeside(by: -1 | 1): number | undefined {
+    const first = this._aligned(this.first + by * this._laid.count);
+    return first === this.first ? undefined : first;
   }
 
   /** Goes back to the months of today, the track with it. */
@@ -247,6 +261,7 @@ export class Track {
     this._element = undefined;
     this._placed = '';
     this._from = undefined;
+    this.isFilled = false;
     this._end();
   }
 

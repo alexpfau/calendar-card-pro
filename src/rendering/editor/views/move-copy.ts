@@ -504,6 +504,74 @@ export function moveCopyDialog(dialog: MoveCopyDialog): TemplateResult {
   </dialog>`;
 }
 
+/** What Add Here asks before it shows a calendar to more viewers, as `element.ts` hands it over. */
+export interface AskDialog {
+  readonly title: string;
+  /** The calendar with whom it is as private or as filtered as, where it is. */
+  readonly like?: string;
+  /** Who sees it there, with the check that is asked for. */
+  readonly who: ReviewSection;
+  readonly cancel: string;
+  readonly confirm: string;
+  /** Escape and Cancel: closes it, writing nothing. */
+  readonly onCancel: () => void;
+  readonly onConfirm: () => void;
+}
+
+/**
+ * Asks before a calendar shows to more viewers, as Move & Copy's review does, in one step: over the
+ * page, so the warning is in view on a phone, where the page's own line can lie behind Home
+ * Assistant's footer.
+ *
+ * @param dialog - What it shows
+ * @returns The dialog
+ */
+export function askDialog(dialog: AskDialog): TemplateResult {
+  return html`<dialog
+    class="add-dialog"
+    data-ask-dialog
+    aria-labelledby="ask-dialog-title"
+    ${ref((element) => {
+      const node = element as HTMLDialogElement | undefined;
+      if (node === undefined) return;
+      // Lit hands the element over before it inserts a new template: open it once inserted.
+      queueMicrotask(() => {
+        if (node.isConnected && !node.open) node.showModal();
+      });
+    })}
+    @cancel=${(event: Event) => {
+      event.preventDefault();
+      dialog.onCancel();
+    }}
+    @keydown=${(event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      event.preventDefault();
+      event.stopPropagation();
+      dialog.onCancel();
+    }}
+  >
+    <div class="add-dialog-head">
+      <h2 id="ask-dialog-title" tabindex="-1">${dialog.title}</h2>
+    </div>
+    <div class="add-dialog-body">
+      ${dialog.like === undefined ? nothing : html`<p class="hint" data-ask-like>${dialog.like}</p>`}
+      ${reviewSection(dialog.who)}
+    </div>
+    <div class="add-dialog-actions">
+      ${textButton({ label: dialog.cancel, focus: 'ask-cancel', onPress: dialog.onCancel })}
+      <button
+        type="button"
+        class="text-button filled"
+        data-focus="ask-confirm"
+        ?disabled=${dialog.who.check?.checked === false}
+        @click=${dialog.onConfirm}
+      >
+        ${dialog.confirm}
+      </button>
+    </div>
+  </dialog>`;
+}
+
 //-----------------------------------------------------------------------------
 // ALL CALENDARS & LISTS
 //-----------------------------------------------------------------------------

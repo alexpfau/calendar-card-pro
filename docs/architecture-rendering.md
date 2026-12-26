@@ -263,7 +263,10 @@ place over it.
 - **Focus.** The region's scroll padding is the pins, the fade and 4 px for a ring, so what takes focus
   or is scrolled into view lands clear. An item too tall for the room between both fades shortens
   them and the padding while a key holds it, and the region scrolls it between them itself. Code that
-  scrolls a region itself keeps the same distance.
+  scrolls a region itself keeps the same distance, and says so (`follows`) where a scroll from the
+  region would stop its own, as a page of Year's months on its way.
+- **Whole columns.** A region that rests on whole columns says how much room lies before the first one
+  in view (`lead`) and after the last (`trail`): the fade covers that and none of the column.
 - **Something held.** A mask pales whatever is drawn in the region, on top or not, so Grid draws no
   fade while a press moves or draws an event (`holdEdges`).
 - **A line instead.** Under forced colors, more contrast or less transparency, `.edge-line`, one box
@@ -408,8 +411,8 @@ layout engine.
   axis held in place over them (`.lanes-across`, `ScrollController._holdDayHead`) and out of the
   sideways fade (`FadePins.still`).
   `LanesController.namedLanes` names the lanes under each date (`NamedLanes`, `renderNamedDay`),
-  and hands each event and to-do what its lane's header shows, to leave out. A band of three rows or fewer ends a busy column with its next item and
-  "+N", by the rule of a short month's days (`bandLastRows`, `MonthLayout.monthLastLines`). `GridRoom` (`rendering/grid-room.ts`) holds the band to a third of a
+  and hands each event and to-do what its lane's header shows, to leave out. A busy column's "+N more" has the band's last row to itself, so no bar over
+  several days is cut for one (`layoutBand`). `GridRoom` (`rendering/grid-room.ts`) holds the band to a third of a
   height that is given, for Grid and an opened day alike, though not under a hand moving an event. It also says where one day's hours open (`placeHours`), after
   every update and once the rows over them are pinned. Until someone scrolls it goes on with the time; then it
   keeps the minute at the area's top, so the hour stays though the band, the area or the page changes. One day's named lanes
@@ -455,6 +458,7 @@ layout engine.
 - **`grid-title-fit.ts`** fits labels and titles after the grid's disclosure pass, in batched,
   bounded reads and writes, and compares text by line boxes rather than the font's content area.
   A private event's lock gives way to a title without room beside it, so `leadEm` doesn't count it.
+  Two of a title's lines come before the start time, any more after it (`linesBesideTime`).
 - **`content-box.ts`** is how both read a box that cuts its text at its inline edges. Each such
   box keeps room there for marks and letters that lean past it, 0.125em rounded up to a whole
   pixel, padding given back by a negative margin, so its border box is wider than its text's

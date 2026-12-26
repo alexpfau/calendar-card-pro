@@ -240,9 +240,6 @@ const PROFILE_RING_STYLES = avatarRingStyles(
 /** The avatar of the shared space Quick Setup offers, by who uses the card. */
 const SPACE_AVATARS = { home: 'mdi:home', team: 'mdi:account-group' } as const;
 
-/** The settings Quick Setup's review lists Apply replacing before Show All. */
-const REVIEW_SHOWN = 5;
-
 /** Home Assistant's own Visibility editor: the element under a card's Visibility tab. */
 const CONDITIONS_EDITOR = 'ha-card-conditions-editor';
 
@@ -1334,8 +1331,6 @@ export class CalendarCardProEditor extends LitElement {
 
   /** The version of a card that needs a newer editor, which draws and writes nothing for it. */
   @state() private _future?: number;
-  /** Whether Quick Setup's review lists every setting Apply replaces, not only the first few. */
-  @state() private _reviewAll = false;
   /** What a card from before version 6 is to be told, once the editor is attached. */
   private _pendingDetails: ReadonlyArray<HiddenDetails.HiddenDetails> = [];
   @state() private _quickSetup?: QuickSetupSession;
@@ -5418,8 +5413,8 @@ export class CalendarCardProEditor extends LitElement {
    *
    * @returns Whether the card's today indicator is the tile
    */
-  private _todayTile(): boolean {
-    const indicator = this._config?.today_indicator;
+  private _todayTile(config: Readonly<Types.Config> | undefined = this._config): boolean {
+    const indicator = config?.today_indicator;
     return (
       indicator !== undefined &&
       Boolean(indicator) &&
@@ -7205,6 +7200,7 @@ export class CalendarCardProEditor extends LitElement {
     this._openStrip = undefined;
     this._adding = undefined;
     this._attachNote = undefined;
+    this._addAsks = undefined;
     this._grab = undefined;
     this._releaseSources();
   }
@@ -13565,7 +13561,8 @@ export class CalendarCardProEditor extends LitElement {
   }
 
   /**
-   * Move & Copy and the create dialog, each drawn only while open, in one binding.
+   * Move & Copy, the create dialog and Add Here's question, each drawn only while open, in one
+   * binding.
    *
    * @param ctx - Schema context
    * @returns The dialogs, or nothing
@@ -13573,7 +13570,10 @@ export class CalendarCardProEditor extends LitElement {
   private _renderDialogs(ctx: SchemaCtx): TemplateResult | typeof nothing {
     const move = this._renderMoveCopy(ctx);
     const create = this._renderCreateDialog(ctx);
-    return move === nothing && create === nothing ? nothing : html`${move}${create}`;
+    const ask = this._renderAsk(ctx);
+    return [move, create, ask].every((each) => each === nothing)
+      ? nothing
+      : html`${move}${create}${ask}`;
   }
 
   /**
@@ -15079,11 +15079,14 @@ export class CalendarCardProEditor extends LitElement {
    * Add Here: a calendar joins the profile as a new entry of its own, a calendar already on the
    * card included (one calendar can sit under several profiles); a list not on the card joins it;
    * a list already under another profile is offered Move Here, since a list sits once on a card.
+   * Where more viewers would see it than now, it asks first and writes nothing until that is
+   * acknowledged: of a calendar itself ({@link _renderAsk}), of a list in Move Here's review.
    *
    * @param id - The profile's id
    * @param entity - The calendar or list picked
+   * @param asked - Whether that more viewers see it was acknowledged
    */
-  private _addHere(id: string, entity: string): void {
+  private _addHere(id: string, entity: string, asked = false): void {
     const config = this._config as unknown as Record<string, unknown>;
     const profile = this._profileList().find((each) => each.id === id);
     if (profile === undefined) return;
@@ -15097,6 +15100,7 @@ export class CalendarCardProEditor extends LitElement {
           id,
           text: this._string(ctx, 'profiles.list_here', { name: listName }),
         };
+        this._showAttachNote();
         return;
       }
       if (holder !== undefined) {
@@ -15108,7 +15112,13 @@ export class CalendarCardProEditor extends LitElement {
           }),
           moveHere: entity,
         };
+        // Its review asks who sees it: straight there where more would, the offer waiting behind it.
+        if (this._secondPlace(ctx, entity, { id, name }).wider !== undefined) {
+          this._moveListHere(id, entity);
+          return;
+        }
         this._focusSoon([Focus.byFocusKey('profile-move-here')]);
+        this._showAttachNote();
         return;
       }
       this._attachNote = undefined;
@@ -15129,11 +15139,15 @@ export class CalendarCardProEditor extends LitElement {
     }
     const calendar = this._heldName(entity);
     const { name: place, wider } = this._secondPlace(ctx, entity, { id, name });
-    const text = [this._string(ctx, 'profiles.added_here', { name: place, owner: name }), wider]
-      .filter((each) => each !== undefined)
-      .join(' ');
+    if (wider !== undefined && !asked) {
+      this._attachNote = undefined;
+      this._addAsks = { id, entity, acknowledged: false };
+      this._focusSoon(['#ask-dialog-title']);
+      return;
+    }
+    const text = this._string(ctx, 'profiles.added_here', { name: place, owner: name });
     // Said on the page only where there is more to it than that it was added.
-    this._attachNote = place === calendar && wider === undefined ? undefined : { id, text };
+    this._attachNote = place === calendar ? undefined : { id, text };
     const key = this._mintEntryKey();
     this._commit(
       this._string(ctx, 'history.add', { name: calendar }),
@@ -15148,7 +15162,75 @@ export class CalendarCardProEditor extends LitElement {
         ),
       `entry:${key}`,
     );
+    this._showAttachNote();
     this._say(text);
+  }
+
+  /** Brings the line Add Here left into view: on a phone it is drawn behind Home Assistant's footer. */
+  private _showAttachNote(): void {
+    void this.updateComplete.then(() =>
+      this.renderRoot
+        .querySelector('[data-attach-note]')
+        ?.scrollIntoView?.({ block: 'center', behavior: 'instant' }),
+    );
+  }
+
+  /** A calendar Add Here asks about before it shows to more viewers, while it does. */
+  @state() private _addAsks?: {
+    readonly id: string;
+    readonly entity: string;
+    readonly acknowledged: boolean;
+  };
+
+  /**
+   * Add Here's question: whom the calendar shows to under this profile who did not see it before, to
+   * be acknowledged as in Move & Copy's review.
+   *
+   * @param ctx - Schema context
+   * @returns The dialog, or nothing while nothing is asked
+   */
+  private _renderAsk(ctx: SchemaCtx): TemplateResult | typeof nothing {
+    const asking = this._addAsks;
+    const profile =
+      asking && Profiles.profileOf(this._config as unknown as Record<string, unknown>, asking.id);
+    if (asking === undefined || profile === undefined) return nothing;
+    const { id, entity, acknowledged } = asking;
+    const calendar = this._heldName(entity);
+    const { name, wider } = this._secondPlace(ctx, entity, {
+      id,
+      name: this._profileName(profile),
+    });
+    const close = (): void => {
+      this._addAsks = undefined;
+      this._focusSoon([Focus.byFocusKey('profile-picker')]);
+    };
+    return MoveCopyView.askDialog({
+      title: this._string(ctx, 'history.add', { name: calendar }),
+      ...(name !== calendar && { like: name }),
+      who: {
+        key: 'who',
+        title: this._string(ctx, 'profiles.flow.review.who'),
+        lines: [wider ?? this._string(ctx, 'profiles.flow.review.who_same')],
+        tone: wider === undefined ? 'callout' : 'warning',
+        ...(wider !== undefined && {
+          check: {
+            key: 'acknowledge',
+            label: this._string(ctx, 'profiles.flow.review.acknowledge'),
+            checked: acknowledged,
+            onToggle: () => {
+              this._addAsks = { ...asking, acknowledged: !acknowledged };
+            },
+          },
+        }),
+      },
+      cancel: this._string(ctx, 'profiles.add.cancel'),
+      confirm: this._string(ctx, 'profiles.add'),
+      onCancel: close,
+      onConfirm: () => {
+        close();
+        this._addHere(id, entity, true);
+      },
+    });
   }
 
   /**
@@ -19165,18 +19247,8 @@ export class CalendarCardProEditor extends LitElement {
     const answers = session.answers;
     const steps = QuickSetup.stepsFor(answers?.story);
     const index = steps.indexOf(session.step);
-    const ready =
-      session.step === 'story'
-        ? answers !== undefined
-        : answers !== undefined &&
-          answers.calendars.length > 0 &&
-          !(
-            session.step === 'people' &&
-            answers.members.some((each) => People.isNameless(each, this.hass))
-          ) &&
-          // Minutes the card can't go by, with none before them to fall back to, are not passed over.
-          (answers.shared?.refused === undefined ||
-            IdleReturn.returnsAfter(answers.shared.idleReturn.minutes));
+    const missing = this._quickSetupMissing(ctx, session);
+    const ready = missing === undefined;
     const last = index === steps.length - 1;
     const names = steps.map((step) => this._string(ctx, `quick_setup.step.${step}`));
     const stepLine = this._string(ctx, 'quick_setup.step', {
@@ -19208,6 +19280,11 @@ export class CalendarCardProEditor extends LitElement {
           <p class="hint quick-setup-unsaved">
             ${this._string(ctx, last ? 'quick_setup.unsaved_last' : 'quick_setup.unsaved')}
           </p>
+          ${
+            missing === undefined
+              ? nothing
+              : Wizard.wizardNote(missing, 'quick-setup-note quick-setup-missing')
+          }
           <div class="wizard-actions quick-setup-actions">
             <button
               type="button"
@@ -19256,6 +19333,33 @@ export class CalendarCardProEditor extends LitElement {
         </div>
       </div>
     `;
+  }
+
+  /**
+   * What a step of Quick Setup still needs before it can go on, said right above Next.
+   *
+   * @param ctx - Current editor context
+   * @param session - The run in progress
+   * @returns The sentence, or undefined where nothing is missing
+   */
+  private _quickSetupMissing(
+    ctx: SchemaCtx,
+    { step, answers }: QuickSetupSession,
+  ): string | undefined {
+    if (answers === undefined) return this._string(ctx, 'quick_setup.story_needed');
+    if (step === 'story') return undefined;
+    if (step === 'people' && answers.members.length === 0) {
+      return this._string(ctx, 'quick_setup.people.needed');
+    }
+    if (answers.calendars.length === 0) return this._string(ctx, 'quick_setup.calendars_needed');
+    if (step === 'people' && answers.members.some((each) => People.isNameless(each, this.hass))) {
+      return this._string(ctx, 'quick_setup.people.name_needed');
+    }
+    // Minutes the card can't go by, with none before them to fall back to, are not passed over.
+    return answers.shared?.refused === undefined ||
+      IdleReturn.returnsAfter(answers.shared.idleReturn.minutes)
+      ? undefined
+      : this._string(ctx, 'quick_setup.whole_minutes');
   }
 
   /**
@@ -19326,11 +19430,7 @@ export class CalendarCardProEditor extends LitElement {
             : [],
         }),
       )}
-      ${
-        answers.calendars.length === 0
-          ? Wizard.wizardNote(this._string(ctx, 'quick_setup.calendars_needed'), 'quick-setup-note')
-          : nothing
-      }
+      ${this._renderPeopleKept(ctx, session, answers)}
       ${this._renderStoryColors(ctx, session, answers)}
     `;
   }
@@ -19532,13 +19632,6 @@ export class CalendarCardProEditor extends LitElement {
               </div>`
         }`,
     })}
-    ${
-      members.length > 0 && answers.calendars.length === 0
-        ? Wizard.wizardNote(t('quick_setup.calendars_needed'), 'quick-setup-note')
-        : members.some((each) => People.isNameless(each, hass))
-          ? Wizard.wizardNote(t('quick_setup.people.name_needed'), 'quick-setup-note')
-          : nothing
-    }
     ${shared.map((each) => {
       const { calendar, members: holders, named } = each;
       const alike = People.sameWord(each, hass);
@@ -19709,7 +19802,7 @@ export class CalendarCardProEditor extends LitElement {
   ): Array<{ readonly name: string; readonly color: string; readonly holds: string }> {
     const t = this._t(ctx);
     const hass = this.hass ?? undefined;
-    const { members } = answers;
+    const members = QuickSetup.membersNow(answers);
     const { opening } = session;
     const placed = QuickSetup.memberProfiles(opening, answers, hass);
     const { config, profiles } = placed;
@@ -20474,6 +20567,30 @@ export class CalendarCardProEditor extends LitElement {
   }
 
   /**
+   * On the calendars step, who stays on the card although this example does not ask for them.
+   *
+   * @param ctx - Current editor context
+   * @param session - The run in progress
+   * @param answers - What Quick Setup has been told
+   * @returns The line, or nothing where nobody was there before
+   */
+  private _renderPeopleKept(
+    ctx: SchemaCtx,
+    { opening, builtCard }: QuickSetupSession,
+    answers: QuickSetup.QuickSetupAnswers,
+  ): TemplateResult | typeof nothing {
+    const names = QuickSetup.peopleKept(opening, answers, builtCard ?? opening, this.hass);
+    return names.length === 0
+      ? nothing
+      : Wizard.wizardNote(
+          this._string(ctx, 'quick_setup.people.kept', {
+            names: EditorLocalize.formatList(ctx.language, names, 'conjunction'),
+          }),
+          'quick-setup-note quick-setup-kept',
+        );
+  }
+
+  /**
    * The colors the example gives the calendars chosen, beside their names, under the calendars
    * step, where they can still be changed by choosing others.
    *
@@ -20503,7 +20620,7 @@ export class CalendarCardProEditor extends LitElement {
   /**
    * What Apply will do, said plainly: the example, calendars, colors, layouts with their days and
    * Grid's hours, what the card opens full size with, title and weather it leaves, and on a card
-   * with settings each one it replaces, five at first, then Show All.
+   * with settings each one it replaces, none of them folded.
    *
    * @param ctx - Current editor context
    * @param session - The run in progress
@@ -20655,7 +20772,7 @@ export class CalendarCardProEditor extends LitElement {
     const colors: Row[] = [
       [profiles, t('quick_setup.review.colors'), QuickSetupView.swatches(colored)],
     ];
-    const asksPeople = storyById(answers.story).people !== undefined;
+    const asksPeople = QuickSetup.hasPeople(answers);
     const answered: ReadonlyArray<Row> = [
       [[], t('quick_setup.review.example'), t(`quick_setup.story.${answers.story}`)],
       ...(asksPeople
@@ -20777,7 +20894,6 @@ export class CalendarCardProEditor extends LitElement {
         }),
     }));
     const replaced = QuickSetup.replacements(session.opening, built);
-    const shown = this._reviewAll ? replaced : replaced.slice(0, REVIEW_SHOWN);
 
     return html`
       <p class="hint">${t('quick_setup.review.places')}</p>
@@ -20809,8 +20925,8 @@ export class CalendarCardProEditor extends LitElement {
                 }
               </p>
               <ul aria-labelledby="quick-setup-replaces" tabindex="-1">
-                ${shown.map((each) => {
-                  const [setting, change] = this._replacementParts(each, ctx);
+                ${replaced.map((each) => {
+                  const [setting, change] = this._replacementParts(each, built, ctx);
                   // The hidden ": " keeps the row one phrase to assistive technology.
                   return html`<li>
                     <span>${setting}</span><span class="visually-hidden">: </span
@@ -20818,21 +20934,6 @@ export class CalendarCardProEditor extends LitElement {
                   </li>`;
                 })}
               </ul>
-              ${
-                shown.length < replaced.length
-                  ? html`<button
-                      type="button"
-                      class="text-button quick-setup-show-all"
-                      data-focus="quick-setup-show-all"
-                      @click=${() => {
-                        this._reviewAll = true;
-                        this._focusSoon(['.quick-setup-replaced ul']);
-                      }}
-                    >
-                      ${t('quick_setup.review.show_all', { count: replaced.length })}
-                    </button>`
-                  : nothing
-              }
             </div>`
           : nothing
       }
@@ -20859,28 +20960,82 @@ export class CalendarCardProEditor extends LitElement {
 
   /**
    * One setting Apply replaces, as its name and its change: "Days To Show" and "7 → 3", "Title: Everything → None" or "Day
-   * Spacing in List: 10px → Default", its values worded as its control words them.
+   * Spacing in List: 12px → 10px", its values worded as its control words them. Where Apply leaves no
+   * line, the change names what applies then.
    *
    * @param replacement - The setting
+   * @param built - What Apply writes
    * @param ctx - Schema context
    * @returns The setting's name, and its change
    */
   private _replacementParts(
     replacement: QuickSetup.Replacement,
+    built: Readonly<Record<string, unknown>>,
     ctx: SchemaCtx,
   ): readonly [string, string] {
     const { line, next } = replacement;
     const { setting, word } = this._lineWords(replacement, ctx);
+    const from = word(line.value);
+    if (next !== undefined && next !== null && next !== '') {
+      return [setting, `${from} → ${word(next)}`];
+    }
+    if (line.path[line.path.length - 1] === 'title') {
+      return [setting, `${from} → ${this._string(ctx, 'quick_setup.review.none')}`];
+    }
+    const applies = this._defaultWord(replacement, built, ctx);
+    // Written out at its default, it says the same after: that the line goes is all that changes.
     const to =
-      next === undefined || next === null || next === ''
-        ? this._string(
-            ctx,
-            line.path[line.path.length - 1] === 'title'
-              ? 'quick_setup.review.none'
-              : 'quick_setup.review.default',
-          )
-        : word(next);
-    return [setting, `${word(line.value)} → ${to}`];
+      applies === undefined || applies === from
+        ? this._string(ctx, 'quick_setup.review.default')
+        : applies;
+    return [setting, `${from} → ${to}`];
+  }
+
+  /**
+   * What a setting is once Apply leaves no line of it, in the words its folded row would have.
+   *
+   * @param replacement - The setting
+   * @param built - What Apply writes
+   * @param ctx - Schema context
+   * @returns The words, or undefined where no field words it: a full-size line, or the toolbar's own
+   *   buttons
+   */
+  private _defaultWord(
+    { line, group }: QuickSetup.Replacement,
+    built: Readonly<Record<string, unknown>>,
+    ctx: SchemaCtx,
+  ): string | undefined {
+    if (line.path[0] === FullSize.FULL_SIZE_KEY || line.field === undefined) return undefined;
+    const field = Audit.anyField(line.field, ctx.language);
+    if (field === undefined) return undefined;
+    const { edited, workspace = group.kind === 'agenda' ? 'list' : group.workspace } = line;
+    const whole = {
+      ...Config.DEFAULT_CONFIG,
+      ...Value.dayTapShown(built),
+      ...built,
+    } as unknown as Types.Config;
+    const { config } =
+      edited === undefined
+        ? { config: whole }
+        : seenState(whole, { ...built }, {}, edited.layout, edited.mode);
+    const value = Routing.atPath(
+      Routing.workspaceFormData(config, workspace),
+      field.dataPath,
+      field.node.name,
+    );
+    if (value === undefined || value === null || value === '') {
+      return Unset.unsetWord(
+        field.id,
+        (key, values) => this._string(ctx, key, values),
+        (name) => this._string(ctx, name),
+        this._todayTile(config),
+        { workspace, config },
+      );
+    }
+    return (
+      Summary.wordValue(field, value, ctx.language, this._describe) ??
+      (typeof value === 'object' ? undefined : String(value))
+    );
   }
 
   /**
@@ -20981,7 +21136,6 @@ export class CalendarCardProEditor extends LitElement {
         answers: { ...answers, shared: QuickSetup.settledMinutes(answers.shared) },
       }),
     };
-    this._reviewAll = false;
     this._startQuickSetupStep();
   }
 

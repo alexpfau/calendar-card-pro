@@ -12,7 +12,7 @@
  * overflow this does not already absolve, and charging it the raw difference costs it a
  * whole extra line every time the overflow lands just past a line box.
  */
-const GRID_FIT_TOLERANCE_PX = 1;
+export const GRID_FIT_TOLERANCE_PX = 1;
 
 /**
  * Whether rendered event content exceeds its available height by more than rounding noise.

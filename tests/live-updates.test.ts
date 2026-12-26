@@ -769,6 +769,17 @@ describe('a Home Assistant before 2026.5', () => {
     expect(warn.mock.calls).toEqual([
       ['Home Assistant cannot push calendar changes; polling instead'],
     ]);
+    // Known by then, and said to whoever asks for warnings only later.
+    const host = globalThis as { calendarCardProLogLevel?: number };
+    host.calendarCardProLogLevel = 0;
+    warn.mockClear();
+    const quiet = homeAssistant({ 'calendar.anna': [], 'calendar.ben': [] }, 'unknown_command');
+    await settleFor(attach(quiet.hass), 100);
+    expect(warn).not.toHaveBeenCalled();
+    host.calendarCardProLogLevel = 1;
+    await settleFor(attach(quiet.hass), 100);
+    expect(warn).toHaveBeenCalledOnce();
+    delete host.calendarCardProLogLevel;
     warn.mockRestore();
 
     await settleFor(card, 2 * 60 * 60_000);
