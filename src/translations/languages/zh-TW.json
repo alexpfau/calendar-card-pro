@@ -97,6 +97,8 @@
   "newEvent": "新活動",
   "eventTitle": "標題",
   "eventNotes": "備註",
+  "eventSince": "始於",
+  "eventSinceRange": "請輸入1000到{year}之間的年份。",
   "addEvent": "新增活動",
   "movedTo": "已移至 {time}",
   "undo": "復原",

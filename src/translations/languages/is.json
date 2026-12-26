@@ -92,6 +92,8 @@
   "newEvent": "Nýr viðburður",
   "eventTitle": "Titill",
   "eventNotes": "Athugasemdir",
+  "eventSince": "Síðan",
+  "eventSinceRange": "Sláðu inn ártal frá 1000 til {year}.",
   "addEvent": "Bæta við viðburði",
   "movedTo": "Fært á {time}",
   "undo": "Afturkalla",

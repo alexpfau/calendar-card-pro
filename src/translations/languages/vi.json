@@ -84,6 +84,8 @@
   "newEvent": "Sự kiện mới",
   "eventTitle": "Tiêu đề",
   "eventNotes": "Ghi chú",
+  "eventSince": "Từ năm",
+  "eventSinceRange": "Nhập một năm từ 1000 đến {year}.",
   "addEvent": "Thêm sự kiện",
   "movedTo": "Đã chuyển sang {time}",
   "undo": "Hoàn tác",

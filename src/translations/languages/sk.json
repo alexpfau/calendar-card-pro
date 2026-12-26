@@ -84,6 +84,8 @@
   "newEvent": "Nová udalosť",
   "eventTitle": "Názov",
   "eventNotes": "Poznámky",
+  "eventSince": "Od",
+  "eventSinceRange": "Zadajte rok od 1000 do {year}.",
   "addEvent": "Pridať udalosť",
   "movedTo": "Presunuté na {time}",
   "undo": "Späť",

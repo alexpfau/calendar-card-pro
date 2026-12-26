@@ -16,6 +16,7 @@ import type { DatePickerCalendar } from '../rendering/date-picker';
 import type { PointerFeedback } from '../rendering/pointer-feedback';
 import type { AvatarData } from '../todos/avatar';
 import { addDaysKeepingTime, getLocalDateKey } from '../utils/dates';
+import { cutMarker, digitsOf, splitNotes } from '../utils/event-age';
 import { endsAtNextMidnight, formatTime } from '../utils/format';
 import { dayTime } from '../utils/paging';
 import * as Zone from '../utils/zone';
@@ -189,6 +190,11 @@ export interface PopoverParams {
    * Shown while a field is not being edited; editing shows and saves what is stored.
    */
   display?: { title: string; location: string; description: string };
+  /**
+   * The year the card would count the event from in a calendar, with a title and notes as they would
+   * be stored, or null. Left out, the notes' own marker says.
+   */
+  countsFrom?: (calendarId: string, title: string, notes: string) => number | null;
   /**
    * Set for a private entry's event (`EntityConfig.private`): which fields `display` shows as
    * Private, after a lock. Such an event is drawn as text, with no map and nothing to change.
@@ -422,6 +428,48 @@ export function rebaseRepeat(repeat: RepeatState, from: Date, to: Date): RepeatS
       : { kind: 'rule', rule: { ...rule, monthly } };
   }
   return repeat;
+}
+
+/** The zero of each script a keyboard types digits in: Arabic, Persian, Hindi, Bengali, Thai, wide. */
+const ZEROS = [0x660, 0x6f0, 0x966, 0x9e6, 0xe50, 0xff10];
+
+/**
+ * What is typed as the year an event counts from: four digits, in any script a keyboard types them.
+ *
+ * @param typed - What the field holds
+ * @returns The digits; anything else as it was typed
+ */
+export const yearDigits = (typed: string): string =>
+  typed.trim().replace(/[\u0660-\uff19]/g, (unit) => {
+    const zero = ZEROS.find((each) => unit.charCodeAt(0) >= each && unit.charCodeAt(0) < each + 10);
+    return zero === undefined ? unit : String(unit.charCodeAt(0) - zero);
+  });
+
+/** The digits of the marker notes count from, or undefined for none. */
+export function yearOf(notes: string): string | undefined {
+  const [marker] = splitNotes(notes).markers;
+  return marker && digitsOf(marker);
+}
+
+/**
+ * An event's notes with another year in the marker that counts, or with that marker taken out.
+ *
+ * A year replaces its four digits and nothing else. Taken out, the marker goes with its line where
+ * it stood alone; a further one stays, and counts then.
+ *
+ * @param notes - The notes as stored
+ * @param before - The notes as they were before their year was first changed, or the same: the year
+ *   they held brings them back as they were, and a year typed where none is left goes to its place
+ * @param year - Four digits, or empty for none
+ * @returns The notes to store
+ */
+export function changeYear(notes: string, before: string, year: string): string {
+  if (year !== '' && year === yearOf(before)) return before;
+  const { at } = splitNotes(notes);
+  if (at !== undefined) {
+    return year === '' ? cutMarker(notes, at) : notes.slice(0, at + 5) + year + notes.slice(at + 9);
+  }
+  return year === '' || notes === before ? notes : changeYear(before, before, year);
 }
 
 /**

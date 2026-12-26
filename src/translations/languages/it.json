@@ -84,6 +84,8 @@
   "newEvent": "Nuovo evento",
   "eventTitle": "Titolo",
   "eventNotes": "Note",
+  "eventSince": "Dal",
+  "eventSinceRange": "Inserisci un anno tra 1000 e {year}.",
   "addEvent": "Aggiungi evento",
   "movedTo": "Nuovo orario: {time}",
   "undo": "Annulla",

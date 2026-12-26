@@ -92,6 +92,8 @@
   "newEvent": "Neuer Termin",
   "eventTitle": "Titel",
   "eventNotes": "Notizen",
+  "eventSince": "Seit",
+  "eventSinceRange": "Gib ein Jahr von 1000 bis {year} ein.",
   "addEvent": "Termin hinzufügen",
   "movedTo": "Verschoben auf {time}",
   "undo": "Rückgängig",

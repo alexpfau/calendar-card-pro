@@ -84,6 +84,8 @@
   "newEvent": "Ny hendelse",
   "eventTitle": "Tittel",
   "eventNotes": "Notater",
+  "eventSince": "Siden",
+  "eventSinceRange": "Skriv et årstall fra 1000 til {year}.",
   "addEvent": "Legg til hendelse",
   "movedTo": "Flyttet til {time}",
   "undo": "Angre",

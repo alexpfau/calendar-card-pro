@@ -92,6 +92,8 @@
   "newEvent": "Новое событие",
   "eventTitle": "Название",
   "eventNotes": "Заметки",
+  "eventSince": "Отсчёт с",
+  "eventSinceRange": "Введите год от 1000 до {year}.",
   "addEvent": "Добавить событие",
   "movedTo": "Перенесено на {time}",
   "undo": "Отменить",

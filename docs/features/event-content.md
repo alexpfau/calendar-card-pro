@@ -202,6 +202,18 @@ It needs no option, and works for a wedding too. The card never shows the marker
 
 No spaces around the `=` or the `:`, four digits, and a word of its own.
 
+### Changing the Year Later
+
+An event's details show the count in the title, and the year in a row of its own, **Since**. Type another year there, up
+to the event's own, or empty the field to take the marker out. The notes appear without the marker until you edit them:
+then they stand there as they are stored, marker included, and you can change or add one by hand.
+
+With several markers in one description, the first one counts. Take it out, and the next one does.
+
+Where formatting runs through the marker, as in `YEAR=<i>1976</i>`, **Since** only shows the year.
+
+A search for `1976` finds the event too.
+
 ### Reading Birth Years From a Read-Only Calendar
 
 Where you can't write a marker, tell the card where the year stands, with a regular expression whose first group is the

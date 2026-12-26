@@ -1274,6 +1274,12 @@ class CalendarCardPro extends LitElement {
       calendarId,
       entry,
       display,
+      countsFrom: (id, title, notes) =>
+        EventDetails.countedFrom(
+          id === calendarId ? event : this._eventIn(event, id),
+          title,
+          notes,
+        ),
       ...(locked && { private: { ...locked } }),
       color: calendar.color,
       calendars: [
@@ -13040,6 +13046,11 @@ class CalendarCardPro extends LitElement {
         times,
         canEdit: true,
         canDelete: false,
+        // Only where a calendar has a say in it; elsewhere the notes' marker alone does.
+        ...(this.config.entities.some(EventDetails.decidesCount) && {
+          countsFrom: (id, title, notes) =>
+            EventDetails.countedFrom(this._eventIn({ start: {}, end: {} }, id), title, notes),
+        }),
         anchor: origin,
         // The block stands for the event half: while the form shows a to-do, the grid shows that
         // to-do in its place, and the block comes back with the length it had.

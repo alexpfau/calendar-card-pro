@@ -84,6 +84,8 @@
   "newEvent": "Нова подія",
   "eventTitle": "Назва",
   "eventNotes": "Нотатки",
+  "eventSince": "Відлік з",
+  "eventSinceRange": "Введіть рік від 1000 до {year}.",
   "addEvent": "Додати подію",
   "movedTo": "Перенесено на {time}",
   "undo": "Скасувати",

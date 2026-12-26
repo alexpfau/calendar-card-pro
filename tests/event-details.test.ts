@@ -7,11 +7,13 @@ import { expectTapControl } from './tap-control';
 import * as Constants from '../src/config/constants';
 import type * as Types from '../src/config/types';
 import { CALENDARS_CHANGED_EVENT } from '../src/interaction/calendar-changes';
+import { countedFrom } from '../src/interaction/event-details';
 import {
   type DetailContext,
   buildDetailEntry,
   detailPermissions,
 } from '../src/interaction/event-details';
+import { type SearchHost, SearchSession } from '../src/interaction/search-session';
 import type * as Activation from '../src/rendering/activation';
 import { EVENT_POPOVER_TAG } from '../src/rendering/event-popover';
 
@@ -354,6 +356,81 @@ describe('event_tap_action details', () => {
       location: '12 High Street, Germany',
       description: 'Bring the referral',
     });
+  });
+
+  it.each(['list', 'column', 'grid', 'month'])(
+    'hands a birthday over without its marker, and stored as it is: %s',
+    async (view) => {
+      const description = 'Loves lemon cake\nYEAR=1976';
+      const events = [
+        {
+          summary: 'Birthday',
+          start: { date: '2026-06-17' },
+          end: { date: '2026-06-18' },
+          description,
+          uid: 'uid-birthday',
+        },
+      ];
+      const { card, dialogs } = await mount({ ...DETAILS, view }, { events, shows: '' });
+      const target = await vi.waitFor(() => {
+        const found = Array.from(
+          card.shadowRoot!.querySelectorAll<HTMLElement>('[role="button"], button'),
+        ).find((each) => /Birthday/.test(each.textContent! + each.getAttribute('aria-label')));
+        expect(found).toBeDefined();
+        return found!;
+      });
+      expect(card.shadowRoot!.innerHTML).not.toMatch(/YEAR=/);
+      target.click();
+      await settle();
+      const params = dialogs[dialogs.length - 1].dialogParams;
+      expect(params.display).toEqual({
+        title: 'Birthday',
+        location: '',
+        description: 'Loves lemon cake',
+      });
+      expect(params.entry?.description).toBe(description);
+      expect(params.countsFrom!('calendar.anna', 'Birthday', description)).toBe(1976);
+      expect(params.countsFrom!('calendar.anna', 'Birthday', '')).toBeNull();
+    },
+  );
+
+  it.each([
+    [
+      'its pattern in the title',
+      { year_field: 'title', year_pattern: '(\\d{4})' },
+      'Anna 1986',
+      1986,
+    ],
+    ['its pattern in the notes', { year_pattern: '\\* (\\d{4})' }, 'Anna', 1966],
+    ['its pattern before the marker', { year_pattern: '(\\d{4})' }, 'Anna', 1966],
+    ['the marker where the pattern finds none', { year_pattern: '(\\d{4})!' }, 'Anna', 1976],
+    ['nothing on a title replaced whole', { replace_with: 'Busy' }, 'Anna', null],
+    ['nothing on a title emptied', { replace_pattern: '.*', replace_with: '' }, 'Anna', null],
+    ['the marker on a title edited', { replace_pattern: ' 1976' }, 'Anna 1976', 1976],
+    ['nothing in a private calendar', { private: true }, 'Anna', null],
+  ])('counts the details from: %s', (_name, entry, title, year) => {
+    const event = {
+      start: { date: '2026-06-17' },
+      end: { date: '2026-06-18' },
+      _entityId: 'calendar.anna',
+      _matchedConfig: { entity: 'calendar.anna', ...entry } as Types.EntityConfig,
+    };
+    expect(countedFrom(event, title, '* 1966 YEAR=1976')).toBe(year);
+  });
+
+  it('is found by the year its details show, and not by the marker', async () => {
+    const { card } = await mount(
+      {},
+      { events: [{ ...RAW_EVENTS[0], description: 'Lemon YEAR=1976 cake year:0089' }] },
+    );
+    const session = new SearchSession(
+      () => (card as unknown as { _searchHost(): SearchHost })._searchHost(),
+      { picked: () => undefined, gone: () => undefined },
+    );
+    expect(session.find('1976').total).toBe(1);
+    expect(session.find('0089').total).toBe(1);
+    expect(session.find('lemon cake').total).toBe(1);
+    expect(session.find('year=').total).toBe(0);
   });
 
   it('shows every location and calendar of a row merge_locations merged, each as its calendar shows it', async () => {

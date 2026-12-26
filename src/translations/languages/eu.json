@@ -92,6 +92,8 @@
   "newEvent": "Gertaera berria",
   "eventTitle": "Izenburua",
   "eventNotes": "Oharrak",
+  "eventSince": "Hasiera",
+  "eventSinceRange": "Idatzi urte bat, 1000 eta {year} artekoa.",
   "addEvent": "Gehitu gertaera",
   "movedTo": "Ordu berria: {time}",
   "undo": "Desegin",

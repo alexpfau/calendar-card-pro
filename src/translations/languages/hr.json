@@ -84,6 +84,8 @@
   "newEvent": "Novi događaj",
   "eventTitle": "Naslov",
   "eventNotes": "Bilješke",
+  "eventSince": "Od",
+  "eventSinceRange": "Unesite godinu od 1000 do {year}.",
   "addEvent": "Dodaj događaj",
   "movedTo": "Premješteno na {time}",
   "undo": "Poništi",

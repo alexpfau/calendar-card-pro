@@ -13,10 +13,13 @@
  * It is also why one implementation serves anniversaries as well as birthdays: a bracketed
  * number does not claim to be an age, so the card never has to know which it is looking at.
  *
- * Deliberately pure — no DOM and no Lit, in the same spirit as `start-date.ts`. HTML
- * stripping happens in the caller, which already does it for the displayed description.
+ * What reads and counts is pure, with no DOM and no Lit, in the same spirit as `start-date.ts`:
+ * HTML stripping happens in the caller, which already does it for the displayed description. The
+ * last part works on the notes as stored, markup and all: it tells the words from the marker, and
+ * where the marker stands, for the event's details to change its year.
  */
 
+import { stripHtmlTags } from './format';
 import * as Logger from './logger';
 import * as Types from '../config/types';
 
@@ -268,4 +271,137 @@ export function appendAgeCount(summary: string, count: number): string {
   const trimmed = summary.trim();
 
   return trimmed.length > 0 ? `${summary} (${count})` : `(${count})`;
+}
+
+/**
+ * Whether a title's count is left off because the title itself is: replaced outright, or emptied by
+ * a pattern (see `appendAgeCount`).
+ *
+ * @param summary The calendar's own title
+ * @param replaced What the calendar's text replacement made of it
+ * @returns Whether no count may be drawn
+ */
+export function withholdsCount(
+  summary: string,
+  replaced: { readonly text: string; readonly replacedWholeField: boolean },
+): boolean {
+  return replaced.replacedWholeField || (summary.trim() !== '' && replaced.text.trim() === '');
+}
+
+//-----------------------------------------------------------------------------
+// THE NOTES AS STORED
+//-----------------------------------------------------------------------------
+
+/** An event's notes as they are shown, and its markers. */
+export interface MarkedNotes {
+  /** The notes to show: as stored, their markup kept, without any marker. */
+  readonly body: string;
+  /** The year the card counts from, or null where the notes hold no marker. */
+  readonly year: number | null;
+  /** Every marker as written, the one that counts first. */
+  readonly markers: readonly string[];
+  /**
+   * Where the marker that counts stands in the notes as stored, in one piece. Left out where markup
+   * runs through a marker or one stands in a tag as well, so that the place isn't certain.
+   */
+  readonly at?: number;
+}
+
+/** The four digits of a marker as written, `0089` as such. */
+export const digitsOf = (marker: string): string => marker.slice(-4);
+
+/** Tags a browser parts text at: a line of its own, a paragraph, a cell. */
+const PARTS =
+  /<\/?(?:blockquote|br|dd|div|dl|dt|h[1-6]|hr|li|ol|p|pre|section|table|td|th|tr|ul)\b[^<>]*>/gi;
+
+/** A marker as it stands in stored notes: after a space, a tag or nothing. */
+const STORED = /(^|\s|>|&nbsp;|&#160;)(year[:=]\d{4})(?!\w)/gi;
+
+/** A tag from its start, a quoted attribute read whole: a `>` in it does not end the tag. */
+const TAG = /<[a-z](?:[^>"'=]|=\s*(?:"[^"]*"|'[^']*')?|["'])*/iy;
+
+/** Whether a place lies in a tag, though a reader took a quoted `>` before it for the tag's end. */
+function inTag(raw: string, at: number): boolean {
+  TAG.lastIndex = raw.lastIndexOf('<', at);
+  return TAG.lastIndex < raw.lastIndexOf('>', at) && TAG.test(raw) && TAG.lastIndex > at;
+}
+
+/** The line a place starts, and the one it ends: only space between it and the line's own break. */
+const LINE_BEFORE = /(\r\n|\n|\r|<br\s*\/?>|^)[^\S\r\n]*$/i;
+const LINE_AFTER = /^[^\S\r\n]*(\r\n|\n|\r|<br\s*\/?>|$)/i;
+
+/**
+ * Notes without the marker at a place: with its line where it stood alone, else with one space.
+ *
+ * @param raw The notes as stored
+ * @param at Where the marker stands
+ * @returns The notes; everything else stays as it is
+ */
+export function cutMarker(raw: string, at: number): string {
+  const before = raw.slice(0, at);
+  const after = raw.slice(at + 'YEAR=1976'.length);
+  const line = LINE_BEFORE.exec(before);
+  const rest = LINE_AFTER.exec(after);
+  if (line && rest) {
+    // The line's own break goes, the one before it where there is one.
+    return line[1]
+      ? before.slice(0, line.index) + after.slice(rest[0].length - rest[1].length)
+      : after.slice(rest[0].length);
+  }
+  const closed = before.replace(/(?:[^\S\r\n]|&nbsp;|&#160;)$/i, '');
+  return closed + (line && closed === before ? after.replace(/^[^\S\r\n]/, '') : after);
+}
+
+/**
+ * Tells an event's notes from their markers: the one reading of a marker, which the rows count by
+ * and the details show and change it by.
+ *
+ * It is what `readMarkerYear` finds in the notes' plain text, parted where a browser parts it: the
+ * rows run `Cake<br>YEAR=1971` together, where the marker would be no word of its own.
+ *
+ * @param raw The notes as stored
+ * @returns The notes to show, the year and the markers
+ */
+export function splitNotes(raw: string): MarkedNotes {
+  const none: MarkedNotes = { body: raw, year: null, markers: [] };
+  if (!mayCarryAgeMarker(raw)) return none;
+  const plain = stripHtmlTags(raw.replace(PARTS, '\n'));
+  const markers = Array.from(plain.matchAll(MARKER_GLOBAL), ([marker]) => marker.trim());
+  if (markers.length === 0) return none;
+
+  const year = Number(digitsOf(markers[0]));
+  const stored = Array.from(raw.matchAll(STORED));
+  const places = stored.map((match) => match.index! + match[1].length);
+  if (
+    stored.map((match) => match[2]).join() !== markers.join() ||
+    places.some((at) => inTag(raw, at))
+  ) {
+    return { body: stripAgeMarker(plain), year, markers };
+  }
+  const body = places.reduceRight(cutMarker, raw);
+  return { body: body.trim() && body, year, markers, at: places[0] };
+}
+
+/**
+ * The year an event counts from: the one its calendar's `year_pattern` finds, else its marker's.
+ *
+ * @param event The event's own title and notes, as stored
+ * @param plain Its notes without markup, read only for a pattern that looks there
+ * @param entry The calendar's options
+ * @returns The year, or null for none
+ */
+export function countedFrom(
+  event: { readonly summary?: string | null; readonly description?: string | null },
+  plain: () => string,
+  entry: { readonly year_pattern?: string; readonly year_field?: Types.YearField } | undefined,
+): number | null {
+  const pattern = entry?.year_pattern;
+  const found =
+    typeof pattern === 'string' && pattern.length > 0
+      ? readPatternYear(
+          resolveYearField(entry?.year_field) === 'title' ? (event.summary ?? '') : plain(),
+          pattern,
+        )
+      : null;
+  return found ?? splitNotes(event.description ?? '').year;
 }

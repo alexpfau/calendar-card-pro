@@ -84,6 +84,8 @@
   "newEvent": "Eveniment nou",
   "eventTitle": "Titlu",
   "eventNotes": "Note",
+  "eventSince": "Din",
+  "eventSinceRange": "Introdu un an între 1000 și {year}.",
   "addEvent": "Adaugă eveniment",
   "movedTo": "Mutat la {time}",
   "undo": "Anulează",
