@@ -169,9 +169,9 @@ describe('weeks that scroll', () => {
       ['a renamed one nobody can identify', [trip('Oslo')], [trip('Rome')], ['Rome']],
       ['a deleted event', [trip('Oslo', 'a')], [], []],
       [
-        'an event moved over the border',
-        [{ ...trip('Oslo', 'a'), start: { date: '2027-01-05' }, end: { date: '2027-01-08' } }],
-        [{ ...trip('Rome', 'a'), start: { date: '2027-01-08' } }],
+        'one nobody can identify moved over the border',
+        [{ ...trip('Oslo'), start: { date: '2027-01-05' }, end: { date: '2027-01-08' } }],
+        [{ ...trip('Rome'), start: { date: '2027-01-08' } }],
         ['Rome'],
       ],
     ];
@@ -233,6 +233,46 @@ describe('weeks that scroll', () => {
         expect(trips(card)).toEqual(said);
       },
     );
+
+    const on = (summary: string, date: string, rest: Record<string, unknown> = {}) => ({
+      summary,
+      start: { date },
+      end: { date: new Date(Date.parse(date) + DAY).toISOString().slice(0, 10) },
+      ...rest,
+    });
+
+    it.each([
+      ['an event', { uid: 'a' }, 'ben'],
+      ['one occurrence of a series', { uid: 'a', recurrence_id: '20270108' }, 'ben'],
+      ['an event that changed calendars too', { uid: 'a' }, 'anna'],
+    ] as const)(
+      '%s, moved elsewhere from one load’s days to the next one’s',
+      async (_name, id, to) => {
+        lab.ben = [on('Oslo', '2027-01-08', id)];
+        const card = await wide({}, BOTH);
+        lab.ben = [];
+        lab[to] = [on('Rome', '2027-01-12', id)];
+        await scroll(card, 700);
+        expect([shown(card)[0], card._pages.pageShown]).toEqual(['2027-01-04', '2027-01-04']);
+        expect(trips(card)).toEqual(['Rome']);
+      },
+    );
+
+    it.each([
+      ['tells apart by nothing', 7, {}],
+      ['gives its rule with', 56, { rrule: 'FREQ=WEEKLY;INTERVAL=8' }],
+    ])('but not for a series whose occurrences the calendar %s', async (_name, every, rest) => {
+      lab.ben = Array.from({ length: 30 }, (_each, index) =>
+        on('Oslo', new Date(Date.UTC(2026, 9, 27 + every * index)).toISOString().slice(0, 10), {
+          uid: 'a',
+          ...rest,
+        }),
+      );
+      const card = await wide({}, BOTH);
+      for (let week = 0; week < 12; week += 1) await scroll(card, 100);
+      expect(card._pages.pageShown).toBe('2027-02-08');
+      expect(askedTwice()).toBe(0);
+    });
 
     it('any, once a calendar has told of a change', async () => {
       lab.pushes = new Map();

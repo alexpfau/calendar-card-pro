@@ -48,6 +48,8 @@ const fresh = () => ({
   spans: [] as Array<[from: number, to: number]>,
   /** What every answer waits for. */
   gate: null as Promise<void> | null,
+  /** What else is on in Anna's calendar. */
+  anna: [] as unknown[],
   /** What is on in Ben's calendar. */
   ben: [] as unknown[],
   /** Whether Home Assistant answers a request at all. */
@@ -137,14 +139,24 @@ export const hass = (): Types.Hass =>
     },
     localize: (key: string) => key,
     callApi: async (_method: string, path: string) => {
-      if (path.includes('calendar.ben')) return lab.ben;
       const params = new URL(path, 'http://ha').searchParams;
       const [start, end] = ['start', 'end'].map((each) => Date.parse(params.get(each)!));
+      // Those of the days asked for, as Home Assistant answers.
+      const within = (events: unknown[]) =>
+        (events as Array<Record<'start' | 'end', { date?: string; dateTime?: string }>>).filter(
+          (event) => {
+            const [from, to] = [event.start, event.end].map((at) =>
+              Date.parse(at.dateTime ?? at.date!),
+            );
+            return from < end && to > start;
+          },
+        );
+      if (path.includes('calendar.ben')) return within(lab.ben);
       lab.asked.push(new Date(start).toISOString().slice(0, 10));
       lab.spans.push([start / DAY, end / DAY]);
       await lab.gate;
       if (!lab.answers) throw new Error('unreachable');
-      return eventsFrom(start, end);
+      return [...eventsFrom(start, end), ...within(lab.anna)];
     },
   }) as unknown as Types.Hass;
 

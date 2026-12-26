@@ -349,7 +349,8 @@ export function joinHeldDays(hass: Types.Hass, load: StoredLoad, home: StoredLoa
   const { window, cacheKey } = resolveRequest(hass, load.config, load.instanceId, 'page');
   // The latest first, and of the older ones only those with days it lacks.
   let lacking = [{ start: window.start.getTime(), end: window.end.getTime() }];
-  const parts = wholeEntries(hass, load.config, home)
+  const whole = wholeEntries(hass, load.config, home);
+  const parts = [...whole]
     .sort((one, other) => other.entry.timestamp - one.entry.timestamp)
     .filter(({ start, end }) => {
       if (!lacking.some((gap) => start < gap.end && end > gap.start)) return false;
@@ -376,7 +377,7 @@ export function joinHeldDays(hass: Types.Hass, load: StoredLoad, home: StoredLoa
       return shared(one, other).every((events, index) => events === said[index]);
     }),
   );
-  if (!agree) return false;
+  if (!agree || namesApart(parts, whole)) return false;
 
   const lastSuccess: Record<string, number> = {};
   for (const id of ids) {
@@ -406,6 +407,53 @@ export function joinHeldDays(hass: Types.Hass, load: StoredLoad, home: StoredLoa
     true,
   );
   return true;
+}
+
+/** The occurrence an event is, in whichever calendar, by what Home Assistant tells it by. */
+const occurrenceOf = ({ uid, recurrence_id: id, rrule }: Types.CalendarEventData): string | null =>
+  uid && (id || !rrule) ? JSON.stringify([uid, id ?? '']) : null;
+
+/**
+ * Whether loads tell of the same occurrence differently, as where it was moved from the days of one
+ * to those of another. A uid alone that one load holds twice is a series', whose occurrences the
+ * calendar doesn't tell apart, and says nothing.
+ *
+ * What no identity gives away stays unseen until its load is due: an event without a uid moved
+ * that way, or one deleted that a single load holds.
+ *
+ * @param parts The loads to be joined
+ * @param held Every load held, which may show that a uid is a series'
+ */
+function namesApart(
+  parts: ReadonlyArray<{ entry: Types.CacheEntry }>,
+  held: ReadonlyArray<{ entry: Types.CacheEntry }>,
+): boolean {
+  if (parts.length < 2) return false;
+  const byOccurrence = (events: Types.CalendarEventData[]) => {
+    const found = new Map<string, Types.CalendarEventData[]>();
+    for (const event of events) {
+      const key = occurrenceOf(event);
+      if (key !== null) found.set(key, [...(found.get(key) ?? []), event]);
+    }
+    return found;
+  };
+  const series = new Set(
+    held.flatMap(({ entry }) =>
+      [...byOccurrence(entry.events)]
+        .filter(([, events]) => events.length > 1 && !events[0].recurrence_id)
+        .map(([key]) => key),
+    ),
+  );
+  const told = new Map<string, string>();
+  return parts.some(({ entry }) =>
+    [...byOccurrence(entry.events)].some(([key, events]) => {
+      if (series.has(key)) return false;
+      const now = LiveCalendars.fingerprintEvents(events);
+      const before = told.get(key) ?? now;
+      told.set(key, now);
+      return before !== now;
+    }),
+  );
 }
 
 /** Whether some of an event is in a window, as Home Assistant is asked for it. */
