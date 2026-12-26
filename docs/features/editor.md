@@ -398,7 +398,8 @@ details, and adding or editing items are unavailable in the preview. The card pi
 A layout-specific page or a line edited in place under [Stored Settings](#stored-settings)
 takes over the preview and shows the layout you are editing, even if the dashboard would fall
 back at that width. It then draws the fewest days that layout may show, and scrolls them sideways if they
-are still too narrow to read. The editor notes when this differs from the starting layout, as in
+are still too narrow to read. On the dashboard itself, in edit mode as well, the card falls back as
+usual. The editor notes when this differs from the starting layout, as in
 **Preview shows Grid · The card opens in Month**. The preview hides the switcher if it does not
 offer the layout being edited. Layout Defaults previews the configured start until you switch.
 Where the editor cannot tell which card in the preview you are editing, the preview stays as the
