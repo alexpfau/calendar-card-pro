@@ -465,6 +465,7 @@
   "quick_setup.review.toolbar": "Symbolleiste",
   "quick_setup.review.days": "{count} Tage",
   "quick_setup.review.days_one": "1 Tag",
+  "quick_setup.review.whole_year": "Alle zwölf Monate im Blick",
   "quick_setup.review.hours": "{from}–{until}",
   "quick_setup.review.hours_note": "Das Layout „{layout}“ lässt Termine weg, die ganz außerhalb seiner Stunden liegen.",
   "quick_setup.review.full_size": "Großansicht",

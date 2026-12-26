@@ -20714,6 +20714,7 @@ export class CalendarCardProEditor extends LitElement {
       each === 'month' || each === 'year'
         ? undefined
         : ViewConfig.resolveEffectiveConfig(config, each).days_to_show;
+    const wholeYear = layouts.includes('year') && QuickSetup.showsWholeYear(built);
     // A layout as the card draws it: its days, and Grid's hours, which decide what it shows.
     const layoutLine = (config: Types.Config, each: Types.EffectiveView): string => {
       const days = daysOf(config, each);
@@ -20730,6 +20731,9 @@ export class CalendarCardProEditor extends LitElement {
       if (each === 'grid') {
         const [from, until] = QuickSetup.gridHours(config, this.hass);
         parts.push(t('quick_setup.review.hours', { from, until }));
+      }
+      if (each === 'year' && config === merged && wholeYear) {
+        parts.push(t('quick_setup.review.whole_year'));
       }
       return parts.join(Summary.SUMMARY_SEPARATOR);
     };

@@ -463,6 +463,7 @@
   "quick_setup.review.toolbar": "Pasek narzędzi",
   "quick_setup.review.days": "Dni: {count}",
   "quick_setup.review.days_one": "1 dzień",
+  "quick_setup.review.whole_year": "Widać wszystkie dwanaście miesięcy",
   "quick_setup.review.hours": "{from}–{until}",
   "quick_setup.review.hours_note": "Układ „{layout}” pomija wydarzenia leżące całkowicie poza jego godzinami.",
   "quick_setup.review.full_size": "Widok w pełnym rozmiarze",

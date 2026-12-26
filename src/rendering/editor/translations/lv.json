@@ -463,6 +463,7 @@
   "quick_setup.review.toolbar": "Rīkjosla",
   "quick_setup.review.days": "Dienas: {count}",
   "quick_setup.review.days_one": "1 diena",
+  "quick_setup.review.whole_year": "Redzami visi divpadsmit mēneši",
   "quick_setup.review.hours": "{from}–{until}",
   "quick_setup.review.hours_note": "Izkārtojums „{layout}“ nerāda notikumus, kas pilnībā ir ārpus tā stundām.",
   "quick_setup.review.full_size": "Pilna izmēra skats",

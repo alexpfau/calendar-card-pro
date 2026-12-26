@@ -465,6 +465,7 @@
   "quick_setup.review.toolbar": "Verktygsfält",
   "quick_setup.review.days": "{count} dagar",
   "quick_setup.review.days_one": "1 dag",
+  "quick_setup.review.whole_year": "Alla tolv månader syns",
   "quick_setup.review.hours": "{from}–{until}",
   "quick_setup.review.hours_note": "{layout} utelämnar händelser som ligger helt utanför dess timmar.",
   "quick_setup.review.full_size": "Fullstorleksvy",

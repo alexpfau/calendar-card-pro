@@ -464,6 +464,7 @@
   "quick_setup.review.toolbar": "Įrankių juosta",
   "quick_setup.review.days": "Dienų: {count}",
   "quick_setup.review.days_one": "1 diena",
+  "quick_setup.review.whole_year": "Matomi visi dvylika mėnesių",
   "quick_setup.review.hours": "{from}–{until}",
   "quick_setup.review.hours_note": "Išdėstymas „{layout}“ nerodo įvykių, kurie visiškai nepatenka į jo valandas.",
   "quick_setup.review.full_size": "Rodinys visu dydžiu",

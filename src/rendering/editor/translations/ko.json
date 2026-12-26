@@ -453,6 +453,7 @@
   "quick_setup.review.toolbar": "도구 모음",
   "quick_setup.review.days": "{count}일",
   "quick_setup.review.days_one": "1일",
+  "quick_setup.review.whole_year": "열두 달 모두 한눈에 표시",
   "quick_setup.review.hours": "{from}–{until}",
   "quick_setup.review.hours_note": "{layout}에서는 시간 범위를 완전히 벗어난 이벤트가 표시되지 않습니다.",
   "quick_setup.review.full_size": "크게 보기",

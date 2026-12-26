@@ -482,6 +482,7 @@
   "quick_setup.review.toolbar": "Tresna-barra",
   "quick_setup.review.days": "{count} egun",
   "quick_setup.review.days_one": "egun 1",
+  "quick_setup.review.whole_year": "Hamabi hilabeteak ikusgai",
   "quick_setup.review.hours": "{from}–{until}",
   "quick_setup.review.hours_note": "{layout} antolamenduak bere ordutegitik guztiz kanpo dauden gertaerak kanpoan uzten ditu.",
   "quick_setup.review.full_size": "Tamaina osoa",

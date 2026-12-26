@@ -465,6 +465,7 @@
   "quick_setup.review.toolbar": "Verktøylinje",
   "quick_setup.review.days": "{count} dager",
   "quick_setup.review.days_one": "1 dag",
+  "quick_setup.review.whole_year": "Alle tolv måneder synlige",
   "quick_setup.review.hours": "{from}–{until}",
   "quick_setup.review.hours_note": "Layouten «{layout}» utelater hendelser som ligger helt utenfor timene sine.",
   "quick_setup.review.full_size": "Fullstørrelsesvisning",
