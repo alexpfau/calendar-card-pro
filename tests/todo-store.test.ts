@@ -594,6 +594,22 @@ describe('failures', () => {
     expect(card.list(CHORES)?.retrying).toBeUndefined();
   });
 
+  it('says so when a Retry ends as its list is unavailable (942)', async () => {
+    const refuse = { [CHORES]: 'home_assistant_error' };
+    const { fake, card, changes } = setup({ [CHORES]: '1' }, { refuse });
+    await settle();
+    delete fake.refuse[CHORES];
+    card.retry(CHORES);
+    card.update(fake.withState(CHORES, listState(CHORES, 'unavailable')), [CHORES]);
+    await settle();
+    expect(card.list(CHORES)).toMatchObject({ status: 'failed', retrying: true });
+    changes.length = 0;
+    await vi.advanceTimersByTimeAsync(FALLBACK_READ);
+    expect(card.list(CHORES)).toMatchObject({ status: 'unavailable' });
+    expect(card.list(CHORES)?.retrying).toBeUndefined();
+    expect(changes.map((change) => change.listId)).toContain(CHORES);
+  });
+
   it('asks for one failed list again, which stays failed until it answers (942)', async () => {
     const { fake, card } = setup(
       { [CHORES]: '1', [SHOPPING]: '1' },

@@ -617,7 +617,11 @@ export function createTodoStore(Logger: TodoKit['Logger']): TodoStore {
     entry.fallback = setTimeout(() => {
       if (entry.sub !== sub || entry.fresh) return;
       if (!available(entry)) {
-        if (entry.retrying) answered(entry);
+        // Its state is what it says from here on, which nothing else tells whoever draws it.
+        if (entry.retrying) {
+          answered(entry);
+          notify(entry);
+        }
         return;
       }
       const asked = entry.seq;

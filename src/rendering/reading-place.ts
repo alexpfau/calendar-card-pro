@@ -662,13 +662,17 @@ export class ReadingPlace {
     });
   }
 
-  /** Notes what the keyboard is on, which stays noted while the page asked for has it nowhere. */
+  /**
+   * Notes what the keyboard is on, which stays noted while the page asked for has it nowhere, and with
+   * the day it had: a page may come in parts, and the first may draw it again for another day.
+   */
   private _noteKeyed(): void {
     const on = this._host.focusedInCard();
     if (!on) {
       if (!isFocusLost()) this._keyed = null;
       return;
     }
+    if (this._keyed?.on === on) return;
     const day =
       DAYS.test(this._host.form()) &&
       on.matches(`.content-container :is(${[EVENT, ...DATES].join()})`) &&
@@ -830,23 +834,23 @@ export class ReadingPlace {
 
   /**
    * An item as drawn now: on its day, else where an event of several days is drawn first. One whose
-   * title was edited meanwhile is found by its id, on its day or as the only one of that id: a
-   * calendar may give a whole series the same.
+   * title was edited meanwhile is found by its id where only one has it, on its day before anything
+   * elsewhere: a calendar may give a whole series one id, and its days the same title.
    */
   private _find({ day, key, id }: ReadingRow): HTMLElement | null {
     if (key === undefined) return null;
     const items = this._items();
-    const onDay = (drawn: HTMLElement[]) => drawn.find((each) => this._rowOf(each)?.day === day);
-    const drawn = items.filter((each) => {
+    const onDay = (each: HTMLElement) => this._rowOf(each)?.day === day;
+    const only = (some: HTMLElement[]) => (some.length === 1 ? some[0] : undefined);
+    const exact = items.filter((each) => {
       const event = tapTargetOn(each)?.event;
       return key === (event ? eventKey(event) : each.dataset.key);
     });
-    if (drawn.length || id === undefined) return onDay(drawn) ?? drawn[0] ?? null;
-    const edited = items.filter((each) => {
+    const byId = items.filter((each) => {
       const event = tapTargetOn(each)?.event;
-      return event && eventIdentity(event) === id;
+      return id !== undefined && event && eventIdentity(event) === id;
     });
-    return onDay(edited) ?? (edited.length === 1 ? edited[0] : null);
+    return exact.find(onDay) ?? only(byId.filter(onDay)) ?? exact[0] ?? only(byId) ?? null;
   }
 
   private _dayOf(day: string): HTMLElement | null {
