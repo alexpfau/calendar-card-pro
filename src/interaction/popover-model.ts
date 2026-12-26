@@ -487,6 +487,21 @@ export function writtenRule(draft: Draft): string | undefined {
   return undefined;
 }
 
+/**
+ * Whether a write covers more than one occurrence of a repeating event.
+ *
+ * @param entry - The event the popover opened on; none for a new one
+ * @param range - For an occurrence of a repeating event, which occurrences the change covers
+ * @returns True for this and all future ones, and for a series its integration names as a whole
+ */
+export function changesSeries(
+  entry: PopoverParams['entry'],
+  range?: Writes.RecurrenceRange,
+): boolean {
+  if (!entry?.uid) return false;
+  return entry.recurrence_id ? range === 'THISANDFUTURE' : Boolean(entry.rrule);
+}
+
 /** Why Home Assistant would refuse a draft: no title, or an end that is not after the start. */
 export type DraftProblem = 'missing' | 'duration';
 

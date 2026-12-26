@@ -12,6 +12,7 @@ import { Directive, directive } from 'lit/directive.js';
 import { styleMap } from 'lit/directives/style-map.js';
 
 import { addDaysKeepingTime, getCalendarDayDiff, getLocalDateKey, startOfDay } from './dates';
+import { fetchEvents } from './events';
 import { deepActiveElement } from './focus';
 import { endsAtNextMidnight, formatNameList, formatTime, isolateClockReadings } from './format';
 import { reserveScrollingLabelWidths } from './grid-title-fit';
@@ -124,6 +125,7 @@ const cardKit = () => ({
   getCalendarDayDiff,
   getLocalDateKey,
   startOfDay,
+  fetchEvents,
   deepActiveElement,
   followKey,
   endsAtNextMidnight,

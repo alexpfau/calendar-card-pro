@@ -102,6 +102,7 @@
   "undo": "Desfazer",
   "notAddedTo": "Não adicionado a {calendars}: {reason}",
   "notConfirmedIn": "Ainda não confirmado: {calendars}",
+  "eventSeriesChanged": "Esta série foi alterada noutro local. Esta alteração não foi guardada.",
   "filterTotal": "Filtro de calendários, {count} calendários",
   "filterHidden": "Ocultos: {names}",
   "showAll": "Mostrar todos",

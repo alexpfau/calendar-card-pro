@@ -107,6 +107,7 @@
   "undo": "復原",
   "notAddedTo": "未新增至{calendars}：{reason}",
   "notConfirmedIn": "尚未確認：{calendars}",
+  "eventSeriesChanged": "此系列已在別處變更。此變更未儲存。",
   "filterTotal": "日曆篩選，{count} 個日曆",
   "filterHidden": "已隱藏：{names}",
   "showAll": "顯示全部",

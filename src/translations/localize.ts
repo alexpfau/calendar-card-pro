@@ -24,6 +24,8 @@ export type CardTranslations = Types.Translations &
     eventTitle: string;
     eventNotes: string;
     addEvent: string;
+    /** Said in place of saving a series that was changed elsewhere while its details were open. */
+    eventSeriesChanged: string;
     setup: string;
     datePickerTitle: string;
     datePickerMonth: string;

@@ -94,6 +94,7 @@
   "undo": "Angre",
   "notAddedTo": "Ikkje lagt til i {calendars}: {reason}",
   "notConfirmedIn": "Ikkje stadfest enno: {calendars}",
+  "eventSeriesChanged": "Denne serien vart endra ein annan stad. Denne endringa vart ikkje lagra.",
   "filterTotal": "Kalenderfilter, {count} kalendrar",
   "filterHidden": "Skjult: {names}",
   "showAll": "Vis alle",

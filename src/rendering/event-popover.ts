@@ -50,7 +50,8 @@ import * as Model from '../interaction/popover-model';
 import * as RRule from '../interaction/rrule';
 import type { AvatarData } from '../todos/avatar';
 import * as Localize from '../translations/localize';
-import { getLocalDateKey } from '../utils/dates';
+import { addDaysKeepingTime, getLocalDateKey } from '../utils/dates';
+import { fetchEvents } from '../utils/events';
 import { formatNameList, isolateClockReadings } from '../utils/format';
 import * as Links from '../utils/links';
 import * as Logger from '../utils/logger';
@@ -172,6 +173,9 @@ type StringKey = keyof typeof T;
  * these words, in English in every language, so the popover does too.
  */
 const UNKNOWN_ERROR = 'Unknown error';
+
+/** How long a save of a series waits to hear whether it was changed elsewhere, in milliseconds. */
+const SERIES_TIMEOUT = 5000;
 
 const FREQUENCIES = ['none', 'daily', 'weekly', 'monthly', 'yearly'] as const;
 const WEEKDAYS: RRule.Weekday[] = ['MO', 'TU', 'WE', 'TH', 'FR', 'SA', 'SU'];
@@ -310,6 +314,11 @@ export class EventPopover extends Shell.PopoverShell {
   };
 
   private _original?: Model.Draft;
+  /**
+   * Whether the series is known to have changed since the popover opened (`_seriesChanged`), so that
+   * no later save writes over it, though its question fails. One occurrence can still be saved.
+   */
+  private _seriesStale = false;
   /**
    * The times the event had before All day was last switched on, which switching it off gives
    * back (`_setAllDay`): a slot tapped in a grid, or an event's own. None for a draft that has
@@ -501,6 +510,7 @@ export class EventPopover extends Shell.PopoverShell {
     this._timeLeftOpen = false;
     this._carriedDay = undefined;
     this._original = { ...draft, times: { ...draft.times } };
+    this._seriesStale = false;
     // Dropped by a drag: the move is the change, and the only question left is which
     // occurrences it covers (`_requestClose` asks it for a repeating event).
     this._draft =
@@ -838,6 +848,27 @@ export class EventPopover extends Shell.PopoverShell {
     this._phase = 'saving';
     this._editing = undefined;
     this._error = undefined;
+    if (original && Model.changesSeries(params.entry, range)) {
+      if (!this._seriesStale) {
+        const revision = Zone.currentRevision();
+        const changed = await this._seriesChanged(hass, params, original);
+        // Outdated meanwhile, it closes without writing, as it would have before Save (`updated`).
+        if (this._outdated || Zone.currentRevision() !== revision) {
+          if (openId === this._openId) this._phase = 'edit';
+          return;
+        }
+        // The card may not know either, and would open the event as it was once more.
+        if (changed) params.updated(params.calendarId);
+        if (openId === this._openId) this._seriesStale = changed;
+        else if (changed) return;
+      }
+      if (this._seriesStale && openId === this._openId) {
+        this._phase = 'edit';
+        this._error = this._card('eventSeriesChanged');
+        this._refocusAfterFailure(focused, openId);
+        return;
+      }
+    }
     if (params.mode === 'event' && draft.calendarId !== params.calendarId) {
       await this._move(hass, params, draft, original, range, openId, focused);
       return;
@@ -880,6 +911,46 @@ export class EventPopover extends Shell.PopoverShell {
     }
     params.updated(draft.calendarId);
     if (openId === this._openId) this._finish();
+  }
+
+  /**
+   * Whether a series no longer repeats as it did when the popover opened on it (backlog item 983),
+   * asked of Home Assistant before a write that covers more than one occurrence. Changed from a later
+   * day on elsewhere, the series ends its rule there. Written over with the rule it had, those days
+   * came twice; written with the rule it has now, from its first day on, they were erased. So nothing
+   * is written over a series that changed.
+   *
+   * @param hass - Home Assistant
+   * @param params - What the popover opened with
+   * @param original - The draft the popover opened with
+   * @returns True where the calendar answers with another rule, or without the event. False where it
+   *   doesn't answer in time, so no save fails for the question alone
+   */
+  private async _seriesChanged(
+    hass: Types.Hass,
+    { entry, calendarId }: Model.PopoverParams,
+    original: Model.Draft,
+  ): Promise<boolean> {
+    let timer: number | undefined;
+    const answer = await Promise.race([
+      // A day around it: an all-day event ends on its last day here, and at the next one there.
+      fetchEvents(hass, [{ entity: calendarId }], {
+        start: addDaysKeepingTime(original.times.start, -1),
+        end: addDaysKeepingTime(original.times.end, 2),
+      }),
+      new Promise<undefined>((resolve) => {
+        timer = window.setTimeout(resolve, SERIES_TIMEOUT);
+      }),
+    ]);
+    clearTimeout(timer);
+    if (!answer || answer.failedEntities.length > 0) return false;
+    // An integration may name several rows alike, of which one is the event.
+    return !answer.events.some(
+      (each) =>
+        each.uid === entry?.uid &&
+        (each.recurrence_id || undefined) === (entry?.recurrence_id || undefined) &&
+        (each.rrule || undefined) === original.storedRule,
+    );
   }
 
   /**
@@ -1611,7 +1682,13 @@ export class EventPopover extends Shell.PopoverShell {
    * card's language, as the to-do half's are.
    */
   private _card(
-    key: 'eventTitle' | 'eventNotes' | 'addEvent' | 'notAddedTo' | 'notConfirmedIn',
+    key:
+      | 'eventTitle'
+      | 'eventNotes'
+      | 'addEvent'
+      | 'notAddedTo'
+      | 'notConfirmedIn'
+      | 'eventSeriesChanged',
   ): string {
     return Localize.getTranslations(this._cardLanguage)[key];
   }

@@ -102,6 +102,7 @@
   "undo": "Desfés",
   "notAddedTo": "No s'ha afegit a {calendars}: {reason}",
   "notConfirmedIn": "Encara no confirmat: {calendars}",
+  "eventSeriesChanged": "Aquesta sèrie s’ha canviat en un altre lloc. Aquest canvi no s’ha desat.",
   "filterTotal": "Filtre de calendaris, {count} calendaris",
   "filterHidden": "Amagats: {names}",
   "showAll": "Mostra-ho tot",

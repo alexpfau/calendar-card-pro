@@ -94,6 +94,7 @@
   "undo": "Annulla",
   "notAddedTo": "Non aggiunto a {calendars}: {reason}",
   "notConfirmedIn": "Non ancora confermato: {calendars}",
+  "eventSeriesChanged": "Questa serie è stata modificata altrove. Questa modifica non è stata salvata.",
   "filterTotal": "Filtro calendari, {count} calendari",
   "filterHidden": "Nascosti: {names}",
   "showAll": "Mostra tutti",

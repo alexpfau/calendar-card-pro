@@ -94,6 +94,7 @@
   "undo": "Anulează",
   "notAddedTo": "Nu s-a adăugat în {calendars}: {reason}",
   "notConfirmedIn": "Încă neconfirmat: {calendars}",
+  "eventSeriesChanged": "Această serie a fost modificată în altă parte. Această modificare nu a fost salvată.",
   "filterTotal": "Filtru calendare, calendare: {count}",
   "filterHidden": "Ascunse: {names}",
   "showAll": "Arată toate",

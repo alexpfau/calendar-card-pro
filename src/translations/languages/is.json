@@ -102,6 +102,7 @@
   "undo": "Afturkalla",
   "notAddedTo": "Ekki bætt við – {calendars}: {reason}",
   "notConfirmedIn": "Ekki staðfest enn: {calendars}",
+  "eventSeriesChanged": "Þessari röð var breytt annars staðar. Þessi breyting var ekki vistuð.",
   "filterTotal": "Dagatalasía, dagatöl: {count}",
   "filterHidden": "Falið: {names}",
   "showAll": "Sýna öll",

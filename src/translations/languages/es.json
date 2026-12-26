@@ -94,6 +94,7 @@
   "undo": "Deshacer",
   "notAddedTo": "No se añadió a {calendars}: {reason}",
   "notConfirmedIn": "Aún sin confirmar: {calendars}",
+  "eventSeriesChanged": "Esta serie se ha cambiado en otro lugar. Este cambio no se ha guardado.",
   "filterTotal": "Filtro de calendarios, {count} calendarios",
   "filterHidden": "Ocultos: {names}",
   "showAll": "Mostrar todos",

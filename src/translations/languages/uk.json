@@ -94,6 +94,7 @@
   "undo": "Скасувати",
   "notAddedTo": "Не додано – {calendars}: {reason}",
   "notConfirmedIn": "Ще не підтверджено: {calendars}",
+  "eventSeriesChanged": "Цю серію змінено в іншому місці. Цю зміну не збережено.",
   "filterTotal": "Фільтр календарів, календарів: {count}",
   "filterHidden": "Приховано: {names}",
   "showAll": "Показати всі",

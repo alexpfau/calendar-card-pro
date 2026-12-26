@@ -102,6 +102,7 @@
   "undo": "Отменить",
   "notAddedTo": "Не добавлено – {calendars}: {reason}",
   "notConfirmedIn": "Ещё не подтверждено: {calendars}",
+  "eventSeriesChanged": "Эта серия была изменена в другом месте. Это изменение не сохранено.",
   "filterTotal": "Фильтр календарей, календарей: {count}",
   "filterHidden": "Скрыто: {names}",
   "showAll": "Показать все",

@@ -94,6 +94,7 @@
   "undo": "Fortryd",
   "notAddedTo": "Ikke tilføjet til {calendars}: {reason}",
   "notConfirmedIn": "Endnu ikke bekræftet: {calendars}",
+  "eventSeriesChanged": "Denne serie blev ændret et andet sted. Denne ændring blev ikke gemt.",
   "filterTotal": "Kalenderfilter, {count} kalendere",
   "filterHidden": "Skjult: {names}",
   "showAll": "Vis alle",

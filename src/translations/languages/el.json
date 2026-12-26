@@ -102,6 +102,7 @@
   "undo": "Αναίρεση",
   "notAddedTo": "Δεν προστέθηκε – {calendars}: {reason}",
   "notConfirmedIn": "Δεν έχει επιβεβαιωθεί ακόμη: {calendars}",
+  "eventSeriesChanged": "Αυτή η σειρά άλλαξε από αλλού. Αυτή η αλλαγή δεν αποθηκεύτηκε.",
   "filterTotal": "Φίλτρο ημερολογίων, {count} ημερολόγια",
   "filterHidden": "Κρυφά: {names}",
   "showAll": "Εμφάνιση όλων",

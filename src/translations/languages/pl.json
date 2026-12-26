@@ -102,6 +102,7 @@
   "undo": "Cofnij",
   "notAddedTo": "Nie dodano – {calendars}: {reason}",
   "notConfirmedIn": "Jeszcze nie potwierdzono: {calendars}",
+  "eventSeriesChanged": "Ta seria została zmieniona gdzie indziej. Ta zmiana nie została zapisana.",
   "filterTotal": "Filtr kalendarzy, kalendarze: {count}",
   "filterHidden": "Ukryte: {names}",
   "showAll": "Pokaż wszystkie",

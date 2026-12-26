@@ -94,6 +94,7 @@
   "undo": "Annuler",
   "notAddedTo": "Non ajouté à {calendars} : {reason}",
   "notConfirmedIn": "Pas encore confirmé : {calendars}",
+  "eventSeriesChanged": "Cette série a été modifiée ailleurs. Cette modification n’a pas été enregistrée.",
   "filterTotal": "Filtre des calendriers, {count} calendriers",
   "filterHidden": "Masqués : {names}",
   "showAll": "Tout afficher",

@@ -102,6 +102,7 @@
   "undo": "Ongedaan maken",
   "notAddedTo": "Niet toegevoegd aan {calendars}: {reason}",
   "notConfirmedIn": "Nog niet bevestigd: {calendars}",
+  "eventSeriesChanged": "Deze reeks is elders gewijzigd. Deze wijziging is niet opgeslagen.",
   "filterTotal": "Kalenderfilter, {count} kalenders",
   "filterHidden": "Verborgen: {names}",
   "showAll": "Alles weergeven",

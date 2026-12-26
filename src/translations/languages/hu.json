@@ -94,6 +94,7 @@
   "undo": "Visszavonás",
   "notAddedTo": "Nem sikerült hozzáadni – {calendars}: {reason}",
   "notConfirmedIn": "Még nincs megerősítve: {calendars}",
+  "eventSeriesChanged": "Ezt a sorozatot máshol módosították. Ez a módosítás nem lett mentve.",
   "filterTotal": "Naptárszűrő, {count} naptár",
   "filterHidden": "Rejtett: {names}",
   "showAll": "Összes megjelenítése",

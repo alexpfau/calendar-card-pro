@@ -94,6 +94,7 @@
   "undo": "元に戻す",
   "notAddedTo": "{calendars} に追加できませんでした: {reason}",
   "notConfirmedIn": "未確認: {calendars}",
+  "eventSeriesChanged": "この繰り返しは別の場所で変更されました。今回の変更は保存されていません。",
   "filterTotal": "カレンダーフィルター、{count}件のカレンダー",
   "filterHidden": "非表示: {names}",
   "showAll": "すべて表示",

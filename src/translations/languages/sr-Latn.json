@@ -94,6 +94,7 @@
   "undo": "Opozovi",
   "notAddedTo": "Nije dodato – {calendars}: {reason}",
   "notConfirmedIn": "Još nije potvrđeno: {calendars}",
+  "eventSeriesChanged": "Ova serija je promenjena na drugom mestu. Ova promena nije sačuvana.",
   "filterTotal": "Filter kalendara, kalendari: {count}",
   "filterHidden": "Skriveno: {names}",
   "showAll": "Prikaži sve",

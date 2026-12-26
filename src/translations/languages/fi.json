@@ -115,6 +115,7 @@
   "undo": "Kumoa",
   "notAddedTo": "Ei lisätty – {calendars}: {reason}",
   "notConfirmedIn": "Ei vielä vahvistettu: {calendars}",
+  "eventSeriesChanged": "Tätä sarjaa muutettiin muualla. Tätä muutosta ei tallennettu.",
   "filterTotal": "Kalenterisuodatin, {count} kalenteria",
   "filterHidden": "Piilotettu: {names}",
   "showAll": "Näytä kaikki",

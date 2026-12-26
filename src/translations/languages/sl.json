@@ -94,6 +94,7 @@
   "undo": "Razveljavi",
   "notAddedTo": "Ni dodano – {calendars}: {reason}",
   "notConfirmedIn": "Še ni potrjeno: {calendars}",
+  "eventSeriesChanged": "Ta niz je bil spremenjen drugje. Ta sprememba ni bila shranjena.",
   "filterTotal": "Filter koledarjev, koledarji: {count}",
   "filterHidden": "Skrito: {names}",
   "showAll": "Prikaži vse",

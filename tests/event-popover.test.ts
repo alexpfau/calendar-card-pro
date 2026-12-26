@@ -55,6 +55,8 @@ interface Options {
   states?: Record<string, unknown>;
   write?: (message: Record<string, unknown>) => Promise<unknown>;
   tiles?: boolean;
+  /** What the calendar holds by the time it is saved: the event as it was opened, unless given. */
+  stored?: ReadonlyArray<Record<string, unknown>> | Error;
   /** Home Assistant's interface language, with the metadata that says which way it runs. */
   dashboard?: 'en' | 'he';
 }
@@ -73,6 +75,10 @@ async function open(params: Partial<PopoverParams>, options: Options = {}) {
     }
     return options.write ? options.write(message) : undefined;
   });
+  const callApi = vi.fn(async (_method: string, _path: string) => {
+    if (options.stored instanceof Error) throw options.stored;
+    return options.stored ?? [params.entry ?? SWIM];
+  });
   const updated = vi.fn((..._calendarIds: string[]) => undefined);
   const closed = vi.fn();
 
@@ -85,6 +91,7 @@ async function open(params: Partial<PopoverParams>, options: Options = {}) {
       translationMetadata: { translations: { en: { isRTL: false }, he: { isRTL: true } } },
     }),
     callWS,
+    callApi,
     localize: (key: string) => options.strings?.[key] ?? '',
   } as unknown as Types.Hass;
   el.addEventListener('dialog-closed', (ev) => closed((ev as CustomEvent).detail));
@@ -156,6 +163,7 @@ async function open(params: Partial<PopoverParams>, options: Options = {}) {
     el,
     root,
     callWS,
+    callApi,
     updated,
     closed,
     writes,
@@ -1223,6 +1231,7 @@ describe('saving and closing', () => {
     save(el);
     await el.updateComplete;
     await answer('This and all future events');
+    await vi.waitFor(() => expect(writes()).toHaveLength(1));
     expect(writes()[0].event).toMatchObject({
       dtstart: '2026-11-03T16:00:00Z',
       dtend: '2026-11-03T17:00:00Z',
@@ -1255,6 +1264,7 @@ describe('saving and closing', () => {
       save(el);
       await el.updateComplete;
       await answer('This and all future events');
+      await vi.waitFor(() => expect(writes()).toHaveLength(1));
       expect(writes()[0].event).toMatchObject({
         rrule: rrule.replace(/BYDAY=.*$/, kept),
         dtstart: `${picked[picked.length - 1]}T16:00:00Z`,
@@ -1322,6 +1332,209 @@ describe('a repeating event', () => {
       },
     ]);
     if (!range) expect(writes()[0].event).not.toHaveProperty('rrule');
+  });
+
+  describe('a series that may have been changed elsewhere', () => {
+    // Changed there from a later day on: the series ends its rule before that day.
+    const ENDED = 'FREQ=WEEKLY;UNTIL=20261116T160000;BYDAY=TU';
+    const LATER = { ...WEEKLY, recurrence_id: '20261117T160000Z', summary: 'Diving' };
+    const ended = [LATER, { ...WEEKLY, rrule: ENDED }];
+    const SAYS = 'This series was changed elsewhere. This change wasn’t saved.';
+    const FUTURE = 'This and all future events';
+    type Opened = Awaited<ReturnType<typeof open>>;
+    const saveAs = async (popover: Opened, choice?: string) => {
+      save(popover.el);
+      await popover.el.updateComplete;
+      if (choice) await popover.answer(choice);
+    };
+    const said = ({ root }: Opened) => root.querySelector('[role="alert"]')?.textContent?.trim();
+    /** What each change writes as long as nothing changed elsewhere. */
+    const changes: Array<[string, Partial<PopoverParams>, (p: Opened) => Promise<void>, object[]]> =
+      [
+        [
+          'its title',
+          {},
+          (popover) => popover.type('textarea.title', 'Swim lesson'),
+          [{ type: 'calendar/event/update', event: { rrule: 'FREQ=WEEKLY;BYDAY=TU' } }],
+        ],
+        [
+          'its rule',
+          {},
+          async (popover) => {
+            await popover.press(popover.root.querySelector('button.time')!);
+            choose(popover.root, '[aria-controls="event-repeat-menu-list"]', 'daily');
+          },
+          [{ type: 'calendar/event/update', event: { rrule: 'FREQ=DAILY' } }],
+        ],
+        [
+          'its day, by a drag',
+          {
+            moved: {
+              allDay: false,
+              start: new Date('2026-11-04T16:00:00Z'),
+              end: new Date('2026-11-04T17:00:00Z'),
+            },
+          },
+          async () => undefined,
+          [{ type: 'calendar/event/update', event: { rrule: 'FREQ=WEEKLY;BYDAY=WE' } }],
+        ],
+        [
+          'its calendar',
+          { calendars: [BEN, ANNA] },
+          async (popover) => choose(popover.root, '.cell.calendar', ANNA.id),
+          [
+            { type: 'calendar/event/create', event: { rrule: 'FREQ=WEEKLY;BYDAY=TU' } },
+            { type: 'calendar/event/delete', recurrence_range: 'THISANDFUTURE' },
+          ],
+        ],
+      ];
+
+    it.each(changes)('writes %s as ever where it stands unchanged', async (_, over, edit, sent) => {
+      // Rows named alike, one of them the event.
+      const stored = [{ ...WEEKLY, rrule: 'FREQ=DAILY' }, WEEKLY];
+      const popover = await open({ entry: WEEKLY, display, ...over }, { stored });
+      await edit(popover);
+      await popover.el.updateComplete;
+      if (over.moved) await popover.answer(FUTURE);
+      else await saveAs(popover, FUTURE);
+      await vi.waitFor(() => expect(popover.closed).toHaveBeenCalledTimes(1));
+      expect(popover.writes()).toMatchObject(sent);
+      expect(popover.writes()).toHaveLength(sent.length);
+      expect(popover.callApi.mock.calls).toEqual([
+        [
+          'GET',
+          'calendars/calendar.ben?start=2026-11-02T16:00:00.000Z&end=2026-11-05T17:00:00.000Z',
+        ],
+      ]);
+    });
+
+    it.each(changes)('writes nothing of %s where it ends earlier now', async (_, over, edit) => {
+      const popover = await open({ entry: WEEKLY, display, ...over }, { stored: ended });
+      await edit(popover);
+      await popover.el.updateComplete;
+      if (over.moved) await popover.answer(FUTURE);
+      else await saveAs(popover, FUTURE);
+      await vi.waitFor(() => expect(said(popover)).toBe(SAYS));
+      expect(popover.writes()).toEqual([]);
+      expect(popover.closed).not.toHaveBeenCalled();
+      expect(popover.root.querySelector('textarea.title')).not.toBeNull();
+      // The card reads the calendar again, so the event opens as it is now.
+      expect(popover.updated).toHaveBeenCalledExactlyOnceWith(BEN.id);
+    });
+
+    it.each(changes)(
+      'keeps refusing %s once it did, without asking again',
+      async (_, over, edit) => {
+        const popover = await open({ entry: WEEKLY, display, ...over }, { stored: ended });
+        await edit(popover);
+        await popover.el.updateComplete;
+        if (over.moved) await popover.answer(FUTURE);
+        else await saveAs(popover, FUTURE);
+        await vi.waitFor(() => expect(said(popover)).toBe(SAYS));
+        popover.callApi.mockRejectedValue(new Error('offline'));
+        await popover.type('textarea.title', 'Swim practice');
+        expect(said(popover)).toBeUndefined();
+        await saveAs(popover, FUTURE);
+        await vi.waitFor(() => expect(said(popover)).toBe(SAYS));
+        expect(popover.writes()).toEqual([]);
+        expect(popover.callApi).toHaveBeenCalledTimes(1);
+        expect(popover.updated).toHaveBeenCalledTimes(1);
+        // The occurrence alone writes over nobody's change.
+        await saveAs(popover, 'Only this event');
+        await vi.waitFor(() => expect(popover.closed).toHaveBeenCalledTimes(1));
+        expect(popover.writes()[0].event).not.toHaveProperty('rrule');
+      },
+    );
+
+    it('asks again once it is opened anew', async () => {
+      const popover = await open({ entry: WEEKLY, display }, { stored: ended });
+      await popover.type('textarea.title', 'Swim lesson');
+      await saveAs(popover, FUTURE);
+      await vi.waitFor(() => expect(said(popover)).toBe(SAYS));
+      const { _params } = popover.el as unknown as { _params: PopoverParams };
+      popover.el.showDialog({ ..._params, entry: { ...WEEKLY, rrule: ENDED } });
+      await popover.el.updateComplete;
+      await popover.type('textarea.title', 'Swim lesson');
+      await saveAs(popover, FUTURE);
+      await vi.waitFor(() => expect(popover.writes()).toHaveLength(1));
+      expect(popover.writes()[0].event).toMatchObject({ rrule: ENDED });
+      expect(popover.callApi).toHaveBeenCalledTimes(2);
+    });
+
+    it.each([
+      ['has no rule any more', [{ ...WEEKLY, rrule: null }]],
+      ['is no longer there', [LATER]],
+      ['is gone with all others', []],
+    ])('writes nothing where the event %s', async (_what, stored) => {
+      const popover = await open({ entry: WEEKLY, display }, { stored });
+      await popover.type('textarea.title', 'Swim lesson');
+      await saveAs(popover, FUTURE);
+      await vi.waitFor(() => expect(said(popover)).toBe(SAYS));
+      expect(popover.writes()).toEqual([]);
+    });
+
+    it('asks for a series its integration names as a whole, too', async () => {
+      const whole = { ...WEEKLY, recurrence_id: undefined };
+      const popover = await open(
+        { entry: whole, display },
+        { stored: [{ ...whole, rrule: ENDED }] },
+      );
+      await popover.type('textarea.title', 'Swim lesson');
+      await saveAs(popover);
+      await vi.waitFor(() => expect(said(popover)).toBe(SAYS));
+      expect(popover.writes()).toEqual([]);
+    });
+
+    it.each([
+      ['one occurrence', WEEKLY, 'Only this event'],
+      ['a single event', SWIM, undefined],
+    ])('asks nothing for %s', async (_what, entry, choice) => {
+      const popover = await open({ entry, display }, { stored: [] });
+      await popover.type('textarea.title', 'Swim lesson');
+      await saveAs(popover, choice);
+      await vi.waitFor(() => expect(popover.closed).toHaveBeenCalledTimes(1));
+      expect(popover.writes()).toHaveLength(1);
+      expect(popover.callApi).not.toHaveBeenCalled();
+    });
+
+    it('writes as ever where the calendar cannot be read', async () => {
+      const popover = await open({ entry: WEEKLY, display }, { stored: new Error('offline') });
+      await popover.type('textarea.title', 'Swim lesson');
+      await saveAs(popover, FUTURE);
+      await vi.waitFor(() => expect(popover.closed).toHaveBeenCalledTimes(1));
+      expect(popover.writes()).toMatchObject([{ event: { rrule: 'FREQ=WEEKLY;BYDAY=TU' } }]);
+    });
+
+    it('waits five seconds for an answer, and writes as ever without one', async () => {
+      const popover = await open({ entry: WEEKLY, display });
+      popover.callApi.mockImplementation(() => new Promise(() => {}));
+      await popover.type('textarea.title', 'Swim lesson');
+      save(popover.el);
+      await popover.el.updateComplete;
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      onTestFinished(() => void vi.useRealTimers());
+      await popover.answer(FUTURE);
+      await vi.advanceTimersByTimeAsync(4900);
+      expect(popover.writes()).toEqual([]);
+      await vi.advanceTimersByTimeAsync(200);
+      expect(popover.writes()).toHaveLength(1);
+    });
+
+    it('writes nothing once the time zone changed while it waited, and closes', async () => {
+      const popover = await open({ entry: WEEKLY, display });
+      let answer!: (events: unknown[]) => void;
+      popover.callApi.mockImplementation(
+        () => new Promise((resolve) => (answer = resolve as never)),
+      );
+      await popover.type('textarea.title', 'Swim lesson');
+      await saveAs(popover, FUTURE);
+      onTestFinished(() => Zone.use(undefined));
+      Zone.use(createZoneEngine('Pacific/Honolulu')!);
+      expect(popover.closed).not.toHaveBeenCalled();
+      answer([WEEKLY]);
+      await vi.waitFor(() => expect(popover.closed).toHaveBeenCalledTimes(1));
+      expect(popover.writes()).toEqual([]);
+    });
   });
 
   it.each([
