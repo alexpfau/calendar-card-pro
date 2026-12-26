@@ -126,6 +126,26 @@ describe('template result and error handling', () => {
     warn.mockRestore();
   });
 
+  it('passes one on that came up again once somebody asked for warnings', async () => {
+    const host = globalThis as { calendarCardProLogLevel?: number };
+    const warn = vi.spyOn(Logger, 'warn').mockImplementation(() => undefined);
+    const { hass, captured } = makeHass();
+    await Templates.subscribeToTemplate(hass, '{{ late }}', {
+      onResult: vi.fn(),
+      onError: vi.fn(),
+    });
+    const warning = { error: "'late' is undefined when rendering '{{ late }}'", level: 'WARNING' };
+    host.calendarCardProLogLevel = 0;
+    captured[0].handler(warning);
+    expect(warn).not.toHaveBeenCalled();
+    host.calendarCardProLogLevel = 1;
+    captured[0].handler(warning);
+    captured[0].handler(warning);
+    expect(warn).toHaveBeenCalledOnce();
+    delete host.calendarCardProLogLevel;
+    warn.mockRestore();
+  });
+
   it('returns no unsubscribe handle when there is nothing to subscribe to', async () => {
     const onResult = vi.fn();
     const onError = vi.fn();

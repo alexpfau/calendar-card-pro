@@ -306,21 +306,31 @@ export function cardTableValues(english, translated, id) {
   );
 }
 
-/** What a log call left out of the release may call: nothing here changes anything. */
+/** What a log call left out of the release may call, as written there: nothing here changes anything. */
 const PURE_IN_LOGS = new Set([
-  ...[
-    'Date.now',
-    'JSON.stringify',
-    'Math.ceil',
-    'Math.floor',
-    'Math.round',
-    'Object.keys',
-    'String',
-  ],
-  ...['.join', '.map', '.toISOString'],
+  ...['Date.now', 'JSON.stringify', 'Object.fromEntries', 'Object.keys', 'String'],
+  ...['Math.ceil', 'Math.floor', 'Math.round'],
   ...['getLocalDateKey', 'FormatUtils.getLocalDateKey', 'Paging.pageKey'],
-  ...['CascadeThreshold.thresholdForScale', 'this._host.layoutView'],
+  ...['this._host.layoutView'],
 ]);
+
+/**
+ * What else it may hold: names, literals, templates and what joins them. A bracket read, a spread, a
+ * function, a getter of its own or anything new to this list is refused, since what it runs cannot be
+ * told from here.
+ */
+const PLAIN_IN_LOGS = new Set(
+  [
+    ...['Identifier', 'ThisKeyword', 'PropertyAccessExpression', 'QuestionDotToken'],
+    ...['StringLiteral', 'NumericLiteral', 'NoSubstitutionTemplateLiteral'],
+    ...['TrueKeyword', 'FalseKeyword', 'NullKeyword'],
+    ...['TemplateExpression', 'TemplateHead', 'TemplateSpan', 'TemplateMiddle', 'TemplateTail'],
+    ...['ConditionalExpression', 'QuestionToken', 'ColonToken', 'ParenthesizedExpression'],
+    ...['BinaryExpression', 'PrefixUnaryExpression', 'TypeOfExpression', 'NonNullExpression'],
+    ...['ArrayLiteralExpression', 'ObjectLiteralExpression', 'PropertyAssignment'],
+    ...['ShorthandPropertyAssignment', 'CallExpression', 'NewExpression'],
+  ].map((kind) => ts.SyntaxKind[kind]),
+);
 
 /**
  * What a log call left out of the release may read under a name some getter in `src/` has, as it is
@@ -344,7 +354,16 @@ export function getterNames(directory) {
   const names = new Set();
   for (const file of sourceFiles(directory)) {
     const code = readFileSync(file, 'utf8');
-    for (const [, name] of code.matchAll(/^\s*(?:\w+\s+)*get\s+([\w$]+)\s*\(/gm)) names.add(name);
+    if (!/\bget\b/.test(code)) continue;
+    walk(parse(code, file), (node) => {
+      if (ts.isGetAccessor(node)) names.add(node.name.text ?? node.name.getText());
+      if (!ts.isCallExpression(node) || !/\bdefineProperty$/.test(node.expression.getText()))
+        return;
+      const [, name, described] = node.arguments;
+      if (described?.properties?.some((each) => each.name?.getText() === 'get')) {
+        names.add(name.text ?? name.getText());
+      }
+    });
   }
   return names;
 }
@@ -353,8 +372,8 @@ export function getterNames(directory) {
  * A source file without its `Logger.debug` and `Logger.info` calls, which a released card never
  * prints: together they were 3.5 KB of it at gzip -9. Its warnings stay, as a user can turn them on.
  *
- * A call goes with everything in it. So the build fails on one that holds anything not known to
- * change nothing: an assignment, a call or a getter not listed above, or a wait. It fails as well on
+ * A call goes with everything in it. So the build fails on one that holds anything but plain values
+ * and the calls and getters listed above, which are known to change nothing. It fails as well on
  * a logger used under another name, whose calls would stay.
  *
  * @param code - TypeScript source
@@ -370,26 +389,21 @@ export function dropQuietLogs(code, id, getters = new Set()) {
   const judge = (call) => (part) => {
     const refuse = (what) =>
       fail(id, `A log call left out of the release ${what} (${textOf(part)}): ${textOf(call)}`);
+    const operator = part.operatorToken?.kind ?? part.operator;
     if (
-      ts.isAwaitExpression(part) ||
-      ts.isYieldExpression(part) ||
-      ts.isDeleteExpression(part) ||
-      (ts.isBinaryExpression(part) &&
-        part.operatorToken.kind >= ts.SyntaxKind.FirstAssignment &&
-        part.operatorToken.kind <= ts.SyntaxKind.LastAssignment) ||
-      ((ts.isPrefixUnaryExpression(part) || ts.isPostfixUnaryExpression(part)) &&
-        [ts.SyntaxKind.PlusPlusToken, ts.SyntaxKind.MinusMinusToken].includes(part.operator))
+      (operator >= ts.SyntaxKind.FirstAssignment && operator <= ts.SyntaxKind.LastAssignment) ||
+      operator === ts.SyntaxKind.PlusPlusToken ||
+      operator === ts.SyntaxKind.MinusMinusToken
     ) {
       refuse('changes something');
     }
+    const joins = ts.isBinaryExpression(part.parent) && part.parent.operatorToken === part;
+    if (!joins && !PLAIN_IN_LOGS.has(part.kind)) refuse('holds more than plain values');
     if (ts.isCallExpression(part)) {
-      const { expression } = part;
-      const method = ts.isPropertyAccessExpression(expression) && `.${expression.name.text}`;
-      if (!PURE_IN_LOGS.has(textOf(expression)) && !PURE_IN_LOGS.has(method)) {
+      if (!PURE_IN_LOGS.has(textOf(part.expression))) {
         refuse('calls what is not known to change nothing');
       }
     }
-    if (ts.isTaggedTemplateExpression(part)) refuse('calls what is not known to change nothing');
     if (ts.isNewExpression(part) && textOf(part.expression) !== 'Date') {
       refuse('makes what is not known to change nothing');
     }
