@@ -126,6 +126,8 @@ export class MonthDays {
   private _entered: string | null = null;
   /** What the list was last to show while it was hidden, as on a tab turned away from. */
   private _hidden: Parameters<MonthDays['sync']> | null = null;
+  /** How far the list was scrolled as the draw under way began (`beforeDraw`). */
+  private _stood: number | null = null;
   /** Whether the list was hidden since it was last kept, whose place the browser may have lost. */
   private _gone = false;
   /**
@@ -180,6 +182,11 @@ export class MonthDays {
     return this._laid;
   }
 
+  /** Notes how far the list is scrolled as a draw begins. */
+  beforeDraw(): void {
+    this._stood = this._place?.box?.scrollTop ?? null;
+  }
+
   /**
    * Brings the list to the day selected where the selection is another than it last stood for, or
    * the reader was put somewhere else, and otherwise keeps the reader's place where the days above it
@@ -192,6 +199,8 @@ export class MonthDays {
    */
   sync(selection: unknown, put: unknown, day: string, ends = false): void {
     const box = this.box;
+    const stood = this._stood;
+    this._stood = null;
     this._observe(box);
     if (!box) {
       this.leave();
@@ -211,7 +220,7 @@ export class MonthDays {
     const was = this._place;
     const same = was !== null && was.put === put && was.day === day;
     if (was && same && was.box === box && was.selection === selection) {
-      this._keep();
+      this._keep(stood);
       return;
     }
     const { days, tops } = this._measure(box);
@@ -247,8 +256,13 @@ export class MonthDays {
     return Math.max(0, height - 2 * name);
   }
 
-  /** Keeps the reader's place in its day where the days above it, or the day, changed their heights. */
-  private _keep(): void {
+  /**
+   * Keeps the reader's place in its day where the days above it, or the day, changed their heights.
+   *
+   * @param stood - How far the list was scrolled before the draw just made, if noted: nobody scrolls it
+   *   during one, so any other place is the browser's, of a list that was shorter for a moment
+   */
+  private _keep(stood: number | null = null): void {
     const place = this._place;
     const box = place?.box;
     // Hidden, the days have no height and the list no place.
@@ -261,7 +275,8 @@ export class MonthDays {
     const { days, tops } = this._measure(box);
     const index = days.indexOf(place.day);
     if (index < 0) return;
-    const at = box.scrollTop;
+    const moved = stood !== null && !this._touched && Math.abs(box.scrollTop - stood) >= 1;
+    const at = moved ? stood : box.scrollTop;
     // A list that got shorter is moved up by the browser, or to its start by having been hidden, which
     // is no reading.
     const cut =
@@ -280,7 +295,7 @@ export class MonthDays {
     place.height = height;
     place.waits = this._laid?.waits.has(place.day);
     place.under = undefined;
-    if (cut || this._ends || (this._lead < by && !this._touched)) {
+    if (cut || moved || this._ends || (this._lead < by && !this._touched)) {
       // Used up, after years: the room above is given anew.
       const more = !this._ends && this._lead < by ? LEAD_PX - this._lead : 0;
       this._lead += more;

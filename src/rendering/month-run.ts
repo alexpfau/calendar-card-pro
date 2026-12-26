@@ -135,10 +135,8 @@ export class MonthRun {
   private readonly _count = new WeekCount(
     () => this._host.cardFirstWeekday(),
     () => {
-      this._from = null;
-      this._track.leaveTrack();
+      this._endScroll();
       this._laid = this._browse.day !== null;
-      this._part = 0;
     },
   );
   /** The first week in view, by its first day, so a new count of the weeks leaves it standing. */
@@ -293,6 +291,19 @@ export class MonthRun {
 
   private _weekStart(number: number): Date {
     return this._count.weekStart(number);
+  }
+
+  /** Whether a hand has the weeks, which then come to rest later. */
+  get held(): boolean {
+    return this._track.held;
+  }
+
+  /** Lets go of the track. A hand's scroll ends with it, on the week it had nearest. */
+  private _endScroll(): void {
+    this._track.leaveTrack();
+    this._from = null;
+    this._part = 0;
+    if (this._browse.day?.getTime() === this._top.day?.getTime()) this._browse.day = null;
   }
 
   /** The first day in view. */
@@ -633,10 +644,8 @@ export class MonthRun {
 
   /** Rests as the card leaves the page: the weeks stand where they did when it is put back. */
   restRun(): void {
-    this._track.leaveTrack();
+    this._endScroll();
     this._held.dropMonths();
-    this._from = null;
-    this._part = 0;
   }
 
   /** Lets go of the weeks browsed to and the months, as the card draws no list beside them. */

@@ -507,9 +507,23 @@ describe('weeks that scroll', () => {
       'the time zone moves east',
       (card) => located(card, { time_zone: 'server' }, { time_zone: 'Asia/Tokyo' }),
     ],
+    [
+      'the card is put back on the page',
+      (card) => {
+        const { parentElement } = card;
+        card.remove();
+        parentElement!.append(card);
+      },
+    ],
   ])('have the toolbar say the days they show when %s', async (_what, change) => {
     setZoneImporter(() => Promise.resolve(ZoneModule));
     const { card, come } = await onTheWay();
+    // Once more while a hand has them, whose scroll then never comes to rest.
+    const at = track(card);
+    at.scrollTop += 200;
+    at.dispatchEvent(new Event('scroll'));
+    await settle(card, 16);
+    expect($(card, '#toolbar-range-text').textContent).toContain('Feb');
     const dated = () => {
       const seen = cells(card, '.month-week:not([aria-hidden]) .month-day');
       return [seen[0], seen[seen.length - 1]].map((cell) => {

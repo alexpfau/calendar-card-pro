@@ -93,7 +93,7 @@ export class WeeksRun {
 
   /** What the weeks around those in view and the month named were drawn as. */
   private _drawn: { readonly before: number; readonly named: number } | null = null;
-  /** The weeks in view as of when they were last at rest. */
+  /** The first week in view as of when they were last at rest. */
   private readonly _rested = new Paging.KeptDay();
 
   /**
@@ -119,12 +119,13 @@ export class WeeksRun {
    */
   private _recut(page: Date): void {
     const cut = this._host.cardFirstWeekday();
-    if (this._top.day && this._cut !== null && this._cut !== cut) {
-      const weekOf = (day: Date) => this._count.weekStart(this._count.weekNumber(day));
-      const rests = this._rested.day?.getTime() === this._top.day.getTime();
-      this._top.day = this.away ? weekOf(this._top.day) : page;
-      this._page.day = page;
-      this._rested.day = rests || !this._rested.day ? this._top.day : weekOf(this._rested.day);
+    if (this._top.day) {
+      // Counted here, so weeks counted anew are out of a hand's before their dates are said.
+      const top = this._count.weekStart(this._count.weekNumber(this._top.day));
+      if (this._cut !== null && this._cut !== cut) {
+        this._top.day = this.away ? top : page;
+        this._page.day = page;
+      }
     }
     this._cut = cut;
   }
@@ -145,8 +146,9 @@ export class WeeksRun {
     return this._page.day?.getTime() === page.getTime() ? this._top.day : null;
   }
 
-  /** The weeks that were in view when they were last at rest, whose dates are said. */
+  /** The weeks in view, or while a hand has them those it took them from: whose dates are said. */
   get restedOn(): PageRange | null {
+    if (!this._track.held) this._rested.day = this._top.day;
     return this._rested.day && { start: this._rested.day, days: 7 * this._rows };
   }
 
@@ -186,7 +188,6 @@ export class WeeksRun {
     const moved = top.getTime() !== this._top.day?.getTime();
     if (moved) this._onward = top < this._top.day! ? -1 : 1;
     this._top.day = top;
-    if (rests) this._rested.day = top;
     this._veil();
     if (moved || rests) this._moved(rests);
   }
@@ -218,7 +219,7 @@ export class WeeksRun {
   private _goTo(week: number): void {
     const top = this._count.weekStart(week);
     this._onward = this._top.day && top < this._top.day ? -1 : 1;
-    this._top.day = this._rested.day = top;
+    this._top.day = top;
     this._part = 0;
     this._track.moveTo(week);
     this._veil();
@@ -258,7 +259,7 @@ export class WeeksRun {
     // finds them there.
     if (this._page.day?.getTime() !== page.start.getTime()) {
       if (this._top.day?.getTime() !== page.start.getTime()) {
-        this._top.day = this._rested.day = page.start;
+        this._top.day = page.start;
         this._part = 0;
         this._track.jump();
       }
