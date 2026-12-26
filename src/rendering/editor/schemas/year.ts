@@ -1,7 +1,7 @@
 /**
  * Year's page: which calendars a year shows, how it opens, how many trips stack and its countdowns
- * (`config/v8/types.ts` › `YearBlock`). One value each for the whole card, in the working form's own
- * `year` block, which `layout-lines.ts` reads from the YAML and puts back.
+ * (`config/v8/types.ts` › `YearBlock`). One value each for all of Year or for the one mode edited, in the
+ * working form's own `year` block, which `layout-lines.ts` reads from the YAML and puts back.
  */
 
 import { bool, multiSelect, select } from './common';
@@ -9,7 +9,7 @@ import { modeOptions, startSelect } from './layout';
 import { LAYOUTS } from '../../../config/v8/layouts';
 import { isConfigBlock } from '../../../utils/helpers';
 import type { HaFormSchema } from '../ha-form';
-import { YEAR_KEY, narrowMode, wordOf } from '../layout-lines';
+import { YEAR_KEY, editedOf, narrowMode, wordOf } from '../layout-lines';
 import type { SchemaCtx } from '../panels';
 import { OWNER } from '../profiles';
 import { ROWS_ALL, yearFormBlock } from '../value';
@@ -35,9 +35,12 @@ export function yearSchema({ language, config }: SchemaCtx): HaFormSchema[] {
     select(language, name, values, `${YEAR_KEY}.${name}`);
   const modes = Object.keys(LAYOUTS.year.modes) as Array<Parameters<typeof wordOf>[0]>;
   const { modes: offered } = yearFormBlock(config);
+  const edited = editedOf(config);
   const narrow = narrowMode(config as unknown as Record<string, unknown>, 'year');
-  // What a narrow card opens in is drawn there, whether or not the list names it.
-  const reaches = (mode: string) => (offered as string[]).includes(mode) || narrow === mode;
+  // What a narrow card opens in is drawn there, whether or not the list names it, and a mode's own page
+  // has everything it reads.
+  const reaches = (mode: string) =>
+    (offered as string[]).includes(mode) || narrow === mode || edited?.mode === mode;
   return [
     // The editor's own checkboxes, one per calendar (`element.ts` › `_renderYearSources`).
     multiSelect(language, 'sources', []),

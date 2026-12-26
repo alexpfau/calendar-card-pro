@@ -832,6 +832,12 @@ const MODES_FIELDS: Readonly<Record<FieldId, LayoutLines.ModePage>> = {
 /** The same for the layout full size opens in. */
 const FULL_SIZE_MODES = 'actions:overlay.modes' as FieldId;
 
+/** How long the preview's card has to settle before it is read (`_watchPreview`). */
+const PREVIEW_SETTLES = 150;
+
+/** What a press on a day does. */
+const DAY_TAP: FieldId = 'actions:day_tap_action';
+
 /** Full size's Days To Show, and how long a count it cannot take waits for more (`_holdsDays`). */
 const FULL_SIZE_DAYS = 'actions:overlay.days_to_show' as FieldId;
 const DAYS_PAUSE = 1000;
@@ -896,6 +902,12 @@ export class CalendarCardProEditor extends LitElement {
   private _narrow = false;
 
   private _widthObserver?: ResizeObserver;
+
+  /** What the preview's card shows, once it is found and has settled, and what follows it (`_watchPreview`). */
+  @state() private _previewReading?: PickView.PreviewReading;
+  private _previewObservers: ReadonlyArray<{ disconnect(): void }> = [];
+  private _previewRead?: ReturnType<typeof setTimeout>;
+  private _previewWatched?: HTMLElement;
 
   constructor() {
     super();
@@ -979,6 +991,7 @@ export class CalendarCardProEditor extends LitElement {
     // The code editor keeps the preview, which goes back to the card as written: the layout it
     // opens in, and none of a Quick Setup still open, whose answers Home Assistant never held.
     this._scopePreview.stop();
+    this._unwatchPreview();
     this._pinnedBar.stop();
     // The last editor or card out closes the registry subscription (`entity-colors.ts`). What a
     // control asked for is kept, for when the editor comes back (`_holdRegistry`).
@@ -1708,7 +1721,9 @@ export class CalendarCardProEditor extends LitElement {
   /** What the open page edits: one mode by itself, or all of Agenda's together (`modes.ts`). */
   private get _edited(): LayoutLines.Edited | undefined {
     const route = this._nav.route;
-    if (route.kind === 'page') return Modes.editedIn(route.scope, route.mode);
+    if (route.kind === 'page') {
+      return Modes.placeOn(route) ?? Modes.editedIn(route.scope, undefined);
+    }
     return Modes.editedIn(this._namedScope(), this._pathNamed()?.mode);
   }
 
@@ -1750,6 +1765,8 @@ export class CalendarCardProEditor extends LitElement {
     if (edited && (LayoutLines.viewsOf(edited) as ReadonlyArray<string>).includes(workspace)) {
       return edited;
     }
+    // Year's page is built where the whole card's are.
+    if (edited?.layout === 'year' && workspace === 'shared') return edited;
     if (this._nav.route.kind === 'entry') return undefined;
     return Modes.editedIn(Workspace.scopeOf(workspace), undefined);
   }
@@ -1949,9 +1966,13 @@ export class CalendarCardProEditor extends LitElement {
     }
     if (route.kind === 'page' && YEAR_PAGES.has(route.page)) {
       const isNarrow = Helpers.isConfigBlock(this._rawConfig.narrow);
-      const opens = Routing.switcherStart(this._config) === 'year' && !this._startsOnTodos();
+      const place = this._place;
+      const opens =
+        Routing.switcherStart(this._config) === 'year' &&
+        !this._startsOnTodos() &&
+        (place === undefined || place.mode === this._opensIn(place));
       if (opens && !isNarrow) return undefined;
-      const config = this._previewConfig(this._rawConfig, 'year');
+      const config = this._previewConfig(this._rawConfig, 'year', place);
       return { view: 'year', config, authored: this._rawConfig };
     }
     const auditing = route.kind === 'audit' || route.kind === 'notices';
@@ -2067,12 +2088,16 @@ export class CalendarCardProEditor extends LitElement {
     const starts = Routing.switcherStart(this._config!);
     const titleOf = (view: Types.EffectiveView) =>
       this._layoutTitle(view === 'year' ? view : Workspace.scopeOf(view), ctx);
-    const layout = place === undefined ? titleOf(previewed) : this._modeName(place, ctx);
+    // A preview too narrow for the mode draws another, which the page's note explains.
+    const shown = this._previewReading?.place;
+    const drawn = place && shown && Modes.isNarrowFormOf(shown, place) ? shown : place;
+    const layout = drawn === undefined ? titleOf(previewed) : this._modeName(drawn, ctx);
     const displayed = this._startsOnTodos()
       ? this._string(ctx, 'view.option.todos.label')
       : place !== undefined &&
-          starts !== 'year' &&
-          Workspace.scopeOf(starts) === Workspace.scopeOf(previewed)
+          (starts === 'year'
+            ? place.layout === 'year'
+            : place.layout !== 'year' && Workspace.scopeOf(starts) === Workspace.scopeOf(previewed))
         ? this._modeName({ ...place, mode: this._opensIn(place) }, ctx)
         : titleOf(starts);
     // A mode the card opens in, drawn as such at a width a narrow card would open elsewhere at.
@@ -2680,7 +2705,7 @@ export class CalendarCardProEditor extends LitElement {
     if (route.kind !== 'page') return undefined;
     const page = PAGES.find((each) => each.id === route.page);
     if (page === undefined) return undefined;
-    const place = Modes.placeIn(route.scope, route.mode);
+    const place = Modes.placeOn(route);
     const title = this._pageTitle(page, this._ctx);
     // A topic is a layout's: "Days in Grid", as its header names it, and one mode's by its name.
     if (place !== undefined) {
@@ -2952,6 +2977,7 @@ export class CalendarCardProEditor extends LitElement {
    * @param card - The card, where a look found it
    */
   private _syncPick(card: HTMLElement | undefined): void {
+    this._watchPreview(card);
     if (card !== undefined) {
       clearTimeout(this._pickRetry);
       this._pickRetry = undefined;
@@ -2974,6 +3000,48 @@ export class CalendarCardProEditor extends LitElement {
       this._pickRetry = undefined;
       this._syncPreview();
     }, 500);
+  }
+
+  /**
+   * Follows what the preview's card shows, for what a page says of it: read anew a moment after it was
+   * resized or drew something else, so a card still settling is not read.
+   *
+   * @param card - The card, where a look found it; the last one is kept while a stack swaps it
+   */
+  private _watchPreview(card: HTMLElement | undefined): void {
+    if (card === undefined || card === this._previewWatched) return;
+    this._unfollowPreview();
+    this._previewWatched = card;
+    const read = () => {
+      this._previewRead ??= setTimeout(() => {
+        this._previewRead = undefined;
+        const reading = PickView.readPreview(card);
+        if (!Value.deepEqual(reading, this._previewReading)) this._previewReading = reading;
+      }, PREVIEW_SETTLES);
+    };
+    const draws = new MutationObserver(read);
+    if (card.shadowRoot) {
+      const attributeFilter = ['class'];
+      draws.observe(card.shadowRoot, { childList: true, subtree: true, attributeFilter });
+    }
+    const resizes = typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(read);
+    resizes?.observe(card);
+    this._previewObservers = resizes ? [draws, resizes] : [draws];
+    read();
+  }
+
+  /** Stops following the card watched, whose last reading stands until another is read. */
+  private _unfollowPreview(): void {
+    for (const each of this._previewObservers) each.disconnect();
+    this._previewObservers = [];
+    clearTimeout(this._previewRead);
+    this._previewRead = this._previewWatched = undefined;
+  }
+
+  /** Lets go of the preview's card. */
+  private _unwatchPreview(): void {
+    this._unfollowPreview();
+    this._previewReading = undefined;
   }
 
   /** The Pick From Preview button: turns a pick on, or off again. */
@@ -3071,6 +3139,25 @@ export class CalendarCardProEditor extends LitElement {
   }
 
   /**
+   * Once the overview is drawn, brings its Profiles to the top and focuses their heading, which sits
+   * beside Add (backlog item 821).
+   *
+   * @param label - What is said to be shown
+   */
+  private _landOnProfiles(label: string): void {
+    void this.updateComplete.then(() => {
+      const block = this.renderRoot.querySelector<HTMLElement>(
+        '[data-heading="calendars"] > .profiles-head > .heading',
+      );
+      if (block) {
+        Focus.scrollToTopSettled(this, block);
+        block.focus({ preventScroll: true });
+      }
+      this._say(this._string(this._ctx, 'search.showing', { label }));
+    });
+  }
+
+  /**
    * The mode a picked part opens in while the mode drawing it is edited by itself, as far as that mode's
    * page has what the part names. A small month is the Day List's, whatever mode gave way to it
    * (`config/v8/runtime.ts` › `viewBlock`), which has a page for what only the mode has.
@@ -3086,7 +3173,7 @@ export class CalendarCardProEditor extends LitElement {
     edited: Place,
   ): Mode | undefined {
     const ids = this._pickedFields(target);
-    const fields = universeIndex('en', LayoutLines.pageViewOf(edited)!).fields;
+    const fields = universeIndex('en', Modes.workspaceOf(edited)).fields;
     return [drawnBy, edited].find((place) =>
       ids.some((id) => {
         const field = fields.get(id);
@@ -3180,17 +3267,7 @@ export class CalendarCardProEditor extends LitElement {
     } else if ('todosView' in target && Todos.todoOnly(this._config!)) {
       // A card with lists alone has no layouts' page to hold its view: the overview's lists do.
       this._open(Navigation.OVERVIEW.route, 'pick');
-      void this.updateComplete.then(() => {
-        // Its lists are under Calendars & Lists, whose heading sits beside Add (backlog item 821).
-        const block = this.renderRoot.querySelector<HTMLElement>(
-          '[data-heading="calendars"] > .profiles-head > .heading',
-        );
-        if (block) {
-          Focus.scrollToTopSettled(this, block);
-          block.focus({ preventScroll: true });
-        }
-        this._say(this._string(ctx, 'search.showing', { label }));
-      });
+      this._landOnProfiles(label);
       return;
     } else if ('todosView' in target) {
       route = { kind: 'page', page: Todos.TODOS_PAGE };
@@ -3202,10 +3279,17 @@ export class CalendarCardProEditor extends LitElement {
       route = this._scoped({ kind: 'page', page: target.page }, Workspace.scopeOf(view));
       const drawn = PickView.drawnMode(part.element);
       const edited = this._place ?? LayoutLines.oneMode(this._auditEdit?.line.edited);
-      const scope = route.kind === 'page' ? route.scope : undefined;
-      if (drawn !== undefined && Modes.placeIn(scope, drawn.place.mode)) {
-        // It opens in the mode edited while that is the one asked of the card.
-        const isEdited = edited?.layout === drawn.place.layout && edited.mode === drawn.asked;
+      const drawnAs = drawn?.place.mode;
+      if (
+        drawn !== undefined &&
+        route.kind === 'page' &&
+        Modes.placeOn({ ...route, mode: drawnAs })
+      ) {
+        // It opens in the mode edited while that is the one asked of the card. Dates may stand in for
+        // the Planner, which the card doesn't say.
+        const isEdited =
+          edited?.layout === drawn.place.layout &&
+          (edited.mode === drawn.asked || (edited.mode === 'planner' && drawnAs === 'dates'));
         const mode = isEdited
           ? this._pickedMode(target, drawn.place, edited)
           : this._modeDrawn(drawn.place, target);
@@ -3240,7 +3324,7 @@ export class CalendarCardProEditor extends LitElement {
         (group?.querySelector('[data-field]')?.getAttribute('data-field') as
           FieldId | null | undefined);
       // One that turned the page to another mode says so.
-      const mode = opened.kind === 'page' ? Modes.placeIn(opened.scope, opened.mode) : undefined;
+      const mode = opened.kind === 'page' ? Modes.placeOn(opened) : undefined;
       const turned =
         ctx.place !== undefined && opened.kind === 'page' && mode?.mode !== ctx.place.mode;
       const say = () =>
@@ -3249,7 +3333,9 @@ export class CalendarCardProEditor extends LitElement {
               label,
               layout: mode
                 ? this._modeName(mode, ctx)
-                : this._string(ctx, 'modes.all', { layout: this._layoutTitle(opened.scope!, ctx) }),
+                : this._string(ctx, 'modes.all', {
+                    layout: this._layoutTitle(opened.scope ?? 'year', ctx),
+                  }),
             })
           : this._string(ctx, 'search.showing', { label });
       if (!id) {
@@ -5284,13 +5370,12 @@ export class CalendarCardProEditor extends LitElement {
    * each.
    *
    * @param id - The setting
-   * @param scope - The layout
+   * @param places - The layout's modes
    * @param ctx - Schema context
    * @returns A value per line, in the YAML's order
    */
-  private _modeOwn(id: FieldId, scope: Workspace.Scope, ctx: SchemaCtx): Search.OwnValue[] {
-    const lines =
-      Modes.placesIn(scope).length === 0 ? [] : this._modeLines(this._rawConfig, this._config!);
+  private _modeOwn(id: FieldId, places: ReadonlyArray<Place>, ctx: SchemaCtx): Search.OwnValue[] {
+    const lines = places.length === 0 ? [] : this._modeLines(this._rawConfig, this._config!);
     if (lines.length === 0) return [];
     const colors = this._cardColors(ctx).specs;
     // A color drawn inside its mode's control has no row of its own.
@@ -5298,9 +5383,10 @@ export class CalendarCardProEditor extends LitElement {
       each === id ||
       (each !== undefined && colors.get(each)?.value === each && colors.get(each)?.mode === id);
     return lines
-      .filter((line) => isIts(line.field) && Modes.placeIn(scope, line.edited!.mode) !== undefined)
+      .filter((line) => isIts(line.field))
       .flatMap((line) => {
-        const place = Modes.placeIn(scope, line.edited!.mode);
+        const { layout, mode } = line.edited!;
+        const place = places.find((each) => each.layout === layout && each.mode === mode);
         const field = Audit.anyField(line.field!, ctx.language);
         if (place === undefined || field === undefined) return [];
         const waits = line.inactive && {
@@ -5308,7 +5394,7 @@ export class CalendarCardProEditor extends LitElement {
           needs:
             needsText(
               line.inactive.gate,
-              { card: this._dataIn(LayoutLines.pageViewOf(place)!, place) },
+              { card: this._dataIn(Modes.workspaceOf(place), place) },
               ctx.language,
               (id) => {
                 const each = Audit.anyField(id, ctx.language);
@@ -5322,7 +5408,7 @@ export class CalendarCardProEditor extends LitElement {
             field,
             label: fieldLabel(field, ctx.language),
             mode: this._modeName(place, ctx),
-            layout: this._layoutTitle(scope, ctx),
+            layout: this._placeNames(ctx).layout(place),
             value: this._modeValue(field, line.value, place, ctx),
             yamlPath: line.text,
             ...(waits && {
@@ -5349,34 +5435,20 @@ export class CalendarCardProEditor extends LitElement {
   ): NonNullable<ShownView.FieldLine['modes']> {
     if (ctx.place !== undefined) return [];
     const t = this._t(ctx);
-    if (field.dataPath[0] === LayoutLines.YEAR_KEY) {
-      // No page edits one mode of Year, so the link leads to the line itself, which is kept as written.
-      const label = fieldLabel(field, ctx.language);
-      return LayoutLines.yearModeLines(this._rawConfig, field.node.name).map((line) => {
-        const mode = this._modeName({ layout: 'year', mode: line.mode }, ctx);
-        const value = this._auditWord(field, line.value, ctx);
-        const text = line.path.join('.');
-        const focus = `mode-own:${text}`;
-        return {
-          label: t('summary.pair', { label: mode, value }),
-          name: t('modes.own_named', { label, mode, value }),
-          focus,
-          onPress: () => this._open({ kind: 'audit' }, focus, 'push', 'audit:kept'),
-        };
-      });
-    }
-    return this._modeOwn(field.id, Workspace.scopeOf(ctx.workspace ?? ctx.view), ctx).map(
-      ({ place, label, mode, value, yamlPath }) => {
-        const name = t('modes.own_named', { label, mode, value });
-        const focus = `mode-own:${yamlPath}`;
-        return {
-          label: chip ? name : t('summary.pair', { label: mode, value }),
-          name,
-          focus,
-          onPress: () => this._openInMode(field.id, label, place, focus),
-        };
-      },
-    );
+    const places =
+      field.dataPath[0] === LayoutLines.YEAR_KEY
+        ? Modes.placesOf('year')
+        : Modes.placesIn(Workspace.scopeOf(ctx.workspace ?? ctx.view));
+    return this._modeOwn(field.id, places, ctx).map(({ place, label, mode, value, yamlPath }) => {
+      const name = t('modes.own_named', { label, mode, value });
+      const focus = `mode-own:${yamlPath}`;
+      return {
+        label: chip ? name : t('summary.pair', { label: mode, value }),
+        name,
+        focus,
+        onPress: () => this._openInMode(field.id, label, place, focus),
+      };
+    });
   }
 
   /**
@@ -5425,7 +5497,7 @@ export class CalendarCardProEditor extends LitElement {
    */
   private _modeValue(field: IndexedField, value: unknown, place: Place, ctx: SchemaCtx): string {
     if (value === null || value === '' || Helpers.isConfigBlock(value)) {
-      const data = this._dataIn(LayoutLines.pageViewOf(place)!, place);
+      const data = this._dataIn(Modes.workspaceOf(place), place);
       return this._wordOf(field, ctx)(Routing.atPath(data, field.dataPath, field.node.name));
     }
     return Audit.outsideOptions(field.node, value)
@@ -8971,9 +9043,12 @@ export class CalendarCardProEditor extends LitElement {
         : [],
       lists: this._searchLists(),
       own: (id) =>
-        Modes.MODE_SCOPES.flatMap((scope) =>
-          this._modeOwn(id, scope, this._ctxIn(Workspace.workspacesOf(scope)[0])),
-        ).filter(({ place }) => place !== this._place),
+        [
+          ...Modes.MODE_SCOPES.flatMap((scope) =>
+            this._modeOwn(id, Modes.placesIn(scope), this._ctxIn(Workspace.workspacesOf(scope)[0])),
+          ),
+          ...this._modeOwn(id, Modes.placesOf('year'), ctx),
+        ].filter(({ place }) => place !== this._place),
       t: this._t(ctx),
       describe: this._describe,
     });
@@ -9516,7 +9591,13 @@ export class CalendarCardProEditor extends LitElement {
     const place = target.kind === 'field' ? target.place : undefined;
     this._leaveResults(
       place && route.kind === 'page'
-        ? { ...route, scope: Workspace.scopeOf(LayoutLines.pageViewOf(place)!), mode: place.mode }
+        ? {
+            ...route,
+            ...(place.layout !== 'year' && {
+              scope: Workspace.scopeOf(LayoutLines.pageViewOf(place)!),
+            }),
+            mode: place.mode,
+          }
         : route,
       focusKey,
     );
@@ -9624,9 +9705,11 @@ export class CalendarCardProEditor extends LitElement {
               ? this._renderStartWidths(ctx)
               : heading.extras?.includes('start-modes')
                 ? this._renderStartModes(ctx)
-                : heading.extras?.includes('other-starts')
-                  ? this._renderOtherStarts(ctx)
-                  : nothing,
+                : heading.extras?.includes('lane-spaces')
+                  ? this._renderLaneSpaces(ctx)
+                  : heading.extras?.includes('other-starts')
+                    ? this._renderOtherStarts(ctx)
+                    : nothing,
       other,
     );
     // The tables of what a width draws follow Minimum Day Width, so a mode without one has none.
@@ -10411,7 +10494,8 @@ export class CalendarCardProEditor extends LitElement {
     show?: FieldShow,
   ): TemplateResult {
     const entries = sourceEntries(this._config!.entities);
-    const written = Routing.atPath(this._rawConfig, field.dataPath, field.node.name);
+    const { config } = this._seen(ctx.edited);
+    const { [field.node.name]: written } = Value.yearFormBlock(config);
     const shown = yearCalendars(entries, written);
     const name = fieldLabel(field, ctx.language);
     return ChipsView.qualifier({
@@ -10438,7 +10522,10 @@ export class CalendarCardProEditor extends LitElement {
             this._writeFieldValue(
               WriteFrames.CARD_OWNER,
               field.id,
-              sourcesAfter(entries, written, id),
+              // One mode says every calendar over a list of its layout's, where no list would take that.
+              sourcesAfter(entries, written, id) ?? (ctx.place && []),
+              ctx.workspace ?? ctx.view,
+              ctx.edited ?? null,
             ),
           `field:${field.id}`,
         );
@@ -10879,9 +10966,8 @@ export class CalendarCardProEditor extends LitElement {
     const { place } = ctx;
     // What a card too narrow for the mode draws, whose settings another mode holds.
     if (place !== undefined && Modes.hasNarrowForm(place)) {
-      return PageView.pageLine(
-        this._string(ctx, 'modes.narrow_form', { mode: this._modeName(place, ctx) }),
-      );
+      const line = place.layout === 'year' ? 'modes.narrow_form_year' : 'modes.narrow_form';
+      return PageView.pageLine(this._string(ctx, line, { mode: this._modeName(place, ctx) }));
     }
     return key === undefined || !Modes.saysOf(key, place)
       ? nothing
@@ -10902,7 +10988,8 @@ export class CalendarCardProEditor extends LitElement {
     const route = this._nav.route;
     const scope = route.kind === 'page' ? route.scope : undefined;
     const whole = isUnscopedPage(page.id) || scope === undefined;
-    const modal = !whole && Modes.placesIn(scope).length > 0;
+    const places = Modes.placesOn(page.id, scope);
+    const modal = places.length > 0;
     // Full Size's page says what it is for in its note, and the overview's section in its sub-line.
     const fullSize = FULL_SIZE_PAGES.has(page.id);
     // Year is a layout, whose one page holds all it has.
@@ -10914,14 +11001,18 @@ export class CalendarCardProEditor extends LitElement {
         : whole
           ? t('overview.whole_card')
           : this._layoutPlace(scope, ctx);
+    const modeBar = () => this._renderModeBar(page, places, ctx);
+    const leftOut = isYear ? this._renderLeftOut('year', ctx) : nothing;
     const lead = isYear
-      ? this._renderLeftOut('year', ctx)
+      ? leftOut === nothing
+        ? modeBar()
+        : html`${leftOut} ${modeBar()}`
       : fullSize
         ? nothing
         : whole
           ? PageView.pageLine(this._string(ctx, 'value_source.card'))
           : modal
-            ? html`${this._renderAlsoFor(page, scope, ctx)} ${this._renderModeBar(page, scope, ctx)}`
+            ? html`${this._renderAlsoFor(page, scope, ctx)} ${modeBar()}`
             : this._renderAlsoFor(page, scope, ctx);
     const next = whole ? undefined : this._nextTopic(page.id, scope);
     const { place } = ctx;
@@ -10938,7 +11029,7 @@ export class CalendarCardProEditor extends LitElement {
         sub,
       )}
       ${this._renderPickBanner(ctx)} ${this._jumpDrawn() ? nothing : this._renderReturn(ctx)}
-      ${lead} ${this._renderPreviewLine(ctx)}
+      ${lead} ${this._renderPreviewLines(page, scope, ctx)}
       ${page.noteKey ? PageView.pageLine(this._string(ctx, page.noteKey)) : nothing}
       ${this._renderLayoutNote(page, scope, ctx)} ${body}
       ${
@@ -10953,6 +11044,77 @@ export class CalendarCardProEditor extends LitElement {
       ${this._renderResetPage(page, ctx, whole ? undefined : scope)}
       ${PageView.footBack(t, this._back, docsUrl(page.id))}
     </div>`;
+  }
+
+  /** What a page says of the preview, in one binding, so a page saying nothing holds no more nodes. */
+  private _renderPreviewLines(
+    page: PageDef,
+    scope: Workspace.Scope | undefined,
+    ctx: SchemaCtx,
+  ): TemplateResult | typeof nothing {
+    const line = this._renderPreviewLine(ctx);
+    const left = this._renderDaysLeftOut(page, scope, ctx);
+    return left === nothing ? line : html`${line} ${left}`;
+  }
+
+  /**
+   * On How It Opens and Size & Spacing of Agenda and Grid, while the preview's card leaves days out and
+   * has no date navigation to page to them: how many it draws, and the ways out. Only the editor says so, as
+   * nobody but its author could change it.
+   *
+   * @param page - The page
+   * @param scope - The layout it is open in
+   * @param ctx - Schema context
+   * @returns The hint, or nothing
+   */
+  private _renderDaysLeftOut(
+    page: PageDef,
+    scope: Workspace.Scope | undefined,
+    ctx: SchemaCtx,
+  ): TemplateResult | typeof nothing {
+    const isIts = page.id === 'opening' || page.id === 'size_spacing';
+    if (!isIts || (scope !== 'agenda' && scope !== 'grid') || !this._canPick) return nothing;
+    const { days, place, widthPx } = this._previewReading ?? {};
+    // Whatever of the layout the preview shows, unless the page is of a mode it does not draw.
+    const isShown =
+      place?.layout === (scope === 'grid' ? 'time_grid' : scope) &&
+      (ctx.place === undefined || ctx.place.mode === place?.mode);
+    const { show, navigation: pages } = Config.resolveToolbar(this._config!);
+    if (!isShown || !days || days.count >= days.total || (show && pages)) return nothing;
+    const link = (id: FieldId, opens: FieldId, to: PageId): CalendarView.TextButton => {
+      const labelOf = (each: FieldId): string => {
+        const field = Audit.anyField(each, ctx.language);
+        return field === undefined ? each : fieldLabel(field, ctx.language);
+      };
+      const focus = `days-left-out:${id}`;
+      const onPress = (): void =>
+        this._openResult(
+          { target: { kind: 'field', id: opens, page: to }, label: labelOf(opens) },
+          focus,
+          false,
+          undefined,
+          ctx.workspace,
+          ctx.place?.mode,
+        );
+      return { label: labelOf(id), focus, onPress };
+    };
+    const navigation: FieldId = 'card:toolbar.navigation';
+    // A hidden toolbar has no Date Navigation to turn on yet.
+    const links = [
+      link(navigation, show ? navigation : 'card:toolbar.show', 'card_header'),
+      link('content:days_to_show', 'content:days_to_show', 'opening'),
+    ];
+    return CalendarView.hintLine(
+      this._string(ctx, 'hint.days_left_out', {
+        ...days,
+        width: widthPx!,
+        navigation: links[0].label,
+        days: links[1].label,
+      }),
+      false,
+      links,
+      'days-left-out',
+    );
   }
 
   /**
@@ -10987,11 +11149,9 @@ export class CalendarCardProEditor extends LitElement {
     if (lines.length === 0) return nothing;
     const title = this._pageTitle(page, ctx);
     const where =
-      scope === undefined
-        ? undefined
-        : ctx.place === undefined
-          ? this._layoutPlace(scope, ctx)
-          : this._modeName(ctx.place, ctx);
+      ctx.place !== undefined
+        ? this._modeName(ctx.place, ctx)
+        : scope && this._layoutPlace(scope, ctx);
     const name = where === undefined ? title : `${where} · ${title}`;
     const label =
       lines.length === 1
@@ -11046,18 +11206,22 @@ export class CalendarCardProEditor extends LitElement {
    * YAML writes for it.
    *
    * @param page - The page
-   * @param scope - The layout it is open in, one with modes
+   * @param places - The modes of the layout it is open in
    * @param ctx - Schema context
    * @returns The bar and its line
    */
-  private _renderModeBar(page: PageDef, scope: Workspace.Scope, ctx: SchemaCtx): TemplateResult {
-    const places = Modes.placesIn(scope);
+  private _renderModeBar(
+    page: PageDef,
+    places: ReadonlyArray<Place>,
+    ctx: SchemaCtx,
+  ): TemplateResult {
+    const layout = this._placeNames(ctx).layout(places[0]);
     const t = this._t(ctx);
     const { place } = ctx;
     const lines = this._modeLines(this._rawConfig, this._config!).filter(
       (line) => placementOf(line.field!)?.page === page.id,
     );
-    const all = t('modes.all', { layout: this._layoutTitle(scope, ctx) });
+    const all = t('modes.all', { layout });
     const countOf = (mode: string): number =>
       lines.filter((line) => line.edited?.mode === mode).length;
     const counted = (mode: string, count: number): string =>
@@ -11086,7 +11250,7 @@ export class CalendarCardProEditor extends LitElement {
         ? t('modes.all_help')
         : t(this._isHome(place) ? 'modes.home_help' : 'modes.one_help', {
             mode: this._modeName(place, ctx),
-            layout: this._layoutTitle(scope, ctx),
+            layout,
           }),
       place === undefined
         ? undefined
@@ -11246,8 +11410,97 @@ export class CalendarCardProEditor extends LitElement {
       }
       ${this._renderPreviewLine(ctx)}
       <section class="row-group"><div class="rows">${rows}</div></section>
+      ${layout === 'shared' ? nothing : this._renderDayTapLine(layout, ctx)}
       ${PageView.footBack(t, this._back)}
     </div>`;
+  }
+
+  /**
+   * On a layout's page, what pressing one of its days does, which the whole card says once: a line
+   * leading to Day Tap Action. None for a Grid that opens in Day, which is the day opened already.
+   *
+   * @param layout - The layout
+   * @param ctx - Schema context
+   * @returns The line
+   */
+  private _renderDayTapLine(
+    layout: Workspace.Scope,
+    ctx: SchemaCtx,
+  ): TemplateResult | typeof nothing {
+    if (layout === 'grid' && this._opensIn({ layout: 'time_grid' }) === 'day') return nothing;
+    const field = universeIndex(ctx.language, 'shared').fields.get(DAY_TAP);
+    if (field === undefined) return nothing;
+    const value = this._wordOf(
+      field,
+      ctx,
+    )(Routing.workspaceFormData(this._config!, 'shared', this._pending)[field.node.name]);
+    const page = this._pageTitleOf('taps_refresh', ctx);
+    const key = 'xlink:day-tap';
+    return PageView.crossLinkLine({
+      text: this._string(ctx, 'nav.day_tap'),
+      label: value,
+      name: `${value}. ${this._string(ctx, 'nav.opens', { page })}`,
+      key,
+      onOpen: () =>
+        this._openResult(
+          {
+            target: { kind: 'field', id: DAY_TAP, page: 'taps_refresh' },
+            label: fieldLabel(field, ctx.language),
+          },
+          key,
+          false,
+        ),
+    });
+  }
+
+  /**
+   * Under Calendar Lanes in Agenda and Grid, while more than two lanes are drawn and several of them
+   * are for profiles linked to no person: how those take one together, and the way to the profiles.
+   * Such a profile may be somebody all the same, so the line says only what can be done.
+   *
+   * @param ctx - Schema context
+   * @returns The line, or nothing
+   */
+  private _renderLaneSpaces(ctx: SchemaCtx): TemplateResult | typeof nothing {
+    const { workspace = ctx.view, place } = ctx;
+    const scope = Workspace.scopeOf(workspace);
+    if (scope !== 'agenda' && scope !== 'grid') return nothing;
+    // Summary has no lanes, and only what a mode sets itself is no hint.
+    if (place && (this._onlyApart || !Modes.readsLine('lanes', place))) return nothing;
+    const canTurnOn =
+      Routing.atPath(this._rawConfig, [LayoutLines.HELD, 'time_grid'], LayoutLines.LANES_SWITCH) !==
+      false;
+    if (!canTurnOn && this._dataIn(workspace).lanes !== true) return nothing;
+    const profiles = this._profileList();
+    const ids = profiles.map(({ id }) => id);
+    const { entities, todo_lists } = this._config as unknown as Record<string, unknown>;
+    const holders = new Set(
+      [entities, todo_lists].flatMap((list) =>
+        (Array.isArray(list) ? (list as unknown[]) : []).map((each) =>
+          Helpers.isConfigBlock(each) ? each[Profiles.OWNER] : undefined,
+        ),
+      ),
+    );
+    const own = profiles.filter(
+      ({ id, lane }) =>
+        holders.has(id) &&
+        Profiles.laneChoiceOf(
+          lane,
+          ids.filter((each) => each !== id),
+        ).mode === 'own',
+    );
+    // Two lanes are few enough, whoever they are for.
+    if (own.length < 3 || own.filter(({ person }) => !person).length < 2) return nothing;
+    const label = this._string(ctx, CALENDARS_BLOCK.titleKey);
+    return PageView.crossLinkLine({
+      text: this._string(ctx, 'hint.lane_spaces'),
+      label,
+      key: 'xlink:lane-spaces',
+      onOpen: () => {
+        this._open(Navigation.OVERVIEW.route, 'xlink:lane-spaces');
+        this._landOnProfiles(label);
+      },
+    });
   }
 
   /**
@@ -11280,6 +11533,7 @@ export class CalendarCardProEditor extends LitElement {
               )}
             </table>
           </div>
+          ${extra.note ? html`<div class="width-table-note">${extra.note}</div>` : nothing}
         </div>
       `;
     }
@@ -22466,7 +22720,7 @@ export class CalendarCardProEditor extends LitElement {
     const named =
       entry !== undefined
         ? t('audit.on_calendar', { label, name: this._entryName(entry) })
-        : group.kind === 'layout'
+        : group.kind === 'layout' || place
           ? t('audit.in_layout', {
               label,
               layout: place

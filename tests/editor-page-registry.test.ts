@@ -1263,6 +1263,7 @@ describe('the page registry is consistent with itself', () => {
     expect(extras.sort()).toEqual([
       'full-size-lines',
       'full-size-link',
+      'lane-spaces',
       // Under Modes on How It Opens, and on Year's one page.
       'other-starts',
       'other-starts',

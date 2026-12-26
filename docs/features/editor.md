@@ -150,7 +150,9 @@ Each layout has its settings on a few pages:
 **Layout Defaults** holds the values of all layouts. A layout with a value of its own keeps it. Year has one page for
 everything.
 
-The preview shows the layout you are editing, even if the card opens in another; a line says so.
+The preview shows the layout you are editing, even if the card opens in another; a line says so. Under the pages stands
+what pressing a day does, with a link to where the whole card sets it: "Pressing a day: Open Day".
+A Grid that opens in **Day** has no such line, since its day is open already.
 
 ### How a Layout Opens
 
@@ -176,6 +178,8 @@ A bar at the top of a layout's pages says what you are editing:
   List: 10px".
 - **One mode,** such as Day List, changes that one alone. The number says how many settings it has of its own here.
 
+Year's page has the bar too: its Dates can begin in another month than its Planner, or show other calendars.
+
 ```yaml
 month:
   event_gap: 6px # All of Month
@@ -195,7 +199,12 @@ First on **Size & Spacing**: **Fit content**, **Fixed height** or **Maximum heig
 ### Narrow Cards
 
 Also there: how narrow a day may be, and what happens where not all fit. **At Common Card Widths** says what your card draws
-on a phone, in a dashboard column, on a tablet and on a wide card.
+on a phone, in a dashboard column, on a tablet and on a wide card. It counts the
+[to-do sidebar](/features/todos) where the card opens it for somebody who sees its lists. How many months Month Columns
+has room for stands there while text size and height are the defaults.
+
+Where the preview leaves days out and the card has no **Date Navigation** to page to them, both this page and **How It
+Opens** say how many it draws.
 
 ### State in Words
 

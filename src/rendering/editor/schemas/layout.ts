@@ -3,6 +3,7 @@
  */
 
 import { blockScope, bool, color, multiSelect, select, text } from './common';
+import { freshCalendarWidth } from '../../../config/beside-lists';
 import * as Config from '../../../config/config';
 import * as Types from '../../../config/types';
 import { OLD_BLOCKS, type Place, modesOf, viewOf } from '../../../config/v8/layouts';
@@ -12,7 +13,8 @@ import * as ViewConfig from '../../../config/view';
 import { intlLocales } from '../../../translations/intl-locales';
 import * as Helpers from '../../../utils/helpers';
 import { sectionRows } from '../../../utils/sections';
-import { WIDE_LINE } from '../../../utils/wide-line';
+import { WIDE_LINE, isWideAt } from '../../../utils/wide-line';
+import { askedMonths, fitColumns } from '../../../year/columns-fit';
 import {
   TODOS_PICTOGRAM,
   VIEW_PICTOGRAM_VIEWBOX,
@@ -28,6 +30,7 @@ import {
   narrowPlace,
   offeredIn,
   oneMode,
+  opensIn,
   wordOf,
 } from '../layout-lines';
 import { humanize, lookup } from '../localize';
@@ -35,7 +38,8 @@ import type { FitSummaryRow, PanelExtra, SchemaCtx, WidthTableRow } from '../pan
 import { interpolate } from '../strings';
 import { SUMMARY_SEPARATOR } from '../summary';
 import * as Synthetic from '../synthetic';
-import { todosMixed } from '../todos';
+import { todoSetupOf, todosMixed } from '../todos';
+import { yearFormBlock } from '../value';
 import { SWITCHER_LAYOUTS, type SwitcherLayout, viewForWorkspace } from '../workspace';
 
 /**
@@ -624,6 +628,14 @@ export function cardLayouts(config: Types.Config): ReadonlyArray<Types.BlockView
   return [ViewConfig.VIEWS.find((view) => view === config.view) ?? 'list'];
 }
 
+/** The same with Year, which the fit summary has a column for wherever the card can show it. */
+function summaryLayouts(config: Types.Config): ReadonlyArray<Types.EffectiveView> {
+  const offers = Config.switcherOffers(config);
+  if (offers.length === 0 && (config.view as string) === 'year') return ['year'];
+  const layouts = cardLayouts(config);
+  return offers.includes('year') ? [...layouts, 'year'] : layouts;
+}
+
 /**
  * What a layout draws at one width, as a cell of the fit summary.
  *
@@ -651,10 +663,47 @@ function fitCell(ctx: SchemaCtx, fit: ViewConfig.LayoutFit): string {
   return fit.lanes === 'scroll' ? t('fit_summary.lanes_scroll', { layout }) : layout;
 }
 
+/** The settings that change how large Year's text is or how much height it has. */
+const YEAR_SIZES = [
+  'event_font_size',
+  'height',
+  'max_height',
+  'card_height',
+  'card_max_height',
+] as const;
+
+/** Whether Year has the text and the height of a card that sets neither, which its months fit by. */
+const isDefaultSized = (config: Types.Config): boolean =>
+  typeof sectionRows(config) !== 'number' &&
+  YEAR_SIZES.every((key) => config[key] === Config.DEFAULT_CONFIG[key]);
+
+/**
+ * What Year draws at one width: its Planner or the Dates a narrow card has in its place, or how many of
+ * Month Columns' months stand side by side, which only a card of default text and height tells. How many months of a Planner are in view is its height's to
+ * say, which no width tells.
+ *
+ * @param ctx - Schema context
+ * @param mode - The mode Year opens in at that width
+ * @param width - The width it has
+ * @returns The cell's text
+ */
+function yearCell(ctx: SchemaCtx, mode: Mode, width: number): string {
+  if (mode === 'month_columns' && isDefaultSized(cardConfig(ctx))) {
+    const { months } = yearFormBlock(ctx.rawConfig ?? ctx.config);
+    const asked = askedMonths(months);
+    const { count } = fitColumns({ width, room: null, most: true, scale: 1, asked });
+    return count === 12
+      ? translate(ctx, 'fit_summary.year_all')
+      : translate(ctx, 'fit_summary.year_months', { count });
+  }
+  const isDrawn = mode === 'month_columns' || isWideAt(width, false);
+  return translate(ctx, modeNameKey('year', isDrawn ? mode : 'dates'));
+}
+
 /**
  * The fit summary: what each layout the card can show draws at a few common card widths, on a
- * fresh load (`ViewConfig.fitAtWidth`). `undefined` for a card that draws the same at every one of
- * them, such as one that shows List alone.
+ * fresh load (`ViewConfig.fitAtWidth`), beside a to-do sidebar where one opens by itself there.
+ * `undefined` for a card that draws the same at every one of them, such as one that shows List alone.
  *
  * @param ctx - Schema context
  * @returns The summary, or `undefined`
@@ -663,18 +712,26 @@ export function fitSummary(
   ctx: SchemaCtx,
 ): Extract<PanelExtra, { kind: 'fit-summary' }> | undefined {
   const config = asPlaced(cardConfig(ctx));
-  const layouts = cardLayouts(config);
+  const layouts = summaryLayouts(config);
+  const raw = (ctx.rawConfig ?? ctx.config) as unknown as Record<string, unknown>;
+  const sidebar = todoSetupOf(config, raw);
   const format = new Intl.NumberFormat(intlLocales(ctx.language));
   // A narrow card may open its layout in another mode. A page of one mode says what that one fits.
-  const { place, below } = narrowPlace((ctx.rawConfig ?? {}) as Record<string, unknown>);
+  const { place, below } = narrowPlace(raw);
   const narrow = place && oneMode(ctx.edited) === undefined && asPlaced(cardConfig(ctx, place));
   const configFor = (view: Types.EffectiveView, width: number): Types.Config =>
     narrow && width < below && viewOf(place) === view ? narrow : config;
+  let isBeside = false as boolean;
   const rows: FitSummaryRow[] = FIT_SUMMARY_WIDTHS.map(([width, key]) => ({
     width: translate(ctx, key, { width: format.format(width) }),
-    cells: layouts.map((view) =>
-      fitCell(ctx, ViewConfig.fitAtWidth(configFor(view, width), view, width)),
-    ),
+    cells: layouts.map((view) => {
+      const read = configFor(view, width);
+      const calendar = freshCalendarWidth(sidebar, view, read, width);
+      isBeside ||= calendar < width;
+      if (view !== 'year') return fitCell(ctx, ViewConfig.fitAtWidth(read, view, calendar));
+      const isNarrow = place?.layout === 'year' && width < below;
+      return yearCell(ctx, isNarrow ? place.mode : opensIn('year', raw), calendar);
+    }),
   }));
   // A card that draws the same at every width, a List card above all, has nothing to summarize.
   if (rows.every((row) => row.cells.join('\u0000') === rows[0].cells.join('\u0000'))) {
@@ -685,6 +742,7 @@ export function fitSummary(
     title: translate(ctx, 'fit_summary.title'),
     layouts: layouts.map((view) => translate(ctx, `view.option.${view}.label`)),
     rows,
+    ...(isBeside && { note: translate(ctx, 'fit_summary.sidebar') }),
   };
 }
 
@@ -724,8 +782,8 @@ export function monthWidthTable(ctx: SchemaCtx): Extract<PanelExtra, { kind: 'wi
 
 /**
  * Extra content rendered below the Layout panel's fields: the fit summary, then the width table of
- * the layout being edited where its form depends on the card's width, then on a card that can dock
- * a to-do sidebar, a line saying whose width they mean.
+ * the layout being edited where its form depends on the card's width, and under that, on a card that
+ * can dock a to-do sidebar, a line saying whose width it means.
  *
  * @param ctx - Schema context
  * @returns The summary, the table and the line, each where it applies
@@ -755,8 +813,8 @@ export function layoutExtras(ctx: SchemaCtx): PanelExtra[] {
     });
   }
 
-  // The sidebar takes its width off the calendar's, which every width here is read against.
-  if (extras.length > 0 && todosMixed(cardConfig(ctx))) {
+  // The sidebar takes its width off the calendar's, which every width of the tables is read against.
+  if (extras.some(({ kind }) => kind === 'width-table') && todosMixed(cardConfig(ctx))) {
     extras.push({ kind: 'width-note', note: translate(ctx, 'width_table.sidebar') });
   }
 

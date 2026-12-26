@@ -126,6 +126,7 @@ export function isBorrowed(appearance: Appearance): appearance is 'copy' | 'refe
  * holds beyond the Full Size page's own settings; `full-size-link` is the line leading to that
  * page, drawn while a tap or a hold opens it; `todos-full-size-link` is the same line, drawn while
  * Offered On keeps the To-dos view for the card opened full size and something opens it;
+ * `lane-spaces` says how several things that are no person take one lane, while some have lanes apart;
  * `todo-facts` is what a to-do list can do, read from Home Assistant; `rules` is a calendar entry's
  * rules (`rules.ts`).
  */
@@ -139,6 +140,7 @@ export type HeadingExtra =
   | 'full-size-lines'
   | 'full-size-link'
   | 'todos-full-size-link'
+  | 'lane-spaces'
   | 'todo-facts';
 
 /** One heading of a page, and the fields under it in order. */
@@ -293,6 +295,7 @@ export const PAGES: ReadonlyArray<PageDef> = [
         // Everyone side by side within those days: whether, then whether viewers may change that, then
         // what names them.
         key: 'heading_lanes',
+        extras: ['lane-spaces'],
         fields: [
           ['layout:lanes', E],
           ['layout:time_grid.lanes_switch', A],

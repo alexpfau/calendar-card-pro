@@ -11,7 +11,7 @@
  * {@link toViews} reads the one from the other, and {@link toLayouts} writes a change back: it takes
  * the YAML as held, looks for the lines that differ from what `toViews` would read there, and moves
  * those alone, each to where it stood, or a new one to its page's place. So a line no page shows
- * (`agenda.summary`, `year`, a value of Day's own) stays as it is, and a configuration nobody
+ * (an unknown one, or one its mode never reads) stays as it is, and a configuration nobody
  * changed comes back as it was.
  *
  * A page's own line is not all that decides an option: a line for all of Agenda reaches List and
@@ -466,13 +466,56 @@ const YEAR_LINES: ReadonlyMap<string, Path> = new Map<string, Path>([
   ...LAYOUTS.year.modes.dates.reads!.map((key) => [YEAR_WORDS[key] ?? key, ['year', key]] as const),
 ]);
 
-/** A card's lines for all of Year as its page holds them. */
-const yearLines = (surface: Raw): Block =>
+/** What Dates alone draws though `year:` says it for every mode: how long until an event. */
+const IN_DATES: ReadonlyArray<string> = LAYOUTS.year.modes.dates.reads!.map(
+  (key) => YEAR_WORDS[key] ?? key,
+);
+
+/**
+ * Where the YAML has a setting of Year's page, or would have it: under one mode while that is edited by
+ * itself, else for all of Year. What one mode alone reads has one line, which both pages edit wherever
+ * it stands.
+ *
+ * @param surface - The layouts as the YAML writes them
+ * @param word - The setting, by its word on the page
+ * @param mode - The mode edited by itself, if one is
+ * @returns The line's keys, or undefined for no setting of the page
+ */
+function yearLine(surface: Raw, word: string, mode?: Mode): Path | undefined {
+  const line = YEAR_LINES.get(word);
+  if (line === undefined || line.length > 2) return line;
+  const [, key] = line;
+  if (!IN_DATES.includes(word)) return mode ? ['year', mode, key] : line;
+  const own = ['year', 'dates', key];
+  return holds(surface, own) ? own : line;
+}
+
+/**
+ * The lines of Year as its page holds them: those its modes share, or the ones one of them has.
+ *
+ * @param surface - The layouts as the YAML writes them
+ * @param mode - The mode edited by itself, if one is
+ * @returns Each line by its setting's word
+ */
+const yearLines = (surface: Raw, mode?: Mode): Block =>
   Object.fromEntries(
-    [...YEAR_LINES].flatMap(([word, path]) =>
-      holds(surface, path) ? [[word, at(surface, path)]] : [],
-    ),
+    [...YEAR_LINES.keys()].flatMap((word) => {
+      const path = yearLine(surface, word, mode)!;
+      const isIts = mode === undefined || yearReaders(word).includes(mode);
+      return isIts && holds(surface, path) ? [[word, at(surface, path)]] : [];
+    }),
   );
+
+/** The layouts with what a page of Year changed, each line where it stands. */
+function withYear(surface: Raw, page: Raw, mode?: Mode): Block {
+  const was = yearLines(surface, mode);
+  let out: Block = { ...surface };
+  for (const word of YEAR_LINES.keys()) {
+    if (hasOwn(page, word) === hasOwn(was, word) && same(page[word], was[word])) continue;
+    out = withLine(out, yearLine(surface, word, mode)!, page[word]);
+  }
+  return out;
+}
 
 /**
  * The modes of Year that read a setting of its page.
@@ -481,38 +524,63 @@ const yearLines = (surface: Raw): Block =>
  * @returns The modes, in the menu's order
  */
 export function yearReaders(word: string): ReadonlyArray<Mode> {
-  const [, ...path] = YEAR_LINES.get(word) ?? [];
+  const line = YEAR_LINES.get(word);
+  if (line === undefined) return [];
+  const [, ...path] = line;
   const key = path[path.length - 1];
   return modesOf('year').filter(
     (mode) =>
       (path.length < 2 || path[0] === mode) &&
+      (mode === 'dates' || !IN_DATES.includes(word)) &&
       !(LAYOUTS.year.modes as Readonly<Record<string, ModeDef>>)[mode].skips?.includes(key),
   );
 }
 
 /**
- * What the modes a year may be drawn in have for themselves where its page has one setting for all.
+ * What a mode of Year has for itself of a setting its page has for more of them.
  *
  * @param raw - The card as the working form holds it
- * @param word - The setting, by its word on the page
- * @returns Each mode with its value and the line's keys under {@link HELD}
+ * @param mode - The mode
+ * @returns Each line by its setting's word, with its keys in the YAML
  */
 export function yearModeLines(
   raw: Raw,
-  word: string,
-): Array<{ readonly mode: Mode; readonly value: unknown; readonly path: Path }> {
-  const line = YEAR_LINES.get(word);
-  if (line === undefined || line.length !== 2) return [];
-  const { offered } = layoutModes(asRead(raw[HELD]), 'year');
-  // A card too narrow for the Planner draws Dates in its place, whoever can pick it.
-  const reached = [...offered.map(wordOf), narrowMode(raw, 'year')];
-  const isDrawn = (mode: Mode) =>
-    reached.includes(wordOf(mode)) || (mode === 'dates' && reached.includes('planner'));
-  return yearReaders(word).flatMap((mode) => {
-    const path = ['year', mode, line[1]];
-    const value = at(raw[HELD], path);
-    return value === undefined || !isDrawn(mode) ? [] : [{ mode, value, path }];
-  });
+  mode: Mode,
+): Array<{ readonly word: string; readonly value: unknown; readonly path: Path }> {
+  const held = block(raw[HELD]);
+  return Object.entries(yearLines(held, mode)).flatMap(([word, value]) =>
+    yearReaders(word).length > 1 ? [{ word, value, path: yearLine(held, word, mode)! }] : [],
+  );
+}
+
+/**
+ * What the YAML says of a setting for all of Year, whichever of its modes is edited.
+ *
+ * @param raw - The card as the working form holds it
+ * @param word - The setting, by its word on Year's page
+ * @returns The value, or undefined where nothing is written
+ */
+export const yearShared = (raw: Raw, word: string): unknown => yearLines(block(raw[HELD]))[word];
+
+/**
+ * Year's block as its page shows it: its own lines, and while one mode is edited by itself, what that
+ * mode takes from all of Year where it has none.
+ *
+ * @param config - The configuration as the editor holds it
+ * @returns The block
+ */
+export function yearBlock(config: Raw): Block {
+  const own = block(config[YEAR_KEY]);
+  if (seenPlace(config)?.layout !== 'year') return own;
+  const lines = layoutsOf(config);
+  const start = startOf(lines, lines, 'year');
+  const modes = pickableOf(lines, lines, 'year');
+  return {
+    ...yearLines(lines),
+    ...(start !== undefined && { start }),
+    ...(modes !== undefined && { modes }),
+    ...own,
+  };
 }
 
 //-----------------------------------------------------------------------------
@@ -1066,12 +1134,7 @@ function linesOf(
     }
   }
   if (!full) {
-    const lines = block(working[YEAR_KEY]);
-    const was = yearLines(held);
-    for (const [word, path] of YEAR_LINES) {
-      if (hasOwn(lines, word) === hasOwn(was, word) && same(lines[word], was[word])) continue;
-      own = withLine(own, path, lines[word]);
-    }
+    own = withYear(own, block(working[YEAR_KEY]));
   }
   for (const layout of modesHeldBy(full)) {
     own = withModes(own, before, drawnBy, layout, block(working[MODE_PAGES[layout]]));
@@ -1586,6 +1649,11 @@ export function seenIn<T extends object>(config: T, seen: Edited): T {
     const now = { ...(Object.fromEntries(own) as Block), ...ofLayout };
     if (!isEmpty(now)) out[key] = now;
   }
+  if (seen.layout === 'year') {
+    delete out[YEAR_KEY];
+    const own = yearLines(lines, seen.mode);
+    if (!isEmpty(own)) out[YEAR_KEY] = own;
+  }
   out[HELD] = {
     ...only(lines, LAYOUT_KEYS),
     ...only(block(from[HELD]), [EMPTY, NARROW_START, COUNTED]),
@@ -1604,6 +1672,7 @@ export function seenIn<T extends object>(config: T, seen: Edited): T {
 function linesSeen(config: Raw, seen: Edited): Block {
   const rest = without(restOf(writtenFor(config)), ['profiles', 'overlay']);
   const held: Block = { ...rest, ...only(block(config[HELD]), LAYOUT_KEYS) };
+  if (seen.layout === 'year') return withYear(held, block(config[YEAR_KEY]), seen.mode);
   let lines = held;
   for (const view of viewsOf(seen)) {
     const before = linesOfSeen(seen, view, held);
@@ -1644,13 +1713,14 @@ export function seenOut<T extends object>(config: T): T {
   };
   const now = page ? withModes(own, was, drawnBy, layout, page) : own;
   const read = toViews(now);
+  const ofYear = seen.layout === 'year' ? [YEAR_KEY] : [];
   const out: Block = {
-    ...without(from, [...VIEW_BLOCK_KEYS, ...LIST_ONLY]),
+    ...without(from, [...VIEW_BLOCK_KEYS, ...LIST_ONLY, ...ofYear]),
     ...(layout === 'agenda' && offeringAs(from, own, now)),
     // The mode Agenda opens in is the view it opens in as well.
     ...(layout === 'agenda' && isAgendaView(from.view) && { view: read.view ?? 'list' }),
     ...block(block(from[HELD])[UNDER]),
-    ...only(read, VIEW_BLOCK_KEYS),
+    ...only(read, [...VIEW_BLOCK_KEYS, ...ofYear]),
     [HELD]: {
       ...without(block(read[HELD]), [EMPTY]),
       ...only(block(from[HELD]), [EMPTY, NARROW_START, WAS]),
@@ -2014,7 +2084,9 @@ function lineIn(surface: Raw, path: Path, card?: Raw): Path {
   if (first === 'todos' && key === 'view_in' && card === undefined) return ['views'];
   if (first === YEAR_KEY && key !== undefined) {
     if (key === 'start') return ['year', 'mode'];
-    return [...(YEAR_LINES.get(key) ?? ['year', key]), ...deeper];
+    const seen = seenPlace(surface);
+    const mode = seen?.layout === 'year' ? seen.mode : undefined;
+    return [...(yearLine(block(surface[HELD]), key, mode) ?? ['year', key]), ...deeper];
   }
   const view = VIEWS.find((each) => OLD_BLOCKS[each].key === first);
   if (view === undefined) return path;
@@ -2075,7 +2147,7 @@ export function otherLines(
     const layout = fullLayout(surface);
     for (const key of ['mode', 'modes']) if (key in surface) shown.add(`${layout}.${key}`);
   }
-  if (!full) for (const path of YEAR_LINES.values()) shown.add(path.join('.'));
+  if (!full) for (const word of YEAR_LINES.keys()) shown.add(yearLine(held, word)!.join('.'));
   const lines: Array<{ path: Path; value: unknown }> = [];
   const walk = (from: Raw, path: Path, blocks: ReadonlyArray<string>) => {
     for (const [key, value] of Object.entries(from)) {
@@ -2106,16 +2178,21 @@ export function overruledLines(
   raw: Raw,
 ): Array<{ path: Path; value: unknown; by: { place: Place; value: unknown } }> {
   const held = block(raw[HELD]);
-  const place: Place = { layout: 'time_grid', mode: 'days' };
-  return readAlone(place).flatMap((key) => {
-    const [all, own] = [
-      [place.layout, key],
-      [place.layout, place.mode, key],
-    ];
-    return holds(held, all) && holds(held, own)
-      ? [{ path: [HELD, ...all], value: at(held, all), by: { place, value: at(held, own) } }]
-      : [];
-  });
+  const alone: ReadonlyArray<readonly [Place, ReadonlyArray<string>]> = [
+    [{ layout: 'time_grid', mode: 'days' }, DAYS_ALONE],
+    [{ layout: 'year', mode: 'dates' }, LAYOUTS.year.modes.dates.reads!],
+  ];
+  return alone.flatMap(([place, keys]) =>
+    keys.flatMap((key) => {
+      const [all, own] = [
+        [place.layout, key],
+        [place.layout, place.mode, key],
+      ];
+      return holds(held, all) && holds(held, own)
+        ? [{ path: [HELD, ...all], value: at(held, all), by: { place, value: at(held, own) } }]
+        : [];
+    }),
+  );
 }
 
 /**

@@ -81,6 +81,57 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
           #comment "?lit$#$"
           #text "\n      "
           #comment "?lit$#$"
+          #comment "?lit$#$"
+          <div class="mode-slot">
+            #text "\n    "
+            <div role="group" class="mode-bar" aria-label="Editing">
+              #text "\n      "
+              <span class="mode-lead" aria-hidden="true">
+                #comment "?lit$#$"
+                #text "Editing:"
+              #text "\n      "
+              #comment "?lit$#$"
+              #comment ""
+              <button type="button" class="mode-choice" data-focus="mode:all" aria-pressed="true">
+                #text "\n            "
+                #comment "?lit$#$"
+                #text "All of Year"
+                #text "\n          "
+              #comment ""
+              #comment ""
+              <button type="button" class="mode-choice" data-focus="mode:planner" aria-pressed="false">
+                #text "\n            "
+                #comment "?lit$#$"
+                #text "Planner"
+                #text "\n          "
+              #comment ""
+              #comment ""
+              <button type="button" class="mode-choice" data-focus="mode:month_columns" aria-pressed="false">
+                #text "\n            "
+                #comment "?lit$#$"
+                #text "Month Columns"
+                #text "\n          "
+              #comment ""
+              #comment ""
+              <button type="button" class="mode-choice" data-focus="mode:dates" aria-pressed="false">
+                #text "\n            "
+                #comment "?lit$#$"
+                #text "Dates"
+                #text "\n          "
+              #comment ""
+              #text "\n    "
+            #text "\n  "
+          #comment "?lit$#$"
+          <div class="mode-line">
+            #text "\n    "
+            <p class="page-line">
+              <span>
+                #comment "?lit$#$"
+                #text "A change here applies in every mode, except where one has its own value."
+            #text "\n    "
+            #comment "?lit$#$"
+            #text "\n  "
+          #comment "?"
           #text " "
           #comment "?lit$#$"
           #text "\n      "
@@ -92,6 +143,7 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
           #text "\n      "
           #comment "?lit$#$"
           #text " "
+          #comment "?lit$#$"
           #comment "?lit$#$"
           #comment ""
           <section class="page-group" data-heading="heading.year_shows">
@@ -863,6 +915,7 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
             #comment "?"
             #text "\n  "
           #comment ""
+          #comment "?"
           #text "\n      "
           #comment "?lit$#$"
           #text "\n      "

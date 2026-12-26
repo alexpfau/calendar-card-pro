@@ -204,6 +204,9 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   // A link to the heading on another page that answers the neighboring question.
   'nav.crumb': '{page} › {heading}',
   'nav.cross_link.past_days': 'Dates of past days:',
+  // On a layout's page, before what Day Tap Action is set to, which leads there: "Pressing a day: Open
+  // Day".
+  'nav.day_tap': 'Pressing a day:',
   'nav.cross_link.past_events': 'Whether past events show:',
   // Layout Defaults' page line.
   'settings_for.help_shared':
@@ -332,6 +335,9 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   // Under it for Full Month and Weeks, which give way to the small month on a narrow card.
   'modes.narrow_form':
     'A card too narrow for {mode} draws the Day List instead, with the Day List’s settings.',
+  // The same for Year's Planner, which gives way to Dates.
+  'modes.narrow_form_year':
+    'A card too narrow for {mode} draws Dates instead, with the settings of Dates.',
   'modes.now': 'Editing {name}.',
   // Hides what the mode takes from its layout, and what it says where the mode sets nothing. The
   // number the bar gives the mode follows it: "Show Only What's Set Here (2)".
@@ -954,6 +960,10 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'width_table.month_beside_hysteresis':
     'Once under the month, the list comes back beside it only from {width} px, on a card tall enough for it.',
   // Under both tables, on a card with a calendar and to-do lists.
+  // On Agenda's and Grid's pages, while the preview's card has fewer days than it is asked for and no
+  // date navigation. The ways out follow as links, named as here.
+  'hint.days_left_out':
+    'At this width ({width} px), the preview draws {count} of {total} days, and the card can’t page to the rest. Turn on {navigation}, choose a layout that shows every day, or lower {days}:',
   'width_table.sidebar':
     'Beside an open to-do sidebar, read these widths as the calendar’s, not the card’s.',
 
@@ -973,6 +983,12 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'fit_summary.list_one': 'List, 1 day',
   'fit_summary.month_wide': 'Wide',
   'fit_summary.month_narrow': 'Narrow',
+  // Year in Month Columns: how many of its months stand side by side there.
+  'fit_summary.year_months': '{count} of 12 months',
+  'fit_summary.year_all': 'All 12 months',
+  // Under it, where a to-do sidebar takes its width off a calendar's.
+  'fit_summary.sidebar':
+    'Counts the to-do sidebar where this card opens it for somebody who sees its lists.',
   // A list whose lanes no longer fit side by side: {layout} is one of the cells above.
   'fit_summary.lanes_scroll': '{layout}, lanes scroll',
 
@@ -2194,6 +2210,10 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   lanes: 'Calendar Lanes',
   'lanes.helper':
     'Each calendar keeps its own place in every day; calendars given the same Lane share one.',
+  // Under Calendar Lanes while several profiles that are no person's have lanes apart, before a link to
+  // Profiles.
+  'hint.lane_spaces':
+    'Not everything needs a lane. What isn’t a person, such as trash collection, can go in a shared space like Household, or two can share a lane:',
   'lanes.aliases':
     'people, person, column per person, side by side, family, swimlanes, fixed position',
   min_lane_width: 'Minimum Lane Width',

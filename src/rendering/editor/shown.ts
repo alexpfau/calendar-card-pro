@@ -293,11 +293,8 @@ export function resetText(
   names?: PlaceNames,
 ): { readonly label: string; readonly name: string } {
   const value = outcome?.value;
-  const empty =
-    value === undefined ||
-    value === null ||
-    value === '' ||
-    (Array.isArray(value) && value.length === 0);
+  // An empty list is worded where it means something, as Year's calendars, every one of them.
+  const empty = value === undefined || value === null || value === '';
   // A calendar that goes back to following the card, whose layouts hold different values.
   const worded =
     outcome?.kind === 'card' && outcome.differs === true

@@ -105,6 +105,8 @@ export type PanelExtra =
       title: string;
       layouts: ReadonlyArray<string>;
       rows: ReadonlyArray<FitSummaryRow>;
+      /** What the widths count beside the calendar, if anything. */
+      note?: string;
     }
   | { kind: 'width-note'; note: string };
 
