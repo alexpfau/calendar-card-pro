@@ -17,6 +17,9 @@ const YEAR = 12;
  */
 const BESIDE = 8;
 
+/** How many of them come with the first picture and with a page turned: what one flick brings. */
+const NEAR = 4;
+
 /** How long a scroll begun here may stand still before it is taken to have ended somewhere else. */
 const STILL = 160;
 
@@ -53,6 +56,8 @@ export class Track {
   private _first: number | undefined;
   /** Whether somebody turned or scrolled it since a month was last brought into view. */
   private _isRead = false;
+  /** Whether the months further out are drawn too, once what is in view stands ({@link BESIDE}). */
+  isFilled = false;
   /** How many years on the track's own four begin, for a day that lies past them. */
   private _around = 0;
   private _layout: TrackLayout | undefined;
@@ -105,7 +110,8 @@ export class Track {
   get drawn(): readonly [first: number, last: number] {
     const { count } = this._laid;
     const [from, to] = [this.first, this._from ?? this.first].sort((a, b) => a - b);
-    const beside = count === YEAR ? YEAR : BESIDE;
+    const waits = !this.isFilled || this._from !== undefined;
+    const beside = waits ? NEAR : count === YEAR ? YEAR : BESIDE;
     return [from - beside, to + count - 1 + beside];
   }
 
@@ -255,6 +261,7 @@ export class Track {
     this._element = undefined;
     this._placed = '';
     this._from = undefined;
+    this.isFilled = false;
     this._end();
   }
 

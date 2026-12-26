@@ -1951,6 +1951,36 @@ describe('a press in the Planner', () => {
       watch.disconnect();
     });
 
+    it('draws the months further out once the first picture stands and nobody scrolls', async () => {
+      inRows(900);
+      const year = await mount(COLUMNS);
+      const columns = year.card._year._view._columns;
+      const track = year.one('.columns-track')!;
+      const { month } = columns._lay();
+      const drawn = () =>
+        year
+          .all('.columns-month')
+          .flatMap((each, at) => (each.querySelector('.columns-day') ? [at] : []));
+      const ends = () => [Math.min(...drawn()), Math.max(...drawn())];
+      expect(ends()).toEqual([4, 25]);
+      // Opened again, as after another layout.
+      columns.leave();
+      year.card.requestUpdate();
+      await year.card.updateComplete;
+      expect(ends()).toEqual([8, 21]);
+      // Somebody scrolls before they are drawn: they wait for its end.
+      for (const left of [12.2, 12.6, 13, 13.4, 14]) {
+        track.scrollLeft = left * month;
+        track.dispatchEvent(new Event('scroll'));
+        await vi.advanceTimersByTimeAsync(150);
+        await year.card.updateComplete;
+        expect(ends()).toEqual([8, 21]);
+      }
+      await vi.advanceTimersByTimeAsync(300);
+      await year.settle();
+      expect(ends()).toEqual([6, 27]);
+    });
+
     it('does so after a new month began under a day that had focus', async () => {
       inRows(300);
       vi.setSystemTime(new Date(2026, 11, 31, 23, 50));
@@ -1988,7 +2018,7 @@ describe('a press in the Planner', () => {
     it('takes a day where a month’s name is no button, as where Month isn’t offered', async () => {
       const [anna, ben] = PROFILES;
       const calendars = [{ entity: 'calendar.ben', day_tint: true }];
-      answers = () => [day('Fair', '2026-12-13', '2026-12-14')];
+      answers = () => [day('Fair '.repeat(20), '2026-12-13', '2026-12-14')];
       const year = await mount({
         ...COLUMNS,
         views: ['agenda', 'year'],
@@ -2056,7 +2086,7 @@ describe('a press in the Planner', () => {
     it('has room for "+1" beside a month’s name, and gives focus back to the name', async () => {
       const [anna, ben] = PROFILES;
       const calendars = [{ entity: 'calendar.ben', day_tint: true }];
-      const on = [day('Fair', '2026-12-13', '2026-12-14')];
+      const on = [day('Fair '.repeat(20), '2026-12-13', '2026-12-14')];
       answers = () => on;
       const at = (months: number) =>
         mount({
@@ -2183,7 +2213,7 @@ describe('a year as months side by side', () => {
           .map((id) => year.one(`[id="${id}"]`)!),
       );
     const [names, ...dates] = table();
-    expect([names.length, dates.length]).toEqual([22, 31]);
+    expect([names.length, dates.length]).toEqual([14, 31]);
     for (const [at, row] of dates.entries()) {
       expect(row.map((each) => each.ariaColIndex ?? each.getAttribute('aria-colindex'))).toEqual(
         names.map((each) => each.getAttribute('aria-colindex')),
