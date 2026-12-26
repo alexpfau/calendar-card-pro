@@ -1,6 +1,6 @@
 /**
  * What a device's picks make of a configuration: the mode each layout is drawn in, how many days or
- * weeks of it, and Grid's lanes. List's columns are the one pick kept here and applied where they are
+ * weeks of it, and its lanes. List's columns are the one pick kept here and applied where they are
  * measured (`list-columns-controller.ts`), so that the place read stays. The author's configuration stays as it is; what comes out reads as
  * if the author had written the picks, so nothing that draws, pages or loads learns of them.
  *
@@ -12,7 +12,7 @@
  *   in the menu fetches nothing but days beyond what the author shows.
  */
 
-import { LAYOUTS, viewOf } from './layouts';
+import { viewOf } from './layouts';
 import { PICKABLE, type PickableMode, modeRow, offeredModes, openingMode } from './modes';
 import { type Raw, kindOf, readStarts } from './resolve';
 import { placeOf, toRuntime } from './runtime';
@@ -23,14 +23,24 @@ import { resolveToolbar } from '../config';
 import type * as Types from '../types';
 import * as ViewConfig from '../view';
 
+/** The modes that draw lanes, each with a switch of its own. */
+export const LANE_MODES = ['day', 'days', 'list', 'day_cards'] as const;
+
+/** One of them. */
+export type LaneMode = (typeof LANE_MODES)[number];
+
+/** Whether a mode draws lanes. */
+export const isLaneMode = (mode: unknown): mode is LaneMode =>
+  (LANE_MODES as ReadonlyArray<unknown>).includes(mode);
+
 /** What a device chose in the menu beside the date, each absent where it follows the author. */
 export interface Picks {
   /** The mode each layout is drawn in. */
   readonly modes?: Readonly<Partial<Record<Layout, PickableMode>>>;
   /** The number asked for, by mode, whatever fits. */
   readonly counts?: Readonly<Partial<Record<PickableMode, number>>>;
-  /** Grid's lanes, on or off, in both of its modes. */
-  readonly lanes?: boolean;
+  /** Lanes on or off, by mode. */
+  readonly lanes?: Readonly<Partial<Record<LaneMode, boolean>>>;
   /** List's days in columns, on or off. */
   readonly columns?: boolean;
   /** Who has a lane, the card's and full size's alike. */
@@ -53,11 +63,9 @@ export const MOST_DAYS = 31;
 
 /** Whether nothing is picked. */
 export const picksNothing = ({ modes, counts, lanes, columns, who }: Picks): boolean =>
-  lanes === undefined &&
   columns === undefined &&
   who === undefined &&
-  Object.keys(modes ?? {}).length === 0 &&
-  Object.keys(counts ?? {}).length === 0;
+  [modes, counts, lanes].every((picked) => Object.keys(picked ?? {}).length === 0);
 
 /**
  * Picks as they can be kept: what names no mode or no number is left out, as something a hand or a
@@ -80,10 +88,13 @@ export function readPicks(value: unknown): Picks | undefined {
       (count as number) >= 1 &&
       (count as number) <= (modeRow(mode).count!.most ?? MOST_DAYS),
   );
+  const lanes = Object.entries(isConfigBlock(value.lanes) ? value.lanes : {}).filter(
+    ([mode, on]) => isLaneMode(mode) && typeof on === 'boolean',
+  );
   const picks: Picks = {
     ...(modes.length > 0 && { modes: Object.fromEntries(modes) }),
     ...(counts.length > 0 && { counts: Object.fromEntries(counts) }),
-    ...(typeof value.lanes === 'boolean' && { lanes: value.lanes }),
+    ...(lanes.length > 0 && { lanes: Object.fromEntries(lanes) }),
     ...(typeof value.columns === 'boolean' && { columns: value.columns }),
     ...readWho(value.who),
   };
@@ -136,14 +147,16 @@ function withLayout(config: Raw, layout: Layout, lines: Raw): Raw {
     : { ...config, [layout]: { ...own, ...lines } };
 }
 
-/** The configuration with Grid's lanes as the device has them, over its layout's and its modes'. */
-function withLanes(config: Raw, lanes: boolean | undefined): Raw {
-  if (lanes === undefined) return config;
-  const own = isConfigBlock(config.time_grid) ? config.time_grid : {};
-  const modes = Object.keys(LAYOUTS.time_grid.modes)
-    .filter((mode) => isConfigBlock(own[mode]) && 'lanes' in (own[mode] as object))
-    .map((mode) => [mode, { ...(own[mode] as object), lanes }]);
-  return withLayout(config, 'time_grid', { lanes, ...Object.fromEntries(modes) });
+/** The configuration with lanes as the device has them, each in its mode's own block. */
+function withLanes(config: Raw, lanes: Picks['lanes'] = {}): Raw {
+  return LANE_MODES.reduce((next, mode) => {
+    if (lanes[mode] === undefined) return next;
+    const { layout } = modeRow(mode);
+    const block = isConfigBlock(next[layout]) ? next[layout][mode] : undefined;
+    return withLayout(next, layout, {
+      [mode]: { ...(isConfigBlock(block) ? block : {}), lanes: lanes[mode] },
+    });
+  }, config);
 }
 
 /** The views' blocks as a configuration in v8's shape has them, over the card's. */
@@ -189,6 +202,11 @@ export interface ShownFrom {
   readonly narrowMonth?: boolean;
   /** Every lane the layout has for this viewer, of which two always stay; none where nobody asks. */
   readonly lanes?: ReadonlyArray<string>;
+  /**
+   * What Several Days is drawn as where its lanes leave room for one day alone: its days without
+   * lanes, or Day (`ModesController`).
+   */
+  readonly several?: 'plain' | 'day';
 }
 
 /**
@@ -204,6 +222,7 @@ export function shownConfig({
   starts = [],
   narrowMonth = false,
   lanes = [],
+  several: drawnAs,
 }: ShownFrom): Types.Config {
   const severalOffered = offeredModes(config, 'time_grid').includes('days');
   const opensOnADay = openingMode(config, 'time_grid') === 'day' && severalOffered;
@@ -213,12 +232,15 @@ export function shownConfig({
   if (!show && starts.length === 0 && !opensOnADay) {
     return whoShown ? { ...card, _shown: whoShown } : card;
   }
-  const grid = modeIn(config, 'time_grid', picks);
+  const grid = drawnAs === 'day' ? 'day' : modeIn(config, 'time_grid', picks);
   // A pick waits there for a wider card. A card set to Weeks keeps its weeks, over the day's list.
   const month = narrowMonth ? openingMode(config, 'month') : modeIn(config, 'month', picks);
   const agenda = modeIn(config, 'agenda', picks);
 
-  let drawn = withLanes(config, picks.lanes);
+  let drawn = withLanes(
+    config,
+    drawnAs === 'plain' ? { ...picks.lanes, days: false } : picks.lanes,
+  );
   if (grid !== undefined && grid !== openingMode(config, 'time_grid')) {
     drawn = withLayout(drawn, 'time_grid', { mode: grid });
   }

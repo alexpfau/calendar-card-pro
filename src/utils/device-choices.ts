@@ -67,7 +67,7 @@ import {
   readStarts,
 } from '../config/v8/resolve';
 import { WEEKS_SHOWN, placeOf } from '../config/v8/runtime';
-import { NO_PICKS, type Picks, readPicks } from '../config/v8/shown';
+import { LANE_MODES, NO_PICKS, type Picks, readPicks } from '../config/v8/shown';
 import type { Layout, Mode } from '../config/v8/types';
 import { VIEWS } from '../config/views';
 import { isTodoListId } from '../todos/id';
@@ -208,11 +208,25 @@ const TABLE = {
     const line = nearest(config, { layout, mode }, key)?.value;
     return says(`${layout}.${mode}.${key}`, toValidNumber(line, 1) ?? unwritten, line);
   },
-  /** Grid's lanes, on or off in both of its modes, unless the author keeps them. */
-  lanes: ({ config }, _about, value) => {
+  /**
+   * A mode's lanes, on or off, unless the author keeps them. Without a mode it is Grid's switch from
+   * when it had one for both of its modes, which holds for each until that one is pressed
+   * ({@link lanesOf}).
+   */
+  lanes: ({ config }, about, value) => {
+    const [mode] = LANE_MODES.filter((each) => each === about);
     if (typeof value !== 'boolean' || block(config.time_grid).lanes_switch === false) {
       return undefined;
     }
+    if (mode !== undefined) {
+      const { layout } = modeRow(mode);
+      const line = nearest(config, { layout, mode }, 'lanes')?.value;
+      // A pressed day opens over any layout, whether or not Grid offers Day.
+      return mode === 'day' || offeredModes(config, layout).includes(mode)
+        ? says(`${layout}.${mode}.lanes`, line === true, line)
+        : undefined;
+    }
+    if (about !== '') return undefined;
     const lines = (['day', 'days'] as const).map(
       (mode) => nearest(config, { layout: 'time_grid', mode }, 'lanes')?.value,
     );
@@ -561,6 +575,29 @@ function asChoices(
   );
 }
 
+const LANES = 'lanes.';
+
+/** The lanes a device chose, by mode: Grid's switch for both of its modes, but for what each has. */
+const lanesOf = (made: Choices): Record<string, unknown> => ({
+  ...(made.lanes && { day: made.lanes.value, days: made.lanes.value }),
+  ...Object.fromEntries(
+    Object.entries(made).flatMap(([name, { value }]) =>
+      name.startsWith(LANES) ? [[name.slice(LANES.length), value]] : [],
+    ),
+  ),
+});
+
+/** Values to remember, with Grid's switch for both of its modes made one for each as either is among them. */
+const splitLanes = (choices: Choices, values: Values): Values => {
+  const place = Object.keys(values).some((name) => name.startsWith(FULL)) ? FULL : CARD;
+  const made = madeAt(choices, { full: place === FULL });
+  const pressed = ['day', 'days'].some((mode) => place + LANES + mode in values);
+  if (!made.lanes || !pressed) return values;
+  const { day, days } = lanesOf(made);
+  const each = { [`${place}lanes.day`]: day, [`${place}lanes.days`]: days };
+  return { ...each, ...values, [`${place}lanes`]: undefined };
+};
+
 /**
  * Remembers what a viewer chose, and with it what v7 kept, which nobody would find again once this
  * version has a record. The card shows the choice whether or not that works.
@@ -577,7 +614,10 @@ function remember(
   forgetLeftOut(card, storage);
   settleDraft(card);
   const { choices = {}, older = false } = chosenOn(card, storage) ?? {};
-  const patch = { ...(older && choices), ...asChoices(card, values, narrow) };
+  const patch = {
+    ...(older && choices),
+    ...asChoices(card, splitLanes(choices, values), narrow),
+  };
   const { around } = card;
   const first = storage && around && isUnsettled(around) && !remembersAny(storage);
   const taken = choose(card.key, patch, storage);
@@ -696,7 +736,7 @@ export function chosenLayouts(
       readPicks({
         modes: under('mode.'),
         counts: under('count.'),
-        lanes: made.lanes?.value,
+        lanes: lanesOf(made),
         columns: made.columns?.value,
         who: { own: under('ownLane.'), others: made.othersLane?.value },
       }) ?? NO_PICKS,
@@ -754,7 +794,7 @@ export function rememberView(
 }
 
 /**
- * Remembers what the menu beside the date changed: a mode, a number, Grid's lanes, who has a lane or
+ * Remembers what the menu beside the date changed: a mode, a number, its lanes, who has a lane or
  * List's columns. Agenda's modes are views of their own, which {@link rememberView} keeps.
  *
  * @param card - The card
@@ -780,7 +820,7 @@ export function rememberPicks(
     ...Object.fromEntries(
       Object.entries(counts ?? {}).map(([mode, count]) => [`count.${mode}`, count]),
     ),
-    lanes,
+    ...Object.fromEntries(Object.entries(lanes ?? {}).map(([mode, on]) => [LANES + mode, on])),
     columns,
     ...Object.fromEntries(
       Object.entries(who?.own ?? {}).map(([key, own]) => [`ownLane.${key}`, own]),

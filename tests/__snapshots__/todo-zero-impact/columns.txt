@@ -17,7 +17,7 @@ todos: policy and lock: dom 1, activity 1
 <body>
   <calendar-card-pro-dev class="">
     #shadow-root
-      #adopted 243231 af0680183c808fbf
+      #adopted 245660 6bfaa67b2dda7771
       #adopted 17480 d818a60ac6fa884b
       #comment ""
       #text "\n    "
@@ -832,7 +832,7 @@ todos: policy and lock: dom 1, activity 1
               #comment "?lit$#$"
               <div class="mode-menu-slot">
                 #text "\n    "
-                <button type="button" class="mode-control mode-button" aria-haspopup="menu" aria-expanded="false" data-form="full" aria-label="Mode: Day Cards">
+                <button type="button" aria-haspopup="menu" aria-expanded="false" class="mode-control mode-button" data-form="full" aria-label="Mode: Day Cards">
                   #text "\n      "
                   #comment "?lit$#$"
                   #comment "?lit$#$"
@@ -1019,6 +1019,21 @@ todos: policy and lock: dom 1, activity 1
                           <path d="M19,13H13V19H11V13H5V11H11V5H13V11H19V13Z">
                           #text "\n  "
                         #text "\n    "
+                      #text "\n    "
+                    #text "\n    "
+                    #comment "?lit$#$"
+                    #comment "?"
+                    #text "\n        "
+                    #comment "?lit$#$"
+                    #text "\n        "
+                    #comment "?lit$#$"
+                    <button type="button" class="custom-menu-row mode-switch" role="menuitemcheckbox" data-switch="lanes" aria-checked="false">
+                      #text "\n      "
+                      <span class="custom-menu-label">
+                        #comment "?lit$#$"
+                        #text "Lanes"
+                      #text "\n      "
+                      <span class="mode-switch-track" aria-hidden="true">
                       #text "\n    "
                     #text "\n    "
                     #comment "?lit$#$"
@@ -1898,7 +1913,7 @@ todos: policy and lock: dom 1, activity 1
 <body>
   <calendar-card-pro-dev class="">
     #shadow-root
-      #adopted 243231 af0680183c808fbf
+      #adopted 245660 6bfaa67b2dda7771
       #adopted 17480 d818a60ac6fa884b
       #comment ""
       #text "\n    "
@@ -2713,7 +2728,7 @@ todos: policy and lock: dom 1, activity 1
               #comment "?lit$#$"
               <div class="mode-menu-slot">
                 #text "\n    "
-                <button type="button" class="mode-control mode-button" aria-haspopup="menu" aria-expanded="false" data-form="full" aria-label="Mode: List">
+                <button type="button" aria-haspopup="menu" aria-expanded="false" class="mode-control mode-button" data-form="full" aria-label="Mode: List">
                   #text "\n      "
                   #comment "?lit$#$"
                   #comment "?lit$#$"
@@ -2862,8 +2877,24 @@ todos: policy and lock: dom 1, activity 1
                     #comment ""
                     #text "\n        "
                     #comment "?lit$#$"
+                    <div class="mode-rule" role="separator">
                     #text "\n        "
                     #comment "?lit$#$"
+                    #text "\n        "
+                    #comment "?lit$#$"
+                    #text "\n        "
+                    #comment "?lit$#$"
+                    <button type="button" class="custom-menu-row mode-switch" role="menuitemcheckbox" data-switch="lanes" aria-checked="false">
+                      #text "\n      "
+                      <span class="custom-menu-label">
+                        #comment "?lit$#$"
+                        #text "Lanes"
+                      #text "\n      "
+                      <span class="mode-switch-track" aria-hidden="true">
+                      #text "\n    "
+                    #text "\n    "
+                    #comment "?lit$#$"
+                    #comment "?"
                     #text "\n        "
                     #comment "?lit$#$"
                     #text "\n      "
@@ -3802,8 +3833,8 @@ todos: policy and lock: dom 1, activity 1
     "connection.connected": 3,
     "connection.subscribeMessage": 10,
     "language": 29,
-    "locale": 69,
-    "locale.first_weekday": 52,
+    "locale": 75,
+    "locale.first_weekday": 58,
     "locale.language": 1,
     "locale.time_format": 14,
     "locale.time_zone": 2,
@@ -3946,8 +3977,8 @@ todos: policy and lock: dom 1, activity 1
     "connection.connected": 3,
     "connection.subscribeMessage": 10,
     "language": 29,
-    "locale": 67,
-    "locale.first_weekday": 50,
+    "locale": 73,
+    "locale.first_weekday": 56,
     "locale.language": 1,
     "locale.time_format": 14,
     "locale.time_zone": 2,

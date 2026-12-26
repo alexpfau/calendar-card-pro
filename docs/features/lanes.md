@@ -42,9 +42,9 @@ time_grid:
   lanes: true
 ```
 
-In Grid, viewers can turn them on and off for their device, in the
+Viewers can turn them on and off for their device, for each way a layout is drawn, in the
 [mode button's](/features/header-toolbar#choosing-how-a-layout-is-drawn) menu. `time_grid → lanes_switch: false` takes that
-away.
+away in every layout.
 
 ## 👥 One Lane for Several Calendars
 

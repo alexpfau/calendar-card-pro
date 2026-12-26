@@ -238,6 +238,15 @@ export const modeMenuStyles = css`
     left: 16px;
   }
 
+  /* No room for what it turns on, which the line under it says. */
+  .mode-switch[aria-disabled='true'] {
+    cursor: default;
+  }
+
+  .mode-switch[aria-disabled='true'] > .mode-switch-track {
+    opacity: 0.38;
+  }
+
   @media (prefers-reduced-motion: reduce) {
     .mode-switch-track::after {
       transition: none;

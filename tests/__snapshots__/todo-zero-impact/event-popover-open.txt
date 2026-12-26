@@ -18,7 +18,7 @@ todos: policy and lock: dom 1, activity 1
 <body>
   <calendar-card-pro-dev class="">
     #shadow-root
-      #adopted 243231 af0680183c808fbf
+      #adopted 245660 6bfaa67b2dda7771
       #adopted 17480 d818a60ac6fa884b
       #comment ""
       #text "\n    "
@@ -833,7 +833,7 @@ todos: policy and lock: dom 1, activity 1
               #comment "?lit$#$"
               <div class="mode-menu-slot">
                 #text "\n    "
-                <button type="button" class="mode-control mode-button" aria-haspopup="menu" aria-expanded="false" data-form="full" aria-label="Mode: List">
+                <button type="button" aria-haspopup="menu" aria-expanded="false" class="mode-control mode-button" data-form="full" aria-label="Mode: List">
                   #text "\n      "
                   #comment "?lit$#$"
                   #comment "?lit$#$"
@@ -982,8 +982,24 @@ todos: policy and lock: dom 1, activity 1
                     #comment ""
                     #text "\n        "
                     #comment "?lit$#$"
+                    <div class="mode-rule" role="separator">
                     #text "\n        "
                     #comment "?lit$#$"
+                    #text "\n        "
+                    #comment "?lit$#$"
+                    #text "\n        "
+                    #comment "?lit$#$"
+                    <button type="button" class="custom-menu-row mode-switch" role="menuitemcheckbox" data-switch="lanes" aria-checked="false">
+                      #text "\n      "
+                      <span class="custom-menu-label">
+                        #comment "?lit$#$"
+                        #text "Lanes"
+                      #text "\n      "
+                      <span class="mode-switch-track" aria-hidden="true">
+                      #text "\n    "
+                    #text "\n    "
+                    #comment "?lit$#$"
+                    #comment "?"
                     #text "\n        "
                     #comment "?lit$#$"
                     #text "\n      "
@@ -2064,8 +2080,8 @@ todos: policy and lock: dom 1, activity 1
     "connection.connected": 3,
     "connection.subscribeMessage": 10,
     "language": 31,
-    "locale": 70,
-    "locale.first_weekday": 51,
+    "locale": 76,
+    "locale.first_weekday": 57,
     "locale.language": 2,
     "locale.time_format": 15,
     "locale.time_zone": 2,

@@ -303,12 +303,28 @@ export class LanesController {
   }
 
   /**
-   * How many lanes Grid would draw for this viewer with its lanes on, whoever the calendar filter
-   * hides: what decides whether there is anything to switch.
+   * How many lanes a layout would draw for this viewer with its lanes on, whoever the calendar filter
+   * hides: what decides whether there is anything to switch. None where the browser can't draw them.
+   *
+   * @param view - The layout
    */
-  get gridLanesToHave(): number {
-    const config = { ...this._unsplit(this._gridConfig), lanes: true };
-    return this._lanesOf(config, 'grid', NONE_HIDDEN).length;
+  lanesToHave(view: Types.EffectiveView): number {
+    const drawn = ViewConfig.resolveEffectiveConfig(this._host.config(), view);
+    const config = { ...this._unsplit(drawn), lanes: true };
+    return Lanes.lanesOn(config, view) ? this._lanesOf(config, view, NONE_HIDDEN).length : 0;
+  }
+
+  /**
+   * How many lanes Grid would draw for this viewer from a configuration, once its lanes are on, with
+   * whoever shares the others' lane in it.
+   *
+   * @param config - The configuration
+   * @param filtered - Without those the calendar filter hides
+   */
+  gridLanesIn(config: Types.Config, filtered: boolean): number {
+    const grid = { ...ViewConfig.resolveEffectiveConfig(config, 'grid'), lanes: true };
+    const hidden = filtered ? this._laneHiddenIds('grid') : NONE_HIDDEN;
+    return Math.max(1, this._lanesOf(grid, 'grid', hidden).length);
   }
 
   /**

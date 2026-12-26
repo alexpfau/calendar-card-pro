@@ -198,7 +198,7 @@ describe('what there is to choose', () => {
       { mode: 'day_cards', name: 'Day Cards', line: 'A column per day', on: false },
     ]);
     expect(find(card, '.mode-count')).toBeNull();
-    expect(find(card, '.mode-switch')).toBeNull();
+    expect(find(card, '[data-switch="columns"]')).toBeNull();
   });
 
   it('names the day a press on Day opens, and the number of days drawn', async () => {
@@ -216,12 +216,16 @@ describe('what there is to choose', () => {
     const month = await mount(config({ view: 'month' }), { width: 366 });
     expect(button(month)).toBeNull();
     const list = await mount(
-      config({ config_version: 8, view: 'agenda', agenda: { modes: ['list'] } }),
+      config({
+        config_version: 8,
+        view: 'agenda',
+        agenda: { modes: ['list'] },
+      }),
     );
     expect(button(list)).toBeNull();
     // The List in place of Day Cards that have no room.
-    const cards = { mode: 'day_cards', modes: ['list', 'day_cards'] };
-    const narrow = await mount(config({ config_version: 8, agenda: cards }), { width: 120 });
+    const agenda = { mode: 'day_cards', modes: ['list', 'day_cards'] };
+    const narrow = await mount(config({ config_version: 8, agenda }), { width: 120 });
     expect(narrow.effectiveView).toBe('list');
     expect(button(narrow)).toBeNull();
   });
@@ -356,7 +360,7 @@ describe('a press on a mode', () => {
   });
 
   it('closes the menu where it holds nothing else before and after', async () => {
-    const card = await mount(config(), { width: 366 });
+    const card = await mount(config({ profiles: PEOPLE.slice(0, 1) }), { width: 366 });
     expect(find(card, '.mode-count')).toBeNull();
     await open(card);
     await pick(card, 'list');
@@ -723,7 +727,7 @@ describe('lanes', () => {
     expect(label(card)).toBe('2 Days · Lanes');
     expect(lanes()).toBeGreaterThan(0);
     expect(find(card, '.mode-switch')!.getAttribute('aria-checked')).toBe('true');
-    expect(stored(raw)).toEqual({ lanes: true });
+    expect(stored(raw)).toEqual({ 'lanes.days': true });
     await press(card, '.mode-switch');
     expect(lanes()).toBe(0);
     expect(stored(raw)).toBeUndefined();
@@ -741,6 +745,236 @@ describe('lanes', () => {
     find<HTMLDialogElement>(card, 'dialog.legend-menu')!.close();
     await settle(card);
     expect(days(card)).toBeGreaterThan(before);
+  });
+});
+
+describe('lanes, a switch for each mode', () => {
+  const lanesSwitch = (card: CardUnderTest) => {
+    const row = find(card, '[data-switch="lanes"]');
+    if (!row) return undefined;
+    const on = row.getAttribute('aria-checked') === 'true' ? 'on' : 'off';
+    const note = row.getAttribute('aria-describedby');
+    return note ? `${on}: ${find(card, `#${note}`)!.textContent}` : on;
+  };
+  const NO_ROOM = 'off: Needs a wider card: Lanes';
+  const fit = async (card: CardUnderTest, width: number) => {
+    card.fitToWidth(width);
+    await settle(card);
+  };
+  /** As v8 writes a card, whose lanes are wider than v7's: one day of three on a phone. */
+  const grid = (block: Raw = {}) =>
+    config({ config_version: 8, view: 'time_grid', time_grid: { mode: 'days', ...block } });
+  const sevenWithLanes = () => grid({ lanes: true });
+  const pressLanes = (card: CardUnderTest) => press(card, '[data-switch="lanes"]');
+
+  it('keeps Day in lanes and Several Days without, each as it was left', async () => {
+    const raw = config({ view: 'grid' });
+    const card = await mount(raw);
+    await pick(card, 'day');
+    await pressLanes(card);
+    expect(label(card)).toBe('Day · Lanes');
+    await pick(card, 'days');
+    expect([label(card), lanesSwitch(card)]).toEqual([`${days(card)} Days`, 'off']);
+    const lined = [...menu(card).querySelectorAll('.layout-menu-row svg.view-switcher-icon')];
+    expect(lined.map((one) => one.querySelectorAll('rect').length)).toEqual([
+      MODES.day.lanes.length,
+      MODES.days.pictogram.length,
+    ]);
+    await pick(card, 'day');
+    expect(label(card)).toBe('Day · Lanes');
+    expect(stored(raw)).toEqual({ 'mode.time_grid': 'day', 'lanes.day': true });
+  });
+
+  it('has the one switch there was hold for both, until one of them is pressed', async () => {
+    const raw = config({ view: 'grid' });
+    writeRaw(choiceKey(raw), 'lanes', true);
+    const card = await mount(raw);
+    expect(label(card)).toBe(`${days(card)} Days · Lanes`);
+    await pick(card, 'day');
+    expect(label(card)).toBe('Day · Lanes');
+    await pressLanes(card);
+    await pick(card, 'days');
+    expect(label(card)).toBe(`${days(card)} Days · Lanes`);
+    expect(stored(raw)).toEqual({ 'lanes.days': true });
+  });
+
+  it('draws a narrow card its author starts in lanes as ever, by Day’s name', async () => {
+    const raw = sevenWithLanes();
+    const card = await mount(raw, { width: 360 });
+    const plain = await mount(
+      { ...raw, toolbar: { show: true, mode_button: false } },
+      { width: 360 },
+    );
+    // What a card nobody can choose anything on draws, but for the toolbar.
+    expect({ ...card.config, toolbar: null }).toEqual({ ...plain.config, toolbar: null });
+    expect([days(card), label(card), lanesSwitch(card)]).toEqual([1, 'Day · Lanes', 'on']);
+    expect(rows(card).map(({ name, line, on }) => [name, line, on])).toEqual([
+      ['Day', 'One day, hour by hour', true],
+      ['2 Days', 'Days side by side', false],
+    ]);
+    expect(stored(raw)).toBeUndefined();
+    await fit(card, 1000);
+    expect(label(card)).toBe(`${days(card)} Days · Lanes`);
+    expect(days(card)).toBeGreaterThan(1);
+    expect(stored(raw)).toBeUndefined();
+  });
+
+  it('draws the days without lanes once they are asked for there, and keeps the lanes for a wider card', async () => {
+    const raw = sevenWithLanes();
+    const card = await mount(raw, { width: 360 });
+    await pick(card, 'days');
+    expect([label(card), days(card), lanesSwitch(card)]).toEqual(['2 Days', 2, NO_ROOM]);
+    expect(card.shadowRoot!.querySelector('.grid-event[data-lane]')).toBeNull();
+    // Asked for, though the card starts in them; the lanes were not turned off.
+    expect(stored(raw)).toEqual({ 'mode.time_grid': 'days' });
+    await pressLanes(card);
+    expect([label(card), stored(raw)]).toEqual(['2 Days', { 'mode.time_grid': 'days' }]);
+    await fit(card, 1000);
+    expect([label(card), lanesSwitch(card)]).toEqual([`${days(card)} Days · Lanes`, 'on']);
+    await fit(card, 360);
+    expect(label(card)).toBe('2 Days');
+    document.body.replaceChildren();
+    const again = await mount(raw, { width: 360 });
+    expect(label(again)).toBe('2 Days');
+    await pick(again, 'day');
+    expect(label(again)).toBe('Day · Lanes');
+  });
+
+  it.each([320, 360, 400])(
+    'goes from Day to the days and back at %ipx, Day pressed first',
+    async (width) => {
+      const card = await mount(sevenWithLanes(), { width });
+      for (let round = 0; round < 2; round += 1) {
+        await pick(card, 'day');
+        expect([label(card), rows(card).map((row) => row.on)]).toEqual([
+          'Day · Lanes',
+          [true, false],
+        ]);
+        await pick(card, 'days');
+        expect([days(card) > 1, lanesSwitch(card)]).toEqual([true, NO_ROOM]);
+        expect(rows(card).map((row) => row.on)).toEqual([false, true]);
+      }
+    },
+  );
+
+  it('turns the lanes of the one day there is room for off and on again', async () => {
+    const raw = sevenWithLanes();
+    const card = await mount(raw, { width: 360 });
+    await pressLanes(card);
+    expect([label(card), days(card), stored(raw)]).toEqual(['Day', 1, { 'lanes.day': false }]);
+    await pressLanes(card);
+    expect([label(card), stored(raw)]).toEqual(['Day · Lanes', undefined]);
+  });
+
+  it('takes lanes turned on at a width off at a narrower one, and nothing with it', async () => {
+    const raw = grid();
+    const card = await mount(raw);
+    await pressLanes(card);
+    const kept = { 'lanes.days': true };
+    for (const [width, drawn] of [
+      [360, '2 Days'],
+      [1000, 'Days · Lanes'],
+      [360, '2 Days'],
+    ] as const) {
+      await fit(card, width);
+      expect(label(card)).toContain(drawn);
+      expect(stored(raw)).toEqual(kept);
+    }
+  });
+
+  it('is told by who has a lane, never by whom the filter hides', async () => {
+    const raw = sevenWithLanes();
+    const card = await mount(raw, { width: 360 });
+    await pick(card, 'days');
+    await press(card, '.legend-button');
+    const chips = card.shadowRoot!.querySelectorAll<HTMLElement>('.legend-menu-row');
+    chips[0].click();
+    chips[1].click();
+    await settle(card);
+    find<HTMLDialogElement>(card, 'dialog.legend-menu')!.close();
+    await settle(card);
+    expect([label(card), lanesSwitch(card)]).toEqual(['2 Days', NO_ROOM]);
+  });
+
+  it('leaves Several Days out where two of them have no room either', async () => {
+    const raw = grid({ lanes: true, days: { min_day_width: 200 } });
+    const card = await mount(raw, { width: 360 });
+    expect(label(card)).toBe('Day · Lanes');
+    expect(rows(card)).toEqual([]);
+    expect(find(card, '#mode-menu-missing')!.textContent).toBe('Needs a wider card: Several Days');
+  });
+
+  it.each([
+    ['holds two days', { min_days_to_show: 2, min_days_fallback: 'cramp' }],
+    ['has its days scroll', { min_days_fallback: 'cramp' }],
+    ['offers no Day', { modes: ['days'] }],
+  ])('changes nothing where the author %s', async (_, block) => {
+    const card = await mount(
+      config({
+        config_version: 8,
+        view: 'time_grid',
+        time_grid: { mode: 'days', lanes: true, ...block },
+      }),
+      { width: 360 },
+    );
+    expect(label(card)).toContain(' · Lanes');
+    expect(lanesSwitch(card)).toBe('on');
+  });
+
+  it('comes in the List and in Day Cards, each its own', async () => {
+    const raw = config({ view: 'list' });
+    const card = await mount(raw);
+    const laned = () => card.shadowRoot!.querySelector('.lane-head, .lane-header') !== null;
+    expect(lanesSwitch(card)).toBe('off');
+    await pressLanes(card);
+    expect([lanesSwitch(card), stored(raw)]).toEqual(['on', { 'lanes.list': true }]);
+    expect(card.config.list!.lanes).toBe(true);
+    await pick(card, 'day_cards');
+    expect(lanesSwitch(card)).toBe('off');
+    await pressLanes(card);
+    expect(card.config.column!.lanes).toBe(true);
+    await pick(card, 'list');
+    await pressLanes(card);
+    expect(stored(raw)).toEqual({ 'lanes.day_cards': true });
+    expect(laned()).toBe(false);
+  });
+
+  it('gives way to the list on a narrow card that its author has do so', async () => {
+    const list = { lanes: true, lanes_fallback: 'list', min_lane_width: 150 };
+    const card = await mount(config({ view: 'list', list }), { width: 360 });
+    expect(lanesSwitch(card)).toBe(NO_ROOM);
+    await fit(card, 1000);
+    expect(lanesSwitch(card)).toBe('on');
+  });
+
+  it('brings a button for itself alone only where lanes are written, and to no older card', async () => {
+    const views = ['agenda', 'month'];
+    const agenda = { modes: ['list'] };
+    const alone = config({ config_version: 8, view: 'agenda', views, agenda });
+    expect(button(await mount(alone))).toBeNull();
+    const written = await mount({ ...alone, agenda: { ...agenda, lanes: true } });
+    expect([label(written), lanesSwitch(written)]).toEqual(['List', 'on']);
+    await pressLanes(written);
+    // Off by this device, which has to be able to turn them on again.
+    expect([label(written), lanesSwitch(written)]).toEqual(['List', 'off']);
+
+    const entities = ['anna', 'ben', 'mia'].map((name) => `calendar.${name}`);
+    const old = { entities, days_to_show: 1, toolbar: { show: true } };
+    for (const lanes of [false, true]) {
+      const card = await mount({ ...old, view: 'grid', lanes });
+      expect([days(card), button(card)]).toEqual([1, null]);
+    }
+  });
+
+  it('is there in no layout where the author keeps lanes', async () => {
+    const time_grid = { lanes: true, lanes_switch: false };
+    const card = await mount(config({ config_version: 8, view: 'agenda', time_grid }));
+    for (const mode of ['list', 'day_cards']) {
+      await pick(card, mode);
+      expect(lanesSwitch(card)).toBeUndefined();
+    }
+    await press(card, '.view-switcher-segment[data-view="time_grid"]');
+    expect([label(card), lanesSwitch(card)]).toEqual([`${days(card)} Days · Lanes`, undefined]);
   });
 });
 
@@ -977,7 +1211,7 @@ describe('over an opened day', () => {
   };
   const back = (card: CardUnderTest) => find(card, '.day-way-back')?.textContent?.trim();
 
-  it('holds Grid’s switch for lanes alone, which is kept for all of Grid', async () => {
+  it('holds Day’s switch for lanes alone, which is kept for Grid’s Day', async () => {
     const raw = config({ view: 'month' });
     const card = await mount(raw);
     expect(label(card)).toBe('Full Month');
@@ -988,11 +1222,13 @@ describe('over an opened day', () => {
     await press(card, '.mode-switch');
     expect([label(card), menu(card).open]).toEqual(['Day · Lanes', true]);
     expect(button(card)!.getAttribute('aria-label')).toBe('Mode: Day, Lanes');
-    expect(stored(raw)).toEqual({ lanes: true });
+    expect(stored(raw)).toEqual({ 'lanes.day': true });
     await press(card, '.day-way-back');
     expect(label(card)).toBe('Full Month');
     await press(card, '.view-switcher-segment[data-view="time_grid"]');
-    expect(label(card)).toBe(`${days(card)} Days · Lanes`);
+    expect(label(card)).toBe(`${days(card)} Days`);
+    await pick(card, 'day');
+    expect(label(card)).toBe('Day · Lanes');
   });
 
   it('turns off lanes the card names by itself, and keeps that', async () => {
@@ -1219,7 +1455,7 @@ describe('what a device keeps', () => {
     const card = await mount(raw);
     await press(card, fewer);
     await press(card, '.mode-switch');
-    expect(stored(raw)).toEqual({ 'count.days': 6, lanes: true });
+    expect(stored(raw)).toEqual({ 'count.days': 6, 'lanes.days': true });
     await press(card, '.reset-button');
     expect([days(card), label(card)]).toEqual([7, '7 Days']);
     expect(stored(raw)).toBeUndefined();
@@ -1358,7 +1594,7 @@ it('opens full size in the layout, mode, number and lanes last chosen there, a r
   await pick(full, 'weeks');
   const kept = {
     'full.count.days': 6,
-    'full.lanes': true,
+    'full.lanes.days': true,
     'full.view': 'month',
     'full.mode.month': 'weeks',
   };
@@ -1402,7 +1638,7 @@ it('goes from full size with full size’s own Reset, which leaves the card’s'
   const frame = { ...params!, close: () => {} };
   const full = await mount(params!.config as Raw, { frame });
   await press(full, '.mode-switch');
-  expect(stored(raw)).toEqual({ 'count.days': 6, 'full.lanes': true });
+  expect(stored(raw)).toEqual({ 'count.days': 6, 'full.lanes.days': true });
   await press(full, '.reset-button');
   expect(stored(raw)).toEqual({ 'count.days': 6 });
 });

@@ -1,5 +1,5 @@
 /**
- * How each layout is drawn on this device: its mode, how many days or weeks, Grid's lanes, List's
+ * How each layout is drawn on this device: its mode, how many days or weeks, its lanes, List's
  * columns. It keeps
  * what someone chose in the menu beside the date, hands the card the configuration with it
  * (`config/v8/shown.ts`), and says what the menu holds (`mode-menu.ts`).
@@ -30,10 +30,12 @@ import {
 import { type Raw, narrowStart, nearest } from '../config/v8/resolve';
 import { type YearOptions, openingView, toRuntime, yearOptions } from '../config/v8/runtime';
 import {
+  type LaneMode,
   MOST_DAYS,
   NO_PICKS,
   type PickedLanes,
   type Picks,
+  isLaneMode,
   modeIn,
   picksNothing,
   reachableModes,
@@ -70,8 +72,16 @@ export interface ModesHost {
   fitConfig(): Types.Config;
   /** Whether List has room for two columns side by side, drawn or not. */
   listColumnsFit(): boolean;
-  /** How many lanes Grid would draw for this viewer, whoever the filter hides. */
-  gridLanesToHave(): number;
+  /**
+   * A configuration as Grid's width is fitted to it, with the lanes it would draw for this viewer.
+   *
+   * @param filtered - Without those the filter hides
+   */
+  gridFitConfig(config: Types.Config, filtered: boolean): Types.Config;
+  /** How many lanes a layout could draw for this viewer, whoever the filter hides. */
+  lanesToHave(view: Types.EffectiveView): number;
+  /** Whether List draws lanes at this width, or would: not where it gives them up when narrow. */
+  listLanesFit(): boolean;
   isBeingEdited(): boolean;
   /** Remembers what a press in the menu changed, where the card remembers anything. */
   keepPicks(was: Picks, picks: Picks): void;
@@ -95,6 +105,10 @@ export interface ModesHost {
 
 const NO_LANE_KEYS: ReadonlyArray<string> = Object.freeze([]);
 
+/** Whether a viewer chose anything about Grid that a day in Several Days' place would go by. */
+const picksGrid = ({ modes, lanes }: Picks): boolean =>
+  modes?.time_grid !== undefined || lanes?.day !== undefined || lanes?.days !== undefined;
+
 const dayFormats = intlCache<string, Intl.DateTimeFormat>();
 
 /** One card's modes. */
@@ -109,6 +123,7 @@ export class ModesController {
   /** The author's configuration in the form the views read, and in v8's shape. */
   private _card: Types.Config | null = null;
   private _config: Raw = {};
+  private _older = false;
 
   /** What this device chose, and what the editor's preview did, which is kept nowhere. */
   private _picks: Picks = NO_PICKS;
@@ -122,6 +137,7 @@ export class ModesController {
     readonly narrowed: boolean;
     /** Every lane there was, by key, where somebody may be left out. */
     readonly lanes: ReadonlyArray<string>;
+    readonly several: 'plain' | 'day' | undefined;
     readonly result: Types.Config;
   } | null = null;
 
@@ -156,10 +172,12 @@ export class ModesController {
    *
    * @param card - In the form the views read
    * @param config - In v8's shape
+   * @param older - Whether it was written for an older version
    */
-  takeAuthored(card: Types.Config, config: Raw): void {
+  takeAuthored(card: Types.Config, config: Raw, older: boolean): void {
     this._card = card;
     this._config = config;
+    this._older = older;
   }
 
   /** The same with another start date, which the page's address moved. */
@@ -289,10 +307,11 @@ export class ModesController {
     const picks = this._activePicks;
     const narrowed = this._narrowHere === true;
     const narrowMonth = this._monthTooNarrow;
+    // Left to the author, the one day there is room for is drawn as it always was: only its name in
+    // the menu is Day's.
+    const several = picksGrid(picks) ? this._severalAs(picks) : undefined;
     const last = this._shown;
-    // Asked for only where somebody may be left out: a card with everybody in a lane needs no count.
-    const lanes =
-      picks.who || card._profiles?.others ? this._host.laneKeysToChoose() : NO_LANE_KEYS;
+    const lanes = this._laneKeys(card, picks);
     const same =
       last?.card === card &&
       // List's columns change nothing the configuration says.
@@ -301,6 +320,7 @@ export class ModesController {
       last.picks.lanes === picks.lanes &&
       last.picks.who === picks.who &&
       last.narrowMonth === narrowMonth &&
+      last.several === several &&
       last.narrowed === narrowed &&
       last.lanes.join('\n') === lanes.join('\n');
     if (!same) {
@@ -313,6 +333,7 @@ export class ModesController {
         narrowMonth,
         narrowed,
         lanes,
+        several,
         result: shownConfig({
           card: this._startCard!,
           config,
@@ -320,6 +341,7 @@ export class ModesController {
           starts: others,
           narrowMonth,
           lanes,
+          several,
         }),
       };
     }
@@ -378,8 +400,7 @@ export class ModesController {
 
   /**
    * Whether the menu ever has something to choose on this card, whatever fits now: a second mode, a
-   * number of days or weeks, Grid's lanes, which an opened day offers over any layout, or List's
-   * columns.
+   * number of days or weeks, lanes, which an opened day offers over any layout, or List's columns.
    */
   get offersChoice(): boolean {
     if (!this._card || !this.keepsPicks) return false;
@@ -473,8 +494,11 @@ export class ModesController {
 
   private _withMode(layout: Layout, mode: PickableMode, picks: Picks = this._activePicks): Picks {
     const modes = { ...picks.modes };
-    if (mode === openingMode(this._authored, layout)) delete modes[layout];
-    else modes[layout] = mode;
+    delete modes[layout];
+    // Where Several Days, left to the author, come to a Day for want of room, asking for them is a
+    // choice as well.
+    const standsIn = layout === 'time_grid' && this._severalAs({ ...picks, modes }) === 'day';
+    if (mode !== openingMode(this._authored, layout) || standsIn) modes[layout] = mode;
     return { ...picks, modes };
   }
 
@@ -536,17 +560,101 @@ export class ModesController {
     this._draw({ ...this._activePicks, counts }, { fade: false, loadsSoon: true });
   }
 
-  private _toggleLanes(): void {
-    const lanes = !this._host.lanesDrawnIn('grid');
-    const rest = { ...this._activePicks };
+  //---------------------------------------------------------------------------
+  // LANES
+  //---------------------------------------------------------------------------
+
+  /** Whether a mode is asked for in lanes: as this device has it, else as the author does. */
+  private _asksLanes(mode: LaneMode, picks: Picks = this._activePicks): boolean {
+    const picked = this._lanesFixed ? undefined : picks.lanes?.[mode];
+    if (picked !== undefined) return picked;
+    const { layout } = modeRow(mode);
+    return nearest(this._authored, { layout, mode }, 'lanes')?.value === true;
+  }
+
+  /**
+   * What Several Days comes to where they would be one day, which says nothing Day doesn't: their
+   * days without the lanes, once somebody asked for them, and Day where that is one day too, or where
+   * the author starts there with lanes and nobody asked for anything else. Undefined where they are
+   * as asked, where another mode is, and where the author offers no Day and leaves nothing to give up.
+   *
+   * The lanes are counted before the filter, so that a press there never turns them on or off, and at
+   * the card's whole width, so that no sidebar does.
+   *
+   * @param picks - The picks to answer for
+   */
+  private _severalAs(picks: Picks): 'plain' | 'day' | undefined {
+    const card = this._startCard;
+    const width = this._host.cardWidthPx();
+    if (!card || width === null || width <= 0) return undefined;
+    if (modeIn(this._authored, 'time_grid', picks) !== 'days') return undefined;
+    const asked = this._askedFor(card, picks);
+    const drawn = this._host.shownFit();
+    const drawnLanes = this._host.lanesDrawnIn('grid');
+    const oneDay = (lanes: boolean) =>
+      ViewConfig.leavesOneDay(
+        this._host.gridFitConfig(
+          { ...asked, time_grid: { ...asked.time_grid, lanes } } as Types.Config,
+          false,
+        ),
+        width,
+        drawn.view === 'grid' && drawn.columns > 1 && drawnLanes === lanes ? drawn : null,
+      );
+    const lanes = this._asksLanes('days', picks);
+    if (lanes && !oneDay(true)) return undefined;
+    const day = offeredModes(this._authored, 'time_grid').includes('day') ? 'day' : undefined;
+    const left = picks.modes?.time_grid === undefined && picks.lanes?.days === undefined;
+    if (lanes && left) return day;
+    return (oneDay(false) && day) || (lanes ? 'plain' : undefined);
+  }
+
+  /**
+   * Every lane there is, by key, of which two always stay. Asked for only where somebody may be left
+   * out: a card with everybody in a lane needs no count.
+   */
+  private _laneKeys(card: Types.Config, { who }: Picks): ReadonlyArray<string> {
+    return who || card._profiles?.others ? this._host.laneKeysToChoose() : NO_LANE_KEYS;
+  }
+
+  /** The configuration with picks, wherever it fits, worked out once for each. */
+  private _askedFor(card: Types.Config, picks: Picks): Types.Config {
+    const config = this._authored;
+    const lanes = this._laneKeys(card, picks);
+    const from = [card, config, lanes.join('\n')];
+    const known = this._asked.get(picks);
+    if (known && from.every((part, at) => part === known.from[at])) return known.result;
+    const result = shownConfig({ card, config, picks, lanes });
+    this._asked.set(picks, { from, result });
+    return result;
+  }
+
+  private readonly _asked = new WeakMap<
+    Picks,
+    { readonly from: ReadonlyArray<unknown>; readonly result: Types.Config }
+  >();
+
+  /** Turns the lanes of the mode on screen on or off, for this mode alone. */
+  private _toggleLanes(mode: LaneMode): void {
+    const on = !this._host.lanesDrawnIn(viewOf({ layout: modeRow(mode).layout, mode })!);
+    const picks = this._activePicks;
+    const lanes = { ...picks.lanes, [mode]: on };
+    const rest = { ...picks };
     delete rest.lanes;
-    const authored = shownConfig({
-      card: this._startCard!,
-      config: this._authored,
-      picks: { ...rest, counts: {} },
-    });
-    const same = (ViewConfig.resolveViewOption(authored, 'lanes', 'grid') === true) === lanes;
-    this._draw(same ? rest : { ...rest, lanes }, { fade: true });
+    // As the author has it, it is no choice. A Day in Several Days' place goes by their lanes as well.
+    const written = [mode, ...(this._drawnAsDay ? (['days'] as const) : [])];
+    if (written.every((each) => this._asksLanes(each, rest) === on)) delete lanes[mode];
+    this._draw(Object.keys(lanes).length === 0 ? rest : { ...rest, lanes }, { fade: true });
+  }
+
+  /** Whether Several Days, as the card starts, is one day here, which goes by Day's name. */
+  private get _drawnAsDay(): boolean {
+    const picks = this._activePicks;
+    return (
+      this._host.effectiveView() === 'grid' &&
+      this._host.shownColumnCount() < 2 &&
+      modeIn(this._authored, 'time_grid', picks) === 'days' &&
+      this._severalAs(picks) === 'day'
+    );
   }
 
   /**
@@ -699,6 +807,7 @@ export class ModesController {
     if (mode !== undefined) return mode;
     if (view === 'month') return this._month.drawnMode;
     if (view === 'year' && this._host.yearDrawsDates()) return 'dates';
+    if (this._drawnAsDay) return 'day';
     return modeIn(this._authored, layout, this._activePicks);
   }
 
@@ -720,7 +829,8 @@ export class ModesController {
     // gives way to them (`_layoutKeeps`).
     const width =
       view === this._host.effectiveView() ? this._host.measuredWidthPx() : this._host.cardWidthPx();
-    const fit = this._host.fitConfig();
+    const fit =
+      mode === 'days' && this._drawnMode !== 'days' ? this._severalFit : this._host.fitConfig();
     const key = view === 'grid' ? 'time_grid' : 'column';
     const asked = days ?? (mode === 'day' ? 1 : this._activePicks.counts?.[mode]);
     const config = {
@@ -738,6 +848,19 @@ export class ModesController {
       ViewConfig.columnFitCrams(view, config, width, next)
       ? drawn
       : next;
+  }
+
+  /** What Grid's width would be fitted to in Several Days, picked in the menu from another mode. */
+  private get _severalFit(): Types.Config {
+    const picks = this._several;
+    const config = shownConfig({
+      card: this._startCard!,
+      config: this._authored,
+      picks,
+      lanes: this._laneKeys(this._startCard!, picks),
+      several: this._severalAs(picks) === 'plain' ? 'plain' : undefined,
+    });
+    return this._host.gridFitConfig(config, true);
   }
 
   /** The author's number of days for a view. */
@@ -763,7 +886,16 @@ export class ModesController {
         : this._month.modeFits(mode as ViewConfig.MonthMode) === true;
     }
     if (view === 'year') return mode !== 'planner' || !this._host.yearNarrow();
-    return view === 'list' || this._fitOf(mode).view === view;
+    if (view === 'list') return true;
+    const fit = this._fitOf(mode);
+    // One day is Day, and Several Days wait for a wider card.
+    const single = mode === 'days' && fit.columns < 2 && this._severalAs(this._several) === 'day';
+    return fit.view === view && !single;
+  }
+
+  /** The picks with Several Days among them. */
+  private get _several(): Picks {
+    return this._withMode('time_grid', 'days');
   }
 
   /** Whether nothing but the height keeps Day Cards from being drawn. */
@@ -889,16 +1021,19 @@ export class ModesController {
   private _row(mode: PickableMode, checked: boolean): ModeMenuRow {
     const words = this._words;
     const row = modeRow(mode);
-    const oneDay = mode === 'days' && this._numberOf(mode) === 1;
     const name = this._nameOf(mode);
     return {
       mode,
       label: mode === 'day' && !checked ? `${name} · ${this._dayName()}` : name,
       ...(row.counted && { spoken: this._spoken(mode) }),
-      line: words[oneDay ? 'lineOneDay' : row.line] as string,
-      pictogram: (this._lanesDrawn && row.lanes) || row.pictogram,
+      line: words[row.line] as string,
+      pictogram:
+        ((checked ? this._lanesDrawn : this._wouldDrawLanes(mode)) && row.lanes) || row.pictogram,
       checked,
-      leadsOn: this._toggle(mode) !== undefined || this._count(mode) !== undefined,
+      leadsOn:
+        this._lanes(mode) !== undefined ||
+        this._columns(mode) !== undefined ||
+        this._count(mode) !== undefined,
     };
   }
 
@@ -907,17 +1042,51 @@ export class ModesController {
     return this._host.effectiveView() === 'grid' && this._host.lanesDrawnIn('grid');
   }
 
-  /** Whether the author keeps lanes from viewers. */
+  /** Whether a mode of Grid's that is not on screen would come in lanes. */
+  private _wouldDrawLanes(mode: PickableMode): boolean {
+    if (mode === 'day') return this._asksLanes('day');
+    return mode === 'days' && this._asksLanes('days') && this._severalAs(this._several) !== 'plain';
+  }
+
+  /** Whether the author keeps lanes from viewers, in every layout: one line in Grid's block says so. */
   private get _lanesFixed(): boolean {
     const block = this._config.time_grid;
     return isConfigBlock(block) && block.lanes_switch === false;
   }
 
-  /** Grid's switch, where two lanes or more could be drawn and the author leaves it to viewers. */
-  private _lanes(): ModeMenu['toggle'] {
-    if (this._host.effectiveView() !== 'grid') return undefined;
-    if (this._lanesFixed || this._host.gridLanesToHave() < 2) return undefined;
-    return { label: this._words.lanes, on: this._lanesDrawn };
+  /**
+   * A mode's switch for lanes, where two or more could be drawn and the author leaves it to viewers.
+   * Off and unavailable, with the reason, where the card is too narrow for them in this mode.
+   */
+  private _lanes(mode: PickableMode): ModeMenu['lanes'] {
+    if (!isLaneMode(mode) || this._lanesFixed) return undefined;
+    const view = viewOf({ layout: modeRow(mode).layout, mode })!;
+    if (this._host.effectiveView() !== view || this._host.lanesToHave(view) < 2) return undefined;
+    const label = this._words.lanes;
+    const on = this._host.lanesDrawnIn(view);
+    if (on || this._lanesFit(mode)) return { label, on };
+    return { label, on, note: this._words.widerCard.replace('{modes}', () => label) };
+  }
+
+  /**
+   * Whether the button is there for lanes alone, where it names a way of drawing nobody can change: on
+   * a card whose author wrote `lanes`, never on one from before there was a button, and wherever this
+   * device chose something about them, so that there is a way back.
+   */
+  private _offersLanesAlone(mode: PickableMode): boolean {
+    if (!isLaneMode(mode)) return false;
+    const { lanes, who } = this._activePicks;
+    if (lanes?.[mode] !== undefined || who !== undefined) return true;
+    const line = nearest(this._authored, { layout: modeRow(mode).layout, mode }, 'lanes');
+    return !this._older && line !== undefined;
+  }
+
+  /** Whether the mode on screen has room for lanes, asked while it draws none. */
+  private _lanesFit(mode: LaneMode): boolean {
+    if (mode === 'list') return this._host.listLanesFit();
+    if (mode !== 'days') return true;
+    const picks = this._activePicks;
+    return this._severalAs({ ...picks, lanes: { ...picks.lanes, days: true } }) === undefined;
   }
 
   /** The most columns the author lets List have, or undefined where no line says. */
@@ -946,16 +1115,16 @@ export class ModesController {
     return this._drawnMode === 'list' && this._columnsWritten !== 1;
   }
 
-  /** The one switch a mode has: Grid's lanes, or List's columns where two would fit. */
-  private _toggle(mode: PickableMode): ModeMenu['toggle'] {
-    if (mode !== 'list') return this._lanes();
+  /** List's switch for its columns, where two would fit: not while it draws lanes. */
+  private _columns(mode: PickableMode): ModeMenu['columns'] {
+    if (mode !== 'list') return undefined;
     if (this._columnsWritten === 1 || !this._host.listColumnsFit()) return undefined;
     return { label: this._words.listColumns, on: this._columnsOn };
   }
 
   /**
-   * The button over an opened day, whose modes are those of the view behind it: Grid's switch for
-   * lanes alone. A press is this viewer's choice for all of Grid, as it is in Grid.
+   * The button over an opened day, whose modes are those of the view behind it: Day's switch for
+   * lanes alone. A press is this viewer's choice for Grid's Day, as it is there.
    */
   private _dayMenu(): ModeMenu | undefined {
     const on = this._host.dayLanes();
@@ -974,20 +1143,22 @@ export class ModesController {
       inert: false,
       alone: false,
       rows: [],
-      toggle: { label: words.lanes, on },
+      lanes: { label: words.lanes, on },
       ...(ownLanes && { ownLanes }),
       said: '',
       onPick: () => undefined,
       onStep: () => undefined,
       onAuto: () => undefined,
-      onToggle: () =>
+      onLanes: () =>
         this._switcher.redraw(
           () => {
-            this._keep({ ...this._activePicks, lanes: !on });
+            const picks = this._activePicks;
+            this._keep({ ...picks, lanes: { ...picks.lanes, day: !on } });
             this.settleShown();
           },
           { fade: true },
         ),
+      onColumns: () => undefined,
     };
   }
 
@@ -1000,9 +1171,9 @@ export class ModesController {
     return this._words[ENTRY_LABEL_KEYS[LAYOUT_OF[view].layout]];
   }
 
-  /** Whether this viewer turned lanes on or off; undefined where they did neither or may not. */
-  get lanesPicked(): boolean | undefined {
-    return this._lanesFixed ? undefined : this._activePicks.lanes;
+  /** Whether this viewer turned a Day's lanes on or off; undefined where they did neither or may not. */
+  get dayLanesPicked(): boolean | undefined {
+    return this._lanesFixed ? undefined : this._activePicks.lanes?.day;
   }
 
   /**
@@ -1031,10 +1202,13 @@ export class ModesController {
     }
     const count = this._count(drawn);
     this._countHeld = count ? drawn : null;
-    const toggle = this._toggle(drawn);
+    const lanes = this._lanes(drawn);
+    const columns = this._columns(drawn);
     const view = this._host.effectiveView();
     const ownLanes = this._host.lanesDrawnIn(view) ? this._ownLanes(view) : undefined;
-    if (drawable.length < 2 && !count && !toggle && !ownLanes) return undefined;
+    if (drawable.length < 2 && !count && !columns) {
+      if (!(lanes || ownLanes) || !this._offersLanesAlone(drawn)) return undefined;
+    }
 
     const single = drawn === 'days' && this._numberOf(drawn) === 1;
     const name = single ? (words.modeDay as string) : this._nameOf(drawn);
@@ -1059,7 +1233,8 @@ export class ModesController {
       alone: true,
       rows: drawable.length < 2 ? [] : drawable.map((mode) => this._row(mode, mode === drawn)),
       ...(count && { count }),
-      ...(toggle && { toggle }),
+      ...(columns && { columns }),
+      ...(lanes && { lanes }),
       ...(ownLanes && { ownLanes }),
       ...(missing.length > 0 && {
         missing: words[low ? 'tallerCard' : 'widerCard'].replace('{modes}', () =>
@@ -1070,7 +1245,10 @@ export class ModesController {
       onPick: (mode) => this._pickMode(mode as PickableMode),
       onStep: (by) => this._askFor(drawn, this._numberOf(drawn) + by),
       onAuto: () => this._askFor(drawn, undefined),
-      onToggle: () => (drawn === 'list' ? this._toggleColumns() : this._toggleLanes()),
+      onColumns: () => this._toggleColumns(),
+      onLanes: () => {
+        if (isLaneMode(drawn)) this._toggleLanes(drawn);
+      },
     };
   }
 }

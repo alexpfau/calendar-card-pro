@@ -69,7 +69,7 @@ The toolbar names the layouts anew, and has one button more. A card without a to
   the one it opened in before.
 - **A button beside the arrows** says how the layout is drawn, such as "List" or "5 Days". It holds the
   [ways to draw it](/features/header-toolbar#choosing-how-a-layout-is-drawn), the number of days or weeks,
-  and Grid's lanes. `toolbar → mode_button: false` removes it.
+  and [lanes](/features/lanes) for each of them. `toolbar → mode_button: false` removes it.
 - **[Year](/features/year-view)** is new. Nothing of it loads until someone opens it. To leave it out, name
   the others in `views`. A card that names its layouts in `view_switcher_layouts` never gets it by itself.
 - **To-dos has another pictogram,** a clipboard, with a dot while something is overdue. On a phone it stands

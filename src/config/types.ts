@@ -2931,8 +2931,6 @@ export interface Translations {
   lineDayCards: string;
   lineDay: string;
   lineDays: string;
-  /** Under several days where the card has room for one. */
-  lineOneDay: string;
   lineFullMonth: string;
   lineWeeks: string;
   lineDayList: string;

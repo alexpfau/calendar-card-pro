@@ -2338,7 +2338,10 @@ class CalendarCardPro extends LitElement {
         this._lanes.settleNotes();
       },
       headPinned: () => this._reading.settle(),
-      gridLanesToHave: () => this._lanes.gridLanesToHave,
+      gridFitConfig: (config, filtered) =>
+        this._fittedTo(config, this._lanes.gridLanesIn(config, filtered)),
+      lanesToHave: (view) => this._lanes.lanesToHave(view),
+      listLanesFit: () => this._listLanesFit,
       lanesToChoose: (view) => this._lanes.lanesToChoose(view),
       laneKeysToChoose: () => this._lanes.laneKeysToChoose,
       focusedInCard: () => this._focusedInCard(),
@@ -2370,7 +2373,7 @@ class CalendarCardPro extends LitElement {
       },
       dayLanes: () => this._day.dayLanes,
       laneChoice: () => {
-        const picked = this._modes.lanesPicked;
+        const picked = this._modes.dayLanesPicked;
         if (picked !== undefined) return picked;
         const place = { layout: 'time_grid', mode: 'day' } as const;
         const line = ResolveV8.nearest(this._upgrade.config, place, 'lanes');
@@ -3974,7 +3977,21 @@ class CalendarCardPro extends LitElement {
       return cache.fitted;
     }
 
-    const fitted = {
+    const fitted = this._fittedTo(config, gridLanes);
+    this._widthConfigCache = { config, visibility, gridLanes, timeFont, fitted };
+    return fitted;
+  }
+
+  /**
+   * A configuration as a layout's width is fitted to it (`_widthConfig`).
+   *
+   * @param config - The card's, or one this viewer could pick in the mode menu
+   * @param gridLanes - How many lanes Grid gives room, or null where it draws none
+   */
+  private _fittedTo(config: Types.Config, gridLanes: number | null): Types.Config {
+    const visibility = this._visibility;
+    const timeFont = this._gridTimeFontPx;
+    return {
       ...config,
       ...(gridLanes !== null && { _gridLanes: gridLanes }),
       ...(timeFont !== undefined && { _gridTimeFontPx: timeFont }),
@@ -3984,8 +4001,14 @@ class CalendarCardPro extends LitElement {
           : config.entities.filter((entry) => !Visibility.configEntryHidden(entry, visibility)),
       todo_lists: this._lanes.seenLaneLists(config),
     };
-    this._widthConfigCache = { config, visibility, gridLanes, timeFont, fitted };
-    return fitted;
+  }
+
+  /** Whether List draws lanes at this width, once they are on: not where it gives them up. */
+  private get _listLanesFit(): boolean {
+    const list = { ...this.config.list, lanes: true };
+    const config = this._fittedTo({ ...this.config, list } as Types.Config, null);
+    const mode = ViewConfig.resolveListLaneMode(config, this._measuredWidthPx, null);
+    return mode !== null && mode !== 'list';
   }
 
   /** The sizes Grid is drawn in that only the page can say, and their pixels as it changes them. */
@@ -7370,6 +7393,8 @@ class CalendarCardPro extends LitElement {
     if (before !== cardPx && this._todoSetup.kind !== 'none') {
       this.requestUpdate();
     }
+    // Which decides whether Grid's several days keep their lanes, and so what a sidebar leaves them.
+    this._modes.settleShown();
     const docked = this._syncDock(cardPx);
     const widthPx = this._layoutWidth(cardPx);
     // A month's form follows the calendar column's width whenever it moves, not only when the dock
@@ -7546,8 +7571,17 @@ class CalendarCardPro extends LitElement {
       : null;
     this._refreshVisibility();
     this._returnFocusFromTodos = !!focusedTodos && !this._showsTodos;
-    // Two lanes stay, of those this viewer has in the layout about to be drawn.
-    this._modes.settleShown();
+    // Who this viewer sees decides how many lanes there are: two of them stay, and several days have
+    // room for them or not.
+    if (this._modes.settleShown() && this.hasUpdated) {
+      this._takeFit(
+        ViewConfig.resolveColumnFitIfPicked(
+          this.requestedView,
+          this._fitConfig,
+          this._measuredWidthPx,
+        ),
+      );
+    }
     this._syncGridLanes();
 
     // A modal menu outliving its button would leave the page inert, so it closes before a
@@ -10402,7 +10436,9 @@ class CalendarCardPro extends LitElement {
     }
 
     // From here on `config` is what the card draws: the author's, with this device's modes.
-    this._modes.takeAuthored(this.config, this._upgrade.config);
+    // An older card is brought into v8's shape, which gives it another configuration.
+    const older = this._upgrade.config !== this._writtenConfig;
+    this._modes.takeAuthored(this.config, this._upgrade.config, older);
     // Column fitting is hysteretic: it holds the current answer inside a band so
     // the layout does not oscillate. Discarding that state on every setConfig()
     // re-fit the card from scratch, so an edit unrelated to layout could drop a
