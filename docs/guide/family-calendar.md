@@ -140,14 +140,15 @@ On a phone: switch to List, swipe to the next three days, add a swim lesson on F
 
 ### Grid, Day Cards & List
 
-| Lines                                            | What they do                                                                                                                              |
-| ------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| `days_to_show: 7`, and `3` under `agenda → list` | A week in Grid and Day Cards, and three days in a List                                                                                    |
-| `lanes: true` under `agenda`                     | [A place for each person](/features/lanes): a row in Day Cards, a column in the wall's List. `lane: Home` puts the household's own in one |
-| `lanes_fallback: list`                           | Where the columns don't fit, as on a phone, a plain List                                                                                  |
-| `min_days_to_show: 3` under `day_cards`          | Day Cards with fewer than three days become a List                                                                                        |
-| `mode: weeks` under `month`                      | [The coming weeks](/features/month-view#weeks), so no row goes to weeks that are over                                                     |
-| `hour_height: 36px`                              | The hours from 07:00 to 22:00 fit an 800px high tablet without scrolling. Adjust it, or the hours, for yours                              |
+| Lines                                                             | What they do                                                                                                                              |
+| ----------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `days_to_show: 7`, and `3` under `agenda → list`                  | A week from today in Grid and Day Cards, and three days in a List                                                                         |
+| `lanes: true` under `agenda`                                      | [A place for each person](/features/lanes): a row in Day Cards, a column in the wall's List. `lane: Home` puts the household's own in one |
+| `lanes_fallback: list`                                            | Where the columns don't fit, as on a phone, a plain List                                                                                  |
+| `min_days_to_show: 3` under `day_cards`                           | Day Cards with fewer than three days become a List                                                                                        |
+| `show_location: false` and `event_spacing: 2px` under `day_cards` | Low enough rows for the week to fit the wall                                                                                              |
+| `mode: weeks` under `month`                                       | [The coming weeks](/features/month-view#weeks), so no row goes to weeks that are over                                                     |
+| `hour_height: 36px`                                               | The hours from 07:00 to 22:00 fit an 800px high tablet without scrolling. Adjust it, or the hours, for yours                              |
 
 Grid shows no lanes here: seven days with four people each would leave no room for a title. For fewer days, see [Today & Tomorrow by the Hour](#today-tomorrow-by-the-hour).
 
@@ -165,13 +166,13 @@ With `day_tap_action: add-event`, a press on an empty hour adds an event or a to
 
 ## 🗂️ Calendars & Event Blocks
 
-| Calendar                | Holds                                                       |
-| ----------------------- | ----------------------------------------------------------- |
-| `calendar.anna`         | Anna's own plans                                            |
-| `calendar.ben`          | Ben's own plans                                             |
-| `calendar.leo`          | Leo's daycare and classes                                   |
-| `calendar.family`       | what belongs to nobody in particular, a visit or a birthday |
-| `calendar.trash_pickup` | the recycling and trash collection days                     |
+| Calendar                | Holds                                                       | Blocks |
+| ----------------------- | ----------------------------------------------------------- | ------ |
+| `calendar.anna`         | Anna's own plans                                            | 1      |
+| `calendar.ben`          | Ben's own plans                                             | 1      |
+| `calendar.leo`          | Leo's daycare and classes                                   | 1      |
+| `calendar.family`       | what belongs to nobody in particular, a visit or a birthday | 1      |
+| `calendar.trash_pickup` | the recycling and trash collection days                     | 1      |
 
 Each means one thing, so nothing is filtered. A plan that two or three share is in each of their calendars. For a calendar that mixes several kinds of event, see the [Hallway Agenda](/guide/one-calendar-many-purposes#calendars-event-blocks).
 

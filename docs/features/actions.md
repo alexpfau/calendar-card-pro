@@ -43,7 +43,7 @@ day_tap_action:
 
 ::: warning Cards With a tap_action
 A card whose `tap_action` does something keeps it on its days too. To open days there all the same, write
-`day_tap_action: open-day` in full, as above.
+`action: open-day` under `day_tap_action`.
 :::
 
 ::: details When Something Else Opens
@@ -200,6 +200,9 @@ writes it. Everything else, such as **Cancel**, Escape or a press outside, drops
 <video class="clip" src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/clip_popover_edit.mp4#t=0.001" width="840" height="812" loop muted playsinline controls preload="auto" aria-label="A tap on Grandpa visits on Saturday opens the popover beside it; a tap on its date line opens All day, the start, the end and Repeat, a tap on the start date opens the date picker, Thursday the 22nd is chosen, and Save moves the event to Thursday at the same time"></video><br>
 
 - **A repeating event** asks whether you mean **Only this event** or **This and all future events**.
+- **Repeat** offers daily, weekly, monthly and yearly, without an end, a number of times, or until a date.
+- **A title you reworded** with [text replacement](/features/filtering#text-replacement) shows as the calendar has it once you
+  press it. Only [`private: true`](/features/core-settings#keeping-a-calendar-private) keeps it to yourself.
 - **In Grid** you can [drag an event](/features/grid-view#moving-events-by-drag) to another time or day.
 - **Where Home Assistant refuses,** the details stay open and say why, and nothing you wrote is lost.
 - **Deleted is deleted.** The card asks first, and can't bring it back.
@@ -269,7 +272,7 @@ minute can still be typed.
 minute_step: 15 # default: 5
 ```
 
-It works in Firefox, Chrome and Edge on a computer. iPhones, iPads and Android always offer every minute.
+It works in Firefox, and in Chrome and Edge from version 156, on a computer; older ones follow it with the arrow keys alone. iPhones, iPads and Android always offer every minute.
 
 ### Maps & Locations
 
@@ -302,7 +305,8 @@ event_tap_action:
   action: none
 ```
 
-It needs `none` for a press on an event, as here, since an event that opens has its links in its details. Lists have such
+It needs `none` for a press on an event, as here, and no `event_hold_action`, since an event that opens has its links in its
+details. Lists have such
 links, in Agenda and Month. Grid's events don't.
 
 ## 👆 Custom Tap & Hold Actions

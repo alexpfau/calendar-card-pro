@@ -42,6 +42,8 @@ agenda:
 | Month           | -                    | In its lists: the day's list and the [Day Panel](/features/month-view#the-day-panel)   |
 | Summary, Year   | -                    | -                                                                                      |
 
+Day Cards and Grid turn into a List on a card too narrow for them, so give the List a `weather` too.
+
 There is no line for the whole card: a `weather` at the top level is
 [the old way to write it](/reference/configuration#older-lines).
 
@@ -83,7 +85,7 @@ Under `weather → event`:
 ## 📍 Weather Display Positions
 
 - **Beside a date** is the forecast for the day.
-- **Beside an event** is the one for the hour it begins. An all-day event has the day's, and an event that is over has none.
+- **Beside an event** is the one for the hour it begins, or the nearest hour of that day the forecast has. An all-day event has the day's, and an event that is over has none.
 
 ::: info How Far Forecasts Reach
 Most weather services know the hours of about two days and the days of about a week. Later events in that week have the day's
@@ -150,7 +152,7 @@ The forecast beside the dates stays.
 
 ## 🔄 When the Forecast Stops Updating
 
-If nothing new came for 2 hours for the hours, or 48 for the days, the card dims the weather. If it is still missing half an
+The card dims an hourly forecast after 2 hours without an update, and a daily one after 48. If it is still missing half an
 hour after Home Assistant started, load the dashboard again.
 
 **→ [Weather in the configuration reference](/reference/configuration#weather)**

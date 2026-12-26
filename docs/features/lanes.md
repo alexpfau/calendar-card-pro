@@ -157,8 +157,8 @@ A calendar that couldn't be loaded says **Unavailable** in its lane, with **Retr
 
 ## ➕ Adding & Moving Events
 
-With [`day_tap_action: add-event`](/features/actions#tapping-a-day-to-add-an-event), a press in somebody's lane starts an
-event in their calendar. Dragging an event in Grid changes its time and day, never whose it is: dropped in another lane, it
+With [`day_tap_action: add-event`](/features/actions#tapping-a-day-to-add-an-event), a press in somebody's lane starts an event in the
+first of their calendars that takes new ones. Dragging an event in Grid changes its time and day, never whose it is: dropped in another lane, it
 goes back to its own.
 
 ## ☑️ To-do Lists in a Lane

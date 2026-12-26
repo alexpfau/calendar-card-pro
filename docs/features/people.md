@@ -88,7 +88,8 @@ profiles:
         label: mdi:briefcase
 ```
 
-- **With one profile alone,** initials would only repeat, so there are none. A picture or an avatar you chose still shows.
+- **With one profile alone,** initials would only repeat, so there are none unless a calendar has `show_avatar: true`. A picture or an
+  avatar you chose still shows.
 - **In a lane** the avatar is at the top, and not on each event.
 - **An event several people have,** merged by [`filter_duplicates`](/features/filtering#filtering-duplicate-events), shows up
   to three faces and then "+2".
@@ -124,8 +125,8 @@ profiles:
         allowlist: Office|WFH
 ```
 
-::: warning Each Place Has Its Own Privacy
-`private: true` counts for that one place. If the calendar is private under Anna, write it under Anna Work too. The visual
+::: warning Each Entry Has Its Own Privacy
+`private: true` counts for the entry it is written on. If the calendar is private under Anna, write it under Anna Work too. The visual
 editor does so by itself.
 :::
 

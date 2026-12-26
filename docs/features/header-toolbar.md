@@ -48,20 +48,20 @@ toolbar:
 The month is then the card's headline, with the title small above it, and `title_font_size` and `title_color` style the
 month. On a narrow card, words become icons, and then your own buttons, the add button and the layouts fold into menus.
 
-In the visual editor the controls are on **Card & Header**, under **Toolbar**. While you edit, they are drawn and do
-nothing.
+In the visual editor the controls are on **Card & Header**, under **Toolbar**. In its preview you can try the layouts. On a
+dashboard you are editing, the controls do nothing.
 
 ## 📆 Paging Through Dates
 
 <video class="clip" src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/clip_swipe.mp4#t=0.001" width="390" height="685" loop muted playsinline controls preload="auto" aria-label="A two-day list card on a phone: two swipes to the left page forward to Wednesday and then Friday, and two swipes to the right page back to Monday"></video><br>
 
-- **The arrows,** or a swipe across the days, turn a page: as many days as the card shows, or a month in Month.
+- **The arrows,** or a swipe across the days, turn a page: as many days as the card shows, or a month in Month and its weeks in Weeks.
 - **The house** between them leads back to the days the card opens with.
 - **The month's name** opens a calendar to pick any day.
 
 <img src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/example_date_picker.png" alt="A wide grid with its month pressed: a panel titled Choose a date hangs from October 2026, with arrows either side of the month and the year, the weeks of October from Monday with today, the 21st, filled, the weekend shaded, and Today and Cancel at its foot"><br>
 
-`navigation: false` takes all three away, and search with them.
+`navigation: false` takes all three away, and search with them, except on a card of to-do lists alone.
 
 - **Away from its own days,** the card shows events that are over too, dimmed.
 - **A page is never kept.** The next time the dashboard is loaded, the card is at its start.
@@ -111,7 +111,8 @@ this device:
 Under the modes, − and + show fewer or more days, weeks or months, and **Auto** goes back to the card's own number.
 
 A layout's [`modes`](/features/layouts) says which it offers. The button comes with the layout switcher; `mode_button: true`
-has it without one, and `false` never:
+has it without one. With `false` there is none, and
+each device shows the layouts as you set them:
 
 ```yaml
 toolbar:
@@ -175,8 +176,7 @@ toolbar:
 - **A dot on the button** says that something is hidden here.
 - **Chips without room** scroll, and on a phone they become the menu.
 
-`legend: false` takes the filter away. There is none either where the card has one calendar and no list, since nothing
-would be left. In the visual editor it is **Calendar Filter**, with **Menu** or **Chips** under it.
+`legend: false` takes the filter away. There is none either where the card has one calendar and no list, unless that is hidden. In the visual editor it is **Calendar Filter**, with **Menu** or **Chips** under it.
 
 ::: details What Hiding Changes
 
@@ -239,7 +239,7 @@ Default** on the profile's page.
 What somebody chooses on the card stays on that device: the layout and how it is drawn, what the filter hides, and the
 to-do sidebar. Your YAML and other devices never change.
 
-**Editing the card keeps these choices,** but for the one your edit is about, which starts over on every device:
+**Editing the card keeps these choices.** Only what was chosen for a setting you change starts over, on every device:
 
 | When you change                                                      | This starts over                    |
 | -------------------------------------------------------------------- | ----------------------------------- |
@@ -261,8 +261,8 @@ there.
 
 ## ↩️ Resetting the Card
 
-`reset: true` adds a button that undoes what was chosen on this device, in one press: back to today, the card's own layout,
-and every calendar shown. It suits a tablet several people share. It appears only once there is something to undo.
+`reset: true` adds a button that undoes what was chosen on this device, in one press: back to the days, the layout
+and the calendars the card starts with. It suits a tablet several people share. It appears only once there is something to undo.
 
 ```yaml
 toolbar:
@@ -338,7 +338,8 @@ Each needs an `icon`. `name` is what the tooltip and screen readers say, and `ta
 ## 🔎 Searching the Card
 
 Find an event a year back and a year ahead by its title, place or description, and
-[to-dos](/features/todos#searching-to-dos) too. A press on a result turns the card to its day and rings it.
+[to-dos](/features/todos#searching-to-dos) too. A press on a result turns the card to its day and puts a
+line around it.
 
 <video class="clip" src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/clip_search.mp4#t=0.001" width="800" height="794" loop muted playsinline controls preload="auto" aria-label="A tap on the magnifier opens the search field; zoo is typed, the matching events are listed by month, and a tap on the January result turns the card to that week and rings the event"></video><br>
 

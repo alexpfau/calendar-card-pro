@@ -25,7 +25,7 @@ so a free day reads as free:
 show_empty_today: true
 ```
 
-Day Cards, Grid and Month show every day.
+Day Cards and Grid show every day unless you write `show_empty_days: false`, and Month always does.
 
 ### Custom Empty-Day Text
 
@@ -35,6 +35,8 @@ Day Cards, Grid and Month show every day.
 show_empty_days: true
 empty_day_text: Leftovers
 ```
+
+Empty, or without it, the card says "No events" again.
 
 ### Hiding the Card When Empty
 
@@ -222,7 +224,8 @@ profiles:
 | `calendars → year_pattern` | string | -             | A regular expression. Its first group must be the four digits |
 | `calendars → year_field`   | string | `description` | Where it looks: `description` or `title`                      |
 
-In the visual editor it is **Year Pattern** on the calendar's page. An event it doesn't match may still have a `YEAR=`.
+In the visual editor it is **Year Pattern** on the calendar's page. An event it doesn't match may still have a `YEAR=`. The
+card takes only `YEAR=` out of a description, so a birth date your provider writes there shows with `show_description`.
 
 ## ✂️ Limiting Lines Per Field
 
@@ -233,8 +236,8 @@ title_max_lines: 2
 location_max_lines: 1
 ```
 
-There are `title_max_lines`, `time_max_lines`, `location_max_lines` and `description_max_lines`. In Grid a limit
-counts up to three.
+There are `title_max_lines`, `time_max_lines`, `location_max_lines` and `description_max_lines`. In Grid a
+title's limit counts up to three, and `time_max_lines` does nothing.
 
 ## ↔️ Scrolling Long Titles
 
@@ -256,13 +259,13 @@ show_countdown: true
 countdown_max_days: 7
 ```
 
-| Option                  | Type              | Default | Description                                                               |
-| ----------------------- | ----------------- | ------- | ------------------------------------------------------------------------- |
-| `show_countdown`        | boolean or string | `false` | `true`, or [`once_per_day`](#repeated-countdowns)                         |
-| `countdown_max_days`    | number            | -       | Only for events within so many days, before and after. `0` is today alone |
-| `countdown_exact_days`  | boolean           | `false` | "in 30 days" for "in a month", and "in 1 day" for "tomorrow"              |
-| `show_countdown_allday` | boolean           | `true`  | On all-day events too                                                     |
-| `show_time_left`        | boolean           | `false` | ["47 min left"](#time-left-on-a-running-event) on what is on now          |
+| Option                  | Type              | Default | Description                                                                                         |
+| ----------------------- | ----------------- | ------- | --------------------------------------------------------------------------------------------------- |
+| `show_countdown`        | boolean or string | `false` | `true`, or [`once_per_day`](#repeated-countdowns)                                                   |
+| `countdown_max_days`    | number            | -       | Only for events within so many days, before and after. `0` is today alone; unset, there is no limit |
+| `countdown_exact_days`  | boolean           | `false` | "in 30 days" for "in a month", and "in 1 day" for "tomorrow"                                        |
+| `show_countdown_allday` | boolean           | `true`  | On all-day events too                                                                               |
+| `show_time_left`        | boolean           | `false` | ["47 min left"](#time-left-on-a-running-event) on what is on now                                    |
 
 It counts by the date: an event on Friday is "in 3 days" all of Tuesday. List, Day Cards and Grid have countdowns; Month
 has none.
@@ -281,7 +284,8 @@ The [House Log](/guide/house-log) is such a card.
 
 ### Repeated Countdowns
 
-With `show_countdown: once_per_day`, two bins on one day say "tomorrow" once.
+With `show_countdown: once_per_day`, two bins on one day say "tomorrow" once. It is for a List and Day
+Cards, and later today each event keeps its own.
 
 ### Time Left on a Running Event
 
@@ -341,8 +345,7 @@ now_next: true
 | `now_next`           | boolean | `false`                 | Say what is on now and what comes next, in Agenda and Grid |
 | `now_next_font_size` | string  | 1.5 × `event_font_size` | How large, where there is room                             |
 
-They are there while today is on screen, and a press on either opens the event. All-day events are left out. Once today is
-over, the next line names the day: "Tomorrow · 16:00 · Piano". In the visual editor both are on **Card & Header**. The
+They are there while today is on screen, and a press on either opens the event. All-day events are left out. When nothing more begins today, the next line names the day: "Tomorrow · 16:00 · Piano". In the visual editor both are on **Card & Header**. The
 story [Now & Next](/guide/now-and-next) shows it on a door.
 
 ## 🎨 Event Text in Calendar Colors
@@ -382,7 +385,7 @@ The card writes in your Home Assistant profile's language, or in the one you nam
 language: de
 ```
 
-It takes a code such as `de`, `nb`, `zh-cn` or `en-gb`. A language the card doesn't speak reads in English. Words the card
+It takes a code such as `de`, `nb`, `zh-cn` or `en-gb`. Without that language, the card follows Home Assistant, and then English. Words the card
 borrows from Home Assistant, such as "Search" and those in an event's details, follow your profile.
 
 ## 📊 Progress Bar Display
@@ -394,8 +397,8 @@ show_progress_bar: true
 progress_bar_color: accent
 ```
 
-An event of a full day or longer says ["Day 3 of 5"](/features/multi-day-events#day-counter) instead. `progress_bar_height`
-and `progress_bar_width` change its size. List, Day Cards and Grid have it.
+An event of a full day or longer says ["Day 3 of 5"](/features/multi-day-events#day-counter) instead in a List and Day Cards.
+`progress_bar_height` and `progress_bar_width` change its size. Month has none.
 
 **→ [Events in the configuration reference](/reference/configuration#events)**, and
 [Days & Events](/reference/configuration#days-events).

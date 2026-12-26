@@ -114,8 +114,9 @@ month_separator_width: 2px
 - **`iso`** counts as calendars in most of Europe do: week 1 has the year's first Thursday. **`simple`** counts from
   January 1.
 - **`show_current_week_number: false`** leaves out the number of the first week shown, which has often begun already.
-- **Lines** between days, weeks and months have a `width`, `0px` by default, and a `color` each: `day_separator_`,
-  `week_separator_` and `month_separator_`. Where two would meet, the greater one is drawn. In a List they lie between the
+- **Lines** between days, weeks and months have a `width`, `0px` by default but `1px` between Grid's days, and a `color` each: `day_separator_`,
+  `week_separator_` and `month_separator_`. Where two would meet, a month's
+  goes before a week's, and that before a day's. In a List they lie between the
   days, and in Day Cards and Grid they stand.
 - **The week begins** on the day set in your Home Assistant profile. `first_day_of_week: monday` or `sunday` changes it for
   this card.
@@ -124,7 +125,7 @@ Colors and sizes are in the [reference](/reference/configuration#week-numbers-se
 
 ### Naming the Month on Its Rule
 
-Say the month once, on its line, and not in every date:
+Show the month's name on the line between two months, and not in every date:
 
 ```yaml
 show_month: false
@@ -161,7 +162,8 @@ weekend_day_color: '#e67c73'
 today_day_color: '#03a9f4'
 ```
 
-- **Colors** are the whole card's. Without one of its own, a weekend and today take the ordinary one, and today's wins.
+- **Colors** are the whole card's. A weekend without one of its own takes the ordinary one, and today the weekend's or the
+  ordinary one. On the [date tile](#the-date-tile) today's number has a shade of the tile's.
 - **`show_month: false`** leaves the month out.
 - **For all your cards,** set them [in your theme](/features/theming#date-colors-from-your-theme).
 

@@ -168,7 +168,7 @@ Grandma's birthday is a yearly all-day event, _🎂 Grandma's birthday_, with `Y
 - [`replace_pattern`](/features/filtering#dropping-a-prefix-from-every-title) takes the cake and _'s birthday_ off the title.
 - [`YEAR=1956`](/features/event-content#birthday-ages-anniversary-counts) adds the age.
 
-So it reads **🎂 Grandma (70)**, and 71 next year.
+So _🎂 Grandma's birthday (70)_ reads **🎂 Grandma (70)**, and 71 next year.
 
 ### A Reminder That Retires Itself
 
@@ -212,7 +212,7 @@ The lines above `profiles:` count for every block, so a color or a pill means th
 | `toolbar`                                                       | The filter, adding, search and paging, without a layout switch, and [Reset](/features/header-toolbar#resetting-the-card) for whoever comes next |
 | `show_in_legend: false` on the trash                            | [No button](/features/header-toolbar#leaving-a-calendar-out-of-the-filter) hides collection day                                                 |
 
-Late in the evening the list starts with tomorrow. [`show_empty_today: true`](/features/event-content#showing-today-when-it-is-empty) keeps today on it.
+The List shows three days, today first. Late in the evening it starts with tomorrow. [`show_empty_today: true`](/features/event-content#showing-today-when-it-is-empty) keeps today on it.
 
 ## 🔀 Variations
 
