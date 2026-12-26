@@ -50,13 +50,13 @@ const { config: HUB, entities: BLOCKS } = readStoryCard('family-calendar');
 
 /**
  * The Hub's card with the variation laid over it: "Change or add these lines on the card above, replace
- * its `toolbar:` and `time_grid:` blocks with these, add the `todos:` block, and delete its
- * `list:`, `column:` and `month:` blocks".
+ * its `toolbar:` and `time_grid:` blocks with these, add the `views:` and `todos:` blocks, and delete
+ * its `agenda:` and `month:` blocks".
  */
 function variation(): Record<string, unknown> {
   const page = readFileSync(storyGuide('family-calendar'), 'utf8');
   expect(page).toContain(
-    'Change or add these lines on the card above, replace its `toolbar:` and `time_grid:` blocks with these, add the `todos:` block, and delete its `list:`, `column:` and `month:` blocks',
+    'Change or add these lines on the card above, replace its `toolbar:` and `time_grid:` blocks with these, add the `views:` and `todos:` blocks, and delete its `agenda:` and `month:` blocks',
   );
   const section = page.split('### Today & Tomorrow by the Hour')[1];
   expect(section, 'the variation moved').toBeDefined();
@@ -65,7 +65,7 @@ function variation(): Record<string, unknown> {
     unknown
   >;
   const card = withOptions(HUB, fragment);
-  for (const block of ['list', 'column', 'month']) delete card[block];
+  for (const block of ['agenda', 'month']) delete card[block];
   return card;
 }
 const CARD = variation();
@@ -244,7 +244,8 @@ describe("the Family Hub's two-day variation behaves as its page describes", () 
       ['calendar.trash_pickup', null, '#b388ff'],
     ]);
     expect(CARD).toMatchObject({
-      view: 'grid',
+      view: 'time_grid',
+      views: ['agenda', 'time_grid', 'month', 'year'],
       days_to_show: 2,
       filter_duplicates: true,
       duplicate_accent_color: '#ffb74d',
@@ -259,9 +260,9 @@ describe("the Family Hub's two-day variation behaves as its page describes", () 
         weather: { position: 'both', event: { show_conditions: false } },
       },
       toolbar: { show: true, view_switcher: false, legend: false, overlay: true },
-      todos: { sidebar: 'closed', view_in: 'full_size', show_completed: false },
+      todos: { sidebar: 'closed', show_completed: false },
     });
-    for (const block of ['list', 'column', 'month']) expect(CARD).not.toHaveProperty(block);
+    for (const block of ['agenda', 'month']) expect(CARD).not.toHaveProperty(block);
   });
 
   it('makes each day a way to add an event', async () => {
