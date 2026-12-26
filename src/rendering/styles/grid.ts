@@ -761,13 +761,13 @@ export const gridStyles: CSSResult = css`
     flex-wrap: wrap;
     align-content: start;
     min-width: 0;
-    height: 1.2em;
+    height: calc(1.2 * var(--calendar-card-text-em, 1em));
     overflow: hidden;
   }
 
   .grid-more-words::before {
     content: '';
-    height: 1.2em;
+    height: calc(1.2 * var(--calendar-card-text-em, 1em));
   }
 
   @media (hover: hover) {

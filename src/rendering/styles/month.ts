@@ -156,13 +156,13 @@ export const monthStyles: CSSResult = css`
 
   .month-probe[data-probe='date']::before {
     content: '';
-    height: 1.2em;
+    height: calc(1.2 * var(--calendar-card-text-em, 1em));
     font-size: var(--calendar-card-font-size-day);
   }
 
   .month-probe[data-probe='date']::after {
     content: '';
-    height: 1em;
+    height: var(--calendar-card-text-em, 1em);
     font-size: var(--calendar-card-font-size-month);
   }
 
@@ -171,23 +171,23 @@ export const monthStyles: CSSResult = css`
   }
 
   .month-probe[data-probe='title'] {
-    height: calc(1.2em + 2px);
+    height: calc(1.2 * var(--calendar-card-text-em, 1em) + 2px);
     font-size: var(--calendar-card-font-size-event);
   }
 
   .month-probe[data-probe='time'] {
-    height: calc(1.2em + 2px);
+    height: calc(1.2 * var(--calendar-card-text-em, 1em) + 2px);
     font-size: var(--calendar-card-font-size-time);
   }
 
   /* The same two at each text_scale a calendar sets, whose probes carry that scale's sizes. */
   .month-probe[data-probe='scaled-title'] {
-    height: calc(1.2em + 2px);
+    height: calc(1.2 * var(--calendar-card-text-em, 1em) + 2px);
     font-size: var(--calendar-card-font-size-event);
   }
 
   .month-probe[data-probe='scaled-time'] {
-    height: calc(1.2em + 2px);
+    height: calc(1.2 * var(--calendar-card-text-em, 1em) + 2px);
     font-size: var(--calendar-card-font-size-time);
   }
 
@@ -483,7 +483,7 @@ export const monthStyles: CSSResult = css`
 
   .month-date::before {
     content: '';
-    height: 1.2em;
+    height: calc(1.2 * var(--calendar-card-text-em, 1em));
     font-size: var(--calendar-card-font-size-day);
   }
 
@@ -537,8 +537,8 @@ export const monthStyles: CSSResult = css`
   .month-container:not(.month-narrow) .month-date > .day.today-tile,
   .month-date > .day.month-picked {
     flex: none;
-    width: 1.5em;
-    height: 1.5em;
+    width: max(1.5em, calc(1.45 * var(--calendar-card-text-em, 1em)));
+    height: max(1.5em, calc(1.2 * var(--calendar-card-text-em, 1em)));
     margin-block: -0.15em;
     border-radius: 0.51em;
   }
@@ -1094,8 +1094,8 @@ export const monthStyles: CSSResult = css`
      boxes here. */
   .month-narrow .month-date > .day {
     box-sizing: border-box;
-    width: 1.75em;
-    height: 1.75em;
+    width: max(1.75em, calc(1.3 * var(--calendar-card-text-em, 1em)));
+    height: max(1.75em, calc(1.2 * var(--calendar-card-text-em, 1em)));
     margin: 0;
     border-radius: 0.6em;
   }
@@ -1454,7 +1454,7 @@ export const monthStyles: CSSResult = css`
     flex-wrap: wrap;
     align-content: flex-start;
     row-gap: 0.75em;
-    height: 1.2em;
+    height: calc(1.2 * var(--calendar-card-text-em, 1em));
     padding-block: 0.375em;
     margin-block: -0.375em;
     overflow: hidden;
@@ -1472,7 +1472,7 @@ export const monthStyles: CSSResult = css`
   .month-day-list-rest {
     flex: 1 0 0;
     min-width: 0;
-    min-height: 1.2em;
+    min-height: calc(1.2 * var(--calendar-card-text-em, 1em));
   }
 
   /* On its baseline, so each box, and the outermost on the header's line, takes its baseline from

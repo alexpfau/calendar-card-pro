@@ -4076,13 +4076,13 @@ class CalendarCardPro extends LitElement {
   private _sizeSeen?: string;
 
   /**
-   * Has List's dates take the width their numbers do in text a device enlarges by itself.
+   * Has the boxes that hold a line of text, and List's dates, grow with text a device enlarges by itself.
    *
    * @param anew - Whether the text's size may be another by now
    */
   private _syncTextZoom(anew = false): void {
     if (anew) forgetTextZoom();
-    if (this.effectiveView === 'list') syncTextZoom(this.renderRoot.querySelector('ha-card'));
+    syncTextZoom(this.renderRoot.querySelector('ha-card'));
   }
 
   /** After every update: measures those sizes where the card can draw Grid with one. */

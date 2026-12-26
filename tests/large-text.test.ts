@@ -1,12 +1,16 @@
 /**
  * Text a phone or a browser draws larger than asked, sizes in pixels included (backlog item 784): the
- * weekdays over a small month, and List's column of dates.
+ * weekdays over a small month, List's column of dates, and the boxes that hold a line of text.
  */
+import { css } from 'lit';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { answerNullForFocusElsewhere } from './helpers/active-element';
+import { declarations } from './helpers/css-declarations';
 import { cardWithDays, startDays, stopDays } from './helpers/opened-day-card';
+import { atUsualSize } from './helpers/text-em';
 import { cardStyles } from '../src/rendering/styles';
+import { todoStyles } from '../src/todos/styles';
 import { forgetTextZoom, syncTextZoom } from '../src/utils/text-zoom';
 
 vi.mock('../src/utils/logger', () => ({
@@ -153,6 +157,7 @@ describe('List’s column of dates', () => {
     measured = 0;
   };
   const zoom = (card: HTMLElement) => card.style.getPropertyValue('--calendar-card-text-zoom');
+  const em = (card: HTMLElement) => card.style.getPropertyValue('--calendar-card-text-em');
   const inner = (card: Awaited<ReturnType<typeof cardWithDays>>) =>
     card.root.querySelector('ha-card') as HTMLElement;
 
@@ -182,16 +187,39 @@ describe('List’s column of dates', () => {
     expect(document.body.childElementCount).toBe(0);
   });
 
-  it('is measured once for every card on the page, and by List alone', async () => {
-    enlarge('30px', '30px');
-    const grid = await cardWithDays({ view: 'grid' });
-    expect([zoom(inner(grid)), measured]).toEqual(['', 0]);
-    const cards = [await cardWithDays({ view: 'list' }), await cardWithDays({ view: 'list' })];
+  it.each([
+    ['20px', '20px', ''],
+    ['21px', '20px', ''],
+    ['auto', 'auto', ''],
+    // Enlarged with its text, as in Firefox, an em needs no help; one that isn't does.
+    ['40px', '40px', ''],
+    ['30px', '20px', '1.500em'],
+    ['40px', '20px', '2.000em'],
+  ])('has an em follow a line %s tall and %s wide as %j', (height, width, written) => {
+    const card = document.createElement('div');
+    enlarge(height, width);
+    syncTextZoom(card);
+    expect(em(card)).toBe(written);
+  });
+
+  it('is measured once for every card on the page, whatever its layout', async () => {
+    enlarge('30px', '20px');
+    const cards: Awaited<ReturnType<typeof cardWithDays>>[] = [];
+    for (const view of ['grid', 'month', 'column', 'list'] as const) {
+      cards.push(await cardWithDays({ view }));
+    }
     for (const card of cards) {
       card.element.requestUpdate();
       await card.settle();
     }
-    expect([...cards.map((card) => zoom(inner(card))), measured]).toEqual(['1.500', '1.500', 1]);
+    expect(cards.map((card) => em(inner(card)))).toEqual(cards.map(() => '1.500em'));
+    expect(measured).toBe(1);
+  });
+
+  it('writes nothing on a card in text of the usual size', async () => {
+    enlarge('20px', '20px');
+    const card = inner(await cardWithDays({ view: 'month' }));
+    expect([zoom(card), em(card)]).toEqual(['', '']);
   });
 
   it('is measured anew as the card’s size changes, and as the page comes back', async () => {
@@ -218,5 +246,51 @@ describe('List’s column of dates', () => {
 
   it('leaves the card’s own ::before and ::after to card-mod, which draws there', () => {
     expect(cardStyles.cssText).not.toMatch(/ha-card(?:[.:[][\w-]+\]?)*::(?:after|before)/);
+  });
+});
+
+describe('a box that holds a line of text', () => {
+  const values = (sheet: string, selector: string, property: string) =>
+    declarations(sheet)
+      .filter((d) => d.property === property && d.selectors.includes(selector))
+      .map((d) => d.value);
+  const EM = 'var(--calendar-card-text-em, 1em)';
+
+  it.each([
+    // Today's tile, and the box as tall that keeps the other days' numbers level with it.
+    ['.day.today-tile', 'width', '1.45em'],
+    ['.day.today-tile', 'height', '1.2em'],
+    ['.column-date-content.with-today-tile .day:not(.today-tile)', 'min-height', '1.2em'],
+    ['.month-container:not(.month-narrow) .month-date > .day.today-tile', 'width', '1.5em'],
+    ['.month-container:not(.month-narrow) .month-date > .day.today-tile', 'height', '1.5em'],
+    ['.month-narrow .month-date > .day', 'width', '1.75em'],
+    ['.month-narrow .month-date > .day', 'height', '1.75em'],
+    // The selected day's name, on its one line, and Grid's "+N more".
+    ['.month-day-list-fit', 'height', '1.2em'],
+    ['.month-day-list-rest', 'min-height', '1.2em'],
+    ['.grid-more > .grid-more-words', 'height', '1.2em'],
+    ['.grid-more-words::before', 'height', '1.2em'],
+    // What a wide month counts its lines by.
+    [".month-probe[data-probe='title']", 'height', 'calc(1.2em + 2px)'],
+    [".month-probe[data-probe='time']", 'height', 'calc(1.2em + 2px)'],
+    ['.month-date::before', 'height', '1.2em'],
+  ])('%s grows in %s from %s with text a device enlarges', (selector, property, usual) => {
+    const [value, ...more] = values(cardStyles.cssText, selector, property);
+    expect(more).toEqual([]);
+    expect(value).toContain(EM);
+    expect(atUsualSize(value)).toBe(usual);
+  });
+
+  it('spends the room a small month’s number has to spare before its weeks grow', () => {
+    // 28px around a 16px number: at 150% its line still fits, and at 200% the box is a line tall.
+    const [height] = values(cardStyles.cssText, '.month-narrow .month-date > .day', 'height');
+    expect(height).toBe(`max(1.75em, calc(1.2 * ${EM}))`);
+  });
+
+  it('keeps the to-dos’ title and today’s overdue number whole', () => {
+    const sheet = todoStyles(css).cssText;
+    expect(values(sheet, '.todo-pane-title', 'flex')).toEqual(['none']);
+    // A height in pixels would be enlarged with the text, past the mark that cuts it.
+    expect(values(sheet, '.todo-mark-overdue-n', 'line-height')).toEqual(['1']);
   });
 });
