@@ -26,9 +26,19 @@ export const yearStyles = css`
     hyphens: manual;
   }
 
+  /* It would cut what is drawn around a month's name or a row of Dates at its own edge. */
+  .year-view .content-container:not(:has(.year-columns)) {
+    box-sizing: border-box;
+    width: calc(100% + 20px);
+    margin-inline: -10px;
+    padding-inline: 10px;
+  }
+
   /* Every size is one at the card's own text size, 14px, and grows with it: the root says what an
      event's title is set in, and the Planner reads that back as --year-scale. */
   .year-planner {
+    /* What a pointer is on is drawn with as much room around it on every side. */
+    --year-around: calc(2px * var(--year-scale, 1));
     position: relative;
     font-size: var(--calendar-card-font-size-event);
     line-height: 1;
@@ -42,6 +52,9 @@ export const yearStyles = css`
     scroll-padding-block-start: var(--year-dates);
     scroll-snap-type: y mandatory;
     scrollbar-width: none;
+    /* So much beside the months, or it would cut the shape around a name and what is on the 31st. */
+    margin-inline: calc(-6px * var(--year-scale, 1));
+    padding-inline: calc(6px * var(--year-scale, 1));
   }
 
   /* On a dashboard its end hands the scroll on to the page, as a month's does (month.ts). */
@@ -87,6 +100,11 @@ export const yearStyles = css`
     z-index: 3;
     height: var(--year-dates);
     background: var(--calendar-card-background-color, var(--card-background-color));
+    box-shadow:
+      calc(-6px * var(--year-scale, 1)) 0
+        var(--calendar-card-background-color, var(--card-background-color)),
+      calc(6px * var(--year-scale, 1)) 0
+        var(--calendar-card-background-color, var(--card-background-color));
     color: var(--secondary-text-color);
     font-size: var(--year-date-size, calc(13px * var(--year-scale, 1)));
     font-variant-numeric: tabular-nums;
@@ -140,6 +158,10 @@ export const yearStyles = css`
 
   .year-month-name > b {
     display: block;
+    /* Less above and below, since a line is taller than its letters: they stand evenly in it. */
+    margin: -0.15em -0.33em;
+    padding: 0.15em 0.33em;
+    border-radius: 6px;
     font-weight: 700;
     line-height: 1.15;
   }
@@ -193,9 +215,14 @@ export const yearStyles = css`
   }
 
   .year-day:focus-visible,
-  .year-month-name:focus-visible {
+  .year-month-name:focus-visible > b {
     outline: 2px solid var(--calendar-card-focus-ring-color);
     outline-offset: -2px;
+  }
+
+  /* Clear of a y. */
+  .year-month-name:focus-visible > b {
+    outline-offset: -1px;
   }
 
   .year-day[data-add-pressed] {
@@ -204,7 +231,7 @@ export const yearStyles = css`
 
   @media (hover: hover) {
     .year-day:hover,
-    .year-month-name:hover {
+    .year-month-name:hover > b {
       background-image: linear-gradient(${EVENT_WASH_HOVER}, ${EVENT_WASH_HOVER});
     }
   }
@@ -362,9 +389,26 @@ export const yearStyles = css`
     content: '';
   }
 
+  /* What it draws under a pointer is no part of that: the face and the title, with the same room
+     around them on every side. */
+  .year-mark.opens {
+    isolation: isolate;
+  }
+
+  .year-mark.opens::after {
+    position: absolute;
+    inset-block: calc(
+      (var(--year-marks) - max(var(--year-face), 1.2 * var(--year-title))) / 2 - var(--year-around)
+    );
+    inset-inline: calc(-1 * var(--year-around));
+    z-index: -1;
+    border-radius: 6px;
+    content: '';
+    pointer-events: none;
+  }
+
   @media (hover: hover) {
-    .year-mark.opens:hover::before {
-      border-radius: 6px;
+    .year-mark.opens:hover::after {
       background: ${EVENT_WASH_HOVER};
     }
   }
