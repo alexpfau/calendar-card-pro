@@ -54,6 +54,7 @@ import {
 import { openingMode } from '../../config/v8/modes';
 import { composeFullSize } from '../../config/v8/overlay';
 import {
+  NARROW_BELOW,
   type Raw,
   drawableModes,
   isWritten,
@@ -774,17 +775,14 @@ function offersOf(surface: Surface, overlay: Raw, mixed: boolean): Offers {
 }
 
 /**
- * The members of `narrow` its page cannot show: a layout or a mode v8 has no such name for, the
- * mode of a layout whose modes the page has no choice for, and a width that is no number above 0,
- * which the card reads as none. They stay as written, and {@link otherLines} lists them.
+ * The members of `narrow` its page cannot show: a layout or a mode v8 has no such name for, and a
+ * width that is no number above 0, which the card reads as none. They stay as written, and {@link otherLines} lists them.
  */
 function narrowAside(narrow: Raw): ReadonlyArray<string> {
   const layout = LAYOUT_NAMES.find((each) => each === narrow.view);
   const aside = {
     view: !VIEW_NAMES.includes(narrow.view as View),
-    mode:
-      layout !== undefined &&
-      (layout === 'year' || !(modesOf(layout) as unknown[]).includes(narrow.mode)),
+    mode: layout !== undefined && !(modesOf(layout) as unknown[]).includes(narrow.mode),
     below: !(typeof narrow.below === 'number' && narrow.below > 0),
   };
   return Object.entries(aside).flatMap(([key, is]) => (is && hasOwn(narrow, key) ? [key] : []));
@@ -841,7 +839,8 @@ function narrowLines(working: Raw): unknown {
 
 /**
  * Whether a narrow card that starts in a mode draws it: one day for the whole card leaves Grid no
- * Several Days.
+ * Several Days, and only a card called narrow at more than the usual width has the room Year's Planner
+ * needs, which shows Dates below it.
  *
  * @param config - The working form, as stored or merged with the defaults
  * @param mode - The mode
@@ -849,6 +848,7 @@ function narrowLines(working: Raw): unknown {
  */
 export function narrowDraws(config: Raw, mode: Mode): boolean {
   const layout = LAYOUT_NAMES.find((each) => modesOf(each).includes(mode))!;
+  if (mode === 'planner') return narrowStart(config).below > NARROW_BELOW;
   const start = narrowStart({
     ...only(block(config[HELD]), LAYOUT_KEYS),
     days_to_show: config.days_to_show,

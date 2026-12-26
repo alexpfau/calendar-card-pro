@@ -472,6 +472,23 @@ describe('one mode of Year', () => {
     expect(text($(editor, '.page'))).toContain('A card too narrow for Planner draws Dates instead');
   });
 
+  it('stands under the line saying the switcher leaves Year out, and leaves other starts to All', async () => {
+    const editor = await ofMode(
+      card({ views: ['agenda', 'month'], narrow: { view: 'year', mode: 'dates' } }),
+      'planner',
+    );
+    const other = '[data-focus="xlink:other-start:start"]';
+    expect($(editor, other)).toBeNull();
+    await press(editor, '[data-focus="mode:all"]');
+    expect(text($(editor, other)?.closest('p'))).toContain('Dates');
+
+    const toolbar = { show: true, view_switcher: true };
+    const left = await ofMode(card({ toolbar, views: ['agenda', 'month'] }), 'planner');
+    const line = $(left, '[data-focus="xlink:offer"]')!;
+    const bar = $(left, '.mode-bar')!;
+    expect(line.compareDocumentPosition(bar) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
   it('is found by its value, and Reset This Page takes its lines alone', async () => {
     const year = { start_month: 4, dates: { start_month: 9, sources: ['ben'] } };
     const editor = await mountEditor(card({ year }));

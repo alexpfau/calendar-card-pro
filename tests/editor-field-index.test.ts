@@ -157,7 +157,8 @@ describe('field ids', () => {
     // Lines per Day (764). Then Year's eight (777), and full size's mode and
     // those viewers can pick (764). Then Grid's two, and Viewers Can Turn Lanes On & Off (764). Then Starting
     // Layout, on a page of its own (764), and whether the list under a small month goes on (776).
-    expect(EVERY_FIELD.size).toBe(335);
+    // Then full size's Day Tap Action (764).
+    expect(EVERY_FIELD.size).toBe(336);
   });
 
   it('do not depend on the editor language', () => {

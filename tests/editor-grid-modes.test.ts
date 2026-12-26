@@ -93,18 +93,12 @@ async function boxes(editor: EditorElement): Promise<unknown[]> {
 }
 
 /** The modes Opens In has to choose from. */
-const choices = (editor: EditorElement, id: FieldId) => {
-  const form = $(editor, `[data-field="${CSS.escape(id)}"] ha-form, ha-form[data-field]`) as
-    (HTMLElement & { schema: unknown }) | null;
-  const found: string[] = [];
-  JSON.stringify(form?.schema, (key: string, value: unknown) => {
-    if (key === 'options') {
-      found.push(...(value as Array<{ value: string }>).map((option) => option.value));
-    }
-    return value;
-  });
-  return found;
-};
+const choices = (editor: EditorElement, id: FieldId) =>
+  [
+    ...editor.shadowRoot!.querySelectorAll<HTMLInputElement>(
+      `[data-field="${CSS.escape(id)}"] input[type="radio"]`,
+    ),
+  ].map(({ value }) => value);
 
 afterEach(() => document.body.replaceChildren());
 

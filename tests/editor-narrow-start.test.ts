@@ -96,7 +96,8 @@ describe('Narrow Start', () => {
     [{ view: 'month', mode: 'day_list' }, 'month', 'day_list'],
     [{ view: 'agenda', mode: 'day_cards' }, 'agenda', 'day_cards'],
     [{ view: 'agenda' }, 'agenda', 'same'],
-    [{ view: 'year' }, 'year', undefined],
+    [{ view: 'year' }, 'year', 'same'],
+    [{ view: 'year', mode: 'month_columns' }, 'year', 'month_columns'],
   ])('reads %j as its page names it', async (narrow, view, mode) => {
     const editor = await page(card({ narrow }));
     expect(valueOf(editor, VIEW)).toBe(view);
@@ -111,13 +112,66 @@ describe('Narrow Start', () => {
     expect(lastConfig(editor)!.narrow).toEqual({ view: 'agenda', mode: 'day_cards', below: 700 });
   });
 
-  it('offers Year without a mode', async () => {
+  it('offers Year in a mode a narrow card has room for', async () => {
     const editor = await page(card());
     await changeField(editor, VIEW, 'year');
-    // Where a card is too narrow for the Planner, Year draws its dates whatever its mode.
-    expect(formOf(editor, MODE)).toBeUndefined();
     expect(lastConfig(editor)!.narrow).toEqual({ view: 'year' });
+    // Below the usual width Planner would draw Dates, so it is a choice only where the card is
+    // called narrow from a wider one on, or where it is written.
+    expect(choices(editor, MODE)).toEqual(['same', 'month_columns', 'dates']);
+    await changeField(editor, MODE, 'month_columns');
+    expect(lastConfig(editor)!.narrow).toEqual({ view: 'year', mode: 'month_columns' });
+    await changeField(editor, BELOW, 900);
+    expect(choices(editor, MODE)).toEqual(['same', 'planner', 'month_columns', 'dates']);
+    await changeField(editor, MODE, 'same');
+    expect(lastConfig(editor)!.narrow).toEqual({ view: 'year', below: 900 });
+    const written = await page(card({ narrow: { view: 'year', mode: 'planner' } }));
+    expect(choices(written, MODE)).toContain('planner');
+    expect(valueOf(written, MODE)).toBe('planner');
   });
+
+  it.each([undefined, 480, 800])(
+    'moves through Year’s modes by arrow, Planner written, narrower than %s',
+    async (below) => {
+      const editor = await page(card({ narrow: { view: 'year', mode: 'planner', below } }));
+      const radios = () => [
+        ...editor.shadowRoot!.querySelectorAll<HTMLInputElement>(`[data-field="${MODE}"] input`),
+      ];
+      const focused = () => editor.shadowRoot!.activeElement as HTMLInputElement;
+      /** The browser's part of an arrow key: the next radio takes focus and the check. */
+      const down = async (): Promise<void> => {
+        const all = radios();
+        const next = all[all.indexOf(focused()) + 1];
+        next.focus();
+        next.click();
+        await editor.updateComplete;
+      };
+      radios()
+        .find(({ value }) => value === 'planner')!
+        .focus();
+      for (const mode of ['month_columns', 'dates']) {
+        await down();
+        expect([focused().value, radios().find(({ checked }) => checked)?.value]).toEqual([
+          mode,
+          mode,
+        ]);
+        expect(lastConfig(editor)!.narrow).toMatchObject({ view: 'year', mode });
+        expect(radios().map(({ value }) => value)).toEqual([
+          'same',
+          'planner',
+          'month_columns',
+          'dates',
+        ]);
+      }
+      // Another layout has its own modes, and a page opened anew offers what the card draws.
+      await changeField(editor, VIEW, 'month');
+      expect(radios().map(({ value }) => value)).not.toContain('planner');
+      await changeField(editor, VIEW, 'year');
+      await goPage(editor, 'card_header');
+      await goPage(editor, 'start');
+      expect(radios().some(({ value }) => value === 'planner')).toBe(below === 800);
+    },
+  );
 
   it('is gone with Reset, the mode and the width with it', async () => {
     const editor = await page(card({ narrow: { view: 'month', mode: 'weeks', below: 700 } }));
@@ -142,10 +196,10 @@ describe('Narrow Start', () => {
       ['agenda', 'list'],
       ['month', 'full_month'],
       ['grid', 'days'],
-      ['year', undefined],
+      ['year', 'dates'],
     ] as const) {
       await changeField(editor, VIEW, view);
-      if (mode !== undefined) await changeField(editor, MODE, mode);
+      await changeField(editor, MODE, mode);
       const { narrow, ...rest } = lastConfig(editor)!;
       expect([view, narrow]).not.toEqual([view, undefined]);
       expect([view, rest]).toEqual([view, card(lists)]);
@@ -195,17 +249,17 @@ describe('Narrow Start', () => {
   });
 
   it('lists what it has no choice for under Stored Settings, not as unused', async () => {
-    const raw = toWorking(card({ narrow: { view: 'year', mode: 'dates', below: '900' } }));
+    const raw = toWorking(card({ narrow: { view: 'year', mode: 'future', below: '900' } }));
     const config = { ...DEFAULT_CONFIG, ...raw } as unknown as Types.Config;
     const lines = auditGroups({ raw, config, entryKeys: [0] })
       .flatMap((group) => group.lines)
       .filter((line) => line.text.startsWith('narrow'));
     expect(lines.map(({ text: at, value, inactive }) => [at, value, inactive])).toEqual([
       ['narrow.view', 'year', undefined],
-      ['narrow.mode', 'dates', undefined],
+      ['narrow.mode', 'future', undefined],
       ['narrow.below', '900', undefined],
     ]);
-    const editor = await page(card({ narrow: { view: 'year', mode: 'dates' } }));
+    const editor = await page(card({ narrow: { view: 'year', mode: 'future' } }));
     expect(text(editor, '.page')).not.toContain('not in use');
   });
 

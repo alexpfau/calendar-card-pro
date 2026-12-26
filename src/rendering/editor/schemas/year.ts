@@ -5,6 +5,7 @@
  */
 
 import { bool, multiSelect, select } from './common';
+import { modeOptions, startSelect } from './layout';
 import { LAYOUTS } from '../../../config/v8/layouts';
 import { isConfigBlock } from '../../../utils/helpers';
 import type { HaFormSchema } from '../ha-form';
@@ -43,7 +44,7 @@ export function yearSchema({ language, config }: SchemaCtx): HaFormSchema[] {
   return [
     // The editor's own checkboxes, one per calendar (`element.ts` › `_renderYearSources`).
     multiSelect(language, 'sources', []),
-    pick('start', modes.map(wordOf)),
+    startSelect('start', modeOptions(language, 'year', modes)),
     multiSelect(language, 'modes', modes.map(wordOf), `${YEAR_KEY}.start`),
     ...(reaches('planner') ? [pick('scroll', SCROLLS)] : []),
     ...(reaches('month_columns') ? [pick('months', MONTHS_SHOWN)] : []),

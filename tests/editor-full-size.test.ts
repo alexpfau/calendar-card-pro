@@ -1,20 +1,22 @@
 /**
- * Full Size: the overview's section between Layouts and More, and its Full-Size Settings page,
- * whose row says what the page holds and never its values. The page holds what the card opens
+ * Full Size: Opening & Switching's second row on the overview, which says what is set, and its
+ * Full-Size Settings page. The page holds what the card opens
  * full size with, its Layout and Days To Show, then its toolbar as the card's own is drawn on Card
  * & Header, each saying where its value comes from, then whatever else `overlay:` holds, each line
  * with Remove. Opening it writes nothing; Taps and the toolbar's chips lead to it. Names are
  * invented.
  */
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
   besidePreview,
   changeField,
   factsOf,
+  formOf,
   goOverview,
   goPage,
   labelOf,
+  lastConfig,
   mountEditor,
   openPageOf,
   pressReset,
@@ -116,16 +118,32 @@ afterEach(() => {
 });
 
 describe('Full Size on the overview', () => {
-  it('says what the page holds, never the values it holds', async () => {
-    const row = async (overlay?: Record<string, unknown>): Promise<string[]> => {
-      const editor = await mountEditor({ ...CARD, ...(overlay && { overlay }) });
+  it('says where full size opens, its days there, and how many layouts it offers', async () => {
+    const row = async (overlay?: Record<string, unknown>, rest = {}): Promise<string> => {
+      const editor = await mountEditor({ ...migrate(CARD), ...rest, ...(overlay && { overlay }) });
       const at = $(editor, '[data-focus="nav:full_size"]');
-      return [text(at?.querySelector('.nav-title')), text(at?.querySelector('.nav-summary'))];
+      expect(text(at?.querySelector('.nav-title'))).toBe('Full-Size Settings');
+      return text(at?.querySelector('.nav-summary'));
     };
-    const line = ['Full-Size Settings', 'Layout, days and toolbar for the full-size view'];
-    expect(await row()).toEqual(line);
-    expect(await row({ view: 'month', days_to_show: 3 })).toEqual(line);
-    expect(await row({ days_to_show: 1, toolbar: { show: false }, title: 'Big' })).toEqual(line);
+    expect(await row()).toBe('Opens in Grid (Several Days) · 7 days · 4 layouts in the switcher');
+    // Month draws its weeks, whatever the days say.
+    expect(await row({ view: 'month', days_to_show: 3 })).toBe(
+      'Opens in Month (Full Month) · 4 layouts in the switcher',
+    );
+    expect(await row({ time_grid: { mode: 'day' }, views: ['time_grid', 'month'] })).toBe(
+      'Opens in Grid (Day) · 2 layouts in the switcher',
+    );
+    expect(await row({ view: 'agenda', days_to_show: 5, toolbar: { show: false } })).toBe(
+      'Opens in Agenda (List) · 5 days',
+    );
+    // From a card that starts on its To-do view full size opens on it, where one width does.
+    const profiles = [{ id: 'anna', calendars: ['calendar.anna'], todo_lists: ['todo.household'] }];
+    expect(await row(undefined, { profiles, narrow: { view: 'todos' } })).toBe(
+      'Opens in Grid (Several Days), narrow cards in To-do · 7 days · 5 layouts in the switcher',
+    );
+    expect(await row(undefined, { profiles, view: 'todos' })).toBe(
+      'Opens in To-do · 5 layouts in the switcher',
+    );
   });
 
   it('opens the page, and writes nothing', async () => {
@@ -186,6 +204,232 @@ describe('the page’s settings', () => {
     expect(lastOverlay(editor)).toEqual({ toolbar: { search: false } });
   });
 
+  describe('Days To Show', () => {
+    const minimum = (editor: Editor): number | undefined => {
+      const node = JSON.stringify(formOf(editor, DAYS)!.schema).match(/"number":\{"min":(\d+)/);
+      return node ? Number(node[1]) : undefined;
+    };
+    const note = (editor: Editor): string =>
+      text($(editor, `[data-setting="${DAYS}"] .field-note`));
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    /**
+     * Types into the box as Home Assistant's number box takes it: a digit joins what the box shows,
+     * which is what its form was last handed, or the first replaces it where the box is selected.
+     */
+    const type = async (editor: Editor, keys: string, over = false): Promise<void> => {
+      let isSelected = over;
+      for (const key of keys) {
+        await changeField(
+          editor,
+          DAYS,
+          Number(isSelected ? key : `${String(valueOf(editor, DAYS))}${key}`),
+        );
+        isSelected = false;
+      }
+    };
+    const pause = async (editor: Editor): Promise<void> => {
+      await vi.advanceTimersByTimeAsync(1100);
+      await editor.updateComplete;
+    };
+    /** Focus leaves the box, as a press or Tab takes it. */
+    const leave = async (editor: Editor): Promise<void> => {
+      formOf(editor, DAYS)!.dispatchEvent(
+        new FocusEvent('focusout', { bubbles: true, composed: true }),
+      );
+      await vi.advanceTimersByTimeAsync(200);
+      await editor.updateComplete;
+    };
+    const daysSaved = (editor: Editor): unknown[] =>
+      reportsOf(editor).map(({ overlay }) => (overlay as Record<string, unknown>)?.days_to_show);
+
+    it.each([
+      [5, true, '1'],
+      [undefined, true, '1'],
+      [16, false, ''],
+    ])('saves 14 over %s, however long the pause after its 1', async (count, over, first) => {
+      const editor = await mountEditor({
+        ...CARD,
+        ...(count !== undefined && { overlay: { days_to_show: count } }),
+      });
+      await openPageOf(editor, DAYS);
+      vi.useFakeTimers();
+      // Over 16 the 6 is deleted, which leaves the 1.
+      await (first === '' ? changeField(editor, DAYS, 1) : type(editor, first, over));
+      expect(valueOf(editor, DAYS)).toBe(1);
+      await pause(editor);
+      expect(note(editor)).toContain('1 is not saved');
+      expect(valueOf(editor, DAYS)).toBe(1);
+      await type(editor, '4');
+      expect(daysSaved(editor)).toEqual([14]);
+      expect(note(editor)).toBe('');
+      expect(valueOf(editor, DAYS)).toBe(14);
+    });
+
+    it('saves what is typed into a box emptied first, and the default where nothing is', async () => {
+      const editor = await mountEditor({ ...CARD, overlay: { days_to_show: 5 } });
+      await openPageOf(editor, DAYS);
+      vi.useFakeTimers();
+      await changeField(editor, DAYS, undefined);
+      expect(valueOf(editor, DAYS)).toBeUndefined();
+      await type(editor, '1', true);
+      await pause(editor);
+      await type(editor, '4');
+      expect(daysSaved(editor)).toEqual([14]);
+      expect(lastOverlay(editor)).toEqual({ days_to_show: 14 });
+      await changeField(editor, DAYS, undefined);
+      await pause(editor);
+      expect([valueOf(editor, DAYS), note(editor)]).toEqual([undefined, '']);
+      await leave(editor);
+      expect([lastOverlay(editor), valueOf(editor, DAYS)]).toEqual([undefined, 7]);
+      // One step, as any change is.
+      $(editor, '[data-focus="undo"]')!.click();
+      await editor.updateComplete;
+      expect([lastOverlay(editor), valueOf(editor, DAYS)]).toEqual([{ days_to_show: 14 }, 14]);
+    });
+
+    it('keeps the saved count where the browser reads a number as empty halfway through', async () => {
+      const editor = await mountEditor({ ...CARD, overlay: { days_to_show: 5 } });
+      await openPageOf(editor, DAYS);
+      vi.useFakeTimers();
+      // Chromium sends nothing for "1." and for "-".
+      for (const [before, count] of [
+        [1, 1.5],
+        [undefined, -3],
+      ]) {
+        await changeField(editor, DAYS, before);
+        await changeField(editor, DAYS, undefined);
+        await changeField(editor, DAYS, count);
+        await leave(editor);
+        expect(valueOf(editor, DAYS)).toBe(5);
+      }
+      expect(reportsOf(editor)).toHaveLength(0);
+    });
+
+    it.each([0, -1, 1.5, 2.5])('never writes %s, and says which count stays', async (count) => {
+      const editor = await mountEditor({ ...CARD, overlay: { days_to_show: 5 } });
+      await openPageOf(editor, DAYS);
+      vi.useFakeTimers();
+      await changeField(editor, DAYS, count);
+      expect(valueOf(editor, DAYS)).toBe(count);
+      await pause(editor);
+      expect(note(editor)).toBe('Not a number of days the card can use, so it stays 5.');
+      await leave(editor);
+      expect([valueOf(editor, DAYS), note(editor)]).toEqual([5, '']);
+      expect(reportsOf(editor)).toHaveLength(0);
+    });
+
+    it('drops the 1 and the line where the field is left, before or after the pause', async () => {
+      const editor = await mountEditor({ ...CARD, overlay: { days_to_show: 5 } });
+      await openPageOf(editor, DAYS);
+      vi.useFakeTimers();
+      for (const waits of [false, true]) {
+        await type(editor, '1', true);
+        if (waits) await pause(editor);
+        await leave(editor);
+        await pause(editor);
+        expect([valueOf(editor, DAYS), note(editor)]).toEqual([5, '']);
+      }
+      expect(reportsOf(editor)).toHaveLength(0);
+    });
+
+    it('drops it as the press that took the focus ends, not under it', async () => {
+      const editor = await mountEditor({ ...CARD, overlay: { days_to_show: 5 } });
+      await openPageOf(editor, DAYS);
+      vi.useFakeTimers();
+      await type(editor, '1', true);
+      await pause(editor);
+      const matches = vi.spyOn(editor, 'matches').mockReturnValue(true);
+      await leave(editor);
+      expect(note(editor)).toContain('1 is not saved');
+      matches.mockRestore();
+      await vi.advanceTimersByTimeAsync(100);
+      await editor.updateComplete;
+      expect([valueOf(editor, DAYS), note(editor)]).toEqual([5, '']);
+    });
+
+    it.each([
+      ['Undo', 'undo'],
+      ['Reset', 'reset'],
+      ['a configuration from outside', 'outside'],
+    ])('drops it with %s, before the line would come', async (_, by) => {
+      const editor = await mountEditor(CARD);
+      await openPageOf(editor, DAYS);
+      await changeField(editor, DAYS, 5);
+      vi.useFakeTimers();
+      await type(editor, '1', true);
+      if (by === 'undo') $(editor, '[data-focus="undo"]')!.click();
+      if (by === 'reset') await pressReset(editor, DAYS);
+      if (by === 'outside') {
+        editor.setConfig({ ...CARD, overlay: { days_to_show: 9 } } as unknown as Types.Config);
+      }
+      await editor.updateComplete;
+      const saved = by === 'outside' ? 9 : 7;
+      expect(valueOf(editor, DAYS)).toBe(saved);
+      await pause(editor);
+      expect([valueOf(editor, DAYS), note(editor)]).toEqual([saved, '']);
+    });
+
+    it('starts at two, and leaves a 1 unwritten, saying where one day is', async () => {
+      const editor = await mountEditor({ ...CARD, overlay: { days_to_show: 5 } });
+      await openPageOf(editor, DAYS);
+      expect(minimum(editor)).toBe(2);
+      const before = reportsOf(editor).length;
+      vi.useFakeTimers();
+      await changeField(editor, DAYS, 1);
+      expect(reportsOf(editor)).toHaveLength(before);
+      expect(note(editor)).toBe('');
+      await vi.advanceTimersByTimeAsync(1000);
+      await editor.updateComplete;
+      expect(note(editor)).toBe(
+        '1 is not saved, since every layout would show one day. For one day, choose Grid under Layout and Day under Opens In.',
+      );
+      // Any other count is written, and the line goes with it.
+      await changeField(editor, DAYS, 3);
+      expect(lastOverlay(editor)).toEqual({ days_to_show: 3 });
+      expect(note(editor)).toBe('');
+    });
+
+    it('says nothing while 14 is typed', async () => {
+      const editor = await mountEditor(CARD);
+      await openPageOf(editor, DAYS);
+      vi.useFakeTimers();
+      await changeField(editor, DAYS, 1);
+      await vi.advanceTimersByTimeAsync(300);
+      await changeField(editor, DAYS, 14);
+      await vi.advanceTimersByTimeAsync(2000);
+      await editor.updateComplete;
+      expect(reportsOf(editor).map(({ overlay }) => overlay)).toEqual([{ days_to_show: 14 }]);
+      expect(note(editor)).toBe('');
+    });
+
+    it('keeps a 1 already written, and shows it', async () => {
+      // In v8's own shape: an older card's one day is Grid's Day once it is read.
+      const editor = await mountEditor({ ...migrate(CARD), overlay: { days_to_show: 1 } });
+      await openPageOf(editor, DAYS);
+      expect(valueOf(editor, DAYS)).toBe(1);
+      expect(minimum(editor)).toBe(1);
+      await changeField(editor, 'actions:overlay.size', 'screen');
+      expect(lastOverlay(editor)).toEqual({ days_to_show: 1, size: 'screen' });
+    });
+
+    it('forgets the 1 on another page', async () => {
+      const editor = await mountEditor(CARD);
+      await openPageOf(editor, DAYS);
+      vi.useFakeTimers();
+      await changeField(editor, DAYS, 1);
+      await vi.advanceTimersByTimeAsync(1000);
+      vi.useRealTimers();
+      await goPage(editor, 'card_header');
+      await openPageOf(editor, DAYS);
+      expect(note(editor)).toBe('');
+      expect(valueOf(editor, DAYS)).toBe(7);
+    });
+  });
+
   it('resets a value to the full-size default, and leaves no empty block', async () => {
     const editor = await mountEditor({ ...CARD, overlay: { toolbar: { show: false } } });
     await goPage(editor, 'full_size');
@@ -207,6 +451,130 @@ describe('the page’s settings', () => {
     expect(reportsOf(editor).slice(-1)[0]).not.toHaveProperty('overlay');
     expect(factsOf(editor, DAYS)).toEqual(['Full-Size Default']);
     expect($(editor, '[data-heading="heading.full_size_more"]')).toBeNull();
+  });
+});
+
+describe('Day Tap Action at full size', () => {
+  const DAY_TAP = 'actions:overlay.day_tap_action';
+  const tap = (action: string) => ({ action });
+  /** What the card opened full size does with a day, as the card itself works it out. */
+  const drawn = (editor: Editor): unknown =>
+    overlayConfig(reportsOf(editor).slice(-1)[0]).day_tap_action;
+
+  it('says what a day does there: the card’s own tap where that runs something, else Open Day', async () => {
+    const said = async (config: Record<string, unknown>) => {
+      const editor = await mountEditor({ ...CARD, ...config });
+      await goPage(editor, 'full_size');
+      expect(labelOf(editor, DAY_TAP)).toBe('Day Tap Action');
+      return [valueOf(editor, DAY_TAP), ...factsOf(editor, DAY_TAP)];
+    };
+    expect(await said({})).toEqual([tap('open-day'), 'Full-Size Default']);
+    // The small card's own tap stays with the small card, and so does a day that does nothing there.
+    expect(await said({ tap_action: tap('overlay') })).toEqual([
+      tap('open-day'),
+      'Full-Size Default',
+    ]);
+    expect(await said({ day_tap_action: tap('none') })).toEqual([
+      tap('open-day'),
+      'Full-Size Default',
+    ]);
+    expect(await said({ day_tap_action: tap('add-event') })).toEqual([
+      tap('add-event'),
+      'From the Card',
+    ]);
+    expect(await said({ overlay: { day_tap_action: tap('none') } })).toEqual([
+      tap('none'),
+      'Set for Full Size',
+    ]);
+  });
+
+  it('brings adding on an empty day back, for full size alone, and resets to what it did', async () => {
+    const editor = await mountEditor({ ...CARD, tap_action: tap('overlay') });
+    await openPageOf(editor, DAY_TAP);
+    await changeField(editor, DAY_TAP, tap('add-event'));
+    expect(lastOverlay(editor)).toEqual({ day_tap_action: tap('add-event') });
+    expect(reportsOf(editor).slice(-1)[0]).not.toHaveProperty('day_tap_action');
+    expect(drawn(editor)).toEqual(tap('add-event'));
+    // The page draws it, so it stands under nothing else.
+    expect(lines(editor)).toEqual([]);
+
+    await pressReset(editor, DAY_TAP);
+    expect(reportsOf(editor).slice(-1)[0]).not.toHaveProperty('overlay');
+    expect(valueOf(editor, DAY_TAP)).toEqual(tap('open-day'));
+  });
+
+  it('writes Open Day where the card’s own day does something else, and nothing where it is so anyway', async () => {
+    const editor = await mountEditor({ ...CARD, day_tap_action: tap('add-event') });
+    await openPageOf(editor, DAY_TAP);
+    await changeField(editor, DAY_TAP, tap('open-day'));
+    expect(lastOverlay(editor)).toEqual({ day_tap_action: tap('open-day') });
+    expect(drawn(editor)).toEqual(tap('open-day'));
+    // Reset says what the day goes back to.
+    expect(text($(editor, `[data-setting="${DAY_TAP}"] .line-button`))).toBe('Reset (Add Event)');
+    await changeField(editor, DAY_TAP, tap('add-event'));
+    expect(reportsOf(editor).slice(-1)[0]).not.toHaveProperty('overlay');
+  });
+
+  it('writes an action whole, in place of the one before', async () => {
+    const editor = await mountEditor({ ...CARD, overlay: { title: 'Big' } });
+    await openPageOf(editor, DAY_TAP);
+    const runs = { action: 'perform-action', perform_action: 'script.day', data: {} };
+    await changeField(editor, DAY_TAP, runs);
+    expect(lastOverlay(editor)).toEqual({ title: 'Big', day_tap_action: runs });
+    await changeField(editor, DAY_TAP, tap('day-panel'));
+    expect(lastOverlay(editor)).toEqual({ title: 'Big', day_tap_action: tap('day-panel') });
+  });
+
+  it('follows a tap full size has of its own, which only YAML gives it', async () => {
+    const own = { ...CARD, overlay: { tap_action: tap('refresh') } };
+    const editor = await mountEditor(own);
+    await openPageOf(editor, DAY_TAP);
+    expect(valueOf(editor, DAY_TAP)).toEqual(tap('card-tap'));
+    await changeField(editor, DAY_TAP, tap('open-day'));
+    expect(lastOverlay(editor)).toEqual({ ...own.overlay, day_tap_action: tap('open-day') });
+    await changeField(editor, DAY_TAP, tap('card-tap'));
+    expect(lastOverlay(editor)).toEqual(own.overlay);
+    // One that would open full size again runs nothing there.
+    const none = await mountEditor({ ...CARD, overlay: { tap_action: tap('overlay') } });
+    await openPageOf(none, DAY_TAP);
+    expect(valueOf(none, DAY_TAP)).toEqual(tap('open-day'));
+  });
+
+  it('offers full size’s own tap only where a day left without an action takes it', async () => {
+    const offered = (editor: Editor): boolean =>
+      JSON.stringify(formOf(editor, DAY_TAP)!.schema).includes('"card-tap"');
+    const own = { tap_action: tap('refresh'), day_tap_action: tap('none') };
+    // The card's own day comes first there, so leaving the line out would open the Day Panel.
+    const editor = await mountEditor({ ...CARD, day_tap_action: tap('day-panel'), overlay: own });
+    await openPageOf(editor, DAY_TAP);
+    expect(offered(editor)).toBe(false);
+    await pressReset(editor, DAY_TAP);
+    expect(lastOverlay(editor)).toEqual({ tap_action: tap('refresh') });
+    expect([valueOf(editor, DAY_TAP), ...factsOf(editor, DAY_TAP)]).toEqual([
+      tap('day-panel'),
+      'From the Card',
+    ]);
+    expect(drawn(editor)).toEqual(tap('day-panel'));
+    expect(offered(editor)).toBe(false);
+    // A card whose day does nothing of its own leaves it to that tap, so there it is a choice.
+    const bare = await mountEditor({ ...CARD, overlay: own });
+    await openPageOf(bare, DAY_TAP);
+    expect(offered(bare)).toBe(true);
+    await changeField(bare, DAY_TAP, tap('card-tap'));
+    expect(lastOverlay(bare)).toEqual({ tap_action: tap('refresh') });
+    expect(valueOf(bare, DAY_TAP)).toEqual(tap('card-tap'));
+  });
+
+  it('shows a tap written as nothing as Nothing, and keeps it so', async () => {
+    const editor = await mountEditor({
+      ...migrate(CARD),
+      day_tap_action: tap('day-panel'),
+      overlay: { day_tap_action: null },
+    });
+    await openPageOf(editor, DAY_TAP);
+    expect(valueOf(editor, DAY_TAP)).toEqual(tap('none'));
+    await changeField(editor, 'actions:overlay.size', 'screen');
+    expect(lastOverlay(editor)).toEqual({ day_tap_action: null, size: 'screen' });
   });
 });
 
@@ -451,6 +819,26 @@ describe('the full-size toolbar', () => {
     $(editor, '[data-focus="undo"]')!.click();
     await editor.updateComplete;
     expect(lastOverlay(editor)).toEqual({ toolbar: { view_switcher_layouts: ['month'] } });
+  });
+
+  it.each([
+    ['', ['time_grid', 'month']],
+    [' with lists', ['month', 'time_grid']],
+  ])('does so in v8’s own shape too, on a card%s', async (lists, views) => {
+    // An older card has both layouts from the upgrade already.
+    const editor = await mountEditor({
+      config_version: 8,
+      profiles: [
+        { id: 'anna', calendars: ['calendar.anna'], ...(lists && { todo_lists: ['todo.chores'] }) },
+      ],
+      overlay: { views: ['month'] },
+    });
+    await openPageOf(editor, VIEW);
+    await changeField(editor, VIEW, 'month');
+    expect(lastConfig(editor)!.overlay).toEqual({ view: 'month', views });
+    $(editor, '[data-focus="undo"]')!.click();
+    await editor.updateComplete;
+    expect(lastConfig(editor)!.overlay).toEqual({ views: ['month'] });
   });
 
   it('keeps the full-size list as written on a card with lists when its layout changes', async () => {
@@ -798,6 +1186,7 @@ describe('the overlay block as stored', () => {
       mode: 'same',
       modes: ['day', 'days'],
       days_to_show: 7,
+      day_tap_action: { action: 'open-day' },
       size: 'panel',
       toolbar,
     });
@@ -815,6 +1204,7 @@ describe('the overlay block as stored', () => {
       modes: ['month', 'week', 'day_list'],
       title: 'Big',
       days_to_show: 7,
+      day_tap_action: { action: 'open-day' },
       size: 'panel',
       toolbar: { ...toolbar, show: false, search: false, legend: 'off', size: 'large' },
     });

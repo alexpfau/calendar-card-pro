@@ -157,7 +157,7 @@ describe('the gate lines’ clauses', () => {
       'gate.when.full_size_days':
         'full size opens in Agenda or Grid, or its Layout Switcher offers one of them',
       'gate.when.month_rule': 'a month rule is drawn',
-      'gate.when.narrow_mode': 'narrow cards open in Agenda, Grid or Month',
+      'gate.when.narrow_mode': 'narrow cards open in Agenda, Grid, Month or Year',
       'gate.when.narrow_start': 'narrow cards open in a layout of their own',
       'gate.when.no_event_actions': 'both event actions are set to Nothing',
       'gate.when.on': '{label} is on',

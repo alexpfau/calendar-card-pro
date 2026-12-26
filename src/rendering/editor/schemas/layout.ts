@@ -7,15 +7,21 @@ import { freshCalendarWidth } from '../../../config/beside-lists';
 import * as Config from '../../../config/config';
 import * as Types from '../../../config/types';
 import { OLD_BLOCKS, type Place, modesOf, viewOf } from '../../../config/v8/layouts';
-import type { Mode } from '../../../config/v8/types';
+import { modeRow } from '../../../config/v8/modes';
+import type { Layout, Mode } from '../../../config/v8/types';
 import * as ViewConfig from '../../../config/view';
 import { intlLocales } from '../../../translations/intl-locales';
 import * as Helpers from '../../../utils/helpers';
 import { sectionRows } from '../../../utils/sections';
 import { WIDE_LINE, isWideAt } from '../../../utils/wide-line';
 import { askedMonths, fitColumns } from '../../../year/columns-fit';
-import { TODOS_PICTOGRAM, VIEW_PICTOGRAM_VIEWBOX, pictogramMarkup } from '../../view-pictograms';
-import type { HaFormSchema, SelectOption } from '../ha-form';
+import {
+  TODOS_PICTOGRAM,
+  VIEW_PICTOGRAM_VIEWBOX,
+  pictogramMarkup,
+  rectMarkup,
+} from '../../view-pictograms';
+import type { HaFormSchema, SelectOption, SelectorSchema } from '../ha-form';
 import {
   LANES_SWITCH,
   asDrawn,
@@ -25,6 +31,7 @@ import {
   offeredIn,
   oneMode,
   opensIn,
+  wordOf,
 } from '../layout-lines';
 import { humanize, lookup } from '../localize';
 import type { FitSummaryRow, PanelExtra, SchemaCtx, WidthTableRow } from '../panels';
@@ -44,11 +51,14 @@ import { SWITCHER_LAYOUTS, type SwitcherLayout, viewForWorkspace } from '../work
  * @returns Standalone SVG markup
  */
 function viewArtwork(view: Types.SwitcherEntry): string {
-  return (
-    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${view === 'todos' ? TODOS_PICTOGRAM.viewBox : VIEW_PICTOGRAM_VIEWBOX}">` +
-    `<g fill="#8b8b8b">${pictogramMarkup(view)}</g></svg>`
+  return artwork(
+    pictogramMarkup(view),
+    view === 'todos' ? TODOS_PICTOGRAM.viewBox : VIEW_PICTOGRAM_VIEWBOX,
   );
 }
+
+const artwork = (shapes: string, viewBox: string): string =>
+  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${viewBox}"><g fill="#8b8b8b">${shapes}</g></svg>`;
 
 function svgDataUri(svg: string): string {
   return `data:image/svg+xml,${encodeURIComponent(svg)}`;
@@ -93,6 +103,52 @@ export function startOptions(language: string, todos: boolean): SelectOption[] {
     image: svgDataUri(viewArtwork(view === 'agenda' ? 'list' : view)),
   }));
 }
+
+/**
+ * The modes a layout can open in, each with its picture and a line about it, both the card's own mode
+ * menu's.
+ *
+ * @param language - Effective language code
+ * @param layout - The layout
+ * @param modes - The modes
+ * @param own - Where the field says a mode as the YAML does, not by the word its layout's page has: the
+ *   key its names are filed under
+ * @returns One option per mode
+ */
+export function modeOptions(
+  language: string,
+  layout: Layout,
+  modes: ReadonlyArray<Mode>,
+  own?: string,
+): SelectOption[] {
+  return modes.map((mode) => ({
+    value: own === undefined ? wordOf(mode) : mode,
+    label:
+      lookup(
+        language,
+        own === undefined ? modeNameKey(layout, wordOf(mode)) : `${own}.option.${mode}.label`,
+      ) ?? humanize(mode),
+    // The menu's line for Full Month is its name again in most languages, so Month's own stands there.
+    description: lookup(
+      language,
+      mode === 'full_month' ? 'view.option.month.description' : `modes.line.${mode}`,
+    ),
+    image: svgDataUri(artwork(rectMarkup(modeRow(mode).pictogram), VIEW_PICTOGRAM_VIEWBOX)),
+  }));
+}
+
+/**
+ * What a layout, a narrow card or full size opens in, which the editor draws as a list of radios
+ * (`views/overview.ts` › `startList`).
+ *
+ * @param name - Its key
+ * @param choices - What it can be
+ * @returns The field
+ */
+export const startSelect = (name: string, choices: SelectOption[]): SelectorSchema => ({
+  name,
+  selector: { select: { mode: 'list', options: choices } },
+});
 
 /** When Too Narrow's choices, in the order they read: the default first. */
 export const NARROW_FIT_CHOICES = ['fewer', 'list', 'cramp'] as const;
@@ -200,10 +256,14 @@ function timeAxisFields(blockKey: string, language: string): HaFormSchema[] {
  * @param modes - The modes it can draw: Day alone on a card that counts one day
  * @returns The fields, in the view's own block
  */
-function gridModeFields(blockKey: string, language: string, modes: string[]): HaFormSchema[] {
+function gridModeFields(
+  blockKey: string,
+  language: string,
+  modes: ReadonlyArray<Mode>,
+): HaFormSchema[] {
   return [
     blockScope(blockKey, [
-      select(language, 'start', modes, `${blockKey}.start`),
+      startSelect('start', modeOptions(language, 'time_grid', modes)),
       multiSelect(language, 'modes', modes, `${blockKey}.start`),
       bool(LANES_SWITCH),
     ]),
@@ -232,7 +292,7 @@ function listFields(blockKey: string, language: string): HaFormSchema[] {
   const modes = modesOf('agenda');
   return [
     blockScope(blockKey, [
-      select(language, 'start', modes, `${blockKey}.start`),
+      startSelect('start', modeOptions(language, 'agenda', modes)),
       multiSelect(language, 'modes', modes, `${blockKey}.start`),
       select(language, 'lines', [...DAY_LINES], `${blockKey}.lines`),
       select(language, 'columns', [...LIST_COLUMNS], `${blockKey}.columns`),
@@ -263,7 +323,7 @@ function monthFields(blockKey: string, language: string): HaFormSchema[] {
         name: 'min_day_width',
         selector: { number: { min: 1, step: 1, mode: 'box', unit_of_measurement: 'px' } },
       },
-      select(language, 'start', ['month', 'week', 'day_list'], `${blockKey}.start`),
+      startSelect('start', modeOptions(language, 'month', modesOf('month'))),
       multiSelect(language, 'modes', ViewConfig.MONTH_DEFAULTS.modes, `${blockKey}.start`),
       // Weeks Shown and the list's scrolling in every mode: a viewer can pick another than it opens in,
       // and a card too low for its month draws the Day List.
@@ -349,7 +409,7 @@ const layoutSchema = Helpers.memoizeLast(
     const schema: HaFormSchema[] =
       view === 'grid' && blockKey !== undefined
         ? [
-            ...gridModeFields(blockKey, language, gridModes.split(' ')),
+            ...gridModeFields(blockKey, language, gridModes.split(' ') as Mode[]),
             ...timeAxisFields(blockKey, language),
             ...cardBox,
           ]
