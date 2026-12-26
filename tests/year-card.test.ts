@@ -581,6 +581,39 @@ describe('a Planner that scrolls', () => {
     expect(under()).toEqual(['2027', '2028']);
   });
 
+  it('names a month once, and says of none that it loads before it is asked for', async () => {
+    const year = await mount({ view_switcher: true });
+    const names = track(year).flatMap((row) => [...row.querySelectorAll('.year-name')]);
+    for (const name of names) {
+      const isButton = name.querySelector('button') !== null;
+      const under = name.querySelector(':scope > span');
+      if (under) expect(under.getAttribute('aria-hidden')).toBe(isButton ? 'true' : null);
+    }
+    const days = track(year).flatMap((row) => [...row.querySelectorAll('.year-day')]);
+    expect(days.length).toBeGreaterThan(365);
+    expect(days.filter((each) => /Loading/.test(each.getAttribute('aria-label')!))).toEqual([]);
+  });
+
+  it('finds its months and the day with focus again after the card was narrow', async () => {
+    answers = () => [
+      { summary: 'Day', start: { date: '2028-03-17' }, end: { date: '2028-03-18' } },
+    ];
+    const year = await mount();
+    year.card._year.turnYear(1);
+    await year.settle();
+    const label = () =>
+      (year.card.shadowRoot.activeElement as HTMLElement | null)?.getAttribute('aria-label');
+    year
+      .all('.year-day')
+      .find((each) => each.getAttribute('aria-label')!.includes('March 17, 2028'))!
+      .focus();
+    const was = heading(year);
+    await resize(year, 390);
+    expect(year.one('.year-list')!.contains(year.card.shadowRoot.activeElement)).toBe(true);
+    await resize(year, 1000);
+    expect([heading(year), label()]).toEqual([was, expect.stringContaining('March 17, 2028')]);
+  });
+
   it('is a year alone with `scroll: off`, which ‹ and › turn', async () => {
     const year = await mount({ year: { planner: { scroll: 'off' } } });
     expect([year.one('.year-track'), year.all('.year-month').length]).toEqual([null, 12]);

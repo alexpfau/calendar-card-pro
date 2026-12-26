@@ -219,6 +219,10 @@ export class YearView {
       came: () => track().restSoon(),
     });
   }
+  /** The form a list of dates took over from, and the day it was brought to for that. */
+  private _left: { readonly as: YearForm; readonly day: Date } | undefined;
+  /** The day that had focus in it, until its row has. */
+  private _toFocus: Date | undefined;
   /** What the year was last drawn as. */
   private _drawnAs: YearForm | undefined;
   /** The configuration as it applies to Year, and what it was made from. */
@@ -426,7 +430,10 @@ export class YearView {
 
   /** The grid of days on screen, for the keyboard. */
   private get _focus(): GridFocus {
-    const as = this._as;
+    return this._focusOf(this._as);
+  }
+
+  private _focusOf(as: YearForm): GridFocus {
     if (as === 'columns') return this._columnsFocus;
     return as === 'rows' ? this._rowsFocus : this._plannerFocus;
   }
@@ -468,11 +475,23 @@ export class YearView {
     this._drawnAs = as;
     if (was === undefined) return;
     const day = this._dayRead(was);
+    const at = was === 'dates' ? undefined : this._focusOf(was).held?.at;
+    const held =
+      at !== undefined ? new Date(at) : was === 'dates' ? this._dates.heldDay : undefined;
+    const left = this._left;
+    this._left = undefined;
+    this._toFocus = undefined;
     const before = was === 'columns' ? this._columns : was === 'rows' ? this._rows : undefined;
     before?.leave();
+    // A card that was narrow for a while finds its months as they were, unless somebody went on in the list.
+    const isBack = left?.as === as && left.day === this._dates.asked && this._dates.showsAsked;
     if (this._tracked) {
-      const at = was === 'dates' ? this._dates.day : day;
-      this._tracked.goOn(at ?? (this._turned === 0 ? new Date() : firstOf(this._months()[0])));
+      if (!isBack) {
+        const read = was === 'dates' ? this._dates.day : day;
+        this._tracked.goOn(read ?? (this._turned === 0 ? new Date() : firstOf(this._months()[0])));
+      }
+      const months = this._tracked.inView;
+      if (held) this._focus.go(months.some(isIn(held)) ? held : firstOf(months[0]));
       return;
     }
     if (before) {
@@ -480,8 +499,15 @@ export class YearView {
       this._forgetHolds();
       this._turned = day ? this._yearsTo(day) : 0;
     }
-    if (as === 'planner') this._reading.bring(day);
-    else this._dates.show(day ?? this.day);
+    if (as === 'planner') {
+      if (!isBack) this._reading.bring(day);
+      if (held) this._focus.go(held);
+      return;
+    }
+    const shown = day ?? this.day;
+    this._dates.show(shown);
+    this._left = { as: was, day: shown };
+    this._toFocus = held;
   }
 
   /** The day a form was read at, or undefined where nobody moved it. */
@@ -818,6 +844,8 @@ export class YearView {
         more,
         separator: words.separator,
         waits,
+        asks: (turned: number) =>
+          kept.includes(turned) || this._events.has(this._windowOf(this._months(turned)).key),
         sure,
         holds: (turned: number) => this._holdsOf(turned),
         todosOn: (day: Date) => this._host.todosSay(day, 1),
@@ -1060,6 +1088,7 @@ export class YearView {
     }
     if (area && this._drawnAs === 'dates') {
       this._dates.updated();
+      if (this._toFocus && this._dates.focusDay(this._toFocus)) this._toFocus = undefined;
       this._pinned(area, this._dates.pinned);
       const list = area.querySelector<HTMLElement>('.year-list, .year-size');
       const was = this._measured;

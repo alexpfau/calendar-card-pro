@@ -248,6 +248,27 @@ describe('a track whose months take other heights once their events are here', (
     expect(inView(picked)).toEqual([16, 17]);
   });
 
+  it('reads a month longer than the view to its end before the next one is first', () => {
+    const heights = (month: number) => (month === MARCH + 1 ? 1200 : 100);
+    const between = (from: number, to: number) => {
+      let px = 0;
+      for (let month = from; month < to; month++) px += heights(month);
+      return px;
+    };
+    const track = trackAt();
+    track.lay({ ...layout(heights), between, view: 500 });
+    const element = document.createElement('div');
+    let top = 0;
+    Object.defineProperty(element, 'scrollTop', { get: () => top, set: (px) => (top = px) });
+    track.place(element);
+    const at = [60, 700, 1290, 1300].map((px) => {
+      top = between(MARCH - 12, MARCH) + px;
+      element.dispatchEvent(new Event('scroll'));
+      return track.first - MARCH;
+    });
+    expect(at).toEqual([1, 1, 1, 2]);
+  });
+
   it('keeps the month at the top in another room', () => {
     const track = trackAt();
     track.turn(-1);

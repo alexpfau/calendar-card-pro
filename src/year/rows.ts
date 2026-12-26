@@ -183,6 +183,7 @@ export class YearRows extends TrackForm<ColumnsHost, ReadonlyArray<TemplateResul
       // Rows are lower than months side by side are wide: a thousand pixels pass sixteen.
       ahead: 18,
       byYear: false,
+      view,
       room,
       places,
     });
@@ -353,6 +354,7 @@ export class YearRows extends TrackForm<ColumnsHost, ReadonlyArray<TemplateResul
       const isStop =
         by.stop >= starts && by.stop < Zone.at(month.year, month.month + 1, 1).getTime();
       const waits = year !== 0 && by.pending(year);
+      const loading = by.asks(year) ? by.waits : '';
       const under = waits
         ? '…'
         : at === first || month.month === 0
@@ -377,7 +379,7 @@ export class YearRows extends TrackForm<ColumnsHost, ReadonlyArray<TemplateResul
           firstDay,
           weekend.join(),
           press.month !== undefined,
-          by.waits,
+          loading,
           at - begins,
           ...fit.by,
         ],
@@ -401,7 +403,7 @@ export class YearRows extends TrackForm<ColumnsHost, ReadonlyArray<TemplateResul
             tappable,
             press,
             stop: by.stop,
-            loading: by.waits,
+            loading,
           };
           return renderMonthRow(draw, 0, { row: at - begins + 2, under });
         },

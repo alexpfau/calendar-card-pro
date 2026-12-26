@@ -43,6 +43,8 @@ export interface TrackLayout {
   readonly ahead: number;
   /** Whether it rests on whole years alone, each from where years begin. */
   readonly byYear: boolean;
+  /** How much of the months is in view, where one of them may be longer than that. */
+  readonly view?: number;
   /** What it was laid out for, however much its months hold. */
   readonly room: string;
   /** What its months' places come from: it stands where it did as long as this is the same. */
@@ -459,13 +461,17 @@ export class Track {
     this._host.moved();
   }
 
-  /** The month that begins nearest to a place on the track. */
+  /**
+   * The month that begins nearest to a place on the track, or the one that fills the view there: a
+   * month longer than that is read on from its start until the next one is at the top.
+   */
   private _nearest(px: number): number {
     const [begins, ends] = this.ends;
+    const { view = Infinity } = this._laid;
     let at = 0;
     for (let month = begins; month < ends; month++) {
       const next = at + this._laid.between(month, month + 1);
-      if (px - at <= next - px) return month;
+      if (px - at <= next - px || (next - at > view && next - px >= 1)) return month;
       at = next;
     }
     return ends;
