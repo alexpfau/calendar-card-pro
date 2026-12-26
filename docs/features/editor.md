@@ -148,7 +148,8 @@ Each layout has its settings on a few pages:
 **Layout Defaults** holds the values of all layouts. A layout with a value of its own keeps it. Year has one page for
 everything.
 
-The preview shows the layout you are editing, even if the card opens in another; a line says so.
+The preview shows the layout you are editing, even if the card opens in another; a line says so. Under the pages stands
+what pressing a day does, with a link to where the whole card sets it: "Pressing a day: Open Day".
 
 ### How a Layout Opens
 

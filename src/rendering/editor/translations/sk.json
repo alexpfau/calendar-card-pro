@@ -104,6 +104,7 @@
   "nav.opens": "Otvorí: {page}",
   "nav.docs": "Dokumentácia",
   "nav.cross_link.past_days": "Dátumy minulých dní:",
+  "nav.day_tap": "Klepnutie na deň:",
   "nav.cross_link.past_events": "Či sa zobrazujú minulé udalosti:",
   "settings_for.help_shared": "Každé rozloženie používa tieto hodnoty, ak nemá vlastné. Nastavenia označené ako „Celá karta“ majú jednu hodnotu pre všetky rozloženia.",
   "settings_for.preview": "Náhľad zobrazuje: {layout} · Karta sa otvára v rozložení {displayed}",

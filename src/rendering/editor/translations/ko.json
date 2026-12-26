@@ -104,6 +104,7 @@
   "nav.opens": "{page} 열기",
   "nav.docs": "문서",
   "nav.cross_link.past_days": "지난 날짜의 표시 방식:",
+  "nav.day_tap": "날짜를 탭할 때:",
   "nav.cross_link.past_events": "지난 이벤트 표시 여부:",
   "settings_for.help_shared": "자체 값이 없는 모든 레이아웃은 이 값을 사용합니다. ‘카드 전체’로 표시된 설정은 모든 레이아웃에 하나의 값이 적용됩니다.",
   "settings_for.preview": "미리보기: {layout} · 카드는 {displayed}(으)로 열림",

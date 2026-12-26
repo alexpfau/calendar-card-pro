@@ -104,6 +104,7 @@
   "nav.opens": "Avab: {page}",
   "nav.docs": "Dokumentatsioon",
   "nav.cross_link.past_days": "Möödunud päevade kuupäevad:",
+  "nav.day_tap": "Päeva puudutamine:",
   "nav.cross_link.past_events": "Kas möödunud sündmusi näidatakse:",
   "settings_for.help_shared": "Kõik paigutused kasutavad neid, kui neil pole oma väärtust. Märkega „Kogu kaart“ seadetel on üks väärtus kõigi paigutuste jaoks.",
   "settings_for.preview": "Eelvaade näitab: {layout} · kaart avaneb paigutusega {displayed}",

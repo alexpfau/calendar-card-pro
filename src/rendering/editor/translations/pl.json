@@ -104,6 +104,7 @@
   "nav.opens": "Otwiera: {page}",
   "nav.docs": "Dokumentacja",
   "nav.cross_link.past_days": "Daty minionych dni:",
+  "nav.day_tap": "Dotknięcie dnia:",
   "nav.cross_link.past_events": "Czy minione wydarzenia są widoczne:",
   "settings_for.help_shared": "Każdy układ używa tych wartości, chyba że ma własne. Ustawienia oznaczone jako „Cała karta” mają jedną wartość dla wszystkich układów.",
   "settings_for.preview": "Podgląd pokazuje: {layout} · karta otwiera się w układzie: {displayed}",

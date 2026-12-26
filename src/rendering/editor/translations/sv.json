@@ -104,6 +104,7 @@
   "nav.opens": "Öppnar ”{page}”",
   "nav.docs": "Dokumentation",
   "nav.cross_link.past_days": "Datum för passerade dagar:",
+  "nav.day_tap": "När du trycker på en dag:",
   "nav.cross_link.past_events": "Om passerade händelser visas:",
   "settings_for.help_shared": "Alla layouter använder dessa, om de inte har ett eget värde. Inställningar markerade ”Hela kortet” har ett värde för alla layouter.",
   "settings_for.preview": "Förhandsvisningen visar {layout} · kortet öppnas i {displayed}",

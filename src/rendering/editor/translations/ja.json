@@ -104,6 +104,7 @@
   "nav.opens": "{page}を開く",
   "nav.docs": "ドキュメント",
   "nav.cross_link.past_days": "過去の日の日付表示:",
+  "nav.day_tap": "日をタップしたとき:",
   "nav.cross_link.past_events": "過去の予定を表示するかどうか:",
   "settings_for.help_shared": "個別の値がないレイアウトでは、これらの値が使われます。「カード全体」と表示された設定は、どのレイアウトでも同じ値です。",
   "settings_for.preview": "プレビュー: {layout} · 初期レイアウト: {displayed}",

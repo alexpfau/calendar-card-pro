@@ -104,6 +104,7 @@
   "nav.opens": "Apre {page}",
   "nav.docs": "Documentazione",
   "nav.cross_link.past_days": "Date dei giorni passati:",
+  "nav.day_tap": "Toccando un giorno:",
   "nav.cross_link.past_events": "Se mostrare gli eventi passati:",
   "settings_for.help_shared": "Ogni layout usa questi valori, a meno che non ne abbia di propri. Le impostazioni contrassegnate con «Intera scheda» hanno un unico valore per tutti i layout.",
   "settings_for.preview": "L’anteprima mostra {layout} · La scheda si apre in {displayed}",

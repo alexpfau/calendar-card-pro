@@ -832,6 +832,9 @@ const MODES_FIELDS: Readonly<Record<FieldId, LayoutLines.ModePage>> = {
 /** The same for the layout full size opens in. */
 const FULL_SIZE_MODES = 'actions:overlay.modes' as FieldId;
 
+/** What a press on a day does. */
+const DAY_TAP: FieldId = 'actions:day_tap_action';
+
 /** Calendars in Year, drawn as a checkbox per calendar. */
 const YEAR_SOURCES = 'card:year.sources' as FieldId;
 
@@ -3062,6 +3065,25 @@ export class CalendarCardProEditor extends LitElement {
   }
 
   /**
+   * Once the overview is drawn, brings its Profiles to the top and focuses their heading, which sits
+   * beside Add (backlog item 821).
+   *
+   * @param label - What is said to be shown
+   */
+  private _landOnProfiles(label: string): void {
+    void this.updateComplete.then(() => {
+      const block = this.renderRoot.querySelector<HTMLElement>(
+        '[data-heading="calendars"] > .profiles-head > .heading',
+      );
+      if (block) {
+        Focus.scrollToTopSettled(this, block);
+        block.focus({ preventScroll: true });
+      }
+      this._say(this._string(this._ctx, 'search.showing', { label }));
+    });
+  }
+
+  /**
    * The mode a picked part opens in while the mode drawing it is edited by itself, as far as that mode's
    * page has what the part names. A small month is the Day List's, whatever mode gave way to it
    * (`config/v8/runtime.ts` › `viewBlock`), which has a page for what only the mode has.
@@ -3171,17 +3193,7 @@ export class CalendarCardProEditor extends LitElement {
     } else if ('todosView' in target && Todos.todoOnly(this._config!)) {
       // A card with lists alone has no layouts' page to hold its view: the overview's lists do.
       this._open(Navigation.OVERVIEW.route, 'pick');
-      void this.updateComplete.then(() => {
-        // Its lists are under Calendars & Lists, whose heading sits beside Add (backlog item 821).
-        const block = this.renderRoot.querySelector<HTMLElement>(
-          '[data-heading="calendars"] > .profiles-head > .heading',
-        );
-        if (block) {
-          Focus.scrollToTopSettled(this, block);
-          block.focus({ preventScroll: true });
-        }
-        this._say(this._string(ctx, 'search.showing', { label }));
-      });
+      this._landOnProfiles(label);
       return;
     } else if ('todosView' in target) {
       route = { kind: 'page', page: Todos.TODOS_PAGE };
@@ -10913,8 +10925,42 @@ export class CalendarCardProEditor extends LitElement {
       }
       ${this._renderPreviewLine(ctx)}
       <section class="row-group"><div class="rows">${rows}</div></section>
+      ${layout === 'shared' ? nothing : this._renderDayTapLine(ctx)}
       ${PageView.footBack(t, this._back)}
     </div>`;
+  }
+
+  /**
+   * On a layout's page, what pressing one of its days does, which the whole card says once: a line
+   * leading to Day Tap Action.
+   *
+   * @param ctx - Schema context
+   * @returns The line
+   */
+  private _renderDayTapLine(ctx: SchemaCtx): TemplateResult | typeof nothing {
+    const field = universeIndex(ctx.language, 'shared').fields.get(DAY_TAP);
+    if (field === undefined) return nothing;
+    const value = this._wordOf(
+      field,
+      ctx,
+    )(Routing.workspaceFormData(this._config!, 'shared', this._pending)[field.node.name]);
+    const page = this._pageTitleOf('taps_refresh', ctx);
+    const key = 'xlink:day-tap';
+    return PageView.crossLinkLine({
+      text: this._string(ctx, 'nav.day_tap'),
+      label: value,
+      name: `${value}. ${this._string(ctx, 'nav.opens', { page })}`,
+      key,
+      onOpen: () =>
+        this._openResult(
+          {
+            target: { kind: 'field', id: DAY_TAP, page: 'taps_refresh' },
+            label: fieldLabel(field, ctx.language),
+          },
+          key,
+          false,
+        ),
+    });
   }
 
   /**

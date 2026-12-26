@@ -117,6 +117,7 @@
   "nav.opens": "Irekitzen du: {page}",
   "nav.docs": "Dokumentazioa",
   "nav.cross_link.past_days": "Iraganeko egunen datak:",
+  "nav.day_tap": "Egun bat ukitzean:",
   "nav.cross_link.past_events": "Iraganeko gertaerak erakusten diren ala ez:",
   "settings_for.help_shared": "Antolamendu guztiek hauek erabiltzen dituzte, beren balioa ez badute. Txartel osoa marka duten ezarpenek balio bat dute antolamendu guztietarako.",
   "settings_for.preview": "Aurrebista: {layout} · Txartela honela irekitzen da: {displayed}",

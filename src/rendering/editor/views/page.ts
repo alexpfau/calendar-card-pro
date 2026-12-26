@@ -158,6 +158,8 @@ export interface CrossLink {
   readonly text: string;
   /** Where it goes: "Day Header › Past Days". */
   readonly label: string;
+  /** Its accessible name where the label says something else: "Open Day. Opens Taps & Refresh". */
+  readonly name?: string;
   readonly key: string;
   readonly onOpen: () => void;
 }
@@ -216,7 +218,13 @@ export function crossLinkLine(link: CrossLink): TemplateResult {
   return html`<p class="page-line">
     ${icon(mdiArrowRight)}<span
       >${link.text}
-      <button type="button" class="link" data-focus=${link.key} @click=${link.onOpen}>
+      <button
+        type="button"
+        class="link"
+        data-focus=${link.key}
+        aria-label=${link.name ?? nothing}
+        @click=${link.onOpen}
+      >
         ${link.label}
       </button></span
     >

@@ -204,6 +204,9 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   // A link to the heading on another page that answers the neighboring question.
   'nav.crumb': '{page} › {heading}',
   'nav.cross_link.past_days': 'Dates of past days:',
+  // On a layout's page, before what Day Tap Action is set to, which leads there: "Pressing a day: Open
+  // Day".
+  'nav.day_tap': 'Pressing a day:',
   'nav.cross_link.past_events': 'Whether past events show:',
   // Layout Defaults' page line.
   'settings_for.help_shared':

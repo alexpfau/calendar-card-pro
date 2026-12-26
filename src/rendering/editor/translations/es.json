@@ -116,6 +116,7 @@
   "nav.opens": "Abre {page}",
   "nav.docs": "Documentación",
   "nav.cross_link.past_days": "Fechas de los días pasados:",
+  "nav.day_tap": "Al tocar un día:",
   "nav.cross_link.past_events": "Si se muestran los eventos pasados:",
   "settings_for.help_shared": "Todos los diseños usan estos, salvo los que tengan su propio valor. Los ajustes marcados como Toda la tarjeta tienen un valor para todos los diseños.",
   "settings_for.preview": "La vista previa muestra {layout} · La tarjeta se abre en {displayed}",

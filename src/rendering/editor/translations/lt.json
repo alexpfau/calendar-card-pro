@@ -104,6 +104,7 @@
   "nav.opens": "Atveria: {page}",
   "nav.docs": "Dokumentacija",
   "nav.cross_link.past_days": "Praėjusių dienų datos:",
+  "nav.day_tap": "Palietus dieną:",
   "nav.cross_link.past_events": "Ar rodomi praėję įvykiai:",
   "settings_for.help_shared": "Visi išdėstymai naudoja šias reikšmes, nebent turi savas. Nustatymai, pažymėti „Visa kortelė“, turi vieną reikšmę visiems išdėstymams.",
   "settings_for.preview": "Peržiūroje: „{layout}“ · kortelė atsidaro išdėstymu „{displayed}“",

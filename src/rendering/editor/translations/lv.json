@@ -104,6 +104,7 @@
   "nav.opens": "Atver: {page}",
   "nav.docs": "Dokumentācija",
   "nav.cross_link.past_days": "Pagājušo dienu datumi:",
+  "nav.day_tap": "Pieskaroties dienai:",
   "nav.cross_link.past_events": "Vai rādīt pagājušos notikumus:",
   "settings_for.help_shared": "Visi izkārtojumi izmanto šīs vērtības, ja vien tiem nav savu. Iestatījumiem ar atzīmi „Visa karte“ ir viena vērtība visiem izkārtojumiem.",
   "settings_for.preview": "Priekšskatījums rāda: {layout} · karte atveras izkārtojumā: {displayed}",

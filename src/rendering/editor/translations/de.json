@@ -104,6 +104,7 @@
   "nav.opens": "Öffnet „{page}“",
   "nav.docs": "Dokumentation",
   "nav.cross_link.past_days": "Datumsangaben vergangener Tage:",
+  "nav.day_tap": "Antippen eines Tages:",
   "nav.cross_link.past_events": "Ob vergangene Termine angezeigt werden:",
   "settings_for.help_shared": "Jedes Layout verwendet diese Werte, sofern es keinen eigenen Wert hat. Mit „Ganze Karte“ markierte Einstellungen haben einen Wert für alle Layouts.",
   "settings_for.preview": "Die Vorschau zeigt „{layout}“ · Die Karte startet mit „{displayed}“",
