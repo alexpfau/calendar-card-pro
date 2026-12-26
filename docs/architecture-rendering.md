@@ -414,6 +414,12 @@ layout engine.
   resolves each lane's name, label and accent, and which of a day's events go into it
   (`eventsByLane`). With lanes on, `groupEventsByDay` merges duplicates only within a lane
   (`drawsInLane`), and the fit counts a grid day as wide as its lanes (`ViewConfig.laneFit`).
+  Whom the device leaves out, or `lane: others` does until it chooses (`_shown.lanesShown`), shares
+  one lane at the end: `laneDrawnFor` is the one place that maps a lane's key to the lane drawn, and
+  `laneUniverse` puts theirs together. While that lane is hidden, `LanesController.othersHidden` says
+  whom the card leaves out with the filter's. `lane: false` gives its entries `NO_LANE`, which no
+  lane takes, so their events are what `eventsByLane` calls `rest`; Grid has the timed ones in its
+  band (`_gridBanner`), and a copy somebody with a lane holds too stands in that lane alone.
   Lanes never send Grid to the list: one day holds them all and scrolls sideways
   (`ViewConfig.dayLanesScrollPx`), as an opened day does, with its date and the
   axis held in place over them (`.lanes-across`, `ScrollController._holdDayHead`) and out of the

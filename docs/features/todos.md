@@ -85,7 +85,7 @@ for the card or [for one layout](/features/layouts#per-view-options).
 
 With [lanes](/features/lanes), a list's to-dos stand in its profile's lane, and a profile with lists alone has a lane of
 its own, after the calendars'. With `lane: false` on the profile they are everybody's, and run
-across all the lanes: over them in a List and Day Cards, and as wide as the day in Grid. To keep a list off the days,
+[across all the lanes](/features/lanes#across-all-lanes). To keep a list off the days,
 set `show_in_calendar: false` on it.
 
 With [`day_tap_action → action: add-event`](/features/actions#tapping-a-day-to-add-an-event), a press in a lane of lists alone

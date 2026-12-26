@@ -468,21 +468,6 @@ function laneRow(index: number, namesOver: boolean, shared: boolean): number {
 }
 
 /**
- * Whether a day holds to-dos of a list without a lane, drawn across them all (backlog item 970).
- *
- * @param day - The day
- * @param heads - The lanes drawn
- * @returns True where it does
- */
-const holdsShared = (day: Types.EventsByDay, heads: ReadonlyArray<LaneRender.LaneHead>): boolean =>
-  heads.length > 0 &&
-  todoLeaves(day.todos)?.inLane(
-    day.todos,
-    '',
-    heads.map(({ key }) => key),
-  ) === true;
-
-/**
  * One day's events in a column drawing lanes, divided among the lanes: a cell per lane, each
  * holding that lane's events as the column draws them, in the lane's row of the day's column
  * (`.column-lanes`). A cell with nothing on keeps its row, and a press there adds an event in the
@@ -515,13 +500,13 @@ function renderColumnLaneCells(
   namesOver = false,
   shared = false,
 ): TemplateResult {
-  const { lanes, rest } = LaneRender.eventsByLane(day.events, heads);
+  const { lanes, rest } = LaneRender.eventsByLane(day.events, heads, config);
   const eventsClass = ViewConfig.hasEventGap(config)
     ? 'column-events with-event-gap'
     : 'column-events';
   const keys = heads.map((head) => head.key);
   const leaves = todoLeaves(day.todos);
-  const across = holdsShared(day, heads);
+  const across = LaneRender.holdsShared(day, rest, keys);
 
   // Each lane's cell is placed outright, in its lane's row, so the notice laid down the lanes
   // over the empty cells cannot move one out of its place.
@@ -533,9 +518,7 @@ function renderColumnLaneCells(
     const repeated = Presentation.repeatedCountdowns(laneDay.events, config, language);
     const ofEvent = lane ? LaneRender.laneOfEvent(lane.head, before + lane.index) : undefined;
     // The to-dos of the lists drawn in this lane, among its events (spec §5).
-    const todos = (lane ? leaves?.inLane(day.todos, lane.head.key, keys) : across)
-      ? leaves
-      : undefined;
+    const todos = leaves?.inLane(day.todos, lane?.head.key ?? '', keys) ? leaves : undefined;
     // A lane's cell holding events or to-dos is a group named by its header, as a list's is.
     const grouped = ofEvent !== undefined && (events.length > 0 || todos !== undefined);
     const event = (index: number, at = index, rows?: number, run?: EventRun) =>
@@ -922,7 +905,12 @@ function renderDayRow(
       : [];
   const gutter = gutterLength(ViewConfig.sanitizeGutter(config.day_spacing));
   const lanes = heads.length > 0;
-  const shared = days.some((day) => holdsShared(day, heads));
+  const keys = heads.map(({ key }) => key);
+  const shared =
+    lanes &&
+    days.some((day) =>
+      LaneRender.holdsShared(day, LaneRender.eventsByLane(day.events, heads, config).rest, keys),
+    );
   // The lane track comes first, so every day moves one track along.
   const offset = lanes && !namesOver ? 1 : 0;
   const weekRows = buildWeekRows(days, boundaries, config, offset, !second);

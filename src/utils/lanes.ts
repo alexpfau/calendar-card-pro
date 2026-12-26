@@ -18,7 +18,7 @@
  * `rendering/lanes.ts`, which only the card imports.
  */
 
-import { entryFiltered, filterUnit } from '../config/profiles';
+import { NO_LANE, entryFiltered, filterUnit } from '../config/profiles';
 import type * as Types from '../config/types';
 
 /** One lane, with the entries that draw into it. */
@@ -64,16 +64,71 @@ export function laneKey(entry: string | Types.EntityConfig): string {
 }
 
 /**
- * The lane an event draws into: its entry's, from the entry that admitted it.
+ * The lane shared by everyone a viewer gives none of their own (backlog item 970), after all others.
+ * `todos/config.ts` › `OTHERS_LANE` repeats it, which cannot import this. Led by a character no lane is
+ * named with, so a lane somebody writes is never taken for it.
+ */
+export const OTHERS_LANE = '\u001fothers';
+
+/** Who has a lane of their own on this device. */
+type Split = Pick<Types.Config, '_shown'>;
+
+/**
+ * The lane drawn for a lane's key: its own, or the one everybody left out shares.
+ *
+ * @param key - The lane, by {@link laneKey}
+ * @param config - The configuration drawn
+ * @returns The key of the lane drawn
+ */
+export function laneDrawnFor(key: string, config: Split): string {
+  return config._shown?.lanesShown?.without.includes(key) ? OTHERS_LANE : key;
+}
+
+/** The fewest lanes a card is drawn with where it has as many: a single one is none. */
+export const LEAST_LANES = 2;
+
+/**
+ * Whom a card leaves without a lane of their own, so that two lanes stay for as long as there are two
+ * to draw, the one the others share counting as one (backlog item 970). A choice made for a card that
+ * has changed since can leave fewer: the first of those left out then get theirs back.
+ *
+ * @param chosen - Who is left out, and whether their lane is drawn
+ * @param lanes - Every lane there is for this viewer, by key, in drawing order
+ * @returns The same object where two are drawn; undefined where nobody is left out any more
+ */
+export function keepTwoLanes(
+  chosen: Types.LanesShown,
+  lanes: ReadonlyArray<string>,
+): Types.LanesShown | undefined {
+  const out = lanes.filter((key) => chosen.without.includes(key));
+  const own = lanes.length - out.length;
+  // With their lane drawn, one of its own beside it is enough, or everybody has theirs.
+  const missing = LEAST_LANES - own - (chosen.others ? 1 : 0);
+  if (missing <= 0 || out.length === 0) return chosen;
+  const back = out.slice(0, missing);
+  const without = chosen.without.filter((key) => !back.includes(key));
+  return without.length === 0 ? undefined : { ...chosen, without };
+}
+
+/**
+ * The lane an event draws into: its entry's, from the entry that admitted it, or the one it shares
+ * with everybody left out.
  *
  * @param event - An event as `processEvents` stamped it
+ * @param config - The configuration drawn
  * @returns The lane's key, or `''` for an event no entry admitted
  */
-export function eventLaneKey(event: {
-  _entityId?: string;
-  _matchedConfig?: Pick<Types.EntityConfig, 'entity' | 'lane'>;
-}): string {
-  return event._matchedConfig ? laneKey(event._matchedConfig) : (event._entityId ?? '');
+export function eventLaneKey(
+  event: {
+    _entityId?: string;
+    _matchedConfig?: Pick<Types.EntityConfig, 'entity' | 'lane'>;
+  },
+  config: Split,
+): string {
+  return laneDrawnFor(
+    event._matchedConfig ? laneKey(event._matchedConfig) : (event._entityId ?? ''),
+    config,
+  );
 }
 
 /**
@@ -122,6 +177,7 @@ export function buildLanes(
     if (!include(entry)) continue;
 
     const key = laneKey(entry);
+    if (key === NO_LANE) continue;
     const lane = lanes.get(key) ?? { entries: [], entityIds: [] };
     lane.entries.push(entry);
     if (!lane.entityIds.includes(entry.entity)) lane.entityIds.push(entry.entity);
@@ -236,16 +292,45 @@ export function entryTakesLane(
  * @returns The lanes, the calendars' and then the lists' own, or none where the layout draws none
  */
 export function laneUniverse(
-  config: Pick<Types.Config, 'lanes' | 'entities' | 'event_type'> & {
-    readonly todo_lists?: unknown;
-  },
+  config: Pick<Types.Config, 'lanes' | 'entities' | 'event_type'> &
+    Split & {
+      readonly todo_lists?: unknown;
+    },
   view: Types.EffectiveView,
 ): Lane[] {
   if (!lanesOn(config, view)) return [];
   const lanes = buildLanes(config.entities, (entry) => entryTakesLane(entry, config, view));
-  return config.todo_lists == null
-    ? lanes
-    : [...lanes, ...listLanes(config.todo_lists, config.entities)];
+  return withOthers(
+    config.todo_lists == null
+      ? lanes
+      : [...lanes, ...listLanes(config.todo_lists, config.entities)],
+    config,
+  );
+}
+
+/**
+ * The lanes with everybody left out put together in one, at the end, or in none while it is hidden.
+ *
+ * @param lanes - Every lane
+ * @param config - The configuration drawn
+ * @returns The same lanes where nobody is left out
+ */
+function withOthers(lanes: Lane[], config: Split): Lane[] {
+  const out = lanes.filter((lane) => laneDrawnFor(lane.key, config) === OTHERS_LANE);
+  if (out.length === 0) return lanes;
+  const own = lanes.filter((lane) => !out.includes(lane));
+  if (config._shown?.lanesShown?.others === false) return own;
+  const entries = out.flatMap((lane) => lane.entries);
+  return [
+    ...own,
+    {
+      key: OTHERS_LANE,
+      entries,
+      entityIds: [...new Set(out.flatMap((lane) => lane.entityIds))],
+      // A calendar's lane names no lists (`Lane.lists`); theirs are drawn in it all the same.
+      ...(entries.length === 0 && { lists: out.flatMap((lane) => lane.lists ?? []) }),
+    },
+  ];
 }
 
 /**

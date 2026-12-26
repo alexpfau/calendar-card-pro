@@ -123,6 +123,19 @@ toolbar:
 
 There is no button where there is nothing to choose, as on a card too narrow for a second mode.
 
+### Choosing Who Has a Lane
+
+With three [lanes](/features/lanes) or more, in a List, Day Cards or Grid, the menu has **Separate Lanes**, which says how
+many people have one, such as "2 of 4". Press it for the list:
+
+- **Uncheck somebody,** and their events and to-dos move to one shared lane at the end, **Others**.
+- **Uncheck Others,** and that lane goes, with what is in it, from [search](#searching-the-card) too. A dot on the button says so. With lanes off, everything shows.
+- **Two lanes always stay,** Others counting as one. Where somebody leaves the card, the next one gets their lane back.
+
+The choice is the device's, one for all layouts and for full size. Somebody you add later starts as you write it, with
+[`lane: others`](/features/lanes#a-lane-for-everybody-else) for one who starts in Others.
+`time_grid → lanes_switch: false` takes it out of the menu.
+
 ## 📲 Starting Another Way on a Narrow Card
 
 One card can open in Day Cards on the wall and in a List on a phone:
@@ -248,6 +261,7 @@ to-do sidebar. Your YAML and other devices never change.
 | `days_to_show`, or `month → weeks → count`                           | the number asked for                |
 | `time_grid → lanes`, or `agenda → list → columns`                    | lanes, or columns, turned on or off |
 | a profile's `hidden_by_default`                                      | whether that profile is hidden      |
+| a profile's `lane`                                                   | whether it has a lane of its own    |
 | `todos → sidebar`, `sidebar_mode`, `sidebar_width` or `default_sort` | the same of the to-dos              |
 
 [Full size](/features/actions#opening-the-card-full-size) remembers its own layout.

@@ -14,6 +14,7 @@ import { calendarColors } from './colors';
 import {
   type ResolvedTodos,
   listLane,
+  listLaneDrawn,
   normalizeTodoLists,
   resolveLinkColors,
   resolveTodos,
@@ -226,7 +227,7 @@ export class Session {
             list.lane,
           );
         }
-        lanes.set(list.entity, lane);
+        lanes.set(list.entity, listLaneDrawn(lane, config));
       }
       this.lanesMemo = { from: config, lanes };
     }

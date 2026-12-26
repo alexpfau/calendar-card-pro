@@ -394,6 +394,12 @@
  * Layouts in Switcher where its checkboxes stood, so a switcher that names To-dos no longer draws that
  * page otherwise and its second record went with them. The rest moved by the editor's stylesheet, and
  * `editor-activity` by what the pages read and observe. Nothing in a card's own record moved.
+ *
+ * Who has a lane of their own (backlog item 970) changes the card's stylesheet fingerprint in every
+ * record. The mode button's class is bound, since it carries a dot while somebody is hidden, so its
+ * attributes stand in another order; its menu has a binding more, for the lanes, which draws nothing
+ * here; and it asks for the layout on screen once more a draw, which reads the locale. The two profile
+ * pages have In Others in their lane's choice. `reconfigured-from-a-list` takes all but the last by hand.
  */
 
 import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';

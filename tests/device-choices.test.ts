@@ -245,6 +245,16 @@ describe('an edit of the card', () => {
     },
   );
 
+  it('keeps who shares the others’ lane through every edit but their own leaving it', () => {
+    const own = (edited: Config) => after(CARD, 'ownLane.profile:ben', false, edited);
+    expect(own(withPerson('ben', { name: 'B', color: 'red' }))).toBe(false);
+    expect(own({ ...CARD, time_grid: { lanes: true } })).toBe(false);
+    expect(own(withPerson('ben', { lane: 'anna' }))).toBeUndefined();
+    expect(own(withPerson('ben', { lane: 'others' }))).toBeUndefined();
+    expect(own(withPerson('mia', { lane: 'others' }))).toBe(false);
+    expect(own({ ...CARD, time_grid: { lanes_switch: false } })).toBeUndefined();
+  });
+
   it('is no choice where no menu offers it', () => {
     const { author } = choosingCard(CARD);
     for (const [name, value] of [
@@ -431,6 +441,29 @@ describe('choosing', () => {
     rememberPicks(card, {}, { modes: { month: 'weeks' } }, {}, storage);
     rememberView(card, 'month', {}, storage);
     expect(kept()).toEqual({ view: 'month', 'mode.month': 'weeks' });
+  });
+
+  it('of who has a lane is one for the card and its full size, and goes with the person', () => {
+    const own = { 'profile:ben': false, 'profile:mia': true };
+    rememberPicks(card, {}, { who: { own, others: false } }, { full: true }, storage);
+    expect(kept()).toEqual({
+      'ownLane.profile:ben': false,
+      'ownLane.profile:mia': true,
+      othersLane: false,
+    });
+    for (const at of [{}, { full: true }]) {
+      expect(chosenLayouts(card, keptBy(CARD), at).picks).toEqual({ who: { own, others: false } });
+    }
+    rememberPicks(card, { who: { own, others: false } }, { who: { own } }, {}, storage);
+    expect(kept()).toEqual({ 'ownLane.profile:ben': false, 'ownLane.profile:mia': true });
+    for (const reset of [
+      () => resetFullSize(card, storage),
+      () => resetChoices(card, '/', storage),
+    ]) {
+      rememberPicks(card, {}, { who: { own } }, {}, storage);
+      expect(reset()).toBe(true);
+      expect(kept()).toEqual({});
+    }
   });
 
   it('in the menu changes what was pressed alone, and full size’s apart', () => {

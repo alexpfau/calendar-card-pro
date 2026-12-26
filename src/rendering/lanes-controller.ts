@@ -241,6 +241,11 @@ export class LanesController {
     view: Types.EffectiveView,
     hidden: ReadonlySet<string>,
   ): ReadonlyArray<Lanes.Lane> {
+    const drawnIn = new Map<string, string[]>();
+    for (const [lane, ids] of this._identityLaneLists(this._host.visibility().lists) ?? []) {
+      const key = Lanes.laneDrawnFor(lane, config);
+      drawnIn.set(key, [...(drawnIn.get(key) ?? []), ...ids]);
+    }
     const visibility = this._host.visibility();
     const entities =
       visibility.hidden.size === 0
@@ -256,8 +261,45 @@ export class LanesController {
         view,
       ),
       hidden,
-      this._identityLaneLists(visibility.lists),
+      drawnIn,
     );
+  }
+
+  /** The configuration with a lane for everybody, as it is before a viewer leaves anyone out. */
+  private _unsplit(config: Types.Config): Types.Config {
+    const { lanesShown, ...shown } = config._shown ?? {};
+    return lanesShown ? { ...config, _shown: shown } : config;
+  }
+
+  private _othersHiddenCache: {
+    readonly config: Types.Config;
+    readonly ids: ReadonlySet<string>;
+  } | null = null;
+
+  /**
+   * Whom a viewer hides by hiding the lane they share (backlog item 970), as the calendar filter's
+   * keys: their profiles and their lists. Nobody where the layout on screen draws no lanes.
+   */
+  get othersHidden(): ReadonlySet<string> {
+    const config = this._host.config();
+    if (config._shown?.lanesShown?.others !== false) return NONE_HIDDEN;
+    if (!Lanes.lanesOn(this._host.effectiveConfig(), this._host.effectiveView())) {
+      return NONE_HIDDEN;
+    }
+    const cache = this._othersHiddenCache;
+    if (cache?.config === config) return cache.ids;
+    const isOut = (key: string) => Lanes.laneDrawnFor(key, config) === Lanes.OTHERS_LANE;
+    const ids = new Set<string>();
+    for (const entry of config.entities) {
+      if (isOut(Lanes.laneKey(entry))) ids.add(Profiles.filterUnit(entry));
+    }
+    for (const list of [config.todo_lists ?? []].flat()) {
+      if (typeof list !== 'string' && typeof list.lane === 'string' && isOut(list.lane)) {
+        ids.add(String(list.entity));
+      }
+    }
+    this._othersHiddenCache = { config, ids };
+    return ids;
   }
 
   /**
@@ -265,8 +307,33 @@ export class LanesController {
    * hides: what decides whether there is anything to switch.
    */
   get gridLanesToHave(): number {
-    const config = { ...this._gridConfig, lanes: true };
+    const config = { ...this._unsplit(this._gridConfig), lanes: true };
     return this._lanesOf(config, 'grid', NONE_HIDDEN).length;
+  }
+
+  /**
+   * Every lane a layout could draw for this viewer with its lanes on, whoever the filter hides and
+   * whoever this device left out: who the mode menu lets choose from.
+   *
+   * @param view - The layout
+   * @returns Their heads, in the order they are drawn
+   */
+  lanesToChoose(view: Types.EffectiveView): LaneRender.LaneHead[] {
+    return this.laneHeadings(this._everyLane(view));
+  }
+
+  /** The same lanes by key alone, of the layout on screen, or of List where it can have none. */
+  get laneKeysToChoose(): string[] {
+    const view = this._host.effectiveView();
+    return this._everyLane(Lanes.LANE_VIEWS.has(view) ? view : 'list').map(({ key }) => key);
+  }
+
+  private _everyLane(view: Types.EffectiveView): ReadonlyArray<Lanes.Lane> {
+    const config = {
+      ...this._unsplit(ViewConfig.resolveEffectiveConfig(this._host.config(), view)),
+      lanes: true,
+    };
+    return this._lanesOf(config, view, NONE_HIDDEN);
   }
 
   /**
