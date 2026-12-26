@@ -598,5 +598,21 @@ export const yearStyles = css`
 
   ${datesStyles}
 
+  /* A press on ‹ or › that waits for a year's events: the corner spinner's ring around the arrow, once
+     it has lasted as long as that takes to show. */
+  .year-view .date-navigation-segment.busy::after {
+    position: absolute;
+    inset: calc(50% - 13px);
+    box-sizing: border-box;
+    border: 2px solid rgba(128, 128, 128, 0.3);
+    border-top-color: currentColor;
+    border-radius: 50%;
+    animation:
+      ccp-spin 0.8s linear infinite,
+      ccp-appear 0s linear 150ms both;
+    content: '';
+    pointer-events: none;
+  }
+
   ${columnsStyles}
 `;

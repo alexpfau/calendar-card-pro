@@ -150,6 +150,12 @@ async function mount(config: Record<string, unknown> = {}) {
   };
 }
 type Mounted = Awaited<ReturnType<typeof mount>>;
+/** Has the next card ask anew: a request left unanswered would keep it waiting. */
+const forgetAll = () => {
+  for (const each of asked) each.answer([]);
+  asked.length = 0;
+  EventUtils.clearPageStore();
+};
 /** What the heading shows: its shorter form where that is drawn, with the full one only spoken. */
 const heading = ({ text }: Mounted) =>
   text('.toolbar-month-text > [aria-hidden]') ?? text('.toolbar-month-text');
@@ -579,6 +585,215 @@ describe('a Planner that scrolls', () => {
     for (const each of forYear()) each.answer([TRIP]);
     await year.settle();
     expect(under()).toEqual(['2027', '2028']);
+  });
+
+  it('names a month once, and says of none that it loads before it is asked for', async () => {
+    const year = await mount({ view_switcher: true });
+    const names = track(year).flatMap((row) => [...row.querySelectorAll('.year-name')]);
+    for (const name of names) {
+      const isButton = name.querySelector('button') !== null;
+      const under = name.querySelector(':scope > span');
+      if (under) expect(under.getAttribute('aria-hidden')).toBe(isButton ? 'true' : null);
+    }
+    const days = track(year).flatMap((row) => [...row.querySelectorAll('.year-day')]);
+    expect(days.length).toBeGreaterThan(365);
+    expect(days.filter((each) => /Loading/.test(each.getAttribute('aria-label')!))).toEqual([]);
+  });
+
+  describe('turned while the months in view are still to come', () => {
+    /** Trips of a year side by side, so that its months are higher than quiet ones. */
+    const full = (year: number) =>
+      Array.from({ length: 12 }, (_, month) =>
+        Array.from({ length: 4 }, (_, at) => ({
+          summary: `Trip ${at}`,
+          start: { date: `${year}-${pad(month + 1)}-03` },
+          end: { date: `${year}-${pad(month + 1)}-20` },
+        })),
+      ).flat();
+    const HIGH = [...full(2028), ...full(2029)];
+    const [BACK, HOME, ON] = [1, 2, 3].map((at) => `.date-navigation button:nth-of-type(${at})`);
+    const answer = async (year: Mounted, from: string) => {
+      for (const each of forYear().filter((one) => one.from === from)) {
+        each.answer(HIGH.filter(({ start }) => start.date >= from));
+      }
+      await vi.advanceTimersByTimeAsync(500);
+      await year.settle();
+    };
+    /** At home in a year of quiet months, nine in view, the next years to be answered by hand. */
+    const atHome = async () => {
+      answers = () => [];
+      const year = await mount();
+      const { _view: view } = year.card._year;
+      view._rows._look = { ...view._guess(1000), room: 619 };
+      year.card.requestUpdate();
+      await year.settle();
+      answers = null;
+      expect(heading(year)).toBe('Dec 2026 – Aug 2027');
+      return year;
+    };
+
+    it('leaves no month out, whatever order the calendars answer in', async () => {
+      const slow = await atHome();
+      const stops: string[] = [];
+      for (let at = 0; at < 3; at++) {
+        await slow.press(ON);
+        await answer(slow, '2027-12-01');
+        await answer(slow, '2028-12-01');
+        stops.push(heading(slow)!);
+      }
+      slow.card.remove();
+      forgetAll();
+      const quick = await atHome();
+      for (let at = 0; at < 3; at++) await quick.press(ON);
+      expect(heading(quick)!.split(' – ')[0]).toBe('Sep 2027');
+      expect(quick.one(ON)!.getAttribute('aria-disabled')).not.toBe('true');
+      await answer(quick, '2028-12-01');
+      expect(heading(quick)!.split(' – ')[0]).toBe('Sep 2027');
+      await answer(quick, '2027-12-01');
+      await answer(quick, '2028-12-01');
+      expect(heading(quick)).toBe(stops[2]);
+    });
+
+    it('says on its button how many turns wait, and forgets them as somebody scrolls', async () => {
+      const year = await atHome();
+      const next = () => year.one(ON)!;
+      const quiet = next().className;
+      expect(next().getAttribute('aria-label')).toBe('Next: September 2027 – May 2028');
+      await year.press(ON);
+      expect(next().className).toBe(quiet);
+      await year.press(ON);
+      expect(next().getAttribute('aria-label')).toBe('Next: Loading calendar events');
+      await year.press(ON);
+      expect(next().getAttribute('aria-label')).toBe('Next ×2: Loading calendar events');
+      expect(next().className).toBe(`${quiet} busy`);
+      await year.press(BACK);
+      expect(next().getAttribute('aria-label')).toBe('Next: Loading calendar events');
+      // Within the month that is at the top, too.
+      const track = year.one('.year-track')!;
+      track.scrollTop += 30;
+      track.dispatchEvent(new Event('scroll'));
+      year.card.requestUpdate();
+      await year.settle();
+      expect(next().className).toBe(quiet);
+    });
+
+    it('waits for no calendar that isn’t drawn', async () => {
+      const press = async (sources: string[], hidden: string[] = []) => {
+        forgetAll();
+        answers = (id) => (id === 'calendar.ben' ? null! : []);
+        const year = await mount({ year: { sources } });
+        const { _view: view } = year.card._year;
+        const viewer = view._host.viewer();
+        vi.spyOn(view._host, 'viewer').mockReturnValue({ ...viewer, hidden: new Set(hidden) });
+        year.card.requestUpdate();
+        await year.settle();
+        await year.press(ON);
+        const { turnsWaiting } = view;
+        year.card.remove();
+        return turnsWaiting;
+      };
+      expect(await press(['calendar.anna'])).toBe(0);
+      expect(await press(['calendar.anna', 'calendar.ben'])).toBe(1);
+      expect(await press(['calendar.anna', 'calendar.ben'], ['profile:ben'])).toBe(0);
+    });
+
+    it('takes a turn back for one the other way, and all of them on the way home', async () => {
+      const year = await atHome();
+      for (const button of [ON, ON, BACK]) await year.press(button);
+      await answer(year, '2027-12-01');
+      expect(heading(year)!.split(' – ')[0]).toBe('Sep 2027');
+      year.card.remove();
+      forgetAll();
+      const home = await atHome();
+      for (const button of [ON, ON, ON, HOME]) await home.press(button);
+      await answer(home, '2027-12-01');
+      expect(heading(home)).toBe('Dec 2026 – Aug 2027');
+    });
+  });
+
+  it('gives focus back to its day where the card was narrow, in an empty year too', async () => {
+    answers = () => [];
+    const year = await mount();
+    const active = () => year.card.shadowRoot.activeElement as HTMLElement;
+    const day = year
+      .all('.year-day')
+      .find((each) => each.getAttribute('aria-label')!.includes('March 17, 2027'))!;
+    day.focus();
+    // Nothing of the year is a row: the card's heading has focus meanwhile.
+    await resize(year, 390);
+    expect(active().className).toContain('toolbar-month-button');
+    await resize(year, 1000);
+    expect(active().getAttribute('aria-label')).toContain('March 17, 2027');
+  });
+
+  it.each([false, true])(
+    'gives focus back where the card was narrow before the year was in, unless it left (%s)',
+    async (leaves) => {
+      answers = () => [];
+      const year = await mount();
+      answers = null;
+      year.card._year.turnYear(1);
+      await year.settle();
+      const active = () => year.card.shadowRoot.activeElement as HTMLElement;
+      const day = year
+        .all('.year-day')
+        .find((each) => each.getAttribute('aria-label')!.includes('March 17, 2028'))!;
+      day.focus();
+      await resize(year, 390);
+      expect(active().className).toContain('toolbar-month-button');
+      const home = '.date-navigation button:nth-of-type(2)';
+      if (leaves) year.one(home)!.focus();
+      await resize(year, 1000);
+      if (leaves) expect(active()).toBe(year.one(home));
+      else expect(active().getAttribute('aria-label')).toContain('March 17, 2028');
+    },
+  );
+
+  it('brings the day with focus into view in a list of dates, in its own year', async () => {
+    answers = () => [
+      { summary: 'Day', start: { date: '2028-02-17' }, end: { date: '2028-02-18' } },
+      { summary: 'First', start: { date: '2027-12-02' }, end: { date: '2027-12-03' } },
+    ];
+    const year = await mount();
+    const { _view: view } = year.card._year;
+    view._rows._look = { ...view._guess(1000), room: 619 };
+    year.card._year.turnYear(1);
+    await year.settle();
+    expect(heading(year)).toBe('Sep 2027 – May 2028');
+    const active = () => year.card.shadowRoot.activeElement as HTMLElement;
+    const label = () => active().getAttribute('aria-label');
+    // A day without an event of its own: the next row stands in for it.
+    year
+      .all('.year-day')
+      .find((each) => each.getAttribute('aria-label')!.includes('February 3, 2028'))!
+      .focus();
+    const brought = vi.spyOn(view._dates, 'show');
+    await resize(year, 390);
+    expect(brought.mock.calls[0][0]).toEqual(new Date(2028, 1, 3));
+    expect(heading(year)).toBe('2027 – 2028');
+    expect(active().closest('.year-item')!.textContent).toContain('Day');
+    await resize(year, 1000);
+    expect(label()).toContain('February 3, 2028');
+  });
+
+  it('finds its months and the day with focus again after the card was narrow', async () => {
+    answers = () => [
+      { summary: 'Day', start: { date: '2028-03-17' }, end: { date: '2028-03-18' } },
+    ];
+    const year = await mount();
+    year.card._year.turnYear(1);
+    await year.settle();
+    const label = () =>
+      (year.card.shadowRoot.activeElement as HTMLElement | null)?.getAttribute('aria-label');
+    year
+      .all('.year-day')
+      .find((each) => each.getAttribute('aria-label')!.includes('March 17, 2028'))!
+      .focus();
+    const was = heading(year);
+    await resize(year, 390);
+    expect(year.one('.year-list')!.contains(year.card.shadowRoot.activeElement)).toBe(true);
+    await resize(year, 1000);
+    expect([heading(year), label()]).toEqual([was, expect.stringContaining('March 17, 2028')]);
   });
 
   it('is a year alone with `scroll: off`, which ‹ and › turn', async () => {
@@ -1519,6 +1734,12 @@ describe('a press in the Planner', () => {
     await vi.advanceTimersByTimeAsync(100);
     expect(focused(year)).toBe(cell(year, 'December 10, 2027'));
     cell(year, 'February 29, 2028').focus();
+    // Once the scroll there has come to its end, it is sure where the months before begin.
+    for (let at = 0; at < 3; at++) {
+      await vi.advanceTimersByTimeAsync(200);
+      vi.advanceTimersToNextFrame();
+    }
+    await year.settle();
     await key(year, 'PageUp');
     expect(focused(year)).toBe(cell(year, 'February 28, 2027'));
     await key(year, 'Enter');
@@ -2166,7 +2387,8 @@ describe('a press in the Planner', () => {
       track.dispatchEvent(new Event('scroll'));
       expect([await draw(), heading(year)]).toEqual([before, 'May – Oct 2026']);
       says.mockReturnValue('Milk');
-      expect(await draw()).toContain('Loading');
+      // Its year is out of view and counted no longer: nothing of it is on its way.
+      expect(await draw()).toBe('Tuesday, December 15, 2026, Anna: Fair');
       expect(focused(year)).toBe(cell15);
       // That once, and not as focus goes elsewhere: the scroll goes on.
       const drawn = vi.spyOn(view._columns, '_drawMonths');

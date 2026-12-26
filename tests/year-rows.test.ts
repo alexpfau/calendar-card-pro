@@ -33,13 +33,20 @@ const planned = (months: ReadonlyArray<YearMonth>, busy: Record<number, number>)
     days: Array.from({ length: month.days }, () => ({ once: [], repeats: [] })),
   }));
 
+/** Every calendar of every year has answered. */
+const READ = { load: {}, version: 1 };
+
 /**
  * A Planner in a room, or in as much as it needs.
  *
  * @param room - The room, in pixels
  * @param years - How many trips at once each month of a year has, by how many on from today's it is
  */
-function rowsIn(room: number | null, years: Record<number, Record<number, number>> = {}) {
+function rowsIn(
+  room: number | null,
+  years: Record<number, Record<number, number>> = {},
+  read: ColumnsHost['read'] = () => READ,
+) {
   const months = (turned: number) => yearMonths('current', new Date(), turned);
   const plans = new Map<number, MonthPlan[]>();
   for (const [turned, busy] of Object.entries(years)) {
@@ -55,9 +62,11 @@ function rowsIn(room: number | null, years: Record<number, Record<number, number
     fills: () => room !== null,
     rightToLeft: () => false,
     requestUpdate: () => {},
+    scrolled: () => {},
     rested: () => {},
     months,
     plan: (turned) => plans.get(turned) ?? [],
+    read,
   };
   const rows = new YearRows(host);
   return { rows };
@@ -171,6 +180,24 @@ describe('a Planner that scrolls', () => {
     expect(rows.reach(new Date(2025, 10, 30), false)).toBe(false);
   });
 
+  it('is sure of its heights for as long as they were read from what there is by now', () => {
+    let next: ReturnType<ColumnsHost['read']> = READ;
+    const { rows } = rowsIn(619, {}, (year) => (year === 1 ? next : READ));
+    expect([rows.isSure, rows.leadsOn(1), rows.beside(1)]).toEqual([
+      true,
+      true,
+      'September 2027 – May 2028',
+    ]);
+    rows.turn(1);
+    // Asked again, answered already, and loaded anew: another height may be on its way each time.
+    for (const read of [undefined, { ...READ, version: 2 }, { ...READ, load: {} }]) {
+      next = read;
+      expect([rows.isSure, rows.leadsOn(1), rows.beside(1)]).toEqual([false, true, undefined]);
+    }
+    next = READ;
+    expect(rows.isSure).toBe(true);
+  });
+
   it('goes on with the months at home, and keeps to those a viewer went to', () => {
     const home = rowsIn(619).rows;
     const away = rowsIn(619).rows;
@@ -233,6 +260,32 @@ describe('a track whose months take other heights once their events are here', (
     expect(inView(on)).toEqual([7, 8]);
   });
 
+  it('is sure of the months in view once they and what is before the last of them have their heights', () => {
+    const FULL = full(MARCH + 5, MARCH + 40);
+    const waits = (month: number) => month >= MARCH + 5 || month < MARCH;
+    const later = { ...layout(full(MARCH - 12, MARCH - 1)), waits: () => false };
+    for (const [by, heights, first, second] of [
+      [1, { ...layout(FULL), waits: () => false }, [5, 6], [7, 8]],
+      [-1, later, [-2, 0], [-4, -3]],
+    ] as const) {
+      const [slow, fast] = [trackAt(), trackAt()];
+      slow.lay({ ...layout(), waits });
+      slow.turn(by);
+      slow.lay(heights);
+      expect(inView(slow)).toEqual(first);
+      slow.turn(by);
+      expect(inView(slow)).toEqual(second);
+      fast.lay({ ...layout(), waits });
+      expect(fast.isSure).toBe(true);
+      fast.turn(by);
+      expect([fast.isSure, fast.mayTurn(-1), fast.mayTurn(1)]).toEqual([false, true, true]);
+      // Another width meanwhile leaves out no month either.
+      fast.lay({ ...layout(undefined, 400), waits });
+      fast.lay(heights);
+      expect([fast.isSure, ...inView(fast)]).toEqual([true, ...first]);
+    }
+  });
+
   it('keeps a month a key went to in view, and one that was picked', () => {
     const key = trackAt();
     key.bring(MARCH + 7);
@@ -246,6 +299,27 @@ describe('a track whose months take other heights once their events are here', (
     expect(inView(picked)).toEqual([12, 16]);
     picked.lay({ ...layout(full(MARCH + 12, MARCH + 23)), lands });
     expect(inView(picked)).toEqual([16, 17]);
+  });
+
+  it('reads a month longer than the view to its end before the next one is first', () => {
+    const heights = (month: number) => (month === MARCH + 1 ? 1200 : 100);
+    const between = (from: number, to: number) => {
+      let px = 0;
+      for (let month = from; month < to; month++) px += heights(month);
+      return px;
+    };
+    const track = trackAt();
+    track.lay({ ...layout(heights), between, view: 500 });
+    const element = document.createElement('div');
+    let top = 0;
+    Object.defineProperty(element, 'scrollTop', { get: () => top, set: (px) => (top = px) });
+    track.place(element);
+    const at = [60, 700, 1290, 1300].map((px) => {
+      top = between(MARCH - 12, MARCH) + px;
+      element.dispatchEvent(new Event('scroll'));
+      return track.first - MARCH;
+    });
+    expect(at).toEqual([1, 1, 1, 2]);
   });
 
   it('keeps the month at the top in another room', () => {

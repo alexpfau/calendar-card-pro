@@ -15,6 +15,7 @@ import {
   type GridWords,
   dayName,
   eachOnce,
+  isNameButton,
   markPress,
   monthName,
   renderMonthName,
@@ -144,7 +145,9 @@ export function renderMonthRow(
       ${renderMonthName(draw, name)}${
         under === undefined
           ? renderUnnamed(draw, name)
-          : html`<span>${under}${renderUnnamed(draw, name)}</span>`
+          : html`<span aria-hidden=${isNameButton(draw, name) ? 'true' : nothing}
+              >${under}${renderUnnamed(draw, name)}</span
+            >`
       }
     </div>
     ${renderDays(draw, at, from === 0 ? Zone.date(today) : null, over)}${renderItems(draw, at, over)}
