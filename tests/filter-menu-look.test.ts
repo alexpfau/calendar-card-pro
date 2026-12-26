@@ -280,6 +280,32 @@ describe('the filter menu draws a calendar’s color in its checkbox (backlog it
       }
   });
 
+  // Backlog item 784: the wash is the icon's own color, so the color alone fell under 3:1 on it.
+  it.each([
+    ['full size’s Close', CARD, '.toolbar-button.close-button', '--error-color'],
+    ['the open sidebar’s button', SEAMS, '.todos-button.pressed', '--primary-color'],
+  ])('draws %s at 3:1 or more on its own wash', (_name, sheet, selector, token) => {
+    const one = (from: Declaration[], at: string, property: string, where?: RegExp) =>
+      flat(find(from, at, property, where)[0].value);
+    expect(one(sheet, selector, 'color')).toBe('var(--calendar-card-accent-ink)');
+    expect(one(sheet, selector, '--calendar-card-accent-ink-source')).toContain(`var(${token}`);
+    const wash = Number(
+      /(\d+)%, var\(--calendar-card-toolbar-fill\)/.exec(one(sheet, selector, 'background'))![1],
+    );
+    const ink = one(CARD, '.toolbar-button', '--calendar-card-accent-ink', /oklch\(from/);
+    const p = Number(/source\) (\d+)%/.exec(ink)![1]) / 100;
+    const k = Number(/calc\(a \* ([\d.]+)\)/.exec(ink)![1]);
+    for (const { text, surface } of THEMES)
+      for (const color of [...MATERIAL, [0xdb, 0x44, 0x37] as Rgb]) {
+        const [l, a, b] = toOklab(color).map((c, i) => c * p + toOklab(text)[i] * (1 - p));
+        const ground = over(
+          mixAlpha({ rgb: color, a: 1 }, { rgb: text, a: 0.08 }, wash / 100),
+          surface,
+        );
+        expect(contrast(fromOklab([l, a * k, b * k]), ground)).toBeGreaterThanOrEqual(3);
+      }
+  });
+
   it('rings the row, not the box, and the box only where the row can', () => {
     const quiet = CARD.filter(
       (d) =>

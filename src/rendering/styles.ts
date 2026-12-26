@@ -1904,12 +1904,13 @@ const frameStyles = css`
   }
 
   /* The overlay's Close: the pill every command is, washed with the theme's error color so it
-     reads as the way out at a glance, and its cross in that color. It deepens under the pointer
+     reads as the way out at a glance, and its cross in that color's ink. It deepens under the pointer
      and while pressed as the others do, from its own wash. Specific enough to hold over the hover
      and press rules. Without color-mix() the wash is a fixed translucent red, which reads on a
      light card and a dark one alike. */
   .toolbar-button.close-button {
-    color: var(--error-color, #db4437);
+    --calendar-card-accent-ink-source: var(--error-color, #db4437);
+    color: var(--calendar-card-accent-ink);
     background: color-mix(
       in srgb,
       var(--error-color, #db4437) 16%,
@@ -3417,7 +3418,9 @@ const contentStyles = css`
    * and points each governed text property at this one, so the three tiers below are the
    * only place the mix is stated. The filter menu's Show all and Hide all take the same ink,
    * with the theme's primary as their source (backlog item 571), and so does the check that
-   * marks a menu's chosen row (THE CARD'S MENUS). accent-text.ts carries the other half of the
+   * marks a menu's chosen row (THE CARD'S MENUS). So do the toolbar's icons on a wash of their
+   * own color, full size's Close and the open sidebar's button, whose color alone fell under the
+   * 3:1 an icon needs on that wash. accent-text.ts carries the other half of the
    * reasoning, including why the progress bar is NOT painted from here.
    *
    * The weights are --badge-ink's, deliberately, and the tiers are the same three: an sRGB
@@ -3426,6 +3429,7 @@ const contentStyles = css`
    * accent; deriving them by two different rules is a difference a user can see and cannot
    * explain. */
   .event,
+  .toolbar-button,
   .legend-menu-action,
   .legend-menu,
   .custom-menu,
@@ -3443,6 +3447,7 @@ const contentStyles = css`
      the text stays as legible as the rest of the card and gives up only the hue. */
   @supports not (color: color-mix(in srgb, red, blue)) {
     .event,
+    .toolbar-button,
     .legend-menu-action,
     .legend-menu,
     .custom-menu,
@@ -3454,6 +3459,7 @@ const contentStyles = css`
 
   @supports (color: color-mix(in oklab, red, blue)) {
     .event,
+    .toolbar-button,
     .legend-menu-action,
     .legend-menu,
     .custom-menu,
@@ -3471,6 +3477,7 @@ const contentStyles = css`
   @supports (color: oklch(from red l c h)) and (content-visibility: auto) and
     (width: round(1px, 1px)) {
     .event,
+    .toolbar-button,
     .legend-menu-action,
     .legend-menu,
     .custom-menu,

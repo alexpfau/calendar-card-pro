@@ -7657,7 +7657,8 @@ class CalendarCardPro extends LitElement {
       // A sidebar no longer drawn lets go of its observers, timers and hold (spec §6.6).
       const sidebar = this._todoSurfaces.get('sidebar');
       if (sidebar && !this._drawsSidebar) {
-        sidebar.dispose();
+        // Going from under focus, it says so; a press on ◧ is said by ◧.
+        sidebar.dispose(this._dockFocusBefore === 'sidebar' && !this._showsTodos);
         this._todoSurfaces.delete('sidebar');
       }
     }
@@ -14632,9 +14633,10 @@ class CalendarCardPro extends LitElement {
 
   /**
    * Hands focus on where the render just made took away the dock's part that held it (spec §6.2,
-   * §9.1): the first start control left, else the switcher's pressed segment, else the collapsed
-   * switcher's pill, else the card itself, so a keyboard is not dropped at the start of the page.
-   * A handoff into the To-dos view has put focus on its pane's title already.
+   * §9.1): to what still leads to the to-dos, `◧` or the switcher's To-do, else the switcher's
+   * pressed segment, else the collapsed switcher's pill, else the first start control, else the card
+   * itself, so a keyboard is not dropped at the start of the page. A handoff into the To-dos view
+   * has put focus on its pane's title already.
    */
   private _handFocusFromDock(): void {
     const before = this._dockFocusBefore;
@@ -14644,9 +14646,11 @@ class CalendarCardPro extends LitElement {
     if (active !== null && active !== this.renderRoot.querySelector('ha-card')) return;
     const root = this.renderRoot;
     const target =
-      root.querySelector<HTMLElement>('.toolbar-start > button') ??
+      root.querySelector<HTMLElement>('.todos-button') ??
+      root.querySelector<HTMLElement>('.view-switcher-segment[data-view="todos"]') ??
       root.querySelector<HTMLElement>('.view-switcher-segment[aria-pressed="true"]') ??
       root.querySelector<HTMLElement>('.view-switcher-pill') ??
+      root.querySelector<HTMLElement>('.toolbar-start > button') ??
       root.querySelector<HTMLElement>('ha-card');
     target?.focus({ preventScroll: true });
   }

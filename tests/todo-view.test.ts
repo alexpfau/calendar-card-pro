@@ -1458,6 +1458,28 @@ describe('the To-dos view', () => {
     expect(card.shadowRoot!.activeElement?.classList.contains('todo-title-menu')).toBe(true);
   });
 
+  it.each([
+    ['a key', true],
+    ['a press', false],
+  ])(
+    'after %s, gives the rail back focus on its stop as it returns: %s',
+    async (_how, keyboard) => {
+      const card = await mount(LIST_CARD, home());
+      await press(card, '[data-view="todos"]');
+      document.dispatchEvent(new Event(keyboard ? 'keydown' : 'pointerdown'));
+      $(card, '.todo-tile[data-at="all"]')!.focus();
+      for (const width of [600, 1200]) {
+        deliverWidth(card, width);
+        vi.advanceTimersByTime(Constants.TIMING.WIDTH_SETTLE_DELAY);
+        await settle([card]);
+      }
+      expect($(card, '.todo-title-menu')).toBeNull();
+      expect(card.shadowRoot!.activeElement === $(card, '.todo-tile[data-at="all"]')).toBe(
+        keyboard,
+      );
+    },
+  );
+
   it('keeps the filter’s button, and focus on it, when widening the card adds ◧ before it (675)', async () => {
     const card = await mount(LIST_CARD, home(), 600);
     await press(card, '[data-view="todos"]');

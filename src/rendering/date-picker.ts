@@ -4,7 +4,7 @@ import { state } from 'lit/decorators.js';
 import { styleMap } from 'lit/directives/style-map.js';
 
 import { DATE_PICKER_TAG } from './dialog-names';
-import { fadeEdges } from './edge-fade';
+import { fadeEdges, measureEdges } from './edge-fade';
 import { weekdayName } from './month';
 import { selectedDayFill, selectedDayInk, todayTileFill, todayTileInk } from './month-marks';
 import { FULL_FEEDBACK, type PointerFeedback } from './pointer-feedback';
@@ -118,6 +118,19 @@ export class DatePicker extends Shell.PopoverShell {
       );
     }
     this._focusGrid();
+  }
+
+  /**
+   * Starts on the selected day, scrolled into the picker's own view for a keyboard: at high zoom or
+   * on a short screen the day stands below what the sheet shows, or under its foot. A press leaves
+   * the picker at its top, as it opens.
+   */
+  protected override _focusStart(): void {
+    // Measured first, so the scroll keeps clear of the foot and the fades from the first draw on.
+    measureEdges(this._panelBody);
+    super._focusStart();
+    const day = this.renderRoot.querySelector<HTMLElement>('.day:focus-visible');
+    day?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
   }
 
   private _focusGrid(): void {
@@ -610,8 +623,9 @@ export class DatePicker extends Shell.PopoverShell {
         padding: 0 16px;
         font-weight: 600;
       }
+      /* The accent's ink reads on the glass; on a button's own gray it takes the text's ink in. */
       .foot .today {
-        color: var(--accent-ink);
+        color: color-mix(in oklab, var(--accent-ink) 85%, var(--text));
       }
       @media (max-width: 374px) {
         .controls {

@@ -387,6 +387,8 @@ export function createView(
   let focusMemo: { key: string; group: string; order: string[]; ring?: HTMLElement } | undefined;
   /** Whether focus was in the rail, which hands it to the title menu when the rail goes. */
   let railFocused = false;
+  /** Whether focus was on the title menu, which hands it to the rail when the rail is back. */
+  let titleMenuFocused = false;
   /** Whether a handoff asked for the pane's title to take focus once drawn (spec §8.7). */
   let focusTitle = false;
   /** The section a handoff started from, brought into view once the pane draws its groups. */
@@ -461,6 +463,11 @@ export function createView(
   const strings = () => session.strings();
   const { countsOf } = peekWords(session);
   const root = () => host.root()?.querySelector<HTMLElement>('.todo-view-surface') ?? null;
+  /** Whether nothing holds focus by now, but the page or the card itself. */
+  const focusLost = () => {
+    const active = deepActive();
+    return !active || active === document.body || active === session.focusTarget();
+  };
   /** Whether focus is on this view's Remove Completed Items controls, never another card's. */
   const focusOnClear = (selector: string) => {
     const active = deepActive();
@@ -3061,6 +3068,7 @@ export function createView(
         @focusin=${(ev: FocusEvent) => {
           const target = ev.target as HTMLElement;
           railFocused = !!target.closest('.todo-rail');
+          titleMenuFocused = !!target.closest('.todo-title-menu, .todo-menu');
           const row = target.closest<HTMLElement>('[data-key]');
           const group = target.closest<HTMLElement>('[data-group]');
           focusMemo =
@@ -3186,11 +3194,13 @@ export function createView(
         );
         const row = [...rows].find((candidate) => !leaving(candidate));
         const info = row?.querySelector('.todo-info');
+        const body = row?.querySelector<HTMLElement>('.todo-body');
+        // The open row went with the button a key had pressed: the row's own button takes focus,
+        // which the details give back to it once they close.
+        if (modality.keyboard && focusLost()) body?.focus({ preventScroll: true });
         openItem(
           details.row,
-          info && getComputedStyle(info).display !== 'none'
-            ? info
-            : (row?.querySelector('.todo-body') ?? undefined),
+          info && getComputedStyle(info).display !== 'none' ? info : (body ?? undefined),
           undefined,
           details.seed,
         );
@@ -3418,12 +3428,19 @@ export function createView(
           ).focus({ preventScroll: true });
         }
       }
-      // The rail went while it held focus: to the title menu button (spec §7.2).
+      // The rail went while it held focus: to the title menu button (spec §7.2). Back again, it
+      // takes the keyboard's focus from that button, which went for it, onto its one Tab stop.
       if (railFocused && !surface.querySelector('.todo-rail')) {
         railFocused = false;
-        const active = deepActive();
-        if (!active || active === document.body || active === session.focusTarget()) {
+        if (focusLost()) {
           surface.querySelector<HTMLElement>('.todo-title-menu')?.focus({ preventScroll: true });
+        }
+      } else if (titleMenuFocused && !surface.querySelector('.todo-title-menu')) {
+        titleMenuFocused = false;
+        if (modality.keyboard && focusLost()) {
+          surface
+            .querySelector<HTMLElement>('.todo-rail [tabindex="0"]')
+            ?.focus({ preventScroll: true });
         }
       }
     },

@@ -62,8 +62,9 @@ export const todoSeamStyles: CSSResult = css`
   }
 
   .todos-button.pressed {
+    --calendar-card-accent-ink-source: var(--primary-color);
     background: color-mix(in srgb, var(--primary-color) 16%, var(--calendar-card-toolbar-fill));
-    color: var(--primary-color);
+    color: var(--calendar-card-accent-ink);
   }
 
   @supports not (color: color-mix(in srgb, red, blue)) {

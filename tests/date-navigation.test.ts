@@ -1079,6 +1079,38 @@ describe('the date navigation', () => {
     expect(labels.filter((label) => !/\p{L}/u.test(label))).toEqual([]);
   });
 
+  it.each([
+    ['a key', true],
+    ['a press', false],
+  ])('opened by %s, brings the day it starts on into its view: %s', async (_how, ringed) => {
+    // At high zoom the day stands below what the sheet shows (backlog item 784).
+    const matches = Element.prototype.matches;
+    const query = ShadowRoot.prototype.querySelector;
+    vi.spyOn(ShadowRoot.prototype, 'querySelector').mockImplementation(function (
+      this: ShadowRoot,
+      selector: string,
+    ) {
+      if (selector !== '.day:focus-visible') return query.call(this, selector);
+      return ringed && this.activeElement && matches.call(this.activeElement, '.day')
+        ? this.activeElement
+        : null;
+    } as typeof query);
+    const seen: unknown[] = [];
+    vi.spyOn(HTMLElement.prototype, 'scrollIntoView').mockImplementation(function (
+      this: HTMLElement,
+      options,
+    ) {
+      seen.push([this.dataset.key, options]);
+    });
+    const card = await mount({ view: 'month', start_date: '2026-06-21' });
+    const picker = await openDatePicker(card);
+    await picker.updateComplete;
+    await vi.advanceTimersByTimeAsync(0);
+    const day = picker.shadowRoot!.activeElement as HTMLElement;
+    expect(day.dataset.key).toBe('2026-06-21');
+    expect(seen).toEqual(ringed ? [['2026-06-21', { block: 'nearest', inline: 'nearest' }]] : []);
+  });
+
   it('browses without turning the card and marks a choice on the same wide Month page', async () => {
     const card = await mount({
       view: 'month',

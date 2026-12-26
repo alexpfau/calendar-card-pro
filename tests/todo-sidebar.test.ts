@@ -1628,13 +1628,16 @@ describe('◧ and the sidebar’s life', () => {
     const card = await mount(CARD, home());
     await measure(card);
     $(card, '.todos-button')!.focus();
-    // Narrower than the sidebar fits: ◧ goes, focus to the start group's next control, the
-    // filter's button (backlog item 670).
+    // Narrower than the sidebar fits: ◧ goes, focus to what still leads to the to-dos, the
+    // switcher's To-do (backlog item 784).
     deliverWidth(card, 700);
     vi.advanceTimersByTime(Constants.TIMING.WIDTH_SETTLE_DELAY);
     await settle([card]);
     expect($(card, '.todos-button')).toBeNull();
-    expect(card.shadowRoot!.activeElement?.classList.contains('legend-button')).toBe(true);
+    expect(card.shadowRoot!.activeElement).toBe($(card, '[data-view="todos"]'));
+
+    // Said by nothing: the button that went was no part of the sidebar.
+    expect($(card, '.todo-status')!.textContent).toBe('');
 
     deliverWidth(card, 1200);
     vi.advanceTimersByTime(Constants.TIMING.WIDTH_SETTLE_DELAY);
@@ -1645,7 +1648,8 @@ describe('◧ and the sidebar’s life', () => {
     vi.advanceTimersByTime(Constants.TIMING.WIDTH_SETTLE_DELAY);
     await settle([card]);
     expect($(card, '.todo-sidebar')).toBeNull();
-    expect(card.shadowRoot!.activeElement?.classList.contains('legend-button')).toBe(true);
+    expect(card.shadowRoot!.activeElement).toBe($(card, '[data-view="todos"]'));
+    expect($(card, '.todo-status')!.textContent).toBe('Sidebar closed');
   });
 
   it('keeps the sidebar open on the way back from To-dos and after a reconnect', async () => {

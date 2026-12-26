@@ -245,6 +245,7 @@ describe('color-mix() where Safari before 16.2 has none', () => {
       '.summary-line { --calendar-card-toolbar-fill }',
       '.summary-line { --calendar-card-toolbar-fill-hover }',
       '.summary-line { --calendar-card-toolbar-fill-pressed }',
+      '.toolbar-button { --calendar-card-accent-ink }',
       '.toolbar-button.close-button { background }',
       '.toolbar-button.close-button:active { background }',
       '.toolbar-button.close-button:hover { background }',

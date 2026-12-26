@@ -45,7 +45,7 @@ import type { arriveFrom, switchSide } from '../utils/switch-motion';
 import type { ChoiceMembers, TodoChoice } from '../utils/todo-choice';
 
 /** The kit's shape; a change to it is a new version, which the card and module must share. */
-export const KIT_VERSION = 225;
+export const KIT_VERSION = 226;
 
 /**
  * What the card hands `todos.js`: the card's own Lit, and its logger. Only what the card already
@@ -551,8 +551,12 @@ export interface TodoSurfaceHandle {
   updated?(): void;
   /** Forgets list-page sort overrides held by a mounted To-dos view. */
   resetSorts?(): void;
-  /** Releases its leases, observers, timers and listeners. */
-  dispose(): void;
+  /**
+   * Releases its leases, observers, timers and listeners.
+   *
+   * @param underFocus - Whether it goes with focus in it, which the sidebar then says
+   */
+  dispose(underFocus?: boolean): void;
 }
 
 /** What the card's own controls show once `todos.js` counts: `◧`'s dot, the rail and +. */
