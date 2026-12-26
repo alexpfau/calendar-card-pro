@@ -723,10 +723,32 @@ export const gridStyles: CSSResult = css`
     font-size: var(--calendar-card-font-size-event);
     line-height: 1.2;
     color: var(--secondary-text-color);
-    text-align: start;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    white-space: pre;
     cursor: pointer;
+    display: flex;
+    align-items: center;
+  }
+
+  .grid-more > * {
+    flex: none;
+  }
+
+  /* The words give way before the number does, which cut would say a smaller count. Where they
+     don't fit whole they fall to a second line, under the empty box that holds the first, and
+     that line is out of sight. */
+  .grid-more > .grid-more-words {
+    display: flex;
+    flex: 0 1 auto;
+    flex-wrap: wrap;
+    align-content: start;
+    min-width: 0;
+    height: 1.2em;
+    overflow: hidden;
+  }
+
+  .grid-more-words::before {
+    content: '';
+    height: 1.2em;
   }
 
   @media (hover: hover) {
@@ -763,7 +785,7 @@ export const gridStyles: CSSResult = css`
     padding-inline: 3px 5px;
     overflow: visible;
     font-weight: 500;
-    text-align: end;
+    justify-content: flex-end;
   }
 
   /* Its press reaches a little under its row. */

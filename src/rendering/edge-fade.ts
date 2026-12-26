@@ -114,8 +114,9 @@ export interface FadeOptions {
    */
   readonly follows?: boolean;
   /**
-   * Whether it rests on whole columns, so that nothing of it changes while it is scrolled sideways:
-   * WebKit snaps at once where a scroller's mask does, and then goes a column too far.
+   * Whether it rests on whole columns, or whole rows where it scrolls down alone, so that nothing of
+   * it changes while it is scrolled along them: WebKit snaps at once where a scroller's mask does, and
+   * then goes one too far.
    */
   readonly snaps?: boolean;
   /** Reads what stays in place over it. */
@@ -238,7 +239,7 @@ class Region {
   private _settling?: ReturnType<typeof setTimeout>;
   /** How far it is from each end, up to a fade's length: what a scroll compares with. */
   private readonly _near = [-1, -1, -1, -1];
-  /** How far it was scrolled sideways as it was last drawn, and what waits for one that snaps to rest. */
+  /** How far along them it was scrolled as it was last drawn, and what waits for one that snaps to rest. */
   private _from = 0;
   private _resting?: ReturnType<typeof setTimeout>;
   /** Whether it scrolled since its description began to wait for that to settle. */
@@ -494,7 +495,7 @@ class Region {
   private _draw(scrolling = false): void {
     const m = this._measured;
     if (m && this._resting !== undefined) return;
-    this._from = this._element.scrollLeft;
+    this._from = this._along;
     const wait = { top: 0, right: 0, bottom: 0, left: 0 };
     const long = { ...wait };
     if (m) {
@@ -548,9 +549,14 @@ class Region {
     this._drawLine(asLine ? m : null, waiting);
   }
 
-  /** Whether it snaps and is on its way sideways: what it is drawn with waits until it rests. */
+  /** How far it is scrolled along what it rests on. */
+  private get _along(): number {
+    return this._options.axis === 'y' ? this._element.scrollTop : this._element.scrollLeft;
+  }
+
+  /** Whether it snaps and is on its way there: what it is drawn with waits until it rests. */
   private _snapsOn(): boolean {
-    if (!this._options.snaps || this._element.scrollLeft === this._from) return false;
+    if (!this._options.snaps || this._along === this._from) return false;
     clearTimeout(this._resting);
     this._resting = setTimeout(() => {
       this._resting = undefined;

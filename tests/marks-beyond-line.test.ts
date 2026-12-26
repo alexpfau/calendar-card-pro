@@ -455,6 +455,7 @@ const CUTS_INLINE_AXIS: Record<string, string[] | string> = {
   '.grid-low .column-date-content': 'one line, whose weekday goes whole where it has no room',
   '.grid-low .column-date-content .month': 'nothing shows of it, only a screen reader reads it',
   '.grid-more': 'a button, whose own padding is its room',
+  '.grid-more > .grid-more-words': 'the words around a count, shown whole or not at all',
   '.month-narrow-marks': 'a capsule of colored segments, which draws no text',
   '.month-day-list-probe': 'the day’s list staged for the card to fit from, never seen',
   '.month-weeks': 'a low card’s small weeks, which hold no event’s text',

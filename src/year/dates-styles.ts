@@ -95,7 +95,14 @@ export const datesStyles = css`
     min-width: 0;
   }
 
+  /* A long word breaks rather than take the room of its dates. */
+  .year-often-thing > [dir] {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
   .year-often-thing > b {
+    flex: none;
     font-weight: 500;
     font-variant-numeric: tabular-nums;
   }

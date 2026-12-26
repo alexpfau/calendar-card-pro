@@ -133,6 +133,9 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'audit.whole_note': 'One value for every layout.',
   'audit.all_layouts_note': 'Every layout uses these unless it has its own.',
   'audit.agenda_note': 'List and Day Cards use these unless one has its own.',
+  // At a page's foot, where something on it is set: every one of its settings back, in one step.
+  'reset.page_one': 'Reset This Page (1 Setting)',
+  'reset.page': 'Reset This Page ({count} Settings)',
   'audit.reset_all': 'Reset All in {layout}',
   'audit.reset_all_done': 'Reset every value stored for {layout}.',
   'audit.change_here': 'Change Here',
@@ -575,7 +578,10 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'gate.when.calendar_filter': 'the toolbar shows a calendar filter',
   'gate.when.narrow_start': 'narrow cards open in a layout of their own',
   'gate.when.narrow_mode': 'narrow cards open in Agenda, Grid or Month',
+  'gate.when.planner': 'viewers can pick Planner',
   'gate.when.month_columns': 'viewers can pick Month Columns',
+  'gate.when.full_size_days':
+    'full size opens in Agenda or Grid, or its Layout Switcher offers one of them',
   'gate.when.week_numbers': 'week numbers are shown',
   'gate.when.month_rule': 'a month rule is drawn',
   'gate.when.duplicates': 'duplicates are filtered',
@@ -604,7 +610,9 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'gate.needs.calendar_filter': 'a calendar filter in the toolbar',
   'gate.needs.narrow_start': 'a layout for narrow cards',
   'gate.needs.narrow_mode': 'Agenda, Grid or Month for narrow cards',
+  'gate.needs.planner': 'Planner among the modes viewers can pick',
   'gate.needs.month_columns': 'Month Columns among the modes viewers can pick',
+  'gate.needs.full_size_days': 'Agenda or Grid at full size',
   'gate.needs.calendar': 'a calendar on the card',
   'gate.needs.no_todo_list': 'a card without to-do lists',
 
@@ -849,6 +857,8 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'quick_setup.review.toolbar': 'Toolbar',
   'quick_setup.review.days': '{count} days',
   'quick_setup.review.days_one': '1 day',
+  // On the year's line of the review, where its Planner doesn't scroll: "Year · All twelve months in view".
+  'quick_setup.review.whole_year': 'All twelve months in view',
   // Grid's hours on its line in the review, on the card's clock: "7:00 AM–10:00 PM".
   'quick_setup.review.hours': '{from}–{until}',
   'quick_setup.review.hours_note': '{layout} leaves out events entirely outside its hours.',
@@ -1244,9 +1254,9 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'profiles.lane.with': 'Share With',
   'profiles.lane_note':
     'Where its events and to-dos go while a layout draws lanes. With Share a Lane, it takes no column of its own.',
-  // Under No Lane for To-dos, which takes only a profile's lists out: its calendars always have a lane.
+  // Under No Lane for To-dos, which takes only a profile's lists out of the lanes: its calendars always have one.
   'profiles.lane_none_note':
-    'Its events keep a lane of their own and stay in view. Its to-dos are on no day while a layout draws lanes; the sidebar and the To-do view keep them. To take no column at all, choose Share a Lane.',
+    'Its events keep a lane of their own and stay in view. Its to-dos run across all the lanes while a layout draws them. To take no column at all, choose Share a Lane.',
   'profiles.lane.named': 'Its events share the lane {lane}, named in YAML.',
   // A profile's page's heading over its conditions, and the words search finds it by.
   'profiles.who_sees_it': 'Who Sees It',
@@ -1334,9 +1344,6 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
     'to-dos under the days, to-dos under the calendar, to-dos below',
   'todo_list.show_in_calendar.helper':
     'Dated to-dos appear on calendar days, in a lane where a layout draws lanes. This doesn’t change the sidebar or the To-do view.',
-  // Under Show on Calendar Days while a layout draws lanes and the list has none.
-  'todo_list.show_in_calendar.needs_lane':
-    'Needs a lane to show in {layouts}. Choose one under its profile’s Lane.',
   'todo_list.show_in_calendar.no_dates':
     '{list} can’t set due dates here. Dates its integration sends still appear on calendar days.',
   // What a list can do, read from Home Assistant: only what the card uses.
@@ -2358,6 +2365,13 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'year.modes.aliases': 'mode menu, mode button, allowed modes, lock the mode',
   'year.modes.helper':
     'What the button beside the date offers. The mode the year opens in is always offered.',
+  // The Planner's own: whether it runs on through the years or shows one at a time.
+  'year.scroll': 'Scroll Through Months',
+  'year.scroll.aliases': 'vertical scroll, endless, all twelve months, whole year',
+  'year.scroll.helper':
+    'The months go on up and down inside the card, in rows that read well. Off shows one year at a time, all twelve months in the card’s height, for a wall that should show the year at a glance.',
+  'year.scroll.option.auto.label': 'On',
+  'year.scroll.option.off.label': 'One Year at a Time',
   'year.months': 'Months Side by Side',
   'year.months.aliases': 'columns, how many months, wall calendar',
   'year.months.helper':

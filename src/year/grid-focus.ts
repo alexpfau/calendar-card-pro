@@ -105,7 +105,9 @@ export class GridFocus {
     const isHere = isIn(months, day);
     const date = Zone.date(day);
     if (isHere && (held.onName || (first <= date && date <= last))) return;
-    const wanted = isHere ? date : day < Zone.at(months[0].year, months[0].month, 1) ? first : last;
+    // Where dates are columns, the same one is in sight in every month.
+    const isBefore = day < Zone.at(months[0].year, months[0].month, 1);
+    const wanted = isHere || !this._host.upright ? date : isBefore ? first : last;
     const apart = ({ year, month }: YearMonth) =>
       Math.abs((year - Zone.year(day)) * 12 + month - Zone.month(day));
     for (const { year, month, days } of [...months].sort((a, b) => apart(a) - apart(b))) {

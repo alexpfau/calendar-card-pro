@@ -12,7 +12,8 @@
 import { HELD, fromAgenda, inheritedLayouts, modeNameKey, wordOf } from './layout-lines';
 import { toNested, toWorking } from './profiles';
 import { interpolate } from './strings';
-import { DEFAULT_CONFIG, mergeConfig, toValidNumber } from '../../config/config';
+import { SWITCHER_LAYOUTS, type SwitcherLayout, switcherLayout } from './workspace';
+import { DEFAULT_CONFIG, mergeConfig, resolveToolbar, toValidNumber } from '../../config/config';
 import { overlayConfig, overlayView, pressActionReaches } from '../../config/overlay';
 import { resolveTodoSetup } from '../../config/todo-config';
 import type * as Types from '../../config/types';
@@ -249,6 +250,22 @@ export const fullSizePreview = memoizeLast(
     return { view, config: toWorking(asOpened(first)), start: 'todos' };
   },
 );
+
+/**
+ * The layouts full size can show that count days: the one it opens in, and those its Layout Switcher
+ * offers. Month draws its weeks and Year its months, so with those alone Days To Show does nothing.
+ *
+ * @param config - The configuration as the editor holds it
+ * @returns The layouts, in the switcher's order
+ */
+export function fullSizeCounts(config: Readonly<Types.Config>): ReadonlyArray<SwitcherLayout> {
+  const start = switcherLayout(fullSizeView(config));
+  const { show, viewSwitcher, switcherViews } = resolveToolbar(fullSizeToolbarConfig(config));
+  const offered = show && viewSwitcher ? switcherViews.map(switcherLayout) : [];
+  return SWITCHER_LAYOUTS.filter(
+    (each) => (each === 'agenda' || each === 'grid') && (each === start || offered.includes(each)),
+  );
+}
 
 /** The full-size card's configuration without `overlay:`, by the configuration it is built from. */
 const withoutOwn = new WeakMap<object, Record<string, unknown>>();

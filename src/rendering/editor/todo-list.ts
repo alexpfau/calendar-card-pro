@@ -17,7 +17,6 @@
 
 import { LABEL_MEMBERS, asEntityConfig, labelTypeOf, storedLabel, tagPartToLine } from './entities';
 import type { HaFormSchema } from './ha-form';
-import { drawn } from './layout-lines';
 import {
   LABEL_ICON_SOURCE,
   LABEL_IMAGE_SOURCE,
@@ -28,17 +27,14 @@ import {
 import { todoListSchemaFor } from './schemas/todo-list';
 import type { ListsBefore } from './todo-yaml';
 import { deepEqual } from './value';
-import { normalizeEntities } from '../../config/config';
 import { todoListIds } from '../../config/todo-config';
 import type * as Types from '../../config/types';
-import * as ViewConfig from '../../config/view';
 import { calendarColors, linkedColor, listColorTokens } from '../../todos/colors';
-import { listLane, normalizeTodoLists, resolveLinks } from '../../todos/config';
+import { normalizeTodoLists, resolveLinks } from '../../todos/config';
 import { isTodoListId as isListId } from '../../todos/id';
 import { READS_FROM, WRITES_FROM, atLeast, parseVersion } from '../../todos/version';
 import { FEATURE as LIST_FEATURE } from '../../todos/writes';
 import * as Helpers from '../../utils/helpers';
-import { laneUniverse } from '../../utils/lanes';
 
 /** The lists as stored: `todo_lists`, each entry as written, and a key per entry. */
 export interface TodoListState {
@@ -191,39 +187,6 @@ export function listsBefore(raw: Readonly<Record<string, unknown>>): ListsBefore
 
 /** A list's label fields: the members it stores and the two sources read off its value. */
 export const LABEL_FIELDS = [...LABEL_MEMBERS, LABEL_ICON_SOURCE, LABEL_IMAGE_SOURCE] as const;
-
-/**
- * The layouts that draw lanes and so leave this list off their days: it shows on calendar days, but
- * no lane the card draws is its own, from `lane` or from the calendar it links (`todos/calendar.ts`
- * › `drawnOn`). The flag keeps its meaning in the layouts that draw no lanes, where the list is
- * drawn anyway, so it is never read as off.
- *
- * @param entry - The entry as written
- * @param config - The card's configuration
- * @returns The layouts, in the card's order; none where the list shows in each, or shows nowhere
- */
-export function layoutsNeedingLane(
-  entry: unknown,
-  config: Readonly<Types.Config>,
-): Types.EffectiveView[] {
-  const [list] = normalizeTodoLists([entry]);
-  const entities = normalizeEntities([...(config.entities ?? [])]);
-  if (list === undefined || list.show_in_calendar === false || entities.length === 0) return [];
-  const { lane } = resolveLinks([list], entities)[0];
-  const here = listLane(lane, entities);
-  // Each layout lays out its own lanes (`laneUniverse`): Grid leaves a calendar that keeps only
-  // all-day events out of them, so the lane a list takes from it is not drawn there.
-  return (['list', 'column', 'grid'] as const).filter((view) => {
-    const effective = ViewConfig.resolveEffectiveConfig(drawn(config), view);
-    const universe = laneUniverse(
-      { ...effective, entities, todo_lists: [{ entity: list.entity, lane }] },
-      view,
-    );
-    return (
-      universe.length > 0 && !(here !== undefined && universe.some((each) => each.key === here))
-    );
-  });
-}
 
 /**
  * A list's form data: its name and color where written, whether it shows on calendar days, on

@@ -1325,6 +1325,21 @@ describe('Quick Setup', () => {
     expect(rows).toContain('Which Twelve Months?: Calendar year, January to December');
     expect(rows).toContain('Calendars in Year: calendar.anna');
 
+    const layouts = () => reviewRows(editor).find((row) => row.startsWith('Layouts: '));
+    expect(layouts()).toMatch(/^Layouts: Year;/);
+
+    // Hung across, the review says that all of it is in view, in words and not as a path.
+    for (let i = 0; i < 4; i++) await click(editor, '[data-quick-setup-back]');
+    await click(editor, `${hangs} [value="planner"]`);
+    expect(shownConfig(editor)).toMatchObject({ year: { planner: { scroll: 'off' } } });
+    while (root(editor).querySelector('[data-quick-setup-next]') !== null) {
+      await click(editor, '[data-quick-setup-next]');
+    }
+    expect(layouts()).toMatch(/^Layouts: Year · All twelve months in view;/);
+    expect(
+      root(editor).querySelector('[data-quick-setup-folded="others"]')?.textContent ?? '',
+    ).not.toMatch(/scroll/i);
+
     // Another example that opens in a year asks for its calendars alone.
     for (let i = 0; i < 6; i++) await click(editor, '[data-quick-setup-back]');
     await click(editor, '[data-story="simple_agenda"]');

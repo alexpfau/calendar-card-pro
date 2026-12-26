@@ -2852,6 +2852,13 @@ class CalendarCardPro extends LitElement {
       // As drawn: working it out again reads the page.
       ViewConfig.fixedHeight(this._effectiveConfigCache?.resolved ?? this.config),
     held: () => this._edits.pressHeld,
+    holds: (from, days) => {
+      const todos = this._todosOn(from, days) ?? [];
+      return [
+        this.events.length,
+        ...todos.map((held) => todoLeaves(held)?.count(held) ?? 0),
+      ].join();
+    },
     isConnected: () => this.isConnected,
     renderRoot: () => this.renderRoot,
     requestUpdate: () => this.requestUpdate(),

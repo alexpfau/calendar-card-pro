@@ -377,13 +377,13 @@ export function joinHeldDays(hass: Types.Hass, load: StoredLoad, home: StoredLoa
       return shared(one, other).every((events, index) => events === said[index]);
     }),
   );
-  if (!agree || namesApart(parts, whole)) return false;
+  const from = { start: window.start.getTime(), end: window.end.getTime() };
+  if (!agree || doubted(parts, whole, from)) return false;
 
   const lastSuccess: Record<string, number> = {};
   for (const id of ids) {
     lastSuccess[id] = Math.min(...parts.map(({ entry }) => lastSuccessOf(entry, id)!));
   }
-  const from = { start: window.start.getTime(), end: window.end.getTime() };
   writeStoredEntry(
     'page',
     cacheKey,
@@ -414,46 +414,48 @@ const occurrenceOf = ({ uid, recurrence_id: id, rrule }: Types.CalendarEventData
   uid && (id || !rrule) ? JSON.stringify([uid, id ?? '']) : null;
 
 /**
- * Whether loads tell of the same occurrence differently, as where it was moved from the days of one
- * to those of another. A uid alone that one load holds twice is a series', whose occurrences the
- * calendar doesn't tell apart, and says nothing.
+ * Whether a page made of loads would show an occurrence as an older one of them has it where a newer one
+ * has it otherwise, as where it was moved from the days of one to those of another. The newer one's own is
+ * right as it stands, so a page asked for once, the newest load by then, is not doubted for it again.
+ *
+ * A uid alone that a load holds twice is a series', whose occurrences the calendar doesn't tell apart, and
+ * says nothing. One that repeats less often looks like a moved event, and has a page asked for once for it.
  *
  * What no identity gives away stays unseen until its load is due: an event without a uid moved
  * that way, or one deleted that a single load holds.
  *
- * @param parts The loads to be joined
+ * @param parts The loads the page would be made of, the newest first
  * @param held Every load held, which may show that a uid is a series'
+ * @param window The page's days
  */
-function namesApart(
+function doubted(
   parts: ReadonlyArray<{ entry: Types.CacheEntry }>,
   held: ReadonlyArray<{ entry: Types.CacheEntry }>,
+  window: { start: number; end: number },
 ): boolean {
   if (parts.length < 2) return false;
-  const byOccurrence = (events: Types.CalendarEventData[]) => {
-    const found = new Map<string, Types.CalendarEventData[]>();
-    for (const event of events) {
-      const key = occurrenceOf(event);
-      if (key !== null) found.set(key, [...(found.get(key) ?? []), event]);
+  const series = new Set<string>();
+  for (const { entry } of held) {
+    const seen = new Set<string>();
+    for (const event of entry.events) {
+      const key = event.recurrence_id ? null : occurrenceOf(event);
+      if (key !== null && seen.has(key)) series.add(key);
+      if (key !== null) seen.add(key);
     }
-    return found;
-  };
-  const series = new Set(
-    held.flatMap(({ entry }) =>
-      [...byOccurrence(entry.events)]
-        .filter(([, events]) => events.length > 1 && !events[0].recurrence_id)
-        .map(([key]) => key),
-    ),
-  );
-  const told = new Map<string, string>();
-  return parts.some(({ entry }) =>
-    [...byOccurrence(entry.events)].some(([key, events]) => {
-      if (series.has(key)) return false;
-      const now = LiveCalendars.fingerprintEvents(events);
-      const before = told.get(key) ?? now;
-      told.set(key, now);
-      return before !== now;
-    }),
-  );
+  }
+  const told = new Map<string, Set<string>>();
+  return parts.some(({ entry }) => {
+    const own: Array<readonly [string, string]> = [];
+    for (const event of entry.events) {
+      const key = occurrenceOf(event);
+      if (key === null || series.has(key)) continue;
+      const said = LiveCalendars.fingerprintEvents([event]);
+      if (told.get(key)?.has(said) === false && fallsIn(event, window)) return true;
+      own.push([key, said]);
+    }
+    for (const [key, said] of own) told.set(key, (told.get(key) ?? new Set()).add(said));
+    return false;
+  });
 }
 
 /** Whether some of an event is in a window, as Home Assistant is asked for it. */

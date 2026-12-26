@@ -24,6 +24,9 @@ export function screenCap(toolbar: boolean): string {
   return `min(${UI.MONTH_CARD_HEIGHT[toolbar ? 'toolbar' : 'plain']}, 100svh - ${UI.SCREEN_CHROME}px)`;
 }
 
+/** What the screen leaves a card, for a view that is as high as it needs up to there. */
+export const SCREEN_ROOM = `calc(100svh - ${UI.SCREEN_CHROME}px)`;
+
 /**
  * A card's height as its author wrote it, or the most it takes by itself, as one CSS length.
  *

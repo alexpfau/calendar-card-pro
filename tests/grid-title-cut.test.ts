@@ -347,6 +347,8 @@ describe('a grid title stops at the last whole line its block shows', () => {
     expect(at(needs(3))).toBe('lake with');
     expect(at(needs(3), true, true)).toBe('lake with');
     expect(at(needs(4))).toBeNull();
+    // Told in whole pixels, as the rows under it are: 1.2 px over is 65 in 64, which fits.
+    expect(at(needs(3) - 1.2)).toBe('lake with');
   });
 
   it('never ends a title on its labels to make room for the time', () => {

@@ -5372,30 +5372,6 @@ export class CalendarCardProEditor extends LitElement {
     if (field.id !== SHOW_IN_CALENDAR) return show;
     const entity = String(TodoList.entityOf(entry) ?? '');
     const notes: Array<{ text: string }> = [];
-    // A layout that draws lanes leaves a list with none off its days, and the flag still means on.
-    // Read as the card reads it: the list carries its profile's lane, beside the card's calendars.
-    const flat = CardProfiles.flattenProfiles(
-      Profiles.toNested(this._rawConfig).profiles,
-      this._rawConfig.accent_color,
-      undefined,
-      this._rawConfig.duplicate_accent_color,
-    );
-    const flatList = flat.todo_lists.find((each) => each.entity === entity) ?? entry;
-    const laned = TodoList.layoutsNeedingLane(flatList, {
-      ...this._config!,
-      entities: flat.entities,
-    });
-    if (laned.length > 0) {
-      notes.push({
-        text: this._string(ctx, 'todo_list.show_in_calendar.needs_lane', {
-          layouts: EditorLocalize.formatList(
-            ctx.language,
-            laned.map((view) => this._layoutTitle(view, ctx)),
-            'conjunction',
-          ),
-        }),
-      });
-    }
     // A list that cannot take due dates here still shows the dates its integration sends.
     if (!TodoList.takesDates(entity, this.hass ?? undefined)) {
       notes.push({
@@ -5522,7 +5498,9 @@ export class CalendarCardProEditor extends LitElement {
       'id' in this._jump.target &&
       this._jump.target.id === field.id;
     const folds =
-      !isSwitch && atDefault && (why === 'every' || why === 'added' || (taken && why !== 'stored'));
+      !isSwitch &&
+      ((atDefault && (why === 'every' || why === 'added' || (taken && why !== 'stored'))) ||
+        (state?.aside === true && words?.kind !== 'set-full-size'));
     // Opened on its own key: a family's members are live together, but each opens and folds alone,
     // so opening one never moves the head of another.
     const open = isSwitch || !folds || this._added.has(key) || jumped;
@@ -10619,8 +10597,64 @@ export class CalendarCardProEditor extends LitElement {
               () => this._open(this._topic(next.page.id, next.scope), 'continue', 'replace'),
             )
       }
+      ${this._renderResetPage(page, ctx, whole ? undefined : scope)}
       ${PageView.footBack(t, this._back, docsUrl(page.id))}
     </div>`;
+  }
+
+  /**
+   * Reset This Page, while something of the page's own is set: every such line in one undo step, as
+   * Stored Settings' Reset All takes a layout's. A layout's topic takes what it edits, all its modes
+   * together or the one picked, and nothing another page is home to (`plan.ts` › `storedLines`).
+   *
+   * @param page - The page
+   * @param ctx - Schema context
+   * @param scope - The layout whose topic it is, undefined for a page of the card's own
+   * @returns The button, or nothing
+   */
+  private _renderResetPage(
+    page: PageDef,
+    ctx: SchemaCtx,
+    scope: Workspace.Scope | undefined,
+  ): TemplateResult | typeof nothing {
+    const t = this._t(ctx);
+    const { edited } = ctx;
+    const workspace = ctx.workspace ?? ctx.view;
+    const own = Plan.storedLines(
+      page,
+      this._seen(edited).raw,
+      scope === 'agenda' && edited ? LayoutLines.viewsOf(edited) : [workspace],
+      this._config!,
+    );
+    // What `overlay:` holds besides, which Full-Size Settings lists and removes a line at a time.
+    const others = FULL_SIZE_PAGES.has(page.id)
+      ? Audit.fullSizeLines(this._rawConfig.overlay, this._config!).map(({ path }) => path)
+      : [];
+    const lines = [...own, ...others];
+    if (lines.length === 0) return nothing;
+    const title = this._pageTitle(page, ctx);
+    const where =
+      scope === undefined
+        ? undefined
+        : ctx.place === undefined
+          ? this._layoutPlace(scope, ctx)
+          : this._modeName(ctx.place, ctx);
+    const name = where === undefined ? title : `${where} · ${title}`;
+    const label =
+      lines.length === 1
+        ? t('reset.page_one')
+        : this._string(ctx, 'reset.page', { count: lines.length });
+    const step = this._string(ctx, 'history.reset', { setting: name });
+    return PageView.resetPage(label, () => {
+      this._commit(step, undefined, () =>
+        this._applyReset(
+          lines.map((path) => ({ kind: 'path' as const, path, edited })),
+          [],
+        ),
+      );
+      this._say(`${step}.`);
+      this._focusSoon(['.page-title']);
+    });
   }
 
   /**
@@ -20714,6 +20748,7 @@ export class CalendarCardProEditor extends LitElement {
       each === 'month' || each === 'year'
         ? undefined
         : ViewConfig.resolveEffectiveConfig(config, each).days_to_show;
+    const wholeYear = layouts.includes('year') && QuickSetup.showsWholeYear(built);
     // A layout as the card draws it: its days, and Grid's hours, which decide what it shows.
     const layoutLine = (config: Types.Config, each: Types.EffectiveView): string => {
       const days = daysOf(config, each);
@@ -20730,6 +20765,9 @@ export class CalendarCardProEditor extends LitElement {
       if (each === 'grid') {
         const [from, until] = QuickSetup.gridHours(config, this.hass);
         parts.push(t('quick_setup.review.hours', { from, until }));
+      }
+      if (each === 'year' && config === merged && wholeYear) {
+        parts.push(t('quick_setup.review.whole_year'));
       }
       return parts.join(Summary.SUMMARY_SEPARATOR);
     };
@@ -20924,6 +20962,8 @@ export class CalendarCardProEditor extends LitElement {
     const others = QuickSetupReview.otherWritten(built, [
       ...(asksYear ? ['year.sources', ...(answers.layout === 'year' ? ['year.start'] : [])] : []),
       ...(asksYear && firstMonth !== undefined ? ['year.start_month'] : []),
+      // The row of the layouts says it, as All twelve months in view.
+      ...(wholeYear ? ['year.scroll'] : []),
       ...(asksDays ? ['now_next'] : []),
       ...(shared === undefined ? [] : ['idle_return']),
     ]);
