@@ -48,6 +48,7 @@ setting has a value for every layout:
 | **Days**             | How each day announces itself: its date, week numbers, today and its indicator, past days and weekends, and Grid's and Month's shading                                                       |
 | **Event Appearance** | What each event shows, Grid's now line and overlapping events, and how each part looks, Month's day text included                                                                            |
 | **Size & Spacing**   | The card's height and spacing, Grid's hour height and hour labels, a list's columns, a compact list's and the narrow month's heights, what each layout draws on a narrow card, and the rules |
+| **Shared Screen**    | For Family Hub and Year on the Wall: whether two lines say what is on now, whether viewers may change lanes, and when the card goes back to its start                                        |
 | **Weather**          | This layout's forecast in the day header and beside each event, Month's beside its events only, and the weather entity every layout shares                                                   |
 
 **Which Events** opens with **Date Range**: Days to Show, and Start Date's choices, which write
@@ -219,7 +220,7 @@ what a story cannot know about your home: the title, your calendars, which layou
 in, your weather and how the card should answer a tap. Use it on a new card to get a finished-looking one in a few steps, or
 on an existing card to try a different look without retyping anything.
 
-Quick Setup offers six starting points: a Simple Agenda and five of the stories. Pick one and the
+Quick Setup offers seven starting points: a Simple Agenda and six of the stories. Pick one and the
 preview draws it at once, on your own calendars as soon as you name them.
 
 A fresh card offers Quick Setup in a banner at the top of the overview. A card that already holds
@@ -267,14 +268,14 @@ agenda:
     month_separator_label: true
 ```
 
-| Step                  | What it asks                                                                                                                                                                                                                                                             |
-| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| **Starting Point**    | [Simple Agenda](/guide/usage#your-first-card), [Family Hub](/guide/family-calendar), [Small Card, Big Picture](/guide/small-card-big-picture), [Now & Next](/guide/now-and-next), [Birthdays & Holidays](/guide/birthdays-and-holidays) or [House Log](/guide/house-log) |
-| **Title & Calendars** | The card's title, and its calendars; at least one                                                                                                                                                                                                                        |
-| **Layouts & Toolbar** | What the card opens in where it is wide, and what it opens in where it is narrow, such as on a phone; whether to show the toolbar, and which layouts its view switcher offers                                                                                            |
-| **Weather**           | A weather entity, or none                                                                                                                                                                                                                                                |
-| **Taps**              | Whether pressing an event opens it, and what pressing a day does: Open Day, Open Day Panel or Add Event                                                                                                                                                                  |
-| **Review**            | Every answer under the page of the editor where you change it later, each setting Apply replaces, everything else the example writes, and the whole card as YAML, then **Apply**                                                                                         |
+| Step                  | What it asks                                                                                                                                                                                                                                                                                                                    |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Starting Point**    | [Simple Agenda](/guide/usage#your-first-card), [Family Hub](/guide/family-calendar), [Year on the Wall](/guide/year-on-the-wall), [Small Card, Big Picture](/guide/small-card-big-picture), [Compact Phone Agenda](/guide/now-and-next), [Birthdays & Holidays](/guide/birthdays-and-holidays) or [House Log](/guide/house-log) |
+| **Title & Calendars** | The card's title, and its calendars; at least one                                                                                                                                                                                                                                                                               |
+| **Layouts & Toolbar** | What the card opens in where it is wide, and what it opens in where it is narrow, such as on a phone; whether to show the toolbar, and which layouts its view switcher offers                                                                                                                                                   |
+| **Weather**           | A weather entity, or none                                                                                                                                                                                                                                                                                                       |
+| **Taps**              | Whether pressing an event opens it, and what pressing a day does: Open Day, Open Day Panel or Add Event                                                                                                                                                                                                                         |
+| **Review**            | Every answer under the page of the editor where you change it later, each setting Apply replaces, everything else the example writes, and the whole card as YAML, then **Apply**                                                                                                                                                |
 
 - **Wide and narrow cards can open in different layouts**, such as a week in Grid on the wall tablet
   and a list on the phone. **Narrow Cards Open In** starts at **Same as Wide Cards**, and a card is
@@ -282,6 +283,15 @@ agenda:
   [Narrow Start](/features/header-toolbar#starting-another-way-on-a-narrow-card) page moves that line.
 - **The preview has one width, so a line over the step says which start it shows.** Where the two
   differ, that line is a switch: press **Wide Cards** or **Narrow Cards** to see either.
+- **A card that opens in a year** is asked which calendars the year shows, to leave out what fills every
+  week. [Year on the Wall](/guide/year-on-the-wall) also asks how the screen hangs, for rows or columns
+  of months, and whether the year begins with this month or in January.
+- **Family Hub set to open in List is read in order**: its seven days run on from column to column, in
+  place of a column for each person. Day Cards compares the days side by side.
+- **Return After brings a shared screen back to its start.** Say whether phones show the card too: with
+  **No**, every device goes back. With **Yes**, none does until you name the screen under **On Which
+  Devices** on the Taps & Refresh page. See
+  [Returning to the Start by Itself](/features/header-toolbar#returning-to-the-start-by-itself).
 - **A day opens when you press it**, unless you choose otherwise. With **Add Event**, a press on an
   empty part of the day adds one, and its date still opens the day. An example whose card opens full
   size or expands on a tap also offers **Same as Pressing the Card**, and starts there.
@@ -319,7 +329,7 @@ agenda:
 
 ::: details When Quick Setup Behaves Differently
 
-- Two of the eight stories are not offered. [Bin Day](/guide/bin-day) and
+- Not every story is offered. [Bin Day](/guide/bin-day) and
   [Hallway Agenda](/guide/one-calendar-many-purposes) sort events by words in their titles and
   descriptions, which no question can guess for your calendars; copy them from their pages.
 - A story's names and labels for each calendar are not carried over: they belong to the

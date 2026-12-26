@@ -35,6 +35,8 @@ const SAID: ReadonlyArray<string> = [
   'toolbar',
   'event_tap_action',
   'day_tap_action',
+  'tap_action',
+  'event_hold_action',
 ];
 
 /**
@@ -53,8 +55,10 @@ export const placeOf = (field: FieldId): Place => editorPageOf(field);
 export const startPlace = (): Place => ownedPage('view');
 
 /** Whether a row of the review says a line: a control's own form, such as chips, no row does. */
-const isSaid = ({ path, value }: AuditLine): boolean =>
-  SAID.includes(path[0]) && !(path[0] === 'toolbar' && typeof value === 'string');
+const isSaid = ({ path, value }: AuditLine, asked: ReadonlyArray<string>): boolean =>
+  (SAID.includes(path[0]) && !(path[0] === 'toolbar' && typeof value === 'string')) ||
+  asked.includes(path[0]) ||
+  asked.includes(path.join('.'));
 
 /** A line's place: its page, under the layout it is written for. */
 function placeOfLine(line: AuditLine, group: AuditGroup): Place {
@@ -73,9 +77,13 @@ function placeOfLine(line: AuditLine, group: AuditGroup): Place {
  * the answers, and what the card keeps. Calendars and Home Assistant's own lines are not among them.
  *
  * @param built - What Apply writes, in the editor's working form
+ * @param asked - The keys, or whole paths, the rows say only in some stories
  * @returns The settings, those of one place together, in the order the pages come
  */
-export function otherWritten(built: Readonly<Record<string, unknown>>): Written[] {
+export function otherWritten(
+  built: Readonly<Record<string, unknown>>,
+  asked: ReadonlyArray<string> = [],
+): Written[] {
   const lines = auditGroups({
     raw: built,
     config: { ...Config.DEFAULT_CONFIG, ...built } as unknown as Types.Config,
@@ -85,7 +93,7 @@ export function otherWritten(built: Readonly<Record<string, unknown>>): Written[
     .filter(({ kind }) => ['whole', 'card', 'agenda', 'layout', 'full_size'].includes(kind))
     .flatMap((group) =>
       group.lines
-        .filter((line) => !isSaid(line))
+        .filter((line) => !isSaid(line, asked))
         .map((line) => ({ line, group, place: placeOfLine(line, group) })),
     );
   const places = [...new Set(lines.map(({ place }) => place.join()))];

@@ -468,7 +468,9 @@ describe('what the editor reads of hass while it renders', () => {
 
     await press('[data-quick-setup-open]');
     await press('[data-story="family_hub"]');
-    for (let step = 0; step < 5; step++) await press('[data-quick-setup-next]');
+    while (editor.shadowRoot!.querySelector('[data-quick-setup-next]') !== null) {
+      await press('[data-quick-setup-next]');
+    }
     expect(editor.shadowRoot!.querySelector('.quick-setup-review')).not.toBeNull();
 
     // The answers' weather entity, which the review names, is in the key as their calendars are.

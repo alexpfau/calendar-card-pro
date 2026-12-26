@@ -6,6 +6,7 @@
 
 import {
   mdiCakeVariant,
+  mdiCalendarMultiple,
   mdiChevronDown,
   mdiFormatListBulleted,
   mdiFullscreen,
@@ -26,6 +27,7 @@ import { icon } from './icon';
 const STORY_ICONS: Readonly<Record<StoryId, string>> = {
   simple_agenda: mdiFormatListBulleted,
   family_hub: mdiHomeHeart,
+  year_on_the_wall: mdiCalendarMultiple,
   small_card_big_picture: mdiFullscreen,
   now_and_next: mdiTimelineClockOutline,
   birthdays_and_holidays: mdiCakeVariant,
