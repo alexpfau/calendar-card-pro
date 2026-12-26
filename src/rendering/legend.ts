@@ -531,6 +531,25 @@ function pressChip(legend: CalendarLegend, calendar: LegendCalendar): void {
 }
 
 /**
+ * What a chip says after its name: that it is hidden, since a button that isn't pressed doesn't say
+ * what that means, and what it stands for.
+ *
+ * @param legend - Legend description from the card
+ * @param calendar - The chip's calendar, person or list
+ * @returns The words, or undefined for none
+ */
+function chipDescription(legend: CalendarLegend, calendar: LegendCalendar): string | undefined {
+  const hidden = grouped(calendar)
+    ? checkedOf(membersOf(calendar)) === 'false'
+    : !(sole(calendar) ?? calendar).shown;
+  const words = [
+    hidden ? legend.hiddenName.replace('{names}', () => calendar.name) : undefined,
+    listLike(legend, calendar) ? legend.listsName : calendar.sources,
+  ].filter(Boolean);
+  return words.length > 0 ? words.join('. ') : undefined;
+}
+
+/**
  * Render the legend's chips: one per calendar, in the middle of the heading row.
  *
  * Each chip is a native toggle button, pressed while its calendar is shown, so it is a tab
@@ -560,7 +579,7 @@ export function renderLegendChips(legend: CalendarLegend): TemplateResult {
             title=${calendar.sources ?? nothing}
             aria-pressed=${grouped(calendar) ? nothing : (sole(calendar) ?? calendar).shown ? 'true' : 'false'}
             aria-checked=${grouped(calendar) ? checkedOf(membersOf(calendar)) : nothing}
-            aria-description=${listLike(legend, calendar) ? legend.listsName : (calendar.sources ?? nothing)}
+            aria-description=${chipDescription(legend, calendar) ?? nothing}
             @click=${() => pressChip(legend, calendar)}
           >
             <span class="legend-chip-face" aria-hidden="true">${calendar.face}</span
@@ -576,7 +595,7 @@ export function renderLegendChips(legend: CalendarLegend): TemplateResult {
             title=${calendar.sources ?? nothing}
             aria-pressed=${grouped(calendar) ? nothing : (sole(calendar) ?? calendar).shown ? 'true' : 'false'}
             aria-checked=${grouped(calendar) ? checkedOf(membersOf(calendar)) : nothing}
-            aria-description=${listLike(legend, calendar) ? legend.listsName : (calendar.sources ?? nothing)}
+            aria-description=${chipDescription(legend, calendar) ?? nothing}
             @click=${() => pressChip(legend, calendar)}
           >
             <span class="legend-chip-label">${calendar.name}</span>

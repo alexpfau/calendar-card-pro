@@ -7803,6 +7803,7 @@ class CalendarCardPro extends LitElement {
   }
 
   updated(changedProps: PropertyValues) {
+    TextDirection.markLanguage(this, this.effectiveLanguage);
     if (this._futureConfig) return;
     // Before the pointer's answers, which rewrite every sheet the root has adopted.
     this._syncIdentitySheet();
@@ -12480,7 +12481,11 @@ class CalendarCardPro extends LitElement {
       this._scroll.areaPins,
       toolbarNow().wayBack && toolbarNow().wayBack !== nothing
         ? undefined
-        : this._wayBack(this._wayBackBesideTitle && !Toolbar.drawsToolbar(toolbarNow())),
+        : this._wayBack(
+            this._wayBackBesideTitle && !Toolbar.drawsToolbar(toolbarNow()),
+            false,
+            !Toolbar.drawsToolbar(toolbarNow()),
+          ),
       this._listColumns?.scrolls ? 'scroll' : this._listColumns?.beside ? 'beside' : undefined,
       nowNext &&
         renderNowNext(nowNext, {
@@ -13504,11 +13509,15 @@ class CalendarCardPro extends LitElement {
     const range = Paging.rangeLabel(this._month.weeksSaid ?? page, language, now);
     // A page of List's columns can open inside a day the page before began (backlog item 784).
     const inside = this._listColumns?.opensInside;
-    const said = inside
-      ? [Render.goesOnName({ timestamp: inside.getTime() }, language), range].join(
-          Localize.getTranslations(language).separator,
-        )
-      : range;
+    // And a small month's page opens on a day of its own, whose list stands by it.
+    const listed = this.effectiveView === 'month' ? this._month.dayOfPage : undefined;
+    const said = [
+      inside && Render.goesOnName({ timestamp: inside.getTime() }, language),
+      range,
+      listed && MonthRender.monthDayTitle(listed, language),
+    ]
+      .filter(Boolean)
+      .join(Localize.getTranslations(language).separator);
 
     return {
       text: Paging.monthHeadingParts(this._headerMonth(page), language, form),
@@ -13635,9 +13644,9 @@ class CalendarCardPro extends LitElement {
   }
 
   /** The way back from the day opened, or from the month under it. */
-  private _wayBack(inRow: boolean, alone = false): TemplateResult | undefined {
+  private _wayBack(inRow: boolean, alone = false, first = false): TemplateResult | undefined {
     if (this._showsTodos) return undefined;
-    return this._day.wayBack(inRow, alone) ?? this._visit.wayBack(inRow, alone);
+    return this._day.wayBack(inRow, alone, first) ?? this._visit.wayBack(inRow, alone);
   }
 
   /**

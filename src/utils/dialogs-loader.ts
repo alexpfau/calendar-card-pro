@@ -30,7 +30,7 @@ import {
   todayWord,
 } from './paging';
 import { isRingTarget, ringTargetOf } from './search';
-import { inLanguageDirection, languageMark } from './text-direction';
+import { inLanguageDirection, languageMark, markLanguage } from './text-direction';
 import { TITLE_UNHYPHENATED, fitTitlesBesideTime, unhyphenateTitleCuts } from './title-fit';
 import { connectionLost } from './websocket-errors';
 import { getFirstDayOfWeek, isWeekendDate } from './week';
@@ -148,6 +148,7 @@ const cardKit = () => ({
   ringTargetOf,
   inLanguageDirection,
   languageMark,
+  markLanguage,
   TITLE_UNHYPHENATED,
   fitTitlesBesideTime,
   unhyphenateTitleCuts,

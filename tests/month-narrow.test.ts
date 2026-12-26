@@ -740,8 +740,8 @@ describe('a narrow day', () => {
     expect([2, 3, 4].map((date) => capsule(day(card, date)).length)).toEqual([36, 36, 36]);
     // The first 36 in the day's order: the later events are the ones left out.
     expect(capsule(day(card, 4))).toEqual(capsule(day(card, 3)));
-    expect(day(card, 3).getAttribute('aria-label')).toMatch(/, 37 events$/);
-    expect(day(card, 4).getAttribute('aria-label')).toMatch(/, 200 events$/);
+    expect(day(card, 3).getAttribute('aria-label')).toMatch(/, 37 events, /);
+    expect(day(card, 4).getAttribute('aria-label')).toMatch(/, 200 events, /);
   });
 
   it('grows 6px per event to 36px, then narrows its segments, clear of the cell’s edges', () => {

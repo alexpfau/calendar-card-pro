@@ -38,6 +38,7 @@ import { deepActiveElement } from '../utils/focus';
 import { followKey } from '../utils/held-key';
 import * as Logger from '../utils/logger';
 import { noteDialog } from '../utils/open-dialogs';
+import { markLanguage } from '../utils/text-direction';
 
 //-----------------------------------------------------------------------------
 // CONSTANTS
@@ -1458,6 +1459,7 @@ export abstract class PopoverShell extends LitElement {
   }
 
   protected updated(changed: PropertyValues): void {
+    markLanguage(this, this._spokenLanguage);
     super.updated(changed);
     // Every sheet the panel holds by now, a to-do's taken on as it drew, with the card's answers.
     const feedback = this._feedback;

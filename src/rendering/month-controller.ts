@@ -382,6 +382,9 @@ export class MonthController {
   /** The first of the six weeks whose dates the toolbar says, as of when the month was last at rest. */
   private _weeksSaid: Paging.PageRange | null = null;
 
+  /** The day the running list was last sent to, or null once its weeks were scrolled to. */
+  private _sentTo: Date | null = null;
+
   /** Whether the selection was away from the page's own day in the update last made. */
   private _awayDrawn = false;
 
@@ -1454,7 +1457,12 @@ export class MonthController {
     if (!drawn) {
       this._days.leave();
       this._run.leaveRun();
-      this._told = null;
+      if (this.listsMonthDay && this._host.isConnected()) {
+        this._tellDay(
+          this.headingSelection ?? this.monthSelection,
+          this._host.pageShown() ?? 'home',
+        );
+      } else this._told = null;
       if (!this.weeksScroll) this._namedDrawn = null;
       return;
     }
@@ -1465,7 +1473,7 @@ export class MonthController {
     this._mark(day, this.monthTabStop(this.monthRowsStart(this._host.pageShown())));
     this._run.syncRun(day, this._measured, !this._days.scrolls);
     this._days.sync(selection, this._put, FormatUtils.getLocalDateKey(day), !this._runsOn);
-    this._tellDay(selection);
+    this._tellDay(selection, this._put);
     const named = this.namedMonth?.getTime() ?? null;
     if (named !== null && this._namedDrawn !== null && named !== this._namedDrawn) {
       slideMonth(this._host.renderRoot(), named > this._namedDrawn);
@@ -1523,6 +1531,7 @@ export class MonthController {
     const said = this._weeksSaid;
     if (weeks.start.getTime() === said?.start.getTime() && weeks.days === said.days) return;
     this._weeksSaid = weeks;
+    this._sentTo = null;
     this._host.leaveDatesUnsaid();
   }
 
@@ -1599,27 +1608,73 @@ export class MonthController {
       const passed = was?.page === page && chosen === null && was.chosen === null;
       this._run.putMonth(day, passed);
       this._weeksSaid = this._run.weeksInView;
+      this._sentTo = day;
     } else {
       was.chosen = chosen;
       was.day = at;
     }
   }
 
-  /** What was selected when the list was last drawn, and where the month was put by then. */
-  private _told: { readonly selection: unknown; readonly put: unknown } | null = null;
+  /**
+   * What was selected when the list was last drawn, where the month was put by then, and what the
+   * toolbar's dates said, then and as it was put there.
+   */
+  private _told: {
+    readonly selection: unknown;
+    readonly put: unknown;
+    readonly dates: string;
+    readonly datesPut: string;
+  } | null = null;
 
   /**
-   * Says a day chosen once, as a press, a page turned and Home choose one: the list went there, away
-   * from what has focus. A day read is never said, nor one that focus is about to say.
+   * Says a day chosen once, as a press and Home choose one: the list went there, away from what has
+   * focus. A day read is never said, nor one that focus is about to say, nor the one a page turned to
+   * opens on where the toolbar's dates say it (`dayOfPage`).
    *
    * @param selection - What is selected, by identity
+   * @param put - Where the month was put, by identity
    */
-  private _tellDay(selection: unknown): void {
+  private _tellDay(selection: unknown, put: unknown): void {
+    // The dates name the page asked for at once, the list goes there with its events.
+    if (this._host.pageRequested() !== this._host.pageShown()) return;
     const told = this._told;
-    this._told = { selection, put: this._put };
+    const line = this._host.renderRoot().querySelector('.toolbar-range-text');
+    const dates = line?.textContent ?? '';
+    const moved = told?.put !== put;
+    this._told = { selection, put, dates, datesPut: told && !moved ? told.datesPut : dates };
     if (!told?.put || selection === READ || this.monthFocusPending) return;
-    if (told.selection === selection && told.put === this._put) return;
-    this._sayInMonth(this.monthCellFor(this.monthSelectedDay())?.getAttribute('aria-label') ?? '');
+    if (told.selection === selection && !moved) return;
+    const said = moved && (dates !== told.dates || dates !== told.datesPut);
+    const cell = this.monthCellFor(this.monthSelectedDay());
+    this._sayInMonth(said ? '' : ((cell as MonthCell | null)?.calendarCardCellBrief ?? ''));
+  }
+
+  /** The page asked for last, and the day its list opens on. */
+  private _pageOpens: {
+    readonly page: string | null;
+    readonly today: string;
+    readonly day: Date;
+  } | null = null;
+
+  /**
+   * The day a small month's list opens on as a page is turned to, which is said with the page's dates in
+   * one sentence. The same for as long as that page is asked for, whichever of its days is chosen since,
+   * but for midnight.
+   *
+   * @returns The day, or undefined where the month lists none or its weeks were scrolled to
+   */
+  get dayOfPage(): Date | undefined {
+    if (!this.drawsNarrowMonth || this.weeksAlone) return undefined;
+    if (this.namedMonth !== null) return this._sentTo ?? undefined;
+    const page = this._host.pageRequested();
+    const now = new Date();
+    const today = FormatUtils.getLocalDateKey(now);
+    if (this._pageOpens?.page !== page || this._pageOpens.today !== today) {
+      const chosen = this.headingSelection ?? this.monthSelection;
+      const day = this._selectedOn(chosen, page, now) ?? this.monthOwnDay(page, now);
+      this._pageOpens = { page, today, day };
+    }
+    return this._pageOpens!.day;
   }
 
   private _sayInMonth(text: string): void {
@@ -2399,6 +2454,11 @@ export class MonthController {
       this._host.pressMonthCell(timestamp, cell, true);
     }
   }
+}
+
+/** A small month's day, with what is said of it once it is chosen. */
+interface MonthCell extends HTMLElement {
+  calendarCardCellBrief?: string;
 }
 
 /** Takes a key, which goes no further. */

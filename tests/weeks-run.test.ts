@@ -365,7 +365,7 @@ describe('weeks that scroll', () => {
     expect(said(card)[1]).toBe('Feb 8 – Mar 7, 2027');
     open();
     await settle(card, REST);
-    expect(name()).toBe('Wednesday, February 10, 2027, 1 event');
+    expect(name()).toBe('Wednesday, February 10, 2027, 1 event, Swim 2027-02-10');
     expect(cells(card, '.month-waits')).toHaveLength(0);
     expect(card._pages.pageShown).toBe('2027-02-08');
   });
@@ -478,7 +478,7 @@ describe('a card’s own number of weeks over a list that runs on', () => {
     expect([list(card), $(card, '.month-fold')]).toEqual([null, null]);
     expect(card.shadowRoot!.querySelectorAll('.month-week')).toHaveLength(3);
     await turn(card, 'next');
-    expect(said(card)[1]).toBe('Dec 7 – 27');
+    expect(said(card)[1]).toBe('Dec 7 – 27, Monday, December 7, 2026');
   });
 
   it('folds to the week read and shows those of its page again', async () => {

@@ -511,7 +511,7 @@ describe('Only', () => {
       return text(status);
     };
     await press(card, '.legend-chip[data-calendar="profile:leo"]');
-    expect(said()).toBe('');
+    expect(said()).toBe('Hidden: Leo');
     await onlyFromMenu(card, 'Maya');
     expect(said()).toBe('Only Maya shown.');
     await onlyFromMenu(card, 'Maya');

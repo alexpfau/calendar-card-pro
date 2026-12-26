@@ -946,6 +946,23 @@ describe('a hidden calendar', () => {
     expect(card.style.display).toBe('none');
   });
 
+  it('is said once a chip is pressed, and by the chip itself for as long as it is hidden', async () => {
+    const card = await mount();
+    const says = () => [
+      root(card).querySelector('.legend-status')!.textContent!.trim(),
+      chip(card, ANNA).getAttribute('aria-description'),
+    ];
+    expect(says()).toEqual(['', null]);
+    await press(card, ANNA);
+    expect(says()).toEqual(['Hidden: Anna', 'Hidden: Anna']);
+    await press(card, BEN);
+    expect(says()).toEqual(['Hidden: Anna, Ben', 'Hidden: Anna']);
+    await press(card, ANNA);
+    expect(says()).toEqual(['Hidden: Ben', null]);
+    await press(card, BEN);
+    expect(says()).toEqual(['Everyone shown.', null]);
+  });
+
   it('is shown again, and toggles nothing, while the card is being edited', async () => {
     storeBeforeV8(configFor(), { hidden: [BEN] });
     const card = await mount({}, { flag: 'preview' });
@@ -2681,10 +2698,10 @@ describe("the menu's Show all and Hide all", () => {
     expect(said()).toBe('');
     await pressAction(card, 'hide-all');
     expect(said()).toBe('Hidden: Anna, Ben, calendar.family');
-    // A checkbox says its own state.
+    // A checkbox says its own state, and this who is still hidden.
     check(card, BEN).click();
     await settle(card);
-    expect(said()).toBe('');
+    expect(said()).toBe('Hidden: Anna, calendar.family');
     await pressAction(card, 'show-all');
     expect(said()).toBe('Everyone shown.');
   });

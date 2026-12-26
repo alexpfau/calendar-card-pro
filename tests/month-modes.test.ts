@@ -16,6 +16,7 @@ import type * as Types from '../src/config/types';
 import * as CardSize from '../src/rendering/card-size';
 import { DAY_PANEL_TAG } from '../src/rendering/day-panel';
 import { cardStyles } from '../src/rendering/styles';
+import * as EventUtils from '../src/utils/events';
 import '../src/calendar-card-pro';
 
 vi.mock('../src/utils/logger', () => ({
@@ -1100,6 +1101,47 @@ describe('the Day List beside the weeks', () => {
     expect(said()).toBe('');
     await press(card, 20);
     expect(said()).toContain('Friday, November 20, 2026');
+  });
+
+  it('says the day a page turned to opens on with its dates, once', async () => {
+    EventUtils.clearPageStore();
+    heights = beside(400);
+    const card = await mount(DAY_LIST, 900, { toolbar: { show: true } });
+    const said = () => find(card, '.month-days-status')!.textContent;
+    const dates = () => find(card, '.toolbar-range-text')!.textContent!.trim();
+    const turn = async (to: number) => {
+      find(card, `.date-navigation-segment:nth-of-type(${to})`)!.click();
+      await vi.advanceTimersByTimeAsync(300);
+      await settle(card);
+    };
+    const home = dates();
+    expect(home).toMatch(/, Wednesday, November 18, 2026$/);
+    await press(card, 20);
+    // The dates name the page before its events are there.
+    let arrive = () => {};
+    const arrived = new Promise<void>((resolve) => (arrive = resolve));
+    const host = card as unknown as { hass: { callApi: (...args: unknown[]) => unknown } };
+    const { callApi } = host.hass;
+    host.hass.callApi = async (...args) => arrived.then(() => callApi(...args));
+    await turn(3);
+    expect(dates()).toMatch(/, Tuesday, December 1, 2026$/);
+    arrive();
+    await vi.advanceTimersByTimeAsync(300);
+    await settle(card);
+    expect(dates()).toMatch(/, Tuesday, December 1, 2026$/);
+    expect(said()).toBe('');
+    await turn(2);
+    expect([dates(), said()]).toEqual([home, '']);
+    // Read on in the same weeks, Home says the day it goes back to: the dates stay as they are.
+    scroll(card, 10, '2026-11-20');
+    await vi.advanceTimersByTimeAsync(300);
+    await settle(card);
+    expect([dates(), said()]).toEqual([home, '']);
+    await turn(2);
+    expect([dates(), said()]).toEqual([
+      home,
+      expect.stringMatching(/^Wednesday, November 18, 2026/),
+    ]);
   });
 
   it('draws another month’s selected day in full there alone', async () => {

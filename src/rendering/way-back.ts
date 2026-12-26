@@ -4,7 +4,7 @@
  */
 
 import { mdiArrowLeft } from '@mdi/js';
-import { type TemplateResult, html } from 'lit';
+import { type TemplateResult, html, nothing } from 'lit';
 
 import { stopCardGesture } from './toolbar';
 import { deepActiveElement } from '../utils/focus';
@@ -85,6 +85,10 @@ export function leaveOnEscape(ev: KeyboardEvent, opened: Opened): boolean {
 /** Home Assistant's own word for the way back, before `hass` has it. */
 const UNLOCALIZED_BACK = 'Back';
 
+/** What the way back is called: "Back, Agenda". */
+export const wayBackName = (back: string = UNLOCALIZED_BACK, name: string): string =>
+  `${back}, ${name}`;
+
 /**
  * The way back: an arrow and the name of the view it leads to.
  *
@@ -94,19 +98,22 @@ const UNLOCALIZED_BACK = 'Back';
  *   rather than over the heading
  * @param back - Home Assistant's word for it
  * @param alone - Whether it takes the mode button's place in that row
+ * @param says - What is open, read after its name where no heading says it
  * @returns The button
  */
 export function renderWayBack(
   opened: Opened,
   name: string,
   inRow: boolean,
-  back: string = UNLOCALIZED_BACK,
+  back?: string,
   alone = false,
+  says?: string,
 ): TemplateResult {
   return html`<button
     type="button"
     class=${inRow ? `day-way-back in-row${alone ? ' alone' : ''}` : 'day-way-back'}
-    aria-label=${`${back}, ${name}`}
+    aria-label=${wayBackName(back, name)}
+    aria-description=${says ?? nothing}
     @pointerdown=${stopCardGesture}
     @click=${(ev: MouseEvent) => {
       ev.stopPropagation();

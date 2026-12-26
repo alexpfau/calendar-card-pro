@@ -123,3 +123,30 @@ export function markFor(language: string, dashboard: 'ltr' | 'rtl' | undefined):
 export function inLanguageDirection(text: string, mark: LanguageMark): string {
   return mark && text ? `${mark}${text}${mark}` : text;
 }
+
+/** The languages `markLanguage` wrote, by element. */
+const marked = new WeakMap<HTMLElement, string>();
+
+/**
+ * Says which language an element's text is in, for a voice that reads it out, where that is not the
+ * page's: a card may be set to another than Home Assistant is shown in, or fall back to English. A
+ * region of the page's language needs no other voice. A `lang` somebody else wrote there stays.
+ *
+ * @param element - The card, or a panel of its own
+ * @param language - The language it is drawn in, or '' where it has none of its own
+ */
+export function markLanguage(element: HTMLElement, language: string): void {
+  const page = element.ownerDocument.documentElement.lang.toLowerCase();
+  const own = language.toLowerCase();
+  const same = own === page || own.startsWith(`${page}-`) || page.startsWith(`${own}-`);
+  const mark = own && page && !same ? language : null;
+  const now = element.getAttribute('lang');
+  if (mark === now || now !== (marked.get(element) ?? null)) return;
+  if (mark === null) {
+    marked.delete(element);
+    element.removeAttribute('lang');
+  } else {
+    marked.set(element, mark);
+    element.setAttribute('lang', mark);
+  }
+}

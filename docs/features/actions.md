@@ -478,7 +478,8 @@ Everything a press does works without a mouse.
 - **On an opened day** Tab finds an add button too, where the toolbar has none and a press on the day adds.
 - **Escape** closes one thing at a time: a menu or an event, then a day, then full size.
 - **A screen reader** finds the days as a region named by the card's title or its layout, and each day in Agenda as a heading
-  with its whole date.
+  with its whole date. It hears a day as it opens, with the way back, and who is hidden after a press on the filter. A card in
+  another [`language`](/reference/configuration#opening-switching) than the dashboard's is read in its own.
 
 **→ [Actions in the configuration reference](/reference/configuration#actions)**, and
 [Full Size](/reference/configuration#full-size).

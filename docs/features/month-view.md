@@ -340,7 +340,8 @@ The month is one stop for Tab. From there:
 | Space              | Open the [Day Panel](#the-day-panel). In a small month, choose the day        |
 | Escape             | Back to the day the list is at                                                |
 
-The month is one stop for Tab. The events in its days are reached through the panel.
+The events in its days are reached through the panel. A screen reader reads each day with whose events it holds, and in a small
+month the day you choose.
 
 Where a list runs on under or beside a small month, Tab goes to **Skip the days**, which passes the list, and then into it.
 **Back to calendar** under each day's name returns to the month. Only the keyboard sees these buttons.

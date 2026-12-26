@@ -26,7 +26,14 @@ import * as MonthRender from './month';
 import type { MonthController } from './month-controller';
 import type { PagesController } from './pages-controller';
 import * as Toolbar from './toolbar';
-import { type Opened, hearEscape, ignoreEscape, leaveOnEscape, renderWayBack } from './way-back';
+import {
+  type Opened,
+  hearEscape,
+  ignoreEscape,
+  leaveOnEscape,
+  renderWayBack,
+  wayBackName,
+} from './way-back';
 import { TIMING, UI } from '../config/constants';
 import * as Types from '../config/types';
 import * as ViewConfig from '../config/view';
@@ -792,9 +799,38 @@ export class OpenedDayController {
       shorter: [shortest, shortest],
       ...(step && { wraps: step.wraps, tight: step.tight }),
       range: MonthRender.monthDayTitle(day, language),
+      said: this._saidOpening(day, language),
       languageMark: TextDirection.languageMark(language, this._host.hass()),
       after: this._facts(day, language),
     };
+  }
+
+  /**
+   * What is said as a day opens: the day, that it is one, whether in lanes, and the way back. Another
+   * day it turns to is said by its date alone.
+   *
+   * @param day - The day asked for
+   * @param language - The card's language
+   * @returns The words, or undefined for the date alone
+   */
+  private _saidOpening(day: Date, language: string): string | undefined {
+    if (this._behind?.day !== FormatUtils.getLocalDateKey(day)) return undefined;
+    return [
+      this._openedWords(day, language),
+      wayBackName(this._host.haString('ui.common.back'), this._host.layoutName()),
+    ].join(Localize.getTranslations(language).separator);
+  }
+
+  /** An opened day in words: its date, that it is a day, and whether in lanes. */
+  private _openedWords(day: Date, language: string): string {
+    const words = Localize.getTranslations(language);
+    return [
+      MonthRender.monthDayTitle(day, language),
+      words.modeDay,
+      this.dayLanes ? words.lanes : '',
+    ]
+      .filter(Boolean)
+      .join(words.separator);
   }
 
   /**
@@ -870,12 +906,15 @@ export class OpenedDayController {
    *
    * @param inRow - Where it stands (`renderWayBack`)
    * @param alone - Whether that is in the mode button's place
+   * @param first - Whether no heading stands over it, so a day opened by keyboard is said with it
    * @returns The button, or undefined while no day is open
    */
-  wayBack(inRow: boolean, alone = false): TemplateResult | undefined {
+  wayBack(inRow: boolean, alone = false, first = false): TemplateResult | undefined {
     if (!this.dayIsOpen) return undefined;
     const back = this._host.haString('ui.common.back');
-    return renderWayBack(this._opened, this._host.layoutName(), inRow, back, alone);
+    const day = first && this.dayAsked;
+    const says = day ? this._openedWords(day, this._host.effectiveLanguage()) : undefined;
+    return renderWayBack(this._opened, this._host.layoutName(), inRow, back, alone, says);
   }
 
   /**

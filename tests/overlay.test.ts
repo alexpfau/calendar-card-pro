@@ -640,7 +640,8 @@ describe('the toolbar’s Open Full Size button', () => {
     const opened = inner()!;
     opened.fitToWidth(900);
     await settle();
-    expect(rangeOf(opened)).toBe(range);
+    // The same weeks, without the day a small month's list opens on.
+    expect(range).toBe(`${rangeOf(opened)}, Wednesday, November 18, 2026`);
     expect(headingDatePicker(opened).date).toEqual(new Date(2026, 10, 29));
     expect(
       opened.shadowRoot!.querySelector('.month-day[aria-selected="true"] + .month-date .day')
