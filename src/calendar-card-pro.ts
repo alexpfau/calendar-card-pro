@@ -7704,6 +7704,7 @@ class CalendarCardPro extends LitElement {
     this._lines.beforeDraw();
     this._reading.beforeDraw(`${this._showsTodos} ${this._drawsSidebar}`);
     this._gridRoom.beforeDraw();
+    this._month.beforeDraw();
     this._overlapFocus.beforeDraw();
     const listPart = this._month.focusedMonthListPart();
     this._month.monthListFocus = listPart

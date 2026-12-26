@@ -378,6 +378,11 @@ export class MonthController {
 
   /** What had focus as a scroll or a way back asked for a draw, which may take it away. */
   private _focusGoes: Element | null = null;
+  /** What had it as a draw began, and that one's day, which may be drawn as another element after. */
+  private _focused: Element | null = null;
+  private readonly _focusedDay = new Paging.KeptDay();
+  /** The first day drawn beside a list that runs on. */
+  private readonly _firstDrawn = new Paging.KeptDay();
 
   /** The weeks whose dates the toolbar says, as of when the month was last at rest: the first day of them. */
   private readonly _said = new Paging.KeptDay();
@@ -1166,10 +1171,12 @@ export class MonthController {
   /**
    * Gives focus a place to go once the render just made took away the row or "+N more" of a narrow
    * month's list that had it (`monthListFocusTaken`): the list's "+N more", which now stands for
-   * that row, else the selected day's cell, without scrolling. Nothing when anything in the card
+   * that row, else the selected day's cell, without scrolling; in a list that runs on its own day
+   * (`_keepFocus`). Nothing when anything in the card
    * holds focus, as a to-do's chain may have given it on the day still listed (spec §13.3).
    */
   keepMonthListFocus(): void {
+    this._keepFocus();
     if (this._host.shadowRoot()?.activeElement) return;
     const more = this._host
       .renderRoot()
@@ -1448,6 +1455,50 @@ export class MonthController {
     if (top && settled && this._host.effectiveView() === 'month') this._host.goToPage(top);
   }
 
+  /** The days drawn beside a list that runs on. */
+  private _cells(): HTMLElement[] {
+    const root = this._host.renderRoot();
+    return [...root.querySelectorAll<HTMLElement>('.month-track .month-day')];
+  }
+
+  /**
+   * Notes as a draw begins what has focus in the weeks or the list beside them, which the draw may take
+   * away, and where the list is: a browser that lays it out as focus goes scrolls it up with it.
+   */
+  beforeDraw(): void {
+    const drawn = this.drawsNarrowMonth && this._runs;
+    const held = drawn ? this._host.focusedInCard() : null;
+    if (!held?.closest('.month-track, .month-days')) return;
+    this._days.beforeDraw();
+    this._focused = held;
+    this._focusedDay.day = this._dayOf(held);
+    const first = this._firstDrawn.day;
+    if (first && held.matches('.month-day')) {
+      // Counted from the first, since by now the days may begin at another moment than the cells say.
+      this._focusedDay.day = Dates.addDays(first, this._cells().indexOf(held as HTMLElement));
+    }
+  }
+
+  /** The day something in the weeks or in the list beside them is drawn for. */
+  private _dayOf(item: Element): Date | null {
+    const { day } = item.closest<HTMLElement>('.month-days-day')?.dataset ?? {};
+    const cell = Activation.monthCellOn(item);
+    if (day) return Paging.pageStart(day);
+    return cell === undefined ? null : new Date(cell);
+  }
+
+  /** Has focus stay on its day where the draw just made took it, or gave its element another day. */
+  private _keepFocus(): void {
+    const held = this._focused;
+    const { day } = this._focusedDay;
+    this._focused = null;
+    const now = this._host.focusedInCard();
+    if (!held || !day || this.monthFocusPending || (now ? now !== held : held.isConnected)) return;
+    if (now && this._dayOf(held)?.getTime() === day.getTime()) return;
+    if (held.matches('.month-day')) this.monthCellFor(day)?.focus({ preventScroll: true });
+    else this._days.focusInstead(held, FormatUtils.getLocalDateKey(day));
+  }
+
   /** Follows the list beside the weeks to the day selected, after every update. */
   syncMonthDays(): void {
     const drawn = this._host.isConnected() && this.drawsNarrowMonth && this._runs;
@@ -1478,6 +1529,7 @@ export class MonthController {
       }
     }
     if (named) this._namedDrawn.day = named;
+    this._keepFocus();
     const gone = this._focusGoes;
     this._focusGoes = null;
     if (gone && !gone.isConnected && this._host.focusedInCard() === null) {
@@ -1485,6 +1537,8 @@ export class MonthController {
         this.monthCellFor(day)?.focus({ preventScroll: true });
       else this._days.focusInstead(gone, FormatUtils.getLocalDateKey(day));
     }
+    const first = this._host.renderRoot().querySelector('.month-track .month-day');
+    this._firstDrawn.day = first && this._dayOf(first);
     // The day's name goes behind the way back, which says the same day.
     if (this._host.focusedInCard()?.closest(COVERED_NAME)) {
       const back = this._host.renderRoot().querySelector<HTMLElement>('.month-return');
@@ -1516,6 +1570,8 @@ export class MonthController {
     if (this.namedMonth === null) return null;
     // Asked before the weeks are drawn, where they may have been sent to since.
     this._putRun(this.monthSelectedDay());
+    // At rest they are those in view, however they came there: a scroll cut short says none itself.
+    if (!this._run.held && !this._days.scrolls) this._say(this._run.weeksInView!);
     return this._said.day && { start: this._said.day, days: this._daysSaid };
   }
 
@@ -1683,8 +1739,7 @@ export class MonthController {
    * @param stop - The day of the tab stop, or undefined to leave it where it is
    */
   private _mark(selected: Date, stop?: Date): void {
-    const cells = this._host.renderRoot().querySelectorAll<HTMLElement>('.month-track .month-day');
-    for (const cell of cells) {
+    for (const cell of this._cells()) {
       const day = Activation.monthCellOn(cell);
       const on = day === selected.getTime();
       if (cell.classList.contains('month-selected') !== on) {
