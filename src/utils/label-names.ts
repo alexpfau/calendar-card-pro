@@ -273,7 +273,9 @@ export function sayHeld(items: ReadonlyArray<HeldItem>, separator: string): stri
   for (const { owner, source, title } of items) {
     const sources = owners.get(owner) ?? new Map<string, string[]>();
     owners.set(owner, sources);
-    sources.set(source, [...(sources.get(source) ?? []), ...(title.trim() ? [title] : [])]);
+    const titles = sources.get(source) ?? [];
+    sources.set(source, titles);
+    if (title.trim()) titles.push(title);
   }
   return [...owners]
     .flatMap(([owner, sources]) =>

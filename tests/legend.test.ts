@@ -963,6 +963,19 @@ describe('a hidden calendar', () => {
     expect(says()).toEqual(['Everyone shown.', null]);
   });
 
+  it('is said anew after another copy of the card chose in between', async () => {
+    const card = await mount();
+    const other = await mount();
+    const said = () => root(card).querySelector('.legend-status')!.textContent!.trim();
+    await press(card, ANNA);
+    expect(said()).toBe('Hidden: Anna');
+    await press(other, ANNA);
+    await settle(card);
+    expect(said()).toBe('');
+    await press(card, ANNA);
+    expect(said()).toBe('Hidden: Anna');
+  });
+
   it('is shown again, and toggles nothing, while the card is being edited', async () => {
     storeBeforeV8(configFor(), { hidden: [BEN] });
     const card = await mount({}, { flag: 'preview' });

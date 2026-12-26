@@ -34,6 +34,7 @@ import {
   words,
 } from './helpers/month-run-lab';
 import { fakeTodoHass, pushed } from './helpers/todo-fakes';
+import { TIMING } from '../src/config/constants';
 import type * as Types from '../src/config/types';
 import { weeksLack } from '../src/rendering/month';
 import * as EventUtils from '../src/utils/events';
@@ -548,9 +549,12 @@ describe('what a screen reader is told of the weeks', () => {
     );
     live.observe($(card, '.toolbar-range-text'), { characterData: true, subtree: true });
     await settle(card, REST);
-    expect(range(card)).toEqual(['Nov 16 – Dec 27', 'polite']);
+    // Off until well after the frame that drew them, by which a browser goes.
+    expect(range(card)).toEqual(['Nov 16 – Dec 27', 'off']);
     live.disconnect();
     expect(new Set(said)).toEqual(new Set(['off']));
+    await settle(card, TIMING.DATES_UNSAID);
+    expect(range(card)).toEqual(['Nov 16 – Dec 27', 'polite']);
 
     await turn(card, 'home');
     expect([heard(card)[0], range(card)[0]]).toEqual(['2026-10-26', before]);

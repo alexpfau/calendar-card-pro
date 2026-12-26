@@ -85,10 +85,6 @@ export function leaveOnEscape(ev: KeyboardEvent, opened: Opened): boolean {
 /** Home Assistant's own word for the way back, before `hass` has it. */
 const UNLOCALIZED_BACK = 'Back';
 
-/** What the way back is called: "Back, Agenda". */
-export const wayBackName = (back: string = UNLOCALIZED_BACK, name: string): string =>
-  `${back}, ${name}`;
-
 /**
  * The way back: an arrow and the name of the view it leads to.
  *
@@ -105,14 +101,14 @@ export function renderWayBack(
   opened: Opened,
   name: string,
   inRow: boolean,
-  back?: string,
+  back: string = UNLOCALIZED_BACK,
   alone = false,
   says?: string,
 ): TemplateResult {
   return html`<button
     type="button"
     class=${inRow ? `day-way-back in-row${alone ? ' alone' : ''}` : 'day-way-back'}
-    aria-label=${wayBackName(back, name)}
+    aria-label=${`${back}, ${name}`}
     aria-description=${says ?? nothing}
     @pointerdown=${stopCardGesture}
     @click=${(ev: MouseEvent) => {

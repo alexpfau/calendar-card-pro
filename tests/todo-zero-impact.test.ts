@@ -405,8 +405,10 @@
  * next (backlog item 784), moving no other line. What a card says of itself then moves names and live
  * regions alone: a month's day is named with what it holds after its count, in
  * `reconfigured-from-a-list` by hand, which reads each calendar's name once more; a small month's list
- * has an empty status after it, and its page's dates end in the day the list opens on; a pressed chip
- * says "Hidden: Ben" for as long as it is hidden, and the filter's status says it once.
+ * has an empty status after it; a pressed chip says "Hidden: Ben" for as long as it is hidden, and the
+ * filter's status says it once. Dates that change by themselves are kept from a screen reader for a
+ * second, so the one card here whose edit changes them, `reconfigured-from-a-list` with `view: todos`,
+ * sets a timer and is drawn once more after it.
  */
 
 import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';

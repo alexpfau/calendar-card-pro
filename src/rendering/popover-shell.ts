@@ -44,6 +44,9 @@ import { markLanguage } from '../utils/text-direction';
 // CONSTANTS
 //-----------------------------------------------------------------------------
 
+/** What a panel shows as the calendars hold it. */
+const GIVEN = '.cell.title, .cell.notes > .lines, .cell.with-pin';
+
 /** Below this viewport width a panel is a sheet from the bottom of the screen. */
 export const SHEET_BELOW_PX = 600;
 
@@ -1459,7 +1462,7 @@ export abstract class PopoverShell extends LitElement {
   }
 
   protected updated(changed: PropertyValues): void {
-    markLanguage(this, this._spokenLanguage);
+    markLanguage(this, this._spokenLanguage, 'dialog', GIVEN);
     super.updated(changed);
     // Every sheet the panel holds by now, a to-do's taken on as it drew, with the card's answers.
     const feedback = this._feedback;

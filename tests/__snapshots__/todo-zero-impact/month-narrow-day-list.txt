@@ -754,7 +754,7 @@ todos: policy and lock: dom 1, activity 1
                 #comment "?lit$#$"
                 <span id="toolbar-range-text" class="toolbar-range-text" aria-live="polite">
                   #comment "?lit$#$"
-                  #text "Jun 1 – Jul 12, Wednesday, June 17, 2026"
+                  #text "Jun 1 – Jul 12"
                 #text "\n  "
               #text "\n        "
             #text "\n        "

@@ -771,7 +771,7 @@ export function renderLegendButton(legend: CalendarLegend, chipsDrawn = false): 
       ? html`<button
           type="button"
           class="legend-menu-only"
-          aria-label=${only.showOnlyName.replace('{name}', name)}
+          aria-label=${only.showOnlyName.replace('{name}', () => name)}
           aria-pressed=${only.chosen === id ? 'true' : 'false'}
           @click=${() => {
             if (!legend.inert) only.onOnly(only.chosen === id ? undefined : id);
@@ -1129,7 +1129,8 @@ export function renderOnlyLine(legend: CalendarLegend): TemplateResult | typeof 
       style=${styleMap({
         '--calendar-card-legend-color': chip?.color ?? 'var(--secondary-text-color)',
       })}
-      >${mark}<span class="legend-only-pill-name">${only.onlyName.replace('{name}', name)}</span
+      >${mark}<span class="legend-only-pill-name"
+        >${only.onlyName.replace('{name}', () => name)}</span
       ><button
         type="button"
         class="legend-only-clear"

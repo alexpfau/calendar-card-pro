@@ -1079,7 +1079,7 @@ describe('the Day List beside the weeks', () => {
     expect([focused(card), ...selected(card)]).toEqual(['November 20', 'November 20']);
   });
 
-  it('heads each day by its name, and says a day chosen once, never one read', async () => {
+  it('heads each day by its name, and leaves one pressed or read to its cell', async () => {
     heights = beside(400);
     const card = await mount(DAY_LIST, 900, {
       day_tap_action: { action: 'open-day' },
@@ -1092,18 +1092,15 @@ describe('the Day List beside the weeks', () => {
     expect(headings[0].querySelector('[role="button"]')).not.toBeNull();
 
     const said = () => find(card, '.month-days-status[role="status"]')!.textContent;
-    expect(said()).toBe('');
     await press(card, 20);
-    expect(said()).toContain('Friday, November 20, 2026');
+    expect(said()).toBe('');
     scroll(card, 1000);
     await vi.advanceTimersByTimeAsync(300);
     await settle(card);
     expect(said()).toBe('');
-    await press(card, 20);
-    expect(said()).toContain('Friday, November 20, 2026');
   });
 
-  it('says the day a page turned to opens on with its dates, once', async () => {
+  it('says the day somebody turned to, once its page is there', async () => {
     EventUtils.clearPageStore();
     heights = beside(400);
     const card = await mount(DAY_LIST, 900, { toolbar: { show: true } });
@@ -1115,33 +1112,27 @@ describe('the Day List beside the weeks', () => {
       await settle(card);
     };
     const home = dates();
-    expect(home).toMatch(/, Wednesday, November 18, 2026$/);
     await press(card, 20);
-    // The dates name the page before its events are there.
     let arrive = () => {};
     const arrived = new Promise<void>((resolve) => (arrive = resolve));
     const host = card as unknown as { hass: { callApi: (...args: unknown[]) => unknown } };
     const { callApi } = host.hass;
     host.hass.callApi = async (...args) => arrived.then(() => callApi(...args));
     await turn(3);
-    expect(dates()).toMatch(/, Tuesday, December 1, 2026$/);
+    expect([dates() === home, said()]).toEqual([false, '']);
     arrive();
     await vi.advanceTimersByTimeAsync(300);
     await settle(card);
-    expect(dates()).toMatch(/, Tuesday, December 1, 2026$/);
-    expect(said()).toBe('');
+    expect(said()).toMatch(/^Tuesday, December 1, 2026/);
     await turn(2);
-    expect([dates(), said()]).toEqual([home, '']);
-    // Read on in the same weeks, Home says the day it goes back to: the dates stay as they are.
+    expect([dates(), said()]).toEqual([home, expect.stringMatching(/^Wednesday, November 18/)]);
+    // Read on in the same weeks, Home says the day it goes back to.
     scroll(card, 10, '2026-11-20');
     await vi.advanceTimersByTimeAsync(300);
     await settle(card);
-    expect([dates(), said()]).toEqual([home, '']);
+    expect(said()).toBe('');
     await turn(2);
-    expect([dates(), said()]).toEqual([
-      home,
-      expect.stringMatching(/^Wednesday, November 18, 2026/),
-    ]);
+    expect([dates(), said()]).toEqual([home, expect.stringMatching(/^Wednesday, November 18/)]);
   });
 
   it('draws another month’s selected day in full there alone', async () => {

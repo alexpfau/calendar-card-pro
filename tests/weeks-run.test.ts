@@ -672,7 +672,7 @@ describe('a card’s own number of weeks over a list that runs on', () => {
     expect([list(card), $(card, '.month-fold')]).toEqual([null, null]);
     expect(card.shadowRoot!.querySelectorAll('.month-week')).toHaveLength(3);
     await turn(card, 'next');
-    expect(said(card)[1]).toBe('Dec 7 – 27, Monday, December 7, 2026');
+    expect(said(card)[1]).toBe('Dec 7 – 27');
   });
 
   it('folds to the week read and shows those of its page again', async () => {

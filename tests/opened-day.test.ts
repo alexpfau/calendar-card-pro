@@ -533,7 +533,7 @@ describe('the keyboard', () => {
     const said = () => card.root.querySelector('.toolbar-range-text')!.textContent!.trim();
     const range = said();
     await card.pressDate(19);
-    expect(said()).toBe('Thursday, March 19, 2026, Day, Back, Month');
+    expect(said()).toBe('Thursday, March 19, 2026, Day');
     await card.key('Escape');
     expect(said()).toBe(`Month, ${range}`);
     await card.click('.date-navigation-segment[aria-label="Next"]');

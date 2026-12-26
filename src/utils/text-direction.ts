@@ -124,29 +124,58 @@ export function inLanguageDirection(text: string, mark: LanguageMark): string {
   return mark && text ? `${mark}${text}${mark}` : text;
 }
 
-/** The languages `markLanguage` wrote, by element. */
-const marked = new WeakMap<HTMLElement, string>();
+/**
+ * The page's language, where a card is drawn in another: set to one of its own, or in English for want
+ * of Home Assistant's. '' where it is the same, or the page names none.
+ */
+function pageLanguageBeside(element: HTMLElement, language: string): string {
+  const page = element.ownerDocument.documentElement.lang;
+  const [on, own] = [page.toLowerCase(), language.toLowerCase()];
+  const same = !own || own === on || own.startsWith(`${on}-`) || on.startsWith(`${own}-`);
+  return same ? '' : page;
+}
+
+/** The roots something is marked in, which are looked through again. */
+const marked = new WeakSet<Element>();
 
 /**
- * Says which language an element's text is in, for a voice that reads it out, where that is not the
- * page's: a card may be set to another than Home Assistant is shown in, or fall back to English. A
- * region of the page's language needs no other voice. A `lang` somebody else wrote there stays.
+ * Says which language what a card or a panel draws is in, for the voice that reads it out, where that
+ * is not the page's. Its own words are in the card's, and what comes from the calendars stays in the
+ * page's, whose hyphens it is laid out with; nobody says which that is.
  *
- * @param element - The card, or a panel of its own
+ * On elements inside, since WebKit's `:lang()` doesn't see past a shadow root, and nowhere on a card
+ * somebody wrote a `lang` on.
+ *
+ * @param host - The card, or a panel of its own
  * @param language - The language it is drawn in, or '' where it has none of its own
+ * @param own - What holds its own words, a selector
+ * @param given - What holds the calendars', inside that
  */
-export function markLanguage(element: HTMLElement, language: string): void {
-  const page = element.ownerDocument.documentElement.lang.toLowerCase();
-  const own = language.toLowerCase();
-  const same = own === page || own.startsWith(`${page}-`) || page.startsWith(`${own}-`);
-  const mark = own && page && !same ? language : null;
-  const now = element.getAttribute('lang');
-  if (mark === now || now !== (marked.get(element) ?? null)) return;
-  if (mark === null) {
-    marked.delete(element);
-    element.removeAttribute('lang');
-  } else {
-    marked.set(element, mark);
-    element.setAttribute('lang', mark);
-  }
+export function markLanguage(
+  host: HTMLElement,
+  language: string,
+  own: string,
+  given: string,
+): void {
+  const page = host.hasAttribute('lang') ? '' : pageLanguageBeside(host, language);
+  if (!page && !marked.has(host)) return;
+  if (page) marked.add(host);
+  else marked.delete(host);
+  const say = (selector: string, words: string) => {
+    for (const element of host.shadowRoot?.querySelectorAll(selector) ?? []) {
+      if (!page) element.removeAttribute('lang');
+      else if (element.getAttribute('lang') !== words) element.setAttribute('lang', words);
+    }
+  };
+  say(given, page);
+  say(own, language);
 }
+
+/** Marks a card: its toolbar and notices, and the days' headings among what the calendars gave. */
+export const markCardLanguage = (card: HTMLElement, language: string): void =>
+  markLanguage(
+    card,
+    language,
+    'ha-card, .toolbar-heading, .grid-day-header, .content-container [role="heading"]:not(.label-name)',
+    '.card-header, .content-container, .todo-view, .todo-dock',
+  );

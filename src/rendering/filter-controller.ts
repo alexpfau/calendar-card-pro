@@ -360,6 +360,8 @@ export class FilterController {
   private _adoptHiddenCalendars(hidden: ReadonlyArray<string>): void {
     const shown = this._keptHidden(hidden);
     if (sameCalendars(this.hiddenCalendars, shown)) return;
+    // Somebody pressed elsewhere: silent here, and the next press on this card says its own.
+    this._status = '';
     this.hiddenCalendars = shown.length > 0 ? new Set(shown) : NO_HIDDEN_CALENDARS;
     this._host.searchSession()?.visibilityChanged();
     this._host.requestUpdate();
