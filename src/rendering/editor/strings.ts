@@ -650,6 +650,9 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'quick_setup.calendars_needed': 'Choose at least one calendar to go on.',
   'quick_setup.weather_entity': 'Weather Entity',
   'quick_setup.weather_entity.helper': 'Leave it empty for a card without weather.',
+  'quick_setup.no_forecast': '{layout} draws no forecast; other layouts do.',
+  'quick_setup.no_forecast_at_all':
+    '{layout} draws no forecast, and this card shows no other layout.',
   // The Layouts step, in the words of the pages that hold its settings: what a wide and a narrow card
   // open in, then the toolbar with the layouts its switcher offers.
   'quick_setup.wide': 'Wide Cards',
@@ -657,11 +660,13 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'quick_setup.opens_in': '{layout} Opens In',
   'quick_setup.narrow_note': 'Such as on a phone: whenever the card is narrower than {width} px.',
   'quick_setup.no_switcher': 'This example shows no view switcher. Add it later on {page}.',
-  'quick_setup.preview_wide': 'Preview shows what wide cards open in',
-  'quick_setup.preview_narrow': 'Preview shows what narrow cards open in',
+  // Over the steps, by an eye: the one line, or the switch where the two starts differ.
+  'quick_setup.preview_same': 'Preview shows what wide and narrow cards open in',
+  'quick_setup.preview': 'Preview Shows',
+  'quick_setup.calendars_next':
+    'The next step asks for your calendars. The preview then shows them.',
   'quick_setup.show_toolbar': 'Show Toolbar',
-  'quick_setup.show_toolbar.helper':
-    'Pages through dates, switches layouts, searches and adds events.',
+  'quick_setup.toolbar_controls': 'In this example: {controls}.',
   'quick_setup.event_details': 'Pressing an Event Opens It',
   'quick_setup.event_details.helper': 'Shows the event in the card’s own window.',
   // What a press on a day does. The answers are Day Tap Action's own names, each with its line here.

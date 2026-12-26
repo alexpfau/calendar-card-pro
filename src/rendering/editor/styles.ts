@@ -333,6 +333,11 @@ export default css`
   }
 
   /* Step 4's switches sit in a card, inset as the preferences under More are. */
+  /* Scrolled to its top, a step keeps its heading's ring whole. */
+  .quick-setup {
+    padding-top: 6px;
+  }
+
   .quick-setup-form.boxed {
     display: block;
     padding: 4px 16px;

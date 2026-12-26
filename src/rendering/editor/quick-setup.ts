@@ -485,6 +485,50 @@ export const pageWord = (layout: Layout): 'agenda' | 'grid' | 'month' | 'year' =
 export const yamlWord = (word: string): View => (word === 'grid' ? 'time_grid' : word) as View;
 
 /**
+ * A card as it opens where it is narrow, whatever its width: that start in place of the wide one.
+ *
+ * @param built - What the answers build, in the editor's working form
+ * @returns The configuration, or the same where a narrow card opens in nothing of its own
+ */
+export function asNarrow(built: Record<string, unknown>): Record<string, unknown> {
+  const { narrow, ...yaml } = Profiles.toNested(built);
+  if (!Helpers.isConfigBlock(narrow) || narrow.view === undefined) return built;
+  const { view, mode } = narrow;
+  yaml.view = view;
+  if (mode !== undefined) {
+    const key = String(view);
+    yaml[key] = { ...(Helpers.isConfigBlock(yaml[key]) ? yaml[key] : {}), mode };
+  }
+  return Profiles.toWorking(yaml);
+}
+
+/**
+ * The layout a chosen weather entity's forecast goes in where the example draws none: the one the
+ * card opens in, or for a year, which draws no forecast, the first other the card can show.
+ *
+ * @param answers - What Quick Setup has been told
+ * @returns The layout, or undefined where the card shows nothing but a year
+ */
+export function forecastLayout(answers: QuickSetupAnswers): Layout | undefined {
+  const { layout, layouts, narrow, story, toolbar } = answers;
+  if (layout !== 'year') return layout;
+  const switches =
+    toolbar &&
+    Config.resolveToolbar({
+      toolbar: { ...blockOf(storyById(story).yaml(), 'toolbar'), show: true },
+    }).viewSwitcher;
+  return LAYOUT_NAMES.find(
+    (each) =>
+      each !== 'year' && ((switches && (layouts?.includes(each) ?? true)) || narrow?.view === each),
+  );
+}
+
+const blockOf = (yaml: Readonly<Record<string, unknown>>, key: string): Record<string, unknown> => {
+  const block = yaml[key];
+  return Helpers.isConfigBlock(block) ? block : {};
+};
+
+/**
  * What is answered once the Narrow Start fields changed: another layout opens in the mode it opens in
  * anyway until one is chosen too, and the same as a wide card leaves no line but what `narrow:` says
  * beside the two, how narrow.
@@ -724,8 +768,10 @@ export function buildQuickSetupConfig(
   // A story that draws no forecast of its own shows the chosen entity's in the layout it starts
   // in, as choosing an entity on a layout's Weather page does: beside its days, or in Month,
   // which has none, beside its events.
-  if (weather !== '' && !storyWeather) {
-    const view = ViewConfig.VIEWS.find((each) => each === shell.view) ?? 'list';
+  const forecast = forecastLayout(answers);
+  if (weather !== '' && !storyWeather && forecast !== undefined) {
+    const start = answers.layout === 'year' ? viewOfLayout(forecast) : shell.view;
+    const view = ViewConfig.VIEWS.find((each) => each === start) ?? 'list';
     const key = ViewConfig.OVERRIDE_BLOCK_BY_VIEW[view] as string;
     desired[key] = {
       ...(Helpers.isConfigBlock(desired[key]) ? desired[key] : {}),
@@ -751,6 +797,21 @@ export function buildQuickSetupConfig(
   const merged = { ...Config.DEFAULT_CONFIG, ...whole } as unknown as Types.Config;
   return Value.toStoredConfig(merged, new Set(Object.keys(whole)), whole);
 }
+
+/** The view that draws a layout as it starts out: Agenda's is List. */
+function viewOfLayout(layout: Layout): Types.EffectiveView {
+  const word = pageWord(layout);
+  return word === 'agenda' ? 'list' : word;
+}
+
+/**
+ * The mode Grid opens in.
+ *
+ * @param built - What the answers build, in the editor's working form
+ * @returns `day` or `days`
+ */
+export const gridOpensIn = (built: Readonly<Record<string, unknown>>): Mode =>
+  layoutModes(Profiles.toNested(built), 'time_grid').opens;
 
 /**
  * The lines a story may replace, on the card and under `overlay:`: those of the card's own options.

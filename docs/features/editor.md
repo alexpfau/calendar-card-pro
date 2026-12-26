@@ -279,8 +279,9 @@ agenda:
 - **Wide and narrow cards can open in different layouts**, such as a week in Grid on the wall tablet
   and a list on the phone. **Narrow Cards Open In** starts at **Same as Wide Cards**, and a card is
   narrow below 600 px of its own width; the
-  [Narrow Start](/features/header-toolbar#starting-another-way-on-a-narrow-card) page moves that line. The preview
-  has one width, so a line under it says which of the two starts it shows.
+  [Narrow Start](/features/header-toolbar#starting-another-way-on-a-narrow-card) page moves that line.
+- **The preview has one width, so a line over the step says which start it shows.** Where the two
+  differ, that line is a switch: press **Wide Cards** or **Narrow Cards** to see either.
 - **A day opens when you press it**, unless you choose otherwise. With **Add Event**, a press on an
   empty part of the day adds one, and its date still opens the day. An example whose card opens full
   size or expands on a tap also offers **Same as Pressing the Card**, and starts there.
@@ -295,7 +296,8 @@ agenda:
   replaces, with its value now and after, such as "Days To Show: 7 → 3". It lists five at first,
   and a button such as **Show All 12** lists the rest.
 - **The review says where everything lives.** Its headings are pages, such as "Whole Card › Card &
-  Header", so a change a week later needs one page rather than Quick Setup again. **Everything Else
+  Header", so a change a week later needs one page rather than Quick Setup again. It lists only the
+  layouts someone can get to on the card, and every layout its view switcher offers. **Everything Else
   Apply Writes** lists the example's other settings the same way, and **The Whole Card as YAML** is
   exactly what Apply writes, to read or copy.
 - **What a narrow card opens in stays your card's** until you change it on the Layouts step, as its
@@ -311,7 +313,8 @@ agenda:
   its profile where it is the profile's only calendar, else on the calendar itself. The calendars
   step and the review draw each color beside its calendar.
 - **The weather step starts from your card's weather entity.** Without one, a story that shows
-  weather picks your home's weather entity when you have exactly one.
+  weather picks your home's weather entity when you have exactly one. A year draws no forecast, so on a
+  card that opens in one the other layouts show it, and the step says so.
 - **Home Assistant's own settings for the card stay**, such as its size on the dashboard.
 
 ::: details When Quick Setup Behaves Differently
