@@ -800,6 +800,37 @@ describe('Grid’s to-dos', { timeout: 30_000 }, () => {
     ]);
   });
 
+  it('counts the band’s rows afresh once a to-do in it has a time (backlog item 969)', async () => {
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      return this.classList.contains('content-container') ? 300 : 0;
+    });
+    let track = 40;
+    const computed = window.getComputedStyle.bind(window);
+    vi.spyOn(window, 'getComputedStyle').mockImplementation((element, pseudo) =>
+      element.classList.contains('grid-allday-band')
+        ? ({ gridTemplateRows: `${track}px ${track}px`, rowGap: '2px' } as CSSStyleDeclaration)
+        : computed(element, pseudo),
+    );
+    const chores = (due: string) => [
+      pushed('a', 'Call the dentist', { due }),
+      pushed('b', 'Feed the cat', { due: '2026-06-17' }),
+      pushed('c', 'Pack the swim bag', { due: '2026-06-17' }),
+    ];
+    lists = { [CHORES]: chores('2026-06-17') };
+    const card = await mount({ height: '300px', time_grid: { allday_band_max_rows: 5 } });
+    const rows = () => (card as unknown as { _gridRoom: { rows: number | null } })._gridRoom.rows;
+    expect(rows()).toBe(2);
+    // Its rows as they were, the tallest one still counts.
+    track = 20;
+    card.requestUpdate();
+    await play(card);
+    expect(rows()).toBe(2);
+    await push(card, CHORES, chores('2026-06-17T18:15:00Z'));
+    expect(rows()).toBe(4);
+  });
+
   it('draws a timed one where no event is, collapses those that meet, counts the rest', async () => {
     unlayOut = layOutGrid();
     const card = await mount();
