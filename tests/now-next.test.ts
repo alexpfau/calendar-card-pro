@@ -540,6 +540,53 @@ describe('Now & Next', () => {
     expect(await placed(true)).toBe('Lunch');
   });
 
+  it.each([
+    ['colors of the card’s own', { event_color: '#112233', time_color: '#445566' }, '#112233'],
+    ['each calendar’s color', { event_color: 'accent', time_color: 'accent' }, undefined],
+  ])('gives Now one color and Next another, whatever else is colored: %s', async (_, over, ink) => {
+    const entities = [{ entity: 'calendar.anna', color: '#ff0000', accent_color: '#00ff00' }];
+    const card = await mount({ entities, ...over }, [
+      [16, 9, 11, 'Client call'],
+      [16, 9, 10.5, 'Standup'],
+      [16, 9, 12, 'Workshop'],
+      [16, 12.5, 13, 'Lunch'],
+    ]);
+    const strip = card.root.querySelector<HTMLElement>('.now-next')!;
+    const colored = [...card.root.adoptedStyleSheets]
+      .flatMap((sheet) => [...sheet.cssRules] as CSSStyleRule[])
+      .filter(({ style }) => style?.color);
+    /** Which colors the rules and the elements themselves give each part of the lines. */
+    const colors = (within: string) =>
+      [...strip.querySelectorAll<HTMLElement>(within)]
+        .flatMap((each) => [
+          each.style.color,
+          ...colored
+            .filter(({ selectorText }) => each.matches(selectorText))
+            .map(({ style }) => style.color),
+        ])
+        .filter(Boolean);
+    const now = 'var(--calendar-card-now-ink)';
+    expect(colors('dt.now-next-now, dt.now-next-now + dd')).toEqual([now, now]);
+    expect(colors('dt.now-next-now *, dt.now-next-now + dd :not(button)')).toEqual([]);
+    expect(colors('dt:not(.now-next-now), dt:not(.now-next-now) + dd, .now-next-line')).toEqual([]);
+    expect(colors('dt:not(.now-next-now) *, dt:not(.now-next-now) + dd *')).toEqual([]);
+    // The count is a button in the color of every "+N", which reads whatever `now_color` is.
+    expect(colors('.summary-more')).toEqual(['var(--primary-text-color)']);
+    expect(colors('dl')).toEqual(['var(--calendar-card-color-event)']);
+    expect(strip.style.getPropertyValue('--calendar-card-color-event')).toBe(
+      ink ?? 'var(--primary-text-color)',
+    );
+  });
+
+  it('draws a private event’s lock in the color of its line', async () => {
+    const card = await mount({
+      entities: [{ entity: 'calendar.anna', private: true, color: '#ff0000' }],
+      event_color: 'accent',
+    });
+    const locks = [...card.root.querySelectorAll('.now-next .private-lock')];
+    expect(locks.map((lock) => lock.getAttribute('style'))).toEqual([null, null]);
+  });
+
   it('writes its size from the card’s event text, or as the card says', async () => {
     const sizes = (card: Card) => {
       const { style } = card.root.querySelector<HTMLElement>('.now-next')!;

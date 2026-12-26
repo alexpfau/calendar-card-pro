@@ -15,7 +15,7 @@ import type * as Types from '../config/types';
 import type { YearOptions } from '../config/v8/runtime';
 import * as ViewConfig from '../config/view';
 import * as Localize from '../translations/localize';
-import { drawnLength, roomHeight } from '../utils/events-room';
+import { SCREEN_ROOM, drawnLength, roomHeight } from '../utils/events-room';
 import * as Paging from '../utils/paging';
 import * as TextDirection from '../utils/text-direction';
 import type { EntryVerdicts } from '../utils/visibility';
@@ -180,14 +180,16 @@ export class YearController {
   }
 
   /**
-   * The most the card takes by itself while the year is a list of dates, which scrolls in it: a year
-   * of them is many screens long. Undefined where its height is given or its author's.
+   * The most the card takes by itself while the year scrolls in it, a list of dates or the months of a
+   * Planner: the years go on for many screens. Undefined where its height is given or its author's.
    */
   get yearMost(): string | undefined {
-    if (!this.yearDrawsDates || this._host.yearFills()) return undefined;
+    if (!this._view?.scrollsDown || this._host.yearFills()) return undefined;
     const config = this._host.config();
     const size = ViewConfig.resolveCardSize(config, 'year');
     if (size.max !== 'none' || config.max_height !== 'none') return undefined;
+    // The Planner takes the height of its twelve months where the screen has it.
+    if (!this.yearDrawsDates) return drawnLength(SCREEN_ROOM);
     return drawnLength(roomHeight(size, Config.asksForToolbar(config)));
   }
 
@@ -380,7 +382,7 @@ export class YearController {
    */
   turnYear(direction: -1 | 1, slides = true): boolean {
     if (!this._view || this._host.isBeingEdited()) return false;
-    if (this._view.turn(direction) && slides) this._arrive(direction);
+    if (this._view.turn(direction, slides) && slides) this._arrive(direction);
     return true;
   }
 

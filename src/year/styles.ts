@@ -35,6 +35,40 @@ export const yearStyles = css`
     color: var(--primary-text-color);
   }
 
+  /* The months of a Planner that scrolls, each at rest right under the dates. */
+  .year-track {
+    height: 100%;
+    overflow: hidden auto;
+    overscroll-behavior: contain;
+    scroll-padding-block-start: var(--year-dates);
+    scroll-snap-type: y mandatory;
+    scrollbar-width: none;
+  }
+
+  .year-track::-webkit-scrollbar {
+    display: none;
+  }
+
+  .year-track > .year-month {
+    scroll-snap-align: start;
+  }
+
+  /* The line under the last month where it ends at the foot, as the next one's is outside. It is there
+     all the time: added during a scroll it would lay the months out anew, and WebKit goes on to the next
+     stop then. */
+  .year-planner.scrolls::after {
+    position: absolute;
+    inset: auto 0 0;
+    border-bottom: 1px solid var(--divider-color);
+    content: '';
+    pointer-events: none;
+    visibility: hidden;
+  }
+
+  .year-planner.whole::after {
+    visibility: visible;
+  }
+
   .year-dates,
   .year-month {
     display: grid;
@@ -316,6 +350,38 @@ export const yearStyles = css`
     height: var(--year-marks);
   }
 
+  /* A press on it reaches as far as a finger needs, where nothing else stands (targets.ts). */
+  .year-mark.opens::before {
+    position: absolute;
+    inset-block: var(--year-press-down, 0);
+    inset-inline: var(--year-press-across, 0);
+    content: '';
+  }
+
+  @media (hover: hover) {
+    .year-mark.opens:hover::before {
+      border-radius: 6px;
+      background: ${EVENT_WASH_HOVER};
+    }
+  }
+
+  /* How many things a mark stands for: dashed, as what else lists more than one. */
+  .year-count {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    width: var(--year-face);
+    height: var(--year-face);
+    border: 1px dashed var(--secondary-text-color);
+    border-radius: 4px;
+    background: rgba(128, 128, 128, 0.08);
+    color: var(--secondary-text-color);
+    font-size: var(--year-title);
+    font-weight: 500;
+  }
+
   .year-items > .year-repeat {
     top: calc(var(--year-weekday) + var(--year-icons));
     color: var(--secondary-text-color);
@@ -507,6 +573,11 @@ export const yearStyles = css`
     justify-content: center;
     height: 0;
     pointer-events: none;
+  }
+
+  .year-planner.scrolls > .year-says {
+    position: absolute;
+    inset-inline: 0;
   }
 
   .year-says > span {

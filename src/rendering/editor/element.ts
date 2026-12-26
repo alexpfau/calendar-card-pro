@@ -4468,7 +4468,9 @@ export class CalendarCardProEditor extends LitElement {
               </button>`
             : nothing
         }`
-      : this._wordToggle(WriteFrames.CARD_OWNER, field, data, ctx);
+      : field.id === IdleReturn.RETURN_MINUTES_FIELD
+        ? this._renderReturnWaits(ctx)
+        : this._wordToggle(WriteFrames.CARD_OWNER, field, data, ctx);
     // Focus goes to a field's wrapper, never into its form.
     // Keep the action helper on its own line so other controls retain their existing DOM whitespace.
     // prettier-ignore
@@ -4553,7 +4555,7 @@ export class CalendarCardProEditor extends LitElement {
   }
 
   /**
-   * Start Date as radio chips on Which Events: Today, Tomorrow, Start of Week, A Fixed Date and
+   * Start Date as radio chips on How It Opens: Today, Tomorrow, Start of Week, A Fixed Date and
    * Relative to Today, the last two revealing their field below. The chosen chip is the mode as
    * presented, so Relative to Today held over a shortcut stays chosen (`synthetic.ts` ›
    * `start_date_mode`). Each choice writes through the field, one undo step.
@@ -5370,30 +5372,6 @@ export class CalendarCardProEditor extends LitElement {
     if (field.id !== SHOW_IN_CALENDAR) return show;
     const entity = String(TodoList.entityOf(entry) ?? '');
     const notes: Array<{ text: string }> = [];
-    // A layout that draws lanes leaves a list with none off its days, and the flag still means on.
-    // Read as the card reads it: the list carries its profile's lane, beside the card's calendars.
-    const flat = CardProfiles.flattenProfiles(
-      Profiles.toNested(this._rawConfig).profiles,
-      this._rawConfig.accent_color,
-      undefined,
-      this._rawConfig.duplicate_accent_color,
-    );
-    const flatList = flat.todo_lists.find((each) => each.entity === entity) ?? entry;
-    const laned = TodoList.layoutsNeedingLane(flatList, {
-      ...this._config!,
-      entities: flat.entities,
-    });
-    if (laned.length > 0) {
-      notes.push({
-        text: this._string(ctx, 'todo_list.show_in_calendar.needs_lane', {
-          layouts: EditorLocalize.formatList(
-            ctx.language,
-            laned.map((view) => this._layoutTitle(view, ctx)),
-            'conjunction',
-          ),
-        }),
-      });
-    }
     // A list that cannot take due dates here still shows the dates its integration sends.
     if (!TodoList.takesDates(entity, this.hass ?? undefined)) {
       notes.push({
@@ -5520,7 +5498,9 @@ export class CalendarCardProEditor extends LitElement {
       'id' in this._jump.target &&
       this._jump.target.id === field.id;
     const folds =
-      !isSwitch && atDefault && (why === 'every' || why === 'added' || (taken && why !== 'stored'));
+      !isSwitch &&
+      ((atDefault && (why === 'every' || why === 'added' || (taken && why !== 'stored'))) ||
+        (state?.aside === true && words?.kind !== 'set-full-size'));
     // Opened on its own key: a family's members are live together, but each opens and folds alone,
     // so opening one never moves the head of another.
     const open = isSwitch || !folds || this._added.has(key) || jumped;
@@ -7948,7 +7928,7 @@ export class CalendarCardProEditor extends LitElement {
     const route: Navigation.Route =
       place.layout === 'year'
         ? { kind: 'page', page: 'year' }
-        : { kind: 'page', page: 'which_events', scope: entry as Workspace.Scope };
+        : { kind: 'page', page: 'opening', scope: entry as Workspace.Scope };
     const key = 'xlink:start-modes';
     return PageView.crossLinkLine({
       text: this._string(ctx, 'start.opens_in', { layout, mode: this._modeName(place, ctx) }),
@@ -8683,7 +8663,7 @@ export class CalendarCardProEditor extends LitElement {
   ): TemplateResult {
     const query = this._filter.query.trim();
     const t = this._t(ctx);
-    const hits = Search.search(this._searchIndex(ctx, present), query);
+    const hits = Search.search(this._searchIndex(ctx, present), query, ctx.language);
     if (hits.length === 0) {
       this._resultStatus = `${t('filter.no_matches', { query })} ${t('search.hint')}`;
       return this._renderNoMatches(ctx);
@@ -8846,7 +8826,7 @@ export class CalendarCardProEditor extends LitElement {
     return {
       key,
       label: entry.label,
-      marks: Search.highlight(entry.label, query),
+      marks: Search.highlight(entry.label, query, ctx.language),
       crumbs: entry.crumbs,
       meta: this._resultMeta(entry, ctx, layout),
       tag: entry.tag,
@@ -8902,7 +8882,7 @@ export class CalendarCardProEditor extends LitElement {
       row: {
         key,
         label: first.entry.label,
-        marks: Search.highlight(first.entry.label, query),
+        marks: Search.highlight(first.entry.label, query, ctx.language),
         // Each calendar's trail opens with its profile and its own name (`search.ts`), which a
         // row for them all leaves to the rows it opens to.
         crumbs: [this._string(ctx, CALENDARS_BLOCK.titleKey), ...first.entry.crumbs.slice(2)],
@@ -10167,6 +10147,43 @@ export class CalendarCardProEditor extends LitElement {
   }
 
   /**
+   * Under Return After, that nothing starts over while no device is picked, with the press that picks
+   * every one: the question itself stands two rows below, where who types the minutes and saves never
+   * looks.
+   *
+   * @param ctx - Schema context
+   * @returns The line, or nothing once a device goes by the minutes
+   */
+  private _renderReturnWaits(ctx: SchemaCtx): TemplateResult | typeof nothing {
+    const devices = Audit.anyField(IdleReturn.RETURN_DEVICES_FIELD, ctx.language);
+    if (devices === undefined || !IdleReturn.waitsForDevice(this._storedReturn)) return nothing;
+    const every = this._string(ctx, 'idle_return.devices.option.all.label');
+    return html`<div class="return-waits" role="status">
+      ${ShownView.gateLines(
+        [],
+        [
+          {
+            text: this._string(ctx, 'idle_return.minutes.waits'),
+            button: {
+              label: every,
+              name: this._string(ctx, 'summary.pair', {
+                label: fieldLabel(devices, ctx.language),
+                value: every,
+              }),
+              focus: 'idle-return-every',
+              onPress: () => {
+                this._writeReturn(devices, ctx, 'all', { some: false });
+                // Where it now stands picked, with what that means for phones under it.
+                this._focusSoon([`[data-field="${IdleReturn.RETURN_DEVICES_FIELD}"]`, 'h2']);
+              },
+            },
+          },
+        ],
+      )}
+    </div>`;
+  }
+
+  /**
    * On Which Devices: Every Device or Only Some, neither picked until someone does, with a line
    * saying what that means; and under Only Some Home Assistant's condition editor. Only Some
    * without a condition names no device, so it is remembered here and `devices` is not written.
@@ -10580,8 +10597,64 @@ export class CalendarCardProEditor extends LitElement {
               () => this._open(this._topic(next.page.id, next.scope), 'continue', 'replace'),
             )
       }
+      ${this._renderResetPage(page, ctx, whole ? undefined : scope)}
       ${PageView.footBack(t, this._back, docsUrl(page.id))}
     </div>`;
+  }
+
+  /**
+   * Reset This Page, while something of the page's own is set: every such line in one undo step, as
+   * Stored Settings' Reset All takes a layout's. A layout's topic takes what it edits, all its modes
+   * together or the one picked, and nothing another page is home to (`plan.ts` › `storedLines`).
+   *
+   * @param page - The page
+   * @param ctx - Schema context
+   * @param scope - The layout whose topic it is, undefined for a page of the card's own
+   * @returns The button, or nothing
+   */
+  private _renderResetPage(
+    page: PageDef,
+    ctx: SchemaCtx,
+    scope: Workspace.Scope | undefined,
+  ): TemplateResult | typeof nothing {
+    const t = this._t(ctx);
+    const { edited } = ctx;
+    const workspace = ctx.workspace ?? ctx.view;
+    const own = Plan.storedLines(
+      page,
+      this._seen(edited).raw,
+      scope === 'agenda' && edited ? LayoutLines.viewsOf(edited) : [workspace],
+      this._config!,
+    );
+    // What `overlay:` holds besides, which Full-Size Settings lists and removes a line at a time.
+    const others = FULL_SIZE_PAGES.has(page.id)
+      ? Audit.fullSizeLines(this._rawConfig.overlay, this._config!).map(({ path }) => path)
+      : [];
+    const lines = [...own, ...others];
+    if (lines.length === 0) return nothing;
+    const title = this._pageTitle(page, ctx);
+    const where =
+      scope === undefined
+        ? undefined
+        : ctx.place === undefined
+          ? this._layoutPlace(scope, ctx)
+          : this._modeName(ctx.place, ctx);
+    const name = where === undefined ? title : `${where} · ${title}`;
+    const label =
+      lines.length === 1
+        ? t('reset.page_one')
+        : this._string(ctx, 'reset.page', { count: lines.length });
+    const step = this._string(ctx, 'history.reset', { setting: name });
+    return PageView.resetPage(label, () => {
+      this._commit(step, undefined, () =>
+        this._applyReset(
+          lines.map((path) => ({ kind: 'path' as const, path, edited })),
+          [],
+        ),
+      );
+      this._say(`${step}.`);
+      this._focusSoon(['.page-title']);
+    });
   }
 
   /**
@@ -10605,10 +10678,12 @@ export class CalendarCardProEditor extends LitElement {
     return {
       mode: (place) => this._modeName(place, ctx),
       layout: (place) =>
-        this._layoutTitle(
-          place.layout === 'agenda' ? 'agenda' : (LayoutLines.pageViewOf(place) ?? 'shared'),
-          ctx,
-        ),
+        place.layout === 'year'
+          ? this._string(ctx, 'view.option.year.label')
+          : this._layoutTitle(
+              place.layout === 'agenda' ? 'agenda' : (LayoutLines.pageViewOf(place) ?? 'shared'),
+              ctx,
+            ),
     };
   }
 
@@ -10790,7 +10865,7 @@ export class CalendarCardProEditor extends LitElement {
           key: `nav:${page.id}`,
           iconPath: page.iconPath,
           title: this._pageTitle(page, ctx),
-          summary: this._string(ctx, page.descriptionKey),
+          summary: this._string(ctx, page.descriptionKeyByScope?.[layout] ?? page.descriptionKey),
         },
         () => this._open(this._topic(page.id, layout), `nav:${page.id}`),
       ),
@@ -14810,7 +14885,9 @@ export class CalendarCardProEditor extends LitElement {
             ? ''
             : lane.mode === 'named'
               ? this._string(ctx, 'profiles.lane.named', { lane: String(head.lane) })
-              : this._string(ctx, 'profiles.lane_note'),
+              : lane.mode === 'none'
+                ? this._string(ctx, 'profiles.lane_none_note')
+                : this._string(ctx, 'profiles.lane_note'),
         (value) => {
           const next = Profiles.laneFor(
             value.lane_mode as Profiles.LaneMode,
@@ -20671,6 +20748,7 @@ export class CalendarCardProEditor extends LitElement {
       each === 'month' || each === 'year'
         ? undefined
         : ViewConfig.resolveEffectiveConfig(config, each).days_to_show;
+    const wholeYear = layouts.includes('year') && QuickSetup.showsWholeYear(built);
     // A layout as the card draws it: its days, and Grid's hours, which decide what it shows.
     const layoutLine = (config: Types.Config, each: Types.EffectiveView): string => {
       const days = daysOf(config, each);
@@ -20687,6 +20765,9 @@ export class CalendarCardProEditor extends LitElement {
       if (each === 'grid') {
         const [from, until] = QuickSetup.gridHours(config, this.hass);
         parts.push(t('quick_setup.review.hours', { from, until }));
+      }
+      if (each === 'year' && config === merged && wholeYear) {
+        parts.push(t('quick_setup.review.whole_year'));
       }
       return parts.join(Summary.SUMMARY_SEPARATOR);
     };
@@ -20881,6 +20962,8 @@ export class CalendarCardProEditor extends LitElement {
     const others = QuickSetupReview.otherWritten(built, [
       ...(asksYear ? ['year.sources', ...(answers.layout === 'year' ? ['year.start'] : [])] : []),
       ...(asksYear && firstMonth !== undefined ? ['year.start_month'] : []),
+      // The row of the layouts says it, as All twelve months in view.
+      ...(wholeYear ? ['year.scroll'] : []),
       ...(asksDays ? ['now_next'] : []),
       ...(shared === undefined ? [] : ['idle_return']),
     ]);

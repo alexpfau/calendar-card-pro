@@ -272,6 +272,48 @@ export const columnsStyles = css`
     --ccp-avatar-size: var(--columns-icon);
   }
 
+  /* A press on what happens once reaches as wide as a finger needs, over its own row alone: the next
+     one is another day. The icon of what repeats beside it is the day's, and lets a press through. */
+  .columns-on.opens,
+  .columns-on.opens > .columns-aside {
+    pointer-events: none;
+  }
+
+  .columns-on.opens > *,
+  .columns-on.opens::before {
+    pointer-events: auto;
+  }
+
+  .columns-on.opens {
+    isolation: isolate;
+  }
+
+  .columns-on.opens::before {
+    position: absolute;
+    inset-block: 0;
+    inset-inline: var(--columns-before, 0)
+      calc(var(--columns-beside, 0px) - var(--columns-after, 0px));
+    z-index: -1;
+    content: '';
+  }
+
+  .columns-on.opens:has(> .columns-aside) {
+    --columns-beside: calc(var(--columns-icon) + 5px * var(--year-scale));
+  }
+
+  @media (hover: hover) {
+    .columns-on.opens:hover::before {
+      border-radius: 6px;
+      background: ${EVENT_WASH_HOVER};
+    }
+  }
+
+  .columns-on > .year-count {
+    width: var(--ccp-avatar-size);
+    height: var(--ccp-avatar-size);
+    font-size: var(--columns-text);
+  }
+
   /* Until their shapes are here (icons.ts). */
   .year-columns[data-icons='waiting'] .columns-on.repeats > .ccp-avatar,
   .year-columns[data-icons='waiting'] .columns-aside {

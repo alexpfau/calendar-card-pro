@@ -19,6 +19,7 @@ import {
   mdiGestureTapButton,
   mdiMonitorCellphone,
   mdiResize,
+  mdiViewDashboardOutline,
   mdiWeatherPartlyCloudy,
 } from '@mdi/js';
 
@@ -32,6 +33,7 @@ import type * as Types from '../../config/types';
 import { VIEWS, appliesToView, entityScopeFor } from '../../config/view';
 
 export type PageId =
+  | 'opening'
   | 'which_events'
   | 'card_header'
   | 'events_weather_language'
@@ -202,6 +204,8 @@ export interface PageDef {
    * A row describes its page rather than naming values, which read as a riddle at a glance.
    */
   readonly descriptionKey: string;
+  /** Another line on one layout's own page, where the layouts' pages hold different things. */
+  readonly descriptionKeyByScope?: Partial<Record<Scope, string>>;
 }
 
 const E = 'essential';
@@ -233,15 +237,21 @@ const W = 'weather:weather.';
 
 export const PAGES: ReadonlyArray<PageDef> = [
   {
-    id: 'which_events',
-    titleKey: 'page.which_events',
-    iconPath: mdiCalendarFilterOutline,
-    noteKey: 'page.which_events.note',
-    descriptionKey: 'page.which_events.description',
+    // What a layout shows before anyone presses it: the mode, the days, the hours, and who stands beside
+    // whom. Ahead of which events show and how they look, since it is what a layout is opened for, and
+    // Year's page asks the same under the same name.
+    id: 'opening',
+    titleKey: 'page.opening',
+    iconPath: mdiViewDashboardOutline,
+    descriptionKey: 'page.opening.description',
+    descriptionKeyByScope: {
+      agenda: 'page.opening.description.agenda',
+      grid: 'page.opening.description.grid',
+      month: 'page.opening.description.month',
+    },
     headings: [
       {
-        // A layout's modes before anything else its page asks: which it opens in, which viewers can
-        // pick, then what Weeks and the Day List each have of their own. Weeks Shown is Month's Days To Show.
+        // Which mode it opens in, which viewers can pick, then what each has of its own.
         key: 'heading_month_modes',
         fields: [
           ['layout:list.start', E],
@@ -249,8 +259,6 @@ export const PAGES: ReadonlyArray<PageDef> = [
           ['layout:list.lines', A],
           ['layout:time_grid.start', E],
           ['layout:time_grid.modes', A],
-          // Beside the modes viewers can pick, since the same menu holds the switch.
-          ['layout:time_grid.lanes_switch', A],
           ['layout:month.start', E],
           ['layout:month.modes', A],
           ['layout:month.weeks', A],
@@ -259,9 +267,8 @@ export const PAGES: ReadonlyArray<PageDef> = [
         ],
       },
       {
-        // How many days, and from when, is the widest question this page answers. Start
-        // Date is the whole card's, at home on Events, Weather & Language; it stays editable
-        // here, where it is set together with the days it starts.
+        // How many days, and from when. Start Date is the whole card's, at home on Events, Weather &
+        // Language; it stays editable here, where it is set together with the days it starts.
         key: 'heading.date_range',
         fields: [
           ['content:days_to_show', E],
@@ -279,6 +286,25 @@ export const PAGES: ReadonlyArray<PageDef> = [
           ['layout:time_grid.end_time', E],
         ],
       },
+      {
+        // Everyone side by side within those days: whether, then whether viewers may change that, then
+        // what names them.
+        key: 'heading_lanes',
+        fields: [
+          ['layout:lanes', E],
+          ['layout:time_grid.lanes_switch', A],
+          ['layout:time_grid.lane_headers', A],
+        ],
+      },
+    ],
+  },
+  {
+    id: 'which_events',
+    titleKey: 'page.which_events',
+    iconPath: mdiCalendarFilterOutline,
+    noteKey: 'page.which_events.note',
+    descriptionKey: 'page.which_events.description',
+    headings: [
       {
         key: 'heading.selection_and_order',
         fields: [
@@ -422,7 +448,7 @@ export const PAGES: ReadonlyArray<PageDef> = [
         layoutLinks: {
           after: 'content:start_date_offset',
           to: 'content:days_to_show',
-          page: 'which_events',
+          page: 'opening',
           textKey: 'links.days_to_show',
         },
         fields: [
@@ -585,17 +611,8 @@ export const PAGES: ReadonlyArray<PageDef> = [
         ],
       },
       {
-        // Where each calendar's events sit in a day, before how events that share a time sit
-        // beside each other: lanes divide the day first, and overlaps share a lane.
-        key: 'heading_lanes',
-        fields: [
-          ['layout:lanes', E],
-          ['layout:time_grid.lane_headers', A],
-        ],
-      },
-      {
         // How Grid places events that share a time: how an event sits beside the others, before
-        // how its parts look.
+        // how its parts look. Whether a day has lanes, the wider question, is on How It Opens.
         key: 'heading_overlapping_events',
         fields: [
           ['layout:time_grid.overlap_layout', A],
@@ -1043,6 +1060,8 @@ export const PAGES: ReadonlyArray<PageDef> = [
         fields: [
           ['card:year.start', E],
           ['card:year.modes', A],
+          // What one mode has of its own, in the modes' order.
+          ['card:year.scroll', A],
           ['card:year.months', A],
           ['card:year.start_month', E],
         ],

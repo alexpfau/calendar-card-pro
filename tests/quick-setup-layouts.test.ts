@@ -7,7 +7,7 @@
 import { describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
 
-import { CURRENT_CONFIG_VERSION } from '../src/config/config';
+import { CURRENT_CONFIG_VERSION, resolveToolbar } from '../src/config/config';
 import { LAYOUT_NAMES } from '../src/config/v8/layouts';
 import { layoutModes } from '../src/config/v8/resolve';
 import { misplacedIn } from '../src/rendering/editor/misplaced';
@@ -23,6 +23,7 @@ import {
   narrowOpensIn,
   replacements,
   settledMinutes,
+  showsWholeYear,
   withDevices,
   withLayout,
   withMinutes,
@@ -167,7 +168,8 @@ describe('a wall', () => {
   it('writes the mode for how the screen hangs, and January only where it was picked', () => {
     expect(written(CARD, 'year_on_the_wall')).toMatchObject({
       view: 'year',
-      year: { mode: 'planner' },
+      // Hung across, all twelve months stay in view.
+      year: { mode: 'planner', planner: { scroll: 'off' } },
     });
     expect(
       written(CARD, 'year_on_the_wall', (answers) => ({
@@ -185,12 +187,27 @@ describe('a wall', () => {
     const built = buildQuickSetupConfig(opening, answers);
     expect(Profiles.toNested(built).year).toEqual({
       mode: 'planner',
+      planner: { scroll: 'off' },
       sources: ['anna'],
       start_month: 'january',
       // A line no page shows stays.
       dates: { show_countdown: true },
     });
     expect(replacements(opening, built).map(({ line }) => line.text)).toContain('year.max_rows');
+  });
+
+  it('fits a wall’s twelve months over a scroll the card asked for, and lists that it does', () => {
+    const opening = open({ ...YEAR, year: { mode: 'planner', planner: { scroll: 'auto' } } });
+    const built = buildQuickSetupConfig(opening, initialAnswers(opening, 'year_on_the_wall', {}));
+    expect(Profiles.toNested(built).year).toMatchObject({ planner: { scroll: 'off' } });
+    expect(showsWholeYear(built)).toBe(true);
+    expect(replacements(opening, built).map(({ line }) => line.text)).toContain(
+      'year.planner.scroll',
+    );
+    // Another story leaves it as written.
+    expect(written({ ...YEAR, year: { planner: { scroll: 'auto' } } }, 'family_hub').year).toEqual({
+      planner: { scroll: 'auto' },
+    });
   });
 
   it('leaves the year of every other story alone, but for the calendars it was asked for', () => {
@@ -396,8 +413,14 @@ describe('a press on a day', () => {
       'birthdays_and_holidays',
     ]);
     for (const id of own) expect(initialAnswers(open(CARD), id, {}).dayTap, id).toBe('card');
-    expect(initialAnswers(open(CARD), 'family_hub', {}).dayTap).toBe('add-event');
+    expect(initialAnswers(open(CARD), 'family_hub', {}).dayTap).toBe('open-day');
     expect(initialAnswers(open(CARD), 'house_log', {}).dayTap).toBe('open-day');
+  });
+
+  it('leaves Add Event in Family Hub’s toolbar, the way to a new event there', () => {
+    const { toolbar, ...card } = written(CARD, 'family_hub', (answers) => answers);
+    expect(card).not.toHaveProperty('day_tap_action');
+    expect(resolveToolbar({ toolbar } as never)).toMatchObject({ show: true, addEvent: true });
   });
 
   it('writes Open Day only over a tap of the card’s, and the others always', () => {
@@ -433,7 +456,7 @@ describe('what the review lists', () => {
     ]).toEqual([
       'Opening & Switching › Start & Layout Switcher',
       'Opening & Switching › Start & Layout Switcher',
-      'Layouts › Which Events',
+      'Layouts › How It Opens',
       'Whole Card › Card & Header',
       'Whole Card › Card & Header',
       'Whole Card › Events, Weather & Language',
@@ -464,7 +487,10 @@ describe('what the review lists', () => {
     const texts = listed.map(({ line }) => line.text);
     const missing = lines(Profiles.toNested(built), '').filter(
       (line) =>
-        !said.test(line) && !texts.some((text) => line === text || line.startsWith(`${text}.`)),
+        !said.test(line) &&
+        // The year's own row says it.
+        !(line === 'year.planner.scroll' && showsWholeYear(built)) &&
+        !texts.some((text) => line === text || line.startsWith(`${text}.`)),
     );
     expect(missing).toEqual([]);
   });

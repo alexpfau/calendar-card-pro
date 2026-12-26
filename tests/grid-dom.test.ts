@@ -1869,6 +1869,46 @@ describe('all-day events go in the band, not the body', () => {
     );
   });
 
+  it('keeps a count’s number whole and cuts the words around it', () => {
+    const more = (language: string, dashboard = 'en') => {
+      const container = renderGrid(
+        Array.from({ length: 14 }, (_, index) =>
+          allDay('2026-06-17', '2026-06-18', `Festival ${index}`),
+        ),
+        buildConfig({
+          view: 'grid',
+          days_to_show: 1,
+          language,
+          time_grid: { allday_band_max_rows: 2 },
+        }),
+        {
+          language: dashboard,
+          translationMetadata: { translations: { en: { isRTL: false }, he: { isRTL: true } } },
+        } as unknown as Types.Hass,
+      );
+      const button = requireElement<HTMLElement>(container, '.grid-more');
+      return {
+        button,
+        parts: Array.from(button.children, (part) => [part.className, part.textContent]),
+      };
+    };
+    const words = 'grid-more-words';
+    expect(more('en').parts).toEqual([
+      ['', '+13'],
+      [words, ' more'],
+    ]);
+    expect(more('zh-cn').parts).toEqual([
+      [words, '还有 '],
+      ['', '13'],
+      [words, ' 项'],
+    ]);
+    // The parts run their language's way, and stand on the dashboard's side.
+    expect(more('en').button.style.direction).toBe('');
+    const { button } = more('en', 'he');
+    expect(button.style.direction).toBe('ltr');
+    expect(button.style.justifyContent).toBe('flex-end');
+  });
+
   it('sizes the all-day band from rows actually used rather than the configured cap', () => {
     const container = renderGrid(
       [allDay('2026-06-17', '2026-06-18', 'Only banner')],

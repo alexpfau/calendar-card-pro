@@ -149,7 +149,7 @@ describe('Start Date’s Expression', () => {
   });
 });
 
-describe('Start Date on Which Events', () => {
+describe('Start Date on How It Opens', () => {
   it('offers the six chips in order', async () => {
     const editor = await mountEditor({ config_version: VERSION, entities: ['calendar.anna'] });
     await openPageOf(editor, 'content:start_date_mode');
@@ -172,7 +172,7 @@ describe('Start Date on Which Events', () => {
     // At home on a Whole Card page it says nothing at its default; its copy beside Days To Show
     // says it is the whole card's.
     expect(group.querySelector('.field-line .fact')).toBeNull();
-    await goPage(editor, 'which_events');
+    await goPage(editor, 'opening');
     const copy = root(editor).querySelector('[data-field="content:start_date_mode"]')!;
     expect(copy.querySelector('.field-line .fact')!.textContent!.trim()).toBe('Whole Card');
   });

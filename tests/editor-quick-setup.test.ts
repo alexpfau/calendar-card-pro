@@ -564,7 +564,7 @@ describe('Quick Setup', () => {
       'Now & Next: On',
       'Weather: weather.home',
       'Pressing an Event: Show Event Details',
-      'Pressing a Day: Add Event',
+      'Pressing a Day: Open Day',
       'Return to Start: None',
     ]);
     // Each under the page it is changed on later.
@@ -572,7 +572,7 @@ describe('Quick Setup', () => {
       ': Example',
       'Profiles: People & Shared Spaces',
       'Opening & Switching › Start & Layout Switcher: Wide Cards, Narrow Cards, Layout Switcher offers',
-      'Layouts › Which Events: Layouts',
+      'Layouts › How It Opens: Layouts',
       'Whole Card › Card & Header: Title, Toolbar, Now & Next',
       'Whole Card › Events, Weather & Language: Weather',
       'Whole Card › Taps & Refresh: Pressing an Event, Pressing a Day, Return to Start',
@@ -584,17 +584,19 @@ describe('Quick Setup', () => {
     );
     expect(reviewPlaces(editor, others)).toEqual([
       'Whole Card › Card & Header: Calendar Filter',
-      'Layouts › Layout Defaults › Which Events: Days To Show, Filter Duplicates, Shared Event Color',
+      'Layouts › Layout Defaults › How It Opens: Days To Show',
+      'Layouts › Layout Defaults › Which Events: Filter Duplicates, Shared Event Color',
       'Layouts › Layout Defaults › Size & Spacing: Event Gap',
       // Under a layout, only one of its modes is named beside a setting.
-      'Layouts › Agenda › Event Appearance: Calendar Lanes, Event Background Opacity, Show Location in Day Cards',
+      'Layouts › Agenda › How It Opens: Calendar Lanes, Days To Show in List',
       'Layouts › Agenda › Size & Spacing: When Lanes Don’t Fit, Down To, Event Spacing in Day Cards',
+      'Layouts › Agenda › Event Appearance: Event Background Opacity, Show Location in Day Cards',
       'Layouts › Agenda › Weather: Show The Forecast',
-      'Layouts › Agenda › Which Events: Days To Show in List, Show Past Events in Day Cards, Past Event Opacity in Day Cards',
-      'Layouts › Grid › Which Events: First Hour, Last Hour',
+      'Layouts › Agenda › Which Events: Show Past Events in Day Cards, Past Event Opacity in Day Cards',
+      'Layouts › Grid › How It Opens: First Hour, Last Hour',
       'Layouts › Grid › Size & Spacing: Height Per Hour',
       'Layouts › Grid › Weather: Show The Forecast',
-      'Layouts › Month › Which Events: Opens In',
+      'Layouts › Month › How It Opens: Opens In',
     ]);
     // Nothing on the Hub opens full size, so the review says nothing of it.
     expect(hints(editor)).toEqual(['Grid leaves out events entirely outside its hours.']);
@@ -1322,6 +1324,21 @@ describe('Quick Setup', () => {
     expect(rows).toContain('Wide Cards: Year · Month Columns');
     expect(rows).toContain('Which Twelve Months?: Calendar year, January to December');
     expect(rows).toContain('Calendars in Year: calendar.anna');
+
+    const layouts = () => reviewRows(editor).find((row) => row.startsWith('Layouts: '));
+    expect(layouts()).toMatch(/^Layouts: Year;/);
+
+    // Hung across, the review says that all of it is in view, in words and not as a path.
+    for (let i = 0; i < 4; i++) await click(editor, '[data-quick-setup-back]');
+    await click(editor, `${hangs} [value="planner"]`);
+    expect(shownConfig(editor)).toMatchObject({ year: { planner: { scroll: 'off' } } });
+    while (root(editor).querySelector('[data-quick-setup-next]') !== null) {
+      await click(editor, '[data-quick-setup-next]');
+    }
+    expect(layouts()).toMatch(/^Layouts: Year · All twelve months in view;/);
+    expect(
+      root(editor).querySelector('[data-quick-setup-folded="others"]')?.textContent ?? '',
+    ).not.toMatch(/scroll/i);
 
     // Another example that opens in a year asks for its calendars alone.
     for (let i = 0; i < 6; i++) await click(editor, '[data-quick-setup-back]');

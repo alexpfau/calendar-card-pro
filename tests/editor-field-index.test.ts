@@ -155,9 +155,9 @@ describe('field ids', () => {
     // Shade Its Days (781). Then a narrow card's start: its layout, mode and width (788), and Return
     // to Start's three (786). Then which mode Agenda opens in, which viewers can pick, and Summary's
     // Lines per Day (764). Then Year's eight (777), and full size's mode and
-    // those viewers can pick (764). Then Grid's two, and Lanes On and Off (764). Then Starting
+    // those viewers can pick (764). Then Grid's two, and Viewers Can Turn Lanes On & Off (764). Then Starting
     // Layout, on a page of its own (764), and whether the list under a small month goes on (776).
-    expect(EVERY_FIELD.size).toBe(334);
+    expect(EVERY_FIELD.size).toBe(335);
   });
 
   it('do not depend on the editor language', () => {

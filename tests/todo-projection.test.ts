@@ -791,12 +791,23 @@ describe('List', () => {
     ]);
   });
 
-  it('draws no to-do of a list in no lane, and today’s entry on its date', async () => {
+  it('draws the to-dos of a list without a lane across them all, over the lanes (backlog item 970)', async () => {
     const card = await mount({ view: 'list', days_to_show: 4, lanes: true }, 900);
     expect($$(card, '.lane-day').length).toBeGreaterThan(0);
-    // Chores names no lane: on no day, and no row under the lanes is drawn for it.
-    expect($$(card, '.todo-cell')).toEqual([]);
-    expect($$(card, '.lane-day > .lane-across')).toEqual([]);
+    // Chores names no lane: one row over the lanes, whose events keep their cells under it.
+    const wednesday = laneDay(card, '2026-06-17');
+    expect($$(card, '.lane-cell[data-lane] .todo-cell')).toEqual([]);
+    expect(rowsOf(wednesday.querySelector('.lane-shared')!)).toEqual([
+      '○ Call the dentist',
+      '○ Empty the dishwasher',
+      '○ Take out the recycling',
+    ]);
+    expect(rowsOf(laneCell(card, '2026-06-17', BEN_LANE)!)).toEqual(['Football']);
+    expect(
+      [...wednesday.querySelectorAll<HTMLElement>('.lane-cell[data-lane]')].map((cell) =>
+        cell.style.gridArea.split('/')[0].trim(),
+      ),
+    ).toEqual(['2', '2']);
     expect(
       datedEntryOf($(card, '#calendar-card-day-2026-06-17')!.closest('.lane-day')),
     ).not.toBeNull();
@@ -841,7 +852,7 @@ describe('List', () => {
     expect(laneCell(card, '2026-06-17', ANNA_LANE)!.getAttribute('role')).toBe('group');
   });
 
-  it('draws every to-do of a busy day in its lane, and no row under the lanes for them', async () => {
+  it('draws every to-do of a busy day in its lane, and only a list without one across them', async () => {
     lists = {
       [CHORES]: BUSY,
       [SHOPPING]: [pushed('s9', 'Buy milk', { due: '2026-06-18' })],
@@ -863,13 +874,12 @@ describe('List', () => {
       'Lunch with David',
       'Book club',
     ]);
-    // Shopping, in no lane, stays in the sidebar and the To-dos view, and adds no row.
-    expect(acrossOf(card, '2026-06-18')).toBeNull();
-    expect($$(card, '.todo-cell .todo-title').map(text)).not.toContain('Buy milk');
+    // Shopping, in no lane, runs across them.
+    expect(rowsOf(acrossOf(card, '2026-06-18')!)).toEqual(['○ Buy milk']);
     expect($(card, '.todo-cal-more')).toBeNull();
   });
 
-  it('takes a lane by its name, and draws a list whose lane names none on no day', async () => {
+  it('takes a lane by its name, and draws a list whose lane names none across them all', async () => {
     const card = await mount(
       {
         view: 'list',
@@ -887,10 +897,9 @@ describe('List', () => {
       900,
     );
     expect(rowsOf(laneCell(card, '2026-06-17', 'Family')!)).toContain('○ Call the dentist');
-    // Shopping's lane names a calendar the card does not show, so no lane: its Saturday Bread is
-    // on no day (backlog item 493), and Saturday, which holds nothing else, is not drawn for it.
-    expect($$(card, '.todo-cell .todo-title').map(text)).not.toContain('Bread');
-    expect($(card, '#calendar-card-day-2026-06-20')).toBeNull();
+    // Shopping's lane names a calendar the card does not show, so no lane: its Saturday Bread runs
+    // across them, and Saturday, which holds nothing else, is drawn for it.
+    expect(rowsOf(acrossOf(card, '2026-06-20')!)).toEqual(['○ Bread']);
   });
 
   it('takes the lane of the calendar a list links, where it names none', async () => {
@@ -1882,11 +1891,22 @@ describe('Columns', () => {
     ]);
   });
 
-  it('draws every to-do of a busy day in its lane, and adds no row under the lanes', async () => {
-    // A list in no lane is on no day: no row under the lanes.
+  it('draws every to-do of a busy day in its lane, and a list without one over the lanes', async () => {
+    // A list in no lane has a row over them, which every day keeps.
     const plain = await mount({ ...COLUMNS, days_to_show: 3, lanes: true }, 1200);
-    expect($(plain, '.column-grid')!.style.gridTemplateRows).toBe('auto auto repeat(2, auto)');
-    expect($$(plain, '.todo-across, .todo-cell')).toEqual([]);
+    expect($(plain, '.column-grid')!.style.gridTemplateRows).toBe('auto auto repeat(3, auto)');
+    expect($$(plain, '.lane-cell[data-lane] .todo-cell')).toEqual([]);
+    expect(
+      $$(plain, '.day-column').map((day) =>
+        rowsOf(day.querySelector('.lane-shared') ?? day.ownerDocument.createElement('div')),
+      ),
+    ).toEqual([
+      ['○ Call the dentist', '○ Empty the dishwasher', '○ Take out the recycling'],
+      ['○ Pack the swim bag'],
+      [],
+    ]);
+    // The lanes' names move down with their cells.
+    expect($$(plain, '.lane-header').map((head) => head.style.gridRow)).toEqual(['4', '5']);
     expect(datedEntryOf(dayOf(plain, '2026-06-17'))).not.toBeNull();
     plain.remove();
     lists[CHORES] = BUSY;
@@ -2022,7 +2042,7 @@ describe('Columns', () => {
             `.lane-cell[data-lane="${head.dataset.lane}"]`,
           )!;
           expect(Number(cell.style.gridArea.split('/')[0]) + 1).toBe(Number(head.style.gridRow));
-          expect(index + 3).toBe(Number(head.style.gridRow));
+          expect(index + rows - heads.length + 3).toBe(Number(head.style.gridRow));
         }
         // ...nothing else in its rows: the header, its rule and the entry share the header's...
         const own = [...day.children]

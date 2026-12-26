@@ -130,7 +130,14 @@ describe('one mode’s page', () => {
       for (const place of placesIn('month')) {
         const editor = await on(card({}, { weather: { entity: 'weather.home' } }), GAP, place.mode);
         const drawn = new Set<string>();
-        for (const page of ['which_events', 'day_header', 'events', 'size_spacing', 'weather']) {
+        for (const page of [
+          'opening',
+          'which_events',
+          'day_header',
+          'events',
+          'size_spacing',
+          'weather',
+        ]) {
           await press(editor, focus('back-top'));
           await goPage(editor, page as never);
           await press(editor, focus(`mode:${place.mode}`));
@@ -317,7 +324,7 @@ describe('a mode’s own forecast', () => {
 
 it('offers Weeks Shown in Weeks and in All alone', async () => {
   const id = 'layout:month.weeks' as FieldId;
-  const editor = await on(card({ weeks: { count: 2 } }), 'content:show_past_events' as FieldId);
+  const editor = await on(card({ weeks: { count: 2 } }), 'layout:month.start' as FieldId);
   const drawn = async (mode: string) => {
     await press(editor, focus(`mode:${mode}`));
     return $(editor, setting(id)) !== null;

@@ -256,11 +256,15 @@ export interface StateWords {
   readonly notIn?: ReadonlyArray<Named>;
   /**
    * For a calendar's option, the card's layouts it applies in, where that is not all of them:
-   * "Only in List".
+   * "Only in List". And full size's Days To Show, where it opens in a layout that counts none.
    */
   readonly onlyIn?: ReadonlyArray<Named>;
+  /** With `onlyIn`, that it does nothing where full size opens, so its row starts folded. */
+  readonly aside?: boolean;
   /** On the page of all of a layout's modes, those that read the setting, where not every one does. */
   readonly readBy?: ReadonlyArray<Place>;
+  /** With `readBy`, the mode the layout opens in where it is none of them, so the setting waits. */
+  readonly opensAs?: Place;
   /** On Grid's pages, a start for its lanes that viewers can't turn on or off (`lanes_switch: false`). */
   readonly fixed?: true;
   /** Where Grid opens, on a card that counts one day: nothing said there makes it several. */
@@ -605,6 +609,49 @@ export function leavesKeptOut(
   return field.configKeys.every(
     (key) => normalizeRootValue(key, resolved[key]) === normalizeRootValue(key, defaults[key]),
   );
+}
+
+/**
+ * The lines of the YAML a page's own settings are set by, which Reset This Page takes back together:
+ * each once, however many controls write it. A copy or a reference stays with the page it belongs to.
+ * Read from the registry and the YAML alone, since every page asks after every change.
+ *
+ * @param page - The page
+ * @param raw - The configuration as stored, as the page sees it: a layout's modes together, or one mode
+ * @param workspaces - Where its fields are written: Agenda's page has two views' own
+ * @param config - Merged configuration: a card without to-do lists has none of their settings here
+ * @returns The lines' keys, in the page's order
+ */
+export function storedLines(
+  page: PageDef,
+  raw: Readonly<Record<string, unknown>>,
+  workspaces: ReadonlyArray<EditorWorkspace>,
+  config: Readonly<Types.Config>,
+): ReadonlyArray<ReadonlyArray<string>> {
+  const lines = new Map<string, ReadonlyArray<string>>();
+  for (const workspace of workspaces) {
+    const { fields } = universeIndex('en', workspace);
+    for (const [id, appearance] of page.headings.flatMap((heading) => heading.fields)) {
+      const elsewhere =
+        isBorrowed(appearance) || (isTodoField(id) && !todoFieldApplies(id, config));
+      const field = elsewhere ? undefined : fields.get(id);
+      if (field === undefined || !storedAt(raw, field, workspace)) continue;
+      for (const key of field.configKeys) {
+        const block = Routing.destination(key, workspace);
+        const path =
+          field.dataPath.length > 0
+            ? [...storedPath(field.dataPath, workspace)!, key]
+            : block === undefined
+              ? [key]
+              : [block, key];
+        const line = LayoutLines.yamlLine(raw, path).join('.');
+        if (!lines.has(line) && storedAt(raw, { ...field, configKeys: [key] }, workspace)) {
+          lines.set(line, path);
+        }
+      }
+    }
+  }
+  return [...lines.values()];
 }
 
 /**
@@ -1694,13 +1741,14 @@ function fullSizeState(path: ReadonlyArray<string>, ctx: PlanCtx): StateWords {
     if (source === 'set') return { words };
     if (mode !== card) return { opensIn: { layout, word: mode } };
   }
-  // Month draws its weeks and Year its months, whatever the count says.
+  // Month draws its weeks and Year its months, whatever the count says: then it is for what viewers
+  // switch to.
   const { view } = FullSize.fullSizePreview(ctx.raw);
-  const ignores = path.join() === 'days_to_show' && (view === 'month' || view === 'year');
+  const aside = path.join() === 'days_to_show' && (view === 'month' || view === 'year');
   return {
     words,
     ...(own.length > 0 && { layoutsOwn: own }),
-    ...(ignores && { notIn: [view] }),
+    ...(aside && { onlyIn: FullSize.fullSizeCounts(ctx.config as Types.Config), aside }),
   };
 }
 
@@ -1892,7 +1940,10 @@ export function stateOf(field: IndexedField, ctx: PlanCtx): StateWords | undefin
     ? readersOf(field, ofAll.layout)
     : field.dataPath[0] === LayoutLines.YEAR_KEY && isYearsPart(field)
       ? LayoutLines.yearReaders(field.node.name).map((mode) => ({ layout: 'year', mode }) as const)
-      : undefined;
+      : month && place === undefined
+        ? readersOf(field, 'month')
+        : undefined;
+  const waits = readers && waitsFor(readers, ctx);
   const fixed = view === 'grid' && field.id === LANES && keepsLanes(ctx);
   const oneDay =
     field.id === GRID_START &&
@@ -1901,7 +1952,7 @@ export function stateOf(field: IndexedField, ctx: PlanCtx): StateWords | undefin
     !fixed &&
     !oneDay &&
     words === undefined &&
-    readers === undefined &&
+    (readers === undefined || (month && !ofAll && !waits)) &&
     layoutsOwn === undefined &&
     calendars.length === 0 &&
     notIn === undefined &&
@@ -1914,11 +1965,27 @@ export function stateOf(field: IndexedField, ctx: PlanCtx): StateWords | undefin
     ...(layoutsOwn ? { layoutsOwn } : {}),
     ...(calendars.length > 0 ? { calendars } : {}),
     ...(notIn ? { notIn } : {}),
-    ...(readers && { readBy: readers }),
+    // Month's pages say it only of what waits: their marks name the form a setting acts in.
+    ...(readers && (!month || ofAll || waits) && { readBy: readers }),
+    ...(waits && { opensAs: waits }),
     ...(fixed && { fixed: true as const }),
     ...(oneDay && { oneDay: true as const }),
-    ...monthMark,
+    ...(waits ? {} : monthMark),
   };
+}
+
+/**
+ * The mode a layout opens in where it reads none of what these do. Not for what Month's Day List reads,
+ * which a month too narrow for any other mode draws as well.
+ */
+function waitsFor(readers: ReadonlyArray<Place>, ctx: PlanCtx): Place | undefined {
+  const [{ layout }] = readers;
+  const mode = LayoutLines.opensIn(
+    layout as LayoutLines.ModePage,
+    ctx.raw as Record<string, unknown>,
+  );
+  const reaches = readers.some((each) => each.mode === mode || each.mode === 'day_list');
+  return reaches ? undefined : { layout, mode };
 }
 
 /** Calendar Lanes, which starts Grid's lanes, or decides them where viewers can't. */

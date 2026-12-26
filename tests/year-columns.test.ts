@@ -9,7 +9,7 @@ import type { CalendarEventData } from '../src/config/types';
 import { askedMonths, fitColumns } from '../src/year/columns-fit';
 import { type ColumnSizes, lanesIn, placeColumn } from '../src/year/columns-place';
 import { columnsStyles } from '../src/year/columns-styles';
-import { Track, type TrackLayout } from '../src/year/columns-track';
+import { Track, evenly } from '../src/year/columns-track';
 import { monthsHeading } from '../src/year/heading';
 import { yearMonths } from '../src/year/months';
 import type { MonthPlan, YearRun, YearTint } from '../src/year/plan';
@@ -76,14 +76,14 @@ describe('the ring of a day with focus', () => {
 describe('the track', () => {
   /** December 2026, with eight months in view of 100 px. */
   const DECEMBER = 2026 * 12 + 11;
-  const LAYOUT: TrackLayout = { start: DECEMBER, now: DECEMBER, count: 8, month: 100 };
+  const LAYOUT = { start: DECEMBER, now: DECEMBER, count: 8, month: 100 };
   let element: HTMLElement;
   let moved: ReturnType<typeof vi.fn<() => void>>;
   let glides: number[];
 
-  const trackOf = (more: Partial<TrackLayout> = {}, rightToLeft = false) => {
+  const trackOf = (more: Partial<typeof LAYOUT> = {}, rightToLeft = false) => {
     const track = new Track({ rightToLeft: () => rightToLeft, moved });
-    track.lay({ ...LAYOUT, ...more });
+    track.lay(evenly({ ...LAYOUT, ...more }));
     return track;
   };
   const scroll = (left: number) => {
@@ -158,10 +158,16 @@ describe('the track', () => {
     // What it passes on the way says nothing of a reader.
     scroll(1600);
     expect(track.first).toBe(DECEMBER + 8);
-    track.isFilled = true;
-    expect(track.drawn).toEqual([DECEMBER - 4, DECEMBER + 8 + 7 + 4]);
+    expect(track.reach()).toEqual([DECEMBER - 4, DECEMBER + 8 + 7 + 4]);
     arrive();
-    expect(track.drawn).toEqual([DECEMBER, DECEMBER + 8 + 7 + 8]);
+    // Until it has come to rest it draws the nearest, and keeps what is there of the others.
+    const [from, to] = [DECEMBER + 4, DECEMBER + 8 + 7 + 4];
+    expect(track.reach()).toEqual([from, to]);
+    expect(track.reach([DECEMBER - 12, to - 2])).toEqual([DECEMBER - 4, to]);
+    expect(track.reach([from + 2, to + 13])).toEqual([from, to + 8]);
+    expect(track.reach([DECEMBER - 30, DECEMBER - 20])).toEqual([from, to]);
+    track.isFilled = true;
+    expect(track.reach()).toEqual([DECEMBER - 4, to + 8]);
     for (let at = 0; at < 5; at++) track.turn(1);
     expect([track.first, track.turn(1), track.pageBeside(1)]).toEqual([
       DECEMBER + 28,
@@ -170,7 +176,7 @@ describe('the track', () => {
     ]);
     track.goHome();
     expect([track.first, track.away]).toEqual([DECEMBER, false]);
-    track.turn(-5);
+    for (let at = 0; at < 5; at++) track.turn(-1);
     expect(track.first).toBe(DECEMBER - 12);
   });
 
@@ -182,7 +188,7 @@ describe('the track', () => {
     scroll(1351);
     expect([track.first, moved.mock.calls.length]).toEqual([DECEMBER + 2, 1]);
     // The browser moves it as the months get wider, before they are placed anew.
-    track.lay({ ...LAYOUT, count: 4, month: 200 });
+    track.lay(evenly({ ...LAYOUT, count: 4, month: 200 }));
     scroll(900);
     expect(track.first).toBe(DECEMBER + 2);
     track.place(element);
@@ -199,7 +205,7 @@ describe('the track', () => {
     expect(track.passing).toBe(DECEMBER);
     // A new width ends it, and the months passed are to be drawn no longer.
     moved.mockClear();
-    track.lay({ ...LAYOUT, count: 4, month: 200 });
+    track.lay(evenly({ ...LAYOUT, count: 4, month: 200 }));
     track.place(element);
     expect([track.passing, moved.mock.calls.length]).toEqual([undefined, 1]);
     track.place(element);
@@ -241,7 +247,7 @@ describe('the track', () => {
     scroll(1200 + 700);
     expect(track.first).toBe(start + 12);
     // As fewer fit, the month in view first stays.
-    track.lay({ ...LAYOUT, start, count: 8 });
+    track.lay(evenly({ ...LAYOUT, start, count: 8 }));
     expect(track.first).toBe(start + 12);
   });
 
@@ -272,12 +278,12 @@ describe('the track', () => {
       expect(track.away).toBe(true);
       go(track);
       expect(track.away).toBe(false);
-      track.lay(later);
+      track.lay(evenly(later));
       expect([track.first, track.away]).toEqual([DECEMBER + 1, false]);
     }
     const away = trackOf();
     away.turn(1);
-    away.lay(later);
+    away.lay(evenly(later));
     expect(away.first).toBe(DECEMBER + 8);
   });
 
@@ -287,7 +293,7 @@ describe('the track', () => {
     expect([track.bring(DECEMBER + 8), track.first]).toEqual([true, DECEMBER + 1]);
     expect([track.bring(DECEMBER), track.first, track.isRead]).toEqual([true, DECEMBER, true]);
     expect([track.bring(DECEMBER - 13), track.bring(DECEMBER + 36)]).toEqual([false, false]);
-    track.lay({ ...LAYOUT, count: 12 });
+    track.lay(evenly({ ...LAYOUT, count: 12 }));
     expect([track.bring(DECEMBER + 12), track.first]).toEqual([true, DECEMBER + 12]);
     expect([track.bring(DECEMBER + 11), track.first]).toEqual([true, DECEMBER]);
   });
@@ -318,6 +324,7 @@ describe('where a month’s events stand', () => {
   const WORDS = {
     title: (text: string) => text.length * 6,
     name: (text: string) => text.length * 6,
+    list: (titles: ReadonlyArray<string>) => titles.join(', '),
   };
   const event = (summary: string) =>
     ({ summary, start: {}, end: {}, _entityId: 'calendar.anna' }) as CalendarEventData;
@@ -342,7 +349,7 @@ describe('where a month’s events stand', () => {
     }: {
       runs?: YearRun[];
       tints?: YearTint[];
-      once?: Record<number, string>;
+      once?: Record<number, string | string[]>;
       repeats?: Record<number, string>;
     },
     most = 4,
@@ -353,7 +360,7 @@ describe('where a month’s events stand', () => {
       runs,
       tints,
       days: Array.from({ length: 31 }, (_, at) => ({
-        once: once[at + 1] ? [event(once[at + 1])] : [],
+        once: [once[at + 1] ?? []].flat().map((each) => event(each)),
         repeats: repeats[at + 1] ? [event(repeats[at + 1])] : [],
       })),
     };
@@ -418,7 +425,7 @@ describe('where a month’s events stand', () => {
       return [
         name?.day,
         name?.second === undefined ? name?.text : `${name.text} / ${name.second}`,
-        marks.map(({ aside, event: of }) => aside === of),
+        marks.map(({ aside, events: [of] }) => aside === of),
       ];
     };
     const tints = [tint('Winter break', 5, 7)];
@@ -488,6 +495,43 @@ describe('where a month’s events stand', () => {
     expect([narrow.size, narrow.aside, narrow.title]).toEqual([undefined, undefined, undefined]);
     expect(place(both, 4, { width: 95 }).marks[0].size).toBe(13);
     expect(place(both, 4, { width: 160 }).marks[0].aside?.summary).toBe('Bins');
+  });
+
+  it('is one mark for all that happens once on a day, with their titles', () => {
+    const { marks } = place(
+      { once: { 3: ['Mia', '', 'Fair'], 9: 'Leo' }, repeats: { 3: 'Bins' } },
+      4,
+      { width: 200 },
+    );
+    expect(marks.map(({ events, title }) => [events.length, title?.text])).toEqual([
+      [3, 'Mia, Fair'],
+      [1, 'Leo'],
+    ]);
+    expect(marks[0].aside?.summary).toBe('Bins');
+  });
+
+  it('has a press as wide as a finger needs, on what is free after the mark first', () => {
+    const pressOf = (sizes: Partial<ColumnSizes>, more: Parameters<typeof place>[0] = {}) =>
+      place({ once: { 3: 'Grandmother' }, ...more }, 4, sizes).marks[0].press;
+    // A title is wide enough, and what repeats needs none.
+    expect(pressOf({ width: 200 })).toBeUndefined();
+    expect(place({ repeats: { 3: 'Bins' } }).marks[0].press).toBeUndefined();
+    // Two trips leave a face and 3 px beside it, and the rest is its date's.
+    const trips = [run('One', 1, 5), run('Two', 2, 5)];
+    const { size = SIZES.mark, press } = place({ once: { 3: 'Grandmother' }, runs: trips }, 4, {
+      width: 103,
+    }).marks[0];
+    expect(size + press!.before + press!.after).toBe(24);
+    expect(press!.after).toBe(103 - 4 - 2 * SIZES.pitch - SIZES.date - size);
+    expect(press!.before).toBeGreaterThan(0);
+    // A shade's name beside it opens the shade, so there it ends before the name.
+    const unnamed = { once: { 5: '' } };
+    const beside = place({ ...unnamed, tints: [tint('Winter break', 5, 7)] });
+    expect(beside.tints[0].name?.day).toBe(5);
+    expect([place(unnamed), beside].map(({ marks: [mark] }) => mark.press)).toEqual([
+      { before: 0, after: 6 },
+      { before: 1, after: 5 },
+    ]);
   });
 
   it('reads no more of a long title than there is room for', () => {

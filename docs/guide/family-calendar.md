@@ -8,7 +8,7 @@ The kitchen wall in use, then three stills: the wall in Grid, the same card in D
 
 <video class="clip" src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/journey_family_hub_wall.mp4" poster="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/journey_family_hub_wall_poster_v7.3.jpg" width="800" height="500" loop muted playsinline controls preload="metadata" aria-label="A wall tablet with the family's week in grid view beside a panel of to-dos: a finger taps Thursday's zoo trip, whose popover shows its time, that it repeats every 4 weeks, its location, London, on a small map, and Ben's and Leo's calendars; then it draws Bike repair into Tuesday at 17:00, drags it to Wednesday at 10:00, moves it to Ben's calendar so it turns blue with his face, switches to List, with a column for each of Anna, Ben, Leo and Home and each event tinted in its owner's color, then to Columns, with a row for each, and back to Grid, pages to the next week and swipes back, searches for ducks and picks Feed the ducks on Tuesday, October 20, hides Anna's and Ben's calendars, presses Reset, and deletes Bike repair"></video><br>
 
-Tap the zoo trip to see where it is on a map, draw an event into Tuesday afternoon, drag it to Wednesday, move it to Ben's calendar, switch to List and Day Cards, a lane for each person in both, and back, page a week ahead and swipe back, search for the ducks, hide two calendars, reset the card and delete the event.
+Tap the zoo trip to see where it is on a map, draw an event into Tuesday afternoon, drag it to Wednesday, move it to Ben's calendar, switch to List and Day Cards, a lane for each person in both, and back, page a week ahead and swipe back, search for the ducks, hide two calendars, reset the card and delete the event. Drawing an event now takes [one more option](#opening-a-day-adding-moving-on-the-wall).
 
 <img src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/story_family_hub.png" alt="A wall tablet showing the family's week in grid view beside a to-do panel: the panel's Today and Lists tabs list Anna's, Ben's, the household's and the shopping to-dos with their due dates, three of them overdue in orange; the toolbar holds a layout switcher with List, Columns, Grid, Month and To-dos and a chip each for Anna, Ben, Leo, the family, the trash pickup and the household; each person's events are in their own color with their face in front of the title, shared plans in gold, to-dos as ringed pills in the all-day strip and among the hours, an overdue badge on today's date, and a forecast in each date header"><br>
 
@@ -44,8 +44,6 @@ toolbar:
   show: true
   legend: chips
   reset: true
-day_tap_action:
-  action: add-event
 now_next: true
 agenda:
   lanes: true
@@ -136,7 +134,7 @@ profiles:
 
 <video class="clip portrait" src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/journey_family_hub_phone.mp4" poster="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/journey_family_hub_phone_poster.jpg" width="430" height="1080" loop muted playsinline controls preload="metadata" aria-label="The same card on a phone, in grid view for Monday to Wednesday, with to-dos among its events: a finger switches it to List, its events tinted in each person's color, swipes to Thursday to Saturday, taps Friday's date and adds Swim lesson on Anna's calendar at 11:00, deletes it, swipes back, unchecks Ben in the filter menu so the filter button shows a dot, searches for zoo and picks the zoo trip on Thursday, October 15, and presses Reset, which brings back the grid, today and every calendar"></video><br>
 
-On a phone: switch to List, swipe to the next three days, tap Friday to add a swim lesson and delete it, swipe back, hide Ben's calendar in the filter menu, search for the zoo, pick Thursday, October 15, and reset the card.
+On a phone: switch to List, swipe to the next three days, tap Friday to add a swim lesson and delete it, swipe back, hide Ben's calendar in the filter menu, search for the zoo, pick Thursday, October 15, and reset the card. Tapping a day to add now takes [one more option](#opening-a-day-adding-moving-on-the-wall); as it is, the date opens the day.
 
 The [mode button](/features/header-toolbar#choosing-how-a-layout-is-drawn) picks how a layout is drawn, such as List, Summary or Day Cards for Agenda. Grid answers when things happen, Day Cards and the wall's List whose plans they are, Month the weeks ahead, Year the holidays and trips, and To-dos what is left to do. See [Switching Between Layouts](/features/header-toolbar#switching-between-layouts).
 
@@ -167,9 +165,11 @@ With `show: true`, `toolbar` adds two rows of controls:
 - **The chips** from `legend: chips`, one per profile, are the key to the colors, and each hides its profile's calendars and lists on this device. Each leads with its profile's avatar and name, which a profile linked by `person` takes from Home Assistant. Anna's and Ben's chips stand for their to-dos too, and Household's has a small ring. Shopping has none: its list is on no day, so [`show_in_legend: false`](/features/header-toolbar#leaving-a-calendar-out-of-the-filter) leaves it out of the filter, and the sidebar keeps it in view. Where the chips do not fit, as on a phone, they fold into the filter button, whose menu also offers **Only** to show one profile's plans and to-dos alone. See [Showing & Hiding Calendars](/features/header-toolbar#showing-hiding-calendars) and [Showing One Profile With Only](/features/header-toolbar#showing-one-profile-with-only).
 - **Reset**, which `reset: true` turns on for a shared wall, appears once someone on this device has paged away, switched layouts or hidden a profile, and one press puts it all back. See [Resetting the Card](/features/header-toolbar#resetting-the-card).
 
-### Adding & Moving on the Wall
+### Opening a Day, Adding & Moving on the Wall
 
-`day_tap_action: add-event` makes every free spot a way in: tap an empty hour, or hold it and drag down to where the plan ends, and the popover opens beside it for a title. A tap also offers **To-do**, due at the hour you tapped. In Day Cards and List, a tap on a day's empty space does the same. A tap on the date itself [opens the day](/features/actions#opening-a-day) large inside the card. See [Tapping a Day to Add an Event](/features/actions#tapping-a-day-to-add-an-event).
+A tap on a day's date [opens that day](/features/actions#opening-a-day) large inside the card, hour by hour, and **← Grid** brings the week back. A wide month opens a day from its empty part too. **Add** in the toolbar is the way to a new event, and while a day is open it starts on that day. Every card opens its days this way, so the YAML has no line for it.
+
+To add by tapping the wall itself, set `day_tap_action` to `add-event`: tap an empty hour, or hold it and drag down to where the plan ends, and the popover opens beside it for a title. The date still opens the day. See [Tapping a Day to Add an Event](/features/actions#tapping-a-day-to-add-an-event).
 
 An event on a calendar that [allows changing events](/features/actions#what-each-integration-allows), such as a Local Calendar, moves in the grid by a drag: hold it for half a second on a touch screen, then drag it to another time or day. See [Moving Events by Drag](/features/grid-view#moving-events-by-drag).
 
@@ -248,7 +248,7 @@ The wall is a 1280 × 800 tablet. A [panel view](https://www.home-assistant.io/d
 
 ## 🔒 Shared-Screen Safety
 
-A tap opens an event in the card's popover, with its description, its location and how it repeats. Where the calendar's [integration allows it](/features/actions#what-each-integration-allows), the event can also be changed right there, and **Delete** removes it: a Local Calendar allows both, a Google calendar only Delete. A shared plan names each calendar it is on, and a press on one opens that calendar's own copy, to change or delete there. To keep editing off a screen everyone walks past, add `allow_event_edit: false` and `allow_event_delete: false` to the card. To keep new events off it too, leave `day_tap_action` out and set `add_event: false` under `toolbar`; on a card that opens full size, as the [two-day variation](#today-tomorrow-by-the-hour) does, also set `action: none` for the `day_tap_action` under `overlay:`, since full size adds an event on a tap on a free hour unless told otherwise. See [Tapping an Event](/features/actions#tapping-an-event).
+A tap opens an event in the card's popover, with its description, its location and how it repeats. Where the calendar's [integration allows it](/features/actions#what-each-integration-allows), the event can also be changed right there, and **Delete** removes it: a Local Calendar allows both, a Google calendar only Delete. A shared plan names each calendar it is on, and a press on one opens that calendar's own copy, to change or delete there. To keep editing off a screen everyone walks past, add `allow_event_edit: false` and `allow_event_delete: false` to the card. To keep new events off it too, set `add_event: false` under `toolbar`; on a card that opens full size, as the [two-day variation](#today-tomorrow-by-the-hour) does, also set `action: none` for the `day_tap_action` under `overlay:`, since full size adds an event on a tap on a free hour unless told otherwise. See [Tapping an Event](/features/actions#tapping-an-event).
 
 To-dos have a lock of their own: `allow_edit: false` and `allow_delete: false` under `todos` keep everyone from renaming or deleting them by accident, while checking off and adding still work. See [Locking a Wall Tablet](/features/todos#locking-a-wall-tablet).
 

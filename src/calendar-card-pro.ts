@@ -1023,14 +1023,21 @@ class CalendarCardPro extends LitElement {
    * @returns What it does; `card` where it is no press on the day
    */
   private _dayPressOn(hit: Activation.DayHit): DayPress {
-    // A day of a year is a few pixels wide, so a press there lists it, whatever a day's press does
-    // elsewhere; the list goes on to the day.
-    if (this._yearDays) return this._isBeingEdited ? 'card' : 'panel';
+    if (this._yearDays) return this._isBeingEdited ? 'card' : this._yearDayPress;
     const { date, space, hours } = this._dayPresses;
     if (hit.minute !== undefined || hit.allDay) return hours;
     if (hit.date) return date;
     const wholeDay = this.effectiveView === 'month' && !this._month.monthNarrow;
     return wholeDay || space === 'add' || space === 'forward' ? space : 'card';
+  }
+
+  /**
+   * What a press on a day of a year does, a key's too: it opens the day, whatever a day's press does
+   * elsewhere, since a day there is too small to add on or to run anything else from. It lists the day
+   * only where the author has every day listed.
+   */
+  private get _yearDayPress(): 'open' | 'panel' {
+    return this._dayPresses.date === 'panel' ? 'panel' : 'open';
   }
 
   /** The events of what is on screen, a year's own among them, hidden calendars left out. */
@@ -2845,6 +2852,13 @@ class CalendarCardPro extends LitElement {
       // As drawn: working it out again reads the page.
       ViewConfig.fixedHeight(this._effectiveConfigCache?.resolved ?? this.config),
     held: () => this._edits.pressHeld,
+    holds: (from, days) => {
+      const todos = this._todosOn(from, days) ?? [];
+      return [
+        this.events.length,
+        ...todos.map((held) => todoLeaves(held)?.count(held) ?? 0),
+      ].join();
+    },
     isConnected: () => this.isConnected,
     renderRoot: () => this.renderRoot,
     requestUpdate: () => this.requestUpdate(),
@@ -9944,7 +9958,9 @@ class CalendarCardPro extends LitElement {
    */
   private _pressMonthCell(day: number, cell: HTMLElement, keyboard: boolean): void {
     if (this._isBeingEdited) return;
-    const press = this._monthCellPress(this._dayPresses.date, keyboard);
+    const press = this._yearDays
+      ? this._yearDayPress
+      : this._monthCellPress(this._dayPresses.date, keyboard);
     if (press === undefined) return;
     // The panel stands for the list the weeks have no room for, so its day is the selected one.
     if (press === 'panel' && this._month.weeksAlone) this._month.selectMonthDay(day);
@@ -10143,7 +10159,7 @@ class CalendarCardPro extends LitElement {
         ev.detail === 0,
       );
     } else if (cellHit) {
-      this._month.activateMonthCell(cellHit.timestamp, cellHit.element, this._yearDays);
+      this._month.activateMonthCell(cellHit.timestamp, cellHit.element);
     }
   }
 

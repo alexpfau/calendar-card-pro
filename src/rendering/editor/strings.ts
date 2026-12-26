@@ -28,8 +28,11 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   // Events and Weather keep their panel titles, Grid is the scope's own option label, and every
   // other heading reuses today's heading or group title, so all of those arrive already
   // translated.
+  // Year's heading and every other layout's first page, one name for one question.
+  'page.opening': 'How It Opens',
+  'page.opening.aliases': 'time range, modes, lanes, hours, weeks, scrolling, who is beside whom',
   'page.which_events': 'Which Events',
-  'page.which_events.aliases': 'time range, content',
+  'page.which_events.aliases': 'content',
   'page.which_events.note':
     'Hide events by words, or split one calendar, on that calendar’s own page.',
   'page.size_spacing': 'Size & Spacing',
@@ -61,10 +64,14 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   // The line under each page's row: what to expect there, the same whatever the card holds.
   'panel.card.description': 'Title, colors and toolbar controls',
   'page.events_weather_language.description': 'Start date, week start and time format',
-  'page.taps_refresh.description': 'Tap and hold actions, editing and refresh',
+  'page.taps_refresh.description': 'Tap and hold actions, editing, return to start and refresh',
   'page.full_size.description': 'Layout, days and toolbar for the full-size view',
   'page.start.description': 'What the card opens in, and the layouts people can switch to',
-  'page.which_events.description': 'Date range, filters and empty days',
+  'page.opening.description': 'How many days, from when, and lanes',
+  'page.opening.description.agenda': 'Modes, how many days, and lanes',
+  'page.opening.description.grid': 'Modes, how many days, hours and lanes',
+  'page.opening.description.month': 'Modes, how many weeks, and scrolling',
+  'page.which_events.description': 'Filters, order and past events',
   'panel.day_header.description': 'Dates, week numbers, today and weekends',
   'panel.events.description': 'Event details, text styles and colors',
   'page.size_spacing.description': 'Card height, gaps and separator lines',
@@ -81,8 +88,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'heading.refresh': 'Refresh',
   // The first group of a page, a card of its own like every other heading.
   'heading.selection_and_order': 'Selection & Order',
-  // Which Events' first heading: Days To Show and Start Date.
-  // Month's modes, first on its Which Events page.
+  // How It Opens: a layout's modes, then Days To Show and Start Date.
   heading_month_modes: 'Modes',
   'heading.date_range': 'Date Range',
   'heading.general': 'General',
@@ -127,6 +133,9 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'audit.whole_note': 'One value for every layout.',
   'audit.all_layouts_note': 'Every layout uses these unless it has its own.',
   'audit.agenda_note': 'List and Day Cards use these unless one has its own.',
+  // At a page's foot, where something on it is set: every one of its settings back, in one step.
+  'reset.page_one': 'Reset This Page (1 Setting)',
+  'reset.page': 'Reset This Page ({count} Settings)',
   'audit.reset_all': 'Reset All in {layout}',
   'audit.reset_all_done': 'Reset every value stored for {layout}.',
   'audit.change_here': 'Change Here',
@@ -344,9 +353,11 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'state.set_mode': 'Set for {mode}',
   'state.same_as': '{state} · same as {layout}',
   'state.from_layout': 'From {layout}',
+  // Under a setting only some modes of a layout read, where it opens in none of them.
+  'state.read_elsewhere': 'Only in {modes}. {layout} opens in {mode}.',
   // Under Opens In, where a count of one day leaves Grid no other mode, on the card or at full size.
   'state.one_day': 'Days To Show is 1, so Grid is always one day',
-  // Under Calendar Lanes in Grid, where Lanes On and Off is off: it decides rather than starts them.
+  // Under Calendar Lanes in Grid, where viewers can’t turn them on and off: it decides rather than starts them.
   'state.lanes_fixed': 'Viewers can’t change it',
   // Under a setting some layout draws nothing for: "Not in Grid". A whole-card one says it on
   // every page, a per-layout one on Layout Defaults.
@@ -567,7 +578,10 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'gate.when.calendar_filter': 'the toolbar shows a calendar filter',
   'gate.when.narrow_start': 'narrow cards open in a layout of their own',
   'gate.when.narrow_mode': 'narrow cards open in Agenda, Grid or Month',
+  'gate.when.planner': 'viewers can pick Planner',
   'gate.when.month_columns': 'viewers can pick Month Columns',
+  'gate.when.full_size_days':
+    'full size opens in Agenda or Grid, or its Layout Switcher offers one of them',
   'gate.when.week_numbers': 'week numbers are shown',
   'gate.when.month_rule': 'a month rule is drawn',
   'gate.when.duplicates': 'duplicates are filtered',
@@ -596,7 +610,9 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'gate.needs.calendar_filter': 'a calendar filter in the toolbar',
   'gate.needs.narrow_start': 'a layout for narrow cards',
   'gate.needs.narrow_mode': 'Agenda, Grid or Month for narrow cards',
+  'gate.needs.planner': 'Planner among the modes viewers can pick',
   'gate.needs.month_columns': 'Month Columns among the modes viewers can pick',
+  'gate.needs.full_size_days': 'Agenda or Grid at full size',
   'gate.needs.calendar': 'a calendar on the card',
   'gate.needs.no_todo_list': 'a card without to-do lists',
 
@@ -841,6 +857,8 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'quick_setup.review.toolbar': 'Toolbar',
   'quick_setup.review.days': '{count} days',
   'quick_setup.review.days_one': '1 day',
+  // On the year's line of the review, where its Planner doesn't scroll: "Year · All twelve months in view".
+  'quick_setup.review.whole_year': 'All twelve months in view',
   // Grid's hours on its line in the review, on the card's clock: "7:00 AM–10:00 PM".
   'quick_setup.review.hours': '{from}–{until}',
   'quick_setup.review.hours_note': '{layout} leaves out events entirely outside its hours.',
@@ -1228,16 +1246,22 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'profiles.color': 'Color',
   'profiles.color_note': 'Its chip, lane, avatar and the bar beside its events.',
   'profiles.lane': 'Lane',
+  'profiles.lane.aliases': 'column, column of its own, column for a person, side by side',
   'profile_form.lane_mode.option.own.label': 'Its Own Lane',
   'profile_form.lane_mode.option.share.label': 'Share a Lane',
-  'profile_form.lane_mode.option.none.label': 'No Lane',
+  'profile_form.lane_mode.option.none.label': 'No Lane for To-dos',
   'profile_form.lane_mode.option.named.label': 'Named in YAML',
   'profiles.lane.with': 'Share With',
-  'profiles.lane_note': 'Where its events and to-dos go while a layout draws lanes.',
+  'profiles.lane_note':
+    'Where its events and to-dos go while a layout draws lanes. With Share a Lane, it takes no column of its own.',
+  // Under No Lane for To-dos, which takes only a profile's lists out of the lanes: its calendars always have one.
+  'profiles.lane_none_note':
+    'Its events keep a lane of their own and stay in view. Its to-dos run across all the lanes while a layout draws them. To take no column at all, choose Share a Lane.',
   'profiles.lane.named': 'Its events share the lane {lane}, named in YAML.',
   // A profile's page's heading over its conditions, and the words search finds it by.
   'profiles.who_sees_it': 'Who Sees It',
-  'profiles.who_sees_it.aliases': 'conditions, visibility, specific users, per user, person',
+  'profiles.who_sees_it.aliases':
+    'conditions, visibility, specific users, per user, person, visitors, guests',
   'profiles.visibility_note': 'Who sees its calendars, its lists, its chip and its lane, and when.',
   'profiles.children.none': 'No calendars or lists yet.',
   'profiles.add_here': 'Add Here',
@@ -1316,11 +1340,10 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'todo_list.hide_when_empty.helper':
     'Takes the list off the card while it has no open to-dos. It stays in the filter and in Completed, + still offers it, and its first new to-do brings it back.',
   'todo_list.show_in_calendar': 'Show on Calendar Days',
+  'todo_list.show_in_calendar.aliases':
+    'to-dos under the days, to-dos under the calendar, to-dos below',
   'todo_list.show_in_calendar.helper':
     'Dated to-dos appear on calendar days, in a lane where a layout draws lanes. This doesn’t change the sidebar or the To-do view.',
-  // Under Show on Calendar Days while a layout draws lanes and the list has none.
-  'todo_list.show_in_calendar.needs_lane':
-    'Needs a lane to show in {layouts}. Choose one under its profile’s Lane.',
   'todo_list.show_in_calendar.no_dates':
     '{list} can’t set due dates here. Dates its integration sends still appear on calendar days.',
   // What a list can do, read from Home Assistant: only what the card uses.
@@ -1751,7 +1774,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   // the per-calendar label closer to the card-level `Split Multi-Day Events`.
   heading_gap_and_rule: 'Gap & Rule',
   heading_hour_labels: 'Hour Labels',
-  // Grid's First and Last Hour, on Which Events after the dates.
+  // Grid's First and Last Hour, on How It Opens after the dates.
   heading_hours: 'Hours',
   // Grid's Stacked or Side by Side, and how many fit side by side, on Event Appearance.
   heading_lanes: 'Calendars Side by Side',
@@ -1805,9 +1828,9 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   // Last under Name & Look. The word is the one the card draws on the events (`private` in the
   // card's translations), so the switch and what it does read the same.
   'entity.private': 'Private',
-  'entity.private.aliases': 'privacy, hide titles, hide details, confidential',
+  'entity.private.aliases': 'privacy, hide titles, hide details, confidential, busy, show as busy',
   'entity.private.helper':
-    'Its events show Private in place of their title, location and description, in their details too, and can’t be changed or deleted here.',
+    'Everyone sees Private in place of its events’ titles, locations and descriptions, you too, in their details as well, and nobody can change or delete them here. To see your own titles, put the calendar in two profiles and choose Who Sees It on each: one for you without Private, one for the others with it.',
 
   'entity.event_type': 'Event Type',
   'entity.event_type.option.inherit.label': 'Follow the card',
@@ -1907,8 +1930,8 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'time_grid.modes.aliases': 'mode menu, mode button, allowed modes, lock the mode',
   'time_grid.modes.helper':
     'What the button beside the date offers. Without Day, a pressed day still opens by the hour, unless Day Tap Action says otherwise.',
-  'time_grid.lanes_switch': 'Lanes On and Off',
-  'time_grid.lanes_switch.aliases': 'lanes switch, lock lanes, turn lanes off, toggle lanes',
+  'time_grid.lanes_switch': 'Viewers Can Turn Lanes On & Off',
+  'time_grid.lanes_switch.aliases': 'lanes on and off, lanes switch, lock lanes, toggle lanes',
   'time_grid.lanes_switch.helper':
     'Lets viewers turn lanes on and off in the menu beside the date, once the card has two lanes. Off, everyone gets what Calendar Lanes says.',
   'time_grid.min_day_width': 'Minimum Day Width',
@@ -1916,9 +1939,11 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'time_grid.min_days_to_show': 'Down To',
   'time_grid.min_days_to_show.helper': 'The fewest days side by side; 1 while unset.',
   'time_grid.start_time': 'First Hour',
+  'time_grid.start_time.aliases': 'start hour, start time, opening hours, from',
   'time_grid.start_time.helper':
     'Choose a time to the minute. Clear it to use 07:00. Events entirely before it are not drawn.',
   'time_grid.end_time': 'Last Hour',
+  'time_grid.end_time.aliases': 'end hour, end time, opening hours, until',
   'time_grid.end_time.end_of_day': 'End of Day (24:00)',
   'time_grid.end_time.helper':
     'Choose a time to the minute or toggle End of Day (24:00). Clear the clock to use 22:00. An invalid or reversed range falls back to 07:00–22:00.',
@@ -2340,6 +2365,13 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'year.modes.aliases': 'mode menu, mode button, allowed modes, lock the mode',
   'year.modes.helper':
     'What the button beside the date offers. The mode the year opens in is always offered.',
+  // The Planner's own: whether it runs on through the years or shows one at a time.
+  'year.scroll': 'Scroll Through Months',
+  'year.scroll.aliases': 'vertical scroll, endless, all twelve months, whole year',
+  'year.scroll.helper':
+    'The months go on up and down inside the card, in rows that read well. Off shows one year at a time, all twelve months in the card’s height, for a wall that should show the year at a glance.',
+  'year.scroll.option.auto.label': 'On',
+  'year.scroll.option.off.label': 'One Year at a Time',
   'year.months': 'Months Side by Side',
   'year.months.aliases': 'columns, how many months, wall calendar',
   'year.months.helper':
@@ -2945,9 +2977,11 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'heading.idle_return': 'Return to Start',
   'idle_return.minutes': 'Return After',
   'idle_return.minutes.aliases':
-    'idle, inactivity, timeout, wall tablet, shared screen, kiosk, start over, reset by itself',
+    'idle, inactivity, timeout, wall tablet, shared screen, kiosk, start over, reset by itself, minutes, five minutes, visitors, guests, back to today',
   'idle_return.minutes.helper':
     'How long nobody touches the card before it goes back to how you set it up, in whole minutes. A reload starts it over too.',
+  // Under Return After while there are minutes and no device, beside a press of Every Device.
+  'idle_return.minutes.waits': 'Nothing starts over yet: no device is chosen.',
   'idle_return.to': 'What Returns',
   'idle_return.to.helper':
     'View is the layout, how it is drawn and the sidebar. Date is the days the card opens with. Filter is the calendars shown.',

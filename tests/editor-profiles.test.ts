@@ -9,8 +9,11 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { fakeHass, lastConfig, mountEditor } from './helpers/editor-host';
 import type { EditorElement } from './helpers/editor-host';
+import type * as Types from '../src/config/types';
+import * as ViewConfig from '../src/config/view';
 import { rowLabel } from '../src/rendering/editor/views/calendars';
 import { heldPictures, holdPicture } from '../src/rendering/picture';
+import { laneUniverse } from '../src/utils/lanes';
 import '../src/calendar-card-pro';
 
 const roots: HTMLElement[] = [];
@@ -1005,5 +1008,38 @@ describe('avatar pictures', () => {
     };
     const element = await Card.getConfigElement();
     expect(element.holdPicture).toBe(holdPicture);
+  });
+});
+
+describe('No Lane for To-dos', () => {
+  it('says that the events keep a lane, as the card draws them, and how to take no column', async () => {
+    const config = {
+      type: 'custom:calendar-card-pro',
+      config_version: 8,
+      profiles: [
+        { id: 'anna', calendars: ['calendar.anna'] },
+        { id: 'bins', name: 'Bins', lane: false, calendars: ['calendar.work'] },
+      ],
+      time_grid: { lanes: true },
+      view: 'time_grid',
+    };
+    const card = document.createElement('calendar-card-pro-dev') as unknown as {
+      setConfig(config: unknown): void;
+      config: Types.Config;
+    };
+    card.setConfig(config);
+    const lanes = laneUniverse(ViewConfig.resolveEffectiveConfig(card.config, 'grid'), 'grid');
+    expect(lanes).toHaveLength(2);
+    const editor = await mount(config);
+    root(editor).querySelector<HTMLElement>('[data-focus="profile-row:bins"]')!.click();
+    await editor.updateComplete;
+    const form = root(editor).querySelector('[data-focus="profile-lane"] ha-form') as unknown as {
+      schema: ReadonlyArray<{ name: string }>;
+      computeHelper(schema: { name: string }): string;
+    };
+    const helper = () => form.computeHelper(form.schema.find(({ name }) => name === 'lane_mode')!);
+    expect(helper()).toMatch(
+      /^Its events keep a lane of their own and stay in view\..*Share a Lane\.$/,
+    );
   });
 });

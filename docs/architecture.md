@@ -246,7 +246,7 @@ src/
 │   ├── columns-fit.ts            # How many months there are, and how high a day is
 │   ├── columns-place.ts          # Where a month's trips, days and shades stand in its column
 │   ├── columns-styles.ts         # Its part of Year's stylesheet
-│   ├── columns-track.ts          # The months' track: which are in view, turning and scrolling
+│   ├── columns-track.ts          # A track of months: which are in view, turning and scrolling
 │   ├── dates.ts                  # Dates: a year as one column, and the reader's place in it
 │   ├── dates-rows.ts             # Which rows it has, under which month
 │   ├── dates-styles.ts           # Its part of Year's stylesheet
@@ -265,8 +265,12 @@ src/
 │   ├── place.ts                  # Where a month's trips, marks and icons stand, from measured words
 │   ├── plan.ts                   # A year's runs of days, what happens once and what repeats
 │   ├── planner.ts                # The Planner: a row per month, a column per date
-│   ├── reading.ts                # Where a reader is in the Planner, found again as it is drawn anew
+│   ├── planner-fit.ts            # How large its dates, weekdays and icons are, and in how many letters
+│   ├── reading.ts                # Where a reader is in a year alone, found again as it is drawn anew
+│   ├── rows.ts                   # The Planner as it scrolls through the years, months under one another
 │   ├── styles.ts                 # Year's stylesheet, adopted once its file is in
+│   ├── targets.ts                # Where a press on a mark of the Planner lands
+│   ├── track-form.ts             # What the two forms on a track share: where they are, and at rest
 │   ├── view.ts                   # What Year keeps: the year on screen, its size, its place
 │   └── weekdays.ts               # The longest weekday names that fit a day
 ├── translations/                 # Localization support
@@ -625,6 +629,18 @@ year is on screen (`year/holds.ts`): a day is named with it, in number and in wo
 only once every calendar and to-do list has answered, those outside `year.sources` too; until then a
 mark lists its day, and a day says that it is loading and what the year draws of it, never that it is
 empty.
+
+The months of the Planner and of Month Columns stand on a track of four years (`columns-track.ts`),
+which the browser scrolls and brings to rest on whole months (`scroll-snap-type`). The track counts
+months and is told how far one is from another, so the Planner's may each have a height of their own.
+What both do with it is `track-form.ts`: `YearColumns` and `YearRows` are what each draws on it. While
+somebody scrolls, nothing in the track is drawn anew, since WebKit snaps at once where anything in a
+scroller is laid out, and a month's height stays what it was even as its events arrive (`YearRows._geo`).
+The track then stands where it was asked to: it keeps
+that as months (`Stop`), the first in view, the last, or one to be shown, so ‹ into a year whose events
+are still to come ends with the month before this page whatever they add. A page is what stands whole in
+view, and the next one begins right after it. `year.planner.scroll: off` is a year alone, which
+grows with its months or shares the room it is given, and finds its place by `reading.ts`.
 
 Months side by side are elements of their own, which stick, snap and are drawn by themselves, so the
 rows of their table can hold none of them. Thirty-two empty rows beside the track take the dates and

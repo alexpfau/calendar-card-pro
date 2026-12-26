@@ -46,7 +46,7 @@ import { objectIdOf } from '../../config/profiles';
 import { resolveTodoSetup, viewFullSizeOnly } from '../../config/todo-config';
 import * as Types from '../../config/types';
 import { LAYOUT_NAMES } from '../../config/v8/layouts';
-import { layoutModes, narrowStart, readStarts } from '../../config/v8/resolve';
+import { drawableModes, layoutModes, narrowStart, readStarts } from '../../config/v8/resolve';
 import type { Layout, Mode, View } from '../../config/v8/types';
 import * as ViewConfig from '../../config/view';
 import { DRAWN_VIEWS } from '../../config/views';
@@ -661,13 +661,28 @@ function answerYear(
   else year.sources = sources;
   if (asksOfYear(answers.story)) {
     if (answers.firstMonth === 'january') year.start_month = 'january';
-    // A screen that hangs upright has room for the whole year side by side.
+    // A screen that hangs upright has room for the whole year side by side, and no Planner to fit.
     if (answers.layout === 'year' && answers.mode === 'month_columns') {
       year.month_columns = { months: 12 };
+      delete year.planner;
     }
   }
   if (Object.keys(year).length > 0) yaml[YEAR_KEY] = year;
   else delete yaml[YEAR_KEY];
+}
+
+/**
+ * Whether a year opens as a Planner with all its twelve months in view, rather than scrolling.
+ *
+ * @param built - What the answers build, in the editor's working form
+ * @returns `true` where it does
+ */
+export function showsWholeYear(built: Readonly<Record<string, unknown>>): boolean {
+  const { year } = Profiles.toNested(built);
+  return (
+    layoutModes({ year }, YEAR_KEY).opens === 'planner' &&
+    valueAt({ year }, [YEAR_KEY, 'planner', 'scroll']) === 'off'
+  );
 }
 
 /** Puts what a shared screen was told on its story. */
@@ -692,7 +707,10 @@ export function modesToOpenIn(
   answers: Pick<QuickSetupAnswers, 'story' | 'layout'>,
 ): ReadonlyArray<Mode> {
   const yaml = storyYaml(opening, answers.story);
-  return layoutModes(withoutMode(yaml, answers.layout), answers.layout).offered;
+  // A list the card has says which; without one its author may open it in any.
+  return Array.isArray(blockOf(yaml, answers.layout).modes)
+    ? layoutModes(withoutMode(yaml, answers.layout), answers.layout).offered
+    : drawableModes(yaml, answers.layout);
 }
 
 /**
@@ -1299,7 +1317,7 @@ const isShown = (line: AuditLine): boolean =>
   line.page !== undefined ||
   (line.alsoForFullSize?.field !== undefined && line.alsoForFullSize.mode === undefined);
 
-/** A mode's line for how it scrolls, which no story sets. */
+/** A mode's line for how it scrolls, which no story sets of Month, the layout this is asked of. */
 const saysScroll = (path: ReadonlyArray<string>): boolean => path[path.length - 1] === 'scroll';
 
 /**

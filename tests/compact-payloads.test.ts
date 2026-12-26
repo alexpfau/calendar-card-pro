@@ -1403,6 +1403,7 @@ describe('the template whitespace gate', () => {
     expect([[...real.classes].sort(), [...real.elements].sort()]).toEqual([
       [
         'day',
+        'grid-more',
         'lane-failed-dot',
         'lines',
         'month-date-month',

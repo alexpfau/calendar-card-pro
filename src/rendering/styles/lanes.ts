@@ -398,6 +398,37 @@ export const laneStyles: CSSResult = css`
     pointer-events: none;
   }
 
+  /* The to-dos of a list without a lane, in a row over the lanes and as wide as all of them (backlog
+     item 970). The lines between the lanes start under it: it lies over them on the card's own
+     ground, from the day's top edge, and closes with a line of its own. */
+  .lane-matrix > .lane-day > .lane-shared {
+    position: relative;
+    z-index: 1;
+    grid-row: 1;
+    padding-bottom: var(--calendar-card-lane-row-pad-bottom);
+    margin-bottom: var(--calendar-card-lane-row-pad-top);
+    border-block-end: var(--calendar-card-lane-separator-width) solid
+      var(--calendar-card-lane-separator-color);
+  }
+
+  .lane-matrix > .lane-day > .lane-shared::before {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    inset-block: calc(-1 * var(--calendar-card-day-spacing)) 0;
+    inset-inline: 0;
+    background-color: var(--calendar-card-lane-paper);
+  }
+
+  /* The first day starts right under the names. */
+  .lane-matrix > :is(.lane-heads, .lane-week-number) + .lane-day > .lane-shared::before {
+    inset-block-start: 0;
+  }
+
+  .lane-matrix > .lane-day:has(> .lane-shared) > .date-column {
+    grid-row: 1 / span 2;
+  }
+
   /* A day with nothing in any lane says so quietly: its words alone, without the accent bar or
      the tint an event row has, since the notice is no event and belongs to no lane's color. The
      same in Columns' lanes below. A row of an event whose lane is not drawn keeps its look. */
@@ -420,7 +451,7 @@ export const laneStyles: CSSResult = css`
      edge, so a long text wraps there, and clear of the fade beside the dates once lanes lie under
      them (data-lanes-before). The card writes where the dates end, how wide the area is and how
      long its fades are (LanesController.pinLaneNotice). */
-  .lane-matrix-scrolls > .lane-day > .lane-over > .day-table {
+  .lane-matrix-scrolls > .lane-day > :is(.lane-over, .lane-shared) > .day-table {
     position: sticky;
     inset-inline-start: calc(
       var(--calendar-card-lane-date-end, 0px) +
@@ -713,6 +744,12 @@ export const laneStyles: CSSResult = css`
   /* In the first lane's row alone, which grows to hold it: further down stand the other names. */
   .column-grid.names-over .column-lanes > .lane-across {
     grid-row: 3;
+  }
+
+  /* The to-dos of a list without a lane, in a row over the first lane's. */
+  .column-grid.with-lanes .column-lanes > .lane-shared {
+    grid-row: 2;
+    pointer-events: auto;
   }
 
   /* While the days scroll sideways a name ends where the events area does, before its fade, not

@@ -45,7 +45,7 @@ async function press(editor: Editor, key: string): Promise<void> {
   await editor.updateComplete;
 }
 
-/** Opens a layout's Which Events, or Start Date's home for `shared`. */
+/** Opens a layout's How It Opens, or Start Date's home for `shared`. */
 async function openStartDate(editor: Editor, scope: 'list' | 'month' | 'shared'): Promise<void> {
   await goOverview(editor);
   if (scope === 'shared') {
@@ -53,7 +53,7 @@ async function openStartDate(editor: Editor, scope: 'list' | 'month' | 'shared')
     return;
   }
   await press(editor, `layout:${scope === 'list' ? 'agenda' : scope}`);
-  await press(editor, 'nav:which_events');
+  await press(editor, 'nav:opening');
 }
 
 /** What Start Date draws where it is open: its choices, the one chosen, its helper and its line. */

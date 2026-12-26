@@ -1856,7 +1856,7 @@ export interface TodoListConfig {
   /**
    * The lane its to-dos are drawn in where a layout draws lanes: a lane's own name, as a calendar's
    * `lane` writes it, or a calendar's entity id, meaning the lane that calendar draws in. Absent,
-   * or naming no lane, its to-dos take the day's row under the lanes.
+   * or naming no lane, its to-dos run across them all.
    */
   lane?: string;
   /**
