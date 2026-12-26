@@ -301,6 +301,8 @@ const KIT_SHAPES: Readonly<Record<number, readonly string[]>> = {
   // A sidebar that goes from under focus says so (`TodoSurfaceHandle.dispose`), and the picker is told
   // whether a key opens it (`TodoHost.openDatePicker`, backlog item 784).
   232: ['1b167be8ab78b2b7'],
+  // The words of the keyboard's own controls, and the role of a named area that scrolls (784).
+  241: ['a871ab4fcf0a1e50'],
 };
 
 describe('the kit version', () => {

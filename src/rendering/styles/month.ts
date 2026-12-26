@@ -1945,7 +1945,8 @@ export const monthStyles: CSSResult = css`
   /* The way back to the weeks from anywhere in the list, right under each day's name, over its rows
      while the keyboard is on it (KeyControl). */
   .month-days-back {
-    inset: 100% auto auto 0;
+    inset-block-start: 100%;
+    inset-inline-start: 0;
     margin: 4px 8px;
   }
 
