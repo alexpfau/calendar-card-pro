@@ -2,9 +2,10 @@
  * Quick Setup's answers, and the configuration they build (backlog item 188).
  *
  * Quick Setup starts a card from one of the Example Stories (`stories.ts`) and asks the few
- * things a story cannot know: the title, the calendars, the weather entity, and whether the
- * toolbar and the two tap actions are wanted. The story replaces the card's look; the answers
- * replace only the leaves they name, so a story's toolbar and weather settings survive a "yes".
+ * things a story cannot know: the title, the calendars, the weather entity, what a wide and a narrow
+ * card open in, which layouts the switcher offers, whether the toolbar is wanted, and what a press on
+ * an event and on a day does. The story replaces the card's look; the answers replace only the
+ * leaves they name, so a story's toolbar and weather settings survive a "yes".
  * Whether an event may be edited or deleted is the card's, not the story's, and stays as it was.
  *
  * 🚨 The configuration is built **sparse** and then minimized with itself as the authored
@@ -33,7 +34,7 @@ import {
 import * as Profiles from './profiles';
 import * as Routing from './routing';
 import { gridBand } from './split-review';
-import { type Story, type StoryId, storyById } from './stories';
+import { type StoryId, shellOf, storyById } from './stories';
 import * as Synthetic from './synthetic';
 import * as Value from './value';
 import * as Config from '../../config/config';
@@ -42,11 +43,23 @@ import { objectIdOf } from '../../config/profiles';
 import { resolveTodoSetup, viewFullSizeOnly } from '../../config/todo-config';
 import * as Types from '../../config/types';
 import { LAYOUT_NAMES } from '../../config/v8/layouts';
+import { layoutModes } from '../../config/v8/resolve';
+import type { Layout, Mode, View } from '../../config/v8/types';
 import * as ViewConfig from '../../config/view';
 import { DRAWN_VIEWS } from '../../config/views';
 import * as Helpers from '../../utils/helpers';
 import { weatherEntityOf } from '../../utils/weather-position';
 import * as Zone from '../../utils/zone';
+
+/**
+ * What a press on a day does. `card` is the story's own tap on the card, which its days take too
+ * while nothing names one for them.
+ */
+export type DayTap =
+  | typeof Constants.OPEN_DAY_ACTION
+  | typeof Constants.DAY_PANEL_ACTION
+  | typeof Constants.ADD_EVENT_ACTION
+  | 'card';
 
 /** What Quick Setup has been told. */
 export interface QuickSetupAnswers {
@@ -57,11 +70,20 @@ export interface QuickSetupAnswers {
   readonly calendars: ReadonlyArray<string>;
   /** The weather entity; empty for no weather. */
   readonly weather: string;
+  /** What a wide card opens in, and the mode it opens that layout in. */
+  readonly layout: Layout;
+  readonly mode: Mode;
+  /** `narrow:` as the YAML writes it, where a narrow card opens in something else. */
+  readonly narrow?: Readonly<Record<string, unknown>>;
+  /**
+   * The layouts the switcher offers, by their names in the YAML; unset until someone changes them,
+   * so they stay what the story, and the card's own choice about To-do, make them.
+   */
+  readonly layouts?: ReadonlyArray<View>;
   readonly toolbar: boolean;
   /** A tap on an event opens it in the card's popover. */
   readonly eventDetails: boolean;
-  /** A tap on a day adds an event there. */
-  readonly dayAdds: boolean;
+  readonly dayTap: DayTap;
 }
 
 /**
@@ -79,6 +101,7 @@ function ownedByCard(key: string): boolean {
     key.startsWith('_') ||
     key === 'config_version' ||
     key === 'views' ||
+    key === Value.NARROW_KEY ||
     // No story draws Year or asks about it, so its settings are the user's.
     (key !== YEAR_KEY && (LAYOUT_NAMES as ReadonlyArray<string>).includes(key)) ||
     Value.VIEW_BLOCK_KEYS.includes(key) ||
@@ -319,8 +342,10 @@ export function initialAnswers(
   storyId: StoryId,
   states: unknown,
 ): QuickSetupAnswers {
-  const story = storyById(storyId);
-  const shell = story.shell();
+  const yaml = storyYaml(opening, storyId);
+  const shell = storyById(storyId).shell();
+  const layout = LAYOUT_NAMES.find((each) => each === yaml.view) ?? DEFAULT_LAYOUT;
+  const narrow = narrowOf(opening) ?? yaml[Value.NARROW_KEY];
   const ownWeather = weatherEntityOf(opening as unknown as Types.Config);
   const storyWeather = typeof shell.weather_entity === 'string';
 
@@ -329,6 +354,10 @@ export function initialAnswers(
     title: textOf(opening.title) || textOf(shell.title),
     calendars: startedWith(opening).length ? [] : calendarsOf(opening),
     weather: textOf(ownWeather) || (storyWeather ? (Config.findWeatherEntity(states) ?? '') : ''),
+    layout,
+    mode: layoutModes(yaml, layout).opens,
+    // The card's own, as its title and its calendars are: which screens it is on is no look.
+    ...(Helpers.isConfigBlock(narrow) && { narrow: structuredClone(narrow) }),
     toolbar: Helpers.isConfigBlock(shell.toolbar) && shell.toolbar.show === true,
     // A story that names no event tap opens events, as every card does by default.
     eventDetails:
@@ -337,13 +366,191 @@ export function initialAnswers(
           ? shell.event_tap_action
           : Config.DEFAULT_CONFIG.event_tap_action,
       ) === 'details',
-    dayAdds: actionOf(shell.day_tap_action) === 'add-event',
+    dayTap: dayTapOf(storyId),
+  };
+}
+
+/** The layout a card opens in where nothing names one. */
+const DEFAULT_LAYOUT: Layout = 'agenda';
+
+/** The card's `narrow:` as the YAML writes it, from the working form or a configuration as written. */
+function narrowOf(opening: Readonly<Record<string, unknown>>): Record<string, unknown> | undefined {
+  const narrow = valueAt(opening, [HELD, Value.NARROW_KEY]) ?? opening[Value.NARROW_KEY];
+  return Helpers.isConfigBlock(narrow) ? narrow : undefined;
+}
+
+/** A story in the YAML's words, with Year as the card has it: no story says anything of Year. */
+function storyYaml(
+  opening: Readonly<Record<string, unknown>>,
+  storyId: StoryId,
+): Record<string, unknown> {
+  const year = valueAt(opening, [HELD, YEAR_KEY]);
+  return {
+    ...storyById(storyId).yaml(),
+    ...(year !== undefined && { [YEAR_KEY]: structuredClone(year) }),
+  };
+}
+
+/** A copy of a card whose layout doesn't say what mode it opens in. */
+function withoutMode(yaml: Record<string, unknown>, layout: Layout): Record<string, unknown> {
+  if (!Helpers.isConfigBlock(yaml[layout])) return yaml;
+  const block = { ...yaml[layout] };
+  delete block.mode;
+  const rest = { ...yaml, [layout]: block };
+  if (Object.keys(block).length === 0) delete rest[layout];
+  return rest;
+}
+
+/**
+ * A story in the YAML's words with what was answered about its layouts: what a wide and a narrow
+ * card open in, and what the switcher offers. An answer the story gives by itself writes no line.
+ */
+function answeredYaml(
+  opening: Readonly<Record<string, unknown>>,
+  answers: QuickSetupAnswers,
+): Record<string, unknown> {
+  const { layout, mode } = answers;
+  let yaml = storyYaml(opening, answers.story);
+  if (layoutModes(yaml, layout).opens !== mode) {
+    yaml = withoutMode(yaml, layout);
+    if (layoutModes(yaml, layout).opens !== mode) {
+      yaml[layout] = { ...(Helpers.isConfigBlock(yaml[layout]) ? yaml[layout] : {}), mode };
+    }
+  }
+  if (layout === DEFAULT_LAYOUT) delete yaml.view;
+  else yaml.view = layout;
+  delete yaml[Value.NARROW_KEY];
+  if (answers.narrow !== undefined) yaml[Value.NARROW_KEY] = structuredClone(answers.narrow);
+  if (answers.layouts !== undefined) {
+    if (LAYOUT_NAMES.every((each) => answers.layouts!.includes(each))) delete yaml.views;
+    else yaml.views = [...answers.layouts];
+  }
+  return yaml;
+}
+
+/**
+ * The modes the card can open the layout chosen in.
+ *
+ * @param opening - The configuration as Quick Setup found it
+ * @param answers - What Quick Setup has been told
+ * @returns The modes, in the menu's order
+ */
+export function modesToOpenIn(
+  opening: Readonly<Record<string, unknown>>,
+  answers: Pick<QuickSetupAnswers, 'story' | 'layout'>,
+): ReadonlyArray<Mode> {
+  const yaml = storyYaml(opening, answers.story);
+  return layoutModes(withoutMode(yaml, answers.layout), answers.layout).offered;
+}
+
+/**
+ * The answers once another layout is chosen for wide cards: it opens in the mode the story, else the
+ * layout, opens it in, and the switcher offers it, as Starting Layout keeps the start offered.
+ *
+ * @param opening - The configuration as Quick Setup found it
+ * @param answers - The answers so far
+ * @param layout - The layout chosen
+ * @returns The answers
+ */
+export function withLayout(
+  opening: Readonly<Record<string, unknown>>,
+  answers: QuickSetupAnswers,
+  layout: Layout,
+): QuickSetupAnswers {
+  const { opens } = layoutModes(storyYaml(opening, answers.story), layout);
+  const { layouts } = answers;
+  return {
+    ...answers,
+    layout,
+    mode: opens,
+    ...(layouts && !layouts.includes(layout) && { layouts: [...layouts, layout] }),
   };
 }
 
 /**
+ * A layout by the name the editor's pages have for it.
+ *
+ * @param layout - The layout
+ * @returns The name
+ */
+export const pageWord = (layout: Layout): 'agenda' | 'grid' | 'month' | 'year' =>
+  layout === 'time_grid' ? 'grid' : layout;
+
+/**
+ * A layout, or To-do, by its name in the YAML.
+ *
+ * @param word - The name the editor's pages have for it
+ * @returns The name
+ */
+export const yamlWord = (word: string): View => (word === 'grid' ? 'time_grid' : word) as View;
+
+/**
+ * What is answered once the Narrow Start fields changed: another layout opens in the mode it opens in
+ * anyway until one is chosen too, and the same as a wide card leaves no line but what `narrow:` says
+ * beside the two, how narrow.
+ *
+ * @param answers - The answers so far
+ * @param form - The fields as their form holds them
+ * @returns The change
+ */
+export function withNarrow(
+  answers: QuickSetupAnswers,
+  form: Readonly<Record<string, unknown>>,
+): { readonly narrow: QuickSetupAnswers['narrow'] } {
+  const rest: Record<string, unknown> = { ...answers.narrow };
+  const before = rest.view;
+  delete rest.view;
+  delete rest.mode;
+  const picked = typeof form.view === 'string' && form.view !== Value.SAME_START;
+  const view = picked ? yamlWord(form.view as string) : undefined;
+  const mode = view === before && form.mode !== Value.SAME_START ? form.mode : undefined;
+  const narrow = {
+    ...(view !== undefined && { view }),
+    ...(view !== undefined && mode !== undefined && { mode }),
+    ...rest,
+  };
+  return { narrow: Object.keys(narrow).length > 0 ? narrow : undefined };
+}
+
+/**
+ * What a press on a day can be told to do in a story. A story whose card takes a tap of its own keeps
+ * it on its days, so that is one of the answers there.
+ *
+ * @param storyId - The story
+ * @returns The answers, in the order the step offers them
+ */
+export function dayTapsFor(storyId: StoryId): ReadonlyArray<DayTap> {
+  return [
+    Constants.OPEN_DAY_ACTION,
+    Constants.DAY_PANEL_ACTION,
+    Constants.ADD_EVENT_ACTION,
+    ...(storyTap(storyId) === undefined ? [] : (['card'] as const)),
+  ];
+}
+
+/**
+ * What a tap anywhere on a story's card does, where it does something.
+ *
+ * @param storyId - The story
+ * @returns The action's name, or undefined
+ */
+export function storyTap(storyId: StoryId): string | undefined {
+  const action = actionOf(storyById(storyId).yaml().tap_action);
+  return typeof action === 'string' && action !== 'none' ? action : undefined;
+}
+
+/** What a press on a day does in a story as its page has it. */
+function dayTapOf(storyId: StoryId): DayTap {
+  const written = actionOf(storyById(storyId).yaml().day_tap_action);
+  return (
+    dayTapsFor(storyId).find((each) => each === written) ??
+    (storyTap(storyId) === undefined ? Constants.OPEN_DAY_ACTION : 'card')
+  );
+}
+
+/**
  * A story's answers after the user picks another story, keeping what they told Quick Setup
- * about this card: its title, calendars and weather entity.
+ * about this card: its title, calendars and weather entity, and what it opens in where it is narrow.
  *
  * @param previous - The answers so far
  * @param storyId - The story now picked
@@ -367,6 +574,7 @@ export function answersForStory(
     title: previous.title === previousStory.title ? fresh.title : previous.title,
     calendars: previous.calendars,
     weather: previous.weather === previousStory.weather ? fresh.weather : previous.weather,
+    ...(!Value.deepEqual(previous.narrow, previousStory.narrow) && { narrow: previous.narrow }),
   };
 }
 
@@ -450,10 +658,15 @@ export function buildQuickSetupConfig(
   answers: QuickSetupAnswers,
   found: QuickSetupOpening = {},
 ): Record<string, unknown> {
-  const story: Story = storyById(answers.story);
   const weather = answers.weather.trim();
+  const yaml = answeredYaml(opening, answers);
+  // Asked before the forecasts of a card without weather go.
+  const storyWeather = LAYOUT_NAMES.some((layout) => {
+    const block = yaml[layout];
+    return Helpers.isConfigBlock(block) && Helpers.hasOwn(block, 'weather');
+  });
   // A story's weather per layout, only where the card has an entity to draw it from.
-  const shell = story.shell(weather !== '');
+  const shell = shellOf(yaml, weather !== '');
   const desired: Record<string, unknown> = {};
 
   if (opening.type !== undefined) desired.type = structuredClone(opening.type);
@@ -482,7 +695,14 @@ export function buildQuickSetupConfig(
 
   // Events open by default, so it is "no" that has to be written.
   if (!answers.eventDetails) desired.event_tap_action = { action: 'none' };
-  if (answers.dayAdds) desired.day_tap_action = { action: 'add-event' };
+  // Days open by default, but for a card with a tap of its own, which its days take too.
+  const { dayTap } = answers;
+  if (
+    dayTap !== 'card' &&
+    (dayTap !== Constants.OPEN_DAY_ACTION || storyTap(answers.story) !== undefined)
+  ) {
+    desired.day_tap_action = { action: dayTap };
+  }
 
   Object.assign(desired, keptOptions(opening));
   const keptFullSize = Helpers.isConfigBlock(opening.overlay) ? keptOptions(opening.overlay) : {};
@@ -504,11 +724,6 @@ export function buildQuickSetupConfig(
   // A story that draws no forecast of its own shows the chosen entity's in the layout it starts
   // in, as choosing an entity on a layout's Weather page does: beside its days, or in Month,
   // which has none, beside its events.
-  const yaml = story.yaml();
-  const storyWeather = LAYOUT_NAMES.some((layout) => {
-    const block = yaml[layout];
-    return Helpers.isConfigBlock(block) && Helpers.hasOwn(block, 'weather');
-  });
   if (weather !== '' && !storyWeather) {
     const view = ViewConfig.VIEWS.find((each) => each === shell.view) ?? 'list';
     const key = ViewConfig.OVERRIDE_BLOCK_BY_VIEW[view] as string;
@@ -521,9 +736,11 @@ export function buildQuickSetupConfig(
   // `todo_lists` and `todos` are kept below with the user's keys: their defaults live outside
   // `DEFAULT_CONFIG`, so the card does not own them here.
   for (const [key, value] of Object.entries(opening)) {
+    // Year stands in what the story made of it, with the mode it was answered to open in.
+    if (key === YEAR_KEY && yaml[YEAR_KEY] !== undefined) continue;
     if (key !== 'type' && !ownedByCard(key)) desired[key] = structuredClone(value);
   }
-  carryTodoChoices(opening, desired);
+  carryTodoChoices(opening, desired, answers.layouts?.includes('todos'));
   nestCalendars(
     opening,
     desired,
@@ -610,25 +827,21 @@ function withUnshown(
   // A block among them, a mode's forecast, stands there whole, and its lines are kept one by one.
   const isOther = (path: ReadonlyArray<string>) =>
     path.some((_, at) => others.has(path.slice(0, at + 1).join('.')));
-  return withYear(
+  return withFullSizeYear(
     opening,
     lay(kept.filter(({ path }) => !path.includes(HELD) || (isOther(path) && !ofOpened(path)))),
   );
 }
 
-/** Year exactly as it was written, on the card and for full size: no story draws it or asks about it. */
-function withYear(
+/** Year at full size exactly as it was written: no story sets it and no step asks about it. */
+function withFullSizeYear(
   opening: Readonly<Record<string, unknown>>,
   built: Record<string, unknown>,
 ): Record<string, unknown> {
-  const held = (at: ReadonlyArray<string>) => valueAt(opening, [...at, HELD, YEAR_KEY]);
-  return [[], ['overlay']].reduce(
-    (config, at) =>
-      held(at) === undefined
-        ? config
-        : Routing.writePath(config, [...at, HELD], YEAR_KEY, structuredClone(held(at))),
-    built,
-  );
+  const held = valueAt(opening, ['overlay', HELD, YEAR_KEY]);
+  return held === undefined
+    ? built
+    : Routing.writePath(built, ['overlay', HELD], YEAR_KEY, structuredClone(held));
 }
 
 /**
@@ -640,13 +853,17 @@ function withYear(
  * the full-size card left nothing out of its switcher, so a story writing none stays so. The same
  * holds full size: an `overlay.toolbar.view_switcher_layouts` that left To-dos out keeps it out of
  * the full-size switcher the story writes. A card without lists keeps exactly what it did before.
+ * Where the Layouts step was told whether to offer To-do, that answer stands in place of all of it for
+ * the card's own switcher.
  *
  * @param opening - The configuration as Quick Setup found it
  * @param desired - The configuration being built, changed in place
+ * @param told - Whether the switcher offers To-do, where someone said so
  */
 export function carryTodoChoices(
   opening: Readonly<Record<string, unknown>>,
   desired: Record<string, unknown>,
+  told?: boolean,
 ): void {
   const setup = resolveTodoSetup(
     opening,
@@ -664,7 +881,16 @@ export function carryTodoChoices(
   const written = Helpers.isConfigBlock(opening.toolbar) ? opening.toolbar.todos : undefined;
   if (written !== undefined) toolbar.todos = structuredClone(written);
   const layouts = toolbar.view_switcher_layouts;
-  if (Array.isArray(layouts)) {
+  if (told !== undefined) {
+    if (!told) toolbar.view_switcher_layouts = Array.isArray(layouts) ? layouts : [...DRAWN_VIEWS];
+    // Offered on the card, the view is no longer full size's alone.
+    else if (Helpers.isConfigBlock(desired.todos)) {
+      const todos = { ...desired.todos };
+      delete todos.view_in;
+      if (Object.keys(todos).length > 0) desired.todos = todos;
+      else delete desired.todos;
+    }
+  } else if (Array.isArray(layouts)) {
     if (setup.reachable && !layouts.includes('todos')) {
       toolbar.view_switcher_layouts = [...layouts, 'todos'];
     }

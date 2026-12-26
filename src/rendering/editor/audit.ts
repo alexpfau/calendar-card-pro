@@ -45,7 +45,7 @@ import {
 } from './layout-lines';
 import { isOnlyOf, readsLine } from './modes';
 import { stateIn } from './one-mode';
-import type { PageId } from './pages';
+import { type PageId, wayTo } from './pages';
 import { type PlanCtx, appearanceOf, fieldState, hasLayoutCopy, todoListGate } from './plan';
 import { OWNER } from './profiles';
 import { saysForecast } from './reset';
@@ -215,6 +215,15 @@ const OWNED: Readonly<Record<string, PageId | 'overview'>> = {
   view: 'overview',
   'toolbar.buttons': 'card_header',
 };
+
+/**
+ * The way from the overview to where a line with no one field is changed.
+ *
+ * @param path - The line's path, `view`
+ * @returns The string keys of the place, outermost first; none for a line no page changes
+ */
+export const ownedPage = (path: string): ReadonlyArray<string> =>
+  OWNED[path] === undefined ? [] : wayTo(OWNED[path]);
 
 /**
  * Home Assistant's own keys, which its Layout tab writes: the part of `HA_CARD_KEYS` that tab

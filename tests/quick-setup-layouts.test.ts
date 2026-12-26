@@ -1,0 +1,300 @@
+/**
+ * What Quick Setup's Layouts and Taps steps write, and what its review lists of it (backlog item
+ * 791): the answers in the YAML's own words, no line where a story says the same anyway, and every
+ * written setting under the page that changes it later.
+ */
+
+import { describe, expect, it } from 'vitest';
+import { parse } from 'yaml';
+
+import { CURRENT_CONFIG_VERSION } from '../src/config/config';
+import * as Profiles from '../src/rendering/editor/profiles';
+import {
+  type QuickSetupAnswers,
+  buildQuickSetupConfig,
+  dayTapsFor,
+  initialAnswers,
+  modesToOpenIn,
+  replacements,
+  withLayout,
+  withNarrow,
+} from '../src/rendering/editor/quick-setup';
+import {
+  otherWritten,
+  placeOf,
+  startPlace,
+  yamlText,
+} from '../src/rendering/editor/quick-setup-review';
+import { STORIES, type StoryId } from '../src/rendering/editor/stories';
+import { EDITOR_STRINGS } from '../src/rendering/editor/strings';
+
+type Raw = Record<string, unknown>;
+
+const CARD: Raw = {
+  type: 'custom:calendar-card-pro',
+  config_version: CURRENT_CONFIG_VERSION,
+  profiles: [{ id: 'anna', calendars: ['calendar.anna'] }],
+};
+const LISTS: Raw = {
+  ...CARD,
+  profiles: [{ id: 'anna', calendars: ['calendar.anna'], todo_lists: ['todo.chores'] }],
+};
+const open = (raw: Raw): Raw => Profiles.open(raw).working;
+
+/** The YAML a card is left with once a story's answers are changed. */
+function written(
+  raw: Raw,
+  story: StoryId,
+  change: (answers: QuickSetupAnswers, opening: Raw) => QuickSetupAnswers = (answers) => answers,
+): Raw {
+  const opening = open(raw);
+  const answers = change(initialAnswers(opening, story, {}), opening);
+  return Profiles.toNested(buildQuickSetupConfig(opening, answers));
+}
+
+describe('what a wide card opens in', () => {
+  it('starts at what each story opens in, which then writes nothing new', () => {
+    const starts = STORIES.map(({ id }) => {
+      const { layout, mode } = initialAnswers(open(CARD), id, {});
+      return `${id}: ${layout} · ${mode}`;
+    });
+    expect(starts).toEqual([
+      'simple_agenda: agenda · list',
+      'family_hub: time_grid · days',
+      'small_card_big_picture: agenda · list',
+      'now_and_next: agenda · list',
+      'birthdays_and_holidays: agenda · list',
+      'house_log: agenda · list',
+    ]);
+  });
+
+  it('writes the layout and the mode picked, beside what the story says of that layout', () => {
+    const month = written(CARD, 'family_hub', (answers, opening) =>
+      withLayout(opening, answers, 'month'),
+    );
+    // The Hub's Month is Weeks, and stays so until another mode is picked.
+    expect(month).toMatchObject({ view: 'month', month: { mode: 'weeks' } });
+
+    const full = written(CARD, 'family_hub', (answers, opening) => ({
+      ...withLayout(opening, answers, 'month'),
+      mode: 'full_month',
+    }));
+    // Full Month is what Month opens in by itself.
+    expect(full.view).toBe('month');
+    expect(full).not.toHaveProperty('month');
+
+    const cards = written(CARD, 'simple_agenda', (answers) => ({ ...answers, mode: 'day_cards' }));
+    expect(cards).not.toHaveProperty('view');
+    expect(cards.agenda).toEqual({ mode: 'day_cards', list: { columns: 'auto' } });
+
+    const agenda = written(CARD, 'family_hub', (answers, opening) =>
+      withLayout(opening, answers, 'agenda'),
+    );
+    expect(agenda).not.toHaveProperty('view');
+  });
+
+  it('opens in Year in the mode picked, keeping what the card says of Year', () => {
+    const raw = { ...CARD, year: { sources: ['anna'], modes: ['planner', 'dates'] } };
+    const opening = open(raw);
+    const answers = withLayout(opening, initialAnswers(opening, 'family_hub', {}), 'year');
+    // A list of modes the card has stays, so only its modes are asked about.
+    expect(modesToOpenIn(opening, answers)).toEqual(['planner', 'dates']);
+    expect(written(raw, 'family_hub', () => ({ ...answers, mode: 'dates' }))).toMatchObject({
+      view: 'year',
+      year: { sources: ['anna'], modes: ['planner', 'dates'], mode: 'dates' },
+    });
+    // Left alone, Year stays as it was written, whatever the story.
+    expect(written(raw, 'simple_agenda').year).toEqual(raw.year);
+  });
+});
+
+describe('what a narrow card opens in', () => {
+  it('writes the layout, then its mode, and nothing for the same as a wide card', () => {
+    const grid = written(CARD, 'family_hub', (answers) => ({
+      ...answers,
+      ...withNarrow(answers, { view: 'grid', mode: 'same' }),
+    }));
+    expect(grid.narrow).toEqual({ view: 'time_grid' });
+
+    const day = written(CARD, 'family_hub', (answers) => {
+      const first = { ...answers, ...withNarrow(answers, { view: 'grid', mode: 'same' }) };
+      return { ...first, ...withNarrow(first, { view: 'grid', mode: 'day' }) };
+    });
+    expect(day.narrow).toEqual({ view: 'time_grid', mode: 'day' });
+
+    // Another layout has modes of its own, so the one picked before goes.
+    const list = written(CARD, 'family_hub', (answers) => {
+      const first = { ...answers, narrow: { view: 'time_grid', mode: 'day', below: 500 } };
+      return { ...first, ...withNarrow(first, { view: 'agenda', mode: 'day' }) };
+    });
+    expect(list.narrow).toEqual({ view: 'agenda', below: 500 });
+
+    expect(written(CARD, 'family_hub')).not.toHaveProperty('narrow');
+  });
+
+  it('starts at the card’s own, and lists it as replaced once it is answered otherwise', () => {
+    const raw = { ...CARD, narrow: { view: 'agenda', mode: 'list' } };
+    const opening = open(raw);
+    const answers = initialAnswers(opening, 'family_hub', {});
+    expect(answers.narrow).toEqual({ view: 'agenda', mode: 'list' });
+    expect(written(raw, 'family_hub').narrow).toEqual({ view: 'agenda', mode: 'list' });
+
+    const same = { ...answers, ...withNarrow(answers, { view: 'same', mode: 'list' }) };
+    const built = buildQuickSetupConfig(opening, same);
+    expect(Profiles.toNested(built)).not.toHaveProperty('narrow');
+    expect(
+      replacements(opening, built)
+        .filter(({ line }) => line.path[0] === 'narrow')
+        .map(({ line, next }) => [line.text, next]),
+    ).toEqual([
+      ['narrow.view', undefined],
+      ['narrow.mode', undefined],
+    ]);
+  });
+});
+
+describe('the layouts the switcher offers', () => {
+  it('writes the list, every layout as no list, and keeps the start among them', () => {
+    const two = written(CARD, 'family_hub', (answers) => ({
+      ...answers,
+      layouts: ['time_grid', 'month'],
+    }));
+    expect(two.views).toEqual(['time_grid', 'month']);
+
+    const all = written(CARD, 'family_hub', (answers) => ({
+      ...answers,
+      layouts: ['year', 'agenda', 'time_grid', 'month'],
+    }));
+    expect(all).not.toHaveProperty('views');
+
+    const moved = written(CARD, 'family_hub', (answers, opening) =>
+      withLayout(opening, { ...answers, layouts: ['time_grid', 'month'] }, 'agenda'),
+    );
+    expect(moved.views).toEqual(['time_grid', 'month', 'agenda']);
+  });
+
+  it('offers To-do as told on a card with lists, over what the card said before', () => {
+    const every = ['agenda', 'time_grid', 'month', 'year'] as const;
+    const offering = (raw: Raw, layouts: QuickSetupAnswers['layouts']) =>
+      written(raw, 'family_hub', (answers) => ({ ...answers, layouts }));
+
+    expect(offering(LISTS, [...every]).views).toEqual([...every]);
+    expect(offering(LISTS, [...every, 'todos'])).not.toHaveProperty('views');
+    expect(offering(LISTS, ['time_grid', 'todos']).views).toEqual(['time_grid', 'todos']);
+    // A card that kept To-do for full size offers it on the card again once told to.
+    const kept = { ...LISTS, views: [...every], overlay: { views: [...every, 'todos'] } };
+    expect(offering(kept, [...every, 'todos'])).not.toHaveProperty('views');
+    // Nobody asked: the card's own choice stands.
+    expect(offering(kept, undefined).views).toEqual([...every]);
+  });
+});
+
+describe('a press on a day', () => {
+  it('offers the card’s own tap only where the story has one', () => {
+    const own = STORIES.filter(({ id }) => dayTapsFor(id).includes('card')).map(({ id }) => id);
+    expect(own).toEqual([
+      'simple_agenda',
+      'small_card_big_picture',
+      'now_and_next',
+      'birthdays_and_holidays',
+    ]);
+    for (const id of own) expect(initialAnswers(open(CARD), id, {}).dayTap, id).toBe('card');
+    expect(initialAnswers(open(CARD), 'family_hub', {}).dayTap).toBe('add-event');
+    expect(initialAnswers(open(CARD), 'house_log', {}).dayTap).toBe('open-day');
+  });
+
+  it('writes Open Day only over a tap of the card’s, and the others always', () => {
+    const tap = (story: StoryId, dayTap: QuickSetupAnswers['dayTap']) =>
+      written(CARD, story, (answers) => ({ ...answers, dayTap })).day_tap_action;
+    expect(tap('family_hub', 'open-day')).toBeUndefined();
+    expect(tap('family_hub', 'day-panel')).toEqual({ action: 'day-panel' });
+    // Without the line, a day of this card would open the card full size.
+    expect(tap('simple_agenda', 'open-day')).toEqual({ action: 'open-day' });
+    expect(tap('simple_agenda', 'card')).toBeUndefined();
+  });
+});
+
+describe('what the review lists', () => {
+  const words = (place: ReadonlyArray<string>) =>
+    place
+      .map((key) => (EDITOR_STRINGS as Record<string, string>)[key] ?? `no string: ${key}`)
+      .join(' › ');
+
+  it('names the page of every answer', () => {
+    expect([
+      words(startPlace()),
+      ...[
+        'card:narrow.view',
+        'content:days_to_show',
+        'card:title',
+        'card:toolbar.show',
+        'weather:weather_entity',
+        'actions:event_tap_action',
+        'actions:day_tap_action',
+        'actions:overlay.view',
+      ].map((field) => words(placeOf(field))),
+    ]).toEqual([
+      'Layouts',
+      'Layouts › Narrow Start',
+      'Layouts › Which Events',
+      'Whole Card › Card & Header',
+      'Whole Card › Card & Header',
+      'Whole Card › Events, Weather & Language',
+      'Whole Card › Taps & Refresh',
+      'Whole Card › Taps & Refresh',
+      'Full Size › Full-Size Settings',
+    ]);
+  });
+
+  it.each(STORIES.map(({ id }) => id))('leaves out no line %s writes', (id) => {
+    const opening = open(CARD);
+    const built = buildQuickSetupConfig(opening, {
+      ...initialAnswers(opening, id, {}),
+      weather: 'weather.home',
+    });
+    const listed = otherWritten(built);
+    for (const { line, place } of listed) expect(place, line.text).not.toEqual([]);
+
+    // Every line of the YAML is one the review's rows say, or one listed under its page.
+    const said =
+      /^(type|config_version|profiles|title|weather_entity|view|narrow|toolbar|event_tap_action|day_tap_action)\b/;
+    const lines = (value: unknown, path: string): string[] =>
+      typeof value === 'object' && value !== null && !Array.isArray(value)
+        ? Object.entries(value).flatMap(([key, inner]) =>
+            lines(inner, path ? `${path}.${key}` : key),
+          )
+        : [path];
+    const texts = listed.map(({ line }) => line.text);
+    const missing = lines(Profiles.toNested(built), '').filter(
+      (line) =>
+        !said.test(line) && !texts.some((text) => line === text || line.startsWith(`${text}.`)),
+    );
+    expect(missing).toEqual([]);
+  });
+
+  it('writes the YAML so that it reads back as the same card', () => {
+    const odd: Raw = {
+      type: 'custom:calendar-card-pro',
+      start_time: '07:00',
+      title: 'Anna’s week: at home',
+      label: "it's #1",
+      blocklist: '^(?:Bin|Trash)$',
+      on: 'off',
+      count: '12',
+      color: '#ff6c92',
+      gap: '4px',
+      empty: '',
+      none: null,
+      lines: 'one\ntwo',
+      trail: 'a:',
+      list: [],
+      block: {},
+      nested: [{ entity: 'calendar.anna', filters: ['a', { b: 1 }] }, ['x', 'y'], true],
+    };
+    expect(parse(yamlText(odd))).toEqual(odd);
+    const card = written(CARD, 'family_hub');
+    expect(parse(yamlText(card))).toEqual(card);
+    expect(yamlText(card)).toContain('type: custom:calendar-card-pro\n');
+    expect(yamlText(card)).toContain("start_time: '07:00'\n");
+  });
+});

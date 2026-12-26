@@ -340,12 +340,61 @@ export default css`
     border-radius: var(--ha-card-border-radius, 12px);
   }
 
-  /* Review: what Apply leaves, then what it replaces, each a card of rows, a name beside its
-     value; on a narrow pane a long value wraps under its name. */
-  .quick-setup-review {
-    gap: 0;
+  /* A step in parts, each under its heading, as Layouts and Taps are. */
+  .quick-setup-part {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-top: 8px;
+  }
+
+  .quick-setup-heading {
     margin: 0;
-    padding-block: 4px;
+    font-size: 16px;
+    font-weight: 500;
+    line-height: 1.4;
+  }
+
+  /* An answer's row: its mark, its picture and its lines, the whole row pressed. */
+  .wizard-option.answer {
+    padding: 0;
+  }
+
+  .wizard-option.answer label {
+    align-items: center;
+    min-height: 48px;
+    padding: 8px 16px;
+    border-radius: inherit;
+  }
+
+  .wizard-option.answer:has(input:focus-visible) {
+    outline: 2px solid var(--calendar-card-editor-focus-ring);
+    outline-offset: -4px;
+  }
+
+  .wizard-option.answer input:focus-visible {
+    outline: none;
+  }
+
+  /* Review: what Apply leaves, then what it replaces, each a card of rows, a name beside its
+     value; on a narrow pane a long value wraps under its name. The rows of one page stand under its
+     name, which says where to change them later. */
+  .quick-setup-groups {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .quick-setup-place {
+    margin: 0;
+    padding-bottom: 4px;
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 1.4;
+  }
+
+  .quick-setup-review {
+    margin: 0;
   }
 
   .quick-setup-review > div,
@@ -357,6 +406,7 @@ export default css`
     padding: 8px 0;
   }
 
+  .quick-setup-place + .quick-setup-review > div:first-child,
   .quick-setup-review > div + div,
   .quick-setup-replaced li + li {
     border-top: 1px solid var(--divider-color);
@@ -411,6 +461,56 @@ export default css`
     margin: 0;
     padding: 0;
     list-style: none;
+  }
+
+  /* What no row says, and the YAML: one line each until opened. */
+  .quick-setup-folded {
+    gap: 0;
+  }
+
+  .quick-setup-folded > summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    min-height: 44px;
+    margin: -12px -16px;
+    padding: 0 16px;
+    border-radius: inherit;
+    cursor: pointer;
+    font-weight: 500;
+    list-style: none;
+  }
+
+  .quick-setup-folded > summary > .icon {
+    fill: var(--secondary-text-color);
+  }
+
+  .quick-setup-folded > summary::-webkit-details-marker {
+    display: none;
+  }
+
+  .quick-setup-folded[open] > summary > .icon {
+    rotate: 180deg;
+  }
+
+  .quick-setup-folded[open] > summary {
+    margin-bottom: 4px;
+  }
+
+  .quick-setup-folded > summary:focus-visible,
+  .quick-setup-yaml:focus-visible {
+    outline: 2px solid var(--calendar-card-editor-focus-ring);
+    outline-offset: -4px;
+  }
+
+  .quick-setup-yaml {
+    margin: 0;
+    padding: 8px;
+    overflow-x: auto;
+    font-family: var(--ha-font-family-code, monospace);
+    font-size: 12px;
+    line-height: 1.5;
   }
 
   .quick-setup-show-all {
@@ -3981,8 +4081,9 @@ export default css`
     line-height: 1.3;
   }
 
+  /* Clear of the ring around the heading, which takes focus as a step opens. */
   .wizard-step {
-    margin: 0;
+    margin: 4px 0 0;
     color: var(--secondary-text-color);
     font-size: 12px;
     line-height: 1.45;

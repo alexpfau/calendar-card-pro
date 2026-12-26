@@ -89,7 +89,7 @@ export const NARROW_MODES: Readonly<Record<string, ReadonlyArray<Mode>>> = {
  * @param mixed - Whether To-dos is one of the starts
  * @returns The block's fields
  */
-function narrowSchema({ config, language }: SchemaCtx, mixed: boolean): HaFormSchema[] {
+export function narrowSchema({ config, language }: SchemaCtx, mixed: boolean): HaFormSchema[] {
   const pick = (name: string, options: SelectOption[]): HaFormSchema => ({
     name,
     selector: { select: { mode: 'dropdown', options } },

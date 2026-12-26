@@ -65,6 +65,7 @@ import {
   fieldHelper,
   fieldLabel,
   parseFieldId,
+  schemaCtx,
   todoListFieldIndex,
 } from './field-index';
 import * as Filter from './filter';
@@ -117,12 +118,13 @@ import * as Prefs from './prefs';
 import * as Preview from './preview';
 import * as Profiles from './profiles';
 import * as QuickSetup from './quick-setup';
+import * as QuickSetupReview from './quick-setup-review';
 import * as Reorder from './reorder';
 import * as Reset from './reset';
 import * as Routing from './routing';
 import * as Rules from './rules';
 import { LABELED_ACTIONS, cardActionLabelKey } from './schemas/actions';
-import { TOOLBAR_BUTTON_PATH, buildToolbarButtonSchema } from './schemas/card';
+import { TOOLBAR_BUTTON_PATH, buildToolbarButtonSchema, narrowSchema } from './schemas/card';
 import {
   ENTITY_TRISTATE_STORED,
   LABEL_ICON_SOURCE,
@@ -137,6 +139,7 @@ import {
   QUICK_SETUP_CALENDARS_SCHEMA,
   QUICK_SETUP_PATH,
   QUICK_SETUP_TAPS_SCHEMA,
+  QUICK_SETUP_TOOLBAR_SCHEMA,
   QUICK_SETUP_WEATHER_SCHEMA,
 } from './schemas/quick-setup';
 import { SHOW_IN_CALENDAR, buildTodoListSchema } from './schemas/todo-list';
@@ -489,12 +492,15 @@ function undefinedBelow(root: ParentNode, found = new Set<string>()): Set<string
   return found;
 }
 
+const textOf = (value: unknown): string => (typeof value === 'string' ? value : '');
+
 /** Quick Setup's steps, in order. */
-type QuickSetupStep = 'story' | 'calendars' | 'weather' | 'taps' | 'review';
+type QuickSetupStep = 'story' | 'calendars' | 'layouts' | 'weather' | 'taps' | 'review';
 
 const QUICK_SETUP_STEPS: ReadonlyArray<QuickSetupStep> = [
   'story',
   'calendars',
+  'layouts',
   'weather',
   'taps',
   'review',
@@ -523,6 +529,12 @@ interface QuickSetupSession extends Preview.PreviewSession {
   readonly step: QuickSetupStep;
   /** Unset until a story is picked; nothing is previewed before that. */
   readonly answers?: QuickSetup.QuickSetupAnswers;
+  /** What the answers build, which the steps read their own state from. */
+  readonly built?: Record<string, unknown>;
+  /** Whether the preview shows what a narrow card opens in, as it does once that was answered. */
+  readonly showsNarrow?: boolean;
+  /** The card's id, its own or the one Apply gives it, so the review shows what Apply writes. */
+  readonly cardId: unknown;
   /** What Quick Setup knows of the card it opened on: the upgrade's `show_avatar: false` lines. */
   readonly found: QuickSetup.QuickSetupOpening;
 }
@@ -1883,6 +1895,14 @@ export class CalendarCardProEditor extends LitElement {
   private _previewedScope(): ScopePreviewWant | undefined {
     if (!this._config) return undefined;
     const session = this._quickSetup ?? this._split;
+    if (this._quickSetup?.built !== undefined) {
+      const { built, drawn, showsNarrow } = this._quickSetup;
+      // The preview is narrower than a narrow card's line, so it would never show the other start.
+      const config = showsNarrow ? built : this._asWide(built);
+      return drawn !== undefined || config !== built
+        ? { config, authored: this._rawConfig }
+        : undefined;
+    }
     if (session !== undefined) {
       // Home Assistant holds the card as written, and only the card shows the answers.
       return session.drawn !== undefined
@@ -1937,6 +1957,14 @@ export class CalendarCardProEditor extends LitElement {
       authored: this._rawConfig,
     };
   }
+
+  /** A card as it opens where it is wide, whatever its width. Kept while the configuration is. */
+  private _asWide = Helpers.memoizeLast((raw: Record<string, unknown>): Record<string, unknown> => {
+    if (raw[Value.NARROW_KEY] === undefined) return raw;
+    const wide = { ...raw };
+    delete wide[Value.NARROW_KEY];
+    return wide;
+  });
 
   /** The mode the card opens a mode's layout in. */
   private _opensIn({ layout }: LayoutLines.Edited): Mode {
@@ -18824,6 +18852,9 @@ export class CalendarCardProEditor extends LitElement {
           })}
           ${Wizard.wizardProgress(names, index, stepLine, 'quick-setup-progress')}
           ${this._renderQuickSetupStep(ctx, session)}
+          <p class="hint quick-setup-unsaved">
+            ${this._string(ctx, last ? 'quick_setup.unsaved_last' : 'quick_setup.unsaved')}
+          </p>
           <div class="wizard-actions quick-setup-actions">
             <button
               type="button"
@@ -18831,7 +18862,7 @@ export class CalendarCardProEditor extends LitElement {
               data-quick-setup-cancel
               @click=${() => this._keepFocusAsQuickSetupCloses(this._cancelQuickSetup)}
             >
-              ${this._string(ctx, 'quick_setup.cancel')}
+              ${this._string(ctx, 'quick_setup.exit')}
             </button>
             <span class="wizard-actions-end">
               ${
@@ -18906,57 +18937,330 @@ export class CalendarCardProEditor extends LitElement {
     }
 
     if (session.step === 'review') return this._renderQuickSetupReview(ctx, session, answers);
-
-    const step = {
-      calendars: {
-        schema: QUICK_SETUP_CALENDARS_SCHEMA,
-        data: { card_title: answers.title, card_calendars: [...answers.calendars] },
-      },
-      weather: {
-        schema: QUICK_SETUP_WEATHER_SCHEMA,
-        data: answers.weather === '' ? {} : { weather_entity: answers.weather },
-      },
-      taps: {
-        schema: QUICK_SETUP_TAPS_SCHEMA,
-        data: {
-          show_toolbar: answers.toolbar,
-          event_details: answers.eventDetails,
-          day_adds: answers.dayAdds,
-        },
-      },
-    }[session.step];
-
-    const [hass, feed] = this._feed(step.schema, ctx.language);
+    if (session.step === 'layouts') return this._renderQuickSetupLayouts(ctx, session, answers);
+    if (session.step === 'weather') {
+      const data = answers.weather === '' ? {} : { weather_entity: answers.weather };
+      return this._quickSetupForm(ctx, 'weather', QUICK_SETUP_WEATHER_SCHEMA, data, (value) => ({
+        weather: textOf(value.weather_entity),
+      }));
+    }
+    if (session.step === 'taps') return this._renderQuickSetupTaps(ctx, answers);
 
     return html`
-      ${keyed(
-        session.step,
-        html`<ha-form
-          class=${session.step === 'taps' ? 'quick-setup-form boxed' : 'quick-setup-form'}
-          data-hass=${feed}
-          .hass=${hass}
-          .data=${this._intern(`quick_setup.${session.step}`, step.data)}
-          .schema=${step.schema}
-          .computeLabel=${this._labeler(ctx.language, QUICK_SETUP_PATH)}
-          .computeHelper=${this._keep(
-            'helper.quick_setup',
-            ctx.language,
-            () => (schema: HaFormSchema) =>
-              EditorLocalize.lookup(
-                ctx.language,
-                `${EditorLocalize.qualifiedKey(schema.name, QUICK_SETUP_PATH)}.helper`,
-              ),
-          )}
-          @value-changed=${this._quickSetupFormChanged}
-        ></ha-form>`,
+      ${this._quickSetupForm(
+        ctx,
+        'calendars',
+        QUICK_SETUP_CALENDARS_SCHEMA,
+        { card_title: answers.title, card_calendars: [...answers.calendars] },
+        (value) => ({
+          title: textOf(value.card_title),
+          calendars: Array.isArray(value.card_calendars)
+            ? value.card_calendars.filter((id): id is string => typeof id === 'string' && id !== '')
+            : [],
+        }),
       )}
       ${
-        session.step === 'calendars' && answers.calendars.length === 0
+        answers.calendars.length === 0
           ? Wizard.wizardNote(this._string(ctx, 'quick_setup.calendars_needed'), 'quick-setup-note')
           : nothing
       }
-      ${session.step === 'calendars' ? this._renderStoryColors(ctx, session, answers) : nothing}
+      ${this._renderStoryColors(ctx, session, answers)}
     `;
+  }
+
+  /**
+   * One of Quick Setup's forms.
+   *
+   * @param ctx - Current editor context
+   * @param key - Its name, which its data is kept under
+   * @param schema - Its fields
+   * @param data - What they hold
+   * @param read - The answers a change of it gives
+   * @param options - A frame around it, and another path for its strings than Quick Setup's own
+   * @returns The form
+   */
+  private _quickSetupForm(
+    ctx: SchemaCtx,
+    key: string,
+    schema: ReadonlyArray<HaFormSchema>,
+    data: Record<string, unknown>,
+    read: (value: Record<string, unknown>) => Partial<QuickSetup.QuickSetupAnswers>,
+    options: { readonly boxed?: boolean; readonly path?: ReadonlyArray<string> } = {},
+  ): TemplateResult {
+    const { boxed = false, path = QUICK_SETUP_PATH } = options;
+    const [hass, feed] = this._feed(schema, ctx.language);
+    return html`${keyed(
+      key,
+      html`<ha-form
+        class=${boxed ? 'quick-setup-form boxed' : 'quick-setup-form'}
+        data-hass=${feed}
+        .hass=${hass}
+        .data=${this._intern(`quick_setup.${key}`, data)}
+        .schema=${schema}
+        .computeLabel=${this._labeler(ctx.language, path)}
+        .computeHelper=${this._keep(
+          `helper.quick_setup.${path.join('.')}`,
+          ctx.language,
+          () => (field: HaFormSchema) =>
+            // What a narrow card opens in is explained above its field, once for the whole part.
+            path[0] === Value.NARROW_KEY && field.name === 'view'
+              ? undefined
+              : EditorLocalize.lookup(
+                  ctx.language,
+                  `${EditorLocalize.qualifiedKey(field.name, path)}.helper`,
+                ),
+        )}
+        @value-changed=${(event: CustomEvent) => {
+          event.stopPropagation();
+          const answers = this._quickSetup?.answers;
+          const value = event.detail?.value as Record<string, unknown> | undefined;
+          if (answers === undefined || value === undefined) return;
+          this._quickSetupAnswer({ ...answers, ...read(value) }, key === 'narrow');
+        }}
+      ></ha-form>`,
+    )}`;
+  }
+
+  /**
+   * The Layouts step: what a wide card opens in, what a narrow one does, and the toolbar with the
+   * layouts its switcher offers, each asked as its own page asks it.
+   *
+   * @param ctx - Current editor context
+   * @param session - The run in progress
+   * @param answers - What Quick Setup has been told
+   * @returns The step
+   */
+  private _renderQuickSetupLayouts(
+    ctx: SchemaCtx,
+    session: QuickSetupSession,
+    answers: QuickSetup.QuickSetupAnswers,
+  ): TemplateResult {
+    const t = this._t(ctx);
+    const { opening, built = opening } = session;
+    const merged = { ...Config.DEFAULT_CONFIG, ...built } as unknown as Types.Config;
+    const { layout, mode } = answers;
+    const answer = (next: QuickSetup.QuickSetupAnswers): void => {
+      this._quickSetupAnswer(next);
+      // Safari focuses no radio on a press, so Escape would close the dialog, not Quick Setup.
+      this._keepFocusInQuickSetup();
+    };
+
+    const drawings = Subforms.chassisSchemas(ctx.language).displayView[0] as unknown as {
+      selector: { select: { options: ReadonlyArray<Overview.DisplayChoice> } };
+    };
+    const layouts = LAYOUT_NAMES.map((each): QuickSetupView.Answer => {
+      const word = QuickSetup.pageWord(each);
+      const drawn = word === 'agenda' ? 'list' : word;
+      return {
+        value: each,
+        label: t(`view.option.${word}.label`),
+        line: t(`view.option.${word}.description`),
+        image: drawings.selector.select.options.find(({ value }) => value === drawn)?.image,
+      };
+    });
+    const modes = QuickSetup.modesToOpenIn(opening, answers);
+    const opensIn =
+      modes.length < 2
+        ? nothing
+        : ChipsView.qualifier({
+            qualifies: 'quick-setup-mode',
+            legend: t('quick_setup.opens_in', {
+              layout: t(`view.option.${QuickSetup.pageWord(layout)}.label`),
+            }),
+            kind: 'radio',
+            choices: modes.map((each) => ({
+              value: each,
+              label: this._modeName({ layout, mode: each }, ctx),
+              checked: each === mode,
+            })),
+            onPick: (picked) => answer({ ...answers, mode: picked as Mode }),
+          });
+
+    const narrow = Value.narrowFormBlock(merged);
+    const narrowFields = this._narrowFields(ctx.language, built);
+
+    return html`${this._renderQuickSetupPreviewLine(ctx, session, answers)}
+    ${QuickSetupView.stepPart({
+      id: 'wide',
+      title: t('quick_setup.wide'),
+      note: t('quick_setup.wide_note'),
+      body: html`${QuickSetupView.answerList(
+        'layout',
+        t('quick_setup.wide'),
+        layouts,
+        layout,
+        (picked) =>
+          answer(QuickSetup.withLayout(opening, answers, picked as (typeof LAYOUT_NAMES)[number])),
+      )}
+      ${opensIn}`,
+    })}
+    ${QuickSetupView.stepPart({
+      id: 'narrow',
+      title: t('heading_narrow_cards'),
+      note: t('quick_setup.narrow_note', { width: String(narrow.below) }),
+      body: this._quickSetupForm(
+        ctx,
+        'narrow',
+        narrowFields,
+        { view: narrow.view, mode: narrow.mode },
+        (value) => QuickSetup.withNarrow(answers, value),
+        { path: [Value.NARROW_KEY] },
+      ),
+    })}
+    ${QuickSetupView.stepPart({
+      id: 'toolbar',
+      title: t('heading_toolbar'),
+      body: html`${this._quickSetupForm(
+        ctx,
+        'toolbar',
+        QUICK_SETUP_TOOLBAR_SCHEMA,
+        { show_toolbar: answers.toolbar },
+        (value) => ({ toolbar: value.show_toolbar === true }),
+        { boxed: true },
+      )}
+      ${this._renderQuickSetupSwitcher(ctx, merged, built, answers)}`,
+    })}`;
+  }
+
+  /**
+   * The Narrow Start page's fields for what is built so far, without how narrow is narrow, which stays
+   * with that page: the line above them says it. Kept while the configuration is, as `ha-form` needs.
+   */
+  private _narrowFields = Helpers.memoizeLast(
+    (language: string, built: Record<string, unknown>): ReadonlyArray<HaFormSchema> => {
+      const config = { ...Config.DEFAULT_CONFIG, ...built } as unknown as Types.Config;
+      return narrowSchema(schemaCtx(config, 'list', language), Todos.todosMixed(config)).filter(
+        ({ name }) => name !== 'below',
+      );
+    },
+  );
+
+  /**
+   * Which start the preview shows, where a narrow card opens in one of its own: the preview is one
+   * width, so it draws the one last answered.
+   *
+   * @param ctx - Current editor context
+   * @param session - The run in progress
+   * @param answers - What Quick Setup has been told
+   * @returns The line, or nothing where both open the same or no preview is drawn
+   */
+  private _renderQuickSetupPreviewLine(
+    ctx: SchemaCtx,
+    session: QuickSetupSession,
+    answers: QuickSetup.QuickSetupAnswers,
+  ): TemplateResult | typeof nothing {
+    if (!this._canPick || answers.narrow?.view === undefined) return nothing;
+    return Overview.previewLine(
+      this._string(
+        ctx,
+        session.showsNarrow ? 'quick_setup.preview_narrow' : 'quick_setup.preview_wide',
+      ),
+    );
+  }
+
+  /**
+   * The layouts the switcher offers, while the toolbar shows one: View Switcher's own line, answered
+   * here.
+   *
+   * @param ctx - Current editor context
+   * @param merged - What the answers build, over the defaults
+   * @param built - The same as built
+   * @param answers - What Quick Setup has been told
+   * @returns The line, one saying the example has no switcher, or nothing without a toolbar
+   */
+  private _renderQuickSetupSwitcher(
+    ctx: SchemaCtx,
+    merged: Types.Config,
+    built: Record<string, unknown>,
+    answers: QuickSetup.QuickSetupAnswers,
+  ): TemplateResult | typeof nothing {
+    const toolbar = Config.resolveToolbar(merged);
+    if (!toolbar.show) return nothing;
+    if (!toolbar.viewSwitcher) {
+      const page = this._pageTitleOf('card_header', ctx);
+      return html`<p class="hint">${this._string(ctx, 'quick_setup.no_switcher', { page })}</p>`;
+    }
+    const setup = Todos.todoSetupOf(merged, built);
+    const chips: ReadonlyArray<Chips.EntryChip> =
+      setup.kind === 'none'
+        ? Chips.layoutChips(Config.switcherOffers(merged), Routing.switcherStart(merged)).map(
+            ({ layout, ...chip }) => ({ entry: layout, ...chip }),
+          )
+        : Chips.entryChips(Chips.cardSwitcher(merged, setup));
+    return ChipsView.qualifier({
+      qualifies: 'card:toolbar.view_switcher',
+      legend: this._string(ctx, 'chip.qualifier.layouts'),
+      kind: 'checkbox',
+      choices: chips.map((chip) => ({
+        value: chip.entry,
+        label: this._switcherName(chip.entry, ctx),
+        checked: chip.pressed,
+        kept: chip.kept === undefined ? undefined : this._string(ctx, Chips.KEPT_KEYS[chip.kept]),
+        divided: chip.entry === 'todos',
+      })),
+      onPick: (picked) =>
+        this._quickSetupAnswer({
+          ...answers,
+          layouts: chips
+            .filter(({ entry, pressed }) => pressed !== (entry === picked))
+            .map(({ entry }) => QuickSetup.yamlWord(entry)),
+        }),
+    });
+  }
+
+  /**
+   * The Taps step: whether a press on an event opens it, and what a press on a day does.
+   *
+   * @param ctx - Current editor context
+   * @param answers - What Quick Setup has been told
+   * @returns The step
+   */
+  private _renderQuickSetupTaps(
+    ctx: SchemaCtx,
+    answers: QuickSetup.QuickSetupAnswers,
+  ): TemplateResult {
+    const t = this._t(ctx);
+    const own = QuickSetup.storyTap(answers.story);
+    return html`${this._quickSetupForm(
+      ctx,
+      'taps',
+      QUICK_SETUP_TAPS_SCHEMA,
+      { event_details: answers.eventDetails },
+      (value) => ({ eventDetails: value.event_details === true }),
+      { boxed: true },
+    )}
+    ${QuickSetupView.stepPart({
+      id: 'day',
+      title: t('quick_setup.day'),
+      body: QuickSetupView.answerList(
+        'day',
+        t('quick_setup.day'),
+        QuickSetup.dayTapsFor(answers.story).map((tap) => ({
+          value: tap,
+          label: this._dayTapName(tap, ctx),
+          line: t(tap === 'card' ? `quick_setup.day.card.${own}` : `quick_setup.day.${tap}`),
+        })),
+        answers.dayTap,
+        (picked) => {
+          this._quickSetupAnswer({ ...answers, dayTap: picked as QuickSetup.DayTap });
+          this._keepFocusInQuickSetup();
+        },
+      ),
+    })}`;
+  }
+
+  /**
+   * What a press on a day does, as Day Tap Action's dropdown names it.
+   *
+   * @param tap - The answer
+   * @param ctx - Current editor context
+   * @returns Its name
+   */
+  private _dayTapName(tap: QuickSetup.DayTap, ctx: SchemaCtx): string {
+    return this._string(
+      ctx,
+      tap === 'card' ? 'quick_setup.day.card' : `card_action.option.${tap}.label`,
+    );
   }
 
   /**
@@ -19006,7 +19310,7 @@ export class CalendarCardProEditor extends LitElement {
     const list = (items: ReadonlyArray<string>): string =>
       EditorLocalize.formatList(ctx.language, items, 'conjunction');
     const none = t('quick_setup.review.none');
-    const built = QuickSetup.buildQuickSetupConfig(session.opening, answers, session.found);
+    const { built = session.opening } = session;
     const merged = LayoutLines.drawn({
       ...Config.DEFAULT_CONFIG,
       ...built,
@@ -19024,9 +19328,6 @@ export class CalendarCardProEditor extends LitElement {
       each === 'month' || each === 'year'
         ? undefined
         : ViewConfig.resolveEffectiveConfig(config, each).days_to_show;
-    const counts = new Set(
-      layouts.map((each) => daysOf(merged, each)).filter((each) => each !== undefined),
-    );
     // A layout as the card draws it: its days, and Grid's hours, which decide what it shows.
     const layoutLine = (config: Types.Config, each: Types.EffectiveView): string => {
       const days = daysOf(config, each);
@@ -19070,18 +19371,46 @@ export class CalendarCardProEditor extends LitElement {
           ] as const
         ).flatMap(([on, key]) => (on ? [t(key)] : []))
       : [];
-    const rows: Array<[string, string | TemplateResult]> = [
-      [t('quick_setup.review.example'), t(`quick_setup.story.${answers.story}`)],
-      [t('quick_setup.review.calendars'), list(answers.calendars.map(name))],
-      ...(colored.length > 0
-        ? [
-            [t('quick_setup.review.colors'), QuickSetupView.swatches(colored)] as [
-              string,
-              TemplateResult,
-            ],
-          ]
-        : []),
+    const placed = (place: QuickSetupReview.Place): string | undefined =>
+      place.length === 0 ? undefined : place.map((key) => t(key)).join(' › ');
+    const at = (field: FieldId) => QuickSetupReview.placeOf(field);
+    const profiles = [CALENDARS_BLOCK.titleKey];
+    const narrow = Value.narrowFormBlock(merged);
+    const opensIn = (word: string, mode: string | undefined): string =>
+      [t(`view.option.${word}.label`), ...(mode === undefined ? [] : [mode])].join(
+        Summary.SUMMARY_SEPARATOR,
+      );
+    // Each answer under the page it is changed on later, those of one page together.
+    type Row = readonly [QuickSetupReview.Place, string, string | TemplateResult];
+    const colors: Row[] = [
+      [profiles, t('quick_setup.review.colors'), QuickSetupView.swatches(colored)],
+    ];
+    const answered: ReadonlyArray<Row> = [
+      [[], t('quick_setup.review.example'), t(`quick_setup.story.${answers.story}`)],
+      [profiles, t('quick_setup.review.calendars'), list(answers.calendars.map(name))],
+      ...(colored.length > 0 ? colors : []),
       [
+        QuickSetupReview.startPlace(),
+        t('quick_setup.wide'),
+        opensIn(
+          QuickSetup.pageWord(answers.layout),
+          this._modeName({ layout: answers.layout, mode: answers.mode }, ctx),
+        ),
+      ],
+      [
+        at('card:narrow.view'),
+        t('heading_narrow_cards'),
+        narrow.view === Value.SAME_START
+          ? t('narrow.view.option.same.label')
+          : opensIn(
+              String(narrow.view),
+              narrow.mode === Value.SAME_START
+                ? undefined
+                : t(`narrow.mode.option.${String(narrow.mode)}.label`),
+            ),
+      ],
+      [
+        at('content:days_to_show'),
         layouts.length > 1 ? t('quick_setup.review.layouts') : t('quick_setup.review.layout'),
         layouts.length > 1
           ? html`<ul class="quick-setup-layouts">
@@ -19089,35 +19418,61 @@ export class CalendarCardProEditor extends LitElement {
             </ul>`
           : layoutLine(merged, view),
       ],
+      [at('card:title'), t('quick_setup.review.title'), answers.title.trim() || none],
+      [
+        at('card:toolbar.show'),
+        t('quick_setup.review.toolbar'),
+        controls.length > 0 ? list(controls) : none,
+      ],
+      [
+        at('weather:weather_entity'),
+        t('quick_setup.review.weather'),
+        weather === '' ? none : name(weather),
+      ],
+      [
+        at('actions:event_tap_action'),
+        t('quick_setup.review.event'),
+        answers.eventDetails ? t('card_action.option.details.label') : none,
+      ],
+      [at('actions:day_tap_action'), t('quick_setup.day'), this._dayTapName(answers.dayTap, ctx)],
       ...(fullSize === undefined
         ? []
         : [
             [
+              at('actions:overlay.view'),
               t('quick_setup.review.full_size'),
               layoutLine(
                 { ...Config.DEFAULT_CONFIG, ...fullSize.config } as unknown as Types.Config,
                 fullSize.view,
               ),
-            ] as [string, string],
+            ] as Row,
           ]),
-      [t('quick_setup.review.title'), answers.title.trim() || none],
-      [t('quick_setup.review.weather'), weather === '' ? none : name(weather)],
-      [t('quick_setup.review.toolbar'), controls.length > 0 ? list(controls) : none],
     ];
+    const groups: QuickSetupView.ReviewGroup[] = [];
+    for (const [place, term, value] of answered) {
+      const before = groups[groups.length - 1];
+      const words = placed(place);
+      if (before !== undefined && before.place === words) {
+        groups[groups.length - 1] = { ...before, rows: [...before.rows, [term, value]] };
+      } else groups.push({ place: words, rows: [[term, value]] });
+    }
+    const others = QuickSetupReview.otherWritten(built);
+    const otherGroups = [...new Set(others.map(({ place }) => placed(place)))].map((each) => ({
+      place: each,
+      rows: others
+        .filter(({ place }) => placed(place) === each)
+        .map((written) => {
+          const { setting, word } = this._lineWords(written, ctx, true);
+          return [setting, word(written.line.value)] as const;
+        }),
+    }));
     const replaced = QuickSetup.replacements(session.opening, built);
     const shown = this._reviewAll ? replaced : replaced.slice(0, REVIEW_SHOWN);
 
     return html`
-      <dl class="quick-setup-review wizard-card">
-        ${rows.map(
-          ([term, value]) =>
-            html`<div>
-              <dt>${term}</dt>
-              <dd>${value}</dd>
-            </div>`,
-        )}
-      </dl>
-      ${counts.size > 1 ? html`<p class="hint">${t('quick_setup.review.days_note')}</p>` : nothing}
+      ${this._renderQuickSetupPreviewLine(ctx, session, answers)}
+      <p class="hint">${t('quick_setup.review.places')}</p>
+      <div class="wizard-card">${QuickSetupView.reviewGroups(groups)}</div>
       ${showsGrid ? html`<p class="hint">${hoursNote}</p>` : nothing}
       ${
         fullSize !== undefined
@@ -19162,6 +19517,23 @@ export class CalendarCardProEditor extends LitElement {
             </div>`
           : nothing
       }
+      ${
+        others.length > 0
+          ? QuickSetupView.foldedPart(
+              'others',
+              t('quick_setup.review.others', { count: others.length }),
+              QuickSetupView.reviewGroups(otherGroups),
+            )
+          : nothing
+      }
+      ${QuickSetupView.foldedPart(
+        'yaml',
+        t('quick_setup.review.yaml'),
+        QuickSetupView.yamlBlock(
+          QuickSetupReview.yamlText(this._quickSetupWrites(session)),
+          t('quick_setup.review.yaml'),
+        ),
+      )}
       <p class="hint">${t('quick_setup.review_keeps')}</p>
     `;
   }
@@ -19178,7 +19550,34 @@ export class CalendarCardProEditor extends LitElement {
     replacement: QuickSetup.Replacement,
     ctx: SchemaCtx,
   ): readonly [string, string] {
-    const { line, group, next } = replacement;
+    const { line, next } = replacement;
+    const { setting, word } = this._lineWords(replacement, ctx);
+    const to =
+      next === undefined || next === null || next === ''
+        ? this._string(
+            ctx,
+            line.path[line.path.length - 1] === 'title'
+              ? 'quick_setup.review.none'
+              : 'quick_setup.review.default',
+          )
+        : word(next);
+    return [setting, `${word(line.value)} → ${to}`];
+  }
+
+  /**
+   * A stored line in the review's words: its setting's name, with the layout it is for, "Day Spacing
+   * in List", and how its control words a value of it.
+   *
+   * @param written - The line and its group
+   * @param ctx - Schema context
+   * @param placed - Whether a heading names its layout already, so only one of its modes is named
+   * @returns The name, and the wording of a value
+   */
+  private _lineWords(
+    { line, group }: Pick<QuickSetup.Replacement, 'line' | 'group'>,
+    ctx: SchemaCtx,
+    placed = false,
+  ): { readonly setting: string; readonly word: (value: unknown) => string } {
     const t = (key: string, values?: Words): string => this._string(ctx, key, values);
     const key = line.path[line.path.length - 1];
     const field = line.field === undefined ? undefined : Audit.anyField(line.field, ctx.language);
@@ -19205,24 +19604,21 @@ export class CalendarCardProEditor extends LitElement {
           : field === undefined
             ? line.text
             : fieldLabel(field, ctx.language);
+    const mode = LayoutLines.oneMode(line.edited);
     const layout =
       field === undefined
         ? undefined
-        : group.kind === 'agenda'
-          ? t('view.option.agenda.label')
-          : line.forMode !== undefined
-            ? this._monthModeName(line.forMode, ctx)
-            : group.kind === 'layout'
-              ? this._layoutName(ctx)(group.workspace)
-              : undefined;
+        : placed
+          ? mode && this._modeName(mode, ctx)
+          : group.kind === 'agenda'
+            ? t('view.option.agenda.label')
+            : line.forMode !== undefined
+              ? this._monthModeName(line.forMode, ctx)
+              : group.kind === 'layout'
+                ? this._layoutName(ctx)(group.workspace)
+                : undefined;
     const setting = layout === undefined ? label : t('audit.in_layout', { label, layout });
-    const to =
-      next === undefined || next === null || next === ''
-        ? key === 'title'
-          ? t('quick_setup.review.none')
-          : t('quick_setup.review.default')
-        : word(next);
-    return [setting, `${word(line.value)} → ${to}`];
+    return { setting, word };
   }
 
   /** Opens Quick Setup on the card as it is now. */
@@ -19232,9 +19628,10 @@ export class CalendarCardProEditor extends LitElement {
       opening: structuredClone(this._rawConfig),
       openingSnapshot: this._snapshot(),
       step: 'story',
+      cardId: withCardId(this._rawConfig).card_id,
       found: { upgradeAvatars: new Set(this._upgradeAvatars) },
     };
-    this._keepFocusInQuickSetup();
+    this._startQuickSetupStep();
   };
 
   /**
@@ -19256,9 +19653,21 @@ export class CalendarCardProEditor extends LitElement {
    */
   private _quickSetupGo(step: QuickSetupStep): void {
     if (this._quickSetup === undefined) return;
-    this._quickSetup = { ...this._quickSetup, step };
+    this._quickSetup = { ...this._quickSetup, step, showsNarrow: false };
     this._reviewAll = false;
+    this._startQuickSetupStep();
+  }
+
+  /**
+   * Shows a step from its start: what was pressed to get to it, Next at the end of a long step or the
+   * row under More, can lie far down.
+   */
+  private _startQuickSetupStep(): void {
     this._keepFocusInQuickSetup();
+    void this.updateComplete.then(() => {
+      const head = this.renderRoot.querySelector('.quick-setup > .wizard-head');
+      if (head !== null) Focus.keepInView(this, head);
+    });
   }
 
   /**
@@ -19277,52 +19686,25 @@ export class CalendarCardProEditor extends LitElement {
   }
 
   /**
-   * Reads a Quick Setup form's change into the answers.
-   *
-   * @param event - The form's `value-changed`
-   */
-  private _quickSetupFormChanged = (event: CustomEvent): void => {
-    event.stopPropagation();
-    const answers = this._quickSetup?.answers;
-    const value = event.detail?.value as Record<string, unknown> | undefined;
-    if (answers === undefined || value === undefined) return;
-
-    const text = (candidate: unknown): string => (typeof candidate === 'string' ? candidate : '');
-    const patch: Partial<QuickSetup.QuickSetupAnswers> =
-      this._quickSetup?.step === 'calendars'
-        ? {
-            title: text(value.card_title),
-            calendars: Array.isArray(value.card_calendars)
-              ? value.card_calendars.filter(
-                  (id): id is string => typeof id === 'string' && id !== '',
-                )
-              : [],
-          }
-        : this._quickSetup?.step === 'weather'
-          ? { weather: text(value.weather_entity) }
-          : {
-              toolbar: value.show_toolbar === true,
-              eventDetails: value.event_details === true,
-              dayAdds: value.day_adds === true,
-            };
-
-    this._quickSetupAnswer({ ...answers, ...patch });
-  };
-
-  /**
    * Records new answers and shows them in the preview.
    *
    * The preview is rebuilt from the configuration Quick Setup opened on, and drawn by the card
    * alone (`preview.ts`): Home Assistant is told of nothing until Apply.
    *
    * @param answers - What Quick Setup has now been told
+   * @param ofNarrow - Whether it was told what a narrow card opens in, which the preview then shows
    */
-  private _quickSetupAnswer(answers: QuickSetup.QuickSetupAnswers): void {
+  private _quickSetupAnswer(answers: QuickSetup.QuickSetupAnswers, ofNarrow = false): void {
     const session = this._quickSetup;
     if (session === undefined) return;
 
     const preview = QuickSetup.buildQuickSetupConfig(session.opening, answers, session.found);
-    this._quickSetup = { ...Preview.withPreview(session, preview), answers };
+    this._quickSetup = {
+      ...Preview.withPreview(session, preview),
+      answers,
+      built: preview,
+      showsNarrow: ofNarrow && answers.narrow?.view !== undefined,
+    };
   }
 
   /**
@@ -19385,6 +19767,16 @@ export class CalendarCardProEditor extends LitElement {
   };
 
   /**
+   * What Apply writes, as Home Assistant stores it.
+   *
+   * @param session - The run
+   * @returns The configuration
+   */
+  private _quickSetupWrites({ built, cardId }: QuickSetupSession): Record<string, unknown> {
+    return Profiles.toNested({ ...built, card_id: cardId });
+  }
+
+  /**
    * `_applyQuickSetup`'s change itself.
    *
    * @param session - The run being applied
@@ -19394,9 +19786,7 @@ export class CalendarCardProEditor extends LitElement {
 
     // The working form of exactly what is sent (backlog item 821), so the editor holds the
     // entries in the order, and under the profiles, that Home Assistant's echo will hand back.
-    const nested = Profiles.toNested(
-      withCardId(QuickSetup.buildQuickSetupConfig(session.opening, session.answers, session.found)),
-    );
+    const nested = this._quickSetupWrites(session);
     const stored = Profiles.toWorking(nested);
     this._quickSetup = undefined;
     this._banner = false;
