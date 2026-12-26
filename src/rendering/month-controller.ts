@@ -723,7 +723,7 @@ export class MonthController {
       (scaleLines.size !== this.monthScaleLines.size ||
         [...scaleLines].some(([scale, lines]) => this.monthScaleLines.get(scale) !== lines));
     if (scalesMoved) {
-      Logger.debug(`Month lines by text scale: ${JSON.stringify([...scaleLines])}`);
+      Logger.debug(`Month lines by text scale: ${JSON.stringify(Object.fromEntries(scaleLines))}`);
       this.monthScaleLines = scaleLines;
     }
     const next = MonthRender.measureMonthCapacity(this._host.renderRoot());

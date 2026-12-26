@@ -192,6 +192,7 @@ import * as TodosLoader from './utils/todos-loader';
 import * as ToolbarFold from './utils/toolbar-fold';
 import { isScrollPauseOnlyMutation, observeTypographyAncestors } from './utils/typography-watch';
 import * as Visibility from './utils/visibility';
+import { warnOnce } from './utils/warn-once';
 import * as Weather from './utils/weather';
 import * as WeatherI18n from './utils/weather-i18n';
 import { isWideAt } from './utils/wide-line';
@@ -6563,7 +6564,7 @@ class CalendarCardPro extends LitElement {
    * is not a bare request: it refits no block (`_grid.gridDisclosureChanged`).
    */
   private _tickClock(): void {
-    Logger.debug(`Clock repaint due ${new Date(this._clockTimerAt ?? Date.now()).toISOString()}`);
+    Logger.debug(`Clock repaint due ${String(new Date(this._clockTimerAt ?? Date.now()))}`);
     this._clockTimerId = null;
     this._clockTimerAt = null;
     this._repaintInPlace();
@@ -14412,10 +14413,8 @@ class CalendarCardPro extends LitElement {
 
     const icon = button.icon!.trim();
     const words = Helpers.iconWords(icon) || icon;
-    if (!unnamedButtonsReported.has(icon)) {
-      unnamedButtonsReported.add(icon);
-      Logger.warn(`Toolbar button ${icon} has no "name"; screen readers hear "${words}"`);
-    }
+    const warning = `Toolbar button ${icon} has no "name"; screen readers hear "${words}"`;
+    warnOnce(unnamedButtonsReported, icon, warning);
     return { label: words, tooltip: undefined };
   }
 
