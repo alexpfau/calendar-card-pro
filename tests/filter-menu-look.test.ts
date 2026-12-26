@@ -284,10 +284,16 @@ describe('the filter menu draws a calendar’s color in its checkbox (backlog it
   it.each([
     ['full size’s Close', CARD, '.toolbar-button.close-button', '--error-color'],
     ['the open sidebar’s button', SEAMS, '.todos-button.pressed', '--primary-color'],
+    ['a refresh’s check', CARD, '.toolbar-button.refresh-button.refresh-done', '--success-color'],
+    ['a refresh’s alert', CARD, '.toolbar-button.refresh-button.refresh-failed', '--error-color'],
   ])('draws %s at 3:1 or more on its own wash', (_name, sheet, selector, token) => {
     const one = (from: Declaration[], at: string, property: string, where?: RegExp) =>
       flat(find(from, at, property, where)[0].value);
-    expect(one(sheet, selector, 'color')).toBe('var(--calendar-card-accent-ink)');
+    // The icon takes its button's color, or how a refresh ended as its own fill.
+    const painted = selector.includes('refresh')
+      ? one(sheet, `${selector.slice(selector.lastIndexOf('.'))} .toolbar-button-icon`, 'fill')
+      : one(sheet, selector, 'color');
+    expect(painted).toBe('var(--calendar-card-accent-ink)');
     expect(one(sheet, selector, '--calendar-card-accent-ink-source')).toContain(`var(${token}`);
     const wash = Number(
       /(\d+)%, var\(--calendar-card-toolbar-fill\)/.exec(one(sheet, selector, 'background'))![1],

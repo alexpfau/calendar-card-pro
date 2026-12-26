@@ -240,6 +240,26 @@ export interface TapControl {
   activate: (control: HTMLElement) => void;
 }
 
+/**
+ * A button for the keyboard and assistive technology alone, standing for something only a pointer
+ * could do otherwise: seen while the keyboard is on it, over what it covers.
+ *
+ * @param control - Its name and what it runs
+ * @returns The button
+ */
+export function renderKeyControl({ label, activate }: TapControl): TemplateResult {
+  return html`<button
+    class="key-control"
+    type="button"
+    @click=${(ev: MouseEvent) => {
+      ev.stopPropagation();
+      activate(ev.currentTarget as HTMLElement);
+    }}
+  >
+    ${label}
+  </button>`;
+}
+
 /** The cards holding a tab stop only for the focus `focusCardItself` gave them. */
 const cardsFocusedItself = new WeakSet<HTMLElement>();
 
@@ -337,6 +357,7 @@ export function releaseCardItself(card: HTMLElement | null): void {
  * than are in view, which the events area scrolls sideways (`columns-scroll`)
  * @param nowNext Now & Next above the days (`now-next.ts`), null where the page on screen has
  * none, and undefined on a card without it, which keeps the header's nodes as they are
+ * @param holdControl The button that runs the card's hold for the keyboard, where no other control does
  * @returns TemplateResult for the complete card
  */
 export function renderMainCardStructure(
@@ -392,6 +413,7 @@ export function renderMainCardStructure(
   wayBack?: TemplateResult,
   listColumns?: 'beside' | 'scroll',
   nowNext?: TemplateResult | typeof nothing | null,
+  holdControl?: TapControl,
 ): TemplateResult {
   const isPointerInteractive = hasTapAction || hasHoldAction;
   // A button may not contain another. While the card hosts controls of its own it stops
@@ -415,7 +437,12 @@ export function renderMainCardStructure(
         ></button>`
       : nothing;
   const ripple = isPointerInteractive ? html`<ha-ripple></ha-ripple>` : nothing;
-  const lead = tapButton === nothing ? ripple : html`${tapButton}${ripple}`;
+  const holdButton = holdControl && renderKeyControl(holdControl);
+  const lead = holdButton
+    ? html`${tapButton}${holdButton}${ripple}`
+    : tapButton === nothing
+      ? ripple
+      : html`${tapButton}${ripple}`;
   const hasTitle = Boolean(title || titlePending);
   const ownTitle = hasTitle
     ? html`<h1 class="card-header">${title}</h1>`

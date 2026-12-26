@@ -817,6 +817,9 @@ class CalendarCardPro extends LitElement {
   /** The event a Space keydown armed. A native button activates on Space's keyup. */
   private _spaceArmedOn: EventTarget | null = null;
 
+  /** The day whose date was Grid's one Tab stop as last drawn (`_gridDateStop`). */
+  private _gridDate: number | undefined;
+
   /**
    * The day a press on a day landed on, read at pointer-down while a tap on a day runs
    * something (`_dayTapsActive`); null otherwise. Never set for a press on an event, which
@@ -1691,6 +1694,11 @@ class CalendarCardPro extends LitElement {
    */
   private get _eventHoldRuns(): boolean {
     return EventActions.eventActionKind(this.config.event_hold_action) !== 'none';
+  }
+
+  /** Whether a hold on an event runs anything: its own, else the card's. */
+  private get _holdsEvents(): boolean {
+    return this._eventHoldRuns || this._hasHoldAction;
   }
 
   /**
@@ -6834,7 +6842,7 @@ class CalendarCardPro extends LitElement {
               : this._activate({ event: target }, origin),
           ),
         stacks: (_target, gesture) => !EventActions.actionLeaves(this._eventPressAction(gesture)),
-        holds: () => this._eventHoldRuns || this._hasHoldAction,
+        holds: () => this._holdsEvents,
         dayButton: () => {
           const press = only ? 'card' : this._dayPresses.space;
           return press === 'add' || press === 'forward' ? this._dayRunButton(press) : undefined;
@@ -7648,6 +7656,7 @@ class CalendarCardPro extends LitElement {
       if (!this._isBeingEdited) DialogsLoader.fetchWhenIdle(import.meta.url);
     }
     this._keepTapFocus();
+    this._sayHoldKeys();
     this._lines.afterDraw();
     this._lines.fit(this._nowNextDrawn);
     this._fitMonthLineLabels();
@@ -9830,7 +9839,7 @@ class CalendarCardPro extends LitElement {
   private _handleKeyDown(ev: KeyboardEvent) {
     if (this._day.handleDayKey(ev) || this._visit.handleMonthKey(ev)) return;
     if (this._handleEventKeyDown(ev)) return;
-    if (this._month.handleMonthKeyDown(ev)) return;
+    if (this._month.handleMonthKeyDown(ev) || this._handleGridDateKey(ev)) return;
     if (this._listColumns?.handleColumnsKeyDown(ev)) return;
     if (ev.currentTarget != null && ev.target !== ev.currentTarget) return;
 
@@ -9852,6 +9861,48 @@ class CalendarCardPro extends LitElement {
   }
 
   /**
+   * The day whose date is the one Tab stop among Grid's: the one focus was on last while it is drawn,
+   * else the first.
+   *
+   * @param days - The days drawn
+   * @returns The day's timestamp, as grouped
+   */
+  private _gridDateStop(days: ReadonlyArray<Types.EventsByDay>): number | undefined {
+    // By the day, since a day is stamped with its first event's time as grouped.
+    const held = new Date(Activation.dayAddOn(this._focusedInCard()) ?? this._gridDate ?? NaN);
+    const stop = days.find((day) => Zone.sameDay(new Date(day.timestamp), held)) ?? days[0];
+    return (this._gridDate = stop?.timestamp);
+  }
+
+  /**
+   * Left and Right on one of Grid's dates move to the next date drawn that way, and bring it into
+   * view; the first and the last keep focus. Every other key is the browser's, which scrolls the
+   * hours with it.
+   *
+   * @param ev - A keydown bubbling to `ha-card`
+   * @returns True when the key was the dates', and was consumed
+   */
+  private _handleGridDateKey(ev: KeyboardEvent): boolean {
+    if (ev.key !== 'ArrowLeft' && ev.key !== 'ArrowRight') return false;
+    if (ev.altKey || ev.ctrlKey || ev.metaKey || ev.shiftKey || ev.isComposing) return false;
+    if (this.effectiveView !== 'grid' || Activation.dayAddOn(ev.target) === undefined) return false;
+    const dates = [
+      ...this.renderRoot.querySelectorAll<HTMLElement>('.grid-head [role="button"]'),
+    ].filter((each) => Activation.dayAddOn(each) !== undefined);
+    if (dates.length < 2) return false;
+    ev.preventDefault();
+    ev.stopPropagation();
+    const step = (ev.key === 'ArrowRight') === this._cardRightToLeft ? -1 : 1;
+    const next = dates[dates.indexOf(ev.target as HTMLElement) + step];
+    if (next) {
+      next.focus();
+      // The stop follows focus as the days are drawn again (`_gridDateStop`).
+      this.requestUpdate();
+    }
+    return true;
+  }
+
+  /**
    * What a focused button of the card's own acts on: an event, or a day's add button.
    *
    * @param node - The key's or click's target
@@ -9868,20 +9919,23 @@ class CalendarCardPro extends LitElement {
 
   /**
    * Activates a button of the card's own from the keyboard or assistive technology: an
-   * event's own action, or a day's button, which does what a press on the date does. Neither has a
-   * hold there, so an event runs its tap where it has one, and otherwise its hold.
+   * event's own action, or a day's button, which does what a press on the date does. An event runs
+   * its tap where it has one, and otherwise its hold; Shift+Enter runs what holding it does.
    *
    * @param target - What the button acts on
    * @param origin - Where the button is, for the cue while the dialog loads
    * @param button - A day's button, which the Day Panel opens beside
+   * @param held - Whether the key asks for the hold
    */
   private _activate(
     target: { event: Activation.EventTapTarget } | { day: number },
     origin: Feedback.PressOrigin | undefined,
     button?: EventTarget | null,
+    held = false,
   ): void {
     if ('event' in target) {
-      this._runEventAction(target.event, this._eventTapRuns ? 'tap' : 'hold', origin);
+      if (held && this._holdsEvents) this._runEventHold(target.event, origin);
+      else this._runEventAction(target.event, this._eventTapRuns ? 'tap' : 'hold', origin);
     } else {
       this._runDayPress(this._dayPresses.date, undefined, origin, target.day, button);
     }
@@ -10010,7 +10064,7 @@ class CalendarCardPro extends LitElement {
     if (ev.repeat) return true;
 
     if (ev.key === 'Enter') {
-      this._activate(target, this._keyOrigin(target, ev.target), ev.target);
+      this._activate(target, this._keyOrigin(target, ev.target), ev.target, ev.shiftKey);
     } else {
       this._spaceArmedOn = ev.target;
     }
@@ -10046,6 +10100,18 @@ class CalendarCardPro extends LitElement {
     ev.preventDefault();
     ev.stopPropagation();
     this._activate(target, this._keyOrigin(target, ev.target), ev.target);
+  }
+
+  /**
+   * Says on every event which keys hold it, on a card where a hold runs something beside its tap.
+   * Set here, after the draw, since every layout draws its events' buttons itself.
+   */
+  private _sayHoldKeys(): void {
+    if (!this._holdsEvents || !this._eventTapRuns) return;
+    for (const button of this.renderRoot.querySelectorAll('[role="button"], button')) {
+      if (Activation.tapTargetOn(button))
+        button.setAttribute('aria-keyshortcuts', Activation.HOLD_KEYS);
+    }
   }
 
   /**
@@ -11941,13 +12007,17 @@ class CalendarCardPro extends LitElement {
           this._grid.cascadeThresholds,
           this._grid.overlaps,
           this._eventsActivatable,
-          dayAdd,
+          dayAdd && { ...dayAdd, stop: this._gridDateStop(days) },
           this._edits.bandOpenForNew,
           this._day.dayIsOpen || CardSize.fillsCard(this.config, 'grid', this._holdsSectionsSlot),
           lanes,
           (day, button) => this._openDayPanel(day, button, false, true),
           this._scroll.daysScrollPx,
-          this._day.dayNote(days, Toolbar.drawsToolbar(toolbarNow())),
+          this._day.dayNote(
+            days,
+            Toolbar.drawsToolbar(toolbarNow()),
+            this._dayKeyAdd(days, toolbarNow()),
+          ),
           this._dayPresses.hours !== 'card',
           this._lanes.namedLanes(lanes),
         );
@@ -12141,6 +12211,7 @@ class CalendarCardPro extends LitElement {
     }
 
     const toolbar = toolbarNow();
+    const holdControl = this._holdControl(toolbar);
     const drawnToolbar = this._showsTodos ? this._todosBodyToolbar(toolbar) : toolbar;
     this._startMenuHeld = Toolbar.menuControls(drawnToolbar);
 
@@ -12159,6 +12230,7 @@ class CalendarCardPro extends LitElement {
       this._hostsControls(
         toolbar,
         drawsEventTarget ||
+          holdControl !== undefined ||
           (!!nowNext &&
             nowNextTakesPresses(nowNext, this._eventsActivatable, this._lines.namesOne)),
       ),
@@ -12187,6 +12259,7 @@ class CalendarCardPro extends LitElement {
           namesOne: this._lines.namesOne,
           more: (button) => this._openDayPanel(Dates.startOfDay(nowNext.now), button, false, true),
         }),
+      holdControl,
     );
   }
 
@@ -12349,6 +12422,68 @@ class CalendarCardPro extends LitElement {
     const expanded =
       action === 'expand' && this.hasCompactModeLimits() ? this.isExpanded : undefined;
     return { label, expanded, activate };
+  }
+
+  /**
+   * The button that runs the card's hold for the keyboard, which has no hold of its own, where
+   * neither the card's tap nor a control in the toolbar does the same. Named as the tap's control
+   * is, after Home Assistant's word for a hold where its action has no name of its own.
+   *
+   * @param toolbar - The toolbar this render draws
+   * @returns The control, or undefined where none is needed
+   */
+  private _holdControl(toolbar: Toolbar.HeaderToolbar): Render.TapControl | undefined {
+    if (!this._hasHoldAction || this._isBeingEdited) return undefined;
+    const { hold_action: hold, tap_action: tap } = this.config;
+    const action = hold?.action;
+    const drawn = {
+      [Constants.OVERLAY_ACTION]: toolbar.overlay,
+      [Constants.RESET_ACTION]: toolbar.reset,
+      [Constants.ADD_EVENT_ACTION]: toolbar.addEvent,
+      refresh: toolbar.refresh,
+    }[action as string];
+    if (drawn || (this._hasTapAction && JSON.stringify(hold) === JSON.stringify(tap))) {
+      return undefined;
+    }
+    const command = this._commandName(action, this._listsTakeTodos);
+    const first = this._shownEntries[0];
+    const firstId = typeof first === 'string' ? first : first?.entity;
+    const named = [
+      this._haString('ui.panel.lovelace.editor.card.generic.hold_action'),
+      this.effectiveTitle?.trim() || (firstId ? this._calendarName(firstId) : ''),
+    ];
+    return {
+      label: command ? (command.word ?? command.fallback) : named.filter(Boolean).join(': '),
+      activate: (control) =>
+        Actions.handleAction(
+          this,
+          this.config,
+          'hold',
+          this._cardActions(null, originOf(control)),
+          this._shownEntries,
+        ),
+    };
+  }
+
+  /**
+   * The button that adds on an opened day for the keyboard: where a press on its empty space adds,
+   * the card's heading names the day, so no date is drawn to press, and the toolbar has no +.
+   *
+   * @param days - The days drawn
+   * @param toolbar - The toolbar this render draws
+   * @returns The button, or undefined where another control adds
+   */
+  private _dayKeyAdd(
+    days: ReadonlyArray<Types.EventsByDay>,
+    toolbar: Toolbar.HeaderToolbar,
+  ): TemplateResult | undefined {
+    if (!this._day.dayIsOpen || toolbar.addEvent || this._dayPresses.date !== 'add')
+      return undefined;
+    return Render.renderKeyControl({
+      label: this._addName(this._listsTakeTodos) ?? AddEvent.UNLOCALIZED_ADD_EVENT_NAME,
+      activate: (button) =>
+        this._runDayPress('add', undefined, originOf(button), days[0]?.timestamp, button),
+    });
   }
 
   /**

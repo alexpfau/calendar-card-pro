@@ -1097,14 +1097,18 @@ export class DayPanel extends Shell.PopoverShell {
     if (ev.pointerId === this._press?.pointerId) this._endPress();
   };
 
-  /** Enter and Space on a row's button press it, as on a native button. */
+  /**
+   * Enter and Space on a row's button press it, as on a native button; Shift+Enter holds it, where a
+   * hold runs anything.
+   */
   private readonly _onRowKey = (ev: KeyboardEvent): void => {
     if (ev.key !== 'Enter' && ev.key !== ' ') return;
     if (ev.repeat || ev.isComposing) return;
     const hit = this._rowAt(ev);
     if (!hit || ev.composedPath()[0] !== hit.element) return;
     ev.preventDefault();
-    this._pick(hit);
+    const held = ev.key === 'Enter' && ev.shiftKey && this._params?.source.holds?.();
+    this._pick(hit, held ? 'hold' : 'tap');
   };
 
   //---------------------------------------------------------------------------

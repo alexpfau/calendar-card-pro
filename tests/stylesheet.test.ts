@@ -3847,9 +3847,23 @@ describe('the legend and refresh', () => {
   });
 
   it('colors the check and the alert, on the button and in the corner alike', () => {
-    for (const where of ['.toolbar-button-icon', '.loading-indicator-icon']) {
-      expect(declared(`.refresh-done ${where}`, 'fill')).toBe('var(--success-color, #4caf50)');
-      expect(declared(`.refresh-failed ${where}`, 'fill')).toBe('var(--error-color, #db4437)');
+    // The ink of each color, which reads where the color alone does not (backlog item 784).
+    const ink = 'var(--calendar-card-accent-ink)';
+    for (const icon of [
+      '.refresh-done .toolbar-button-icon',
+      '.refresh-failed .toolbar-button-icon',
+      '.loading-indicator-icon',
+    ]) {
+      expect(declared(icon, 'fill')).toBe(ink);
+    }
+    const source = '--calendar-card-accent-ink-source';
+    for (const [phase, color] of [
+      ['done', 'var(--success-color, #4caf50)'],
+      ['failed', 'var(--error-color, #db4437)'],
+    ]) {
+      for (const where of ['.toolbar-button.refresh-button', '.loading-indicator']) {
+        expect(declared(`${where}.refresh-${phase}`, source)).toBe(color);
+      }
     }
   });
 
@@ -4095,6 +4109,9 @@ describe('the toolbar layout', () => {
     const homeDone = '.date-navigation .date-navigation-segment.home-done';
     expect(wash(homeDone)).toBe(wash('.toolbar-button.refresh-button.refresh-done'));
     expect(declared('.home-done .toolbar-button-icon', 'fill')).toBe(
+      'var(--calendar-card-accent-ink)',
+    );
+    expect(declared(homeDone, '--calendar-card-accent-ink-source')).toBe(
       'var(--success-color, #4caf50)',
     );
     // One class more than the hover and press rules, so the pointer still on it after the
@@ -4109,7 +4126,7 @@ describe('the toolbar layout', () => {
       wash('.toolbar-button.refresh-button.refresh-done'),
     );
     expect(declared('.reset-done .toolbar-button-icon', 'fill')).toBe(
-      'var(--success-color, #4caf50)',
+      'var(--calendar-card-accent-ink)',
     );
   });
 

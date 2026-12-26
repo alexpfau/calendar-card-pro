@@ -1057,6 +1057,43 @@ const frameStyles = css`
     pointer-events: none;
   }
 
+  /* What only a pointer could reach otherwise, a hold on the card or a day's empty space, as a
+     button for the keyboard: seen only while the keyboard is on it, over what it covers, so it moves
+     nothing (render.ts, KeyControl). */
+  .key-control {
+    position: absolute;
+    z-index: 10;
+    inset-block-start: 6px;
+    inset-inline-start: 6px;
+    box-sizing: border-box;
+    max-width: calc(100% - 12px);
+    min-height: 32px;
+    margin: 0;
+    padding: 4px 14px;
+    border: none;
+    border-radius: 999px;
+    outline: 2px solid var(--calendar-card-focus-ring-color);
+    background: var(--card-background-color, Canvas);
+    color: var(--primary-text-color);
+    font: inherit;
+    font-size: var(--ha-font-size-m, 14px);
+    font-weight: var(--ha-font-weight-medium, 500);
+    line-height: 1.2;
+    overflow-wrap: anywhere;
+  }
+
+  .key-control:not(:focus-visible) {
+    width: 1px;
+    height: 1px;
+    min-height: 0;
+    padding: 0;
+    overflow: hidden;
+    outline: none;
+    clip-path: inset(50%);
+    white-space: nowrap;
+    pointer-events: none;
+  }
+
   .header-container,
   .content-container {
     width: 100%;
@@ -1860,11 +1897,12 @@ const frameStyles = css`
   /* A refresh someone asked for then shows how it ended, for a moment: a check where it went
      well, an alert where a calendar could not be loaded. Reset shows its check the same way, and
      home a filled house after a press that brought the card back. The button takes the color as
-     a wash as strong as a press, and the icon takes it in full. Specific enough to hold over the
+     a wash as strong as a press, and the icon takes its ink. Specific enough to hold over the
      hover and press rules, since the pointer that pressed it is usually still on it. */
   .toolbar-button.refresh-button.refresh-done,
   .toolbar-button.reset-button.reset-done,
   .date-navigation .date-navigation-segment.home-done {
+    --calendar-card-accent-ink-source: var(--success-color, #4caf50);
     background: color-mix(
       in srgb,
       var(--success-color, #4caf50) 20%,
@@ -1873,6 +1911,7 @@ const frameStyles = css`
   }
 
   .toolbar-button.refresh-button.refresh-failed {
+    --calendar-card-accent-ink-source: var(--error-color, #db4437);
     background: color-mix(
       in srgb,
       var(--error-color, #db4437) 20%,
@@ -1894,13 +1933,17 @@ const frameStyles = css`
   .refresh-done .toolbar-button-icon,
   .reset-done .toolbar-button-icon,
   .home-done .toolbar-button-icon,
-  .refresh-done .loading-indicator-icon {
-    fill: var(--success-color, #4caf50);
+  .refresh-failed .toolbar-button-icon,
+  .loading-indicator-icon {
+    fill: var(--calendar-card-accent-ink);
   }
 
-  .refresh-failed .toolbar-button-icon,
-  .refresh-failed .loading-indicator-icon {
-    fill: var(--error-color, #db4437);
+  .loading-indicator.refresh-done {
+    --calendar-card-accent-ink-source: var(--success-color, #4caf50);
+  }
+
+  .loading-indicator.refresh-failed {
+    --calendar-card-accent-ink-source: var(--error-color, #db4437);
   }
 
   /* The overlay's Close: the pill every command is, washed with the theme's error color so it
@@ -3419,8 +3462,8 @@ const contentStyles = css`
    * only place the mix is stated. The filter menu's Show all and Hide all take the same ink,
    * with the theme's primary as their source (backlog item 571), and so does the check that
    * marks a menu's chosen row (THE CARD'S MENUS). So do the toolbar's icons on a wash of their
-   * own color, full size's Close and the open sidebar's button, whose color alone fell under the
-   * 3:1 an icon needs on that wash. accent-text.ts carries the other half of the
+   * own color, full size's Close, the open sidebar's button and how a refresh, a reset or home
+   * ended, whose color alone fell under the 3:1 an icon needs on that wash. accent-text.ts carries the other half of the
    * reasoning, including why the progress bar is NOT painted from here.
    *
    * The weights are --badge-ink's, deliberately, and the tiers are the same three: an sRGB
@@ -3430,6 +3473,8 @@ const contentStyles = css`
    * explain. */
   .event,
   .toolbar-button,
+  .home-done,
+  .loading-indicator,
   .legend-menu-action,
   .legend-menu,
   .custom-menu,
@@ -3448,6 +3493,8 @@ const contentStyles = css`
   @supports not (color: color-mix(in srgb, red, blue)) {
     .event,
     .toolbar-button,
+    .home-done,
+    .loading-indicator,
     .legend-menu-action,
     .legend-menu,
     .custom-menu,
@@ -3460,6 +3507,8 @@ const contentStyles = css`
   @supports (color: color-mix(in oklab, red, blue)) {
     .event,
     .toolbar-button,
+    .home-done,
+    .loading-indicator,
     .legend-menu-action,
     .legend-menu,
     .custom-menu,
@@ -3478,6 +3527,8 @@ const contentStyles = css`
     (width: round(1px, 1px)) {
     .event,
     .toolbar-button,
+    .home-done,
+    .loading-indicator,
     .legend-menu-action,
     .legend-menu,
     .custom-menu,

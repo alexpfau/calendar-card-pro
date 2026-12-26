@@ -106,8 +106,9 @@ Every "+N more" opens the [Day Panel](/features/month-view#the-day-panel) instea
 
 - With `day_tap_action: add-event`, or one of Home Assistant's actions, that action runs on the day instead; with `add-event` the date still [opens the day](#where-you-can-tap-a-day).
 - A card with a `tap_action` that does something keeps it on its days too; a `hold_action` alone changes nothing. To open days there all the same, write `day_tap_action: open-day` (or `day-panel`); a tap anywhere else on the card still runs `tap_action`.
-- On a day, a tap on an hour does nothing by itself; with `add-event` it adds there. The [add button](#add-event-button) starts a new event on the day shown.
+- On a day, a tap on an hour does nothing by itself; with `add-event` it adds there. The [add button](#add-event-button) starts a new event on the day shown. Where the toolbar has none and a press on the day adds, Tab finds an add button on the opened day, seen only while the keyboard is on it.
 - The day opens an hour before now for today, and just before the first timed event for any other day.
+- In Grid, the days' dates are one stop for Tab, and ← and → go from one to the next.
 - All-day events and to-dos take up to a third of the day's height, more or fewer rows than `allday_band_max_rows` says; a "+N more" counts the rest.
 - Lanes follow the [mode button](/features/header-toolbar#choosing-how-a-layout-is-drawn)'s **Lanes** switch once a viewer used it, else `time_grid → day → lanes` or `time_grid → lanes` where you write one, and otherwise appear where the card names lanes.
 - On a card without a toolbar, the way back stands at the end of the title's line, or over the day's date on a narrow card.
@@ -359,6 +360,10 @@ Tapping an event opens it and does **not** run the card's `tap_action`, which st
 While its events are buttons, the card no longer announces itself as one. Its `tap_action` moves to a button of its own instead, the first stop in the card's Tab order: focused, it rings the card, and Enter or Space runs the `tap_action`, so a card whose `tap_action` is `expand` still expands from the keyboard. Screen readers announce it by the action's name where the card has a button for that action (Refresh, Reset, Back, and Add event, which reads Add or Add to-do where it [adds to-dos](/features/todos#adding-events-to-dos)), and by the card's title otherwise, or its first calendar's name where it has no title. For `expand`, they also say whether the card is expanded. The same holds while the [header toolbar](/features/header-toolbar) or a link in an event is shown. A card with nothing inside it to press, such as one showing only "No events", stays a button itself.
 :::
 
+::: details The Card's Own Hold From the Keyboard
+A card with a `hold_action` has a button for it near the start of its Tab order, seen only while the keyboard is on it: **Open full size** for `overlay`, and so on. It is left out where `tap_action` does the same, or where the toolbar has a button for it.
+:::
+
 ### Holding an Event
 
 `event_hold_action` does for a hold on an event what `event_tap_action` does for a tap. Set to
@@ -381,9 +386,9 @@ default, a hold on an event is a hold on the card and runs `hold_action`. With t
 an event answers a tap with `event_tap_action` and a hold with `event_hold_action`. The visual
 editor's Event Hold Action dropdown offers what its Event Tap Action dropdown does.
 
-An event that has either is a button for keyboard users and screen readers. The keyboard has no
-hold, so Enter or Space on an event runs its tap action, or its hold action when its tap action is
-`none`.
+An event that has either is a button for keyboard users and screen readers. Enter or Space on it
+runs its tap action, or its hold action when its tap action is `none`. Shift+Enter runs what a hold
+on the event runs, in the Day Panel too.
 
 In Month's [Day Panel](/features/month-view#the-day-panel), a hold on an event does what it does
 on the card: it runs `event_hold_action`, or the card's `hold_action` where that is `none`, above

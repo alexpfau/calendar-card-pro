@@ -2707,7 +2707,12 @@ export function renderGridGroupedEvents(
                     (count) => count.end,
                   );
             const header = dayNote?.headed
-              ? renderUndated(day, note ?? nothing, dayLabelIds[index], language)
+              ? renderUndated(
+                  day,
+                  dayNote.add ? [dayNote.add, note ?? nothing] : (note ?? nothing),
+                  dayLabelIds[index],
+                  language,
+                )
               : renderDayHeader(
                   day,
                   config,
@@ -3053,6 +3058,8 @@ export interface DayNote {
   readonly headed: boolean;
   /** What a day that holds nothing says there. */
   readonly note: TemplateResult | typeof nothing;
+  /** The button that adds on the day for the keyboard, where no other control does. */
+  readonly add?: TemplateResult;
 }
 
 /** One day's timed blocks as the column draws them, and the `+N` strips for what does not fit. */

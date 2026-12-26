@@ -858,7 +858,15 @@ export interface DayAddButtons {
    * date alone opens it and is bounded where the two meet (backlog item 772).
    */
   readonly apart?: boolean;
+  /**
+   * The day whose button is the one Tab stop, in Grid, whose arrow keys move among its dates; every
+   * button is one where undefined.
+   */
+  readonly stop?: number;
 }
+
+/** The keys that run an event's hold where a tap on it runs something else (`aria-keyshortcuts`). */
+export const HOLD_KEYS = 'Shift+Enter';
 
 /**
  * A day's button's accessible name, or undefined where the date in it names it.

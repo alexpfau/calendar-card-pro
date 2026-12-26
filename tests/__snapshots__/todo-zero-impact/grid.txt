@@ -17,7 +17,7 @@ todos: policy and lock: dom 1, activity 1
 <body>
   <calendar-card-pro-dev class="">
     #shadow-root
-      #adopted 241404 2c21bcb86feca095
+      #adopted 242752 528e4908553bd9b6
       #adopted 17480 d818a60ac6fa884b
       #comment ""
       #text "\n    "
@@ -1179,7 +1179,7 @@ todos: policy and lock: dom 1, activity 1
                 #text "\n      "
                 #comment "?lit$#$"
                 #text "\n    "
-                <div class="column-day-header day-add-button" role="button" tabindex="0" aria-label="Open Day, Thursday, June 18, 2026">
+                <div class="column-day-header day-add-button" role="button" tabindex="-1" aria-label="Open Day, Thursday, June 18, 2026">
                   #text "\n      "
                   <div class=" column-date-content with-today-tile " id="calendar-card-day-2026-06-18">
                     #text "\n        "
@@ -1224,7 +1224,7 @@ todos: policy and lock: dom 1, activity 1
                 #text "\n      "
                 #comment "?lit$#$"
                 #text "\n    "
-                <div class="column-day-header day-add-button" role="button" tabindex="0" aria-label="Open Day, Friday, June 19, 2026">
+                <div class="column-day-header day-add-button" role="button" tabindex="-1" aria-label="Open Day, Friday, June 19, 2026">
                   #text "\n      "
                   <div class=" column-date-content with-today-tile " id="calendar-card-day-2026-06-19">
                     #text "\n        "
@@ -2296,7 +2296,7 @@ todos: policy and lock: dom 1, activity 1
 <body>
   <calendar-card-pro-dev class="">
     #shadow-root
-      #adopted 241404 2c21bcb86feca095
+      #adopted 242752 528e4908553bd9b6
       #adopted 17480 d818a60ac6fa884b
       #comment ""
       #text "\n    "
