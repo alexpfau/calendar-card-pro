@@ -4,6 +4,7 @@
  */
 
 import * as Logger from './logger';
+import { warnOnce } from './warn-once';
 import { connectionLost } from './websocket-errors';
 import * as Types from '../config/types';
 
@@ -62,11 +63,9 @@ const warnedOf = new Set<string>();
  * @param reason - Home Assistant's words, which quote the template at their end
  */
 function warnOfTemplate(template: string, reason: string): void {
-  if (warnedOf.has(template)) return;
-  warnedOf.add(template);
   // Without the template: a console is posted in public, and a template may name anything.
   const [words] = String(reason).split(/ when rendering |\n/);
-  Logger.warn(`Home Assistant warns of a template on this card: ${words}`);
+  warnOnce(warnedOf, template, `Home Assistant warns of a template on this card: ${words}`);
 }
 
 /**

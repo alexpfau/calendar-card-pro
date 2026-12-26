@@ -357,7 +357,7 @@ todos:
   To-dos that would touch are drawn
   as one, such as **Feed the cat · +1 more**, with a small list in place of the circle: a press on
   it opens the day's panel, which lists them all. What Grid cannot draw is counted in the day's
-  **+N more**, or **+N** after the day's last item, in the all-day band, with the all-day events the band has no row for, and opens the
+  **+N more** in the all-day band, with the all-day events the band has no row for, and opens the
   day's panel; it takes the lowest row the day leaves free, or its last, as Month's takes a day's
   last line. Where the band has no row for today's overdue count, Grid puts the count beside
   today's day number, above the month when shown. Checking off the last overdue to-do empties
@@ -1517,7 +1517,7 @@ writes that profile's `id` in its place only when someone changes the to-do's **
 
 ::: details When Another App Edits the Notes
 A line of notes added below it in another app is fine: the card reads the last line in that shape
-wherever it stands, unless that line names a priority the card does not know and an earlier line in that shape does not, and writes it back at the end. Deleting the line there unassigns the to-do and
+wherever it stands, unless that line names a priority the card does not know and an earlier line in that shape does not, and writes it back at the end. Another line in that shape counts for nothing: the card neither shows nor searches it, and keeps it in the notes. Deleting the line there unassigns the to-do and
 clears its priority. Where the part an edit changes was changed elsewhere in the meantime, the card
 stops rather than overwrite it, and says it was not saved. A change that would make the
 notes longer than the list's integration keeps, 8,192 characters for Google Tasks, is not sent.

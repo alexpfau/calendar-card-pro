@@ -137,8 +137,6 @@ const POLICY: Readonly<Record<string, ReadonlyArray<string>>> = {
     '_split',
     '_splitDone',
     '_newEntries',
-    // Quick Setup's review listing every setting Apply replaces.
-    '_reviewAll',
     // The calendars that hide what an event's details show, until the line naming them is drawn.
     '_pendingDetails',
     // Calendar Filter's form last named this session, for its chip pressed on again, the card's

@@ -146,12 +146,6 @@ time_grid:
   min_lane_width: 40
 ```
 
-### A Busy Day in Grid Ends in "+N"
-
-Where a day has more all-day events than the band has rows, its last row said "+2 more". It now holds
-the next event and ends in "+1", as the days of a low month do, so one more event has a name on the
-card. A band you allow four rows or more keeps "+2 more" on a row of its own.
-
 ### One Day in Grid Opens at Now
 
 A Grid with a height of its own that shows one day opened its hours at `start_time`. Today now opens
@@ -176,6 +170,12 @@ while two lanes fit.
 Events at the same time share a day's column. In a narrow one, or with low hours, none of them had room for
 its title. As many as can show one are drawn now, from the first on, and a "+2" beside them stands for the
 rest; press it to see the day.
+
+### A Short Event in Grid Shows When It Starts
+
+A long title took every line of a short event, and its time was left out. The title now takes two lines, then
+the start time takes one, and the rest of the title follows where there is room. An event that showed its
+time still does.
 
 ### A Low Grid Keeps Two Hours in View
 

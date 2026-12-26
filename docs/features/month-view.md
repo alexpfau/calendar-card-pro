@@ -135,8 +135,8 @@ while that month is today's, and otherwise by the month it goes to, such as "Jan
 
 ### Opening a Day Inside the Card
 
-A tap anywhere on a day opens it large inside the card, hour by hour, and **← Month** over its name
-comes back. An event and "+N more" keep their own tap, and on a [narrow month](#the-narrow-month) a
+A tap anywhere on a day opens it large inside the card, hour by hour, and **← Month** beside its
+name comes back. An event and "+N more" keep their own tap, and on a [narrow month](#the-narrow-month) a
 tap selects a day as before; the day's name over the list opens it. For a quick look in the
 [Day Panel](#the-day-panel) instead, or to have a tap do nothing, set `day_tap_action`:
 

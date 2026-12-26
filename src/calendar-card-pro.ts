@@ -193,6 +193,7 @@ import * as TodosLoader from './utils/todos-loader';
 import * as ToolbarFold from './utils/toolbar-fold';
 import { isScrollPauseOnlyMutation, observeTypographyAncestors } from './utils/typography-watch';
 import * as Visibility from './utils/visibility';
+import { warnOnce } from './utils/warn-once';
 import * as Weather from './utils/weather';
 import * as WeatherI18n from './utils/weather-i18n';
 import { isWideAt } from './utils/wide-line';
@@ -216,6 +217,15 @@ const WAY_BACK_ARROW = 1.07;
 
 /** And its padding, the gap in it and the line after it, in pixels (`styles/opened-day.ts`). */
 const WAY_BACK_AROUND = 55;
+
+/** What of that it leaves out in the mode button's place, which no line sets it off from. */
+const WAY_BACK_LINE = 21;
+
+/**
+ * The row's width up to which it never does: on the smallest phones only the shortest words would
+ * fit, and a day and a month would go back from two places.
+ */
+const WAY_BACK_OVER_HEADING = 320;
 
 /** The card's width from which the way back stands beside the title where no toolbar is drawn. */
 const WAY_BACK_BESIDE_TITLE = 600;
@@ -1991,6 +2001,8 @@ class CalendarCardPro extends LitElement {
     signature: string;
     fullFromPx: number;
     fits?: number[];
+    /** Those of the date in full and short, where the mode button is left out. */
+    alone?: number[];
     spares?: number[];
   } | null = null;
 
@@ -6045,15 +6057,16 @@ class CalendarCardPro extends LitElement {
     ].filter((threshold): threshold is number => typeof threshold === 'number');
     // The month is drawn in the heading row, the calendar column's beside a docked sidebar.
     const heading = this._monthFit
-      ? [this._monthFit.fullFromPx, ...(this._headingFits() ?? [])]
+      ? [this._monthFit.fullFromPx, ...(this._headingFits() ?? []), ...(this._monthFit.alone ?? [])]
       : [];
     const band = (width: number | null): string => {
       if (width === null) return '';
       const row = this._calendarBodyWidth(width);
-      const back = this._wayBackPx(row);
+      const spot = this._wayBackSpot(row);
+      const back = spot?.px ?? 0;
       return [
         ...thresholds.map((from) => width >= from),
-        back > 0,
+        spot?.alone,
         ...heading.map((from) => row - back >= from),
       ].join();
     };
@@ -6570,7 +6583,7 @@ class CalendarCardPro extends LitElement {
    * is not a bare request: it refits no block (`_grid.gridDisclosureChanged`).
    */
   private _tickClock(): void {
-    Logger.debug(`Clock repaint due ${new Date(this._clockTimerAt ?? Date.now()).toISOString()}`);
+    Logger.debug(`Clock repaint due ${String(new Date(this._clockTimerAt ?? Date.now()))}`);
     this._clockTimerId = null;
     this._clockTimerAt = null;
     this._repaintInPlace();
@@ -7536,7 +7549,7 @@ class CalendarCardPro extends LitElement {
     this._retryHeldFocus = this._focusedInCard()?.matches('.fetch-error-retry') === true;
     this._dockFocusBefore = this._todoSetup.kind === 'none' ? null : this._focusedDockPart();
     this._switcher.switcherFocusBefore = this._switcher.focusedSwitcherForm();
-    this._wayBackFocused = this._focusedInCard()?.matches('.day-way-back') === true;
+    this._wayBackFocused = this._focusedInCard()?.matches('.day-way-back, .mode-button') === true;
     this._tapFocusBefore = this._focusedTapTarget();
     this._lines.beforeDraw();
     this._reading.beforeDraw(`${this._showsTodos} ${this._drawsSidebar}`);
@@ -7935,7 +7948,7 @@ class CalendarCardPro extends LitElement {
     this._calendarFilter.handFocusFromChips();
     this._handFocusFromRetry();
     this._switcher.handFocusAcrossSwitcher();
-    // Moved between the row and the heading, it is another button.
+    // Moved between the row and the heading, it is another button. So is it in the mode button's place.
     if (this._wayBackFocused && !this._focusedInCard()) {
       this.renderRoot.querySelector<HTMLElement>('.day-way-back')?.focus({ preventScroll: true });
     }
@@ -12395,19 +12408,23 @@ class CalendarCardPro extends LitElement {
     this._modeWord = menu?.label ?? '';
     this._chipsBeside = chipsShown;
     const inRow = this._wayBackInRow;
-    const wayBack = this._wayBackName && (inRow ? this._wayBack(true) : nothing);
-    const fitted = menu && this._headingStep();
-    // An opened day's own name comes first: with no room for both on its line, Grid's menu has the
-    // switch.
-    this._dayModeLeftOut = this._day.dayIsOpen && fitted?.wraps === true;
-    const step = this._dayModeLeftOut ? undefined : fitted;
+    const wayBack = this._wayBackName && (inRow ? this._wayBack(true, inRow.alone) : nothing);
+    const step = menu || inRow?.alone ? this._headingStep() : undefined;
+    // The way back takes its place on a phone. And an opened day's own name comes first: with no room
+    // for both on its line, Grid's menu has the switch.
+    this._modeLeftOut =
+      menu !== undefined &&
+      (inRow?.alone === true || (this._day.dayIsOpen && step?.wraps === true));
     const modes = menu &&
-      step && {
+      step &&
+      !this._modeLeftOut && {
         ...menu,
         form: chipsShown && !this._day.dayIsOpen ? ('full' as const) : step.mode,
       };
     const controls: ToolbarControls = {
-      heading: todoOnly ? undefined : this._monthHeading(chipsShown, step),
+      heading: todoOnly
+        ? undefined
+        : this._monthHeading(chipsShown, step?.wraps && this._modeLeftOut ? undefined : step),
       ...(modes && { modes }),
       ...(wayBack && { wayBack }),
       navigation: todoOnly ? undefined : this._navigation(),
@@ -13085,7 +13102,7 @@ class CalendarCardPro extends LitElement {
    */
   private _monthHeading(
     chipsShown: boolean,
-    step?: HeadingFit.HeadingStep & { wraps: boolean },
+    step?: ReturnType<CalendarCardPro['_headingStep']>,
   ): Toolbar.MonthHeading | undefined {
     if (!Config.resolveToolbar(this.config).show) return undefined;
     // Beside the chips the short form until the room they leave is measured (`_syncMonthFit`).
@@ -13098,8 +13115,9 @@ class CalendarCardPro extends LitElement {
     const now = new Date();
     const language = this.effectiveLanguage;
     const page = this._pages.pageRange(this._pages.pageRequested, now);
-    // Without a mode button the date is weighed alone, once it is short.
-    const shared = step ?? (this._monthFormShort() ? this._headingStep() : undefined);
+    // Without a mode button the date is weighed alone, once it is short or the way back joins it.
+    const shared =
+      step ?? (this._monthFormShort() || this._wayBackName ? this._headingStep() : undefined);
     const form = chipsShown ? 'long' : (shared?.month ?? 'long');
     const range = Paging.rangeLabel(this._month.weeksSaid ?? page, language, now);
 
@@ -13111,7 +13129,7 @@ class CalendarCardPro extends LitElement {
       short: form !== 'long',
       ...(shared && {
         wraps: !chipsShown && shared.wraps,
-        tight: !chipsShown && step?.mode === 'icon' && !step.wraps,
+        tight: !chipsShown && shared.tight,
         shorter: [Paging.monthHeadings(language, 'short'), Paging.monthHeadings(language, 'bare')],
       }),
       range,
@@ -13228,35 +13246,50 @@ class CalendarCardPro extends LitElement {
   }
 
   /** The way back from the day opened, or from the month under it. */
-  private _wayBack(inRow: boolean): TemplateResult | undefined {
+  private _wayBack(inRow: boolean, alone = false): TemplateResult | undefined {
     if (this._showsTodos) return undefined;
-    return this._day.wayBack(inRow) ?? this._visit.wayBack(inRow);
+    return this._day.wayBack(inRow, alone) ?? this._visit.wayBack(inRow, alone);
   }
 
   /**
-   * What the way back takes of a heading row this wide, where it stands in it: where the date, at
-   * least in its short form, and the mode button in full keep their room beside it. 0 on a narrower
-   * card, which draws it over the heading, and where nothing is open inside the card. Beside the
-   * filter's chips a month is always named in full, and the chips keep their room as well.
+   * Where the way back stands in a heading row this wide, and what it takes of it. Beside the mode
+   * button where the date, at least in its short form, and the button in full keep their room; in the
+   * button's place where only the date does, as on a phone, since what an opened day is called the
+   * date says already; the spacing around it closes up there before it gives way. Undefined on a narrower card, which draws it over the heading, and where
+   * nothing is open inside the card. A menu open on the button keeps it. Beside the filter's chips a
+   * month is always named in full, and the chips keep their room as well.
    */
-  private _wayBackPx(headingPx: number): number {
+  private _wayBackSpot(
+    headingPx: number,
+  ): { readonly px: number; readonly alone: boolean; readonly tight?: boolean } | undefined {
     const room = this._wayBackRoom;
     const fit = this._monthFit;
-    if (!room || room.name !== this._wayBackName) return 0;
-    if (fit?.signature !== this._monthFitSignature()) return 0;
+    if (!room || room.name !== this._wayBackName) return undefined;
+    if (fit?.signature !== this._monthFitSignature()) return undefined;
     const step = this._chipsBeside && !this._day.dayIsOpen ? 0 : 1;
-    return headingPx >= (fit.fits?.[step] ?? fit.fullFromPx) + room.px ? room.px : 0;
+    // On a phone no line, whether or not a mode button was there before it.
+    const lined = this._modeWord !== '' || headingPx >= WAY_BACK_BESIDE_TITLE || !fit.alone;
+    if (lined && headingPx >= (fit.fits?.[step] ?? fit.fullFromPx) + room.px) {
+      return { px: room.px, alone: false };
+    }
+    const from = fit.alone?.[step];
+    if (from === undefined || headingPx <= WAY_BACK_OVER_HEADING) return undefined;
+    if (Menu.hasOpenMenu(this.renderRoot, 'mode')) return undefined;
+    const px = room.px - WAY_BACK_LINE;
+    if (headingPx >= from + px) return { px, alone: true };
+    const tight = step === 1 && this._pages.wantsNavigation ? px - HEADING_TIGHT : px;
+    return headingPx >= from + tight ? { px: tight, alone: true, tight: true } : undefined;
   }
 
-  /** Whether it stands in the row now. */
-  private get _wayBackInRow(): boolean {
-    return this._wayBackPx(this._calendarBodyWidth(this._toolbarWidthPx ?? 0)) > 0;
+  /** Where it stands in the row now. */
+  private get _wayBackInRow(): ReturnType<CalendarCardPro['_wayBackSpot']> {
+    return this._wayBackSpot(this._calendarBodyWidth(this._toolbarWidthPx ?? 0));
   }
 
   /** The heading row's width, less what the way back takes of it. */
   private get _headingWidthPx(): number {
     const width = this._calendarBodyWidth(this._toolbarWidthPx ?? 0);
-    return width - this._wayBackPx(width);
+    return width - (this._wayBackSpot(width)?.px ?? 0);
   }
 
   /** What the mode button says, which its width and so the date's room follow. */
@@ -13265,8 +13298,8 @@ class CalendarCardPro extends LitElement {
   /** Whether the toolbar last drew the filter's chips in the heading row. */
   private _chipsBeside = false;
 
-  /** Whether an opened day has no room for its button, which then keeps the widths it was measured at. */
-  private _dayModeLeftOut = false;
+  /** Whether the mode button is left out for want of room, which then keeps the widths it was measured at. */
+  private _modeLeftOut = false;
 
   /**
    * The widths the heading row gives way at, for the month it names now (`HeadingFit.fitsNaming`), or
@@ -13285,12 +13318,20 @@ class CalendarCardPro extends LitElement {
    * (`HeadingFit.headingStep`): in full until a measurement says what fits. Without a button the
    * shorter dates are measured once the full one does not fit, so until then it is the short one.
    */
-  private _headingStep(): HeadingFit.HeadingStep & { wraps: boolean } {
+  private _headingStep(): HeadingFit.HeadingStep & { wraps: boolean; tight: boolean } {
     const fits = this._headingFits();
     if (!fits || this._toolbarWidthPx === null) {
-      return { ...HeadingFit.HEADING_STEPS[this._monthFormShort() ? 1 : 0], wraps: false };
+      const step = HeadingFit.HEADING_STEPS[this._monthFormShort() ? 1 : 0];
+      return { ...step, wraps: false, tight: false };
     }
-    return HeadingFit.headingStep(this._headingWidthPx, fits);
+    const spot = this._wayBackInRow;
+    if (spot?.alone) {
+      const long = !spot.tight && this._headingWidthPx >= (this._monthFit?.alone?.[0] ?? Infinity);
+      const tight = spot.tight === true;
+      return { ...HeadingFit.HEADING_STEPS[long ? 0 : 1], wraps: false, tight };
+    }
+    const step = HeadingFit.headingStep(this._headingWidthPx, fits);
+    return { ...step, tight: step.mode === 'icon' && !step.wraps && this._modeWord !== '' };
   }
 
   /**
@@ -13367,16 +13408,18 @@ class CalendarCardPro extends LitElement {
     // Without one the date alone gives way.
     const [word = 0, brief = 0, icon = 0] = widths('.mode-measure > .mode-button');
     const between = navigation && icon > 0 ? 8 : 0;
-    const fits = this._dayModeLeftOut
-      ? this._monthFit?.fits
-      : short === undefined
-        ? undefined
-        : HeadingFit.headingFits({
-            months: { long, short, bare },
-            modes: { full: word, brief, icon },
-            rest: headingWidth - room + navigationRoom + between - 0.5,
-            tight: navigation && icon > 0 ? HEADING_TIGHT : 0,
-          });
+    const rest = headingWidth - room + navigationRoom - 0.5;
+    const kept = this._modeLeftOut ? this._monthFit : undefined;
+    const measured = !kept && short !== undefined;
+    const fits = measured
+      ? HeadingFit.headingFits({
+          months: { long, short, bare },
+          modes: { full: word, brief, icon },
+          rest: rest + between,
+          tight: navigation && icon > 0 ? HEADING_TIGHT : 0,
+        })
+      : kept?.fits;
+    const alone = measured ? [long + rest, short + rest] : kept?.alone;
     // How much narrower than the widest each month is, short, so its year goes only where it must.
     const shorts = [...(row.querySelectorAll('.toolbar-month-probe')[1]?.children ?? [])].map(
       widthOf,
@@ -13400,7 +13443,7 @@ class CalendarCardPro extends LitElement {
     this._monthFit = {
       signature: this._monthFitSignature(),
       fullFromPx,
-      ...(fits && { fits, spares }),
+      ...(fits && { fits, alone, spares }),
     };
     if (this._monthFormShort() !== wasShort || now() !== was) {
       Logger.debug(
@@ -14398,10 +14441,8 @@ class CalendarCardPro extends LitElement {
 
     const icon = button.icon!.trim();
     const words = Helpers.iconWords(icon) || icon;
-    if (!unnamedButtonsReported.has(icon)) {
-      unnamedButtonsReported.add(icon);
-      Logger.warn(`Toolbar button ${icon} has no "name"; screen readers hear "${words}"`);
-    }
+    const warning = `Toolbar button ${icon} has no "name"; screen readers hear "${words}"`;
+    warnOnce(unnamedButtonsReported, icon, warning);
     return { label: words, tooltip: undefined };
   }
 

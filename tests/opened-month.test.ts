@@ -276,14 +276,80 @@ describe('where the way back stands', () => {
     }
   });
 
+  /** What the row holds at a width, once the date is measured without the mode button as well. */
+  const phone = async (card: Card) => {
+    await measured(card);
+    card.element._monthFit.alone = [520, 200];
+    return async (width: number) => {
+      card.element.requestUpdate();
+      await at(card, width);
+      const button = card.root.querySelector('.day-way-back')!;
+      return [
+        button.className.replace('day-way-back', '').trim(),
+        card.root.querySelector('.mode-button') !== null,
+        card.root.querySelector('.toolbar-heading')!.classList.contains('tight'),
+      ];
+    };
+  };
+
+  /** Two people, so an opened day has the switch that gives each a lane. */
+  const TWO = {
+    ...YEAR,
+    view: 'month',
+    entities: ['anna', 'ben'].map((who) => ({ entity: `calendar.${who}`, lane: who })),
+  };
+
+  it.each([
+    ['a day', TWO, (card: Card) => card.pressDate(19)],
+    ['a month', YEAR, (card: Card) => open(card, 'June 2026')],
+  ])('takes the mode button’s place on a phone, over %s', async (_name, config, press) => {
+    const card = await cardWithDays(config);
+    await press(card);
+    const row = await phone(card);
+    // 200 for the date and 110 for itself, less the line that sets it off from the mode button.
+    card.element._wayBackRoom = { ...card.element._wayBackRoom, px: 150 };
+    expect(await row(560)).toEqual(['in-row', true, false]);
+    expect(await row(540)).toEqual(['in-row alone', false, false]);
+    expect(await row(330)).toEqual(['in-row alone', false, false]);
+    // The spacing closes up first, and at 320px it goes back over the heading whatever would fit.
+    card.element._wayBackRoom = { ...card.element._wayBackRoom, px: 160 };
+    expect(await row(330)).toEqual(['in-row alone', false, true]);
+    expect((await row(320)).slice(0, 2)).toEqual(['', true]);
+    expect(card.root.querySelector('.day-way-back')!.getAttribute('aria-label')).toMatch(
+      /^Back, (Month|Year)$/,
+    );
+  });
+
+  it('takes focus from the mode button as it takes its place', async () => {
+    const card = await cardWithDays(TWO);
+    await card.pressDate(19);
+    const row = await phone(card);
+    await row(900);
+    card.root.querySelector<HTMLElement>('.mode-button')!.focus();
+    await row(400);
+    const button = card.root.querySelector('.day-way-back');
+    expect([button!.className, card.root.activeElement]).toEqual([
+      'day-way-back in-row alone',
+      button,
+    ]);
+  });
+
+  it('stays without a line on a phone where the row has no mode button', async () => {
+    const card = await cardWithDays({ ...YEAR, view: 'month' });
+    await card.pressDate(19);
+    const row = await phone(card);
+    expect((await row(500))[0]).toBe('in-row alone');
+    expect((await row(620))[0]).toBe('in-row');
+  });
+
   it('leaves the row to the month in full beside the filter’s chips', async () => {
     const card = await cardWithDays(YEAR);
     await open(card, 'June 2026');
     await measured(card);
-    const room = [710, 700, 520].map((width) => card.element._wayBackPx(width));
+    const room = [710, 700, 520].map((width) => card.element._wayBackSpot(width)?.px ?? 0);
     // The chips themselves need a layout to be drawn in.
     card.element._chipsBeside = true;
-    const besideChips = [710, 700, 520].map((width) => card.element._wayBackPx(width));
+    const besideChips = [710, 700, 520].map((width) => card.element._wayBackSpot(width)?.px ?? 0);
     expect([room, besideChips]).toEqual([
       [110, 110, 110],
       [110, 0, 0],

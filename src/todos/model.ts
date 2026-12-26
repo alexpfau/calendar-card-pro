@@ -85,7 +85,7 @@ export interface ListModel {
  * and hides the line, whether or not it assigns or takes a priority, and every write keeps it.
  */
 export interface RowMeta {
-  /** The notes without the line, as the card shows them; null where nothing is left. */
+  /** The notes without any line of its shape, as the card shows them; null where nothing is left. */
   readonly notes: string | null;
   /**
    * Who it is assigned to, as the line stores them, whether or not its list takes assignees here:
@@ -166,7 +166,7 @@ export interface ModelInput {
 }
 
 /**
- * A to-do's notes as the card shows them: without the notes line.
+ * A to-do's notes as the card shows them: without the notes line, or an older one beside it.
  *
  * @param row - The row
  * @returns Its notes; null for none

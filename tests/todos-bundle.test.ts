@@ -298,6 +298,10 @@ const KIT_SHAPES: Readonly<Record<number, readonly string[]>> = {
   226: ['1e97c8db8c43ad30'],
   // Both of these at once.
   227: ['99e09f2b012585e1'],
+  // Grid's band has "+N more" on a row of its own again, so no to-do stands beside it (backlog item 969).
+  228: ['f39ac327b59836fe'],
+  // All of these at once.
+  229: ['1a128d9d8eb8969f'],
 };
 
 describe('the kit version', () => {

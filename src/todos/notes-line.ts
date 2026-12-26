@@ -5,15 +5,17 @@
  *
  * Read: the last line of the notes that matches the whole grammar, wherever it stands, so a note
  * another app adds below it never hides it; a later line naming a priority this card does not know
- * gives way to an earlier one that names a known priority or none. Every other line is the notes as the person wrote
- * them, an earlier line of the same shape included, and comes back exactly as it was. A line of a
- * newer version (`/2`), or one that does not match, stays notes. Keys this card does not know are
- * kept, in their order, and written back untouched.
+ * gives way to an earlier one that names a known priority or none. Any other line of the same shape
+ * counts for nothing and is not shown, since it may name someone hidden from the viewer; it stays in
+ * the notes as stored. Every other line is the notes as the person wrote them, and comes back exactly
+ * as it was. A line of a newer version (`/2`), or one that does not match, stays notes. Keys this card
+ * does not know are kept, in their order, and written back untouched.
  *
  * Written: at the end of the notes, after the person's own, which stay byte for byte, on the card's
  * next write of it; a line nothing on changed goes back exactly as it was written, an empty one
- * included. A line an edit left with nothing to say is dropped, unless an earlier line of the same shape would then be read
- * in its place, when an empty `CCP-META/1:` stays to hold that one down as notes.
+ * included. Lines that count for nothing keep their places, and stand before it where the notes
+ * around them were edited. A line an edit left with nothing to say is dropped, unless an earlier line of the same shape would then be read
+ * in its place, when an empty `CCP-META/1:` stays to keep that one from counting.
  *
  * The grammar: `CCP-META/1:`, then `key=value` pairs separated by `;`, each value a list separated
  * by `,`; keys are lowercase, a key appears once, and a value holds no space, `;`, `,` or `=`.
@@ -53,8 +55,10 @@ export interface NotesLine {
 
 /** A to-do's notes, read. */
 export interface ParsedNotes {
-  /** The notes without the line, as the card shows them; null where nothing is left. */
+  /** The notes without any line of the shape, as the card shows them; null where nothing is left. */
   readonly body: string | null;
+  /** The notes without the line alone, where they hold others of its shape, which it does not show. */
+  readonly stored?: string;
   /** The line, where the notes hold one. */
   readonly line: NotesLine | null;
   /**
@@ -115,8 +119,9 @@ function lineOf(text: string): NotesLine | null {
 }
 
 /**
- * A to-do's notes, read: the last line matching the grammar taken out, the rest kept exactly,
- * the line break before the line going with it (or after it, where the line comes first).
+ * A to-do's notes, read: the lines matching the grammar taken out, the last of them the one that
+ * counts, the rest kept exactly, the line break before a line going with it (or after it, where the
+ * line comes first).
  *
  * @param description - The notes as Home Assistant holds them
  * @returns The notes and the line
@@ -133,12 +138,14 @@ export function parseNotes(description: string | null | undefined): ParsedNotes 
   // does not know never hides an earlier valid one, which stays the line, the later one notes.
   let valid = -1;
   let validLine: NotesLine | null = null;
+  const lines = new Set<number>();
   for (let index = 0; index < parts.length; index += 2) {
     const version = ANY_VERSION.exec(parts[index]);
     if (!version) continue;
     if (Number(version[1]) > 1) newer = true;
     const read = lineOf(parts[index]);
     if (read) {
+      lines.add(index);
       at = index;
       line = read;
       if (valueOf(read, PRIORITY) === undefined || priorityOf(read) !== undefined) {
@@ -154,9 +161,34 @@ export function parseNotes(description: string | null | undefined): ParsedNotes 
   if (at < 0) return { body: raw, line: null, newer };
   const sep = at > 0 ? parts[at - 1] : parts[1];
   if (sep === '\r\n' && line) EOL.set(line, '\r\n');
-  const kept = at > 0 ? [...parts.slice(0, at - 1), ...parts.slice(at + 1)] : parts.slice(2);
-  const body = kept.join('');
-  return { body: body || null, line, newer };
+  /** The notes without some of their lines. */
+  const without = (gone: (index: number) => boolean) => {
+    const kept = parts.flatMap((_, index) => (index % 2 || gone(index) ? [] : [index]));
+    return kept.map((index, first) => (first ? parts[index - 1] : '') + parts[index]).join('');
+  };
+  return {
+    body: without((index) => lines.has(index)) || null,
+    ...(lines.size > 1 && { stored: without((index) => index === at) }),
+    line,
+    newer,
+  };
+}
+
+/**
+ * A to-do's notes to store with the line left off, once the notes shown are edited: every line they
+ * hold that is not shown goes with them, after what was written, so no edit ever cuts one out.
+ *
+ * @param read - The notes as stored, read
+ * @param body - The notes as shown, once edited; undefined where they are not
+ * @returns The notes, for {@link composeNotes}
+ */
+export function storedBody(read: ParsedNotes, body?: string | null): string | null {
+  const { stored } = read;
+  if (stored === undefined) return body === undefined ? read.body : body;
+  if (body === undefined || (body || null) === read.body) return stored;
+  const eol = `${body ?? ''}${stored}`.includes('\r\n') ? '\r\n' : '\n';
+  const unshown = stored.split(/\r?\n/).filter((text) => lineOf(text) !== null);
+  return [...(body ? [body] : []), ...unshown].join(eol);
 }
 
 /**
@@ -187,7 +219,7 @@ const holdsLine = (body: string) =>
  * end, a line break in their own style, then the line. A line with nothing to say is left out,
  * unless the notes hold a line of the same shape, which it then keeps from being read as the line.
  *
- * @param body - The notes as the card shows them
+ * @param body - The notes, with the lines of its shape it does not show ({@link storedBody})
  * @param line - The line, or null for none
  * @returns The notes to write; null where they are empty
  */
@@ -342,5 +374,5 @@ export function sameNotes(a: string | null, b: string | null): boolean {
       )
       .sort()
       .join(';');
-  return sameBody(left.body, right.body) && pairs(left.line) === pairs(right.line);
+  return sameBody(storedBody(left), storedBody(right)) && pairs(left.line) === pairs(right.line);
 }
