@@ -2130,7 +2130,7 @@ class CalendarCardPro extends LitElement {
         this._heldSidebarList = key;
       },
       openPopover: (session, anchor) => this._openTodoPopover(session, anchor),
-      openDatePicker: (field, value, pick, didClose, openerRect) => {
+      openDatePicker: (field, value, pick, didClose, openerRect, keyboard) => {
         let discarded = false;
         let picker: DatePicker.DatePicker | undefined;
         const waits = this._withDialogs(
@@ -2141,6 +2141,7 @@ class CalendarCardPro extends LitElement {
               language: this.effectiveLanguage,
               calendar: this._datePickerCalendar(),
               openerRect,
+              keyboard,
               ...this._panelFeedback,
               pick,
               didClose,
@@ -13463,6 +13464,7 @@ class CalendarCardPro extends LitElement {
         ...(pressed && { pointerType: pressed.pointerType }),
         below: true,
       },
+      keyboard: pressed === undefined,
       dark: this._panelsDark(),
       ...this._panelFeedback,
       pick: (day) => {
@@ -14620,7 +14622,7 @@ class CalendarCardPro extends LitElement {
   }
 
   /**
-   * The part of the dock that holds focus, where one does: `◧`, or the sidebar.
+   * The part of the dock that holds focus, where one does: `◧`, or the sidebar with its divider.
    *
    * @returns The part, or null
    */
@@ -14628,7 +14630,7 @@ class CalendarCardPro extends LitElement {
     const active = this._focusedInCard();
     if (!(active instanceof HTMLElement)) return null;
     if (active.classList.contains('todos-button')) return 'button';
-    return active.closest('.todo-sidebar') ? 'sidebar' : null;
+    return active.closest('.todo-sidebar, .todo-resize') ? 'sidebar' : null;
   }
 
   /**

@@ -3067,7 +3067,8 @@ export function createView(
         @input=${touch}
         @focusin=${(ev: FocusEvent) => {
           const target = ev.target as HTMLElement;
-          railFocused = !!target.closest('.todo-rail');
+          // Its divider goes with it.
+          railFocused = !!target.closest('.todo-rail, .todo-resize');
           titleMenuFocused = !!target.closest('.todo-title-menu, .todo-menu');
           const row = target.closest<HTMLElement>('[data-key]');
           const group = target.closest<HTMLElement>('[data-group]');
@@ -3330,6 +3331,8 @@ export function createView(
           if (target) {
             if (target.tagName === 'H3') target.tabIndex = -1;
             target.focus({ preventScroll: true });
+            // A keyboard's next key acts on it, so it is where it can be seen.
+            if (modality.keyboard) target.scrollIntoView?.({ block: 'nearest' });
           }
         }
         focusMemo = undefined;

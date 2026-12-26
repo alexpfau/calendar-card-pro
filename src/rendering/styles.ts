@@ -34,6 +34,7 @@ import {
   EVENT_WASH_PRESSED,
   EVENT_WASH_PRESSED_WITHOUT_COLOR_MIX,
   STATE_INK,
+  WASHED_INK,
 } from './styles/wash';
 import * as Config from '../config/config';
 import type * as Types from '../config/types';
@@ -1910,7 +1911,7 @@ const frameStyles = css`
      light card and a dark one alike. */
   .toolbar-button.close-button {
     --calendar-card-accent-ink-source: var(--error-color, #db4437);
-    color: var(--calendar-card-accent-ink);
+    color: ${WASHED_INK};
     background: color-mix(
       in srgb,
       var(--error-color, #db4437) 16%,
@@ -1938,6 +1939,7 @@ const frameStyles = css`
 
   @supports not (color: color-mix(in srgb, red, blue)) {
     .toolbar-button.close-button {
+      color: var(--primary-text-color);
       background: rgba(219, 68, 55, 0.18);
     }
     @media (hover: hover) {

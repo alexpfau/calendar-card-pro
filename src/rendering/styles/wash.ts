@@ -30,6 +30,14 @@ export const WASH_GROUND = css`var(--calendar-card-wash-ground)`;
  * on any ground (backlog item 732).
  */
 export const STATE_INK = css`color-mix(in srgb, var(--calendar-card-state-color) 72%, var(--primary-text-color))`;
+
+/**
+ * The ink of an icon on a wash of its own color, resting, pointed at and pressed: the accent's ink
+ * (`--calendar-card-accent-ink`) with a fifth of the text color in it, which keeps a color near black
+ * or white at 3:1 on it too (backlog item 784). A rule that takes it takes the text's own color without
+ * `color-mix()`.
+ */
+export const WASHED_INK = css`color-mix(in oklab, var(--calendar-card-accent-ink) 80%, var(--primary-text-color))`;
 export const EVENT_WASH_HOVER_WITHOUT_COLOR_MIX = css`rgba(128, 128, 128, 0.08)`;
 export const EVENT_WASH_PRESSED_WITHOUT_COLOR_MIX = css`rgba(128, 128, 128, 0.16)`;
 export const EVENT_FOCUS_RING = css`2px solid var(--calendar-card-focus-ring-color)`;

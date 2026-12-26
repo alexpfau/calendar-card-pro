@@ -1,8 +1,11 @@
 import { DATE_PICKER_TAG, type DatePickerParams } from '../../src/rendering/date-picker';
 import { parseAllDayDate } from '../../src/utils/dates';
 
-/** Opens a heading through the same event Home Assistant's dialog manager receives. */
-export function headingDatePicker(card: HTMLElement): DatePickerParams {
+/**
+ * Opens a heading through the same event Home Assistant's dialog manager receives, from the keyboard
+ * or, with a click count of 1, by a press.
+ */
+export function headingDatePicker(card: HTMLElement, detail = 0): DatePickerParams {
   let params: DatePickerParams | undefined;
   const receive = (event: Event) => {
     const detail = (event as CustomEvent<{ dialogTag: string; dialogParams: DatePickerParams }>)
@@ -11,7 +14,9 @@ export function headingDatePicker(card: HTMLElement): DatePickerParams {
   };
   card.addEventListener('show-dialog', receive);
   try {
-    card.shadowRoot?.querySelector<HTMLButtonElement>('.toolbar-month-button')?.click();
+    card.shadowRoot
+      ?.querySelector<HTMLButtonElement>('.toolbar-month-button')
+      ?.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true, detail }));
   } finally {
     card.removeEventListener('show-dialog', receive);
   }

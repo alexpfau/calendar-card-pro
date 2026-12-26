@@ -293,8 +293,9 @@ const KIT_SHAPES: Readonly<Record<number, readonly string[]>> = {
   // Its words where those are a card's own number of weeks, and a fade that covers no more than what is
   // seen of the next row.
   225: ['9562ad8e74f5693b'],
-  // A sidebar that goes from under focus says so (`TodoSurfaceHandle.dispose`, backlog item 784).
-  226: ['b5ac9dd606695630'],
+  // A sidebar that goes from under focus says so (`TodoSurfaceHandle.dispose`), and the picker is told
+  // whether a key opens it (`TodoHost.openDatePicker`, backlog item 784).
+  226: ['b11868aa0579b518'],
 };
 
 describe('the kit version', () => {
