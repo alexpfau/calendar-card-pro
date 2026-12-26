@@ -152,6 +152,7 @@ everything.
 
 The preview shows the layout you are editing, even if the card opens in another; a line says so. Under the pages stands
 what pressing a day does, with a link to where the whole card sets it: "Pressing a day: Open Day".
+A Grid that opens in **Day** has no such line, since its day is open already.
 
 ### How a Layout Opens
 
@@ -198,11 +199,12 @@ First on **Size & Spacing**: **Fit content**, **Fixed height** or **Maximum heig
 ### Narrow Cards
 
 Also there: how narrow a day may be, and what happens where not all fit. **At Common Card Widths** says what your card draws
-on a phone, in a dashboard column, on a tablet and on a wide card, Year's months among it. It counts the
-[to-do sidebar](/features/todos) where the card opens it.
+on a phone, in a dashboard column, on a tablet and on a wide card. It counts the
+[to-do sidebar](/features/todos) where the card opens it for somebody who sees its lists. How many months Month Columns
+has room for stands there while text size and height are the defaults.
 
-Where the preview leaves days out and the card has no **Date Navigation** to reach them, both this page and **How It
-Opens** say how many fit.
+Where the preview leaves days out and the card has no **Date Navigation** to page to them, both this page and **How It
+Opens** say how many it draws.
 
 ### State in Words
 

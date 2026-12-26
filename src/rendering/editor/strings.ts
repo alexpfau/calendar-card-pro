@@ -963,7 +963,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   // On Agenda's and Grid's pages, while the preview's card has fewer days than it is asked for and no
   // date navigation. The ways out follow as links, named as here.
   'hint.days_left_out':
-    'At this width ({width} px), {count} of {total} days fit, and nothing on the card leads to the rest. Turn on {navigation}, choose a layout that shows every day, or lower {days}:',
+    'At this width ({width} px), the preview draws {count} of {total} days, and the card can’t page to the rest. Turn on {navigation}, choose a layout that shows every day, or lower {days}:',
   'width_table.sidebar':
     'Beside an open to-do sidebar, read these widths as the calendar’s, not the card’s.',
 
@@ -987,7 +987,8 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'fit_summary.year_months': '{count} of 12 months',
   'fit_summary.year_all': 'All 12 months',
   // Under it, where a to-do sidebar takes its width off a calendar's.
-  'fit_summary.sidebar': 'Counts the to-do sidebar where this card opens it.',
+  'fit_summary.sidebar':
+    'Counts the to-do sidebar where this card opens it for somebody who sees its lists.',
   // A list whose lanes no longer fit side by side: {layout} is one of the cells above.
   'fit_summary.lanes_scroll': '{layout}, lanes scroll',
 

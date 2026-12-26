@@ -2557,7 +2557,9 @@ Never send a preview through `config-changed`: in a stack nothing can take it ba
 Which layout and mode a part opens in is the card's to say, not the page's: its mode button, its
 width or a count of one day can draw another than the one edited. `views/pick.ts` › `drawnMode` reads
 both off the preview's card, `effectiveView` and the `config` it draws from, so those two are part of
-the contract as well. A Day with Several Days beside it keeps their count and says so only in
+the contract as well. What a page says of the preview, the mode it draws and how many days, is read the
+same way (`readPreview`), a moment after the card last drew: never work it out from the width, since a card
+keeps its days a little past the width it would first draw them at. A Day with Several Days beside it keeps their count and says so only in
 `_shown.atMost`, which a stand-in for the card leaves out: test a pick with the card itself.
 
 `tests/editor-pick-map.test.ts` renders the card in every layout, Month wide and compact, and fails

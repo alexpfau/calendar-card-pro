@@ -480,7 +480,7 @@ describe('one mode of Year', () => {
     const other = '[data-focus="xlink:other-start:start"]';
     expect($(editor, other)).toBeNull();
     await press(editor, '[data-focus="mode:all"]');
-    expect(text($(editor, other)?.closest('p'))).toContain('Dates');
+    expect(text($(editor, other)!.closest('p'))).toContain('Dates');
 
     const toolbar = { show: true, view_switcher: true };
     const left = await ofMode(card({ toolbar, views: ['agenda', 'month'] }), 'planner');

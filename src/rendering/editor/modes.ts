@@ -77,6 +77,12 @@ export const saysOf = (key: string, place: Place | undefined): boolean =>
 export const hasNarrowForm = ({ layout, mode }: Place): boolean =>
   (layout === 'month' && mode !== 'day_list') || (layout === 'year' && mode === 'planner');
 
+/** Whether a mode is the one drawn in another's place on a card too narrow for that one. */
+export const isNarrowFormOf = (drawn: Place, place: Place): boolean =>
+  hasNarrowForm(place) &&
+  drawn.layout === place.layout &&
+  drawn.mode === (place.layout === 'year' ? 'dates' : 'day_list');
+
 /** What a layout's page holds of the layout alone, whatever mode is edited. */
 const OF_LAYOUT: ReadonlySet<string> = new Set(['start', 'modes', 'mode', LANES_SWITCH]);
 

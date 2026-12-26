@@ -135,7 +135,7 @@ import {
   labelFamily,
   labelFamilyFor,
 } from './schemas/entity';
-import { daysLeftOut, layoutName, placeDrawn, startOptions } from './schemas/layout';
+import { layoutName, startOptions } from './schemas/layout';
 import {
   QUICK_SETUP_CALENDARS_SCHEMA,
   QUICK_SETUP_NAMED_SCHEMA,
@@ -832,6 +832,9 @@ const MODES_FIELDS: Readonly<Record<FieldId, LayoutLines.ModePage>> = {
 /** The same for the layout full size opens in. */
 const FULL_SIZE_MODES = 'actions:overlay.modes' as FieldId;
 
+/** How long the preview's card has to settle before it is read (`_watchPreview`). */
+const PREVIEW_SETTLES = 150;
+
 /** What a press on a day does. */
 const DAY_TAP: FieldId = 'actions:day_tap_action';
 
@@ -900,9 +903,10 @@ export class CalendarCardProEditor extends LitElement {
 
   private _widthObserver?: ResizeObserver;
 
-  /** The width of the preview's card, once it is found, and what follows it (`_watchPreview`). */
-  @state() private _previewPx?: number;
-  private _previewObserver?: ResizeObserver;
+  /** What the preview's card shows, once it is found and has settled, and what follows it (`_watchPreview`). */
+  @state() private _previewReading?: PickView.PreviewReading;
+  private _previewObservers: ReadonlyArray<{ disconnect(): void }> = [];
+  private _previewRead?: ReturnType<typeof setTimeout>;
   private _previewWatched?: HTMLElement;
 
   constructor() {
@@ -2085,7 +2089,8 @@ export class CalendarCardProEditor extends LitElement {
     const titleOf = (view: Types.EffectiveView) =>
       this._layoutTitle(view === 'year' ? view : Workspace.scopeOf(view), ctx);
     // A preview too narrow for the mode draws another, which the page's note explains.
-    const drawn = place && this._previewPx ? placeDrawn(ctx, place, this._previewPx) : place;
+    const shown = this._previewReading?.place;
+    const drawn = place && shown && Modes.isNarrowFormOf(shown, place) ? shown : place;
     const layout = drawn === undefined ? titleOf(previewed) : this._modeName(drawn, ctx);
     const displayed = this._startsOnTodos()
       ? this._string(ctx, 'view.option.todos.label')
@@ -2998,25 +3003,45 @@ export class CalendarCardProEditor extends LitElement {
   }
 
   /**
-   * Follows how wide the preview's card is, for what a page says of it (`_renderDaysLeftOut`).
+   * Follows what the preview's card shows, for what a page says of it: read anew a moment after it was
+   * resized or drew something else, so a card still settling is not read.
    *
    * @param card - The card, where a look found it; the last one is kept while a stack swaps it
    */
   private _watchPreview(card: HTMLElement | undefined): void {
     if (card === undefined || card === this._previewWatched) return;
-    if (typeof ResizeObserver === 'undefined') return;
-    this._previewObserver?.disconnect();
+    this._unfollowPreview();
     this._previewWatched = card;
-    this._previewObserver = new ResizeObserver(() => {
-      this._previewPx = card.offsetWidth;
-    });
-    this._previewObserver.observe(card);
+    const read = () => {
+      this._previewRead ??= setTimeout(() => {
+        this._previewRead = undefined;
+        const reading = PickView.readPreview(card);
+        if (!Value.deepEqual(reading, this._previewReading)) this._previewReading = reading;
+      }, PREVIEW_SETTLES);
+    };
+    const draws = new MutationObserver(read);
+    if (card.shadowRoot) {
+      const attributeFilter = ['class'];
+      draws.observe(card.shadowRoot, { childList: true, subtree: true, attributeFilter });
+    }
+    const resizes = typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(read);
+    resizes?.observe(card);
+    this._previewObservers = resizes ? [draws, resizes] : [draws];
+    read();
+  }
+
+  /** Stops following the card watched, whose last reading stands until another is read. */
+  private _unfollowPreview(): void {
+    for (const each of this._previewObservers) each.disconnect();
+    this._previewObservers = [];
+    clearTimeout(this._previewRead);
+    this._previewRead = this._previewWatched = undefined;
   }
 
   /** Lets go of the preview's card. */
   private _unwatchPreview(): void {
-    this._previewObserver?.disconnect();
-    this._previewObserver = this._previewWatched = this._previewPx = undefined;
+    this._unfollowPreview();
+    this._previewReading = undefined;
   }
 
   /** The Pick From Preview button: turns a pick on, or off again. */
@@ -11034,7 +11059,7 @@ export class CalendarCardProEditor extends LitElement {
 
   /**
    * On How It Opens and Size & Spacing of Agenda and Grid, while the preview's card leaves days out and
-   * has no date navigation to reach them: how many fit, and the ways out. Only the editor says so, as
+   * has no date navigation to page to them: how many it draws, and the ways out. Only the editor says so, as
    * nobody but its author could change it.
    *
    * @param page - The page
@@ -11048,10 +11073,14 @@ export class CalendarCardProEditor extends LitElement {
     ctx: SchemaCtx,
   ): TemplateResult | typeof nothing {
     const isIts = page.id === 'opening' || page.id === 'size_spacing';
-    if (!isIts || (scope !== 'agenda' && scope !== 'grid') || !this._previewPx) return nothing;
-    const left = daysLeftOut(ctx, this._previewPx);
-    if (left === undefined) return nothing;
-    const { show } = Config.resolveToolbar(this._config!);
+    if (!isIts || (scope !== 'agenda' && scope !== 'grid') || !this._canPick) return nothing;
+    const { days, place, widthPx } = this._previewReading ?? {};
+    // Whatever of the layout the preview shows, unless the page is of a mode it does not draw.
+    const isShown =
+      place?.layout === (scope === 'grid' ? 'time_grid' : scope) &&
+      (ctx.place === undefined || ctx.place.mode === place?.mode);
+    const { show, navigation: pages } = Config.resolveToolbar(this._config!);
+    if (!isShown || !days || days.count >= days.total || (show && pages)) return nothing;
     const link = (id: FieldId, opens: FieldId, to: PageId): CalendarView.TextButton => {
       const labelOf = (each: FieldId): string => {
         const field = Audit.anyField(each, ctx.language);
@@ -11077,8 +11106,8 @@ export class CalendarCardProEditor extends LitElement {
     ];
     return CalendarView.hintLine(
       this._string(ctx, 'hint.days_left_out', {
-        ...left,
-        width: this._previewPx,
+        ...days,
+        width: widthPx!,
         navigation: links[0].label,
         days: links[1].label,
       }),
@@ -11381,19 +11410,24 @@ export class CalendarCardProEditor extends LitElement {
       }
       ${this._renderPreviewLine(ctx)}
       <section class="row-group"><div class="rows">${rows}</div></section>
-      ${layout === 'shared' ? nothing : this._renderDayTapLine(ctx)}
+      ${layout === 'shared' ? nothing : this._renderDayTapLine(layout, ctx)}
       ${PageView.footBack(t, this._back)}
     </div>`;
   }
 
   /**
    * On a layout's page, what pressing one of its days does, which the whole card says once: a line
-   * leading to Day Tap Action.
+   * leading to Day Tap Action. None for a Grid that opens in Day, which is the day opened already.
    *
+   * @param layout - The layout
    * @param ctx - Schema context
    * @returns The line
    */
-  private _renderDayTapLine(ctx: SchemaCtx): TemplateResult | typeof nothing {
+  private _renderDayTapLine(
+    layout: Workspace.Scope,
+    ctx: SchemaCtx,
+  ): TemplateResult | typeof nothing {
+    if (layout === 'grid' && this._opensIn({ layout: 'time_grid' }) === 'day') return nothing;
     const field = universeIndex(ctx.language, 'shared').fields.get(DAY_TAP);
     if (field === undefined) return nothing;
     const value = this._wordOf(

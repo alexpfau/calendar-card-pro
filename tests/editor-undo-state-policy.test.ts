@@ -209,8 +209,9 @@ const POLICY: Readonly<Record<string, ReadonlyArray<string>>> = {
     // The editor's own width, which draws its narrow layout, and the observer reading it.
     '_narrow',
     '_widthObserver',
-    // How wide the preview's card is, read off the card itself.
-    '_previewPx',
+    // What the preview's card shows, read off the card itself, and what follows it.
+    '_previewReading',
+    '_previewObservers',
   ],
   // The history itself, and whether a change is being recorded.
   history: ['_history', '_committing', '_splitting'],

@@ -356,6 +356,18 @@ describe('the fit summary', () => {
     ]);
     // Twelve asked for are drawn where a month keeps 96 px.
     expect(year({ ...columns, month_columns: { months: 12 } })?.[3]).toBe('All 12 months');
+    // How many fit goes by the text and the height, which only a card of default ones tells.
+    for (const size of [
+      { event_font_size: '28px' },
+      { height: '400px' },
+      { max_height: '400px' },
+      { card_height: '500px' },
+      { card_max_height: '500px' },
+      { grid_options: { rows: 8 } },
+    ]) {
+      const cells = year(columns, size);
+      expect(new Set(cells), JSON.stringify(size)).toEqual(new Set(['Month Columns']));
+    }
     // A narrow card can start in another of its modes.
     const narrow = { narrow: { view: 'year', mode: 'month_columns' } };
     expect(year({}, narrow)?.slice(0, 3)).toEqual(['2 of 12 months', '2 of 12 months', 'Planner']);

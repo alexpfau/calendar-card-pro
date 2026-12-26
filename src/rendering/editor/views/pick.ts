@@ -24,6 +24,7 @@ import { icon } from './icon';
 import type * as Types from '../../../config/types';
 import { OLD_BLOCKS, type Place } from '../../../config/v8/layouts';
 import type { Mode } from '../../../config/v8/types';
+import * as ViewConfig from '../../../config/view';
 import { VIEWS } from '../../../config/views';
 import { isConfigBlock } from '../../../utils/helpers';
 import type { YearSourced } from '../../../year/looks';
@@ -444,12 +445,15 @@ export interface DrawnMode {
   readonly asked: Mode;
 }
 
-/** What Year draws each of its modes in. */
+/** What Year draws each of its modes in, Dates with nothing to list in the second of its two. */
 const YEAR_ROOTS: ReadonlyArray<readonly [Mode, string]> = [
   ['planner', '.year-planner'],
   ['month_columns', '.year-columns'],
-  ['dates', '.year-list'],
+  ['dates', '.year-list, .year-size'],
 ];
+
+/** A day of Day Cards, and one of Grid that is not opened by itself, which has its date in the heading. */
+const DAYS_DRAWN = '.day-column, .grid-day-header:not(.grid-day-undated)';
 
 /**
  * The mode a part's card draws at the moment, which its mode button, its width or a count of one day
@@ -485,6 +489,48 @@ export function drawnMode(element: Element): DrawnMode | undefined {
             : place.mode;
   const isSmall = root.querySelector('.month-container.month-narrow') !== null;
   return { place: { layout: place.layout, mode: isSmall ? 'day_list' : asked }, asked };
+}
+
+/** What the preview's card shows once it has settled, read off the card itself. */
+export interface PreviewReading {
+  /** How wide the card is. */
+  readonly widthPx: number;
+  /** The mode it draws, where it draws one a page edits. */
+  readonly place?: Place;
+  /**
+   * Of Day Cards and Grid, the days drawn, those it scrolls sideways to among them, and the days asked
+   * for. Unset where a day may be missing for another reason than the width.
+   */
+  readonly days?: { readonly count: number; readonly total: number };
+}
+
+/**
+ * Reads what the preview's card shows. A card keeps its days a little past the width it would first
+ * draw them at, so only the card knows how many there are.
+ *
+ * @param card - The card
+ * @returns What it shows
+ */
+export function readPreview(card: HTMLElement): PreviewReading {
+  const widthPx = card.offsetWidth;
+  const root = card.shadowRoot;
+  const part =
+    root?.querySelector(YEAR_ROOTS.map(([, selector]) => selector).join()) ??
+    root?.querySelector(DAYS_DRAWN);
+  const inside = part ?? root?.firstElementChild;
+  const place = inside ? drawnMode(inside)?.place : undefined;
+  const view = part ? drawnView(part) : undefined;
+  if (view !== 'column' && view !== 'grid') return { widthPx, ...(place && { place }) };
+  const { config } = card as unknown as { config: Types.Config };
+  const count = root!.querySelectorAll(DAYS_DRAWN).length;
+  return {
+    widthPx,
+    ...(place && { place }),
+    ...(count > 0 &&
+      ViewConfig.resolveEffectiveConfig(config, view).show_empty_days && {
+        days: { count, total: ViewConfig.layoutDays(config, view) },
+      }),
+  };
 }
 
 /**

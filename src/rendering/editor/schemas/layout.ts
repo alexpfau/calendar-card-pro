@@ -663,9 +663,23 @@ function fitCell(ctx: SchemaCtx, fit: ViewConfig.LayoutFit): string {
   return fit.lanes === 'scroll' ? t('fit_summary.lanes_scroll', { layout }) : layout;
 }
 
+/** The settings that change how large Year's text is or how much height it has. */
+const YEAR_SIZES = [
+  'event_font_size',
+  'height',
+  'max_height',
+  'card_height',
+  'card_max_height',
+] as const;
+
+/** Whether Year has the text and the height of a card that sets neither, which its months fit by. */
+const isDefaultSized = (config: Types.Config): boolean =>
+  typeof sectionRows(config) !== 'number' &&
+  YEAR_SIZES.every((key) => config[key] === Config.DEFAULT_CONFIG[key]);
+
 /**
  * What Year draws at one width: its Planner or the Dates a narrow card has in its place, or how many of
- * Month Columns' months stand side by side. How many months of a Planner are in view is its height's to
+ * Month Columns' months stand side by side, which only a card of default text and height tells. How many months of a Planner are in view is its height's to
  * say, which no width tells.
  *
  * @param ctx - Schema context
@@ -674,7 +688,7 @@ function fitCell(ctx: SchemaCtx, fit: ViewConfig.LayoutFit): string {
  * @returns The cell's text
  */
 function yearCell(ctx: SchemaCtx, mode: Mode, width: number): string {
-  if (mode === 'month_columns') {
+  if (mode === 'month_columns' && isDefaultSized(cardConfig(ctx))) {
     const { months } = yearFormBlock(ctx.rawConfig ?? ctx.config);
     const asked = askedMonths(months);
     const { count } = fitColumns({ width, room: null, most: true, scale: 1, asked });
@@ -682,7 +696,8 @@ function yearCell(ctx: SchemaCtx, mode: Mode, width: number): string {
       ? translate(ctx, 'fit_summary.year_all')
       : translate(ctx, 'fit_summary.year_months', { count });
   }
-  return translate(ctx, modeNameKey('year', isWideAt(width, false) ? mode : 'dates'));
+  const isDrawn = mode === 'month_columns' || isWideAt(width, false);
+  return translate(ctx, modeNameKey('year', isDrawn ? mode : 'dates'));
 }
 
 /**
@@ -729,58 +744,6 @@ export function fitSummary(
     rows,
     ...(isBeside && { note: translate(ctx, 'fit_summary.sidebar') }),
   };
-}
-
-/**
- * How many days a card leaves out at a width with nothing on it that leads to them: Day Cards or Grid,
- * in the mode the page edits or the layout opens in, fits fewer than it is asked for, and the card has
- * no date navigation.
- *
- * @param ctx - Schema context of a page of Agenda or Grid
- * @param cardPx - The card's width
- * @returns The days drawn and the days asked for, or undefined where none is out of reach
- */
-export function daysLeftOut(
-  ctx: SchemaCtx,
-  cardPx: number,
-): { readonly count: number; readonly total: number } | undefined {
-  const { layout } = OLD_BLOCKS[ctx.view as Types.BlockView].place;
-  const raw = (ctx.rawConfig ?? ctx.config) as unknown as Record<string, unknown>;
-  const place: Place = oneMode(ctx.edited) ?? { layout, mode: opensIn(layout, raw) };
-  const view = viewOf(place);
-  if (view === undefined || !ViewConfig.VIEWS_WITH_WIDTH_FALLBACK.has(view)) return undefined;
-  const config = asPlaced(cardConfig(ctx, place));
-  const { show, navigation } = Config.resolveToolbar(config);
-  if (show && navigation) return undefined;
-  const width = freshCalendarWidth(todoSetupOf(config, raw), view, config, cardPx);
-  const fit = ViewConfig.fitAtWidth(config, view, width);
-  const total = ViewConfig.layoutDays(config, view);
-  return fit.kind === 'days' && fit.days < total ? { count: fit.days, total } : undefined;
-}
-
-/**
- * The mode a card this wide draws where it is asked for another: the Day List for one of Month's
- * modes of weeks and Dates for Year's Planner, on a card too narrow for them (`modes.ts` ›
- * `hasNarrowForm`).
- *
- * @param ctx - Schema context
- * @param place - The mode asked for
- * @param cardPx - The card's width
- * @returns The mode drawn
- */
-export function placeDrawn(ctx: SchemaCtx, place: Place, cardPx: number): Place {
-  const view = viewOf(place);
-  if (view !== 'month' && view !== 'year') return place;
-  const raw = (ctx.rawConfig ?? ctx.config) as unknown as Record<string, unknown>;
-  const config = asPlaced(cardConfig(ctx, place));
-  const width = freshCalendarWidth(todoSetupOf(config, raw), view, config, cardPx);
-  if (view === 'year') {
-    return place.mode === 'planner' && !isWideAt(width, false)
-      ? { ...place, mode: 'dates' }
-      : place;
-  }
-  const fit = ViewConfig.fitAtWidth(config, view, width);
-  return fit.kind === 'month' && fit.form === 'narrow' ? { ...place, mode: 'day_list' } : place;
 }
 
 /**
