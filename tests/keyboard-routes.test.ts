@@ -6,9 +6,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { answerNullForFocusElsewhere } from './helpers/active-element';
+import { declarations } from './helpers/css-declarations';
 import { cardWithDays, startDays, stopDays } from './helpers/opened-day-card';
 import { dayAddOn, tapTargetOn } from '../src/rendering/activation';
 import { DAY_PANEL_TAG } from '../src/rendering/day-panel';
+import { cardStyles } from '../src/rendering/styles';
 
 vi.mock('../src/utils/logger', () => ({
   warn: vi.fn(),
@@ -282,6 +284,17 @@ describe('an event on an opened day', () => {
     },
   );
 
+  it('stands clear of the days’ fade, and moves none of them as it takes focus', () => {
+    const on = declarations(cardStyles.cssText).filter(({ selectors }) =>
+      selectors.some((each) => each.includes('.content-container') && each.includes('key-control')),
+    );
+    expect(on.map(({ property, value }) => [property, value])).toEqual([
+      ['scroll-padding-block', '0 !important'],
+      ['-webkit-mask-image', 'none !important'],
+      ['mask-image', 'none !important'],
+    ]);
+  });
+
   it.each([
     ['the toolbar has +', { ...adds, toolbar: { ...bare, add_event: true } }],
     ['the day draws its own date to press', { ...adds, toolbar: { show: false } }],
@@ -328,6 +341,30 @@ describe('a key held down', () => {
     expect(down(elsewhere, key)).toBe(false);
     expect(down(elsewhere, key, true)).toBe(false);
     expect(heard).toHaveBeenCalledTimes(4);
+  });
+
+  it('is not let go by another: Shift released first, Tab in between, both at once', async () => {
+    const card = await cardWithDays({ view: 'list' });
+    const next = card.root.querySelector<HTMLElement>(
+      '.date-navigation-segment[aria-label="Next"]',
+    )!;
+    const elsewhere = document.createElement('button');
+    document.body.append(elsewhere);
+    const stopped = (key: string) => down(elsewhere, key, true);
+    down(next, 'Enter');
+    up(elsewhere, 'Shift');
+    expect(stopped('Enter')).toBe(true);
+    down(elsewhere, 'Shift');
+    down(elsewhere, 'Tab');
+    up(elsewhere, 'Tab');
+    expect(stopped('Enter')).toBe(true);
+    down(next, ' ');
+    expect([stopped('Enter'), stopped(' ')]).toEqual([true, true]);
+    up(elsewhere, 'Enter');
+    expect([stopped('Enter'), stopped(' ')]).toEqual([false, true]);
+    // A release nobody heard: the same key pressed anew is a press of its own.
+    expect(down(elsewhere, ' ')).toBe(false);
+    expect(stopped(' ')).toBe(false);
   });
 
   it('is let go as the page loses the keyboard', async () => {

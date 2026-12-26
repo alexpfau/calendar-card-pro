@@ -22,7 +22,7 @@ interface TestCard extends HTMLElement {
     applyGridDisclosureSafety(): void;
     scheduleGridDisclosureSafety(all?: boolean): void;
     syncGridDisclosureSafety(remeasure?: boolean): void;
-    syncOverflowStrip(): void;
+    syncScales(): void;
     tickNowLine(): void;
   };
   _scheduleGridScaleSync(): void;
@@ -266,7 +266,7 @@ describe('Grid fitting on the now line repaint', () => {
   it('refits for a request a scale pass makes from inside updated()', async () => {
     const { element, sync } = await connected();
     let requested = false;
-    vi.spyOn(element._grid, 'syncOverflowStrip').mockImplementation(() => {
+    vi.spyOn(element._grid, 'syncScales').mockImplementation(() => {
       if (requested) return;
       requested = true;
       element.requestUpdate();

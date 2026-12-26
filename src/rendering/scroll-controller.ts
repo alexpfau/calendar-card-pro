@@ -8,6 +8,7 @@ import { FADE, type FadePins, drawnScale, measureEdges } from './edge-fade';
 import * as Types from '../config/types';
 import * as ViewConfig from '../config/view';
 import { computedPx } from '../utils/content-box';
+import { deepActiveElement } from '../utils/focus';
 import * as HeadPin from '../utils/head-pin';
 import * as Helpers from '../utils/helpers';
 
@@ -526,12 +527,17 @@ export class ScrollController {
     this._host.requestUpdate();
   }
 
-  /** Sends focus to the events area, which is a tab stop for as long as it stays there. */
+  /**
+   * Sends focus to the events area, which is a tab stop for as long as it stays there. Not where focus
+   * went elsewhere while the area was drawn as one.
+   */
   async focusArea(): Promise<void> {
+    const from = deepActiveElement();
     this._sending = true;
     this._host.requestUpdate();
     await this._host.cardDrawn();
-    this._area()?.focus();
+    const now = deepActiveElement();
+    if (now === from || now === null || now === document.body) this._area()?.focus();
     this._sending = false;
     this._holdArea();
     this._host.requestUpdate();
