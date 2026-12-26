@@ -575,11 +575,6 @@ export default css`
     line-height: 1.5;
   }
 
-  .quick-setup-show-all {
-    align-self: flex-start;
-    margin-inline-start: -12px;
-  }
-
   .wizard-actions-end {
     display: flex;
     flex-wrap: wrap;

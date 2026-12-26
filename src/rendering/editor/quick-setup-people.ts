@@ -239,8 +239,8 @@ export const calendarsHeld = (members: ReadonlyArray<Member>): string[] => [
 ];
 
 /**
- * The members once the calendars were chosen elsewhere: one not chosen goes, and one nobody holds gets
- * a member of its own.
+ * The members once the calendars were chosen elsewhere: one not chosen goes, and one nobody holds brings
+ * back whoever was taken off with it, else gets a member of its own.
  *
  * @param members - The members
  * @param calendars - The calendars chosen
@@ -261,11 +261,17 @@ export function withCalendars(
   const held = calendarsHeld(kept);
   return calendars
     .filter((entity) => !held.includes(entity))
-    .reduce<Member[]>(
-      (all, entity) =>
-        withMember(all, { name: '', sources: [entity] }, [...members, ...removed]).members,
-      relaned(kept),
-    );
+    .reduce<Member[]>((all, entity) => {
+      if (calendarsHeld(all).includes(entity)) return all;
+      const was = removed.find(
+        ({ key, sources }) => sources.includes(entity) && !all.some((each) => each.key === key),
+      );
+      if (was === undefined) {
+        return withMember(all, { name: '', sources: [entity] }, [...members, ...removed]).members;
+      }
+      const sources = was.sources.filter((each) => isTodoListId(each) || calendars.includes(each));
+      return withReturned(all, { ...was, sources }).members;
+    }, relaned(kept));
 }
 
 /**
