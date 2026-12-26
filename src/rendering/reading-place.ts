@@ -15,7 +15,7 @@ import { dayControlOn, daySlotOn, tapTargetOn } from './activation';
 import type * as Types from '../config/types';
 import { computedPx } from '../utils/content-box';
 import { getLocalDateKey } from '../utils/dates';
-import { eventKey } from '../utils/event-key';
+import { eventIdentity, eventKey } from '../utils/event-key';
 import { PINNED_HEAD_HEIGHT_PROPERTY } from '../utils/head-pin';
 import type { MonthSelection } from '../utils/month-day';
 import * as Zone from '../utils/zone';
@@ -97,6 +97,8 @@ export interface ReadingRow {
   /** The day, `YYYY-MM-DD`. */
   readonly day: string;
   readonly key?: string;
+  /** Which event it is, whatever its title says by then; none for a to-do, or without an id. */
+  readonly id?: string;
   /** The page it was read on, which another view keeps where it holds the day. */
   readonly page: string | null;
 }
@@ -822,17 +824,29 @@ export class ReadingPlace {
     }
     day ??= event && startDay(event);
     const key = event ? eventKey(event) : todo.key;
-    return day ? { day, key, page: this._host.pageRequested() } : null;
+    const id = event && eventIdentity(event);
+    return day ? { day, key, id, page: this._host.pageRequested() } : null;
   }
 
-  /** An item as drawn now: on its day, else where an event of several days is drawn first. */
-  private _find({ day, key }: ReadingRow): HTMLElement | null {
+  /**
+   * An item as drawn now: on its day, else where an event of several days is drawn first. One whose
+   * title was edited meanwhile is found by its id, on its day or as the only one of that id: a
+   * calendar may give a whole series the same.
+   */
+  private _find({ day, key, id }: ReadingRow): HTMLElement | null {
     if (key === undefined) return null;
-    const drawn = this._items().filter((each) => {
+    const items = this._items();
+    const onDay = (drawn: HTMLElement[]) => drawn.find((each) => this._rowOf(each)?.day === day);
+    const drawn = items.filter((each) => {
       const event = tapTargetOn(each)?.event;
       return key === (event ? eventKey(event) : each.dataset.key);
     });
-    return drawn.find((each) => this._rowOf(each)?.day === day) ?? drawn[0] ?? null;
+    if (drawn.length || id === undefined) return onDay(drawn) ?? drawn[0] ?? null;
+    const edited = items.filter((each) => {
+      const event = tapTargetOn(each)?.event;
+      return event && eventIdentity(event) === id;
+    });
+    return onDay(edited) ?? (edited.length === 1 ? edited[0] : null);
   }
 
   private _dayOf(day: string): HTMLElement | null {

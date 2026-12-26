@@ -258,6 +258,13 @@ const turn = async (card: Card, at: 0 | 1 | -1) => {
 };
 
 describe('the row read', () => {
+  /** What an event's title is by now. */
+  let name = (title: string) => title;
+  beforeEach(() => {
+    clearPageStore();
+    name = (title) => title;
+  });
+
   it('comes along to another view, on the page it was read on, and back', async () => {
     const card = await mount();
     for (const view of ['column', 'grid', 'month']) {
@@ -275,6 +282,36 @@ describe('the row read', () => {
       expect(card._pages.pageRequested, view).toBeNull();
       expect(under(card, 'Dec 14 c'), view).toBe(0);
     }
+  });
+
+  it.each([
+    ['e22', 'the one'],
+    // As a calendar gives a whole series one id, with nothing to tell its days apart.
+    ['series', 'its day’s'],
+  ])('is found by its id where its title is edited as the view changes, %s', async (uid) => {
+    const card = await mount({}, false, (each) => {
+      const { callApi } = each.hass as unknown as { callApi(...args: string[]): Promise<Event[]> };
+      type Event = { summary: string; uid: string };
+      const named = async (...args: string[]) =>
+        (await callApi(...args)).map((event) =>
+          / c$/.test(event.summary)
+            ? { ...event, uid: uid === 'series' ? uid : event.uid, summary: name(event.summary) }
+            : event,
+        );
+      each.hass = { ...each.hass, callApi: named } as unknown as Types.Hass;
+    });
+    scrollTo(card, 'Dec 14 c');
+    name = (title) => title.replace(' c', ' edited');
+    card._switcher.chooseLayout('column');
+    await card.updateEvents('reload');
+    await settle([card]);
+    const at = under(card, 'Dec 14 edited');
+    expect(at).toBeGreaterThanOrEqual(0);
+    expect(at).toBeLessThanOrEqual(ROOM - ROW);
+    expect(card._reading.row?.day).toBe('2026-12-14');
+    // Back in the list it stands first, not its day.
+    await show(card, 'list');
+    expect(under(card, 'Dec 14 edited')).toBe(0);
   });
 
   it('opens a page of its own only where the one it was read on leaves its day out', async () => {
