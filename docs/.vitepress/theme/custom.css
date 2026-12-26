@@ -100,3 +100,28 @@
   max-width: 100%;
   max-height: 80vh;
 }
+
+/*
+ * The top bar has eight links, which leave no room for a wide search button on a tablet held
+ * sideways: the last ones ran off the screen. Until everything fits, search is its icon alone,
+ * as VitePress draws it on a phone.
+ */
+@media (min-width: 960px) and (max-width: 1179px) {
+  .VPNavBarSearch .DocSearch-Button-Placeholder,
+  .VPNavBarSearch .DocSearch-Button-Keys {
+    display: none;
+  }
+
+  .VPNavBarSearch .DocSearch-Button {
+    padding: 0 12px;
+  }
+
+  .VPNavBar .VPNavBarSearch {
+    flex-grow: 0;
+    padding-left: 16px;
+  }
+
+  .VPNavBarMenu .VPNavBarMenuLink {
+    padding: 0 6px;
+  }
+}

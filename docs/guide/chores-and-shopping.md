@@ -45,11 +45,11 @@ Quick Setup builds a card on calendars, so it does not offer this one. In the vi
 
 | Editor                  | YAML                                               | What it adds                                                                                                                     |
 | ----------------------- | -------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| Profiles                | profiles holding `todo_lists` alone                | A card of the lists alone: it is its To-dos view                                                                                 |
+| Profiles                | profiles holding `todo_lists` alone                | A card of the lists alone: it is its To-do view                                                                                  |
 | Profiles › each list    | a list's `name` and `label`, its profile's `color` | Each list named, with a cart or a house in its color, so the two never read as one                                               |
 | Card & Header › Toolbar | `show: true`                                       | Add, refresh and search in a row of their own, a filter that hides a list on one device, and on a tablet the button for the rail |
 
-A card with lists and no calendars is the [To-dos view](/features/todos#the-to-dos-view) on its own, so it has no days and no layouts to switch between. See [A Card of To-do Lists Alone](/features/todos#a-card-of-to-do-lists-alone).
+A card with lists and no calendars is the [To-do view](/features/todos#the-to-do-view) on its own, so it has no days and no layouts to switch between. See [A Card of To-do Lists Alone](/features/todos#a-card-of-to-do-lists-alone).
 
 - **On the kitchen tablet**, a rail beside the to-dos holds **Today**, **Scheduled** and **All**, each with its count, then **Completed**, and every list under **My Lists**; the first button on the toolbar shows or hides it. On a phone, or a card too small for the rail, it is a menu under the title.
 - **All** shows every list as a card of its next to-dos, the shopping first. The card opens there the first time, and after that where it was left, on each device.
@@ -85,7 +85,7 @@ A card with lists and no calendars is the [To-dos view](/features/todos#the-to-d
 ## 📚 Next Steps
 
 - [To-dos](/features/todos) — every to-do option, and what each surface does
-- [The To-dos View](/features/todos#the-to-dos-view) — the rail, All, Today and each list's page
+- [The To-do View](/features/todos#the-to-do-view) — the rail, All, Today and each list's page
 - [What Each List Can Do](/features/todos#what-each-list-can-do) — what each integration keeps: dates, times, notes
 - [Family Hub](/guide/family-calendar) — the same family's week, with these lists on its days
 - [Configuration Reference](/reference/configuration#to-dos) — every option

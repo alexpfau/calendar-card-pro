@@ -394,7 +394,7 @@ Switching layouts at home never fetches, because the load spans every view the c
 longest `days_to_show` from the shared start, and Month's weeks where it is reachable, which
 can start before it (`ViewConfig.loadConfig`; see [Layout Switcher](/architecture-toolbar#layout-switcher)).
 A switch away from home carries the date in view, and a page's load holds the weeks of the month
-its day falls in, or under `month → start: week` the weeks from its own, so that switch lands on the same load wherever the next layout's days lie in
+its day falls in, or in the mode Weeks the weeks from its own, so that switch lands on the same load wherever the next layout's days lie in
 those weeks. A day picked on a narrow month at home, or days running past the weeks, are loaded
 as any page is. The editor's
 scope is separate again: opening Agenda's page exposes its controls without changing the layout.
