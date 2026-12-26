@@ -1452,6 +1452,43 @@ describe('a press in the Planner', () => {
       expect(year.all('[role="gridcell"][tabindex="0"]')).toEqual([focused(year)]);
     });
 
+    it.each(['today', undefined])(
+      'comes back to its own months by itself, with `to: %s`',
+      async (to) => {
+        vi.spyOn(Element.prototype, 'animate').mockReturnValue({
+          playState: 'finished',
+          finished: Promise.resolve(),
+          cancel: () => {},
+        } as unknown as Animation);
+        vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(function (
+          this: HTMLElement,
+        ) {
+          return this.classList.contains('year-columns') ? widthPx : 0;
+        });
+        vi.spyOn(Element.prototype, 'scrollTo').mockImplementation(function (
+          this: Element,
+          to?: unknown,
+        ) {
+          this.scrollLeft = (to as ScrollToOptions).left!;
+          this.dispatchEvent(new Event('scroll'));
+        });
+        const year = await mount({
+          ...COLUMNS,
+          idle_return: { minutes: 5, ...(to && { to }), devices: 'all' },
+        });
+        const track = year.one('.columns-track')!;
+        const home = track.scrollLeft;
+        expect(home).toBeGreaterThan(0);
+        await year.press('.date-navigation button:nth-of-type(3)');
+        await vi.advanceTimersByTimeAsync(300);
+        expect(track.scrollLeft).toBeGreaterThan(home);
+        year.card.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, composed: true }));
+        await vi.advanceTimersByTimeAsync(5 * 60_000);
+        await year.settle();
+        expect([track.scrollLeft, heading(year)]).toEqual([home, 'Dec 2026 – May 2027']);
+      },
+    );
+
     it('keeps the day that has focus in view as fewer months fit', async () => {
       const width = vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get');
       width.mockImplementation(function (this: HTMLElement) {

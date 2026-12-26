@@ -80,10 +80,13 @@ export class Track {
     return [first, first + 4 * YEAR - 1];
   }
 
-  /** The month home begins with: today's, or its year's first where a whole year is in view. */
+  /**
+   * The month home begins with, in the year that holds today: the year's first while today's is in view
+   * beside it, else today's, or an earlier one so that the year's last ends the page.
+   */
   get home(): number {
     const { count, start, now } = this._laid;
-    return count === YEAR ? start : now;
+    return now < start + count ? start : Math.min(now, start + YEAR - count);
   }
 
   /** The first month in view. */

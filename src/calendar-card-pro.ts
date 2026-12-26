@@ -14933,15 +14933,18 @@ class CalendarCardPro extends LitElement {
 
   /**
    * Scrolls everything in the card back to where it starts, after a return drew it: a wall left
-   * scrolled would hide today. One day's hours go to where they open. The month's weeks and lists and the year stand at their day by
-   * themselves (`MonthController.monthToStart`, `YearController.resetYear`).
+   * scrolled would hide today. One day's hours go to where they open. The month's weeks and lists
+   * stand at their day by themselves, and so does the year, whose start is no place to be: its months
+   * side by side begin a year ago (`MonthController.monthToStart`, `YearController.resetYear`).
    */
   private _scrollToStart(): void {
     if (!this._scrollsToStart) return;
     this._listColumns?.toStart();
+    const year = this._yearDrawn ? this.renderRoot.querySelector('.content-container') : null;
     for (const element of this.renderRoot.querySelectorAll<HTMLElement>(
-      `:not(.month-weeks):not(.month-days)${this._yearDrawn ? ':not(.content-container)' : ''}`,
+      ':not(.month-weeks):not(.month-days)',
     )) {
+      if (year?.contains(element)) continue;
       if (element.scrollTop !== 0) element.scrollTop = 0;
       if (element.scrollLeft !== 0) element.scrollLeft = 0;
     }

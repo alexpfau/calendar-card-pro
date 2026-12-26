@@ -2173,7 +2173,8 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'year.months.option.12.label': 'All 12',
   'year.start_month': 'First Month',
   'year.start_month.aliases': 'school year, fiscal year, January',
-  'year.start_month.helper': 'With a month of its own, the year shown is the one that holds today.',
+  'year.start_month.helper':
+    'With a month of its own, the year shown is the one that holds today. Fewer than twelve months side by side stay inside it, with this month in view.',
   'year.start_month.option.current.label': 'This Month',
   'year.start_month.option.january.label': 'January',
   'year.start_month.option.2.label': 'February',
