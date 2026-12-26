@@ -270,8 +270,34 @@ async function countDown() {
   }
 }
 
+/** A card that somebody asked for warnings has the editor's file say what its configuration gets wrong. */
+async function reports() {
+  const card = document.createElement(tag);
+  globalThis.calendarCardProLogLevel = 1;
+  card.setConfig({ type: `custom:${tag}`, entities: ['calendar.anna'], view: 'nowhere' });
+  card.hass = {
+    states: { 'calendar.anna': { attributes: {} } },
+    language: 'en',
+    locale: { language: 'en', time_format: '24' },
+    config: { time_zone: 'UTC' },
+    callApi: async () => [],
+    callWS: () => Promise.reject({ code: 'unknown_command' }),
+    connection: {
+      subscribeMessage: () => Promise.reject({ code: 'unknown_command' }),
+      addEventListener() {},
+      removeEventListener() {},
+    },
+  };
+  document.body.append(card);
+  const says = () => said.some((line) => line.includes('Ignoring "view: "nowhere""'));
+  if (!(await until(says)))
+    problems.push(`${cardFile} does not have the editor's file report a wrong view when asked to`);
+  delete globalThis.calendarCardProLogLevel;
+}
+
 await run()
   .then(countDown)
+  .then(reports)
   .catch((error) => problems.push(`breaks: ${error?.stack ?? error}`));
 for (const line of problems)
   process.stdout.write(

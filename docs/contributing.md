@@ -52,31 +52,27 @@ Remove anything private from the YAML and the console output before you post the
 questions rather than bugs, use the
 [community forum thread](https://community.home-assistant.io/t/calendar-card-pro-a-beautiful-high-performance-calendar-card-for-home-assistant/863711).
 
-Released builds log errors only. To turn the detail on, open your browser's developer console
+Released builds log errors only. To see their warnings, open your browser's developer console
 and run:
-
-```js
-window.calendarCardProDebug = true;
-```
-
-Then reproduce the problem **without reloading the page**, because a reload turns logging off
-again. Switching to another dashboard view and back, or opening the card's editor, is enough
-to get a fully logged render. Include the resulting console output in your issue.
-
-For finer control, set a level instead: `0` errors only, `1` adds warnings, `2` adds
-information, `3` adds full debug output.
 
 ```js
 window.calendarCardProLogLevel = 1;
 ```
 
-Neither setting persists: to turn either off, reload the page or open the dashboard in a new
-tab.
+Then reproduce the problem **without reloading the page**, because a reload turns the warnings off
+again. Switch to another dashboard view and back, so the card starts anew, and include the
+resulting console output in your issue.
 
-::: tip Warnings Are Worth Reading
-Level `1` is the useful one for configuration problems. Several warnings report a
-setting the card could not use and what it fell back to — for example an invalid
-`start_date` — which is exactly the information a bug report needs.
+The warnings name each setting the card could not use and what it fell back to, such as an invalid
+`start_date`, an option written for a layout that doesn't read it or a name nothing knows. The card
+fetches its editor's file for that check, so it takes a moment the first time.
+
+::: details More Detail, in a Development Build
+What the card loads, keeps and measures is logged by a development build alone (`npm run dev`),
+which prints all of it but the check of the configuration, which there too runs only where a level
+is set. Set one with `window.calendarCardProLogLevel`: `0` errors only, `1` adds
+warnings, `2` information, `3` everything. In a released build, `2` and `3` and
+`window.calendarCardProDebug = true` print what `1` does.
 :::
 
 ## 📅 Roadmap & Planned Features

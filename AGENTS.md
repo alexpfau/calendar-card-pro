@@ -86,6 +86,13 @@ the card's language files, one each. Nor is Day.js itself inside the editor: any
 leads to `utils/format.ts` brings it, which is why `entities.ts` › `resolvedLabel` mirrors the card's
 resolver by hand.
 
+**The report on a configuration** (`config/v8/report.ts`), which names every setting the card could
+not use, is in the editor's file. A released card prints errors alone, so it was 3 KB gzip -9 on every
+dashboard for nobody. The card loads `editor.js` for it (`_reportConfig`) only where somebody set
+`window.calendarCardProLogLevel` or `calendarCardProDebug` before the card was configured
+(`utils/log-level.ts`), in a dev build too. `docs/contributing.md` tells a bug reporter how. Import it
+from nothing the card loads: `check:bundle` reads one such warning from the built pair.
+
 **The dialogs' file.** What a press opens over the page is `dialogs.js`: the event popover, the Day
 Panel, search, the date picker, full size and their shell. It is about 40 KB gzip -9 that no first
 paint waits for. The card imports the types of those modules and never a value, and opens one through
@@ -2033,8 +2040,8 @@ Relative times need no step of their own: the build finds the language's Day.js 
 and fails where Day.js ships none. Until v8 they needed two edits in `dayjs.ts`, and leaving out one
 was silent; Catalan and Romanian counted down in English for months.
 
-`npm run check:i18n` catches every one of these wiring mistakes mechanically, including
-that one, and runs in CI. Run it before you claim a language is done — but note it
+`npm run check:i18n` catches every one of these wiring mistakes mechanically, and
+runs in CI. Run it before you claim a language is done — but note it
 verifies **wiring**, not translation quality, and it cannot tell you whether
 `pēc 2 dienām` is correct Latvian.
 

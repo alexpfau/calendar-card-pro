@@ -37,7 +37,6 @@ import * as Types from './config/types';
 import { LAYOUT_NAMES } from './config/v8/layouts';
 import * as UpgradeV8 from './config/v8/migrate';
 import * as OverlayV8 from './config/v8/overlay';
-import { reportConfig } from './config/v8/report';
 import * as ResolveV8 from './config/v8/resolve';
 import * as RuntimeV8 from './config/v8/runtime';
 import * as ShapeV8 from './config/v8/shape';
@@ -163,6 +162,7 @@ import * as Helpers from './utils/helpers';
 import { lanesOn } from './utils/lanes';
 import { columnsLimit } from './utils/list-columns';
 import * as LiveCalendars from './utils/live-calendars';
+import { LogLevel, askedLogLevel } from './utils/log-level';
 import * as Logger from './utils/logger';
 import { mediaMatches, prefersReducedMotion } from './utils/media';
 import * as MonthDay from './utils/month-day';
@@ -504,6 +504,11 @@ class CalendarCardPro extends LitElement {
    */
   public overlayFrame?: Overlay.OverlayFrame;
 
+  /** Loads the editor's file, which holds what only an author needs. */
+  static async loadEditorFile(): Promise<typeof Editor> {
+    return (await import(editorModuleUrl(import.meta.url))) as typeof Editor;
+  }
+
   /**
    * Load the editor on demand.
    *
@@ -515,7 +520,7 @@ class CalendarCardPro extends LitElement {
   static async getConfigElement(): Promise<HTMLElement> {
     if (!customElements.get('calendar-card-pro-dev-editor')) {
       try {
-        const editor = (await import(editorModuleUrl(import.meta.url))) as typeof Editor;
+        const editor = await this.loadEditorFile();
 
         adoptEditorComponent(editor, 'calendar-card-pro-dev-editor');
       } catch (error) {
@@ -7608,8 +7613,7 @@ class CalendarCardPro extends LitElement {
     this._edits.syncNewShown();
     if (this._swipe.syncBodyArrival()) this._swipe.formFade = false;
     if (!this.isLoading && !this.isInitialLoad) {
-      if (this._report) setTimeout(this._report);
-      this._report = undefined;
+      this._reportIfAsked();
       // What a press opens comes in a file of its own, fetched once the card has drawn its events.
       if (!this._isBeingEdited) DialogsLoader.fetchWhenIdle(import.meta.url);
     }
@@ -10206,7 +10210,7 @@ class CalendarCardPro extends LitElement {
     // Once the card has drawn (`updated`), since nothing drawn waits for it.
     this._report = this.overlayFrame
       ? undefined
-      : () => reportConfig(written, todos.kind !== 'none');
+      : () => void this._reportConfig(written, todos.kind !== 'none');
     Config.normalizeLengthOptions(this.config);
     ViewConfig.validateView(this.config);
     // Reported once per configuration, rather than by every render that leaves them out.
@@ -10500,6 +10504,36 @@ class CalendarCardPro extends LitElement {
 
   /** Reports what the configuration gets wrong, until it has. */
   private _report?: () => void;
+
+  /**
+   * Has the configuration reported, for somebody who asked for warnings in the console, which a
+   * released card prints for nobody else. Asked at every draw: Home Assistant keeps the cards of a
+   * dashboard view that is left, so one often stands there from before it was asked for.
+   */
+  private _reportIfAsked(): void {
+    if (!this._report || (askedLogLevel() ?? 0) < LogLevel.WARN) return;
+    setTimeout(this._report);
+    this._report = undefined;
+  }
+
+  /**
+   * Says in the console what the configuration gets wrong (`config/v8/report.ts`), which the editor's
+   * file does, so that no dashboard loads what only an author reads.
+   *
+   * @param written - The configuration as written
+   * @param hasLists - Whether the card has to-do lists
+   */
+  private async _reportConfig(
+    written: Readonly<Record<string, unknown>>,
+    hasLists: boolean,
+  ): Promise<void> {
+    try {
+      const { EDITOR_VERSION, reportConfig } = await CalendarCardPro.loadEditorFile();
+      if (EDITOR_VERSION === Constants.VERSION.CURRENT) reportConfig(written, hasLists);
+    } catch (error) {
+      Logger.error(error, 'loading the editor file, which checks the configuration');
+    }
+  }
 
   /** The configuration as Home Assistant last passed it, which `_syncDeviceChoice` reads. */
   private _writtenConfig: Readonly<Record<string, unknown>> = {};

@@ -2370,6 +2370,18 @@ function main() {
           'there, as entities.ts › resolvedLabel does',
       );
     }
+    // The report on a configuration, told by one of its sentences, which only the editor's file holds.
+    const reports = (file) => readFileSync(join(DIST, file), 'utf8').includes('cannot be overridden');
+    if (asts.has(variant.editor) && !reports(variant.editor)) {
+      error(`dist/${variant.editor}`, 'does not hold the report on a configuration (reportConfig)');
+    }
+    if (asts.has(variant.card) && reports(variant.card)) {
+      error(
+        `dist/${variant.card}`,
+        "holds the report on a configuration, which belongs in the editor's file: something the " +
+          'card loads imports src/config/v8/report.ts',
+      );
+    }
     dayjsLine =
       ` Each of the ${carriers.length} card language files words its own relative times; none of ` +
       `the other ${others.length} files holds a Day.js locale.`;
