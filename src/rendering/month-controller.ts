@@ -22,6 +22,7 @@ import * as DayLine from '../config/day-line';
 import * as TodoConfig from '../config/todo-config';
 import * as Types from '../config/types';
 import * as ViewConfig from '../config/view';
+import * as Localize from '../translations/localize';
 import * as Dates from '../utils/dates';
 import * as EventUtils from '../utils/events';
 import * as EventsRoom from '../utils/events-room';
@@ -32,6 +33,7 @@ import { WEEKS_DRAWN } from '../utils/month-follow';
 import * as MonthListFit from '../utils/month-list-fit';
 import * as Paging from '../utils/paging';
 import * as Search from '../utils/search';
+import { weekdayForms } from '../utils/weekday-forms';
 import * as WideLine from '../utils/wide-line';
 import * as Zone from '../utils/zone';
 
@@ -63,12 +65,18 @@ export interface MonthHost {
   emptyDays(): MonthRender.EmptyDays;
   /** Draws the toolbar's dates anew without announcing them (`PagesController.leaveUnsaid`). */
   leaveDatesUnsaid(): void;
+  /** Has the dates the card comes to said (`PagesController.sayDates`). */
+  sayDates(): void;
+  /** Whether somebody turned the card since this was last asked. */
+  takeTurn(): boolean;
   /** What a day the calendar filter emptied says in place of "No events", or undefined. */
   emptiedDay(
     day: Date,
     loaded?: ReadonlyArray<Types.CalendarEventData>,
   ): TemplateResult | undefined;
   cardFirstWeekday(): number;
+  /** Hears a font finish loading, for as long as the card is on the page. */
+  watchToolbarFonts(): void;
   focusedInCard(): Element | null;
   goToPage(start: Date | null): void;
   /** Turns to the page that holds a day, as a pick in the date picker does. */
@@ -172,6 +180,23 @@ export class MonthController {
     () => this._host.shadowRoot(),
     () => this.syncMonthRoom(),
   );
+
+  /** Which of their forms (`_weekdayForms`) a small month's weekdays are in, 0 for the short names. */
+  private _weekdayStep = 0;
+
+  /** The forms, for the language they are in. */
+  private _weekdaysIn: {
+    readonly language: string;
+    readonly forms: ReadonlyArray<string>[];
+  } | null = null;
+
+  /** The row they stand in, what watches its size, and the font and language they were fitted in. */
+  private _weekdayRow: HTMLElement | null = null;
+  private _weekdayWatch: ResizeObserver | null = null;
+  private _weekdayText = '';
+
+  /** Whether they wait for a font on its way. */
+  private _weekdayFont = false;
 
   /**
    * Whether the card is too low for the day's list under the weeks (`_syncShortSlot`), which then
@@ -1131,6 +1156,108 @@ export class MonthController {
     }
   }
 
+  /** The weekdays in the letters they were found to fit in, or undefined for the short names. */
+  private _weekdayNames(): ReadonlyArray<string> | undefined {
+    return this._weekdayStep === 0 ? undefined : this._weekdayForms()[this._weekdayStep];
+  }
+
+  /**
+   * The short names and their shorter forms, each shorter than the last: Catalan's own shortest ("dl.")
+   * isn't. Worked out once for a language.
+   */
+  private _weekdayForms(): ReadonlyArray<string>[] {
+    const language = this._host.effectiveLanguage();
+    if (this._weekdaysIn?.language !== language) {
+      const { daysOfWeek } = Localize.getTranslations(language);
+      const shorter = weekdayForms(daysOfWeek, language).map(({ names }) => names);
+      const longest = (names: ReadonlyArray<string>) =>
+        Math.max(...names.map((name) => name.length));
+      const forms = [daysOfWeek, ...shorter].filter(
+        (names, at) => at < 2 || longest(names) < longest(shorter[at - 2]),
+      );
+      this._weekdaysIn = { language, forms };
+    }
+    return this._weekdaysIn.forms;
+  }
+
+  /**
+   * Follows a small month's weekdays after every update: their row's size, which a theme's text changes
+   * without one, and their font and language here. A draw that changes none of it measures nothing.
+   */
+  syncWeekdays(): void {
+    const row = this._host.isConnected()
+      ? this._host.renderRoot().querySelector<HTMLElement>('.month-narrow > .month-weekdays')
+      : null;
+    if (row !== this._weekdayRow) {
+      this.stopWeekdays();
+      this._weekdayRow = row;
+      if (row && typeof ResizeObserver !== 'undefined') {
+        this._weekdayWatch = new ResizeObserver(() => this.fitWeekdays());
+        this._weekdayWatch.observe(row);
+      }
+      if (row) this._host.watchToolbarFonts();
+    }
+    const cell = row?.querySelector('.month-weekday');
+    if (!cell) return;
+    const { fontFamily, fontSize, fontWeight, letterSpacing } = getComputedStyle(cell);
+    const text = [
+      this._host.effectiveLanguage(),
+      fontFamily,
+      fontSize,
+      fontWeight,
+      letterSpacing,
+    ].join('|');
+    if (text === this._weekdayText) return;
+    this._weekdayText = text;
+    this.fitWeekdays();
+  }
+
+  /**
+   * Draws a small month's weekdays in fewer letters where one would be cut, as text a device enlarges
+   * is: "T…" names two days. All seven take the longest form they fit in, by the width of every form in
+   * their own font and never by the one drawn, so the way they came to a width makes no difference.
+   */
+  fitWeekdays(): void {
+    const cell = this._weekdayRow?.querySelector<HTMLElement>('.month-weekday');
+    const room = cell?.getBoundingClientRect().width ?? 0;
+    if (!cell || room <= 0) return;
+    const forms = this._weekdayForms();
+    const probe = document.createElement('span');
+    probe.style.cssText = 'position:absolute;visibility:hidden;white-space:nowrap';
+    for (const name of forms.flat()) {
+      const word = document.createElement('span');
+      word.textContent = name;
+      probe.append(word, ' ');
+    }
+    cell.append(probe);
+    const widths = [...probe.children].map((word) => word.getBoundingClientRect().width);
+    probe.remove();
+    // WebKit tells of a font that arrived by this promise alone.
+    if (document.fonts?.status === 'loading' && !this._weekdayFont) {
+      this._weekdayFont = true;
+      void document.fonts.ready.then(() => {
+        this._weekdayFont = false;
+        this.fitWeekdays();
+      });
+    }
+    // A browser rounds both to a fraction of a pixel.
+    const fits = forms.findIndex((names, form) =>
+      names.every((_, day) => widths[form * 7 + day] < room + 0.05),
+    );
+    const step = fits === -1 ? forms.length - 1 : fits;
+    if (step === this._weekdayStep) return;
+    this._weekdayStep = step;
+    this._host.requestUpdate();
+  }
+
+  /** Stops following the weekdays, leaving their form. */
+  stopWeekdays(): void {
+    this._weekdayWatch?.disconnect();
+    this._weekdayWatch = null;
+    this._weekdayRow = null;
+    this._weekdayText = '';
+  }
+
   /** Stops watching a narrow month's list, and the viewport for it, leaving its fit. */
   stopMonthList(): void {
     this._monthListWatch?.disconnect();
@@ -1507,7 +1634,12 @@ export class MonthController {
       this._days.leave();
       if (this._host.isConnected()) this._run.leaveRun();
       else this._run.restRun();
-      this._told = null;
+      if (this.listsMonthDay && this._host.isConnected()) {
+        this._tellDay(
+          this.headingSelection ?? this.monthSelection,
+          this._host.pageShown() ?? 'home',
+        );
+      } else this._told = null;
       if (!this.weeksScroll) this._namedDrawn.day = null;
       return;
     }
@@ -1518,7 +1650,7 @@ export class MonthController {
     this._mark(day, this.monthTabStop(this.monthRowsStart(this._host.pageShown())));
     this._run.syncRun(day, this._measured, !this._days.scrolls);
     this._days.sync(selection, this._put, FormatUtils.getLocalDateKey(day), !this._runsOn);
-    this._tellDay(selection);
+    this._tellDay(selection, this._put);
     const named = this.namedMonth;
     const was = this._namedDrawn.day;
     if (named && was && named.getTime() !== was.getTime()) {
@@ -1674,17 +1806,24 @@ export class MonthController {
   private _told: { readonly selection: unknown; readonly put: unknown } | null = null;
 
   /**
-   * Says a day chosen once, as a press, a page turned and Home choose one: the list went there, away
-   * from what has focus. A day read is never said, nor one that focus is about to say.
+   * Says the day the list went to as somebody turned there by a button, Home or the date picker, away
+   * from what has focus. A day pressed, or come to by key, is said by its cell, which focus is on, and
+   * one nobody asked for, as at midnight, goes unsaid.
    *
    * @param selection - What is selected, by identity
+   * @param put - Where the month was put, by identity
    */
-  private _tellDay(selection: unknown): void {
+  private _tellDay(selection: unknown, put: unknown): void {
+    // The dates name the page asked for at once, the list goes there with its events.
+    if (this._host.pageRequested() !== this._host.pageShown()) return;
     const told = this._told;
-    this._told = { selection, put: this._put };
-    if (!told?.put || selection === READ || this.monthFocusPending) return;
-    if (told.selection === selection && told.put === this._put) return;
-    this._sayInMonth(this.monthCellFor(this.monthSelectedDay())?.getAttribute('aria-label') ?? '');
+    this._told = { selection, put };
+    const turned = this._host.takeTurn();
+    if (told?.put && told.selection === selection && told.put === put) return;
+    const cell = this.monthCellFor(this.monthSelectedDay()) as MonthCell | undefined;
+    const focused = this.monthFocusPending || (cell && cell === this._host.focusedInCard());
+    const says = told?.put && turned && selection !== READ && !focused;
+    this._sayInMonth(says ? (cell?.calendarCardCellBrief ?? '') : '');
   }
 
   private _sayInMonth(text: string): void {
@@ -2085,6 +2224,7 @@ export class MonthController {
         emptied: count === 0 ? this._host.emptiedDay(selected) : undefined,
         short: alone,
         tapLists: alone && this._host.monthTapLists(),
+        weekdays: this._weekdayNames(),
         beside: beside
           ? {
               run,
@@ -2194,6 +2334,7 @@ export class MonthController {
     const drawn = Paging.rangeContains(from, day);
     if (toItsMonth || !drawn) {
       if (this._host.wantsNavigation() && !this._host.isBeingEdited()) {
+        this._host.sayDates();
         this._host.goToPage(this._pageOfDay(day, from, toItsMonth));
       } else if (!drawn) {
         return;
@@ -2389,6 +2530,7 @@ export class MonthController {
   private _turnMonth(direction: -1 | 1): void {
     const named = this._headed;
     const { start, days } = this._host.pageRange(this._host.pageRequested());
+    this._host.sayDates();
     this._host.goToPage(
       this.monthStartsAtWeek
         ? Paging.stepPage(this.weekOnTop ?? start, days, direction)
@@ -2435,6 +2577,11 @@ export class MonthController {
     if (!keyboard) this._pressedLast = { day: timestamp, at, again };
     if (!this.weeksAlone && !again) {
       this.selectMonthDay(timestamp);
+      // A reader's press moves no focus of its own: the cell says what was chosen as it takes it.
+      if (keyboard && !key) {
+        this.monthCellFor(new Date(timestamp))?.focus({ preventScroll: true });
+        this.monthFocusPending = true;
+      }
       return;
     }
     const soon =
@@ -2463,6 +2610,11 @@ export class MonthController {
       this._host.pressMonthCell(timestamp, cell, true);
     }
   }
+}
+
+/** A small month's day, with what is said of it once it is chosen. */
+interface MonthCell extends HTMLElement {
+  calendarCardCellBrief?: string;
 }
 
 /** Takes a key, which goes no further. */

@@ -184,7 +184,7 @@ event_tap_action:
 | `{start}`, `{end}` | Such as `2026-11-03T17:00:00+01:00`, or `2026-11-03` for an all-day event, which ends the day after its last |
 | `{all_day}`        | `true` or `false`                                                                                            |
 | `{location}`       | Its place                                                                                                    |
-| `{description}`    | Its description as plain text                                                                                |
+| `{description}`    | Its description as plain text, a birthday's `YEAR=` included                                                 |
 | `{calendar}`       | The calendar's entity ID                                                                                     |
 
 ::: warning An Event's Text Is Not Yours
@@ -481,7 +481,9 @@ Everything a press does works without a mouse.
 - **On an opened day** Tab finds an add button too, where the toolbar has none and a press on the day adds.
 - **Escape** closes one thing at a time: a menu or an event, then a day, then full size.
 - **A screen reader** finds the days as a region named by the card's title or its layout, and each day in Agenda as a heading
-  with its whole date.
+  with its whole date. It hears a day as it opens, and who is hidden after a press on the filter. A card nobody touches says
+  nothing. A card in another [`language`](/reference/configuration#opening-switching) than the dashboard's has its own words
+  read in it, and its events in the dashboard's.
 
 **→ [Actions in the configuration reference](/reference/configuration#actions)**, and
 [Full Size](/reference/configuration#full-size).

@@ -245,6 +245,9 @@ export const TIMING = {
    */
   HOME_CONFIRMATION: 1000,
 
+  /** How long dates that changed by themselves are kept from a screen reader. */
+  DATES_UNSAID: 1000,
+
   /** How long after its last scroll the list beside a month counts as at rest. */
   READING_SETTLED: 200,
 

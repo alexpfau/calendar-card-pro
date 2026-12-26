@@ -38,10 +38,14 @@ import { deepActiveElement } from '../utils/focus';
 import { followKey } from '../utils/held-key';
 import * as Logger from '../utils/logger';
 import { noteDialog } from '../utils/open-dialogs';
+import { markLanguage } from '../utils/text-direction';
 
 //-----------------------------------------------------------------------------
 // CONSTANTS
 //-----------------------------------------------------------------------------
+
+/** What a panel shows as the calendars hold it. */
+const GIVEN = '.cell.title, .cell.notes > .lines, .cell.with-pin, .result-title';
 
 /** Below this viewport width a panel is a sheet from the bottom of the screen. */
 export const SHEET_BELOW_PX = 600;
@@ -1458,6 +1462,12 @@ export abstract class PopoverShell extends LitElement {
   }
 
   protected updated(changed: PropertyValues): void {
+    markLanguage(
+      this,
+      this._spokenLanguage,
+      'dialog, #popover-title',
+      this._namedAsGiven ? `${GIVEN}, #popover-title` : GIVEN,
+    );
     super.updated(changed);
     // Every sheet the panel holds by now, a to-do's taken on as it drew, with the card's answers.
     const feedback = this._feedback;
@@ -1683,6 +1693,11 @@ export abstract class PopoverShell extends LitElement {
   /** What scrolls where the panel does as a whole: its body, else the panel itself. */
   protected get _panelBody(): HTMLElement | null {
     return this.renderRoot?.querySelector<HTMLElement>('.panel-body') ?? this._panel;
+  }
+
+  /** Whether the heading it is named by is an event's own title, rather than words of the card's. */
+  protected get _namedAsGiven(): boolean {
+    return false;
   }
 
   /** The card's language, which what scrolls says in where more waits (`edge-fade.ts`). */

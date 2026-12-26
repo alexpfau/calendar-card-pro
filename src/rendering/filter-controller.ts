@@ -360,6 +360,8 @@ export class FilterController {
   private _adoptHiddenCalendars(hidden: ReadonlyArray<string>): void {
     const shown = this._keptHidden(hidden);
     if (sameCalendars(this.hiddenCalendars, shown)) return;
+    // Somebody pressed elsewhere: silent here, and the next press on this card says its own.
+    this._status = '';
     this.hiddenCalendars = shown.length > 0 ? new Set(shown) : NO_HIDDEN_CALENDARS;
     this._host.searchSession()?.visibilityChanged();
     this._host.requestUpdate();
@@ -1318,8 +1320,6 @@ export class FilterController {
       split,
     );
     this._hideCalendars(next, shown ? 'Showed every calendar' : 'Hid every calendar');
-    // A checkbox says its own state; these two change rows that focus is not on.
-    this._status = this._shownNow();
   }
 
   /**
@@ -1370,16 +1370,11 @@ export class FilterController {
 
     // Any choice made on the chips leaves Only, the chips' own choices coming back with it.
     const leftOnly = this._only !== null;
-    this._status = '';
-    if (leftOnly) {
-      this._only = null;
-    }
+    this._only = null;
     this._adoptHiddenCalendars([...next]);
-    if (leftOnly) {
-      // A press on a chip says that chip's state; the others came back with it.
-      this._status = this._shownNow();
-      this._onlyChanged();
-    }
+    // What the days show since, which a chip's own state says only of itself.
+    this._status = this._shownNow();
+    if (leftOnly) this._onlyChanged();
     this._remember(pressed);
     this._announceHiddenCalendars([...next], this._hiddenMatchesStorage);
     Logger.debug(message);

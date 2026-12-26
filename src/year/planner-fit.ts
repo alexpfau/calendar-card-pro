@@ -7,9 +7,10 @@ import type { PlannerHeights } from './heights';
 import type { YearLooks } from './looks';
 import { type Look, widthsIn } from './measure';
 import type { IconsAt, PlaceSizes, PlaceWords } from './place';
-import { type WeekdayForm, fittingForm, weekdayForms } from './weekdays';
+import { fittingForm } from './weekdays';
 import type { CalendarEventData } from '../config/types';
 import { getTranslations } from '../translations/localize';
+import { type WeekdayForm, weekdayForms } from '../utils/weekday-forms';
 
 /** The month names' column, at the card's own text size. */
 const NAMES = 52;

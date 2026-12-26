@@ -165,6 +165,8 @@ afterEach(() => {
   document.body.replaceChildren();
   vi.restoreAllMocks();
   restore.splice(0).forEach((each) => each());
+  // A clock put away keeps what waits on it, and that its card.
+  vi.clearAllTimers();
   vi.useRealTimers();
   recorder.uninstall();
 });

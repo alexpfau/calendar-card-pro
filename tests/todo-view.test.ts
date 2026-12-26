@@ -111,6 +111,8 @@ beforeEach(() => {
 
 afterEach(() => {
   document.body.replaceChildren();
+  // A clock put away keeps what waits on it, and that its card.
+  vi.clearAllTimers();
   vi.useRealTimers();
   recorder.uninstall();
 });

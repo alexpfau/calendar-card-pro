@@ -18,7 +18,7 @@ todos: policy and lock: dom 1, activity 1
 <body>
   <calendar-card-pro-dev class="">
     #shadow-root
-      #adopted 246867 e96083e6405bd4a0
+      #adopted 247067 5af919e613f47ae4
       #adopted 17480 d818a60ac6fa884b
       #comment ""
       #text "\n    "
@@ -1950,7 +1950,7 @@ todos: policy and lock: dom 1, activity 1
       #text "\n  "
   <calendar-card-pro-dev-event-popover>
     #shadow-root
-      #adopted 25105 b468212f00a7a698
+      #adopted 25386 a919f50a9728851a
       #comment ""
       #text "\n      "
       <dialog aria-labelledby="popover-title" class="light popover" style="left:342px;top:12px;" open="" data-placed="">
@@ -2030,6 +2030,7 @@ todos: policy and lock: dom 1, activity 1
                 #comment "?lit$#$"
                 #comment "?"
               #text "\n          "
+            #comment "?lit$#$"
             #text " "
             #comment "?lit$#$"
             <div class="cell calendar field">

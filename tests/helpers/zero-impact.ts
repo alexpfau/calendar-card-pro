@@ -181,6 +181,8 @@ export class Recorder {
   /** Removes every stand-in. */
   uninstall(): void {
     while (this.restores.length > 0) this.restores.pop()!();
+    // Each timer it saw holds the card that started it, and what the page still wraps holds these.
+    this.timerIds.clear();
   }
 
   /** The record so far. */

@@ -783,6 +783,7 @@ export class ModesController {
 
   /** Notes what a press came to, said with the range until the page is turned. */
   private _say(): void {
+    this._pages.sayDates();
     const mode = this._drawnMode;
     if (mode !== undefined)
       this._said = { text: this._spoken(mode), page: this._pages.pageRequested };

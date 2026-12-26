@@ -340,7 +340,7 @@
       #comment "?lit$#$"
       #comment ""
       #text "\n    "
-      <div role="gridcell" class=" month-day past-day " style="grid-column: 1" tabindex="-1" aria-label="Monday, June 15, 2026, 1 event" aria-owns="month-item-2026-06-15-0">
+      <div role="gridcell" class=" month-day past-day " style="grid-column: 1" tabindex="-1" aria-label="Monday, June 15, 2026, 1 event, Ben: Holiday" aria-owns="month-item-2026-06-15-0">
       #text "\n    "
       <div class="month-date" aria-hidden="true" id="calendar-card-day-2026-06-15" style="grid-column: 1">
         #text "\n      "
@@ -355,7 +355,7 @@
       #comment ""
       #comment ""
       #text "\n    "
-      <div role="gridcell" class=" month-day past-day " style="grid-column: 2" tabindex="-1" aria-label="Tuesday, June 16, 2026, 4 events, 1 to-do" aria-owns="month-item-2026-06-16-0 month-item-2026-06-16-1 month-item-2026-06-16-2 month-item-2026-06-16-more">
+      <div role="gridcell" class=" month-day past-day " style="grid-column: 2" tabindex="-1" aria-label="Tuesday, June 16, 2026, 4 events, 1 to-do, Anna: Physio, Haircut, Ben: School run, Choir, Chores: Water the plants" aria-owns="month-item-2026-06-16-0 month-item-2026-06-16-1 month-item-2026-06-16-2 month-item-2026-06-16-more">
       #text "\n    "
       <div class="month-date" aria-hidden="true" id="calendar-card-day-2026-06-16" style="grid-column: 2">
         #text "\n      "
@@ -370,7 +370,7 @@
       #comment ""
       #comment ""
       #text "\n    "
-      <div role="gridcell" class=" month-day today " style="grid-column: 3" tabindex="0" aria-label="Wednesday, June 17, 2026, 3 events, 3 to-dos, 2 overdue" aria-owns="month-item-2026-06-17-0 month-item-2026-06-17-1 month-item-2026-06-17-2 month-todo-2026-06-17-more month-todo-2026-06-17-mark" aria-current="date">
+      <div role="gridcell" class=" month-day today " style="grid-column: 3" tabindex="0" aria-label="Wednesday, June 17, 2026, 3 events, 3 to-dos, 2 overdue, Anna: Standup, Dentist, Ben: Football, Chores: Call the dentist, Empty the dishwasher, Take out the recycling" aria-owns="month-item-2026-06-17-0 month-item-2026-06-17-1 month-item-2026-06-17-2 month-todo-2026-06-17-more month-todo-2026-06-17-mark" aria-current="date">
       #text "\n    "
       <div class="month-date" aria-hidden="true" id="calendar-card-day-2026-06-17" style="grid-column: 3">
         #text "\n      "
@@ -385,7 +385,7 @@
       #comment ""
       #comment ""
       #text "\n    "
-      <div role="gridcell" class=" month-day tomorrow " style="grid-column: 4" tabindex="-1" aria-label="Thursday, June 18, 2026, 5 events, 11 to-dos" aria-owns="month-item-2026-06-18-0 month-item-2026-06-18-1 month-item-2026-06-18-2 month-item-2026-06-18-more">
+      <div role="gridcell" class=" month-day tomorrow " style="grid-column: 4" tabindex="-1" aria-label="Thursday, June 18, 2026, 5 events, 11 to-dos, Anna: Review, Lunch with David, Book club, Ben: Swimming, Piano, Chores: Pack the swim bag, Errand 1, Errand 2, Errand 3, Errand 4, Errand 5, Errand 6, Errand 7, Errand 8, Errand 9, Errand 10" aria-owns="month-item-2026-06-18-0 month-item-2026-06-18-1 month-item-2026-06-18-2 month-item-2026-06-18-more">
       #text "\n    "
       <div class="month-date" aria-hidden="true" id="calendar-card-day-2026-06-18" style="grid-column: 4">
         #text "\n      "
@@ -400,7 +400,7 @@
       #comment ""
       #comment ""
       #text "\n    "
-      <div role="gridcell" class=" month-day " style="grid-column: 5" tabindex="-1" aria-label="Friday, June 19, 2026, 1 event" aria-owns="month-item-2026-06-19-0">
+      <div role="gridcell" class=" month-day " style="grid-column: 5" tabindex="-1" aria-label="Friday, June 19, 2026, 1 event, Ben: Camp" aria-owns="month-item-2026-06-19-0">
       #text "\n    "
       <div class="month-date" aria-hidden="true" id="calendar-card-day-2026-06-19" style="grid-column: 5">
         #text "\n      "
@@ -415,7 +415,7 @@
       #comment ""
       #comment ""
       #text "\n    "
-      <div role="gridcell" class=" month-day weekend " style="grid-column: 6" tabindex="-1" aria-label="Saturday, June 20, 2026, 1 event, 1 to-do" aria-owns="month-todo-2026-06-20-1">
+      <div role="gridcell" class=" month-day weekend " style="grid-column: 6" tabindex="-1" aria-label="Saturday, June 20, 2026, 1 event, 1 to-do, Ben: Camp, Chores: Change the bed sheets" aria-owns="month-todo-2026-06-20-1">
       #text "\n    "
       <div class="month-date" aria-hidden="true" id="calendar-card-day-2026-06-20" style="grid-column: 6">
         #text "\n      "
@@ -430,7 +430,7 @@
       #comment ""
       #comment ""
       #text "\n    "
-      <div role="gridcell" class=" month-day weekend " style="grid-column: 7" tabindex="-1" aria-label="Sunday, June 21, 2026, 1 event">
+      <div role="gridcell" class=" month-day weekend " style="grid-column: 7" tabindex="-1" aria-label="Sunday, June 21, 2026, 1 event, Ben: Camp">
       #text "\n    "
       <div class="month-date" aria-hidden="true" id="calendar-card-day-2026-06-21" style="grid-column: 7">
         #text "\n      "
@@ -814,7 +814,7 @@
       #comment ""
       #comment ""
       #text "\n    "
-      <div role="gridcell" class=" month-day " style="grid-column: 2" tabindex="-1" aria-label="Tuesday, June 23, 2026, No events, 1 to-do" aria-owns="month-todo-2026-06-23-0">
+      <div role="gridcell" class=" month-day " style="grid-column: 2" tabindex="-1" aria-label="Tuesday, June 23, 2026, No events, 1 to-do, Chores: Renew the car insurance" aria-owns="month-todo-2026-06-23-0">
       #text "\n    "
       <div class="month-date" aria-hidden="true" id="calendar-card-day-2026-06-23" style="grid-column: 2">
         #text "\n      "
@@ -829,7 +829,7 @@
       #comment ""
       #comment ""
       #text "\n    "
-      <div role="gridcell" class=" month-day " style="grid-column: 3" tabindex="-1" aria-label="Wednesday, June 24, 2026, 1 event" aria-owns="month-item-2026-06-24-0">
+      <div role="gridcell" class=" month-day " style="grid-column: 3" tabindex="-1" aria-label="Wednesday, June 24, 2026, 1 event, Anna: Market" aria-owns="month-item-2026-06-24-0">
       #text "\n    "
       <div class="month-date" aria-hidden="true" id="calendar-card-day-2026-06-24" style="grid-column: 3">
         #text "\n      "

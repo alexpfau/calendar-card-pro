@@ -11,6 +11,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { answerNullForFocusElsewhere } from './helpers/active-element';
 import { memoryStorage } from './memory-storage';
+import { TIMING } from '../src/config/constants';
 import { readIdleReturn } from '../src/config/idle-return';
 import { loadPageAnew } from '../src/rendering/idle-return-controller';
 import { CARD_MEMORY_STORAGE_KEY, choose, readChoices } from '../src/utils/card-memory';
@@ -318,7 +319,8 @@ describe('a card nobody touches', () => {
 
   it('goes back once for each time somebody was there', async () => {
     const card = await left(returning({}));
-    await minutes(5);
+    // With the draw a second later that has its dates heard again.
+    await pass(5 * MINUTE + TIMING.DATES_UNSAID);
     const updates = vi.spyOn(card as unknown as { requestUpdate(): void }, 'requestUpdate');
     await minutes(3);
     expect(shows(card)).toEqual(START);
