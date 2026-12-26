@@ -110,6 +110,12 @@ export interface MoveRequest {
   readonly target: string;
   /** What the copy carries. */
   readonly draft: MoveDraft;
+  /**
+   * The draft's notes read again as the payload is frozen, in place of its `description`: the move
+   * may wait long for its claim, and whom the to-do is given to is read by whom the viewer sees then
+   * (backlog item 953).
+   */
+  readonly describe?: () => string | null;
   /** One `todo/item/list` of a list, independent of the subscription (`TodoConsumer.readFresh`). */
   readonly readFresh: (listId: string) => Promise<readonly TodoItem[]>;
   /**
@@ -805,7 +811,11 @@ class Move implements MoveOperation {
     this.at('adding');
 
     // 3. The payload, frozen from the draft and the target's bits now.
-    const payload = freezePayload(this.request.draft, ops.mask(target));
+    const { draft, describe } = this.request;
+    const payload = freezePayload(
+      describe ? { ...draft, description: describe() } : draft,
+      ops.mask(target),
+    );
     if (!payload) return notStarted('unsupported');
     this.payload = payload;
 

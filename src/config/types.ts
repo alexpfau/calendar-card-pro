@@ -11,6 +11,17 @@ import type { VisibilityCondition } from '../utils/visibility';
 // CORE CONFIGURATION
 // -----------------------------------------------------------------------------
 
+/** Which lanes a viewer sees on this device, wherever a view draws lanes. */
+export interface LanesShown {
+  /**
+   * The lanes left out, by key (`utils/lanes.ts` › `laneKey`): their events share one lane, "Others".
+   * Kept by who is left out, so somebody added to the card later has a lane.
+   */
+  readonly without: ReadonlyArray<string>;
+  /** Whether that shared lane is drawn. Where not, its events are drawn only while lanes are off. */
+  readonly others: boolean;
+}
+
 /** Main configuration interface for the card. */
 export interface Config {
   // Core settings
@@ -133,6 +144,11 @@ export interface Config {
     readonly low?: boolean;
     /** Whether a host gives the card its height, so Day Cards keep to one row (`stacksDays`). */
     readonly hosted?: boolean;
+    /**
+     * Who has a lane of their own where a view draws lanes, as the author starts it and this device
+     * chose (backlog item 970); absent where everybody has.
+     */
+    readonly lanesShown?: LanesShown;
   };
   event_type: EventType;
   language?: string;
@@ -1623,7 +1639,7 @@ export interface ProfileConfig {
   /** A picture's address, `mdi:` icon, emoji, one or two letters, `person.*`, `home-assistant` or `none`. */
   avatar?: unknown;
   avatar_size?: unknown;
-  /** Unset: its own lane; another profile's id: share it; other text: a shared name; `false`: none. */
+  /** Unset: its own; another profile's id: share it; other text: a shared name; `others`; `false`: none. */
   lane?: unknown;
   visibility?: unknown;
   show_in_legend?: unknown;
@@ -1693,7 +1709,7 @@ export interface Profile {
   /** Its avatar as written; unset is Automatic (the person's picture, else initials). */
   readonly avatar?: string;
   readonly avatar_size?: string;
-  /** Its lane as written: unset is its own, `false` none, text another profile's id or a name. */
+  /** Its lane as written: unset is its own, `false` none, text another profile's id, a name or `others`. */
   readonly lane?: string | false;
   readonly visibility?: VisibilityCondition[];
   readonly show_in_legend?: boolean;
@@ -1731,6 +1747,11 @@ export interface ProfileProjection {
    * `home-assistant` reads on it, calendars before lists. Absent for one with no source.
    */
   readonly firstSource: Readonly<Record<string, string>>;
+  /**
+   * The lanes that start in the one everybody without their own shares (`lane: others`), by key:
+   * what `_shown.lanesShown` leaves out until the device has a choice. Absent where none does.
+   */
+  readonly others?: ReadonlyArray<string>;
 }
 
 //-----------------------------------------------------------------------------
@@ -2910,8 +2931,6 @@ export interface Translations {
   lineDayCards: string;
   lineDay: string;
   lineDays: string;
-  /** Under several days where the card has room for one. */
-  lineOneDay: string;
   lineFullMonth: string;
   lineWeeks: string;
   lineDayList: string;
@@ -2934,6 +2953,17 @@ export interface Translations {
   moreMonths: string;
   /** Under a number the card has no room for: "7 where there is room". */
   whereRoom: string;
+  /** The menu's line about who has a lane of their own, and how many do: "2 of 4". */
+  ownLane: string;
+  ownLaneCount: string;
+  /** Under the list, while everybody has one. */
+  ownLaneHint: string;
+  /** The lane everybody else shares, in the menu and over that lane. */
+  othersLane: string;
+  /** Under the list, once another check could not go. */
+  twoLanesAtLeast: string;
+  /** Said by the mode button while that lane is hidden. */
+  othersHidden: string;
   /** The menu's last line, naming the modes left out at this width, `{modes}` joined by commas. */
   widerCard: string;
   /** The same for a mode the card is too low for. */

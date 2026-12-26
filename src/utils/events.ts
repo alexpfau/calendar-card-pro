@@ -23,6 +23,7 @@ import { wordPattern } from './word-match';
 import * as Zone from './zone';
 import * as Config from '../config/config';
 import * as Constants from '../config/constants';
+import { NO_LANE } from '../config/profiles';
 import * as Types from '../config/types';
 import * as ViewConfig from '../config/view';
 import * as Localize from '../translations/localize';
@@ -1495,6 +1496,7 @@ function keepWellFormedEvents(
  * @param config Card configuration, already resolved for the view being rendered
  * @param enabled Whether `filter_duplicates` is on for this view
  * @param signatureFor Original event identity and the eligible display occurrence to compare
+ * @param alsoOf The copies an event stands for that were left out before
  * @returns The surviving events, with merged rows carrying `_mergedFrom` and, under
  *   `merge_locations`, `_mergedLocations`
  */
@@ -1503,8 +1505,9 @@ function deduplicateEvents(
   config: Types.Config,
   enabled: boolean,
   signatureFor: (event: Types.CalendarEventData) => string = generateEventSignature,
+  alsoOf?: (event: Types.CalendarEventData) => Types.MergedCalendar[] | undefined,
 ): Types.CalendarEventData[] {
-  if (!enabled || events.length < 2) {
+  if (!enabled || (events.length < 2 && !alsoOf)) {
     return events;
   }
 
@@ -1581,7 +1584,8 @@ function deduplicateEvents(
     // neither set and survives untouched.
     if (!keep.has(event) && seen.has(signature)) continue;
 
-    const mergedFrom = contributors.get(signature);
+    const held = contributors.get(signature);
+    const mergedFrom = held && [...held, ...(alsoOf?.(event) ?? [])];
     const merged = mergedFrom && mergedFrom.length > 1 ? { _mergedFrom: mergedFrom } : undefined;
     // Stamped only where the list says more than the copy kept already does: two or more
     // locations, or one the kept copy itself lacks. Not gated on `_mergedFrom`, so two events
@@ -2060,20 +2064,25 @@ export function groupEventsByDay(
   // dinner on Anna's and Ben's calendars is drawn in both of their lanes, each from its own
   // calendar. What every lane shares, Grid's all-day band, merges as it always has.
   const lanesOn = Lanes.lanesOn(config, effectiveView);
+  // Grid's hours are the lanes' while it draws them, so an event without one goes in the band over
+  // them all, its time with it (backlog item 970).
+  const overLanes = (event: Types.CalendarEventData) =>
+    lanesOn && effectiveView === 'grid' && Lanes.eventLaneKey(event, config) === NO_LANE;
   const splitEvents = events.flatMap((event) => {
     const split = splitsForGrid
       ? Grid.splitGridEventByDay(event, referenceStart, windowEnd)
       : processMultiDayEvents([event], config);
-    const occurrences = gridBanners?.has(event)
-      ? split.map((occurrence) => ({ ...occurrence, _gridBanner: true }))
-      : split;
+    const occurrences =
+      gridBanners?.has(event) || overLanes(event)
+        ? split.map((occurrence) => ({ ...occurrence, _gridBanner: true }))
+        : split;
     if (config.filter_duplicates) {
       const signature = generateEventSignature(event, ignoreLocation);
       occurrences.forEach((occurrence) =>
         sourceSignatures.set(
           occurrence,
           lanesOn && drawsInLane(occurrence, effectiveView)
-            ? `${signature}\u0000${Lanes.eventLaneKey(occurrence)}`
+            ? `${signature}\u0000${Lanes.eventLaneKey(occurrence, config)}`
             : signature,
         ),
       );
@@ -2204,6 +2213,28 @@ export function groupEventsByDay(
     return true;
   });
 
+  // Copies of one event, where one's calendar has a lane and another's has none: it stands in the
+  // lane, as the other's too, never across them all beside it (backlog item 970).
+  const lanelessCopies = new Map<string, Types.MergedCalendar[]>();
+  const copyOf = (event: Types.CalendarEventData) =>
+    `${sourceSignatures.get(event)!.split('\u0000')[0]}\n${displayDays.get(event)}`;
+  const standing = (() => {
+    const across = (event: Types.CalendarEventData) =>
+      Lanes.eventLaneKey(event, config) === NO_LANE;
+    if (!config.filter_duplicates || !lanesOn || !upcomingEvents.some(across)) {
+      return upcomingEvents;
+    }
+    const laned = new Set(upcomingEvents.filter((event) => !across(event)).map(copyOf));
+    return upcomingEvents.filter((event) => {
+      const key = copyOf(event);
+      if (!across(event) || !laned.has(key)) return true;
+      const copies = lanelessCopies.get(key) ?? [];
+      copies.push({ entityId: event._entityId!, config: event._matchedConfig, copy: event });
+      lanelessCopies.set(key, copies);
+      return false;
+    });
+  })();
+
   // Eligibility must precede choosing a duplicate's winner. Otherwise a filtered first
   // calendar also discards the eligible copy behind it. Compare original intervals, not
   // sliced endpoints: distinct multi-day events can share an identical middle day.
@@ -2211,7 +2242,7 @@ export function groupEventsByDay(
   // winner there would key every day of an event alike and keep one of them.
   const firstEligible = new Map<string, Types.CalendarEventData>();
   if (config.filter_duplicates && !splitsForGrid) {
-    for (const event of upcomingEvents) {
+    for (const event of standing) {
       const signature = sourceSignatures.get(event)!;
       const previous = firstEligible.get(signature);
       if (
@@ -2223,7 +2254,7 @@ export function groupEventsByDay(
     }
   }
   const visibleEvents = deduplicateEvents(
-    upcomingEvents,
+    standing,
     config,
     Boolean(config.filter_duplicates),
     (event) => {
@@ -2234,6 +2265,7 @@ export function groupEventsByDay(
       const wholeEvent = first !== undefined && !first._isMultiDaySegment;
       return JSON.stringify([signature, wholeEvent ? null : displayDays.get(event)]);
     },
+    lanelessCopies.size > 0 ? (event) => lanelessCopies.get(copyOf(event)) : undefined,
   );
 
   const eventsByDay: Record<string, Types.EventsByDay> = {};
@@ -4217,7 +4249,7 @@ function stampDayRows(
         end: event._sourceEnd ?? event.end,
       };
       source = generateEventSignature(whole, ignoresLocation(config.filter_duplicates));
-      within = Lanes.lanesOn(config, view) ? Lanes.eventLaneKey(event) : null;
+      within = Lanes.lanesOn(config, view) ? Lanes.eventLaneKey(event, config) : null;
     }
     const seen = drawn.get(source) ?? new Set();
     drawn.set(source, seen);

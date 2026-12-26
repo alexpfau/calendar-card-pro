@@ -138,17 +138,18 @@ export function notesLimit(hass: Hass | undefined, listId: string): number | und
  *
  * @param hass - Home Assistant
  * @param listId - The list the notes go to
- * @param notes - The notes sent, line and all
+ * @param notes - Reads the notes as they would be sent now, line and all
  * @param gate - The gate otherwise
  * @returns The gate
  */
 export function limitedGate(
   hass: Hass | undefined,
   listId: string,
-  notes: string | null | undefined,
+  notes: () => unknown,
   gate: () => Reason | null,
 ): () => Reason | null {
   const limit = notesLimit(hass, listId);
-  if (limit === undefined || !notes || [...notes].length <= limit) return gate;
-  return () => gate() ?? 'too_long';
+  if (limit === undefined) return gate;
+  return () =>
+    gate() ?? ([...((notes() as string | null) ?? '')].length > limit ? 'too_long' : null);
 }

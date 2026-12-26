@@ -265,7 +265,7 @@ export interface StateWords {
   readonly readBy?: ReadonlyArray<Place>;
   /** With `readBy`, the mode the layout opens in where it is none of them, so the setting waits. */
   readonly opensAs?: Place;
-  /** On Grid's pages, a start for its lanes that viewers can't turn on or off (`lanes_switch: false`). */
+  /** A start for a layout's lanes that viewers can't turn on or off (`time_grid.lanes_switch: false`). */
   readonly fixed?: true;
   /** Where Grid opens, on a card that counts one day: nothing said there makes it several. */
   readonly oneDay?: true;
@@ -1944,7 +1944,7 @@ export function stateOf(field: IndexedField, ctx: PlanCtx): StateWords | undefin
         ? readersOf(field, 'month')
         : undefined;
   const waits = readers && waitsFor(readers, ctx);
-  const fixed = view === 'grid' && field.id === LANES && keepsLanes(ctx);
+  const fixed = field.id === LANES && keepsLanes(ctx);
   const oneDay =
     field.id === GRID_START &&
     LayoutLines.everyMode('time_grid', ctx.raw as Record<string, unknown>).length === 1;
@@ -1988,13 +1988,13 @@ function waitsFor(readers: ReadonlyArray<Place>, ctx: PlanCtx): Place | undefine
   return reaches ? undefined : { layout, mode };
 }
 
-/** Calendar Lanes, which starts Grid's lanes, or decides them where viewers can't. */
+/** Calendar Lanes, which starts a layout's lanes, or decides them where viewers can't. */
 const LANES: FieldId = 'layout:lanes';
 
 /** Where Grid opens. */
 const GRID_START: FieldId = 'layout:time_grid.start';
 
-/** Whether the card keeps Grid's lanes from viewers, as the card reads it. */
+/** Whether the card keeps lanes from viewers, in every layout, as the card reads it. */
 const keepsLanes = ({ raw }: PlanCtx): boolean =>
   Routing.atPath(raw, [LayoutLines.HELD, 'time_grid'], LayoutLines.LANES_SWITCH) === false;
 

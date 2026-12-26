@@ -20,7 +20,7 @@ todos: policy and lock: dom 1, activity 7
 <body>
   <calendar-card-pro-dev class="">
     #shadow-root
-      #adopted 244369 4e9798358ac3177f
+      #adopted 246776 c88e33b9fa798165
       #adopted 17480 d818a60ac6fa884b
       #comment ""
       #text "\n    "
@@ -783,7 +783,7 @@ todos: policy and lock: dom 1, activity 7
               #comment "?lit$#$"
               <div class="mode-menu-slot">
                 #text "\n    "
-                <button type="button" class="mode-control mode-button" aria-haspopup="menu" aria-expanded="false" data-form="full" aria-label="Mode: List">
+                <button type="button" aria-haspopup="menu" aria-expanded="false" class="mode-control mode-button" data-form="full" aria-label="Mode: List">
                   #text "\n      "
                   #comment "?lit$#$"
                   #comment "?lit$#$"
@@ -932,8 +932,24 @@ todos: policy and lock: dom 1, activity 7
                     #comment ""
                     #text "\n        "
                     #comment "?lit$#$"
+                    <div class="mode-rule" role="separator">
                     #text "\n        "
                     #comment "?lit$#$"
+                    #text "\n        "
+                    #comment "?lit$#$"
+                    #text "\n        "
+                    #comment "?lit$#$"
+                    <button type="button" class="custom-menu-row mode-switch" role="menuitemcheckbox" data-switch="lanes" aria-checked="false">
+                      #text "\n      "
+                      <span class="custom-menu-label">
+                        #comment "?lit$#$"
+                        #text "Lanes"
+                      #text "\n      "
+                      <span class="mode-switch-track" aria-hidden="true">
+                      #text "\n    "
+                    #text "\n    "
+                    #comment "?lit$#$"
+                    #comment "?"
                     #text "\n        "
                     #comment "?lit$#$"
                     #text "\n      "
@@ -1884,8 +1900,8 @@ todos: policy and lock: dom 1, activity 7
     "connection.connected": 5,
     "connection.subscribeMessage": 10,
     "language": 160,
-    "locale": 194,
-    "locale.first_weekday": 137,
+    "locale": 208,
+    "locale.first_weekday": 151,
     "locale.language": 1,
     "locale.time_format": 54,
     "locale.time_zone": 2,
@@ -2053,8 +2069,8 @@ todos: policy and lock: dom 1, activity 7
     "window add calendar-card-pro-calendars-changed by CalendarCardPro.connectedCallback @ src/calendar-card-pro.ts",
     "window add calendar-card-pro-legend-changed by CalendarCardPro.connectedCallback @ src/calendar-card-pro.ts",
     "window add storage by CalendarCardPro.connectedCallback @ src/calendar-card-pro.ts",
-    "matchMedia (prefers-reduced-motion: reduce) by arrive @ src/utils/switch-motion.ts",
-    "matchMedia (prefers-reduced-motion: reduce) by arrive @ src/utils/switch-motion.ts",
+    "matchMedia (prefers-reduced-motion: reduce) by staysStill @ src/utils/switch-motion.ts",
+    "matchMedia (prefers-reduced-motion: reduce) by staysStill @ src/utils/switch-motion.ts",
     "document remove visibilitychange by CalendarCardPro.disconnectedCallback @ src/calendar-card-pro.ts",
     "window remove calendar-card-pro-calendars-changed by CalendarCardPro.disconnectedCallback @ src/calendar-card-pro.ts",
     "window remove calendar-card-pro-legend-changed by CalendarCardPro.disconnectedCallback @ src/calendar-card-pro.ts",
@@ -2104,8 +2120,8 @@ todos: policy and lock: dom 1, activity 7
     "connection.connected": 5,
     "connection.subscribeMessage": 10,
     "language": 160,
-    "locale": 194,
-    "locale.first_weekday": 137,
+    "locale": 208,
+    "locale.first_weekday": 151,
     "locale.language": 1,
     "locale.time_format": 54,
     "locale.time_zone": 2,
@@ -2273,8 +2289,8 @@ todos: policy and lock: dom 1, activity 7
     "window add calendar-card-pro-calendars-changed by CalendarCardPro.connectedCallback @ src/calendar-card-pro.ts",
     "window add calendar-card-pro-legend-changed by CalendarCardPro.connectedCallback @ src/calendar-card-pro.ts",
     "window add storage by CalendarCardPro.connectedCallback @ src/calendar-card-pro.ts",
-    "matchMedia (prefers-reduced-motion: reduce) by arrive @ src/utils/switch-motion.ts",
-    "matchMedia (prefers-reduced-motion: reduce) by arrive @ src/utils/switch-motion.ts",
+    "matchMedia (prefers-reduced-motion: reduce) by staysStill @ src/utils/switch-motion.ts",
+    "matchMedia (prefers-reduced-motion: reduce) by staysStill @ src/utils/switch-motion.ts",
     "document remove visibilitychange by CalendarCardPro.disconnectedCallback @ src/calendar-card-pro.ts",
     "window remove calendar-card-pro-calendars-changed by CalendarCardPro.disconnectedCallback @ src/calendar-card-pro.ts",
     "window remove calendar-card-pro-legend-changed by CalendarCardPro.disconnectedCallback @ src/calendar-card-pro.ts",
@@ -2324,8 +2340,8 @@ todos: policy and lock: dom 1, activity 7
     "connection.connected": 5,
     "connection.subscribeMessage": 10,
     "language": 160,
-    "locale": 194,
-    "locale.first_weekday": 137,
+    "locale": 208,
+    "locale.first_weekday": 151,
     "locale.language": 1,
     "locale.time_format": 54,
     "locale.time_zone": 2,
@@ -2493,8 +2509,8 @@ todos: policy and lock: dom 1, activity 7
     "window add calendar-card-pro-calendars-changed by CalendarCardPro.connectedCallback @ src/calendar-card-pro.ts",
     "window add calendar-card-pro-legend-changed by CalendarCardPro.connectedCallback @ src/calendar-card-pro.ts",
     "window add storage by CalendarCardPro.connectedCallback @ src/calendar-card-pro.ts",
-    "matchMedia (prefers-reduced-motion: reduce) by arrive @ src/utils/switch-motion.ts",
-    "matchMedia (prefers-reduced-motion: reduce) by arrive @ src/utils/switch-motion.ts",
+    "matchMedia (prefers-reduced-motion: reduce) by staysStill @ src/utils/switch-motion.ts",
+    "matchMedia (prefers-reduced-motion: reduce) by staysStill @ src/utils/switch-motion.ts",
     "document remove visibilitychange by CalendarCardPro.disconnectedCallback @ src/calendar-card-pro.ts",
     "window remove calendar-card-pro-calendars-changed by CalendarCardPro.disconnectedCallback @ src/calendar-card-pro.ts",
     "window remove calendar-card-pro-legend-changed by CalendarCardPro.disconnectedCallback @ src/calendar-card-pro.ts",
@@ -2544,8 +2560,8 @@ todos: policy and lock: dom 1, activity 7
     "connection.connected": 5,
     "connection.subscribeMessage": 10,
     "language": 160,
-    "locale": 194,
-    "locale.first_weekday": 137,
+    "locale": 208,
+    "locale.first_weekday": 151,
     "locale.language": 1,
     "locale.time_format": 54,
     "locale.time_zone": 2,
@@ -2713,8 +2729,8 @@ todos: policy and lock: dom 1, activity 7
     "window add calendar-card-pro-calendars-changed by CalendarCardPro.connectedCallback @ src/calendar-card-pro.ts",
     "window add calendar-card-pro-legend-changed by CalendarCardPro.connectedCallback @ src/calendar-card-pro.ts",
     "window add storage by CalendarCardPro.connectedCallback @ src/calendar-card-pro.ts",
-    "matchMedia (prefers-reduced-motion: reduce) by arrive @ src/utils/switch-motion.ts",
-    "matchMedia (prefers-reduced-motion: reduce) by arrive @ src/utils/switch-motion.ts",
+    "matchMedia (prefers-reduced-motion: reduce) by staysStill @ src/utils/switch-motion.ts",
+    "matchMedia (prefers-reduced-motion: reduce) by staysStill @ src/utils/switch-motion.ts",
     "document remove visibilitychange by CalendarCardPro.disconnectedCallback @ src/calendar-card-pro.ts",
     "window remove calendar-card-pro-calendars-changed by CalendarCardPro.disconnectedCallback @ src/calendar-card-pro.ts",
     "window remove calendar-card-pro-legend-changed by CalendarCardPro.disconnectedCallback @ src/calendar-card-pro.ts",
@@ -2764,8 +2780,8 @@ todos: policy and lock: dom 1, activity 7
     "connection.connected": 5,
     "connection.subscribeMessage": 10,
     "language": 160,
-    "locale": 194,
-    "locale.first_weekday": 137,
+    "locale": 208,
+    "locale.first_weekday": 151,
     "locale.language": 1,
     "locale.time_format": 54,
     "locale.time_zone": 2,
@@ -2933,8 +2949,8 @@ todos: policy and lock: dom 1, activity 7
     "window add calendar-card-pro-calendars-changed by CalendarCardPro.connectedCallback @ src/calendar-card-pro.ts",
     "window add calendar-card-pro-legend-changed by CalendarCardPro.connectedCallback @ src/calendar-card-pro.ts",
     "window add storage by CalendarCardPro.connectedCallback @ src/calendar-card-pro.ts",
-    "matchMedia (prefers-reduced-motion: reduce) by arrive @ src/utils/switch-motion.ts",
-    "matchMedia (prefers-reduced-motion: reduce) by arrive @ src/utils/switch-motion.ts",
+    "matchMedia (prefers-reduced-motion: reduce) by staysStill @ src/utils/switch-motion.ts",
+    "matchMedia (prefers-reduced-motion: reduce) by staysStill @ src/utils/switch-motion.ts",
     "document remove visibilitychange by CalendarCardPro.disconnectedCallback @ src/calendar-card-pro.ts",
     "window remove calendar-card-pro-calendars-changed by CalendarCardPro.disconnectedCallback @ src/calendar-card-pro.ts",
     "window remove calendar-card-pro-legend-changed by CalendarCardPro.disconnectedCallback @ src/calendar-card-pro.ts",
@@ -2984,8 +3000,8 @@ todos: policy and lock: dom 1, activity 7
     "connection.connected": 5,
     "connection.subscribeMessage": 10,
     "language": 160,
-    "locale": 194,
-    "locale.first_weekday": 137,
+    "locale": 208,
+    "locale.first_weekday": 151,
     "locale.language": 1,
     "locale.time_format": 54,
     "locale.time_zone": 2,
@@ -3153,8 +3169,8 @@ todos: policy and lock: dom 1, activity 7
     "window add calendar-card-pro-calendars-changed by CalendarCardPro.connectedCallback @ src/calendar-card-pro.ts",
     "window add calendar-card-pro-legend-changed by CalendarCardPro.connectedCallback @ src/calendar-card-pro.ts",
     "window add storage by CalendarCardPro.connectedCallback @ src/calendar-card-pro.ts",
-    "matchMedia (prefers-reduced-motion: reduce) by arrive @ src/utils/switch-motion.ts",
-    "matchMedia (prefers-reduced-motion: reduce) by arrive @ src/utils/switch-motion.ts",
+    "matchMedia (prefers-reduced-motion: reduce) by staysStill @ src/utils/switch-motion.ts",
+    "matchMedia (prefers-reduced-motion: reduce) by staysStill @ src/utils/switch-motion.ts",
     "document remove visibilitychange by CalendarCardPro.disconnectedCallback @ src/calendar-card-pro.ts",
     "window remove calendar-card-pro-calendars-changed by CalendarCardPro.disconnectedCallback @ src/calendar-card-pro.ts",
     "window remove calendar-card-pro-legend-changed by CalendarCardPro.disconnectedCallback @ src/calendar-card-pro.ts",
@@ -3204,8 +3220,8 @@ todos: policy and lock: dom 1, activity 7
     "connection.connected": 5,
     "connection.subscribeMessage": 10,
     "language": 160,
-    "locale": 194,
-    "locale.first_weekday": 137,
+    "locale": 208,
+    "locale.first_weekday": 151,
     "locale.language": 1,
     "locale.time_format": 54,
     "locale.time_zone": 2,
@@ -3373,8 +3389,8 @@ todos: policy and lock: dom 1, activity 7
     "window add calendar-card-pro-calendars-changed by CalendarCardPro.connectedCallback @ src/calendar-card-pro.ts",
     "window add calendar-card-pro-legend-changed by CalendarCardPro.connectedCallback @ src/calendar-card-pro.ts",
     "window add storage by CalendarCardPro.connectedCallback @ src/calendar-card-pro.ts",
-    "matchMedia (prefers-reduced-motion: reduce) by arrive @ src/utils/switch-motion.ts",
-    "matchMedia (prefers-reduced-motion: reduce) by arrive @ src/utils/switch-motion.ts",
+    "matchMedia (prefers-reduced-motion: reduce) by staysStill @ src/utils/switch-motion.ts",
+    "matchMedia (prefers-reduced-motion: reduce) by staysStill @ src/utils/switch-motion.ts",
     "document remove visibilitychange by CalendarCardPro.disconnectedCallback @ src/calendar-card-pro.ts",
     "window remove calendar-card-pro-calendars-changed by CalendarCardPro.disconnectedCallback @ src/calendar-card-pro.ts",
     "window remove calendar-card-pro-legend-changed by CalendarCardPro.disconnectedCallback @ src/calendar-card-pro.ts",

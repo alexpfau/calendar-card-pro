@@ -69,6 +69,9 @@ import { relative, sep } from 'node:path';
  * `month-run`, split since into itself and `month-run-weeks`, and `weeks-run`: from run 51895741904,
  * each by the speed of its job's other files.
  *
+ * `font-size-nesting`, which lets each card go once it has read it: its time before, by what it took
+ * locally before and after.
+ *
  * A file missing here still runs: it counts as `DEFAULT_WEIGHT`. A stale entry costs only balance,
  * and `tests/vitest-sequencer.test.ts` fails on one naming a file that is gone. To refresh the
  * table, read the files from the summary of CI's `lint-build` job, which lists every one that took
@@ -182,7 +185,7 @@ export const WEIGHTS = {
   'tests/todo-edit-row.test.ts': 15,
   'tests/todo-lane-add.test.ts': 15,
   'tests/visibility-names.test.ts': 15,
-  'tests/font-size-nesting.test.ts': 42,
+  'tests/font-size-nesting.test.ts': 19,
   'tests/editor-split-review.dst.test.ts': 14,
   'tests/todo-inline-pills.test.ts': 14,
   'tests/v8-migrate.test.ts': 14,

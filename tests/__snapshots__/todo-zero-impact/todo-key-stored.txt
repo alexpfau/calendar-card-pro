@@ -18,7 +18,7 @@ todos: policy and lock: dom 1, activity 7
 <body>
   <calendar-card-pro-dev class="">
     #shadow-root
-      #adopted 244369 4e9798358ac3177f
+      #adopted 246776 c88e33b9fa798165
       #adopted 17480 d818a60ac6fa884b
       #comment ""
       #text "\n    "
@@ -774,7 +774,7 @@ todos: policy and lock: dom 1, activity 7
               #comment "?lit$#$"
               <div class="mode-menu-slot">
                 #text "\n    "
-                <button type="button" class="mode-control mode-button" aria-haspopup="menu" aria-expanded="false" data-form="full" aria-label="Mode: List">
+                <button type="button" aria-haspopup="menu" aria-expanded="false" class="mode-control mode-button" data-form="full" aria-label="Mode: List">
                   #text "\n      "
                   #comment "?lit$#$"
                   #comment "?lit$#$"
@@ -923,8 +923,24 @@ todos: policy and lock: dom 1, activity 7
                     #comment ""
                     #text "\n        "
                     #comment "?lit$#$"
+                    <div class="mode-rule" role="separator">
                     #text "\n        "
                     #comment "?lit$#$"
+                    #text "\n        "
+                    #comment "?lit$#$"
+                    #text "\n        "
+                    #comment "?lit$#$"
+                    <button type="button" class="custom-menu-row mode-switch" role="menuitemcheckbox" data-switch="lanes" aria-checked="false">
+                      #text "\n      "
+                      <span class="custom-menu-label">
+                        #comment "?lit$#$"
+                        #text "Lanes"
+                      #text "\n      "
+                      <span class="mode-switch-track" aria-hidden="true">
+                      #text "\n    "
+                    #text "\n    "
+                    #comment "?lit$#$"
+                    #comment "?"
                     #text "\n        "
                     #comment "?lit$#$"
                     #text "\n      "
@@ -1506,8 +1522,8 @@ todos: policy and lock: dom 1, activity 7
     "connection.connected": 3,
     "connection.subscribeMessage": 10,
     "language": 37,
-    "locale": 91,
-    "locale.first_weekday": 70,
+    "locale": 100,
+    "locale.first_weekday": 79,
     "locale.language": 1,
     "locale.time_format": 18,
     "locale.time_zone": 2,
@@ -1668,8 +1684,8 @@ todos: policy and lock: dom 1, activity 7
     "connection.connected": 3,
     "connection.subscribeMessage": 10,
     "language": 37,
-    "locale": 91,
-    "locale.first_weekday": 70,
+    "locale": 100,
+    "locale.first_weekday": 79,
     "locale.language": 1,
     "locale.time_format": 18,
     "locale.time_zone": 2,
@@ -1830,8 +1846,8 @@ todos: policy and lock: dom 1, activity 7
     "connection.connected": 3,
     "connection.subscribeMessage": 10,
     "language": 37,
-    "locale": 91,
-    "locale.first_weekday": 70,
+    "locale": 100,
+    "locale.first_weekday": 79,
     "locale.language": 1,
     "locale.time_format": 18,
     "locale.time_zone": 2,
@@ -1992,8 +2008,8 @@ todos: policy and lock: dom 1, activity 7
     "connection.connected": 3,
     "connection.subscribeMessage": 10,
     "language": 37,
-    "locale": 91,
-    "locale.first_weekday": 70,
+    "locale": 100,
+    "locale.first_weekday": 79,
     "locale.language": 1,
     "locale.time_format": 18,
     "locale.time_zone": 2,
@@ -2154,8 +2170,8 @@ todos: policy and lock: dom 1, activity 7
     "connection.connected": 3,
     "connection.subscribeMessage": 10,
     "language": 37,
-    "locale": 91,
-    "locale.first_weekday": 70,
+    "locale": 100,
+    "locale.first_weekday": 79,
     "locale.language": 1,
     "locale.time_format": 18,
     "locale.time_zone": 2,
@@ -2316,8 +2332,8 @@ todos: policy and lock: dom 1, activity 7
     "connection.connected": 3,
     "connection.subscribeMessage": 10,
     "language": 37,
-    "locale": 91,
-    "locale.first_weekday": 70,
+    "locale": 100,
+    "locale.first_weekday": 79,
     "locale.language": 1,
     "locale.time_format": 18,
     "locale.time_zone": 2,
@@ -2478,8 +2494,8 @@ todos: policy and lock: dom 1, activity 7
     "connection.connected": 3,
     "connection.subscribeMessage": 10,
     "language": 37,
-    "locale": 91,
-    "locale.first_weekday": 70,
+    "locale": 100,
+    "locale.first_weekday": 79,
     "locale.language": 1,
     "locale.time_format": 18,
     "locale.time_zone": 2,

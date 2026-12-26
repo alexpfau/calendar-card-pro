@@ -284,7 +284,7 @@ describe('the review', () => {
       ['calendar.b', ['avatar', 'chip', 'lane']],
     ]);
     // B shares C's lane, and C shares D's: the card draws them in D's.
-    expect(MoveCopy.laneOf(review.after.config, 'b', 'calendar')).toEqual({ profile: 'd' });
+    expect(MoveCopy.laneOf(review.after.config, 'b')).toEqual({ profile: 'd' });
   });
 
   it('counts a list that is its profile alone as drawing no avatar, as the card does', () => {

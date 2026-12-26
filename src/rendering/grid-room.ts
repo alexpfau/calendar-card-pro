@@ -76,7 +76,10 @@ export interface GridRoomHost {
   /** Whether a press may draw or move an event, which tells the hour by where it lies. */
   held(): boolean;
   isConnected(): boolean;
-  /** How many events and to-dos the card holds for its days, whatever has room, as text. */
+  /**
+   * How many events and to-dos the card holds for its days, and how many of them all day, whatever
+   * has room, as text.
+   */
   holds(from: Date, days: number): string;
   renderRoot(): HTMLElement | DocumentFragment | undefined;
   requestUpdate(): void;

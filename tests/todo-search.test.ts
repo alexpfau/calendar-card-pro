@@ -316,6 +316,33 @@ describe('to-dos in a calendar layout’s search', () => {
     expect(opened.params.source.find('water').total).toBe(4);
   });
 
+  it('leaves out a list hidden with the lane Others, as its events are, until lanes are off', async () => {
+    const at = home();
+    const card = await mount(
+      {
+        config_version: 8,
+        view: 'time_grid',
+        lanes: true,
+        profiles: [
+          { name: 'Anna', calendars: [ANNA] },
+          { name: 'Chores', todo_lists: [CHORES] },
+          { name: 'Shopping', lane: 'others', todo_lists: [SHOPPING] },
+        ],
+        toolbar: LIST_CARD.toolbar,
+      },
+      at,
+    );
+    const milk = async () => (await openSearch(card)).params.source.find('milk').total;
+    const some = await milk();
+    expect(some).toBeGreaterThan(0);
+    await press(card, '.mode-button[aria-haspopup]');
+    await press(card, '.lanes-choice');
+    await press(card, '.lane-check:last-of-type');
+    expect(await milk()).toBe(0);
+    await press(card, '.mode-switch');
+    expect(await milk()).toBe(some);
+  });
+
   it('finds no checked to-do on a card that shows them nowhere', async () => {
     const card = await mount(
       {

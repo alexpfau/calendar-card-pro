@@ -1186,6 +1186,12 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
       flex-shrink: 1000;
     }
 
+    /* A timed to-do in the band, ahead of its label and title as a banner's start time is. */
+    .todo-grid-time {
+      flex: none;
+      white-space: nowrap;
+    }
+
     /* A picture or icon centered on the title's line, as an event's is on its title (backlog item
        601). The title stands on its baseline, so its line starts where a pill's or marker's content
        does, the baseline group's place; the label, centered on the content and setting its
@@ -4755,9 +4761,17 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
       font-size: var(--todo-sb-title-size);
     }
 
-    /* The same theme color as the calendar's .fetch-error. */
+    /* A list that failed, as the card says it of a calendar (.fetch-error): the same theme color,
+       and the calendar's own Retry after the name. */
     .todo-load-error {
+      display: flex;
+      align-items: center;
+      gap: 6px;
       color: var(--error-color);
+    }
+
+    .todo-load-error-text {
+      min-inline-size: 0;
       overflow-wrap: anywhere;
     }
 

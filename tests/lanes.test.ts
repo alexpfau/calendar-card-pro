@@ -73,8 +73,8 @@ describe('a lane', () => {
 
   it('reads an event’s lane off the entry that admitted it', () => {
     const [entry] = entries({ entity: ANNA, lane: 'Anna' });
-    expect(Lanes.eventLaneKey({ _entityId: ANNA, _matchedConfig: entry })).toBe('Anna');
-    expect(Lanes.eventLaneKey({ _entityId: BEN })).toBe(BEN);
+    expect(Lanes.eventLaneKey({ _entityId: ANNA, _matchedConfig: entry }, {})).toBe('Anna');
+    expect(Lanes.eventLaneKey({ _entityId: BEN }, {})).toBe(BEN);
   });
 });
 
@@ -712,7 +712,7 @@ describe('duplicates while a grid draws lanes', () => {
   it('merge only within a lane, so a shared dinner is drawn in each lane holding it', () => {
     const drawn = grouped(true)
       .filter((event) => event.summary === 'Dinner')
-      .map((event) => [Lanes.eventLaneKey(event), event._mergedFrom?.map((m) => m.entityId)]);
+      .map((event) => [Lanes.eventLaneKey(event, {}), event._mergedFrom?.map((m) => m.entityId)]);
     expect(drawn).toEqual([
       ['Anna', [ANNA, ANNA_WORK]],
       [BEN, undefined],
