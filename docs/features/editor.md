@@ -192,7 +192,8 @@ appear once you do:
 
 - **What Returns**: **View**, **Date** and **Filter**, all three unless you clear one.
 - **On Which Devices**: **Every Device** or **Only Some**. Neither is picked for you, and nothing goes
-  back until you pick one, since a phone that shows the card would go back too. **Only Some** opens
+  back until you pick one, since a phone that shows the card would go back too. **Return After** says so
+  as well, with a press for **Every Device**. **Only Some** opens
   Home Assistant's own condition editor, or a YAML box where Home Assistant has none, and does nothing
   before it holds a condition.
 

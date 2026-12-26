@@ -64,7 +64,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   // The line under each page's row: what to expect there, the same whatever the card holds.
   'panel.card.description': 'Title, colors and toolbar controls',
   'page.events_weather_language.description': 'Start date, week start and time format',
-  'page.taps_refresh.description': 'Tap and hold actions, editing and refresh',
+  'page.taps_refresh.description': 'Tap and hold actions, editing, return to start and refresh',
   'page.full_size.description': 'Layout, days and toolbar for the full-size view',
   'page.start.description': 'What the card opens in, and the layouts people can switch to',
   'page.opening.description': 'How many days, from when, and lanes',
@@ -2962,6 +2962,8 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
     'idle, inactivity, timeout, wall tablet, shared screen, kiosk, start over, reset by itself, minutes, five minutes, visitors, guests, back to today',
   'idle_return.minutes.helper':
     'How long nobody touches the card before it goes back to how you set it up, in whole minutes. A reload starts it over too.',
+  // Under Return After while there are minutes and no device, beside a press of Every Device.
+  'idle_return.minutes.waits': 'Nothing starts over yet: no device is chosen.',
   'idle_return.to': 'What Returns',
   'idle_return.to.helper':
     'View is the layout, how it is drawn and the sidebar. Date is the days the card opens with. Filter is the calendars shown.',

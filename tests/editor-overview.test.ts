@@ -791,7 +791,7 @@ describe('section row descriptions', () => {
       ['all-sources', 'Search, reorder, move and copy every calendar and list'],
       ['nav:card_header', 'Title, colors and toolbar controls'],
       ['nav:events_weather_language', 'Start date, week start and time format'],
-      ['nav:taps_refresh', 'Tap and hold actions, editing and refresh'],
+      ['nav:taps_refresh', 'Tap and hold actions, editing, return to start and refresh'],
       ['nav:start', 'Opens in Agenda (List)'],
       ['nav:full_size', 'Layout, days and toolbar for the full-size view'],
       ['layout:shared', 'What a layout uses where it has no value of its own'],

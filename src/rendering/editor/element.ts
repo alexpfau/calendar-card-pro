@@ -4468,7 +4468,9 @@ export class CalendarCardProEditor extends LitElement {
               </button>`
             : nothing
         }`
-      : this._wordToggle(WriteFrames.CARD_OWNER, field, data, ctx);
+      : field.id === IdleReturn.RETURN_MINUTES_FIELD
+        ? this._renderReturnWaits(ctx)
+        : this._wordToggle(WriteFrames.CARD_OWNER, field, data, ctx);
     // Focus goes to a field's wrapper, never into its form.
     // Keep the action helper on its own line so other controls retain their existing DOM whitespace.
     // prettier-ignore
@@ -10164,6 +10166,43 @@ export class CalendarCardProEditor extends LitElement {
       line: show?.line,
       onPick: (part) => this._writeReturn(field, ctx, IdleReturn.partsAfter(to, part)),
     });
+  }
+
+  /**
+   * Under Return After, that nothing starts over while no device is picked, with the press that picks
+   * every one: the question itself stands two rows below, where who types the minutes and saves never
+   * looks.
+   *
+   * @param ctx - Schema context
+   * @returns The line, or nothing once a device goes by the minutes
+   */
+  private _renderReturnWaits(ctx: SchemaCtx): TemplateResult | typeof nothing {
+    const devices = Audit.anyField(IdleReturn.RETURN_DEVICES_FIELD, ctx.language);
+    if (devices === undefined || !IdleReturn.waitsForDevice(this._storedReturn)) return nothing;
+    const every = this._string(ctx, 'idle_return.devices.option.all.label');
+    return html`<div class="return-waits" role="status">
+      ${ShownView.gateLines(
+        [],
+        [
+          {
+            text: this._string(ctx, 'idle_return.minutes.waits'),
+            button: {
+              label: every,
+              name: this._string(ctx, 'summary.pair', {
+                label: fieldLabel(devices, ctx.language),
+                value: every,
+              }),
+              focus: 'idle-return-every',
+              onPress: () => {
+                this._writeReturn(devices, ctx, 'all', { some: false });
+                // Where it now stands picked, with what that means for phones under it.
+                this._focusSoon([`[data-field="${IdleReturn.RETURN_DEVICES_FIELD}"]`, 'h2']);
+              },
+            },
+          },
+        ],
+      )}
+    </div>`;
   }
 
   /**

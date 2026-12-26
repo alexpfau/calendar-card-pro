@@ -2663,6 +2663,19 @@ export default css`
     flex: 1 1 auto;
   }
 
+  /* A press that settles the line stands right after its words, not at the row's end. */
+  .return-waits > .inactive-line {
+    align-items: center;
+  }
+
+  .return-waits > .inactive-line > .icon {
+    margin-top: 0;
+  }
+
+  .return-waits > .inactive-line > span {
+    flex: 0 1 auto;
+  }
+
   /* The facts of a control with no head row, first on the line under it. */
   .field-line .setting-facts {
     margin-bottom: 4px;
