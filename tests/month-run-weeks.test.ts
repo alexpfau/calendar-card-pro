@@ -4,6 +4,7 @@
  */
 import { describe, expect, it, vi } from 'vitest';
 
+import { CHORES } from './helpers/dock-month';
 import { headingDatePicker } from './helpers/heading-date-picker';
 import {
   $,
@@ -30,6 +31,7 @@ import {
   turn,
   words,
 } from './helpers/month-run-lab';
+import { fakeTodoHass, pushed } from './helpers/todo-fakes';
 
 vi.mock('../src/utils/logger', () => ({
   warn: vi.fn(),
@@ -720,5 +722,61 @@ describe('a list that runs on under the weeks', () => {
     await sized(card, 900);
     expect(over(card)).toEqual(['Show month', 1, '2026-11-30']);
     expect(seen(card)[1]).toBe('2026-12-03');
+  });
+});
+
+describe('today’s overdue entry in the heading of a list under the weeks', () => {
+  /** The list on today, one to-do two days late, in a line of that many pixels. */
+  const late = async (line: number) => {
+    // The longest day of the language is 100 px wide, on any day; today's own is not asked.
+    const measureText = (text: string) => ({ width: text === 'Wed, Sep 27' ? 100 : 60 });
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
+      measureText,
+      clearRect: () => {},
+      fillRect: () => {},
+      getImageData: () => ({ data: [0, 0, 0, 255] }),
+    } as never);
+    window.getComputedStyle = (element) => {
+      const { style } = element as HTMLElement;
+      const of = (values: Record<string, string>) =>
+        ({ ...values, getPropertyValue: (name: string) => values[name] ?? '' }) as never;
+      if (element.matches('.month-day-list')) {
+        return of({ width: `${line}px`, '--calendar-card-month-fold-room': '110px' });
+      }
+      if (element.matches('.month-day-list-date')) return of({ fontSize: '16px' });
+      if (element.matches('.todo-dl-after')) return of({ width: '35px', '--todo-dl-gap': '8px' });
+      return style;
+    };
+    const fake = fakeTodoHass({ lists: { [CHORES]: '1' } });
+    const own = hass();
+    const states = { ...own.states, ...fake.hass.states };
+    lab.given = { ...fake.hass, callApi: own.callApi, states } as never;
+    lab.areaPx = 900;
+    const card = await mount({ day_list: { narrow_scroll: 'on' } }, 390, {
+      profiles: [{ ...CONFIG.profiles[0], todo_lists: [CHORES] }],
+    });
+    fake.push(CHORES, [pushed('1', 'Buy milk', { due: '2026-11-16' })]);
+    await settle(card, REST);
+    return { card, entry: $(card, '[data-day="2026-11-18"] .todo-dl-after') };
+  };
+
+  // 100 for the name, 43 for the entry and its gap, 110 for the button and its.
+  it.each([
+    [253, 'beside the name where the language’s longest day would leave it room', false],
+    [252, 'under the name where it would not', true],
+  ])('stands, in %i pixels, %s', async (line, _name, under) => {
+    const { entry } = await late(line);
+    expect(entry.hasAttribute('data-under')).toBe(under);
+    // What the name leaves it.
+    expect(entry.parentElement!.style.getPropertyValue('--todo-dl-room')).toBe('43px');
+  });
+
+  it('goes behind the way back with the name, and hands it the focus', async () => {
+    const { card, entry } = await late(300);
+    entry.querySelector('button')!.focus();
+    $(card, '.month-track').scrollTop += 200;
+    $(card, '.month-track').dispatchEvent(new Event('scroll'));
+    await settle(card, REST);
+    expect(card.shadowRoot!.activeElement).toBe($(card, '.month-return'));
   });
 });

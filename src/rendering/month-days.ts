@@ -96,13 +96,17 @@ function dayAt(tops: ReadonlyArray<number>, y: number): number {
   return index;
 }
 
+/** The line of a day's name while the way back stands over it: the name, and a to-do entry in it. */
+export const COVERED_NAME =
+  '.month-days-covered :is(.month-day-list-header, .todo-dl-after:not([data-under]))';
+
 /** What the keyboard can go to. */
 const TARGETS = 'button, a[href], [tabindex="0"]';
 
 /** Those of a day, but for its name while the way back stands over it. */
 const targetsOf = (day: Element | null | undefined): HTMLElement[] =>
   [...(day?.querySelectorAll<HTMLElement>(TARGETS) ?? [])].filter(
-    (target) => !target.closest('.month-days-covered .month-day-list-header'),
+    (target) => !target.closest(COVERED_NAME),
   );
 
 /** The list's days, and where it stands among them. */
@@ -165,7 +169,13 @@ export class MonthDays {
         ...(last ? [last.offsetTop + last.offsetHeight] : []),
       ],
       waits: new Set(sections.filter((each) => each.hasAttribute('data-waits')).map(dayOf)),
-      name: box.querySelector<HTMLElement>('.month-day-list-heading')?.offsetHeight ?? 0,
+      // The tallest, as today's is where a to-do entry goes under its name.
+      name: Math.max(
+        0,
+        ...[...box.querySelectorAll<HTMLElement>('.month-day-list-heading')].map(
+          (heading) => heading.offsetHeight,
+        ),
+      ),
     };
     return this._laid;
   }

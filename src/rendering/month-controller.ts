@@ -9,7 +9,7 @@ import type { TemplateResult } from 'lit';
 import * as Activation from './activation';
 import { isTileIndicator } from './leaves';
 import * as MonthRender from './month';
-import { MonthDays, READ } from './month-days';
+import { COVERED_NAME, MonthDays, READ } from './month-days';
 import { MonthRun } from './month-run';
 import { joinPage } from './months-held';
 import type * as Overlay from './overlay';
@@ -1482,7 +1482,7 @@ export class MonthController {
       else this._days.focusInstead(gone, FormatUtils.getLocalDateKey(day));
     }
     // The day's name goes behind the way back, which says the same day.
-    if (this._host.focusedInCard()?.closest('.month-days-covered .month-day-list-header')) {
+    if (this._host.focusedInCard()?.closest(COVERED_NAME)) {
       const back = this._host.renderRoot().querySelector<HTMLElement>('.month-return');
       back?.focus({ preventScroll: true });
     }
