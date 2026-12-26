@@ -404,8 +404,8 @@ beside the family without a calendar of its own.
 
 ```yaml
 type: custom:calendar-card-pro
+config_version: 8
 lanes: true
-config_version: 7
 profiles:
   - name: Anna
     calendars:
@@ -436,5 +436,5 @@ Anna's and Ben's calendars is in both their lanes. Copies within one lane are sh
 always, and so is an all-day event in a grid's all-day band, as one bar across the lanes that hold it
 where one day shows them.
 
-Every lane option is in the [configuration reference](/reference/configuration#core-settings),
+Every lane option is in the [configuration reference](/reference/configuration#days-events),
 and a profile's `lane` with the [profile options](/reference/configuration#profiles).

@@ -14,6 +14,7 @@ The card can carry a button for adding events, so a new appointment goes in from
 
 ```yaml
 type: custom:calendar-card-pro
+config_version: 8
 title: Family
 profiles:
   - calendars:
@@ -56,6 +57,7 @@ Check more than one calendar in the new event's **Calendar** picker to add the s
 
 ```yaml
 type: custom:calendar-card-pro
+config_version: 8
 profiles:
   - calendars:
       - calendar.anna
@@ -85,6 +87,7 @@ A tap on a day opens that day large, inside the card: its hours, its all-day eve
 
 ```yaml
 type: custom:calendar-card-pro
+config_version: 8
 view: month
 profiles:
   - calendars:
@@ -130,6 +133,7 @@ A tap beside Thursday's date opens a new event that day, and Add saves it.
 
 ```yaml
 type: custom:calendar-card-pro
+config_version: 8
 profiles:
   - calendars:
       - calendar.anna
@@ -677,6 +681,7 @@ becomes one, opening in a new tab:
 
 ```yaml
 type: custom:calendar-card-pro
+config_version: 8
 profiles:
   - calendars:
       - calendar.anna
@@ -1064,4 +1069,4 @@ tap_action:
 In compact mode, you'll see at most 4 events total, with work showing at most 2 and holidays showing at most 1.
 In expanded mode after tapping, those caps are all gone: every family, work and holiday event inside `days_to_show` is visible.
 
-Tap, hold, day and event actions, `allow_event_edit`, `allow_event_delete`, `minute_step`, `open_links`, `hover_highlight` and `press_animation` are listed under [Actions in the configuration reference](/reference/configuration#actions), and the add button under [Header](/reference/configuration#header).
+Tap, hold, day and event actions, `allow_event_edit`, `allow_event_delete`, `minute_step`, `open_links`, `hover_highlight` and `press_animation` are listed under [Actions in the configuration reference](/reference/configuration#actions), and the add button under [Header & Toolbar](/reference/configuration#header-toolbar).

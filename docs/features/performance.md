@@ -208,6 +208,6 @@ through the `.fetch-error` class.
    integration, a card on screen also subscribes to [live updates](#live-updates) again within 30
    seconds.
 
-These are the `refresh_interval` and `refresh_on_navigate` options — see [Cache & Refresh in the configuration reference](/reference/configuration#cache-refresh).
+These are the `refresh_interval` and `refresh_on_navigate` options — see [Refresh in the configuration reference](/reference/configuration#refresh).
 
 For styling the card with card-mod and CSS variables, see [Theming & Card-Mod](/features/theming).

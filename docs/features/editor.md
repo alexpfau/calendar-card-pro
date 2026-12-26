@@ -472,8 +472,8 @@ empty_day_text: 'No plans'
 empty_day_color: '#607d8b'
 ```
 
-**→ [Options With No Effect in Grid View](/reference/configuration#options-with-no-effect-in-grid-view)** and
-**[Options With No Effect in Column View](/reference/configuration#options-with-no-effect-in-column-view)** — the scoped options.
+**→ [What Grid Leaves Out](/reference/configuration#in-grid)** and
+**[What Day Cards Leave Out](/reference/configuration#in-day-cards)** — the scoped options.
 
 ### One Mode at a Time
 

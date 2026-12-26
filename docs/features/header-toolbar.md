@@ -14,8 +14,8 @@ The [Family Hub](/guide/family-calendar) on a phone and in a dashboard section. 
 
 ```yaml
 type: custom:calendar-card-pro
+config_version: 8
 title: Family
-config_version: 7
 profiles:
   - name: Anna
     calendars:
@@ -74,7 +74,7 @@ pictogram for each where it is not, with the name as its tooltip.
 
 :::
 
-The toolbar's options are listed under [Header](/reference/configuration#header) in the
+The toolbar's options are listed under [Header & Toolbar](/reference/configuration#header-toolbar) in the
 configuration reference.
 
 ## 📆 Paging Through Dates
@@ -94,7 +94,7 @@ Press the month to choose a day, in this month or any other.
 
 ```yaml
 type: custom:calendar-card-pro
-config_version: 7
+config_version: 8
 profiles:
   - name: Anna
     calendars:
@@ -210,7 +210,7 @@ toolbar:
 ::: warning Changed In v8
 The switcher now offers Year too, on every card that doesn't name its layouts itself. Nothing of a
 year loads until someone opens it. To leave Year out, name the others; see
-[The Layout Switcher Offers Year](/guide/upgrading#the-layout-switcher-offers-year).
+[The Toolbar](/guide/upgrading#the-toolbar).
 :::
 
 ::: warning Changed In v6
@@ -438,8 +438,8 @@ the toolbar is, and `refresh: false` takes it away:
 
 ```yaml
 type: custom:calendar-card-pro
+config_version: 8
 title: Family
-config_version: 7
 profiles:
   - name: Anna
     calendars:
@@ -480,8 +480,8 @@ layout switcher, and `legend: false` takes the filter away:
 
 ```yaml
 type: custom:calendar-card-pro
+config_version: 8
 title: Family
-config_version: 7
 profiles:
   - name: Anna
     color: '#e53935'
@@ -626,7 +626,7 @@ two profiles that each hold a calendar. The [Coffee Shop](/guide/coffee-shop) st
 
 ```yaml
 type: custom:calendar-card-pro
-config_version: 7
+config_version: 8
 profiles:
   - id: kofi
     name: Kofi
@@ -705,8 +705,8 @@ shows another profile, which keeps of them only the to-dos assigned to that prof
 
 ```yaml
 type: custom:calendar-card-pro
+config_version: 8
 title: Family
-config_version: 7
 profiles:
   - name: Anna
     color: '#e53935'
@@ -749,8 +749,8 @@ choice in the filter.
 
 ```yaml
 type: custom:calendar-card-pro
+config_version: 8
 title: Family
-config_version: 7
 profiles:
   - name: Anna
     color: '#e53935'
@@ -854,8 +854,8 @@ hid would otherwise stay for whoever walks up next. It is off unless you turn it
 
 ```yaml
 type: custom:calendar-card-pro
+config_version: 8
 title: Family
-config_version: 7
 profiles:
   - name: Anna
     calendars:
@@ -1006,8 +1006,8 @@ from, and one to the main dashboard:
 
 ```yaml
 type: custom:calendar-card-pro
+config_version: 8
 title: Family
-config_version: 7
 profiles:
   - name: Anna
     calendars:
@@ -1106,8 +1106,8 @@ Type, and the matches are listed under the field by month. A pick turns the card
 
 ```yaml
 type: custom:calendar-card-pro
+config_version: 8
 title: Family
-config_version: 7
 profiles:
   - name: Anna
     calendars:
@@ -1274,8 +1274,8 @@ spaced as those buttons are, and their icons are drawn with the same lines.
 
 ```yaml
 type: custom:calendar-card-pro
+config_version: 8
 title: Family
-config_version: 7
 profiles:
   - name: Anna
     calendars:
@@ -1297,4 +1297,4 @@ toolbar:
 - In the [visual editor](/features/editor) it is **Arrow & Chip Size** under Toolbar, where the
   usual size is called Small.
 
-**→ [Header in the configuration reference](/reference/configuration#header)** — every toolbar option.
+**→ [Header & Toolbar in the configuration reference](/reference/configuration#header-toolbar)** — every toolbar option.

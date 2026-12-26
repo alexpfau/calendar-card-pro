@@ -14,6 +14,8 @@ import { readFileSync, readdirSync, statSync, existsSync } from 'node:fs';
 import { join, dirname, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { loadConfigTables } from './load-editor-schema.mjs';
+
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const CONFIG_TS = join(ROOT, 'src/config/config.ts');
 const VIEW_TS = join(ROOT, 'src/config/view.ts');
@@ -23,16 +25,6 @@ const TODO_CONFIG_TS = join(ROOT, 'src/todos/config.ts');
 const DOCS_DIR = join(ROOT, 'docs');
 const REFERENCE_DOC = join(DOCS_DIR, 'reference/configuration.md');
 
-/**
- * The second table an option's values can be documented in.
- *
- * Per-calendar options that have no card-wide counterpart never reach the reference
- * tables — those describe the card, and the per-entity section there is a bullet list
- * pointing here. So this page carries the only row `days_of_week` has, and check 21 has
- * to read both or an enumerated option documented only here goes unchecked while the
- * gate reports a clean run.
- */
-const ENTITY_OPTIONS_DOC = join(DOCS_DIR, 'features/core-settings.md');
 const VITEPRESS_CONFIG = join(DOCS_DIR, '.vitepress/config.mts');
 const MOVED_ANCHORS = join(DOCS_DIR, '.vitepress/moved-anchors.json');
 const STYLES_TS = join(ROOT, 'src/rendering/styles.ts');
@@ -362,6 +354,9 @@ const VERIFIED_RUNTIME_FALLBACKS = new Map([
   // config/config.ts `readProfileConfig` — absent, the card's `entities` and `todo_lists` are read
   // as profiles (`config/migrate.ts`); there is nothing to fall back to.
   ['profiles', '-'],
+  // config/view.ts `VIEW_BLOCKS` — absent, a layout reads the card's lines and its own defaults.
+  ['time_grid', '-'],
+  ['month', '-'],
   // utils/weather-position.ts `weatherEntityOf` — absent, and no top-level `weather:` naming an
   // entity as written before v6, means no layout draws weather; there is nothing to fall back to.
   ['weather_entity', '-'],
@@ -383,17 +378,52 @@ function readReferenceRows() {
   const doc = readFileSync(REFERENCE_DOC, 'utf8');
   const out = new Map();
   for (const line of doc.split('\n')) {
-    const m = line.match(/^\|\s*`([a-z0-9_]+)`\s*\|([^|]*)\|([^|]*)\|/);
-    if (m) out.set(m[1], { type: m[2].trim(), def: m[3].trim() });
+    // An option Agenda alone reads has its row there, `agenda → event_order`. A `mode` or `modes` is
+    // no option of the card, and `checkLayoutRows` reads those.
+    const m = line.match(/^\|\s*`(?:agenda → )?([a-z0-9_]+)`\s*\|([^|]*)\|([^|]*)\|/);
+    if (m && !['mode', 'modes'].includes(m[1])) {
+      out.set(m[1], { type: m[2].trim(), def: m[3].trim() });
+    }
   }
   assertFound(out, 'option table rows', REFERENCE_DOC);
   return out;
 }
 
-function checkDefaults(defaults, rows, resolveConstant) {
+/**
+ * The options v8 gave another place, which `DEFAULT_CONFIG` still holds for older cards. Each has its
+ * row under the reference's Older Lines, saying where it went, and its default is no reader's concern.
+ */
+const OLDER_LINES = '## 🕰️ Older Lines';
+const MOVED_OPTIONS = ['list', 'column', 'entities', 'todo_lists', 'identities'];
+const MOVED_TOOLBAR = ['view_switcher_layouts'];
+const MOVED_TODOS = ['view_in'];
+
+/** Requires a row under Older Lines for each option v8 gave another place. */
+function checkOlderLines() {
+  const older = readFileSync(REFERENCE_DOC, 'utf8').split(OLDER_LINES)[1];
+  if (older === undefined) {
+    error(`docs/reference/configuration.md: no "${OLDER_LINES}" section`);
+    return;
+  }
+  for (const name of [
+    ...MOVED_OPTIONS,
+    ...MOVED_TOOLBAR.map((key) => `toolbar → ${key}`),
+    ...MOVED_TODOS.map((key) => `todos → ${key}`),
+  ]) {
+    if (!older.includes(`| \`${name}\``)) {
+      error(`${name}: v8 gave it another place, and the reference's Older Lines don't say which`);
+    }
+  }
+}
+
+function checkDefaults(defaults, rows, resolveConstant, tables) {
   for (const [key, { raw, comment }] of defaults) {
     if (!rows.has(key)) {
       error(`${key}: in DEFAULT_CONFIG but has no row in docs/reference/configuration.md`);
+      continue;
+    }
+    if (MOVED_OPTIONS.includes(key)) {
+      runtimeFallbacksSeen.add(key);
       continue;
     }
     const { def } = rows.get(key);
@@ -422,7 +452,8 @@ function checkDefaults(defaults, rows, resolveConstant) {
       continue;
     }
 
-    let codeValue = raw;
+    // The merged default is the view v7 called `list`; written, v8 calls it Agenda.
+    let codeValue = key === 'view' ? 'agenda' : raw;
     if (/^[A-Z]/.test(raw) && raw.includes('.')) {
       const resolved = resolveConstant(raw);
       if (resolved === null) {
@@ -443,7 +474,8 @@ function checkDefaults(defaults, rows, resolveConstant) {
   }
 
   for (const key of rows.keys()) {
-    if (!defaults.has(key)) {
+    // What v8 alone reads is never merged into the older shape's defaults; `card_id` is the editor's.
+    if (!defaults.has(key) && !(key in tables.V8_KEYS.root) && key !== 'card_id') {
       warn(
         `${key}: documented in the reference but not in DEFAULT_CONFIG — stale row, or an optional field with no default`,
       );
@@ -1582,100 +1614,99 @@ function checkCrossLinks(docs) {
 }
 
 // ---------------------------------------------------------------------------
-// Check 16 — documented column-only defaults match COLUMN_DEFAULTS
+// Check 16 — every option of a layout has its row, under the path the card reads it at
 // ---------------------------------------------------------------------------
 
 /**
- * Check 1 reconciles `DEFAULT_CONFIG` only; column-only defaults live in
- * `COLUMN_DEFAULTS` and use `column → key` rows in the reference.
+ * The reference's rows by their whole path, `agenda → day_cards → min_day_width`, those under Older
+ * Lines aside.
  */
-function readColumnDefaults() {
-  const src = readFileSync(VIEW_TS, 'utf8');
-  const block = src.match(/COLUMN_DEFAULTS[^=]*=\s*\{([\s\S]*?)\n\}/);
-  if (!block) {
-    console.error(`\n✗ FATAL: could not locate COLUMN_DEFAULTS in ${relative(ROOT, VIEW_TS)}.\n`);
-    process.exit(2);
-  }
-
-  const out = new Map();
-  for (const line of block[1].split('\n')) {
-    const m = line.match(/^ {2}([a-z0-9_]+):\s*(.+?),?\s*$/);
-    if (m) out.set(m[1], m[2].replace(/,\s*$/, '').trim());
-  }
-  assertFound(out, 'COLUMN_DEFAULTS keys', VIEW_TS);
-  return out;
-}
-
-function readColumnRows() {
-  const doc = readFileSync(REFERENCE_DOC, 'utf8');
+function readPathRows() {
+  const doc = readFileSync(REFERENCE_DOC, 'utf8').split(OLDER_LINES)[0];
   const out = new Map();
   for (const line of doc.split('\n')) {
-    // The arrow is what distinguishes a nested column-only row from a top-level one.
-    const m = line.match(/^\|\s*`column\s*→\s*([a-z0-9_]+)`\s*\|([^|]*)\|([^|]*)\|/);
-    if (m) out.set(m[1], { type: m[2].trim(), def: m[3].trim() });
+    const m = line.match(/^\|\s*`([a-z0-9_]+(?: → [a-z0-9_]+)*)`\s*\|([^|]*)\|([^|]*)\|(.*)\|$/);
+    if (m) out.set(m[1], { type: m[2].trim(), def: m[3].trim(), text: m[4].trim() });
   }
-  assertFound(out, 'column-only option rows', REFERENCE_DOC);
+  assertFound(out, 'option rows', REFERENCE_DOC);
   return out;
 }
 
 /**
- * Column-only options whose default is computed rather than constant, and which
- * therefore have no `COLUMN_DEFAULTS` entry to reconcile against.
+ * Reconciles a layout's rows with `config/v8/layouts.ts`, in both directions. What a layout says for
+ * all of its modes (`mode`, `modes`), what its modes share and what one of them has to itself each need
+ * a row at the path the card reads it at; and a row under a layout has to name something it reads
+ * there, so a path from v7, or one mode's option under another, fails rather than teaching a line that
+ * does nothing. `weather` has a section of its own.
  *
- * Listing dynamic rows here keeps every documented row either checked against code or
- * named as an exception. `min_days_to_show` is documented as its usual value,
- * `COLUMN_MIN_DAYS_DEFAULT`, read from the source so the two cannot drift; the row's
- * description says what changes it.
+ * @param tables - From `loadConfigTables`
+ * @param rows - From `readPathRows`
+ * @returns The rows reconciled
  */
-function readColumnMinDaysDefault() {
-  const src = readFileSync(VIEW_TS, 'utf8');
-  const m = src.match(/^export const COLUMN_MIN_DAYS_DEFAULT = (\d+);$/m);
-  if (!m) {
-    console.error(
-      `\n✗ FATAL: could not locate COLUMN_MIN_DAYS_DEFAULT in ${relative(ROOT, VIEW_TS)}.\n`,
-    );
-    process.exit(2);
-  }
-  return `\`${m[1]}\``;
-}
-
-const DYNAMIC_COLUMN_DEFAULTS = new Map([['min_days_to_show', readColumnMinDaysDefault()]]);
-
-function checkColumnDefaults(columnDefaults, columnRows) {
-  for (const [key, expected] of DYNAMIC_COLUMN_DEFAULTS) {
-    if (columnDefaults.has(key)) {
-      error(
-        `column → ${key}: listed as a dynamic default in check-docs but now has a ` +
-          `COLUMN_DEFAULTS entry — drop the exemption so the value is reconciled`,
-      );
-    } else if (!columnRows.has(key)) {
-      error(`column → ${key}: has no row in docs/reference/configuration.md`);
-    } else if (normalise(columnRows.get(key).def) !== normalise(expected)) {
-      error(
-        `column → ${key}: docs say ${columnRows.get(key).def} but its default is ` +
-          `${expected}, computed by resolveMinDaysToShow`,
-      );
+function checkLayoutRows(tables, rows) {
+  const { LAYOUTS, isDisplayOption } = tables;
+  const defaults = new Map([
+    ['agenda → day_cards → min_days_to_show', tables.COLUMN_MIN_DAYS_DEFAULT],
+    ['month → weeks → count', tables.WEEKS_SHOWN],
+    ['year → max_rows', tables.YEAR_ROWS],
+    ['narrow → below', tables.NARROW_BELOW],
+    ['overlay → days_to_show', tables.OVERLAY_DEFAULTS.days_to_show],
+  ]);
+  const needed = new Map();
+  for (const [layout, { modes, opens, shared, frame }] of Object.entries(LAYOUTS)) {
+    const own = {
+      agenda: tables.COLUMN_DEFAULTS,
+      time_grid: tables.TIME_GRID_DEFAULTS,
+      month: tables.MONTH_DEFAULTS,
+    }[layout];
+    for (const key of [...frame, ...shared]) {
+      if (key !== 'weather') needed.set(`${layout} → ${key}`, own?.[key]);
+    }
+    needed.set(`${layout} → mode`, opens);
+    needed.set(`${layout} → modes`, undefined);
+    for (const [mode, row] of Object.entries(modes)) {
+      for (const key of row.own) needed.set(`${layout} → ${mode} → ${key}`, own?.[key]);
     }
   }
+  // Written by v8 alone, so v7's table of a view's own defaults says nothing of it.
+  needed.set('month → weeks → count', undefined);
 
-  for (const [key, raw] of columnDefaults) {
-    if (!columnRows.has(key)) {
-      error(
-        `column → ${key}: in COLUMN_DEFAULTS but has no row in docs/reference/configuration.md`,
-      );
+  for (const [path, value] of needed) {
+    const row = rows.get(path);
+    if (!row) {
+      error(`${path}: an option of that layout without a row in docs/reference/configuration.md`);
       continue;
     }
-    const { def } = columnRows.get(key);
-    if (normalise(def) !== normalise(raw)) {
-      error(`column → ${key}: docs say ${def} but COLUMN_DEFAULTS has \`${raw}\``);
+    const expected = defaults.get(path) ?? value;
+    if (expected !== undefined && normalise(row.def) !== normalise(expected)) {
+      error(`${path}: docs say ${row.def} but its default is \`${expected}\``);
     }
   }
-
-  for (const key of columnRows.keys()) {
-    if (!columnDefaults.has(key) && !DYNAMIC_COLUMN_DEFAULTS.has(key)) {
-      warn(`column → ${key}: documented in the reference but not in COLUMN_DEFAULTS — stale row`);
+  for (const [path, value] of defaults) {
+    if (needed.has(path)) continue;
+    if (normalise(rows.get(path)?.def ?? '') !== normalise(value)) {
+      error(
+        `${path}: docs say ${rows.get(path)?.def ?? 'nothing'} but its default is \`${value}\``,
+      );
     }
   }
+  let checked = 0;
+  for (const [path, { text }] of rows) {
+    const [layout, ...rest] = path.split(' → ');
+    if (!LAYOUTS[layout] || rest.length === 0) continue;
+    checked += 1;
+    const modes = Object.keys(LAYOUTS[layout].modes);
+    if (rest.length === 1 && rest[0] === 'mode') {
+      const missing = modes.filter((mode) => !text.includes(`\`${mode}\``));
+      if (missing.length) error(`${path}: its row never names ${missing.join(', ')}`);
+    }
+    if (needed.has(path)) continue;
+    const readers = rest.length === 2 && modes.includes(rest[0]) ? [rest[0]] : modes;
+    if (!readers.some((mode) => isDisplayOption({ layout, mode }, rest.at(-1)))) {
+      error(`${path}: has a row in the reference, but the card reads nothing there`);
+    }
+  }
+  return checked;
 }
 
 // ---------------------------------------------------------------------------
@@ -1727,6 +1758,7 @@ function readToolbarRows() {
 
 function checkToolbarDefaults(toolbarDefaults, toolbarRows) {
   for (const [key, raw] of toolbarDefaults) {
+    if (MOVED_TOOLBAR.includes(key)) continue;
     if (!toolbarRows.has(key)) {
       error(
         `toolbar → ${key}: in DEFAULT_CONFIG.toolbar but has no row in docs/reference/configuration.md`,
@@ -1770,6 +1802,7 @@ function readTodosRows() {
 
 function checkTodosDefaults(defaults, rows) {
   for (const [key, written] of defaults) {
+    if (MOVED_TODOS.includes(key)) continue;
     const unset = written === 'undefined';
     const raw = unset ? TODO_RUNTIME_FALLBACKS.get(key) : written;
     if (unset && raw === undefined) {
@@ -1799,10 +1832,8 @@ function checkTodosDefaults(defaults, rows) {
 }
 
 /**
- * `view` is typed as the four layouts, which is what the card renders from, so check 21 reads
- * only those; `todos` is accepted as written (`StartingEntry`, a raw type no merged configuration
- * holds). Its row has to name it all the same, or a reader cannot learn the card can start on
- * the To-dos view. Only the top-level row: the overlay's `view` reads `todos` as Grid.
+ * `view`'s row has to name `todos` beside the layouts, or a reader cannot learn the card can start
+ * on the To-dos view. Only the top-level row: the overlay's `view` reads `todos` as Grid.
  */
 function checkStartingEntries() {
   const row = readFileSync(REFERENCE_DOC, 'utf8')
@@ -2257,6 +2288,7 @@ function report(counts) {
       `${counts.releases} release lines documented, ${counts.links} internal links checked, ` +
       `${counts.siteLinks} absolute site links checked, ` +
       `${counts.gates} CI gates checked, ` +
+      `${counts.layoutRows} rows of a layout's own options checked, ` +
       `${counts.enums} enumerated options checked, ` +
       `${counts.sentinels} sentinel rows checked, ` +
       `${counts.gridDefaults} grid divergent defaults reconciled, ` +
@@ -2300,11 +2332,11 @@ function report(counts) {
 }
 
 // ---------------------------------------------------------------------------
-// Check 17 — options whose column-view default differs are documented as such
+// Check 17 — an option a layout starts from another default says so in its row
 // ---------------------------------------------------------------------------
 
 /**
- * Shared options with column-view default overrides must say so in the reference table.
+ * A view's table of defaults that differ from the card's, as written in `view.ts`.
  */
 function readDefaultOverrides(table) {
   const src = readFileSync(VIEW_TS, 'utf8');
@@ -2323,33 +2355,29 @@ function readDefaultOverrides(table) {
   return out;
 }
 
-/** The column table, named so the call sites read as two instances of one check. */
-function readColumnDefaultOverrides() {
-  return readDefaultOverrides('COLUMN_DEFAULT_OVERRIDES');
-}
+/**
+ * Each layout's defaults of its own, by the name the reference calls the layout: a reader looking up
+ * an option sees there that Grid starts from another value. The row says it as "`12px` in Grid". A
+ * value too long to stand in a sentence, a color mix, is left to the layout's own page.
+ */
+const OWN_DEFAULTS = {
+  COLUMN_DEFAULT_OVERRIDES: 'Day Cards',
+  TIME_GRID_DEFAULT_OVERRIDES: 'Grid',
+  MONTH_DEFAULT_OVERRIDES: 'Month',
+};
 
-function checkColumnDefaultOverrides(overrides) {
-  const doc = readFileSync(REFERENCE_DOC, 'utf8');
-  const descriptions = new Map();
-  for (const line of doc.split('\n')) {
-    const m = line.match(/^\|\s*`([a-z0-9_]+)`\s*\|([^|]*)\|([^|]*)\|([^|]*)\|/);
-    if (m) descriptions.set(m[1], m[4].trim());
-  }
-
-  for (const [key, value] of overrides) {
-    const description = descriptions.get(key);
-    if (description === undefined) {
-      error(
-        `${key}: in COLUMN_DEFAULT_OVERRIDES but has no row in docs/reference/configuration.md`,
-      );
-      continue;
-    }
-    const required = `Column view defaults this to \`${value}\``;
-    if (!description.includes(required)) {
-      error(
-        `${key}: column view defaults it to \`${value}\`, but its reference row does not say so — ` +
-          `the description must contain "${required}"`,
-      );
+function checkOwnDefaults(tables, rows) {
+  for (const [table, name] of Object.entries(OWN_DEFAULTS)) {
+    for (const [key, value] of Object.entries(tables[table])) {
+      const row = rows.get(key) ?? rows.get(`agenda → ${key}`);
+      if (!row) {
+        error(`${key}: in ${table} but has no row in docs/reference/configuration.md`);
+      } else if (String(value).length <= 12 && !row.text.includes(`\`${value}\` in ${name}`)) {
+        error(
+          `${key}: ${name} starts it from \`${value}\`, but its reference row does not say so — ` +
+            `the description must contain "\`${value}\` in ${name}"`,
+        );
+      }
     }
   }
 }
@@ -2602,7 +2630,7 @@ function checkGateLists() {
  * authority on what the reference row has to list. One level of alias
  * indirection is resolved so `position?: WeatherPosition` is covered too.
  */
-function readEnumOptions() {
+function readEnumOptions(tables) {
   const src = readFileSync(TYPES_TS, 'utf8');
   const literals = (text) => (text.match(/'[a-z0-9_-]+'/g) || []).map((s) => s.slice(1, -1));
 
@@ -2627,9 +2655,11 @@ function readEnumOptions() {
   // An option of the `overlay:` block's own, beside the card's options it takes: its row is checked
   // against its own type, not against a same-named option elsewhere (`toolbar → size`).
   if (aliases.has('OverlaySize')) out.set('overlay → size', aliases.get('OverlaySize'));
-  // `narrow:` is v8's alone and names v8's layouts, not the views the card's `view` is typed as.
-  // Year joins them once the card draws it.
-  out.set('narrow → view', ['agenda', 'time_grid', 'month', 'todos']);
+  // The merged configuration's `view` is typed as the views that draw; written, it names v8's layouts.
+  const layouts = Object.keys(tables.LAYOUTS);
+  out.set('view', [...layouts, 'todos']);
+  out.set('narrow → view', [...layouts, 'todos']);
+  out.set('overlay → view', layouts);
   assertFound(out, 'enumerated options', TYPES_TS);
   return out;
 }
@@ -2643,7 +2673,7 @@ function readEnumOptions() {
  * which is how a reader learns an option cannot do something it can.
  */
 function checkEnumValues(enums) {
-  const sources = [REFERENCE_DOC, ENTITY_OPTIONS_DOC].map((file) => ({
+  const sources = [REFERENCE_DOC].map((file) => ({
     file,
     lines: readFileSync(file, 'utf8').split('\n'),
   }));
@@ -2799,7 +2829,7 @@ function readSentinelOptions() {
  * @returns {number} rows checked
  */
 function checkSentinelValues(sentinels) {
-  const sources = [REFERENCE_DOC, ENTITY_OPTIONS_DOC].map((file) => ({
+  const sources = [REFERENCE_DOC].map((file) => ({
     file,
     lines: readFileSync(file, 'utf8').split('\n'),
   }));
@@ -3656,17 +3686,15 @@ function readListOnlyKeys(viewScope) {
 }
 
 /**
- * Since v5 these belong inside `list:`. Writing one at the top level still *works* —
- * that compatibility is permanent, because a YAML-mode user never opens the editor that
- * would move it — but an example teaching the old arrangement teaches a reader to write
- * a config the editor will silently rewrite under them.
+ * These belong to Agenda, inside `agenda:`. Written at the top level they still *work*, but
+ * an example that does so reads as though Grid and Month knew them too.
  *
  * `RELEASE_NOTES.md` is exempt for the reason `AGENTS.md` gives: it records what was
  * announced at the time and is not rewritten. `whats-new.md` is exempt on the same
  * grounds.
  *
  * The check reads column 0 only, so a per-calendar `compact_events_to_show` under
- * `entities:` is untouched — that one is an entity option and has no `list:` home.
+ * `calendars:` is untouched — that one is a calendar's own option.
  *
  * @param {string[]} docs - Every published page
  * @param {Set<string>} listOnly - Keys from `readListOnlyKeys`
@@ -3692,7 +3720,7 @@ function checkListBlockExamples(docs, listOnly) {
         if (key && listOnly.has(key[1])) {
           error(
             `${rel}:${line0 + 1 + i}: \`${key[1]}\` is list-only and sits at the top level — ` +
-              'move it inside a `list:` block',
+              'move it inside an `agenda:` block',
           );
         }
       });
@@ -3702,33 +3730,15 @@ function checkListBlockExamples(docs, listOnly) {
 }
 
 // ---------------------------------------------------------------------------
-// Check 32 — the "no effect" lists name exactly what VIEW_SCOPE withholds
+// Check 32 — the "no effect" lists name exactly what a layout does nothing with
 // ---------------------------------------------------------------------------
 
-/**
- * Where each view's inert options are listed and explained. The reference list is
- * reconciled in both directions; the feature-page section must at least name each one,
- * since it also names the options to use instead.
- */
-const NO_EFFECT_SURFACES = [
-  {
-    view: 'column',
-    list: '### Options With No Effect in Column View',
-    page: join(DOCS_DIR, 'features/column-view.md'),
-    section: '## 💤 Options That Do Nothing in Column View',
-  },
-  {
-    view: 'grid',
-    list: '### Options With No Effect in Grid View',
-    page: join(DOCS_DIR, 'features/grid-view.md'),
-    section: '## 🚫 Options That Do Nothing in Grid View',
-  },
-  {
-    view: 'month',
-    list: '### Options With No Effect in Month View',
-    page: join(DOCS_DIR, 'features/month-view.md'),
-    section: '## 🚫 Options That Do Nothing in Month View',
-  },
+/** Where the reference lists what a layout leaves out, and a mode that answers for it. */
+const NO_EFFECT_LISTS = [
+  { heading: '### In Summary', layout: 'agenda', mode: 'summary' },
+  { heading: '### In Day Cards', layout: 'agenda', mode: 'day_cards' },
+  { heading: '### In Grid', layout: 'time_grid', mode: 'days' },
+  { heading: '### In Month', layout: 'month', mode: 'full_month' },
 ];
 
 /**
@@ -3754,62 +3764,42 @@ function sectionBody(text, heading, rel) {
 }
 
 /**
- * Both "no effect" lists went stale without a gate noticing: six all-day and spacing
- * options were scoped away from grid in `VIEW_SCOPE`, and `event_gap` arrived scoped to
- * list and column, and neither reached the grid list. The editor withholds exactly what
- * `VIEW_SCOPE` says, so a list that disagrees with it disagrees with the editor too.
+ * Each list is the first paragraph under its heading, compared as a set with what
+ * `config/v8/layouts.ts` › `appliesToMode` says, both ways: an option some layout takes from its block
+ * and this one does nothing with must be listed, and a listed one must be such. The editor withholds
+ * by the same table, so a list that disagrees with it disagrees with the editor too.
  *
- * The reference list is the first paragraph under its heading and is compared as a set,
- * both ways: an option `VIEW_SCOPE` keeps out of the view must be listed, and a listed
- * option must be one it keeps out. A parenthesized note after a name, such as
- * "(card-wide and per-entity)", is ignored.
- *
- * @param {Map<string, Set<string>>} viewScope - From `readViewScope`
- * @returns The number of inert options reconciled across the views listed
+ * @param tables - From `loadConfigTables`
+ * @returns The number of options reconciled across the lists
  */
-function checkNoEffectLists(viewScope) {
+function checkNoEffectLists({ LAYOUTS, displayOptions, appliesToMode }) {
   const reference = readFileSync(REFERENCE_DOC, 'utf8');
   const refRel = relative(ROOT, REFERENCE_DOC);
+  // Year takes two options and has no list: its table is all it reads.
+  const every = new Set(
+    Object.entries(LAYOUTS)
+      .filter(([layout]) => layout !== 'year')
+      .flatMap(([layout, { modes }]) =>
+        Object.keys(modes).flatMap((mode) => displayOptions({ layout, mode })),
+      ),
+  );
   let reconciled = 0;
-
-  for (const { view, list, page, section } of NO_EFFECT_SURFACES) {
-    const inert = new Set([...viewScope].filter(([, views]) => !views.has(view)).map(([k]) => k));
-    assertFound(inert, `options VIEW_SCOPE keeps out of ${view} view`, VIEW_TS);
+  for (const { heading, layout, mode } of NO_EFFECT_LISTS) {
+    const inert = new Set([...every].filter((key) => !appliesToMode(key, { layout, mode })));
+    assertFound(inert, `options ${mode} leaves out`, VIEW_TS);
     reconciled += inert.size;
-
-    const body = sectionBody(reference, list, refRel);
-    if (body !== null) {
-      const paragraph = body.trim().split(/\n\s*\n/)[0];
-      const listed = new Set([...paragraph.matchAll(/`([a-z0-9_]+)`/g)].map((m) => m[1]));
-      for (const key of inert) {
-        if (!listed.has(key)) {
-          error(
-            `${refRel}: "${list.replace(/^#+\s*/, '')}" omits \`${key}\`, which VIEW_SCOPE ` +
-              `keeps out of ${view} view`,
-          );
-        }
-      }
-      for (const key of listed) {
-        if (!inert.has(key)) {
-          error(
-            `${refRel}: "${list.replace(/^#+\s*/, '')}" lists \`${key}\`, but VIEW_SCOPE ` +
-              `says it affects ${view} view`,
-          );
-        }
-      }
+    const body = sectionBody(reference, heading, refRel);
+    if (body === null) continue;
+    const paragraph = body.trim().split(/\n\s*\n/)[0];
+    const listed = new Set([...paragraph.matchAll(/`([a-z0-9_]+)`/g)].map((m) => m[1]));
+    const title = heading.replace(/^#+\s*/, '');
+    for (const key of inert) {
+      if (!listed.has(key))
+        error(`${refRel}: "${title}" omits \`${key}\`, which does nothing there`);
     }
-
-    const pageRel = relative(ROOT, page);
-    const explained = sectionBody(readFileSync(page, 'utf8'), section, pageRel);
-    if (explained !== null) {
-      for (const key of inert) {
-        if (!new RegExp('`' + escapeForRegExp(key) + '`').test(explained)) {
-          error(
-            `${pageRel}: "${section.replace(/^#+\s*\S+\s*/, '')}" never names \`${key}\`, ` +
-              `which VIEW_SCOPE keeps out of ${view} view`,
-          );
-        }
-      }
+    for (const key of listed) {
+      if (!inert.has(key))
+        error(`${refRel}: "${title}" lists \`${key}\`, which does something there`);
     }
   }
   return reconciled;
@@ -4382,15 +4372,18 @@ async function main() {
   const digestFlag = process.argv.indexOf('--digest');
   if (digestFlag !== -1) process.exit(printCardNameDigest(process.argv[digestFlag + 1]));
 
+  const tables = await loadConfigTables(ROOT);
   const defaults = readDefaults();
   const rows = readReferenceRows();
   const fields = readConfigFields();
   const docs = listDocs();
   assertFound(docs, 'markdown pages', DOCS_DIR);
 
-  checkDefaults(defaults, rows, buildConstantResolver());
-  checkColumnDefaults(readColumnDefaults(), readColumnRows());
-  checkColumnDefaultOverrides(readColumnDefaultOverrides());
+  checkDefaults(defaults, rows, buildConstantResolver(), tables);
+  checkOlderLines();
+  const pathRows = readPathRows();
+  const layoutRows = checkLayoutRows(tables, pathRows);
+  checkOwnDefaults(tables, pathRows);
   const gridDefaults = checkGridDefaultOverrides(
     readDefaultOverrides('TIME_GRID_DEFAULT_OVERRIDES'),
   );
@@ -4422,7 +4415,7 @@ async function main() {
   const gates = checkGateLists();
   const readmeAnchors = checkReadmeFragmentLinks();
   const version = checkReleaseVersion();
-  const enums = checkEnumValues(readEnumOptions());
+  const enums = checkEnumValues(readEnumOptions(tables));
   const sentinels = checkSentinelValues(readSentinelOptions());
   const runtimeEnums =
     checkRuntimeEnumTables(readRuntimeEnums(), docs) +
@@ -4433,7 +4426,7 @@ async function main() {
   const themed = checkThemeDefaults(readThemeTable());
   const viewScope = readViewScope();
   const listFences = checkListBlockExamples(docs, readListOnlyKeys(viewScope));
-  const inertOptions = checkNoEffectLists(viewScope);
+  const inertOptions = checkNoEffectLists(tables);
   const citations = checkCitations();
   const languages = checkLanguageCounts() + (await checkEditorBreakdown());
   const thirdParty = checkThirdPartyCards();
@@ -4449,6 +4442,7 @@ async function main() {
       links,
       siteLinks,
       gates,
+      layoutRows,
       enums,
       sentinels,
       gridDefaults,

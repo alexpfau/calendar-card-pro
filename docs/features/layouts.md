@@ -103,6 +103,7 @@ as a list and show this week on the grid:
 
 ```yaml
 type: custom:calendar-card-pro
+config_version: 8
 profiles:
   - calendars:
       - calendar.anna
@@ -139,6 +140,6 @@ never loads anything. The rest of the card follows the layout on screen:
 **→ [Column View](/features/column-view)** — what column may override, and what it ignores.
 **→ [Grid View](/features/grid-view)** — the same for the time grid.
 **→ [Month View](/features/month-view)** — the same for the month, which shows its weeks whatever `days_to_show` says.
-**→ [List-Only Options in the configuration reference](/reference/configuration#list-only-options)** — the ten options only list reads.
+**→ [Agenda in the configuration reference](/reference/configuration#agenda)** — the ten options only list reads.
 
-**→ [Core Settings in the configuration reference](/reference/configuration#core-settings)** — `view`, `days_to_show` and the options only one layout has.
+**→ [Days & Events in the configuration reference](/reference/configuration#days-events)** — `view`, `days_to_show` and the options only one layout has.

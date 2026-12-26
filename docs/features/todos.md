@@ -13,7 +13,7 @@ lane, color and avatar.
 
 ```yaml
 type: custom:calendar-card-pro
-config_version: 7
+config_version: 8
 profiles:
   - name: Family
     calendars:
@@ -76,7 +76,7 @@ events.
 
 ```yaml
 type: custom:calendar-card-pro
-config_version: 7
+config_version: 8
 profiles:
   - name: Anna
     person: person.anna
@@ -140,7 +140,7 @@ written twice. A list no one person fits, such as the household's, takes a profi
 
 ```yaml
 type: custom:calendar-card-pro
-config_version: 7
+config_version: 8
 lanes: true
 profiles:
   - name: Anna
@@ -188,7 +188,7 @@ person their own to-dos.
 
 ```yaml
 type: custom:calendar-card-pro
-config_version: 7
+config_version: 8
 profiles:
   - name: Anna
     visibility:
@@ -239,7 +239,7 @@ list, and its first new to-do brings it back.
 
 ```yaml
 type: custom:calendar-card-pro
-config_version: 7
+config_version: 8
 profiles:
   - name: Family
     calendars:
@@ -492,7 +492,7 @@ as the household's, has a lane of its own.
 
 ```yaml
 type: custom:calendar-card-pro
-config_version: 7
+config_version: 8
 lanes: true
 profiles:
   - name: Anna
@@ -560,7 +560,7 @@ where its days would be too narrow beside it, and its wide form again once the s
 
 ```yaml
 type: custom:calendar-card-pro
-config_version: 7
+config_version: 8
 profiles:
   - name: Family
     calendars:
@@ -659,7 +659,7 @@ Shopping alone, a swipe to Household, and **All** to bring every list back.
 
 ```yaml
 type: custom:calendar-card-pro
-config_version: 7
+config_version: 8
 profiles:
   - name: Family
     calendars:
@@ -709,7 +709,7 @@ per list.
 
 ```yaml
 type: custom:calendar-card-pro
-config_version: 7
+config_version: 8
 profiles:
   - name: Anna
     person: person.anna
@@ -822,7 +822,7 @@ both, the rows, headers and gaps grow into whatever room the lists leave.
 
 ```yaml
 type: custom:calendar-card-pro
-config_version: 7
+config_version: 8
 profiles:
   - name: Family
     calendars:
@@ -886,7 +886,7 @@ The To-dos view takes the calendar's place in the card, for working through the 
 
 ```yaml
 type: custom:calendar-card-pro
-config_version: 7
+config_version: 8
 profiles:
   - name: Family
     calendars:
@@ -1018,7 +1018,7 @@ the view can be a short "next tasks" tile beside other cards.
 
 ```yaml
 type: custom:calendar-card-pro
-config_version: 7
+config_version: 8
 profiles:
   - name: Home
     todo_lists:
@@ -1049,7 +1049,7 @@ Open a list and use **Sort by** in its header to change the order of its open to
 
 ```yaml
 type: custom:calendar-card-pro
-config_version: 7
+config_version: 8
 profiles:
   - name: Home
     todo_lists:
@@ -1084,7 +1084,7 @@ one.
 
 ```yaml
 type: custom:calendar-card-pro
-config_version: 7
+config_version: 8
 profiles:
   - name: Home
     todo_lists:
@@ -1146,7 +1146,7 @@ pills, **Add Date** first, which opens a menu of days, with **Cancel** and **Add
   you look at another list or layout, and when you close the card opened full size.
 - **This Weekend** is the next day of the weekend, or today on a weekend, and **Next Week** the
   first day of next week, as the card's
-  [`first_day_of_week`](/reference/configuration#week-numbers-horizontal-separators) counts weeks.
+  [`first_day_of_week`](/reference/configuration#week-numbers-separators) counts weeks.
   The weekend is the one the calendar shades: it follows the
   [country set in Home Assistant](/features/filtering#showing-a-calendar-on-weekdays-only), or its
   language when no country is set, so it is Friday and Saturday in Israel and Sunday alone in
@@ -1267,7 +1267,7 @@ Thursday pressed at 9:00 in Grid, then **To-do**: the to-do stands on its day wh
 
 ```yaml
 type: custom:calendar-card-pro
-config_version: 7
+config_version: 8
 profiles:
   - name: Family
     calendars:
@@ -1689,7 +1689,7 @@ neither.
 
 ```yaml
 type: custom:calendar-card-pro
-config_version: 7
+config_version: 8
 profiles:
   - name: Family
     calendars:
@@ -1798,7 +1798,7 @@ same lists hidden.
 
 ```yaml
 type: custom:calendar-card-pro
-config_version: 7
+config_version: 8
 profiles:
   - name: Family
     calendars:
@@ -1828,8 +1828,8 @@ A card whose profiles hold lists and no calendars shows its lists alone, such as
 
 ```yaml
 type: custom:calendar-card-pro
+config_version: 8
 title: Shopping
-config_version: 7
 profiles:
   - name: Groceries
     todo_lists:

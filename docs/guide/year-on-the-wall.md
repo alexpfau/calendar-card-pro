@@ -116,4 +116,4 @@ See [Where the Year Begins](/features/year-view#where-the-year-begins).
 - [Year](/features/year-view) — every option of the year, and what a press on it does
 - [Family Hub](/guide/family-calendar) — a wall for this week rather than this year
 - [Birthdays & Holidays](/guide/birthdays-and-holidays) — the next two months of the same dates as a list
-- [Configuration Reference](/reference/configuration#year-options) — the complete option table
+- [Configuration Reference](/reference/configuration#year) — the complete option table

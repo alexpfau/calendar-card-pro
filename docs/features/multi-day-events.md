@@ -187,4 +187,4 @@ and the panel show a multi-day event on every day it covers, and with `show_past
 bar keeps its earlier days there until the whole event is past. `multiday_banners` applies to Grid's
 banners too, and a calendar's own value wins over the card's.
 
-This page covers `split_multiday_events`, in [Core Settings in the configuration reference](/reference/configuration#core-settings), and the day counter on unsplit events, which `show_progress_bar` turns on, in [Event Column](/reference/configuration#event-column).
+This page covers `split_multiday_events`, in [Days & Events in the configuration reference](/reference/configuration#days-events), and the day counter on unsplit events, which `show_progress_bar` turns on, in [Events](/reference/configuration#events).

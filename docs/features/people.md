@@ -13,7 +13,7 @@ calendar and the shopping list as the family's.
 
 ```yaml
 type: custom:calendar-card-pro
-config_version: 7
+config_version: 8
 profiles:
   - id: anna
     name: Anna
@@ -488,5 +488,5 @@ rather than going back; see
 Every option of `profiles` is in the configuration reference.
 
 **→ [Profiles in the configuration reference](/reference/configuration#profiles)** — every option of a profile, a calendar under it and a list under it.
-**→ [Per-Entity Options in the configuration reference](/reference/configuration#per-entity-options)** — every option a calendar takes.
+**→ [A Profile's Calendars in the configuration reference](/reference/configuration#a-profiles-calendars)** — every option a calendar takes.
 **→ [To-dos in the configuration reference](/reference/configuration#to-dos)** — every option a list takes, and `todos → assignees`.

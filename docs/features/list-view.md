@@ -12,6 +12,7 @@ A card with no `view` is a list, so the smallest card is one:
 
 ```yaml
 type: custom:calendar-card-pro
+config_version: 8
 profiles:
   - calendars:
       - calendar.family
@@ -233,7 +234,7 @@ list:
   compact_days_to_show: 2 # Show only the next 2 days with events in compact mode
 ```
 
-Which days count depends on [`show_empty_days`](/reference/configuration#core-settings):
+Which days count depends on [`show_empty_days`](/reference/configuration#days-events):
 
 - **Off, the list default,** it counts days that have events, so `2` shows the next two days
   with something on, however far apart they are.
@@ -385,7 +386,7 @@ cards:
 - Expanding the second card lifts its calendars' own caps, so with a cap set it can show
   events the first card already shows.
 - A second card with nothing left shows its notice on the day the list would go on from, held
-  within the card's dates. [`hide_when_empty`](/reference/configuration#core-settings) hides
+  within the card's dates. [`hide_when_empty`](/reference/configuration#days-events) hides
   it instead.
 
 :::
@@ -421,7 +422,7 @@ list:
 
 - **It changes the order, not the dates.** The card covers the days `start_date` and
   `days_to_show` name, so a log's window starts in the past: `today-29` with 30 days is the
-  last 30 days up to today. [`show_past_events`](/reference/configuration#event-column) keeps
+  last 30 days up to today. [`show_past_events`](/reference/configuration#days-events) keeps
   the entries that have ended, and `past_event_opacity: 100` stops dimming them.
 - **Every limit keeps from the top.** `compact_events_to_show` keeps the most recent events,
   `compact_days_to_show` the most recent days with events, and a calendar's own cap its most
@@ -444,4 +445,4 @@ show puts its notice on the window's last day, at the top, and `show_empty_today
 wherever it falls.
 :::
 
-**→ [List-Only Options in the configuration reference](/reference/configuration#list-only-options)** — `event_order` beside the compact limits.
+**→ [Agenda in the configuration reference](/reference/configuration#agenda)** — `event_order` beside the compact limits.

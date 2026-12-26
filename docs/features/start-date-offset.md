@@ -122,6 +122,7 @@ If an expression is malformed — `start_of_week+xyz`, say — the card logs a w
 
 ```yaml
 type: custom:calendar-card-pro
+config_version: 8
 profiles:
   - calendars:
       - calendar.family
@@ -138,6 +139,7 @@ In column or grid view, a card too narrow for all seven days starts at today rat
 
 ```yaml
 type: custom:calendar-card-pro
+config_version: 8
 profiles:
   - calendars:
       - calendar.family
@@ -167,6 +169,7 @@ On the view the tap opens, here a subview whose path is `day`:
 
 ```yaml
 type: custom:calendar-card-pro
+config_version: 8
 profiles:
   - calendars:
       - calendar.family
@@ -179,6 +182,7 @@ On the card whose days you tap, on any view of the same dashboard:
 
 ```yaml
 type: custom:calendar-card-pro
+config_version: 8
 profiles:
   - calendars:
       - calendar.family
@@ -260,4 +264,4 @@ Tomorrow (`today+1` or `+1`) and `start_of_week`, in any case and with any space
 coming weeks from the week holding the date instead, or from today's week for those two; see
 [The Coming Weeks](/features/month-view#the-coming-weeks).
 
-`start_date` is a core option — see [Core Settings in the configuration reference](/reference/configuration#core-settings).
+`start_date` is a core option — see [Days & Events in the configuration reference](/reference/configuration#days-events).

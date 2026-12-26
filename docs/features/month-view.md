@@ -10,6 +10,7 @@ Set it with `view`:
 
 ```yaml
 type: custom:calendar-card-pro
+config_version: 8
 profiles:
   - calendars:
       - calendar.anna
@@ -391,6 +392,7 @@ last of a busy day being "+N more".
 ```yaml
 # On a Sections dashboard: the month fills its rows
 type: custom:calendar-card-pro
+config_version: 8
 profiles:
   - calendars:
       - calendar.anna
@@ -971,5 +973,5 @@ nothing, since a month has no day header for them. Nor does `event → max_lines
 forecast as an icon, a temperature and a UV index beside its title, never in words. See
 [Weather Per Layout](/features/weather#weather-per-layout).
 
-**→ [Options With No Effect in Month View](/reference/configuration#options-with-no-effect-in-month-view)** — the same options in the configuration reference.
-**→ [Month-Only Options in the configuration reference](/reference/configuration#month-only-options)** — full option table.
+**→ [What Month Leaves Out](/reference/configuration#in-month)** — the same options in the configuration reference.
+**→ [Month in the configuration reference](/reference/configuration#month)** — full option table.

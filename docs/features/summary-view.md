@@ -10,6 +10,7 @@ The summary is a mode of the agenda, beside its list:
 
 ```yaml
 type: custom:calendar-card-pro
+config_version: 8
 profiles:
   - name: Anna
     calendars:
@@ -135,4 +136,4 @@ once the card draws another layout:
 | `day_line`                                                                                                                                             | To-dos stand on the line, among the events                                                   |
 
 Both options of a summary are under
-[Summary Options](/reference/configuration#summary-options) in the reference.
+[Agenda](/reference/configuration#agenda) in the reference.

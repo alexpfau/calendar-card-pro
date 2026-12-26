@@ -149,7 +149,7 @@ In the visual editor it is **Rows of Days**, on Agenda's Size & Spacing under **
   there, and its rule on the line between the two rows.
   :::
 
-**→ [Column-Only Options in the configuration reference](/reference/configuration#column-only-options)** — `arrange`.
+**→ [Agenda in the configuration reference](/reference/configuration#agenda)** — `arrange`.
 
 ## ⚠️ When Even the Fewest Columns Will Not Fit
 
@@ -200,7 +200,7 @@ combination of the two options reads as one of the three choices. Under the head
 Sections column and on wider cards, and **This card renders** gives the width each number of
 columns needs; see [Narrow Cards](/features/editor#narrow-cards).
 
-**→ [Column-Only Options in the configuration reference](/reference/configuration#column-only-options)** — full option table.
+**→ [Agenda in the configuration reference](/reference/configuration#agenda)** — full option table.
 
 ## 📏 Cards Too Low for Day Cards
 
@@ -397,7 +397,7 @@ holds the options of every layout the card can show and says which layouts each 
 See [Options for the Selected View](/features/editor#options-for-the-selected-view).
 :::
 
-**→ [Options With No Effect in Column View](/reference/configuration#options-with-no-effect-in-column-view)** — the same options in the configuration reference.
+**→ [What Day Cards Leave Out](/reference/configuration#in-day-cards)** — the same options in the configuration reference.
 
 ## 📊 Progress Bar & Countdown
 
@@ -518,8 +518,8 @@ Set `day_header_separator_width: 0px` rather than reaching for a transparent col
 the card omits the element entirely.
 :::
 
-The `column:` block and every option inside it are listed under [Column-Only Options in the
-configuration reference](/reference/configuration#column-only-options).
+The `column:` block and every option inside it are listed under [Agenda in the
+configuration reference](/reference/configuration#agenda).
 
 For card-mod styling, note that the day container is `.day-column` here rather than list
 view's `.day-table`; both carry the same `today` / `tomorrow` / `past-day` / `future-day` /

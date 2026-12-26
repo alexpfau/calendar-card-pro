@@ -249,7 +249,7 @@ carries. Any of the four shapes can be had in any of these:
 
 - With `accent`, a calendar's own accent, its `color` or its profile's, is followed, even when
   that is a theme variable. A custom color can be a theme variable too.
-- `text` takes the color of whatever the pill wraps: [`time_color`](/reference/configuration#event-column)
+- `text` takes the color of whatever the pill wraps: [`time_color`](/reference/configuration#events)
   on the time row, the event title's color on the title. That makes it the quietest choice at
   either position: the pill reads as the text that was already there, in a capsule.
 
@@ -264,7 +264,7 @@ profiles, the same pair in `entities` is `accent_color` for the accent and `colo
 
 ::: tip Which Pair To Pick
 `subtle` in `accent` is the default and suits most dashboards. Reach for `outline` when
-[`event_background_opacity`](/reference/configuration#event-column) is high, since an outline
+[`event_background_opacity`](/reference/configuration#events) is high, since an outline
 has no fill to blend into the tinted row behind it. `allday_badge_color: text` is the one to
 pick when the pill should stay out of the way entirely, or when a calendar's accent does not
 sit well under its title. `filled` is the loud one, for when a color should read as a solid
@@ -288,7 +288,7 @@ _are_ whole days, and those rows get a pill while its first and last days keep t
   a multi-day event runs.
 - A title pill is always a single line. A title too long for the space ends in an ellipsis
   inside the pill; it does not wrap, and it does not follow
-  [`title_max_lines`](/reference/configuration#event-column), which still applies to every
+  [`title_max_lines`](/reference/configuration#events), which still applies to every
   other event.
 - Both pills size themselves from the text they wrap: the time pill from `time_font_size`, the
   title pill from `event_font_size`, whatever unit you write it in.
@@ -339,7 +339,7 @@ block to hide them in that layout alone:
 
 ```yaml
 type: custom:calendar-card-pro
-config_version: 7
+config_version: 8
 profiles:
   - name: Anna
     person: person.anna # her picture leads her events
@@ -387,7 +387,7 @@ Day Panel follows Month's setting even when it opens from another layout.
 **Calendar Labels** is the first chip in Visible Event Parts, on the Events page of each layout.
 :::
 
-**→ [Event Column](/reference/configuration#event-column)** — `show_labels` is listed there with the other options for what an event shows.
+**→ [Events](/reference/configuration#events)** — `show_labels` is listed there with the other options for what an event shows.
 
 ### Hiding The Time Row
 
@@ -1254,7 +1254,7 @@ Events**, in every layout.
 
 :::
 
-**→ [Event Column in the configuration reference](/reference/configuration#event-column)**
+**→ [Events in the configuration reference](/reference/configuration#events)**
 
 ## 🟢 The Now Indicator
 
@@ -1314,7 +1314,7 @@ browser the same way. [Language](#language) has the whole rule.
 :::
 
 `show_now_indicator` and `now_color` are listed under
-[Event Column in the configuration reference](/reference/configuration#event-column).
+[Events in the configuration reference](/reference/configuration#events).
 
 ## ⏭️ Now & Next
 
@@ -1358,7 +1358,7 @@ events you filter out are treated as in the days below.
 | `now_next_font_size` | string  | 1.5 × `event_font_size` | The size of both lines where the card has room for it                       |
 
 In the visual editor, both are on **Card & Header**, under **Now & Next**. They are listed under
-[Header in the configuration reference](/reference/configuration#header).
+[Header & Toolbar in the configuration reference](/reference/configuration#header-toolbar).
 
 ## 🎨 Event Text in Calendar Colors
 
@@ -1374,6 +1374,7 @@ drawn in a contrasting one. Here only the time follows the calendar; the title k
 
 ```yaml
 type: custom:calendar-card-pro
+config_version: 8
 profiles:
   - calendars:
       - entity: calendar.work
@@ -1420,7 +1421,7 @@ before.
 
 :::
 
-**→ [Event Column](/reference/configuration#event-column)** — every option named above.
+**→ [Events](/reference/configuration#events)** — every option named above.
 
 ## 🌈 Weekend Day Styling
 
@@ -1431,6 +1432,7 @@ Saturday in others.
 
 ```yaml
 type: custom:calendar-card-pro
+config_version: 8
 profiles:
   - calendars:
       - calendar.personal
@@ -1466,6 +1468,7 @@ that either.
 
 ```yaml
 type: custom:calendar-card-pro
+config_version: 8
 profiles:
   - calendars:
       - calendar.family
@@ -1569,4 +1572,4 @@ list and column view that is an event shorter than a day, such as a night shift,
 or longer draws its [day counter](/features/multi-day-events#day-counter) instead. Grid view
 keeps the bar on each day's block.
 
-Most options on this page are event column options — see [Event Column in the configuration reference](/reference/configuration#event-column). Two groups sit elsewhere: the empty-day options and `language` are card-wide and belong to [Core Settings](/reference/configuration#core-settings), and `location_icon` is per calendar, listed under [Per-Entity Options](/reference/configuration#per-entity-options).
+Most options on this page are event column options — see [Events in the configuration reference](/reference/configuration#events). Two groups sit elsewhere: the empty-day options and `language` are card-wide and belong to [Days & Events](/reference/configuration#days-events), and `location_icon` is per calendar, listed under [A Profile's Calendars](/reference/configuration#a-profiles-calendars).

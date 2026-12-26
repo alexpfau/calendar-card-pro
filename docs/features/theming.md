@@ -4,7 +4,7 @@ Calendar Card Pro takes its colors from your Home Assistant theme, and you can r
 Try these in order, and stop at the first one that does what you need:
 
 1. **A built-in option.** The card has its own color, font and spacing options, listed from
-   [Layout & Spacing](/reference/configuration#layout-spacing) on in the configuration reference.
+   [Heights, Spacing & Colors](/reference/configuration#heights-spacing-colors) on in the configuration reference.
 2. **A theme variable**, which restyles every card whose options still name it, as the defaults
    do; see [Colors From Your Theme](#colors-from-your-theme).
 3. **[card-mod](https://github.com/thomasloven/lovelace-card-mod)**, for anything else. It is a
@@ -117,6 +117,7 @@ dashboard without a line of styling. Four custom properties let a theme or card-
 
 ```yaml
 type: custom:calendar-card-pro
+config_version: 8
 profiles:
   - calendars:
       - calendar.family
@@ -206,7 +207,7 @@ for finished events therefore reaches past notices as well; to treat them differ
 `.empty-day-title` to the selector.
 :::
 
-**→ [Event Column in the configuration reference](/reference/configuration#event-column)**
+**→ [Events in the configuration reference](/reference/configuration#events)**
 
 ## 🎨 Card-Mod Examples
 
@@ -516,6 +517,7 @@ they sit in, and each chip tints itself, and each menu row washes under the poin
 
 ```yaml
 type: custom:calendar-card-pro
+config_version: 8
 profiles:
   - calendars:
       - calendar.family
@@ -574,6 +576,7 @@ color:
 
 ```yaml
 type: custom:calendar-card-pro
+config_version: 8
 profiles:
   - calendars:
       - calendar.family
@@ -609,6 +612,7 @@ The recipe reaches none of Month's events; to mark today there, use Month's
 
 ```yaml
 type: custom:calendar-card-pro
+config_version: 8
 profiles:
   - calendars:
       - calendar.family
@@ -651,6 +655,7 @@ selector reaches tomorrow's events by class. For example:
 
 ```yaml
 type: custom:calendar-card-pro
+config_version: 8
 profiles:
   - calendars:
       - calendar.family
@@ -674,6 +679,7 @@ without being rewritten:
 
 ```yaml
 type: custom:calendar-card-pro
+config_version: 8
 profiles:
   - calendars:
       - calendar.family
@@ -702,6 +708,7 @@ then sits on whatever is behind the card, so check that it stays readable there.
 
 ```yaml
 type: custom:calendar-card-pro
+config_version: 8
 profiles:
   - calendars:
       - calendar.family
@@ -727,10 +734,11 @@ follows the time after a dot, and list view's progress bar takes a row of its ow
 
 ```yaml
 type: custom:calendar-card-pro
+config_version: 8
 profiles:
   - calendars:
       - calendar.family
 time_position: title
 ```
 
-**→ [Layout & Spacing in the configuration reference](/reference/configuration#layout-spacing)** — the card's own color, font and spacing options.
+**→ [Heights, Spacing & Colors in the configuration reference](/reference/configuration#heights-spacing-colors)** — the card's own color, font and spacing options.

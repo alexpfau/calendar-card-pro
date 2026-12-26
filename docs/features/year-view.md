@@ -7,6 +7,7 @@ screen in a hallway or an office, where people look up when the next break is an
 
 ```yaml
 type: custom:calendar-card-pro
+config_version: 8
 profiles:
   - name: Family
     calendars:
@@ -247,4 +248,4 @@ even then, the year scrolls, opening at this month.
 - **`event_font_size` scales it all:** with larger text every month grows, and the card needs more
   width before a year fits.
 
-Every option of Year is in the [configuration reference](/reference/configuration#year-options).
+Every option of Year is in the [configuration reference](/reference/configuration#year).

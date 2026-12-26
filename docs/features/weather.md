@@ -427,4 +427,4 @@ Choose the position by the decision the forecast helps with:
 Every option on this page lives under a layout's `weather` option, except `weather_entity`, at the
 top level, and `show_weather`, which is set on a calendar under a [profile](/features/people) — see
 [Weather in the configuration reference](/reference/configuration#weather)
-and [Per-Entity Options](/reference/configuration#per-entity-options).
+and [A Profile's Calendars](/reference/configuration#a-profiles-calendars).

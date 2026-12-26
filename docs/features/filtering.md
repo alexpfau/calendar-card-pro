@@ -221,6 +221,7 @@ a clock time, and `all_day` keeps just the all-day ones.
 
 ```yaml
 type: custom:calendar-card-pro
+config_version: 8
 event_type: timed # Card-wide: no all-day events anywhere
 profiles:
   - calendars:
@@ -237,6 +238,7 @@ carry its own label and colors:
 
 ```yaml
 type: custom:calendar-card-pro
+config_version: 8
 profiles:
   - calendars:
       - entity: calendar.family
@@ -300,7 +302,7 @@ profiles:
 
 ::: warning It Only Applies While Past Events Are Hidden
 `allday_expires_at` decides _when_ an all-day event becomes past. Whether past events are
-drawn at all is [`show_past_events`](/reference/configuration#event-column), which
+drawn at all is [`show_past_events`](/reference/configuration#days-events), which
 defaults to `false` in list and column view and to `true` in grid and month view. With
 `show_past_events: true` the card is being asked to show what is over, so this option has
 nothing left to do and the event stays.
@@ -372,7 +374,7 @@ each judged separately. Column view already defaults the option to `true`.
   day**, whichever weekday that is, so that is the day the filter judges, not the date the
   event began. A calendar of single-day entries never notices the difference.
 - A day the filter empties is an empty day like any other. With
-  [`show_empty_days`](/reference/configuration#core-settings) off, the default in list view,
+  [`show_empty_days`](/reference/configuration#days-events) off, the default in list view,
   it is left out and a later one takes its place. With it on, as column view defaults to, the
   day still appears with the usual _No events_ notice.
 - By country, the weekend is Saturday and Sunday in most countries, Friday and Saturday in
@@ -889,4 +891,4 @@ you actually see: a country name removed by
 [`remove_location_country`](/features/event-content#time-location-information) is already gone,
 HTML in a description is already flattened, and a `YEAR=` marker is already stripped.
 
-**→ [Per-entity options in the configuration reference](/reference/configuration#per-entity-options)** — the full per-calendar list.
+**→ [A Profile's Calendars in the configuration reference](/reference/configuration#a-profiles-calendars)** — the full per-calendar list.

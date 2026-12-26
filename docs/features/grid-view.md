@@ -1165,5 +1165,5 @@ The other detail-row options still shape timed blocks but never reach the all-da
 `label_icon_color`, `label_image_size` and the title and weather line limits. `show_time` reaches it only to decide
 whether a [timed banner](#long-timed-events-as-banners) draws its times.
 
-**→ [Options With No Effect in Grid View](/reference/configuration#options-with-no-effect-in-grid-view)** — the same options in the configuration reference.
-**→ [Grid-Only Options in the configuration reference](/reference/configuration#grid-only-options)** — full option table.
+**→ [What Grid Leaves Out](/reference/configuration#in-grid)** — the same options in the configuration reference.
+**→ [Grid in the configuration reference](/reference/configuration#grid)** — full option table.
