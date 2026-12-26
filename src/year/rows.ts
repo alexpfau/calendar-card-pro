@@ -183,6 +183,7 @@ export class YearRows extends TrackForm<ColumnsHost, ReadonlyArray<TemplateResul
       // Rows are lower than months side by side are wide: a thousand pixels pass sixteen.
       ahead: 18,
       byYear: false,
+      waits: (month) => this._host.waits(Math.floor((month - start) / YEAR)),
       view,
       room,
       places,
@@ -452,6 +453,7 @@ export class YearRows extends TrackForm<ColumnsHost, ReadonlyArray<TemplateResul
       this._host.requestUpdate();
       return false;
     }
+    this._track.settle();
     this._track.place(track);
     if (this._isRenamed) this._host.requestUpdate();
     this._isRenamed = false;

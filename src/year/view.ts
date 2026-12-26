@@ -102,7 +102,7 @@ export interface YearHost {
 type YearForm = 'planner' | 'rows' | 'dates' | 'columns';
 
 /** The one year of the Planner and of a list of dates. */
-const HERE = { shown: [0], ahead: [], passing: [] } as const;
+const HERE = { shown: [0], ahead: [], passing: [], awaited: [] } as const;
 
 /** Whether a month has nothing to draw. */
 const isEmpty = ({ runs, tints, days }: MonthPlan): boolean =>
@@ -138,6 +138,7 @@ export class YearView {
       requestUpdate: () => _host.requestUpdate(),
       months: (turned) => this._months(turned),
       plan: (turned) => this._planOf(turned),
+      waits: (turned) => !this._hasAnswers(turned),
     };
     this._columns = new YearColumns(track);
     this._rows = new YearRows(track);
@@ -712,10 +713,14 @@ export class YearView {
 
   /** Whether everything the lists of a year's days can hold is in ({@link complete}). */
   private _isIn(turned: number): boolean {
+    return this._hasAnswers(turned) && this._host.todosIn();
+  }
+
+  /** Whether every calendar this viewer may know of has answered for a year. */
+  private _hasAnswers(turned: number): boolean {
     const { calendars } = this._host.viewer().visibility;
     const { key } = this._windowOf(this._months(turned));
-    const waits = this._events.waitingFor(key).some((id) => !calendars.has(id));
-    return this._events.has(key) && !waits && this._host.todosIn();
+    return this._events.has(key) && !this._events.waitingFor(key).some((id) => !calendars.has(id));
   }
 
   /** Counts what each day of a year holds, unless that is known. */
@@ -795,11 +800,11 @@ export class YearView {
     const months = this._months();
     this._tracked?.hold(this._focus.held);
     const track = this._tracked;
-    const { shown, ahead, passing } = track?.years ?? HERE;
+    const { shown, ahead, passing, awaited } = track?.years ?? HERE;
     const ofYear = (by: number) => (track ? this._months(by) : months);
-    const asked = this._ask(shown.map(ofYear), ahead.map(ofYear));
+    const asked = this._ask([...shown, ...awaited].map(ofYear), ahead.map(ofYear));
     // A year's plan goes with its events, but for one the track still scrolls away from.
-    const kept = [...shown, ...ahead, ...passing];
+    const kept = [...shown, ...ahead, ...passing, ...awaited];
     for (const by of [...this._plans.keys()]) {
       // One under the other, the months of every year in memory have a height of their own.
       const isHere = as === 'rows' && this._events.has(this._windowOf(this._months(by)).key);

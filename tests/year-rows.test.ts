@@ -58,6 +58,7 @@ function rowsIn(room: number | null, years: Record<number, Record<number, number
     rested: () => {},
     months,
     plan: (turned) => plans.get(turned) ?? [],
+    waits: () => false,
   };
   const rows = new YearRows(host);
   return { rows };
@@ -184,7 +185,7 @@ describe('a Planner that scrolls', () => {
 
   it('asks for the years beside only once somebody goes there', () => {
     const { rows } = rowsIn(null);
-    expect(rows.years).toEqual({ shown: [0], ahead: [], passing: [] });
+    expect(rows.years).toEqual({ shown: [0], ahead: [], passing: [], awaited: [] });
     rows.reach(new Date(2027, 11, 9), false);
     expect([rows.years.shown, rows.years.ahead]).toEqual([[0, 1], [-1]]);
   });
@@ -231,6 +232,30 @@ describe('a track whose months take other heights once their events are here', (
     expect(inView(on)).toEqual([5, 6]);
     on.turn(1);
     expect(inView(on)).toEqual([7, 8]);
+  });
+
+  it('counts a second turn from what the first one comes to hold', () => {
+    const FULL = full(MARCH + 5, MARCH + 40);
+    const waits = (month: number) => month >= MARCH + 5 || month < MARCH;
+    const later = { ...layout(full(MARCH - 12, MARCH - 1)), waits: () => false };
+    for (const [by, heights, first, second] of [
+      [1, { ...layout(FULL), waits: () => false }, [5, 6], [7, 8]],
+      [-1, later, [-2, 0], [-4, -3]],
+    ] as const) {
+      const [slow, fast] = [trackAt(), trackAt()];
+      slow.lay({ ...layout(), waits });
+      slow.turn(by);
+      slow.lay(heights);
+      expect(inView(slow)).toEqual(first);
+      slow.turn(by);
+      expect(inView(slow)).toEqual(second);
+      fast.lay({ ...layout(), waits });
+      for (let at = 0; at < 2; at++) fast.turn(by);
+      // The year it was turned past is still to be asked for, or nothing would say how far it was.
+      expect(fast.awaited).toHaveLength(2);
+      fast.lay(heights);
+      expect(inView(fast)).toEqual(second);
+    }
   });
 
   it('keeps a month a key went to in view, and one that was picked', () => {

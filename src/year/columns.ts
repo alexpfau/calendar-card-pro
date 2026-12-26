@@ -82,6 +82,8 @@ export interface ColumnsHost extends TrackFormHost {
   fills(): boolean;
   /** What of a year is drawn, planned: nothing before the year is asked for. */
   plan(turned: number): ReadonlyArray<MonthPlan>;
+  /** Whether calendars have still to answer for a year. */
+  waits(turned: number): boolean;
 }
 
 /** The scripts whose signs stand upright under one another; any other line is turned whole. */

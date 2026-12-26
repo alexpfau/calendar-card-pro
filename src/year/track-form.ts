@@ -48,6 +48,8 @@ export interface YearsInView {
   readonly ahead: ReadonlyArray<number>;
   /** Those the track still scrolls away from, which nothing more is asked for. */
   readonly passing: ReadonlyArray<number>;
+  /** Those out of view that say how far a page was turned, once their events are here. */
+  readonly awaited: ReadonlyArray<number>;
 }
 
 /** The month a day is in, as a number. */
@@ -183,7 +185,8 @@ export abstract class TrackForm<Host extends TrackFormHost, Drawn> {
     const ahead = yearsOf(near).filter((each) => !shown.includes(each));
     const passing =
       from === undefined ? [] : [from, from + count - 1].map((at) => this._yearOf(at));
-    return { shown, ahead, passing };
+    const awaited = yearsOf(this._track.awaited).filter((each) => !shown.includes(each));
+    return { shown, ahead: ahead.filter((each) => !awaited.includes(each)), passing, awaited };
   }
 
   //---------------------------------------------------------------------------

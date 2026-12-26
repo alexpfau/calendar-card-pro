@@ -45,6 +45,8 @@ export interface TrackLayout {
   readonly byYear: boolean;
   /** How much of the months is in view, where one of them may be longer than that. */
   readonly view?: number;
+  /** Whether how high a month is may still change, as its events are still to come. */
+  waits?(month: number): boolean;
   /** What it was laid out for, however much its months hold. */
   readonly room: string;
   /** What its months' places come from: it stands where it did as long as this is the same. */
@@ -54,9 +56,14 @@ export interface TrackLayout {
 /**
  * Where a track stands, as months rather than pixels. A year's events may arrive once it is there and
  * change how many months fit, so it is held by what was asked for: a month at its top, and maybe one
- * that is to be in view with it, or the last one in view.
+ * that is to be in view with it, or the last one in view. A page turned from one that still waits for
+ * its events is the page after that or before it, whatever that turns out to hold; without a stop to
+ * count from that is home.
  */
-type Stop = { readonly from: number; readonly keeps?: number } | { readonly to: number };
+type Stop =
+  | { readonly from: number; readonly keeps?: number }
+  | { readonly to: number }
+  | { readonly by: -1 | 1; readonly of: Stop | undefined };
 
 /**
  * The layout of months all as wide as one another.
@@ -129,7 +136,7 @@ export class Track {
   lay(layout: TrackLayout): void {
     // In another room the month at the top stays there.
     if (this._stop && this._layout && this._layout.room !== layout.room) {
-      this._stop = { ...this._stop, from: this.first };
+      this._stop = { from: this.first, ...('keeps' in this._stop && { keeps: this._stop.keeps }) };
     }
     this._layout = layout;
   }
@@ -166,13 +173,53 @@ export class Track {
       const isKept = keeps >= from && keeps < from + this._laid.whole(from);
       return this._aligned(isKept ? from : keeps);
     }
-    return this._aligned(this._laid.upTo(stop.to));
+    return 'to' in stop
+      ? this._aligned(this._laid.upTo(stop.to))
+      : this._firstAt(this._beside(stop.of, stop.by));
   }
 
-  /** The page before the months in view or after them: no month between is left out. */
+  /** The page before one or after it, by the months that one holds now: none between is left out. */
+  private _beside(stop: Stop | undefined, by: -1 | 1): Stop {
+    const first = this._firstAt(stop);
+    return by > 0 ? { from: first + this.countFrom(first) } : { to: first - 1 };
+  }
+
+  /** Whether the months of a page may still take another height. */
+  private _waits(stop: Stop | undefined): boolean {
+    if (!this._laid.waits) return false;
+    const first = this._firstAt(stop);
+    return Array.from({ length: this.countFrom(first) }, (_, at) => first + at).some((month) =>
+      this._laid.waits!(month),
+    );
+  }
+
+  /** The same place by months of its own, as far as what it is counted from has its events. */
+  private _settled(stop: Stop | undefined): Stop | undefined {
+    if (!stop || !('of' in stop)) return stop;
+    const of = this._settled(stop.of);
+    return (of && 'of' in of) || this._waits(of)
+      ? { by: stop.by, of }
+      : this._standing(this._beside(of, stop.by));
+  }
+
+  /** Has it stand by months of its own once the pages it was turned from have their events. */
+  settle(): void {
+    if (!this.moves) this._stop = this._settled(this._stop);
+  }
+
+  /** The months of the pages it is counted from, whose events it waits for though they are out of view. */
+  get awaited(): number[] {
+    const months: number[] = [];
+    for (let stop = this._stop; stop && 'of' in stop; stop = stop.of) {
+      const first = this._firstAt(stop.of);
+      months.push(first, first + this.countFrom(first) - 1);
+    }
+    return months;
+  }
+
+  /** The page before the months in view or after them. */
   private _page(by: -1 | 1): Stop {
-    const { first } = this;
-    return by > 0 ? { from: first + this.count } : { to: first - 1 };
+    return this._waits(this._stop) ? { by, of: this._stop } : this._beside(this._stop, by);
   }
 
   /** How many whole months are in view. */
@@ -257,6 +304,7 @@ export class Track {
    */
   turn(by: -1 | 1, glides = true): boolean {
     const before = this.first;
+    if (this.pageBeside(by) === undefined) return false;
     this._go(this._page(by));
     this._glides &&= glides;
     this._isRead ||= this.first !== before;
