@@ -189,6 +189,9 @@ export const TIMING = {
   /** How long new content takes to arrive once it is drawn. */
   SWIPE_ARRIVAL: 220,
 
+  /** How long a day takes to open out of what was pressed, and the view behind to come back. */
+  STEP: 260,
+
   VISIBILITY_REFRESH_THRESHOLD: 300000, // 5 minutes
 
   /**
@@ -378,6 +381,16 @@ export const UI = {
    * blank card for one.
    */
   ARRIVAL_OPACITY: 0.25,
+
+  /**
+   * How large a day begins as it opens, and the view behind as the day closes: smaller for a step into
+   * the card, larger for one back out of it. The view passes the edge it is cut at, never a day.
+   */
+  STEP_INTO_SCALE: 0.8,
+  STEP_OUT_SCALE: 1.08,
+
+  /** Half of what the name of a day takes of its line at most, as that step finds its middle. */
+  STEP_WORDS: 100,
 
   /**
    * Card width, in CSS pixels, from which the view switcher names its entries in words rather than

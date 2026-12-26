@@ -1,0 +1,174 @@
+/**
+ * The motion of an opened day (backlog item 974): it grows out of what was pressed, and the view behind
+ * settles back around the same date, whichever way leads there. Played once the card has measured what it
+ * drew, over what is there by then.
+ */
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { type DayForm, dayFormCard } from './helpers/day-press-forms';
+import { cardWithDays, startDays, stopDays } from './helpers/opened-day-card';
+import { TIMING, UI } from '../src/config/constants';
+
+vi.mock('../src/utils/logger', () => ({
+  warn: vi.fn(),
+  error: vi.fn(),
+  info: vi.fn(),
+  debug: vi.fn(),
+  setLogLevel: vi.fn(),
+  initializeLogger: vi.fn(),
+  printVersionInfo: vi.fn(),
+}));
+
+interface Played {
+  readonly scale: number;
+  readonly at: string;
+  readonly ms: number;
+  /** What the card drew as it began. */
+  readonly over: 'day' | 'view';
+}
+
+let played: Played[] = [];
+let calm = false;
+
+/** Where the date pressed, or gone back to, stands, and the events area around it. */
+const BOX = { left: 40, top: 210, right: 100, bottom: 230, width: 60, height: 20 };
+const AREA = { left: 10, top: 100, right: 410, bottom: 700, width: 400, height: 600 };
+
+const holds = (element: Element, name: string) => element.classList.contains(name);
+
+/** Notes what the events area plays. */
+function animate(this: Element, frames: Keyframe[], options: { duration: number }): Animation {
+  if (holds(this, 'content-container')) {
+    const [first] = frames as Array<{ transform?: string; transformOrigin?: string }>;
+    played.push({
+      scale: parseFloat(/scale\(([\d.]+)\)/.exec(first.transform ?? '')?.[1] ?? '1'),
+      at: first.transformOrigin ?? '',
+      ms: options.duration,
+      over: this.querySelector('.grid-day-body') ? 'day' : 'view',
+    });
+  }
+  return { cancel: () => {}, finished: Promise.resolve() } as unknown as Animation;
+}
+
+beforeEach(() => {
+  startDays();
+  played = [];
+  calm = false;
+  vi.stubGlobal('matchMedia', () => ({
+    matches: calm,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  }));
+  vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+    return (holds(this, 'content-container') ? AREA : BOX) as DOMRect;
+  });
+  Object.defineProperty(Element.prototype, 'animate', { configurable: true, value: animate });
+});
+
+afterEach(() => {
+  Reflect.deleteProperty(Element.prototype, 'animate');
+  vi.restoreAllMocks();
+  stopDays();
+});
+
+const LIST: DayForm = { name: 'List', day: 'date', layout: 'agenda', mode: 'list', width: 390 };
+const MONTH: DayForm = {
+  name: 'Full Month',
+  day: 'cell',
+  layout: 'month',
+  mode: 'full_month',
+  width: 900,
+};
+
+const IN: Played = { scale: UI.STEP_INTO_SCALE, at: '60px 120px', ms: TIMING.STEP, over: 'day' };
+const OUT: Played = { ...IN, scale: UI.STEP_OUT_SCALE, over: 'view' };
+
+const mount = (form = LIST) =>
+  cardWithDays({ entities: undefined, ...dayFormCard(form, 'none written') }, form.width);
+type Card = Awaited<ReturnType<typeof mount>>;
+
+const passed = () => vi.advanceTimersByTimeAsync(400);
+const press = async (card: Card) => {
+  await card.clickOn(
+    card.root.querySelector<HTMLElement>('.day-add-button, .month-day[aria-label*="17"]')!,
+  );
+  await passed();
+};
+/** What played since the last time asked. */
+const taken = () => played.splice(0);
+
+describe('an opened day', () => {
+  it.each([LIST, MONTH].map((form) => [form.name, form] as const))(
+    '%s: grows out of the date pressed, and the view settles around it on the way back',
+    async (_name, form) => {
+      const card = await mount(form);
+      taken();
+      await press(card);
+      expect(card.day()).not.toBeNull();
+      expect(taken()).toEqual([IN]);
+      await card.key('Escape');
+      await passed();
+      expect(card.day()).toBeNull();
+      expect(taken()).toEqual([OUT]);
+    },
+  );
+
+  it('moves once, however often it is drawn again', async () => {
+    const card = await mount();
+    taken();
+    await press(card);
+    card.element.requestUpdate();
+    await card.settle();
+    await card.element.refreshEvents();
+    await card.settle();
+    expect(taken()).toEqual([IN]);
+  });
+
+  it('goes back by the way back and the browser alike, and forward from where it was', async () => {
+    const card = await mount();
+    const day = card.element._day;
+    for (const back of [() => day.leaveDay(), () => day.inHistory.hide()]) {
+      await press(card);
+      taken();
+      back();
+      await passed();
+      expect(taken()).toEqual([OUT]);
+    }
+    day.inHistory.showAgain();
+    await passed();
+    expect(taken()).toEqual([IN]);
+  });
+
+  it('plays the last step alone where the next press comes first', async () => {
+    const card = await mount();
+    taken();
+    card.element._day.openDay(new Date(2026, 2, 17));
+    // Drawn, and gone again before the browser came to paint it.
+    await card.element.updateComplete;
+    card.element._day.leaveDay();
+    await passed();
+    expect(taken().map(({ scale }) => scale)).toEqual([UI.STEP_OUT_SCALE]);
+  });
+
+  it('grows out of the middle where nothing in the view was pressed', async () => {
+    const card = await mount();
+    taken();
+    card.element._day.openDay(new Date(2026, 2, 17));
+    await passed();
+    expect(taken()).toEqual([{ ...IN, at: 'center' }]);
+  });
+
+  it('stays still for less motion, and in a card that opens on it, which grows itself', async () => {
+    const card = await mount();
+    taken();
+    calm = true;
+    await press(card);
+    await card.key('Escape');
+    await passed();
+    calm = false;
+    card.element._day.continueDay(new Date(2026, 2, 17));
+    await passed();
+    expect(card.day()).toBe('2026-03-17');
+    expect(taken()).toEqual([]);
+  });
+});

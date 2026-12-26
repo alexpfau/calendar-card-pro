@@ -2307,6 +2307,7 @@ class CalendarCardPro extends LitElement {
       yearName: () => Localize.getTranslations(this.effectiveLanguage).viewYear,
       yearNameOf: (first) => this._year.yearNameOf(first),
       queueArrival: () => this._swipe.queueBodyArrival(undefined, this._drawsSidebar),
+      playStep: (into, at, dockWas) => this._swipe.playStep(into, at, dockWas),
       cardDayKey: (now) => this._dayKey(now),
       cardDrawn: () => this.updateComplete,
       choosing: () => this._choosing,

@@ -7,7 +7,7 @@ import * as Constants from '../config/constants';
 import * as ScrollEdge from '../interaction/scroll-edge';
 import * as Logger from '../utils/logger';
 import { prefersReducedMotion } from '../utils/media';
-import { type SwitchSide, arrive, arriveFrom } from '../utils/switch-motion';
+import { type SwitchSide, arrive, arriveFrom, step } from '../utils/switch-motion';
 
 /**
  * How far the days follow a swipe's finger: half its pace at first, easing toward
@@ -330,6 +330,29 @@ export class SwipeController {
     this.swipeMotion?.cancel();
     this.swipeMotion = arriveFrom(pane, arrival.side) ?? null;
     return true;
+  }
+
+  /**
+   * Plays the step into a day or out of one, over the days just drawn. A sidebar that came or went with
+   * it fades in with the rest, as for a switch.
+   *
+   * @param into - Whether a day was opened
+   * @param at - Where in the events area, or null for its middle
+   * @param dockWas - Whether the sidebar was drawn before
+   */
+  playStep(into: boolean, at: { x: number; y: number } | null, dockWas: boolean): void {
+    this.bodyArrival = undefined;
+    if (this._host.isBeingEdited()) return;
+    if (dockWas !== this._host.drawsSidebar()) {
+      this.queueBodyArrival(undefined, dockWas);
+      this.syncBodyArrival();
+      return;
+    }
+    const pane = this._host.renderRoot().querySelector<HTMLElement>('.content-container');
+    if (!pane) return;
+    this.swipeArrival = null;
+    this.swipeMotion?.cancel();
+    this.swipeMotion = step(pane, into, at) ?? null;
   }
 
   /**
