@@ -80,6 +80,8 @@ people are [on their profile](/features/people#name-color-avatar).
 
 ## 📏 Spacing & Alignment
 
+How far things stand apart, and where the date stands beside its events.
+
 | Option                          | Type   | Default               | Description                                                                        |
 | ------------------------------- | ------ | --------------------- | ---------------------------------------------------------------------------------- |
 | `day_spacing`                   | string | `10px`, `1px` in Grid | Between two days                                                                   |

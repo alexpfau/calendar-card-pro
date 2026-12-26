@@ -620,6 +620,8 @@ time_grid:
 
 ### Time
 
+What the line under a title says about when an event is.
+
 | Option                      | Type              | Default                  | Description                                                                                                                  |
 | --------------------------- | ----------------- | ------------------------ | ---------------------------------------------------------------------------------------------------------------------------- |
 | `show_time`                 | boolean           | `true`                   | Show times                                                                                                                   |
@@ -640,6 +642,8 @@ time_grid:
 
 ### Countdown & Progress
 
+What an event says about how far off or how far along it is.
+
 | Option                  | Type              | Default                       | Description                                                                                                                                      |
 | ----------------------- | ----------------- | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `show_countdown`        | boolean or string | `false`                       | Show [how long until an event](/features/event-content#countdown-display), or since; `once_per_day` leaves out one that repeats the one above it |
@@ -653,6 +657,8 @@ time_grid:
 | `progress_bar_width`    | string            | _per placement_               | Its width. Unset, `60px` in List, 80% on a row of its own, `100%` in Grid                                                                        |
 
 ### Location & Description
+
+Whether an event shows them, and how much of them.
 
 | Option                    | Type              | Default                  | Description                                                               |
 | ------------------------- | ----------------- | ------------------------ | ------------------------------------------------------------------------- |
@@ -742,6 +748,8 @@ braces such as `{title}` or `{date}` is filled in; see
 **→ [Actions & Interactions](/features/actions)**
 
 ## ⚡ Refresh
+
+When the card loads its events again.
 
 | Option                | Type    | Default | Description                                                                                                                                                       |
 | --------------------- | ------- | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |

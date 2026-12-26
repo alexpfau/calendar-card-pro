@@ -8,7 +8,7 @@
  * selector matches somewhere, every element the to-do surfaces draw reaches a part of its own rather
  * than a catch-all, and what each part takes in from inside it is pinned by value. A part that
  * belongs to one list names that list, and every target names a page, heading and setting the
- * registry has. The same renders hold the theming page's To-do Classes, which a card without lists,
+ * registry has. The same renders hold the class-names page's To-do Classes, which a card without lists,
  * all `day-container-classes.test.ts` draws, never reaches. Friday, November 20, 2026, 10:00 UTC.
  */
 
@@ -320,7 +320,7 @@ async function* renders(at: Home): AsyncGenerator<{ name: string; card: Card }> 
   // The calendar's days: List's rows, its overdue entry and "+N more"; a wide month's lines, its
   // entry on a free track, a "+N more" of to-dos and the date-row mark; a narrow month's Day List
   // and its entry. On lists of their own, so the errands reach no render above. List's events are
-  // tinted, so its day line takes the stem form the theming page names (.day-stems), beside
+  // tinted, so its day line takes the stem form the class-names page names (.day-stems), beside
   // .events-tinted.
   const busy = home();
   const closed = { ...mixed, todos: { sidebar: 'closed' } };
@@ -369,14 +369,14 @@ async function* renders(at: Home): AsyncGenerator<{ name: string; card: Card }> 
 }
 
 /**
- * Every class the theming page's To-do Classes section names, dotted in a table cell or prose, each
+ * Every class the class-names page's To-do Classes section names, dotted in a table cell or prose, each
  * class of a compound selector apart.
  *
  * @returns The class names, sorted
  */
-function themingTodoClasses(): string[] {
-  const page = readFileSync(join(process.cwd(), 'docs/features/theming.md'), 'utf8');
-  const section = /^### To-do Classes\n([\s\S]*?)(?=^#{2,3} )/m.exec(page)?.[1] ?? '';
+function documentedTodoClasses(): string[] {
+  const page = readFileSync(join(process.cwd(), 'docs/features/class-names.md'), 'utf8');
+  const section = /^## \S+ To-do Classes\n([\s\S]*?)(?=^#{2,3} )/m.exec(page)?.[1] ?? '';
   const found = new Set<string>();
   for (const span of section.matchAll(/`(\.[a-z0-9.-]+)`/g)) {
     for (const each of span[1].split('.').filter(Boolean)) found.add(each);
@@ -392,7 +392,7 @@ const RENDERS_TIMEOUT = 30_000;
 
 describe('Pick From Preview’s to-do parts', () => {
   it(
-    'match every selector, leave no drawn to-do part to a catch-all, and draw every class the theming page names',
+    'match every selector, leave no drawn to-do part to a catch-all, and draw every class the class-names page names',
     { timeout: RENDERS_TIMEOUT },
     async () => {
       const at = home();
@@ -435,7 +435,7 @@ describe('Pick From Preview’s to-do parts', () => {
       ).toEqual([]);
       expect([...new Set(unmapped)]).toEqual([]);
       // A card-mod hook the docs name for to-dos is one these renders draw; the denominator first.
-      const documented = themingTodoClasses();
+      const documented = documentedTodoClasses();
       expect(documented.length).toBeGreaterThan(15);
       expect(documented.filter((each) => !classes.has(each))).toEqual([]);
       // What each to-do part takes in from inside it, pinned whole, as the card's own are.

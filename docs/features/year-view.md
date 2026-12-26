@@ -22,6 +22,8 @@ scrolls on into the next. Nothing of it loads until someone opens it.
 
 ## 🗂️ Planner, Month Columns & Dates
 
+Year has three ways to be drawn. Which suits depends on how wide the card is.
+
 | Mode                                  | `mode`          | Good for                                                 |
 | ------------------------------------- | --------------- | -------------------------------------------------------- |
 | [Planner](#the-planner)               | `planner`       | The whole year on a wide card, a row per month           |
@@ -120,6 +122,8 @@ With [`show_countdown`](/features/event-content#countdown-display) under `year`,
 
 ## 👆 Looking Closer
 
+What you press is what opens.
+
 - **A press on a trip, a birthday or a holiday** opens its [details](/features/actions#event-details), or what
   [`event_tap_action`](/features/actions#tapping-an-event) says.
 - **A press anywhere else on a day** opens [the whole day](/features/actions#opening-a-day), appointments included. **← Year**
@@ -190,6 +194,8 @@ The year shown is the one that holds today: with `9`, a card in May shows last S
 no room for all twelve, they show the part of it with this month.
 
 ## 📏 How Tall It Is
+
+It depends on where the card stands and how the year is drawn.
 
 - **Without a height,** the planner takes what twelve months need, about 910 pixels, and never more than the screen. With
   `scroll: 'off'` it is as tall as its year. Month Columns take 24 for a day, and the dates up to 760, then they scroll.
