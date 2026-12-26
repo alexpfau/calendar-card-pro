@@ -524,6 +524,20 @@ const fullLayout = ({ view }: Raw): Layout =>
   LAYOUT_NAMES.find((layout) => layout === view) ??
   'time_grid';
 
+/**
+ * Whether Grid draws one day whatever its `mode` and `modes` say, as a count of one leaves it.
+ *
+ * @param config - The working form
+ * @param full - Whether full size is asked about
+ * @returns True where it does
+ */
+export function isOneDayGrid(config: Raw, full: boolean): boolean {
+  const yaml = toLayouts(config);
+  const drawn: Raw = full ? composeFullSize(yaml) : yaml;
+  const several = { ...block(drawn.time_grid), mode: 'days', modes: undefined };
+  return layoutModes({ ...drawn, time_grid: several }, 'time_grid').opens === 'day';
+}
+
 /** What full size opens in, as {@link fullStart} says it. */
 export interface FullStart {
   readonly layout: Layout;

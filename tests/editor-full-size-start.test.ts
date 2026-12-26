@@ -20,6 +20,7 @@ import { composeFullSize } from '../src/config/v8/overlay';
 import { layoutModes } from '../src/config/v8/resolve';
 import type { Layout } from '../src/config/v8/types';
 import type { FieldId } from '../src/rendering/editor/field-index';
+import { isOneDayGrid, toViews } from '../src/rendering/editor/layout-lines';
 
 type Raw = Record<string, unknown>;
 const VIEW = 'actions:overlay.view' as FieldId;
@@ -301,6 +302,19 @@ describe('what the page lists besides', () => {
     const { modes } = (lastConfig(editor)!.overlay as { month: { modes: string[] } }).month;
     expect(modes).toContain('future_mode');
     expect(modes).toHaveLength(4);
+  });
+
+  it('knows a Grid of one day by its count, on the card and full size', () => {
+    const one = (config: Raw) => [
+      isOneDayGrid(toViews(card(config)), false),
+      isOneDayGrid(toViews(card(config)), true),
+    ];
+    expect(one({})).toEqual([false, false]);
+    expect(one({ time_grid: { mode: 'day', modes: ['day'] } })).toEqual([false, false]);
+    // Full size shows seven days whatever the card shows.
+    expect(one({ time_grid: { days_to_show: 1 } })).toEqual([true, false]);
+    expect(one({ overlay: { days_to_show: 1 } })).toEqual([false, true]);
+    expect(one({ days_to_show: 1 })).toEqual([true, false]);
   });
 
   it('blames the count, not the list, where one day leaves Grid a single mode', async () => {

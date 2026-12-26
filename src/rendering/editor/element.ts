@@ -7869,11 +7869,9 @@ export class CalendarCardProEditor extends LitElement {
     const layout = LAYOUT_NAMES.find((each) => keys.includes(each)) ?? 'agenda';
     const mode = this._string(ctx, LayoutLines.modeNameKey(layout, String(applies)));
     // A count of one day leaves Grid no other mode, whatever its list says.
-    if (layout === 'time_grid' && keys[0] === FullSize.FULL_SIZE_KEY) {
-      const raw = this._rawConfig;
-      if (LayoutLines.fullStart(raw).every.length === 1) {
-        return { warning: this._string(ctx, 'audit.start_one_day', { mode }) };
-      }
+    const isFull = keys[0] === FullSize.FULL_SIZE_KEY;
+    if (layout === 'time_grid' && LayoutLines.isOneDayGrid(this._rawConfig, isFull)) {
+      return { warning: this._string(ctx, 'audit.start_one_day', { mode }) };
     }
     if (layout === 'month') return { warning: this._string(ctx, 'audit.start_left_out', { mode }) };
     const name = this._string(ctx, `view.option.${layout === 'time_grid' ? 'grid' : layout}.label`);
