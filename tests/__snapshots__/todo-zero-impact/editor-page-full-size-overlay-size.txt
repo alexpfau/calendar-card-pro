@@ -425,7 +425,7 @@
                 #text "\n      "
                 #comment "?lit$#$"
                 <ha-form class="field-form" data-hass="steady">
-                  @schema [{"type":"grid","name":"overlay","column_min_width":"100%","schema":[{"name":"days_to_show","selector":{"number":{"min":1,"unit_of_measurement":"«undefined»"}},"titleKey":"overlay.days_to_show"}]}]
+                  @schema [{"type":"grid","name":"overlay","column_min_width":"100%","schema":[{"name":"days_to_show","selector":{"number":{"min":2,"unit_of_measurement":"«undefined»"}},"titleKey":"overlay.days_to_show"}]}]
                   @data {"overlay":{"days_to_show":7}}
                 #text "\n      "
                 #comment "?lit$#$"

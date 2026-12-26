@@ -1520,6 +1520,7 @@
   "full_size.unused_todos": "미사용 · 할 일은 카드 설정을 따름",
   "full_size.days": "{count}일",
   "full_size.days_one": "1일",
+  "full_size.one_day": "1은 저장되지 않습니다. 모든 레이아웃이 하루만 보여 주게 되기 때문입니다. 하루를 보려면 ‘{layout}’에서 {grid}, ‘{opens}’에서 {day}을(를) 선택하세요.",
   "full_size.link": "크게 보기는 {layout}, {days}로 열립니다:",
   "full_size.link_month": "크게 보기는 {layout}로 열립니다:",
   "full_size.preview": "미리보기는 크게 보기를 이 대화 상자 너비로 보여 줍니다. 크게 보기에는 닫기 버튼이 추가됩니다.",

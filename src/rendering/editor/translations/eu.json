@@ -127,6 +127,7 @@
   "overview.full_size": "Tamaina osoa",
   "full_size.days": "{count} egun",
   "full_size.days_one": "egun 1",
+  "full_size.one_day": "1 ez da gordetzen, antolamendu guztiek egun bakarra erakutsiko luketelako. Egun baterako, aukeratu {grid} «{layout}» ezarpenean eta {day} «{opens}» ezarpenean.",
   "full_size.link": "Tamaina osoan irekitzen da, {layout} antolamenduan, {days}:",
   "full_size.link_month": "Tamaina osoan irekitzen da, {layout} antolamenduan:",
   "full_size.preview": "Aurrebistak tamaina osoko ikuspegia erakusten du, elkarrizketa-koadro hau bezain zabala. Tamaina osoak Itxi botoia gehitzen du.",

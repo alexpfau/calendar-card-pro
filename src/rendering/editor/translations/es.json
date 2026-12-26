@@ -126,6 +126,7 @@
   "overview.full_size": "Tamaño completo",
   "full_size.days": "{count} días",
   "full_size.days_one": "1 día",
+  "full_size.one_day": "1 no se guarda, ya que todos los diseños mostrarían un solo día. Para un día, elige {grid} en «{layout}» y {day} en «{opens}».",
   "full_size.link": "Se abre a tamaño completo en {layout}, {days}:",
   "full_size.link_month": "Se abre a tamaño completo en {layout}:",
   "full_size.preview": "La vista previa muestra la vista a tamaño completo, tan ancha como este diálogo. El tamaño completo añade Cerrar.",

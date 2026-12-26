@@ -210,7 +210,7 @@ function fullSizeToolbarControls(
  * @param lists - Whether the card has to-do lists, which gives that toolbar its Sidebar Button
  * @param cardTaps - Whether the card's own tap is set, which a day then takes until given one
  * @param returns - Whether the card goes back to its start after some minutes
- * @param days - Whether full size can show a layout that counts days
+ * @param fewestDays - The least its Days To Show takes, where full size can show a layout that counts days
  * @param fullSizeTaps - Whether full size has a tap of its own, which a day there then takes
  * @returns The panel's schema
  */
@@ -228,7 +228,7 @@ const actionsSchema = Helpers.memoizeLast(
     returns: boolean,
     layout: Layout,
     modes: string,
-    days: boolean,
+    fewestDays: number | undefined,
     fullSizeTaps: boolean,
   ): HaFormSchema[] => [
     // Named as the card's, on keys of their own: `tap_action` and `hold_action` stay the terms
@@ -283,7 +283,7 @@ const actionsSchema = Helpers.memoizeLast(
     blockScope('overlay', [
       ...(calendars
         ? [
-            ...fullSizeStart(language, layout, modes.split(','), days),
+            ...fullSizeStart(language, layout, modes.split(','), fewestDays),
             { name: 'day_tap_action', selector: dayTapSelector(fullSizeTaps) },
           ]
         : []),
@@ -322,14 +322,14 @@ const actionsSchema = Helpers.memoizeLast(
  * @param language - Editor language
  * @param layout - The layout it opens in
  * @param words - The modes it can draw there, in the words of the layout's page
- * @param days - Whether it can show a layout that counts days
+ * @param fewestDays - The least Days To Show takes, where it can show a layout that counts days
  * @returns The fields
  */
 function fullSizeStart(
   language: string,
   layout: Layout,
   words: ReadonlyArray<string>,
-  days: boolean,
+  fewestDays: number | undefined,
 ): HaFormSchema[] {
   const modes = words.map((word) => ({
     value: word,
@@ -340,7 +340,7 @@ function fullSizeStart(
     select(language, 'view', SWITCHER_LAYOUTS, 'view'),
     { name: 'mode', selector: { select: { mode: 'dropdown', options: [...same, ...modes] } } },
     { name: 'modes', selector: { select: { mode: 'list', multiple: true, options: modes } } },
-    ...(days ? [number('days_to_show', 1)] : []),
+    ...(fewestDays === undefined ? [] : [number('days_to_show', fewestDays)]),
   ];
 }
 
@@ -366,7 +366,12 @@ export function buildActionsSchema(ctx: SchemaCtx): HaFormSchema[] {
     returnsAfter((ctx.config as { idle_return?: { minutes?: unknown } }).idle_return?.minutes),
     full.layout,
     full.every.map(wordOf).join(),
-    fullSizeCounts(ctx.config).length > 0,
+    // One day is Grid's Day, not a count every layout takes. Written already, it stays a choice.
+    fullSizeCounts(ctx.config).length === 0
+      ? undefined
+      : Number(ctx.config.overlay?.days_to_show) === 1
+        ? 1
+        : 2,
     fullSizeTapIsSet(ctx.config),
   );
 }

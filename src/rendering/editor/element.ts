@@ -832,6 +832,10 @@ const MODES_FIELDS: Readonly<Record<FieldId, LayoutLines.ModePage>> = {
 /** The same for the layout full size opens in. */
 const FULL_SIZE_MODES = 'actions:overlay.modes' as FieldId;
 
+/** Full size's Days To Show, and how long a 1 typed in it waits for a second digit (`_holdsOneDay`). */
+const FULL_SIZE_DAYS = 'actions:overlay.days_to_show' as FieldId;
+const ONE_DAY_PAUSE = 1000;
+
 /** Calendars in Year, drawn as a checkbox per calendar. */
 const YEAR_SOURCES = 'card:year.sources' as FieldId;
 
@@ -961,6 +965,7 @@ export class CalendarCardProEditor extends LitElement {
     this._endPick(false);
     clearTimeout(this._pickRetry);
     this._pickRetry = undefined;
+    this._forgetOneDay();
     // The code editor keeps the preview, which goes back to the card as written: the layout it
     // opens in, and none of a Quick Setup still open, whose answers Home Assistant never held.
     this._scopePreview.stop();
@@ -3726,6 +3731,7 @@ export class CalendarCardProEditor extends LitElement {
         : [...Routing.workspaceFields(frame.schema)].find(
             (field) => [...field.path, field.node.name].join('.') === path.join('.'),
           );
+    if (focusKey === `field:${FULL_SIZE_DAYS}` && this._holdsOneDay(incoming)) return;
     const ctx = this._ctx;
     const setting = moved
       ? EditorLocalize.computeLabel(ctx.language, moved.node, labelPath ?? moved.labelPath)
@@ -3772,6 +3778,57 @@ export class CalendarCardProEditor extends LitElement {
       const added = this._addedKey(id, frame.owner);
       if (!this._added.has(added)) this._added = new Set([...this._added, added]);
     }
+  }
+
+  /** Whether Full Size's Days To Show holds a 1 that was not written, which the line under it says. */
+  @state() private _fullSizeOneDay = false;
+
+  /** What says so, once no second digit has come. */
+  private _oneDayPause?: ReturnType<typeof setTimeout>;
+
+  /**
+   * Whether a change of Full Size's Days To Show stays in its box: a 1 where the YAML has another
+   * count or none. One day for every layout is no choice there, since Grid has a mode for it, and it
+   * is also how 14 begins. The line under the field says where one day is, once nothing follows.
+   *
+   * @param incoming - The form's data, as it sent it
+   * @returns `true` for a count to leave unwritten
+   */
+  private _holdsOneDay(incoming: Record<string, unknown>): boolean {
+    this._forgetOneDay();
+    const { overlay } = this._rawConfig;
+    const isWritten = Helpers.isConfigBlock(overlay) && Number(overlay.days_to_show) === 1;
+    const asked = Routing.atPath(incoming, [FullSize.FULL_SIZE_KEY], 'days_to_show');
+    if (isWritten || asked !== 1) return false;
+    this._oneDayPause = setTimeout(() => {
+      this._fullSizeOneDay = true;
+      this._say(this._oneDayWay(this._ctx));
+    }, ONE_DAY_PAUSE);
+    return true;
+  }
+
+  /** Lets go of a 1 that was not written, and of what waits to say so. */
+  private _forgetOneDay(): void {
+    clearTimeout(this._oneDayPause);
+    this._oneDayPause = undefined;
+    this._fullSizeOneDay = false;
+  }
+
+  /** The line under Full Size's Days To Show while it holds a 1 that was not written. */
+  private _oneDayNote(field: IndexedField, ctx: SchemaCtx): ShownView.FieldLine['notes'] {
+    return field.id === FULL_SIZE_DAYS && this._fullSizeOneDay
+      ? [{ text: this._oneDayWay(ctx) }]
+      : [];
+  }
+
+  /** Where one day is chosen at full size, by the names of the settings that do. */
+  private _oneDayWay(ctx: SchemaCtx): string {
+    return this._string(ctx, 'full_size.one_day', {
+      layout: this._string(ctx, 'overlay.view'),
+      grid: this._string(ctx, 'view.option.grid.label'),
+      opens: this._string(ctx, 'overlay.mode'),
+      day: this._modeName({ layout: 'time_grid', mode: 'day' }, ctx),
+    });
   }
 
   /**
@@ -5148,7 +5205,15 @@ export class CalendarCardProEditor extends LitElement {
       );
     }
     // A control with no head row of its own (the overview's) says its facts on the line under it.
-    return { line: ShownView.fieldLine({ notes: [], calendars, modes, actions, facts }) };
+    return {
+      line: ShownView.fieldLine({
+        notes: this._oneDayNote(field, ctx),
+        calendars,
+        modes,
+        actions,
+        facts,
+      }),
+    };
   }
 
   /**
@@ -5572,7 +5637,7 @@ export class CalendarCardProEditor extends LitElement {
       facts: ShownView.spokenFacts(facts, quiet),
       // Folded, only what a mode of the layout has for itself, which the value beside it leaves out.
       line: ShownView.fieldLine({
-        notes: [],
+        notes: this._oneDayNote(field, ctx),
         calendars: open ? calendars : undefined,
         modes,
         actions: [],
@@ -7182,6 +7247,7 @@ export class CalendarCardProEditor extends LitElement {
     this._attachNote = undefined;
     this._addAsks = undefined;
     this._grab = undefined;
+    this._forgetOneDay();
     this._releaseSources();
   }
 

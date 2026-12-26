@@ -1518,6 +1518,7 @@
   "full_size.unused_todos": "Non in uso: le attività seguono la scheda",
   "full_size.days": "{count} giorni",
   "full_size.days_one": "1 giorno",
+  "full_size.one_day": "1 non viene salvato, perché ogni layout mostrerebbe un solo giorno. Per un giorno scegli {grid} in «{layout}» e {day} in «{opens}».",
   "full_size.link": "Si apre a dimensione intera in {layout}, {days}:",
   "full_size.link_month": "Si apre a dimensione intera in {layout}:",
   "full_size.preview": "L’anteprima mostra la dimensione intera, larga quanto questa finestra. A dimensione intera si aggiunge Chiudi.",

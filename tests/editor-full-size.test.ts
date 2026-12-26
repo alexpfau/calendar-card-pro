@@ -6,12 +6,13 @@
  * with Remove. Opening it writes nothing; Taps and the toolbar's chips lead to it. Names are
  * invented.
  */
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
   besidePreview,
   changeField,
   factsOf,
+  formOf,
   goOverview,
   goPage,
   labelOf,
@@ -184,6 +185,75 @@ describe('the page’s settings', () => {
     expect(lastOverlay(editor)).toEqual({ toolbar: { search: false, show: false } });
     await changeField(editor, TOOLBAR, true);
     expect(lastOverlay(editor)).toEqual({ toolbar: { search: false } });
+  });
+
+  describe('Days To Show', () => {
+    const minimum = (editor: Editor): number | undefined => {
+      const node = JSON.stringify(formOf(editor, DAYS)!.schema).match(/"number":\{"min":(\d+)/);
+      return node ? Number(node[1]) : undefined;
+    };
+    const note = (editor: Editor): string =>
+      text($(editor, `[data-setting="${DAYS}"] .field-note`));
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it('starts at two, and leaves a 1 unwritten, saying where one day is', async () => {
+      const editor = await mountEditor({ ...CARD, overlay: { days_to_show: 5 } });
+      await openPageOf(editor, DAYS);
+      expect(minimum(editor)).toBe(2);
+      const before = reportsOf(editor).length;
+      vi.useFakeTimers();
+      await changeField(editor, DAYS, 1);
+      expect(reportsOf(editor)).toHaveLength(before);
+      expect(note(editor)).toBe('');
+      await vi.advanceTimersByTimeAsync(1000);
+      await editor.updateComplete;
+      expect(note(editor)).toBe(
+        '1 is not saved, since every layout would show one day. For one day, choose Grid under Layout and Day under Opens In.',
+      );
+      // Any other count is written, and the line goes with it.
+      await changeField(editor, DAYS, 3);
+      expect(lastOverlay(editor)).toEqual({ days_to_show: 3 });
+      expect(note(editor)).toBe('');
+    });
+
+    it('says nothing while 14 is typed', async () => {
+      const editor = await mountEditor(CARD);
+      await openPageOf(editor, DAYS);
+      vi.useFakeTimers();
+      await changeField(editor, DAYS, 1);
+      await vi.advanceTimersByTimeAsync(300);
+      await changeField(editor, DAYS, 14);
+      await vi.advanceTimersByTimeAsync(2000);
+      await editor.updateComplete;
+      expect(reportsOf(editor).map(({ overlay }) => overlay)).toEqual([{ days_to_show: 14 }]);
+      expect(note(editor)).toBe('');
+    });
+
+    it('keeps a 1 already written, and shows it', async () => {
+      // In v8's own shape: an older card's one day is Grid's Day once it is read.
+      const editor = await mountEditor({ ...migrate(CARD), overlay: { days_to_show: 1 } });
+      await openPageOf(editor, DAYS);
+      expect(valueOf(editor, DAYS)).toBe(1);
+      expect(minimum(editor)).toBe(1);
+      await changeField(editor, 'actions:overlay.size', 'screen');
+      expect(lastOverlay(editor)).toEqual({ days_to_show: 1, size: 'screen' });
+    });
+
+    it('forgets the 1 on another page', async () => {
+      const editor = await mountEditor(CARD);
+      await openPageOf(editor, DAYS);
+      vi.useFakeTimers();
+      await changeField(editor, DAYS, 1);
+      await vi.advanceTimersByTimeAsync(1000);
+      vi.useRealTimers();
+      await goPage(editor, 'card_header');
+      await openPageOf(editor, DAYS);
+      expect(note(editor)).toBe('');
+      expect(valueOf(editor, DAYS)).toBe(7);
+    });
   });
 
   it('resets a value to the full-size default, and leaves no empty block', async () => {

@@ -39,8 +39,8 @@ What has one value for the whole card: **Start Date**, **Event Type**, **Hide Th
 
 What the card opens with [over the whole dashboard](/features/actions#opening-the-card-full-size): its layout and mode, its
 days, what a tap on a day does, its size and its toolbar. The preview shows it while you are there. **Full-Size Default** and **From the Card** say
-where a value comes from that you haven't set. **Days To Show** is for Agenda and Grid alone, and says so where full size opens
-in another layout.
+where a value comes from that you haven't set. **Days To Show** is for Agenda and Grid alone, from two days up, and says so
+where full size opens in another layout. For one day, open Grid in **Day**.
 
 ### Return to Start
 

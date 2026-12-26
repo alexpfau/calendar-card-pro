@@ -1520,6 +1520,7 @@
   "full_size.unused_todos": "Kasutuseta: ülesanded järgivad kaarti",
   "full_size.days": "{count} päeva",
   "full_size.days_one": "1 päev",
+  "full_size.one_day": "1 ei salvestata, sest siis näitaks iga paigutus üht päeva. Ühe päeva jaoks vali „{layout}“ all {grid} ja „{opens}“ all {day}.",
   "full_size.link": "Avaneb täissuuruses paigutuses „{layout}“, {days}:",
   "full_size.link_month": "Avaneb täissuuruses paigutuses „{layout}“:",
   "full_size.preview": "Eelvaade näitab täissuuruses vaadet selle dialoogi laiuses. Täissuuruses lisandub nupp „Sulge“.",

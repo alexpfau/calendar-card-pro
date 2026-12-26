@@ -1520,6 +1520,7 @@
   "full_size.unused_todos": "Nepoužíva sa: úlohy sa riadia kartou",
   "full_size.days": "Dni: {count}",
   "full_size.days_one": "1 deň",
+  "full_size.one_day": "1 sa neuloží, lebo každé rozloženie by zobrazovalo jeden deň. Pre jeden deň vyberte {grid} v „{layout}“ a {day} v „{opens}“.",
   "full_size.link": "Otvára sa v plnej veľkosti v rozložení „{layout}“ ({days}):",
   "full_size.link_month": "Otvára sa v plnej veľkosti v rozložení „{layout}“:",
   "full_size.preview": "Náhľad zobrazuje plnú veľkosť v šírke tohto okna. V plnej veľkosti pribudne tlačidlo „Zavrieť“.",
