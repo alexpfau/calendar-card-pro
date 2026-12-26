@@ -1228,22 +1228,6 @@ const OPENS_MARKUP = /^[a-zA-Z/!?]$/;
  * @returns The same text with its markup removed, character references still encoded
  */
 export function removeMarkup(text: string): string {
-  let kept = '';
-  let copied = 0;
-  eachMarkup(text, (at, end) => {
-    kept += text.slice(copied, at);
-    copied = end;
-  });
-  return kept + text.slice(copied);
-}
-
-/**
- * Finds the markup {@link removeMarkup} removes, in order.
- *
- * @param text - Raw text as the calendar delivered it
- * @param found - Told where each piece starts and ends
- */
-export function eachMarkup(text: string, found: (at: number, end: number) => void): void {
   // Where the last `>` and the last `-->` are. A closer that would have to lie beyond them is
   // missing, and `find` answers that without reading anything; any search it starts succeeds.
   const lastClose = text.lastIndexOf('>');
@@ -1268,11 +1252,19 @@ export function eachMarkup(text: string, found: (at: number, end: number) => voi
     return -1;
   };
 
+  let kept = '';
+  let copied = 0;
   for (let at = text.indexOf('<'); at !== -1;) {
     const end = markupEnd(at);
-    if (end !== -1) found(at, end);
-    at = text.indexOf('<', end === -1 ? at + 1 : end);
+    if (end === -1) {
+      at = text.indexOf('<', at + 1);
+    } else {
+      kept += text.slice(copied, at);
+      copied = end;
+      at = text.indexOf('<', end);
+    }
   }
+  return kept + text.slice(copied);
 }
 
 /**

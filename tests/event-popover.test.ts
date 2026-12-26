@@ -2075,10 +2075,29 @@ describe('an event that counts its years', () => {
   });
 
   /** Edits, each saved from the notes given, as a viewer makes them: a field entered, typed in, left. */
-  const saved = async (description: string, edits: Array<['notes' | 'year' | 'title', string]>) => {
+  const saved = async (
+    description: string,
+    edits: Array<['notes' | 'year' | 'title' | 'ends', string]>,
+  ) => {
     const popover = await open(params({}, { ...ONCE, description }));
     for (const [field, value] of edits) {
-      if (field === 'notes') {
+      if (field === 'ends') {
+        // One visit: the end first, then the start, the caret where each is typed.
+        const [start, end] = value.split('|');
+        await popover.press(popover.root.querySelector('.cell.notes')!);
+        const notes = popover.root.querySelector<HTMLTextAreaElement>('textarea.notes')!;
+        notes.dispatchEvent(new Event('focus'));
+        for (const [text, caret] of [
+          [notes.value + end, notes.value.length + end.length],
+          [start + notes.value + end, start.length],
+        ] as const) {
+          notes.value = text;
+          notes.setSelectionRange(caret, caret);
+          notes.dispatchEvent(new Event('input'));
+          await popover.el.updateComplete;
+        }
+        await leave(popover, 'textarea.notes');
+      } else if (field === 'notes') {
         await editNotes(popover, value);
         await leave(popover, 'textarea.notes');
       } else {
@@ -2097,7 +2116,7 @@ describe('an event that counts its years', () => {
 
   const TICKETS = '<a href="https://example.org">Tickets</a><br>YEAR=<i>1976</i> year:1980';
 
-  it.each<[string, string, Array<['notes' | 'year' | 'title', string]>, string]>([
+  it.each<[string, string, Array<['notes' | 'year' | 'title' | 'ends', string]>, string]>([
     [
       'a year changed, markup through it and another after it',
       TICKETS,
@@ -2139,6 +2158,26 @@ describe('an event that counts its years', () => {
       'YEAR=1999',
     ],
     ['digits of another script', 'Cake YEAR=1976', [['year', '١٩٨٥']], 'Cake YEAR=1985'],
+    [
+      'a year emptied, left and typed again, over a new title',
+      'Cake <a href="#">year:1976</a> today.\r\nA 🌳  ',
+      [
+        ['year', ''],
+        ['year', '1976'],
+        ['title', 'Anna'],
+      ],
+      'Cake <a href="#">year:1976</a> today.\r\nA 🌳  ',
+    ],
+    [
+      'both ends of the notes in one visit',
+      'Cake <a href="#">YEAR=1976</a> and Tea',
+      [
+        ['year', '1986'],
+        ['ends', 'Buy |!'],
+        ['year', '1999'],
+      ],
+      'Buy Cake <a href="#">YEAR=1999</a> and Tea!',
+    ],
   ])('sends whole: %s', async (_name, description, edits, expected) => {
     expect(await written(await saved(description, edits))).toBe(expected);
   });

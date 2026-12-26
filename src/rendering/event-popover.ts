@@ -46,6 +46,7 @@ import { fieldStep } from '../config/minute-step';
 import * as Types from '../config/types';
 import * as Writes from '../interaction/calendar-writes';
 import * as EventMap from '../interaction/event-map';
+import * as Notes from '../interaction/event-notes';
 import * as Times from '../interaction/event-times';
 import * as Model from '../interaction/popover-model';
 import * as RRule from '../interaction/rrule';
@@ -519,7 +520,7 @@ export class EventPopover extends Shell.PopoverShell {
     // a phone's keyboard over the popover before anyone asked to type.
     this._editing = undefined;
     this._year = undefined;
-    this._hadYear = false;
+    this._notes = undefined;
     this._yearRefused = -Infinity;
     this._followPress(false);
     this._press = undefined;
@@ -2013,12 +2014,29 @@ export class EventPopover extends Shell.PopoverShell {
     return count === null ? title : EventAge.appendAgeCount(title, count);
   }
 
-  /**
-   * The notes while they are edited: as they were stored when the edit began, and the words as
-   * typed so far. The draft holds what is stored, its marker included, so a marker typed here
-   * stays in the field until the focus leaves it.
-   */
-  private _notes?: { readonly stored: string; words: string };
+  /** The draft's notes as pieces (`event-notes.ts`), and the raw notes they make. */
+  private _notes?: { readonly raw: string; readonly notes: Notes.Notes };
+
+  /** The draft's notes, taken apart once and kept as long as the draft holds what they make. */
+  private get _draftNotes(): Notes.Notes {
+    const raw = this._draft!.description;
+    if (this._notes?.raw !== raw) this._notes = { raw, notes: Notes.openNotes(raw) };
+    return this._notes.notes;
+  }
+
+  /** Takes changed notes into the draft. */
+  private _setNotes(notes: Notes.Notes): void {
+    const raw = Notes.storedNotes(notes);
+    this._notes = { raw, notes };
+    this._update({ description: raw });
+  }
+
+  /** The draft's notes once their field is left, a marker typed there told apart from the words. */
+  private _leftNotes(): Notes.Notes {
+    const notes = Notes.leaveNotes(this._draftNotes);
+    this._notes = { raw: this._draft!.description, notes };
+    return notes;
+  }
 
   private _calendar(id: string): Model.PopoverCalendar | undefined {
     return this._params?.calendars.find((calendar) => calendar.id === id);
@@ -2074,9 +2092,7 @@ export class EventPopover extends Shell.PopoverShell {
    */
   private _renderYear(): TemplateResult | typeof nothing {
     const [marker] = EventAge.splitNotes(this._draft!.description).markers;
-    // Not while the notes are typed, where a marker may be half of what will stand there.
-    if (marker && this._editing !== 'description') this._hadYear = true;
-    if (!marker && !this._hadYear) return nothing;
+    if (!marker && this._draftNotes.markers.length === 0) return nothing;
     const digits = marker ? EventAge.digitsOf(marker) : '';
     const name = this._card('eventSince');
     if (!this._editable) {
@@ -2100,41 +2116,29 @@ export class EventPopover extends Shell.PopoverShell {
     </label>`;
   }
 
-  /** Whether the form has shown a year, and so keeps its row. */
-  private _hadYear = false;
-
   /**
-   * The year while it is typed: the notes as they stood when typing began, which every keystroke is
-   * worked out from anew, and what the field holds. So half a year, or none that counts, changes
-   * nothing.
+   * The year while it is typed: the notes as they stood when typing began, which every keystroke
+   * starts from, and what the field holds. So half a year, or none that counts, changes nothing.
    */
-  private _year?: { readonly notes: string; readonly typed: string };
+  private _year?: { readonly notes: Notes.Notes; readonly typed: string };
 
   /** When a year was last refused, for the press that left its field not to save over it. */
   private _yearRefused = -Infinity;
 
-  /**
-   * What the year's field asks for.
-   *
-   * @param year - The notes the typing began with, and what is typed
-   * @returns The notes to store; undefined where what is typed is no year to count from
-   */
-  private _yearNotes({ notes, typed }: NonNullable<typeof this._year>): string | undefined {
-    const [marker] = EventAge.splitNotes(notes).markers;
-    // The one that stands there already may be any, such as one yet to come.
-    if (marker && typed.trim() === EventAge.digitsOf(marker)) return notes;
-    const year = EventAge.typedYear(typed, Zone.year(this._draft!.times.start));
-    return year === undefined ? undefined : EventAge.writeYear(notes, year);
+  /** The year typed: four digits, null for an emptied field, undefined for none to count from. */
+  private _typedYear({ notes, typed }: NonNullable<typeof this._year>): string | null | undefined {
+    return Notes.typedYear(notes, typed, Zone.year(this._draft!.times.start));
   }
 
   private readonly _onYearInput = (ev: Event): void => {
-    const notes = this._year?.notes ?? this._draft!.description;
+    const notes = this._year?.notes ?? this._leftNotes();
     this._year = { notes, typed: (ev.target as HTMLInputElement).value };
-    this._setNotes(this._yearNotes(this._year) ?? notes);
+    const year = this._typedYear(this._year);
+    this._setNotes(year === undefined ? notes : Notes.setYear(notes, year));
   };
 
   private readonly _onYearLeft = (): void => {
-    const refused = this._year && this._yearNotes(this._year) === undefined;
+    const refused = this._year && this._typedYear(this._year) === undefined;
     this._year = undefined;
     this.requestUpdate();
     if (!refused) return;
@@ -2143,16 +2147,6 @@ export class EventPopover extends Shell.PopoverShell {
       String(Zone.year(this._draft!.times.start)),
     );
   };
-
-  /**
-   * Takes notes to store, the ones the form opened with once an edit has led back to them.
-   *
-   * @param description - The notes, as stored
-   */
-  private _setNotes(description: string): void {
-    const opened = this._original?.description ?? '';
-    this._update({ description: EventAge.settleNotes(description, opened) });
-  }
 
   /**
    * Who the event is for, as the title draws them: its row's (`PopoverParams.people`), or once
@@ -2775,9 +2769,9 @@ export class EventPopover extends Shell.PopoverShell {
 
   private _renderDescription(): TemplateResult | typeof nothing {
     const text = this._displayed('description');
-    if (this._editing !== 'description') this._notes = undefined;
+    if (this._editing !== 'description') this._leftNotes();
     if (!this._editable || this._editing !== 'description') {
-      if (!text && !this._editable) return nothing;
+      if (!text.trim() && !this._editable) return nothing;
       const pieces = Links.linkText(text);
       const enter = (ev: Event) => {
         if ((ev.target as Element)?.closest?.('a')) return;
@@ -2789,32 +2783,32 @@ export class EventPopover extends Shell.PopoverShell {
       // The text stays text, so its links are links to every reader. A press beside them edits
       // it; the keyboard reaches the same through a button that shows once it has focus.
       return this._editable
-        ? html`<div class="cell notes ${text ? '' : 'dim'}" @click=${enter}>
+        ? html`<div class="cell notes ${text.trim() ? '' : 'dim'}" @click=${enter}>
             <button
               class="btn reveal"
               aria-label=${`${this._t('edit')}: ${this._card('eventNotes')}`}
             >
               ${this._t('edit')}
             </button>
-            <span class="lines">${text ? this._pieces(pieces) : this._card('eventNotes')}</span>
+            <span class="lines"
+              >${text.trim() ? this._pieces(pieces) : this._card('eventNotes')}</span
+            >
           </div>`
         : html`<div class="cell notes">
             <span class="lines">${this._lock('description')}${this._pieces(pieces)}</span>
           </div>`;
     }
-    const stored = this._draft!.description;
-    const notes = (this._notes ??= { stored, words: EventAge.fieldText(text) });
     return html`<textarea
       class="cell notes"
       rows="3"
       aria-label=${this._card('eventNotes')}
-      .value=${notes.words}
+      .value=${Notes.shownNotes(this._draftNotes)}
       placeholder=${this._card('eventNotes')}
       @focus=${() => this._enterCell('description')}
       @blur=${() => this._leaveCell('description')}
       @input=${(ev: Event) => {
-        notes.words = (ev.target as HTMLTextAreaElement).value;
-        this._setNotes(EventAge.editNotes(notes.stored, notes.words));
+        const field = ev.target as HTMLTextAreaElement;
+        this._setNotes(Notes.typeNotes(this._draftNotes, field.value, field.selectionEnd));
       }}
     ></textarea>`;
   }
