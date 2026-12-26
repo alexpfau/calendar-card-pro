@@ -219,6 +219,22 @@ describe('Grid’s dates', () => {
     expect(went).toEqual([17, 18, 17, 16, 16]);
   });
 
+  it('follow focus that a script put on one of them, as a page turn does', async () => {
+    const card = await cardWithDays({ view: 'grid' });
+    dates(card)[3].focus();
+    card.element.requestUpdate();
+    await card.settle();
+    expect([on(card), ...stops(card)]).toEqual([19, 19]);
+    // And one focused as the card draws, after the stop was given.
+    const updated = vi.spyOn(card.element._reading, 'give').mockImplementationOnce(() => {
+      dates(card)[5].focus();
+    });
+    card.element.requestUpdate();
+    await card.settle();
+    expect(updated).toHaveBeenCalled();
+    expect([on(card), ...stops(card)]).toEqual([21, 21]);
+  });
+
   it('go the way they are drawn on a right-to-left dashboard', async () => {
     const card = await cardWithDays({ view: 'grid' });
     vi.spyOn(card.element, '_cardRightToLeft', 'get').mockReturnValue(true);

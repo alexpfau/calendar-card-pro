@@ -7831,6 +7831,7 @@ class CalendarCardPro extends LitElement {
     this._month.keepMonthFormFocus();
     if (calendarShown) this._month.syncMonthListFit();
     this._month.syncMonthDays();
+    this._followGridDate();
     const bring = this._itemToBring;
     this._itemToBring = null;
     if (bring) this._month.bringItem(bring.item, bring.under);
@@ -9873,6 +9874,17 @@ class CalendarCardPro extends LitElement {
     const held = new Date(Activation.dayAddOn(this._focusedInCard()) ?? this._gridDate ?? NaN);
     const stop = days.find((day) => Zone.sameDay(new Date(day.timestamp), held)) ?? days[0];
     return (this._gridDate = stop?.timestamp);
+  }
+
+  /**
+   * Draws Grid's dates again where focus came to one that is not their Tab stop by another way than
+   * the arrows, as after a page turn, so the stop follows it (`_gridDateStop`).
+   */
+  private _followGridDate(): void {
+    const held = this.effectiveView === 'grid' ? this._focusedInCard() : null;
+    if (held?.getAttribute('tabindex') === '-1' && Activation.dayAddOn(held) !== undefined) {
+      this.requestUpdate();
+    }
   }
 
   /**
