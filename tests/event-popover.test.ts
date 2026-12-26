@@ -85,6 +85,8 @@ async function open(params: Partial<PopoverParams>, options: Options = {}) {
       translationMetadata: { translations: { en: { isRTL: false }, he: { isRTL: true } } },
     }),
     callWS,
+    // What its calendar holds as a series is saved: the event as it was opened.
+    callApi: async () => [params.entry ?? SWIM],
     localize: (key: string) => options.strings?.[key] ?? '',
   } as unknown as Types.Hass;
   el.addEventListener('dialog-closed', (ev) => closed((ev as CustomEvent).detail));
@@ -131,6 +133,8 @@ async function open(params: Partial<PopoverParams>, options: Options = {}) {
   const press = async (target: Element) => {
     (target as HTMLElement).click();
     await el.updateComplete;
+    // Its calendar answers before a series is written, a few turns later.
+    for (let turn = 0; turn < 20; turn++) await Promise.resolve();
   };
   /** A repeating event's answers, each with whether it is chosen. */
   const answers = () =>

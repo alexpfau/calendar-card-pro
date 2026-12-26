@@ -38,6 +38,8 @@
   "undo": "Angre",
   "notAddedTo": "Ikkje lagt til i {calendars}: {reason}",
   "notConfirmedIn": "Ikkje stadfest enno: {calendars}",
+  "eventSeriesChanged": "Denne serien vart endra ein annan stad. Denne endringa vart ikkje lagra.",
+  "eventSeriesUnchecked": "Denne serien kunne ikkje kontrollerast, så ingenting vart lagra. Prøv igjen.",
   "filterTotal": "Kalenderfilter, {count} kalendrar",
   "showAll": "Vis alle",
   "hideAll": "Skjul alle",

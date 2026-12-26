@@ -46,6 +46,8 @@
   "undo": "Atsaukt",
   "notAddedTo": "Nav pievienots – {calendars}: {reason}",
   "notConfirmedIn": "Vēl nav apstiprināts: {calendars}",
+  "eventSeriesChanged": "Šī sērija tika mainīta citur. Šīs izmaiņas netika saglabātas.",
+  "eventSeriesUnchecked": "Šo sēriju neizdevās pārbaudīt, tāpēc nekas netika saglabāts. Mēģiniet vēlreiz.",
   "filterTotal": "Kalendāru filtrs, kalendāru skaits: {count}",
   "showAll": "Rādīt visus",
   "hideAll": "Paslēpt visus",

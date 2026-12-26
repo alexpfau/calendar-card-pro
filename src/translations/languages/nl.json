@@ -46,6 +46,8 @@
   "undo": "Ongedaan maken",
   "notAddedTo": "Niet toegevoegd aan {calendars}: {reason}",
   "notConfirmedIn": "Nog niet bevestigd: {calendars}",
+  "eventSeriesChanged": "Deze reeks is elders gewijzigd. Deze wijziging is niet opgeslagen.",
+  "eventSeriesUnchecked": "Deze reeks kon niet worden gecontroleerd, dus er is niets opgeslagen. Probeer het opnieuw.",
   "filterTotal": "Kalenderfilter, {count} kalenders",
   "showAll": "Alles weergeven",
   "hideAll": "Alles verbergen",

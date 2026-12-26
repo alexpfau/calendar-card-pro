@@ -38,6 +38,8 @@
   "undo": "Annulla",
   "notAddedTo": "Non aggiunto a {calendars}: {reason}",
   "notConfirmedIn": "Non ancora confermato: {calendars}",
+  "eventSeriesChanged": "Questa serie è stata modificata altrove. Questa modifica non è stata salvata.",
+  "eventSeriesUnchecked": "Non è stato possibile verificare questa serie, quindi non è stato salvato nulla. Riprova.",
   "filterTotal": "Filtro calendari, {count} calendari",
   "showAll": "Mostra tutti",
   "hideAll": "Nascondi tutti",

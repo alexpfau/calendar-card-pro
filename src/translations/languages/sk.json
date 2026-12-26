@@ -38,6 +38,8 @@
   "undo": "Späť",
   "notAddedTo": "Nepridané – {calendars}: {reason}",
   "notConfirmedIn": "Zatiaľ nepotvrdené: {calendars}",
+  "eventSeriesChanged": "Táto séria bola zmenená inde. Táto zmena nebola uložená.",
+  "eventSeriesUnchecked": "Túto sériu sa nepodarilo overiť, preto sa nič neuložilo. Skúste to znova.",
   "filterTotal": "Filter kalendárov, kalendáre: {count}",
   "showAll": "Zobraziť všetky",
   "hideAll": "Skryť všetky",
