@@ -25,7 +25,7 @@ todos: policy and lock: dom 1, activity 1
         #text "\n      "
         #comment "?lit$#$"
         #comment "?lit$#$"
-        <button type="button" class="key-control skip-control">
+        <button type="button" class="key-control skip-control" aria-label="Skip to events, Family">
           #text "\n    "
           #comment "?lit$#$"
           #text "Skip to events"

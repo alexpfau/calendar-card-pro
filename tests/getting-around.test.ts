@@ -40,10 +40,64 @@ describe('Skip to events', () => {
     const was = area.getAttribute('tabindex');
     skip.focus();
     skip.click();
+    await card.settle();
     expect(card.root.activeElement).toBe(area);
-    // It takes focus for as long as it has it, so a press on it later takes none.
+    // A stop, so that Tab goes on from it where nothing in it takes focus.
+    expect(area.getAttribute('tabindex')).toBe('0');
+    // For as long as it has focus, so a press on it later takes none.
     skip.focus();
+    await card.settle();
     expect(area.getAttribute('tabindex')).toBe(was);
+  });
+
+  it('keeps the stop the days take for themselves meanwhile', async () => {
+    const none = { action: 'none' };
+    const card = await cardWithDays({
+      view: 'list',
+      event_tap_action: none,
+      day_tap_action: none,
+      height: '200px',
+    });
+    const area = card.root.querySelector<HTMLElement>('.content-container')!;
+    const skip = card.root.querySelector<HTMLElement>('.skip-control')!;
+    skip.click();
+    await card.settle();
+    vi.spyOn(area, 'scrollHeight', 'get').mockReturnValue(900);
+    card.element.requestUpdate();
+    await card.settle();
+    skip.focus();
+    await card.settle();
+    expect(area.getAttribute('tabindex')).toBe('0');
+  });
+
+  it('keeps focus on the days as the sidebar beside them goes', async () => {
+    const card = await cardWithDays({ view: 'list' });
+    card.root.querySelector<HTMLElement>('.skip-control')!.click();
+    await card.settle();
+    const area = card.root.querySelector<HTMLElement>('.content-container')!;
+    // As a draw puts another in its place, whose removal Chromium blurs first.
+    card.element._scroll.beforeDraw();
+    const next = area.cloneNode(true) as HTMLElement;
+    area.dispatchEvent(new FocusEvent('blur'));
+    area.replaceWith(next);
+    card.element._scroll.afterDraw();
+    expect(card.root.activeElement).toBe(next);
+  });
+
+  it('says which card it is on where the card has a title', async () => {
+    const skip = async (over: object) =>
+      (await cardWithDays({ view: 'list', ...over })).root
+        .querySelector('.skip-control')!
+        .getAttribute('aria-label');
+    expect(await skip({ title: 'Us' })).toBe('Skip to events, Us');
+    expect(await skip({})).toBeNull();
+  });
+
+  it('is left out while the card is edited', async () => {
+    const card = await cardWithDays({ view: 'list' });
+    card.element.editMode = true;
+    await card.settle();
+    expect(card.root.querySelector('.skip-control')).toBeNull();
   });
 
   it('is left out where nothing stands before the days', async () => {

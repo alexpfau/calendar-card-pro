@@ -41,8 +41,9 @@ The recognizer lives in the card's pointer handlers (`_handlePointerDown`, `_han
   link.
 - **Place.** The card's own `add-event` adds on the day under the press, events walked past
   (`_addContextAt`).
-- **Keys and editing.** Enter acts on keydown and Space on keyup, without repeats. There is no key
-  hold, so an event with a hold and no tap of its own runs its hold from the keys (`_activate`).
+- **Keys and editing.** Enter acts on keydown and Space on keyup, without repeats. A key held on is heard by
+  nothing focus came to since, on the card or in its dialogs (`utils/held-key.ts`). Shift+Enter
+  holds an event, and one with a hold and no tap of its own runs its hold from the keys alone (`_activate`).
   While a tap on a day adds, each day's date or header is a button named by Home Assistant's "Add
   event". In Home Assistant's `preview` and `editMode`, events are not tap targets and the
   functions that open the popover refuse.

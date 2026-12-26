@@ -42,6 +42,8 @@ import * as Zone from '../utils/zone';
 export interface KeyControl {
   /** Its accessible name: the action's own word where it has one, else the card's name. */
   label: string;
+  /** What it is called in full, where that is more than it shows. */
+  name?: string;
   /** Runs it, from the control. */
   activate: (control: HTMLElement) => void;
 }
@@ -66,10 +68,14 @@ const keepFocus = (ev: MouseEvent): void => ev.preventDefault();
  * @param place - A class of its own, for one placed or found apart
  * @returns The button
  */
-export function renderKeyControl({ label, activate }: KeyControl, place?: string): TemplateResult {
+export function renderKeyControl(
+  { label, name, activate }: KeyControl,
+  place?: string,
+): TemplateResult {
   return html`<button
     class=${place ? `key-control ${place}` : 'key-control'}
     type="button"
+    aria-label=${name ?? nothing}
     @keydown=${pressOnce}
     @pointerdown=${keepPress}
     @mousedown=${keepFocus}

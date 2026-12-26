@@ -114,9 +114,13 @@ Both keep their look but for long events, low cards and lanes. Columns are calle
 - **To-dos of a profile with `lane: false`** run across all the lanes, in Grid too, where they were in the sidebar alone. To
   keep a list off the days, write `show_in_calendar: false` on it.
 - **With lanes, the dates** stand on the card, no longer on a gray band.
-- **A card-mod rule for a date** that names it as a direct child no longer matches where the date is a button, since each date
-  now stands in a heading: write `.date-column .day-add-button` for `.date-column > .day-add-button`, and
-  `.day-column .column-day-header` for `.day-column > .column-day-header`.
+- **A card-mod rule for a date** has to do without `>` now, since each date stands in a heading. Write
+  `.date-column .day-add-button` for `.date-column > .day-add-button`, and where a press on a day does nothing,
+  `.date-column .month` for `.date-column > .month`. In Day Cards with dates to press, write
+  `.day-column .column-day-header` for `.day-column > .column-day-header`. A rule that lays out the date's lines belongs on
+  `.day-heading`, which holds them.
+- **A card-mod rule by position,** such as `.header-container:first-child`, may count one more: a button for the keyboard,
+  **Skip to events**, comes first in a card with a toolbar. Name the class alone.
 
 ### Grid
 

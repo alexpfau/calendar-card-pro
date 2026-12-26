@@ -306,7 +306,7 @@ describe('the Birthdays & Holidays card behaves as its page describes', () => {
       },
     };
     expect(controls(await mountStory({ ...CARD, ...LIST_ALONE }, writable))).toEqual([
-      'key-control skip-control',
+      'Skip to events, Coming Up',
       'Search',
       'toolbar-month-button',
       'Previous',
@@ -323,7 +323,7 @@ describe('the Birthdays & Holidays card behaves as its page describes', () => {
     expect(
       controls(await mountStory(withOptions(CARD, { toolbar: { show: true } }), writable)),
     ).toEqual([
-      'key-control skip-control',
+      'Skip to events, Coming Up',
       'Calendar filter, 2 calendars',
       'legend-menu-action unavailable',
       'legend-menu-action',

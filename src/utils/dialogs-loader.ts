@@ -15,6 +15,7 @@ import { addDaysKeepingTime, getCalendarDayDiff, getLocalDateKey, startOfDay } f
 import { deepActiveElement } from './focus';
 import { endsAtNextMidnight, formatNameList, formatTime, isolateClockReadings } from './format';
 import { reserveScrollingLabelWidths } from './grid-title-fit';
+import { followKey } from './held-key';
 import { KitFile } from './kit-file';
 import { linkPlainText, linkText } from './links';
 import * as Logger from './logger';
@@ -124,6 +125,7 @@ const cardKit = () => ({
   getLocalDateKey,
   startOfDay,
   deepActiveElement,
+  followKey,
   endsAtNextMidnight,
   formatNameList,
   formatTime,

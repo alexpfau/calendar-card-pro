@@ -302,6 +302,24 @@ describe('where one day’s hours open', () => {
     expect(260 - top()).toBeGreaterThanOrEqual(60);
   });
 
+  it('stays put for the keyboard’s own button, which stands over the header', async () => {
+    const { card, area, scroll, top } = await opened();
+    await scroll(180);
+    // As an opened day draws its Add event.
+    const add = document.createElement('button');
+    add.className = 'key-control';
+    area().querySelector('.grid-day-header')!.append(add);
+    vi.spyOn(add, 'matches').mockReturnValue(true);
+    const boxed = vi.mocked(Element.prototype.getBoundingClientRect).getMockImplementation()!;
+    vi.mocked(Element.prototype.getBoundingClientRect).mockImplementation(function (this: Element) {
+      return this === add ? new DOMRect(0, -70, 90, 32) : boxed.call(this);
+    });
+    add.focus();
+    expect(top()).toBe(180);
+    await redraw(card);
+    expect(top()).toBe(180);
+  });
+
   it('comes back to the hour in another area, and on the page again', async () => {
     const { card, area, scroll, top } = await opened();
     await scroll(30);

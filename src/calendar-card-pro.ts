@@ -159,6 +159,7 @@ import * as GridUtils from './utils/grid';
 import * as GridTitleFit from './utils/grid-title-fit';
 import * as HassRelevance from './utils/hass-relevance';
 import * as HeadingFit from './utils/heading-fit';
+import { followKey } from './utils/held-key';
 import * as Helpers from './utils/helpers';
 import * as LabelNames from './utils/label-names';
 import { lanesOn } from './utils/lanes';
@@ -7582,6 +7583,7 @@ class CalendarCardPro extends LitElement {
     this._switcher.switcherFocusBefore = this._switcher.focusedSwitcherForm();
     this._wayBackFocused = this._focusedInCard()?.matches('.day-way-back, .mode-button') === true;
     this._tapFocusBefore = this._focusedTapTarget();
+    this._scroll.beforeDraw();
     this._lines.beforeDraw();
     this._reading.beforeDraw(`${this._showsTodos} ${this._drawsSidebar}`);
     this._gridRoom.beforeDraw();
@@ -7718,6 +7720,7 @@ class CalendarCardPro extends LitElement {
       if (!this._isBeingEdited) DialogsLoader.fetchWhenIdle(import.meta.url);
     }
     this._keepTapFocus();
+    this._scroll.afterDraw();
     this._sayHoldKeys();
     this._lines.afterDraw();
     this._lines.fit(this._nowNextDrawn);
@@ -9913,6 +9916,7 @@ class CalendarCardPro extends LitElement {
         return;
       }
       ev.preventDefault();
+      if (ev.repeat) return;
       Actions.handleAction(
         this,
         this.config,
@@ -12063,7 +12067,10 @@ class CalendarCardPro extends LitElement {
     const nowNext = (this._nowNextDrawn = this._nowNext());
 
     const handlers = {
-      keyDown: (ev: KeyboardEvent) => this._handleKeyDown(ev),
+      keyDown: (ev: KeyboardEvent) => {
+        followKey(ev);
+        this._handleKeyDown(ev);
+      },
       keyUp: (ev: KeyboardEvent) => this._handleKeyUp(ev),
       click: (ev: MouseEvent) => this._handleClick(ev),
       pointerDown: (ev: PointerEvent) => this._handlePointerDown(ev),
@@ -12355,7 +12362,7 @@ class CalendarCardPro extends LitElement {
       this._lanes.listLanesScroll,
       this._todoStructure(),
       this._scroll.daysScroll,
-      this._scroll.areaScrollsAlone,
+      this._scroll.areaStops,
       this._areaName(),
       emptyDays === 'unknown',
       this._scroll.areaPins,
@@ -12555,20 +12562,31 @@ class CalendarCardPro extends LitElement {
    * @returns The button, or undefined on a card with nothing to pass
    */
   private _skipControl(toolbar: Toolbar.HeaderToolbar): Leaves.KeyControl | undefined {
+    // While the card is edited nothing past them takes focus.
+    if (this._isBeingEdited) return undefined;
     if (!Toolbar.drawsToolbar(toolbar) && !this._drawsSidebar) return undefined;
     const words = Localize.getTranslations(this.effectiveLanguage);
     const todos = this._showsTodos;
+    const label = todos ? words.skipToTodos : words.skipToEvents;
+    const title = this.effectiveTitle?.trim();
     return {
-      label: todos ? words.skipToTodos : words.skipToEvents,
+      label,
+      // A list of a page's buttons says which card's it is.
+      ...(title && { name: `${label}${words.separator}${title}` }),
       activate: () => {
         const root = this.renderRoot;
-        const to =
-          root.querySelector<HTMLElement>(todos ? '.todo-title-menu' : '.content-container') ??
-          root.querySelector<HTMLElement>('#todo-pane-title');
-        if (!to) return;
-        // Focusable only for as long as it is focused, so a press on it takes no focus.
+        const to = todos
+          ? (root.querySelector<HTMLElement>('.todo-title-menu') ??
+            root.querySelector<HTMLElement>('#todo-pane-title'))
+          : null;
+        if (!to) {
+          void this._scroll.focusArea();
+          return;
+        }
+        // Focusable only for as long as it is focused, so a press on it takes no focus. A stop, not
+        // `-1`: with nothing after it in the card, Tab from there would start over at the skip.
         if (to.tabIndex < 0 && !to.hasAttribute('tabindex')) {
-          to.tabIndex = -1;
+          to.tabIndex = 0;
           to.addEventListener('blur', () => to.removeAttribute('tabindex'), { once: true });
         }
         to.focus();
@@ -12873,7 +12891,7 @@ class CalendarCardPro extends LitElement {
       // nothing in it to focus (backlog items 663 and 759).
       this._scroll.daysScroll ||
       this._lanes.listLanesScroll ||
-      this._scroll.areaScrollsAlone ||
+      this._scroll.areaStops ||
       // Checkboxes and fields, from the first paint, on any card with lists (spec §4.1).
       this._todoSetup.kind !== 'none'
     );
