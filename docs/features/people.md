@@ -109,8 +109,9 @@ way.
 
 ## 🛤️ One Lane per Profile
 
-Where a layout draws [lanes](/features/lanes), each profile has one. `lane` puts it into another's, or draws its to-dos across all:
-see [One Lane for Several Calendars](/features/lanes#one-lane-for-several-calendars).
+Where a layout draws [lanes](/features/lanes), each profile has one. `lane` puts it into
+[another's](/features/lanes#one-lane-for-several-calendars), has it start in the lane [Others](/features/lanes#a-lane-for-everybody-else),
+or draws its events and to-dos [across all of them](/features/lanes#across-all-lanes).
 
 ## 👯 One Calendar in Two Profiles
 
@@ -182,7 +183,8 @@ it is **Who Sees It** on the profile's page, where you pick people by name; the
 [user ID](/features/core-settings#private-for-everyone-but-you) is for YAML by hand.
 
 Who doesn't see a profile can't assign a to-do to it either. One assigned to it already stays so, and reads to them as
-not assigned if it is nobody else's.
+not assigned if it is nobody else's. Only moving it to a list that keeps no notes takes the assignment off, and the card
+says so before **Save**.
 
 ::: warning Tidy, Not Secret
 The card still loads what it hides. To keep what a calendar says off the card, use

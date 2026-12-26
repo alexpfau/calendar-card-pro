@@ -7,6 +7,7 @@
 import { mdiCheck, mdiMenuDown, mdiMinus, mdiPlus } from '@mdi/js';
 import { TemplateResult, html, nothing } from 'lit';
 
+import * as LaneRender from './lanes';
 import * as Menu from './menu';
 import { renderPictogram } from './pictogram';
 import type { PictogramRect } from './view-pictograms';
@@ -32,6 +33,45 @@ interface CountStep {
   readonly label: string;
   /** False at an end, where it stays, dimmed, and does nothing. */
   readonly possible: boolean;
+}
+
+/** The list of who has a lane of their own (backlog item 970). */
+export interface OwnLanes {
+  readonly label: string;
+  /** "2 of 4". */
+  readonly value: string;
+  /** Whether the list is unfolded. */
+  readonly open: boolean;
+  /** What becomes of everybody else. */
+  readonly hint: string;
+  readonly rows: ReadonlyArray<{
+    readonly head: LaneRender.LaneHead;
+    readonly on: boolean;
+    /** False where a press would leave fewer than two lanes: it stays, dimmed, and does nothing. */
+    readonly possible: boolean;
+  }>;
+  /** The lane everybody else shares, there once somebody does. */
+  readonly others?: {
+    readonly label: string;
+    readonly who: string;
+    readonly on: boolean;
+    readonly possible: boolean;
+  };
+  /** Why a check can't go: "Two lanes at least". */
+  readonly least: string;
+  /** Said by the button while that lane is hidden, and its events with it. */
+  readonly hiding?: string;
+  readonly onList: () => void;
+  readonly onLane: (key: string) => void;
+  readonly onOthers: () => void;
+}
+
+/** A switch of the mode's. */
+export interface ModeSwitch {
+  readonly label: string;
+  readonly on: boolean;
+  /** Why it can't be turned on here: "Needs a wider card: Lanes". It stays, dimmed, and does nothing. */
+  readonly note?: string;
 }
 
 /** What the card hands the toolbar for the mode button. */
@@ -64,7 +104,11 @@ export interface ModeMenu {
     readonly room?: string;
   };
   /** The layout's one switch: Grid's lanes, or List's days in columns. */
-  readonly toggle?: { readonly label: string; readonly on: boolean };
+  /** List's days in columns. */
+  readonly columns?: ModeSwitch;
+  readonly lanes?: ModeSwitch;
+  /** Who has a lane of their own, where the layout draws lanes and there is a choice. */
+  readonly ownLanes?: OwnLanes;
   /** Which modes the width leaves out. */
   readonly missing?: string;
   /** What a press in the open menu came to, said once. */
@@ -72,7 +116,8 @@ export interface ModeMenu {
   readonly onPick: (mode: string) => void;
   readonly onStep: (by: -1 | 1) => void;
   readonly onAuto: () => void;
-  readonly onToggle: () => void;
+  readonly onColumns: () => void;
+  readonly onLanes: () => void;
 }
 
 const MODE_MENU: Menu.MenuParts = {
@@ -151,6 +196,112 @@ function renderCount(count: NonNullable<ModeMenu['count']>, menu: ModeMenu): Tem
     ${count.room === undefined ? nothing : html`<div class="mode-note">${count.room}</div>`}`;
 }
 
+/** A switch of the mode's, and under it why it can't be turned on here. */
+function renderSwitch(
+  { label, on, note }: ModeSwitch,
+  about: string,
+  press: () => void,
+): TemplateResult {
+  const id = `mode-switch-${about}`;
+  return html`<button
+      type="button"
+      class="custom-menu-row mode-switch"
+      data-switch=${about}
+      role="menuitemcheckbox"
+      aria-checked=${on ? 'true' : 'false'}
+      aria-disabled=${note === undefined ? nothing : 'true'}
+      aria-describedby=${note === undefined ? nothing : id}
+      @click=${(ev: Event) => {
+        ev.stopPropagation();
+        if (note === undefined) press();
+      }}
+    >
+      <span class="custom-menu-label">${label}</span>
+      <span class="mode-switch-track" aria-hidden="true"></span>
+    </button>
+    ${note === undefined ? nothing : html`<div id=${id} class="mode-note">${note}</div>`}`;
+}
+
+/** One check of the list: a lane's, or the lane everybody else shares. */
+function renderLaneCheck(
+  { on, possible }: { readonly on: boolean; readonly possible: boolean },
+  face: unknown,
+  press: () => void,
+): TemplateResult {
+  return html`<button
+    type="button"
+    class="custom-menu-row lane-check"
+    role="menuitemcheckbox"
+    aria-checked=${on ? 'true' : 'false'}
+    aria-disabled=${possible ? nothing : 'true'}
+    aria-describedby=${possible ? nothing : 'mode-lanes-least'}
+    @click=${(ev: Event) => {
+      ev.stopPropagation();
+      if (possible) press();
+    }}
+  >
+    <span class="lane-check-box" aria-hidden="true"
+      >${on ? icon(mdiCheck, 'lane-check-tick') : nothing}</span
+    >
+    ${face}
+  </button>`;
+}
+
+/**
+ * Who has a lane of their own: a line that says how many do, and unfolds the list of them. Whoever is
+ * unchecked shares one lane, which has a check of its own under theirs.
+ */
+function renderOwnLanes(own: OwnLanes): TemplateResult {
+  const { others } = own;
+  const bound = own.rows.some(({ possible }) => !possible) || others?.possible === false;
+  return html`<button
+      type="button"
+      class="custom-menu-row lanes-choice"
+      role="menuitem"
+      aria-expanded=${own.open ? 'true' : 'false'}
+      @click=${(ev: Event) => {
+        ev.stopPropagation();
+        own.onList();
+      }}
+    >
+      <span class="custom-menu-label">${own.label}</span>
+      <span class="lanes-choice-value">${own.value}</span>
+      ${icon(mdiMenuDown, 'mode-button-caret')}
+    </button>
+    ${
+      own.open
+        ? html`<div class="lanes-choice-list" role="group" aria-label=${own.label}>
+            ${own.rows.map((row) =>
+              renderLaneCheck(
+                row,
+                html`<span
+                  class="lane-check-face"
+                  style=${`--calendar-card-lane-accent: ${row.head.accent}`}
+                  ><span class="lane-label" aria-hidden="true"
+                    >${LaneRender.laneMark(row.head)}</span
+                  ><span class="custom-menu-label">${row.head.name}</span></span
+                >`,
+                () => own.onLane(row.head.key),
+              ),
+            )}
+            <div class="mode-note">${own.hint}</div>
+            ${
+              others
+                ? renderLaneCheck(
+                    others,
+                    html`<span class="layout-menu-label"
+                      >${others.label}<span class="mode-line">${others.who}</span></span
+                    >`,
+                    own.onOthers,
+                  )
+                : nothing
+            }
+            ${bound ? html`<div id="mode-lanes-least" class="mode-note">${own.least}</div>` : nothing}
+          </div>`
+        : nothing
+    }`;
+}
+
 /** The button's forms, in the order the card measures them (`_syncMonthFit`). */
 const FORMS: ReadonlyArray<ModeForm> = ['full', 'brief', 'icon'];
 
@@ -178,12 +329,16 @@ const face = (menu: ModeMenu, form: ModeForm) =>
  * @returns The button and its menu
  */
 export function renderModeMenu(menu: ModeMenu): TemplateResult {
-  const { form, rows, count, toggle } = menu;
-  const more = count !== undefined || toggle !== undefined;
+  const { form, rows, count, columns, lanes } = menu;
+  const hiding = menu.ownLanes?.hiding;
+  const name = hiding === undefined ? menu.name : `${menu.name}. ${hiding}`;
+  const more = [count, columns, lanes, menu.ownLanes].some((each) => each !== undefined);
   const open = (ev: MouseEvent) => {
     ev.stopPropagation();
     const dialog = (ev.currentTarget as HTMLElement).nextElementSibling;
     if (dialog instanceof HTMLDialogElement) {
+      // As left the last time, since closing draws nothing.
+      if (menu.ownLanes?.open && !dialog.open) menu.ownLanes.onList();
       Menu.pressMenuButton(ev, dialog, menu.inert, MODE_MENU);
     }
   };
@@ -202,12 +357,12 @@ export function renderModeMenu(menu: ModeMenu): TemplateResult {
   return html`<div class="mode-menu-slot">
     <button
       type="button"
-      class="mode-control mode-button"
+      class=${hiding === undefined ? 'mode-control mode-button' : 'mode-control mode-button hiding'}
       data-form=${form}
       aria-haspopup="menu"
       aria-expanded="false"
-      aria-label=${menu.name}
-      title=${form === 'full' ? nothing : menu.name}
+      aria-label=${name}
+      title=${form === 'full' && hiding === undefined ? nothing : name}
       @pointerdown=${stopPress}
       @click=${open}
     >
@@ -248,23 +403,9 @@ export function renderModeMenu(menu: ModeMenu): TemplateResult {
         )}
         ${rows.length > 0 && more ? html`<div class="mode-rule" role="separator"></div>` : nothing}
         ${count ? renderCount(count, menu) : nothing}
-        ${
-          toggle
-            ? html`<button
-                type="button"
-                class="custom-menu-row mode-switch"
-                role="menuitemcheckbox"
-                aria-checked=${toggle.on ? 'true' : 'false'}
-                @click=${(ev: Event) => {
-                  ev.stopPropagation();
-                  menu.onToggle();
-                }}
-              >
-                <span class="custom-menu-label">${toggle.label}</span>
-                <span class="mode-switch-track" aria-hidden="true"></span>
-              </button>`
-            : nothing
-        }
+        ${columns ? renderSwitch(columns, 'columns', menu.onColumns) : nothing}
+        ${lanes ? renderSwitch(lanes, 'lanes', menu.onLanes) : nothing}
+        ${menu.ownLanes ? renderOwnLanes(menu.ownLanes) : nothing}
       </div>
       ${
         menu.missing === undefined

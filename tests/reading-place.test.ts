@@ -13,8 +13,10 @@ import { fakeTodoHass } from './helpers/todo-fakes';
 import { Recorder, deliverWidth, settle } from './helpers/zero-impact';
 import * as Constants from '../src/config/constants';
 import type * as Types from '../src/config/types';
-import { tapTargetOn } from '../src/rendering/activation';
-import { eventKey } from '../src/utils/event-key';
+import { dayAddOn, tapTargetOn } from '../src/rendering/activation';
+import { getLocalDateKey } from '../src/utils/dates';
+import { eventIdentity, eventKey } from '../src/utils/event-key';
+import { clearPageStore } from '../src/utils/events';
 import * as Loader from '../src/utils/todos-loader';
 import { setYearImporter } from '../src/utils/year-loader';
 import * as YearFile from '../src/year/index';
@@ -57,6 +59,7 @@ interface Card extends HTMLElement {
     readonly pageRequested: string | null;
     readonly pageShown: string | null;
     goToDay(day: Date): void;
+    turnPage(direction: 1 | -1): void;
     goToPickedDate(day: string): void;
     keepHeadingDay(day: Date): void;
   };
@@ -255,6 +258,13 @@ const turn = async (card: Card, at: 0 | 1 | -1) => {
 };
 
 describe('the row read', () => {
+  /** What an event's title is by now. */
+  let name = (title: string) => title;
+  beforeEach(() => {
+    clearPageStore();
+    name = (title) => title;
+  });
+
   it('comes along to another view, on the page it was read on, and back', async () => {
     const card = await mount();
     for (const view of ['column', 'grid', 'month']) {
@@ -272,6 +282,55 @@ describe('the row read', () => {
       expect(card._pages.pageRequested, view).toBeNull();
       expect(under(card, 'Dec 14 c'), view).toBe(0);
     }
+  });
+
+  it.each([
+    ['e22', 'the one'],
+    // As a calendar gives a whole series one id, with nothing to tell its days apart.
+    ['series', 'its day’s'],
+  ])('is found by its id where its title is edited as the view changes, %s', async (uid) => {
+    const card = await mount({}, false, (each) => {
+      const { callApi } = each.hass as unknown as { callApi(...args: string[]): Promise<Event[]> };
+      type Event = { summary: string; uid: string };
+      const named = async (...args: string[]) =>
+        (await callApi(...args)).map((event) =>
+          / c$/.test(event.summary)
+            ? { ...event, uid: uid === 'series' ? uid : event.uid, summary: name(event.summary) }
+            : event,
+        );
+      each.hass = { ...each.hass, callApi: named } as unknown as Types.Hass;
+    });
+    scrollTo(card, 'Dec 14 c');
+    name = (title) => title.replace(' c', ' edited');
+    card._switcher.chooseLayout('column');
+    await card.updateEvents('reload');
+    await settle([card]);
+    const at = under(card, 'Dec 14 edited');
+    expect(at).toBeGreaterThanOrEqual(0);
+    expect(at).toBeLessThanOrEqual(ROOM - ROW);
+    expect(card._reading.row?.day).toBe('2026-12-14');
+    // Back in the list it stands first, not its day.
+    await show(card, 'list');
+    expect(under(card, 'Dec 14 edited')).toBe(0);
+  });
+
+  it('is on its own day where only that one of a series was renamed', async () => {
+    more = [10, 12, 14].map((day) => ({
+      uid: 'swim',
+      summary: 'Swim',
+      start: { dateTime: `2026-12-${day}T21:00:00Z` },
+      end: { dateTime: `2026-12-${day}T22:00:00Z` },
+    }));
+    const card = await mount();
+    const swims = eventsOf(card).filter((each) => tapTargetOn(each)?.event.summary === 'Swim');
+    expect(swims).toHaveLength(3);
+    drag(card, standsAt(swims[1]));
+    more = more.map((event, at) => (at === 1 ? { ...event, summary: 'Swim late' } : event));
+    card._switcher.chooseLayout('column');
+    await card.updateEvents('reload');
+    await settle([card]);
+    await show(card, 'list');
+    expect(under(card, 'Swim late')).toBe(0);
   });
 
   it('opens a page of its own only where the one it was read on leaves its day out', async () => {
@@ -593,6 +652,190 @@ describe('the scroll', () => {
     // The first event wholly in view, at 12:00 on the first day, is the list's second.
     await show(card, 'list');
     expect(under(card, 'Dec 9 b')).toBe(0);
+  });
+});
+
+describe('the keyboard’s focus on a page turned (backlog item 946)', () => {
+  const COLUMNS = { min_days_fallback: 'cramp', min_days_to_show: 7 };
+  /** Whether focus shows its ring, as it does not after a press by pointer. */
+  let ring = true;
+  beforeEach(() => {
+    // A page another test's card turned to would be drawn as that card had it.
+    clearPageStore();
+    ring = true;
+    const matches = Element.prototype.matches;
+    vi.spyOn(Element.prototype, 'matches').mockImplementation(function (
+      this: Element,
+      selector: string,
+    ) {
+      return selector === ':focus-visible' ? ring : matches.call(this, selector);
+    });
+  });
+  const focused = (card: Card) => card.shadowRoot!.activeElement as HTMLElement | null;
+  const dayOn = (card: Card) => {
+    const at = dayAddOn(focused(card));
+    return at === undefined ? undefined : getLocalDateKey(new Date(at));
+  };
+  /** Turns the page without pressing anything, which would take focus itself: once at most. */
+  const turnPage = async (card: Card) => {
+    const given: EventTarget[] = [];
+    const hear = (ev: Event) => given.push(ev.target!);
+    card.shadowRoot!.addEventListener('focusin', hear);
+    card._pages.turnPage(1);
+    await settle([card]);
+    card.shadowRoot!.removeEventListener('focusin', hear);
+    expect(given.length).toBeLessThanOrEqual(1);
+  };
+  const GRID = {
+    view: 'time_grid',
+    time_grid: { mode: 'days', days: { ...COLUMNS, days_to_show: 7 } },
+  };
+  /** Dec 21 without an event, where the page before has four on Dec 14. */
+  const emptied = (card: Card) => {
+    const { hass } = card;
+    const { callApi } = hass as unknown as { callApi(...args: string[]): Promise<object[]> };
+    const without = async (...args: string[]) =>
+      (await callApi(...args)).filter(
+        (event) => !(event as { summary: string }).summary.startsWith('Dec 21'),
+      );
+    card.hass = { ...hass, callApi: without } as unknown as Types.Hass;
+  };
+
+  it.each(['list', 'summary'])('goes on from the first date in %s', async (mode) => {
+    const card = await mount({ agenda: { mode, modes: ['list', 'summary', 'day_cards'] } });
+    (titled(card, 'Dec 14 b') ?? eventsOf(card).slice(-1)[0]).focus();
+    expect(focused(card)).not.toBeNull();
+    await turnPage(card);
+    expect(dayOn(card)).toBe('2026-12-16');
+    expect(areaOf(card).scrollTop).toBe(0);
+  });
+
+  it('goes on from the date in the same column in Day Cards and Grid', async () => {
+    for (const config of [{ agenda: { mode: 'day_cards', day_cards: COLUMNS } }, GRID]) {
+      const card = await mount(config, false, emptied);
+      titled(card, 'Dec 14 b').focus();
+      areaOf(card).scrollTop = 120;
+      await turnPage(card);
+      expect(dayOn(card)).toBe('2026-12-21');
+      // A page of Day Cards starts at its top, and Grid's keeps its hours.
+      expect(areaOf(card).scrollTop).toBe('view' in config ? 120 : 0);
+      card.remove();
+    }
+  });
+
+  it('is on the first event where the dates can’t be pressed', async () => {
+    const card = await mount({ day_tap_action: { action: 'none' } });
+    expect(card.shadowRoot!.querySelector('.day-add-button, .day-opens-apart')).toBeNull();
+    titled(card, 'Dec 14 b').focus();
+    await turnPage(card);
+    expect(tapTargetOn(focused(card)!)?.event.summary).toBe('Dec 16 a');
+  });
+
+  it.each([
+    ['Day Cards', { agenda: { mode: 'day_cards', day_cards: COLUMNS } }],
+    ['Grid', GRID],
+  ])('is on the page’s first event in %s where that column has none either', async (_, layout) => {
+    const card = await mount({ day_tap_action: { action: 'none' }, ...layout }, false, emptied);
+    titled(card, 'Dec 14 b').focus();
+    await turnPage(card);
+    expect(tapTargetOn(focused(card)!)?.event.summary).toBe('Dec 16 a');
+  });
+
+  it('is on the title where a page has nothing to press', async () => {
+    const card = await mount({ day_tap_action: { action: 'none' }, ...GRID }, false, (each) => {
+      const { hass } = each;
+      const { callApi } = hass as unknown as { callApi(...args: string[]): Promise<object[]> };
+      const some = async (...args: string[]) =>
+        (await callApi(...args)).filter(
+          (event) => (event as { summary: string }).summary < 'Dec 16',
+        );
+      each.hass = { ...hass, callApi: some } as unknown as Types.Hass;
+    });
+    titled(card, 'Dec 14 b').focus();
+    await turnPage(card);
+    expect(eventsOf(card)).toHaveLength(0);
+    expect(focused(card)!.matches('.toolbar-month-button')).toBe(true);
+  });
+
+  it('goes back to the first date in Summary where its own is drawn again for another day', async () => {
+    const card = await mount({ agenda: { mode: 'summary', modes: ['list', 'summary'] } });
+    const date = [
+      ...card.shadowRoot!.querySelectorAll<HTMLElement>('.content-container .day-add-button'),
+    ].slice(-1)[0];
+    date.focus();
+    expect(dayOn(card)).toBe('2026-12-15');
+    await turnPage(card);
+    expect(date.isConnected).toBe(true);
+    expect(dayOn(card)).toBe('2026-12-16');
+  });
+
+  it('goes back to the first date though the new page is drawn twice before it is whole', async () => {
+    const card = await mount({ agenda: { mode: 'summary', modes: ['list', 'summary'] } });
+    const date = [
+      ...card.shadowRoot!.querySelectorAll<HTMLElement>('.content-container .day-add-button'),
+    ].slice(-1)[0];
+    date.focus();
+    // As where one calendar has answered and another has not.
+    const { _host: host } = card._reading as unknown as { _host: { pageDrawn(): boolean } };
+    const whole = vi.spyOn(host, 'pageDrawn').mockReturnValue(false);
+    await turnPage(card);
+    expect(focused(card)).toBe(date);
+    expect(dayOn(card)).toBe('2026-12-22');
+    card.requestUpdate();
+    await settle([card]);
+    whole.mockRestore();
+    card.requestUpdate();
+    await settle([card]);
+    expect(dayOn(card)).toBe('2026-12-16');
+  });
+
+  it('brings into view an event drawn again for another day in Day Cards', async () => {
+    // Once a week, the eighth of its day.
+    more = ['14', '21'].flatMap((day) =>
+      ['Tea', 'Walk', 'Bath', 'Gym'].map((summary, at) => ({
+        uid: summary,
+        summary,
+        start: { dateTime: `2026-12-${day}T21:${at}0:00Z` },
+        end: { dateTime: `2026-12-${day}T22:30:00Z` },
+      })),
+    );
+    const card = await mount({ agenda: { mode: 'day_cards', day_cards: COLUMNS } });
+    const gym = titled(card, 'Gym');
+    gym.focus();
+    await turnPage(card);
+    expect(focused(card)).toBe(gym);
+    expect(tapTargetOn(gym)?.event.start.dateTime).toContain('12-21');
+    expect(under(card, 'Gym')! + ROW).toBeLessThanOrEqual(ROOM);
+  });
+
+  it('is left alone elsewhere on the page, and never given to a pointer', async () => {
+    const card = await mount();
+    ring = false;
+    titled(card, 'Dec 14 b').focus();
+    await turnPage(card);
+    expect(focused(card)).toBeNull();
+
+    ring = true;
+    // Somebody goes elsewhere while the page is still awaited.
+    const answers: Array<() => void> = [];
+    const { hass } = card;
+    const { callApi } = hass as unknown as { callApi(...args: string[]): Promise<object[]> };
+    const late = async (...args: string[]) => {
+      await new Promise<void>((resolve) => answers.push(resolve));
+      return callApi(...args);
+    };
+    card.hass = { ...hass, callApi: late } as unknown as Types.Hass;
+    titled(card, 'Dec 17 b').focus();
+    // Further than the pages loaded ahead.
+    card._pages.goToDay(new Date(2027, 0, 20));
+    await settle([card]);
+    expect(card._pages.pageShown).not.toBe(card._pages.pageRequested);
+    const field = document.body.appendChild(document.createElement('input'));
+    field.focus();
+    answers.forEach((answer) => answer());
+    await settle([card]);
+    expect(card._pages.pageShown).toBe(card._pages.pageRequested);
+    expect(document.activeElement).toBe(field);
   });
 });
 
@@ -939,8 +1182,8 @@ it('is the day open over the list, not the row behind it', async () => {
 });
 
 it('tells an event of a calendar two people have by whose it is', () => {
-  const key = (owner: string, more: object = {}) =>
-    eventKey({
+  const swim = (owner: string, more: object = {}) =>
+    ({
       summary: 'Swim',
       start: { dateTime: '2026-12-09T08:00:00Z' },
       end: { dateTime: '2026-12-09T09:00:00Z' },
@@ -948,7 +1191,9 @@ it('tells an event of a calendar two people have by whose it is', () => {
       _entityId: 'calendar.family',
       _matchedConfig: { entity: 'calendar.family', _ownerId: owner },
       ...more,
-    } as Types.CalendarEventData);
+    }) as Types.CalendarEventData;
+  const key = (owner: string, more?: object) => eventKey(swim(owner, more));
+  const identity = (owner: string, more?: object) => eventIdentity(swim(owner, more));
   expect(key('anna')).not.toBe(key('ben'));
   expect(key('anna')).not.toBe(key('anna', { recurrence_id: '20261209' }));
   // Two trips that overlap, from a calendar that gives neither an id, on a day of both.
@@ -958,4 +1203,10 @@ it('tells an event of a calendar two people have by whose it is', () => {
   expect(key('anna')).toBe(
     key('anna', { summary: 'Swim (3)', _source: { uid: 'swim', summary: 'Swim' } }),
   );
+  // An edited title is another key, and the same event.
+  expect(key('anna')).not.toBe(key('anna', { summary: 'Swim early' }));
+  expect(identity('anna')).toBe(identity('anna', { summary: 'Swim early' }));
+  expect(identity('anna')).not.toBe(identity('ben'));
+  expect(identity('anna')).not.toBe(identity('anna', { recurrence_id: '20261209' }));
+  expect(identity('anna', { uid: undefined })).toBeUndefined();
 });

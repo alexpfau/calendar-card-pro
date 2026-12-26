@@ -111,6 +111,7 @@
   "reorderKeys": "Săgețile mută sarcina, Spațiu o lasă, Escape o pune înapoi.",
   "reorderPutBack": "{title} pusă înapoi, poziția {position} din {total}.",
   "resizeSidebar": "Redimensionează bara laterală",
+  "sidebarClosed": "Bara laterală s-a închis",
   "widthAutomatic": "Automat",
   "widthCardDefault": "Valoarea implicită a cardului",
   "widthResetHint": "Dublu clic pentru resetare",

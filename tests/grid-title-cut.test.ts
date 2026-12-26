@@ -77,7 +77,7 @@ interface Geometry {
    */
   wordRoom?: number;
   /** The time under the title: its row, and each of its lines. */
-  time?: { row: DOMRect; lines: DOMRect[] };
+  time?: { row: DOMRect; lines: DOMRect[]; countdown?: boolean };
 }
 
 function block(geometry: Geometry): HTMLElement {
@@ -116,7 +116,11 @@ function block(geometry: Geometry): HTMLElement {
     `<div class="summary-row" style="--calendar-card-grid-title-eligible: ${geometry.eligible === false ? 0 : 1}">` +
     `<div class="summary${geometry.scroll ? ' summary-scroll' : ''}" style="width: ${width}px; ${FONT}">` +
     `${labelMarkup}<span class="event-title"${pieces.length ? ' dir="auto"' : ''}>${titleMarkup}</span></div></div>` +
-    (geometry.time ? '<div class="time">10:00</div>' : '') +
+    (geometry.time
+      ? geometry.time.countdown
+        ? '<div class="time"><div class="time-actual"></div><div class="time-countdown">in 3 hours</div></div>'
+        : '<div class="time"><div class="time-actual">10:00</div></div>'
+      : '') +
     '<div class="location"><span>Main Street 5</span></div>' +
     '</div></div>';
 
@@ -166,7 +170,7 @@ function block(geometry: Geometry): HTMLElement {
     const { row, lines } = geometry.time;
     rect(time, row);
     time.getClientRects = () => (row.height > 0 ? [row] : []) as unknown as DOMRectList;
-    TEXT.set(time.firstChild!, lines);
+    TEXT.set((time.querySelector('.time-countdown') ?? time.firstChild!).firstChild!, lines);
   }
   document.body.append(element);
   return element;
@@ -316,7 +320,7 @@ describe('a grid title stops at the last whole line its block shows', () => {
   it('gives the start time a line before its title a third one', () => {
     // The title fills four lines; the time's row, 18px, stands 2px below them.
     const lines = ['Drive', 'to the', 'lake with', 'grandma'];
-    const at = (height: number, timed = true, wraps = false) => {
+    const at = (height: number, timed = true, wraps = false, countdown = false) => {
       const top = line(4) + 2;
       const element = cut({
         height,
@@ -328,6 +332,7 @@ describe('a grid title stops at the last whole line its block shows', () => {
             new DOMRect(4, top, 30, 18),
             ...(wraps ? [new DOMRect(4, top + 18, 30, 18)] : []),
           ],
+          countdown,
         },
       });
       const word = cutWord(element);
@@ -339,6 +344,8 @@ describe('a grid title stops at the last whole line its block shows', () => {
     // Two lines and the time; without a time, as many lines as fit.
     expect(at(needs(2))).toBe('to the');
     expect(at(needs(2), false)).toBe('lake with');
+    // Nor for a countdown without a clock, which says no start.
+    expect(at(needs(2), true, false, true)).toBe('lake with');
     // Too low for the time under two lines: the title keeps what fits.
     expect(at(needs(2) - 2)).toBe('lake with');
     expect(at(4 + 2 * LINE)).toBe('to the');

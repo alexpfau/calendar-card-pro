@@ -4,7 +4,7 @@ import { state } from 'lit/decorators.js';
 import { styleMap } from 'lit/directives/style-map.js';
 
 import { DATE_PICKER_TAG } from './dialog-names';
-import { fadeEdges } from './edge-fade';
+import { fadeEdges, measureEdges } from './edge-fade';
 import { weekdayName } from './month';
 import { selectedDayFill, selectedDayInk, todayTileFill, todayTileInk } from './month-marks';
 import { FULL_FEEDBACK, type PointerFeedback } from './pointer-feedback';
@@ -43,6 +43,8 @@ export interface DatePickerParams extends DatePickerCalendar {
   /** The card that opens it (`utils/open-dialogs.ts`). */
   opener?: Element;
   anchor?: PopoverAnchor;
+  /** Whether a key opened it, so it shows the day it starts on where its view leaves that out. */
+  keyboard?: boolean;
   /** The activating control when it differs from the anchor used for positioning. */
   openerRect?: DOMRectReadOnly;
   dark: boolean;
@@ -118,6 +120,22 @@ export class DatePicker extends Shell.PopoverShell {
       );
     }
     this._focusGrid();
+  }
+
+  /**
+   * Starts on the selected day, scrolled into the picker's own view for a keyboard: at high zoom or
+   * on a short screen the day stands below what the sheet shows, or under its foot. A press leaves
+   * the picker at its top, as it opens; what has focus can't tell the two apart, since in WebKit a
+   * control in a dialog matches `:focus-visible` after a press as well.
+   */
+  protected override _focusStart(): void {
+    super._focusStart();
+    if (!this._params?.keyboard) return;
+    // Measured first, so the scroll keeps clear of the foot and the fades from the first draw on.
+    measureEdges(this._panelBody);
+    this.renderRoot
+      .querySelector<HTMLElement>('.day[tabindex="0"]')
+      ?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
   }
 
   private _focusGrid(): void {
@@ -610,8 +628,13 @@ export class DatePicker extends Shell.PopoverShell {
         padding: 0 16px;
         font-weight: 600;
       }
+      /* The accent's ink reads on the glass; on a button's own gray, and that washed while it is
+         pressed, it takes the text's ink in, more of it where the gray is lighter than the glass. */
       .foot .today {
-        color: var(--accent-ink);
+        color: color-mix(in oklab, var(--accent-ink) 85%, var(--text));
+      }
+      .dark .foot .today {
+        color: color-mix(in oklab, var(--accent-ink) 50%, var(--text));
       }
       @media (max-width: 374px) {
         .controls {

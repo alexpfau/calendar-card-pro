@@ -607,6 +607,27 @@ describe('leaving the open row', () => {
       element.shadowRoot!.querySelector<HTMLTextAreaElement>('textarea.cell.title')?.value,
     ).toBe('Dust the bookcase');
   });
+
+  it.each([
+    ['keydown', true],
+    ['pointerdown', false],
+  ])(
+    'after a %s on its (i), leaves focus on the row the details close over: %s',
+    async (event, held) => {
+      const card = await onTodos(home());
+      row(card, CHORES, 'd1')!.querySelector<HTMLElement>('.todo-body')!.click();
+      await settle([card]);
+      const more = $(card, '.todo-edit-row .todo-add-info')!;
+      more.focus();
+      more.dispatchEvent(new Event(event, { bubbles: true, composed: true }));
+      more.click();
+      await settle([card]);
+      expect(requests).toHaveLength(1);
+      // What has focus as the popover opens is what gets it back (`PopoverShell._returnFocus`).
+      const body = row(card, CHORES, 'd1')!.querySelector('.todo-body');
+      expect(card.shadowRoot!.activeElement === body).toBe(held);
+    },
+  );
 });
 
 describe('a row once it closed', () => {

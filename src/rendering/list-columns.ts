@@ -18,7 +18,7 @@ import { todoLeaves } from './todo-seam';
 import { stopCardGesture } from './toolbar';
 import type * as Types from '../config/types';
 import * as Localize from '../translations/localize';
-import { eventKey } from '../utils/event-key';
+import { eventIdentity, eventKey } from '../utils/event-key';
 import * as FormatUtils from '../utils/format';
 import * as Paging from '../utils/paging';
 import * as TextDirection from '../utils/text-direction';
@@ -94,6 +94,18 @@ function dayRowAt(
 export function dayRowKey(day: Types.EventsByDay, row: number): string | undefined {
   const drawn = dayRowAt(day, row);
   return typeof drawn === 'object' ? eventKey(drawn) : drawn;
+}
+
+/**
+ * Which event one of a list day's rows draws, whatever its title says now.
+ *
+ * @param day - The day
+ * @param row - The row, counted from the day's first
+ * @returns Its identity, or undefined for a to-do and for an event without an id
+ */
+export function dayRowIdentity(day: Types.EventsByDay, row: number): string | undefined {
+  const drawn = dayRowAt(day, row);
+  return typeof drawn === 'object' ? eventIdentity(drawn) : undefined;
 }
 
 /**
