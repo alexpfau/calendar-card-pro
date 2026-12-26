@@ -21,6 +21,7 @@ import {
   collapseTemplateWhitespace,
   compactEditorStrings,
   dayjsLocalePath,
+  dropQuietLogs,
   editorDecoderSource,
   frontCodeKeys,
   guardDayjsUsage,
@@ -173,6 +174,28 @@ describe('raw editor JSON vectors', () => {
         Object.keys(JSON.parse(code)).length,
       );
     }
+  });
+});
+
+describe('a release without debug and info messages', () => {
+  it('leaves everything around a call as it was, and warnings and errors in', () => {
+    const code =
+      "import * as Logger from './logger';\n" +
+      'if (a) Logger.info(`one ${a.b()}`);\nelse Logger.debug("two");\n' +
+      'load().catch((e) => Logger.debug("three", e));\nLogger.warn("four");Logger.error("five");';
+    expect(dropQuietLogs(code, 'x.ts')).toBe(
+      "import * as Logger from './logger';\nif (a) ;\nelse ;\n" +
+        'load().catch((e) => void 0);\nLogger.warn("four");Logger.error("five");',
+    );
+    expect(dropQuietLogs('Logger.warn("four");', 'x.ts')).toBeNull();
+  });
+
+  it.each([
+    'Logger.info(count++)',
+    'Logger.debug(`${(seen = true)}`)',
+    'Logger.info(await load())',
+  ])('refuses to leave out a call that changes something: %s', (call) => {
+    expect(() => dropQuietLogs(`async function f() { ${call}; }`, 'x.ts')).toThrow('x.ts');
   });
 });
 

@@ -89,9 +89,13 @@ resolver by hand.
 **The report on a configuration** (`config/v8/report.ts`), which names every setting the card could
 not use, is in the editor's file. A released card prints errors alone, so it was 3 KB gzip -9 on every
 dashboard for nobody. The card loads `editor.js` for it (`_reportConfig`) only where somebody set
-`window.calendarCardProLogLevel` or `calendarCardProDebug` before the card was configured
-(`utils/log-level.ts`), in a dev build too. `docs/contributing.md` tells a bug reporter how. Import it
+`window.calendarCardProLogLevel` or `calendarCardProDebug` (`utils/log-level.ts`), in a dev build
+too, asked at every draw, since Home Assistant keeps the cards of a view that is left. `docs/contributing.md` tells a bug reporter how. Import it
 from nothing the card loads: `check:bundle` reads one such warning from the built pair.
+
+**A released build holds no `Logger.debug` or `Logger.info` call** (`dropQuietLogs`, 3.5 KB gzip -9);
+only a dev build prints those. A message someone needs for a bug report is a `Logger.warn`, which a
+released card prints at level 1. The build fails on a dropped call whose arguments change something.
 
 **The dialogs' file.** What a press opens over the page is `dialogs.js`: the event popover, the Day
 Panel, search, the date picker, full size and their shell. It is about 40 KB gzip -9 that no first

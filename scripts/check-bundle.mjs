@@ -2371,7 +2371,8 @@ function main() {
       );
     }
     // The report on a configuration, told by one of its sentences, which only the editor's file holds.
-    const reports = (file) => readFileSync(join(DIST, file), 'utf8').includes('cannot be overridden');
+    const reports = (file) =>
+      readFileSync(join(DIST, file), 'utf8').includes('cannot be overridden');
     if (asts.has(variant.editor) && !reports(variant.editor)) {
       error(`dist/${variant.editor}`, 'does not hold the report on a configuration (reportConfig)');
     }

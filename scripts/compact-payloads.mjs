@@ -307,6 +307,52 @@ export function cardTableValues(english, translated, id) {
 }
 
 /**
+ * A source file without its `Logger.debug` and `Logger.info` calls, which a released card never
+ * prints: together they were 3.5 KB of it at gzip -9. Its warnings stay, as a user can turn them on.
+ *
+ * A call goes with everything in it, so one whose arguments change something fails the build.
+ *
+ * @param code - TypeScript source
+ * @param id - The file, for a failure
+ * @returns The code, or `null` where it holds no such call
+ */
+export function dropQuietLogs(code, id) {
+  if (!/\bLogger\.(?:debug|info)\b/.test(code)) return null;
+  const ast = parse(code, id);
+  const cuts = [];
+  walk(ast, (node) => {
+    if (
+      !ts.isCallExpression(node) ||
+      !ts.isPropertyAccessExpression(node.expression) ||
+      node.expression.expression.getText(ast) !== 'Logger' ||
+      !['debug', 'info'].includes(node.expression.name.text)
+    )
+      return;
+    walk(node, (part) => {
+      const changes =
+        ts.isAwaitExpression(part) ||
+        ts.isYieldExpression(part) ||
+        ts.isDeleteExpression(part) ||
+        (ts.isBinaryExpression(part) &&
+          part.operatorToken.kind >= ts.SyntaxKind.FirstAssignment &&
+          part.operatorToken.kind <= ts.SyntaxKind.LastAssignment) ||
+        ((ts.isPrefixUnaryExpression(part) || ts.isPostfixUnaryExpression(part)) &&
+          [ts.SyntaxKind.PlusPlusToken, ts.SyntaxKind.MinusMinusToken].includes(part.operator));
+      if (changes) {
+        fail(id, `A log call left out of the release changes something: ${node.getText(ast)}`);
+      }
+    });
+    const statement = ts.isExpressionStatement(node.parent);
+    cuts.push([node.getStart(ast), node.end, statement ? '' : 'void 0']);
+  });
+  let out = code;
+  for (const [start, end, instead] of cuts.sort((a, b) => b[0] - a[0])) {
+    out = out.slice(0, start) + instead + out.slice(end);
+  }
+  return out;
+}
+
+/**
  * Card languages Day.js knows by another name than their tag.
  *
  * Day.js names the Serbian scripts the opposite way round from BCP 47: its `sr` is Latin and its
