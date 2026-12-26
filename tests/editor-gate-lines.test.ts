@@ -92,6 +92,7 @@ describe('the gate lines’ clauses', () => {
       'narrow_mode card:narrow.view': 'gate.when.narrow_mode',
       'narrow_below card:narrow.view': 'gate.when.narrow_start',
       // Months Side by Side waits on Year offering Month Columns.
+      'year_scroll card:year.modes': 'gate.when.planner',
       'year_months card:year.modes': 'gate.when.month_columns',
       // The full-size card's toolbar on Full-Size Settings, as the card's own.
       'full_size_toolbar actions:overlay.toolbar.show': 'gate.when.on',
@@ -151,6 +152,7 @@ describe('the gate lines’ clauses', () => {
       'gate.when.label_icon': 'the label is an icon or has several parts',
       'gate.when.label_image': 'the label is an image or has several parts',
       'gate.when.location_shown': 'this calendar shows locations',
+      'gate.when.planner': 'viewers can pick Planner',
       'gate.when.month_columns': 'viewers can pick Month Columns',
       'gate.when.full_size_days':
         'full size opens in Agenda or Grid, or its Layout Switcher offers one of them',
@@ -165,9 +167,9 @@ describe('the gate lines’ clauses', () => {
       'gate.when.week_numbers': 'week numbers are shown',
       'gate.when.year_custom': 'a custom year pattern is chosen',
     });
-    // The twenty-three clauses, the switch's template and the chip's, and the two whole lines around
+    // The twenty-four clauses, the switch's template and the chip's, and the two whole lines around
     // them.
-    expect(keys).toHaveLength(25);
+    expect(keys).toHaveLength(26);
     expect(EDITOR_STRINGS['gate.line']).toBe('Appears once {when}: {names}.');
     expect(EDITOR_STRINGS['gate.line_bare']).toBe('Appears once {when}.');
   });

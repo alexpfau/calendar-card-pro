@@ -741,7 +741,13 @@ const APPROVED_MAP: ReadonlyArray<
     'Year',
     'How It Opens',
     '',
-    ['card:year.start E', 'card:year.modes A', 'card:year.months A', 'card:year.start_month E'],
+    [
+      'card:year.start E',
+      'card:year.modes A',
+      'card:year.scroll A',
+      'card:year.months A',
+      'card:year.start_month E',
+    ],
   ],
   ['Year', 'Trips', '', ['card:year.max_rows A']],
   ['Year', 'Countdown', '', ['card:year.countdown A', 'card:year.countdown_allday A']],
@@ -927,8 +933,9 @@ describe('the page registry places every built field exactly once', () => {
     // Then Year's eight (777), and full size's mode and those viewers can pick (764), and Grid's
     // two with Viewers Can Turn Lanes On & Off (764).
     // Then Starting Layout, which stood on the overview until it had a page (764).
-    expect(BUILT.size).toBe(345);
-    expect(PLACED).toHaveLength(345);
+    // Then whether Year's Planner scrolls (978).
+    expect(BUILT.size).toBe(346);
+    expect(PLACED).toHaveLength(346);
   });
 
   it('has no field built but unplaced', () => {

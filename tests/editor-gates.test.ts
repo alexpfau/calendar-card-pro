@@ -1108,11 +1108,11 @@ describe('the universe', () => {
     // Then Year's eight, whole-card settings too (777).
     // Then full size's mode and those viewers can pick, and Grid's with Viewers Can Turn Lanes On & Off (764).
     expect(sizes).toEqual({
-      shared: { card: 205, calendar: 40 },
-      list: { card: 241, calendar: 40 },
-      column: { card: 228, calendar: 39 },
-      grid: { card: 228, calendar: 38 },
-      month: { card: 172, calendar: 34 },
+      shared: { card: 206, calendar: 40 },
+      list: { card: 242, calendar: 40 },
+      column: { card: 229, calendar: 39 },
+      grid: { card: 229, calendar: 38 },
+      month: { card: 173, calendar: 34 },
     });
   });
 
@@ -1437,7 +1437,7 @@ describe('the gate table', () => {
         fields: ['actions:overlay.days_to_show'],
         requires: [],
         anyOf: [
-          [p('actions:overlay.view', 'agenda', ['agenda', 'grid'])],
+          [p('actions:overlay.view', 'grid', ['agenda', 'grid'])],
           [
             p('actions:overlay.toolbar.show', true, ON),
             p('actions:overlay.toolbar.view_switcher', true, ON),
@@ -1473,6 +1473,23 @@ describe('the gate table', () => {
             'agenda',
             ['agenda', 'grid', 'month', 'year'],
             'gate.needs.narrow_start',
+          ),
+        ],
+      },
+      year_scroll: {
+        kind: 'gate',
+        fields: ['card:year.scroll'],
+        requires: [
+          p(
+            'card:year.modes',
+            ['planner', 'month_columns'],
+            [
+              ['planner', 'month_columns', 'dates'],
+              ['planner'],
+              ['planner', 'month_columns'],
+              ['planner', 'dates'],
+            ],
+            'gate.needs.planner',
           ),
         ],
       },
@@ -1762,7 +1779,7 @@ describe('the gate table', () => {
       gate.needsKey,
       ...[...gate.requires, ...(gate.anyOf ?? []).flat()].map((prereq) => prereq.needsKey),
     ]).filter((key): key is string => key !== undefined);
-    expect(new Set(keys).size).toBe(13);
+    expect(new Set(keys).size).toBe(14);
     expect(keys.filter((key) => !(key in EDITOR_STRINGS))).toEqual([]);
   });
 });

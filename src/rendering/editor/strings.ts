@@ -578,6 +578,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'gate.when.calendar_filter': 'the toolbar shows a calendar filter',
   'gate.when.narrow_start': 'narrow cards open in a layout of their own',
   'gate.when.narrow_mode': 'narrow cards open in Agenda, Grid or Month',
+  'gate.when.planner': 'viewers can pick Planner',
   'gate.when.month_columns': 'viewers can pick Month Columns',
   'gate.when.full_size_days':
     'full size opens in Agenda or Grid, or its Layout Switcher offers one of them',
@@ -609,6 +610,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'gate.needs.calendar_filter': 'a calendar filter in the toolbar',
   'gate.needs.narrow_start': 'a layout for narrow cards',
   'gate.needs.narrow_mode': 'Agenda, Grid or Month for narrow cards',
+  'gate.needs.planner': 'Planner among the modes viewers can pick',
   'gate.needs.month_columns': 'Month Columns among the modes viewers can pick',
   'gate.needs.full_size_days': 'Agenda or Grid at full size',
   'gate.needs.calendar': 'a calendar on the card',
@@ -2366,6 +2368,13 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'year.modes.aliases': 'mode menu, mode button, allowed modes, lock the mode',
   'year.modes.helper':
     'What the button beside the date offers. The mode the year opens in is always offered.',
+  // The Planner's own: whether it runs on through the years or shows one at a time.
+  'year.scroll': 'Scroll Through Months',
+  'year.scroll.aliases': 'vertical scroll, endless, all twelve months, whole year',
+  'year.scroll.helper':
+    'The months go on up and down inside the card, in rows that read well. Off shows one year at a time, all twelve months in the card’s height, for a wall that should show the year at a glance.',
+  'year.scroll.option.auto.label': 'On',
+  'year.scroll.option.off.label': 'One Year at a Time',
   'year.months': 'Months Side by Side',
   'year.months.aliases': 'columns, how many months, wall calendar',
   'year.months.helper':

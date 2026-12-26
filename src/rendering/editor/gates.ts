@@ -417,7 +417,7 @@ export const GATES: Readonly<Record<string, Gate>> = {
     fields: ['actions:overlay.days_to_show'],
     requires: [],
     anyOf: [
-      [oneOf('actions:overlay.view', 'agenda', 'grid')],
+      [oneOf('actions:overlay.view', 'grid', 'agenda')],
       [
         on('actions:overlay.toolbar.show'),
         on('actions:overlay.toolbar.view_switcher'),
@@ -452,6 +452,22 @@ export const GATES: Readonly<Record<string, Gate>> = {
         noneOf('card:narrow.view', 'agenda', 'same'),
         'gate.needs.narrow_start',
         'gate.when.narrow_start',
+      ),
+    ],
+    kind: 'gate',
+  },
+  // Whether the Planner scrolls, once Year offers it.
+  year_scroll: {
+    fields: ['card:year.scroll'],
+    requires: [
+      phrased(
+        {
+          field: 'card:year.modes',
+          opens: ['planner', 'month_columns'],
+          holds: (value) => Array.isArray(value) && value.includes('planner'),
+        },
+        'gate.needs.planner',
+        'gate.when.planner',
       ),
     ],
     kind: 'gate',
