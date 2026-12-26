@@ -11,6 +11,7 @@ import { render as litRender } from 'lit';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { FROZEN_NOW, buildConfig } from './fixtures';
+import { withoutComments } from './helpers/without-comments';
 import * as Config from '../src/config/config';
 import type * as Types from '../src/config/types';
 import * as ViewConfig from '../src/config/view';
@@ -153,7 +154,7 @@ function draw(raw: Raw, view: Types.EffectiveView): string {
         : Render.renderGroupedEvents(days, effective, 'en', undefined, null, false),
     container,
   );
-  return container.innerHTML.replace(/<!--[^]*?-->/g, '').replace(/>\s+</g, '><');
+  return withoutComments(container).innerHTML.replace(/>\s+</g, '><');
 }
 
 describe('Fold Into Rules draws every event as before', () => {
