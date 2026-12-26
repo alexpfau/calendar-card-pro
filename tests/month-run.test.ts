@@ -74,6 +74,8 @@ let trackPx = 600;
 let marksPx = 46;
 /** How far over the box's foot the way back begins. */
 let backPx = 33;
+/** How tall that box over a list still is while it grows or folds. */
+let growsPx: number | null = null;
 /** How tall the events area is. */
 let areaPx = 660;
 /** Where each day of the list begins, as last laid out, and what by. */
@@ -169,7 +171,7 @@ const heightOf = (element: HTMLElement): number =>
     : element.matches('.content-container')
       ? areaPx
       : element.matches('.month-under .month-track')
-        ? overPx(element)
+        ? (growsPx ?? overPx(element))
         : element.matches('.month-under .month-track-weeks')
           ? 100 * element.childElementCount
           : element.matches('.month-days-day')
@@ -211,6 +213,7 @@ beforeEach(() => {
   dayPx = () => 100;
   hidden = false;
   trackPx = 600;
+  growsPx = null;
   marksPx = 46;
   backPx = 33;
   areaPx = 660;
@@ -227,6 +230,9 @@ beforeEach(() => {
     return heightOf(this) > 0 ? 300 : 0;
   });
   define('offsetTop', function () {
+    if (this.matches('.month-track-weeks')) {
+      return 100 * Number(this.style.getPropertyValue('--calendar-card-month-from')) - 1;
+    }
     if (!this.matches('.month-days-day')) return 0;
     const box = this.closest<HTMLElement>('.month-days')!;
     const days = box.firstElementChild!.children;
@@ -1243,6 +1249,39 @@ describe('a list that runs on under the weeks', () => {
     expect($(card, '.month-return')).toBeNull();
     expect(covered()).toBeNull();
   });
+
+  it.each([-6, -3, -1, 1, 2, 3, 5, 6, 9])(
+    'folds from %i weeks on with weeks all over the box',
+    async (away) => {
+      areaPx = 900;
+      const card = await mount(ON, 390);
+      const track = $(card, '.month-track');
+      for (let week = 0; week < Math.abs(away); week += 1) {
+        track.scrollTop += 100 * Math.sign(away);
+        track.dispatchEvent(new Event('scroll'));
+        await settle(card, 16);
+      }
+      await settle(card, REST);
+      const was = track.scrollTop;
+      let slid = 0;
+      HTMLElement.prototype.animate = function (this: HTMLElement, frames: unknown) {
+        const [first] = frames as Array<{ transform?: string; height?: string }>;
+        if (first.height) growsPx = parseFloat(first.height);
+        else if (this.matches('.month-track-weeks')) slid = parseFloat(first.transform!.slice(11));
+        return { cancel: () => undefined } as Animation;
+      };
+      await toggle(card);
+      Reflect.deleteProperty(HTMLElement.prototype, 'animate');
+      expect(growsPx).toBe(600);
+      const weeks = $(card, '.month-track-weeks');
+      const top = track.scrollTop - weeks.offsetTop - slid;
+      expect(top).toBeGreaterThanOrEqual(0);
+      expect(top + 600).toBeLessThanOrEqual(100 * weeks.childElementCount + 1);
+      // Where they are drawn, they go on from where they stood.
+      const by = track.scrollTop - was;
+      if (away >= -3 && away <= 5) expect(slid).toBe(by < -200 ? -100 : by);
+    },
+  );
 
   it('hands focus from the day’s name to the way back that goes over it', async () => {
     areaPx = 900;

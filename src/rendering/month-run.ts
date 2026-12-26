@@ -199,7 +199,11 @@ export class MonthRun {
     if (weeks === this._weeks) return;
     this._weeks = this._rows = weeks;
     this._browse = this._shows = null;
-    if (slides) this._track.growTrack();
+    if (slides) {
+      this._track.growTrack();
+      // Weeks around the one that stays, for a box that is still as tall as it was.
+      this._from = null;
+    }
     this._top = this._topFor(day);
   }
 

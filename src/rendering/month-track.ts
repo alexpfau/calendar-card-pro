@@ -6,7 +6,6 @@
  * CSS: the browser follows what it snapped to, and the weeks drawn are exchanged under it.
  */
 
-import * as ViewConfig from '../config/view';
 import { watchFingers } from '../utils/fingers';
 import { prefersReducedMotion } from '../utils/media';
 import { FOLLOW } from '../utils/month-follow';
@@ -114,10 +113,11 @@ export class MonthTrack {
     const heights = [was, box.offsetHeight].map((px) => ({ height: `${px}px` }));
     this._growth = box.animate(heights, GLIDE);
     this._growth.finished?.catch(() => undefined);
-    const by = box.scrollTop - from;
-    // As far as weeks are drawn for a box still as tall as it was.
-    const more = (box.offsetHeight - was) / this._week;
-    this._glide(by, by > 0 ? ViewConfig.MONTH_ROWS : FOLLOW.beyond + more);
+    // From where they stood only while weeks are drawn all over the box, as tall as it was.
+    const weeks = box.querySelector<HTMLElement>('.month-track-weeks');
+    const above = weeks ? from - weeks.offsetTop : -1;
+    const covers = above >= 0 && above + was <= weeks!.offsetHeight + 1;
+    this._glide(box.scrollTop - from, covers ? Infinity : 0);
   }
 
   /** The box, where one is drawn by now. */
