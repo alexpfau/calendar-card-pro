@@ -14851,7 +14851,9 @@ export class CalendarCardProEditor extends LitElement {
             ? ''
             : lane.mode === 'named'
               ? this._string(ctx, 'profiles.lane.named', { lane: String(head.lane) })
-              : this._string(ctx, 'profiles.lane_note'),
+              : lane.mode === 'none'
+                ? this._string(ctx, 'profiles.lane_none_note')
+                : this._string(ctx, 'profiles.lane_note'),
         (value) => {
           const next = Profiles.laneFor(
             value.lane_mode as Profiles.LaneMode,

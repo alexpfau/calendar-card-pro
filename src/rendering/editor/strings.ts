@@ -1239,10 +1239,14 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'profiles.lane.aliases': 'column, column of its own, column for a person, side by side',
   'profile_form.lane_mode.option.own.label': 'Its Own Lane',
   'profile_form.lane_mode.option.share.label': 'Share a Lane',
-  'profile_form.lane_mode.option.none.label': 'No Lane',
+  'profile_form.lane_mode.option.none.label': 'No Lane for To-dos',
   'profile_form.lane_mode.option.named.label': 'Named in YAML',
   'profiles.lane.with': 'Share With',
-  'profiles.lane_note': 'Where its events and to-dos go while a layout draws lanes.',
+  'profiles.lane_note':
+    'Where its events and to-dos go while a layout draws lanes. With Share a Lane, it takes no column of its own.',
+  // Under No Lane for To-dos, which takes only a profile's lists out: its calendars always have a lane.
+  'profiles.lane_none_note':
+    'Its events keep a lane of their own and stay in view. Its to-dos are on no day while a layout draws lanes; the sidebar and the To-do view keep them. To take no column at all, choose Share a Lane.',
   'profiles.lane.named': 'Its events share the lane {lane}, named in YAML.',
   // A profile's page's heading over its conditions, and the words search finds it by.
   'profiles.who_sees_it': 'Who Sees It',
