@@ -22,6 +22,7 @@ import {
 } from './helpers/editor-host';
 import { layoutModes } from '../src/config/v8/resolve';
 import type { FieldId } from '../src/rendering/editor/field-index';
+import { seenIn, toViews, yamlLine } from '../src/rendering/editor/layout-lines';
 import type { Route } from '../src/rendering/editor/navigation';
 import { PICK_PARTS } from '../src/rendering/editor/pick';
 import type { PickedPart } from '../src/rendering/editor/views/pick';
@@ -285,6 +286,23 @@ describe('elsewhere in the editor', () => {
     const other = await mountEditor(card({ mode: 'day', columns: 2 }));
     await press(other, focus('notices'));
     expect(text($(other, '[data-misplaced]'))).toContain('time_grid.columns');
+  });
+
+  it.each<[string, Raw, string]>([
+    ['for all of Grid', { day_separator_width: '1px' }, 'time_grid.day_separator_width'],
+    [
+      'for its mode',
+      { days: { day_separator_width: '1px' } },
+      'time_grid.days.day_separator_width',
+    ],
+    ['nowhere yet', {}, 'time_grid.day_separator_width'],
+  ])('names a line of one mode where the YAML has it, %s', (_, time_grid, yaml) => {
+    const form = toViews(card(time_grid));
+    for (const seen of [{ layout: 'time_grid' }, { layout: 'time_grid', mode: 'days' }] as const) {
+      expect(yamlLine(seenIn(form, seen), ['time_grid', 'day_separator_width']).join('.')).toBe(
+        yaml,
+      );
+    }
   });
 
   it('lists a mode’s own line in Stored Settings by its mode', async () => {

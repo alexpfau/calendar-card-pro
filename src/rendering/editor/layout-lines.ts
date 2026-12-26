@@ -1954,9 +1954,7 @@ function lineIn(surface: Raw, path: Path, card?: Raw): Path {
   const ofLayout = seen?.mode === undefined && (key === 'start' || key === 'modes');
   if (seen && viewsOf(seen).includes(view) && !ofLayout) {
     if (key === undefined) return seen.mode ? [seen.layout, seen.mode] : [seen.layout];
-    const lines = seen.mode
-      ? new Map<string, Path>()
-      : linesOfSeen(seen, view, block(surface[HELD]));
+    const lines = linesOfSeen(seen, view, block(surface[HELD]));
     return [...(lines.get(key) ?? homeOfSeen(seen, view, key)), ...deeper];
   }
   if (key === undefined) {
