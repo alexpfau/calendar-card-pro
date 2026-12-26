@@ -300,7 +300,7 @@ read, and every placement is the window's as before.
 
 The `interaction/` modules decide what the popover is handed and what it writes, and none touches
 the DOM. `calendar-writes.ts` alone sends writes, called by the popover and, for a single dragged
-event, by Grid's edits (`GridEditsController._writeTimes`). Every write then goes through
+event, by `event-moves.ts` (`moveEvent`). Every write then goes through
 [After a Write](/architecture-data#after-a-write).
 
 - **`event-details.ts`** builds the popover's entry from `_source`, never from the row, whose text

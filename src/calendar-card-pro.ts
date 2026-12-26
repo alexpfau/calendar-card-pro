@@ -2368,6 +2368,7 @@ class CalendarCardPro extends LitElement {
       element: () => this,
       dropPress: () => this._dropPress(),
       endGesture: () => this._endGesture(),
+      events: () => this.events,
       eventPermissions: (event, entry) => this._eventPermissions(event, entry),
       cardFirstWeekday: () => this._firstDayOfWeek,
       fitConfig: () => this._fitConfig,
@@ -9435,12 +9436,15 @@ class CalendarCardPro extends LitElement {
   };
 
   /**
-   * Shows a message in Home Assistant's own notification, at the foot of the screen.
+   * Shows a message in Home Assistant's own notification, at the foot of the screen: through the
+   * card that opened full size where this one has left the page with it.
    *
    * @param message - What to say
    * @param action - A button beside it, and what pressing it does
    */
   private _notify(message: string, action?: { text: string; action: () => void }): void {
+    const tell = this.isConnected ? undefined : this.overlayFrame?.tell;
+    if (tell) return tell(message, action);
     const notification = new Event('hass-notification', { bubbles: true, composed: true });
     (notification as Event & { detail?: unknown }).detail = action
       ? { message, action, duration: Constants.TIMING.MOVE_UNDO_TOAST }
@@ -11397,6 +11401,7 @@ class CalendarCardPro extends LitElement {
       lifted: this._edits.lifting === 'touch' || this._edits.lifting === 'pen',
       // Who has a lane is one choice for both, which full size may have changed.
       closed: () => this._takeKeptLanes(),
+      tell: (message, action) => this._notify(message, action),
     };
     this._edits.refuseLiftingTouch();
     // A press that waited for the dialogs opens what the filter shows by then, as another tab may
