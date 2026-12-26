@@ -810,7 +810,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
     'Two lines above the days, large enough to read across the room: what is on now, and what comes next.',
   'quick_setup.lock_lanes': 'Prevent Viewers From Changing Lanes',
   'quick_setup.lock_lanes.helper':
-    'Grid’s menu then no longer lets them split its days, a lane for each profile.',
+    'No layout’s menu then lets them turn lanes on or off, or choose who has one.',
   'quick_setup.return_after': 'Return After',
   'quick_setup.return_after.helper':
     'Minutes without a touch until the card shows what it opened with again. Leave it empty to keep what was chosen last.',
@@ -1936,7 +1936,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'time_grid.lanes_switch': 'Viewers Can Turn Lanes On & Off',
   'time_grid.lanes_switch.aliases': 'lanes on and off, lanes switch, lock lanes, toggle lanes',
   'time_grid.lanes_switch.helper':
-    'Lets viewers turn lanes on and off in the menu beside the date, once the card has two lanes. Off, everyone gets what Calendar Lanes says.',
+    'In every layout, viewers can turn lanes on and off and choose who has one, in the menu beside the date, once the card has two lanes. Off, each layout keeps what its Calendar Lanes says.',
   'time_grid.min_day_width': 'Minimum Day Width',
   'time_grid.min_day_width.helper': 'The default, 100px, fits three days at 383px.',
   'time_grid.min_days_to_show': 'Down To',

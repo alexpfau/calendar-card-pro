@@ -263,6 +263,16 @@ describe('Viewers Can Turn Lanes On & Off', () => {
     expect(lastConfig(editor)!.time_grid).toEqual({ lanes: true });
   });
 
+  it.each(['agenda', 'grid'])(
+    'holds in every layout, and each one’s Calendar Lanes says so: %s',
+    async (layout) => {
+      const editor = await mountEditor(card({ lanes_switch: false }, { view: layout }));
+      await editLayout(editor, layout);
+      await goPage(editor, 'opening');
+      expect(factsOf(editor, LANES)).toContain('Viewers can’t change it');
+    },
+  );
+
   it('stands for the layout, so no mode’s page has it', async () => {
     const editor = await on(card({ lanes_switch: true }), SWITCH);
     await changeField(editor, 'card:title' as FieldId, 'Home');
