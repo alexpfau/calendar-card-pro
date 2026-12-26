@@ -515,7 +515,7 @@ dom 2: switcher names todos
               #text "\n            "
             #comment ""
             #comment ""
-            <div class="setting-gated" tabindex="-1" role="group" data-field="card:narrow.mode" aria-label="Mode on Narrow Cards. Appears once narrow cards open in Agenda, Grid or Month.">
+            <div class="setting-gated" tabindex="-1" role="group" data-field="card:narrow.mode" aria-label="Mode on Narrow Cards. Appears once narrow cards open in Agenda, Grid, Month or Year.">
               #text "\n    "
               #comment "?lit$#$"
               <span class="setting-label">
@@ -524,7 +524,7 @@ dom 2: switcher names todos
               #text "\n    "
               <span class="setting-gated-when">
                 #comment "?lit$#$"
-                #text "Appears once narrow cards open in Agenda, Grid or Month."
+                #text "Appears once narrow cards open in Agenda, Grid, Month or Year."
               #text "\n  "
             #comment ""
             #comment ""
@@ -1277,7 +1277,7 @@ dom 2: switcher names todos
               #text "\n            "
             #comment ""
             #comment ""
-            <div class="setting-gated" tabindex="-1" role="group" data-field="card:narrow.mode" aria-label="Mode on Narrow Cards. Appears once narrow cards open in Agenda, Grid or Month.">
+            <div class="setting-gated" tabindex="-1" role="group" data-field="card:narrow.mode" aria-label="Mode on Narrow Cards. Appears once narrow cards open in Agenda, Grid, Month or Year.">
               #text "\n    "
               #comment "?lit$#$"
               <span class="setting-label">
@@ -1286,7 +1286,7 @@ dom 2: switcher names todos
               #text "\n    "
               <span class="setting-gated-when">
                 #comment "?lit$#$"
-                #text "Appears once narrow cards open in Agenda, Grid or Month."
+                #text "Appears once narrow cards open in Agenda, Grid, Month or Year."
               #text "\n  "
             #comment ""
             #comment ""

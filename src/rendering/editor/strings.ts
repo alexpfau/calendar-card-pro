@@ -581,7 +581,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'gate.when.events_limit': 'Compact Mode limits the events',
   'gate.when.calendar_filter': 'the toolbar shows a calendar filter',
   'gate.when.narrow_start': 'narrow cards open in a layout of their own',
-  'gate.when.narrow_mode': 'narrow cards open in Agenda, Grid or Month',
+  'gate.when.narrow_mode': 'narrow cards open in Agenda, Grid, Month or Year',
   'gate.when.planner': 'viewers can pick Planner',
   'gate.when.month_columns': 'viewers can pick Month Columns',
   'gate.when.full_size_days':
@@ -613,7 +613,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'gate.needs.events_limit': 'an Events limit under Compact Mode',
   'gate.needs.calendar_filter': 'a calendar filter in the toolbar',
   'gate.needs.narrow_start': 'a layout for narrow cards',
-  'gate.needs.narrow_mode': 'Agenda, Grid or Month for narrow cards',
+  'gate.needs.narrow_mode': 'Agenda, Grid, Month or Year for narrow cards',
   'gate.needs.planner': 'Planner among the modes viewers can pick',
   'gate.needs.month_columns': 'Month Columns among the modes viewers can pick',
   'gate.needs.full_size_days': 'Agenda or Grid at full size',
@@ -2333,7 +2333,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'narrow.view.option.same.label': 'Same as Wide Cards',
   'narrow.mode': 'Mode on Narrow Cards',
   'narrow.mode.helper':
-    'In Grid, Day shows one day and Several Days as many as fit. A narrow Month shows the chosen day’s list under its weeks.',
+    'In Grid, Day shows one day and Several Days as many as fit. A narrow Month shows the chosen day’s list under its weeks. A year too narrow for its Planner shows Dates.',
   'narrow.mode.option.same.label': 'Same as the Layout',
   'narrow.mode.option.list.label': 'List',
   'narrow.mode.option.summary.label': 'Summary',
@@ -2343,6 +2343,9 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'narrow.mode.option.full_month.label': 'Full Month',
   'narrow.mode.option.weeks.label': 'Weeks',
   'narrow.mode.option.day_list.label': 'Day List',
+  'narrow.mode.option.planner.label': 'Planner',
+  'narrow.mode.option.month_columns.label': 'Month Columns',
+  'narrow.mode.option.dates.label': 'Dates',
   'narrow.below': 'Narrower Than',
   'narrow.below.aliases': 'breakpoint, width',
   'narrow.below.helper':

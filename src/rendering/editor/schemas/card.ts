@@ -80,6 +80,7 @@ export const NARROW_MODES: Readonly<Record<string, ReadonlyArray<Mode>>> = {
   agenda: modesOf('agenda'),
   grid: modesOf('time_grid'),
   month: modesOf('month'),
+  year: modesOf('year'),
 };
 
 /**
@@ -94,12 +95,10 @@ export function narrowSchema({ config, language }: SchemaCtx, mixed: boolean): H
     name,
     selector: { select: { mode: 'dropdown', options } },
   });
-  const view = String(narrowFormBlock(config).view);
+  const { view, mode: written } = narrowFormBlock(config);
   // A mode this card would not draw is no choice, unless it is the one written.
-  const modes = NARROW_MODES[view]?.filter(
-    (mode) =>
-      mode === narrowFormBlock(config).mode ||
-      narrowDraws(config as unknown as Record<string, unknown>, mode),
+  const modes = NARROW_MODES[String(view)]?.filter(
+    (mode) => mode === written || narrowDraws(config as unknown as Record<string, unknown>, mode),
   );
   return [
     pick('view', [

@@ -1462,7 +1462,12 @@ describe('the gate table', () => {
         kind: 'gate',
         fields: ['card:narrow.mode'],
         requires: [
-          p('card:narrow.view', 'agenda', ['agenda', 'grid', 'month'], 'gate.needs.narrow_mode'),
+          p(
+            'card:narrow.view',
+            'agenda',
+            ['agenda', 'grid', 'month', 'year'],
+            'gate.needs.narrow_mode',
+          ),
         ],
       },
       narrow_below: {
