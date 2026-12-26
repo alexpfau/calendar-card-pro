@@ -34,6 +34,7 @@ import {
   EVENT_WASH_PRESSED,
   EVENT_WASH_PRESSED_WITHOUT_COLOR_MIX,
   STATE_INK,
+  WASHED_INK,
 } from './styles/wash';
 import * as Config from '../config/config';
 import type * as Types from '../config/types';
@@ -1057,6 +1058,49 @@ const frameStyles = css`
     pointer-events: none;
   }
 
+  /* What only a pointer could reach otherwise, a hold on the card or a day's empty space, as a
+     button for the keyboard: seen only while the keyboard is on it, over what it covers, so it moves
+     nothing (render.ts, KeyControl). */
+  .key-control {
+    position: absolute;
+    z-index: 10;
+    inset-block-start: 6px;
+    inset-inline-start: 6px;
+    box-sizing: border-box;
+    max-width: calc(100% - 12px);
+    min-height: 32px;
+    margin: 0;
+    padding: 4px 14px;
+    border: none;
+    border-radius: 999px;
+    outline: 2px solid var(--calendar-card-focus-ring-color);
+    background: var(--card-background-color, Canvas);
+    color: var(--primary-text-color);
+    font: inherit;
+    font-size: var(--ha-font-size-m, 14px);
+    font-weight: var(--ha-font-weight-medium, 500);
+    line-height: 1.2;
+    overflow-wrap: anywhere;
+  }
+
+  .key-control:not(:focus-visible) {
+    width: 1px;
+    height: 1px;
+    min-height: 0;
+    padding: 0;
+    overflow: hidden;
+    outline: none;
+    clip-path: inset(50%);
+    white-space: nowrap;
+    pointer-events: none;
+  }
+
+  /* One drawn among the days stands over the header, where the days' own fade would take it too. */
+  .content-container:has(.key-control:focus-visible) {
+    -webkit-mask-image: none !important;
+    mask-image: none !important;
+  }
+
   .header-container,
   .content-container {
     width: 100%;
@@ -1860,11 +1904,12 @@ const frameStyles = css`
   /* A refresh someone asked for then shows how it ended, for a moment: a check where it went
      well, an alert where a calendar could not be loaded. Reset shows its check the same way, and
      home a filled house after a press that brought the card back. The button takes the color as
-     a wash as strong as a press, and the icon takes it in full. Specific enough to hold over the
+     a wash as strong as a press, and the icon takes its ink. Specific enough to hold over the
      hover and press rules, since the pointer that pressed it is usually still on it. */
   .toolbar-button.refresh-button.refresh-done,
   .toolbar-button.reset-button.reset-done,
   .date-navigation .date-navigation-segment.home-done {
+    --calendar-card-accent-ink-source: var(--success-color, #4caf50);
     background: color-mix(
       in srgb,
       var(--success-color, #4caf50) 20%,
@@ -1873,6 +1918,7 @@ const frameStyles = css`
   }
 
   .toolbar-button.refresh-button.refresh-failed {
+    --calendar-card-accent-ink-source: var(--error-color, #db4437);
     background: color-mix(
       in srgb,
       var(--error-color, #db4437) 20%,
@@ -1894,22 +1940,37 @@ const frameStyles = css`
   .refresh-done .toolbar-button-icon,
   .reset-done .toolbar-button-icon,
   .home-done .toolbar-button-icon,
-  .refresh-done .loading-indicator-icon {
-    fill: var(--success-color, #4caf50);
+  .refresh-failed .toolbar-button-icon,
+  .loading-indicator-icon {
+    fill: ${WASHED_INK};
   }
 
-  .refresh-failed .toolbar-button-icon,
-  .refresh-failed .loading-indicator-icon {
-    fill: var(--error-color, #db4437);
+  @supports not (color: color-mix(in srgb, red, blue)) {
+    .refresh-done .toolbar-button-icon,
+    .reset-done .toolbar-button-icon,
+    .home-done .toolbar-button-icon,
+    .refresh-failed .toolbar-button-icon,
+    .loading-indicator-icon {
+      fill: var(--calendar-card-accent-ink);
+    }
+  }
+
+  .loading-indicator.refresh-done {
+    --calendar-card-accent-ink-source: var(--success-color, #4caf50);
+  }
+
+  .loading-indicator.refresh-failed {
+    --calendar-card-accent-ink-source: var(--error-color, #db4437);
   }
 
   /* The overlay's Close: the pill every command is, washed with the theme's error color so it
-     reads as the way out at a glance, and its cross in that color. It deepens under the pointer
+     reads as the way out at a glance, and its cross in that color's ink. It deepens under the pointer
      and while pressed as the others do, from its own wash. Specific enough to hold over the hover
      and press rules. Without color-mix() the wash is a fixed translucent red, which reads on a
      light card and a dark one alike. */
   .toolbar-button.close-button {
-    color: var(--error-color, #db4437);
+    --calendar-card-accent-ink-source: var(--error-color, #db4437);
+    color: ${WASHED_INK};
     background: color-mix(
       in srgb,
       var(--error-color, #db4437) 16%,
@@ -1937,6 +1998,7 @@ const frameStyles = css`
 
   @supports not (color: color-mix(in srgb, red, blue)) {
     .toolbar-button.close-button {
+      color: var(--primary-text-color);
       background: rgba(219, 68, 55, 0.18);
     }
     @media (hover: hover) {
@@ -3417,7 +3479,9 @@ const contentStyles = css`
    * and points each governed text property at this one, so the three tiers below are the
    * only place the mix is stated. The filter menu's Show all and Hide all take the same ink,
    * with the theme's primary as their source (backlog item 571), and so does the check that
-   * marks a menu's chosen row (THE CARD'S MENUS). accent-text.ts carries the other half of the
+   * marks a menu's chosen row (THE CARD'S MENUS). So do the toolbar's icons on a wash of their
+   * own color, full size's Close, the open sidebar's button and how a refresh, a reset or home
+   * ended, whose color alone fell under the 3:1 an icon needs on that wash. accent-text.ts carries the other half of the
    * reasoning, including why the progress bar is NOT painted from here.
    *
    * The weights are --badge-ink's, deliberately, and the tiers are the same three: an sRGB
@@ -3426,6 +3490,9 @@ const contentStyles = css`
    * accent; deriving them by two different rules is a difference a user can see and cannot
    * explain. */
   .event,
+  .toolbar-button,
+  .home-done,
+  .loading-indicator,
   .legend-menu-action,
   .legend-menu,
   .custom-menu,
@@ -3443,6 +3510,9 @@ const contentStyles = css`
      the text stays as legible as the rest of the card and gives up only the hue. */
   @supports not (color: color-mix(in srgb, red, blue)) {
     .event,
+    .toolbar-button,
+    .home-done,
+    .loading-indicator,
     .legend-menu-action,
     .legend-menu,
     .custom-menu,
@@ -3454,6 +3524,9 @@ const contentStyles = css`
 
   @supports (color: color-mix(in oklab, red, blue)) {
     .event,
+    .toolbar-button,
+    .home-done,
+    .loading-indicator,
     .legend-menu-action,
     .legend-menu,
     .custom-menu,
@@ -3471,6 +3544,9 @@ const contentStyles = css`
   @supports (color: oklch(from red l c h)) and (content-visibility: auto) and
     (width: round(1px, 1px)) {
     .event,
+    .toolbar-button,
+    .home-done,
+    .loading-indicator,
     .legend-menu-action,
     .legend-menu,
     .custom-menu,

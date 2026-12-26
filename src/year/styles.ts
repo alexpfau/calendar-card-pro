@@ -39,10 +39,14 @@ export const yearStyles = css`
   .year-track {
     height: 100%;
     overflow: hidden auto;
-    overscroll-behavior: contain;
     scroll-padding-block-start: var(--year-dates);
     scroll-snap-type: y mandatory;
     scrollbar-width: none;
+  }
+
+  /* On a dashboard its end hands the scroll on to the page, as a month's does (month.ts). */
+  :host([in-overlay]) .year-track {
+    overscroll-behavior: contain;
   }
 
   .year-track::-webkit-scrollbar {

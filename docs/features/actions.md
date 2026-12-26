@@ -465,9 +465,13 @@ people, or use the [Summary](/features/summary-view), which counts the rest. See
 
 ## ⌨️ From the Keyboard
 
-- **Tab** goes from event to event, and to each day's date. A month and a year are one stop each, where the arrows move.
-- **Enter** or **Space** does what a press does. In a wide month and a year, Space lists the day.
-- **The card's own `tap_action`** has a stop of its own, the first on the card.
+- **Tab** goes from event to event, and to each day's date. A month, a year and Grid's row of dates are one stop each, where
+  the arrows move.
+- **Enter** or **Space** does what a press does, and **Shift+Enter** on an event what a hold does. In a wide month and a year,
+  Space lists the day.
+- **The card's own `tap_action`** has a stop of its own, the first on the card, and its `hold_action` the next one. That
+  button shows only while the keyboard is on it, and only where the toolbar has none for the same.
+- **On an opened day** Tab finds an add button too, where the toolbar has none and a press on the day adds.
 - **Escape** closes one thing at a time: a menu or an event, then a day, then full size.
 
 **→ [Actions in the configuration reference](/reference/configuration#actions)**, and

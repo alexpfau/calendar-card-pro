@@ -251,6 +251,7 @@ export function renderSharedDayHeader(
     name: Activation.dayButtonName(dayAdd, dayAdd.timestamp) ?? nothing,
     describedBy: dayAdd.label && id ? id : nothing,
   };
+  const stop = dayAdd?.stop === undefined || dayAdd.stop === dayAdd.timestamp ? '0' : '-1';
   const whole = dayAdd?.apart ? undefined : button;
   const apart = dayAdd?.apart ? button : undefined;
   const dateContent = renderDateContent(
@@ -306,7 +307,7 @@ export function renderSharedDayHeader(
       class=${whole ? 'column-day-header day-add-button' : 'column-day-header'}
       id=${dayAdd ? nothing : (id ?? nothing)}
       role=${whole ? 'button' : nothing}
-      tabindex=${whole ? '0' : nothing}
+      tabindex=${whole ? stop : nothing}
       aria-label=${whole?.name ?? nothing}
       aria-describedby=${whole?.describedBy ?? nothing}
       .calendarCardDayAdd=${whole && dayAdd?.timestamp}
@@ -320,7 +321,7 @@ export function renderSharedDayHeader(
         })}
         id=${whole && id ? id : nothing}
         role=${heading ? 'heading' : apart ? 'button' : nothing}
-        tabindex=${apart ? '0' : nothing}
+        tabindex=${apart ? stop : nothing}
         aria-label=${apart?.name ?? nothing}
         aria-level=${heading ? '2' : nothing}
         .calendarCardDayAdd=${apart && dayAdd?.timestamp}

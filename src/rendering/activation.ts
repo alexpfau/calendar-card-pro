@@ -858,6 +858,28 @@ export interface DayAddButtons {
    * date alone opens it and is bounded where the two meet (backlog item 772).
    */
   readonly apart?: boolean;
+  /**
+   * The day whose button is the one Tab stop, in Grid, whose arrow keys move among its dates; every
+   * button is one where undefined.
+   */
+  readonly stop?: number;
+}
+
+/** The keys that run an event's hold where a tap on it runs something else (`aria-keyshortcuts`). */
+export const HOLD_KEYS = 'Shift+Enter';
+
+/**
+ * Says on every event drawn under a root which keys hold it, or no longer does.
+ *
+ * @param root - What holds the events
+ * @param says - Whether a hold runs something beside the tap
+ */
+export function sayHoldKeys(root: ParentNode, says: boolean): void {
+  for (const button of root.querySelectorAll('[role="button"], button')) {
+    if (!tapTargetOn(button)) continue;
+    if (says) button.setAttribute('aria-keyshortcuts', HOLD_KEYS);
+    else button.removeAttribute('aria-keyshortcuts');
+  }
 }
 
 /**

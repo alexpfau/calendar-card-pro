@@ -213,7 +213,11 @@ export function install(kit: TodoKit): TodoRuntime {
         return {
           render: () => sidebar.render(),
           updated: () => sidebar.updated?.(),
-          dispose: () => {
+          dispose: (underFocus) => {
+            if (underFocus) {
+              const session = sessionOf(host);
+              session.announce(session.strings().sidebarClosed);
+            }
             sidebar.dispose();
             if (sidebars.get(host) === sidebar) sidebars.delete(host);
           },

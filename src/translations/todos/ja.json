@@ -103,6 +103,7 @@
   "reorderKeys": "矢印キーで移動、スペースキーで確定、Esc キーで元の位置に戻します。",
   "reorderPutBack": "{title} を元の位置に戻しました。{total} 件中 {position} 番目。",
   "resizeSidebar": "サイドバーの幅を変更",
+  "sidebarClosed": "サイドバーを閉じました",
   "widthAutomatic": "自動",
   "widthCardDefault": "カードの既定値",
   "widthResetHint": "ダブルクリックでリセット",
