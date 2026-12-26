@@ -146,7 +146,7 @@ import { type Choices, wasEdited } from './utils/card-memory';
 import { keysOf } from './utils/choice-carry';
 import { inlineContentWidth } from './utils/content-box';
 import { CoreConditions } from './utils/core-conditions';
-import { type DashboardAround, dashboardAround } from './utils/dashboard-around';
+import { type DashboardAround, dashboardAround, standsOnDashboard } from './utils/dashboard-around';
 import * as Dates from './utils/dates';
 import * as DeviceChoices from './utils/device-choices';
 import * as DialogsLoader from './utils/dialogs-loader';
@@ -3376,6 +3376,15 @@ class CalendarCardPro extends LitElement {
     return this.preview && this.editMode && this._previewSwitching;
   }
 
+  /** Whether the card is in its place on a dashboard that is being edited, not in a preview. */
+  private get _editedInPlace(): boolean {
+    if (!this._isBeingEdited || !this.isConnected) return false;
+    return (this._onDashboard ??= standsOnDashboard(this));
+  }
+
+  /** What {@link _editedInPlace} found around the card, for as long as it stays there. */
+  private _onDashboard?: boolean;
+
   private get _previewLayout(): Types.EffectiveView {
     const choice = this._previewChoice;
     return choice && choice !== 'todos' ? choice : this.config.view;
@@ -5049,7 +5058,7 @@ class CalendarCardPro extends LitElement {
   /** The view on screen, or behind the day opened over it. */
   private get _layoutView(): Types.EffectiveView {
     if (this._isBeingEdited) {
-      if (this._previewCanSwitch) {
+      if (this._previewCanSwitch || this._editedInPlace) {
         return (
           this._previewFit?.view ??
           (this.requestedView === this.config.view
@@ -5077,7 +5086,8 @@ class CalendarCardPro extends LitElement {
    *
    * The editor's preview shows `view` even where a card that size falls back to List, so there it
    * takes a fit of its own (`resolveColumnFitHeld`): List's draws every day, whatever the width. It
-   * asks the width alone, as a preview is no taller for the days it draws.
+   * asks the width alone, as a preview is no taller for the days it draws. A card in its place on the
+   * dashboard falls back while that is edited as it does otherwise.
    */
   private get _shownFit(): ViewConfig.ColumnFit {
     if (this._previewCanSwitch && this._previewFit) return this._previewFit;
@@ -5088,7 +5098,7 @@ class CalendarCardPro extends LitElement {
       this.requestedView === view
         ? this._fitDrawn
         : ViewConfig.resolveColumnFit(view, this._fitConfig, this._measuredWidthPx, null);
-    return this.preview && !this._previewCanSwitch && fit.view !== view
+    return !this._previewCanSwitch && !this._editedInPlace && fit.view !== view
       ? ViewConfig.resolveColumnFitHeld(view, this._widthConfig, this._measuredWidthPx)
       : fit;
   }
@@ -5780,6 +5790,7 @@ class CalendarCardPro extends LitElement {
 
   disconnectedCallback() {
     super.disconnectedCallback();
+    this._onDashboard = undefined;
     this._dropWaitingPress?.();
     // A card removed before it drew waits for nothing: the update it holds runs now, drawing
     // nothing off the page (`shouldUpdate`), its timer ends, and Lit is free to schedule the next

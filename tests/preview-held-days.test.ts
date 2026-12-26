@@ -46,7 +46,7 @@ const dayCards = (agenda: Record<string, unknown> = {}, rest: Record<string, unk
   ...rest,
 });
 
-async function draw(config: Record<string, unknown>, widthPx: number, where: Where) {
+async function mount(config: Record<string, unknown>, widthPx: number, where: Where) {
   const card = document.createElement('calendar-card-pro-dev') as unknown as CardUnderTest;
   vi.spyOn(card, 'updateEvents').mockResolvedValue(undefined);
   card.setConfig(config);
@@ -57,11 +57,22 @@ async function draw(config: Record<string, unknown>, widthPx: number, where: Whe
     locale: { language: 'en' },
   };
   card.isInitialLoad = false;
-  card.preview = where === 'preview';
-  card.editMode = where !== 'dashboard';
-  document.body.append(card);
+  // Home Assistant marks a card on a dashboard being edited exactly as it marks the preview; what
+  // tells them apart is the dashboard around it.
+  card.preview = card.editMode = where !== 'dashboard';
+  const view = document.createElement('div');
+  if (where !== 'preview') {
+    Object.assign(view, { lovelace: { editMode: card.editMode, urlPath: null, config: {} } });
+  }
+  view.attachShadow({ mode: 'open' }).append(card);
+  document.body.append(view);
   card._handleWidthMeasured(widthPx);
   await card.updateComplete;
+  return card;
+}
+
+async function draw(config: Record<string, unknown>, widthPx: number, where: Where) {
+  const card = await mount(config, widthPx, where);
   const all = (selector: string) => [...card.shadowRoot!.querySelectorAll(selector)];
   return {
     view: card.effectiveView,
@@ -117,12 +128,40 @@ describe('a preview too narrow for the layout edited', () => {
     }
   });
 
-  it('leaves a card on a dashboard being edited as it was', async () => {
-    const card = dayCards({ day_cards: { min_days_to_show: 3 } }, TOOLBAR);
-    expect(await draw(card, 420, 'dashboard being edited')).toEqual({
-      view: 'column',
-      days: 7,
-      scrolls: false,
-    });
+  it.each([
+    ['a card that pages', dayCards({ day_cards: { min_days_to_show: 3 } }, TOOLBAR)],
+    ['a card that cannot page', dayCards()],
+    ['one with lanes', dayCards(LANES)],
+  ])('falls back to List on a dashboard being edited, as it does live: %s', async (_name, card) => {
+    const live = await draw(card, 420, 'dashboard');
+    expect(live.view).toBe('list');
+    expect(await draw(card, 420, 'dashboard being edited')).toEqual(live);
+    // With room for the days, both draw them.
+    const wide = await draw(card, 1400, 'dashboard');
+    expect(wide.view).toBe('column');
+    expect(await draw(card, 1400, 'dashboard being edited')).toEqual(wide);
+  });
+
+  it('draws the layout written on a dashboard being edited, whatever was picked, and lets it fall back', async () => {
+    const toolbar = { show: true, view_switcher: true };
+    const element = await mount(
+      dayCards({ day_cards: { min_days_to_show: 3 } }, { toolbar }),
+      420,
+      'dashboard',
+    );
+    element
+      .shadowRoot!.querySelector<HTMLButtonElement>('.view-switcher-segment[data-view="month"]')!
+      .click();
+    await element.updateComplete;
+    expect(element.effectiveView).toBe('month');
+    element.preview = element.editMode = true;
+    await element.updateComplete;
+    expect(element.effectiveView).toBe('list');
+    element._handleWidthMeasured(900);
+    await element.updateComplete;
+    expect(element.effectiveView).toBe('column');
+    element.preview = element.editMode = false;
+    await element.updateComplete;
+    expect(element.effectiveView).toBe('month');
   });
 });
