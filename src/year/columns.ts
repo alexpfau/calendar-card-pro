@@ -117,6 +117,8 @@ export interface ColumnsDraw {
   readonly sure: boolean;
   /** What each day's list holds in a year, month by month; undefined until it is counted. */
   readonly holds: (turned: number) => DaysHeld | undefined;
+  /** What the to-dos of a day say of themselves, '' on a card without any. */
+  readonly todosOn: (day: Date) => string;
   /** What decides which events a viewer sees and what they are called: another one once that changed. */
   readonly sight: object;
   /** The day Tab goes to, by its first moment. */
@@ -182,6 +184,10 @@ export class YearColumns {
         readonly sight: object;
       }
     | undefined;
+  /** What the to-dos of that day said of themselves as a scroll began. */
+  private _heldSays: string | undefined;
+  /** What was said over the months as they were last drawn. */
+  private _said: ColumnsDraw['says'];
   /** The day that has focus, and how many months stood side by side as it was last drawn. */
   private _held: Date | undefined;
   private _count: number | undefined;
@@ -258,6 +264,7 @@ export class YearColumns {
       const isDue = this._rolls || !this._track.isFilled;
       this._resting = undefined;
       this._rolls = false;
+      this._heldSays = undefined;
       this._track.isFilled = true;
       if (isDue) this._host.requestUpdate();
       this._host.rested();
@@ -278,9 +285,12 @@ export class YearColumns {
     const was = this._shown;
     const isThere = was?.of === of && first >= was.from && first + fit.count - 1 <= was.to;
     const { shown } = this.years;
-    // A year that went out of view is counted no longer.
+    // A year that went out of view is counted no longer, but a day of it may have focus still.
+    const held = this._rolls && this._held ? by.todosOn(this._held) : undefined;
+    this._heldSays ??= held;
     const isStill = () =>
       was!.sight === by.sight &&
+      this._heldSays === held &&
       shown.every((year) => !was!.holds.has(year) || by.holds(year) === was!.holds.get(year));
     const waits = this._rolls && passing === undefined && !glides;
     if (was && isThere && waits && isStill()) return was.drawn;
@@ -477,7 +487,7 @@ export class YearColumns {
     clearTimeout(this._resting);
     this._resting = undefined;
     this._rolls = false;
-    this._shown = undefined;
+    this._shown = this._heldSays = undefined;
     this._seen = this._look = this._count = undefined;
   }
 
@@ -497,7 +507,10 @@ export class YearColumns {
    * @returns What the card shows in place of its days
    */
   draw(by: ColumnsDraw): TemplateResult {
-    const { loading, says, press } = by;
+    const { loading, press } = by;
+    // Anything added over the months lays them out anew, which has WebKit go on to the next stop.
+    const says = this._rolls ? this._said : by.says;
+    this._said = says;
     const fit = this._lay();
     const { sizes } = fit;
     const [begins, ends] = this._track.ends;
