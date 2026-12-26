@@ -186,6 +186,13 @@ export function cascadeThresholdsMin(
  */
 export const SCALE_PROBE_CLASS = 'grid-scale-probe';
 
+/** Hidden boxes put into a day's body for a moment, which take their sizes from its styles. */
+export interface Probe<T> {
+  /** What they came to. The first read has the browser lay out whatever is waiting for it. */
+  read(): T;
+  remove(): void;
+}
+
 /**
  * Measure the scale a grid is drawn at.
  *
@@ -199,12 +206,25 @@ export const SCALE_PROBE_CLASS = 'grid-scale-probe';
  * @returns The scale, or `null` when there is no grid with a block to measure
  */
 export function measureCascadeThreshold(root: ParentNode): CascadeScale | null {
+  const probe = cascadeProbe(root);
+  try {
+    return probe?.read() ?? null;
+  } finally {
+    probe?.remove();
+  }
+}
+
+/**
+ * {@link measureCascadeThreshold}, in two steps, so another probe can share its layout.
+ *
+ * @param root - What the grid is drawn in
+ * @returns The probe, in place, or null for a grid without a block
+ */
+export function cascadeProbe(root: ParentNode): Probe<CascadeScale | null> | null {
   const body = root.querySelector<HTMLElement>('.grid-day-body');
   const block = root.querySelector<HTMLElement>('.grid-event:not(.grid-event-overflow)');
 
-  if (!body || !block || body.clientHeight <= 0) {
-    return null;
-  }
+  if (!body || !block) return null;
 
   const probe = document.createElement('div');
   probe.className = SCALE_PROBE_CLASS;
@@ -216,7 +236,8 @@ export function measureCascadeThreshold(root: ParentNode): CascadeScale | null {
     'var(--calendar-card-grid-rule-width, 1px));';
   body.appendChild(probe);
 
-  try {
+  const read = (): CascadeScale | null => {
+    if (body.clientHeight <= 0) return null;
     const fontPx = Number.parseFloat(getComputedStyle(probe).fontSize);
     const gapsPx = Number.parseFloat(getComputedStyle(probe).height) || 0;
     const blockStyle = getComputedStyle(block);
@@ -225,7 +246,6 @@ export function measureCascadeThreshold(root: ParentNode): CascadeScale | null {
       (Number.parseFloat(blockStyle.paddingBottom) || 0);
 
     return { bodyHeightPx: body.clientHeight, fontPx, chromePx: gapsPx + paddingPx };
-  } finally {
-    probe.remove();
-  }
+  };
+  return { read, remove: () => probe.remove() };
 }
