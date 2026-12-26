@@ -247,20 +247,17 @@ describe('a wall', () => {
     expect(grid(false)).not.toHaveProperty('lanes_switch');
   });
 
-  it('keeps a lock on the lanes of Grid at full size, which nobody was asked about', () => {
+  it('keeps a lock on the lanes of Grid, and names the one at full size it takes away', () => {
     const lock = { time_grid: { lanes_switch: false } };
     for (const story of ['family_hub', 'year_on_the_wall'] as const) {
-      expect(written({ ...CARD, overlay: lock }, story).overlay, story).toEqual(lock);
-      // A year is not asked about lanes either, so its card keeps its own.
-      const both = written({ ...CARD, ...lock, overlay: lock }, story);
-      expect([both.overlay, (both.time_grid as Raw).lanes_switch], story).toEqual([lock, false]);
+      const opening = open({ ...CARD, ...lock, overlay: lock });
+      const built = buildQuickSetupConfig(opening, initialAnswers(opening, story, {}));
+      const { time_grid, overlay } = Profiles.toNested(built) as { time_grid: Raw; overlay?: Raw };
+      expect([time_grid.lanes_switch, overlay], story).toEqual([false, undefined]);
+      const taken = replacements(opening, built).map(({ line }) => line.text);
+      expect(taken, story).toContain('overlay.time_grid.lanes_switch');
+      expect(taken, story).not.toContain('time_grid.lanes_switch');
     }
-    const unlocked = written({ ...CARD, ...lock, overlay: lock }, 'family_hub', (answers) => ({
-      ...answers,
-      shared: { ...answers.shared!, lanesLocked: false },
-    }));
-    expect(unlocked.overlay).toEqual(lock);
-    expect(unlocked.time_grid).not.toHaveProperty('lanes_switch');
   });
 
   it('goes back to the minutes from before the typing where the card can’t go by them', () => {
