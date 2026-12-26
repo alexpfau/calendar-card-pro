@@ -2458,7 +2458,9 @@ class CalendarCardPro extends LitElement {
       overlayFrame: () => this.overlayFrame,
       pagePartial: () => this._pagePartial,
       adoptPage: (day) => this._pages.adoptPage(day),
-      pageLoad: (day, days) => this._pages.pageLoad(day, days),
+      pageLoad: (day, days, alone) => this._pages.pageLoad(day, days, alone),
+      homeLoad: () => this._pages.homeLoad(),
+      loadPage: () => this._pages.loadPage(),
       pageRange: (page, now) => this._pages.pageRange(page, now),
       pageRequested: () => this._pages.pageRequested,
       pageShown: () => this._pages.pageShown,
@@ -10771,9 +10773,11 @@ class CalendarCardPro extends LitElement {
       hasHeadingPick && keepPick ? this._month.headingDayOnPage(page, new Date()) : null;
     const openerDay = () =>
       sameLayout
-        ? page === null
+        ? page === null && !this._month.weeksAway
           ? null
-          : Paging.pageStart(page)
+          : this._month.weeksAway
+            ? this._month.weekOnTop
+            : Paging.pageStart(page!)
         : (headingDay ?? this._pages.dateInView());
     const todos = this._todoSetup.kind === 'none' ? undefined : this._overlayTodos(config);
     const params: Overlay.OverlayParams = {
@@ -13237,7 +13241,10 @@ class CalendarCardPro extends LitElement {
       !this._isBeingEdited &&
       this.config === config &&
       this.effectiveView === view &&
-      this._pages.pageRequested === requested &&
+      // Weeks scrolled to become the page once their events are there, which is no other page to a viewer.
+      (this._pages.pageRequested === requested ||
+        this._pages.pageRange(this._pages.pageRequested).start.getTime() ===
+          page.start.getTime()) &&
       this._day.dayAsked?.getTime() === opened?.getTime() &&
       this.effectiveLanguage === language &&
       this._firstDayOfWeek === calendar.firstDay &&

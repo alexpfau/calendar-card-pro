@@ -20,9 +20,17 @@ export interface CardUnderTest extends HTMLElement {
   refreshEvents(afterWrite?: number): Promise<void>;
   requestUpdate(): void;
   updateComplete: Promise<boolean>;
-  readonly _pages: { readonly pageShown: string | null; goToPage(page: null): void };
+  readonly _pages: {
+    readonly pageShown: string | null;
+    readonly pageRequested: string | null;
+    readonly dateInView: () => Date | null;
+    goToPage(page: null): void;
+  };
+  readonly _drawnRange: { readonly start: Date };
+  _newEventDate(): Date;
   _cardSize(view: string): Record<string, string>;
   readonly _month: {
+    readonly monthSelectionAway: boolean;
     monthToStart(afresh?: boolean): void;
     dayRead(): { readonly day: Date; readonly item: Element | null } | null;
     bringItem(item: Element): void;
@@ -36,6 +44,8 @@ const fresh = () => ({
   widths: [] as Array<(width: number) => void>,
   /** What Home Assistant was asked for: the first day of each request, in order. */
   asked: [] as string[],
+  /** And each of those requests whole, its first day and the one after its last. */
+  spans: [] as Array<[from: number, to: number]>,
   /** What every answer waits for. */
   gate: null as Promise<void> | null,
   /** What is on in Ben's calendar. */
@@ -58,6 +68,8 @@ const fresh = () => ({
   growsPx: null as number | null,
   /** How tall the events area is. */
   areaPx: 660,
+  /** How tall a week's date and one line of an event are each, where the card may measure them. */
+  linePx: 0,
   /** Where each day of the list begins, as last laid out, and what by. */
   laid: null as {
     box: Element;
@@ -129,6 +141,7 @@ export const hass = (): Types.Hass =>
       const params = new URL(path, 'http://ha').searchParams;
       const [start, end] = ['start', 'end'].map((each) => Date.parse(params.get(each)!));
       lab.asked.push(new Date(start).toISOString().slice(0, 10));
+      lab.spans.push([start / DAY, end / DAY]);
       await lab.gate;
       if (!lab.answers) throw new Error('unreachable');
       return eventsFrom(start, end);
@@ -153,6 +166,7 @@ const has = (element: Element, name: string) =>
 export const heightOf = (element: HTMLElement): number => {
   if (lab.hidden) return 0;
   if (has(element, 'content-container')) return lab.areaPx;
+  if (element.dataset.probe) return lab.linePx;
   if (has(element, 'month-days-day')) return lab.dayPx(element.dataset.day!);
   if (has(element, 'month-week')) return Math.floor(lab.trackPx / 6);
   if (has(element, 'month-track')) {

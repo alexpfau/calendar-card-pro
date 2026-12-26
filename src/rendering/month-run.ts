@@ -268,6 +268,11 @@ export class MonthRun {
     return ViewConfig.monthRowsStart(first, this._host.cardFirstWeekday());
   }
 
+  /** How a month is held: as its page, or beside a page of weeks as its days alone. */
+  private _spanOf(first: Date): HeldSpan {
+    return { ...monthSpan(first), ...(this._start && { joins: 'days' as const }) };
+  }
+
   private _number(day: Date): number {
     return this._count.weekNumber(day);
   }
@@ -483,7 +488,7 @@ export class MonthRun {
     const lists = new Map<number, MonthLists | undefined>();
     const listsOf = (first: Date) => {
       const key = first.getTime();
-      if (!lists.has(key)) lists.set(key, this._held.monthLists(monthSpan(first)));
+      if (!lists.has(key)) lists.set(key, this._held.monthLists(this._spanOf(first)));
       return lists.get(key);
     };
     const dayOf = (date: Date): RunDay => {
@@ -593,9 +598,9 @@ export class MonthRun {
     const wanted = [
       ...new Map([...seen, ...read].map((month) => [month.getTime(), month])).values(),
     ].filter((month) => !inPage(month));
-    const spans = wanted.map(monthSpan);
+    const spans = wanted.map((month) => this._spanOf(month));
     if (page.start.getTime() === this._next?.getTime()) this._next = null;
-    if (this._next) spans.push({ first: this._next, days: 7 * this._all });
+    if (this._next) spans.push({ first: this._next, days: 7 * this._all, joins: 'page' });
     return this._held.holdMonths(spans, rests && wanted[0]?.getTime() === first);
   }
 

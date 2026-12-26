@@ -239,25 +239,28 @@ month:
     scroll: 'on'
 ```
 
-| Option                   | Type   | Default | Description                                                                                                                                    |
-| ------------------------ | ------ | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| `month → weeks → scroll` | string | `auto`  | `auto`: week after week, on a card tall enough and at full size. `on`: on a lower card too. `off`: the weeks stand still and turn page by page |
+| Option                   | Type   | Default | Description                                                                                                                                 |
+| ------------------------ | ------ | ------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `month → weeks → scroll` | string | `auto`  | `auto`: week after week, on a card tall enough and at full size. `on`: on a lower card too, if they fit. `off`: page by page, in every form |
 
 - **The heading goes along** and names the month of the week on top.
 - **The home button** leads back to the weeks the card opened with.
 - **Weeks are loaded as you come near them.** Until its events are there, a day shows "…".
 - **The card is at most as tall as the screen** then, unless you write a `card_height`. A finger or a
-  wheel on the weeks moves them, not the page; `off` leaves the scroll to the page.
+  wheel on the weeks moves them, not the page; one that starts on the heading moves the page. `off`
+  leaves the scroll to the page everywhere.
 
 ::: details When the Weeks Turn Page by Page
 
 - **On a low card.** The weeks need about 320 pixels of height under the card's title and toolbar.
-  Where a Sections slot, `card_height` or the screen gives less, they turn page by page, unless
-  `scroll` is `on`.
+  Where a Sections slot, `card_height` or the screen gives less, they turn page by page. With
+  `scroll: 'on'` a lower card will do, as long as every week of the page has room for its dates and
+  a line of events.
 - **Without the toolbar's [date navigation](/features/header-toolbar#paging-through-dates)**, which
   has the way back, they stay on their dates.
 - **On a [narrow month](#the-narrow-month)** they stand over the Day List, which can
-  [go on day after day](#reading-on-under-the-month) itself.
+  [go on day after day](#reading-on-under-the-month) itself. With `scroll: 'off'` it shows one day at
+  a time there too.
 
 `month → scroll` sets it for Weeks and for the list [beside the month](#the-list-beside-the-month)
 at once.

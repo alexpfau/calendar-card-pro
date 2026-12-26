@@ -14,6 +14,7 @@ import * as Dates from '../utils/dates';
 import * as FormatUtils from '../utils/format';
 import { WEEKS_DRAWN, drawnFrom } from '../utils/month-follow';
 import type { PageRange } from '../utils/paging';
+import * as Paging from '../utils/paging';
 import * as Zone from '../utils/zone';
 
 /** What the scrolling weeks ask of the card. */
@@ -128,9 +129,9 @@ export class WeeksRun {
     return this._rested && { start: this._rested, days: 7 * this._rows };
   }
 
-  /** Whether they rest on others than the card's page, as while their events are still to come. */
+  /** Whether they are others than the card's page, as while their events are still to come. */
   get away(): boolean {
-    return this._page !== null && this._settles();
+    return this._page !== null && this._top !== null && this._top.getTime() !== this._page;
   }
 
   /** The month a week names: that of its last day. */
@@ -189,9 +190,7 @@ export class WeeksRun {
     if (!this._top) return;
     const week = this._count.weekNumber(day);
     const top = this._count.weekNumber(this._top);
-    // As many as are wholly in view, which a low card has fewer of.
-    const rows = Math.max(1, Math.min(this._rows, this._track.whole(this._before(top))));
-    const next = Math.min(week, Math.max(top, week - rows + 1));
+    const next = Math.min(week, Math.max(top, week - this._rows + 1));
     if (next !== top) this._goTo(next);
   }
 
@@ -279,13 +278,13 @@ export class WeeksRun {
   }
 
   /**
-   * The weeks one request covers that a week is among: counted from where the card opens, whose own
-   * load is one of them, and so the same wherever the reader is.
+   * The weeks one request covers that a week is among: counted from where the card opens, and so the
+   * same wherever the reader is.
    */
   private _spanOf(week: number): HeldSpan {
     const home = this._count.weekNumber(this._opens!);
     const first = home + Math.floor((week - home) / this._span) * this._span;
-    return { first: this._count.weekStart(first), days: 7 * this._span };
+    return { first: this._count.weekStart(first), days: 7 * this._span, joins: 'days' };
   }
 
   /**
@@ -326,8 +325,15 @@ export class WeeksRun {
     const paged = this._page === null ? null : this._count.weekNumber(new Date(this._page));
     const inPage = (week: number) => paged !== null && week >= paged && week < paged + this._rows;
     const spans = [...weeks, ...around].filter((week) => !inPage(week)).map((w) => this._spanOf(w));
-    if (this._settles()) spans.unshift({ first: this._top!, days: 7 * this._rows });
-    const once = new Map(spans.map((span) => [`${span.first.getTime()} ${span.days}`, span]));
+    if (this._settles()) {
+      // The page goes on past its weeks where another layout shows more days: those too, before it.
+      const first = Paging.pageStart(config.start_date!);
+      for (let day = 0; day < config.days_to_show; day += 7) {
+        spans.push(this._spanOf(this._count.weekNumber(Dates.addDays(first, day))));
+      }
+      spans.push({ first: this._top!, days: 7 * this._rows, joins: 'page' });
+    }
+    const once = new Map(spans.map((span) => [`${span.first.getTime()} ${span.joins}`, span]));
     return this._held.holdMonths([...once.values()], this._settles());
   }
 

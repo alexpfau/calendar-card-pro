@@ -117,13 +117,19 @@ the warning names a fault to fix.
   (`MonthTrack.growTrack`).
 - **`weeks-run.ts`** has the weeks of a wide month scroll (`MonthController.weeksScroll`, where
   `EventsRoom` finds the height), on the same track. The week on top leads: the heading and the arrows
-  go by it (`weekOnTop`), and at rest it is made the card's page, so everything else of the card goes by
-  that page as it does for one turned to. A hand never waits for it, nor for events: at most 14 weeks are
-  drawn, each whole from one load, the page's own or one `months-held.ts` holds (`heldWeeks`). Those
-  loads are counted from where the card opens, at least four weeks each, so they stay the same however
-  the reader moves, and `PagesController.pageLoad` makes one longer than its page where it has to. 32
-  pixels of the box show the weeks before and after, split anew once the week the card opens with has
-  left the top (`WEEKS_DRAWN`), and the fades cover no more.
+  go by it (`weekOnTop`), and at rest it is made the card's page. The page may come later than the
+  weeks, so everything a viewer does goes by those in view: `PagesController.pageRange` answers with them
+  (`MonthController.weeksOver`), and so do Add, the date picker and a switch of the layout. They scroll
+  only where every week of a page fits with its dates and a line (`_weeksFitIn`), so the days named are
+  the days shown. A hand never waits for events: at most 14 weeks are drawn, each whole from one load,
+  the page's own or one `months-held.ts` holds (`heldWeeks`). Those loads are counted from where the card
+  opens, at least four weeks each, so they stay the same however the reader moves. 32 pixels of the box
+  show the weeks before and after, split anew once the week the card opens with has left the top
+  (`WEEKS_DRAWN`), and the fades cover no more.
+- **No day of those weeks is asked for twice.** A page of weeks starts where a reader rests, so its load
+  overlaps others. `joinLoad` asks only for the days no load holds or is about to
+  (`EventUtils.missingDays`) and makes the page's entry of the rest (`joinHeldDays`), as old as its
+  oldest part. The page store lets such an entry go first, since it can be made again.
 - **A card's own number of weeks under a list that runs on** is the running month with that many weeks
   (`MonthRun.setWeeks`), none of whose days stand back. Its page is the weeks in view, or folded the
   page the week read is in, and its months are held by loads long enough for them.

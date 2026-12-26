@@ -10,6 +10,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import {
   $,
+  CONFIG,
   type CardUnderTest,
   REST,
   cellOf,
@@ -68,6 +69,14 @@ const scroll = async (card: CardUnderTest, px: number, rest = REST) => {
   }
   await settle(card, rest);
 };
+/** How many days Home Assistant was asked for again. */
+const askedTwice = () => {
+  const days = lab.spans.flatMap(([from, to]) =>
+    Array.from({ length: to - from }, (_day, at) => from + at),
+  );
+  return days.length - new Set(days).size;
+};
+const day = (date: Date | null | undefined) => date?.toISOString().slice(0, 10);
 const focused = (card: CardUnderTest) => keyOf(card.shadowRoot!.activeElement!);
 
 describe('weeks that scroll', () => {
@@ -75,8 +84,9 @@ describe('weeks that scroll', () => {
     const card = await wide();
     expect(shown(card)).toEqual(['2026-11-16', '2026-12-13', 0]);
     expect(said(card)).toEqual(['November 2026', 'Nov 16 – Dec 13']);
-    // Each load from the first week of its month, which a viewer can go to by the mode button.
-    expect(lab.asked).toEqual(['2026-10-26', '2026-11-30']);
+    // From the first week of the month, which a viewer can go to by the mode button, and then from
+    // where that load ends.
+    expect(lab.asked).toEqual(['2026-10-26', '2026-12-14']);
     expect(card._cardSize('month').height).toBe('min(760px, 100svh - 72px)');
   });
 
@@ -111,6 +121,76 @@ describe('weeks that scroll', () => {
     // The page of the week rested on alone.
     expect(lab.asked.length - asked).toBeLessThanOrEqual(1);
     expect(words($(card, '.month-week:not([aria-hidden])'))).toContain('Swim 2027-01-13');
+  });
+
+  it('ask for no day twice however far a reader goes, the arrows and the way back included', async () => {
+    const card = await wide();
+    for (let week = 0; week < 20; week += 1) await scroll(card, 100);
+    await turn(card, 'next');
+    await settle(card, REST);
+    expect(card._pages.pageShown).toBe('2027-05-03');
+    await scroll(card, -300);
+    await turn(card, 'home');
+    await settle(card, REST);
+    expect(askedTwice()).toBe(0);
+    expect(lab.spans.length).toBeLessThanOrEqual(10);
+  });
+
+  it('nor for days that are on their way as the arrows are pressed on', async () => {
+    const card = await wide();
+    let open = () => {};
+    lab.gate = new Promise((resolve) => (open = resolve));
+    for (let page = 0; page < 5; page += 1) await turn(card, 'next');
+    open();
+    await settle(card, REST);
+    expect(card._pages.pageShown).toBe('2027-04-05');
+    expect(cells(card, '.month-week:not([aria-hidden]) .month-waits')).toHaveLength(0);
+    expect(askedTwice()).toBe(0);
+  });
+
+  it('are what Add, the picker and the way back go by while their events are on their way', async () => {
+    const card = await wide();
+    let open = () => {};
+    lab.gate = new Promise((resolve) => (open = resolve));
+    expect(day(card._newEventDate())).toBe('2026-11-18');
+    await scroll(card, 1200);
+    expect(card._pages.pageShown).toBeNull();
+    expect(day(card._newEventDate())).toBe('2027-02-08');
+    expect(day(card._pages.dateInView())).toBe('2027-02-08');
+    expect(day(card._drawnRange.start)).toBe('2027-02-08');
+    expect(card._month.monthSelectionAway).toBe(true);
+    const close = vi.fn();
+    const picked: Array<string | undefined> = [];
+    card.addEventListener('show-dialog', (event) => {
+      const { date, attach } = (event as CustomEvent).detail.dialogParams;
+      picked.push(day(date));
+      attach(close);
+    });
+    $(card, '.toolbar-month-button').click();
+    await settle(card);
+    expect(picked).toEqual(['2027-02-08']);
+    // Their events come, and the picker is still that of the page.
+    open();
+    await settle(card, REST);
+    expect(card._pages.pageShown).toBe('2027-02-08');
+    expect(close).not.toHaveBeenCalled();
+  });
+
+  it('stay in view as the month turns page by page before their events are there', async () => {
+    const card = await wide();
+    let open = () => {};
+    lab.gate = new Promise((resolve) => (open = resolve));
+    await scroll(card, 1200);
+    card.setConfig({
+      ...CONFIG,
+      month: { mode: 'weeks', weeks: { count: 4, scroll: 'off' } },
+    });
+    await settle(card, REST);
+    expect($(card, '[data-scrolls]')).toBeNull();
+    expect(card._pages.pageRequested).toBe('2027-02-08');
+    open();
+    await settle(card, REST);
+    expect(card._pages.pageShown).toBe('2027-02-08');
   });
 
   it('say a day waits rather than that it is free, until its events are there', async () => {
@@ -194,9 +274,16 @@ describe('weeks that scroll', () => {
     expect(lab.asked).toHaveLength(1);
   });
 
-  it('scroll on a lower card too where asked to', async () => {
-    lab.areaPx = 300;
-    expect(track(await wide({ scroll: 'on' }))).not.toBeNull();
+  it('scroll on a lower card too where asked to, as long as all of them fit', async () => {
+    Object.assign(lab, { areaPx: 280, linePx: 20 });
+    const ON = { count: 4, scroll: 'on' };
+    expect(track(await wide({ weeks: ON }))).not.toBeNull();
+    // Six of 40 px and what is seen of those around them don't.
+    const card = await wide({ weeks: { ...ON, count: 6 } });
+    expect($(card, '[data-scrolls]')).toBeNull();
+    expect(said(card)[1]).toBe('Nov 16 – Dec 27');
+    await turn(card, 'next');
+    expect(said(card)[1]).toBe('Dec 28 – Feb 7');
   });
 });
 
@@ -225,6 +312,15 @@ describe('a card’s own number of weeks over a list that runs on', () => {
     expect(card._pages.pageShown).toBe('2026-11-23');
     await turn(card, 'next');
     expect(over(card)[1]).toBe('2026-12-14');
+  });
+
+  it('lists one day under a page of weeks where these are not to scroll', async () => {
+    lab.areaPx = 900;
+    const card = await mount({ ...ON, weeks: { count: 3, scroll: 'off' } }, 390);
+    expect([list(card), $(card, '.month-fold')]).toEqual([null, null]);
+    expect(card.shadowRoot!.querySelectorAll('.month-week')).toHaveLength(3);
+    await turn(card, 'next');
+    expect(said(card)[1]).toBe('Dec 7 – 27');
   });
 
   it('folds to the week read and shows those of its page again', async () => {

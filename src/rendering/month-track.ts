@@ -314,16 +314,6 @@ export class MonthTrack {
     this._top = null;
   }
 
-  /**
-   * How many whole weeks are in view.
-   *
-   * @param before - How much of the week before them is, in pixels
-   * @returns The weeks
-   */
-  whole(before: number): number {
-    return this._week > 0 ? Math.floor((this._box!.clientHeight - before) / this._week) : Infinity;
-  }
-
   /** How far the weeks still are from where they come to rest. */
   private _offset(): number {
     const target = (this._slide?.effect as KeyframeEffect | undefined)?.target;

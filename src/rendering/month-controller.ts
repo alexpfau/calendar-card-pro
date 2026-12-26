@@ -11,6 +11,7 @@ import { isTileIndicator } from './leaves';
 import * as MonthRender from './month';
 import { MonthDays, READ } from './month-days';
 import { MonthRun } from './month-run';
+import { joinPage } from './months-held';
 import type * as Overlay from './overlay';
 import { todoLeaves } from './todo-seam';
 import { slideMonth } from './toolbar';
@@ -22,10 +23,12 @@ import * as TodoConfig from '../config/todo-config';
 import * as Types from '../config/types';
 import * as ViewConfig from '../config/view';
 import * as Dates from '../utils/dates';
+import * as EventUtils from '../utils/events';
 import * as EventsRoom from '../utils/events-room';
 import * as FormatUtils from '../utils/format';
 import * as Logger from '../utils/logger';
 import * as MonthDay from '../utils/month-day';
+import { WEEKS_DRAWN } from '../utils/month-follow';
 import * as MonthListFit from '../utils/month-list-fit';
 import * as Paging from '../utils/paging';
 import * as Search from '../utils/search';
@@ -92,7 +95,11 @@ export interface MonthHost {
   /** Runs what a press that opens a month's day does, the author's own action included. */
   pressMonthCell(timestamp: number, cell: HTMLElement, keyboard: boolean): void;
   /** The page that draws a day's month, and how it is loaded and drawn. */
-  pageLoad(day: Date, days?: number): PageLoad;
+  pageLoad(day: Date, days?: number, alone?: boolean): PageLoad;
+  /** The load the card opens with. */
+  homeLoad(): EventUtils.StoredLoad;
+  /** Loads the page asked for (`PagesController.loadPage`). */
+  loadPage(): void;
   pageRange(page: string | null, now?: Date): Paging.PageRange;
   pageRequested(): string | null;
   pageShown(): string | null;
@@ -276,6 +283,43 @@ export class MonthController {
     return this._readMonth && this.monthStartsAtWeek && !this._folded ? this._run.restTop : null;
   }
 
+  /**
+   * The weeks in view, where a hand has them and not the page: what every action goes by, however long
+   * their events take.
+   *
+   * @param page - The page asked about
+   * @returns Them, or null on any other page and where the weeks don't scroll
+   */
+  weeksOver(page: string | null): Paging.PageRange | null {
+    if (!this.weeksScroll || page !== this._host.pageShown()) return null;
+    const start = this.weekOnTop;
+    return start && { start, days: this.monthPageDays };
+  }
+
+  /** Whether those are other weeks than the page's. */
+  get weeksAway(): boolean {
+    return this.weeksScroll && this._weeks.away;
+  }
+
+  /**
+   * Has a page of weeks asked for loaded without the days that are held already.
+   *
+   * @param page - The page, or null for home
+   * @returns Whether it is on its way that way, and drawn as it comes; else it is loaded as any page
+   */
+  gathersPage(page: string | null): boolean {
+    if (page === null || !this.monthStartsAtWeek) return false;
+    if (!this.weeksScroll && !this._runsOn) return false;
+    const joined = joinPage(this._host, this._host.pageLoad(Paging.pageStart(page)));
+    void joined
+      ?.catch(() => false)
+      .then(() => {
+        const waits = this._host.pageRequested() === page && this._host.pageShown() !== page;
+        if (waits) this._host.loadPage();
+      });
+    return joined !== null;
+  }
+
   /** Brings the weeks back to the card's page, as it is asked for though it is the card's already. */
   weeksToPage(): void {
     if (this._runsOn && this.monthStartsAtWeek) this.leaveReading();
@@ -358,6 +402,9 @@ export class MonthController {
    */
   private get _underAsked(): boolean {
     if (!this.monthNarrow || this.listsBeside) return false;
+    // Weeks told not to scroll turn page by page in every form.
+    const weeks = this.monthStartsAtWeek;
+    if (weeks && ViewConfig.monthScroll(this._host.config()) === 'off') return false;
     const config = ViewConfig.smallMonthConfig(this._host.config());
     return ViewConfig.monthNarrowScroll(config, this._host.overlayFrame() !== undefined);
   }
@@ -703,7 +750,10 @@ export class MonthController {
       .querySelector<HTMLElement>('.month-container:not(.month-narrow)');
     const floors = month ? MonthRender.measureMonthFloors(month) : null;
     if (!month || !floors) return;
-    this._weeks.leastPx = floors.week;
+    if (this._weeks.leastPx !== floors.week) {
+      this._weeks.leastPx = floors.week;
+      this.syncMonthRoom();
+    }
     for (const key of ['week', 'month'] as const) {
       const value = `${floors[key]}px`;
       const property = MonthRender.MONTH_FLOOR_PROPERTIES[key];
@@ -1319,7 +1369,8 @@ export class MonthController {
 
   /**
    * Whether weeks have the height to scroll: a page's worth on a dashboard, and where they are asked to
-   * or have the whole screen, two rows.
+   * or have the whole screen, two rows. And all of them always, each a date and a line, so the weeks in
+   * view, the dates said and what the arrows turn are the same ones.
    */
   private _weeksFitIn(px: number): boolean {
     const config = this._host.config();
@@ -1328,8 +1379,14 @@ export class MonthController {
       this._host.overlayFrame() !== undefined ||
       this._host.inPanelView();
     const line = asked ? EventsRoom.SCROLL_ROOM_LINE : EventsRoom.ROOM_LINE;
-    const fits = EventsRoom.hasRoom(px, this._weeksRead && this._weeksFit, line);
-    const drawn = this._host.renderRoot().querySelector('.month-container[data-scrolls]') !== null;
+    const root = this._host.renderRoot();
+    const names = root.querySelector<HTMLElement>('.month-container > .month-weekdays');
+    const rows = this.monthPageDays / 7;
+    const least = (names?.offsetHeight ?? 0) + rows * this._weeks.leastPx + WEEKS_DRAWN.peek;
+    const held = this._weeksRead && this._weeksFit;
+    const fits =
+      EventsRoom.hasRoom(px, held, line) && px >= least + (held ? 0 : line.enter - line.stay);
+    const drawn = root.querySelector('.month-container[data-scrolls]') !== null;
     return this._weeksLeft.settle(fits, drawn, px, [config, this._monthWidthPx], '');
   }
 
@@ -1381,10 +1438,18 @@ export class MonthController {
     this._weeks.toPage();
   }
 
+  /** Lets go of the weeks that scrolled, whose place another form of the month takes up. */
+  private _leaveWeeks(): void {
+    const top = this._weeks.away ? this._weeks.inView!.start : null;
+    this._weeks.leaveWeeks();
+    const settled = this._host.pageRequested() === this._host.pageShown();
+    if (top && settled && this._host.effectiveView() === 'month') this._host.goToPage(top);
+  }
+
   /** Follows the list beside the weeks to the day selected, after every update. */
   syncMonthDays(): void {
     const drawn = this._host.isConnected() && this.drawsNarrowMonth && this._runs;
-    if (!this.weeksScroll) this._weeks.leaveWeeks();
+    if (!this.weeksScroll) this._leaveWeeks();
     if (!drawn) {
       this._days.leave();
       this._run.leaveRun();
@@ -1739,7 +1804,7 @@ export class MonthController {
     return MonthDay.selectionOnPage(
       selection,
       page,
-      this.monthRowsStart(page, now),
+      this.weeksOver(page)?.start ?? this.monthRowsStart(page, now),
       now,
       this.monthPageDays,
     );
@@ -1780,7 +1845,11 @@ export class MonthController {
    * @returns The day, at local midnight
    */
   monthOwnDay(page: string | null, now: Date): Date {
-    return page === null
+    const inView = this.weeksAway ? this.weeksOver(page) : null;
+    if (inView && inView.start.getTime() !== this.monthRowsStart(null, now).getTime()) {
+      return MonthDay.defaultMonthDay(inView.start, now, inView.days);
+    }
+    return page === null || inView
       ? this.monthHomeDay(now)
       : MonthDay.defaultMonthDay(
           this.monthRowsStart(page, now),
@@ -1793,7 +1862,7 @@ export class MonthController {
    * Whether Reset would clear a visible Wide Month mark or change the day Narrow Month lists.
    */
   get monthSelectionAway(): boolean {
-    if (this.weeksScroll && this._weeks.away) return true;
+    if (this.weeksAway) return true;
     if (this.headingSelection === null && this.monthSelection === null) return false;
     if (this._host.effectiveView() !== 'month') return false;
     const now = new Date();
