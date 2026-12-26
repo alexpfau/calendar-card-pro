@@ -276,7 +276,8 @@ to-do sidebar. Your YAML and other devices never change.
 | a profile's `lane`                                                   | whether it has a lane of its own    |
 | `todos → sidebar`, `sidebar_mode`, `sidebar_width` or `default_sort` | the same of the to-dos              |
 
-[Full size](/features/actions#opening-the-card-full-size) remembers its own layout.
+[Full size](/features/actions#opening-the-card-full-size) remembers its own layout, mode, number of days, lanes and columns, apart
+from the card's. Who has a lane is the same in both. The filter and the sidebar start there as they are on the card.
 
 ::: details When a Device Starts Over
 Home Assistant doesn't tell the card which card you edited, so it goes by what stayed the same. A card saved in v8's visual

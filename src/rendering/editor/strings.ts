@@ -807,7 +807,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
     'For a screen several people use, such as a tablet on the kitchen wall. For a card of your own, just go on.',
   'quick_setup.say_now_next': 'Say What Is On Now',
   'quick_setup.say_now_next.helper':
-    'Two lines above the days, large enough to read across the room: what is on now, and what comes next.',
+    'Above the days, large enough to read across the room: what is on now, and what comes next.',
   'quick_setup.lock_lanes': 'Prevent Viewers From Changing Lanes',
   'quick_setup.lock_lanes.helper':
     'No layout’s menu then lets them turn lanes on or off, or choose who has one.',
