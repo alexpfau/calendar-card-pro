@@ -274,6 +274,18 @@ describe('weeks that scroll', () => {
       expect(askedTwice()).toBe(0);
     });
 
+    it('now and then for a series each load holds once, which looks like a moved event', async () => {
+      lab.ben = Array.from({ length: 12 }, (_each, index) =>
+        on('Oslo', new Date(Date.UTC(2026, 9, 27 + 56 * index)).toISOString().slice(0, 10), {
+          uid: 'a',
+        }),
+      );
+      const card = await wide({}, BOTH);
+      for (let week = 0; week < 30; week += 1) await scroll(card, 100);
+      // Two pages in thirty weeks: only where an older load's date would show against a newer one's.
+      expect(askedTwice()).toBeLessThanOrEqual(70);
+    });
+
     it('any, once a calendar has told of a change', async () => {
       lab.pushes = new Map();
       const card = await wide();

@@ -5,7 +5,7 @@
  */
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { fakeHass, lastConfig, mountEditor } from './helpers/editor-host';
+import { fakeHass, lastConfig, mountEditor, reportsOf } from './helpers/editor-host';
 import * as Config from '../src/config/config';
 import * as Entities from '../src/rendering/editor/entities';
 import { heldBack, heldTo } from '../src/rendering/editor/held-back';
@@ -121,6 +121,16 @@ const through = async (editor: Editor, action: 'twice' | 'move'): Promise<void> 
   await click(editor, '[data-focus="move-next"]');
 };
 
+/** Add Here's question where it asks one, acknowledged and answered, and the line it leaves. */
+const asked = async (editor: Editor): Promise<string[]> => {
+  const said = texts(editor, '[data-ask-like], [data-ask-dialog] .move-review-text');
+  if (editor.shadowRoot!.querySelector('[data-ask-dialog]') !== null) {
+    await click(editor, '[data-focus="check:acknowledge"]');
+    await click(editor, '[data-focus="ask-confirm"]');
+  }
+  return [...said, ...texts(editor, '[data-attach-note]')];
+};
+
 /** Each way, where the shifts stand afterward beside or in place of Anna's, and what is said of it. */
 const WAYS: ReadonlyArray<
   readonly [
@@ -152,10 +162,10 @@ const WAYS: ReadonlyArray<
       await settle(editor);
       driven(editor)._addHere('ben', SHIFTS);
       await settle(editor);
-      return texts(editor, '[data-attach-note]');
+      return asked(editor);
     },
     'ben',
-    [`Put ${LIKE} under Ben. ${wider('Ben')}`],
+    [LIKE, wider('Ben'), `Put ${LIKE} under Ben.`],
   ],
   [
     'another calendar picked for an entry',
@@ -259,6 +269,85 @@ describe('a calendar in two places that keep back different events', () => {
       expect(said).toContain('Shifts (private and filtered, as under Jörg)');
       expect(said).toContain('Not everyone sees Jörg.');
     }
+  });
+});
+
+describe('Add Here, where more viewers would see the calendar', () => {
+  const dialog = (editor: Editor) => editor.shadowRoot!.querySelector('[data-ask-dialog]');
+  const ask = async (): Promise<Editor> => {
+    const editor = await mount();
+    driven(editor)._open({ kind: 'profile', id: 'ben' });
+    await settle(editor);
+    driven(editor)._addHere('ben', SHIFTS);
+    await settle(editor);
+    return editor;
+  };
+
+  it('asks first, writes nothing until it is acknowledged, and then once', async () => {
+    const editor = await ask();
+    const before = reportsOf(editor).length;
+    expect(texts(editor, '#ask-dialog-title')).toEqual(['Add Shifts']);
+    const confirm = editor.shadowRoot!.querySelector<HTMLButtonElement>(
+      '[data-focus="ask-confirm"]',
+    )!;
+    expect(confirm.disabled).toBe(true);
+    await click(editor, '[data-focus="check:acknowledge"]');
+    expect(reportsOf(editor)).toHaveLength(before);
+    expect(confirm.disabled).toBe(false);
+    await click(editor, '[data-focus="ask-confirm"]');
+    expect(dialog(editor)).toBeNull();
+    expect(reportsOf(editor)).toHaveLength(before + 1);
+    expect(shifts(editor).ben).toHaveLength(1);
+  });
+
+  it.each([
+    ['Cancel', (editor: Editor) => click(editor, '[data-focus="ask-cancel"]')],
+    [
+      'Escape',
+      async (editor: Editor) => {
+        const event = new KeyboardEvent('keydown', {
+          key: 'Escape',
+          bubbles: true,
+          composed: true,
+          cancelable: true,
+        });
+        dialog(editor)!.querySelector('#ask-dialog-title')!.dispatchEvent(event);
+        await settle(editor);
+        // Past the dialog, Escape would close Home Assistant's whole editor.
+        expect(event.defaultPrevented).toBe(true);
+      },
+    ],
+  ])('writes nothing on %s, and asks anew the next time', async (_name, leave) => {
+    const editor = await ask();
+    const before = reportsOf(editor).length;
+    await click(editor, '[data-focus="check:acknowledge"]');
+    await leave(editor);
+    expect(dialog(editor)).toBeNull();
+    expect(reportsOf(editor)).toHaveLength(before);
+    expect(texts(editor, '[data-attach-note]')).toEqual([]);
+    expect(editor.shadowRoot!.querySelector('.page')!.getAttribute('data-page')).toBe(
+      'profile:ben',
+    );
+    driven(editor)._addHere('ben', SHIFTS);
+    await settle(editor);
+    expect(
+      editor.shadowRoot!.querySelector<HTMLButtonElement>('[data-focus="ask-confirm"]')!.disabled,
+    ).toBe(true);
+  });
+
+  it('adds at once where the same viewers see both', async () => {
+    const [anna, ben] = CARD.profiles;
+    const editor = await mount({
+      ...CARD,
+      profiles: [anna, { ...ben, visibility: anna.visibility }],
+    });
+    driven(editor)._open({ kind: 'profile', id: 'ben' });
+    await settle(editor);
+    driven(editor)._addHere('ben', SHIFTS);
+    await settle(editor);
+    expect(dialog(editor)).toBeNull();
+    expect(shifts(editor).ben).toHaveLength(1);
+    expect(texts(editor, '[data-attach-note]')).toEqual([`Put ${LIKE} under Ben.`]);
   });
 });
 

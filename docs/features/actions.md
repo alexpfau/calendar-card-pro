@@ -96,7 +96,7 @@ day_tap_action:
 - **What opens a day.** In a wide month, the whole day, its number and its empty part alike. In the other layouts the day's date: in List the date beside the events, in Columns and Grid the day's header, and on a narrow month the selected day's name over its list, or a tap on the day already selected, so a double tap on any day opens it too. An event and a "+N more" keep their own tap.
 - **What it shows.** The whole day, as [grid view](/features/grid-view) draws one: events that are over too, and as many hours as the day's events need. What the calendar filter hides stays hidden. Where a profile names a [lane](/features/lanes), or a layout draws lanes, the day is in lanes wherever two have room; the others are a swipe away.
 - **Where you are.** The heading names the day. A tap on it picks another date, and ‹ and ›, or a swipe, turn a day at a time. Over lanes that scroll, a swipe on the hours moves the lanes instead.
-- **The way back** is a button named for the layout you came from, such as **← Month**. It stands before the mode button and ‹ and ›, or over the heading where the card is too narrow for that. Escape, the browser's or phone's Back and the marked layout in the switcher do the same. The layout comes back on the page of the day you saw last, so from December 31 one day on, **← Month** shows January.
+- **The way back** is a button named for the layout you came from, such as **← Month**. It stands before the mode button and ‹ and ›. On a phone it takes the mode button's place, and on the narrowest ones it stands over the heading. Escape, the browser's or phone's Back and the marked layout in the switcher do the same. The layout comes back on the page of the day you saw last, so from December 31 one day on, **← Month** shows January.
 
 The card keeps its height, and the hours scroll inside it, so nothing around it moves. A card taller than the screen shows the day on one screen. Nothing is remembered: a reload, another layout or a change to the card ends the day. Go to another page with a day open, and Back brings you to that day again, while a link to the page shows the layout.
 
@@ -110,7 +110,7 @@ Every "+N more" opens the [Day Panel](/features/month-view#the-day-panel) instea
 - The day opens an hour before now for today, and just before the first timed event for any other day.
 - In Grid, the days' dates are one stop for Tab, and ← and → go from one to the next.
 - All-day events and to-dos take up to a third of the day's height, more or fewer rows than `allday_band_max_rows` says; a "+N more" counts the rest.
-- Lanes follow the [mode button](/features/header-toolbar#choosing-how-a-layout-is-drawn)'s **Lanes** switch once a viewer used it, else `time_grid → day → lanes` or `time_grid → lanes` where you write one, and otherwise appear where the card names lanes.
+- Lanes follow the [mode button](/features/header-toolbar#choosing-how-a-layout-is-drawn)'s **Lanes** switch once a viewer used it, else `time_grid → day → lanes` or `time_grid → lanes` where you write one, and otherwise appear where the card names lanes. On a phone, where the way back takes that button's place, the switch is in Grid's own mode menu and holds for an opened day too.
 - On a card without a toolbar, the way back stands at the end of the title's line, or over the day's date on a narrow card.
 - In the [full-size overlay](#opening-the-card-full-size) the day opens inside the overlay whatever the card's `tap_action` does, a tap on an hour adds an event, and Escape closes the day first. Opened from an open day, the overlay shows that day.
 - **Back** closes one thing at a time: an event's details first, then the day, then the page. However many days you turned, it is one step. Forward opens the day again after Back; after **← Month**, and at full size, it does nothing.
@@ -167,8 +167,8 @@ Wherever a day shows no event, in every layout:
   between or under the list's rows runs nothing, not even `tap_action`, so a tap that just misses a
   row never opens a new event. The day's name at the top of the
   [Day Panel](/features/month-view#the-day-panel) adds too.
-- **[Year view](/features/year-view#looking-closer):** a press on one of its small days lists the day, and
-  the day's name at the top of that list adds. The list of dates has a button for each day instead.
+- **[Year view](/features/year-view#looking-closer):** a press on one of its small days opens the day,
+  where you add as in Grid view, and Space lists it, with the day's name to add on. The list of dates has a button for each day instead.
 
 **The date itself opens the day.** With `add-event`, a tap on the date, or on a wide month's number,
 [opens the day](#opening-a-day) inside the card, and a tap anywhere around it adds an event. It is
@@ -253,7 +253,7 @@ on that day; with another action it is named by its date and runs it. A month is
 keys move between days. On a wide month Enter does what a tap that opens a day does, the card's own
 `tap_action` included, and Space lists the day in the [Day Panel](/features/month-view#the-day-panel),
 where the day's name adds. On a narrow month both select the day. [A year](/features/year-view#looking-closer)
-is one stop in the same way.
+is one stop in the same way, where Enter always opens the day.
 
 ### Running Another Action From a Day
 

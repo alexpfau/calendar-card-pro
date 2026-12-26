@@ -45,8 +45,9 @@ interface OverDays extends Element {
   calendarCardYearDays?: DaysPressed;
 }
 
-/** The days of a year drawn as a grid. */
-const DAYS = '[role="gridcell"]';
+/** The days of a year drawn as a grid, and the months that hold them. */
+const DAYS = '.year-day, .columns-day';
+const MONTHS = '.year-month, .columns-month';
 
 /** A day's first moment, which its cell is known by. */
 const midnight = (day: Date) => Zone.at(Zone.year(day), Zone.month(day), Zone.date(day)).getTime();
@@ -104,7 +105,9 @@ export class GridFocus {
     const isHere = isIn(months, day);
     const date = Zone.date(day);
     if (isHere && (held.onName || (first <= date && date <= last))) return;
-    const wanted = isHere ? date : day < Zone.at(months[0].year, months[0].month, 1) ? first : last;
+    // Where dates are columns, the same one is in sight in every month.
+    const isBefore = day < Zone.at(months[0].year, months[0].month, 1);
+    const wanted = isHere || !this._host.upright ? date : isBefore ? first : last;
     const apart = ({ year, month }: YearMonth) =>
       Math.abs((year - Zone.year(day)) * 12 + month - Zone.month(day));
     for (const { year, month, days } of [...months].sort((a, b) => apart(a) - apart(b))) {
@@ -175,6 +178,16 @@ export class GridFocus {
     }
   };
 
+  /**
+   * Takes focus to a day, once it is drawn.
+   *
+   * @param day - Any moment of the day
+   */
+  go(day: Date): void {
+    this._day = day;
+    this._pending = true;
+  }
+
   /** Focuses the day asked for, once the year that holds it is drawn. */
   settle(): void {
     if (!this._pending || !this._day) return;
@@ -210,7 +223,7 @@ export class GridFocus {
 
   private _cellUnder(pressed: Element, at: PressedAt): HTMLElement | undefined {
     const { upright } = this._host;
-    const cells = [...(pressed.closest('[role="row"]')?.querySelectorAll<HTMLElement>(DAYS) ?? [])];
+    const cells = [...(pressed.closest(MONTHS)?.querySelectorAll<HTMLElement>(DAYS) ?? [])];
     const [from, to] = (pressed as OverDays).calendarCardYearDays ?? [1, cells.length];
     let [near, apart] = [undefined as HTMLElement | undefined, Infinity];
     for (const cell of cells.slice(from - 1, to)) {

@@ -19,6 +19,7 @@ import * as Types from '../config/types';
 import { viewOf } from '../config/v8/layouts';
 import {
   LAYOUT_OF,
+  PICKABLE,
   type PickableMode,
   modeRow,
   offeredModes,
@@ -481,15 +482,30 @@ export class ModesController {
    *
    * @param mode - The mode
    */
-  private _pickMode(mode: PickableMode): void {
-    const { layout } = modeRow(mode);
+  private _pickMode(shown: PickableMode): void {
+    const { layout } = modeRow(shown);
+    const mode = this._standsForPlanner(shown) ? 'planner' : shown;
     const view = viewOf({ layout, mode })!;
     // Agenda's modes are views of their own, or two of one. The one drawn may stand in for one this
     // device asked for; a press on it asks for it.
     if (LAYOUT_OF[view].mode !== undefined) {
       this._switcher.chooseLayout(view, undefined, mode);
       this._say();
-    } else this._draw(this._withMode(layout, mode), { fade: mode !== this._drawnMode });
+    } else this._draw(this._withMode(layout, mode), { fade: shown !== this._drawnMode });
+  }
+
+  /**
+   * Whether a mode is Dates in the Planner's place: a card too narrow for the Planner draws it so, and
+   * its menu offers it there, whether or not the author offers Dates on a wide one.
+   */
+  private _standsForPlanner(mode: PickableMode): boolean {
+    const offered = offeredModes(this._authored, 'year');
+    return (
+      mode === 'dates' &&
+      this._host.yearNarrow() &&
+      offered.includes('planner') &&
+      !offered.includes('dates')
+    );
   }
 
   private _askFor(mode: PickableMode, count: number | undefined): void {
@@ -880,7 +896,11 @@ export class ModesController {
     const drawn = this._drawnMode;
     if (drawn === undefined) return undefined;
     const { layout } = modeRow(drawn);
-    const offered = offeredModes(this._authored, layout);
+    const offered = PICKABLE.filter(
+      (mode) =>
+        offeredModes(this._authored, layout).includes(mode) ||
+        (layout === 'year' && this._standsForPlanner(mode)),
+    );
     const drawable = offered.filter((mode) => mode === drawn || this._draws(mode));
     const open = this._host.modeMenuOpen();
     if (!open) this._countHeld = null;

@@ -76,6 +76,8 @@ interface Geometry {
    * reaches this far past its text on either side ("Marks above and below the line").
    */
   wordRoom?: number;
+  /** The time under the title: its row, and each of its lines. */
+  time?: { row: DOMRect; lines: DOMRect[] };
 }
 
 function block(geometry: Geometry): HTMLElement {
@@ -114,6 +116,7 @@ function block(geometry: Geometry): HTMLElement {
     `<div class="summary-row" style="--calendar-card-grid-title-eligible: ${geometry.eligible === false ? 0 : 1}">` +
     `<div class="summary${geometry.scroll ? ' summary-scroll' : ''}" style="width: ${width}px; ${FONT}">` +
     `${labelMarkup}<span class="event-title"${pieces.length ? ' dir="auto"' : ''}>${titleMarkup}</span></div></div>` +
+    (geometry.time ? '<div class="time">10:00</div>' : '') +
     '<div class="location"><span>Main Street 5</span></div>' +
     '</div></div>';
 
@@ -158,6 +161,13 @@ function block(geometry: Geometry): HTMLElement {
     }
   }
   if (text) TEXT.set(element.querySelector('.event-title')!.firstChild!, text[1]);
+  const time = element.querySelector<HTMLElement>('.time');
+  if (time && geometry.time) {
+    const { row, lines } = geometry.time;
+    rect(time, row);
+    time.getClientRects = () => (row.height > 0 ? [row] : []) as unknown as DOMRectList;
+    TEXT.set(time.firstChild!, lines);
+  }
   document.body.append(element);
   return element;
 }
@@ -301,6 +311,64 @@ describe('a grid title stops at the last whole line its block shows', () => {
     });
 
     expect(cutWord(element)).toBe('⚽');
+  });
+
+  it('gives the start time a line before its title a third one', () => {
+    // The title fills four lines; the time's row, 18px, stands 2px below them.
+    const lines = ['Drive', 'to the', 'lake with', 'grandma'];
+    const at = (height: number, timed = true, wraps = false) => {
+      const top = line(4) + 2;
+      const element = cut({
+        height,
+        summary: new DOMRect(4, line(0), 100, 4 * LINE),
+        words: lines.map((word, n) => [word, new DOMRect(4, line(n), 60, LINE)]),
+        time: {
+          row: new DOMRect(4, top, 60, timed ? (wraps ? 36 : 18) : 0),
+          lines: [
+            new DOMRect(4, top, 30, 18),
+            ...(wraps ? [new DOMRect(4, top + 18, 30, 18)] : []),
+          ],
+        },
+      });
+      const word = cutWord(element);
+      vi.restoreAllMocks();
+      return word;
+    };
+    // The time ends 20px under the title, of which the 2px gap can go.
+    const needs = (n: number) => 4 + n * LINE + 18;
+    // Two lines and the time; without a time, as many lines as fit.
+    expect(at(needs(2))).toBe('to the');
+    expect(at(needs(2), false)).toBe('lake with');
+    // Too low for the time under two lines: the title keeps what fits.
+    expect(at(needs(2) - 2)).toBe('lake with');
+    expect(at(4 + 2 * LINE)).toBe('to the');
+    // More lines come after the time, and an end on a line of its own asks for none.
+    expect(at(needs(3) - 2)).toBe('to the');
+    expect(at(needs(3))).toBe('lake with');
+    expect(at(needs(3), true, true)).toBe('lake with');
+    expect(at(needs(4))).toBeNull();
+    // Told in whole pixels, as the rows under it are: 1.2 px over is 65 in 64, which fits.
+    expect(at(needs(3) - 1.2)).toBe('lake with');
+  });
+
+  it('never ends a title on its labels to make room for the time', () => {
+    const element = cut({
+      height: 4 + 3 * LINE,
+      summary: new DOMRect(4, line(0), 40, 4 * LINE),
+      labels: [
+        { kind: 'image', rects: [new DOMRect(4, line(0) + 1, 13, 13)] },
+        { kind: 'icon', rects: [new DOMRect(4, line(1) + 1, 13, 13)] },
+      ],
+      words: [
+        ['Private', new DOMRect(4, line(2), 40, LINE)],
+        ['lunch', new DOMRect(4, line(3), 30, LINE)],
+      ],
+      time: {
+        row: new DOMRect(4, line(4) + 2, 30, 14),
+        lines: [new DOMRect(4, line(4) + 2, 30, 14)],
+      },
+    });
+    expect(cutWord(element)).toBe('Private');
   });
 
   it('leaves a title alone when every line fits', () => {

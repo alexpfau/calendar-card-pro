@@ -384,7 +384,16 @@ export function createView(
    * fold's button, else to the pane's title, never to the page.
    */
   let clearFocusHeld = false;
-  let focusMemo: { key: string; group: string; order: string[]; ring?: HTMLElement } | undefined;
+  let focusMemo:
+    | {
+        key: string;
+        group: string;
+        order: string[];
+        ring?: HTMLElement;
+        /** Whether a key led there, or gave it focus for the details it opened. */
+        keyed: boolean;
+      }
+    | undefined;
   /** Whether focus was in the rail, which hands it to the title menu when the rail goes. */
   let railFocused = false;
   /** Whether focus was on the title menu, which hands it to the rail when the rail is back. */
@@ -3078,6 +3087,7 @@ export function createView(
                   key: row.dataset.key!,
                   group: group.dataset.group!,
                   ring: ringIn(target),
+                  keyed: modality.keyboard,
                   order: [...group.querySelectorAll<HTMLElement>(':scope [data-key]')].map(
                     (each) => each.dataset.key!,
                   ),
@@ -3331,8 +3341,9 @@ export function createView(
           if (target) {
             if (target.tagName === 'H3') target.tabIndex = -1;
             target.focus({ preventScroll: true });
-            // A keyboard's next key acts on it, so it is where it can be seen.
-            if (modality.keyboard) target.scrollIntoView?.({ block: 'nearest' });
+            // A keyboard's next key acts on it, so it is where it can be seen, also once a press
+            // closed the details a key had opened.
+            if (memo.keyed || modality.keyboard) target.scrollIntoView?.({ block: 'nearest' });
           }
         }
         focusMemo = undefined;
@@ -3436,7 +3447,11 @@ export function createView(
       if (railFocused && !surface.querySelector('.todo-rail')) {
         railFocused = false;
         if (focusLost()) {
-          surface.querySelector<HTMLElement>('.todo-title-menu')?.focus({ preventScroll: true });
+          surface.querySelector<HTMLElement>('.todo-title-menu')?.focus({
+            preventScroll: true,
+            // A divider somebody dragged showed no ring.
+            ...(modality.keyboard ? {} : { focusVisible: false }),
+          });
         }
       } else if (titleMenuFocused && !surface.querySelector('.todo-title-menu')) {
         titleMenuFocused = false;

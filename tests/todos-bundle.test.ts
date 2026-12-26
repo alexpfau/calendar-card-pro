@@ -293,9 +293,14 @@ const KIT_SHAPES: Readonly<Record<number, readonly string[]>> = {
   // Its words where those are a card's own number of weeks, and a fade that covers no more than what is
   // seen of the next row.
   225: ['9562ad8e74f5693b'],
+  // Grid's band has "+N more" on a row of its own again, so no to-do stands beside it (backlog item 969).
+  228: ['f39ac327b59836fe'],
+  // A narrow day's to-dos say their titles and whose they are, and a fade may end short at the
+  // inline end as at the start (backlog item 784).
+  229: ['1a128d9d8eb8969f'],
   // A sidebar that goes from under focus says so (`TodoSurfaceHandle.dispose`), and the picker is told
   // whether a key opens it (`TodoHost.openDatePicker`, backlog item 784).
-  226: ['b11868aa0579b518'],
+  232: ['1b167be8ab78b2b7'],
 };
 
 describe('the kit version', () => {

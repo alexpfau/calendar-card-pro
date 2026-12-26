@@ -163,13 +163,13 @@ describe('per-to-do filtering', () => {
         text(face.querySelector('.ccp-avatar-letters'))
       );
     };
-    for (const where of ['.legend-chip[data-calendar="profile:%"] .legend-chip-face']) {
-      expect(['maya', 'ben', 'leo'].map((who) => faceOf(where.replace('%', who)))).toEqual([
-        '/api/image/maya.png',
-        'mdi:coffee',
-        'L',
-      ]);
-    }
+    const chipFace = (who: string) =>
+      faceOf(`.legend-chip[data-calendar="profile:${who}"] .legend-chip-face`);
+    expect(['maya', 'ben', 'leo'].map(chipFace)).toEqual([
+      '/api/image/maya.png',
+      'mdi:coffee',
+      'L',
+    ]);
   });
 
   it('gives none where the card assigns nothing', async () => {

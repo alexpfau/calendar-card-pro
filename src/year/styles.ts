@@ -35,6 +35,40 @@ export const yearStyles = css`
     color: var(--primary-text-color);
   }
 
+  /* The months of a Planner that scrolls, each at rest right under the dates. */
+  .year-track {
+    height: 100%;
+    overflow: hidden auto;
+    overscroll-behavior: contain;
+    scroll-padding-block-start: var(--year-dates);
+    scroll-snap-type: y mandatory;
+    scrollbar-width: none;
+  }
+
+  .year-track::-webkit-scrollbar {
+    display: none;
+  }
+
+  .year-track > .year-month {
+    scroll-snap-align: start;
+  }
+
+  /* The line under the last month where it ends at the foot, as the next one's is outside. It is there
+     all the time: added during a scroll it would lay the months out anew, and WebKit goes on to the next
+     stop then. */
+  .year-planner.scrolls::after {
+    position: absolute;
+    inset: auto 0 0;
+    border-bottom: 1px solid var(--divider-color);
+    content: '';
+    pointer-events: none;
+    visibility: hidden;
+  }
+
+  .year-planner.whole::after {
+    visibility: visible;
+  }
+
   .year-dates,
   .year-month {
     display: grid;
@@ -264,8 +298,27 @@ export const yearStyles = css`
     }
   }
 
-  .year .over {
+  /* What is over steps back and stays readable, in either grid: faces, icons and shades fade, a trip's
+     tint is half as strong, and words are the gray of a date that is over. */
+  .year .over > .year-faces,
+  .year .over:not(.year-icons) > .ccp-avatar,
+  .year .over > .columns-label > .ccp-avatar,
+  .year .over > .columns-aside,
+  .year-pill.over > i,
+  .year-icons.over,
+  .columns-shade.over {
     opacity: 0.5;
+  }
+
+  .year .year-items > span.over,
+  .year .columns-items > span.over {
+    --year-tint: 12%;
+    color: var(--secondary-text-color);
+  }
+
+  .year.dark .year-items > span.over,
+  .year.dark .columns-items > span.over {
+    --year-tint: 10%;
   }
 
   .year-faces {
@@ -295,6 +348,38 @@ export const yearStyles = css`
     align-items: center;
     gap: calc(5px * var(--year-scale, 1));
     height: var(--year-marks);
+  }
+
+  /* A press on it reaches as far as a finger needs, where nothing else stands (targets.ts). */
+  .year-mark.opens::before {
+    position: absolute;
+    inset-block: var(--year-press-down, 0);
+    inset-inline: var(--year-press-across, 0);
+    content: '';
+  }
+
+  @media (hover: hover) {
+    .year-mark.opens:hover::before {
+      border-radius: 6px;
+      background: ${EVENT_WASH_HOVER};
+    }
+  }
+
+  /* How many things a mark stands for: dashed, as what else lists more than one. */
+  .year-count {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    width: var(--year-face);
+    height: var(--year-face);
+    border: 1px dashed var(--secondary-text-color);
+    border-radius: 4px;
+    background: rgba(128, 128, 128, 0.08);
+    color: var(--secondary-text-color);
+    font-size: var(--year-title);
+    font-weight: 500;
   }
 
   .year-items > .year-repeat {
@@ -378,7 +463,7 @@ export const yearStyles = css`
     }
 
     .year-day.washed.twice .year-weekday,
-    .year-items > .year-repeat.washed.twice {
+    .year-items > .year-repeat.washed.twice:not(.over) {
       color: var(--primary-text-color);
     }
 
@@ -391,16 +476,9 @@ export const yearStyles = css`
     }
   }
 
-  /* What is over: its wash is fainter, its faces step back, and its words and line only as far as
-     they are still read. */
-  .year-items > .year-wash.over,
-  .year-items > .year-wash-name.over,
-  .year-items > .year-repeat.washed.over {
+  /* A range that is over has a fainter wash, and its line steps back only as far as it is still seen. */
+  .year-items > .year-wash.over {
     opacity: 0.85;
-  }
-
-  .year-wash-name.over > .year-faces {
-    opacity: 0.6;
   }
 
   .year-items > .year-wash-name.beside {
@@ -495,6 +573,11 @@ export const yearStyles = css`
     justify-content: center;
     height: 0;
     pointer-events: none;
+  }
+
+  .year-planner.scrolls > .year-says {
+    position: absolute;
+    inset-inline: 0;
   }
 
   .year-says > span {

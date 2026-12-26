@@ -121,12 +121,16 @@ export const nowNextStyles: CSSResult = css`
     flex: none;
     align-items: center;
     min-height: calc(1.25em + 6px);
-    color: var(--secondary-text-color);
     font-weight: 600;
     white-space: nowrap;
   }
 
-  .now-next dt.now-next-now {
+  /* One color for all that is said of Now, the word, its events and their times, and the card's text
+     color for all of Next, so which is which shows before a word is read. The two words and the line
+     between them say it without color. The count keeps the color every "+N" has: a color of the
+     author's that reads well on the tile may not on the button. */
+  .now-next-now,
+  .now-next-now + dd {
     color: var(--calendar-card-now-ink);
   }
 
@@ -247,7 +251,6 @@ export const nowNextStyles: CSSResult = css`
   .now-next-time {
     flex: 0 1 auto;
     white-space: normal;
-    color: var(--calendar-card-color-time);
     font-variant-numeric: tabular-nums;
   }
 
@@ -259,10 +262,6 @@ export const nowNextStyles: CSSResult = css`
     margin-inline: 0.35em;
     border-radius: 50%;
     background: currentColor;
-  }
-
-  .now-next dd .now-next-dot {
-    color: var(--calendar-card-color-time);
   }
 
   /* Faces and icons stay whole; a label written in words has room for a short one where its line

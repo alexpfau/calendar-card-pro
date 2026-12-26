@@ -575,11 +575,6 @@ export default css`
     line-height: 1.5;
   }
 
-  .quick-setup-show-all {
-    align-self: flex-start;
-    margin-inline-start: -12px;
-  }
-
   .wizard-actions-end {
     display: flex;
     flex-wrap: wrap;
@@ -1560,6 +1555,14 @@ export default css`
   .page > .page-group > .heading {
     font-size: 15px;
     font-weight: 600;
+  }
+
+  .page-reset .text-button {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    min-height: 44px;
+    --mdc-icon-size: 18px;
   }
 
   .page-foot {
@@ -2666,6 +2669,19 @@ export default css`
 
   .inactive-line > span {
     flex: 1 1 auto;
+  }
+
+  /* A press that settles the line stands right after its words, not at the row's end. */
+  .return-waits > .inactive-line {
+    align-items: center;
+  }
+
+  .return-waits > .inactive-line > .icon {
+    margin-top: 0;
+  }
+
+  .return-waits > .inactive-line > span {
+    flex: 0 1 auto;
   }
 
   /* The facts of a control with no head row, first on the line under it. */

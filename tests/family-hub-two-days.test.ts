@@ -251,7 +251,6 @@ describe("the Family Hub's two-day variation behaves as its page describes", () 
       duplicate_accent_color: '#ffb74d',
       show_progress_bar: true,
       weather_entity: 'weather.home',
-      day_tap_action: { action: 'add-event' },
       time_grid: {
         start_time: '07:00',
         end_time: '21:00',
@@ -262,21 +261,25 @@ describe("the Family Hub's two-day variation behaves as its page describes", () 
       toolbar: { show: true, view_switcher: false, legend: false, overlay: true },
       todos: { sidebar: 'closed', show_completed: false },
     });
-    for (const block of ['agenda', 'month']) expect(CARD).not.toHaveProperty(block);
+    // A day opens, as on every card, so nothing says so.
+    for (const key of ['agenda', 'month', 'day_tap_action']) expect(CARD).not.toHaveProperty(key);
   });
 
-  it('makes each day a way to add an event', async () => {
-    // "A tap on a free hour adds an event there." Each day's date opens the day, and the grid under
-    // it takes the tap; both come from one option.
+  it('opens each day by its date, and adds by the button', async () => {
     const card = await mountStory(CARD, DAYS);
-    expect(shadow(card).querySelectorAll('.grid-day-header .day-opens-apart')).toHaveLength(2);
-    expect(shadow(card).querySelector('.grid-container.takes-hours')).not.toBeNull();
+    expect(shadow(card).querySelectorAll('.grid-day-header .day-add-button')).toHaveLength(2);
+    expect(shadow(card).querySelector('.grid-container.takes-hours')).toBeNull();
+    expect(shadow(card).querySelector('.add-event-button')).not.toBeNull();
 
-    // Control: without the option no day is a button.
-    const inert = await mountStory(dropOption(CARD, 'day_tap_action'), DAYS);
-    expect(shadow(inert).querySelectorAll('.grid-day-header .day-opens-apart')).toHaveLength(0);
-    expect(shadow(inert).querySelector('.grid-container.takes-hours')).toBeNull();
-    expect(days(inert)).toEqual(days(card));
+    // What a press then opens is `day-press.test.ts`'s. Control: told to add, the hours take the tap,
+    // and the date still opens its day.
+    const adding = await mountStory(
+      withOptions(CARD, { day_tap_action: { action: 'add-event' } }),
+      DAYS,
+    );
+    expect(shadow(adding).querySelectorAll('.grid-day-header .day-opens-apart')).toHaveLength(2);
+    expect(shadow(adding).querySelector('.grid-container.takes-hours')).not.toBeNull();
+    expect(days(adding)).toEqual(days(card));
   });
 
   it('draws today and tomorrow on one axis from 07:00 to 21:00', async () => {

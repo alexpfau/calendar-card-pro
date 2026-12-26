@@ -96,6 +96,8 @@ export interface HeightsAsk {
   readonly iconLine?: boolean;
   /** Whether a calendar shades days, which takes a line at every month's foot. */
   readonly tinted?: boolean;
+  /** The size that was decided for another year these months stand with, which they take. */
+  readonly as?: PlannerSize;
 }
 
 /** What was decided, in whole pixels. */
@@ -123,6 +125,7 @@ export function plannerHeights({
   maxRows,
   iconLine,
   tinted,
+  as,
 }: HeightsAsk): PlannerHeights {
   const at = (px: number) => Math.round(px * scale);
   const sized = (each: PlannerSize) =>
@@ -132,7 +135,7 @@ export function plannerHeights({
   const dates = at(DATES);
   const free = room === null ? Infinity : room - dates;
   const all = iconLine ? WITH_ICONS : SIZES;
-  const sizes = (tinted ? all.map(withFoot) : all).map(sized);
+  const sizes = as ? [as] : (tinted ? all.map(withFoot) : all).map(sized);
   const highs = (size: PlannerSize, cap: number) =>
     rows.map((each) => size.month + (Math.min(Math.max(each, 1), cap || Infinity) - 1) * size.bars);
   const sum = (months: ReadonlyArray<number>) => months.reduce((total, each) => total + each, 0);

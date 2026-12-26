@@ -246,7 +246,7 @@ src/
 │   ├── columns-fit.ts            # How many months there are, and how high a day is
 │   ├── columns-place.ts          # Where a month's trips, days and shades stand in its column
 │   ├── columns-styles.ts         # Its part of Year's stylesheet
-│   ├── columns-track.ts          # The months' track: which are in view, turning and scrolling
+│   ├── columns-track.ts          # A track of months: which are in view, turning and scrolling
 │   ├── dates.ts                  # Dates: a year as one column, and the reader's place in it
 │   ├── dates-rows.ts             # Which rows it has, under which month
 │   ├── dates-styles.ts           # Its part of Year's stylesheet
@@ -257,7 +257,7 @@ src/
 │   ├── grid-parts.ts             # What both grids share: day names, month names, what a press opens
 │   ├── heading.ts                # A year's name in the toolbar
 │   ├── heights.ts                # How high a month is, from the card's room alone
-│   ├── holds.ts                  # How much each day's list holds, counted after the paint
+│   ├── holds.ts                  # What each day's list holds, counted after the paint
 │   ├── last.ts                   # Something worked out, kept until what it came from changes
 │   ├── looks.ts                  # Each calendar's color, faces and icon, read once per draw
 │   ├── measure.ts                # The room a year was drawn in, and what its words measure
@@ -265,8 +265,12 @@ src/
 │   ├── place.ts                  # Where a month's trips, marks and icons stand, from measured words
 │   ├── plan.ts                   # A year's runs of days, what happens once and what repeats
 │   ├── planner.ts                # The Planner: a row per month, a column per date
-│   ├── reading.ts                # Where a reader is in the Planner, found again as it is drawn anew
+│   ├── planner-fit.ts            # How large its dates, weekdays and icons are, and in how many letters
+│   ├── reading.ts                # Where a reader is in a year alone, found again as it is drawn anew
+│   ├── rows.ts                   # The Planner as it scrolls through the years, months under one another
 │   ├── styles.ts                 # Year's stylesheet, adopted once its file is in
+│   ├── targets.ts                # Where a press on a mark of the Planner lands
+│   ├── track-form.ts             # What the two forms on a track share: where they are, and at rest
 │   ├── view.ts                   # What Year keeps: the year on screen, its size, its place
 │   └── weekdays.ts               # The longest weekday names that fit a day
 ├── translations/                 # Localization support
@@ -619,11 +623,30 @@ of dates asks for the plan without them (`PlanAsk.shades`) and has those events 
 A day, a trip and a mark carry the same press targets as the other layouts' (`rendering/activation.ts`),
 so the card's own recognizer runs them. A day of the Planner is listed whatever `day_tap_action`
 says (`_dayPressOn`), in the Day Panel, which reads the year's events in place of the page's
-(`_drawnEvents`). How much each list holds is counted by that same reading, a month at a time once the
-year is on screen (`year/holds.ts`): a day is named with it, and a mark opens itself only where it is all
-its day holds. It is counted only once every
-calendar and to-do list has answered, those outside `year.sources` too; until then a mark lists its
-day, and no day is said to be empty.
+(`_drawnEvents`). What each list holds is counted by that same reading, a month at a time once the
+year is on screen (`year/holds.ts`): a day is named with it, in number and in words (`_countDays`,
+`label-names.ts` › `sayHeld`), and a mark opens itself only where it is all its day holds. It is counted
+only once every calendar and to-do list has answered, those outside `year.sources` too; until then a
+mark lists its day, and a day says that it is loading and what the year draws of it, never that it is
+empty.
+
+The months of the Planner and of Month Columns stand on a track of four years (`columns-track.ts`),
+which the browser scrolls and brings to rest on whole months (`scroll-snap-type`). The track counts
+months and is told how far one is from another, so the Planner's may each have a height of their own.
+What both do with it is `track-form.ts`: `YearColumns` and `YearRows` are what each draws on it. While
+somebody scrolls, nothing in the track is drawn anew, since WebKit snaps at once where anything in a
+scroller is laid out, and a month's height stays what it was even as its events arrive (`YearRows._geo`).
+The track then stands where it was asked to: it keeps
+that as months (`Stop`), the first in view, the last, or one to be shown, so ‹ into a year whose events
+are still to come ends with the month before this page whatever they add. A page is what stands whole in
+view, and the next one begins right after it. `year.planner.scroll: off` is a year alone, which
+grows with its months or shares the room it is given, and finds its place by `reading.ts`.
+
+Months side by side are elements of their own, which stick, snap and are drawn by themselves, so the
+rows of their table can hold none of them. Thirty-two empty rows beside the track take the dates and
+the names out of the months by `aria-owns` (`YearColumns._drawMonths`). What reads a table counts a
+row's cells and doesn't go by `aria-colindex`, so every row has a cell for every month that is drawn:
+an empty one where the month has no such date, and none at all for months too far away to have days.
 
 ### The To-do File
 

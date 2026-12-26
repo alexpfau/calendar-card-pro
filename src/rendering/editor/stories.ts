@@ -123,7 +123,6 @@ export const STORIES: ReadonlyArray<Story> = [
       duplicate_accent_color: '#ffb74d',
       weather_entity: 'weather.home',
       toolbar: { show: true, legend: 'chips', reset: true },
-      day_tap_action: { action: 'add-event' },
       now_next: true,
       // A person per lane in Day Cards, and in List where four fit; a phone keeps the plain list.
       agenda: {
@@ -176,7 +175,8 @@ export const STORIES: ReadonlyArray<Story> = [
       title: 'Our Year',
       view: 'year',
       toolbar: { show: true, reset: true },
-      year: { mode: 'planner' },
+      // A wall shows the year at one glance: the Planner's roomy rows would scroll past nine months.
+      year: { mode: 'planner', planner: { scroll: 'off' } },
     },
     { shared: true },
   ),

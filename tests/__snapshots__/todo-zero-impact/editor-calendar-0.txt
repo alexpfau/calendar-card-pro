@@ -5,7 +5,7 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
 <body>
   <calendar-card-pro-zero-impact-editor>
     #shadow-root
-      #adopted 81098 5fa03ace231e023c
+      #adopted 81349 19c7103909a7334c
       #adopted 5632 b14d76a42d80e5a6
       #adopted 831 a7023a8605d16640
       #comment ""
@@ -704,7 +704,7 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
               #comment "?lit$#$"
               <p class="hint setting-help" id="help-entry_0_calendar_private" hidden="">
                 #comment "?lit$#$"
-                #text "Its events show Private in place of their title, location and description, in their details too, and can’t be changed or deleted here."
+                #text "Everyone sees Private in place of its events’ titles, locations and descriptions, you too, in their details as well, and nobody can change or delete them here. To see your own titles, put the calendar in two profiles and choose Who Sees It on each: one for you without Private, one for the others with it."
               #text "\n            "
             #comment ""
             #text " "

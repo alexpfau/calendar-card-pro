@@ -455,6 +455,20 @@ describe('one taken off after the step changed them', () => {
     ]);
   });
 
+  it('comes back with their calendar, chosen again in an example that asks for calendars alone', () => {
+    const opening = open(CARD);
+    const first = initialAnswers(opening, 'family_hub', {});
+    const off = withPeople(first, withoutMember(first.members, 0));
+    const next = answersForStory(off, 'simple_agenda', opening, {});
+    const built = (calendars: string[]) =>
+      Profiles.toNested(buildQuickSetupConfig(opening, { ...next, calendars }, { hass: HOME }))
+        .profiles as Raw[];
+    expect(built(next.calendars as string[]).map(({ id }) => id)).toEqual(['club', 'ben']);
+    const again = built([...next.calendars, 'calendar.anna_work']);
+    // Hers but for the calendar still not chosen, and with everything it holds back.
+    expect(again).toEqual([{ ...ANNA, calendars: [HERS[1], HERS[2]] }, CLUB, BEN]);
+  });
+
   it('stays taken off, and as they were, through another example', () => {
     const opening = open(CARD);
     const first = initialAnswers(opening, 'family_hub', {});

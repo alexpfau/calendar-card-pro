@@ -29,6 +29,7 @@ import {
   text,
   useMoveCard,
 } from './helpers/todo-move-card';
+import { withoutComments } from './helpers/without-comments';
 import { settle } from './helpers/zero-impact';
 import { identityStyles } from '../src/rendering/identity-styles';
 import { limitedGate } from '../src/todos/assignees';
@@ -488,10 +489,9 @@ describe('a List day', () => {
     ]);
     await settle([card]);
     const lead = (uid: string) =>
-      $(
-        card,
-        `.todo-cell[data-key="${CSS.escape(key(ERRANDS, uid))}"] .todo-avatar-lead`,
-      )?.innerHTML.replace(/<!--[^>]*-->/g, '');
+      withoutComments(
+        $(card, `.todo-cell[data-key="${CSS.escape(key(ERRANDS, uid))}"] .todo-avatar-lead`)!,
+      ).innerHTML;
     expect(lead('e3')).toContain(BEN_PICTURE);
     expect(lead('e2')).toBe(lead('e3'));
   });
@@ -842,7 +842,7 @@ describe('a priority this card does not know', () => {
     const notes = 'Milk\nCCP-META/1: priority=high\nCCP-META/1: priority=urgent';
     const parsed = parseNotes(notes);
     expect(priorityOf(parsed.line)).toBe(3);
-    expect(parsed.body).toBe('Milk\nCCP-META/1: priority=urgent');
+    expect(parsed.body).toBe('Milk');
   });
 
   it('is still read as the line where no earlier one is valid', () => {

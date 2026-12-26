@@ -25,6 +25,7 @@ import {
   placeDateMark,
 } from './date-line';
 import {
+  type AcrossPlan,
   type Box,
   type GridBandColumn,
   type GridBandPlan,
@@ -32,6 +33,7 @@ import {
   type PlacedMarker,
   markerHeight,
   placeMarkers,
+  planAcross,
   planGridBand,
   samePlan,
 } from './grid-plan';
@@ -79,10 +81,7 @@ export interface GridHelpers {
 
 /** A day's timed to-dos as one render found them. */
 interface Timed {
-  /**
-   * Those a marker may draw, each with its lane's place, -1 for the whole day; on a laned grid none
-   * whose list no lane drawn takes, which is drawn and counted nowhere (spec §5, amended).
-   */
+  /** Those a marker may draw, each with its lane's place, -1 for the whole day. */
   readonly slotted: ReadonlyArray<{ readonly todo: DayTodo; readonly lane: number }>;
   /** What a measurement of them is good for: the hours, the lanes, every to-do's minute and lane. */
   readonly sig: string;
@@ -140,8 +139,8 @@ interface GridState {
   entries: ReadonlySet<string>;
   /** The band's plan the leaf last drew: which date-only to-dos have a pill there. */
   band?: GridBandPlan;
-  /** The to-dos that end a short band's busy columns, by key, which the card draws. */
-  nexts: ReadonlySet<string>;
+  /** Those with one across every lane of one day, whose lists have none. */
+  across?: AcrossPlan;
   /** Each day's "+N more" row as the leaf last planned it, and as the page last drew it. */
   moreRows?: string;
   moreRowsDrawn?: string;
@@ -192,7 +191,6 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
         observed: new Set(),
         shown: [],
         entries: new Set(),
-        nexts: new Set(),
       };
       states.set(session, state);
       session.onRelease(() => stop(state!));
@@ -217,13 +215,8 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
     const slotted: Array<{ todo: DayTodo; lane: number }> = [];
     for (const todo of day.todos) {
       if (todo.minute === null) continue;
-      if (input.lanes.length === 0) {
-        slotted.push({ todo, lane: -1 });
-        continue;
-      }
-      // On a laned grid a list draws in the lane it names, and nowhere across the others.
-      const lane = input.lanes.indexOf(h.laneOf(session, todo.list.id) ?? '');
-      if (lane >= 0) slotted.push({ todo, lane });
+      // Across the lanes where its list has none.
+      slotted.push({ todo, lane: input.lanes.indexOf(h.laneOf(session, todo.list.id) ?? '') });
     }
     const sig = [
       input.startMin,
@@ -335,13 +328,14 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
     row: number,
     input: TodoGridInput,
     head?: LaneHead,
+    span = 1,
   ) => {
     const { session } = day;
     const status = h.denseStatus(session, todo);
     return html`<button
       type="button"
       class=${classesOf('todo-grid-pill', todo, true, !!status)}
-      style=${`grid-column: ${column + firstOf(input)}; grid-row: ${row}; --calendar-card-todo-ring: ${todo.list.ring}${scaledText(todo, input)}`}
+      style=${`grid-column: ${column + firstOf(input)}${span > 1 ? ` / span ${span}` : ''}; grid-row: ${row}; --calendar-card-todo-ring: ${todo.list.ring}${scaledText(todo, input)}`}
       title=${status || nothing}
       aria-label=${h.denseName(session, todo)}
       data-todo-day=${day.key}
@@ -598,15 +592,29 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
     // Too low a card for a band: each day's are counted beside its date, today's overdue ones too.
     const low = input.maxRows === 0;
     const laneAt = (todo: DayTodo) => input.lanes.indexOf(h.laneOf(session, todo.list.id) ?? '');
-    // One day whose lanes share the band out asks a column a lane, and no row for its overdue
-    // to-dos: each lane's header counts its own.
-    const asks = input.bandInLanes
+    // One day whose lanes share the band out has those of a list without one across them all, as an
+    // event of everyone is, each on a row free in every lane.
+    const across = input.bandInLanes
+      ? planAcross(
+          first.todos.filter((todo) => todo.minute === null && laneAt(todo) < 0),
+          input.banners,
+          input.maxRows,
+          input.reserved.includes(true),
+        )
+      : undefined;
+    state.across = across;
+    // It asks a column a lane, and no row for its overdue to-dos: each lane's header counts its own.
+    // What of the others is not drawn, every lane counts, as it does an event of everyone.
+    const asks = across
       ? input.lanes.map((_lane, at) => ({
           todos: first.todos.filter((todo) => todo.minute === null && laneAt(todo) === at),
           entry: false,
-          extra: (timed[0]?.slotted ?? []).filter(
-            ({ todo, lane }) => lane === at && measured[0]?.hidden.includes(todo.row.key),
-          ).length,
+          extra:
+            across.left +
+            (timed[0]?.slotted ?? []).filter(
+              ({ todo, lane }) =>
+                (lane === at || lane < 0) && measured[0]?.hidden.includes(todo.row.key),
+            ).length,
         }))
       : days.map(
           (day, column) =>
@@ -619,25 +627,28 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
                 (low && !day.sidebarOpen ? day.overdue : 0),
             },
         );
-    const band = planGridBand(asks, input.banners, input.maxRows, input.reserved);
+    const lanes = input.lanes.length;
+    const band = planGridBand(
+      asks,
+      across
+        ? [...input.banners, ...across.pills.map(({ row }) => ({ column: 0, span: lanes, row }))]
+        : input.banners,
+      input.maxRows,
+      input.reserved,
+    );
     // A "+N more" that opens or leaves a band row moves the hours, as a pill does: told against
     // what the page last drew, so the last plan of a render decides.
     state.band = band;
     state.moreRows = band.columns.map((column) => column?.more?.row ?? 0).join();
     state.moreMoved = state.moreRowsDrawn !== undefined && state.moreRows !== state.moreRowsDrawn;
-    // A short band ends a busy column with its next item: an event where one is left, else a to-do,
-    // which the card draws with the count.
-    const nexts = band.columns.map((plan, column) =>
-      input.short && plan?.more && plan.left > 0 && !input.events[column]
-        ? asks[column]!.todos[plan.pills.length]
-        : undefined,
-    );
-    state.nexts = new Set(nexts.flatMap((todo) => (todo ? [todo.row.key] : [])));
     const bandItems: Array<readonly [string, TemplateResult]> = [];
     const marks: TemplateResult[] = [];
     const layers: Array<readonly [string, TemplateResult]> = [];
     let laneMarks: unknown[] | undefined;
-    if (input.bandInLanes) {
+    if (across) {
+      for (const { todo, row } of across.pills) {
+        bandItems.push([todo.row.key, pill(first, todo, 0, row, input, undefined, lanes)]);
+      }
       band.columns.forEach((plan, at) => {
         for (const { todo, row } of plan!.pills) {
           bandItems.push([todo.row.key, pill(first, todo, at, row, input, headOf(input, at))]);
@@ -704,7 +715,7 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
       ]);
     });
     return {
-      bandRows: band.rows,
+      bandRows: Math.max(band.rows, ...(across?.pills ?? []).map(({ row }) => row)),
       band: repeat(
         bandItems,
         ([key]) => key,
@@ -719,14 +730,7 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
         ([key]) => key,
         ([, layer]) => layer,
       ),
-      more: band.columns.map((plan, column) => {
-        const next = nexts[column];
-        if (!plan?.more || !next) return plan?.more;
-        const { row, todos } = plan.more;
-        const day = input.bandInLanes ? first : days[column]!;
-        const head = input.bandInLanes ? headOf(input, column) : undefined;
-        return { row, todos: todos - 1, item: pill(day, next, column, row, input, head) };
-      }),
+      more: band.columns.map((column) => column?.more),
       reserve: band.columns.flatMap((column, index) => (column?.reserve ? [index] : [])),
     };
   };
@@ -1045,8 +1049,9 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
       const todo = on(day);
       if (!day || !todo) return 'wait';
       const { input } = state;
+      // Those across every lane are counted in each, so the first says it.
       const inBand = input.bandInLanes
-        ? input.lanes.indexOf(h.laneOf(session, todo.list.id) ?? '')
+        ? Math.max(0, input.lanes.indexOf(h.laneOf(session, todo.list.id) ?? ''))
         : column;
       // The band's "+N more" in the day's column, or its lane's (`renderBandMore`).
       const more = () => {
@@ -1056,8 +1061,10 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
         return button ? { anchor: button } : 'wait';
       };
       if (todo.minute === null) {
-        const pills = state.band.columns[inBand]?.pills ?? [];
-        if (state.nexts.has(key)) return 'wait';
+        const pills = [
+          ...(state.across?.pills ?? []),
+          ...(state.band.columns[inBand]?.pills ?? []),
+        ];
         return pills.some((pill) => pill.todo.row.key === key) ? 'wait' : more();
       }
       const times = state.timed[column];

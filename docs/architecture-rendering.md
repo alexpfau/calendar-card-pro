@@ -263,7 +263,10 @@ place over it.
 - **Focus.** The region's scroll padding is the pins, the fade and 4 px for a ring, so what takes focus
   or is scrolled into view lands clear. An item too tall for the room between both fades shortens
   them and the padding while a key holds it, and the region scrolls it between them itself. Code that
-  scrolls a region itself keeps the same distance.
+  scrolls a region itself keeps the same distance, and says so (`follows`) where a scroll from the
+  region would stop its own, as a page of Year's months on its way.
+- **Whole columns.** A region that rests on whole columns says how much room lies before the first one
+  in view (`lead`) and after the last (`trail`): the fade covers that and none of the column.
 - **Something held.** A mask pales whatever is drawn in the region, on top or not, so Grid draws no
   fade while a press moves or draws an event (`holdEdges`).
 - **A line instead.** Under forced colors, more contrast or less transparency, `.edge-line`, one box
@@ -408,8 +411,8 @@ layout engine.
   axis held in place over them (`.lanes-across`, `ScrollController._holdDayHead`) and out of the
   sideways fade (`FadePins.still`).
   `LanesController.namedLanes` names the lanes under each date (`NamedLanes`, `renderNamedDay`),
-  and hands each event and to-do what its lane's header shows, to leave out. A band of three rows or fewer ends a busy column with its next item and
-  "+N", by the rule of a short month's days (`bandLastRows`, `MonthLayout.monthLastLines`). `GridRoom` (`rendering/grid-room.ts`) holds the band to a third of a
+  and hands each event and to-do what its lane's header shows, to leave out. A busy column's "+N more" has the band's last row to itself, so no bar over
+  several days is cut for one (`layoutBand`). `GridRoom` (`rendering/grid-room.ts`) holds the band to a third of a
   height that is given, for Grid and an opened day alike, though not under a hand moving an event. It also says where one day's hours open (`placeHours`), after
   every update and once the rows over them are pinned. Until someone scrolls it goes on with the time; then it
   keeps the minute at the area's top, so the hour stays though the band, the area or the page changes. One day's named lanes
@@ -455,6 +458,7 @@ layout engine.
 - **`grid-title-fit.ts`** fits labels and titles after the grid's disclosure pass, in batched,
   bounded reads and writes, and compares text by line boxes rather than the font's content area.
   A private event's lock gives way to a title without room beside it, so `leadEm` doesn't count it.
+  Two of a title's lines come before the start time, any more after it (`linesBesideTime`).
 - **`content-box.ts`** is how both read a box that cuts its text at its inline edges. Each such
   box keeps room there for marks and letters that lean past it, 0.125em rounded up to a whole
   pixel, padding given back by a negative margin, so its border box is wider than its text's
@@ -522,6 +526,10 @@ draws them.
   the failure is the card's notice's to say.
 - **`rendering/now-next.ts` draws them from the card's configuration**, not the view's, so they keep
   their size and colors as the layout changes.
+- **Each line has one color**, inherited from its word and its `dd`: `--calendar-card-now-ink` for Now,
+  the card's event color for Next. Nothing in a line sets another but a face, a label's icon and the
+  count, a button; so an event here takes neither its calendar's title color nor the accent text
+  properties a row gets.
 - **Their size is CSS alone**: container units against the lines' own width, between 1.2 times the
   event font and the size asked for.
 - **One line or two is measured** by `NowNextController.fit`, after every draw and resize and before
@@ -623,7 +631,7 @@ arrives, takes the renderer's own path, untouched.
   later than the last day grouping drew. It never removes, reorders or changes an event day, and
   drops only the synthesized empty-day row, so "No events" never stands beside a to-do; a List or
   Columns day gaining only the overdue entry, which its date draws, keeps it. On a laned layout
-  (`TodoCalendar.lanes`) a list in no lane drawn is left off every day first, its effective lane read
+  (`TodoCalendar.lanes`) a list whose lane isn't drawn is left off every day first, its effective lane read
   through `Session.laneOf`, its profile's included. A collapsed compact List then spends its
   budget on to-do rows as on events, in the order drawn (`budgetDays`, `TodoCalendar.compact`): the
   one place composing draws fewer events than grouping kept, never more, since grouping spent the
@@ -638,8 +646,9 @@ arrives, takes the renderer's own path, untouched.
 - **List & Columns.** Every to-do of a day is drawn, as every event is, and no "+N more": their days
   grow to hold them (backlog item 524), and a folded compact List's budget is the only limit
   (`budgetDays`). In lanes, a list's to-dos go in its lane (`todos/config.ts` › `listLane`,
-  `splitByLane`); a list in no drawn lane is drawn and counted nowhere, and the day's own row under
-  the lanes holds only the events of calendars in no lane. A to-do row
+  `splitByLane`); one without a lane goes in a row over them (`lane-shared`), and across the day in Grid
+  (`todos/grid-plan.ts` › `planAcross`); one whose lane isn't drawn is drawn and counted nowhere. The
+  day's own row under the lanes holds only the events of calendars in no lane. A to-do row
   takes an event row's metrics, and its time the day's time options (`TodoCalendar.time`), written
   by the card's own `formatTime` (`TodoKit.formatTime`) into the event's own time row, `.time` and
   `.time-actual` around Home Assistant's clock icon, so the card's time rules lay it out. Every

@@ -171,7 +171,7 @@ export const PICK_PARTS: ReadonlyArray<readonly [selectors: string, target: Pick
   ['.lane-header[data-lane^="profile:"], .lane-header[data-lane^="profile:"] *', { profile: true }],
   [
     '.lane-header, .lane-header *, .lane-corner, .lane-cell, .lane-band, .lane-rail',
-    { page: 'events', heading: 'heading_lanes', field: 'layout:lanes' },
+    { page: 'opening', heading: 'heading_lanes', field: 'layout:lanes' },
   ],
   // An icon inside an all-day title pill is drawn twice, the copy under it included.
   [
@@ -280,7 +280,7 @@ export const PICK_PARTS: ReadonlyArray<readonly [selectors: string, target: Pick
   ['.event-gap-row', { page: 'size_spacing', heading: 'heading_event_rows' }],
   ['.grid-axis', { page: 'size_spacing', heading: 'heading_hour_labels', scope: 'grid' }],
   ['.grid-rules', { page: 'size_spacing', heading: 'heading_across_the_grid', scope: 'grid' }],
-  ['.grid-container', { page: 'which_events', heading: 'heading_hours', scope: 'grid' }],
+  ['.grid-container', { page: 'opening', heading: 'heading_hours', scope: 'grid' }],
   // A Narrow Month's day, and its dots, open what made it narrow, under Wide or Narrow Month; a
   // wide one's, and the rest of the weeks, open the card's size, which sets how many lines a day
   // holds before "+N more".
@@ -297,7 +297,7 @@ export const PICK_PARTS: ReadonlyArray<readonly [selectors: string, target: Pick
   [
     '.month-days-back, .month-days-status',
     {
-      page: 'which_events',
+      page: 'opening',
       heading: 'heading_month_modes',
       scope: 'month',
       field: 'layout:month.scroll',
@@ -307,7 +307,7 @@ export const PICK_PARTS: ReadonlyArray<readonly [selectors: string, target: Pick
   [
     '.month-foot, .month-fold',
     {
-      page: 'which_events',
+      page: 'opening',
       heading: 'heading_month_modes',
       scope: 'month',
       field: 'layout:month.narrow_scroll',
@@ -336,7 +336,7 @@ export const PICK_PARTS: ReadonlyArray<readonly [selectors: string, target: Pick
   ],
   ['.year-item-when', { page: 'year', heading: 'heading.year_countdown' }],
   [
-    '.year-bar, .year-mark, .year-icons, .year-repeat, .year-item, .year-wash-name, .columns-bar, .columns-on, .columns-shade-name',
+    '.year-bar, .year-mark, .year-icons, .year-repeat, .year-item, .year-often-thing, .year-wash-name, .columns-bar, .columns-on, .columns-shade-name',
     { source: true },
   ],
   [

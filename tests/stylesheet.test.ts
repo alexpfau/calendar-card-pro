@@ -1871,20 +1871,13 @@ describe('card stylesheet', () => {
     });
 
     it('draws tinted ring and outline ring in the same color, from the same token', () => {
-      // 🚨 Both rules wrote `inset 0 0 0 1px currentColor` and painted DIFFERENT rings,
-      // because currentColor resolves against each rule's own `color`: outline sets
-      // --badge-solid (the raw accent) and tinted sets --badge-ink (the 45% legibility mix).
-      // Two identical-looking declarations, one token apart, and the difference is invisible
-      // in the source -- which is why this reconciles the RESOLVED color rather than the
-      // text of the declaration.
-      //
-      // It matters because the ring sits four pixels from the event's vertical bar, which is
-      // the raw accent, so a mixed ring reads as the wrong color against it. Reported from
-      // a live card.
+      // 🚨 Written as `currentColor`, a ring takes its rule's own `color`, the legibility mix, and
+      // reads as the wrong color against the event's vertical bar, which is the raw accent and
+      // sits four pixels away. Reported from a live card. So this reconciles the RESOLVED color
+      // rather than the text of the declaration.
       //
       // A ring is a boundary nobody reads, so it belongs with the bar; the LABEL is read and
-      // keeps the mix. That is why only the ring is reconciled here and the two rules'
-      // `color` values are deliberately allowed to differ.
+      // takes the mix.
       const ringToken = (style: string) => {
         const shadow = declared(`.allday-pill-${style}`, 'box-shadow');
         if (shadow === 'inset 0 0 0 1px currentColor') {
@@ -1899,9 +1892,12 @@ describe('card stylesheet', () => {
       expect(ringToken('tinted')).toBe('var(--badge-solid)');
 
       // The label deliberately does NOT follow: raw accent as text on the wash measures
-      // 2.33:1 on the default blue against 6.11:1 for the mix, so the two halves of the
-      // tinted rule answer to different constraints.
-      expect(declared('.allday-pill-tinted', 'color')).toBe('var(--badge-ink)');
+      // 2.33:1 on the default blue against 6.11:1 for the mix, and on the card itself, inside
+      // outline, 3.26:1 against 8.66:1 (backlog item 943). So the two halves of each rule answer
+      // to different constraints.
+      for (const style of ['subtle', 'outline', 'tinted']) {
+        expect(declared(`.allday-pill-${style}`, 'color'), style).toBe('var(--badge-ink)');
+      }
     });
 
     it('points all three tokens at the row ink for the text color source', () => {

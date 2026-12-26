@@ -246,22 +246,21 @@ profiles:
     calendars:
       - calendar.anna_work
   - name: Chores
-    lane: false # its to-dos stay in the sidebar
+    lane: false # its to-dos run across all lanes
     todo_lists:
       - todo.chores
 ```
 
-| Option            | Type            | Default      | Description                                                                                                        |
-| ----------------- | --------------- | ------------ | ------------------------------------------------------------------------------------------------------------------ |
-| `profiles → lane` | string or false | its own lane | Another profile's `id` to share its lane, a name several profiles share, or `false` to keep its lists out of lanes |
+| Option            | Type            | Default      | Description                                                                                                             |
+| ----------------- | --------------- | ------------ | ----------------------------------------------------------------------------------------------------------------------- |
+| `profiles → lane` | string or false | its own lane | Another profile's `id` to share its lane, a name several profiles share, or `false` to draw its to-dos across all lanes |
 
 - **A lane one profile holds** shows that profile's avatar in its header, and its rows drop theirs.
 - **A lane several profiles share**, by naming one profile's `id` or the same free text, shows
   the named profile's avatar, or the free text alone, and each row keeps its own avatar and label,
   so Ben's rows in a shared lane still read as Ben's.
-- **`lane: false`** keeps the profile's lists out of the lanes, and its calendars in a lane of
-  their own. While a layout draws lanes, such a list's to-dos are on no day; they stay in the
-  sidebar and the To-dos view. See [In a Profile's Lane](/features/todos#in-a-profiles-lane).
+- **`lane: false`** draws the profile's to-dos across all the lanes, and leaves its calendars in a
+  lane of their own. See [In a Profile's Lane](/features/todos#in-a-profiles-lane).
 
 ## 👯 One Calendar in Two Profiles
 
@@ -293,7 +292,8 @@ profiles:
   and as filtered as one the calendar has already, and the editor says so, such as "Shifts (private, as under
   Anna)". Of several it is like a private one, else one everybody sees, else the one that shows the least, or
   the first where their filters differ. Change it on the entry's own page. Who sees a profile belongs to the
-  profile, so where only some viewers see Anna, a note says that more of them see the calendar now.
+  profile, so where only some viewers see Anna, the editor says that
+  more of them see the calendar now. **Add Here** on a profile's page asks first, and adds it once you check that.
 - Two profiles linking the same Home Assistant person are two profiles to assign: Anna and Anna
   Work are each offered in **Assigned to**, as each has a chip of its own.
 
@@ -352,6 +352,7 @@ profiles:
   lists, Shopping and Household, a to-do on either can be assigned to Shopping or to Household.
   Who a to-do is for is stored as the profile's `id` in a line of its notes, which other
   apps show as text; see [Assignees & Priority](/features/todos#assignees-priority).
+- Someone a profile is hidden from isn't offered it; see [Who Sees a Profile](#who-sees-a-profile).
 - Two cards sharing a list agree on assignees when their profiles have the same ids.
 - `todos → assignees: false` turns assigning off.
 - **Only**, in the calendar filter's menu, shows one profile's calendars, the to-dos assigned to it
@@ -383,6 +384,9 @@ profiles:
   nothing, and the calendar is shown.
 - The conditions are the ones a card's **Visibility** tab takes; every rule for them is under
   [Showing a Calendar Under Conditions](/features/core-settings#showing-a-calendar-under-conditions).
+- **Hidden, a profile takes no to-dos either.** For someone who doesn't see Anna, **Assigned to**,
+  the filter and search leave her out. A to-do already assigned to her stays hers whatever they
+  change in it, and shows them no name for her; with nobody else on it, it reads as not assigned.
 - A calendar can be [private](/features/core-settings#keeping-a-calendar-private) while the rest of
   its profile is not: Ben's work calendar shows when he is busy and nothing it says.
 

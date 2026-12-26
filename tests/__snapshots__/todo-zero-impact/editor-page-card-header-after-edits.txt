@@ -5,7 +5,7 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
 <body>
   <calendar-card-pro-zero-impact-editor>
     #shadow-root
-      #adopted 81098 5fa03ace231e023c
+      #adopted 81349 19c7103909a7334c
       #adopted 5632 b14d76a42d80e5a6
       #adopted 831 a7023a8605d16640
       #comment ""
@@ -891,6 +891,22 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
           #comment ""
           #text "\n      "
           #comment "?lit$#$"
+          #text "\n      "
+          #comment "?lit$#$"
+          <div class="page-reset">
+            #text "\n    "
+            <button type="button" class="text-button" data-focus="reset-page">
+              #text "\n      "
+              #comment "?lit$#$"
+              <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
+                #text "\n    "
+                <path d="M13,3A9,9 0 0,0 4,12H1L4.89,15.89L4.96,16.03L9,12H6A7,7 0 0,1 13,5A7,7 0 0,1 20,12A7,7 0 0,1 13,19C11.07,19 9.32,18.21 8.06,16.94L6.64,18.36C8.27,20 10.5,21 13,21A9,9 0 0,0 22,12A9,9 0 0,0 13,3Z">
+                #text "\n  "
+              #text " "
+              #comment "?lit$#$"
+              #text "Reset This Page (2 Settings)"
+              #text "\n    "
+            #text "\n  "
           #text "\n      "
           #comment "?lit$#$"
           <div class="page-foot">

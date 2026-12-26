@@ -159,9 +159,9 @@ function familyOf(appearance: Appearance): FamilyId | undefined {
 const APPROVED_MAP: ReadonlyArray<
   readonly [page: string, heading: string, family: string, fields: ReadonlyArray<string>]
 > = [
-  // Month's modes, before anything else its page asks, each with what it has of its own.
+  // Month's modes, first on the first page, each with what it has of its own.
   [
-    'Which Events',
+    'How It Opens',
     'Modes',
     '',
     [
@@ -170,7 +170,6 @@ const APPROVED_MAP: ReadonlyArray<
       'layout:list.lines A L',
       'layout:time_grid.start E G',
       'layout:time_grid.modes A G',
-      'layout:time_grid.lanes_switch A G',
       'layout:month.start E M',
       'layout:month.modes A M',
       'layout:month.weeks A M',
@@ -179,13 +178,24 @@ const APPROVED_MAP: ReadonlyArray<
     ],
   ],
   // Start Date's home is Events, Weather & Language; its copy here is in BORROWED_MAP.
-  ['Which Events', 'Date Range', '', ['content:days_to_show E SLCG']],
+  ['How It Opens', 'Date Range', '', ['content:days_to_show E SLCG']],
   // Grid's hours bound which events it draws, as the dates do.
   [
-    'Which Events',
+    'How It Opens',
     'Hours',
     '',
     ['layout:time_grid.start_time E G', 'layout:time_grid.end_time E G'],
+  ],
+  // Whether the days have lanes, whether viewers may change that, and what names them.
+  [
+    'How It Opens',
+    'Calendars Side by Side',
+    '',
+    [
+      'layout:lanes E SLCG',
+      'layout:time_grid.lanes_switch A G',
+      'layout:time_grid.lane_headers A G',
+    ],
   ],
   [
     'Which Events',
@@ -407,13 +417,6 @@ const APPROVED_MAP: ReadonlyArray<
     'Event State',
     '',
     ['layout:time_grid.show_now_line A G', 'events:now_color A'],
-  ],
-  // Where each calendar's events sit in a day, before how events sharing a time sit together.
-  [
-    'Event Appearance',
-    'Calendars Side by Side',
-    '',
-    ['layout:lanes E SLCG', 'layout:time_grid.lane_headers A G'],
   ],
   [
     'Event Appearance',
@@ -738,7 +741,13 @@ const APPROVED_MAP: ReadonlyArray<
     'Year',
     'How It Opens',
     '',
-    ['card:year.start E', 'card:year.modes A', 'card:year.months A', 'card:year.start_month E'],
+    [
+      'card:year.start E',
+      'card:year.modes A',
+      'card:year.scroll A',
+      'card:year.months A',
+      'card:year.start_month E',
+    ],
   ],
   ['Year', 'Trips', '', ['card:year.max_rows A']],
   ['Year', 'Countdown', '', ['card:year.countdown A', 'card:year.countdown_allday A']],
@@ -922,10 +931,11 @@ describe('the page registry places every built field exactly once', () => {
     // Then Return to Start's three (backlog item 786).
     // Then which mode Agenda opens in, which viewers can pick, and Summary's Lines per Day (764).
     // Then Year's eight (777), and full size's mode and those viewers can pick (764), and Grid's
-    // two with Lanes On and Off (764).
+    // two with Viewers Can Turn Lanes On & Off (764).
     // Then Starting Layout, which stood on the overview until it had a page (764).
-    expect(BUILT.size).toBe(345);
-    expect(PLACED).toHaveLength(345);
+    // Then whether Year's Planner scrolls (978).
+    expect(BUILT.size).toBe(346);
+    expect(PLACED).toHaveLength(346);
   });
 
   it('has no field built but unplaced', () => {
@@ -1029,9 +1039,9 @@ describe('the page registry places every built field exactly once', () => {
  * layout's setting beside it. Typed out, as the approved map is.
  */
 const BORROWED_MAP: ReadonlyArray<string> = [
-  'Which Events › Date Range: content:start_date_mode copy',
-  'Which Events › Date Range: content:start_date_fixed copy',
-  'Which Events › Date Range: content:start_date_offset copy',
+  'How It Opens › Date Range: content:start_date_mode copy',
+  'How It Opens › Date Range: content:start_date_fixed copy',
+  'How It Opens › Date Range: content:start_date_offset copy',
   'Which Events › Selection & Order: content:event_type reference',
   'Which Events › Empty Days: content:hide_when_empty reference',
   // On a card with to-do lists alone, which reaches no layout's page: Card Height, as Layout
@@ -1134,6 +1144,7 @@ describe('the page registry is consistent with itself', () => {
 
   it('orders the pages as the approved map does', () => {
     expect(PAGES.map((page) => page.id)).toEqual([
+      'opening',
       'which_events',
       'card_header',
       'events_weather_language',
@@ -1411,12 +1422,12 @@ describe('the registry heads what the builders used to', () => {
   // The Grid page folded into the topic pages: each of its settings beside the ones of its kind,
   // where Month's own settings sit in Month too, so neither layout needs a page.
   it('places Grid’s own settings on the pages of their topics, beside Month’s', () => {
-    expect(under('which_events', 'heading_hours')).toEqual([
+    expect(under('opening', 'heading_hours')).toEqual([
       'layout:time_grid.start_time',
       'layout:time_grid.end_time',
     ]);
-    const which = PAGES.find((page) => page.id === 'which_events')!.headings.map((h) => h.key);
-    expect(which.indexOf('heading_hours')).toBe(which.indexOf('heading.date_range') + 1);
+    const opening = PAGES.find((page) => page.id === 'opening')!.headings.map((h) => h.key);
+    expect(opening.indexOf('heading_hours')).toBe(opening.indexOf('heading.date_range') + 1);
     expect(under('which_events', 'heading_allday_multiday')).toContain(
       'layout:time_grid.allday_band_max_rows',
     );

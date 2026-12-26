@@ -363,7 +363,8 @@ export interface DateNavigation {
    */
   homeConfirming?: boolean;
   onPrevious: () => void;
-  onHome: () => void;
+  /** `keyboard` says that a key pressed it, not a pointer. */
+  onHome: (keyboard: boolean) => void;
   onNext: () => void;
   onOpenPicker: (button: HTMLElement, pressed: ButtonPress | undefined) => void;
   /** Hears a pointer come down on the picker's button itself. */
@@ -1545,15 +1546,15 @@ export function paintSelectedView(root: ParentNode): void {
  */
 function renderDateNavigation(nav: DateNavigation): TemplateResult {
   const homeName = TextDirection.inLanguageDirection(nav.homeName, nav.languageMark ?? '');
-  const press = (handler: () => void) => (ev: Event) => {
+  const press = (handler: (keyboard: boolean) => void) => (ev: MouseEvent) => {
     ev.stopPropagation();
-    handler();
+    handler(ev.detail === 0);
   };
   const segment = (
     name: string | undefined,
     fallback: string,
     path: string,
-    handler: () => void,
+    handler: (keyboard: boolean) => void,
     direction: boolean,
     done = false,
     ended = false,

@@ -723,7 +723,7 @@ export class MonthController {
       (scaleLines.size !== this.monthScaleLines.size ||
         [...scaleLines].some(([scale, lines]) => this.monthScaleLines.get(scale) !== lines));
     if (scalesMoved) {
-      Logger.debug(`Month lines by text scale: ${JSON.stringify([...scaleLines])}`);
+      Logger.debug(`Month lines by text scale: ${JSON.stringify(Object.fromEntries(scaleLines))}`);
       this.monthScaleLines = scaleLines;
     }
     const next = MonthRender.measureMonthCapacity(this._host.renderRoot());
@@ -828,7 +828,8 @@ export class MonthController {
     this._watchMonthList();
     if (!drawn) return;
     this._writeMonthListMin();
-    if (drawn.count === 0) return;
+    const { count } = drawn;
+    if (count === 0) return;
     const geometry = MonthListFit.measureMonthList(this._host.renderRoot(), this.monthListGrows);
     if (!geometry) return;
     const shown = MonthListFit.fitMonthList(geometry);
@@ -842,7 +843,7 @@ export class MonthController {
       if (settlesRing) this._host.requestUpdate();
       return;
     }
-    Logger.debug(`Month list ${drawn.day}: ${shown} of ${drawn.count} events fit`);
+    Logger.debug(`Month list ${drawn.day}: ${shown} of ${count} events fit`);
     this.monthListFit = { day: drawn.day, shown };
     this._host.requestUpdate();
   }

@@ -193,7 +193,7 @@ describe('the results', () => {
       'Events, Weather & Language › Format & Language',
       'Follow Home Assistant · YAML: time_24h',
     ],
-    ['days', 'content:days_to_show', 'Which Events › Date Range', '3 · YAML: agenda.days_to_show'],
+    ['days', 'content:days_to_show', 'How It Opens › Date Range', '3 · YAML: agenda.days_to_show'],
     [
       'lights',
       'button:name',
@@ -367,11 +367,11 @@ describe('choosing a result', () => {
     ).toMatch(/^\[\{"name":"entity"/);
   });
 
-  it('opens Days To Show on Which Events, under Date Range', async () => {
+  it('opens Days To Show on How It Opens, under Date Range', async () => {
     const editor = await mount();
     await jump(editor, 'days', 'content:days_to_show');
 
-    expect($(editor, '.page')?.dataset.page).toBe('which_events');
+    expect($(editor, '.page')?.dataset.page).toBe('opening');
     expect(editor.shadowRoot!.activeElement).toBe($(editor, '[data-field="content:days_to_show"]'));
     expect($(editor, '.jump [data-focus="return"]')).not.toBeNull();
   });

@@ -192,19 +192,25 @@ export interface YearModeBlock extends Pick<
   sources?: string[];
 }
 
-/** `year.planner`, and what it shares with Month Columns. */
-export interface YearPlannerBlock extends YearModeBlock {
+/** What the Planner and Month Columns share. */
+interface YearGridBlock extends YearModeBlock {
   max_rows?: number;
 }
 
+/** `year.planner`. */
+export interface YearPlannerBlock extends YearGridBlock {
+  /** Whether it scrolls through the years inside the card. `off` shows a year alone. */
+  scroll?: Exclude<AutoSwitch, 'on'>;
+}
+
 /** `year.month_columns`. */
-export interface YearMonthColumnsBlock extends YearPlannerBlock {
+export interface YearMonthColumnsBlock extends YearGridBlock {
   /** The months side by side. */
   months?: 'auto' | number;
 }
 
 /** `year`. */
-export interface YearBlock extends YearPlannerBlock, Modes<'year'> {
+export interface YearBlock extends YearGridBlock, Modes<'year'> {
   planner?: YearPlannerBlock;
   month_columns?: YearMonthColumnsBlock;
   dates?: YearModeBlock;

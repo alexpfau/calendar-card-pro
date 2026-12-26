@@ -1447,17 +1447,26 @@ describe('the To-dos view', () => {
     }
   });
 
-  it.each(['.todo-tile[data-at="all"]', '.todo-resize'])(
-    'hands focus from %s to the title menu when the rail goes',
-    async (held) => {
+  it.each([
+    ['.todo-tile[data-at="all"]', 'keydown', [{ preventScroll: true }]],
+    ['.todo-resize', 'keydown', [{ preventScroll: true }]],
+    // A divider somebody dragged showed no ring, so what takes focus from it shows none.
+    ['.todo-resize', 'pointerdown', [{ preventScroll: true, focusVisible: false }]],
+  ])(
+    'hands focus from %s to the title menu when the rail goes, after a %s',
+    async (held, input, asked) => {
       const card = await mount(LIST_CARD, home());
       await press(card, '[data-view="todos"]');
+      document.dispatchEvent(new Event(input));
       $(card, held)!.focus();
+      const focus = vi.spyOn(HTMLElement.prototype, 'focus');
       deliverWidth(card, 600);
       vi.advanceTimersByTime(Constants.TIMING.WIDTH_SETTLE_DELAY);
       await settle([card]);
       expect($(card, '.todo-rail')).toBeNull();
       expect(card.shadowRoot!.activeElement?.classList.contains('todo-title-menu')).toBe(true);
+      expect(focus.mock.calls).toEqual([asked]);
+      focus.mockRestore();
     },
   );
 
@@ -1569,6 +1578,31 @@ describe('the To-dos view', () => {
     expect(active?.classList.contains('todo-body')).toBe(true);
     expect(active?.closest<HTMLElement>('[data-key]')?.dataset.key).toBe(key(CHORES, 'v1'));
   });
+
+  it.each([
+    ['a key', 'keydown', 1],
+    ['a press', 'pointerdown', 0],
+  ])(
+    'shows the neighbor it hands focus to where %s led to the row, whatever came after',
+    async (_how, input, shown) => {
+      const at = home();
+      const card = await mount(LIST_CARD, at);
+      await press(card, '[data-view="todos"]');
+      await press(card, `.todo-rail-row[data-at="list:${CHORES}"]`);
+      document.dispatchEvent(new Event(input));
+      $(card, `[data-key="${CSS.escape(key(CHORES, 'd1'))}"] .todo-body`)!.focus();
+      const reveal = vi.fn();
+      $(card, `[data-key="${CSS.escape(key(CHORES, 'v1'))}"] .todo-body`)!.scrollIntoView = reveal;
+      // As a press outside the details that a key opened, which closes them.
+      document.dispatchEvent(new Event('pointerdown'));
+      at.fake.push(
+        CHORES,
+        CHORE_ITEMS.filter((item) => item.uid !== 'd1'),
+      );
+      await settle([card]);
+      expect(reveal).toHaveBeenCalledTimes(shown);
+    },
+  );
 
   it('opens the overlay where its opener is, and sends nothing early when it closes', async () => {
     const at = home();

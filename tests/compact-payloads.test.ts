@@ -182,7 +182,7 @@ describe('a release without debug and info messages', () => {
   it('leaves everything around a call as it was, and warnings and errors in', () => {
     const code =
       "import * as Logger from './logger';\n" +
-      'if (a) Logger.info(`one ${a.join()}`);\nelse Logger.debug("two");\n' +
+      'if (a) Logger.info(`one ${String(a)}`);\nelse Logger.debug("two");\n' +
       'load().catch((e) => Logger.debug("three", e));\nLogger.warn("four");Logger.error("five");';
     expect(dropQuietLogs(code, 'x.ts')).toBe(
       "import * as Logger from './logger';\nif (a) ;\nelse ;\n" +
@@ -200,6 +200,11 @@ describe('a release without debug and info messages', () => {
     'Logger.debug(new Probe())',
     'Logger.debug(text`one`)',
     'Logger.debug(() => delete seen.day)',
+    'Logger.info(rows.map(String))',
+    'Logger.info({ get row() { return (seen += 1); } }.row)',
+    "Logger.info(card['width'])",
+    'Logger.info([...rows])',
+    'Logger.info(`${{ ...card }}`)',
   ])('refuses to leave out a call that changes something: %s', (call) => {
     expect(() => dropQuietLogs(`async function f() { ${call}; }`, 'x.ts')).toThrow('x.ts');
   });
@@ -208,15 +213,18 @@ describe('a release without debug and info messages', () => {
     const root = fixtures();
     writeFileSync(
       join(root, 'src/room.ts'),
-      'class Room {\n  private get _width() { return this.measure(); }\n  static get day() { return 1; }\n}',
+      'class Room { private get _width() { return this.measure(); } static get day() { return 1; } }\n' +
+        "const lone = { get 'high'() { return 2; } }; Object.defineProperty(lone, 'low', { get: () => 3 });",
     );
     const getters = getterNames(join(root, 'src'));
-    expect(getters).toEqual(new Set(['_width', 'day']));
+    expect(getters).toEqual(new Set(['_width', 'day', 'high', 'low']));
     const drop = (call: string) => dropQuietLogs(call, 'x.ts', getters);
     expect(() => drop('Logger.info(`${this._width} px`)')).toThrow('getter');
-    expect(() => drop('Logger.info(other.day)')).toThrow('getter');
+    for (const name of ['day', 'high', 'low']) {
+      expect(() => drop(`Logger.info(other.${name})`)).toThrow('getter');
+    }
     // Known to change nothing, and no getter of that name.
-    expect(drop('Logger.info(row.day, this.width, [1].map((n) => String(n)))')).toBe('');
+    expect(drop('Logger.info(row.day, this.width, String(-1) + `${row.top ?? 0}`)')).toBe('');
   });
 
   it.each([
@@ -1395,6 +1403,7 @@ describe('the template whitespace gate', () => {
     expect([[...real.classes].sort(), [...real.elements].sort()]).toEqual([
       [
         'day',
+        'grid-more',
         'lane-failed-dot',
         'lines',
         'month-date-month',

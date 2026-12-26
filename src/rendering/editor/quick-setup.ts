@@ -37,7 +37,7 @@ import * as Profiles from './profiles';
 import * as People from './quick-setup-people';
 import * as Routing from './routing';
 import { gridBand } from './split-review';
-import { type StoryId, shellOf, storyById } from './stories';
+import { type Story, type StoryId, shellOf, storyById } from './stories';
 import * as Synthetic from './synthetic';
 import * as Value from './value';
 import * as Config from '../../config/config';
@@ -46,7 +46,7 @@ import { objectIdOf } from '../../config/profiles';
 import { resolveTodoSetup, viewFullSizeOnly } from '../../config/todo-config';
 import * as Types from '../../config/types';
 import { LAYOUT_NAMES } from '../../config/v8/layouts';
-import { layoutModes, narrowStart, readStarts } from '../../config/v8/resolve';
+import { drawableModes, layoutModes, narrowStart, readStarts } from '../../config/v8/resolve';
 import type { Layout, Mode, View } from '../../config/v8/types';
 import * as ViewConfig from '../../config/view';
 import { DRAWN_VIEWS } from '../../config/views';
@@ -117,6 +117,11 @@ export interface QuickSetupAnswers {
   readonly members: ReadonlyArray<People.Member>;
   /** Those taken off since Quick Setup opened, each as they were just before. */
   readonly removed?: ReadonlyArray<People.Member>;
+  /**
+   * The kind of story they were told in, once somebody was added, changed or taken off: they stay
+   * who the card has, whatever example is picked after.
+   */
+  readonly toldIn?: NonNullable<Story['people']>;
   /** Whether each member shows only what names them of a calendar several hold, by calendar. */
   readonly onlyNamed?: Readonly<Record<string, boolean>>;
   /** The weather entity; empty for no weather. */
@@ -656,13 +661,28 @@ function answerYear(
   else year.sources = sources;
   if (asksOfYear(answers.story)) {
     if (answers.firstMonth === 'january') year.start_month = 'january';
-    // A screen that hangs upright has room for the whole year side by side.
+    // A screen that hangs upright has room for the whole year side by side, and no Planner to fit.
     if (answers.layout === 'year' && answers.mode === 'month_columns') {
       year.month_columns = { months: 12 };
+      delete year.planner;
     }
   }
   if (Object.keys(year).length > 0) yaml[YEAR_KEY] = year;
   else delete yaml[YEAR_KEY];
+}
+
+/**
+ * Whether a year opens as a Planner with all its twelve months in view, rather than scrolling.
+ *
+ * @param built - What the answers build, in the editor's working form
+ * @returns `true` where it does
+ */
+export function showsWholeYear(built: Readonly<Record<string, unknown>>): boolean {
+  const { year } = Profiles.toNested(built);
+  return (
+    layoutModes({ year }, YEAR_KEY).opens === 'planner' &&
+    valueAt({ year }, [YEAR_KEY, 'planner', 'scroll']) === 'off'
+  );
 }
 
 /** Puts what a shared screen was told on its story. */
@@ -687,7 +707,10 @@ export function modesToOpenIn(
   answers: Pick<QuickSetupAnswers, 'story' | 'layout'>,
 ): ReadonlyArray<Mode> {
   const yaml = storyYaml(opening, answers.story);
-  return layoutModes(withoutMode(yaml, answers.layout), answers.layout).offered;
+  // A list the card has says which; without one its author may open it in any.
+  return Array.isArray(blockOf(yaml, answers.layout).modes)
+    ? layoutModes(withoutMode(yaml, answers.layout), answers.layout).offered
+    : drawableModes(yaml, answers.layout);
 }
 
 /**
@@ -879,6 +902,7 @@ export function answersForStory(
     calendars: previous.calendars,
     members,
     removed: People.removedBy(previous.members, members, previous.removed),
+    ...(previous.toldIn !== undefined && { toldIn: previous.toldIn }),
     ...(previous.onlyNamed !== undefined && { onlyNamed: previous.onlyNamed }),
     weather: previous.weather === previousStory.weather ? fresh.weather : previous.weather,
     ...(!Value.deepEqual(previous.narrow, previousStory.narrow) && { narrow: previous.narrow }),
@@ -905,9 +929,9 @@ export function storyColors(
   opening: Readonly<Record<string, unknown>>,
   answers: QuickSetupAnswers,
 ): Array<{ calendar: string; color: string }> {
-  const { palette, people } = storyById(answers.story);
+  const { palette } = storyById(answers.story);
   // There each profile takes one, whatever it holds (`quick-setup-people.ts`).
-  if (people !== undefined) return [];
+  if (hasPeople(answers)) return [];
   const given: Array<{ calendar: string; color: string }> = [];
 
   for (const calendar of answers.calendars) {
@@ -966,7 +990,7 @@ export function upgradeAvatarCalendars(
  *
  * @param answers - The answers so far
  * @param members - The people and shared spaces
- * @returns The answers, with the calendars they hold and those taken off
+ * @returns The answers, with the calendars they hold, those taken off, and that somebody said so
  */
 export const withPeople = (
   answers: QuickSetupAnswers,
@@ -975,8 +999,36 @@ export const withPeople = (
   ...answers,
   members,
   removed: People.removedBy(answers.members, members, answers.removed),
+  toldIn: storyById(answers.story).people,
   calendars: People.calendarsHeld(members),
 });
+
+/**
+ * Whether the card is built on the people and shared spaces the answers name: in a story that asks for
+ * them, and in any other once they were told in one that does.
+ *
+ * @param answers - What Quick Setup has been told
+ * @returns `true` where it is
+ */
+export const hasPeople = ({ story, toldIn }: QuickSetupAnswers): boolean =>
+  storyById(story).people !== undefined || toldIn !== undefined;
+
+/**
+ * Who is on the card as the answers stand: in a story that asks for calendars alone, with the calendars
+ * chosen there.
+ *
+ * @param answers - What Quick Setup has been told
+ * @returns The people and shared spaces
+ */
+export const membersNow = ({
+  story,
+  members,
+  calendars,
+  removed,
+}: QuickSetupAnswers): ReadonlyArray<People.Member> =>
+  storyById(story).people === undefined
+    ? People.withCalendars(members, calendars, removed)
+    : members;
 
 /** The card Quick Setup found, without what the card picker chose for its preview, which is nobody's. */
 const withoutPicked = (
@@ -1001,14 +1053,14 @@ export const sharedCalendars = (
 ): People.SharedCalendar[] =>
   People.sharedCalendars(
     withoutPicked(opening),
-    answers.members,
+    membersNow(answers),
     answers.onlyNamed ?? {},
-    storyById(answers.story).people === 'team',
+    (storyById(answers.story).people ?? answers.toldIn) === 'team',
     hass,
   );
 
 /**
- * The card a story builds on: as Quick Setup found it, or in a story that asks who uses it with those
+ * The card a story builds on: as Quick Setup found it, or where the answers say who uses it with those
  * people and spaces as its profiles.
  */
 function peopled(
@@ -1016,10 +1068,10 @@ function peopled(
   answers: QuickSetupAnswers,
   hass?: Pick<Types.Hass, 'states'> | null,
 ): People.Peopled {
-  const { palette, people } = storyById(answers.story);
-  if (people === undefined) return { config: opening, ids: new Map(), inherited: [], widened: [] };
+  const { palette } = storyById(answers.story);
+  if (!hasPeople(answers)) return { config: opening, ids: new Map(), inherited: [], widened: [] };
   const shared = sharedCalendars(opening, answers, hass);
-  return People.withMembers(withoutPicked(opening), answers.members, { palette, shared }, hass);
+  return People.withMembers(withoutPicked(opening), membersNow(answers), { palette, shared }, hass);
 }
 
 /**
@@ -1048,6 +1100,32 @@ export function memberProfiles(
 }
 
 /**
+ * The people and shared spaces a story that asks for calendars alone leaves on the card: its own
+ * profiles, or those told before the example changed, but for one whose calendars were all taken off.
+ *
+ * @param opening - The configuration as Quick Setup found it
+ * @param answers - What Quick Setup has been told
+ * @param built - What the answers build
+ * @param hass - Home Assistant
+ * @returns Their names, in the card's order
+ */
+export function peopleKept(
+  opening: Readonly<Record<string, unknown>>,
+  answers: QuickSetupAnswers,
+  built: Readonly<Record<string, unknown>>,
+  hass?: Pick<Types.Hass, 'states'> | null,
+): string[] {
+  const before = new Set(Profiles.profilesOf(withoutPicked(opening)).map(({ id }) => id));
+  if (hasPeople(answers)) {
+    const { profiles } = memberProfiles(opening, answers, hass);
+    for (const { key } of answers.members) before.add(profiles.get(key)?.id ?? '');
+  }
+  return Profiles.profilesOf(built)
+    .filter(({ id }) => before.has(id))
+    .map((profile) => Profiles.nameOf(profile, built, hass ?? undefined));
+}
+
+/**
  * The configuration Quick Setup writes, as the editor would store it.
  *
  * @param opening - The configuration as Quick Setup found it, as the YAML holds it
@@ -1060,7 +1138,7 @@ export function buildQuickSetupConfig(
   answers: QuickSetupAnswers,
   found: QuickSetupOpening = {},
 ): Record<string, unknown> {
-  if (storyById(answers.story).people === undefined) return buildOn(opening, answers, found);
+  if (!hasPeople(answers)) return buildOn(opening, answers, found);
   const { config } = peopled(opening, answers, found.hass);
   const live = new Set(Profiles.profilesOf(config).map(({ id }) => id));
   const gone = new Set<unknown>(
@@ -1239,7 +1317,7 @@ const isShown = (line: AuditLine): boolean =>
   line.page !== undefined ||
   (line.alsoForFullSize?.field !== undefined && line.alsoForFullSize.mode === undefined);
 
-/** A mode's line for how it scrolls, which no story sets. */
+/** A mode's line for how it scrolls, which no story sets of Month, the layout this is asked of. */
 const saysScroll = (path: ReadonlyArray<string>): boolean => path[path.length - 1] === 'scroll';
 
 /**
@@ -1553,7 +1631,7 @@ function entitiesFor(
   );
   const entries: Array<string | Types.EntityConfig> = [];
   // The profiles say already what is on the card, and in which order.
-  if (storyById(answers.story).people !== undefined) {
+  if (hasPeople(answers)) {
     return (Array.isArray(opening.entities) ? (opening.entities as typeof entries) : []).map(
       (entry) => {
         const entity = Synthetic.entityIdOf(entry);

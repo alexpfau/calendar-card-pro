@@ -440,7 +440,7 @@ describe('Pick From Preview', () => {
 
     // Without one, full size takes the card's, which is then the one to change.
     const card = await pick({ view: 'month' });
-    expect($(card.editor, '.page')?.getAttribute('data-page')).toBe('which_events');
+    expect($(card.editor, '.page')?.getAttribute('data-page')).toBe('opening');
   });
 
   it('opens a legend chip’s profile on its page', async () => {

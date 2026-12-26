@@ -76,6 +76,8 @@ export interface GridRoomHost {
   /** Whether a press may draw or move an event, which tells the hour by where it lies. */
   held(): boolean;
   isConnected(): boolean;
+  /** How many events and to-dos the card holds for its days, whatever has room, as text. */
+  holds(from: Date, days: number): string;
   renderRoot(): HTMLElement | DocumentFragment | undefined;
   requestUpdate(): void;
   /** Whether a search result is ringed, which the hours were scrolled to. */
@@ -305,10 +307,12 @@ export class GridRoom {
   /**
    * Gives the all-day band as many rows as a third of the events area holds and two hours leave it,
    * and never fewer than one: what a day has besides its hours is hidden only where there is no room for it, and never
-   * leaves the hours without theirs. Only in an area whose height its content doesn't decide, and
+   * leaves the hours without theirs. Two rows may take more than the third, where the hours keep
+   * their two: the last is a busy day's "+N more", which with one row would stand there alone. Only in an area whose height its content doesn't decide, and
    * not under a hand moving an event, whose hour would move with the rows over it.
    *
-   * Counted in the tallest row the band has had for these days at this size, never in the tallest
+   * Counted in the tallest row the band has had for these days at this size, until something is
+   * added or goes, never in the tallest
    * one drawn now: a to-do's row is taller than a banner's, and where the rows let in decided the
    * height, a to-do could leave for want of room, and come back for the room it left, without end.
    */
@@ -340,18 +344,27 @@ export class GridRoom {
     const config = this._host.config();
     const days = [...area.querySelectorAll('.grid-day-body')].map((day) => {
       const slot = daySlotOn(day);
-      return slot?.kind === 'time' ? getLocalDateKey(new Date(slot.timestamp)) : '';
+      return slot?.kind === 'time' ? new Date(slot.timestamp) : null;
     });
-    const item = band.querySelector('.grid-banner, .todo-grid-pill, .grid-more') ?? band;
-    const key = [...days, area.clientWidth, getComputedStyle(item).fontSize].join();
+    // The size the rows' text is given, never a row's own: a banner of a calendar with a text scale
+    // comes and goes with the rows, and what it had measured went with it, without end.
+    const style = getComputedStyle(area);
+    const size = style.getPropertyValue('--calendar-card-font-size-event');
+    const key = [
+      ...days.map((day) => day && getLocalDateKey(day)),
+      area.clientWidth,
+      style.fontSize,
+      size,
+      days[0] && this._host.holds(days[0], days.length),
+    ].join();
     const was = this._row;
     const row = Math.max(drawn, was?.key === key && was.config === config ? was.px : 0);
     this._row = { key, config, px: row };
     // No row at the cost of the two hours: with one they have them, or the dates give way (`fitHead`).
     const head = area.querySelector<HTMLElement>('.grid-head')?.offsetHeight ?? 0;
-    const most = Math.min(area.clientHeight * BAND_SHARE, area.clientHeight - head - HOURS_KEPT);
-    const fit = Math.floor((most - around + gap) / (row + gap));
-    const rows = Math.max(1, fit);
+    const fits = (px: number) => Math.floor((px - around + gap) / (row + gap));
+    const beside = fits(area.clientHeight - head - HOURS_KEPT);
+    const rows = Math.max(1, Math.min(beside, Math.max(2, fits(area.clientHeight * BAND_SHARE))));
     if (rows === this.rows) return;
     this.rows = rows;
     this._host.requestUpdate();

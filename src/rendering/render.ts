@@ -1695,6 +1695,8 @@ function laneDateJustify(config: Types.Config): string {
  * @param hass - Home Assistant instance
  * @param eventsTappable - Whether each event is a tap target of its own
  * @param dayLabelId - The id of the day's date, which describes each event
+ * @param keys - The lanes drawn, by key
+ * @param dayRow - The day's row it stands in, the second under what is drawn across the lanes
  * @returns The lane's cell
  */
 function renderListLaneCell(
@@ -1710,6 +1712,7 @@ function renderListLaneCell(
   eventsTappable = false,
   dayLabelId?: string,
   keys: ReadonlyArray<string> = [],
+  dayRow = 1,
 ): TemplateResult {
   const laneDay: Types.EventsByDay = { ...day, events: [...events] };
   const eventGap = ViewConfig.hasEventGap(config);
@@ -1749,7 +1752,7 @@ function renderListLaneCell(
     data-lane=${head.key}
     role=${held ? 'group' : nothing}
     aria-labelledby=${held ? lane.id : nothing}
-    style=${styleMap({ gridArea: `1 / ${laneIndex + 2}` })}
+    style=${styleMap({ gridArea: `${dayRow} / ${laneIndex + 2}` })}
     .calendarCardDaySlot=${Activation.daySlot(day.timestamp, head.key)}
   >
     ${
@@ -1778,7 +1781,8 @@ function renderListLaneCell(
 /**
  * What belongs to no lane on a day, drawn across every lane: its "No events" notice, as the list
  * draws it. On a day with nothing in any lane it lies over the empty lanes and lets a press through
- * to the lane under it; beside lanes holding events it takes a row of its own under them.
+ * to the lane under it; beside lanes holding events it takes a row of its own under them. The to-dos of
+ * lists without a lane take a row over the lanes (backlog item 970).
  *
  * @param events - What belongs to no lane
  * @param over - Whether every lane is empty that day
@@ -1790,6 +1794,7 @@ function renderListLaneCell(
  * @param hass - Home Assistant instance
  * @param eventsTappable - Whether each event is a tap target of its own
  * @param dayLabelId - The id of the day's date
+ * @param shared - The lanes drawn, by key, where the day holds such to-dos
  * @returns The cell, or nothing
  */
 function renderListLaneAcross(
@@ -1803,8 +1808,10 @@ function renderListLaneAcross(
   hass?: Types.Hass | null,
   eventsTappable = false,
   dayLabelId?: string,
+  shared?: ReadonlyArray<string>,
 ): TemplateResult | typeof nothing {
-  if (events.length === 0) return nothing;
+  if (events.length === 0 && !shared) return nothing;
+  const leaves = todoLeaves(day.todos);
   const acrossDay: Types.EventsByDay = { ...day, events: [...events] };
   const row = (index: number, at = index, rows?: number, run?: EventRun) =>
     renderEvent(
@@ -1824,6 +1831,26 @@ function renderListLaneAcross(
       rows,
       run,
     );
+
+  if (shared && leaves) {
+    const gap = ViewConfig.hasEventGap(config);
+    return html`<div class="lane-cell lane-across lane-shared">
+      <table class=${gap ? 'day-table with-event-gap' : 'day-table'}>
+        ${leaves.rows('list', day.todos, {
+          events,
+          showLabels: config.show_labels !== false,
+          scaled: TextScale.scalerFor(config),
+          event: (index, at, rows, run) =>
+            gap && at > 0
+              ? html`${Leaves.renderEventGapRow()}${row(index, at, rows, run)}`
+              : row(index, at, rows, run),
+          gap,
+          lane: '',
+          lanes: shared,
+        })}
+      </table>
+    </div>`;
+  }
 
   return html`<div class=${over ? 'lane-cell lane-across lane-over' : 'lane-cell lane-across'}>
     <table class="day-table">
@@ -1877,6 +1904,7 @@ function renderLaneDay(
   const { lanes, rest } = LaneRender.eventsByLane(day.events, heads);
   const over = lanes.every((events) => events.length === 0);
   const keys = heads.map((head) => head.key);
+  const shared = todoLeaves(day.todos)?.inLane(day.todos, '', keys) === true;
 
   // The date's parts keep the lines their bindings always had: joined onto one, as Prettier would
   // have them now each is short, the text between them changes on a card without lists.
@@ -1915,6 +1943,7 @@ function renderLaneDay(
           eventsTappable,
           dayLabelId,
           keys,
+          shared ? 2 : 1,
         ),
       )}
       ${renderListLaneAcross(
@@ -1928,6 +1957,7 @@ function renderLaneDay(
         hass,
         eventsTappable,
         dayLabelId,
+        shared ? keys : undefined,
       )}
     </div>
   `;

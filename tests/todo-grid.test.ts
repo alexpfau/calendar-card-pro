@@ -1208,12 +1208,9 @@ describe('Grid’s to-dos', { timeout: 30_000 }, () => {
       },
     ];
     const card = await mount({ todo_lists: [], time_grid: { allday_band_max_rows: 1 } });
-    // Friday holds Camp and the fair in one row: Camp and "+1", and Camp goes on after it.
-    expect(mores(card)).toEqual(['2/1 +1']);
-    expect($$(card, '.grid-last').map((row) => styleOf(row, 'grid-column'))).toEqual([
-      '4 / span 1',
-      '5 / span 2',
-    ]);
+    // Friday holds Camp and the fair in one row: "+2 more", Camp counted on each of its days.
+    expect(mores(card)).toEqual(['2/1 +2 more', '3/1 +1 more', '4/1 +1 more']);
+    expect($$(card, '.grid-banner')).toEqual([]);
     $(card, '.grid-more')!.click();
     await play(card);
     const panel = document.body.querySelector(DAY_PANEL_TAG) as HTMLElement & { open?: boolean };
@@ -1239,7 +1236,7 @@ describe('Grid’s to-dos', { timeout: 30_000 }, () => {
       time_grid: { allday_band_max_rows: 1, show_past_events: true },
       month: { show_past_events: false },
     });
-    expect(mores(card)[0]).toBe('0/1 +1');
+    expect(mores(card)[0]).toBe('0/1 +2 more');
     $(card, '.grid-more')!.click();
     await play(card);
     const panel = document.body.querySelector(DAY_PANEL_TAG);
@@ -1268,7 +1265,7 @@ describe('Grid’s to-dos', { timeout: 30_000 }, () => {
         },
         month: { multiday_banners: false, filter_duplicates: true },
       });
-      expect(mores(card)[0]).toBe('0/1 +1');
+      expect(mores(card)[0]).toBe('0/1 +2 more');
       $(card, '.grid-more')!.click();
       await play(card);
       const panel = document.body.querySelector(DAY_PANEL_TAG);
@@ -1303,7 +1300,7 @@ describe('Grid’s to-dos', { timeout: 30_000 }, () => {
         },
         month: { multiday_banners: false, filter_duplicates: false },
       });
-      expect(mores(card)).toEqual(['0/1 +1']);
+      expect(mores(card)).toEqual(['0/1 +2 more']);
       $(card, '.grid-more')!.click();
       await play(card);
       const panel = document.body.querySelector(DAY_PANEL_TAG);
@@ -1350,7 +1347,7 @@ describe('Grid’s to-dos', { timeout: 30_000 }, () => {
     moreEvents = fairs('2026-06-17');
     const card = await mount({ todo_lists: [], time_grid: { allday_band_max_rows: 1 } });
     // Wednesday's two share its one row, and Camp keeps Friday's: the button after Camp's.
-    expect(mores(card)).toEqual(['0/1 +1']);
+    expect(mores(card)).toEqual(['0/1 +2 more']);
     const wednesday = $(card, '.grid-more')!;
     wednesday.click();
     await play(card);
@@ -1362,7 +1359,7 @@ describe('Grid’s to-dos', { timeout: 30_000 }, () => {
     moreEvents = fairs('2026-06-18');
     await (card as unknown as { updateEvents(force?: boolean): Promise<void> }).updateEvents(true);
     await play(card);
-    expect(mores(card)).toEqual(['1/1 +1']);
+    expect(mores(card)).toEqual(['1/1 +2 more']);
     expect(wednesday.isConnected).toBe(false);
     expect(panel()?.open ?? false).toBe(false);
   });
@@ -1398,13 +1395,13 @@ describe('Grid’s to-dos', { timeout: 30_000 }, () => {
       [SHOPPING]: [],
     };
     const card = await mount({ time_grid: { allday_band_max_rows: 1 } });
-    // Friday's one row is Camp's; its to-do after the drawn hours needs a count, so the row ends in
-    // one, and Camp goes on after it.
-    expect(mores(card)).toEqual(['2/1 +1']);
+    // Friday's one row is Camp's; its to-do after the drawn hours needs a "+N more", so the row is
+    // the day's "+N more", counting both, and Camp is counted on each of its days.
+    expect(mores(card)).toEqual(['2/1 +2 more', '3/1 +1 more', '4/1 +1 more']);
     expect($(card, '.grid-more')!.getAttribute('aria-label')).toBe(
-      '+1 more, 1 to-do, Friday, June 19',
+      '+2 more, 1 event, 1 to-do, Friday, June 19',
     );
-    expect($$(card, '.grid-banner')).toHaveLength(2);
+    expect($$(card, '.grid-banner')).toEqual([]);
   });
 
   it('draws no count of to-dos in a day’s header', async () => {
@@ -1840,7 +1837,7 @@ describe('a new event’s block in Grid', () => {
 });
 
 describe('Grid’s lanes', () => {
-  it('draws a list’s markers in the lane it names, and draws and counts a list no lane takes nowhere', async () => {
+  it('draws a list’s markers in the lane it names, and those of a list without one across them all', async () => {
     unlayOut = layOutGrid();
     lists = {
       [CHORES]: CHORE_ITEMS,
@@ -1858,9 +1855,11 @@ describe('Grid’s lanes', () => {
     // Football is Ben's: in Anna's lane 18:15 is free.
     expect(today.map((marker) => text(marker))).toEqual([
       'Feed the cat · +1 more',
+      'Buy stamps',
       'Take out the recycling',
     ]);
-    // Anna's lane's edges, a block gap inside them, as her events draw them.
+    // Anna's lane's edges, a block gap inside them, as her events draw them; the whole day's for one
+    // without a lane (backlog item 970).
     expect(
       today.map((marker) => [
         styleOf(marker.parentElement!, 'inset-inline-start'),
@@ -1873,15 +1872,16 @@ describe('Grid’s lanes', () => {
       ],
       [
         'calc(0% + var(--calendar-card-grid-event-gap))',
+        'calc(100% - var(--calendar-card-grid-event-gap) * 2)',
+      ],
+      [
+        'calc(0% + var(--calendar-card-grid-event-gap))',
         'calc(50% - var(--calendar-card-grid-event-gap) * 2)',
       ],
     ]);
-    // After the drawn hours: counted. Shopping names no lane: on no day, counted nowhere (spec §5,
-    // amended in backlog item 493); it stays in the sidebar and the To-dos view.
-    expect(mores(card)[0]).toBe('0/3 +1 more');
-    // Date-only ones stay in the band the lanes share, a list in no lane's not among them.
+    // After the drawn hours: counted, with what the band the lanes share has no row for.
+    expect(mores(card)[0]).toBe('0/3 +2 more');
     expect(pills(card)).toContain('2/2 Call the dentist');
-    expect(pills(card).join()).not.toContain('Post the letter');
   });
 
   /** One day in lanes: Anna's holds the chores, Ben's the shopping. */
@@ -1902,7 +1902,7 @@ describe('Grid’s lanes', () => {
     );
   /** The band's "+N more" by lane, from 1. */
   const laneMores = (card: Card) =>
-    $$(card, '.grid-band-lanes .grid-more').map(
+    $$(card, '.grid-band-lanes > .grid-more').map(
       (more) =>
         `${styleOf(more, 'grid-column')}/${styleOf(more, 'grid-row')} ${more.getAttribute('aria-label')}`,
     );
@@ -1916,16 +1916,37 @@ describe('Grid’s lanes', () => {
       ),
     };
     const card = await oneDay();
-    expect(pills(card)).toEqual(['2/3 Rice', '1/1 Call the dentist', '2/1 Milk', '2/2 Bread']);
-    // Anna's counts the one after the drawn hours, Ben's the one without a row, after his third.
+    expect(pills(card)).toEqual(['1/1 Call the dentist', '2/1 Milk', '2/2 Bread']);
+    // Anna's counts the one after the drawn hours, Ben's the two without a row.
     expect(laneMores(card)).toEqual([
       '1/2 +1 more, 1 to-do, Anna, Wednesday, June 17',
-      '2/3 +1 more, 1 to-do, Ben, Wednesday, June 17',
+      '2/3 +2 more, 2 to-dos, Ben, Wednesday, June 17',
     ]);
     // A day more, and they share one band again.
     const several = await oneDay({ days_to_show: 2 });
     expect($(several, '.grid-band-lanes')).toBeNull();
     expect(pills(several)).toContain('2/2 Call the dentist');
+  });
+
+  it('on one day draw a list’s to-dos without a lane across them all, and count in each what has no room', async () => {
+    unlayOut = layOutGrid();
+    lists = {
+      [CHORES]: CHORE_ITEMS,
+      [SHOPPING]: ['Milk', 'Bread', 'Rice'].map((summary, index) =>
+        pushed(`s${index}`, summary, { due: '2026-06-17' }),
+      ),
+    };
+    const card = await oneDay({ todo_lists: [{ entity: CHORES, lane: ANNA }, SHOPPING] });
+    expect(
+      $$(card, '.grid-band-lanes > .todo-grid-pill').map(
+        (pill) => `${styleOf(pill, 'grid-column')}/${styleOf(pill, 'grid-row')} ${text(pill)}`,
+      ),
+    ).toEqual(['1 / span 2/1 Milk', '1 / span 2/2 Bread']);
+    // Rice is in both counts, beside Anna's own two.
+    expect(laneMores(card)).toEqual([
+      '1/3 +3 more, 3 to-dos, Anna, Wednesday, June 17',
+      '2/3 +1 more, 1 to-do, Ben, Wednesday, June 17',
+    ]);
   });
 
   it('on one day count each lane’s own overdue to-dos in its header, whose press lists them alone', async () => {

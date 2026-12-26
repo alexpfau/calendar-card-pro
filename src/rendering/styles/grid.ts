@@ -723,10 +723,32 @@ export const gridStyles: CSSResult = css`
     font-size: var(--calendar-card-font-size-event);
     line-height: 1.2;
     color: var(--secondary-text-color);
-    text-align: start;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    white-space: pre;
     cursor: pointer;
+    display: flex;
+    align-items: center;
+  }
+
+  .grid-more > * {
+    flex: none;
+  }
+
+  /* The words give way before the number does, which cut would say a smaller count. Where they
+     don't fit whole they fall to a second line, under the empty box that holds the first, and
+     that line is out of sight. */
+  .grid-more > .grid-more-words {
+    display: flex;
+    flex: 0 1 auto;
+    flex-wrap: wrap;
+    align-content: start;
+    min-width: 0;
+    height: 1.2em;
+    overflow: hidden;
+  }
+
+  .grid-more-words::before {
+    content: '';
+    height: 1.2em;
   }
 
   @media (hover: hover) {
@@ -755,24 +777,7 @@ export const gridStyles: CSSResult = css`
     outline: none;
   }
 
-  /* A busy column's last row. In a band of three rows or fewer, as a short month's day ends
-     (.month-last): its next item, and "+N" at the row's inline end, which takes its room first,
-     whatever its digits. In a taller one "+N more" alone. */
-  .grid-last {
-    display: flex;
-    min-width: 0;
-    pointer-events: none;
-  }
-
-  .grid-last > * {
-    pointer-events: auto;
-  }
-
-  .grid-last > :not([data-ends]) {
-    flex: 1 1 0;
-    min-width: 0;
-  }
-
+  /* The count beside a low card's date, whole whatever its digits. */
   .grid-more[data-ends] {
     position: relative;
     flex: none;
@@ -780,10 +785,10 @@ export const gridStyles: CSSResult = css`
     padding-inline: 3px 5px;
     overflow: visible;
     font-weight: 500;
-    text-align: end;
+    justify-content: flex-end;
   }
 
-  /* Its press reaches a little under its row, never over the item above. */
+  /* Its press reaches a little under its row. */
   .grid-more[data-ends]::after {
     content: '';
     position: absolute;
@@ -2011,8 +2016,9 @@ export const gridStyles: CSSResult = css`
      the lines the block has left, then withdraws it, description first, then location, then
      weather, and the time last of all, so an extra row never costs the time its place. A
      wrapped end time gives way only to a row that is then drawn: one withdrawn anyway hands
-     the line back. The title is cut against the block and never against the rows under it,
-     so revealing them earlier cannot shorten it either. The fit moves with event_font_size,
+     the line back. The title is cut against the block, and past its second line against the
+     time (linesBesideTime), never against these rows, so revealing them earlier cannot
+     shorten it either. The fit moves with event_font_size,
      hour_height, the theme and every *_max_lines, which is why it is measured rather than
      written here. */
   @container calendar-card-grid-event (min-height: 19px) {

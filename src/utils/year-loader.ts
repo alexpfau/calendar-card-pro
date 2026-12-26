@@ -29,6 +29,7 @@ import { resolveBannerRuns } from './grid';
 import { PINNED_HEAD_HEIGHT_PROPERTY } from './head-pin';
 import { isGlyphLabel, resolveLabelType } from './helpers';
 import { KitFile } from './kit-file';
+import { heldBy, sayHeld } from './label-names';
 import { daysInMonth } from './month-day';
 import { compareBars } from './month-layout';
 import { isTint, weekTints } from './month-tints';
@@ -53,7 +54,7 @@ import { entryFiltered } from '../config/profiles';
 import { WideEvents } from '../interaction/wide-events';
 import * as Activation from '../rendering/activation';
 import { drawAvatar, profileAvatar, profileById, resolveAvatar } from '../rendering/avatar';
-import { FADE } from '../rendering/edge-fade';
+import { FADE, fadeEdges } from '../rendering/edge-fade';
 import { renderHiddenLabelNames, renderLabelRun } from '../rendering/leaves';
 import { monthCellName, monthDayTitle } from '../rendering/month';
 import { todayTileFill, todayTileInk } from '../rendering/month-marks';
@@ -114,6 +115,7 @@ const cardKit = () => ({
   todayWord,
   verticalScrollerOf,
   FADE,
+  fadeEdges,
   PINNED_GROUND,
   EVENT_WASH_HOVER,
   WASH_GROUND,
@@ -139,6 +141,7 @@ const cardKit = () => ({
   getWeekendDays,
   graphemes,
   groupEventsByDay,
+  heldBy,
   inLanguageDirection,
   intlLocales,
   isGlyphLabel,
@@ -159,6 +162,7 @@ const cardKit = () => ({
   resolveEntityLabel,
   resolveLabelType,
   ringTargetOf,
+  sayHeld,
   todayTileFill,
   todayTileInk,
   weekTints,

@@ -287,6 +287,10 @@ describe('Quick Setup', () => {
     expect(root(editor).querySelector<HTMLButtonElement>('[data-quick-setup-next]')!.disabled).toBe(
       true,
     );
+    // What is missing is said right above Next.
+    const missing = () => root(editor).querySelector('.quick-setup-missing');
+    expect(missing()!.textContent!.trim()).toBe('Choose an example to go on.');
+    expect(missing()!.nextElementSibling!.classList).toContain('quick-setup-actions');
     expect(
       [...root(editor).querySelectorAll<HTMLElement>('.story-tile')].map((t) => t.dataset.story),
     ).toEqual([
@@ -560,7 +564,7 @@ describe('Quick Setup', () => {
       'Now & Next: On',
       'Weather: weather.home',
       'Pressing an Event: Show Event Details',
-      'Pressing a Day: Add Event',
+      'Pressing a Day: Open Day',
       'Return to Start: None',
     ]);
     // Each under the page it is changed on later.
@@ -568,7 +572,7 @@ describe('Quick Setup', () => {
       ': Example',
       'Profiles: People & Shared Spaces',
       'Opening & Switching › Start & Layout Switcher: Wide Cards, Narrow Cards, Layout Switcher offers',
-      'Layouts › Which Events: Layouts',
+      'Layouts › How It Opens: Layouts',
       'Whole Card › Card & Header: Title, Toolbar, Now & Next',
       'Whole Card › Events, Weather & Language: Weather',
       'Whole Card › Taps & Refresh: Pressing an Event, Pressing a Day, Return to Start',
@@ -580,17 +584,19 @@ describe('Quick Setup', () => {
     );
     expect(reviewPlaces(editor, others)).toEqual([
       'Whole Card › Card & Header: Calendar Filter',
-      'Layouts › Layout Defaults › Which Events: Days To Show, Filter Duplicates, Shared Event Color',
+      'Layouts › Layout Defaults › How It Opens: Days To Show',
+      'Layouts › Layout Defaults › Which Events: Filter Duplicates, Shared Event Color',
       'Layouts › Layout Defaults › Size & Spacing: Event Gap',
       // Under a layout, only one of its modes is named beside a setting.
-      'Layouts › Agenda › Event Appearance: Calendar Lanes, Event Background Opacity, Show Location in Day Cards',
+      'Layouts › Agenda › How It Opens: Calendar Lanes, Days To Show in List',
       'Layouts › Agenda › Size & Spacing: When Lanes Don’t Fit, Down To, Event Spacing in Day Cards',
+      'Layouts › Agenda › Event Appearance: Event Background Opacity, Show Location in Day Cards',
       'Layouts › Agenda › Weather: Show The Forecast',
-      'Layouts › Agenda › Which Events: Days To Show in List, Show Past Events in Day Cards, Past Event Opacity in Day Cards',
-      'Layouts › Grid › Which Events: First Hour, Last Hour',
+      'Layouts › Agenda › Which Events: Show Past Events in Day Cards, Past Event Opacity in Day Cards',
+      'Layouts › Grid › How It Opens: First Hour, Last Hour',
       'Layouts › Grid › Size & Spacing: Height Per Hour',
       'Layouts › Grid › Weather: Show The Forecast',
-      'Layouts › Month › Which Events: Opens In',
+      'Layouts › Month › How It Opens: Opens In',
     ]);
     // Nothing on the Hub opens full size, so the review says nothing of it.
     expect(hints(editor)).toEqual(['Grid leaves out events entirely outside its hours.']);
@@ -773,11 +779,11 @@ describe('Quick Setup', () => {
     const items = [...root(editor).querySelectorAll('[data-quick-setup-replaced] li')].map((item) =>
       item.textContent!.replace(/\s+/g, ' ').trim(),
     );
-    expect(items).toContain('Filter Duplicates: Same title, start, end and location → Default');
+    expect(items).toContain('Filter Duplicates: Same title, start, end and location → Off');
     expect(items.join('|')).not.toMatch(/\b(true|false)\b/);
   });
 
-  it('lists five settings Apply replaces, then all of them on Show All', async () => {
+  it('lists every setting Apply replaces, none of them folded', async () => {
     const { editor } = await mount({
       ...OPENING,
       title: 'Everything',
@@ -805,15 +811,41 @@ describe('Quick Setup', () => {
     expect(items()).toEqual([
       'Show Empty Days: Off → Default',
       'Days To Show: 7 → 3',
-      'Day Spacing: 12px → Default',
-      'Event Font Size: 16px → Default',
-      'Show Countdown: On → Default',
+      'Day Spacing: 12px → 10px',
+      'Event Font Size: 16px → 14px',
+      'Show Countdown: On → Off',
+      'Show Past Events in List: On → Off',
     ]);
-    await click(editor, '[data-focus="quick-setup-show-all"]');
-    expect(items().slice(5)).toEqual(['Show Past Events in List: On → Default']);
-    expect(root(editor).querySelector('[data-focus="quick-setup-show-all"]')).toBeNull();
+    expect(root(editor).querySelector('[data-quick-setup-replaced] button')).toBeNull();
     // Simple Agenda keeps the title the card has: the user's, which Apply does not replace.
     expect(items().join('|')).not.toContain('Title');
+  });
+
+  it('names what applies where Apply leaves no line: in one mode, and by another setting', async () => {
+    const { editor } = await mount({
+      type: 'custom:calendar-card-pro',
+      config_version: Config.CURRENT_CONFIG_VERSION,
+      profiles: [{ id: 'anna', calendars: ['calendar.anna'] }],
+      weekend_day_color: '#ff0000',
+      agenda: { day_cards: { event_spacing: '9px' } },
+      month: { event_font_size: '20px' },
+      overlay: { day_spacing: '30px' },
+    });
+    await click(editor, '[data-quick-setup-open]');
+    await click(editor, '[data-story="simple_agenda"]');
+    while (root(editor).querySelector('[data-quick-setup-next]') !== null) {
+      await click(editor, '[data-quick-setup-next]');
+    }
+    const items = [...root(editor).querySelectorAll('[data-quick-setup-replaced] li')].map((item) =>
+      item.textContent!.trim(),
+    );
+    expect(items).toEqual([
+      'Weekend Day Number Color: #ff0000 → Same as Day Number Color',
+      'Event Spacing in Day Cards: 9px → 4px',
+      'Event Font Size in Month: 20px → 14px',
+      // What full size follows is the card, which no field of its own words.
+      'Day Spacing, at full size: 30px → Default',
+    ]);
   });
 
   it('names whole-card settings Apply replaces, each value in words', async () => {
@@ -834,10 +866,10 @@ describe('Quick Setup', () => {
 
     // Whole-card settings first, then those every layout shares, as Stored Settings groups.
     expect(items).toEqual([
-      'Starting Layout: Grid → Default',
-      'Day Tap Action: Add Event → Default',
+      'Starting Layout: Grid → Agenda',
+      'Day Tap Action: Add Event → Same as Card Tap Action, Else Open Day',
       'Show Empty Days: Off → Default',
-      'Filter Duplicates: Same title, start, end and location → Default',
+      'Filter Duplicates: Same title, start, end and location → Off',
     ]);
   });
 
@@ -1190,7 +1222,7 @@ describe('Quick Setup', () => {
   it('says what the example’s toolbar holds, and that calendars come next', async () => {
     const { editor } = await mount({ type: 'custom:calendar-card-pro' });
     await click(editor, '[data-quick-setup-open]');
-    expect(root(editor).querySelector('.quick-setup-note')).toBeNull();
+    expect(root(editor).querySelector('.quick-setup-note:not(.quick-setup-missing)')).toBeNull();
     await click(editor, '[data-story="small_card_big_picture"]');
     expect(root(editor).querySelector('.quick-setup-note')?.textContent).toContain(
       'The next step asks for your calendars.',
@@ -1292,6 +1324,21 @@ describe('Quick Setup', () => {
     expect(rows).toContain('Wide Cards: Year · Month Columns');
     expect(rows).toContain('Which Twelve Months?: Calendar year, January to December');
     expect(rows).toContain('Calendars in Year: calendar.anna');
+
+    const layouts = () => reviewRows(editor).find((row) => row.startsWith('Layouts: '));
+    expect(layouts()).toMatch(/^Layouts: Year;/);
+
+    // Hung across, the review says that all of it is in view, in words and not as a path.
+    for (let i = 0; i < 4; i++) await click(editor, '[data-quick-setup-back]');
+    await click(editor, `${hangs} [value="planner"]`);
+    expect(shownConfig(editor)).toMatchObject({ year: { planner: { scroll: 'off' } } });
+    while (root(editor).querySelector('[data-quick-setup-next]') !== null) {
+      await click(editor, '[data-quick-setup-next]');
+    }
+    expect(layouts()).toMatch(/^Layouts: Year · All twelve months in view;/);
+    expect(
+      root(editor).querySelector('[data-quick-setup-folded="others"]')?.textContent ?? '',
+    ).not.toMatch(/scroll/i);
 
     // Another example that opens in a year asks for its calendars alone.
     for (let i = 0; i < 6; i++) await click(editor, '[data-quick-setup-back]');
