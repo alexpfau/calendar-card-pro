@@ -973,6 +973,7 @@ function renderCard(view: (typeof VIEWS)[number], config: Types.Config): HTMLEle
       opened ? html`<button class="day-way-back"><span>Month</span></button>` : undefined,
       undefined,
       config.now_next ? nowNext(config) : undefined,
+      { label: 'Open full size', activate: () => undefined },
     ),
     container,
   );
@@ -1505,6 +1506,8 @@ describe('every piece of text is sized by its own option', () => {
       'grid-now-pill in grid-now-pill-anchor': ['time_font_size'],
       // Whose an event is, read out where its row draws no face or label that says it: a box of
       // one pixel, clipped, so no size of it is ever drawn.
+      // What the keyboard alone sees, in the size of the toolbar's buttons.
+      'key-control in calendar-card-pro': ['--ha-font-size-m'],
       'label-name in event': ['event_font_size', 'the card'],
       'label-name in event-content': ['the card'],
       'span in grid-now-pill-sample': ['time_font_size'],
