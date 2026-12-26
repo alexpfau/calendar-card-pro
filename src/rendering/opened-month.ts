@@ -283,8 +283,16 @@ export class OpenedMonthController {
     }
     const name = this._host.yearNameOf(focus.first);
     if (name && !focus.at) name.scrollIntoView?.({ block: 'nearest', behavior: 'instant' });
-    const heading = this._host.renderRoot()?.querySelector<HTMLElement>('.toolbar-month-button');
-    focusOn(name ?? heading ?? null, focus.ring);
+    // Narrowed meanwhile, the year is a list of dates, whose months are no buttons.
+    const root = this._host.renderRoot();
+    const instead = [
+      '.toolbar-month-button',
+      '.view-switcher .selected, .view-switcher-pill',
+      'ha-card',
+    ]
+      .map((each) => root?.querySelector<HTMLElement>(each))
+      .find((each) => each);
+    focusOn(name ?? instead ?? null, focus.ring);
   }
 
   /** Lets go of the page's keys as the card leaves it, as an opened day does. */

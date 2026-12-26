@@ -1775,7 +1775,8 @@ describe('the filled house a press on home shows', () => {
   it.each([
     ['list', true],
     ['grid', true],
-    ['month', false],
+    ['month', true],
+    ['year', false],
   ] as const)('scrolls the days of %s back to where they start: %s', async (view, scrolls) => {
     const card = await mount({ view });
     const area = card.shadowRoot!.querySelector<HTMLElement>('.content-container')!;
