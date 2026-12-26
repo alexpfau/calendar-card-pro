@@ -1587,9 +1587,12 @@ const IDENTICAL_TO_ENGLISH_OK = new Set([
   'pl:overlay.size.option.panel.label',
   'sk:overlay.size.option.panel.label',
   'sv:overlay.size.option.panel.label',
-  // "No", and what the calendar filter is called there.
-  'es:quick_setup.phones.no',
-  'it:quick_setup.phones.no',
+  // What a team is called there.
+  'de:quick_setup.people.space.team',
+  'it:quick_setup.people.space.team',
+  'nb:quick_setup.people.space.team',
+  'sv:quick_setup.people.space.team',
+  // What the calendar filter is called there.
   'de:idle_return.to.option.calendars.label',
   'et:idle_return.to.option.calendars.label',
   'nb:idle_return.to.option.calendars.label',

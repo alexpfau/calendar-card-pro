@@ -36,6 +36,7 @@ import { isConfigBlock } from '../../utils/helpers';
 export type StoryId =
   | 'simple_agenda'
   | 'family_hub'
+  | 'team_and_todos'
   | 'year_on_the_wall'
   | 'small_card_big_picture'
   | 'now_and_next'
@@ -53,6 +54,8 @@ export interface Story {
   readonly palette: ReadonlyArray<string>;
   /** Whether it is for a screen several people share, which has questions of its own. */
   readonly shared: boolean;
+  /** Who it asks for in place of its calendars alone: those of a home, or a team at work. */
+  readonly people?: 'home' | 'team';
   /** What a mode of Agenda's own block holds where the card is set to open in it, in place of the story's. */
   readonly startingIn?: Partial<Readonly<Record<Mode, Readonly<Record<string, unknown>>>>>;
   /** A fresh copy of the story's card-wide options and its layouts, as its page's YAML has them. */
@@ -96,14 +99,14 @@ function story(
   page: string,
   palette: ReadonlyArray<string>,
   yaml: Readonly<Record<string, unknown>>,
-  more: Partial<Pick<Story, 'shared' | 'startingIn'>> = {},
+  more: Partial<Pick<Story, 'shared' | 'people' | 'startingIn'>> = {},
 ): Story {
   const copy = () => structuredClone(yaml) as Record<string, unknown>;
   const shell = (weather = true) => shellOf(copy(), weather);
   return { id, page, palette, shared: false, ...more, yaml: copy, shell };
 }
 
-/** The seven starting points, in the order Quick Setup offers them. */
+/** The eight starting points, in the order Quick Setup offers them. */
 export const STORIES: ReadonlyArray<Story> = [
   // Not an Example Story: the card Usage starts everyone with, for a plain list of the next days.
   story('simple_agenda', '/guide/usage#your-first-card', [], simpleAgenda()),
@@ -147,7 +150,23 @@ export const STORIES: ReadonlyArray<Story> = [
     },
     // A wall that opens in List is read in order: the whole week in columns, which a lane per person
     // would take the place of.
-    { shared: true, startingIn: { list: { columns: 'auto', lanes: false } } },
+    { shared: true, people: 'home', startingIn: { list: { columns: 'auto', lanes: false } } },
+  ),
+  story(
+    'team_and_todos',
+    '/guide/coffee-shop',
+    ['#3949ab', '#00897b', '#c2185b', '#795548'],
+    {
+      days_to_show: 5,
+      toolbar: { show: true, legend: 'chips', reset: true },
+      agenda: {
+        mode: 'day_cards',
+        list: { days_to_show: 3 },
+        day_cards: { lanes: true },
+      },
+      todos: { sidebar_mode: 'today' },
+    },
+    { shared: true, people: 'team' },
   ),
   story(
     'year_on_the_wall',

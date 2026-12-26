@@ -654,6 +654,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'quick_setup.step': 'Step {step} of {steps}: {name}',
   'quick_setup.step.story': 'Starting Point',
   'quick_setup.step.calendars': 'Title & Calendars',
+  'quick_setup.step.people': 'Who Uses This Card?',
   'quick_setup.step.layouts': 'Layouts & Toolbar',
   'quick_setup.step.shared': 'Shared Screen',
   'quick_setup.step.weather': 'Weather',
@@ -668,6 +669,10 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'quick_setup.story.family_hub.best_for':
     'The whole family’s week, with every control on the card',
   'quick_setup.story.family_hub.space': 'A wall tablet, and the same card on a phone',
+  'quick_setup.story.team_and_todos': 'Team & To-dos',
+  'quick_setup.story.team_and_todos.best_for': 'Who works when, and who does which to-do',
+  'quick_setup.story.team_and_todos.space':
+    'A tablet in the back room, and the same card on phones',
   'quick_setup.story.year_on_the_wall': 'Year on the Wall',
   'quick_setup.story.year_on_the_wall.best_for':
     'The year ahead: trips, birthdays and the next break',
@@ -692,6 +697,48 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'quick_setup.card_title': 'Title',
   'quick_setup.card_title.helper': 'Leave it empty for a card without a title.',
   'quick_setup.card_calendars': 'Calendars',
+  // Who uses the card: a row per person or shared space, then one press each for those Home Assistant
+  // knows, for a shared space, and for anybody else.
+  'quick_setup.people': 'People & Shared Spaces',
+  'quick_setup.people_note':
+    'Each gets a color, a chip in the calendar filter and a lane, with or without a calendar.',
+  'quick_setup.people.empty': 'Nobody yet. Add who uses this card.',
+  'quick_setup.people.found':
+    'From Home Assistant, each with the calendar and list of exactly their name',
+  // The card's own that were taken off a moment ago.
+  'quick_setup.people.removed': 'Removed. One press brings each back as it was.',
+  // After that press: what came along with the person.
+  'quick_setup.people.brought.calendar': 'Added {name} with the calendar {calendar}.',
+  'quick_setup.people.brought.list': 'Added {name} with the list {list}.',
+  'quick_setup.people.brought.calendar_list':
+    'Added {name} with the calendar {calendar} and the list {list}.',
+  'quick_setup.people.brought.nothing': 'Added {name}, without a calendar or list.',
+  'quick_setup.people.add': 'Add {name}',
+  'quick_setup.people.someone': 'Add Someone',
+  'quick_setup.people.other': 'Add Someone Else',
+  'quick_setup.people.space.home': 'Household',
+  'quick_setup.people.space_note.home':
+    'Not a person? Trash collection, school holidays and the like go together in one shared space, such as Household, and take one lane.',
+  'quick_setup.people.space.team': 'Team',
+  'quick_setup.people.space_note.team':
+    'Bookings, deliveries and shared to-dos go together in one shared space, such as Team, and take one lane. To-dos on a list that keeps notes can be assigned to anyone here.',
+  'quick_setup.people.new': 'New',
+  'quick_setup.people.edit': 'Edit {name}',
+  'quick_setup.people.lane_with': 'With {name}',
+  'quick_setup.people.lane_shared': 'Lane with {name}',
+  'quick_setup.people.lane_note':
+    'Day Cards draws the lanes, and Grid does once a viewer turns them on in its menu.',
+  'quick_setup.people.name_needed': 'Give everyone a name to go on, or remove them.',
+  'quick_setup.people.initials':
+    '{names} show the same letters. A picture or an icon tells them apart: after Apply, open each under Profiles.',
+  // Under the rows, for each calendar that stands under two or more of them.
+  'quick_setup.people.shared': '{calendar} is under {names}.',
+  // {names} share it, and each looks for the same {word} in its titles.
+  'quick_setup.people.same_word':
+    '{names} go by the same name here, “{word}”, so each also shows the others’ events. Give each the name the titles tell them apart by.',
+  'quick_setup.only_named': 'Each Shows Only What Names Them',
+  'quick_setup.only_named.helper':
+    'On, each shows only the events with their name in the title, and an event that names nobody is not shown. Off, every event is drawn once for each of them.',
   'quick_setup.calendars_needed': 'Choose at least one calendar to go on.',
   'quick_setup.weather_entity': 'Weather Entity',
   'quick_setup.weather_entity.helper': 'Leave it empty for a card without weather.',
@@ -791,6 +838,8 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'quick_setup.review.full_size_note': 'Full size opens on the dashboard, not in this preview.',
   'quick_setup.review.title': 'Title',
   'quick_setup.review.weather': 'Weather',
+  // One of those who share a calendar: {calendar} is Shifts, {name} the word its titles must hold.
+  'quick_setup.review.only_named': '{calendar} (only events with “{name}”)',
   // A setting of the card opened full size: "First Hour in Grid, at full size".
   'quick_setup.review.at_full_size': '{setting}, at full size',
   'quick_setup.review.none': 'None',
@@ -1128,6 +1177,12 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'profiles.history.change': 'Change {setting} for {name}',
   'profiles.added': 'Added {name}.',
   'profiles.added_here': 'Put {name} under {owner}.',
+  // A calendar the card had under {name} already, given to one more.
+  'profiles.like.private': '{calendar} (private, as under {name})',
+  'profiles.like.filtered': '{calendar} (filtered, as under {name})',
+  'profiles.like.both': '{calendar} (private and filtered, as under {name})',
+  'profiles.wider':
+    'Not everyone sees {from}. Under {to}, {source} shows to everyone who sees {to}.',
   'profiles.page.sub': 'Profile',
   'profiles.heading.own': 'Profile',
   'profiles.heading.children': 'Calendars & Lists',

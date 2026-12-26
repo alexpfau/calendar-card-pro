@@ -93,7 +93,9 @@ src/
 │   │   ├── misplaced.ts          # Moves an option the card ignores to where it works
 │   │   ├── deprecated.ts         # Removed options a card still holds, and their replacements
 │   │   ├── prefs.ts              # Show YAML Option Names
+│   │   ├── held-back.ts          # What a card keeps private or filtered, for a calendar's next place
 │   │   ├── quick-setup.ts        # Quick Setup's answers and the configuration they build
+│   │   ├── quick-setup-people.ts # Who uses the card: its members as profiles, and back
 │   │   ├── quick-setup-review.ts # What its review lists: each setting's page, and the YAML
 │   │   ├── stories.ts            # The Example Stories Quick Setup starts from
 │   │   ├── preview.ts            # Configurations previewed before a change is made
