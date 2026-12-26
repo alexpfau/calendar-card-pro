@@ -329,7 +329,12 @@ column as on a narrow card, so the row read stays where it was.
   selected, by identity, and how far it was scrolled, with the size it had then. `standAgain` returns it
   there to the pixel, until somebody scrolls, turns the page or selects a day anywhere, which clears
   them all. Year and the Day List put themselves back, once nobody sends them to a day. A layout nobody
-  has been in yet, or one whose size or content is another by then, goes by the row.
+  has been in yet goes by the row.
+- **A place is given back only where what stood there still does** (`_isUnchanged`): the item at the top
+  and the row are marked with how far into the days they are. The same height says nothing, since
+  midnight moves a page counted from today on, and an event can go from before the row to after it.
+  Otherwise the row goes back to where it stood under the top, or its day to the top, on a page that
+  holds the day (`_openStand`). Newer events that come in just after are held to the same (`settle`).
 - **The row is one for the card**: the uppermost item wholly in sight where somebody scrolled the
   events area, the earliest day's where several are level. It is told by its calendar, owner, uid and
   occurrence (`utils/event-key.ts`), or by a to-do's list and uid. In sight is what neither the rows

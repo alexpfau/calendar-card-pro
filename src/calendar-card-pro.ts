@@ -2423,9 +2423,9 @@ class CalendarCardPro extends LitElement {
       ],
       columnRow: () => this._listColumns?.firstRow(),
       columnFirst: (item) => this._listColumns?.columnFirst(item) === true,
-      bringItem: (item) => {
+      bringItem: (item, under) => {
         // The list beside a month's weeks is placed later in the same update.
-        if (this.effectiveView === 'month') this._itemToBring = item;
+        if (this.effectiveView === 'month') this._itemToBring = { item, under };
         else this._gridRoom.bringItem(item);
       },
       hours: () => {
@@ -2444,8 +2444,10 @@ class CalendarCardPro extends LitElement {
         carried: this._pages.carriedDay,
         selected: this._month.monthSelection,
         picked: this._month.headingSelection,
+        seen: new Date(),
       }),
-      openStand: (on) => this._openStand(on),
+      pageMoved: (on) => this._pageMoved(on),
+      openStand: (on, day) => this._openStand(on, day),
       goBackToPlace: () => this._reading.standAgain(),
       aimPlace: () => this._reading.aim(),
       holdPlace: (opened) => this._reading.hold(opened),
@@ -2805,7 +2807,7 @@ class CalendarCardPro extends LitElement {
   private readonly _reading = new ReadingPlace(this._viewHost);
 
   /** What was read elsewhere, for the list beside a month's weeks to show once it is placed. */
-  private _itemToBring: Element | null = null;
+  private _itemToBring: { readonly item: Element; readonly under?: number } | null = null;
   /** Whether the height is enough for Day Cards. */
   private readonly _dayCards = new DayCardsFit(this._viewHost, () => this._fitDayCards());
   /** Grid's rows and where its hours open, in a height of its own. */
@@ -4010,10 +4012,19 @@ class CalendarCardPro extends LitElement {
    * Opens the page a layout was on as another took its place, with what was selected on it.
    *
    * @param on - The page and the selection
-   * @returns Whether it is that page still, and not home by now
+   * @param day - The day being read, or undefined where none is
+   * @returns Whether it is that page still, and not home by now, nor moved on past the day
    */
-  private _openStand(on: PageStand): boolean {
+  private _openStand(on: PageStand, day: string | undefined): boolean {
     const page = on.page === null ? null : Paging.pageStart(on.page);
+    if (
+      day !== undefined &&
+      this._layoutView !== 'year' &&
+      this._pageMoved(on) &&
+      !Paging.rangeContains(this._pages.pageRange(on.page), Paging.pageStart(day))
+    ) {
+      return false;
+    }
     this._takeRingAlong(() => this._pages.goToPage(page));
     if (this._pages.pageRequested !== on.page) return false;
     this._pages.carriedDay = on.carried;
@@ -4021,6 +4032,11 @@ class CalendarCardPro extends LitElement {
     this._month.headingSelection = on.picked;
     this._month.monthFocusDay = null;
     return true;
+  }
+
+  /** Whether a page may begin with another day by now, as home and Year do past midnight. */
+  private _pageMoved({ page, seen }: PageStand): boolean {
+    return page === null && !Zone.sameDay(seen, new Date());
   }
 
   /** Draws Day Cards again, or List in their place, as the height for them came or went. */
@@ -7799,9 +7815,9 @@ class CalendarCardPro extends LitElement {
     this._month.keepMonthFormFocus();
     if (calendarShown) this._month.syncMonthListFit();
     this._month.syncMonthDays();
-    const item = this._itemToBring;
+    const bring = this._itemToBring;
     this._itemToBring = null;
-    if (item) this._month.bringItem(item);
+    if (bring) this._month.bringItem(bring.item, bring.under);
     this._summary.sync();
     // An open day panel draws its rows from what this update drew from: the events, the
     // configuration and the time; on a card with lists it goes with the anchor this update took

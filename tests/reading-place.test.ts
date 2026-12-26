@@ -44,6 +44,7 @@ interface Card extends HTMLElement {
   readonly effectiveView: string;
   readonly updateComplete: Promise<unknown>;
   requestUpdate(): void;
+  updateEvents(how: 'reload'): Promise<void>;
   openOn(day: Date | null, heading?: Date, opened?: boolean, read?: unknown): void;
   overlayFrame?: { close(): void; hidden: string[] };
   _openOverlay(): void;
@@ -726,7 +727,84 @@ describe('the way back', () => {
     await show(card, 'month');
     tall += 100;
     await show(card, 'list');
-    expect(under(card, 'Dec 14 c')).toBe(0);
+    // Where it stood under the top.
+    expect(under(card, 'Dec 14 c')).toBe(40);
+  });
+
+  /** Reads an event of a page counted from today, and comes back to it once it is tomorrow. */
+  const pastMidnight = async (title: string) => {
+    vi.setSystemTime(new Date('2026-12-09T23:59:58Z'));
+    const card = await mount({ show_past_events: true });
+    scrollTo(card, title, 20);
+    const { scrollTop } = areaOf(card);
+    await show(card, 'grid');
+    await vi.advanceTimersByTimeAsync(3000);
+    await settle([card]);
+    await show(card, 'list');
+    return { card, scrollTop };
+  };
+
+  it('goes by the row where other days stand there by midnight, as many and as high', async () => {
+    const { card, scrollTop } = await pastMidnight('Dec 12 c');
+    expect(titled(card, 'Dec 9 a')).toBeUndefined();
+    expect(areaOf(card).scrollTop).not.toBe(scrollTop);
+    expect(under(card, 'Dec 12 c')).toBe(20);
+  });
+
+  it('keeps the page of a row on a day that is over by then', async () => {
+    const { card } = await pastMidnight('Dec 9 c');
+    expect(card._pages.pageRequested).toBe('2026-12-09');
+    expect(under(card, 'Dec 9 c')).toBe(0);
+  });
+
+  it('goes by the row where an event went from before it to after it', async () => {
+    const at = (day: number, uid = 'x') => ({
+      uid,
+      summary: 'Dentist',
+      start: { dateTime: `2026-12-${day}T06:00:00Z` },
+      end: { dateTime: `2026-12-${day}T07:00:00Z` },
+    });
+    const load = async (card: Card, events: object[]) => {
+      more = events;
+      await card.updateEvents('reload');
+      await settle([card]);
+    };
+    more = [at(11)];
+    const card = await mount();
+    scrollTo(card, 'Dec 14 c', 20);
+    const { scrollTop } = areaOf(card);
+    await show(card, 'grid');
+    // Loaded again as it was, nothing has moved.
+    await load(card, [at(11)]);
+    await show(card, 'list');
+    expect(areaOf(card).scrollTop).toBe(scrollTop);
+
+    await show(card, 'grid');
+    await load(card, [at(15)]);
+    await show(card, 'list');
+    expect(areaOf(card).scrollTop).not.toBe(scrollTop);
+    expect(under(card, 'Dec 14 c')).toBe(20);
+
+    // The page at hand is as it was, and the newer events come in a moment later.
+    await load(card, [at(11)]);
+    scrollTo(card, 'Dec 14 c', 20);
+    await show(card, 'grid');
+    await show(card, 'list');
+    await load(card, [at(15)]);
+    expect(under(card, 'Dec 14 c')).toBe(20);
+
+    // A date the card itself went to, which nobody has read on from, stays where it is as well.
+    await load(card, [at(11)]);
+    card._pages.keepHeadingDay(new Date('2026-12-14T00:00:00'));
+    card.requestUpdate();
+    await settle([card]);
+    areaOf(card).scrollTop = standsAt(titled(card, 'Dec 14 a'));
+    areaOf(card).dispatchEvent(new Event('scroll'));
+    expect(card._reading.row).toBeNull();
+    await show(card, 'grid');
+    await show(card, 'list');
+    await load(card, [at(15)]);
+    expect(under(card, 'Dec 14 a')).toBe(0);
   });
 
   it('is over once somebody goes on anywhere', async () => {
