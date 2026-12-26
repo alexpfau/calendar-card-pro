@@ -1,8 +1,7 @@
 /**
  * The docs' list of options a view block ignores names every one of them, and nothing else.
  *
- * _Options That Cannot Be Overridden_ in `docs/features/column-view.md` is the one exhaustive
- * list; `core-settings.md` and `grid-view.md` name a few with "such as" and link to it. It went
+ * _For the Whole Card Alone_ in `docs/reference/configuration.md` is the one exhaustive list. It went
  * stale without anything failing: `tap_action` and `hold_action` were never on it, and
  * `day_tap_action` and `event_hold_action` arrived in v5.1 without joining it. Eighteen more,
  * from `title` to `event_type`, were missing too. Each is ignored inside `list:`, `column:` and
@@ -24,8 +23,8 @@ import { describe, expect, it } from 'vitest';
 import { DEFAULT_CONFIG } from '../src/config/config';
 import { FETCH_TIME_KEYS, RESOLVED_BLOCK_KEYS, VIEW_BLOCKS } from '../src/config/view';
 
-const PAGE = 'docs/features/column-view.md';
-const HEADING = '## 🚫 Options That Cannot Be Overridden';
+const PAGE = 'docs/reference/configuration.md';
+const HEADING = '### For the Whole Card Alone';
 
 /** Keys that configure the card or its blocks themselves, and so mean nothing inside a block. */
 const NOT_OPTIONS_OF_A_VIEW = new Set(['config_version', 'view']);
@@ -63,14 +62,14 @@ function documentedLists(): string[][] {
   const lines = readFileSync(join(root, PAGE), 'utf8').split('\n');
   const start = lines.indexOf(HEADING);
   expect(start, `${PAGE} should have the heading "${HEADING}"`).toBeGreaterThan(-1);
-  const end = lines.findIndex((line, i) => i > start && /^## /.test(line));
+  const end = lines.findIndex((line, i) => i > start && /^##+ /.test(line));
   return lines
     .slice(start + 1, end === -1 ? undefined : end)
     .filter((line) => /^`[a-z0-9_]+`( · `[a-z0-9_]+`)*$/.test(line.trim()))
     .map((line) => [...line.matchAll(/`([a-z0-9_]+)`/g)].map((match) => match[1]));
 }
 
-describe('Options That Cannot Be Overridden', () => {
+describe('For the Whole Card Alone', () => {
   const lists = documentedLists();
   const documented = new Set(lists.flat());
   const cardWide = cardWideOptions();

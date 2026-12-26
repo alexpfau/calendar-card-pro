@@ -17,7 +17,7 @@ toolbar:
 year:
   mode: planner
   planner:
-    scroll: off # all twelve months in view
+    scroll: 'off' # all twelve months in view
   sources:
     - trips
     - birthdays
@@ -64,7 +64,7 @@ profiles:
 
 ## 🖥️ Across or Upright
 
-This card is for a screen that hangs across: `mode: planner` gives each month a row and each date a column, so a trip reads from left to right. `scroll: off` fits all twelve rows into the card, where the planner would otherwise keep roomier rows, about nine months on a wall tablet, and scroll to the rest. See [All Twelve Months at Once](/features/year-view#all-twelve-months-at-once).
+This card is for a screen that hangs across: `mode: planner` gives each month a row and each date a column, so a trip reads from left to right. `scroll: 'off'` fits all twelve rows into the card, where the planner would otherwise keep roomier rows, about nine months on a wall tablet, and scroll to the rest. See [All Twelve Months at Once](/features/year-view#all-twelve-months-at-once).
 
 A screen that hangs upright suits months as columns, with the days running down. These lines take the place of `mode` and `planner`:
 
@@ -95,7 +95,7 @@ See [Where the Year Begins](/features/year-view#where-the-year-begins).
 
 - **The year leaves out what fills every week.** `sources` names four of the five profiles. `calendar.family` holds the everyday plans, which Agenda, Grid and Month still show, one press away in the layout switcher. See [Which Calendars a Year Shows](/features/year-view#which-calendars-a-year-shows).
 - **Breaks and holidays lie behind the rest.** `day_tint: true` shades their days, so a trip in the summer break has the row to itself. See [School Breaks Behind the Rest](/features/year-view#school-breaks-behind-the-rest).
-- **Only what lasts a day is drawn.** A dentist's appointment in the trips calendar would not appear, but a press on its day lists it.
+- **Only what lasts a day is drawn.** A dentist's appointment in the trips calendar would not appear, but a press on its day shows it.
 - **`reset: true`** brings the year back with one press after someone looked at another layout.
 
 ## 🎛️ Adapt It
@@ -109,7 +109,7 @@ See [Where the Year Begins](/features/year-view#where-the-year-begins).
     devices: all
   ```
 
-  See [Returning to the Start by Itself](/features/header-toolbar#returning-to-the-start-by-itself).
+  To leave the phones out, name the screen instead. See [Returning to the Start by Itself](/features/header-toolbar#returning-to-the-start-by-itself).
 
 - **In an office** the same card shows who is away: a profile for each person with their vacation calendar, and the public holidays shaded.
 
@@ -118,4 +118,4 @@ See [Where the Year Begins](/features/year-view#where-the-year-begins).
 - [Year](/features/year-view) — every option of the year, and what a press on it does
 - [Family Hub](/guide/family-calendar) — a wall for this week rather than this year
 - [Birthdays & Holidays](/guide/birthdays-and-holidays) — the next two months of the same dates as a list
-- [Configuration Reference](/reference/configuration#year-options) — the complete option table
+- [Configuration Reference](/reference/configuration#year) — the complete option table

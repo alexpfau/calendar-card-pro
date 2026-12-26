@@ -1,144 +1,107 @@
 # Choose a Layout
 
-The card draws the same events in four layouts. `view` picks the one it opens in, and the
-[layout switcher](/features/header-toolbar#switching-between-layouts) lets anyone at the dashboard
+The card draws your events in four layouts, and to-do lists in a fifth. Year shows only what takes a day or longer. `view` says which one it opens
+in, and the [layout switcher](/features/header-toolbar#switching-between-layouts) lets anyone at the dashboard
 change it.
 
-## 🗺️ The Four Layouts
+## 🗺️ The Layouts
 
 ```yaml
 type: custom:calendar-card-pro
+config_version: 8
 profiles:
   - calendars:
       - calendar.family
-view: column
+view: time_grid
+toolbar:
+  show: true
 ```
 
-| Layout                           | `view`   | Good for                                                                                                       |
-| -------------------------------- | -------- | -------------------------------------------------------------------------------------------------------------- |
-| [List](/features/list-view)      | `list`   | The default: what is coming, day under day, on a card of any width                                             |
-| [Columns](/features/column-view) | `column` | A week read across the card, one column per day                                                                |
-| [Grid](/features/grid-view)      | `grid`   | A week on a time axis, where the length of an event and the gaps between show                                  |
-| [Month](/features/month-view)    | `month`  | Six weeks at a glance, as on a wall calendar; on a phone, a narrow month with the chosen day's events under it |
+| Layout                        | `view`      | Good for                                                | Its modes                                                                                          |
+| ----------------------------- | ----------- | ------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| [Agenda](/features/agenda)    | `agenda`    | What is coming, day after day                           | [List](/features/list-view), [Summary](/features/summary-view), [Day Cards](/features/column-view) |
+| [Grid](/features/grid-view)   | `time_grid` | The hours: how long things take, and when there is time | Day, Several Days                                                                                  |
+| [Month](/features/month-view) | `month`     | Weeks at a glance, as on a wall calendar                | Full Month, Weeks, Day List                                                                        |
+| [Year](/features/year-view)   | `year`      | Trips, birthdays and holidays over twelve months        | Planner, Month Columns, Dates                                                                      |
+| [To-do](/features/todos)      | `todos`     | What there is to do, on a card with to-do lists         | -                                                                                                  |
 
-- **Columns and Grid need room.** On a card too narrow for even their fewest days, they draw a
-  list instead, and switch back once there is room. The layout switcher marks List meanwhile, as
-  that is what it shows.
-- **Month shows six weeks**, or [the coming weeks](/features/month-view#the-coming-weeks) in a
-  count of its own, whatever `days_to_show` says.
-- **One card can offer all four.** With the [toolbar](/features/header-toolbar) on, the layout
-  switcher offers every layout, and
-  [each device remembers](/features/header-toolbar#what-each-device-remembers) the one picked on it.
-- **The agenda has a short form.** [Summary](/features/summary-view), `agenda → mode: summary`,
-  takes List's place and draws each day in a line or a few, for a small card.
-- **To-dos come along.** On a card with [to-do lists](/features/todos), every layout shows a
-  day's dated to-dos among its events, and the switcher offers the To-dos view after the layouts.
+**Which one for what?**
+
+- **A phone:** Agenda as a List, or Month, which draws a small month with the chosen day under it.
+- **A wall tablet:** Grid or Day Cards for the week, a List in columns for a lot to read, Month for planning.
+- **A small card on a dashboard:** a Summary, with [full size](/features/actions#opening-the-card-full-size) a
+  tap away.
+
+A mode is a way to draw a layout. Set it in the layout's block, and viewers change it with the
+[mode button](/features/header-toolbar#choosing-how-a-layout-is-drawn):
+
+```yaml
+view: agenda
+agenda:
+  mode: day_cards
+```
+
+On a card too narrow or too low for what is asked, the card draws what fits: Day Cards and Grid turn into a List,
+Full Month into the small month, and Year into its list of dates.
 
 ## 🧱 Per-View Options
 
-Calendar Card Pro renders in four layouts, and each has a block of its own: `list:`,
-`column:`, `time_grid:` and `month:`. Top-level presentation options form the **shared base**.
-For an option that a view can override, the card uses the view's explicit value first,
-then any built-in default specific to that view, then the shared value. List has no
-different built-in defaults; Column, Grid and Month do.
+A line at the top level counts for every layout. One in a layout's block, `agenda:`, `time_grid:`, `month:` or
+`year:`, counts for that layout, and one in a mode's block inside it for that mode. **The nearest line wins:**
 
 ```yaml
-# Shared starting values
-event_font_size: 14px
-show_location: true
-
-column:
-  event_font_size: 11px # Column view only — narrower columns, smaller type
+event_font_size: 15px # every layout
+agenda:
+  show_location: true
+  day_cards:
+    show_location: false # Day Cards alone
+time_grid:
+  event_font_size: 12px # Grid alone
 ```
 
-A block names what you want that layout to use explicitly. The example above shows
-locations in List, Column and Month, where Grid's own default hides them, and the event font
-sizes are **14px in List and in Month's day list, 11px in Column, and 12px in Grid**: Grid's own typography
-default takes precedence over the shared font size. Set `time_grid.event_font_size` as well if
-you want to change it there.
-See the [Column defaults](/features/column-view#options-that-start-from-a-different-default),
-[Grid defaults](/features/grid-view#options-that-start-from-a-different-default) and
-[Month defaults](/features/month-view#options-that-start-from-a-different-default) for
-the complete exception lists.
+Where nobody wrote a line, a layout has a default. Most are the same everywhere. A few differ:
+[Day Cards](/features/column-view) show empty days,
+[Grid](/features/grid-view#options-that-start-from-a-different-default) has smaller text and tinted events, and
+[Month](/features/month-view#options-that-start-from-a-different-default) smaller dates.
 
-Each block also holds the options only that layout has — the compact caps and date-cell
-settings in `list:`, the column widths in `column:`, the time axis in `time_grid:`, and in
-`month:` the card's heights, the day width it turns narrow at, weekend and today shading and
-the text sizes in its days. Those have no shared meaning, so the visual editor does not offer
-them under Layout Defaults.
+Some options are for the whole card and do nothing in a block, such as `profiles`, `start_date`, the actions and
+`toolbar`. The [reference](/reference/configuration#for-the-whole-card-alone) lists them.
 
-Options that act on the card as a whole stay at the top level, and a view block ignores
-them: the ones that decide which events are loaded, such as `profiles` and `start_date`, and
-others such as the actions, the `toolbar`, the `title` and the date colors. See
-[Options That Cannot Be Overridden](/features/column-view#options-that-cannot-be-overridden)
-for the full list.
-`days_to_show` is the exception: it decides what is loaded, and each layout can still have
-its own, except Month, which counts in weeks — see
-[Showing a Different Number of Days in Each Layout](#showing-a-different-number-of-days-in-each-layout).
-
-In the [visual editor](/features/editor#options-for-the-selected-view), open **Layout Defaults**
-under **Layouts** to edit shared values, or a layout's row to edit only its block.
-
-::: tip Older Configurations Keep Working
-Cards from every earlier version are read permanently, and nothing needs changing by hand. The first
-change you save in the visual editor writes the card in v8's format; see
-[Adopting the Layout Format](/features/editor#adopting-the-layout-format).
-:::
-
-::: details What the Visual Editor Keeps in YAML
-
-- A Layout Defaults value for an option whose default differs between layouts stays in the saved
-  YAML even when it equals the card default. Removing it lets Column, Grid or Month go back to its
-  own default.
-- Picking Grid as the layout the card opens in copies such values into `time_grid:`, so the grid
-  keeps showing them. That is something the editor does for you; the YAML precedence above is
-  unchanged.
-
-:::
+In the [visual editor](/features/editor#options-for-the-selected-view), **Layout Defaults** holds the values for
+every layout, and each layout's row its own.
 
 ### Showing a Different Number of Days in Each Layout
 
-`days_to_show` can be set in each layout's block, so a family card can look two weeks ahead
-as a list and show this week on the grid:
-
 ```yaml
 type: custom:calendar-card-pro
+config_version: 8
 profiles:
   - calendars:
       - calendar.anna
-  - calendars:
-      - calendar.ben
 start_date: start_of_week
-days_to_show: 14 # List, and Columns, which sets none of its own
+days_to_show: 7
+agenda:
+  list:
+    days_to_show: 14
 time_grid:
-  days_to_show: 7 # Grid shows this week only
+  days_to_show: 5
 toolbar:
   show: true
-  view_switcher: true
 ```
 
-List, Columns and Grid start on the same day, because `start_date` stays shared, and Month
-opens the month holding it, or today's month for Tomorrow and Start of Week. Switching layouts
-never loads anything. The rest of the card follows the layout on screen:
+Here the List looks two weeks ahead, Day Cards show the week and Grid five days of it. The card loads the longest
+once, so switching among them loads nothing. Year loads its own when somebody opens it. Month counts in [weeks](/features/month-view#weeks) and Year in
+months. The arrows turn by the days on screen.
 
-- The [date navigation](/features/header-toolbar#paging-through-dates) pages by that
-  layout's days. Switching layouts while paged keeps the first day and shows the new layout's
-  count from it.
-- When Columns or Grid falls back to List on a narrow card, it shows List's own count:
-  `list.days_to_show` when it is set, otherwise the top-level value. So a Columns card set to
-  5 days in `column:` shows List's count when it turns into a list. Leave the
-  column's own count unset if both should match.
-- Columns and Grid shed days on a narrow card from their own count, unless `min_days_to_show`
-  says otherwise: both down to one, Columns only where the toolbar's date navigation can page to
-  the days dropped; without it, Columns keeps every day or draws a list.
-- `hide_when_empty` judges the layout on screen, the list a narrow card falls back to
-  included, so a week with nothing on the grid hides the card even though its list would show
-  something next week. While a layout picked with the layout switcher is on screen, an event in
-  `view`'s own layout keeps the card too, so the switcher back stays in reach.
+::: details When a Layout Shows Another Number
 
-**→ [Column View](/features/column-view)** — what column may override, and what it ignores.
-**→ [Grid View](/features/grid-view)** — the same for the time grid.
-**→ [Month View](/features/month-view)** — the same for the month, which shows its weeks whatever `days_to_show` says.
-**→ [List-Only Options in the configuration reference](/reference/configuration#list-only-options)** — the ten options only list reads.
+- **A narrow card** shows fewer days in Day Cards and Grid. Where they turn into a List, it shows the List's own
+  number.
+- **A viewer** can ask for more or fewer in the mode button's menu, on that device alone.
+- **`hide_when_empty`** goes by the days of the layout on screen.
 
-**→ [Core Settings in the configuration reference](/reference/configuration#core-settings)** — `view`, `days_to_show` and the options only one layout has.
+:::
+
+**→ [How the YAML Is Laid Out](/reference/configuration#how-the-yaml-is-laid-out)**, in the configuration
+reference, and [Agenda](/features/agenda), [Grid](/features/grid-view), [Month](/features/month-view) and
+[Year](/features/year-view).

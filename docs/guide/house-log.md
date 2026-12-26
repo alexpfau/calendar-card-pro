@@ -43,12 +43,12 @@ Each entry reads its title, then how long ago it was at the end of the title's l
 
 ## 🧭 What It Adds
 
-| Editor                            | YAML                                                                                                            | What it adds                                                                                         |
-| --------------------------------- | --------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
-| Agenda › Which Events             | `start_date: today-29`, `days_to_show: 30`, `show_past_events`, `agenda` › `list` › `event_order: latest_first` | The last 30 days up to today, entries that have ended included, the newest at the top                |
-| Event Appearance · Which Events   | `show_countdown`, `show_time: false`, `time_position: title`, `past_event_opacity: 100`                         | How long ago each entry was, beside its title rather than a clock time; every entry at full strength |
-| Agenda › Size & Spacing, for List | `agenda` › `list` › `columns: auto`                                                                             | On a wide card, the entries run on in a second column                                                |
-| Profiles › a profile              | a profile's `color`                                                                                             | The log's own color                                                                                  |
+| Editor                              | YAML                                                                                                            | What it adds                                                                                         |
+| ----------------------------------- | --------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| Agenda › How It Opens, Which Events | `start_date: today-29`, `days_to_show: 30`, `show_past_events`, `agenda` › `list` › `event_order: latest_first` | The last 30 days up to today, entries that have ended included, the newest at the top                |
+| Event Appearance · Which Events     | `show_countdown`, `show_time: false`, `time_position: title`, `past_event_opacity: 100`                         | How long ago each entry was, beside its title rather than a clock time; every entry at full strength |
+| Agenda › Size & Spacing, for List   | `agenda` › `list` › `columns: auto`                                                                             | On a wide card, the entries run on in a second column                                                |
+| Profiles › a profile                | a profile's `color`                                                                                             | The log's own color                                                                                  |
 
 The visual editor offers `event_order` on Agenda's **Which Events** page, for List.
 
@@ -132,7 +132,7 @@ The card covers the last seven days, and each entry reads its time and how long 
 ## 🔀 Adapt It
 
 - **Further back.** `start_date: today-89` with `days_to_show: 90` covers three months. Every limit keeps the newest entries, so `compact_events_to_show: 10` under `agenda:` shows the latest ten.
-- **Counted in days.** [`countdown_exact_days: true`](/features/event-content#counting-in-days) reads "40 days ago" rather than "a month ago", and "1 day ago" for yesterday.
+- **Counted in days.** [`countdown_exact_days: true`](/features/event-content#countdown-display) reads "40 days ago" rather than "a month ago", and "1 day ago" for yesterday.
 - **Logging from the card.** A [toolbar](/features/header-toolbar) with its add button logs an entry from the card, but a new event [starts on the hour and lasts an hour](/features/actions#add-event-button). Until it ends it shows its title alone, so move it to before now ahead of **Add**.
 
 ## 📚 Next Steps
