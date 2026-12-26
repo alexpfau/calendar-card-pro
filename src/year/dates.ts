@@ -290,8 +290,10 @@ export class YearDates {
   /** Whether the row of that day is in sight, so that nobody has gone on from it. */
   get showsAsked(): boolean {
     const found = this._to && this._worked && this._rowFor(this._worked.list, this._to);
-    const row = found && this._byKey().get(this._keyOf(found.month, found.row));
-    if (!row) return false;
+    const rows = this._byKey();
+    const row = found && rows.get(this._keyOf(found.month, found.row));
+    // Nor is there anything to go on in before the first row.
+    if (!row) return rows.size === 0;
     const { top, bottom } = row.getBoundingClientRect();
     const end = this._area?.getBoundingClientRect().bottom ?? window.innerHeight;
     return bottom > this._portTop() + this.pinned && top < Math.min(end, window.innerHeight);
@@ -304,15 +306,20 @@ export class YearDates {
   }
 
   /**
-   * Has a day's row take focus from a form whose day had it, unless something else has it by now.
+   * Has a day's row take focus from a form whose day had it, unless something else has it by now. Until
+   * there are rows the card's heading has it for them.
    *
    * @param day - The day
-   * @returns Whether that is done, which it isn't before there are rows
+   * @param before - What took it for the row before
+   * @returns What took it: the row or what stands in for one, the heading meanwhile, or nothing
    */
-  focusDay(day: Date): boolean {
+  focusDay(day: Date, before?: Element | null): 'row' | 'meanwhile' | 'nothing' {
     const now = deepActiveElement();
-    if (now && now !== document.body) return true;
-    if (this._byKey().size === 0 && this._loading) return false;
+    if (now && now !== document.body && now !== before) return 'nothing';
+    if (this._byKey().size === 0 && this._loading) {
+      if (now !== before || !now || now === document.body) focusOn(this._heading);
+      return 'meanwhile';
+    }
     const list = this._list;
     focusOn(
       this.buttonFor(day) ??
@@ -320,7 +327,7 @@ export class YearDates {
         list?.querySelector<HTMLElement>(FOLD) ??
         this._heading,
     );
-    return true;
+    return 'row';
   }
 
   /** Every row of the year with its key, the day it begins on in its month and the one it opens. */

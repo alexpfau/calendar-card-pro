@@ -25,7 +25,7 @@ export interface TrackFormHost {
   requestUpdate(): void;
   /** Nothing moves any more: what was scrolled or turned has come to rest. */
   rested(): void;
-  /** Somebody scrolled to other months. */
+  /** Somebody scrolls the months, within one longer than the card too. */
   scrolled(): void;
   /** The twelve months of the year that holds today, or of one so many years on. */
   months(turned: number): ReadonlyArray<YearMonth>;
@@ -204,9 +204,13 @@ export abstract class TrackForm<Host extends TrackFormHost, Drawn> {
     this._track.turn(by, glides);
   }
 
+  /** Whether that was sure as the ways on were last said, until the months are drawn. */
+  protected _saidSure: boolean | undefined;
+
   /** Whether a page can be turned that way, or may be once it is sure what the months in view are. */
   leadsOn(by: -1 | 1): boolean {
-    return this.isSure ? this._track.pageBeside(by) !== undefined : this._track.mayTurn(by);
+    this._saidSure = this.isSure;
+    return this._saidSure ? this._track.pageBeside(by) !== undefined : this._track.mayTurn(by);
   }
 
   /** Whether what the pages beside the months in view hold is sure: a turn before that waits. */

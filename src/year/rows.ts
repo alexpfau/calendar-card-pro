@@ -14,6 +14,7 @@ import { repeat } from 'lit/directives/repeat.js';
 
 import type { ColumnsDraw, ColumnsHost } from './columns';
 import type { MonthRange } from './columns-track';
+import type { YearRead } from './events';
 import { type PlannerHeights, plannerHeights } from './heights';
 import { showIcons } from './icons';
 import { Last } from './last';
@@ -50,8 +51,8 @@ interface Geometry {
     number,
     {
       readonly plan: unknown;
-      /** Whether that was all of it, every calendar having answered. */
-      readonly isWhole: boolean;
+      /** What that was read from, where it was all there is. */
+      readonly read: YearRead | undefined;
       readonly heights: PlannerHeights;
     }
   >;
@@ -119,7 +120,7 @@ export class YearRows extends TrackForm<ColumnsHost, ReadonlyArray<TemplateResul
       // Calendars without an event for it answered too: nothing takes another height for that.
       if (isStill) {
         const years = new Map(
-          [...was.years].map(([year, own]) => [year, { ...own, isWhole: this._isWhole(year) }]),
+          [...was.years].map(([year, own]) => [year, { ...own, read: this._host.read(year) }]),
         );
         return (this._geometry = { ...was, years });
       }
@@ -127,8 +128,14 @@ export class YearRows extends TrackForm<ColumnsHost, ReadonlyArray<TemplateResul
     return (this._geometry = this._measured(look, maxRows, room, start));
   }
 
-  private _isWhole(year: number): boolean {
-    return !this._host.waits(year);
+  /**
+   * Whether a year's months have the heights they are to have: not while a calendar drawn in it is
+   * asked, nor once it answered after they were measured, which they are only at rest.
+   */
+  private _isSure(year: number): boolean {
+    const was = this._geometry?.years.get(year)?.read;
+    const now = was && this._host.read(year);
+    return now !== undefined && now.load === was!.load && now.version === was!.version;
   }
 
   private _measured(look: Look, maxRows: number, room: string, start: number): Geometry {
@@ -158,13 +165,13 @@ export class YearRows extends TrackForm<ColumnsHost, ReadonlyArray<TemplateResul
     const view = Math.max(1, Math.min(sum(home.months), free));
     const years = new Map(
       [...plans].map(([year, plan]) => {
-        const isWhole = this._isWhole(year);
-        if (year === 0) return [year, { plan, isWhole, heights: home }];
+        const read = this._host.read(year);
+        if (year === 0) return [year, { plan, read, heights: home }];
         const own = { ...ask, rows: rows(plan), as: home.size };
         const filled = holdsYear && plannerHeights({ ...own, room: view + home.dates });
         // One that has no room for twelve months, however few of their rows, draws them all.
         const heights = filled && !filled.scrolls ? filled : plannerHeights({ ...own, room: null });
-        return [year, { plan, isWhole, heights }];
+        return [year, { plan, read, heights }];
       }),
     );
     return { room, start, years, home, repeats, view, holdsYear, places: String(++this._made) };
@@ -206,8 +213,7 @@ export class YearRows extends TrackForm<ColumnsHost, ReadonlyArray<TemplateResul
       // Rows are lower than months side by side are wide: a thousand pixels pass sixteen.
       ahead: 18,
       byYear: false,
-      // By what the heights were read from, which stay as they were while the months move.
-      waits: (month) => !geometry.years.get(Math.floor((month - start) / YEAR))?.isWhole,
+      waits: (month) => !this._isSure(Math.floor((month - start) / YEAR)),
       view,
       room,
       places,
@@ -271,7 +277,9 @@ export class YearRows extends TrackForm<ColumnsHost, ReadonlyArray<TemplateResul
     const says = this._saysNow(by.says);
     const named = this._named;
     const { home, view, places, repeats } = this._lay(true);
-    this._isRenamed = named !== this._named;
+    // What the toolbar was drawn with goes by the draw before this one.
+    this._isRenamed = named !== this._named || this._saidSure === !this._track.isSure;
+    this._saidSure = undefined;
     const look = this._look ?? this._guess();
     const language = this._host.language();
     const fit = this._fit.of([places, language], () =>
@@ -455,7 +463,10 @@ export class YearRows extends TrackForm<ColumnsHost, ReadonlyArray<TemplateResul
 
   private readonly _scrolled = ({ currentTarget }: Event): void => {
     const { scrollTop } = currentTarget as HTMLElement;
-    if (Math.abs(scrollTop - this._at) >= 1 && !this._track.glides) this._rolls = true;
+    if (Math.abs(scrollTop - this._at) >= 1 && !this._track.glides) {
+      this._rolls = true;
+      this._host.scrolled();
+    }
     this._at = scrollTop;
     this.restSoon();
   };
