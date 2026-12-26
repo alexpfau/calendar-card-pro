@@ -2293,7 +2293,8 @@ export function groupEventsByDay(
       // Stripping HTML *before* matching is not the same thing as reading the display
       // copy, and it is required: Google Calendar's description editor emits `&nbsp;`, so
       // `Born&nbsp;YEAR=1996` has no ordinary space in front of the marker until
-      // entities are decoded. The prefilter keeps that off the hot path — almost no
+      // entities are decoded. `splitNotes` does it, the one reading of a marker the event's
+      // details show and edit by as well. The prefilter keeps that off the hot path — almost no
       // description mentions "year" at all, and one regex test is cheaper than building a
       // detached textarea per event per render.
       const rawDescription = event.description || '';
@@ -2306,7 +2307,7 @@ export function groupEventsByDay(
       );
 
       const plainDescription =
-        showDescription || mayCarryMarker || (hasYearPattern && yearField === 'description')
+        showDescription || (hasYearPattern && yearField === 'description')
           ? FormatUtils.stripHtmlTags(rawDescription)
           : '';
 
@@ -2319,7 +2320,8 @@ export function groupEventsByDay(
       const patternYear = hasYearPattern
         ? EventAge.readPatternYear(yearField === 'title' ? summary : plainDescription, yearPattern)
         : null;
-      const markerYear = mayCarryMarker ? EventAge.readMarkerYear(plainDescription) : null;
+      const marked = mayCarryMarker ? EventAge.splitNotes(rawDescription) : null;
+      const markerYear = marked?.year ?? null;
       const birthYear = patternYear ?? markerYear;
 
       // The occurrence's own year, not the day the row lands on. With
@@ -2381,9 +2383,7 @@ export function groupEventsByDay(
       // The left-hand side is trimmed so a title that was *already* only whitespace is not
       // read as a deletion — nothing was taken away from it, so it keeps the bare count an
       // untitled event has always drawn.
-      const titleWithheld =
-        replacedSummary.replacedWholeField ||
-        (summary.trim() !== '' && replacedSummary.text.trim() === '');
+      const titleWithheld = EventAge.withholdsCount(summary, replacedSummary);
 
       // A private entry's events show none of their words (`private-events.ts`): the title is the
       // placeholder, or a whole-field replacement, and no location or description is drawn, a
@@ -2417,7 +2417,9 @@ export function groupEventsByDay(
           !showDescription || privateText
             ? ''
             : TextReplace.applyTextReplacement(
-                markerYear === null ? plainDescription : EventAge.stripAgeMarker(plainDescription),
+                marked === null || markerYear === null
+                  ? plainDescription
+                  : EventAge.stripAgeMarker(FormatUtils.stripHtmlTags(marked.body)),
                 replacement,
                 'description',
               ).text,

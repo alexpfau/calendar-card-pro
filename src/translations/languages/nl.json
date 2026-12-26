@@ -92,6 +92,7 @@
   "newEvent": "Nieuwe afspraak",
   "eventTitle": "Titel",
   "eventNotes": "Notities",
+  "eventSince": "Sinds",
   "addEvent": "Afspraak toevoegen",
   "movedTo": "Verplaatst naar {time}",
   "undo": "Ongedaan maken",

@@ -12,6 +12,7 @@
  */
 
 import {
+  mdiCakeVariantOutline,
   mdiCalendarBlankOutline,
   mdiCalendarEnd,
   mdiCalendarStart,
@@ -51,6 +52,7 @@ import * as RRule from '../interaction/rrule';
 import type { AvatarData } from '../todos/avatar';
 import * as Localize from '../translations/localize';
 import { getLocalDateKey } from '../utils/dates';
+import * as EventAge from '../utils/event-age';
 import { formatNameList, isolateClockReadings } from '../utils/format';
 import * as Links from '../utils/links';
 import * as Logger from '../utils/logger';
@@ -513,6 +515,7 @@ export class EventPopover extends Shell.PopoverShell {
     // title, as macOS does; by finger or pen it does not, since a field taking the focus raises
     // a phone's keyboard over the popover before anyone asked to type.
     this._editing = undefined;
+    this._yearTyped = undefined;
     this._followPress(false);
     this._press = undefined;
     this._leftDuringPress = undefined;
@@ -1610,7 +1613,14 @@ export class EventPopover extends Shell.PopoverShell {
    * card's language, as the to-do half's are.
    */
   private _card(
-    key: 'eventTitle' | 'eventNotes' | 'addEvent' | 'notAddedTo' | 'notConfirmedIn',
+    key:
+      | 'eventTitle'
+      | 'eventNotes'
+      | 'eventSince'
+      | 'datePickerYear'
+      | 'addEvent'
+      | 'notAddedTo'
+      | 'notConfirmedIn',
   ): string {
     return Localize.getTranslations(this._cardLanguage)[key];
   }
@@ -1966,9 +1976,35 @@ export class EventPopover extends Shell.PopoverShell {
     const key = field === 'title' ? 'summary' : field;
     const changed = original && draft[key] !== original[key];
     const display = this._params?.display;
-    if (!display || changed || this._editing === field) return draft[key];
-    return display[field] ?? draft[key];
+    const editing = this._editing === field;
+    const text = !display || changed || editing ? draft[key] : (display[field] ?? draft[key]);
+    if (field === 'description') return EventAge.splitNotes(text).body;
+    return field === 'title' && !editing ? this._counted(text, draft) : text;
   }
+
+  /**
+   * A title with the count of years its row draws after it, counted anew as the event is edited.
+   *
+   * @param title - The title
+   * @param draft - The draft
+   * @returns The title, with its count where the event has one
+   */
+  private _counted(title: string, draft: Model.Draft): string {
+    const age = this._params?.age;
+    // An empty title field shows what it is for, not a number alone.
+    if (age === false || (this._editable && !title.trim())) return title;
+    const from = age ?? EventAge.splitNotes(draft.description).year;
+    const count =
+      from === null ? null : EventAge.resolveAgeCount(Zone.year(draft.times.start), from);
+    return count === null ? title : EventAge.appendAgeCount(title, count);
+  }
+
+  /**
+   * The notes while they are edited: as they were stored when the edit began, and the words as
+   * typed so far. The draft holds what is stored, its marker included, so a marker typed here
+   * stays in the field until the focus leaves it.
+   */
+  private _notes?: { readonly stored: string; words: string };
 
   private _calendar(id: string): Model.PopoverCalendar | undefined {
     return this._params?.calendars.find((calendar) => calendar.id === id);
@@ -2006,8 +2042,71 @@ export class EventPopover extends Shell.PopoverShell {
           </div>
         </div>
       </div>
-      ${this._renderTime()} ${this._renderCalendar()} ${this._renderLocation()}`;
+      ${this._renderWhen()} ${this._renderCalendar()} ${this._renderLocation()}`;
   }
+
+  /** The time, and after it the year the event counts from, where it has one. */
+  private _renderWhen(): TemplateResult {
+    const year = this._renderYear();
+    return year === nothing ? this._renderTime() : html`${this._renderTime()} ${year}`;
+  }
+
+  /**
+   * The year the title's count is taken from, where the notes hold the marker that says it
+   * (`event-age.ts`): the notes are shown without it, so here is where it is read, changed and,
+   * emptied, removed. Read aloud it is "Since, Year", which says what the field takes. The row stays while an event that had a year is open, so one removed can be
+   * typed again.
+   *
+   * @returns The row, or nothing for an event without a marker
+   */
+  private _renderYear(): TemplateResult | typeof nothing {
+    const year = EventAge.splitNotes(this._draft!.description).year;
+    const had = EventAge.splitNotes(this._original?.description ?? '').year;
+    if (year === null && had === null) return nothing;
+    const name = this._card('eventSince');
+    if (!this._editable) {
+      return html`<div class="cell since field">
+        ${fieldIcon(mdiCakeVariantOutline)}<span class="field-label">${name}</span
+        ><span class="field-value"><span>${year}</span></span>
+      </div>`;
+    }
+    return html`<label class="cell since field">
+      ${fieldIcon(mdiCakeVariantOutline)}<span class="field-label">${name}</span
+      ><input
+        class="plain year"
+        inputmode="numeric"
+        maxlength="4"
+        autocomplete="off"
+        placeholder="–"
+        aria-label=${`${name}, ${this._card('datePickerYear')}`}
+        .value=${this._yearTyped ?? (year === null ? '' : String(year).padStart(4, '0'))}
+        @input=${this._onYearInput}
+        @blur=${() => {
+          this._yearTyped = undefined;
+          this.requestUpdate();
+        }}
+      />
+    </label>`;
+  }
+
+  /** The year as typed so far, until the focus leaves its field. */
+  private _yearTyped?: string;
+
+  /** Four digits are a year and none is no year; anything between waits for the rest. */
+  private readonly _onYearInput = (ev: Event): void => {
+    const field = ev.target as HTMLInputElement;
+    const typed = field.value.replace(/\D/g, '');
+    field.value = typed;
+    this._yearTyped = typed;
+    this.requestUpdate();
+    if (typed.length !== 0 && typed.length !== 4) return;
+    const now = this._draft!.description;
+    const stored = this._original?.description ?? '';
+    // From the notes as stored while their words are the same, so a year typed again finds the
+    // marker's own place, and the same one leaves nothing to save.
+    const from = EventAge.splitNotes(now).body === EventAge.splitNotes(stored).body ? stored : now;
+    this._update({ description: EventAge.writeYear(from, typed === '' ? null : Number(typed)) });
+  };
 
   /**
    * Who the event is for, as the title draws them: its row's (`PopoverParams.people`), or once
@@ -2630,6 +2729,7 @@ export class EventPopover extends Shell.PopoverShell {
 
   private _renderDescription(): TemplateResult | typeof nothing {
     const text = this._displayed('description');
+    if (this._editing !== 'description') this._notes = undefined;
     if (!this._editable || this._editing !== 'description') {
       if (!text && !this._editable) return nothing;
       const pieces = Links.linkText(text);
@@ -2656,15 +2756,20 @@ export class EventPopover extends Shell.PopoverShell {
             <span class="lines">${this._lock('description')}${this._pieces(pieces)}</span>
           </div>`;
     }
+    const stored = this._draft!.description;
+    const notes = (this._notes ??= { stored, words: text });
     return html`<textarea
       class="cell notes"
       rows="3"
       aria-label=${this._card('eventNotes')}
-      .value=${text}
+      .value=${notes.words}
       placeholder=${this._card('eventNotes')}
       @focus=${() => this._enterCell('description')}
       @blur=${() => this._leaveCell('description')}
-      @input=${(ev: Event) => this._update({ description: (ev.target as HTMLTextAreaElement).value })}
+      @input=${(ev: Event) => {
+        notes.words = (ev.target as HTMLTextAreaElement).value;
+        this._update({ description: EventAge.editNotes(notes.stored, notes.words) });
+      }}
     ></textarea>`;
   }
 
@@ -3167,6 +3272,22 @@ export class EventPopover extends Shell.PopoverShell {
       background: transparent;
       color: inherit;
       font: inherit;
+    }
+    .since {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .since .field-value,
+    .plain.year {
+      color: var(--text);
+      font-variant-numeric: tabular-nums;
+    }
+    /* As wide as a year, so its ring is; a press anywhere on the row reaches it. */
+    .plain.year {
+      flex: 0 1 6ch;
+      margin-inline-start: auto;
+      text-align: end;
     }
     .pin {
       flex: none;

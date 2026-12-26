@@ -84,6 +84,7 @@
   "newEvent": "Нова подія",
   "eventTitle": "Назва",
   "eventNotes": "Нотатки",
+  "eventSince": "Відлік з",
   "addEvent": "Додати подію",
   "movedTo": "Перенесено на {time}",
   "undo": "Скасувати",

@@ -66,7 +66,7 @@ const BARE_URL = /\bhttps?:\/\/[^\s<>"']+/gi;
 const SENTENCE_END = /[.,;:!?'"]/;
 
 /** Markup that ends a line, kept as a line break so a description keeps its paragraphs. */
-const LINE_ENDING_MARKUP = /<br\s*\/?>|<\/(?:p|div|li|h[1-6]|tr)\s*>/gi;
+export const LINE_ENDING_MARKUP = /<br\s*\/?>|<\/(?:p|div|li|h[1-6]|tr)\s*>/gi;
 
 /** The private-use characters an anchor's mark is made of: the first and the last. */
 const PRIVATE_USE = [0xe000, 0xf8ff] as const;

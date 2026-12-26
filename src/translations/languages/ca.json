@@ -92,6 +92,7 @@
   "newEvent": "Esdeveniment nou",
   "eventTitle": "Títol",
   "eventNotes": "Notes",
+  "eventSince": "Des de",
   "addEvent": "Afegeix un esdeveniment",
   "movedTo": "Nova hora: {time}",
   "undo": "Desfés",

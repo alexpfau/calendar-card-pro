@@ -13,10 +13,14 @@
  * It is also why one implementation serves anniversaries as well as birthdays: a bracketed
  * number does not claim to be an age, so the card never has to know which it is looking at.
  *
- * Deliberately pure — no DOM and no Lit, in the same spirit as `start-date.ts`. HTML
- * stripping happens in the caller, which already does it for the displayed description.
+ * What reads and counts is pure, with no DOM and no Lit, in the same spirit as `start-date.ts`:
+ * HTML stripping happens in the caller, which already does it for the displayed description. The
+ * last part, for the event's details, works on the notes as stored, markup and all: they are shown
+ * and edited without the marker, and written back with it.
  */
 
+import { stripHtmlTags } from './format';
+import { LINE_ENDING_MARKUP } from './links';
 import * as Logger from './logger';
 import * as Types from '../config/types';
 
@@ -268,4 +272,139 @@ export function appendAgeCount(summary: string, count: number): string {
   const trimmed = summary.trim();
 
   return trimmed.length > 0 ? `${summary} (${count})` : `(${count})`;
+}
+
+/**
+ * Whether a title's count is left off because the title itself is: replaced outright, or emptied by
+ * a pattern (see `appendAgeCount`).
+ *
+ * @param summary The calendar's own title
+ * @param replaced What the calendar's text replacement made of it
+ * @returns Whether no count may be drawn
+ */
+export function withholdsCount(
+  summary: string,
+  replaced: { readonly text: string; readonly replacedWholeField: boolean },
+): boolean {
+  return replaced.replacedWholeField || (summary.trim() !== '' && replaced.text.trim() === '');
+}
+
+//-----------------------------------------------------------------------------
+// THE NOTES AS STORED
+//-----------------------------------------------------------------------------
+
+/**
+ * A tag, skipped whole, or a marker as notes hold it before their markup is stripped, with the
+ * space before it. A tag's text stops at the next `<`, so notes full of `<` stay cheap to read.
+ */
+const STORED = /<[^<>]*>|(\r\n|\s|&nbsp;|&#160;|&#xa0;)?(year[:=])(\d{4})(?!\w)/gi;
+
+/** An event's notes, its marker told apart from its words. */
+export interface MarkedNotes {
+  /** The notes as the details show them: the words, their markup kept, without any marker. */
+  readonly body: string;
+  /** The year the card counts from, or null where the notes hold no marker. */
+  readonly year: number | null;
+  /** Every marker as written, the one that counts first. */
+  readonly markers: readonly string[];
+  /** Set where markup runs through a marker, so `body` is the notes' plain text. */
+  readonly plain?: true;
+}
+
+/**
+ * Rewrites the markers of stored notes and leaves the rest as it is, byte for byte.
+ *
+ * @param raw The notes as stored
+ * @param write What to put in a marker's place, given the space before it and the marker's two parts
+ * @returns The notes
+ */
+function rewriteMarkers(
+  raw: string,
+  write: (space: string, key: string, digits: string) => string,
+): string {
+  return raw.replace(
+    STORED,
+    (
+      all: string,
+      space: string | undefined,
+      key: string | undefined,
+      digits: string,
+      at: number,
+    ) =>
+      key === undefined || (!space && at > 0 && raw[at - 1] !== '>')
+        ? all
+        : write(space ?? '', key, digits),
+  );
+}
+
+/**
+ * Tells an event's notes apart from their marker: the one reading of a marker, which the rows count
+ * by and the details show and edit by.
+ *
+ * It is what `readMarkerYear` finds in the notes' plain text, a line of markup read as a line: the
+ * rows run `Cake<br>YEAR=1971` together, where the marker would be no word of its own.
+ *
+ * @param raw The notes as stored
+ * @returns The words, the year and the markers
+ */
+export function splitNotes(raw: string): MarkedNotes {
+  const none: MarkedNotes = { body: raw, year: null, markers: [] };
+  if (!mayCarryAgeMarker(raw)) return none;
+  const plain = stripHtmlTags(raw.replace(LINE_ENDING_MARKUP, '\n'));
+  const year = readMarkerYear(plain);
+  if (year === null) return none;
+
+  const markers: string[] = [];
+  const body = rewriteMarkers(raw, (_space, key, digits) => {
+    markers.push(key + digits);
+    return '';
+  }).replace(/^(?:[^\S\n]*\r?\n)+/, '');
+  const words = (text: string) => text.replace(/\s+/g, '');
+  if (words(stripHtmlTags(body)) === words(plain.replace(MARKER_GLOBAL, ''))) {
+    return { body: body.trim() === '' ? '' : body, year, markers };
+  }
+  return { body: stripAgeMarker(plain), year, markers: [`YEAR=${year}`], plain: true };
+}
+
+/**
+ * The notes to store once their words were edited: the words as written, then the markers the
+ * edit did not show, on a line of their own. A marker typed among the words takes their place.
+ *
+ * @param raw The notes as they were stored
+ * @param body The words as edited
+ * @returns The notes to store; as they were, byte for byte, where the words did not change
+ */
+export function editNotes(raw: string, body: string): string {
+  const was = splitNotes(raw);
+  if (body === was.body) return raw;
+  if (was.year === null || splitNotes(body).year !== null) return body;
+  const markers = was.markers.join(' ');
+  if (body.trim() === '') return markers;
+  return `${body}${raw.includes('\r\n') ? '\r\n' : '\n'}${markers}`;
+}
+
+/**
+ * The notes to store with another year in their marker, or with none.
+ *
+ * Only the marker that counts changes its year, in its place. Without a year every marker goes, as
+ * the next one would count in its place otherwise.
+ *
+ * @param raw The notes as stored
+ * @param year The year to count from, or null for none
+ * @returns The notes to store
+ */
+export function writeYear(raw: string, year: number | null): string {
+  const was = splitNotes(raw);
+  if (year === was.year) return raw;
+  if (year === null) return was.body;
+  const digits = String(year).padStart(4, '0');
+  if (was.year === null || was.plain) {
+    return was.body.trim() === '' ? `YEAR=${digits}` : `${was.body}\nYEAR=${digits}`;
+  }
+  let first = true;
+  return rewriteMarkers(raw, (space, key, old) => {
+    const marker = space + key + (first ? digits : old);
+    first = false;
+    return marker;
+  });
 }

@@ -92,6 +92,7 @@
   "newEvent": "Neuer Termin",
   "eventTitle": "Titel",
   "eventNotes": "Notizen",
+  "eventSince": "Seit",
   "addEvent": "Termin hinzufügen",
   "movedTo": "Verschoben auf {time}",
   "undo": "Rückgängig",

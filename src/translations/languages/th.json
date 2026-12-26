@@ -97,6 +97,7 @@
   "newEvent": "เหตุการณ์ใหม่",
   "eventTitle": "ชื่อเรื่อง",
   "eventNotes": "โน้ต",
+  "eventSince": "ตั้งแต่ปี",
   "addEvent": "เพิ่มเหตุการณ์",
   "movedTo": "ย้ายไปที่ {time}",
   "undo": "เลิกทำ",

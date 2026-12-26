@@ -7,6 +7,7 @@
 import { DELETE_EVENT_FEATURE, UPDATE_EVENT_FEATURE, calendarSupports } from './calendar-writes';
 import { MERGED_LOCATION_SEPARATOR } from '../config/constants';
 import * as Types from '../config/types';
+import * as EventAge from '../utils/event-age';
 import { stripHtmlTags } from '../utils/format';
 import * as PrivateEvents from '../utils/private-events';
 import * as TextReplace from '../utils/text-replace';
@@ -198,12 +199,13 @@ export function listsSeveralPlaces(event: Types.CalendarEventData, language: str
  *
  * Built from `_source` rather than the row, which carries only what the card draws: a
  * location the grid hides, or any description while `show_description` is off, would be
- * empty there, and the title would carry an age count the card appended. So the popover shows
+ * empty there, and the title would carry the age count of the year the row was drawn with, where
+ * the popover counts again as the event is edited (`ageBase`). So the popover shows
  * every field the event has, whatever the card, a layout or the calendar leaves out of the rows.
  * A calendar's `show_location: false` and `show_description: false` tidy its rows and nothing
  * else; only `private` keeps a field out of the popover. A description keeps its markup, so the
  * popover can keep its links, unless a replacement rewrites it, which the row applies to its
- * plain text. A row `merge_locations` merged shows every location it lists, each as its own
+ * plain text. Its `YEAR=` marker is left out, as it is in a row. A row `merge_locations` merged shows every location it lists, each as its own
  * calendar shows it (`mergedLocation`).
  *
  * A private entry's event shows Private in place of each field it has (`private-events.ts`).
@@ -234,7 +236,7 @@ export function displayText(
   );
   const replaced = (text: string, field: Types.ReplaceField) =>
     TextReplace.applyTextReplacement(text, rule, field).text;
-  const description = source.description ?? '';
+  const description = EventAge.splitNotes(source.description ?? '').body;
   return {
     title: replaced(source.summary ?? '', 'title'),
     location: merged?.text ?? replaced(source.location ?? '', 'location'),
@@ -243,6 +245,33 @@ export function displayText(
         ? replaced(stripHtmlTags(description), 'description')
         : description,
   };
+}
+
+/**
+ * What the popover counts an event's age or anniversary from, beside the marker in its notes, which
+ * it reads itself: the year a calendar's `year_pattern` finds, and whether the title takes no count.
+ *
+ * @param event - A rendered event
+ * @returns The year, or false for a title that takes no count; undefined for neither
+ */
+export function ageBase(event: Types.CalendarEventData): number | false | undefined {
+  if (PrivateEvents.isPrivate(event)) return false;
+  const source = event._source ?? event;
+  const matched = event._matchedConfig;
+  const summary = source.summary ?? '';
+  const rule = TextReplace.resolveTextReplacement(
+    matched?.replace_field,
+    matched?.replace_pattern,
+    matched?.replace_with,
+  );
+  const title = TextReplace.applyTextReplacement(summary, rule, 'title');
+  if (EventAge.withholdsCount(summary, title)) return false;
+  if (!matched?.year_pattern) return undefined;
+  const text =
+    EventAge.resolveYearField(matched.year_field) === 'title'
+      ? summary
+      : stripHtmlTags(source.description ?? '');
+  return EventAge.readPatternYear(text, matched.year_pattern) ?? undefined;
 }
 
 /**

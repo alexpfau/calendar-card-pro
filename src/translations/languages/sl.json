@@ -84,6 +84,7 @@
   "newEvent": "Nov dogodek",
   "eventTitle": "Naslov",
   "eventNotes": "Opombe",
+  "eventSince": "Od",
   "addEvent": "Dodaj dogodek",
   "movedTo": "Premaknjeno na {time}",
   "undo": "Razveljavi",

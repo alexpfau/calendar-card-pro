@@ -92,6 +92,7 @@
   "newEvent": "Gertaera berria",
   "eventTitle": "Izenburua",
   "eventNotes": "Oharrak",
+  "eventSince": "Hasiera",
   "addEvent": "Gehitu gertaera",
   "movedTo": "Ordu berria: {time}",
   "undo": "Desegin",

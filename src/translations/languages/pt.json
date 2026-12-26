@@ -92,6 +92,7 @@
   "newEvent": "Novo evento",
   "eventTitle": "Título",
   "eventNotes": "Notas",
+  "eventSince": "Desde",
   "addEvent": "Adicionar evento",
   "movedTo": "Novo horário: {time}",
   "undo": "Desfazer",

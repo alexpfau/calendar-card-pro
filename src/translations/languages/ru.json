@@ -92,6 +92,7 @@
   "newEvent": "Новое событие",
   "eventTitle": "Название",
   "eventNotes": "Заметки",
+  "eventSince": "Отсчёт с",
   "addEvent": "Добавить событие",
   "movedTo": "Перенесено на {time}",
   "undo": "Отменить",

@@ -84,6 +84,7 @@
   "newEvent": "Нови догађај",
   "eventTitle": "Наслов",
   "eventNotes": "Белешке",
+  "eventSince": "Од",
   "addEvent": "Додај догађај",
   "movedTo": "Премештено на {time}",
   "undo": "Опозови",

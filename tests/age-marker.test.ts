@@ -19,7 +19,7 @@
  * separator turns into `(1)` on every event in the calendar half of the year.
  */
 
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 
 import { buildConfig } from './fixtures';
 import type * as Types from '../src/config/types';
@@ -623,5 +623,98 @@ describe('year_pattern and year_field on the card', () => {
     ).flatMap((day) => day.events);
 
     expect(events.map((e) => e.summary)).toEqual(['Anna (46)', 'Ben']);
+  });
+});
+
+/**
+ * The details edit the notes as stored, so these work on raw text, markup and all. What a user
+ * loses here is gone from their calendar, not from a row: every edit is checked for what is sent.
+ */
+describe('the notes as stored', () => {
+  const rows: Array<[name: string, raw: string, body: string, markers: string[]]> = [
+    ['the marker alone', 'YEAR=1971', '', ['YEAR=1971']],
+    ['on its own line, last', 'Cake\nYEAR=1971', 'Cake', ['YEAR=1971']],
+    ['on its own line, first', 'YEAR=1971\r\nCake', 'Cake', ['YEAR=1971']],
+    ['between lines', 'Cake\nyear:1971\nCandles', 'Cake\nCandles', ['year:1971']],
+    ['in a sentence', 'Born YEAR=1971 in Bristol', 'Born in Bristol', ['YEAR=1971']],
+    ['several', 'YEAR=1971 or YEAR=1972', ' or', ['YEAR=1971', 'YEAR=1972']],
+    ['after a space of HTML', 'Born&nbsp;YEAR=1971', 'Born', ['YEAR=1971']],
+    ['in a paragraph', '<p>YEAR=1971</p><p>Cake</p>', '<p></p><p>Cake</p>', ['YEAR=1971']],
+    ['on a line of HTML', 'Cake<br>YEAR=1971<br>Pie', 'Cake<br><br>Pie', ['YEAR=1971']],
+    ['on its own line, last, with CRLF', 'Cake\r\nYEAR=1971', 'Cake', ['YEAR=1971']],
+    ['after a line break of HTML', 'Cake<br>\nYEAR=1971', 'Cake<br>', ['YEAR=1971']],
+  ];
+
+  it.each(rows)('shows the notes without it: %s', (_name, raw, body, markers) => {
+    expect(EventAge.splitNotes(raw)).toEqual({ body, year: 1971, markers });
+  });
+
+  it.each([
+    'Cake',
+    '',
+    'YEAR = 1971',
+    'YEAR=19711',
+    'Academic Year: 2025',
+    'https://example.com/?a=1&year=2024',
+    'FISCALYEAR=2024',
+    // A tag's own text is not notes, so what looks like a marker there is left alone.
+    '<a href="https://example.com" title="x year=1971">Cake</a>',
+  ])('leaves notes without a marker as they are: %s', (raw) => {
+    expect(EventAge.splitNotes(raw)).toEqual({ body: raw, year: null, markers: [] });
+    expect(EventAge.editNotes(raw, 'Other')).toBe('Other');
+  });
+
+  it('counts on the card what it counts here, a marker on a line of HTML too', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(FROZEN_NOW);
+    onTestFinished(() => void vi.useRealTimers());
+    const shown = displayed(birthday('Cake<br>YEAR=1976<br>Pie'), { show_description: true });
+    expect(shown.summary).toBe('Annas Geburtstag (50)');
+    expect(shown.description).toBe('CakePie');
+  });
+
+  it('shows plain text where markup runs through the marker, and still keeps the year', () => {
+    const raw = '<b>Cake</b> YEAR=<i>1971</i>';
+    expect(EventAge.splitNotes(raw)).toMatchObject({ body: 'Cake', year: 1971, plain: true });
+    expect(EventAge.editNotes(raw, 'Cake')).toBe(raw);
+    expect(EventAge.editNotes(raw, 'Pie')).toBe('Pie\nYEAR=1971');
+    expect(EventAge.writeYear(raw, 1980)).toBe('Cake\nYEAR=1980');
+  });
+
+  it.each(rows)('keeps it through an edit, and the notes unedited byte for byte: %s', (...row) => {
+    const [, raw, body, markers] = row;
+    expect(EventAge.editNotes(raw, body)).toBe(raw);
+    for (const words of ['Bring candles', '', 'Two\nlines\n']) {
+      const stored = EventAge.editNotes(raw, words);
+      expect(EventAge.splitNotes(stored)).toEqual({ body: words, year: 1971, markers });
+      // What the row on the card then counts from, by its own reading.
+      expect(EventAge.readMarkerYear(stored)).toBe(1971);
+    }
+  });
+
+  it('writes the line break the notes use', () => {
+    expect(EventAge.editNotes('Cake\r\nYEAR=1971', 'Pie')).toBe('Pie\r\nYEAR=1971');
+  });
+
+  it('takes a marker typed among the words in place of the one it held', () => {
+    expect(EventAge.editNotes('Cake\nYEAR=1971', 'Cake\nYEAR=1972')).toBe('Cake\nYEAR=1972');
+    expect(EventAge.editNotes('Cake', 'Cake YEAR=1972')).toBe('Cake YEAR=1972');
+    // Half a marker is words so far, and the one held stays.
+    expect(EventAge.editNotes('Cake\nYEAR=1971', 'Cake YEAR=19')).toBe('Cake YEAR=19\nYEAR=1971');
+  });
+
+  it('changes the year in its place, and removes every marker with it', () => {
+    expect(EventAge.writeYear('Born year:1971 in Bristol', 1972)).toBe('Born year:1972 in Bristol');
+    expect(EventAge.writeYear('YEAR=1971 YEAR=1980', 1972)).toBe('YEAR=1972 YEAR=1980');
+    expect(EventAge.writeYear('YEAR=1971 YEAR=1980', null)).toBe('');
+    expect(EventAge.writeYear('Cake\nYEAR=1971', null)).toBe('Cake');
+    expect(EventAge.writeYear('Cake', 1971)).toBe('Cake\nYEAR=1971');
+    expect(EventAge.writeYear('Cake\nYEAR=1971', 1971)).toBe('Cake\nYEAR=1971');
+  });
+
+  it('reads notes full of open tags in linear time', () => {
+    const start = performance.now();
+    EventAge.splitNotes('<'.repeat(200_000) + ' YEAR=1971');
+    expect(performance.now() - start).toBeLessThan(2000);
   });
 });

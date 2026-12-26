@@ -84,6 +84,7 @@
   "newEvent": "Ny händelse",
   "eventTitle": "Titel",
   "eventNotes": "Anteckningar",
+  "eventSince": "Sedan",
   "addEvent": "Lägg till händelse",
   "movedTo": "Flyttad till {time}",
   "undo": "Ångra",

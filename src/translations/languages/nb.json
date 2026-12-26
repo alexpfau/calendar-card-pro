@@ -84,6 +84,7 @@
   "newEvent": "Ny hendelse",
   "eventTitle": "Tittel",
   "eventNotes": "Notater",
+  "eventSince": "Siden",
   "addEvent": "Legg til hendelse",
   "movedTo": "Flyttet til {time}",
   "undo": "Angre",

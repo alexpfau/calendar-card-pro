@@ -105,6 +105,7 @@
   "newEvent": "Uus sündmus",
   "eventTitle": "Pealkiri",
   "eventNotes": "Märkmed",
+  "eventSince": "Alates",
   "addEvent": "Lisa sündmus",
   "movedTo": "Teisaldatud: {time}",
   "undo": "Võta tagasi",

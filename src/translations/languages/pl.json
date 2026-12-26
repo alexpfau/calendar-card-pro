@@ -92,6 +92,7 @@
   "newEvent": "Nowe wydarzenie",
   "eventTitle": "Tytuł",
   "eventNotes": "Notatki",
+  "eventSince": "Od",
   "addEvent": "Dodaj wydarzenie",
   "movedTo": "Przeniesiono na {time}",
   "undo": "Cofnij",

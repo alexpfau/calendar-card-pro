@@ -7,11 +7,13 @@ import { expectTapControl } from './tap-control';
 import * as Constants from '../src/config/constants';
 import type * as Types from '../src/config/types';
 import { CALENDARS_CHANGED_EVENT } from '../src/interaction/calendar-changes';
+import { ageBase } from '../src/interaction/event-details';
 import {
   type DetailContext,
   buildDetailEntry,
   detailPermissions,
 } from '../src/interaction/event-details';
+import { type SearchHost, SearchSession } from '../src/interaction/search-session';
 import type * as Activation from '../src/rendering/activation';
 import { EVENT_POPOVER_TAG } from '../src/rendering/event-popover';
 
@@ -354,6 +356,72 @@ describe('event_tap_action details', () => {
       location: '12 High Street, Germany',
       description: 'Bring the referral',
     });
+  });
+
+  it.each(['list', 'column', 'grid', 'month'])(
+    'hands a birthday over without its marker, and stored as it is: %s',
+    async (view) => {
+      const description = 'Loves lemon cake\nYEAR=1976';
+      const events = [
+        {
+          summary: 'Birthday',
+          start: { date: '2026-06-17' },
+          end: { date: '2026-06-18' },
+          description,
+          uid: 'uid-birthday',
+        },
+      ];
+      const { card, dialogs } = await mount({ ...DETAILS, view }, { events, shows: '' });
+      const target = await vi.waitFor(() => {
+        const found = Array.from(
+          card.shadowRoot!.querySelectorAll<HTMLElement>('[role="button"], button'),
+        ).find((each) => /Birthday/.test(each.textContent! + each.getAttribute('aria-label')));
+        expect(found).toBeDefined();
+        return found!;
+      });
+      expect(card.shadowRoot!.innerHTML).not.toMatch(/YEAR=/);
+      target.click();
+      await settle();
+      const params = dialogs[dialogs.length - 1].dialogParams;
+      expect(params.display).toEqual({
+        title: 'Birthday',
+        location: '',
+        description: 'Loves lemon cake',
+      });
+      expect(params.entry?.description).toBe(description);
+      expect(params.age).toBeUndefined();
+    },
+  );
+
+  it.each([
+    ['the year its pattern finds', { year_field: 'title', year_pattern: '(\\d{4})' }, 1976],
+    ['no count on a title replaced whole', { replace_with: 'Busy' }, false],
+    ['no count on a title a pattern emptied', { replace_pattern: '.*', replace_with: '' }, false],
+    ['the marker’s alone on a title edited', { replace_pattern: ' 1976' }, undefined],
+  ])('hands over what the count is taken from: %s', (_name, entry, age) => {
+    expect(
+      ageBase({
+        summary: 'Anna 1976',
+        start: { date: '2026-06-17' },
+        end: { date: '2026-06-18' },
+        _entityId: 'calendar.anna',
+        _matchedConfig: { entity: 'calendar.anna', ...entry } as Types.EntityConfig,
+      }),
+    ).toBe(age);
+  });
+
+  it('is found by the year its details show, and not by the marker', async () => {
+    const { card } = await mount(
+      {},
+      { events: [{ ...RAW_EVENTS[0], description: 'Lemon YEAR=1976 cake' }] },
+    );
+    const session = new SearchSession(
+      () => (card as unknown as { _searchHost(): SearchHost })._searchHost(),
+      { picked: () => undefined, gone: () => undefined },
+    );
+    expect(session.find('1976').total).toBe(1);
+    expect(session.find('lemon cake').total).toBe(1);
+    expect(session.find('year=').total).toBe(0);
   });
 
   it('shows every location and calendar of a row merge_locations merged, each as its calendar shows it', async () => {

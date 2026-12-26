@@ -84,6 +84,7 @@
   "newEvent": "אירוע חדש",
   "eventTitle": "כותרת",
   "eventNotes": "הערות",
+  "eventSince": "מאז",
   "addEvent": "הוספת אירוע",
   "movedTo": "הועבר ל־{time}",
   "undo": "ביטול",

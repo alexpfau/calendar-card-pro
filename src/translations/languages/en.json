@@ -84,6 +84,7 @@
   "newEvent": "New event",
   "eventTitle": "Title",
   "eventNotes": "Notes",
+  "eventSince": "Since",
   "addEvent": "Add event",
   "movedTo": "Moved to {time}",
   "undo": "Undo",

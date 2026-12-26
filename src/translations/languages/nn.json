@@ -84,6 +84,7 @@
   "newEvent": "Ny hending",
   "eventTitle": "Tittel",
   "eventNotes": "Notat",
+  "eventSince": "Sidan",
   "addEvent": "Legg til hending",
   "movedTo": "Flytta til {time}",
   "undo": "Angre",

@@ -92,6 +92,7 @@
   "newEvent": "Nýr viðburður",
   "eventTitle": "Titill",
   "eventNotes": "Athugasemdir",
+  "eventSince": "Síðan",
   "addEvent": "Bæta við viðburði",
   "movedTo": "Fært á {time}",
   "undo": "Afturkalla",

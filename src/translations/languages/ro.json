@@ -84,6 +84,7 @@
   "newEvent": "Eveniment nou",
   "eventTitle": "Titlu",
   "eventNotes": "Note",
+  "eventSince": "Din",
   "addEvent": "Adaugă eveniment",
   "movedTo": "Mutat la {time}",
   "undo": "Anulează",

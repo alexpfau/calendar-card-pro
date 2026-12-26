@@ -1234,6 +1234,7 @@ class CalendarCardPro extends LitElement {
 
     const language = this.effectiveLanguage;
     const display = EventDetails.displayText(event, language);
+    const age = EventDetails.ageBase(event);
     const locked = EventDetails.privateFields(event, language);
     // A private event's own words never reach the popover; see `privateEntry`.
     const entry = locked ? EventDetails.privateEntry(stored, display) : stored;
@@ -1274,6 +1275,7 @@ class CalendarCardPro extends LitElement {
       calendarId,
       entry,
       display,
+      ...(age !== undefined && { age }),
       ...(locked && { private: { ...locked } }),
       color: calendar.color,
       calendars: [

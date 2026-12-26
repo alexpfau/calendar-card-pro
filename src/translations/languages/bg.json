@@ -97,6 +97,7 @@
   "newEvent": "Ново събитие",
   "eventTitle": "Заглавие",
   "eventNotes": "Бележки",
+  "eventSince": "От",
   "addEvent": "Добавяне на събитие",
   "movedTo": "Преместено за {time}",
   "undo": "Отмяна",

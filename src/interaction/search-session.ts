@@ -27,6 +27,7 @@ import type { SearchPanelHandle, SearchSource } from '../rendering/search-panel'
 import type { AvatarData } from '../todos/avatar';
 import type { TodoSearch } from '../todos/kit';
 import { intlGeneration } from '../translations/intl-locales';
+import * as EventAge from '../utils/event-age';
 import * as EventUtils from '../utils/events';
 import * as FormatUtils from '../utils/format';
 import { stripHtmlTags } from '../utils/format';
@@ -398,6 +399,8 @@ export class SearchSession implements SearchSource {
       // What the popover shows of a location and a description, whatever the rows draw of them.
       // A private entry's event shows Private there, which is no word of its own to find.
       const shown = isPrivate(event) ? null : EventDetails.displayText(event, language);
+      // The year its details show in a row of its own, which stands in none of the three.
+      const year = shown && EventAge.splitNotes((event._source ?? event).description ?? '').year;
       const people = host.peopleOf?.(event);
       return {
         id: JSON.stringify([
@@ -417,8 +420,10 @@ export class SearchSession implements SearchSource {
           title: Search.foldText(title, language),
           location: Search.foldText(location, language),
           unmarked: shown
-            ? Search.foldText(`${shown.location}\n${stripHtmlTags(shown.description)}`, language)
-                .text
+            ? Search.foldText(
+                `${shown.location}\n${stripHtmlTags(shown.description)}\n${year ?? ''}`,
+                language,
+              ).text
             : '',
         },
         start: start.getTime(),

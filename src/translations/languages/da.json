@@ -84,6 +84,7 @@
   "newEvent": "Ny begivenhed",
   "eventTitle": "Titel",
   "eventNotes": "Noter",
+  "eventSince": "Siden",
   "addEvent": "Tilføj begivenhed",
   "movedTo": "Flyttet til {time}",
   "undo": "Fortryd",

@@ -105,6 +105,7 @@
   "newEvent": "Uusi tapahtuma",
   "eventTitle": "Otsikko",
   "eventNotes": "Muistiinpanot",
+  "eventSince": "Vuodesta",
   "addEvent": "Lisää tapahtuma",
   "movedTo": "Siirretty: {time}",
   "undo": "Kumoa",

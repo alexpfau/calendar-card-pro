@@ -92,6 +92,7 @@
   "newEvent": "Naujas įvykis",
   "eventTitle": "Pavadinimas",
   "eventNotes": "Pastabos",
+  "eventSince": "Nuo",
   "addEvent": "Pridėti įvykį",
   "movedTo": "Perkelta į {time}",
   "undo": "Anuliuoti",

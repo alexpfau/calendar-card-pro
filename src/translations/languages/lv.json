@@ -92,6 +92,7 @@
   "newEvent": "Jauns notikums",
   "eventTitle": "Nosaukums",
   "eventNotes": "Piezīmes",
+  "eventSince": "Kopš",
   "addEvent": "Pievienot notikumu",
   "movedTo": "Pārvietots uz {time}",
   "undo": "Atsaukt",

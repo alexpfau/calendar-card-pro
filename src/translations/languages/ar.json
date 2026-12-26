@@ -97,6 +97,7 @@
   "newEvent": "حدث جديد",
   "eventTitle": "العنوان",
   "eventNotes": "ملاحظات",
+  "eventSince": "منذ",
   "addEvent": "إضافة حدث",
   "movedTo": "نُقل إلى {time}",
   "undo": "تراجع",

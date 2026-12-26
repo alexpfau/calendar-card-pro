@@ -23,6 +23,8 @@ export type CardTranslations = Types.Translations &
     stillLoading: string;
     eventTitle: string;
     eventNotes: string;
+    /** Before the year an event's count of years is taken from: a birth, a wedding, a start. */
+    eventSince: string;
     addEvent: string;
     setup: string;
     datePickerTitle: string;

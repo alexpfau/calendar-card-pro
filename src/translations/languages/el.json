@@ -92,6 +92,7 @@
   "newEvent": "Νέο γεγονός",
   "eventTitle": "Τίτλος",
   "eventNotes": "Σημειώσεις",
+  "eventSince": "Από",
   "addEvent": "Προσθήκη γεγονότος",
   "movedTo": "Μετακινήθηκε: {time}",
   "undo": "Αναίρεση",

@@ -84,6 +84,7 @@
   "newEvent": "Nová událost",
   "eventTitle": "Název",
   "eventNotes": "Poznámky",
+  "eventSince": "Od",
   "addEvent": "Přidat událost",
   "movedTo": "Přesunuto na {time}",
   "undo": "Zpět",
