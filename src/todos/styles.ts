@@ -6694,7 +6694,7 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
     .month-under .month-days .month-day-list > .todo-dl-after {
       position: sticky;
       top: 0;
-      z-index: 1;
+      z-index: 2;
       align-items: center;
       box-sizing: border-box;
       block-size: var(--calendar-card-month-foot);
