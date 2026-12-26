@@ -1037,6 +1037,9 @@ describe('the editor’s hover and press (backlog item 558)', () => {
     // own state lights up while ⓘ, Reset or a handle inside it is pressed. A row takes its state
     // from the one control that is the row instead, by :has(); a leaf holds no control of its own.
     const LEAVES = new Set([
+      // Quick Setup's answers, a radio each, and its folded lines, whose text is all they hold.
+      '.answer-row',
+      '.quick-setup-fold',
       '.icon-button',
       '.nav-row',
       '.display-choice',

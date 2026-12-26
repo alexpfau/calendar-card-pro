@@ -1372,6 +1372,38 @@ export function wholeCardPages(): ReadonlyArray<PageDef> {
   return PAGES.filter((page) => WHOLE_CARD_PAGES.has(page.id));
 }
 
+/**
+ * Where a card's setting is found from the overview: its section, the layout whose page it is on, and
+ * its page, as the string keys of their names. A setting on no page has none.
+ *
+ * @param id - Field id
+ * @param layout - The key of the name of the layout it is written for, for a page each layout has
+ * @returns The keys, outermost first
+ */
+export function editorPageOf(id: FieldId, layout?: string): ReadonlyArray<string> {
+  const page = placementOf(id)?.page;
+  return page === undefined ? [] : wayTo(page as PageId | 'overview', layout);
+}
+
+/**
+ * The way to a page from the overview, or to the overview's own Starting Layout, as string keys.
+ *
+ * @param id - The page
+ * @param layout - The key of the layout's name, for a page each layout has
+ * @returns The keys, outermost first
+ */
+export function wayTo(id: PageId | 'overview', layout?: string): ReadonlyArray<string> {
+  const page = PAGES.find((each) => each.id === id);
+  if (page === undefined) return id === 'overview' ? ['overview.layouts'] : [];
+  if (WHOLE_CARD_PAGES.has(page.id)) return ['overview.whole_card', page.titleKey];
+  if (FULL_SIZE_PAGES.has(page.id)) return ['overview.full_size', page.titleKey];
+  return [
+    'overview.layouts',
+    ...(layout === undefined || isUnscopedPage(page.id) ? [] : [layout]),
+    page.titleKey,
+  ];
+}
+
 /** The topics every layout's page lists, in order: every page no layout leaves out. */
 export const TOPIC_PAGES: ReadonlyArray<PageDef> = PAGES.filter((page) => !isUnscopedPage(page.id));
 

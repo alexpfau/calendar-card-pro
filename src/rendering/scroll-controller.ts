@@ -160,7 +160,8 @@ export class ScrollController {
    * and room for every lane where one day of Grid draws more than fit (`dayLanesScrollPx`, backlog
    * item 773), an opened day among them. Read from the configuration the card is fitted with, as
    * the fit is, so a lane a visibility condition hides widens no day, and of the fit drawn, which
-   * in the editor's preview is the preview's own rather than the dashboard's.
+   * in the editor's preview is the preview's own rather than the dashboard's. A layout that
+   * preview holds without the room for it keeps its days readable (`heldDayWidth`).
    */
   get daysScrollPx(): number {
     const view = this._host.effectiveView();
@@ -172,6 +173,7 @@ export class ScrollController {
     }
     const config = this._host.fitConfig();
     const fit = this._host.shownFit();
+    if (fit.held) return ViewConfig.heldDayWidth(view, config, width, fit);
     if (this._crams(view)) {
       return ViewConfig.columnFitCrams(view, config, width, fit)
         ? ViewConfig.resolveMinDayWidth(config, view)

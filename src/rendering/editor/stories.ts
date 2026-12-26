@@ -60,6 +60,21 @@ export interface Story {
 }
 
 /**
+ * A story's options and layouts as the editor's pages hold them (`layout-lines.ts` › `toViews`).
+ *
+ * @param yaml - The same in the YAML's words, taken over
+ * @param weather - Whether the card has weather to show: without it no layout has a forecast
+ * @returns The working form
+ */
+export function shellOf(yaml: Record<string, unknown>, weather = true): Record<string, unknown> {
+  for (const layout of weather ? [] : LAYOUT_NAMES) {
+    const block = yaml[layout];
+    if (isConfigBlock(block)) delete block.weather;
+  }
+  return toViews(yaml);
+}
+
+/**
  * Builds a story whose shell is copied fresh on every call, so nothing a caller does to one
  * configuration can reach the next.
  *
@@ -76,14 +91,7 @@ function story(
   yaml: Readonly<Record<string, unknown>>,
 ): Story {
   const copy = () => structuredClone(yaml) as Record<string, unknown>;
-  const shell = (weather = true) => {
-    const card = copy();
-    for (const layout of weather ? [] : LAYOUT_NAMES) {
-      const block = card[layout];
-      if (isConfigBlock(block)) delete block.weather;
-    }
-    return toViews(card);
-  };
+  const shell = (weather = true) => shellOf(copy(), weather);
   return { id, page, palette, yaml: copy, shell };
 }
 

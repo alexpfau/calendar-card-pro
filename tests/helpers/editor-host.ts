@@ -97,10 +97,12 @@ import {
   TOOLBAR_BUTTON_PATH,
   buildToolbarButtonSchema,
   cardSubforms,
+  narrowSchema,
 } from '../../src/rendering/editor/schemas/card';
 import {
   QUICK_SETUP_CALENDARS_SCHEMA,
   QUICK_SETUP_TAPS_SCHEMA,
+  QUICK_SETUP_TOOLBAR_SCHEMA,
   QUICK_SETUP_WEATHER_SCHEMA,
 } from '../../src/rendering/editor/schemas/quick-setup';
 import { chassisSchemas } from '../../src/rendering/editor/subforms';
@@ -1545,13 +1547,21 @@ function knownIds(): ReadonlySet<FieldId> {
   for (const id of buttonFieldIndex(buildToolbarButtonSchema()).fields.keys()) ids.add(id);
 
   const chassis = chassisSchemas('en');
+  // A narrow card with a start of its own, whose mode is asked too.
+  const NARROW_CARD = {
+    ...Config.DEFAULT_CONFIG,
+    narrow: { view: 'agenda' },
+  } as unknown as SchemaCtx['config'];
   const ctx: SchemaCtx = { view: 'list', config: Config.DEFAULT_CONFIG, language: 'en' };
   const declared: ReadonlyArray<readonly [string, ReadonlyArray<HaFormSchema>]> = [
     ['display', chassis.displayView],
     ['filter', chassis.filter],
     ['quick_setup', QUICK_SETUP_CALENDARS_SCHEMA],
     ['quick_setup', QUICK_SETUP_WEATHER_SCHEMA],
+    ['quick_setup', QUICK_SETUP_TOOLBAR_SCHEMA],
     ['quick_setup', QUICK_SETUP_TAPS_SCHEMA],
+    // The Narrow Start page's fields, which the Layouts step asks with.
+    ['quick_setup', narrowSchema({ ...ctx, config: NARROW_CARD }, false)],
     ['add_calendar', chassis.addCalendar],
     ['entry_calendar', chassis.entryCalendar],
     ...[chassis.peopleName, chassis.peoplePerson, chassis.peopleFilter, chassis.addCalendar].map(
