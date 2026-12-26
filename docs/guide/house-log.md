@@ -132,7 +132,7 @@ The card covers the last seven days, and each entry reads its time and how long 
 ## 🔀 Adapt It
 
 - **Further back.** `start_date: today-89` with `days_to_show: 90` covers three months. Every limit keeps the newest entries, so `compact_events_to_show: 10` under `agenda:` shows the latest ten.
-- **Counted in days.** [`countdown_exact_days: true`](/features/event-content#counting-in-days) reads "40 days ago" rather than "a month ago", and "1 day ago" for yesterday.
+- **Counted in days.** [`countdown_exact_days: true`](/features/event-content#countdown-display) reads "40 days ago" rather than "a month ago", and "1 day ago" for yesterday.
 - **Logging from the card.** A [toolbar](/features/header-toolbar) with its add button logs an entry from the card, but a new event [starts on the hour and lasts an hour](/features/actions#add-event-button). Until it ends it shows its title alone, so move it to before now ahead of **Add**.
 
 ## 📚 Next Steps

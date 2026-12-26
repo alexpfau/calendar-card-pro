@@ -786,7 +786,7 @@ From before v8. The card still reads each, and the visual editor writes the new 
 | `column`                          | object | -       | Now `agenda → day_cards`                                                                                      |
 | `entities`                        | list   | -       | The card's calendars. Now under `profiles`; see [Older Configurations](/features/people#older-configurations) |
 | `todo_lists`                      | list   | -       | The card's to-do lists. Now under `profiles`                                                                  |
-| `identities`                      | list   | -       | People and spaces of v7.2's test versions. Now `profiles`                                                     |
+| `identities`                      | list   | -       | People and spaces of v7.2's test versions, and `belongs_to` under them. Now `profiles`                        |
 | `month → start`                   | string | `month` | `week` is now `month → mode: weeks`                                                                           |
 | `toolbar → view_switcher_layouts` | list   | all     | Now `views`                                                                                                   |
 | `todos → view_in`                 | string | `card`  | `full_size` is now `views` without `todos`, and `overlay → views` with it                                     |

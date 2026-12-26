@@ -53,7 +53,7 @@ What a list can have of its own:
 ### Hiding an Empty List
 
 With `hide_when_empty: true`, a list such as groceries takes no room until there is something on it. **+** still offers
-it, and its first to-do brings it back.
+it, its first to-do brings it back, and what was checked off stays under **Completed**.
 
 ### Showing a List Under Conditions
 
@@ -69,12 +69,11 @@ without a time comes after the all-day events.
 - **Overdue** to-dos are counted on today, such as "⊙ 2" beside the date. A press opens them all.
 - **Completed** ones stay on their day, dimmed. `todos → show_completed: false` hides them.
 - **In Grid,** a to-do that finds no room between the events goes into the day's "+2".
-- **On the small lines** of Month and Grid, a finger opens the to-do, and its circle there checks it off.
-
-::: details When a To-do Shows Twice
-Some integrations, such as Todoist and Habitica, put their tasks on a calendar as well. `show_in_calendar: false` on the
-list leaves the days to that calendar. The visual editor points it out where it can tell.
-:::
+- **On the small lines** of Month and Grid, a mouse can press the circle. A finger opens the to-do, and checks it off there.
+  ::: details When a To-do Shows Twice
+  Some integrations, such as Todoist and Habitica, put their tasks on a calendar as well. `show_in_calendar: false` on the
+  list leaves the days to that calendar. The visual editor points it out where it can tell.
+  :::
 
 ### The Day Line
 
@@ -124,8 +123,8 @@ list alone, and **All** to see every list again. A swipe goes on to the next.
 
 ### A Profile With Several Lists
 
-If Anna has two lists, errands and chores, they stand together under her name, and each to-do says which list it is
-from. **+** asks **Which list?** The list switcher shows her lists one under the other.
+If Anna has two lists and somebody else has one too, hers stand together under her name, and each to-do says which list
+it is from. **+** asks **Which list?** The list switcher shows her lists one under the other.
 
 ### Sidebar Width
 
@@ -165,11 +164,11 @@ view: todos
 | **Today**     | What is overdue, then today: any time, morning, afternoon and tonight |
 | **Scheduled** | Everything with a date: the next seven days, then by month            |
 | **All**       | Every list with its next to-dos                                       |
-| **Completed** | What was checked off, newest first, and a button to clear it          |
+| **Completed** | What was checked off, newest first                                    |
 | **My Lists**  | Each list on a page of its own                                        |
 
-On a wide card the pages are beside the to-dos; on a narrow one they are in a menu under the title. Each device remembers
-the page it was on.
+On a wide card the pages are beside the to-dos; on a narrow one they are in a menu under the title. The view
+opens on **All**, and then where this device was last. **Today** and **Scheduled** need a list that keeps dates.
 
 - **A press on a to-do** lets you [edit it where it is](#editing-in-place). **ⓘ** opens its details.
 - **Add to-do** is at the end of every list and every part of today. The toolbar's **+** adds to the list you are on.
@@ -183,7 +182,9 @@ next full hour once that has passed. **Any Time** adds one for today without a t
 ### Scheduled & Completed in Sections
 
 **Completed** can tell when something was checked off only where the list says so. Local To-do, Google Tasks, iCloud and
-CalDAV do; the rest is under **No Completion Date**.
+CalDAV do; the rest is under **No Completion Date**. Where no list says so, they stand list by list.
+
+**Clear** deletes everything completed on that list, whatever part of the page it is in, after asking.
 
 ### To-dos Per List in All
 
@@ -246,11 +247,12 @@ the to-do is due then. Switching between the two keeps the title, the notes and 
 **Add to-do** at the end of a list opens a line right there. Type a title and press **Return** to add it and go on with
 the next. Under the title:
 
-- **Add Date** offers **Today**, **Tomorrow**, **This Weekend**, **Next Week** and a calendar. With a date there is a time.
+- **Add Date** offers **Today**, **Tomorrow**, **This Weekend**, **Next Week** and a calendar, and
+  **No date** takes it away. With a date there is a time.
 - **Priority** and **Assigned to**, where the card [uses them](#assignees-priority).
 - **ⓘ** opens the whole form, with what you typed.
 
-You see only what the list [can keep](#what-each-list-can-do). What you typed stays until you add it or press **Cancel**.
+You see only what the list [can keep](#what-each-list-can-do). What you typed stays until you add it or press **Cancel** or Escape.
 
 ## ✅ Checking Off & Editing
 
@@ -261,8 +263,9 @@ A press on the title opens its details: change its title, notes, due date or lis
 
 ### Editing in Place
 
-In the To-do view, a press on a to-do edits it where it is, and a press anywhere else saves. **Escape** drops what you
-changed. In the notes, **Return** starts a new line.
+In the To-do view, a press on a to-do edits it where it is. A press anywhere else saves, as does **Return** in the title. **Escape** drops what you
+changed. In the notes, **Return** starts a new line. What is completed, or can't be changed, opens its
+details instead.
 
 ::: details When a Change Does Not Save
 
@@ -299,7 +302,8 @@ Whoever can edit the dashboard can take the lock off, and Home Assistant's own t
 ## 👥 Assignees & Priority
 
 With two profiles or more, a to-do can be given to one or several of them, whoever's list it is on, and it shows their
-faces. It can have a priority too, `!` to `!!!`. Both are in a to-do's details and under **Add to-do**.
+faces. It can have a priority too: **Low** `!`, **Medium** `!!` or **High** `!!!`. Both are in a to-do's details
+and under **Add to-do**, where **None** takes them away.
 
 ```yaml
 todos:
@@ -348,7 +352,7 @@ A list Home Assistant can't reach says **Unavailable** and shows what it last ha
 
 Pick another **List** in its details and press **Save**, or [drag it there](#drag-drop). The card adds it to the new
 list and deletes it from the old one only once the new list shows it, so if anything goes wrong, you have it twice and
-never lose it. It tells you beforehand what the new list can't keep.
+never lose it. It tells you beforehand what the new list can't keep. Reopen a completed one first.
 
 ::: details When a Move Stops Partway
 
@@ -365,9 +369,9 @@ never lose it. It tells you beforehand what the new list can't keep.
 In the To-do view and the sidebar's **Lists**, drag a to-do to another place in its list, or onto another list. With a
 finger, hold it for half a second first.
 
-- **Within a list,** dragging makes your **Custom order**. Sorted by due date, only to-dos without a date can be moved.
+- **Within a list,** dragging makes your **Custom order**. Sorted by due date, only to-dos without a date can be moved,
+  and sorted by title none. The list must take a new order, as Local To-do and the Shopping List do.
 - **From the keyboard,** Alt with an arrow key picks a to-do up, the arrows move it, and Enter drops it.
-- **It needs a list that takes a new order,** as Local To-do and the Shopping List do.
 
 ## 🔎 Searching To-dos
 

@@ -112,7 +112,7 @@ time_grid:
 | `time_grid → allday_band_max_rows` | number | `3`     | Most rows. Where a day has more, its last one ends in "+2", from four rows on it says "+2 more"; a press opens the day's panel |
 
 - **An arrow** at a banner's end says that the event goes on past the days shown.
-- **A banner** shows a label and a title, and nothing else of an event.
+- **A banner** shows a label and a title, and with [`show_duration`](/features/event-content#event-duration) how long it is.
 - **A [to-do](/features/todos#on-calendar-days)** without a time takes a row there too.
 - **On one day with [lanes](/features/lanes),** each lane has its own.
 
@@ -139,7 +139,7 @@ profiles:
 
 - Monday 10:00 to Tuesday 10:00 is a banner, Monday 10:00 to Tuesday 9:59 isn't, and neither is a night shift from
   22:00 to 06:00. It goes by the clock, so a day the clocks change counts as one.
-- On a narrow banner the length goes first, then the end time, then the start, so the title stays.
+- A narrow banner leaves out the length first, then the end time, then the start, so the title stays.
 - A calendar listed twice with opposite filters, as above, keeps some of its long events in the hours.
 - With past events hidden, a banner keeps its earlier days until the whole event has ended.
 
@@ -183,8 +183,8 @@ What fits, in this order: the title, the time, then location and the rest. A sho
 title and then when it starts. What doesn't fit is left out whole, and a press on the event shows it all.
 
 - **Where even one line doesn't fit,** the title is drawn smaller, down to 10 pixels.
-- **A narrow block** gives up the clock first, then the end time. It never shows half a time.
-- **Titles** take three lines at most, or `title_max_lines`.
+- **A narrow block** leaves out the clock icon first, then the end time. It never shows half a time.
+- **Titles** wrap as far as the block goes. `title_max_lines` stops them sooner.
 - **Location and description** are off in Grid. If you turn them on, keep them short:
 
 ```yaml
@@ -208,7 +208,7 @@ time_grid:
 | `time_grid → show_now_line` | boolean | `true`    | Draw it                                                                                                                         |
 | `now_color`                 | string  | `#34d399` | Its color, a shade darker on a light theme and lighter on a dark one. At the top level it colors what is on now in every layout |
 
-An `axis_width` too narrow for the pill, or `show_axis_labels: false`, leaves the line alone.
+It is there while today is on screen, during the hours the card shows. An `axis_width` too narrow for the pill, or `show_axis_labels: false`, leaves the line alone.
 
 ## 📐 Ruling the Axis
 
@@ -278,8 +278,8 @@ On a phone, one day shows every lane, and you swipe to the ones without room. Se
 
 ## 📱 Fitting Narrow Cards
 
-A card too narrow for all its days shows fewer, down to one, always with today, and the arrows or a swipe turn to the
-rest.
+A card too narrow for all its days shows fewer, down to one, with today among them, and the arrows or a swipe turn to the
+rest. Nothing else says that days are missing, so turn the [toolbar](/features/header-toolbar) on.
 
 | Option                                 | Type   | Default | Description                                                                             |
 | -------------------------------------- | ------ | ------- | --------------------------------------------------------------------------------------- |

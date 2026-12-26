@@ -616,7 +616,7 @@ written as a tag.
   and `none` hides them all.
 - A row [merged from several calendars](/features/filtering#labeling-coloring-shared-events)
   draws every part of each calendar's label, a part two calendars share only once.
-- In an [all-day title pill](/features/event-content#a-calendars-label-inside-the-pill), every
+- In an [all-day title pill](/features/event-content#the-all-day-badge), every
   part moves inside the pill, in the same order.
 - Grid view names each picture after its person and each icon after its calendar for screen
   readers, as it does a single label.
@@ -645,7 +645,7 @@ size of the text.
 
 It applies to the rows of list and column view, to grid view's timed blocks, and to month view's
 day list and day panel. The wide month's one-line entries keep their pictures at the size of
-their line, and an [all-day title pill](/features/event-content#a-calendars-label-inside-the-pill)
+their line, and an [all-day title pill](/features/event-content#the-all-day-badge)
 crops its pictures to a circle at the pill's height.
 
 ::: tip Visual Editor

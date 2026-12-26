@@ -121,11 +121,11 @@ tap_action:
   action: expand
 ```
 
-| Option                                  | Type    | Default | Description                                                                                                 |
-| --------------------------------------- | ------- | ------- | ----------------------------------------------------------------------------------------------------------- |
-| `agenda → compact_events_to_show`       | number  | -       | Most events while compact, all calendars together. `0` shows none until the card is expanded                |
-| `agenda → compact_days_to_show`         | number  | -       | Most days while compact: days with events, or dates in a row where `show_empty_days` is on. It counts first |
-| `agenda → compact_events_complete_days` | boolean | `false` | Once a day is started, show all of it, past the limit of events                                             |
+| Option                                  | Type    | Default | Description                                                                                                                  |
+| --------------------------------------- | ------- | ------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `agenda → compact_events_to_show`       | number  | -       | Most events while compact, all calendars together. `0` shows none until the card is expanded                                 |
+| `agenda → compact_days_to_show`         | number  | -       | Most days while compact: days with events, or dates in a row where `show_empty_days` is on. It counts first. `0` is no limit |
+| `agenda → compact_events_complete_days` | boolean | `false` | Once a day is started, show all of it, past the limit of events                                                              |
 
 Day Cards, Grid and Summary ignore these. A card that turns into a List on a phone reads them there.
 
@@ -150,7 +150,7 @@ limit counts.
 ### Preserving Complete Days
 
 With a limit of 5, four events today and six tomorrow, the card shows today's four and one of tomorrow's. With
-`compact_events_complete_days: true` it shows all ten. A day the limit doesn't reach stays hidden.
+`compact_events_complete_days: true` it shows all ten. A day the limit doesn't reach stays hidden, and so does what a calendar's own limit left out.
 
 ### With To-do Lists
 
@@ -181,7 +181,7 @@ under **Compact Mode**, on Agenda's Size & Spacing.
 ::: details Where the Compact Heights Change Nothing
 
 - With rows set in a Sections dashboard's Layout tab, the card keeps their height.
-- Beside a fixed `card_height`, `compact_card_max_height` alone draws the compact card at that height. Add
+- Beside a fixed `card_height`, `compact_card_max_height` alone is how tall the compact card is. Add
   `compact_card_height: auto` to let it fit its events.
 - At full size.
 

@@ -91,7 +91,7 @@ The toolbar names the first month, and each month after it opens under a rule wi
 ## 📚 Next Steps
 
 - [Birthday Ages & Anniversary Counts](/features/event-content#birthday-ages-anniversary-counts) — how to write the marker, and what the card does with it
-- [Countdown Display](/features/event-content#countdown-display) and [Counting in Days](/features/event-content#counting-in-days) — the wording under each event
+- [Countdown Display](/features/event-content#countdown-display) and [Counting in Days](/features/event-content#countdown-display) — the wording under each event
 - [Week Numbers & Visual Separators](/features/layout-appearance#week-numbers-visual-separators) — the rule between months
 - [Tapping an Event](/features/actions#tapping-an-event) — what the popover shows
 - [Searching the Card](/features/header-toolbar#searching-the-card) — what the magnifier finds

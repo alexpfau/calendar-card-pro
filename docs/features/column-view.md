@@ -32,8 +32,9 @@ agenda:
 
 ## 📱 Showing Fewer Columns on Narrow Cards
 
-A card too narrow for all its days shows fewer, always with today, and the toolbar's
-[arrows](/features/header-toolbar#paging-through-dates) or a swipe turn to the rest. A phone shows one or two.
+A card too narrow for all its days shows fewer, with today among them, and the toolbar's
+[arrows](/features/header-toolbar#paging-through-dates) or a swipe turn to the rest. A phone shows one or two. Nothing else says that
+days are missing, so turn the toolbar on.
 
 | Option                                   | Type   | Default | Description                                                                                                    |
 | ---------------------------------------- | ------ | ------- | -------------------------------------------------------------------------------------------------------------- |
@@ -99,7 +100,7 @@ In the visual editor it is **Rows of Days**, on Agenda's Size & Spacing under **
 
 ::: details More About Two Rows
 
-- **Only a card that grows with its events has them.** With a height of its own, rows on a Sections dashboard,
+- **Only a card that grows with its events has them.** With a height or a maximum, rows on a Sections dashboard,
   or at full size, there is one row.
 - **The arrows turn by both rows.** `min_days_to_show` counts the days of both.
 - **With [lanes](#a-row-per-profile)** each row of days has its own names.

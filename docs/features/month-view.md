@@ -42,7 +42,8 @@ Full Month and Weeks need room for titles. On a narrow card, every mode draws th
 
 ## 📅 Full Month
 
-Six weeks, starting with the one that holds the 1st. With `start_date`, it is the month of that day.
+Six weeks, starting with the one that holds the 1st. With `start_date`, it is the month of that day; for
+`start_of_week` and `today+1` it stays today's.
 
 - **Today** has a filled tile. `today_indicator: false` leaves it out.
 - **Days of the months around it** are dimmed. Every 1st says its month, such as "Dec 1", unless `show_month: false`.
@@ -197,9 +198,10 @@ On a page that does scroll, a finger on the list then moves the list and not the
 In a wide month, a timed event is a line: its color, its title and when it starts. An event over whole days is a bar
 across them, and bars come first.
 
-- **A full day** ends in "+2", or from four lines on in "+2 more". A press on it opens the [Day Panel](#the-day-panel).
-- **[To-dos](/features/todos#on-calendar-days)** take the lines the events leave free. The next one due always has a place.
-- **Bars** are tinted in their calendar's color, `event_background_opacity: 20` unless you write another.
+- **Where not all fit,** the day ends in "+2", or from four lines on in "+2 more". A press on that opens the [Day Panel](#the-day-panel).
+- **[To-dos](/features/todos#on-calendar-days)** take the lines the events leave free. One due before the day's first event may take
+  a line from the last.
+- **Bars** are tinted in their calendar's color, `event_background_opacity: 20` unless you write another above `0`.
 
 ### Long Timed Events
 

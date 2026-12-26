@@ -60,7 +60,7 @@ What finds no row is counted over its days, "+3 more", and a press on that lists
 
 ## 🗂️ Months Side by Side
 
-Month Columns turns the planner by a quarter: every month is a column and its days run down it.
+Month Columns puts the months side by side, the days of each running down its column.
 
 ```yaml
 view: year
