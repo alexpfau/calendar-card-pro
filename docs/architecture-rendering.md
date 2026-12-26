@@ -707,7 +707,7 @@ the card's whole body.
   `dockFits`, `calendarWidth`), entering `DOCK_HYSTERESIS` pixels past that line. For Columns and
   Grid that is their own fit at that width, the one the card then draws (`_layoutKeeps`, `_fitAt`):
   the day count may drop, but not into List or `cramp`. One day of Grid keeps the dock while two of
-  its lanes are whole, since its lanes scroll, and by itself while half of them are too
+  its lanes are whole, since its lanes scroll, and by itself while more than half of them are
   (`cramsBesideLists`), counted as `dayLanesScrollPx` draws them. A day opened in place never moves
   it: the dock asks the layout behind (`_sidebarLayout`). Every width rule of the layouts then
   applies to the calendar column unchanged. Whether it shows is the device's

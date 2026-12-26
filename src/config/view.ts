@@ -5048,7 +5048,7 @@ export function columnFitCrams(
 /**
  * Whether a day-column view gives up its form beside the to-do lists: crammed there
  * ({@link columnFitCrams}), except for Grid's one day, whose lanes scroll. Two whole lanes are enough
- * for it where the lists are asked for; lists that open by themselves leave at least half of them. A
+ * for it where the lists are asked for; lists that open by themselves leave more than half of them. A
  * Grid of several days left with one is crammed as ever.
  *
  * @param view - The day-column view
@@ -5068,7 +5068,8 @@ export function cramsBesideLists(
   if (!columnFitCrams(view, config, calendarPx, current)) return false;
   const lanes = laneFit(config, view)?.count ?? 0;
   if (!lanesMayScroll(config, view) || layoutDays(config, view) !== 1 || lanes < 2) return true;
-  return dayLanesWhole(config, calendarPx, lanes) < Math.max(2, unasked ? lanes / 2 : 2);
+  const least = unasked ? Math.max(2, Math.floor(lanes / 2) + 1) : 2;
+  return dayLanesWhole(config, calendarPx, lanes) < least;
 }
 
 /**

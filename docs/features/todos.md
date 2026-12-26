@@ -584,7 +584,7 @@ todos:
 Where the sidebar fits, it starts the same way with or without a toolbar: Automatic (the default)
 opens it, except on a Month card under about 1,000 px, or 1,200 px in its Day List, and beside Columns or Grid where they would
 drop below three days beside it, such as a week of columns under about 760 px, and beside one day of
-Grid whose lanes scroll where fewer than half of them would stay whole; authors can choose Open or
+Grid whose lanes scroll where no more than half of them would stay whole; authors can choose Open or
 Closed instead. A
 toolbar adds the sidebar button, so each viewer can change it, and
 [their device remembers](/features/header-toolbar#what-each-device-remembers). The

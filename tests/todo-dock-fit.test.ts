@@ -1064,8 +1064,8 @@ describe('the sidebar’s fit check against Columns and Grid', () => {
   });
 
   it.each([
-    // Lists that open by themselves leave half of the eight lanes whole; asked for, two are enough.
-    ['auto', 4],
+    // Lists that open by themselves leave more than half of the eight lanes whole; asked for, two are enough.
+    ['auto', 5],
     ['open', 2],
   ])(
     'docks beside one day while enough of its lanes are whole there (%s)',
@@ -1081,7 +1081,7 @@ describe('the sidebar’s fit check against Columns and Grid', () => {
         home(),
       );
       const states: string[] = [];
-      for (const width of sweep(720, 1320, 24)) {
+      for (const width of sweep(720, 1440, 24)) {
         await widen([card], width);
         const { view, days, docked } = drawn(card);
         expect({ view, days }, `${width} px`).toEqual({ view: 'grid', days: 1 });
@@ -1099,6 +1099,23 @@ describe('the sidebar’s fit check against Columns and Grid', () => {
       expect(states.join('')).toMatch(least === 2 ? /^0*1+0*$/ : /^0+1+0+$/);
     },
   );
+
+  it('stays closed by itself where only two of four lanes would be whole', async () => {
+    const card = await mount(
+      {
+        ...EIGHT_LANES,
+        entities: EIGHT_LANES.entities.slice(0, 4),
+        days_to_show: 1,
+        time_grid: { min_lane_width: 180 },
+      },
+      home(),
+    );
+    // 417 px of hours beside the lists at 760 px hold two lanes of 180, at 1,040 px three.
+    await widen([card], 760);
+    expect(drawn(card)).toEqual({ view: 'grid', days: 1, docked: false });
+    await widen([card], 1040);
+    expect(drawn(card).docked).toBe(true);
+  });
 
   it('keeps the dock as it was while a day is open over another layout', async () => {
     type Opening = Card & { _day: { openDay(day: Date, focus: boolean): void; dropDay(): void } };
