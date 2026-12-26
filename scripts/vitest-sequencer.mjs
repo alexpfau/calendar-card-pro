@@ -66,8 +66,8 @@ import { relative, sep } from 'node:path';
  * files made faster with it, `v8-oracle`, `month-cache-key`, `font-size-nesting` and the corpus
  * files, by what they took locally before and after.
  *
- * `month-run`, split since into itself and `month-run-weeks`: the 140 s it took as one, by what the
- * two take locally of what it did.
+ * `month-run`, split since into itself and `month-run-weeks`, and `weeks-run`: from run 51895741904,
+ * each by the speed of its job's other files.
  *
  * A file missing here still runs: it counts as `DEFAULT_WEIGHT`. A stale entry costs only balance,
  * and `tests/vitest-sequencer.test.ts` fails on one naming a file that is gone. To refresh the
@@ -90,6 +90,8 @@ export const WEIGHTS = {
   'tests/v8-oracle.test.ts': 79,
   'tests/editor-routing.test.ts': 60,
   'tests/todo-add-row.test.ts': 72,
+  'tests/month-run.test.ts': 57,
+  'tests/month-run-weeks.test.ts': 54,
   'tests/editor-search-aliases.test.ts': 53,
   'tests/editor-warm-up-corpus-1.test.ts': 49,
   'tests/editor-warm-up-corpus-2.test.ts': 49,
@@ -107,8 +109,6 @@ export const WEIGHTS = {
   'tests/compact-payloads-emitted.dst.test.ts': 47,
   'tests/todo-dock-month-press-1.test.ts': 44,
   'tests/todo-zero-impact-cards-1.test.ts': 43,
-  'tests/month-run.test.ts': 42,
-  'tests/month-run-weeks.test.ts': 42,
   'tests/tap-highlight.test.ts': 40,
   'tests/editor-field-index-walk-1.test.ts': 38,
   'tests/editor-gates.test.ts': 38,
