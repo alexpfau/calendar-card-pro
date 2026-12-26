@@ -22,6 +22,7 @@ import * as Activation from './activation';
 import { type DaySeparator, computeDayBoundaries, resolveSeparator } from './day-separators';
 import { gridBannerAccessibleName, gridEventAccessibleName } from './grid-accessibility';
 import { GRID_BLOCK_GAP_ABOVE, GRID_BLOCK_TOP } from './grid-block';
+import * as Overlaps from './grid-overlaps';
 import type * as LaneRender from './lanes';
 import * as Leaves from './leaves';
 import * as Presentation from './presentation';
@@ -1275,6 +1276,7 @@ function gridTimedEventContentParts(
  * @param horizontal - Where it sits across the column
  * @param mark - The card language's mark, from `TextDirection.languageMark`
  * @param more - What the count opens, the day's panel, and what it is called
+ * @param size - How large the count is drawn, as a share of its own size
  * @returns Rendered overflow block
  */
 function renderOverflow(
@@ -1284,7 +1286,12 @@ function renderOverflow(
   horizontal: BlockHorizontal,
   mark: TextDirection.LanguageMark,
   more?: { readonly name: string; open(button: HTMLElement): void },
+  size = 1,
 ): TemplateResult {
+  const small =
+    size < 1
+      ? styleMap({ 'font-size': `calc(var(--calendar-card-font-size-time) * ${size.toFixed(3)})` })
+      : nothing;
   // A bare numeral, deliberately: the strip is often a sliver too narrow for a word, and the card's
   // "+N more" (`moreEvents`) would ellipsize to nothing there. The hidden summaries are on the
   // title attribute. Its sign still sides with the line it is on, so a card whose language runs
@@ -1306,7 +1313,9 @@ function renderOverflow(
           ? html`<button
               class="grid-event-overflow-label"
               type="button"
+              style=${small}
               aria-label=${more.name}
+              .calendarCardHidden=${overflow.hidden}
               @pointerdown=${stopCardGesture}
               @click=${(ev: MouseEvent) => {
                 stopCardGesture(ev);
@@ -1315,7 +1324,7 @@ function renderOverflow(
             >
               ${label}
             </button>`
-          : html`<div class="grid-event-overflow-label">${label}</div>`
+          : html`<div class="grid-event-overflow-label" style=${small}>${label}</div>`
       }
     </div>
   `;
@@ -2070,12 +2079,13 @@ export function gridDrawsMore(
   config: Types.Config,
   cascadeThresholdMin:
     number | CascadeThreshold.CascadeThresholds = CascadeThreshold.CASCADE_THRESHOLD_FLOOR_MIN,
-  overflowStripPct = Infinity,
+  overflowStripPct: number | Overlaps.OverlapMeasures = Infinity,
   lanes: ReadonlyArray<LaneRender.LaneHead> = [],
 ): boolean {
   if (gridDays.length === 0) return false;
   const maxRows = ViewConfig.resolveTimeGridOption(config, 'allday_band_max_rows');
   const layout = layoutBand(gridDays, maxRows, bandLanes(gridDays, config, lanes));
+  if (config._gridLow && layout.banners.length > 0) return true;
   const counts = isShortBand(maxRows)
     ? bandLastRows(layout).some(({ count }) => count > 0)
     : layout.hidden.some((hidden) => hidden.length > 0);
@@ -2118,8 +2128,10 @@ export function gridDrawsEvent(
 
   const maxRows = ViewConfig.resolveTimeGridOption(config, 'allday_band_max_rows');
   const layout = layoutBand(gridDays, maxRows, bandLanes(gridDays, config, lanes));
-  if (layout.banners.length > 0) return true;
-  if (isShortBand(maxRows) && layout.hidden.some((hidden) => hidden.length > 0)) return true;
+  if (!config._gridLow) {
+    if (layout.banners.length > 0) return true;
+    if (isShortBand(maxRows) && layout.hidden.some((hidden) => hidden.length > 0)) return true;
+  }
 
   const band = Grid.resolveBand(
     ViewConfig.resolveTimeGridOption(config, 'start_time'),
@@ -2151,7 +2163,7 @@ export function gridDrawsRing(
   gridDays: Types.EventsByDay[],
   config: Types.Config,
   cascadeThresholdMin: number | CascadeThreshold.CascadeThresholds,
-  overflowStripPct: number,
+  overflowStripPct: number | Overlaps.OverlapMeasures,
   lanes: ReadonlyArray<LaneRender.LaneHead> = [],
 ): boolean {
   // An all-day event is the band's to judge: where its rows leave the event out, its day's "+N more"
@@ -2200,7 +2212,8 @@ export function ringedMoreColumn(
   config: Types.Config,
   lanes: ReadonlyArray<LaneRender.LaneHead>,
 ): string {
-  const across = bandLanes(gridDays, config, lanes);
+  // On one line with the dates a day has one count, whatever its lanes.
+  const across = config._gridLow ? null : bandLanes(gridDays, config, lanes);
   const ringed = gridDays[column].events.find((event) => event._searchRing === true);
   if (!across || !ringed) return String(column + 2);
   const [first] = overLanes({ event: ringed, placement: OWN_DAY }, across);
@@ -2268,7 +2281,7 @@ export function renderGridGroupedEvents(
   now: Date = new Date(),
   cascadeThresholdMin:
     number | CascadeThreshold.CascadeThresholds = CascadeThreshold.CASCADE_THRESHOLD_FLOOR_MIN,
-  overflowStripPct = Infinity,
+  overflowStripPct: number | Overlaps.OverlapMeasures = Infinity,
   eventsTappable = false,
   dayAdd?: Activation.DayAddButtons,
   bandOpenForNew = false,
@@ -2294,7 +2307,9 @@ export function renderGridGroupedEvents(
   const maxLanes = ViewConfig.resolveTimeGridOption(config, 'max_simultaneous_events');
   const showNowLine = ViewConfig.resolveTimeGridOption(config, 'show_now_line');
   const showAxisLabels = ViewConfig.resolveTimeGridOption(config, 'show_axis_labels');
-  const maxRows = ViewConfig.resolveTimeGridOption(config, 'allday_band_max_rows');
+  // Too low for a band: what it would hold is a count beside each date.
+  const low = config._gridLow === true;
+  const maxRows = low ? 0 : ViewConfig.resolveTimeGridOption(config, 'allday_band_max_rows');
   const headerGap = ViewConfig.resolveTimeGridOption(config, 'day_header_gap');
   const weekendTint = ViewConfig.resolveTimeGridOption(config, 'weekend_background_color');
   const todayTint = ViewConfig.resolveTimeGridOption(config, 'today_background_color');
@@ -2315,8 +2330,8 @@ export function renderGridGroupedEvents(
   // the day rules, so nothing of a day without them changes. A day whose to-dos need its band's
   // last row for "+N more", which a banner holds, has the band laid out again keeping it; a kept
   // row only ever adds to the next, so this ends within one round per day.
-  const across = bandLanes(gridDays, config, lanes);
-  const short = isShortBand(maxRows);
+  const across = low ? undefined : bandLanes(gridDays, config, lanes);
+  const short = !low && isShortBand(maxRows);
   const todoInput = (layout: BandLayout): TodoGridInput => ({
     days: gridDays.map((day) => day.todos),
     showLabels: config.show_labels !== false,
@@ -2351,7 +2366,7 @@ export function renderGridGroupedEvents(
     },
   });
   const leaves = todoLeavesOf(gridDays);
-  const keep = new Set<number>();
+  const keep = new Set<number>(low ? gridDays.keys() : []);
   let layout = layoutBand(gridDays, maxRows, across, keep);
   let todos = leaves?.grid(todoInput(layout));
   for (let round = 0; leaves && todos && round < layout.hidden.length; round++) {
@@ -2403,7 +2418,12 @@ export function renderGridGroupedEvents(
   // event of their own the band opens one row for it, sized by that banner as every row here is
   // by its banners. A height written for the row instead would restate the banner's padding and
   // line height, a second copy of both for the band to drift from.
-  const bandRows = Math.max(bannerRows, todos?.bandRows ?? 0, moreRows, bandOpenForNew ? 1 : 0);
+  const bandRows = Math.max(
+    bannerRows,
+    low ? 0 : (todos?.bandRows ?? 0),
+    low ? 0 : moreRows,
+    bandOpenForNew ? 1 : 0,
+  );
   const banded = bandRows > 0;
   // What runs the length of a day column, the tints and the day rules, is drawn in two pieces
   // while there is a band: the band's in the band's box and the body's below it. With no band
@@ -2584,28 +2604,29 @@ export function renderGridGroupedEvents(
       };
     }),
     ...mores.map(({ day, column, row, count, todos: own, item }) => {
-      const more = drawMore(day, column, row, count, own, count - own, item !== undefined);
+      const more = drawMore(day, column, row, count, own, count - own, low || item !== undefined);
       return {
         day,
         column,
-        end: endRow(column, 1, row, item ?? nothing, count > 0 ? more : nothing),
+        // Beside its date, where there is no band.
+        end: low ? more : endRow(column, 1, row, item ?? nothing, count > 0 ? more : nothing),
       };
     }),
     // In the order they are read, which none leaves as its column comes to hold to-dos alone: one that
     // moved would lose focus.
   ].sort((a, b) => a.column - b.column);
   const bandParts = withTodoPart(
-    [...banners.map((banner) => drawBanner(banner, banner.row)), ...ends.map(({ end }) => end)],
+    low
+      ? []
+      : [...banners.map((banner) => drawBanner(banner, banner.row)), ...ends.map(({ end }) => end)],
     todos?.band,
   );
   // One that stays keeps its element, however many banners come before it, and the panel it opened.
-  const bandKeys = [
-    ...banners.map((_banner, index) => String(index)),
-    ...ends.map(
-      ({ day, column }) =>
-        `more ${across ? across[column].key : FormatUtils.getLocalDateKey(new Date(day.timestamp))}`,
-    ),
-  ];
+  const endKeys = ends.map(
+    ({ day, column }) =>
+      `more ${across ? across[column].key : FormatUtils.getLocalDateKey(new Date(day.timestamp))}`,
+  );
+  const bandKeys = low ? [] : [...banners.map((_banner, index) => String(index)), ...endKeys];
   const bandItems = repeat(
     bandParts,
     (_part, index) => bandKeys[index] ?? 'todos',
@@ -2614,7 +2635,7 @@ export function renderGridGroupedEvents(
 
   return html`
     <div
-      class=${`grid-container${scrolls && showAxisLabels ? ' axis-pinned' : ''}${acrossLanes ? ' lanes-across' : ''}${takesHours ? ' takes-hours' : ''}`}
+      class=${`grid-container${scrolls && showAxisLabels ? ' axis-pinned' : ''}${acrossLanes ? ' lanes-across' : ''}${takesHours ? ' takes-hours' : ''}${low ? ' grid-low' : ''}`}
       style=${styleMap({
         gridTemplateColumns: `${axisWidth} repeat(${gridDays.length}, minmax(${dayFloor}, 1fr))`,
         columnGap: gutter,
@@ -2673,21 +2694,30 @@ export function renderGridGroupedEvents(
     >
       ${renderDayTints(gridDays, hass, weekendTint, todayTint, bodyRows)}
       <div class="grid-head">
-        ${dayNote?.headed ? nothing : renderWeekNumbers(gridDays, config)}
+        ${dayNote?.headed || low ? nothing : renderWeekNumbers(gridDays, config)}
         ${withTodoPart(
           gridDays.map((day, index) => {
+            const end = low ? ends.findIndex(({ column }) => column === index) : -1;
+            const note =
+              end < 0
+                ? dayNote?.note
+                : repeat(
+                    [ends[end]],
+                    () => endKeys[end],
+                    (count) => count.end,
+                  );
             const header = dayNote?.headed
-              ? renderUndated(day, dayNote.note, dayLabelIds[index], language)
+              ? renderUndated(day, note ?? nothing, dayLabelIds[index], language)
               : renderDayHeader(
                   day,
                   config,
                   language,
                   index,
-                  weatherForecasts,
+                  low ? undefined : weatherForecasts,
                   hass,
                   dayLabelIds[index],
                   dayAdd,
-                  dayNote?.note,
+                  note,
                 );
             return named
               ? renderNamedDay(header, day, index, lanes, (lane, at) =>
@@ -2702,7 +2732,7 @@ export function renderGridGroupedEvents(
                 )
               : header;
           }),
-          todos?.head,
+          low ? undefined : todos?.head,
         )}
       </div>
       <div class="grid-allday-row">
@@ -2838,7 +2868,7 @@ function renderWeekNumbers(
  */
 function renderUndated(
   day: Types.EventsByDay,
-  note: TemplateResult | typeof nothing,
+  note: unknown,
   dayLabelId: string | undefined,
   language: string,
 ) {
@@ -2880,7 +2910,7 @@ function renderUndated(
  * @param dayLabelId - The day's id, given only while the day's events are tap targets or the
  *   header is the day's add button
  * @param dayAdd - How to draw the header as the day's add button, or undefined for none
- * @param note - What an opened day that holds nothing says under its date
+ * @param note - What an opened day that holds nothing says under its date, or the count beside it
  * @returns Rendered header
  */
 function renderDayHeader(
@@ -2892,7 +2922,7 @@ function renderDayHeader(
   hass?: Types.Hass | null,
   dayLabelId?: string,
   dayAdd?: Activation.DayAddButtons,
-  note?: DayNote['note'],
+  note?: unknown,
 ): TemplateResult {
   const dayDate = new Date(day.timestamp);
   const { isToday, isTomorrow, isPast } = Leaves.classifyDay(day.timestamp);
@@ -3036,6 +3066,8 @@ interface DayBlocks {
   overflowBlocks: Array<{
     overflow: { startMin: number; endMin: number; hidden: Types.CalendarEventData[] };
     horizontal: BlockHorizontal;
+    /** The strip's share of the column. */
+    widthPct: number;
     span: Grid.BlockSpan;
   }>;
 }
@@ -3043,7 +3075,12 @@ interface DayBlocks {
 /** What each day was last laid out into, and by what (`layoutDayBlocks`). */
 const laidOut = new WeakMap<
   Types.EventsByDay,
-  { readonly config: Types.Config; readonly by: string; readonly blocks: DayBlocks }
+  {
+    readonly config: Types.Config;
+    readonly by: string;
+    readonly blocks: DayBlocks;
+    readonly shares: boolean;
+  }
 >();
 
 /**
@@ -3058,7 +3095,8 @@ const laidOut = new WeakMap<
  * @param maxLanes - Overlap cap
  * @param cascadeThresholdMin - Minutes below an earlier event a later one must start to be
  *   drawn over it, under the cascade: one for every event, or one per `text_scale`
- * @param overflowStripPct - Width the `+N` strip prefers, as a percentage of the column
+ * @param overflowStripPct - Width the `+N` strip prefers, as a percentage of the column, or what
+ *   overlapping events are laid out by
  * @param lanes - The lanes the day is divided among, in order, or none
  * @returns The blocks and the strips
  */
@@ -3068,19 +3106,28 @@ function layoutDayBlocks(
   config: Types.Config,
   maxLanes: number,
   cascadeThresholdMin: number | CascadeThreshold.CascadeThresholds,
-  overflowStripPct: number,
+  overflowStripPct: number | Overlaps.OverlapMeasures,
   lanes: ReadonlyArray<LaneRender.LaneHead>,
 ): DayBlocks {
+  const measures = typeof overflowStripPct === 'number' ? null : overflowStripPct;
+  const scale = measures?.scale ?? null;
+  const headed = ViewConfig.resolveTimeGridOption(config, 'lane_headers') !== 'never';
   const by = [
     band.startMin,
     band.endMin,
     maxLanes,
-    overflowStripPct,
+    typeof overflowStripPct === 'number' ? overflowStripPct : '',
+    scale && Object.values(scale).join(),
     typeof cascadeThresholdMin === 'number' ? cascadeThresholdMin : [...cascadeThresholdMin].join(),
-    ...lanes.map((lane) => `${lane.key}\n${lane.name}`),
+    ...lanes.map(({ key, name, avatar, labels }) =>
+      [key, name, avatar?.profile, ...labels.map(({ value }) => value)].join('\n'),
+    ),
   ].join('\n');
   const known = laidOut.get(day);
-  if (known?.config === config && known.by === by) return known.blocks;
+  if (known?.config === config && known.by === by) {
+    if (measures && known.shares) measures.shares = true;
+    return known.blocks;
+  }
   const { timed } = sortDayEvents(day);
   // Lanes are shared out among events that overlap, so the set they are computed over
   // decides how wide each drawn block is. Handing `layoutLanes` the whole day let an event
@@ -3099,6 +3146,8 @@ function layoutDayBlocks(
   const overflowBlocks: Array<{
     overflow: { startMin: number; endMin: number; hidden: Types.CalendarEventData[] };
     horizontal: BlockHorizontal;
+    /** The strip's share of the column. */
+    widthPct: number;
     span: Grid.BlockSpan;
   }> = [];
 
@@ -3111,13 +3160,17 @@ function layoutDayBlocks(
       ? lanes.map((lane) => visible.filter((event) => Lanes.eventLaneKey(event) === lane.key))
       : [visible];
   const count = groups.length;
+  let shares = false;
 
   groups.forEach((members, laneIndex) => {
     const at = (pct: number) => (count === 1 ? pct : Grid.intoLane(pct, laneIndex, count));
     const lane = lanes[laneIndex] && { key: lanes[laneIndex].key, name: lanes[laneIndex].name };
-    // The strip's preferred width is a share of the whole day, and the layouts below share out
-    // one lane as though it were the day.
-    const stripPct = overflowStripPct * count;
+    // Both are shares of the whole day, and the layouts below share out one lane as though it
+    // were the day.
+    const { stripPct, readable } =
+      typeof overflowStripPct === 'number'
+        ? { stripPct: overflowStripPct * count, readable: undefined }
+        : Overlaps.overlapWidths(scale, band, config, count, headed ? lanes[laneIndex] : undefined);
 
     if (cascade) {
       const layout = Grid.layoutCascade(members, band, {
@@ -3131,8 +3184,10 @@ function layoutDayBlocks(
         maxDepth: Grid.CASCADE_MAX_DEPTH,
         maxLanes,
         stripPct,
+        readable,
       });
 
+      shares ||= layout.placed.some(({ x0Pct, contentX1Pct }) => contentX1Pct - x0Pct < 100);
       for (const placed of layout.placed) {
         const event =
           count === 1
@@ -3152,12 +3207,14 @@ function layoutDayBlocks(
         overflowBlocks.push({
           overflow,
           horizontal: spanHorizontal(overflow.x0Pct, overflow.x1Pct),
+          widthPct: overflow.x1Pct - overflow.x0Pct,
           span: overflow,
         });
       }
     } else {
-      const { placed, overflows } = Grid.layoutLanes(members, maxLanes, stripPct);
+      const { placed, overflows } = Grid.layoutLanes(members, maxLanes, stripPct, readable);
 
+      shares ||= placed.some(({ laneCount }) => laneCount > 1);
       for (const side of placed) {
         const event =
           count === 1 ? side : { ...side, x0Pct: at(side.x0Pct), x1Pct: at(side.x1Pct) };
@@ -3175,6 +3232,7 @@ function layoutDayBlocks(
         overflowBlocks.push({
           overflow,
           horizontal: spanHorizontal(overflow.x0Pct, overflow.x1Pct),
+          widthPct: overflow.x1Pct - overflow.x0Pct,
           span: overflow,
         });
       }
@@ -3182,7 +3240,8 @@ function layoutDayBlocks(
   });
 
   const result = { blocks, overflowBlocks };
-  laidOut.set(day, { config, by, blocks: result });
+  laidOut.set(day, { config, by, blocks: result, shares });
+  if (measures && shares) measures.shares = true;
   return result;
 }
 
@@ -3197,7 +3256,8 @@ function layoutDayBlocks(
  * @param maxLanes - Overlap cap
  * @param cascadeThresholdMin - Minutes below an earlier event a later one must start to be
  *   drawn over it, under the cascade: one for every event, or one per `text_scale`
- * @param overflowStripPct - Width the `+N` strip prefers, as a percentage of the column
+ * @param overflowStripPct - Width the `+N` strip prefers, as a percentage of the column, or what
+ *   overlapping events are laid out by
  * @param showNowLine - Whether the now line is enabled
  * @param now - Instant to draw the now line at
  * @param weatherForecasts - Weather forecasts for event badges
@@ -3219,7 +3279,7 @@ function renderDayBody(
   columnIndex: number,
   maxLanes: number,
   cascadeThresholdMin: number | CascadeThreshold.CascadeThresholds,
-  overflowStripPct: number,
+  overflowStripPct: number | Overlaps.OverlapMeasures,
   showNowLine: boolean,
   now: Date,
   weatherForecasts?: Types.WeatherForecasts,
@@ -3351,7 +3411,7 @@ function renderDayBody(
               : nothing;
           },
         )}
-        ${overflowBlocks.map(({ overflow, horizontal }, index) => {
+        ${overflowBlocks.map(({ overflow, horizontal, widthPct }, index) => {
           const placement = Grid.computeEventPlacement(overflow.startMin, overflow.endMin, band);
 
           return placement
@@ -3367,6 +3427,9 @@ function renderDayBody(
                   )}, ${Leaves.dayName(dayDate, language)}`,
                   open: (button) => openDay(Dates.startOfDay(dayDate), button),
                 },
+                typeof overflowStripPct === 'number'
+                  ? 1
+                  : Overlaps.countScale(overflowStripPct.scale, widthPct, overflow.hidden.length),
               )
             : nothing;
         })}

@@ -20,6 +20,7 @@ import { Recorder, deliverWidth, settle } from './helpers/zero-impact';
 import * as Constants from '../src/config/constants';
 import * as TodoConfig from '../src/config/todo-config';
 import type * as Types from '../src/config/types';
+import * as ViewConfig from '../src/config/view';
 import { HOLD_MS } from '../src/todos/drag';
 import { todoStyles } from '../src/todos/styles';
 import * as Loader from '../src/utils/todos-loader';
@@ -1035,6 +1036,142 @@ describe('the sidebar’s fit check against Columns and Grid', () => {
       expect(drawn(beside).view, `${width}`).toBe('column');
       expect(drawn(beside).docked, `${width}`).toBe(false);
       expect(drawn(card), `${width}`).toEqual({ ...drawn(beside), docked: true });
+    }
+  });
+
+  /** Eight people's lanes in Grid: 512 px at the least, more than the calendar column has. */
+  const EIGHT_LANES = {
+    view: 'grid',
+    lanes: true,
+    time_grid: { min_lane_width: 64 },
+    entities: Array.from({ length: 8 }, (_, at) => `calendar.person_${at}`),
+    todo_lists: [CHORES],
+  };
+
+  it('docks beside one day of lanes that scroll, and not beside several days left with one', async () => {
+    const hass = home();
+    const one = await mount({ ...EIGHT_LANES, days_to_show: 1 }, hass);
+    const several = await mount({ ...EIGHT_LANES, days_to_show: 3 }, hass);
+    for (const width of [716, 724, 800, 960]) {
+      await widen([one, several], width);
+      expect(drawn(one), `${width} px`).toEqual({ view: 'grid', days: 1, docked: width > 720 });
+      expect(drawn(several).docked, `${width} px`).toBe(false);
+    }
+    // Every lane is there still, a scroll away.
+    expect(one.shadowRoot!.querySelectorAll('.lane-header')).toHaveLength(8);
+    await widen([one], 716);
+    expect(drawn(one).docked).toBe(false);
+  });
+
+  it.each([
+    // Lists that open by themselves leave more than half of the eight lanes whole; asked for, two are enough.
+    ['auto', 5],
+    ['open', 2],
+  ])(
+    'docks beside one day while enough of its lanes are whole there (%s)',
+    async (sidebar, least) => {
+      const lane = 180;
+      const card = await mount(
+        {
+          ...EIGHT_LANES,
+          days_to_show: 1,
+          time_grid: { min_lane_width: lane },
+          todos: { sidebar },
+        },
+        home(),
+      );
+      const states: string[] = [];
+      for (const width of sweep(720, 1440, 24)) {
+        await widen([card], width);
+        const { view, days, docked } = drawn(card);
+        expect({ view, days }, `${width} px`).toEqual({ view: 'grid', days: 1 });
+        states.push(docked ? '1' : '0');
+        if (!docked) continue;
+        // What a day has beside the hour axis and the card's padding, in lanes as wide as drawn.
+        const { _scroll, config } = card as unknown as {
+          _scroll: { daysScrollPx: number };
+          config: Types.Config;
+        };
+        const beside = ViewConfig.computeColumnThresholdPxFor(config, 1, 'grid') - 8 * lane;
+        const room = TodoConfig.calendarWidth(width) - beside;
+        expect((room * 8) / _scroll.daysScrollPx, `${width} px`).toBeGreaterThan(least - 0.01);
+      }
+      expect(states.join('')).toMatch(least === 2 ? /^0*1+0*$/ : /^0+1+0+$/);
+    },
+  );
+
+  it('stays closed by itself where only two of four lanes would be whole', async () => {
+    const card = await mount(
+      {
+        ...EIGHT_LANES,
+        entities: EIGHT_LANES.entities.slice(0, 4),
+        days_to_show: 1,
+        time_grid: { min_lane_width: 180 },
+      },
+      home(),
+    );
+    // 417 px of hours beside the lists at 760 px hold two lanes of 180, at 1,040 px three.
+    await widen([card], 760);
+    expect(drawn(card)).toEqual({ view: 'grid', days: 1, docked: false });
+    await widen([card], 1040);
+    expect(drawn(card).docked).toBe(true);
+  });
+
+  it('counts the hours as wide as a size only the page can say draws them', async () => {
+    const font = { px: 28 };
+    const computed = window.getComputedStyle.bind(window);
+    const spy = vi
+      .spyOn(window, 'getComputedStyle')
+      .mockImplementation((element, pseudo) =>
+        element.closest('ha-card > .grid-scale-probe')
+          ? ({ fontSize: `${font.px}px` } as CSSStyleDeclaration)
+          : computed(element, pseudo),
+      );
+    const people = (time_font_size: string) => ({
+      ...EIGHT_LANES,
+      entities: EIGHT_LANES.entities.slice(0, 3),
+      days_to_show: 1,
+      time_grid: { min_lane_width: 180, time_font_size },
+    });
+    const hass = home();
+    const written = await mount(people('28px'), hass);
+    const relative = await mount(people('1.75rem'), hass);
+    const assumed = await mount(people('12px'), hass);
+    const docks: string[] = [];
+    for (const width of sweep(720, 1000, 20)) {
+      await widen([written, relative, assumed], width);
+      expect(drawn(relative), `${width} px`).toEqual(drawn(written));
+      docks.push(`${drawn(relative).docked}/${drawn(assumed).docked}`);
+    }
+    expect(docks).toContain('false/true');
+    // The page draws them smaller, and the sidebar is decided anew.
+    await widen([written, relative, assumed], 740);
+    expect(drawn(relative).docked).toBe(false);
+    font.px = 12;
+    (relative as unknown as { requestUpdate(): void }).requestUpdate();
+    await settle([relative]);
+    expect(drawn(relative)).toEqual(drawn(assumed));
+    expect(drawn(relative).docked).toBe(true);
+    spy.mockRestore();
+  });
+
+  it('keeps the dock as it was while a day is open over another layout', async () => {
+    type Opening = Card & { _day: { openDay(day: Date, focus: boolean): void; dropDay(): void } };
+    const hass = home();
+    const layout = { ...EIGHT_LANES, toolbar: { show: true } };
+    // A month docks at 800 px but opens the lists by itself from 1,000 px only; List keeps them.
+    for (const [view, docked] of [
+      ['list', true],
+      ['month', false],
+    ] as const) {
+      const card = (await mount({ ...layout, view }, hass)) as Opening;
+      await widen([card], 800);
+      expect(drawn(card).docked, view).toBe(docked);
+      card._day.openDay(new Date(2026, 10, 21), false);
+      await settle([card]);
+      expect(drawn(card), view).toMatchObject({ view: 'grid', days: 1, docked });
+      await widen([card], 804);
+      expect(drawn(card), view).toMatchObject({ view: 'grid', docked });
     }
   });
 

@@ -3803,8 +3803,9 @@ function dayColumnViewOverheadPx(
  * the arithmetic rather than a special case guarding it.
  *
  * A non-pixel `time_font_size` (`1.5em`, `larger`, `calc(…)`) cannot be resolved without
- * a layout context, so it falls back to the base font and the factor is 1 again: the
- * unscaled constant, which is precisely what shipped before this scaled anything and so
+ * a layout context. Where Grid draws lanes, the card measures it (`_gridTimeFontPx`), since how
+ * many stay whole decides the sidebar. Elsewhere it falls back to the base font and the factor is
+ * 1 again: the unscaled constant, which is precisely what shipped before this scaled anything and so
  * is strictly no worse. Deliberately no warning — `time_font_size` is card-wide and
  * behaves correctly in list and column view, so warning from grid would fire on
  * configurations that are fine.
@@ -3822,7 +3823,8 @@ function maxContentAxisPx(config: Types.Config, view: Types.EffectiveView): numb
 }
 
 /**
- * The hour labels' size in pixels, the base size where only layout can resolve it.
+ * The hour labels' size in pixels: where only layout can resolve it, as the card measured it, or the
+ * base size where it did not.
  *
  * @param config - Merged configuration, defaults already applied
  * @param view - Effective view, so a `time_grid:` block override is honored
@@ -3831,12 +3833,26 @@ function maxContentAxisPx(config: Types.Config, view: Types.EffectiveView): numb
 function axisFontPx(config: Types.Config, view: Types.EffectiveView): number {
   return parsePixelLength(
     String(resolveViewOption(config, 'time_font_size', view)),
-    GRID_AXIS_BASE_FONT_PX,
+    config._gridTimeFontPx ?? GRID_AXIS_BASE_FONT_PX,
   );
 }
 
 /** A font size the reservation reads exactly: a pixel length. */
 const PIXEL_FONT = /^\d+(?:\.\d+)?px$/i;
+
+/**
+ * The font sizes Grid is laid out by that only the page can resolve, such as `1.5rem` or a variable.
+ *
+ * @param config - Merged configuration, defaults already applied
+ * @returns Each as written: the hours' and counts', and the events' titles'
+ */
+export function relativeGridFonts(config: Types.Config): { time?: string; title?: string } {
+  const read = (option: 'time_font_size' | 'event_font_size') => {
+    const size = String(resolveViewOption(config, option, 'grid')).trim();
+    return PIXEL_FONT.test(size) ? undefined : size;
+  };
+  return { time: read('time_font_size'), title: read('event_font_size') };
+}
 
 /**
  * Whether Grid's axis has room for the now pill. A content-sized axis always does: the pill reaches
@@ -4041,8 +4057,24 @@ export function dayLanesScrollPx(
   const room = gridDayRoomPx(config, widthPx);
   const { fits, scrolls } = dayLanePx(config, opened);
   if (lanes * fits <= room) return 0;
-  const whole = Math.max(1, Math.floor(room / scrolls - LANE_PEEK));
+  // Two whole ones wherever there is room for them, whatever is left of the next.
+  const whole = Math.max(room >= 2 * scrolls ? 2 : 1, Math.floor(room / scrolls - LANE_PEEK));
   return Math.round(lanes * Math.max(scrolls, room / (whole + LANE_PEEK)));
+}
+
+/**
+ * How many lanes of one day are whole in view as it is drawn at a width: all of them where they fit,
+ * else those `dayLanesScrollPx` leaves.
+ *
+ * @param config - Merged configuration
+ * @param widthPx - The width the day is drawn in
+ * @param lanes - How many lanes it has
+ * @returns Their number
+ */
+function dayLanesWhole(config: Types.Config, widthPx: number, lanes: number): number {
+  const across = dayLanesScrollPx(config, widthPx, lanes);
+  // A width is rounded as it is written.
+  return across === 0 ? lanes : Math.floor((gridDayRoomPx(config, widthPx) * lanes + 1) / across);
 }
 
 /**
@@ -5050,6 +5082,33 @@ export function columnFitCrams(
 
   const floor = Math.min(resolveMinDaysToShow(config, view), layoutDays(config, view));
   return daysDrawn(view, config, fittedColumns(view, config, measuredWidthPx, current)) < floor;
+}
+
+/**
+ * Whether a day-column view gives up its form beside the to-do lists: crammed there
+ * ({@link columnFitCrams}), except for Grid's one day, whose lanes scroll. Two whole lanes are enough
+ * for it where the lists are asked for; lists that open by themselves leave more than half of them. A
+ * Grid of several days left with one is crammed as ever.
+ *
+ * @param view - The day-column view
+ * @param config - Merged configuration, defaults already applied
+ * @param calendarPx - The width beside the lists
+ * @param current - Layout currently rendered
+ * @param unasked - Whether the lists open by themselves
+ * @returns True where the lists would cram it
+ */
+export function cramsBesideLists(
+  view: Types.EffectiveView,
+  config: Types.Config,
+  calendarPx: number,
+  current: ColumnFit,
+  unasked = false,
+): boolean {
+  if (!columnFitCrams(view, config, calendarPx, current)) return false;
+  const lanes = laneFit(config, view)?.count ?? 0;
+  if (!lanesMayScroll(config, view) || layoutDays(config, view) !== 1 || lanes < 2) return true;
+  const least = unasked ? Math.max(2, Math.floor(lanes / 2) + 1) : 2;
+  return dayLanesWhole(config, calendarPx, lanes) < least;
 }
 
 /**

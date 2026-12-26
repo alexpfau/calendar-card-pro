@@ -220,6 +220,7 @@ export class OpenedDayController {
     readonly events: Types.CalendarEventData[];
     readonly lanes: boolean;
     readonly rows: number | null;
+    readonly timeFont: number | undefined;
     readonly resolved: Types.Config;
   } | null = null;
 
@@ -564,6 +565,7 @@ export class OpenedDayController {
     const config = this._host.config();
     const events = this._host.shownEvents();
     const lanes = this._drawsLanes(config);
+    const timeFont = this._host.fitConfig()._gridTimeFontPx;
     const memo = this._config;
     if (
       memo &&
@@ -571,14 +573,15 @@ export class OpenedDayController {
       memo.day === day &&
       memo.events === events &&
       memo.lanes === lanes &&
-      memo.rows === this._room.rows
+      memo.rows === this._room.rows &&
+      memo.timeFont === timeFont
     ) {
       return memo.resolved;
     }
     const base = this._resolve(config, day, lanes, {});
     const hours = this._hoursOf(base, events);
     const resolved = hours ? this._resolve(config, day, lanes, hours) : base;
-    this._config = { config, day, events, lanes, rows: this._room.rows, resolved };
+    this._config = { config, day, events, lanes, rows: this._room.rows, timeFont, resolved };
     return resolved;
   }
 
@@ -598,6 +601,7 @@ export class OpenedDayController {
     lanes: boolean,
     hours: { readonly start_time?: string; readonly end_time?: string },
   ): Types.Config {
+    const timeFont = this._host.fitConfig()._gridTimeFontPx;
     const own = {
       days_to_show: 1,
       show_past_events: true,
@@ -606,6 +610,8 @@ export class OpenedDayController {
       max_height: 'none',
       lanes,
       ...(this._room.rows !== null && { allday_band_max_rows: this._room.rows }),
+      ...(this._room.low && { _gridLow: true }),
+      ...(timeFont !== undefined && { _gridTimeFontPx: timeFont }),
     };
     return ViewConfig.resolveEffectiveConfig(
       {

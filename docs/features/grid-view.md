@@ -175,11 +175,14 @@ card_height: 600px
 
 - **An hour is never shorter than `24px`**, or `hour_height` where that is smaller, so an hour-long
   event keeps a line of its title. Below that, the events area scrolls.
-- **The all-day band takes at most a third of the events area**, or one row where that is less than one, and never more than
+- **The all-day band takes at most a third of the events area**, and leaves the hours two of them, but has one row at least, and never more than
   [`allday_band_max_rows`](#all-day-events) rows. Its last row counts what has no room, and the band
   never scrolls on its own. The day headers stay at the top while the hours scroll, and the band
   with them while the two take at most two thirds of the events area; past that the band scrolls
   under the headers. See [Height in Grid View](/features/layout-appearance#height-in-grid-view).
+- **A low card keeps two hours in view.** Where less is left of them, each date takes one line, such as
+  "Mon 16", and the all-day band gives way to a count beside the date, which opens the Day Panel. Week
+  numbers and the dates' weather are left out there too.
 - **One day opens where it is worth reading.** Where its hours scroll, today opens an hour before now
   and moves on with the time, and any other day opens at its first event. Once you scroll, the hours
   stay where you put them until you turn to another day, also through another layout. Several days open at `start_time`.
@@ -690,6 +693,8 @@ time_grid:
 
 - Raise it if you routinely have four or five things at once and would rather see them all
   narrow; lower it to keep blocks readable.
+- Where a column is too narrow for that many titles, fewer are drawn, from the first event on, and the
+  rest join the strip. A wider column shows them again.
 - It counts only events drawn beside each other, so in the default layout an event drawn on
   top of another is never collapsed into the strip.
 - A strip only gathers hidden events that overlap one another. Three separate errands hidden
@@ -701,7 +706,8 @@ time_grid:
 ::: details How Wide the Strip Is
 The events that are drawn share the rest of the width, so at a cap of `1` the first event keeps
 all of the column but the strip. The strip widens with a larger `time_font_size`, and never
-takes more than a quarter of the space it sits in.
+takes more than a quarter of the space it sits in, unless the count needs more. In a very narrow
+column the count is drawn smaller, so it never reaches into the next day.
 :::
 
 ### What a Block Shows
@@ -960,7 +966,10 @@ time_grid:
 - The days that stay always include today, and they move on at midnight.
 - Beside a docked [to-do sidebar](/features/todos#the-sidebar), the days fit the room left beside
   it, so the grid may show fewer of them there. Where it would switch to the list layout or cram
-  its days, the sidebar stays out.
+  its days, the sidebar stays out. One day with [lanes](/features/lanes) scrolls sideways to
+  those that don't fit beside it: the sidebar opens by itself while more than half of the lanes, and two
+  at least, stay whole, and by its button while two do. A day opened from another layout leaves the
+  sidebar as it was.
 
 In the visual editor these sit under **Narrow Cards** on Grid's Size & Spacing, with the same
 **When Too Narrow** choices as

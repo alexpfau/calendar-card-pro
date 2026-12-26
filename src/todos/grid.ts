@@ -595,6 +595,8 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
       const placed = day && state.placed.get(day.key);
       return placed && placed.sig === timed[column]!.sig ? placed.plan : undefined;
     });
+    // Too low a card for a band: each day's are counted beside its date, today's overdue ones too.
+    const low = input.maxRows === 0;
     const laneAt = (todo: DayTodo) => input.lanes.indexOf(h.laneOf(session, todo.list.id) ?? '');
     // One day whose lanes share the band out asks a column a lane, and no row for its overdue
     // to-dos: each lane's header counts its own.
@@ -610,9 +612,11 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
           (day, column) =>
             day && {
               todos: day.todos.filter((todo) => todo.minute === null),
-              entry: entryWanted(day) || (state.entries.has(day.key) && !day.sidebarOpen),
+              entry: !low && (entryWanted(day) || (state.entries.has(day.key) && !day.sidebarOpen)),
               // What the plane does not draw, once it is measured: until then none is known hidden.
-              extra: measured[column]?.hidden.length ?? 0,
+              extra:
+                (measured[column]?.hidden.length ?? 0) +
+                (low && !day.sidebarOpen ? day.overdue : 0),
             },
         );
     const band = planGridBand(asks, input.banners, input.maxRows, input.reserved);
@@ -673,7 +677,7 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
       const times = timed[column]!;
       const markers = measured[column];
       // The entry after the date where it has its place and no band row, drawn or held unseen.
-      if (day.entryPlace && plan.entryRow === undefined && !input.bandInLanes)
+      if (day.entryPlace && plan.entryRow === undefined && !input.bandInLanes && !low)
         marks.push(mark(day, column, state.head));
       if (times.slotted.length === 0) return;
       const byId = new Map(times.slotted.map((slot) => [slot.todo.row.key, slot] as const));

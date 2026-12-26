@@ -300,6 +300,7 @@ src/
     ├── events-room.ts            # How tall the events area could be, whatever it draws now
     ├── content-box.ts            # A clipping text box's width without its inline room
     ├── typography-watch.ts       # What the fitting passes listen to for a change of type
+    ├── font-probe.ts             # Grid's font sizes only the page can resolve, in pixels
     ├── media.ts                  # Media queries, where a browser may not answer
     ├── format.ts                 # Date and text formatting
     ├── dates.ts                  # Day arithmetic: midnights, day steps, date keys, full days
