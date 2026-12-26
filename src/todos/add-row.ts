@@ -898,7 +898,7 @@ export function createAddRows(parts: AddRowParts): AddRows {
     const notes = list.keeps.notes ? draft.notes.trim() : '';
     // On a card that reads the notes line, a line typed into new notes stays notes (backlog item
     // 817); the assignee and priority picked go in the line, on a list that takes them (847).
-    const fields = () =>
+    const written = () =>
       addData(
         due,
         notesToSend(
@@ -911,8 +911,7 @@ export function createAddRows(parts: AddRowParts): AddRows {
           list.keeps.notes,
         ),
       );
-    const { bits, ...first } = fields();
-    let { data } = first;
+    let fields = written();
     const s = session.strings();
     // The row first: the coordinator tells of the add before `add` returns, a refusal included.
     const entry: Pending = {
@@ -928,16 +927,15 @@ export function createAddRows(parts: AddRowParts): AddRows {
     ops.add({
       listId: list.id,
       title,
-      data,
+      ...fields,
       compose: () => {
         session.seeNow();
-        return (data = fields().data);
+        return (fields = written());
       },
-      bits,
       gate: limitedGate(
         session.host.hass(),
         list.id,
-        () => data.description,
+        () => fields.data.description,
         session.gate(list.id),
       ),
       onChange: (add) => {

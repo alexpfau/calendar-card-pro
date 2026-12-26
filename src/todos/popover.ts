@@ -2223,13 +2223,11 @@ export function addSession(
       ops.add({
         listId: list.id,
         title: title.trim(),
-        data: fields.data,
+        ...fields,
         compose: () => {
           session.seeNow();
-          fields = addData(value, notesFor(list));
-          return fields.data;
+          return (fields = addData(value, notesFor(list)));
         },
-        bits: fields.bits,
         gate: limitedGate(
           session.host.hass(),
           list.id,

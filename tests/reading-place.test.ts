@@ -314,6 +314,25 @@ describe('the row read', () => {
     expect(under(card, 'Dec 14 edited')).toBe(0);
   });
 
+  it('is on its own day where only that one of a series was renamed', async () => {
+    more = [10, 12, 14].map((day) => ({
+      uid: 'swim',
+      summary: 'Swim',
+      start: { dateTime: `2026-12-${day}T21:00:00Z` },
+      end: { dateTime: `2026-12-${day}T22:00:00Z` },
+    }));
+    const card = await mount();
+    const swims = eventsOf(card).filter((each) => tapTargetOn(each)?.event.summary === 'Swim');
+    expect(swims).toHaveLength(3);
+    drag(card, standsAt(swims[1]));
+    more = more.map((event, at) => (at === 1 ? { ...event, summary: 'Swim late' } : event));
+    card._switcher.chooseLayout('column');
+    await card.updateEvents('reload');
+    await settle([card]);
+    await show(card, 'list');
+    expect(under(card, 'Swim late')).toBe(0);
+  });
+
   it('opens a page of its own only where the one it was read on leaves its day out', async () => {
     const card = await mount({
       agenda: { modes: ['list', 'day_cards'], day_cards: { days_to_show: 3 } },
@@ -747,6 +766,26 @@ describe('the keyboard’s focus on a page turned (backlog item 946)', () => {
     expect(dayOn(card)).toBe('2026-12-15');
     await turnPage(card);
     expect(date.isConnected).toBe(true);
+    expect(dayOn(card)).toBe('2026-12-16');
+  });
+
+  it('goes back to the first date though the new page is drawn twice before it is whole', async () => {
+    const card = await mount({ agenda: { mode: 'summary', modes: ['list', 'summary'] } });
+    const date = [
+      ...card.shadowRoot!.querySelectorAll<HTMLElement>('.content-container .day-add-button'),
+    ].slice(-1)[0];
+    date.focus();
+    // As where one calendar has answered and another has not.
+    const { _host: host } = card._reading as unknown as { _host: { pageDrawn(): boolean } };
+    const whole = vi.spyOn(host, 'pageDrawn').mockReturnValue(false);
+    await turnPage(card);
+    expect(focused(card)).toBe(date);
+    expect(dayOn(card)).toBe('2026-12-22');
+    card.requestUpdate();
+    await settle([card]);
+    whole.mockRestore();
+    card.requestUpdate();
+    await settle([card]);
     expect(dayOn(card)).toBe('2026-12-16');
   });
 

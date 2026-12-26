@@ -519,6 +519,34 @@ describe('a named profile hidden from this viewer', () => {
         ]);
       });
 
+      it('sends nothing the list no longer takes, where she is seen again by then', async () => {
+        const { at, card } = await shown(WIDE);
+        await onChores(card);
+        const adding = `.todo-pane .todo-add-row[data-list="${CHORES}"]`;
+        const { pickHere, add } = await addForm(card);
+        await pickHere('Dana Quinn');
+        const field = $<HTMLTextAreaElement>(card, `${adding} .todo-add-field`)!;
+        field.focus();
+        field.value = 'Buy soil';
+        field.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
+        await settle([card]);
+        await pick(card, $(card, adding)!, 'Dana Quinn');
+        reconnect(at);
+        // Hidden as both are sent, which then need no notes.
+        wide = false;
+        await add();
+        await press(card, `${adding} .todo-add-send`);
+        const chores = at.hass.states[CHORES];
+        const attributes = { ...chores.attributes, supported_features: 127 - 64 };
+        card.hass = at.fake.withState(CHORES, { ...chores, attributes }) as typeof card.hass;
+        wide = true;
+        await settle([card]);
+        at.fake.push(CHORES, ITEMS);
+        await settle([card]);
+        expect(adds(at)).toHaveLength(0);
+        expect(text($(card, '.todo-pending-row.todo-failed'))).toContain('Buy soil');
+      });
+
       it.each([
         ['gives her nothing', 'd1', ['Dana Quinn', 'Ben'], 'ben'],
         ['keeps what None took off', 'v1', ['None'], 'dana'],
