@@ -10,8 +10,17 @@
 
 import { computedPx } from './content-box';
 
-/** What the stylesheet multiplies the list's date column by; unwritten, 1. */
+/**
+ * What the stylesheet multiplies the list's date column by, and lengths in pixels that hold text: a
+ * small month's gutter, a low grid's dates. Unwritten, 1.
+ */
 const TEXT_ZOOM = '--calendar-card-text-zoom';
+
+/**
+ * An em as large as the text is drawn, for a box that holds one line of it: today's tile, a cut line.
+ * Unwritten, 1em, as it is wherever the browser enlarges an em with its text.
+ */
+const TEXT_EM = '--calendar-card-text-em';
 
 /** That column's width, as the card writes it. */
 const DATE_COLUMN = '--calendar-card-date-column-width';
@@ -59,8 +68,18 @@ export function forgetTextZoom(): void {
   if (now === undefined || line?.frame !== now) line = undefined;
 }
 
+/** Written only where it says something, so nothing is at the usual size. */
+function write(card: HTMLElement, property: string, value: string): void {
+  if (card.style.getPropertyValue(property) === value) return;
+  if (value) card.style.setProperty(property, value);
+  else card.style.removeProperty(property);
+}
+
+/** A line's height may be rounded to a whole pixel. */
+const enlarged = (zoom: number): string => (zoom > 1.05 ? zoom.toFixed(3) : '');
+
 /**
- * Writes it on a card where text is drawn larger. Nothing is written at the usual size.
+ * Writes both on a card where text is drawn larger. Nothing is written at the usual size.
  *
  * @param card - The card's `ha-card`
  */
@@ -68,14 +87,12 @@ export function syncTextZoom(card: HTMLElement | null): void {
   if (!card) return;
   line ??= measure();
   if (!line) return;
+  const em = enlarged(line.height / line.em);
+  write(card, TEXT_EM, em && `${em}em`);
   const column = card.style.getPropertyValue(DATE_COLUMN);
   // An em is enlarged with its text in one browser and not in another. What a variable or a sum holds
   // can't be told from how it is written, and stays as it is.
   const relative = /\dr?(?:em|ex|ch|lh)\b/i.test(column);
-  const zoom = column.includes('(') ? 1 : line.height / (relative ? line.em : LINE_PX);
-  // A line's height may be rounded to a whole pixel.
-  const written = zoom > 1.05 ? zoom.toFixed(3) : '';
-  if (card.style.getPropertyValue(TEXT_ZOOM) === written) return;
-  if (written) card.style.setProperty(TEXT_ZOOM, written);
-  else card.style.removeProperty(TEXT_ZOOM);
+  const zoom = column.includes('(') ? '' : relative ? em : enlarged(line.height / LINE_PX);
+  write(card, TEXT_ZOOM, zoom);
 }

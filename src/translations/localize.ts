@@ -32,8 +32,16 @@ export type CardTranslations = Types.Translations &
     eventSeriesChanged: string;
     /** Said in place of saving a series that Home Assistant didn't answer for. */
     eventSeriesUnchecked: string;
-    /** Said in place of saving all future events of a series from a day that would lose others. */
+    /** Said in place of saving all future events of a series from a day that would lose others; `{choice}` is the answer for one event, as the question words it. */
     eventSeriesBound: string;
+    /** Said in place of saving an event its calendar no longer holds as it was opened. */
+    eventGone: string;
+    /** Asked before saving over what was changed elsewhere too: `{fields}` names it. */
+    eventBothChanged: string;
+    /** The answer that does. */
+    eventSaveMine: string;
+    /** An event's times as one of those fields. */
+    eventDateTime: string;
     setup: string;
     datePickerTitle: string;
     datePickerMonth: string;
