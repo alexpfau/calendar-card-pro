@@ -933,6 +933,43 @@ describe('add-event as the card action', () => {
     expect(adds(dialogs)).toEqual([[ANNA, ...SPAN(17, 14, 15)]]);
   });
 
+  it('adds on the day of a wide month under a hold on an event’s line', async () => {
+    const { card, dialogs } = await mount({
+      view: 'month',
+      event_tap_action: { action: 'details' },
+      hold_action: { action: 'add-event' },
+    });
+
+    // Each week's days side by side, 100px wide, from Sunday; its lines lie across them.
+    for (const week of all(card, '.month-week')) {
+      [...week.querySelectorAll('.month-day')].forEach((cell, index) =>
+        placeAt(cell, { left: index * 100, top: 0, width: 100, height: 100 }),
+      );
+    }
+    hold(leafShowing(card, 'Sports day'), 450, 40);
+    await settle();
+
+    expect(adds(dialogs)).toEqual([[ANNA, ...SPAN(18, 9)]]);
+  });
+
+  it('adds on a month’s day pressed with Enter', async () => {
+    const { card, dialogs } = await mount({
+      view: 'month',
+      tap_action: { action: 'add-event' },
+      day_tap_action: { action: 'none' },
+    });
+
+    const cell = all(card, '.month-day').find(
+      (el) =>
+        (el as { calendarCardMonthCell?: number }).calendarCardMonthCell === JUNE(19).getTime(),
+    )!;
+    cell.focus();
+    key(cell, 'keydown', 'Enter');
+    await settle();
+
+    expect(adds(dialogs)).toEqual([[ANNA, ...SPAN(19, 9)]]);
+  });
+
   it('adds on the date the add button uses where no day is under the press', async () => {
     const { card, dialogs } = await mount({ title: 'Family', tap_action: { action: 'add-event' } });
 

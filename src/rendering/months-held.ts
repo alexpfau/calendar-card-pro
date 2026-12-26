@@ -12,6 +12,7 @@ import * as FormatUtils from '../utils/format';
 import * as LiveCalendars from '../utils/live-calendars';
 import * as Logger from '../utils/logger';
 import * as MonthDay from '../utils/month-day';
+import * as Zone from '../utils/zone';
 
 /** What the held months ask of the card. */
 export interface MonthsHeldHost {
@@ -69,8 +70,9 @@ export interface HeldWeeks {
   readonly emptyDays: EmptyDays;
 }
 
+/** By its days and the time zone they are of: a day begins at another moment in the next. */
 const keyOf = ({ first, days, joins }: HeldSpan): string =>
-  `${FormatUtils.getLocalDateKey(first)} ${days} ${joins}`;
+  `${FormatUtils.getLocalDateKey(first)} ${days} ${joins} ${Zone.currentRevision()}`;
 
 const storeOf = ({ page }: PageLoad): 'persistent' | 'page' =>
   page === null ? 'persistent' : 'page';
@@ -94,8 +96,17 @@ function emptyDaysOf(month: HeldMonth, result: Types.EventFetchResult): EmptyDay
   return ids.some((id) => !failed.has(id)) ? 'partial' : 'unknown';
 }
 
-/** Loads on their way for others to be made of (`joinLoad`): whose calendars, from when until when. */
-const coming = new Set<{ ids: string; start: number; end: number; came: Promise<unknown> }>();
+/**
+ * Loads on their way for others to be made of (`joinLoad`): whose calendars, from when until when, and the
+ * time zone they are for, whose days need not end as those of the next do even where they begin alike.
+ */
+const coming = new Set<{
+  ids: string;
+  start: number;
+  end: number;
+  zone: number;
+  came: Promise<unknown>;
+}>();
 
 /** Asks for a load that others may be made of. */
 function askFor(
@@ -105,7 +116,7 @@ function askFor(
   const { entityIds, window } = EventUtils.liveScope(hass, config);
   const came = EventUtils.fetchEventData(hass, config, instanceId, 'network', 0, undefined, 'page');
   const [start, end] = [window.start.getTime(), window.end.getTime()];
-  const own = { ids: entityIds.join(), start, end, came };
+  const own = { ids: entityIds.join(), start, end, zone: Zone.currentRevision(), came };
   coming.add(own);
   void came.catch(() => {}).then(() => coming.delete(own));
   return came;
@@ -119,7 +130,11 @@ function lackingOf(host: JoinHost, hass: Types.Hass, config: Types.Config) {
   const { entityIds, window } = EventUtils.liveScope(hass, config);
   const [ids, from, until] = [entityIds.join(), window.start.getTime(), window.end.getTime()];
   const others = [...coming].filter(
-    (each) => each.ids === ids && each.start < until && each.end > from,
+    (each) =>
+      each.ids === ids &&
+      each.zone === Zone.currentRevision() &&
+      each.start < until &&
+      each.end > from,
   );
   const missing = EventUtils.missingDays(hass, config, host.homeLoad(), others);
   return { others, missing, whole: missing !== null && missing.days >= config.days_to_show };
@@ -165,6 +180,8 @@ export class MonthsHeld {
   private readonly _months = new Map<string, HeldMonth>();
   /** The months on their way, dropped ones too, and whether a reader rested on each. */
   private readonly _underWay = new Map<object, boolean>();
+  /** The time zone those are of. */
+  private _zone = Zone.currentRevision();
   private _liveTimer?: ReturnType<typeof setTimeout>;
 
   constructor(private readonly _host: MonthsHeldHost) {}
@@ -178,6 +195,9 @@ export class MonthsHeld {
    * @returns Whether one was at hand, so it can be drawn
    */
   holdMonths(spans: ReadonlyArray<HeldSpan>, rests: boolean): boolean {
+    // Nobody waits for what another time zone's days were asked for, so nothing new does either.
+    if (this._zone !== Zone.currentRevision()) this._underWay.clear();
+    this._zone = Zone.currentRevision();
     const keys = new Set(spans.map(keyOf));
     for (const [key, month] of this._months) {
       if (!keys.has(key)) this._drop(key, month);
