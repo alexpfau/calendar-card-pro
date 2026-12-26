@@ -5,7 +5,7 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
 <body>
   <calendar-card-pro-zero-impact-editor>
     #shadow-root
-      #adopted 81020 1a7fe8ffc06c59be
+      #adopted 81226 3a0276f006772339
       #adopted 5632 b14d76a42d80e5a6
       #adopted 831 a7023a8605d16640
       #comment ""
@@ -292,7 +292,7 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
               <div class="setting-head folds">
                 #text "\n    "
                 #comment "?lit$#$"
-                <button type="button" class="setting-text setting-toggle" data-focus="fold:card:year.modes" data-field="card:year.modes" aria-expanded="false" aria-label="Viewers Can Pick, All Modes">
+                <button type="button" class="setting-text setting-toggle" data-focus="fold:card:year.modes" data-field="card:year.modes" aria-expanded="false" aria-label="Viewers Can Pick, Planner · Month Columns">
                   #text "\n            "
                   #comment "?lit$#$"
                   <span class="setting-name">
@@ -302,7 +302,7 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
                   #comment "?lit$#$"
                   <bdi class="setting-value">
                     #comment "?lit$#$"
-                    #text "All Modes"
+                    #text "Planner · Month Columns"
                   #comment "?"
                   #text "\n          "
                 #text "\n    "
@@ -349,7 +349,7 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
               <div class="setting-head folds has-facts">
                 #text "\n    "
                 #comment "?lit$#$"
-                <button type="button" class="setting-text setting-toggle" data-focus="fold:card:year.months" data-field="card:year.months" aria-expanded="false" aria-label="Months Side by Side, Month Columns, Automatic">
+                <button type="button" class="setting-text setting-toggle" data-focus="fold:card:year.months" data-field="card:year.months" aria-expanded="false" aria-label="Months Side by Side, Only in Month Columns. Year opens in Planner., Automatic">
                   #text "\n            "
                   #comment "?lit$#$"
                   <span class="setting-name">
@@ -398,7 +398,7 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
                       #text "\n  "
                     <span>
                       #comment "?lit$#$"
-                      #text "Month Columns"
+                      #text "Only in Month Columns. Year opens in Planner."
                   #comment ""
                   #text "\n  "
                 #text "\n    "

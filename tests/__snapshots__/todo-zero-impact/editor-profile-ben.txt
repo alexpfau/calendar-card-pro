@@ -5,7 +5,7 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
 <body>
   <calendar-card-pro-zero-impact-editor>
     #shadow-root
-      #adopted 81020 1a7fe8ffc06c59be
+      #adopted 81226 3a0276f006772339
       #adopted 5632 b14d76a42d80e5a6
       #adopted 831 a7023a8605d16640
       #comment ""
@@ -599,7 +599,7 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
             <div class="field" tabindex="-1" role="group" data-focus="profile-lane">
               #text "\n      "
               <ha-form class="people-form" data-hass="steady">
-                @schema [{"name":"lane_mode","selector":{"select":{"mode":"dropdown","options":[{"value":"own","label":"Its Own Lane"},{"value":"share","label":"Share a Lane"},{"value":"none","label":"No Lane"}]}}}]
+                @schema [{"name":"lane_mode","selector":{"select":{"mode":"dropdown","options":[{"value":"own","label":"Its Own Lane"},{"value":"share","label":"Share a Lane"},{"value":"none","label":"No Lane for To-dos"}]}}}]
                 @data {"lane_mode":"own"}
               #text "\n    "
             #text "\n    "
