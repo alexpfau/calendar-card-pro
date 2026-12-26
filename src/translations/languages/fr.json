@@ -62,6 +62,7 @@
   "widerCard": "Demande une carte plus large : {modes}",
   "tallerCard": "Demande une carte plus haute : {modes}",
   "modeNow": "Mode : {mode}",
+  "listsOver": "Listes ouvertes · Fermez les listes pour revenir au mode {mode}",
   "openFullSize": "Ouvrir en grand",
   "openDay": "Ouvrir la journée",
   "moreEvents": "+{count} de plus",

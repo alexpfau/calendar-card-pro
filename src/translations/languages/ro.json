@@ -62,6 +62,7 @@
   "widerCard": "Necesită un card mai lat: {modes}",
   "tallerCard": "Necesită un card mai înalt: {modes}",
   "modeNow": "Mod: {mode}",
+  "listsOver": "Liste deschise · Închide listele pentru a reveni la modul {mode}",
   "openFullSize": "Deschide la dimensiune completă",
   "openDay": "Deschide ziua",
   "moreEvents": "+{count} în plus",

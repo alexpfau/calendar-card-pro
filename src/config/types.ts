@@ -2970,6 +2970,8 @@ export interface Translations {
   tallerCard: string;
   /** The button's name for assistive technology: "Mode: Day Cards". */
   modeNow: string;
+  /** Says that the open lists left a mode no room, `{mode}` its name. */
+  listsOver: string;
   /**
    * The name and tooltip of the toolbar's button that opens the card full size
    * (`toolbar.overlay`), and of a button of the configuration's own that does with no name of its

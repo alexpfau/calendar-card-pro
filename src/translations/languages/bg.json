@@ -75,6 +75,7 @@
   "widerCard": "Нужна е по-широка карта: {modes}",
   "tallerCard": "Нужна е по-висока карта: {modes}",
   "modeNow": "Режим: {mode}",
+  "listsOver": "Списъците са отворени · Затворете ги, за да се върнете към „{mode}“",
   "openFullSize": "Отвори в пълен размер",
   "openDay": "Отвори деня",
   "moreEvents": "Още +{count}",

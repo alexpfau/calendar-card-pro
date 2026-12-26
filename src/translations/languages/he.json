@@ -68,6 +68,7 @@
   "widerCard": "דורש כרטיס רחב יותר: {modes}",
   "tallerCard": "דורש כרטיס גבוה יותר: {modes}",
   "modeNow": "מצב: {mode}",
+  "listsOver": "הרשימות פתוחות · סגירת הרשימות תחזיר אל {mode}",
   "openFullSize": "פתיחה בגודל מלא",
   "openDay": "פתיחת היום הזה",
   "moreEvents": "עוד +{count}",

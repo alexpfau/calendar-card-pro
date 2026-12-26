@@ -70,6 +70,7 @@
   "widerCard": "Cal una targeta més ampla: {modes}",
   "tallerCard": "Cal una targeta més alta: {modes}",
   "modeNow": "Mode: {mode}",
+  "listsOver": "Llistes obertes · Tanca les llistes per tornar a {mode}",
   "openFullSize": "Obre a mida completa",
   "openDay": "Obre el dia",
   "moreEvents": "+{count} més",

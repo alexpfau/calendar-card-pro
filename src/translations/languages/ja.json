@@ -62,6 +62,7 @@
   "widerCard": "カードの幅が必要：{modes}",
   "tallerCard": "カードの高さが必要：{modes}",
   "modeNow": "モード：{mode}",
+  "listsOver": "リストを開きました · リストを閉じると{mode}に戻ります",
   "openFullSize": "拡大表示で開く",
   "openDay": "この日を開く",
   "moreEvents": "他{count}件",

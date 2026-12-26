@@ -62,6 +62,7 @@
   "widerCard": "Behöver ett bredare kort: {modes}",
   "tallerCard": "Behöver ett högre kort: {modes}",
   "modeNow": "Läge: {mode}",
+  "listsOver": "Listor öppna · Stäng listorna för att gå tillbaka till {mode}",
   "openFullSize": "Öppna i full storlek",
   "openDay": "Öppna dagen",
   "moreEvents": "+{count} till",

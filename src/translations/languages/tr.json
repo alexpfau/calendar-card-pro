@@ -62,6 +62,7 @@
   "widerCard": "Daha geniş bir kart gerekir: {modes}",
   "tallerCard": "Daha yüksek bir kart gerekir: {modes}",
   "modeNow": "Mod: {mode}",
+  "listsOver": "Listeler açık · {mode} moduna dönmek için listeleri kapatın",
   "openFullSize": "Tam boyutta aç",
   "openDay": "Günü aç",
   "moreEvents": "+{count} daha",

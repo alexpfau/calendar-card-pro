@@ -62,6 +62,7 @@
   "widerCard": "Treng eit breiare kort: {modes}",
   "tallerCard": "Treng eit høgare kort: {modes}",
   "modeNow": "Modus: {mode}",
+  "listsOver": "Lister opne · Lukk listene for å gå tilbake til {mode}",
   "openFullSize": "Opne i full storleik",
   "openDay": "Opne dagen",
   "moreEvents": "+{count} til",

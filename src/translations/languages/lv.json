@@ -70,6 +70,7 @@
   "widerCard": "Vajadzīga platāka kartīte: {modes}",
   "tallerCard": "Vajadzīga augstāka kartīte: {modes}",
   "modeNow": "Režīms: {mode}",
+  "listsOver": "Saraksti ir atvērti · Aizveriet sarakstus, lai atgrieztos režīmā {mode}",
   "openFullSize": "Atvērt pilnā izmērā",
   "openDay": "Atvērt dienu",
   "moreEvents": "Vēl +{count}",
