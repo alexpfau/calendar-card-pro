@@ -51,10 +51,11 @@ The editor's **Layouts** rows and their topics: **How It Opens**, **Which Events
 
 ## 🛠️ Advanced
 
-| Page                                           | What it covers                                             |
-| ---------------------------------------------- | ---------------------------------------------------------- |
-| [Theming & Card-Mod](/features/theming)        | Custom properties and classes for themes and card-mod      |
-| [Performance & Caching](/features/performance) | How the card loads and refreshes events, and what it costs |
+| Page                                              | What it covers                                             |
+| ------------------------------------------------- | ---------------------------------------------------------- |
+| [Theming & Card-Mod](/features/theming)           | Colors from your theme, and recipes for card-mod           |
+| [Class Names for Card-Mod](/features/class-names) | Every class a card-mod rule can select                     |
+| [Performance & Caching](/features/performance)    | How the card loads and refreshes events, and what it costs |
 
 Every option, with its type and default, is in the
 [configuration reference](/reference/configuration).

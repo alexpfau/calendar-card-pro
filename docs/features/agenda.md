@@ -18,6 +18,8 @@ agenda:
 
 ## 🗂️ List, Summary & Day Cards
 
+The three show the same days, and differ in how much of each event they show.
+
 | Mode                               | `mode`      | Good for                                                               |
 | ---------------------------------- | ----------- | ---------------------------------------------------------------------- |
 | [List](/features/list-view)        | `list`      | Everything about each event, day under day, on a card of any width     |
@@ -71,6 +73,8 @@ agenda:
 ```
 
 ## 📱 On Narrow & Low Cards
+
+Agenda changes how it is drawn where a card has no room for what you chose.
 
 - **Day Cards show fewer days** where not all fit, and turn into a List below the fewest; see
   [Showing Fewer Days on Narrow Cards](/features/column-view#showing-fewer-columns-on-narrow-cards).

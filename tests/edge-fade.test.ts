@@ -308,6 +308,25 @@ describe('what a fade leaves alone', () => {
     expect(padding()).toBe('26px 0px 26px 0px');
   });
 
+  it('scrolls nothing down for what stays at the top, as a grid’s dates do (946)', () => {
+    const element = region({ axis: 'y', pins: () => ({ top: 60 }) }, { client: [300, 160] });
+    scrollTo(element, 100);
+    const button = element.querySelector('button')!;
+    Object.defineProperty(button, 'offsetHeight', { value: 40 });
+    vi.spyOn(button, 'matches').mockReturnValue(true);
+    vi.spyOn(element, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 500, 300, 160));
+    vi.spyOn(button, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 510, 300, 40));
+    const focus = () => button.dispatchEvent(new Event('focusin', { bubbles: true }));
+    button.style.position = 'sticky';
+    button.style.top = '0px';
+    focus();
+    expect(element.scrollTop).toBe(100);
+    // Anything else there is under it.
+    button.style.position = '';
+    focus();
+    expect(element.scrollTop).toBeLessThan(100);
+  });
+
   it('brings what a side edge cuts into view, which Chromium leaves there', () => {
     const element = region(
       { axis: 'x', pins: () => ({ start: 40 }) },

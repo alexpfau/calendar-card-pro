@@ -19,6 +19,8 @@ toolbar:
 
 ## 🗂️ Full Month, Weeks & Day List
 
+Month has three ways to be drawn, and viewers can switch among them.
+
 | Mode       | `mode`       | Good for                                                                |
 | ---------- | ------------ | ----------------------------------------------------------------------- |
 | Full Month | `full_month` | The whole month, with its events in the days                            |
@@ -327,6 +329,8 @@ month:
 Lists and the Day Panel take `event_font_size` and `time_font_size`, as List does.
 
 ## ⌨️ Keyboard
+
+The month is one stop for Tab. From there:
 
 | Press              | What it does                                                                  |
 | ------------------ | ----------------------------------------------------------------------------- |

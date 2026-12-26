@@ -302,6 +302,7 @@ export default defineConfig({
         collapsed: false,
         items: [
           { text: 'Theming & Card-Mod', link: '/features/theming' },
+          { text: 'Class Names for Card-Mod', link: '/features/class-names' },
           { text: 'Performance & Caching', link: '/features/performance' },
         ],
       },

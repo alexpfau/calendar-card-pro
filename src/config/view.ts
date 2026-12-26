@@ -4112,6 +4112,28 @@ function lanesMayScroll(config: Types.Config, view: Types.EffectiveView): boolea
 }
 
 /**
+ * Whether Grid is asked for several days and has room for one of them: what its lanes come to on a
+ * narrow card. Not where the author holds two days or more, which then scroll or make a list.
+ *
+ * @param config - Merged configuration, with Grid's lanes as they are asked about
+ * @param widthPx - Card width, measured
+ * @param drawn - Grid as it is on screen, where it is drawn so now, which keeps its days a little
+ *   narrower; else null
+ * @returns True where one day alone fits
+ */
+export function leavesOneDay(
+  config: Types.Config,
+  widthPx: number,
+  drawn: ColumnFit | null,
+): boolean {
+  return (
+    layoutDays(config, 'grid') > 1 &&
+    resolveMinDaysToShow(config, 'grid') === 1 &&
+    fittedColumns('grid', config, widthPx, drawn) < 2
+  );
+}
+
+/**
  * The widths of the lines a Columns lane's start can stand beside, as CSS lengths: the lane rail,
  * and each rule between two days, weeks or months the card draws. A lane's room (`laneStartRoomPx`)
  * is reserved for the widest, at every day alike.

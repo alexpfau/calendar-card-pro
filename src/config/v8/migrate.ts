@@ -914,6 +914,7 @@ export function upgrade(input: Raw): Upgrade {
   if (hasOwn(tree, 'profiles')) {
     card.profiles = clone(tree.profiles);
     itemsOf(card.profiles).forEach((profile) => dropRemovedFrom(block(profile).calendars));
+    if (!newOrder) itemsOf(card.profiles).forEach(keepLane);
   }
   moveWeather(old, card);
   writeCardStarts(card, old, on, kind);
@@ -1005,6 +1006,18 @@ export function upgrade(input: Raw): Upgrade {
   if (Object.keys(overlay).length > 0) card.overlay = overlay;
   card.config_version = V8_CONFIG_VERSION;
   return { config: inOrder(card, tree), ...(shape === 'old' && { profiles: step }) };
+}
+
+/**
+ * v7 kept only a profile's lists out of the lanes under `lane: false`, and its calendars in one of
+ * their own, which the line takes away in v8. So it goes from a profile with calendars, whose events
+ * stay where they are; its to-dos join them.
+ *
+ * @param profile - One of `profiles`, changed in place
+ */
+function keepLane(profile: unknown): void {
+  const old = block(profile);
+  if (old.lane === false && itemsOf(old.calendars).length > 0) delete old.lane;
 }
 
 /** What the day line brings where nothing is written, which counts as a default of the card's. */

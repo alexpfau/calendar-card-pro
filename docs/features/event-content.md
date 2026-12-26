@@ -193,6 +193,8 @@ It needs no option, and works for a wedding too. The card never shows the marker
 
 ### Writing the Marker
 
+Write the year of birth into the event in your calendar. Not every form counts:
+
 | You write                                    | The card shows |
 | -------------------------------------------- | -------------- |
 | `YEAR=1976`, `year:1976`                     | `(50)` in 2026 |

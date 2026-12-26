@@ -25,6 +25,8 @@ export interface TrackFormHost {
   requestUpdate(): void;
   /** Nothing moves any more: what was scrolled or turned has come to rest. */
   rested(): void;
+  /** Somebody scrolls the months, within one longer than the card too. */
+  scrolled(): void;
   /** The twelve months of the year that holds today, or of one so many years on. */
   months(turned: number): ReadonlyArray<YearMonth>;
 }
@@ -64,6 +66,7 @@ export abstract class TrackForm<Host extends TrackFormHost, Drawn> {
       down,
       rightToLeft: () => this._host.rightToLeft(),
       moved: () => this._host.requestUpdate(),
+      scrolled: () => this._host.scrolled(),
     });
   }
 
@@ -134,10 +137,10 @@ export abstract class TrackForm<Host extends TrackFormHost, Drawn> {
    * What the months are called that a page turned leads to.
    *
    * @param by - -1 for the page before, 1 for the next
-   * @returns The months, or undefined at the track's end
+   * @returns The months, or undefined at the track's end and as long as they aren't sure
    */
   beside(by: -1 | 1): string | undefined {
-    this._lay();
+    if (!this.isSure) return undefined;
     const first = this._track.pageBeside(by);
     if (first === undefined) return undefined;
     return monthsHeading(this._from(first, this._track.countFrom(first)), this._host.language())
@@ -201,10 +204,19 @@ export abstract class TrackForm<Host extends TrackFormHost, Drawn> {
     this._track.turn(by, glides);
   }
 
-  /** Whether a page can be turned that way. */
+  /** Whether that was sure as the ways on were last said, until the months are drawn. */
+  protected _saidSure: boolean | undefined;
+
+  /** Whether a page can be turned that way, or may be once it is sure what the months in view are. */
   leadsOn(by: -1 | 1): boolean {
+    this._saidSure = this.isSure;
+    return this._saidSure ? this._track.pageBeside(by) !== undefined : this._track.mayTurn(by);
+  }
+
+  /** Whether what the pages beside the months in view hold is sure: a turn before that waits. */
+  get isSure(): boolean {
     this._lay();
-    return this._track.pageBeside(by) !== undefined;
+    return this._track.isSure;
   }
 
   /**

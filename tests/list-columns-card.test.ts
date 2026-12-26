@@ -163,10 +163,12 @@ let restore = () => {};
 const events = (of = june): Types.CalendarEventData[] =>
   Object.entries(of).flatMap(([day, items]) =>
     (typeof items === 'number' ? Array.from({ length: items }, (_, at) => `${day}-${at}`) : items)
-      .map((summary, index) => ({ summary, at: Number(summary.split('-')[1] ?? index) }))
-      .map(({ summary, at }) => ({
+      // What stands after a ~ was edited in later, which leaves an event its id and its time.
+      .map((summary, index) => ({ summary, uid: summary.split('~')[0], index }))
+      .map(({ summary, uid, index }) => ({ summary, uid, at: Number(uid.split('-')[1] ?? index) }))
+      .map(({ summary, uid, at }) => ({
         summary,
-        uid: summary,
+        uid,
         start: { dateTime: new Date(2026, 5, Number(day), 8, at).toISOString() },
         end: { dateTime: new Date(2026, 5, Number(day), 9, at).toISOString() },
       })),
@@ -425,12 +427,12 @@ describe('a card without the line', () => {
       await settle(card);
       $(card, '.mode-button[aria-haspopup]')?.click();
       await settle(card);
-      return $(card, '.mode-switch');
+      return $(card, '[data-switch="columns"]');
     };
     const flip = async (card: CardUnderTest) => {
-      $(card, '.mode-switch')!.click();
+      $(card, '[data-switch="columns"]')!.click();
       await settle(card);
-      return $(card, '.mode-switch')!.getAttribute('aria-checked');
+      return $(card, '[data-switch="columns"]')!.getAttribute('aria-checked');
     };
     const beside = (card: CardUnderTest) => $(card, '.list-columns.beside') !== null;
 
@@ -566,6 +568,20 @@ describe('a card without the line', () => {
       expect(columns(card)).toEqual(home);
     });
 
+    it('goes with the lanes turned on beside it, and is on again without them', async () => {
+      const { profiles } = LANES;
+      const card = await mount({ columns: 2 }, { profiles });
+      await openMenu(card);
+      expect(beside(card)).toBe(true);
+      const lanes = async () => {
+        $(card, '[data-switch="lanes"]')!.click();
+        await settle(card);
+        return [beside(card), $(card, '[data-switch="columns"]')?.getAttribute('aria-checked')];
+      };
+      expect(await lanes()).toEqual([false, undefined]);
+      expect(await lanes()).toEqual([true, 'true']);
+    });
+
     it.each([
       ['a card too narrow for two', {}, {}, { width: 560 }],
       ['a card too low for them', {}, {}, { height: 300, screen: 300 }],
@@ -587,12 +603,30 @@ describe('a card without the line', () => {
 });
 
 describe('the columns', () => {
-  it('start each with a new day while all of it fits', async () => {
+  it('are filled to their end, one after the other, as low as all of it fits', async () => {
     const card = await mount();
-    expect(columns(card)).toEqual(['17:4', '18:3', '19:2 20:3']);
+    expect(columns(card)).toEqual(['17:4', '18:3 19:2', '20:3']);
     expect($(card, 'ha-card')!.className).toContain('list-in-columns');
     expect($(card, 'ha-card')!.className).not.toContain('columns-scroll');
     expect($(card, '.list-foot')).toBeNull();
+  });
+
+  it('leave the width of a column nothing goes into to the others', async () => {
+    // Three have the room, and two items make one column of 400px.
+    june = { 17: 2 };
+    const card = await mount();
+    expect(columns(card)).toEqual(['17:2']);
+    expect($(card, '.list-part')!.style.width).toBe('400px');
+    june = { 17: 4, 18: 4, 19: 4 };
+    expect($(await mount(), '.list-part')!.style.width).toBe('301px');
+  });
+
+  it('are filled one after the other in a height that is set, down one alone too', async () => {
+    size.height = 600;
+    const set = { columns: 'auto', card_height: '600px' };
+    expect(columns(await mount(set))).toEqual(['17:4 18:3 19:2', '20:3']);
+    june = { 17: 4, 18: 3 };
+    expect(columns(await mount(set))).toEqual(['17:4 18:3']);
   });
 
   it('are no more than the author allows', async () => {
@@ -687,7 +721,7 @@ describe('the columns', () => {
     });
     const card = await mount();
     const ends = all(card, '.list-part').map((part) => part.classList.contains('ends-column'));
-    expect(ends).toEqual([true, true, false, true]);
+    expect(ends).toEqual([true, false, true, true]);
   });
 
   it('leave out a day whose every event a limit left out, as one column does', async () => {
@@ -1035,7 +1069,7 @@ describe('paging', () => {
     const card = await mount({ columns: 2 });
     await turn(card, 2);
     expect(page(card)).toBeNull();
-    expect(columns(card)).toEqual(['17*:6', '18:2']);
+    expect(columns(card)).toEqual(['17*:4', '17*:2 18:2']);
     expect($(card, '.event-title')!.textContent).toContain('17-18');
     // The button that opens the day is its heading, and says the date once.
     const heading = $(card, '.date-column [role="heading"]')!;
@@ -1133,34 +1167,47 @@ describe('paging', () => {
     await turn(card, 2);
     expect(page(card)).toBe('2026-06-18');
     expect($(card, '.event-title')!.textContent).toContain('18-21');
-    // And on from there in the same day.
+    // And on from there in the same day, whose last item is not left alone.
     await turn(card, 2);
-    expect($(card, '.event-title')!.textContent).toContain('18-39');
+    expect($(card, '.event-title')!.textContent).toContain('18-38');
   });
 
   it.each([
     [
       'the latest day is first',
       { event_order: 'latest_first' },
-      [['17:9'], ['20:9', '19:9', '18:9', '17:9']],
+      [
+        ['17:5', '17*:4'],
+        ['20:9', '19:9', '18:9', '17:9'],
+      ],
+      true,
     ],
-    ['some are skipped', { skip_first_events: 1 }, [['20:9'], ['17:8', '18:9', '19:9', '20:9']]],
+    [
+      'some are skipped',
+      { skip_first_events: 1 },
+      [
+        ['20:5', '20*:4'],
+        ['17:8', '18:9', '19:9', '20:9'],
+      ],
+      true,
+    ],
     [
       'a limit counts them',
       { compact_events_to_show: 30 },
       [
-        ['19:9', '20:3'],
+        ['19:6', '19*:3 20:3'],
         ['17:9', '18:9', '19:9', '20:3'],
       ],
+      false,
     ],
   ])(
     'draws the rest of the window before the next one where %s',
-    async (_name, list, [rest, all]) => {
+    async (_name, list, [rest, all], byHand) => {
       june = { 17: 9, 18: 9, 19: 9, 20: 9, 21: 1 };
       const card = await mount({ columns: 2, ...list });
       expect(columns(card)).toEqual(all);
       // One column on by hand, so that an odd number is left.
-      if (rest.length === 1) await press(card, 'ArrowRight');
+      if (byHand) await press(card, 'ArrowRight');
       await turn(card, 2);
       expect(page(card)).toBeNull();
       // Only what was not read, with every limit counted from the window's start.
@@ -1173,7 +1220,7 @@ describe('paging', () => {
       expect([page(card), columns(card)]).toEqual([null, rest]);
       await turn(card, 0);
       expect([page(card), columns(card)]).toEqual([null, all]);
-      expect(area(card).scrollLeft).toBe(rest.length === 1 ? STEP : 0);
+      expect(area(card).scrollLeft).toBe(byHand ? STEP : 0);
     },
   );
 
@@ -1807,6 +1854,31 @@ describe('a day opened from the columns', () => {
     expect(focusedDay(card)).toBe('18');
   });
 
+  it('comes back to the part pressed where the day began in a column out of view', async () => {
+    june = { 17: 24, 18: 9 };
+    const card = await mount({ columns: 2 }, OPENS);
+    expect(columns(card)).toEqual(['17:9', '17*:9', '17*:6 18:3', '18*:6']);
+    await press(card, 'ArrowRight');
+    const back = async (part: number) => {
+      await tap(card, all(card, '.date-again')[part]);
+      expect(opened(card).dayDrawn!.getDate()).toBe(17);
+      opened(card).leaveDay(true);
+      await settle(card);
+      expect(area(card).scrollLeft).toBe(STEP);
+      return card.shadowRoot!.activeElement!.textContent;
+    };
+    // The date there is for the eye alone, so its first item takes the focus.
+    expect(await back(1)).toContain('17-18');
+    expect(await back(0)).toContain('17-9');
+    // With the day's own date in view, that does.
+    await press(card, 'ArrowLeft');
+    await tap(card, all(card, '.date-again')[0]);
+    opened(card).leaveDay(true);
+    await settle(card);
+    expect(area(card).scrollLeft).toBe(0);
+    expect(focusedDay(card)).toBe('17');
+  });
+
   it('draws a day again that the page left out as read', async () => {
     june = { 17: 9, 18: 9, 19: 9, 20: 9 };
     const card = await mount({ columns: 2, skip_first_events: 1 }, OPENS);
@@ -1908,6 +1980,19 @@ describe('what stays as the columns move', () => {
     await settle(card);
     expect(columns(card)).toEqual(['17:9', '18:9', '18*:4 19:3']);
     expect(focused()).toContain('18-10');
+  });
+
+  it('is the item with focus, as its title is edited and it moves', async () => {
+    const items = Array.from({ length: 12 }, (_, at) => `18-${at}`);
+    june = { 17: 9, 18: ['Early', ...items], 19: 1 };
+    const card = await mount({ columns: 2 });
+    all(card, '.day-table .event-button')
+      .find((each) => each.textContent!.includes('18-10'))!
+      .focus();
+    june = { 17: 9, 18: items.map((each) => (each === '18-10' ? '18-10~ later' : each)), 19: 1 };
+    await card.updateEvents(true);
+    await settle(card);
+    expect(card.shadowRoot!.activeElement?.textContent).toContain('18-10~ later');
   });
 
   it('is the item with focus, from columns to one and back', async () => {

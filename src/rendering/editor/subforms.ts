@@ -151,7 +151,7 @@ export function profileLaneSchema(
 ): HaFormSchema[] {
   const modes: LaneMode[] = [
     'own',
-    ...(others.length > 0 ? (['share'] as const) : []),
+    ...(others.length > 0 ? (['share', 'others'] as const) : []),
     'none',
     ...(mode === 'named' ? (['named'] as const) : []),
   ];
@@ -180,7 +180,7 @@ export function profileLaneSchema(
 export function memberLaneSchema(
   language: string,
   others: ReadonlyArray<{ readonly value: string; readonly label: string }>,
-  kept?: 'none' | 'named',
+  kept?: 'others' | 'none' | 'named',
 ): HaFormSchema[] {
   const option = (value: string, mode: LaneMode) => ({
     value,

@@ -45,7 +45,7 @@ import type { arriveFrom, switchSide } from '../utils/switch-motion';
 import type { ChoiceMembers, TodoChoice } from '../utils/todo-choice';
 
 /** The kit's shape; a change to it is a new version, which the card and module must share. */
-export const KIT_VERSION = 232;
+export const KIT_VERSION = 250;
 
 /**
  * What the card hands `todos.js`: the card's own Lit, and its logger. Only what the card already
@@ -410,6 +410,12 @@ export interface TodoHost {
    */
   hiddenLists(): ReadonlyArray<string>;
   /**
+   * The lists that go with the lane their people share, hidden here (backlog item 970), among other
+   * keys: no calendar day draws them and search doesn't find them, while the sidebar and the To-dos
+   * view hold them as before. None while no lanes are drawn, and none where a host does not say.
+   */
+  lanesHide?(): ReadonlySet<string>;
+  /**
    * The lists this viewer's visibility conditions hide (backlog item 671): taken off the card as
    * though it did not hold them, so no surface draws, counts, searches or writes to them. None
    * while the card is edited, and none where a host does not say.
@@ -421,6 +427,12 @@ export interface TodoHost {
    * whenever it changes. No one where a host does not say, which leaves assigning off.
    */
   roster?(): TodoRoster;
+  /**
+   * Judges the viewer's visibility conditions as they are at this moment, which a write asks for
+   * before it reads whom it gives a to-do to (backlog item 953): the card judges them as it draws,
+   * a moment after a resize or a time crossed one. It draws again where that changed anything.
+   */
+  judge?(): void;
   /**
    * The card's profiles, in order, each with the lists under it (backlog item 821): the same
    * array while it stays the same. None where a host does not say.

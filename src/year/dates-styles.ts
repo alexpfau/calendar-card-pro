@@ -139,8 +139,9 @@ export const datesStyles = css`
     position: sticky;
     top: 0;
     z-index: 2;
-    margin: 0;
-    padding: 0.5em 0 0.35em;
+    /* As wide as the rows' washes, which pass under it. */
+    margin: 0 -8px;
+    padding: 0.5em 8px 0.35em;
     font-size: 1.15em;
     font-weight: 700;
     line-height: 1.3;
@@ -179,10 +180,10 @@ export const datesStyles = css`
     outline: none;
   }
 
-  /* The washes and the ring start before the face, as an untinted event's do in the list. */
+  /* The washes and the ring keep as far from the row at its sides as they do above and below. */
   .year-item > .event-button::before,
   .year-item > .event-button::after {
-    inset-inline: -6px 0;
+    inset-inline: -0.3em;
   }
 
   .year-item-faces {

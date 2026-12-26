@@ -456,8 +456,10 @@ class Region {
     /** How far to scroll for the item to stand between two edges, its start first. */
     const past = (from: number, to: number, start: number, end: number) =>
       start < from ? start - from : Math.max(0, Math.min(end - to, start - from));
-    if (measured.maxY && this._roomY < measured.longY) {
-      const top = (item.top - region.top) / scale;
+    const top = (item.top - region.top) / scale;
+    // What stays at the top is in view where it is, however far the rest is scrolled.
+    const stays = top + target.offsetHeight <= pin.top && staysIn(element, target);
+    if (measured.maxY && this._roomY < measured.longY && !stays) {
       const clear = this._roomY + RING;
       element.scrollTop += past(
         pin.top + clear,
@@ -728,6 +730,15 @@ class Region {
       element.removeAttribute('aria-label');
     }
   }
+}
+
+/** Whether something in a region, or what holds it there, stays in place as the region scrolls down. */
+function staysIn(region: HTMLElement, target: HTMLElement): boolean {
+  for (let at: HTMLElement | null = target; at && at !== region; at = at.parentElement) {
+    const { position, top } = getComputedStyle(at);
+    if (position === 'sticky' && top !== 'auto') return true;
+  }
+  return false;
 }
 
 /**

@@ -4,6 +4,8 @@ Once **Calendar Card Pro** is [installed](/guide/installation), this page takes 
 
 ## 📌 Adding the Card to Your Dashboard
 
+You need a calendar in Home Assistant and a dashboard you can edit.
+
 1. **Ensure a Calendar Integration is Set Up**  
    Calendar Card Pro requires at least one `calendar.*` entity in Home Assistant (e.g., **Google Calendar, CalDAV**). To find yours, open **Settings → Devices & Services → Entities** and search for `calendar.`.
 2. **Open Your Dashboard for Editing**

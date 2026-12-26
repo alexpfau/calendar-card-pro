@@ -20,6 +20,7 @@ import {
   type ListColumnsDraw,
   dayKey,
   dayRowCount,
+  dayRowIdentity,
   dayRowKey,
 } from './list-columns';
 import type * as Types from '../config/types';
@@ -76,12 +77,14 @@ export interface ListColumnsHost extends ColumnsFitHost {
 }
 
 /** A row by the day it belongs to and its place there, which another arrangement still holds. */
-interface RowPlace {
+export interface RowPlace {
   /** The day's date, `YYYY-MM-DD`. */
   readonly day: string;
   readonly row: number;
   /** What it draws, which it follows as others come in before it (`dayRowKey`). */
   readonly key?: string;
+  /** Which event that is, which it follows where its title was edited (`dayRowIdentity`). */
+  readonly identity?: string;
 }
 
 /** Where to bring a row once the days stand where they go. */
@@ -252,7 +255,7 @@ export class ListColumnsController {
 
   /** Whether more columns wait than are in view, so that they scroll sideways. */
   get scrolls(): boolean {
-    return this.beside && this._layout!.plan.kind === 'scrolls' && this._mostScrolled > 0;
+    return this.beside && this._layout!.plan.scrolls && this._mostScrolled > 0;
   }
 
   /**
@@ -314,7 +317,7 @@ export class ListColumnsController {
       return { columns, beside: false, scrolls: false, days };
     }
     const { plan } = layout;
-    const scrolls = plan.kind === 'scrolls';
+    const { scrolls } = plan;
     const same =
       layout.days.length === days.length &&
       layout.days.every(
@@ -477,7 +480,7 @@ export class ListColumnsController {
       }
     }
     const wide = beside ? area.clientWidth : area.clientWidth + PAD.start + PAD.end;
-    const worked = this._work(list, { width: wide, ...PAD }, room);
+    const worked = this._work(list, { width: wide, ...PAD }, room, fills);
     // Rows that read a little differently in every place would have the days move for ever: they
     // stay as they are drawn.
     const stays = this._passes >= MOST_PASSES && !this._same(worked) && this._layout;
@@ -502,11 +505,11 @@ export class ListColumnsController {
   }
 
   /** Measures the days at the widths they may have, and puts each where it goes. */
-  private _work(list: HTMLElement, box: Columns.ColumnsBox, room: number): Layout {
+  private _work(list: HTMLElement, box: Columns.ColumnsBox, room: number, fills: boolean): Layout {
     const { days } = this._drawn!;
     this._forget(list);
     // The same rows in the same room, which most updates are, are measured once and left alone.
-    const now = [box.width, room, this.most].join();
+    const now = [box.width, room, fills, this.most].join();
     const last = this._layout;
     if (last && this._workedFor === now && this._same(last)) {
       const heights = this._measure(list, last.width);
@@ -520,18 +523,28 @@ export class ListColumnsController {
     }));
     const inView = Columns.fitColumns(box, false, this.most, this._held.inView);
     this._held.inView = inView.count;
-    // Fewer days than columns are wider, but only as long as each stays whole.
-    const counts = new Set([Math.min(inView.count, Math.max(1, days.length)), inView.count]);
-    for (const count of counts) {
-      const width = this._saysNothing
+    let { count: used } = inView;
+    // Columns nothing goes into leave their width to the others, as long as those still hold it all.
+    let filled: Layout | null = null;
+    for (;;) {
+      const wide = this._saysNothing
         ? box.width - box.start - box.end
-        : Columns.columnWidth(box, count, false);
-      const heights = this._measure(list, width);
-      const plan = Columns.planInView(heights, count, room);
-      if (plan && (plan.kind === 'whole' || count === inView.count)) {
-        return { plan, days: known, heights, inView: count, width, tallest: room };
-      }
+        : Columns.columnWidth(box, used, false);
+      const measured = this._measure(list, wide);
+      const plan = Columns.planInView(measured, used, room, fills);
+      if (!plan) break;
+      filled = {
+        plan,
+        days: known,
+        heights: measured,
+        inView: inView.count,
+        width: wide,
+        tallest: room,
+      };
+      if (plan.columns.length === used || used === 1) break;
+      used = Math.max(1, plan.columns.length);
     }
+    if (filled) return filled;
     const { count, width } = Columns.fitColumns(box, true, this.most, this._held.scrolls);
     this._held.scrolls = count;
     const heights = this._measure(list, width);
@@ -557,7 +570,7 @@ export class ListColumnsController {
     const shift = draw.columns[0]?.[0]?.from ?? 0;
     return (
       draw.beside &&
-      draw.scrolls === (plan.kind === 'scrolls') &&
+      draw.scrolls === plan.scrolls &&
       draw.columns.length === plan.columns.length &&
       draw.columns.every(
         (parts, column) =>
@@ -581,7 +594,7 @@ export class ListColumnsController {
   private _write(list: HTMLElement, layout: Layout, wide: number, height: number): void {
     const { width, inView, plan } = layout;
     const beyond = Math.max(0, plan.columns.length - inView);
-    const scrolled = plan.kind === 'scrolls' ? beyond * (width + Columns.COLUMN_GAP) : 0;
+    const scrolled = plan.scrolls ? beyond * (width + Columns.COLUMN_GAP) : 0;
     const today = this._drawn!.days.findIndex((day) => dayKey(day) === todayKey());
     this._setWidth(list, width);
     put(list, 'width', `${wide + scrolled}px`);
@@ -808,7 +821,13 @@ export class ListColumnsController {
   private _place(day: number, row: number): RowPlace {
     const drawn = this._drawn!.days[day];
     const key = dayRowKey(drawn, row);
-    return { day: dayKey(drawn), row, ...(key !== undefined && { key }) };
+    const identity = dayRowIdentity(drawn, row);
+    return {
+      day: dayKey(drawn),
+      row,
+      ...(key !== undefined && { key }),
+      ...(identity !== undefined && { identity }),
+    };
   }
 
   private _placeOf(list: HTMLElement, row: Element): RowPlace | null {
@@ -1147,6 +1166,37 @@ export class ListColumnsController {
     if (this._leftOut.includes(day)) this.toDay(day);
   }
 
+  /**
+   * The part of a day something pressed stands in, where the day goes on there from another column.
+   *
+   * @param pressed - What was pressed
+   * @returns Its first row, to be found again (`partControl`), or null for any other part
+   */
+  partGoingOn(pressed: Element): RowPlace | null {
+    const list = this._area?.querySelector<HTMLElement>('.list-columns');
+    const row = pressed.closest('.list-part')?.querySelector('.day-table tr');
+    const place = this._layout && list && row ? this._placeOf(list, row) : null;
+    return place && place.row > 0 ? place : null;
+  }
+
+  /**
+   * What takes focus on the way back to such a part, where the day's own date is out of view: a date
+   * that goes on is for the eye alone, so it is the first item under it.
+   *
+   * @param part - The part, by its first row
+   * @returns The control, or undefined where the date is in view or nothing there can be pressed
+   */
+  partControl(part: RowPlace): HTMLElement | undefined {
+    const list = this._area?.querySelector<HTMLElement>('.list-columns');
+    if (!this._layout || !list) return undefined;
+    // It may just have been scrolled to where it stood, which nothing has told of yet.
+    this._read(this._area!);
+    const date = this._find(list, { day: part.day, row: 0 });
+    const found = this._find(list, part);
+    if (!date || !found || date.column >= this._first) return undefined;
+    return focusables(found.row)[0] as HTMLElement | undefined;
+  }
+
   /** The day the page is read from, `YYYY-MM-DD`, where that is not its first; else null. */
   get readFrom(): string | null {
     const first = this._leftOut.length > 0 ? this._drawn?.days[0] : undefined;
@@ -1317,12 +1367,22 @@ function drawsOthers(before: Types.EventsByDay, now: Types.EventsByDay): boolean
   return false;
 }
 
-/** The row of a day that a place names: the one drawing what it did, else the one at its place. */
-function rowOf(day: Types.EventsByDay, { row, key }: RowPlace): number {
-  const last = dayRowCount(day) - 1;
+/**
+ * The row of a day that a place names: the one drawing what it did, else the one event of the day that
+ * is the same under another title, else the one at its place.
+ */
+function rowOf(day: Types.EventsByDay, { row, key, identity }: RowPlace): number {
+  const count = dayRowCount(day);
+  const last = count - 1;
   if (key === undefined || dayRowKey(day, row) === key) return Math.min(row, last);
   for (let at = 0; at <= last; at += 1) if (dayRowKey(day, at) === key) return at;
-  return Math.min(row, last);
+  const same =
+    identity === undefined
+      ? []
+      : Array.from({ length: count }, (_, at) => at).filter(
+          (at) => dayRowIdentity(day, at) === identity,
+        );
+  return same.length === 1 ? same[0] : Math.min(row, last);
 }
 
 const todayKey = (): string => FormatUtils.getLocalDateKey(new Date());

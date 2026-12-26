@@ -238,10 +238,103 @@ export const modeMenuStyles = css`
     left: 16px;
   }
 
+  /* No room for what it turns on, which the line under it says. */
+  .mode-switch[aria-disabled='true'] {
+    cursor: default;
+  }
+
+  .mode-switch[aria-disabled='true'] > .mode-switch-track {
+    opacity: 0.38;
+  }
+
   @media (prefers-reduced-motion: reduce) {
     .mode-switch-track::after {
       transition: none;
     }
+  }
+
+  /* Who has a lane of their own: a line that unfolds the list, whose checks stand in one column. */
+  .lanes-choice {
+    min-height: 44px;
+    padding-inline: 12px 8px;
+  }
+
+  .lanes-choice-value {
+    margin-inline-start: auto;
+    color: var(--secondary-text-color);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .lanes-choice[aria-expanded='true'] > .mode-button-caret {
+    transform: rotate(180deg);
+  }
+
+  .lane-check {
+    gap: 12px;
+    min-height: 40px;
+    padding-inline: 12px;
+  }
+
+  .lane-check-box {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    width: 18px;
+    height: 18px;
+    border: 1.5px solid var(--secondary-text-color);
+    border-radius: 4px;
+  }
+
+  .lane-check[aria-checked='true'] > .lane-check-box {
+    border-color: var(--primary-color);
+    background: var(--primary-color);
+  }
+
+  .lane-check-tick {
+    flex: none;
+    width: 14px;
+    height: 14px;
+    fill: var(--text-primary-color, #fff);
+  }
+
+  .lane-check-face {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+  }
+
+  .lane-check-face > .lane-label {
+    font-size: 0.7em;
+  }
+
+  /* The last two lanes stay: the check is there, dimmed, and answers no press. */
+  .lane-check[aria-disabled='true'] {
+    cursor: default;
+  }
+
+  .lane-check[aria-disabled='true'] > .lane-check-box {
+    opacity: 0.38;
+  }
+
+  /* The lane the others share is hidden, and their events with it: the button says so with the dot
+     the filter's button has while it hides somebody. */
+  .mode-button.hiding {
+    position: relative;
+  }
+
+  .mode-button.hiding::after {
+    content: '';
+    position: absolute;
+    top: -1px;
+    inset-inline-end: 1px;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--primary-color);
+    box-shadow: 0 0 0 2px var(--calendar-card-background-color, var(--card-background-color));
   }
 
   /* As wide as the rest of the menu makes it, never the reason for it. */
@@ -253,6 +346,20 @@ export const modeMenuStyles = css`
   }
 
   @media (forced-colors: active) {
+    .mode-button.hiding::after {
+      outline: 2px solid Highlight;
+    }
+
+    .lane-check[aria-checked='true'] > .lane-check-box {
+      border-color: Highlight;
+      background: Highlight;
+      forced-color-adjust: none;
+    }
+
+    .lane-check-tick {
+      fill: HighlightText;
+    }
+
     .mode-auto[aria-checked='true']:not(:focus-visible) {
       outline: 2px solid Highlight;
       outline-offset: -2px;
