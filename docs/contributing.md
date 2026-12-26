@@ -52,31 +52,27 @@ Remove anything private from the YAML and the console output before you post the
 questions rather than bugs, use the
 [community forum thread](https://community.home-assistant.io/t/calendar-card-pro-a-beautiful-high-performance-calendar-card-for-home-assistant/863711).
 
-Released builds log errors only. To turn the detail on, open your browser's developer console
+Released builds log errors only. To see their warnings, open your browser's developer console
 and run:
-
-```js
-window.calendarCardProDebug = true;
-```
-
-Then reproduce the problem **without reloading the page**, because a reload turns logging off
-again. Switching to another dashboard view and back, or opening the card's editor, is enough
-to get a fully logged render. Include the resulting console output in your issue.
-
-For finer control, set a level instead: `0` errors only, `1` adds warnings, `2` adds
-information, `3` adds full debug output.
 
 ```js
 window.calendarCardProLogLevel = 1;
 ```
 
-Neither setting persists: to turn either off, reload the page or open the dashboard in a new
-tab.
+Then reproduce the problem **without reloading the page**, because a reload turns the warnings off
+again. Switch to another dashboard view and back, so the card starts anew, and include the
+resulting console output in your issue.
 
-::: tip Warnings Are Worth Reading
-Level `1` is the useful one for configuration problems. Several warnings report a
-setting the card could not use and what it fell back to — for example an invalid
-`start_date` — which is exactly the information a bug report needs.
+The warnings name each setting the card could not use and what it fell back to, such as an invalid
+`start_date`, an option written for a layout that doesn't read it or a name nothing knows. The card
+fetches its editor's file for that check, so it takes a moment the first time.
+
+::: details More Detail, in a Development Build
+What the card loads, keeps and measures is logged by a development build alone (`npm run dev`),
+which prints all of it but the check of the configuration, which there too runs only where a level
+is set. Set one with `window.calendarCardProLogLevel`: `0` errors only, `1` adds
+warnings, `2` information, `3` everything. In a released build, `2` and `3` and
+`window.calendarCardProDebug = true` print what `1` does.
 :::
 
 ## 📅 Roadmap & Planned Features
@@ -179,26 +175,21 @@ To add a new language:
 
    The build writes the language's card and to-do strings into a file of their own,
    `calendar-card-pro-[lang-code].js`, which a card loads only when it is drawn in that
-   language. The registry is what the tests read; the card never imports it.
+   language. It adds how Day.js words relative times such as "in 3 days" in the language, found by
+   its code. The registry is what the tests read; the card never imports it.
 
-5. **Register it in `src/translations/dayjs.ts`** — this is **two** edits, and both
-   are required. Without the second, the language works everywhere except relative times,
-   which quietly fall back to English.
-   - add `import 'dayjs/locale/[lang-code]';`
-   - add the base language code to the `supportedLocales` array
-6. **Add your language to the supported list above** on this page, in alphabetical order.
-7. **Verify** with `npm run lint`, `npm run check:i18n` and `npm run build`
-8. **Submit a Pull Request** with your changes
+5. **Add your language to the supported list above** on this page, in alphabetical order.
+6. **Verify** with `npm run lint`, `npm run check:i18n` and `npm run build`
+7. **Submit a Pull Request** with your changes
 
 ::: details Regional & Script Variants
 
-- Regional variants normally need no dayjs entry, since `mapLocale()` reduces them to their
-  base code (e.g. `en-gb` → `en`). Only add one if dayjs ships a distinct locale you actually
-  need (as with `zh-cn` / `zh-tw`).
-- Check which script a dayjs locale is written in before you import it. Day.js names its
-  Serbian Latin locale `sr` and its Cyrillic one `sr-cyrl`, the opposite of what Home
-  Assistant and the browser mean by `sr`. A language whose dayjs locale goes by another name
-  also needs an entry in `DAYJS_LOCALE_NAMES` in the same file.
+- A code with a second part, such as `zh-tw`, also goes into `mapLocale()` in
+  `src/translations/dayjs.ts`, which otherwise reads it as its base language.
+- Check which script Day.js writes your language in. It names its Serbian Latin locale `sr` and
+  its Cyrillic one `sr-cyrl`, the opposite of what Home Assistant and the browser mean by `sr`. A
+  language Day.js knows by another name needs an entry in `DAYJS_LOCALE_NAMES` in
+  `scripts/compact-payloads.mjs`.
 
 :::
 
@@ -306,8 +297,7 @@ and `saat`, which reads "bitiş: yarın saat 0:30".
 4. Add `import deTranslations from './languages/de.json';` and `de: deTranslations,` in
    `src/translations/registry.ts`,
    and `'de',` to `CARD_LANGUAGES` in `language-codes.ts`
-5. Add `import 'dayjs/locale/de';` **and** `'de',` to `supportedLocales` in `dayjs.ts`
-6. Add a ``- **German** (`de`)`` entry to the list above
+5. Add a ``- **German** (`de`)`` entry to the list above
 
 :::
 

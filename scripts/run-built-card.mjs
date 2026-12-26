@@ -8,6 +8,8 @@
  * Lit's own breaks it. Nothing but the built files shows that. So every dialog is made once and its
  * members are held against Lit's as well.
  *
+ * And a countdown is read in several languages, whose words come partly from their own files.
+ *
  * Usage: `node scripts/run-built-card.mjs <dist> <card file>`, by `check-bundle.mjs`. Prints what is
  * wrong, one problem to a line, and nothing where all is well.
  */
@@ -213,7 +215,90 @@ async function run() {
   }
 }
 
-await run().catch((error) => problems.push(`breaks: ${error?.stack ?? error}`));
+/**
+ * A countdown in several languages, whose words Day.js brings: English from the card itself, also for
+ * a language the card doesn't speak, and every other from the language's own file.
+ */
+async function countDown() {
+  const start = new Date();
+  start.setDate(start.getDate() + 3);
+  start.setHours(0, 0, 0, 0);
+  const day = (at) =>
+    `${at.getFullYear()}-${String(at.getMonth() + 1).padStart(2, '0')}-${String(at.getDate()).padStart(2, '0')}`;
+  const end = new Date(start);
+  end.setDate(end.getDate() + 1);
+  for (const [language, words] of [
+    ['en', 'in 3 days'],
+    ['en-GB', 'in 3 days'],
+    ['cy', 'in 3 days'],
+    ['de', 'in 3 Tagen'],
+    ['pl', 'za 3 dni'],
+    ['sr', 'за 3 дана'],
+    ['sr-Latn', 'za 3 dana'],
+  ]) {
+    const card = document.createElement(tag);
+    card.setConfig({
+      type: `custom:${tag}`,
+      entities: ['calendar.anna'],
+      days_to_show: 7,
+      show_countdown: true,
+      show_countdown_allday: true,
+    });
+    card.hass = {
+      states: { 'calendar.anna': { attributes: {} } },
+      language,
+      locale: { language, time_format: '24' },
+      config: { time_zone: 'UTC' },
+      callApi: async () => [
+        { summary: EVENT, start: { date: day(start) }, end: { date: day(end) } },
+      ],
+      callWS: () => Promise.reject({ code: 'unknown_command' }),
+      connection: {
+        subscribeMessage: () => Promise.reject({ code: 'unknown_command' }),
+        addEventListener() {},
+        removeEventListener() {},
+      },
+    };
+    document.body.append(card);
+    const drawn = () => card.shadowRoot?.textContent.replace(/[\u2066-\u2069]/g, '') ?? '';
+    await until(() => drawn().includes(EVENT));
+    if (!drawn().includes(words)) {
+      const got = drawn().replace(/\s+/g, ' ').trim().slice(-120);
+      problems.push(`${cardFile} in ${language} does not count down as "${words}": ${got}`);
+    }
+    card.remove();
+  }
+}
+
+/** A card that somebody asked for warnings has the editor's file say what its configuration gets wrong. */
+async function reports() {
+  const card = document.createElement(tag);
+  globalThis.calendarCardProLogLevel = 1;
+  card.setConfig({ type: `custom:${tag}`, entities: ['calendar.anna'], view: 'nowhere' });
+  card.hass = {
+    states: { 'calendar.anna': { attributes: {} } },
+    language: 'en',
+    locale: { language: 'en', time_format: '24' },
+    config: { time_zone: 'UTC' },
+    callApi: async () => [],
+    callWS: () => Promise.reject({ code: 'unknown_command' }),
+    connection: {
+      subscribeMessage: () => Promise.reject({ code: 'unknown_command' }),
+      addEventListener() {},
+      removeEventListener() {},
+    },
+  };
+  document.body.append(card);
+  const says = () => said.some((line) => line.includes('Ignoring "view: "nowhere""'));
+  if (!(await until(says)))
+    problems.push(`${cardFile} does not have the editor's file report a wrong view when asked to`);
+  delete globalThis.calendarCardProLogLevel;
+}
+
+await run()
+  .then(countDown)
+  .then(reports)
+  .catch((error) => problems.push(`breaks: ${error?.stack ?? error}`));
 for (const line of problems)
   process.stdout.write(
     `${line}${said.length ? `. It said: ${said.slice(0, 3).join(' | ').slice(0, 600)}` : ''}\n`,

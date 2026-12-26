@@ -49,8 +49,8 @@ function unseen(why: string, error?: unknown): undefined {
   if (!said.has(why)) {
     said.add(why);
     const text = `An edit of this card starts every device over: ${why}`;
-    if (error === undefined) Logger.info(text);
-    else Logger.info(text, error);
+    if (error === undefined) Logger.warn(text);
+    else Logger.warn(text, error);
   }
   return undefined;
 }

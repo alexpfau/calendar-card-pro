@@ -11,11 +11,12 @@ import {
   BUILT_IN_CARD_LANGUAGES,
   BUILT_IN_EDITOR_LANGUAGES,
   collapseTemplateWhitespace,
-  compactDayjsLocales,
   compactEditorStrings,
   EDITOR_TRANSLATION_GLOB,
   emitCardLanguages,
   emitEditorLanguages,
+  dropQuietLogs,
+  guardDayjsUsage,
   preTextViolations,
   sourceWhiteSpacePreRules,
 } from './scripts/compact-payloads.mjs';
@@ -719,6 +720,16 @@ const refuseCardMemberReads = {
   },
 };
 
+/** A released build without the messages only a development build prints (`dropQuietLogs`). */
+const withoutQuietLogs = {
+  name: 'without-quiet-logs',
+  transform(code, id) {
+    if (!id.endsWith('.ts') || id.includes('node_modules')) return null;
+    const out = dropQuietLogs(code, id);
+    return out === null ? null : { code: out, map: null };
+  },
+};
+
 /**
  * The plugin chain, built fresh for each output.
  *
@@ -752,7 +763,8 @@ export function createBuildPlugins({
           ),
         ]
       : [refuseCardMemberReads]),
-    ...(compactPayloads ? [compactDayjsLocales(), compactEditorStrings()] : []),
+    ...(isProd ? [withoutQuietLogs] : []),
+    ...(compactPayloads ? [guardDayjsUsage(), compactEditorStrings()] : []),
     stripCssComments,
     collapseCssWhitespace(htmlSources),
     ...(htmlSources ? [collapseHtmlWhitespace(htmlSources)] : []),

@@ -3,41 +3,17 @@
  * Provides consistent log formatting, level-based filtering, and error handling
  */
 
+import { LogLevel, askedLogLevel } from './log-level';
 import * as Constants from '../config/constants';
+
+export { LogLevel };
 
 let BANNER_SHOWN = false;
 
-/** Numeric log levels ordered from least to most verbose. */
-export enum LogLevel {
-  ERROR = 0,
-  WARN = 1,
-  INFO = 2,
-  DEBUG = 3,
-}
-
 const currentLogLevel = Constants.LOGGING.CURRENT_LOG_LEVEL;
 
-interface LogLevelOverrideHost {
-  calendarCardProDebug?: unknown;
-  calendarCardProLogLevel?: unknown;
-}
-
 function effectiveLogLevel(): LogLevel {
-  const host = globalThis as unknown as LogLevelOverrideHost;
-
-  const explicit = host.calendarCardProLogLevel;
-  if (
-    typeof explicit === 'number' &&
-    Number.isInteger(explicit) &&
-    explicit >= LogLevel.ERROR &&
-    explicit <= LogLevel.DEBUG
-  ) {
-    return explicit;
-  }
-
-  if (host.calendarCardProDebug === true) return LogLevel.DEBUG;
-
-  return currentLogLevel;
+  return askedLogLevel() ?? currentLogLevel;
 }
 
 const LOG_STYLES = {
