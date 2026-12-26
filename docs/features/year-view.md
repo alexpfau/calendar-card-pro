@@ -176,7 +176,8 @@ year:
 ```
 
 - **As many months as stay readable** stand side by side, at least 150 px each: eight on a card of
-  1,280 px, twelve on one of 1,920 px, two on a phone. They begin with this month.
+  1,280 px, twelve on one of 1,920 px, two on a phone. They begin with this month, or in
+  [the year you set](#where-the-year-begins).
 - **Swipe or scroll sideways** to go on, and it rests on a whole month. ‹ and › turn as many months as
   you see, and the home button comes back. The months reach from a year before this one to two after it,
   and at either end that arrow is off.
@@ -228,7 +229,9 @@ year:
 | `year → start_month` | string or number | `current` | `current` for this month, `january` for the calendar year, or a month's number, `1` to `12` |
 
 With a month of its own, the year shown is the one that holds today: with `9`, a card in May shows
-last September to August.
+last September to August. Fewer than twelve [months side by side](#months-side-by-side) stay inside that
+year with this month in view: they begin with the year's first month while this one fits beside it, else
+with this month, and end with the year's last month at the latest.
 
 ## 📏 How Tall It Is
 
