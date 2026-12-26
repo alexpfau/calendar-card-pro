@@ -276,10 +276,7 @@ export async function readEditorSchemaKeys() {
   // And a profile's own settings' on the keys its rows name (`search.ts` › `PROFILE_SETTINGS`),
   // which no schema draws.
   for (const key of editor.PROFILE_ALIAS_KEYS) aliasKeys.add(key);
-  // And the Starting Layout block's on its field's own key (`search.ts` › `startingLayoutRow`),
-  // although that field is the chassis's, and a to-do list's page's on its own (`search.ts` ›
-  // `listPageRow`).
-  aliasKeys.add(editor.STARTING_LAYOUT_BLOCK.titleKey);
+  // And a to-do list's page's on its own (`search.ts` › `listPageRow`).
   aliasKeys.add(editor.TODO_LIST_PAGE.titleKey);
 
   for (const ctx of probeContexts(editor, 'en')) {
@@ -1624,9 +1621,6 @@ const IDENTICAL_TO_ENGLISH_OK = new Set([
   // Match "Home-Assistant-Template" in the German title helper.
   'de:color.template',
   // Start, the heading of what a narrow card opens in, a word of these languages too.
-  'de:heading.narrow_cards_open',
-  'nb:heading.narrow_cards_open',
-  'sv:heading.narrow_cards_open',
   // Agenda, the card's layout, whose name is the same word in these languages.
   'de:view.option.agenda.label',
   'es:view.option.agenda.label',

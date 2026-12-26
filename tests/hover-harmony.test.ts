@@ -1046,7 +1046,6 @@ describe('the editor’s hover and press (backlog item 558)', () => {
       '.chip-choice',
       '.text-button',
       '.strip-button',
-      '.layout-pick',
       '.layout-open',
       '.mode-choice',
       '.history-button',
@@ -1094,10 +1093,7 @@ describe('the editor’s hover and press (backlog item 558)', () => {
 
   it('gives every control that answers the pointer a press too', () => {
     const base = (selector: string) =>
-      selector
-        .replace(/:(hover|active)\b/, ':STATE')
-        .replace(':not(:disabled)', '')
-        .replace(':not(.layout-choice)', '');
+      selector.replace(/:(hover|active)\b/, ':STATE').replace(':not(:disabled)', '');
     const paints = stated.filter((d) =>
       /^(background|background-color|background-image)$/.test(d.property),
     );
@@ -1108,14 +1104,9 @@ describe('the editor’s hover and press (backlog item 558)', () => {
         .filter((s) => /:active\b/.test(s))
         .map(base),
     );
-    // A disabled history button has nothing to press. A layout row's halves press as their own
-    // buttons (.layout-pick, .layout-open), and a calendar's body presses through its row's
-    // :has() rule, so neither draws a press on itself.
-    const answeredElsewhere = new Set([
-      '.display-choice.layout-choice:not(:has(input:checked)):STATE',
-      '.cal-block .cal-body:STATE',
-      '.cal-body:STATE',
-    ]);
+    // A disabled history button has nothing to press, and a calendar's body presses through its
+    // row's :has() rule, so it draws no press on itself.
+    const answeredElsewhere = new Set(['.cal-block .cal-body:STATE', '.cal-body:STATE']);
     expect(
       hovered
         .map(base)

@@ -39,22 +39,15 @@ import {
   todoListFieldIndex,
 } from './field-index';
 import { fullSizeModeWords } from './full-size';
-import {
-  CALENDAR_FILTER_GATE,
-  CALENDAR_GATE,
-  type GateData,
-  HAS_CALENDAR,
-  needsText,
-} from './gates';
+import { CALENDAR_FILTER_GATE, type GateData, needsText } from './gates';
 import * as LayoutLines from './layout-lines';
 import * as EditorLocalize from './localize';
 import { modeNameKey, readersOf, readsField } from './modes';
-import { CALENDARS_BLOCK, STARTING_LAYOUT_BLOCK, TODO_LIST_GROUPS, TODO_LIST_PAGE } from './pages';
+import { CALENDARS_BLOCK, TODO_LIST_GROUPS, TODO_LIST_PAGE } from './pages';
 import {
   type Appearance,
   ENTRY_GROUPS,
   FAMILIES,
-  NARROW_PAGES,
   PAGES,
   type PageDef,
   type PageId,
@@ -73,7 +66,7 @@ import * as Shown from './shown';
 import { interpolate } from './strings';
 import { type Describe, SUMMARY_SEPARATOR, wordValue } from './summary';
 import * as TodoList from './todo-list';
-import { todoOnly, todoSetupOf, todosApply, todosMixed } from './todos';
+import { todoOnly, todoSetupOf, todosApply } from './todos';
 import { universeIndex } from './universe';
 import { CARD_TAP_ACTION } from './value';
 import { WORD_LIST_FIELDS, fromPattern } from './word-lists';
@@ -84,7 +77,6 @@ import type * as Types from '../../config/types';
 import { OLD_BLOCKS, type Place, modesOf } from '../../config/v8/layouts';
 import type { Mode } from '../../config/v8/types';
 import * as ViewConfig from '../../config/view';
-import { DRAWN_VIEWS } from '../../config/views';
 import { configuredCalendarName, homeAssistantName } from '../../utils/calendar-names';
 import * as Helpers from '../../utils/helpers';
 
@@ -118,7 +110,7 @@ export type SearchTarget =
   /** An entry's rules, Label & Color by Words, under its Name & Look. */
   | { readonly kind: 'rules'; readonly key: number }
   /** A block of the overview's own: the calendar list, where calendars are also reordered. */
-  | { readonly kind: 'overview'; readonly block: 'calendars' | 'starting_layout' }
+  | { readonly kind: 'overview'; readonly block: 'calendars' }
   /** A to-do list's page, by its key (spec §18.8). */
   | { readonly kind: 'todo-list'; readonly key: number }
   /** A profile's page, by its id, and the control on it a setting's row focuses (backlog item 821). */
@@ -500,6 +492,8 @@ function valueWords(field: IndexedField, value: unknown, ctx: SearchCtx): string
         .join(SUMMARY_SEPARATOR);
     }
   }
+  // The index holds this field as a card without lists has it, which can't start on To-dos.
+  if (field.id === 'card:starting_layout') return ctx.t(`view.option.${String(value)}.label`);
   // The index holds this field as one layout has it, without another's modes.
   if (field.id === 'card:narrow.mode' && typeof value === 'string') {
     return ctx.t(`narrow.mode.option.${value}.label`);
@@ -682,7 +676,8 @@ const sharedForms = new WeakMap<SearchCtx, Readonly<Record<string, unknown>>>();
 function sharedData(ctx: SearchCtx): Readonly<Record<string, unknown>> {
   let data = sharedForms.get(ctx);
   if (data === undefined) {
-    data = Routing.workspaceFormData(ctx.config, 'shared', ctx.plan.pending);
+    // The card's own configuration: the one projected for the search's layout starts in that layout.
+    data = Routing.workspaceFormData(ctx.plan.config as Types.Config, 'shared', ctx.plan.pending);
     sharedForms.set(ctx, data);
   }
   return data;
@@ -783,7 +778,7 @@ function standing(
       return {
         field,
         status: { kind: state.kind, by: state.unmet.field },
-        data: top ? Routing.workspaceFormData(ctx.config, 'shared', ctx.plan.pending) : ctx.data,
+        data: top ? sharedData(ctx) : ctx.data,
         tag:
           state.kind === 'gated'
             ? Plan.needsTag(state.gate, gateData, ctx.language, labelNamer(ctx))
@@ -1336,53 +1331,6 @@ function calendarsRow(ctx: SearchCtx): SearchEntry {
 }
 
 /**
- * The overview's Starting Layout: found by its label, its words from before it had that name, and
- * its layouts, with the layout the card opens in as its value. On a card with lists alone it
- * waits on a calendar, as the overview's withheld block says, and a pick opens the Calendars block.
- *
- * @param ctx - The index's context
- * @returns Its row
- */
-function startingLayoutRow(ctx: SearchCtx): SearchEntry {
-  const key = STARTING_LAYOUT_BLOCK.titleKey;
-  const label = ctx.t(key);
-  // To-dos is one of the starts on a card with to-do lists and a calendar, read with its YAML
-  // (spec §18.1); a card without lists reads `view: todos` as List, as it always did.
-  const todos = todosMixed(ctx.config);
-  const views: ReadonlyArray<Types.SwitcherEntry> = todos ? [...DRAWN_VIEWS, 'todos'] : DRAWN_VIEWS;
-  // Else the layout the overview checks, `view: todos` read as the card reads it.
-  const shown =
-    todos && todoSetupOf(ctx.plan.config as Types.Config, ctx.plan.raw).startsOnTodos
-      ? 'todos'
-      : Routing.switcherStart(ctx.config);
-  const waits = todoOnly(ctx.config);
-  const data: GateData = { card: ctx.data };
-  return {
-    target: { kind: 'overview', block: 'starting_layout' },
-    label,
-    yamlPath: 'view',
-    crumbs: [ctx.t('search.overview')],
-    value: ctx.t(`view.option.${shown}.label`),
-    status: waits ? { kind: 'gated', by: HAS_CALENDAR.field } : { kind: 'live' },
-    ...(waits && {
-      tag: Plan.needsTag(CALENDAR_GATE, data, ctx.language, labelNamer(ctx)),
-      needs: needsText(CALENDAR_GATE, data, ctx.language, labelNamer(ctx)) ?? '',
-    }),
-    tier: 0,
-    essential: true,
-    text: folded([
-      [label, 'label'],
-      [EditorLocalize.lookup('en', key), 'label'],
-      ['view', 'key'],
-      [EditorLocalize.lookup(ctx.language, `${key}.aliases`), 'alias'],
-      [EditorLocalize.lookup('en', `${key}.aliases`), 'alias'],
-      [EditorLocalize.lookup(ctx.language, `${key}.helper`), 'helper'],
-      ...views.map((view): [string, 'option'] => [ctx.t(`view.option.${view}.label`), 'option']),
-    ]),
-  };
-}
-
-/**
  * Rows for each field of one toolbar button, found by its own text and by the button's identity.
  *
  * @param owner - The button
@@ -1429,7 +1377,7 @@ export function buildSearchIndex(ctx: SearchCtx): ReadonlyArray<SearchEntry> {
     rows.push(...ownRows(place, ctx));
   };
   let shared: SearchCtx | undefined;
-  rows.push(calendarsRow(ctx), startingLayoutRow(ctx));
+  rows.push(calendarsRow(ctx));
   const lists = todosApply(ctx.config);
   const listsAlone = todoOnly(ctx.config);
   for (const page of PAGES) {
@@ -1437,11 +1385,7 @@ export function buildSearchIndex(ctx: SearchCtx): ReadonlyArray<SearchEntry> {
     if (TODO_PAGES.has(page.id) && !lists) continue;
     // A card with lists alone has no layout, so no layout's topic, whose values it never reads
     // (spec §18.1, backlog item 608); Card Height is found on Card & Header, as below.
-    if (
-      listsAlone &&
-      (!isUnscopedPage(page.id) || NARROW_PAGES.has(page.id) || YEAR_PAGES.has(page.id))
-    )
-      continue;
+    if (listsAlone && (!isUnscopedPage(page.id) || YEAR_PAGES.has(page.id))) continue;
     rows.push(pageRow(page, ctx));
     if (page.id === 'full_size') rows.push(...fullSizeModeRows(ctx));
     for (const heading of page.headings) {

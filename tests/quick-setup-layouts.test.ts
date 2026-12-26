@@ -430,15 +430,15 @@ describe('what the review lists', () => {
         'actions:overlay.view',
       ].map((field) => words(placeOf(field))),
     ]).toEqual([
-      'Layouts',
-      'Layouts › Narrow Start',
+      'Opening & Switching › Start & Layout Switcher',
+      'Opening & Switching › Start & Layout Switcher',
       'Layouts › Which Events',
       'Whole Card › Card & Header',
       'Whole Card › Card & Header',
       'Whole Card › Events, Weather & Language',
       'Whole Card › Taps & Refresh',
       'Whole Card › Taps & Refresh',
-      'Full Size › Full-Size Settings',
+      'Opening & Switching › Full-Size Settings',
     ]);
   });
 

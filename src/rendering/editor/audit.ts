@@ -81,7 +81,7 @@ export interface AuditLine {
   /** The field that writes it; absent where the editor keeps it as written. */
   readonly field?: FieldId;
   /** A line the editor owns with no one field: Card Displays, a toolbar's own buttons. */
-  readonly page?: PageId | 'overview';
+  readonly page?: PageId;
   /** The mode that applies where `modes`, or Grid's count of days, leaves out what is written. */
   readonly applies?: unknown;
   /** Stored but not in use: the gate holding it back. */
@@ -217,8 +217,7 @@ const SKIPPED: ReadonlySet<string> = new Set([
 ]);
 
 /** Lines the editor owns with no one field, and where they are edited. */
-const OWNED: Readonly<Record<string, PageId | 'overview'>> = {
-  view: 'overview',
+const OWNED: Readonly<Record<string, PageId>> = {
   'toolbar.buttons': 'card_header',
 };
 

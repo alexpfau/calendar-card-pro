@@ -598,12 +598,11 @@ describe('the line a removal leaves', () => {
     const { editor } = await mount({ config_version: VERSION, profiles: PROFILES });
     await remove(editor, 'anna');
     expect($(editor, '[data-status-bar]')).not.toBeNull();
-    // A change on the overview itself, which never leaves it: Card Displays.
-    const grid = $(editor, '[data-focus="view:grid"]') as HTMLInputElement;
-    grid.checked = true;
-    grid.dispatchEvent(new Event('change'));
-    await settle(editor);
-    expect(lastConfig(editor)?.view).toBe('time_grid');
+    // A change on the overview itself, which never leaves it: a second removal, whose line is its own.
+    await remove(editor, 'ben');
+    expect(lastConfig(editor)?.profiles).toEqual([]);
+    expect($(editor, '[data-status-bar]')?.textContent ?? '').not.toContain('Anna');
+    await openPageOf(editor, 'card:title');
     expect($(editor, '[data-status-bar]')).toBeNull();
   });
 

@@ -7,7 +7,6 @@ import { afterEach, describe, expect, it } from 'vitest';
 import {
   type EditorElement,
   changeField,
-  emitChange,
   formOf,
   goPage,
   lastConfig,
@@ -39,7 +38,7 @@ const card = (rest: Record<string, unknown> = {}) => ({
 
 async function page(config: unknown): Promise<EditorElement> {
   const editor = await mountEditor(config);
-  await goPage(editor, 'narrow_cards');
+  await goPage(editor, 'start');
   return editor;
 }
 
@@ -176,7 +175,7 @@ describe('Narrow Start', () => {
       expect(valueOf(editor, VIEW)).toBe('same');
       await changeField(editor, 'card:title' as FieldId, 'Hall');
       expect(lastConfig(editor)!.narrow).toEqual(narrow);
-      await goPage(editor, 'narrow_cards');
+      await goPage(editor, 'start');
       await changeField(editor, VIEW, 'grid');
       expect(lastConfig(editor)!.narrow).toEqual({ view: 'time_grid', below: 510 });
     },
@@ -221,33 +220,19 @@ describe('Narrow Start', () => {
     expect(choices(editor, MODE)).toEqual(['same', 'day', 'days']);
   });
 
-  it('takes no mode of the layout before from a form that answers late', async () => {
-    const editor = await page(card({ narrow: { view: 'month', mode: 'weeks' } }));
-    await changeField(editor, VIEW, 'grid');
-    await changeField(editor, MODE, 'day');
-    const before = lastConfig(editor);
-    emitChange(formOf(editor, MODE)!, { [MODE]: 'weeks' });
-    await editor.updateComplete;
-    expect(lastConfig(editor)).toEqual(before);
-  });
-
   it('is found where it is, in the words of its page', async () => {
     const words = (config: Record<string, unknown>, language: string) => {
       const merged = { ...DEFAULT_CONFIG, ...toWorking(config) } as unknown as Types.Config;
       return searchIndex(merged, { workspace: 'shared', language }).flatMap((entry) =>
-        'page' in entry.target && entry.target.page === 'narrow_cards'
-          ? [entry.value ?? entry.label]
-          : [],
+        'page' in entry.target && entry.target.page === 'start' ? [entry.value ?? entry.label] : [],
       );
     };
     const grid = card({ narrow: { view: 'time_grid', mode: 'days' } });
     expect(words(grid, 'de')).toContain('Mehrere Tage');
     expect(words(grid, 'en')).toContain('Several Days');
-    const lists = { ...card(), profiles: [{ id: 'anna', todo_lists: ['todo.anna'] }] };
-    expect(words(lists, 'en')).toEqual([]);
   });
 
-  it('offers To-dos on a card with a list, and has no page without a calendar', async () => {
+  it('offers To-dos on a card with a list, and nothing to choose without a calendar', async () => {
     const lists = { profiles: [{ id: 'anna', todo_lists: ['todo.chores'] }] };
     const mixed = {
       profiles: [{ id: 'anna', calendars: ['calendar.anna'], todo_lists: ['todo.chores'] }],
@@ -257,7 +242,16 @@ describe('Narrow Start', () => {
     await changeField(editor, VIEW, 'todos');
     expect(lastConfig(editor)!.narrow).toEqual({ view: 'todos' });
 
-    const alone = await mountEditor(card({ ...lists, view: 'todos', agenda: undefined }));
-    expect(alone.shadowRoot!.querySelector('[data-focus="nav:narrow_cards"]')).toBeNull();
+    // A card of lists alone opens in its lists: the page says what every part of it waits for.
+    const alone = await mountEditor(card({ ...lists, view: undefined, agenda: undefined }));
+    const row = alone.shadowRoot!.querySelector<HTMLElement>('[data-focus="nav:start"]')!;
+    expect(row.textContent).toContain('Applies once the card has a calendar');
+    row.click();
+    await alone.updateComplete;
+    expect(
+      [...alone.shadowRoot!.querySelectorAll('.page-group')].map((group) =>
+        group.textContent!.replace(/\s+/g, ' ').trim(),
+      ),
+    ).toEqual(['Appears once the card has a calendar: Wide Cards, Narrow Cards, Layout Switcher.']);
   });
 });

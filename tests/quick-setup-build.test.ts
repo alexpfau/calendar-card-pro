@@ -561,10 +561,13 @@ describe('what a story does with a card written by hand', () => {
         agenda: { summary: { lines: 5 } },
       },
     });
-    // What Month's modes have for themselves stays; the line they share is its page's to set.
+    // What Month's modes have for themselves stays; what its page sets for all of them goes, the
+    // line only the Day List reads among it.
+    const { narrow_scroll, ...ofDayList } = card.month.day_list;
+    expect(narrow_scroll).toBe('off');
     expect(Profiles.toNested(built).month).toEqual({
       weeks: card.month.weeks,
-      day_list: card.month.day_list,
+      day_list: ofDayList,
     });
     expect(listed).toEqual(
       expect.arrayContaining([
@@ -575,6 +578,7 @@ describe('what a story does with a card written by hand', () => {
         'time_grid.hour_height',
         'time_grid.lanes_switch',
         'month.scroll',
+        'month.day_list.narrow_scroll',
         'overlay.event_font_size',
       ]),
     );
@@ -600,7 +604,7 @@ describe('what a story does with a card written by hand', () => {
     const month = {
       mode: 'full_month',
       weeks: { weather: forecast, scroll: 'auto', later: { on: true } },
-      day_list: { weather: forecast, event_gap: '7px', scroll: 'off', narrow_scroll: 'on' },
+      day_list: { weather: forecast, event_gap: '7px', scroll: 'off' },
     };
     const opening = opened({
       config_version: 8,
