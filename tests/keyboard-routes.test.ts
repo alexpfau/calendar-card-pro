@@ -105,6 +105,25 @@ describe('a hold on the card', () => {
     expect(ran(card)).toEqual([['hold', HELD]]);
   });
 
+  it('is not run again by a key held on the card itself', async () => {
+    const card = await cardWithDays({
+      view: 'list',
+      toolbar: { show: false },
+      event_tap_action: { action: 'none' },
+      day_tap_action: { action: 'none' },
+      tap_action: GO,
+    });
+    const button = card.root.querySelector<HTMLElement>('ha-card[role="button"]')!;
+    for (const key of ['Enter', ' ']) {
+      await press(card, button, { key });
+      await press(card, button, { key, repeat: true });
+    }
+    expect(ran(card)).toEqual([
+      ['tap', GO],
+      ['tap', GO],
+    ]);
+  });
+
   it('hands its focus to what the card still draws as it goes', async () => {
     const over = { view: 'list', toolbar: quiet, hold_action: HELD };
     const card = await cardWithDays(over);
@@ -221,14 +240,24 @@ describe('a hold on an event', () => {
     expect(ran(card)).toEqual([['tap', GO]]);
   });
 
-  it('says them no more once the hold is taken away', async () => {
-    const over = { view: 'list', event_tap_action: GO, event_hold_action: HELD };
-    const card = await cardWithDays(over);
-    expect(event(card).hasAttribute('aria-keyshortcuts')).toBe(true);
-    card.element.setConfig({ ...card.config, event_hold_action: { action: 'none' } });
-    await card.settle();
-    expect(event(card).hasAttribute('aria-keyshortcuts')).toBe(false);
-  });
+  it.each(['list', 'column', 'grid'])(
+    'says them no more once the hold is taken away, in one step or two: %s',
+    async (view) => {
+      const card = await cardWithDays({ view, event_tap_action: GO, event_hold_action: HELD });
+      const none = { action: 'none' };
+      const set = async (tap: object, hold: object) => {
+        card.element.setConfig({ ...card.config, event_tap_action: tap, event_hold_action: hold });
+        await card.settle();
+        return card.root.querySelectorAll('[aria-keyshortcuts]').length;
+      };
+      expect(await set(GO, HELD)).toBeGreaterThan(0);
+      expect(await set(GO, none)).toBe(0);
+      expect(await set(GO, HELD)).toBeGreaterThan(0);
+      // An event with neither is no button, and one again keeps the element it had.
+      expect(await set(none, none)).toBe(0);
+      expect(await set(GO, none)).toBe(0);
+    },
+  );
 });
 
 describe('an event on an opened day', () => {
@@ -264,6 +293,59 @@ describe('an event on an opened day', () => {
     await card.pressDate(19);
     expect(card.day()).toBe('2026-03-19');
     expect(controls(card)).toHaveLength(held as number);
+  });
+});
+
+describe('a key held down', () => {
+  const init = { bubbles: true, composed: true, cancelable: true };
+  const down = (target: HTMLElement, key: string, repeat = false) => {
+    const event = new KeyboardEvent('keydown', { ...init, key, repeat });
+    target.dispatchEvent(event);
+    return event.defaultPrevented;
+  };
+  const up = (target: HTMLElement, key: string) =>
+    target.dispatchEvent(new KeyboardEvent('keyup', { ...init, key }));
+
+  it.each(['Enter', ' '])('is for what it went down on until it is let go: %j', async (key) => {
+    const card = await cardWithDays({ view: 'list' });
+    const heard = vi.fn();
+    const elsewhere = document.createElement('textarea');
+    elsewhere.addEventListener('keydown', heard);
+    document.body.append(elsewhere);
+    const next = card.root.querySelector<HTMLElement>(
+      '.date-navigation-segment[aria-label="Next"]',
+    )!;
+    down(next, key);
+    // What it went down on decides for itself; what focus came to since hears nothing of it.
+    expect(down(next, key, true)).toBe(false);
+    expect(down(elsewhere, key, true)).toBe(true);
+    expect(heard).not.toHaveBeenCalled();
+    expect(down(elsewhere, 'a', true)).toBe(false);
+    up(elsewhere, key);
+    expect(down(elsewhere, key, true)).toBe(false);
+    // And nothing of a press let go where nobody heard it.
+    down(next, key);
+    expect(down(elsewhere, key)).toBe(false);
+    expect(down(elsewhere, key, true)).toBe(false);
+    expect(heard).toHaveBeenCalledTimes(4);
+  });
+
+  it('is let go as the page loses the keyboard', async () => {
+    const card = await cardWithDays({ view: 'list' });
+    const next = card.root.querySelector<HTMLElement>(
+      '.date-navigation-segment[aria-label="Next"]',
+    )!;
+    down(next, 'Enter');
+    window.dispatchEvent(new Event('blur'));
+    expect(down(document.body, 'Enter', true)).toBe(false);
+  });
+
+  it('is followed in a dialog of the card’s too', async () => {
+    const panel = document.createElement(DAY_PANEL_TAG);
+    document.body.append(panel);
+    down(panel, 'Enter');
+    expect(down(document.body, 'Enter', true)).toBe(true);
+    up(document.body, 'Enter');
   });
 });
 

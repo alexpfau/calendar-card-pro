@@ -158,6 +158,7 @@ import * as GridUtils from './utils/grid';
 import * as GridTitleFit from './utils/grid-title-fit';
 import * as HassRelevance from './utils/hass-relevance';
 import * as HeadingFit from './utils/heading-fit';
+import { followKey } from './utils/held-key';
 import * as Helpers from './utils/helpers';
 import * as LabelNames from './utils/label-names';
 import { lanesOn } from './utils/lanes';
@@ -9912,6 +9913,7 @@ class CalendarCardPro extends LitElement {
         return;
       }
       ev.preventDefault();
+      if (ev.repeat) return;
       Actions.handleAction(
         this,
         this.config,
@@ -12062,7 +12064,10 @@ class CalendarCardPro extends LitElement {
     const nowNext = (this._nowNextDrawn = this._nowNext());
 
     const handlers = {
-      keyDown: (ev: KeyboardEvent) => this._handleKeyDown(ev),
+      keyDown: (ev: KeyboardEvent) => {
+        followKey(ev);
+        this._handleKeyDown(ev);
+      },
       keyUp: (ev: KeyboardEvent) => this._handleKeyUp(ev),
       click: (ev: MouseEvent) => this._handleClick(ev),
       pointerDown: (ev: PointerEvent) => this._handlePointerDown(ev),

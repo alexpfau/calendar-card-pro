@@ -35,6 +35,7 @@ import { TIMING } from '../config/constants';
 import * as Types from '../config/types';
 import type * as Model from '../interaction/popover-model';
 import { deepActiveElement } from '../utils/focus';
+import { followKey } from '../utils/held-key';
 import * as Logger from '../utils/logger';
 import { noteDialog } from '../utils/open-dialogs';
 
@@ -1446,9 +1447,10 @@ export abstract class PopoverShell extends LitElement {
     );
     this.addEventListener(
       'keydown',
-      () => {
+      (ev) => {
         this._pressedLast = false;
         this._keyedLast = true;
+        followKey(ev);
       },
       true,
     );

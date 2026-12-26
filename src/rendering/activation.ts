@@ -875,10 +875,13 @@ export const HOLD_KEYS = 'Shift+Enter';
  * @param says - Whether a hold runs something beside the tap
  */
 export function sayHoldKeys(root: ParentNode, says: boolean): void {
+  const runs = (node: Element) => says && tapTargetOn(node) !== undefined;
+  // One that is no button for now keeps its element, and may be one again.
+  for (const node of root.querySelectorAll(`[aria-keyshortcuts="${HOLD_KEYS}"]`)) {
+    if (!runs(node)) node.removeAttribute('aria-keyshortcuts');
+  }
   for (const button of root.querySelectorAll('[role="button"], button')) {
-    if (!tapTargetOn(button)) continue;
-    if (says) button.setAttribute('aria-keyshortcuts', HOLD_KEYS);
-    else button.removeAttribute('aria-keyshortcuts');
+    if (runs(button)) button.setAttribute('aria-keyshortcuts', HOLD_KEYS);
   }
 }
 
