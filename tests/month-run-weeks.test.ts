@@ -136,6 +136,112 @@ describe('the weeks browsed by hand', () => {
     expect(cellOf(card, '2026-09-21').getAttribute('aria-label')).toContain('1 event');
   });
 
+  it('are said as they stand once the card is put back while a hand has them', async () => {
+    const card = await mount();
+    await browse(card, -7, 16);
+    expect(said(card)[0]).toBe('Oct 26 – Dec 6');
+    const { parentElement } = card;
+    card.remove();
+    parentElement!.append(card);
+    await settle(card, REST);
+    expect(shown(card)[2]).toBe('2026-09-07');
+    expect(said(card)).toEqual(['Sep 7 – Oct 18', 'Sep 7 – Oct 18']);
+  });
+
+  it('are said as they stand again after another mode', async () => {
+    const card = await mount();
+    await browse(card, -7);
+    expect(said(card)[0]).toBe('Sep 7 – Oct 18');
+    for (const mode of ['full_month', 'day_list']) {
+      card.setConfig({ ...CONFIG, month: { mode } });
+      await settle(card, REST);
+      for (const heard of lab.widths) heard(900);
+      await settle(card, REST);
+    }
+    expect(shown(card)).toEqual(HOME);
+    expect(said(card)).toEqual(['Oct 26 – Dec 6', 'Oct 26 – Dec 6']);
+  });
+
+  it.each([
+    ['list', '2026-12-10'],
+    ['weeks', '2026-12-10'],
+    ['list', '2026-12-11'],
+    ['events', '2026-12-11'],
+    ['weeks', '2026-12-11'],
+  ])('keep the day read, and focus in the %s on %s, as the time zone moves', async (where, on) => {
+    setZoneImporter(() => Promise.resolve(ZoneModule));
+    const card = await mount();
+    const zoned = (time_zone: string) => {
+      card.hass = {
+        ...card.hass,
+        locale: { ...card.hass.locale, time_zone },
+        config: { ...card.hass.config, time_zone: 'America/Phoenix' },
+      } as typeof card.hass;
+    };
+    const focused = () => {
+      const held = card.shadowRoot!.activeElement;
+      return where !== 'weeks'
+        ? held?.closest<HTMLElement>('.month-days-day')?.dataset.day
+        : held && keyOf(held);
+    };
+    try {
+      await read(card, '2026-11-19', '2026-12-10');
+      await settle(card, REST);
+      const day = dayOf(card, on);
+      (where !== 'weeks'
+        ? day.querySelector<HTMLElement>(
+            where === 'list' ? '.month-day-list-heading button' : '.event-interactive',
+          )!
+        : cellOf(card, on)
+      ).focus();
+      const before = shown(card);
+      expect(focused()).toBe(on);
+      // What Chromium does as focus goes: it lays the list out while the draw has emptied its days,
+      // scrolls it up to its end by then, and says so once they are all there again.
+      const box = list(card);
+      Object.defineProperty(box, 'scrollHeight', { value: 100_000 });
+      const { focusedMonthListPart } = card._month as unknown as Record<string, () => null>;
+      const clip = vi.fn(function (this: unknown) {
+        if (focused()) box.scrollTop -= 320;
+        return focusedMonthListPart.call(this);
+      });
+      Object.assign(card._month, { focusedMonthListPart: clip });
+      zoned('server');
+      for (const wait of [0, REST, REST]) {
+        await settle(card, wait);
+        list(card).dispatchEvent(new Event('scroll'));
+      }
+      await settle(card, REST);
+      expect(clip).toHaveBeenCalled();
+      expect(shown(card)).toEqual(before);
+      expect(focused()).toBe(on);
+    } finally {
+      zoned('local');
+      await settle(card, REST);
+      setZoneImporter(undefined);
+    }
+  });
+
+  it('keep focus on its day, not the one selected, as the week starts another one', async () => {
+    const card = await mount({}, 900, { first_day_of_week: 'system' });
+    // So far on that its week is drawn as another element once they are counted anew.
+    await browse(card, 14);
+    await press(card, '2027-02-10');
+    cellOf(card, '2027-02-10').focus();
+    await key(card, 'ArrowRight');
+    const focused = () => keyOf(card.shadowRoot!.activeElement!);
+    expect(focused()).toBe('2027-02-11');
+    const cell = card.shadowRoot!.activeElement!;
+    card.hass = {
+      ...card.hass,
+      locale: { ...card.hass.locale, first_weekday: 'sunday' },
+    } as typeof card.hass;
+    await settle(card, REST);
+    expect(cell.isConnected).toBe(false);
+    expect(shown(card)[1]).toBe('2027-02-10');
+    expect(focused()).toBe('2027-02-11');
+  });
+
   it('are said from their first day on as the week starts another one', async () => {
     const card = await mount({}, 900, { first_day_of_week: 'system' });
     await browse(card, -7);
