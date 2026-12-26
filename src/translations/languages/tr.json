@@ -99,6 +99,7 @@
   "eventSeriesChanged": "Bu seri başka bir yerde değiştirildi. Bu değişiklik kaydedilmedi.",
   "eventSeriesUnchecked": "Bu seri denetlenemedi, bu yüzden hiçbir şey kaydedilmedi. Lütfen yeniden deneyin.",
   "eventSeriesBound": "Gelecekteki etkinlikleri bu tarihten itibaren değiştirmek başka tarihleri kaldırabilir. “{choice}” seçeneğini seçin.",
+  "eventSeriesMoveBound": "Gelecekteki etkinlikleri taşımak bir tarihi ikiye katlayabilir veya bir değişikliği kaybettirebilir. “{choice}” seçeneğini seçin.",
   "eventGone": "Bu etkinlik başka bir yerde değiştirildi veya silindi. Bu değişiklik kaydedilmedi.",
   "eventBothChanged": "Başka bir yerde de değiştirildi: {fields}.",
   "eventSaveMine": "Benim sürümümü kaydet",

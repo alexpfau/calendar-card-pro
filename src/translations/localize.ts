@@ -34,6 +34,8 @@ export type CardTranslations = Types.Translations &
     eventSeriesUnchecked: string;
     /** Said in place of saving all future events of a series from a day that would lose others; `{choice}` is the answer for one event, as the question words it. */
     eventSeriesBound: string;
+    /** Said in place of moving them to another calendar, where that would double a date changed alone. */
+    eventSeriesMoveBound: string;
     /** Said in place of saving an event its calendar no longer holds as it was opened. */
     eventGone: string;
     /** Asked before saving over what was changed elsewhere too: `{fields}` names it. */
