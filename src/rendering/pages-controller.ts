@@ -54,6 +54,8 @@ export interface PagesHost {
   isBeingEdited(): boolean;
   listLaneMode(): ViewConfig.ListLaneMode | null;
   openPageDatePicker(button: HTMLElement, pressed: Toolbar.ButtonPress | undefined): void;
+  /** Hears a press begin on the date picker's button, whose click is its own then. */
+  pressPageDatePicker(): void;
   writtenConfig(): Readonly<Record<string, unknown>>;
   requestUpdate(): void;
   /** Turns the page where List's days run in columns; false for any other view. */
@@ -599,6 +601,7 @@ export class PagesController {
       onHome: () => this.slidePage(() => this._pressHome()),
       onNext: () => this.slidePage(() => this.turnPage(1)),
       onOpenPicker: (button, pressed) => this._host.openPageDatePicker(button, pressed),
+      onPressPicker: () => this._host.pressPageDatePicker(),
     };
   }
 

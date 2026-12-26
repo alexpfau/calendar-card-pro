@@ -2432,13 +2432,14 @@ class CalendarCardPro extends LitElement {
       noteView: (view, mode) => this._modes.noteView(view, mode),
       notifyUser: (message, action) => this._notify(message, action),
       openPageDatePicker: (button, pressed) => {
-        // WebKit can aim the click of a finger on a day's heading at the picker over it. A longer
-        // touch than a tap's derives none.
+        // WebKit can aim the click of a finger on a day's heading at the picker over it, where no
+        // press began (`pressPageDatePicker`). A longer touch than a tap's derives none.
         const since = performance.now() - this._headingTouched;
         this._headingTouched = -Infinity;
         if (pressed && since < Constants.TIMING.HOLD_THRESHOLD) return;
         this._openDatePicker(button, pressed);
       },
+      pressPageDatePicker: () => (this._headingTouched = -Infinity),
       openDayPanel: (day, anchor, focusRinged, returnToAnchor) =>
         this._openDayPanel(day, anchor, focusRinged, returnToAnchor),
       monthHeightMoved: () => {

@@ -366,6 +366,8 @@ export interface DateNavigation {
   onHome: () => void;
   onNext: () => void;
   onOpenPicker: (button: HTMLElement, pressed: ButtonPress | undefined) => void;
+  /** Hears a pointer come down on the picker's button itself. */
+  onPressPicker?: () => void;
 }
 
 /** The controls the card wants in its header toolbar. No control draws no toolbar. */
@@ -1686,6 +1688,10 @@ function renderMonth(heading: MonthHeading, nav: DateNavigation | undefined): Te
     ev.stopPropagation();
     if (!nav.inert) nav.onOpenPicker(ev.currentTarget as HTMLElement, pressOf(ev));
   };
+  const pressPicker = (ev: Event) => {
+    stopCardGesture(ev);
+    nav.onPressPicker?.();
+  };
 
   return html`<div class="toolbar-month with-picker">
     ${reserve}
@@ -1696,7 +1702,7 @@ function renderMonth(heading: MonthHeading, nav: DateNavigation | undefined): Te
         title=${range}
         aria-describedby="toolbar-range-text"
         aria-haspopup="dialog"
-        @pointerdown=${stopCardGesture}
+        @pointerdown=${pressPicker}
         @click=${openPicker}
       >
         <span class="toolbar-month-label"

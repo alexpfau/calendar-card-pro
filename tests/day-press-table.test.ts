@@ -273,8 +273,19 @@ describe('a finger beside a date, which Chromium hands to a control near it', ()
       .dispatchEvent(new PointerEvent('pointerdown', { ...touch, pointerType: 'touch' }));
     click();
     expect(card.dialogs()).toEqual([]);
-    // Its own press opens it.
-    click();
+  });
+
+  it('opens the date picker from a press of its own right after one on a lane’s name', async () => {
+    const card = await mount(formOf('An opened day, lanes'), 'none written', false);
+    const picker = card.root.querySelector<HTMLElement>('.toolbar-month-button')!;
+    const touch = { bubbles: true, composed: true, pointerId: 1, isPrimary: true, button: 0 };
+    for (const on of [card.root.querySelector('.grid-lane-heads .lane-name')!, picker]) {
+      on.dispatchEvent(new PointerEvent('pointerdown', { ...touch, pointerType: 'touch' }));
+      on.dispatchEvent(new PointerEvent('pointerup', { ...touch, pointerType: 'touch' }));
+    }
+    picker.dispatchEvent(
+      new MouseEvent('click', { bubbles: true, composed: true, cancelable: true, detail: 1 }),
+    );
     expect(card.dialogs()).toHaveLength(1);
   });
 });
