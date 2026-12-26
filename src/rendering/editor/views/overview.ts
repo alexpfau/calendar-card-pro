@@ -167,6 +167,8 @@ export interface StartList {
   /** Its facts and Reset, where no head row has them. */
   readonly line?: TemplateResult | typeof nothing;
   readonly onPick: (value: string) => void;
+  /** Focus left the group for elsewhere. */
+  readonly onLeave?: () => void;
 }
 
 /**
@@ -184,6 +186,13 @@ export function startList(list: StartList): TemplateResult {
     data-composed="chips"
     tabindex="-1"
     aria-describedby=${list.describedBy ?? nothing}
+    @focusout=${
+      list.onLeave
+        ? ({ currentTarget, relatedTarget }: FocusEvent) => {
+            if (!(currentTarget as Node).contains(relatedTarget as Node | null)) list.onLeave!();
+          }
+        : nothing
+    }
   >
     <legend class="visually-hidden">${list.legend}</legend>
     <div class="display-choices">

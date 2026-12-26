@@ -336,19 +336,49 @@ describe('the page’s settings', () => {
       expect(reportsOf(editor)).toHaveLength(0);
     });
 
-    it('drops it as the press that took the focus ends, not under it', async () => {
+    it.each([
+      ['a 1', 1, 5],
+      ['an emptied box', undefined, 7],
+    ])('lets %s go as the press that took the focus ends, not under it', async (_, held, after) => {
+      const editor = await mountEditor({ ...CARD, overlay: { days_to_show: 5, size: 'screen' } });
+      await openPageOf(editor, DAYS);
+      vi.useFakeTimers();
+      await changeField(editor, DAYS, held);
+      await pause(editor);
+      const page = (): string => $(editor, `[data-setting="${DAYS}"]`)!.outerHTML;
+      const before = page();
+      const matches = vi.spyOn(editor, 'matches').mockReturnValue(true);
+      await leave(editor);
+      expect(page()).toBe(before);
+      expect(reportsOf(editor)).toHaveLength(0);
+      // Home Assistant's box says so itself of a number below its least, which would move the page too.
+      expect(valueOf(editor, DAYS)).toBe(held === 1 ? 5 : undefined);
+      // The browser may no longer call it pressed once something moved; the release alone ends it.
+      matches.mockReturnValue(false);
+      window.dispatchEvent(new FocusEvent('focusout'));
+      await vi.advanceTimersByTimeAsync(500);
+      expect(page()).toBe(before);
+      // The press was on another setting's Reset: released, the count settles, then the click acts.
+      matches.mockRestore();
+      window.dispatchEvent(new MouseEvent('mouseup'));
+      await pressReset(editor, 'actions:overlay.size');
+      expect([valueOf(editor, DAYS), note(editor)]).toEqual([after, '']);
+      expect(lastOverlay(editor)).toEqual(held === 1 ? { days_to_show: 5 } : undefined);
+    });
+
+    it('lets it go where the press is canceled, too', async () => {
       const editor = await mountEditor({ ...CARD, overlay: { days_to_show: 5 } });
       await openPageOf(editor, DAYS);
       vi.useFakeTimers();
-      await type(editor, '1', true);
-      await pause(editor);
+      await changeField(editor, DAYS, undefined);
       const matches = vi.spyOn(editor, 'matches').mockReturnValue(true);
       await leave(editor);
-      expect(note(editor)).toContain('1 is not saved');
+      expect(reportsOf(editor)).toHaveLength(0);
       matches.mockRestore();
-      await vi.advanceTimersByTimeAsync(100);
+      window.dispatchEvent(new Event('pointercancel'));
       await editor.updateComplete;
-      expect([valueOf(editor, DAYS), note(editor)]).toEqual([5, '']);
+      expect(lastOverlay(editor)).toBeUndefined();
+      expect(reportsOf(editor)).toHaveLength(1);
     });
 
     it.each([
