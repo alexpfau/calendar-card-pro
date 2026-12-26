@@ -55,6 +55,31 @@ export function pageStart(key: string): Date {
   return parseAllDayDate(key);
 }
 
+/**
+ * A day kept by its date, as a week in view is by its first one: the same day still where the card draws
+ * in another time zone, in which it begins at another moment.
+ */
+export class KeptDay {
+  private _key: string | null = null;
+  private _start: Date | null = null;
+  private _zone = Zone.currentRevision();
+
+  /** When it begins where the card draws now, the same object until that changes; null while none is kept. */
+  get day(): Date | null {
+    if (this._key !== null && this._zone !== Zone.currentRevision()) {
+      this._start = pageStart(this._key);
+      this._zone = Zone.currentRevision();
+    }
+    return this._start;
+  }
+
+  set day(day: Date | null) {
+    this._key = day && pageKey(day);
+    this._start = day;
+    this._zone = Zone.currentRevision();
+  }
+}
+
 //-----------------------------------------------------------------------------
 // PAGES
 //-----------------------------------------------------------------------------

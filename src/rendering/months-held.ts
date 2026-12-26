@@ -7,7 +7,6 @@
 import type { EmptyDays } from './month';
 import type { PageLoad } from './month-controller';
 import * as Types from '../config/types';
-import * as Dates from '../utils/dates';
 import * as EventUtils from '../utils/events';
 import * as FormatUtils from '../utils/format';
 import * as LiveCalendars from '../utils/live-calendars';
@@ -97,8 +96,17 @@ function emptyDaysOf(month: HeldMonth, result: Types.EventFetchResult): EmptyDay
   return ids.some((id) => !failed.has(id)) ? 'partial' : 'unknown';
 }
 
-/** Loads on their way for others to be made of (`joinLoad`): whose calendars, from when until when. */
-const coming = new Set<{ ids: string; start: number; end: number; came: Promise<unknown> }>();
+/**
+ * Loads on their way for others to be made of (`joinLoad`): whose calendars, from when until when, and the
+ * time zone they are for, whose days need not end as those of the next do even where they begin alike.
+ */
+const coming = new Set<{
+  ids: string;
+  start: number;
+  end: number;
+  zone: number;
+  came: Promise<unknown>;
+}>();
 
 /** Asks for a load that others may be made of. */
 function askFor(
@@ -108,7 +116,7 @@ function askFor(
   const { entityIds, window } = EventUtils.liveScope(hass, config);
   const came = EventUtils.fetchEventData(hass, config, instanceId, 'network', 0, undefined, 'page');
   const [start, end] = [window.start.getTime(), window.end.getTime()];
-  const own = { ids: entityIds.join(), start, end, came };
+  const own = { ids: entityIds.join(), start, end, zone: Zone.currentRevision(), came };
   coming.add(own);
   void came.catch(() => {}).then(() => coming.delete(own));
   return came;
@@ -117,15 +125,16 @@ function askFor(
 /** What joining a load asks of the card. */
 type JoinHost = Pick<MonthsHeldHost, 'hass' | 'homeLoad' | 'pageLoad'>;
 
-/** Whether a day starts at a moment, as one of another time zone rarely does. */
-const beginsADay = (at: number): boolean => Dates.startOfDay(new Date(at)).getTime() === at;
-
 /** The loads on their way that hold some of a load's days, and what then is still missing of it. */
 function lackingOf(host: JoinHost, hass: Types.Hass, config: Types.Config) {
   const { entityIds, window } = EventUtils.liveScope(hass, config);
   const [ids, from, until] = [entityIds.join(), window.start.getTime(), window.end.getTime()];
   const others = [...coming].filter(
-    (each) => each.ids === ids && each.start < until && each.end > from && beginsADay(each.start),
+    (each) =>
+      each.ids === ids &&
+      each.zone === Zone.currentRevision() &&
+      each.start < until &&
+      each.end > from,
   );
   const missing = EventUtils.missingDays(hass, config, host.homeLoad(), others);
   return { others, missing, whole: missing !== null && missing.days >= config.days_to_show };

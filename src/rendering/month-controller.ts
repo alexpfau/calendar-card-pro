@@ -351,11 +351,11 @@ export class MonthController {
     if (!this.weeksScroll) return;
     this._weeks.syncWeeks();
     const { named } = this._weeks;
-    const was = this._namedDrawn;
-    if (named !== null && was !== null && named !== was) {
+    const was = this._namedDrawn.day?.getTime();
+    if (named !== null && was !== undefined && named !== was) {
       slideMonth(this._host.renderRoot(), named > was);
     }
-    this._namedDrawn = named;
+    this._namedDrawn.day = named === null ? null : new Date(named);
     const gone = this._focusGoes;
     this._focusGoes = null;
     if (gone && !gone.isConnected && this._host.focusedInCard() === null) {
@@ -370,17 +370,18 @@ export class MonthController {
   private _put: {
     page: string | null;
     chosen: MonthDay.MonthSelection | null;
-    day: number;
+    day: string;
   } | null = null;
 
   /** The month the heading named when the running month was last drawn. */
-  private _namedDrawn: number | null = null;
+  private readonly _namedDrawn = new Paging.KeptDay();
 
   /** What had focus as a scroll or a way back asked for a draw, which may take it away. */
   private _focusGoes: Element | null = null;
 
-  /** The first of the six weeks whose dates the toolbar says, as of when the month was last at rest. */
-  private _weeksSaid: Paging.PageRange | null = null;
+  /** The weeks whose dates the toolbar says, as of when the month was last at rest: the first day of them. */
+  private readonly _said = new Paging.KeptDay();
+  private _daysSaid = 0;
 
   /** Whether the selection was away from the page's own day in the update last made. */
   private _awayDrawn = false;
@@ -1453,9 +1454,10 @@ export class MonthController {
     if (!this.weeksScroll) this._leaveWeeks();
     if (!drawn) {
       this._days.leave();
-      this._run.leaveRun();
+      if (this._host.isConnected()) this._run.leaveRun();
+      else this._run.restRun();
       this._told = null;
-      if (!this.weeksScroll) this._namedDrawn = null;
+      if (!this.weeksScroll) this._namedDrawn.day = null;
       return;
     }
     this._awayDrawn = this.monthSelectionAway;
@@ -1466,15 +1468,16 @@ export class MonthController {
     this._run.syncRun(day, this._measured, !this._days.scrolls);
     this._days.sync(selection, this._put, FormatUtils.getLocalDateKey(day), !this._runsOn);
     this._tellDay(selection);
-    const named = this.namedMonth?.getTime() ?? null;
-    if (named !== null && this._namedDrawn !== null && named !== this._namedDrawn) {
-      slideMonth(this._host.renderRoot(), named > this._namedDrawn);
+    const named = this.namedMonth;
+    const was = this._namedDrawn.day;
+    if (named && was && named.getTime() !== was.getTime()) {
+      slideMonth(this._host.renderRoot(), named > was);
       const reader = this._host.focusedInCard();
       if (selection === READ && reader?.closest('.month-days')?.matches(':has(:focus-visible)')) {
-        this._sayInMonth(Paging.monthHeading(this.namedMonth!, this._host.effectiveLanguage()));
+        this._sayInMonth(Paging.monthHeading(named, this._host.effectiveLanguage()));
       }
     }
-    if (named !== null) this._namedDrawn = named;
+    if (named) this._namedDrawn.day = named;
     const gone = this._focusGoes;
     this._focusGoes = null;
     if (gone && !gone.isConnected && this._host.focusedInCard() === null) {
@@ -1504,7 +1507,7 @@ export class MonthController {
    * not be loaded, beside the notice that says so, or there would be no way back.
    */
   get keepsReading(): boolean {
-    return (this._runsOn || this.weeksScroll) && this._namedDrawn !== null;
+    return (this._runsOn || this.weeksScroll) && this._namedDrawn.day !== null;
   }
 
   /** The six weeks in view beside a list that runs on, as of when the month was last at rest. */
@@ -1513,17 +1516,22 @@ export class MonthController {
     if (this.namedMonth === null) return null;
     // Asked before the weeks are drawn, where they may have been sent to since.
     this._putRun(this.monthSelectedDay());
-    return this._weeksSaid;
+    return this._said.day && { start: this._said.day, days: this._daysSaid };
   }
 
   /** Has the toolbar name the weeks a reader's scroll came to rest on, without announcing them. */
   private _sayWeeks(): void {
     const weeks = this._run.weeksInView;
     if (!this._runsOn || !weeks) return;
-    const said = this._weeksSaid;
-    if (weeks.start.getTime() === said?.start.getTime() && weeks.days === said.days) return;
-    this._weeksSaid = weeks;
+    const same = weeks.start.getTime() === this._said.day?.getTime();
+    if (same && weeks.days === this._daysSaid) return;
+    this._say(weeks);
     this._host.leaveDatesUnsaid();
+  }
+
+  private _say({ start, days }: Paging.PageRange): void {
+    this._said.day = start;
+    this._daysSaid = days;
   }
 
   /** Whether the day being read is in the card's page's own month, or no list runs on. */
@@ -1584,10 +1592,11 @@ export class MonthController {
   private _putRun(day: Date): void {
     const chosen = this.headingSelection ?? this.monthSelection;
     const page = this._host.pageShown();
-    const at = day.getTime();
+    const at = Paging.pageKey(day);
     const weeks = this.monthPageDays / 7;
     this._run.setWeeks(weeks, this.monthStartsAtWeek ? this.monthRowsStart(page) : null);
     this._run.foldRun(this.listsUnder && this._folded ? 1 : weeks, day, false);
+    if (this._run.recutRun()) this._say(this._run.weeksInView!);
     const was = this._put;
     const sent =
       chosen === null
@@ -1598,7 +1607,7 @@ export class MonthController {
       // Midnight moves the day read, never weeks someone is looking at.
       const passed = was?.page === page && chosen === null && was.chosen === null;
       this._run.putMonth(day, passed);
-      this._weeksSaid = this._run.weeksInView;
+      this._say(this._run.weeksInView!);
     } else {
       was.chosen = chosen;
       was.day = at;
@@ -1631,7 +1640,7 @@ export class MonthController {
   stopMonthDays(): void {
     clearTimeout(this._taking);
     this._days.leave();
-    this._run.leaveRun();
+    this._run.restRun();
     this._weeks.restWeeks();
   }
 
