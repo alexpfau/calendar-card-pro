@@ -179,6 +179,8 @@ export interface OverlapFocusHost extends FocusDateHost {
   focusedInCard(): Element | null;
   /** Whether nothing on the page has focus. */
   focusLost(): boolean;
+  /** Whether a page turned to has a place of its own for what had focus. */
+  passesOn(part: Element): boolean;
 }
 
 /**
@@ -236,7 +238,8 @@ export class OverlapFocus {
     // A count left standing may count others now.
     if (focused && (focused !== held.part || this._holds(focused, held.keys))) return;
     if (!focused && !this._host.focusLost()) return;
-    if (!this._focus(held) && !focused) focusDate(this._host, held.day);
+    if (this._focus(held) || focused || this._host.passesOn(held.part)) return;
+    focusDate(this._host, held.day);
   }
 
   /**

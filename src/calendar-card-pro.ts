@@ -2877,6 +2877,7 @@ class CalendarCardPro extends LitElement {
     focusCard: () => Render.focusCard(this.renderRoot.querySelector<HTMLElement>('ha-card')),
     focusLost: () => this._focusLost,
     focusedInCard: () => this._focusedInCard(),
+    passesOn: (part) => this._reading.passesOn(part),
     renderRoot: () => this.renderRoot,
   });
   /** A day opened over the view on screen. */
