@@ -631,7 +631,7 @@ arrives, takes the renderer's own path, untouched.
   later than the last day grouping drew. It never removes, reorders or changes an event day, and
   drops only the synthesized empty-day row, so "No events" never stands beside a to-do; a List or
   Columns day gaining only the overdue entry, which its date draws, keeps it. On a laned layout
-  (`TodoCalendar.lanes`) a list in no lane drawn is left off every day first, its effective lane read
+  (`TodoCalendar.lanes`) a list whose lane isn't drawn is left off every day first, its effective lane read
   through `Session.laneOf`, its profile's included. A collapsed compact List then spends its
   budget on to-do rows as on events, in the order drawn (`budgetDays`, `TodoCalendar.compact`): the
   one place composing draws fewer events than grouping kept, never more, since grouping spent the
@@ -646,8 +646,9 @@ arrives, takes the renderer's own path, untouched.
 - **List & Columns.** Every to-do of a day is drawn, as every event is, and no "+N more": their days
   grow to hold them (backlog item 524), and a folded compact List's budget is the only limit
   (`budgetDays`). In lanes, a list's to-dos go in its lane (`todos/config.ts` › `listLane`,
-  `splitByLane`); a list in no drawn lane is drawn and counted nowhere, and the day's own row under
-  the lanes holds only the events of calendars in no lane. A to-do row
+  `splitByLane`); one without a lane goes in a row over them (`lane-shared`), and across the day in Grid
+  (`todos/grid-plan.ts` › `planAcross`); one whose lane isn't drawn is drawn and counted nowhere. The
+  day's own row under the lanes holds only the events of calendars in no lane. A to-do row
   takes an event row's metrics, and its time the day's time options (`TodoCalendar.time`), written
   by the card's own `formatTime` (`TodoKit.formatTime`) into the event's own time row, `.time` and
   `.time-actual` around Home Assistant's clock icon, so the card's time rules lay it out. Every

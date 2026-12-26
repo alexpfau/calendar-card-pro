@@ -12,7 +12,7 @@
  * unseen probe drawn there, is the one checked. Markers whose hit areas meet collapse into one, which opens the day's
  * Day Panel. Whatever is not drawn is counted in the day's "+N more" in the band, with the all-day
  * events the band has no row for: a to-do outside the drawn hours or crossing their end, one over an
- * event, one in a list no lane takes, and one past the band's last row. A timed one is counted only
+ * event, and one past the band's last row. A timed one is counted only
  * once the plane has been measured; until then it is not known to be hidden.
  */
 
@@ -145,6 +145,35 @@ export function planGridBand(
     };
   });
   return { rows, columns };
+}
+
+/** The rows one day's to-dos take across every lane of its band, whose lists have none. */
+export interface AcrossPlan {
+  readonly pills: ReadonlyArray<{ readonly todo: DayTodo; readonly row: number }>;
+  /** Those no row is free for in every lane. */
+  readonly left: number;
+}
+
+/**
+ * Places them, before the lanes' own: each on the lowest row no banner holds in any lane.
+ *
+ * @param todos - The to-dos, in the day's order
+ * @param banners - The banners as the band placed them
+ * @param maxRows - `allday_band_max_rows`
+ * @param kept - Whether a lane keeps its last row for its "+N more"
+ * @returns The plan
+ */
+export function planAcross(
+  todos: readonly DayTodo[],
+  banners: readonly BannerRow[],
+  maxRows: number,
+  kept: boolean,
+): AcrossPlan {
+  const last = Math.max(1, Math.floor(maxRows)) - (kept ? 1 : 0);
+  const taken = new Set(banners.map(({ row }) => row));
+  const free = Array.from({ length: last }, (_, at) => at + 1).filter((row) => !taken.has(row));
+  const pills = todos.slice(0, free.length).map((todo, at) => ({ todo, row: free[at] }));
+  return { pills, left: todos.length - pills.length };
 }
 
 //-----------------------------------------------------------------------------

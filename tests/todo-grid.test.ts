@@ -1837,7 +1837,7 @@ describe('a new event’s block in Grid', () => {
 });
 
 describe('Grid’s lanes', () => {
-  it('draws a list’s markers in the lane it names, and draws and counts a list no lane takes nowhere', async () => {
+  it('draws a list’s markers in the lane it names, and those of a list without one across them all', async () => {
     unlayOut = layOutGrid();
     lists = {
       [CHORES]: CHORE_ITEMS,
@@ -1855,9 +1855,11 @@ describe('Grid’s lanes', () => {
     // Football is Ben's: in Anna's lane 18:15 is free.
     expect(today.map((marker) => text(marker))).toEqual([
       'Feed the cat · +1 more',
+      'Buy stamps',
       'Take out the recycling',
     ]);
-    // Anna's lane's edges, a block gap inside them, as her events draw them.
+    // Anna's lane's edges, a block gap inside them, as her events draw them; the whole day's for one
+    // without a lane (backlog item 970).
     expect(
       today.map((marker) => [
         styleOf(marker.parentElement!, 'inset-inline-start'),
@@ -1870,15 +1872,16 @@ describe('Grid’s lanes', () => {
       ],
       [
         'calc(0% + var(--calendar-card-grid-event-gap))',
+        'calc(100% - var(--calendar-card-grid-event-gap) * 2)',
+      ],
+      [
+        'calc(0% + var(--calendar-card-grid-event-gap))',
         'calc(50% - var(--calendar-card-grid-event-gap) * 2)',
       ],
     ]);
-    // After the drawn hours: counted. Shopping names no lane: on no day, counted nowhere (spec §5,
-    // amended in backlog item 493); it stays in the sidebar and the To-dos view.
-    expect(mores(card)[0]).toBe('0/3 +1 more');
-    // Date-only ones stay in the band the lanes share, a list in no lane's not among them.
+    // After the drawn hours: counted, with what the band the lanes share has no row for.
+    expect(mores(card)[0]).toBe('0/3 +2 more');
     expect(pills(card)).toContain('2/2 Call the dentist');
-    expect(pills(card).join()).not.toContain('Post the letter');
   });
 
   /** One day in lanes: Anna's holds the chores, Ben's the shopping. */
@@ -1923,6 +1926,27 @@ describe('Grid’s lanes', () => {
     const several = await oneDay({ days_to_show: 2 });
     expect($(several, '.grid-band-lanes')).toBeNull();
     expect(pills(several)).toContain('2/2 Call the dentist');
+  });
+
+  it('on one day draw a list’s to-dos without a lane across them all, and count in each what has no room', async () => {
+    unlayOut = layOutGrid();
+    lists = {
+      [CHORES]: CHORE_ITEMS,
+      [SHOPPING]: ['Milk', 'Bread', 'Rice'].map((summary, index) =>
+        pushed(`s${index}`, summary, { due: '2026-06-17' }),
+      ),
+    };
+    const card = await oneDay({ todo_lists: [{ entity: CHORES, lane: ANNA }, SHOPPING] });
+    expect(
+      $$(card, '.grid-band-lanes > .todo-grid-pill').map(
+        (pill) => `${styleOf(pill, 'grid-column')}/${styleOf(pill, 'grid-row')} ${text(pill)}`,
+      ),
+    ).toEqual(['1 / span 2/1 Milk', '1 / span 2/2 Bread']);
+    // Rice is in both counts, beside Anna's own two.
+    expect(laneMores(card)).toEqual([
+      '1/3 +3 more, 3 to-dos, Anna, Wednesday, June 17',
+      '2/3 +1 more, 1 to-do, Ben, Wednesday, June 17',
+    ]);
   });
 
   it('on one day count each lane’s own overdue to-dos in its header, whose press lists them alone', async () => {
