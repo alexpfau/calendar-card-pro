@@ -160,7 +160,7 @@ export const LAYOUTS: Readonly<Record<Layout, LayoutDef>> = {
   },
   year: {
     modes: {
-      planner: { view: 'year', own: [], reads: COUNTDOWNS },
+      planner: { view: 'year', own: ['scroll'], reads: COUNTDOWNS },
       month_columns: { view: 'year', own: ['months'], reads: COUNTDOWNS },
       // A narrow card draws it whatever is offered; a wide one has the year on one page instead.
       dates: { view: 'year', own: [], reads: COUNTDOWNS, skips: ['max_rows'], named: true },

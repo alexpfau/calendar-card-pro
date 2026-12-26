@@ -18,10 +18,9 @@ import {
   type PlacedColumn,
   placeColumn,
 } from './columns-place';
-import { Track, monthNumber } from './columns-track';
+import { evenly } from './columns-track';
 import type { DaysPressed } from './grid-focus';
 import {
-  type DayHolds,
   type GridPress,
   type GridWords,
   type MonthName,
@@ -32,13 +31,13 @@ import {
   renderMonthName,
   renderUnnamed,
 } from './grid-parts';
-import { type YearHeading, monthsHeading } from './heading';
 import { showIcons } from './icons';
 import { Last } from './last';
 import { YearLooks } from './looks';
 import { type Look, measure, widthsIn } from './measure';
-import type { YearMonth } from './months';
+import { firstOf, monthNumber } from './months';
 import type { MonthPlan } from './plan';
+import { type NamedBy, TrackForm, type TrackFormHost, numberOf } from './track-form';
 import { weekdayForms } from './weekdays';
 import type { CalendarEventData, Config, Hass } from '../config/types';
 import { COVERED, daySlot, eventTapTarget } from '../rendering/activation';
@@ -61,9 +60,6 @@ const YEAR = 12;
 /** The dates of the longest month, each a row of the grid under the months' names. */
 const DATES = 31;
 
-/** How near the end of the years loaded the months in view come before the next one is asked for. */
-const LEAD = 3;
-
 /** The size of a month's name, and what stands beside it and its "+1" besides their words. */
 const HEAD_TEXT = 14;
 const HEAD_SIDES = 14;
@@ -73,13 +69,9 @@ const BADGE_SIDES = 10;
 const DATE_TEXT = 12;
 const INK_MOST = 3;
 
-/** How long nothing may have moved before it is at rest. */
-const REST = 200;
-
 /** What it asks of the view. */
-export interface ColumnsHost {
+export interface ColumnsHost extends TrackFormHost {
   config(): Config;
-  language(): string;
   hass(): Hass | null;
   /** `year.month_columns.months` as written, and `year.max_rows`. */
   options(): { readonly months: unknown; readonly maxRows: number };
@@ -88,12 +80,6 @@ export interface ColumnsHost {
   look(): Omit<Look, 'width'>;
   /** Whether the card has a height the months share, rather than one that follows them. */
   fills(): boolean;
-  rightToLeft(): boolean;
-  requestUpdate(): void;
-  /** Nothing moves any more: what was scrolled or turned has come to rest. */
-  rested(): void;
-  /** The twelve months of the year that holds today, or of one so many years on. */
-  months(turned: number): ReadonlyArray<YearMonth>;
   /** What of a year is drawn, planned: nothing before the year is asked for. */
   plan(turned: number): ReadonlyArray<MonthPlan>;
 }
@@ -105,7 +91,7 @@ const UPRIGHT = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u;
 const isUpright = (text: string) => UPRIGHT.test(text) && !text.includes('\u200d');
 
 /** What a draw goes by besides. */
-export interface ColumnsDraw {
+export interface ColumnsDraw extends NamedBy {
   /** Whether a calendar of a year in view has still to answer. */
   readonly loading: boolean;
   /** What stands over the days, or undefined. */
@@ -115,12 +101,6 @@ export interface ColumnsDraw {
   /** What a day says of itself until its list is counted. */
   readonly waits: string;
   readonly sure: boolean;
-  /** What each day's list holds in a year, month by month; undefined until it is counted. */
-  readonly holds: (turned: number) => DaysHeld | undefined;
-  /** What the to-dos of a day say of themselves, '' on a card without any. */
-  readonly todosOn: (day: Date) => string;
-  /** What decides which events a viewer sees and what they are called: another one once that changed. */
-  readonly sight: object;
   /** The day Tab goes to, by its first moment. */
   readonly stop: number;
   /** Whether a press on an event does anything. */
@@ -130,25 +110,12 @@ export interface ColumnsDraw {
   readonly last: Date | undefined;
 }
 
-/** What each day's list holds in a year, month by month. */
-type DaysHeld = ReadonlyArray<ReadonlyArray<DayHolds>>;
-
 /** The months as they are drawn, and the rows that read them. */
 interface DrawnMonths {
   readonly months: unknown;
   readonly rows: ReadonlyArray<TemplateResult>;
 }
 
-/** The years on screen, and those to load ahead, by how many on from today's each is. */
-export interface YearsInView {
-  readonly shown: ReadonlyArray<number>;
-  readonly ahead: ReadonlyArray<number>;
-  /** Those the track still scrolls away from, which nothing more is asked for. */
-  readonly passing: ReadonlyArray<number>;
-}
-
-const firstOf = ({ year, month }: YearMonth): Date => Zone.at(year, month, 1);
-const numberOf = (day: Date) => monthNumber({ year: Zone.year(day), month: Zone.month(day) });
 /** What a month's name goes by in the grid's first row, and a date of it in the date's row. */
 const idOf = (month: number, date = 0) => (date ? `year-${month}-${date}` : `year-${month}`);
 /** How much larger a day's number came out than it was asked for. */
@@ -167,34 +134,9 @@ const eventsOf = ({ runs, tints, days }: MonthPlan): CalendarEventData[] => [
 ];
 
 /** One card's months side by side. */
-export class YearColumns {
-  constructor(private readonly _host: ColumnsHost) {}
-
-  private _resting: ReturnType<typeof setTimeout> | undefined;
-  /** Whether somebody's scroll is under way, and what was drawn before it, for which size and months. */
-  private _rolls = false;
-  private _shown:
-    | {
-        readonly drawn: DrawnMonths;
-        readonly of: string;
-        readonly from: number;
-        readonly to: number;
-        /** What the days of each year were named with, and for whose eyes. */
-        readonly holds: ReadonlyMap<number, DaysHeld>;
-        readonly sight: object;
-      }
-    | undefined;
-  /** What the to-dos of that day said of themselves as a scroll began. */
-  private _heldSays: string | undefined;
-  /** What was said over the months as they were last drawn. */
-  private _said: ColumnsDraw['says'];
-  /** The day that has focus, and how many months stood side by side as it was last drawn. */
-  private _held: Date | undefined;
+export class YearColumns extends TrackForm<ColumnsHost, DrawnMonths> {
+  /** How many months stood side by side as they were last drawn. */
   private _count: number | undefined;
-  private readonly _track = new Track({
-    rightToLeft: () => this._host.rightToLeft(),
-    moved: () => this._host.requestUpdate(),
-  });
   private _look: Look | undefined;
   /** How much larger its text comes out than it is asked for, as a browser that enlarges text alone has it. */
   private _ink = 1;
@@ -248,63 +190,13 @@ export class YearColumns {
   get sight(): readonly [first: number, last: number] | undefined {
     const track = this._seen;
     const { sizes, head, scrolls } = this._lay();
-    if (!track || this._rolls || this._track.glides || this._reveal) return undefined;
+    if (!track || this._moves || this._reveal) return undefined;
     if (!scrolls) return [1, DATES];
     const { scrollTop } = track;
     const fade = this._fade(track);
     const first = Math.ceil((scrollTop + Math.min(scrollTop, fade) - 1) / sizes.row) + 1;
     const room = scrollTop + track.clientHeight - head - fade;
     return [first, Math.max(first, Math.floor((room + 1) / sizes.row))];
-  }
-
-  /** Says so once nothing has moved for a while, and has the months further out drawn by then. */
-  restSoon(): void {
-    clearTimeout(this._resting);
-    this._resting = setTimeout(() => {
-      const isDue = this._rolls || !this._track.isFilled;
-      this._resting = undefined;
-      this._rolls = false;
-      this._heldSays = undefined;
-      this._track.isFilled = true;
-      if (isDue) this._host.requestUpdate();
-      this._host.rested();
-    }, REST);
-  }
-
-  /**
-   * The months, as they were as long as a scroll is under way and brings in none that isn't drawn.
-   * WebKit snaps at once where anything in a scroller is laid out anew, contained or not, and its own
-   * snapping then goes a month further than the scroll did.
-   *
-   * What a viewer may see goes first: once that changed, or what a day was named with is good no
-   * longer, they are drawn at once.
-   */
-  private _monthsNow(fit: ColumnsFit, by: ColumnsDraw): DrawnMonths {
-    const { first, passing, glides } = this._track;
-    const of = [...Object.values(fit.sizes), fit.count, fit.month, this._track.ends[0]].join();
-    const was = this._shown;
-    const isThere = was?.of === of && first >= was.from && first + fit.count - 1 <= was.to;
-    const { shown } = this.years;
-    // A year that went out of view is counted no longer, but a day of it may have focus still.
-    const held = this._rolls && this._held ? by.todosOn(this._held) : undefined;
-    this._heldSays ??= held;
-    const isStill = () =>
-      was!.sight === by.sight &&
-      this._heldSays === held &&
-      shown.every((year) => !was!.holds.has(year) || by.holds(year) === was!.holds.get(year));
-    const waits = this._rolls && passing === undefined && !glides;
-    if (was && isThere && waits && isStill()) return was.drawn;
-    const [from, to] = this._track.drawn;
-    const drawn = this._drawMonths(fit, by);
-    const holds = new Map<number, DaysHeld>();
-    for (const year of new Set(
-      [from, first, first + fit.count - 1, to].map((at) => this._yearOf(at)),
-    )) {
-      const held = by.holds(year);
-      if (held) holds.set(year, held);
-    }
-    this._shown = { drawn, of, from, to, holds, sight: by.sight };
-    return drawn;
   }
 
   /** Fits them to the room, all of it as large as the text comes out. */
@@ -314,97 +206,13 @@ export class YearColumns {
   }
 
   /** How many months there are and how wide, with the track laid for them. */
-  private _lay(): ColumnsFit {
+  protected _lay(): ColumnsFit {
     const { months } = this._host.options();
     const fit = this._fitted(months);
-    this._track.lay({
-      start: monthNumber(this._host.months(0)[0]),
-      now: numberOf(new Date()),
-      count: fit.count,
-      month: fit.month,
-    });
+    const { count, month } = fit;
+    const [start, now] = [this._startOf(0), numberOf(new Date())];
+    this._track.lay(evenly({ start, now, count, month }));
     return fit;
-  }
-
-  /** How many years on from the one holding today a month's is. */
-  private _yearOf(month: number): number {
-    return Math.floor((month - this._startOf(0)) / YEAR);
-  }
-
-  /** The first month of the year so many years on. */
-  private _startOf(year: number): number {
-    return monthNumber(this._host.months(0)[0]) + year * YEAR;
-  }
-
-  private _month(month: number): YearMonth {
-    const year = this._yearOf(month);
-    return this._host.months(year)[month - this._startOf(year)];
-  }
-
-  /** The months in view. */
-  get inView(): YearMonth[] {
-    const { count } = this._lay();
-    const { first } = this._track;
-    return Array.from({ length: count }, (_, at) => this._month(first + at));
-  }
-
-  /** What the months in view are called. */
-  get heading(): YearHeading {
-    return monthsHeading(this.inView, this._host.language());
-  }
-
-  /**
-   * What the months are called that a page turned leads to.
-   *
-   * @param by - -1 for the page before, 1 for the next
-   * @returns The months, or undefined at the track's end
-   */
-  beside(by: -1 | 1): string | undefined {
-    const { count } = this._lay();
-    const first = this._track.pageBeside(by);
-    if (first === undefined) return undefined;
-    const months = Array.from({ length: count }, (_, at) => this._month(first + at));
-    return monthsHeading(months, this._host.language()).range;
-  }
-
-  /** The day a date picker opens on, and the year's other forms go on from. */
-  get day(): Date {
-    const now = new Date();
-    const months = this.inView;
-    return months.some((each) => monthNumber(each) === numberOf(now)) ? now : firstOf(months[0]);
-  }
-
-  /** The day a viewer went to by turning or scrolling the months, or null where nobody did. */
-  get dayRead(): Date | null {
-    return this._track.isRead ? this.day : null;
-  }
-
-  /** Whether other months are in view than at home. */
-  get away(): boolean {
-    this._lay();
-    return this._track.away;
-  }
-
-  /**
-   * Turns pages of the months in view.
-   *
-   * @param by - How many, less than 0 for back
-   */
-  turn(by: number): void {
-    this._lay();
-    this._track.turn(by);
-  }
-
-  /** Whether a page can be turned that way. */
-  leadsOn(by: -1 | 1): boolean {
-    this._lay();
-    return this._track.pageBeside(by) !== undefined;
-  }
-
-  /** The first month in view, in months since year 0. */
-  get first(): number {
-    this._lay();
-    return this._track.first;
   }
 
   /**
@@ -417,77 +225,29 @@ export class YearColumns {
     return this._fitted(months);
   }
 
-  /**
-   * Brings a day into view, or the name of its month, as the keyboard goes there.
-   *
-   * @param day - Any moment of the day
-   * @param onName - Whether the month's name is what is gone to, which is always in sight
-   * @returns Whether the track holds it
-   */
-  reach(day: Date, onName: boolean): boolean {
-    this._lay();
-    if (!this._track.bring(numberOf(day))) return false;
+  /** @inheritDoc */
+  override reach(day: Date, onName: boolean): boolean {
+    if (!super.reach(day, onName)) return false;
+    // A name is in sight however far the days are scrolled.
     if (!onName) this._reveal = day;
-    this._host.requestUpdate();
     return true;
   }
 
   /** Goes back to the months of today, with today's row in view. */
-  goHome(): void {
-    this._lay();
+  override goHome(): void {
     this._reveal = new Date();
-    this._track.goHome();
-    this._host.requestUpdate();
+    super.goHome();
   }
 
-  /**
-   * Brings a day into view.
-   *
-   * @param day - Any moment of it
-   */
-  show(day: Date): void {
-    this._lay();
+  /** @inheritDoc */
+  override show(day: Date): void {
     this._reveal = day;
-    this._track.show(numberOf(day));
-    this._host.requestUpdate();
+    super.show(day);
   }
 
-  /**
-   * Goes on from the day another form of the year was at: home, where that is this month.
-   *
-   * @param day - The day
-   */
-  goOn(day: Date): void {
-    const { count } = this._lay();
-    const { first } = this._track;
-    const [month, now] = [numberOf(day), numberOf(new Date())];
-    if (month === now && (now < first || now >= first + count)) this.goHome();
-    else this.show(day);
-  }
-
-  /** The years the months in view are in, and the next ones as they come near. */
-  get years(): YearsInView {
-    const { count } = this._lay();
-    const { first, away } = this._track;
-    const last = first + count - 1;
-    const [begins, ends] = this._track.ends;
-    const shown = [...new Set([first, last].map((each) => this._yearOf(each)))];
-    // At home the year before begins right beside the first month, and is asked for by who goes there.
-    const near = [...(away ? [Math.max(begins, first - LEAD)] : []), Math.min(ends, last + LEAD)];
-    const ahead = [...new Set(near.map((each) => this._yearOf(each)))];
-    const from = this._track.passing;
-    const passing =
-      from === undefined ? [] : [from, from + count - 1].map((at) => this._yearOf(at));
-    return { shown, ahead: ahead.filter((each) => !shown.includes(each)), passing };
-  }
-
-  /** Lets go, as the card shows something else; its place is kept for the way back. */
-  leave(): void {
-    this._track.leave();
-    clearTimeout(this._resting);
-    this._resting = undefined;
-    this._rolls = false;
-    this._shown = this._heldSays = undefined;
+  /** @inheritDoc */
+  override leave(): void {
+    super.leave();
     this._seen = this._look = this._count = undefined;
   }
 
@@ -508,16 +268,18 @@ export class YearColumns {
    */
   draw(by: ColumnsDraw): TemplateResult {
     const { loading, press } = by;
-    // Anything added over the months lays them out anew, which has WebKit go on to the next stop.
-    const says = this._rolls ? this._said : by.says;
-    this._said = says;
+    const says = this._saysNow(by.says);
     const fit = this._lay();
     const { sizes } = fit;
     const [begins, ends] = this._track.ends;
     const today = getLocalDateKey(new Date());
     if (today !== this._drawnOn && !this._track.away) this._reveal = new Date();
     this._drawnOn = today;
-    const { months, rows } = this._monthsNow(fit, by);
+    const { months, rows } = this._monthsNow(
+      [...Object.values(sizes), fit.count, fit.month, begins].join(),
+      by,
+      () => this._drawMonths(fit, by),
+    );
     return html`<div
       class=${classesOf('year-columns', { stacked: sizes.stacked, scrolls: fit.scrolls })}
       style=${styleMap({
@@ -819,7 +581,7 @@ export class YearColumns {
     this._track.place(track, scrolls ? top : undefined);
     // Where it was put is nobody's scroll.
     if (!this._track.glides) this._left = track.scrollLeft;
-    if (!this._track.isFilled && this._resting === undefined) this.restSoon();
+    this._fillSoon();
     this._putFor = heights;
     this._put = this._track.glides && top !== undefined ? top : track.scrollTop;
     if (!scrolls) {
