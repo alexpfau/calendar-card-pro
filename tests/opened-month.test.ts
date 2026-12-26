@@ -72,6 +72,26 @@ describe('a month opened out of Year', () => {
     expect(card.element._pages.pageRequested).toBeNull();
   });
 
+  it.each([
+    [
+      'its layout in the switcher',
+      { show: true, view_switcher: true, navigation: false },
+      'view-switcher-segment',
+    ],
+    ['the card', { show: false }, 'calendar-card-pro'],
+  ])('puts focus on %s where the year names no month any more', async (_name, toolbar, at) => {
+    const card = await cardWithDays({ ...YEAR, toolbar });
+    const visit = card.element._visit;
+    visit.openMonth(new Date(2026, 5, 1), true);
+    await card.settle();
+    // As a card narrowed meanwhile, whose year is a list of dates.
+    card.element._year.yearNameOf = () => undefined;
+    visit.leaveMonth(true);
+    await card.settle();
+    expect(card.root.activeElement?.classList.contains(at)).toBe(true);
+    expect(card.marked() || 'Year').toBe('Year');
+  });
+
   it('goes back to the month turned to since, in its year', async () => {
     const card = await cardWithDays(YEAR);
     await open(card, 'December 2026');
@@ -237,6 +257,22 @@ describe('where the way back stands', () => {
       const button = card.root.querySelector<HTMLElement>('.day-way-back')!;
       if (width === 900) button.focus();
       expect(card.root.activeElement, String(width)).toBe(button);
+    }
+  });
+
+  it('leaves the buttons after it, and focus on them, as they are', async () => {
+    const card = await cardWithDays(YEAR);
+    await open(card, 'June 2026');
+    await measured(card);
+    const next = () => card.root.querySelector<HTMLElement>('[aria-label="Next"]')!;
+    const mode = () => card.root.querySelector<HTMLElement>('.mode-button')!;
+    const [button, menu] = [next(), mode()];
+    menu.focus();
+    // As a mode picked says another word, whose width is yet to be read.
+    for (const width of [900, 500, 900]) {
+      await at(card, width);
+      expect([next(), mode(), card.root.activeElement]).toEqual([button, menu, menu]);
+      expect([next() === button, mode() === menu], String(width)).toEqual([true, true]);
     }
   });
 

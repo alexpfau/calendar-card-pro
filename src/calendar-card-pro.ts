@@ -2348,7 +2348,17 @@ class CalendarCardPro extends LitElement {
       columnsShow: (day) => this._listColumns?.bringBack(day),
       columnsToStart: () => this._listColumns?.toStart(),
       daysToStart: (smooth) => {
-        if (this.effectiveView === 'month' || this._yearDrawn) return;
+        if (this._yearDrawn) return;
+        if (this.effectiveView === 'month') {
+          this._month.monthToStart();
+          this.requestUpdate();
+        }
+        // One day of Grid opens at an hour of its own.
+        if (this._gridRoom.placesHours) {
+          this._gridRoom.placeAgain();
+          this.requestUpdate();
+          return;
+        }
         this.renderRoot.querySelector('.content-container')?.scrollTo?.({
           top: 0,
           // Lanes that scroll are people, not days.
@@ -11851,7 +11861,7 @@ class CalendarCardPro extends LitElement {
       this._areaName(),
       emptyDays === 'unknown',
       this._scroll.areaPins,
-      toolbarNow().wayBack
+      toolbarNow().wayBack && toolbarNow().wayBack !== nothing
         ? undefined
         : this._wayBack(this._wayBackBesideTitle && !Toolbar.drawsToolbar(toolbarNow())),
       this._listColumns?.scrolls ? 'scroll' : this._listColumns?.beside ? 'beside' : undefined,
@@ -12045,7 +12055,7 @@ class CalendarCardPro extends LitElement {
     this._modeWord = menu?.label ?? '';
     this._chipsBeside = chipsShown;
     const inRow = this._wayBackInRow;
-    const wayBack = inRow && !this._showsTodos ? this._wayBack(true) : undefined;
+    const wayBack = this._wayBackName && (inRow ? this._wayBack(true) : nothing);
     const fitted = menu && this._headingStep();
     // An opened day's own name comes first: with no room for both on its line, Grid's menu has the
     // switch.

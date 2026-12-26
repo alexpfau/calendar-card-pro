@@ -60,7 +60,7 @@ export interface PagesHost {
   turnColumns(direction: -1 | 1): boolean;
   /** Brings List's columns back to the page's first. */
   columnsToStart(): void;
-  /** Scrolls the days to where they start, a month and a year aside, which find their day alone. */
+  /** Scrolls the days to where they start, a year aside, which finds its day alone. */
   daysToStart(smooth: boolean): void;
   /** Whether List's columns turn whole windows, whose limits count from their first day. */
   columnsReadWindows(): boolean;

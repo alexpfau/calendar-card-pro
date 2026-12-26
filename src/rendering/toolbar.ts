@@ -387,8 +387,11 @@ export interface HeaderToolbar {
   navigation?: DateNavigation;
   /** The mode button before them, where the layout on screen has something to choose. */
   modes?: ModeMenu;
-  /** The way back from what was opened inside the card, before both, where the row has room for it. */
-  wayBack?: TemplateResult;
+  /**
+   * The way back from what was opened inside the card, before both; `nothing` where it stands over the
+   * heading for want of room, so that its coming and going leaves the buttons after it as they are.
+   */
+  wayBack?: TemplateResult | typeof nothing;
   /**
    * The calendar filter: chips in the middle of the heading row, or, folded, a button leading the
    * action row.
