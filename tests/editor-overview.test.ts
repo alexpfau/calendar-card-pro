@@ -94,9 +94,13 @@ describe('Layouts and the preview', () => {
     const { editor, found } = await rows({});
     expect(found).toEqual([
       // One row for Agenda, whose page has List, Summary and Day Cards.
-      ['Agenda Settings', 'Agenda', 'Opens in List'],
-      ['Grid Settings', 'Grid', 'Opens in Several Days'],
-      ['Month Settings', 'Month', 'Opens in Full Month · The card starts here'],
+      ['Agenda Settings', 'Agenda', 'Opens in List · Viewers can also pick Summary'],
+      ['Grid Settings', 'Grid', 'Opens in Several Days · Viewers can also pick Day'],
+      [
+        'Month Settings',
+        'Month',
+        'Opens in Full Month · Viewers can also pick Weeks or Day List · The card starts here',
+      ],
       ['Year Settings', 'Year', 'Opens in Planner · Not in the layout switcher'],
     ]);
     // Nothing on the row picks: where the card opens is on a page of its own.
@@ -110,10 +114,10 @@ describe('Layouts and the preview', () => {
       overlay: { view: 'time_grid', time_grid: { mode: 'day' } },
     });
     expect(narrow.map(([, , facts]) => facts)).toEqual([
-      'Opens in List · Narrow cards start here, in Summary',
-      'Opens in Several Days · Full size starts here, in Day',
-      'Opens in Full Month · Wide cards start here',
-      'Opens in Planner',
+      'Opens in List · Viewers can also pick Summary or Day Cards · Narrow cards start here, in Summary',
+      'Opens in Several Days · Viewers can also pick Day · Full size starts here, in Day',
+      'Opens in Full Month · Viewers can also pick Weeks or Day List · Wide cards start here',
+      'Opens in Planner · Viewers can also pick Month Columns',
     ]);
     // Opening a layout changes nothing on the card.
     await press(editor, 'layout:grid');
@@ -779,7 +783,8 @@ describe('section row descriptions', () => {
       list: { show_past_events: true },
       overlay: { view: 'month', toolbar: { show: false }, title: 'Big' },
     });
-    const start = ([key]: string[]) => key === 'nav:start';
+    // Opening & Switching's two rows say what is set.
+    const start = ([key]: string[]) => key === 'nav:start' || key === 'nav:full_size';
     expect(rows(busy).filter((row) => !start(row))).toEqual(
       rows(plain).filter((row) => !start(row)),
     );
@@ -793,7 +798,7 @@ describe('section row descriptions', () => {
       ['nav:events_weather_language', 'Start date, week start and time format'],
       ['nav:taps_refresh', 'Tap and hold actions, editing, return to start and refresh'],
       ['nav:start', 'Opens in Agenda (List)'],
-      ['nav:full_size', 'Layout, days and toolbar for the full-size view'],
+      ['nav:full_size', 'Opens in Grid (Several Days) · 7 days · 4 layouts in the switcher'],
       ['layout:shared', 'What a layout uses where it has no value of its own'],
       ['more:audit', 'What is set, grouped by where it lives'],
       ['more:example', 'Quick Setup: an example card and a few questions'],

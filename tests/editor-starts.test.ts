@@ -11,6 +11,7 @@ import {
   goOverview,
   goPage,
   mountEditor,
+  openPageOf,
 } from './helpers/editor-host';
 import { searchIndex } from './helpers/search-index';
 import type * as Types from '../src/config/types';
@@ -64,7 +65,11 @@ describe('the two starts, in words', () => {
 
   it('says nothing of a narrow start that is the wide one', async () => {
     const editor = await mountEditor(card({ view: 'month', narrow: { view: 'month' } }));
-    expect(facts(editor, 'layout:month')).toEqual(['Opens in Full Month', 'The card starts here']);
+    expect(facts(editor, 'layout:month')).toEqual([
+      'Opens in Full Month',
+      'Viewers can also pick Weeks or Day List',
+      'The card starts here',
+    ]);
     expect(summary(editor)).not.toContain('narrow');
     await goPage(editor, 'start');
     expect(editor.shadowRoot!.querySelector('.start-widths')).toBeNull();
@@ -92,6 +97,67 @@ describe('the two starts, in words', () => {
     await goPage(alone, 'start');
     expect(notes(alone)).toContain('A wide card draws no switcher until a second layout');
     expect(notes(alone)).toContain('A narrow card offers Grid too');
+  });
+
+  it('names the modes viewers can pick on a layout’s row, where they can', async () => {
+    const said = async (rest: Record<string, unknown>) =>
+      facts(await mountEditor(card(rest)), 'layout:month').filter((fact) => /pick/.test(fact));
+    expect(await said({ month: { modes: ['full_month', 'weeks'] } })).toEqual([
+      'Viewers can also pick Weeks',
+    ]);
+    for (const none of [
+      { month: { modes: ['full_month'] } },
+      { toolbar: { show: true, view_switcher: true, mode_button: false } },
+      { toolbar: { show: false } },
+      // Nobody gets to the layout.
+      { view: 'agenda', views: ['agenda', 'time_grid'] },
+    ]) {
+      expect([none, await said(none)]).toEqual([none, []]);
+    }
+  });
+
+  it('says under a layout’s Modes who opens it in another, and leads there', async () => {
+    const lines = (editor: EditorElement) =>
+      [...editor.shadowRoot!.querySelectorAll('[data-focus^="xlink:other-start:"]')].map((link) =>
+        clean(link.closest('.page-line')),
+      );
+    const open = async (rest: Record<string, unknown>, scope: string) => {
+      const editor = await mountEditor(card(rest));
+      await (scope === 'year'
+        ? goPage(editor, 'year')
+        : openPageOf(editor, `layout:${scope}.start` as FieldId));
+      return editor;
+    };
+    const both = {
+      view: 'agenda',
+      agenda: { mode: 'day_cards' },
+      narrow: { view: 'agenda', mode: 'list' },
+      overlay: { agenda: { mode: 'summary' } },
+    };
+    const editor = await open(both, 'list');
+    expect(lines(editor)).toEqual([
+      'Narrow cards open Agenda in List: Start & Layout Switcher',
+      'Full size opens Agenda in Summary: Full-Size Settings',
+    ]);
+    editor
+      .shadowRoot!.querySelector<HTMLElement>('[data-focus="xlink:other-start:start"]')!
+      .click();
+    await editor.updateComplete;
+    expect(editor.shadowRoot!.querySelector('.page')!.getAttribute('data-page')).toBe('start');
+
+    const year = { view: 'year', narrow: { view: 'year', mode: 'dates' } };
+    expect(lines(await open(year, 'year'))).toEqual([
+      'Narrow cards open Year in Dates: Start & Layout Switcher',
+    ]);
+    // The same mode, another layout, a full size nothing opens or one that never shows it: no line.
+    for (const same of [
+      { view: 'agenda', narrow: { view: 'agenda' } },
+      { view: 'agenda', narrow: { view: 'month', mode: 'weeks' } },
+      { ...both, narrow: undefined, toolbar: { show: true } },
+      { ...both, narrow: undefined, overlay: { ...both.overlay, views: ['time_grid', 'month'] } },
+    ]) {
+      expect([same, lines(await open(same, 'list'))]).toEqual([same, []]);
+    }
   });
 
   it('leads a layout’s page with the way to offer it, where nobody can switch to it', async () => {

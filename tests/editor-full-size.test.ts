@@ -1,6 +1,6 @@
 /**
- * Full Size: the overview's section between Layouts and More, and its Full-Size Settings page,
- * whose row says what the page holds and never its values. The page holds what the card opens
+ * Full Size: Opening & Switching's second row on the overview, which says what is set, and its
+ * Full-Size Settings page. The page holds what the card opens
  * full size with, its Layout and Days To Show, then its toolbar as the card's own is drawn on Card
  * & Header, each saying where its value comes from, then whatever else `overlay:` holds, each line
  * with Remove. Opening it writes nothing; Taps and the toolbar's chips lead to it. Names are
@@ -117,16 +117,32 @@ afterEach(() => {
 });
 
 describe('Full Size on the overview', () => {
-  it('says what the page holds, never the values it holds', async () => {
-    const row = async (overlay?: Record<string, unknown>): Promise<string[]> => {
-      const editor = await mountEditor({ ...CARD, ...(overlay && { overlay }) });
+  it('says where full size opens, its days there, and how many layouts it offers', async () => {
+    const row = async (overlay?: Record<string, unknown>, rest = {}): Promise<string> => {
+      const editor = await mountEditor({ ...migrate(CARD), ...rest, ...(overlay && { overlay }) });
       const at = $(editor, '[data-focus="nav:full_size"]');
-      return [text(at?.querySelector('.nav-title')), text(at?.querySelector('.nav-summary'))];
+      expect(text(at?.querySelector('.nav-title'))).toBe('Full-Size Settings');
+      return text(at?.querySelector('.nav-summary'));
     };
-    const line = ['Full-Size Settings', 'Layout, days and toolbar for the full-size view'];
-    expect(await row()).toEqual(line);
-    expect(await row({ view: 'month', days_to_show: 3 })).toEqual(line);
-    expect(await row({ days_to_show: 1, toolbar: { show: false }, title: 'Big' })).toEqual(line);
+    expect(await row()).toBe('Opens in Grid (Several Days) · 7 days · 4 layouts in the switcher');
+    // Month draws its weeks, whatever the days say.
+    expect(await row({ view: 'month', days_to_show: 3 })).toBe(
+      'Opens in Month (Full Month) · 4 layouts in the switcher',
+    );
+    expect(await row({ time_grid: { mode: 'day' }, views: ['time_grid', 'month'] })).toBe(
+      'Opens in Grid (Day) · 2 layouts in the switcher',
+    );
+    expect(await row({ view: 'agenda', days_to_show: 5, toolbar: { show: false } })).toBe(
+      'Opens in Agenda (List) · 5 days',
+    );
+    // From a card that starts on its To-do view full size opens on it, where one width does.
+    const profiles = [{ id: 'anna', calendars: ['calendar.anna'], todo_lists: ['todo.household'] }];
+    expect(await row(undefined, { profiles, narrow: { view: 'todos' } })).toBe(
+      'Opens in Grid (Several Days), narrow cards in To-do · 7 days · 5 layouts in the switcher',
+    );
+    expect(await row(undefined, { profiles, view: 'todos' })).toBe(
+      'Opens in To-do · 5 layouts in the switcher',
+    );
   });
 
   it('opens the page, and writes nothing', async () => {

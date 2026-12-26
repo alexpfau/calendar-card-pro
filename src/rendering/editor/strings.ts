@@ -260,6 +260,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
     'Offered full size and on narrow cards only, so a wide card cannot open in it',
   // Under a layout's name on its row: what the card does with it, each a phrase of its own.
   'layouts.opens_in': 'Opens in {mode}',
+  'layouts.viewers_pick': 'Viewers can also pick {modes}',
   'layouts.starts': 'The card starts here',
   'layouts.starts_wide': 'Wide cards start here',
   'layouts.starts_narrow': 'Narrow cards start here',
@@ -269,6 +270,9 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'layouts.from_wide': '{fact} (from a wide card)',
   'layouts.from_narrow': '{fact} (from a narrow card)',
   'layouts.not_offered': 'Not in the layout switcher',
+  // Under a layout's Modes, each with a link to where that is set.
+  'modes.on_narrow': 'Narrow cards open {layout} in {mode}:',
+  'modes.at_full_size': 'Full size opens {layout} in {mode}:',
   // The line a layout's page leads with there, and its link, which opens Layouts in Switcher.
   'layouts.left_out':
     'The card’s layout switcher leaves {layout} out, so nobody can switch to it there:',

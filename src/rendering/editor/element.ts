@@ -7813,6 +7813,8 @@ export class CalendarCardProEditor extends LitElement {
     if (layout !== undefined) {
       const mode = this._modeName({ layout, mode: this._opensIn({ layout }) }, ctx);
       facts.push(t('layouts.opens_in').replace('{mode}', mode));
+      const others = this._otherModes(layout, entry, ctx);
+      if (others !== undefined) facts.push(others);
     }
     const { wide, narrow, differs } = this._starts();
     if (wide.entry === entry) facts.push(differs ? t('layouts.starts_wide') : t('layouts.starts'));
@@ -7848,6 +7850,34 @@ export class CalendarCardProEditor extends LitElement {
     const offers = this._offersOf(entry, t);
     if (offers !== undefined) facts.push(offers);
     return facts;
+  }
+
+  /**
+   * The modes viewers can pick beside the one a layout opens in, where they get the mode button and get
+   * to the layout.
+   *
+   * @param layout - The layout
+   * @param entry - The same by the editor's name
+   * @param ctx - Schema context
+   * @returns What its row says, or undefined where nobody can pick another
+   */
+  private _otherModes(
+    layout: LayoutLines.ModePage,
+    entry: StartEntry,
+    ctx: SchemaCtx,
+  ): string | undefined {
+    const { show, modeButton } = Config.resolveToolbar(this._config!);
+    if (!show || !modeButton || this._isLeftOut(entry)) return undefined;
+    const opens = this._opensIn({ layout });
+    const others = LayoutLines.offeredIn(layout, this._rawConfig).filter((mode) => mode !== opens);
+    if (others.length === 0) return undefined;
+    return this._string(ctx, 'layouts.viewers_pick', {
+      modes: EditorLocalize.formatList(
+        ctx.language,
+        others.map((mode) => this._modeName({ layout, mode }, ctx)),
+        'disjunction',
+      ),
+    });
   }
 
   /**
@@ -7945,8 +7975,36 @@ export class CalendarCardProEditor extends LitElement {
     const full = PAGES.find((each) => FULL_SIZE_PAGES.has(each.id))!;
     return Overview.rowGroup(this._string(ctx, 'overview.opening'), [
       row(start, this._startSummary(ctx)),
-      row(full, this._string(ctx, full.descriptionKey)),
+      row(full, this._fullSizeSummary(ctx)),
     ]);
+  }
+
+  /**
+   * What Full-Size Settings' row says: where full size opens, from a wide card and a narrow one where
+   * that differs, the days it shows there, and how many layouts it offers.
+   *
+   * @param ctx - Schema context
+   * @returns The line
+   */
+  private _fullSizeSummary(ctx: SchemaCtx): string {
+    const { wide, narrow = wide } = this._starts();
+    const [start, onNarrow] = [wide, narrow].map(({ full }) => this._startWords(full, ctx));
+    const words =
+      start === onNarrow
+        ? [this._string(ctx, 'overview.start.opens', { start })]
+        : [this._string(ctx, 'overview.start.opens_narrow', { start, narrow: onNarrow })];
+    const { place, days } = FullSize.fullSizeSummary(this._rawConfig);
+    const isCounted = place.layout === 'agenda' || (place.layout === 'time_grid' && days > 1);
+    if (isCounted && [wide, narrow].some(({ full }) => full.entry !== 'todos')) {
+      words.push(
+        days === 1
+          ? this._string(ctx, 'full_size.days_one')
+          : this._string(ctx, 'full_size.days', { count: days }),
+      );
+    }
+    const count = FullSize.fullSizeOffers(this._rawConfig);
+    if (count > 0) words.push(this._string(ctx, 'overview.start.offers', { count }));
+    return words.join(Summary.SUMMARY_SEPARATOR);
   }
 
   /** What Start & Layout Switcher's row says: where the card opens, and how many layouts it offers. */
@@ -8036,6 +8094,52 @@ export class CalendarCardProEditor extends LitElement {
       key,
       onOpen: () => this._open(route, key, 'cross-link'),
     });
+  }
+
+  /**
+   * Under a layout's Modes, who opens it in another than the one it opens in: a narrow card, full size,
+   * or both, a line each, leading to where that is set. What one mode's page edits is that mode, so it
+   * has none.
+   *
+   * @param ctx - Schema context
+   * @returns The lines, or nothing
+   */
+  private _renderOtherStarts(ctx: SchemaCtx): unknown {
+    const { route } = this._nav;
+    if (route.kind !== 'page' || ctx.place !== undefined) return nothing;
+    const entry = YEAR_PAGES.has(route.page) ? 'year' : route.scope;
+    if (entry === undefined || entry === 'shared') return nothing;
+    const layout = layoutOf(entry)!;
+    const opens = this._opensIn({ layout });
+    const line = (textKey: string, mode: Mode, to: PageId, heading: string) => {
+      const key = `xlink:other-start:${to}`;
+      return PageView.crossLinkLine({
+        text: this._string(ctx, textKey, {
+          layout: this._string(ctx, `view.option.${entry}.label`),
+          mode: this._modeName({ layout, mode }, ctx),
+        }),
+        label: this._pageTitle(
+          PAGES.find((each) => each.id === to)!,
+          ctx,
+        ),
+        key,
+        onOpen: () => this._open({ kind: 'page', page: to }, key, 'cross-link', heading),
+      });
+    };
+    const { narrow } = this._starts();
+    const onNarrow = narrow?.entry === entry ? narrow.place?.mode : undefined;
+    const atFullSize = QuickSetup.opensFullSize(this._rawConfig)
+      ? FullSize.fullSizeModeOf(this._rawConfig, layout)
+      : undefined;
+    const lines = [
+      ...(onNarrow === undefined || onNarrow === opens
+        ? []
+        : [line('modes.on_narrow', onNarrow, 'start', 'heading.narrow_cards')]),
+      ...(atFullSize === undefined || atFullSize === opens
+        ? []
+        : [line('modes.at_full_size', atFullSize, 'full_size', 'heading.full_size_opens')]),
+    ];
+    return lines.length === 0 ? nothing : lines;
   }
 
   /**
@@ -9374,7 +9478,9 @@ export class CalendarCardProEditor extends LitElement {
               ? this._renderStartWidths(ctx)
               : heading.extras?.includes('start-modes')
                 ? this._renderStartModes(ctx)
-                : nothing,
+                : heading.extras?.includes('other-starts')
+                  ? this._renderOtherStarts(ctx)
+                  : nothing,
       other,
     );
     // The tables of what a width draws follow Minimum Day Width, so a mode without one has none.

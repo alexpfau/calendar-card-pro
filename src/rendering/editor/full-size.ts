@@ -19,8 +19,9 @@ import { resolveTodoSetup } from '../../config/todo-config';
 import type * as Types from '../../config/types';
 import { LAYOUT_NAMES, type Place, VIEW_NAMES, modesOf, viewOf } from '../../config/v8/layouts';
 import { composeFullSize } from '../../config/v8/overlay';
-import { layoutModes, nearest, readStarts } from '../../config/v8/resolve';
+import { kindOf, layoutModes, nearest, readStarts } from '../../config/v8/resolve';
 import { openingView, placeOf } from '../../config/v8/runtime';
+import type { Layout, Mode, View } from '../../config/v8/types';
 import { routeForKey, viewBlockFor } from '../../config/view';
 import { VIEWS } from '../../config/views';
 import { isConfigBlock, memoizeLast } from '../../utils/helpers';
@@ -403,6 +404,51 @@ export function fullSizeSummary(raw: Readonly<Record<string, unknown>>): FullSiz
     // One day is a mode of Grid's, whatever the count for every layout says.
     days: place.mode === 'day' ? 1 : Math.floor(days),
   };
+}
+
+/**
+ * The layouts full size can show, and To-dos: the one it opens in, and those its Layout Switcher offers
+ * where it draws one.
+ *
+ * @param raw - The configuration as stored
+ * @param full - The card opened full size, as the card composes it
+ * @returns The entries, by their names in the YAML
+ */
+function fullSizeEntries(
+  raw: Readonly<Record<string, unknown>>,
+  full: Readonly<Record<string, unknown>>,
+): ReadonlyArray<View> {
+  const { show, viewSwitcher } = resolveToolbar(
+    fullSizeToolbarConfig(raw as unknown as Types.Config),
+  );
+  const { under, offered } = readStarts(full, kindOf(full));
+  return show && viewSwitcher ? offered : [under];
+}
+
+/**
+ * The mode full size draws a layout in, however it gets there.
+ *
+ * @param raw - The configuration as stored
+ * @param layout - The layout
+ * @returns The mode, or undefined where full size never shows the layout
+ */
+export function fullSizeModeOf(
+  raw: Readonly<Record<string, unknown>>,
+  layout: Layout,
+): Mode | undefined {
+  const full = composeFullSize(toNested(raw));
+  return fullSizeEntries(raw, full).includes(layout) ? layoutModes(full, layout).opens : undefined;
+}
+
+/**
+ * How many layouts full size's Layout Switcher offers, To-dos among them.
+ *
+ * @param raw - The configuration as stored
+ * @returns The number, none where there is nothing to switch to
+ */
+export function fullSizeOffers(raw: Readonly<Record<string, unknown>>): number {
+  const { length } = fullSizeEntries(raw, composeFullSize(toNested(raw)));
+  return length > 1 ? length : 0;
 }
 
 /**

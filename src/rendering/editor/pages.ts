@@ -121,7 +121,8 @@ export function isBorrowed(appearance: Appearance): appearance is 'copy' | 'refe
 /**
  * What a page draws besides its fields, at one heading. `start-modes` is the mode the starting layout
  * opens in, with a link to where it is set; `start-widths` is which start applies at which width, while
- * there are two; `full-size-lines` lists what `overlay:`
+ * there are two; `other-starts` is who opens a layout in another mode than its own, a narrow card or
+ * full size, with a link to where each is set; `full-size-lines` lists what `overlay:`
  * holds beyond the Full Size page's own settings; `full-size-link` is the line leading to that
  * page, drawn while a tap or a hold opens it; `todos-full-size-link` is the same line, drawn while
  * Offered On keeps the To-dos view for the card opened full size and something opens it;
@@ -134,6 +135,7 @@ export type HeadingExtra =
   | 'split'
   | 'start-modes'
   | 'start-widths'
+  | 'other-starts'
   | 'full-size-lines'
   | 'full-size-link'
   | 'todos-full-size-link'
@@ -253,6 +255,7 @@ export const PAGES: ReadonlyArray<PageDef> = [
       {
         // Which mode it opens in, which viewers can pick, then what each has of its own.
         key: 'heading_month_modes',
+        extras: ['other-starts'],
         fields: [
           ['layout:list.start', E],
           ['layout:list.modes', A],
@@ -1057,6 +1060,7 @@ export const PAGES: ReadonlyArray<PageDef> = [
       { key: 'heading.year_shows', fields: [['card:year.sources', E]] },
       {
         key: 'heading.year_opens',
+        extras: ['other-starts'],
         fields: [
           ['card:year.start', E],
           ['card:year.modes', A],

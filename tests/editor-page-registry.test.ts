@@ -1258,11 +1258,14 @@ describe('the page registry is consistent with itself', () => {
     }
   });
 
-  it('draws each extra once, the own buttons over their own rows', () => {
+  it('draws each extra where it belongs, the own buttons over their own rows', () => {
     const extras = HEADINGS.flatMap((heading) => heading.extras ?? []);
     expect(extras.sort()).toEqual([
       'full-size-lines',
       'full-size-link',
+      // Under Modes on How It Opens, and on Year's one page.
+      'other-starts',
+      'other-starts',
       'own-buttons',
       'rules',
       'split',
