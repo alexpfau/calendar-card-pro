@@ -177,6 +177,12 @@ Events at the same time share a day's column. In a narrow one, or with low hours
 its title. As many as can show one are drawn now, from the first on, and a "+2" beside them stands for the
 rest; press it to see the day.
 
+### A Short Event in Grid Shows When It Starts
+
+A long title took every line of a short event, and its time was left out. The title now takes two lines, then
+the start time takes one, and the rest of the title follows where there is room. An event that showed its
+time still does.
+
 ### A Low Grid Keeps Two Hours in View
 
 In a card about 250 pixels tall, Grid's dates and all-day events left a sliver of the hours. Where less than
