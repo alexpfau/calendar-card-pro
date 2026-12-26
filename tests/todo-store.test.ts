@@ -558,6 +558,81 @@ describe('failures', () => {
     expect(card.list(CHORES)?.status).toBe(status);
   });
 
+  it('asks no second time for a list whose Retry is on its way, and ends it with the list (942)', async () => {
+    const refuse = { [CHORES]: 'home_assistant_error' };
+    const { fake, card } = setup({ [CHORES]: '1' }, { refuse });
+    await settle();
+    expect(card.list(CHORES)).toMatchObject({ status: 'failed' });
+    delete fake.refuse[CHORES];
+    card.retry(CHORES);
+    const asked = fake.subscriptions.length;
+    const busy = { status: 'failed', retrying: true };
+
+    // Its entity moves for a reason of its own.
+    card.update(fake.withState(CHORES, listState(CHORES, '1')), [CHORES]);
+    await settle();
+    expect(fake.subscriptions).toHaveLength(asked);
+    expect(card.list(CHORES)).toMatchObject(busy);
+    // Connected again, it is asked anew, and says the same meanwhile.
+    fake.emit('disconnected');
+    fake.emit('ready');
+    await settle();
+    expect(fake.subscriptions).toHaveLength(asked + 1);
+    expect(card.list(CHORES)).toMatchObject(busy);
+    fake.push(CHORES, [pushed('a', 'Water the plants')]);
+    expect(card.list(CHORES)).toMatchObject({ status: 'ready' });
+
+    // Gone from Home Assistant while it waits.
+    fake.refuse[CHORES] = 'home_assistant_error';
+    card.refresh();
+    await settle();
+    delete fake.refuse[CHORES];
+    card.retry(CHORES);
+    expect(card.list(CHORES)).toMatchObject(busy);
+    card.update(fake.withState(CHORES, undefined), [CHORES]);
+    expect(card.list(CHORES)).toMatchObject({ status: 'notFound' });
+    expect(card.list(CHORES)?.retrying).toBeUndefined();
+  });
+
+  it('asks for one failed list again, which stays failed until it answers (942)', async () => {
+    const { fake, card } = setup(
+      { [CHORES]: '1', [SHOPPING]: '1' },
+      { refuse: { [CHORES]: 'home_assistant_error', [SHOPPING]: 'home_assistant_error' } },
+    );
+    card.update(fake.hass, [CHORES, SHOPPING]);
+    await settle();
+    expect(card.list(CHORES)).toMatchObject({ status: 'failed', failures: 1 });
+    card.retry(CHORES);
+    expect(card.list(CHORES)).toMatchObject({ status: 'failed', retrying: true });
+    await settle();
+    expect(card.list(CHORES)).toMatchObject({ status: 'failed', failures: 2 });
+    expect(card.list(CHORES)?.retrying).toBeUndefined();
+
+    delete fake.refuse[CHORES];
+    card.retry(CHORES);
+    card.retry(CHORES);
+    await settle();
+    // Asked once, and the other list not at all.
+    expect(fake.subscriptions.map((each) => each.listId)).toEqual([CHORES]);
+    // Nothing pushed: read once, as any list is, and failed again where that fails too.
+    await vi.advanceTimersByTimeAsync(FALLBACK_READ);
+    fake.reads[0].reject(new Error('Read failed'));
+    await settle();
+    expect(card.list(CHORES)).toMatchObject({ status: 'failed', failures: 3 });
+    expect(card.list(CHORES)?.retrying).toBeUndefined();
+
+    card.retry(CHORES);
+    await vi.advanceTimersByTimeAsync(FALLBACK_READ);
+    fake.reads[1].resolve({ items: [pushed('a', 'Water the plants')] });
+    await settle();
+    expect(card.list(CHORES)).toMatchObject({ status: 'ready' });
+    expect(card.list(CHORES)?.failures).toBeUndefined();
+    // Nothing to ask of a list that works.
+    const asked = fake.subscriptions.length;
+    card.retry(CHORES);
+    expect(fake.subscriptions).toHaveLength(asked);
+  });
+
   it('retries a failed list on its next state change, and every failure on ready', async () => {
     const { fake, card } = setup({ [CHORES]: '1' }, { refuse: { [CHORES]: 'oops' } });
     await settle();

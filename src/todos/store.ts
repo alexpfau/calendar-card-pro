@@ -72,6 +72,10 @@ export interface TodoList {
   readonly fresh: boolean;
   /** The lease generation of the current subscription. */
   readonly lease: number;
+  /** Whether a list that failed is being asked for again (`retry`), which it says while it waits. */
+  readonly retrying?: boolean;
+  /** How often it has failed since it last answered. */
+  readonly failures?: number;
 }
 
 /** What changed, told to every consumer holding the list, or to all on a day boundary. */
@@ -96,6 +100,11 @@ export interface TodoConsumer {
   list(listId: string): TodoList | undefined;
   /** Subscribes every list this card holds afresh (Refresh). */
   refresh(): void;
+  /**
+   * Subscribes one list that failed afresh (Retry): still failed until Home Assistant answers, and
+   * not asked again meanwhile.
+   */
+  retry(listId: string): void;
   /**
    * One `todo/item/list` for a list, independent of the subscription. Home Assistant's
    * in-memory list, not the provider's revision. Only Move uses it.
@@ -174,6 +183,10 @@ interface Entry {
    */
   behind: boolean;
   failure: 'needsVersion' | 'notSetUp' | 'notFound' | 'failed' | null;
+  /** Whether it is asked for again while it still says it failed (`TodoConsumer.retry`). */
+  retrying?: boolean;
+  /** How often it has failed since it last answered. */
+  failures?: number;
   /** The state object as last seen; undefined when Home Assistant has none. */
   state: HassEntity | undefined;
   seenState: boolean;
@@ -493,7 +506,7 @@ export function createTodoStore(Logger: TodoKit['Logger']): TodoStore {
         registry.ops.invalidate();
         for (const entry of registry.lists.values()) {
           if (entry.failure) {
-            open(registry, entry);
+            open(registry, entry, entry.retrying);
             continue;
           }
           if (!entry.sub) continue;
@@ -566,11 +579,13 @@ export function createTodoStore(Logger: TodoKit['Logger']): TodoStore {
    *
    * @param registry - Its registry
    * @param entry - The list
+   * @param retrying - Whether it goes on saying that it failed until it is answered
    */
-  function open(registry: Registry, entry: Entry): void {
+  function open(registry: Registry, entry: Entry, retrying = false): void {
     close(registry, entry);
     registry.ops.endList(entry.listId);
-    entry.failure = null;
+    entry.retrying = retrying && !!entry.state;
+    if (!entry.retrying) entry.failure = null;
     entry.fresh = false;
     entry.behind = false;
     if (!entry.state) {
@@ -600,15 +615,19 @@ export function createTodoStore(Logger: TodoKit['Logger']): TodoStore {
         },
       );
     entry.fallback = setTimeout(() => {
-      if (entry.sub !== sub || entry.fresh || !available(entry)) return;
+      if (entry.sub !== sub || entry.fresh) return;
+      if (!available(entry)) {
+        if (entry.retrying) answered(entry);
+        return;
+      }
       const asked = entry.seq;
       const generation = registry.generation;
       const current = () =>
         entry.sub === sub && entry.seq === asked && registry.generation === generation;
       const fail = () => {
-        if (entry.cached || !available(entry)) return;
+        if (!entry.retrying && (entry.cached || !available(entry))) return;
         // Keep listening: a late push may still recover the list without a retry.
-        entry.failure = 'failed';
+        failed(entry, 'failed');
         notify(entry);
       };
       void read(registry, entry.listId).then(
@@ -622,6 +641,7 @@ export function createTodoStore(Logger: TodoKit['Logger']): TodoStore {
               // read, so a later push is not an older baseline just because it is the first.
               // A reconnect still needs a push to show that its subscription is current.
               if (!entry.behind) sub.hasBaseline = true;
+              if (entry.retrying) answered(entry);
             })
           ) {
             fail();
@@ -637,6 +657,20 @@ export function createTodoStore(Logger: TodoKit['Logger']): TodoStore {
     notify(entry);
   }
 
+  /** Notes that a list failed, which ends a Retry of it. */
+  function failed(entry: Entry, failure: NonNullable<Entry['failure']>): void {
+    entry.failure = failure;
+    entry.retrying = false;
+    entry.failures = (entry.failures ?? 0) + 1;
+  }
+
+  /** Notes that a list answered, a Retry of it or not. */
+  function answered(entry: Entry): void {
+    entry.failure = null;
+    entry.retrying = false;
+    entry.failures = 0;
+  }
+
   /**
    * Records why Home Assistant refused a subscription (spec §3.1).
    *
@@ -648,14 +682,16 @@ export function createTodoStore(Logger: TodoKit['Logger']): TodoStore {
     close(registry, entry);
     registry.ops.refused(entry.listId);
     const version = parseVersion(registry.hass?.config?.version);
-    entry.failure =
+    failed(
+      entry,
       code === 'unknown_command'
         ? version && !atLeast(version, READS_FROM)
           ? 'needsVersion'
           : 'notSetUp'
         : code === 'invalid_entity_id' || code === 'not_found'
           ? 'notFound'
-          : 'failed';
+          : 'failed',
+    );
     // A list Home Assistant no longer has is not drawn from the cache on the next page either.
     if (entry.failure === 'notFound') forget(registry, entry);
     notify(entry);
@@ -756,7 +792,7 @@ export function createTodoStore(Logger: TodoKit['Logger']): TodoStore {
     // anything is told of it, so a reconnect something it tells starts is not undone here.
     accept(registry, entry, message, !sub.hasBaseline, () => {
       sub.hasBaseline = true;
-      entry.failure = null;
+      answered(entry);
       entry.behind = false;
       clearTimeout(entry.watchdog);
       clearTimeout(entry.reload);
@@ -839,10 +875,17 @@ export function createTodoStore(Logger: TodoKit['Logger']): TodoStore {
       registry.ops.refused(entry.listId);
       entry.fresh = false;
       entry.behind = false;
+      // Nor is there anything left to ask for again.
+      if (entry.failure === 'failed') answered(entry);
       notify(entry);
       return;
     }
-    if (!before || entry.failure === 'failed' || entry.failure === 'notFound') {
+    // One asked for again already (`retry`) is not asked for twice.
+    if (
+      !before ||
+      entry.failure === 'notFound' ||
+      (entry.failure === 'failed' && !entry.retrying)
+    ) {
       open(registry, entry);
       return;
     }
@@ -851,7 +894,7 @@ export function createTodoStore(Logger: TodoKit['Logger']): TodoStore {
     if (Date.now() - entry.pushedAt <= RELOAD_WINDOW || entry.reload) return;
     entry.reload = setTimeout(() => {
       entry.reload = undefined;
-      open(registry, entry);
+      open(registry, entry, entry.retrying);
     }, RELOAD_WINDOW);
   }
 
@@ -1005,7 +1048,16 @@ export function createTodoStore(Logger: TodoKit['Logger']): TodoStore {
             seq: entry.seq,
             fresh: entry.fresh,
             lease: entry.sub?.lease ?? 0,
+            ...(entry.retrying && { retrying: true }),
+            ...(entry.failures && { failures: entry.failures }),
           };
+        },
+        retry(listId) {
+          const registry = consumer.registry;
+          const entry = consumer.lists.has(listId) ? registry?.lists.get(listId) : undefined;
+          if (registry && entry?.failure === 'failed' && !entry.retrying) {
+            open(registry, entry, true);
+          }
         },
         refresh() {
           const registry = consumer.registry;

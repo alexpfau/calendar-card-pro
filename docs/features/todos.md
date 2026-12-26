@@ -65,6 +65,12 @@ card cannot read Home Assistant's version, it shows the lists read only.
 ::: details When To-do Lists Do Not Load
 If the card's to-do module fails to load or has not arrived after 10 seconds, the card shows
 **Couldn't load: To-do lists**. If the module arrives later, the lists replace the notice.
+
+A single list Home Assistant can't hand over says so where its to-dos would be, in the sidebar and in
+the To-dos view, such as **Couldn't load: Groceries**. **Retry** beside its name asks for that list
+again at once, as it does for [a calendar](/features/performance#when-a-calendar-fails-to-load). The
+card also tries again by itself whenever the list changes in Home Assistant or the connection comes
+back.
 :::
 
 ### Showing Whose List It Is

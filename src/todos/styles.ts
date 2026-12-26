@@ -4755,9 +4755,17 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
       font-size: var(--todo-sb-title-size);
     }
 
-    /* The same theme color as the calendar's .fetch-error. */
+    /* A list that failed, as the card says it of a calendar (.fetch-error): the same theme color,
+       and the calendar's own Retry after the name. */
     .todo-load-error {
+      display: flex;
+      align-items: center;
+      gap: 6px;
       color: var(--error-color);
+    }
+
+    .todo-load-error-text {
+      min-inline-size: 0;
       overflow-wrap: anywhere;
     }
 

@@ -301,6 +301,8 @@ const KIT_SHAPES: Readonly<Record<number, readonly string[]>> = {
   // A write asks the card to judge the viewer's conditions before it reads whom it goes to (backlog
   // item 953).
   230: ['12f721bfd57f969e'],
+  // A list that failed is asked for again on its own (backlog item 942).
+  231: ['cf1268a6e0cc7eb7'],
 };
 
 describe('the kit version', () => {
