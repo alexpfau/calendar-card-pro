@@ -185,10 +185,19 @@ export function stateFacts(
   if (state?.fixed) facts.push({ kind: 'scope', text: t('state.lanes_fixed') });
   // On the page of all of a layout's modes, those that read a setting, where not every one does.
   if (state?.readBy !== undefined) {
+    const modes = state.readBy.map((place) => names?.mode(place) ?? '');
+    const opens = state.opensAs;
     facts.push({
       kind: 'layout',
       view: READ_IN[state.readBy[0].layout],
-      text: state.readBy.map((place) => names?.mode(place) ?? '').join(' · '),
+      // One the layout opens without says so: it changes nothing there until someone picks its mode.
+      text: opens
+        ? interpolate(t('state.read_elsewhere'), {
+            modes: list(modes),
+            layout: names?.layout(opens) ?? '',
+            mode: names?.mode(opens) ?? '',
+          })
+        : modes.join(' · '),
     });
   }
   if (state?.opensIn !== undefined) {

@@ -213,7 +213,7 @@ describe('Stored Settings', () => {
     expect(row('month.day_list.weather.position')).not.toBeNull();
     await press(editor, '[data-audit="month.day_list.scroll"] button');
     const strip = [...row('month.day_list.scroll')!.querySelectorAll('[data-focus^="strip:"]')];
-    expect(strip.map(text)).toEqual(['Change Here', 'Open in Which Events', 'Reset']);
+    expect(strip.map(text)).toEqual(['Change Here', 'Open in How It Opens', 'Reset']);
     (strip[2] as HTMLElement).click();
     await editor.updateComplete;
     expect(lastConfig(editor)!.month).toEqual({

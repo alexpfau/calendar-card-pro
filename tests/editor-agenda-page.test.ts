@@ -168,7 +168,7 @@ describe('the page of all of Agenda', () => {
 
 describe('what Agenda opens in', () => {
   it('is picked on its page, whatever the card opens in', async () => {
-    const editor = await topic(card({}, { view: 'time_grid' }), 'which_events');
+    const editor = await topic(card({}, { view: 'time_grid' }), 'opening');
     await changeField(editor, STARTS, 'day_cards');
     expect(lastConfig(editor)).toMatchObject({ view: 'time_grid', agenda: { mode: 'day_cards' } });
     await changeField(editor, STARTS, 'list');
@@ -176,7 +176,7 @@ describe('what Agenda opens in', () => {
   });
 
   it('is always among those viewers can pick, and every one offered needs no list', async () => {
-    const editor = await topic(card({ modes: ['list', 'day_cards'] }), 'which_events');
+    const editor = await topic(card({ modes: ['list', 'day_cards'] }), 'opening');
     expect(valueOf(editor, PICKS)).toEqual(['list', 'day_cards']);
     await changeField(editor, STARTS, 'summary');
     expect(lastConfig(editor)!.agenda).toEqual({
@@ -191,7 +191,7 @@ describe('what Agenda opens in', () => {
 
   it('leaves a narrow card’s start as it is written, whichever mode is edited or opens', async () => {
     const narrow = { view: 'agenda', below: 700 };
-    const editor = await topic(card({ mode: 'day_cards' }, { narrow }), 'which_events');
+    const editor = await topic(card({ mode: 'day_cards' }, { narrow }), 'opening');
     await changeField(editor, STARTS, 'summary');
     expect(lastConfig(editor)?.narrow).toEqual(narrow);
     expect(lastConfig(editor)?.agenda).toEqual({ mode: 'summary' });
@@ -200,7 +200,7 @@ describe('what Agenda opens in', () => {
     expect(lastConfig(editor)?.narrow).toEqual(narrow);
     const { shadowRoot } = await topic(
       card({}, { narrow: { ...narrow, mode: 'summary' } }),
-      'which_events',
+      'opening',
     );
     shadowRoot!.querySelector<HTMLElement>(focus('fold:layout:list.modes'))!.click();
     await editorOf.updateComplete;
@@ -233,10 +233,10 @@ describe('Lines per Day', () => {
   const LINES = 'layout:list.lines' as FieldId;
 
   it('is Summary’s alone, a number under it, and one line where it says nothing', async () => {
-    const editor = await topic(card({ event_gap: '9px' }), 'which_events');
+    const editor = await topic(card({ event_gap: '9px' }), 'opening');
     // Folded, its row says what applies.
     expect(text($(editor, '[data-setting="layout:list.lines"]'))).toMatch(
-      /^Lines per Day ?One line Summary /,
+      /^Lines per Day ?One line Only in Summary\. Agenda opens in List\./,
     );
     await press(editor, 'mode:list');
     expect($(editor, '[data-setting="layout:list.lines"]')).toBeNull();
@@ -253,10 +253,10 @@ describe('Lines per Day', () => {
   });
 
   it('writes the same line from all of Agenda, and keeps one it cannot read', async () => {
-    const editor = await topic(card({ event_gap: '9px' }), 'which_events');
+    const editor = await topic(card({ event_gap: '9px' }), 'opening');
     await changeField(editor, LINES, '2');
     expect(lastConfig(editor)?.agenda).toEqual({ event_gap: '9px', summary: { lines: 2 } });
-    const odd = await topic(card({ event_gap: '9px', summary: { lines: 7 } }), 'which_events');
+    const odd = await topic(card({ event_gap: '9px', summary: { lines: 7 } }), 'opening');
     await changeField(odd, 'content:days_to_show', 5);
     expect(lastConfig(odd)?.agenda).toEqual({
       event_gap: '9px',

@@ -248,7 +248,7 @@ describe('Opens In and Viewers Can Pick', () => {
   });
 });
 
-describe('Lanes On and Off', () => {
+describe('Viewers Can Turn Lanes On & Off', () => {
   it('writes only that viewers can’t, and Calendar Lanes says so', async () => {
     const editor = await on(card({ lanes: true }), LANES);
     expect(factsOf(editor, LANES)).toEqual(['Set']);
@@ -268,7 +268,7 @@ describe('Lanes On and Off', () => {
     await changeField(editor, 'card:title' as FieldId, 'Home');
     expect(lastConfig(editor)!.time_grid).toEqual({ lanes_switch: true });
     await editLayout(editor, 'grid');
-    await goPage(editor, 'which_events');
+    await goPage(editor, 'opening');
     await press(editor, focus('mode:day'));
     expect([$(editor, setting(SWITCH)), $(editor, setting(START))]).toEqual([null, null]);
   });

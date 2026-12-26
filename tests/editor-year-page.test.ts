@@ -337,7 +337,10 @@ describe('what the page says beside a setting', () => {
     const facts = [...editor.shadowRoot!.querySelectorAll('.fact-layout')].map((each) =>
       text(each),
     );
-    expect(facts).toEqual(['Month Columns', 'Planner · Month Columns']);
+    expect(facts).toEqual([
+      'Only in Month Columns. Year opens in Planner.',
+      'Planner · Month Columns',
+    ]);
   });
 
   it('offers Months Side by Side while viewers can pick Month Columns', async () => {

@@ -90,6 +90,27 @@ describe('Return to Start', () => {
     expect(lines(editor)).toEqual([UNPICKED, PHONES]);
   });
 
+  it('says at the minutes that no device is chosen, with the press that chooses every one', async () => {
+    const editor = await on({ minutes: 5 });
+    const at = () => text(setting(editor, MINUTES)!.querySelector('[role="status"]'));
+    expect(at()).toBe('Nothing starts over yet: no device is chosen. Every Device');
+    const every = '[data-focus="idle-return-every"]';
+    expect(root(editor).querySelector(every)!.getAttribute('aria-label')).toBe(
+      'On Which Devices: Every Device',
+    );
+    await press(editor, every);
+    await editor.updateComplete;
+    expect(stored(editor)).toEqual({ minutes: 5, devices: 'all' });
+    expect(at()).toBe('');
+    expect(root(editor).activeElement?.getAttribute('data-field')).toBe(DEVICES);
+    await press(editor, '[data-focus="undo"]');
+    expect(at()).toContain('no device is chosen');
+    // Conditions are a device's as well, met here or not.
+    setConfig(editor, { minutes: 5, devices: [USER] });
+    await editor.updateComplete;
+    expect(at()).toBe('');
+  });
+
   it.each([0, 2.5])(
     'asks for nothing more at %s minutes, which the card goes by never',
     async (n) => {
