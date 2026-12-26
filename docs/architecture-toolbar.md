@@ -226,7 +226,7 @@ How a layout is drawn, how many days or weeks of it, and its lanes, chosen besid
   Day is one of them; more days are a longer `days_to_show`.
 - **Kept** as choices of the device (`utils/device-choices.ts`), each on its own: `mode.` and a
   layout, `count.` and a mode for the number asked for, never the number drawn, and `lanes.` and a mode. A mode
-  equal to the author's is not kept. While the card is edited picks go to the preview's own set,
+  equal to the author's is not kept, but in Grid. While the card is edited picks go to the preview's own set,
   which is kept nowhere. See
   [Choices Across an Edit](/architecture-data#choices-across-an-edit).
 - **`narrow`** starts a card narrower than its `below` elsewhere, once, at the first width measured
@@ -239,12 +239,14 @@ How a layout is drawn, how many days or weeks of it, and its lanes, chosen besid
   (`PagesController.loadPageSoon`), and as a whole: an event over the end of the days held would
   otherwise be drawn as it was.
 - **Lanes belong to a mode,** so Day can have them and Several Days not. Several Days never comes to one
-  day for them: `ModesController._severalAs` says whether the card has room for two in lanes
-  (`ViewConfig.leavesOneDay`), counted before the filter and at the card's whole width. If not, a card
-  that asked for Several Days draws them without. One left to its author keeps drawing its one day in
-  lanes, on the configuration it always had, and the menu calls it Day. None of it is stored: what a
-  device keeps is what somebody pressed. Until v8's first betas Grid had one switch, `lanes`, which is
-  read for both modes and becomes two as one of them is pressed (`splitLanes`).
+  day for them: `ModesController._severalAs` says whether there is room for two in lanes
+  (`ViewConfig.leavesOneDay`), counted before the filter and at the width Grid is fitted to, beside a
+  sidebar or not. If not, a card that was asked for Several Days, or offers no Day, draws them without.
+  One left to its author keeps drawing its one day in lanes, on the configuration it always had, and
+  the menu calls it Day; its Lanes switch changes the lanes and nothing else. In Grid a press on a mode
+  is kept even where it is the author's own, since it says that Several Days were asked for. No width
+  stores anything. Until v8's first betas Grid had one switch, `lanes`, which is read for both modes and
+  becomes two as one of them is pressed (`splitLanes`).
 - **Lanes alone bring no button** (`_offersLanesAlone`), but on a card whose author wrote `lanes`, never one
   written for an older version, and wherever the device chose something about them.
 - **Lanes and the filter.** Grid's days are fitted to the lanes the filter leaves

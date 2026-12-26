@@ -203,8 +203,9 @@ export interface ShownFrom {
   /** Every lane the layout has for this viewer, of which two always stay; none where nobody asks. */
   readonly lanes?: ReadonlyArray<string>;
   /**
-   * What Several Days is drawn as where its lanes leave room for one day alone: its days without
-   * lanes, or Day (`ModesController`).
+   * What Several Days is drawn as where its lanes leave room for one day alone (`ModesController`):
+   * its days without lanes, or one of its days in Day's place, with the lanes this device has for a
+   * Day and everything else as Several Days has it.
    */
   readonly several?: 'plain' | 'day';
 }
@@ -229,18 +230,20 @@ export function shownConfig({
   // A card nobody can pick anything on is drawn as it is written.
   const { show } = resolveToolbar(card);
   const whoShown = lanesShown(card, show ? picks : NO_PICKS, lanes);
-  if (!show && starts.length === 0 && !opensOnADay) {
+  if (!show && starts.length === 0 && !opensOnADay && drawnAs === undefined) {
     return whoShown ? { ...card, _shown: whoShown } : card;
   }
-  const grid = drawnAs === 'day' ? 'day' : modeIn(config, 'time_grid', picks);
+  const grid = modeIn(config, 'time_grid', picks);
   // A pick waits there for a wider card. A card set to Weeks keeps its weeks, over the day's list.
   const month = narrowMonth ? openingMode(config, 'month') : modeIn(config, 'month', picks);
   const agenda = modeIn(config, 'agenda', picks);
 
-  let drawn = withLanes(
-    config,
-    drawnAs === 'plain' ? { ...picks.lanes, days: false } : picks.lanes,
-  );
+  const { lanes: laned = {} } = picks;
+  let drawn = withLanes(config, {
+    ...laned,
+    ...(drawnAs === 'plain' && { days: false }),
+    ...(drawnAs === 'day' && { days: laned.day ?? laned.days }),
+  });
   if (grid !== undefined && grid !== openingMode(config, 'time_grid')) {
     drawn = withLayout(drawn, 'time_grid', { mode: grid });
   }
@@ -278,6 +281,7 @@ export function shownConfig({
     next = withDays(next, 'time_grid', Math.max(several, asked.days));
     atMost.grid = asked.days;
   }
+  if (drawnAs === 'day') atMost.grid = 1;
   if (asked.day_cards !== undefined && offeredModes(config, 'agenda').includes('day_cards')) {
     next = withDays(next, 'column', Math.max(daysOf(next, 'column'), asked.day_cards));
     atMost.column = asked.day_cards;

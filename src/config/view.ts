@@ -4113,7 +4113,7 @@ function lanesMayScroll(config: Types.Config, view: Types.EffectiveView): boolea
 
 /**
  * Whether Grid is asked for several days and has room for one of them: what its lanes come to on a
- * narrow card. Not where the author holds two days or more, or has them scroll (`cramp`).
+ * narrow card. Not where the author holds two days or more, which then scroll or make a list.
  *
  * @param config - Merged configuration, with Grid's lanes as they are asked about
  * @param widthPx - Card width, measured
@@ -4128,7 +4128,6 @@ export function leavesOneDay(
 ): boolean {
   return (
     layoutDays(config, 'grid') > 1 &&
-    resolveMinDaysFallback(config, 'grid') !== 'cramp' &&
     resolveMinDaysToShow(config, 'grid') === 1 &&
     fittedColumns('grid', config, widthPx, drawn) < 2
   );

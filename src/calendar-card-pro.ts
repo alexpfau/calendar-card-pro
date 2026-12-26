@@ -2346,6 +2346,10 @@ class CalendarCardPro extends LitElement {
         this._lanes.settleNotes();
       },
       headPinned: () => this._reading.settle(),
+      gridWidthPx: () => {
+        const width = this._cardWidthPx;
+        return width !== null && this._effectiveView === 'grid' ? this._layoutWidth(width) : width;
+      },
       gridFitConfig: (config, filtered) =>
         this._fittedTo(config, this._lanes.gridLanesIn(config, filtered)),
       lanesToHave: (view) => this._lanes.lanesToHave(view),
@@ -10450,8 +10454,7 @@ class CalendarCardPro extends LitElement {
     }
 
     // From here on `config` is what the card draws: the author's, with this device's modes.
-    // An older card is brought into v8's shape, which gives it another configuration.
-    const older = this._upgrade.config !== this._writtenConfig;
+    const older = ShapeV8.shapeOf(this._writtenConfig) === 'old';
     this._modes.takeAuthored(this.config, this._upgrade.config, older);
     // Column fitting is hysteretic: it holds the current answer inside a band so
     // the layout does not oscillate. Discarding that state on every setConfig()
