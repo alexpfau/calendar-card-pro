@@ -1893,5 +1893,8 @@
   "overview.start.offers_narrow": "{count} Layouts im Umschalter schmaler Karten",
   "overview.start.offers_wide": "{count} Layouts im Umschalter breiter Karten",
   "start.wide_offers": "Nur eine breite Karte bietet {layout} an, da sie sich damit öffnet.",
-  "chip.switcher_alone_wide": "Auf einer breiten Karte erscheint der Umschalter erst, wenn ein zweites Layout angehakt ist."
+  "chip.switcher_alone_wide": "Auf einer breiten Karte erscheint der Umschalter erst, wenn ein zweites Layout angehakt ist.",
+  "full_size.link_each": "Öffnet in voller Größe von einer breiten Karte aus in „{wide}“, von einer schmalen aus in „{narrow}“:",
+  "layouts.from_wide": "{fact} (von einer breiten Karte aus)",
+  "layouts.from_narrow": "{fact} (von einer schmalen Karte aus)"
 }

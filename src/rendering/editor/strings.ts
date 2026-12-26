@@ -226,6 +226,9 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'full_size.days_one': '1 day',
   'full_size.link': 'Opens full size in {layout}, {days}:',
   'full_size.link_month': 'Opens full size in {layout}:',
+  // Where only a wide or only a narrow card starts on To-do, which full size then opens on.
+  'full_size.link_each':
+    'Opens full size in {wide} from a wide card, in {narrow} from a narrow one:',
   // The preview line on Full-Size Settings, where the preview draws the card as full size opens it
   // (`full-size.ts` › `fullSizePreview`), as wide as the dialog, and without its Close button.
   'full_size.preview':
@@ -250,6 +253,8 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'layouts.starts_narrow_in': 'Narrow cards start here, in {mode}',
   'layouts.starts_full': 'Full size starts here',
   'layouts.starts_full_in': 'Full size starts here, in {mode}',
+  'layouts.from_wide': '{fact} (from a wide card)',
+  'layouts.from_narrow': '{fact} (from a narrow card)',
   'layouts.not_offered': 'Not in the layout switcher',
   'layouts.offered_narrow': 'In the layout switcher on narrow cards only',
   'layouts.offered_wide': 'In the layout switcher on wide cards only',

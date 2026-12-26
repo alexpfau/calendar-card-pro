@@ -1893,5 +1893,8 @@
   "overview.start.offers_narrow": "Rozloženia v prepínači na úzkych kartách: {count}",
   "overview.start.offers_wide": "Rozloženia v prepínači na širokých kartách: {count}",
   "start.wide_offers": "Len široká karta ponúka {layout}, pretože sa v ňom otvára.",
-  "chip.switcher_alone_wide": "Na širokej karte sa prepínač nezobrazí, kým nebude začiarknuté druhé rozloženie."
+  "chip.switcher_alone_wide": "Na širokej karte sa prepínač nezobrazí, kým nebude začiarknuté druhé rozloženie.",
+  "full_size.link_each": "Otvára sa v plnej veľkosti zo širokej karty v rozložení „{wide}“, z úzkej v rozložení „{narrow}“:",
+  "layouts.from_wide": "{fact} (zo širokej karty)",
+  "layouts.from_narrow": "{fact} (z úzkej karty)"
 }

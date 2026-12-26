@@ -116,6 +116,7 @@ describe('the two starts, in words', () => {
     await goOverview(editor);
     expect(facts(editor, 'nav:todos')).toEqual([
       'Narrow cards start here',
+      'Full size starts here (from a narrow card)',
       'In the layout switcher on narrow cards only',
     ]);
   });
@@ -129,6 +130,45 @@ describe('the two starts, in words', () => {
       card({ ...config, overlay: { view: 'year', views: ['month', 'year'] } }, true),
     );
     expect(facts(without, 'nav:year')).toContain('Full size starts here');
+  });
+
+  it('says from which width full size starts on To-do, where one card alone does', async () => {
+    const overlay = { view: 'year' };
+    const narrow = await mountEditor(
+      card({ view: 'month', narrow: { view: 'todos' }, overlay }, true),
+    );
+    expect(facts(narrow, 'nav:todos')).toContain('Full size starts here (from a narrow card)');
+    expect(facts(narrow, 'nav:year')).toContain('Full size starts here (from a wide card)');
+    const wide = await mountEditor(
+      card({ view: 'todos', narrow: { view: 'month' }, overlay }, true),
+    );
+    expect(facts(wide, 'nav:todos')).toContain('Full size starts here (from a wide card)');
+    expect(facts(wide, 'nav:year')).toContain('Full size starts here (from a narrow card)');
+    const without = await mountEditor(
+      card(
+        { view: 'month', narrow: { view: 'todos' }, overlay: { ...overlay, views: ['year'] } },
+        true,
+      ),
+    );
+    expect(facts(without, 'nav:year')).toContain('Full size starts here');
+  });
+
+  it('names both in the line that leads to Full-Size Settings', async () => {
+    const editor = await mountEditor(
+      card(
+        {
+          view: 'month',
+          narrow: { view: 'todos' },
+          overlay: { view: 'year' },
+          tap_action: { action: 'overlay' },
+        },
+        true,
+      ),
+    );
+    await goPage(editor, 'taps_refresh');
+    expect(notes(editor)).toContain(
+      'Opens full size in Year from a wide card, in To-do from a narrow one:',
+    );
   });
 
   it.each([

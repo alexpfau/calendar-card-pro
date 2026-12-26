@@ -111,6 +111,23 @@ describe('a setting of Month’s', () => {
     }
   });
 
+  it.each(['full_month', 'weeks', 'day_list'])(
+    'calls it the default in Stored Settings only where it is, in %s',
+    async (mode) => {
+      for (const [value, isDefault] of [
+        ['on', false],
+        ['off', false],
+        ['auto', true],
+      ] as const) {
+        const editor = await mountEditor(card({ mode, day_list: { narrow_scroll: value } }));
+        await press(editor, '[data-focus="more:audit"]');
+        const row = text($(editor, '[data-audit="month.day_list.narrow_scroll"]'));
+        expect([value, row.includes('Same as the Default')]).toEqual([value, isDefault]);
+        document.body.replaceChildren();
+      }
+    },
+  );
+
   it('writes it there where the YAML holds a line for all of Month, which nothing reads', async () => {
     const under = 'layout:month.narrow_scroll' as FieldId;
     const editor = await on(card({ narrow_scroll: 'off' }), under);

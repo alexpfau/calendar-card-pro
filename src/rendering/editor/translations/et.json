@@ -1893,5 +1893,8 @@
   "overview.start.offers_narrow": "{count} paigutust vahetajas kitsastel kaartidel",
   "overview.start.offers_wide": "{count} paigutust vahetajas laiadel kaartidel",
   "start.wide_offers": "Ainult lai kaart pakub paigutust {layout}, sest see avaneb selles.",
-  "chip.switcher_alone_wide": "Laial kaardil ei kuvata vahetajat enne, kui teine paigutus on märgitud."
+  "chip.switcher_alone_wide": "Laial kaardil ei kuvata vahetajat enne, kui teine paigutus on märgitud.",
+  "full_size.link_each": "Avaneb täissuuruses laialt kaardilt paigutuses „{wide}“, kitsalt paigutuses „{narrow}“:",
+  "layouts.from_wide": "{fact} (laialt kaardilt)",
+  "layouts.from_narrow": "{fact} (kitsalt kaardilt)"
 }

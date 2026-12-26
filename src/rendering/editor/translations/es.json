@@ -1891,5 +1891,8 @@
   "overview.start.offers_narrow": "{count} diseños en el selector en tarjetas estrechas",
   "overview.start.offers_wide": "{count} diseños en el selector en tarjetas anchas",
   "start.wide_offers": "Solo una tarjeta ancha ofrece {layout}, porque se abre ahí.",
-  "chip.switcher_alone_wide": "Una tarjeta ancha no muestra el selector hasta que se marque un segundo diseño."
+  "chip.switcher_alone_wide": "Una tarjeta ancha no muestra el selector hasta que se marque un segundo diseño.",
+  "full_size.link_each": "Se abre a tamaño completo en {wide} desde una tarjeta ancha, en {narrow} desde una estrecha:",
+  "layouts.from_wide": "{fact} (desde una tarjeta ancha)",
+  "layouts.from_narrow": "{fact} (desde una tarjeta estrecha)"
 }
