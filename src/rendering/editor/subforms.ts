@@ -4,16 +4,19 @@
 
 import { FILTER_SCHEMA } from './filter';
 import type { HaFormSchema } from './ha-form';
+import { lookup } from './localize';
 import { type PanelDef, type SchemaCtx, type SubformDef } from './panels';
 import { AVATAR_KINDS, type AvatarKind, type LaneMode } from './profiles';
 import { select } from './schemas/common';
 import { buildDisplayViewSchema } from './schemas/layout';
 import {
   QUICK_SETUP_CALENDARS_SCHEMA,
+  QUICK_SETUP_NAMED_SCHEMA,
   QUICK_SETUP_PATH,
   QUICK_SETUP_RETURN_SCHEMA,
   QUICK_SETUP_SHARED_SCHEMA,
   QUICK_SETUP_TAPS_SCHEMA,
+  QUICK_SETUP_TITLE_SCHEMA,
   QUICK_SETUP_TOOLBAR_SCHEMA,
   QUICK_SETUP_WEATHER_SCHEMA,
 } from './schemas/quick-setup';
@@ -168,6 +171,34 @@ export function profileLaneSchema(
   ];
 }
 
+/**
+ * Whose lane one of those who use the card shares, in Quick Setup: its own, or one of the others'. What
+ * its profile says that is neither is shown and kept, never offered.
+ *
+ * @param language - Effective language code
+ * @param others - Those whose lane it can share, by key, as they are offered
+ * @param kept - Whether its profile has no lane, or one named in YAML
+ * @returns The schema
+ */
+export function memberLaneSchema(
+  language: string,
+  others: ReadonlyArray<{ readonly value: string; readonly label: string }>,
+  kept?: 'none' | 'named',
+): HaFormSchema[] {
+  const option = (value: string, mode: LaneMode) => ({
+    value,
+    label: lookup(language, `profile_form.lane_mode.option.${mode}.label`) ?? mode,
+  });
+  const options = [
+    option('own', 'own'),
+    ...others,
+    ...(kept === undefined ? [] : [option('kept', kept)]),
+  ];
+  return [
+    { name: 'lane_with', required: true, selector: { select: { mode: 'dropdown', options } } },
+  ];
+}
+
 /** An entry page's Calendar: required, since an entry reads some calendar. */
 const ENTRY_CALENDAR_SCHEMA: ReadonlyArray<HaFormSchema> = [
   { name: 'calendar', required: true, selector: { entity: { filter: { domain: 'calendar' } } } },
@@ -245,6 +276,8 @@ export function chassisSubforms(language = 'en', config?: Readonly<Types.Config>
     // Quick Setup, which takes the place of the panels while it is open.
     ...[
       QUICK_SETUP_CALENDARS_SCHEMA,
+      QUICK_SETUP_TITLE_SCHEMA,
+      QUICK_SETUP_NAMED_SCHEMA,
       QUICK_SETUP_TOOLBAR_SCHEMA,
       QUICK_SETUP_SHARED_SCHEMA,
       QUICK_SETUP_RETURN_SCHEMA,

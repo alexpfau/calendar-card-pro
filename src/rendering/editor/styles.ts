@@ -360,6 +360,42 @@ export default css`
     line-height: 1.4;
   }
 
+  /* Who uses the card: a row each, its questions under it while it is open. */
+  .wizard-option.member {
+    gap: 0;
+    padding: 0;
+  }
+
+  .member-chevron {
+    flex: none;
+    margin-inline-start: auto;
+    fill: var(--secondary-text-color);
+  }
+
+  .member.open .member-chevron {
+    transform: rotate(180deg);
+  }
+
+  .member-body {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 0 16px 12px;
+  }
+
+  .member-shared {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .member-offers {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 8px;
+  }
+
   /* A question of a part that asks more than one. */
   .answer-question {
     margin: 8px 0 0;
@@ -450,6 +486,21 @@ export default css`
 
   .quick-setup-review .quick-setup-swatches {
     justify-content: flex-end;
+  }
+
+  /* People and shared spaces, one under the other: what each holds is a line, not a word. */
+  .quick-setup-review .quick-setup-swatches.listed {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .quick-setup-swatches.listed li {
+    align-items: baseline;
+    text-align: start;
+  }
+
+  .quick-setup-swatches.listed .cal-dot {
+    flex: none;
   }
 
   .quick-setup-colors {

@@ -118,6 +118,7 @@ import * as Prefs from './prefs';
 import * as Preview from './preview';
 import * as Profiles from './profiles';
 import * as QuickSetup from './quick-setup';
+import * as People from './quick-setup-people';
 import * as QuickSetupReview from './quick-setup-review';
 import * as Reorder from './reorder';
 import * as Reset from './reset';
@@ -137,10 +138,12 @@ import {
 import { layoutName } from './schemas/layout';
 import {
   QUICK_SETUP_CALENDARS_SCHEMA,
+  QUICK_SETUP_NAMED_SCHEMA,
   QUICK_SETUP_PATH,
   QUICK_SETUP_RETURN_SCHEMA,
   QUICK_SETUP_SHARED_SCHEMA,
   QUICK_SETUP_TAPS_SCHEMA,
+  QUICK_SETUP_TITLE_SCHEMA,
   QUICK_SETUP_TOOLBAR_SCHEMA,
   QUICK_SETUP_WEATHER_SCHEMA,
 } from './schemas/quick-setup';
@@ -151,7 +154,7 @@ import * as Shown from './shown';
 import * as SourceMove from './source-move';
 import * as Split from './split';
 import * as SplitReview from './split-review';
-import { DOCS_SITE, STORIES, type StoryId } from './stories';
+import { DOCS_SITE, STORIES, type StoryId, storyById } from './stories';
 import { EDITOR_STRINGS, interpolate } from './strings';
 import styles from './styles';
 import * as Subforms from './subforms';
@@ -231,6 +234,9 @@ const PROFILE_RING_STYLES = avatarRingStyles(
   css,
   unsafeCSS(':is(.profile-list, .src-head, .people-page-face)'),
 );
+
+/** The avatar of the shared space Quick Setup offers, by who uses the card. */
+const SPACE_AVATARS = { home: 'mdi:home', team: 'mdi:account-group' } as const;
 
 /** The settings Quick Setup's review lists Apply replacing before Show All. */
 const REVIEW_SHOWN = 5;
@@ -527,6 +533,8 @@ interface QuickSetupSession extends Preview.PreviewSession {
   readonly cardId: unknown;
   /** What Quick Setup knows of the card it opened on: the upgrade's `show_avatar: false` lines. */
   readonly found: QuickSetup.QuickSetupOpening;
+  /** Whose row is open on the step about people. */
+  readonly member?: number;
 }
 
 /**
@@ -18797,6 +18805,10 @@ export class CalendarCardProEditor extends LitElement {
         ? answers !== undefined
         : answers !== undefined &&
           answers.calendars.length > 0 &&
+          !(
+            session.step === 'people' &&
+            answers.members.some((each) => People.isNameless(each, this.hass))
+          ) &&
           // Minutes the card can't go by, with none before them to fall back to, are not passed over.
           (answers.shared?.refused === undefined ||
             IdleReturn.returnsAfter(answers.shared.idleReturn.minutes));
@@ -18917,6 +18929,7 @@ export class CalendarCardProEditor extends LitElement {
       `;
     }
 
+    if (session.step === 'people') return this._renderQuickSetupPeople(ctx, session, answers);
     if (session.step === 'review') return this._renderQuickSetupReview(ctx, session, answers);
     if (session.step === 'layouts') return this._renderQuickSetupLayouts(ctx, session, answers);
     if (session.step === 'shared' && answers.shared !== undefined) {
@@ -18955,6 +18968,364 @@ export class CalendarCardProEditor extends LitElement {
       }
       ${this._renderStoryColors(ctx, session, answers)}
     `;
+  }
+
+  /**
+   * The step about who uses the card: its title, a row per person or shared space with what they hold,
+   * and one press each to add someone.
+   *
+   * @param ctx - Current editor context
+   * @param session - The run in progress
+   * @param answers - What Quick Setup has been told
+   * @returns The step
+   */
+  private _renderQuickSetupPeople(
+    ctx: SchemaCtx,
+    session: QuickSetupSession,
+    answers: QuickSetup.QuickSetupAnswers,
+  ): TemplateResult {
+    const t = this._t(ctx);
+    const hass = this.hass ?? undefined;
+    const { members } = answers;
+    const { config, profiles } = QuickSetup.memberProfiles(session.opening, answers, hass);
+    const team = storyById(answers.story).people === 'team' ? 'team' : 'home';
+    const nameOf = (member: People.Member): string => {
+      const profile = profiles.get(member.key);
+      return profile === undefined || People.isNameless(member, hass)
+        ? t('quick_setup.people.new')
+        : Profiles.nameOf(profile, config, hass);
+    };
+    const tell = (next: ReadonlyArray<People.Member>, open = session.member): void => {
+      this._quickSetupAnswer(QuickSetup.withPeople(answers, next));
+      if (this._quickSetup !== undefined) this._quickSetup = { ...this._quickSetup, member: open };
+    };
+    const sourceName = (entity: string): string =>
+      TodoList.isListId(entity)
+        ? TodoList.listName(entity, hass)
+        : Entities.entityDisplayName(entity, this.hass);
+    const isPrivate = (id: string, entity: string): boolean =>
+      Profiles.privateCalendars(config, id).includes(entity);
+    const rows = members.map((member): QuickSetupView.MemberRow => {
+      const profile = profiles.get(member.key);
+      const name = nameOf(member);
+      const open = session.member === member.key;
+      const shares = members.find(({ key }) => key === member.lane);
+      return {
+        key: member.key,
+        name,
+        avatar: profile === undefined ? html`` : this._profileAvatar(profile, config),
+        line: html`${ProfilesView.childLine(
+          member.sources.map((entity) => ({
+            kind: TodoList.isListId(entity) ? 'list' : 'calendar',
+            name: sourceName(entity),
+            private: profile !== undefined && isPrivate(profile.id, entity),
+          })),
+          t('profiles.summary.empty'),
+        )}
+        ${
+          shares === undefined
+            ? nothing
+            : html`<span class="profile-child"
+                >${t('quick_setup.people.lane_shared', { name: nameOf(shares) })}</span
+              >`
+        }`,
+        editName: t('quick_setup.people.edit', { name }),
+        open,
+        onToggle: () => {
+          if (this._quickSetup === undefined) return;
+          this._quickSetup = { ...this._quickSetup, member: open ? undefined : member.key };
+          this._keepFocusInQuickSetup();
+        },
+        ...(open && { body: this._renderQuickSetupMember(ctx, member, members, nameOf, tell) }),
+      };
+    });
+    const offers = People.peopleToAdd(members, hass);
+    const space = t(`quick_setup.people.space.${team}`);
+    const shared = QuickSetup.sharedCalendars(session.opening, answers, hass);
+    const add = (added: Omit<People.Member, 'key' | 'id'>, open: boolean): void => {
+      const next = People.withMember(members, added);
+      tell(next.members, open ? next.key : undefined);
+      // The button pressed can be gone: focus goes to whom it added.
+      this._focusSoon([
+        open
+          ? `[data-focus="quick-setup-name:${next.key}"] ha-form`
+          : `[data-focus="quick-setup-member:${next.key}"]`,
+      ]);
+    };
+    const button = (label: string, focus: string, onPress: () => void) =>
+      CalendarView.textButton({ label, focus, iconPath: mdiPlus, onPress }, ' add-offer');
+    const letters = new Map<string, string[]>();
+    for (const member of members) {
+      const name = nameOf(member);
+      const linked = member.person !== undefined && this._personHasPicture(member.person);
+      if (linked || member.avatar !== undefined) continue;
+      const shown = initialsOf(name, ctx.language);
+      letters.set(shown, [...(letters.get(shown) ?? []), name]);
+    }
+    const alike = [...letters.values()].find((names) => names.length > 1);
+
+    return html`${this._quickSetupForm(
+      ctx,
+      'title',
+      QUICK_SETUP_TITLE_SCHEMA,
+      { card_title: answers.title },
+      (value) => ({ title: textOf(value.card_title) }),
+    )}
+    ${QuickSetupView.stepPart({
+      id: 'people',
+      title: t('quick_setup.people'),
+      note: t('quick_setup.people_note'),
+      body: html`${
+          rows.length === 0
+            ? html`<p class="hint">${t('quick_setup.people.empty')}</p>`
+            : QuickSetupView.memberRows(rows)
+        }
+        ${
+          alike === undefined
+            ? nothing
+            : Wizard.wizardNote(
+                t('quick_setup.people.initials', {
+                  names: EditorLocalize.formatList(ctx.language, alike, 'conjunction'),
+                }),
+                'quick-setup-note',
+              )
+        }
+        ${offers.length === 0 ? nothing : html`<p class="hint">${t('quick_setup.people.found')}</p>`}
+        <div class="member-offers">
+          ${offers.map((offer) =>
+            button(
+              t('quick_setup.people.add', { name: offer.name }),
+              `quick-setup-person:${offer.person}`,
+              () => add({ name: '', person: offer.person, sources: offer.sources }, false),
+            ),
+          )}
+          ${button(
+            t(offers.length === 0 ? 'quick_setup.people.someone' : 'quick_setup.people.other'),
+            'quick-setup-other',
+            () => add({ name: '', sources: [] }, true),
+          )}
+        </div>
+        <p class="hint">${t(`quick_setup.people.space_note.${team}`)}</p>
+        ${
+          members.some((each) => nameOf(each) === space)
+            ? nothing
+            : html`<div class="member-offers">
+                ${button(t('quick_setup.people.add', { name: space }), 'quick-setup-space', () =>
+                  add({ name: space, avatar: SPACE_AVATARS[team], sources: [] }, true),
+                )}
+              </div>`
+        }`,
+    })}
+    ${
+      members.length > 0 && answers.calendars.length === 0
+        ? Wizard.wizardNote(t('quick_setup.calendars_needed'), 'quick-setup-note')
+        : members.some((each) => People.isNameless(each, hass))
+          ? Wizard.wizardNote(t('quick_setup.people.name_needed'), 'quick-setup-note')
+          : nothing
+    }
+    ${shared.map(
+      ({ calendar, members: holders, named }) =>
+        html`<div class="member-shared" data-shared-calendar=${calendar}>
+          <p class="hint">
+            ${t('quick_setup.people.shared', {
+              calendar: sourceName(calendar),
+              names: EditorLocalize.formatList(ctx.language, holders.map(nameOf), 'conjunction'),
+            })}
+          </p>
+          ${this._quickSetupForm(
+            ctx,
+            `named.${calendar}`,
+            QUICK_SETUP_NAMED_SCHEMA,
+            { only_named: named },
+            (value) => ({
+              onlyNamed: { ...answers.onlyNamed, [calendar]: value.only_named === true },
+            }),
+            { boxed: true },
+          )}
+        </div>`,
+    )}`;
+  }
+
+  /**
+   * Who uses the card, as the review lists them: their names and colors, what each holds, whose lane
+   * they share, and of a calendar several hold whether they see only what names them.
+   *
+   * @param ctx - Current editor context
+   * @param session - The run in progress
+   * @param answers - What Quick Setup has been told
+   * @returns Each of them, in order
+   */
+  private _quickSetupHolders(
+    ctx: SchemaCtx,
+    { opening }: QuickSetupSession,
+    answers: QuickSetup.QuickSetupAnswers,
+  ): Array<{ readonly name: string; readonly color: string; readonly holds: string }> {
+    const t = this._t(ctx);
+    const hass = this.hass ?? undefined;
+    const { members } = answers;
+    const { config, profiles } = QuickSetup.memberProfiles(opening, answers, hass);
+    const nameOf = (key: number): string => {
+      const profile = profiles.get(key);
+      return profile === undefined ? '' : Profiles.nameOf(profile, config, hass);
+    };
+    const named = new Map(
+      QuickSetup.sharedCalendars(opening, answers, hass)
+        .filter((each) => each.named)
+        .map(({ calendar, members: holders }) => [calendar, holders]),
+    );
+    return members.map((member) => {
+      const { key, sources, lane } = member;
+      const held = sources.map((entity) => {
+        const source = TodoList.isListId(entity)
+          ? TodoList.listName(entity, hass)
+          : Entities.entityDisplayName(entity, this.hass);
+        const holders = named.get(entity);
+        return holders === undefined
+          ? source
+          : t('quick_setup.review.only_named', {
+              calendar: source,
+              name: People.wordOf(member, holders, hass),
+            });
+      });
+      const parts = [
+        held.length === 0
+          ? t('profiles.summary.empty')
+          : EditorLocalize.formatList(ctx.language, held, 'conjunction'),
+        ...(typeof lane === 'number'
+          ? [t('quick_setup.people.lane_shared', { name: nameOf(lane) })]
+          : []),
+      ];
+      const id = profiles.get(key)?.id;
+      return {
+        name: nameOf(key),
+        color: (id !== undefined && Profiles.colorOf(config, id)) || 'var(--primary-color)',
+        holds: parts.join(Summary.SUMMARY_SEPARATOR),
+      };
+    });
+  }
+
+  /** Whether Home Assistant has a picture of a person. */
+  private _personHasPicture(person: string): boolean {
+    const picture: unknown = this.hass?.states?.[person]?.attributes?.entity_picture;
+    return typeof picture === 'string' && picture !== '';
+  }
+
+  /**
+   * What is asked about one of those who use the card: their name, and their calendars and lists.
+   *
+   * @param ctx - Current editor context
+   * @param member - The member
+   * @param members - All of them
+   * @param nameOf - The name each shows
+   * @param tell - Records a change
+   * @returns The questions
+   */
+  private _renderQuickSetupMember(
+    ctx: SchemaCtx,
+    member: People.Member,
+    members: ReadonlyArray<People.Member>,
+    nameOf: (member: People.Member) => string,
+    tell: (next: ReadonlyArray<People.Member>, open?: number) => void,
+  ): TemplateResult {
+    const t = this._t(ctx);
+    const hass = this.hass ?? undefined;
+    const { key, sources } = member;
+    const name = nameOf(member);
+    const others = People.lanesFor(members, key);
+    const { lane } = member;
+    // Offered again after another choice: what the profile said when Quick Setup opened.
+    const found = People.membersOf(this._quickSetup?.opening ?? {}).find(
+      ({ id }) => id !== undefined && id === member.id,
+    )?.lane;
+    const was = typeof found === 'string' ? found : undefined;
+    const set = (patch: Partial<Omit<People.Member, 'key' | 'id'>>): void =>
+      tell(People.changeMember(members, key, patch));
+    const chassis = Subforms.chassisSchemas(ctx.language, this._config);
+    const [pickHass, pickFeed] = this._feed(chassis.addCalendar, ctx.language);
+    const shown = member.name.trim() === '' && !People.isNameless(member, hass);
+    return html`${this._renderPeopleField(
+        ctx,
+        `quick-setup-name:${key}`,
+        chassis.peopleName,
+        { name: member.name },
+        t('profiles.name'),
+        shown ? t('profiles.add.name_from', { name }) : '',
+        (value) => set({ name: textOf(value.name) }),
+      )}
+      ${
+        sources.length === 0
+          ? nothing
+          : ProfilesView.pickedRows(
+              sources.map((entity) => {
+                const list = TodoList.isListId(entity);
+                const label = list
+                  ? TodoList.listName(entity, hass)
+                  : Entities.entityDisplayName(entity, this.hass);
+                return {
+                  key: entity,
+                  kind: list ? ('list' as const) : ('calendar' as const),
+                  name: label,
+                  entity,
+                  remove: {
+                    name: t('profiles.sources.remove', { name: label }),
+                    onRemove: () => set({ sources: sources.filter((each) => each !== entity) }),
+                  },
+                };
+              }),
+            )
+      }
+      <ha-form
+        class="people-form"
+        data-hass=${pickFeed}
+        .hass=${pickHass}
+        .data=${this._intern('add.pick.data', {})}
+        .schema=${chassis.addCalendar}
+        .computeLabel=${this._keep('add.pick.label', ctx.language, () => () => t('profiles.pick'))}
+        .computeHelper=${this._keep('add.pick.helper', ctx.language, () => () => '')}
+        @value-changed=${(event: CustomEvent) => {
+          event.stopPropagation();
+          const pick = (event.detail?.value as { pick?: unknown } | undefined)?.pick;
+          if (typeof pick !== 'string' || pick === '' || sources.includes(pick)) return;
+          set({ sources: [...sources, pick] });
+        }}
+      ></ha-form>
+      ${
+        others.length === 0
+          ? nothing
+          : this._renderPeopleField(
+              ctx,
+              `quick-setup-lane:${key}`,
+              Subforms.memberLaneSchema(
+                ctx.language,
+                others.map((each) => ({
+                  value: String(each.key),
+                  label: t('quick_setup.people.lane_with', { name: nameOf(each) }),
+                })),
+                was,
+              ),
+              {
+                lane_with:
+                  lane === undefined ? 'own' : typeof lane === 'string' ? 'kept' : String(lane),
+              },
+              t('profiles.lane'),
+              t('profiles.lane_note'),
+              (value) => {
+                const next = value.lane_with;
+                if (typeof next !== 'string') return;
+                set({ lane: next === 'own' ? undefined : next === 'kept' ? was : Number(next) });
+              },
+            )
+      }
+      <div class="member-offers">
+        ${CalendarView.textButton({
+          label: t('profiles.remove', { name }),
+          focus: `quick-setup-remove:${key}`,
+          onPress: () => {
+            tell(People.withoutMember(members, key), undefined);
+            this._focusSoon(['[data-focus="quick-setup-other"]']);
+          },
+        })}
+      </div>`;
   }
 
   /**
@@ -19752,10 +20123,21 @@ export class CalendarCardProEditor extends LitElement {
     const colors: Row[] = [
       [profiles, t('quick_setup.review.colors'), QuickSetupView.swatches(colored)],
     ];
+    const asksPeople = storyById(answers.story).people !== undefined;
     const answered: ReadonlyArray<Row> = [
       [[], t('quick_setup.review.example'), t(`quick_setup.story.${answers.story}`)],
-      [profiles, t('quick_setup.review.calendars'), list(answers.calendars.map(name))],
-      ...(colored.length > 0 ? colors : []),
+      ...(asksPeople
+        ? [
+            [
+              profiles,
+              t('quick_setup.people'),
+              QuickSetupView.swatches(this._quickSetupHolders(ctx, session, answers)),
+            ] as Row,
+          ]
+        : [
+            [profiles, t('quick_setup.review.calendars'), list(answers.calendars.map(name))] as Row,
+            ...(colored.length > 0 ? colors : []),
+          ]),
       [
         QuickSetupReview.startPlace(),
         t('quick_setup.wide'),
@@ -20102,7 +20484,10 @@ export class CalendarCardProEditor extends LitElement {
     const session = this._quickSetup;
     if (session === undefined) return;
 
-    const preview = QuickSetup.buildQuickSetupConfig(session.opening, answers, session.found);
+    const preview = QuickSetup.buildQuickSetupConfig(session.opening, answers, {
+      ...session.found,
+      hass: this.hass,
+    });
     this._quickSetup = {
       ...Preview.withPreview(session, preview),
       answers,

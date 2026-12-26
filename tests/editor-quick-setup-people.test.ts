@@ -1,0 +1,157 @@
+/**
+ * Quick Setup's step "Who Uses This Card?" as it is pressed (backlog item 791). What it writes is
+ * pinned in `quick-setup-people.test.ts`. Names are invented.
+ */
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import { changeField, fakeHass, mountEditor } from './helpers/editor-host';
+import { CURRENT_CONFIG_VERSION } from '../src/config/config';
+import * as Profiles from '../src/rendering/editor/profiles';
+
+type Raw = Record<string, unknown>;
+type EditorHost = Awaited<ReturnType<typeof mountEditor>>;
+
+const named = (name: string) => ({ attributes: { friendly_name: name } });
+const HOME = {
+  'person.anna': named('Anna Berg'),
+  'person.ben': named('Ben'),
+  'calendar.anna': named('Anna'),
+  'calendar.anna_work': named('Anna Work'),
+  'calendar.shifts': named('Shifts'),
+  'todo.ben': named('Ben'),
+};
+
+const root = (editor: EditorHost): ShadowRoot => editor.shadowRoot!;
+const click = async (editor: EditorHost, selector: string): Promise<void> => {
+  root(editor).querySelector<HTMLElement>(selector)!.click();
+  await editor.updateComplete;
+};
+const words = (element: Element): string => element.textContent!.replace(/\s+/g, ' ').trim();
+const all = (editor: EditorHost, selector: string): string[] =>
+  [...root(editor).querySelectorAll(selector)].map(words);
+const rows = (editor: EditorHost) => all(editor, '.member-row .story-text');
+const offers = (editor: EditorHost) => all(editor, '.quick-setup .member-offers .text-button');
+const canGoOn = (editor: EditorHost): boolean =>
+  !root(editor).querySelector<HTMLButtonElement>('[data-quick-setup-next]')!.disabled;
+
+/** Answers one of the open row's fields, as Home Assistant's form reports it. */
+const tell = async (editor: EditorHost, field: string, value: unknown): Promise<void> => {
+  const form = [...root(editor).querySelectorAll<HTMLElement>('.member-body ha-form')].find(
+    (each) => (each as unknown as { schema: Array<{ name: string }> }).schema[0].name === field,
+  )!;
+  form.dispatchEvent(new CustomEvent('value-changed', { detail: { value: { [field]: value } } }));
+  await editor.updateComplete;
+};
+
+const start = async (
+  story: string,
+  config: Raw = { config_version: CURRENT_CONFIG_VERSION, profiles: [] },
+  states: Raw = HOME,
+): Promise<EditorHost> => {
+  const editor = await mountEditor(
+    { type: 'custom:calendar-card-pro', ...config },
+    { hass: fakeHass({ states }) },
+  );
+  await click(editor, '[data-quick-setup-open]');
+  await click(editor, `[data-story="${story}"]`);
+  await click(editor, '[data-quick-setup-next]');
+  return editor;
+};
+const profilesOf = (editor: EditorHost): unknown =>
+  Profiles.toNested(
+    (editor as unknown as { _quickSetup: { builtCard: Raw } })._quickSetup.builtCard,
+  ).profiles;
+
+afterEach(() => {
+  document.body.replaceChildren();
+  vi.restoreAllMocks();
+});
+
+describe('Quick Setup asks who uses the card', () => {
+  it('adds each of Home Assistant’s people with one press, and a shared space', async () => {
+    const editor = await start('family_hub');
+    expect(rows(editor)).toEqual([]);
+    expect(offers(editor)).toEqual([
+      'Add Anna Berg',
+      'Add Ben',
+      'Add Someone Else',
+      'Add Household',
+    ]);
+    expect(canGoOn(editor)).toBe(false);
+
+    await click(editor, '[data-focus="quick-setup-person:person.anna"]');
+    // Hers by name alone: Anna Work is not put on a card others see without being asked for.
+    expect(rows(editor)).toEqual(['Anna Berg Anna']);
+    expect(canGoOn(editor)).toBe(true);
+    // Its button is gone, and focus is on the row it added.
+    await vi.waitFor(() =>
+      expect(root(editor).activeElement?.getAttribute('data-focus')).toBe('quick-setup-member:0'),
+    );
+    await click(editor, '[data-focus="quick-setup-person:person.ben"]');
+    await click(editor, '[data-focus="quick-setup-space"]');
+    expect(rows(editor)).toEqual(['Anna Berg Anna', 'Ben Ben', 'Household No calendars or lists']);
+    // Nobody is left to offer, so Someone is not Someone Else.
+    expect(offers(editor).filter((each) => each.startsWith('Add'))).toEqual(['Add Someone']);
+  });
+
+  it('needs a name for everybody, and says whose lane is shared', async () => {
+    const editor = await start('family_hub', undefined, { 'calendar.anna': named('Anna') });
+    expect(offers(editor)).toEqual(['Add Someone', 'Add Household']);
+    await click(editor, '[data-focus="quick-setup-other"]');
+    await tell(editor, 'pick', 'calendar.anna');
+    expect(rows(editor)).toEqual(['Anna Anna']);
+    await click(editor, '[data-focus="quick-setup-other"]');
+    expect(rows(editor)).toEqual(['Anna Anna', 'New No calendars or lists']);
+    expect(canGoOn(editor)).toBe(false);
+    expect(all(editor, '.quick-setup-note')).toEqual([
+      'Give everyone a name to go on, or remove them.',
+    ]);
+    await tell(editor, 'name', 'Leo');
+    expect(canGoOn(editor)).toBe(true);
+    await tell(editor, 'lane_with', '0');
+    expect(rows(editor)[1]).toBe('Leo No calendars or lists Lane with Anna');
+    expect(profilesOf(editor)).toMatchObject([{ id: 'anna' }, { id: 'leo', lane: 'anna' }]);
+
+    // Taking Anna off gives Leo a lane again, and leaves the card without a calendar.
+    await click(editor, '[data-focus="quick-setup-member:0"]');
+    await click(editor, '[data-focus="quick-setup-remove:0"]');
+    expect(rows(editor)).toEqual(['Leo No calendars or lists']);
+    expect(canGoOn(editor)).toBe(false);
+  });
+
+  it('asks once about a calendar two share, and the review says the answer', async () => {
+    const editor = await start('team_and_todos');
+    for (const name of ['Sami', 'Kofi']) {
+      await click(editor, '[data-focus="quick-setup-other"]');
+      await tell(editor, 'name', name);
+      expect(root(editor).querySelector('[data-shared-calendar]')).toBeNull();
+      await tell(editor, 'pick', 'calendar.shifts');
+    }
+    expect(all(editor, '[data-shared-calendar] .hint')).toEqual(['Shifts is under Sami and Kofi.']);
+    const review = async () => {
+      while (root(editor).querySelector('[data-quick-setup-next]') !== null) {
+        await click(editor, '[data-quick-setup-next]');
+      }
+      return all(editor, '.quick-setup-review .quick-setup-swatches li');
+    };
+    expect(await review()).toEqual([
+      'Sami: Shifts (only events with “Sami”)',
+      'Kofi: Shifts (only events with “Kofi”)',
+    ]);
+    for (let i = 0; i < 5; i++) await click(editor, '[data-quick-setup-back]');
+    await changeField(editor, 'quick_setup:only_named', false);
+    expect(await review()).toEqual(['Sami: Shifts', 'Kofi: Shifts']);
+  });
+
+  it('shows a card’s own profiles as they are, and leaves them so', async () => {
+    const profiles = [
+      { id: 'anna', name: 'Anna Berg', color: '#123456', calendars: ['calendar.anna'] },
+      { id: 'ben', person: 'person.ben', color: '#654321', lane: 'anna', todo_lists: ['todo.ben'] },
+    ];
+    const editor = await start('family_hub', { config_version: CURRENT_CONFIG_VERSION, profiles });
+    expect(rows(editor)).toEqual(['Anna Berg Anna', 'Ben Ben Lane with Anna Berg']);
+    // Anna is here by name, Ben by his link: neither is offered again.
+    expect(offers(editor)).toEqual(['Add Someone', 'Add Household']);
+    expect(profilesOf(editor)).toEqual(profiles);
+  });
+});

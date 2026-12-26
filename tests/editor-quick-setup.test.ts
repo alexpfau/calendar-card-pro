@@ -28,7 +28,6 @@ import {
   shownConfig,
 } from './helpers/editor-host';
 import * as Config from '../src/config/config';
-import type { HaFormSchema } from '../src/rendering/editor/ha-form';
 import * as Profiles from '../src/rendering/editor/profiles';
 import * as QuickSetup from '../src/rendering/editor/quick-setup';
 import { storyById } from '../src/rendering/editor/stories';
@@ -293,17 +292,19 @@ describe('Quick Setup', () => {
     ).toEqual([
       'simple_agenda',
       'family_hub',
+      'team_and_todos',
       'year_on_the_wall',
       'small_card_big_picture',
       'now_and_next',
       'birthdays_and_holidays',
       'house_log',
     ]);
-    // Each link is named for its example, so a list of links reads as seven different ones.
+    // Each link is named for its example, so a list of links reads as eight different ones.
     const links = [...root(editor).querySelectorAll<HTMLAnchorElement>('.story-link')];
     expect(links.map((link) => link.textContent!.trim())).toEqual([
       'Read about Simple Agenda',
       'Read about Family Hub',
+      'Read about Team & To-dos',
       'Read about Year on the Wall',
       'Read about Small Card, Big Picture',
       'Read about Compact Phone Agenda',
@@ -540,20 +541,13 @@ describe('Quick Setup', () => {
     await click(editor, '[data-quick-setup-open]');
     await click(editor, '[data-story="family_hub"]');
     await click(editor, '[data-quick-setup-next]');
-    // The calendars step shows the color the example gives each calendar chosen.
-    expect(
-      [...root(editor).querySelectorAll('.quick-setup-colors .quick-setup-swatches li')].map(
-        (item) => item.textContent!.trim(),
-      ),
-    ).toEqual(['calendar.anna']);
     while (root(editor).querySelector('[data-quick-setup-next]') !== null) {
       await click(editor, '[data-quick-setup-next]');
     }
     expect(step(editor)).toBe('review');
     expect(reviewRows(editor)).toEqual([
       'Example: Family Hub',
-      'Calendars: calendar.anna and calendar.ben',
-      'Colors From the Example: calendar.anna',
+      'People & Shared Spaces: calendar.anna: calendar.anna; calendar.ben: calendar.ben',
       'Wide Cards: Grid · Several Days',
       'Narrow Cards: Same as Wide Cards',
       // Every layout the switcher offers, with its own days: a week here is not a week in List.
@@ -572,7 +566,7 @@ describe('Quick Setup', () => {
     // Each under the page it is changed on later.
     expect(reviewPlaces(editor)).toEqual([
       ': Example',
-      'Profiles: Calendars, Colors From the Example',
+      'Profiles: People & Shared Spaces',
       'Layouts: Wide Cards',
       'Layouts › Narrow Start: Narrow Cards',
       'Layouts › Which Events: Layouts',
@@ -765,7 +759,7 @@ describe('Quick Setup', () => {
     const { editor } = await mount();
     await click(editor, '[data-quick-setup-open]');
     const rows = [...root(editor).querySelectorAll<HTMLElement>('.story-option')];
-    expect(rows).toHaveLength(7);
+    expect(rows).toHaveLength(8);
     for (const row of rows) expect(getComputedStyle(row).flexDirection).toBe('row');
   });
 
@@ -972,26 +966,33 @@ describe('Quick Setup', () => {
     ).toEqual([['boolean']]);
   });
 
-  it('draws exactly the forms subforms.ts declares for it, and Narrow Start’s, in order', async () => {
+  it('draws exactly the forms subforms.ts declares for it, and Narrow Start’s', async () => {
     // The i18n gate reads Quick Setup's strings through `chassisSubforms`, so a form drawn here
     // and not declared there would escape it.
-    const { editor } = await mount();
-    await click(editor, '[data-quick-setup-open]');
-    await click(editor, '[data-story="family_hub"]');
-
-    const drawn: Array<ReadonlyArray<HaFormSchema>> = [];
-    for (let i = 0; i < 6; i++) {
-      // What a narrow card opens in is asked with its own page's fields, under their own strings.
-      for (const form of formsOf(editor, CHASSIS)) {
-        if (form.schema[0].name !== 'view') drawn.push(form.schema);
+    const drawn = new Set<string>();
+    // One story asks for calendars alone, the other who uses the card, two of whom share one here.
+    for (const story of ['simple_agenda', 'family_hub']) {
+      const { editor } = await mount({
+        config_version: Config.CURRENT_CONFIG_VERSION,
+        profiles: ['anna', 'ben'].map((id) => ({ id, calendars: ['calendar.shifts'] })),
+      });
+      await click(editor, '[data-quick-setup-open]');
+      await click(editor, `[data-story="${story}"]`);
+      while (root(editor).querySelector('[data-quick-setup-next]') !== null) {
+        await click(editor, '[data-quick-setup-next]');
+        // What a narrow card opens in is asked with its own page's fields, under their own strings.
+        for (const form of formsOf(editor, CHASSIS)) {
+          if (form.schema[0].name !== 'view') drawn.add(JSON.stringify(form.schema));
+        }
       }
-      await click(editor, '[data-quick-setup-next]');
+      editor.remove();
     }
 
-    expect(drawn).toEqual(
+    expect([...drawn].sort()).toEqual(
       chassisSubforms()
         .filter((subform) => subform.path.join('.') === 'quick_setup')
-        .map((subform) => subform.schema),
+        .map((subform) => JSON.stringify(subform.schema))
+        .sort(),
     );
   });
 
@@ -1103,11 +1104,11 @@ describe('Quick Setup', () => {
     expect(heading()).toBe(true);
     await go('[data-story="family_hub"]');
     await go('[data-quick-setup-next]');
-    expect([step(editor), heading()]).toEqual(['calendars', true]);
+    expect([step(editor), heading()]).toEqual(['people', true]);
     await go('[data-quick-setup-next]');
     expect([step(editor), heading()]).toEqual(['layouts', true]);
     await go('[data-quick-setup-back]');
-    expect([step(editor), heading()]).toEqual(['calendars', true]);
+    expect([step(editor), heading()]).toEqual(['people', true]);
     root(editor).activeElement!.dispatchEvent(
       new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, composed: true }),
     );
@@ -1337,7 +1338,7 @@ describe('Quick Setup', () => {
     keepInView.mockRestore();
     expect(shown).toEqual([
       'story: quick-setup wizard',
-      'calendars: quick-setup wizard',
+      'people: quick-setup wizard',
       'layouts: quick-setup wizard',
       'shared: quick-setup wizard',
       'weather: quick-setup wizard',

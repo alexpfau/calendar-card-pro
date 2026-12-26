@@ -80,7 +80,7 @@ describe.each(STORIES.map((story) => [story.id, story] as const))('%s', (_id, st
     // and the README's quick start) included.
     expect(config_version).toBe(V8_CONFIG_VERSION);
     expect(Array.isArray(profiles)).toBe(true);
-    expect(story.yaml()).toEqual(documentedShell(documented));
+    expect(story.yaml()).toEqual(documentedShell(documented, story.people === 'team'));
   });
 
   it('carries its calendars’ colors, in the order its page lists them, the shared-plan color last', () => {
@@ -108,19 +108,22 @@ describe.each(STORIES.map((story) => [story.id, story] as const))('%s', (_id, st
       if (value !== null && typeof value === 'object') (value as Record<string, unknown>).x = 1;
     }
 
-    expect(story.yaml()).toEqual(documentedShell(documented));
+    expect(story.yaml()).toEqual(documentedShell(documented, story.people === 'team'));
   });
 });
 
-function documentedShell(documented: Record<string, unknown>): Record<string, unknown> {
+function documentedShell(
+  documented: Record<string, unknown>,
+  isOfTodos = false,
+): Record<string, unknown> {
   const shell = { ...documented };
   delete shell.type;
   delete shell.config_version;
   delete shell.entities;
   delete shell.profiles;
-  // Quick Setup picks calendars, not to-do lists or their presentation.
+  // Quick Setup picks calendars, not to-do lists or, but in the story of a team, how they are shown.
   delete shell.todo_lists;
-  delete shell.todos;
+  if (!isOfTodos) delete shell.todos;
   // Which calendars a year shows is asked of the user's own.
   if (shell.year) {
     shell.year = { ...(shell.year as Record<string, unknown>) };
@@ -140,10 +143,11 @@ it('reconciles the Family Hub shell even when the documented card adds to-dos', 
   expect(documentedShell(documented)).toEqual(hub.yaml());
 });
 
-it('offers Simple Agenda, then the six stories that work without per-calendar filters', () => {
+it('offers Simple Agenda, then the seven stories that work without per-calendar filters', () => {
   expect(STORIES.map((story) => story.id)).toEqual([
     'simple_agenda',
     'family_hub',
+    'team_and_todos',
     'year_on_the_wall',
     'small_card_big_picture',
     'now_and_next',

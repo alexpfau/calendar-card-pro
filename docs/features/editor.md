@@ -215,11 +215,11 @@ the top, Back and the title share the first row, and **Search Settings**, **Undo
 
 **Quick Setup** starts a card from a [Simple Agenda](/guide/usage#your-first-card) or one of the
 [Example Stories](/reference/examples) and asks only
-what a story cannot know about your home: the title, your calendars, which layouts the card opens
+what a story cannot know about your home: the title, your calendars or who uses the card, which layouts the card opens
 in, your weather and how the card should answer a tap. Use it on a new card to get a finished-looking one in a few steps, or
 on an existing card to try a different look without retyping anything.
 
-Quick Setup offers seven starting points: a Simple Agenda and six of the stories. Pick one and the
+Quick Setup offers eight starting points: a Simple Agenda and seven of the stories. Pick one and the
 preview draws it at once, on your own calendars as soon as you name them.
 
 A fresh card offers Quick Setup in a banner at the top of the overview. A card that already holds
@@ -267,16 +267,28 @@ agenda:
     month_separator_label: true
 ```
 
-| Step                  | What it asks                                                                                                                                                                                                                                                                                                                    |
-| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Starting Point**    | [Simple Agenda](/guide/usage#your-first-card), [Family Hub](/guide/family-calendar), [Year on the Wall](/guide/year-on-the-wall), [Small Card, Big Picture](/guide/small-card-big-picture), [Compact Phone Agenda](/guide/now-and-next), [Birthdays & Holidays](/guide/birthdays-and-holidays) or [House Log](/guide/house-log) |
-| **Title & Calendars** | The card's title, and its calendars; at least one                                                                                                                                                                                                                                                                               |
-| **Layouts & Toolbar** | What the card opens in where it is wide, and what it opens in where it is narrow, such as on a phone; whether to show the toolbar, and which layouts its view switcher offers                                                                                                                                                   |
-| **Shared Screen**     | For Family Hub and Year on the Wall only: when the card goes back to its start, and on which devices. Family Hub also asks whether two lines say what is on now, and whether viewers may change Grid's lanes                                                                                                                    |
-| **Weather**           | A weather entity, or none                                                                                                                                                                                                                                                                                                       |
-| **Taps**              | Whether pressing an event opens it, and what pressing a day does: Open Day, Open Day Panel or Add Event                                                                                                                                                                                                                         |
-| **Review**            | Every answer under the page of the editor where you change it later, each setting Apply replaces, everything else the example writes, and the whole card as YAML, then **Apply**                                                                                                                                                |
+| Step                    | What it asks                                                                                                                                                                                                                                                                                                                                                         |
+| ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Starting Point**      | [Simple Agenda](/guide/usage#your-first-card), [Family Hub](/guide/family-calendar), [Team & To-dos](/guide/coffee-shop), [Year on the Wall](/guide/year-on-the-wall), [Small Card, Big Picture](/guide/small-card-big-picture), [Compact Phone Agenda](/guide/now-and-next), [Birthdays & Holidays](/guide/birthdays-and-holidays) or [House Log](/guide/house-log) |
+| **Who Uses This Card?** | For Family Hub and Team & To-dos: the card's title, then each person or shared space with their calendars and to-do lists; at least one calendar in all                                                                                                                                                                                                              |
+| **Title & Calendars**   | For the other examples: the card's title, and its calendars; at least one                                                                                                                                                                                                                                                                                            |
+| **Layouts & Toolbar**   | What the card opens in where it is wide, and what it opens in where it is narrow, such as on a phone; whether to show the toolbar, and which layouts its view switcher offers                                                                                                                                                                                        |
+| **Shared Screen**       | For Family Hub, Team & To-dos and Year on the Wall only: when the card goes back to its start, and on which devices. The first two also ask whether two lines say what is on now, and whether viewers may change Grid's lanes                                                                                                                                        |
+| **Weather**             | A weather entity, or none                                                                                                                                                                                                                                                                                                                                            |
+| **Taps**                | Whether pressing an event opens it, and what pressing a day does: Open Day, Open Day Panel or Add Event                                                                                                                                                                                                                                                              |
+| **Review**              | Every answer under the page of the editor where you change it later, each setting Apply replaces, everything else the example writes, and the whole card as YAML, then **Apply**                                                                                                                                                                                     |
 
+- **People in Home Assistant take one press.** **Add Anna** links her profile to her Home Assistant
+  person, and brings a calendar and a to-do list only where they carry exactly her name, so a calendar such as
+  "Anna Work" never lands on a shared screen by itself. **Add Someone Else** is for everybody else: type a
+  name, and leave the calendars empty for a child who has none.
+- **What belongs to nobody goes in one shared space.** Trash collection and school holidays under
+  **Household**, or a team's bookings and to-dos under **Team**, take one color, one chip and one lane.
+  Two who belong together can share a lane too: open one and choose the other under **Lane**.
+- **One calendar for several people is drawn once for each of them.** **Each Shows Only What Names Them**
+  gives each only the events with their name in the title, as a shift schedule needs. It starts on in Team &
+  To-dos and off in Family Hub, because an event that names nobody is then not shown. It writes
+  [`allowlist`](/features/filtering#filtering-by-event-name) for each.
 - **Wide and narrow cards can open in different layouts**, such as a week in Grid on the wall tablet
   and a list on the phone. **Narrow Cards Open In** starts at **Same as Wide Cards**, and a card is
   narrow below 600 px of its own width; the
@@ -322,7 +334,9 @@ agenda:
   profile of its own, after the others, and one you take off and pick again gets its profile back.
   A calendar without a color takes the story's next color, until the story runs out of colors: on
   its profile where it is the profile's only calendar, else on the calendar itself. The calendars
-  step and the review draw each color beside its calendar.
+  step and the review draw each color beside its calendar. Where the example asks who uses the card, each
+  profile without a chosen color takes the next one, and a calendar or list you move to someone else keeps
+  its settings, **Private** included.
 - **The weather step starts from your card's weather entity.** Without one, a story that shows
   weather picks your home's weather entity when you have exactly one. A year draws no forecast, so on a
   card that opens in one the other layouts show it, and the step says so.
@@ -343,7 +357,7 @@ agenda:
   the profiles keep their order, whatever order you pick the calendars in.
 - A profile whose calendars you all take off stays where it holds a list, where the card has lists
   and so could still assign it a to-do, or where it has settings of its own beside its color;
-  otherwise it goes with them.
+  otherwise it goes with them. Where the example asks who uses the card, only **Remove** takes one off.
 - Changing the card's YAML while Quick Setup is open closes it, keeping your YAML.
 - In a stack or grid card's editor, the preview draws your answers on the card you are editing and
   leaves the others alone. Where it cannot tell for certain which card that is, the preview stays as

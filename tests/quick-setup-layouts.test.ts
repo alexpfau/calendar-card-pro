@@ -70,6 +70,7 @@ describe('what a wide card opens in', () => {
     expect(starts).toEqual([
       'simple_agenda: agenda · list',
       'family_hub: time_grid · days',
+      'team_and_todos: agenda · day_cards',
       'year_on_the_wall: year · planner',
       'small_card_big_picture: agenda · list',
       'now_and_next: agenda · list',
