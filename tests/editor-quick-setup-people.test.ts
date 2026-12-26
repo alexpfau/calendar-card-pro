@@ -119,6 +119,28 @@ describe('Quick Setup asks who uses the card', () => {
     expect(canGoOn(editor)).toBe(false);
   });
 
+  it('says who shows the same letters, but for one with a picture or without a name yet', async () => {
+    const states = {
+      ...HOME,
+      'person.ben': { attributes: { friendly_name: 'Ben', entity_picture: '/ben.png' } },
+    };
+    const editor = await start('family_hub', undefined, states);
+    const hint = () => all(editor, '.quick-setup-note').filter((each) => /same letters/.test(each));
+    const add = async (name: string) => {
+      await click(editor, '[data-focus="quick-setup-other"]');
+      if (name !== '') await tell(editor, 'name', name);
+    };
+    // Ben's picture tells him from Bea, and two new rows are nobody yet.
+    await click(editor, '[data-focus="quick-setup-person:person.ben"]');
+    for (const name of ['Bea', '', '']) await add(name);
+    expect(hint()).toEqual([]);
+    expect(all(editor, '.member-row .ccp-avatar').slice(2)).toEqual(['N', 'N']);
+    await add('Bo');
+    expect(hint()).toEqual([
+      'Bea and Bo show the same letters. A picture or an icon tells them apart: after Apply, open each under Profiles.',
+    ]);
+  });
+
   it('asks once about a calendar two share, and the review says the answer', async () => {
     const editor = await start('team_and_todos');
     for (const name of ['Sami', 'Kofi']) {

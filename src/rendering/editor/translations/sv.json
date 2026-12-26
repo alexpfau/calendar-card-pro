@@ -370,7 +370,7 @@
   "quick_setup.people.lane_with": "Med {name}",
   "quick_setup.people.lane_shared": "Bana med {name}",
   "quick_setup.people.name_needed": "Ge alla ett namn för att gå vidare, eller ta bort dem.",
-  "quick_setup.people.initials": "{names} visar samma bokstäver. En bild skiljer dem åt: länka var och en till en person i Home Assistant som har en.",
+  "quick_setup.people.initials": "{names} visar samma bokstäver. En bild eller en ikon skiljer dem åt: öppna var och en under ”Profiler” efter ”Verkställ”.",
   "quick_setup.people.shared": "{calendar} ligger under {names}.",
   "quick_setup.only_named": "Var och en visar bara det som nämner namnet",
   "quick_setup.only_named.helper": "På: var och en visar bara händelser med sitt namn i titeln, och en händelse som inte nämner någon visas inte. Av: varje händelse ritas en gång för var och en.",

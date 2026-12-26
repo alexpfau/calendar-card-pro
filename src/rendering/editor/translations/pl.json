@@ -368,7 +368,7 @@
   "quick_setup.people.lane_with": "Razem z: {name}",
   "quick_setup.people.lane_shared": "Wspólny pas z: {name}",
   "quick_setup.people.name_needed": "Aby kontynuować, nadaj wszystkim nazwy lub ich usuń.",
-  "quick_setup.people.initials": "Te same litery: {names}. Zdjęcie je odróżnia: połącz każdą z osobą w Home Assistant, która je ma.",
+  "quick_setup.people.initials": "Te same litery: {names}. Zdjęcie lub ikona je odróżnia: po zastosowaniu otwórz każdą osobę w „Profile”.",
   "quick_setup.people.shared": "{calendar} jest pod kilkoma: {names}.",
   "quick_setup.only_named": "Każdy pokazuje tylko to, co go wymienia",
   "quick_setup.only_named.helper": "Włączone: każdy pokazuje tylko wydarzenia ze swoim imieniem w tytule, a wydarzenie, które nikogo nie wymienia, nie jest pokazywane. Wyłączone: każde wydarzenie jest rysowane raz dla każdego.",

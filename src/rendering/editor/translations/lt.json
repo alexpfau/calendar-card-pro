@@ -369,7 +369,7 @@
   "quick_setup.people.lane_with": "Kartu su „{name}“",
   "quick_setup.people.lane_shared": "Bendra juosta su „{name}“",
   "quick_setup.people.name_needed": "Norėdami tęsti, visiems duokite vardus arba juos pašalinkite.",
-  "quick_setup.people.initials": "Tos pačios raidės: {names}. Nuotrauka juos atskiria: susiekite kiekvieną su „Home Assistant“ asmeniu, kuris ją turi.",
+  "quick_setup.people.initials": "Tos pačios raidės: {names}. Nuotrauka ar piktograma juos atskiria: pritaikę atidarykite kiekvieną skiltyje „Profiliai“.",
   "quick_setup.people.shared": "„{calendar}“ yra po keliais: {names}.",
   "quick_setup.only_named": "Kiekvienas rodo tik tai, kur yra jo vardas",
   "quick_setup.only_named.helper": "Įjungus kiekvienas rodo tik įvykius, kurių pavadinime yra jo vardas, o įvykis, neminintis nieko, nerodomas. Išjungus kiekvienas įvykis nupiešiamas po kartą kiekvienam.",

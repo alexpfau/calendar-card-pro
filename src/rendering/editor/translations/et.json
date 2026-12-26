@@ -368,7 +368,7 @@
   "quick_setup.people.lane_with": "Koos: {name}",
   "quick_setup.people.lane_shared": "Ühine rada: {name}",
   "quick_setup.people.name_needed": "Jätkamiseks anna kõigile nimi või eemalda nad.",
-  "quick_setup.people.initials": "Samad tähed: {names}. Pilt eristab neid: seo igaüks Home Assistanti isikuga, kellel on pilt.",
+  "quick_setup.people.initials": "Samad tähed: {names}. Pilt või ikoon eristab neid: pärast rakendamist ava igaüks jaotises „Profiilid“.",
   "quick_setup.people.shared": "Kalender „{calendar}“ on mitme all: {names}.",
   "quick_setup.only_named": "Igaüks näitab ainult seda, mis teda nimetab",
   "quick_setup.only_named.helper": "Sisselülitatuna näitab igaüks ainult sündmusi, mille pealkirjas on tema nimi, ja sündmust, mis kedagi ei nimeta, ei näidata. Väljalülitatuna joonistatakse iga sündmus igaühe jaoks üks kord.",

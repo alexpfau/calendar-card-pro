@@ -372,7 +372,7 @@
   "quick_setup.people.lane_with": "{name}と一緒",
   "quick_setup.people.lane_shared": "{name}と同じレーン",
   "quick_setup.people.name_needed": "続けるには、全員に名前を付けるか、削除してください。",
-  "quick_setup.people.initials": "{names}の頭文字が同じです。画像があれば見分けられます。それぞれを、画像のあるHome Assistantの人物に関連付けてください。",
+  "quick_setup.people.initials": "{names}の頭文字が同じです。画像かアイコンがあれば見分けられます。適用した後、「プロファイル一覧」でそれぞれを開いて設定してください。",
   "quick_setup.people.shared": "{calendar}は{names}に入っています。",
   "quick_setup.only_named": "それぞれ自分の名前がある予定だけを表示",
   "quick_setup.only_named.helper": "オンにすると、それぞれタイトルに自分の名前がある予定だけを表示し、誰の名前もない予定は表示されません。オフにすると、どの予定も全員分が1つずつ描かれます。",

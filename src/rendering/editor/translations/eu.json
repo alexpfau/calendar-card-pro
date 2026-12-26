@@ -388,7 +388,7 @@
   "quick_setup.people.lane_with": "Honekin: {name}",
   "quick_setup.people.lane_shared": "Erreia honekin: {name}",
   "quick_setup.people.name_needed": "Jarraitzeko, eman izena guztiei, edo kendu.",
-  "quick_setup.people.initials": "Letra berak: {names}. Irudi batek bereizten ditu: lotu bakoitza irudia duen Home Assistant-eko pertsona batekin.",
+  "quick_setup.people.initials": "Letra berak: {names}. Irudi edo ikono batek bereizten ditu: aplikatu ondoren, ireki bakoitza “Profilak” atalean.",
   "quick_setup.people.shared": "{calendar} hauen azpian dago: {names}.",
   "quick_setup.only_named": "Bakoitzak bere izena duena bakarrik",
   "quick_setup.only_named.helper": "Aktibatuta, bakoitzak izenburuan bere izena duten gertaerak bakarrik erakusten ditu, eta inor aipatzen ez duen gertaera ez da erakusten. Desaktibatuta, gertaera bakoitza behin marrazten da bakoitzarentzat.",

@@ -680,7 +680,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'quick_setup.people.lane_shared': 'Lane with {name}',
   'quick_setup.people.name_needed': 'Give everyone a name to go on, or remove them.',
   'quick_setup.people.initials':
-    '{names} show the same letters. A picture tells them apart: link each to a Home Assistant person who has one.',
+    '{names} show the same letters. A picture or an icon tells them apart: after Apply, open each under Profiles.',
   // Under the rows, for each calendar that stands under two or more of them.
   'quick_setup.people.shared': '{calendar} is under {names}.',
   'quick_setup.only_named': 'Each Shows Only What Names Them',

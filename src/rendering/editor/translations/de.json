@@ -370,7 +370,7 @@
   "quick_setup.people.lane_with": "Mit {name}",
   "quick_setup.people.lane_shared": "Spur mit {name}",
   "quick_setup.people.name_needed": "Gib allen einen Namen, um fortzufahren, oder entferne sie.",
-  "quick_setup.people.initials": "Dieselben Buchstaben bei {names}. Ein Bild unterscheidet sie: Verknüpfe sie jeweils mit einer Person aus Home Assistant, die eines hat.",
+  "quick_setup.people.initials": "Dieselben Buchstaben bei {names}. Ein Bild oder ein Symbol unterscheidet sie: Öffne sie nach „Übernehmen“ unter „Profile“.",
   "quick_setup.people.shared": "{calendar} steht bei {names}.",
   "quick_setup.only_named": "Jeder zeigt nur, was seinen Namen nennt",
   "quick_setup.only_named.helper": "Eingeschaltet zeigt jeder nur die Termine mit seinem Namen im Titel, und ein Termin, der niemanden nennt, erscheint nicht. Ausgeschaltet wird jeder Termin einmal für jeden gezeichnet.",

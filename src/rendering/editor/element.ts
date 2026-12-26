@@ -19013,7 +19013,7 @@ export class CalendarCardProEditor extends LitElement {
       return {
         key: member.key,
         name,
-        avatar: profile === undefined ? html`` : this._profileAvatar(profile, config),
+        avatar: profile === undefined ? html`` : this._profileAvatar({ ...profile, name }, config),
         line: html`${ProfilesView.childLine(
           member.sources.map((entity) => ({
             kind: TodoList.isListId(entity) ? 'list' : 'calendar',
@@ -19058,7 +19058,7 @@ export class CalendarCardProEditor extends LitElement {
     for (const member of members) {
       const name = nameOf(member);
       const linked = member.person !== undefined && this._personHasPicture(member.person);
-      if (linked || member.avatar !== undefined) continue;
+      if (linked || member.avatar !== undefined || People.isNameless(member, hass)) continue;
       const shown = initialsOf(name, ctx.language);
       letters.set(shown, [...(letters.get(shown) ?? []), name]);
     }

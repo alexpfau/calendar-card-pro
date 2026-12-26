@@ -370,7 +370,7 @@
   "quick_setup.people.lane_with": "Sammen med {name}",
   "quick_setup.people.lane_shared": "Bane sammen med {name}",
   "quick_setup.people.name_needed": "Gi alle et navn for å gå videre, eller fjern dem.",
-  "quick_setup.people.initials": "{names} viser de samme bokstavene. Et bilde skiller dem: koble hver til en person i Home Assistant som har et.",
+  "quick_setup.people.initials": "{names} viser de samme bokstavene. Et bilde eller et ikon skiller dem: åpne hver av dem under «Profiler» etter «Bruk».",
   "quick_setup.people.shared": "{calendar} ligger under {names}.",
   "quick_setup.only_named": "Hver viser bare det som nevner navnet",
   "quick_setup.only_named.helper": "På: hver viser bare hendelsene med navnet sitt i tittelen, og en hendelse som ikke nevner noen, vises ikke. Av: hver hendelse tegnes én gang for hver av dem.",

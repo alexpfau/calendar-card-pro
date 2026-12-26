@@ -359,7 +359,7 @@
   "quick_setup.people.lane_with": "{name}와(과) 함께",
   "quick_setup.people.lane_shared": "{name}와(과) 같은 레인",
   "quick_setup.people.name_needed": "계속하려면 모두에게 이름을 붙이거나 제거하세요.",
-  "quick_setup.people.initials": "{names}의 머리글자가 같습니다. 사진이 있으면 구분됩니다. 각각을 사진이 있는 Home Assistant 구성원에 연결하세요.",
+  "quick_setup.people.initials": "{names}의 머리글자가 같습니다. 사진이나 아이콘이 있으면 구분됩니다. 적용한 뒤 ‘프로필 목록’에서 각각을 여세요.",
   "quick_setup.people.shared": "{calendar}: {names}에 들어 있습니다.",
   "quick_setup.only_named": "각자 자기 이름이 있는 이벤트만 표시",
   "quick_setup.only_named.helper": "켜면 각자 제목에 자기 이름이 있는 이벤트만 표시하고, 아무 이름도 없는 이벤트는 표시되지 않습니다. 끄면 모든 이벤트가 각자에게 한 번씩 그려집니다.",

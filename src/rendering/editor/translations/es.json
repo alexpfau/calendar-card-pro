@@ -387,7 +387,7 @@
   "quick_setup.people.lane_with": "Con {name}",
   "quick_setup.people.lane_shared": "Carril con {name}",
   "quick_setup.people.name_needed": "Pon un nombre a todos para continuar, o quítalos.",
-  "quick_setup.people.initials": "Las mismas letras en {names}. Una imagen los distingue: vincula cada uno con una persona de Home Assistant que tenga una.",
+  "quick_setup.people.initials": "Las mismas letras en {names}. Una imagen o un icono los distingue: después de aplicar, abre cada uno en «Perfiles».",
   "quick_setup.people.shared": "{calendar} está en {names}.",
   "quick_setup.only_named": "Cada uno muestra solo lo que lo nombra",
   "quick_setup.only_named.helper": "Activado, cada uno muestra solo los eventos con su nombre en el título, y un evento que no nombra a nadie no se muestra. Desactivado, cada evento se dibuja una vez para cada uno.",

@@ -368,7 +368,7 @@
   "quick_setup.people.lane_with": "Kopā ar „{name}“",
   "quick_setup.people.lane_shared": "Kopīga josla ar „{name}“",
   "quick_setup.people.name_needed": "Lai turpinātu, dodiet visiem vārdu vai noņemiet tos.",
-  "quick_setup.people.initials": "Vienādi burti: {names}. Attēls tos atšķir: saistiet katru ar „Home Assistant“ personu, kurai tāds ir.",
+  "quick_setup.people.initials": "Vienādi burti: {names}. Attēls vai ikona tos atšķir: pēc lietošanas atveriet katru sadaļā „Profili“.",
   "quick_setup.people.shared": "„{calendar}“ ir zem vairākiem: {names}.",
   "quick_setup.only_named": "Katrs rāda tikai to, kur ir viņa vārds",
   "quick_setup.only_named.helper": "Ieslēgts: katrs rāda tikai notikumus, kuru nosaukumā ir viņa vārds, un notikums, kas nepiemin nevienu, netiek rādīts. Izslēgts: katrs notikums tiek zīmēts vienreiz katram.",
