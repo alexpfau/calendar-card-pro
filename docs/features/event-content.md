@@ -1350,7 +1350,11 @@ events you filter out are treated as in the days below.
   room for "Next" and its event side by side puts the word above it.
 - **In a [summary](/features/summary-view)** the lines have already said what is on, so today's row
   keeps its place for what comes next.
-- **The green** of "Now" is [`now_color`](#the-now-indicator).
+- **Now and Next each have one color.** Everything about Now, the word, its events and their times, is
+  in the green of a running event, which is [`now_color`](#the-now-indicator), and everything about
+  Next in the card's `event_color`. The title color of a single calendar and `time_color` don't show
+  here, so that the two stay apart; the avatar says whose it is. With `event_color: accent`, Next is
+  in your theme's text color.
 
 | Option               | Type    | Default                 | Description                                                                 |
 | -------------------- | ------- | ----------------------- | --------------------------------------------------------------------------- |

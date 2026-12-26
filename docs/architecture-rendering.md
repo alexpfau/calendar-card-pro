@@ -526,6 +526,10 @@ draws them.
   the failure is the card's notice's to say.
 - **`rendering/now-next.ts` draws them from the card's configuration**, not the view's, so they keep
   their size and colors as the layout changes.
+- **Each line has one color**, inherited from its word and its `dd`: `--calendar-card-now-ink` for Now,
+  the card's event color for Next. Nothing in a line sets another but a face, a label's icon and the
+  count, a button; so an event here takes neither its calendar's title color nor the accent text
+  properties a row gets.
 - **Their size is CSS alone**: container units against the lines' own width, between 1.2 times the
   event font and the size asked for.
 - **One line or two is measured** by `NowNextController.fit`, after every draw and resize and before
