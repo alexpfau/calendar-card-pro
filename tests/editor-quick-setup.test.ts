@@ -564,7 +564,7 @@ describe('Quick Setup', () => {
       'Now & Next: On',
       'Weather: weather.home',
       'Pressing an Event: Show Event Details',
-      'Pressing a Day: Add Event',
+      'Pressing a Day: Open Day',
       'Return to Start: None',
     ]);
     // Each under the page it is changed on later.
