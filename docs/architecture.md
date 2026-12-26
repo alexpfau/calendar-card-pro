@@ -94,6 +94,7 @@ src/
 │   │   ├── deprecated.ts         # Removed options a card still holds, and their replacements
 │   │   ├── prefs.ts              # Show YAML Option Names
 │   │   ├── quick-setup.ts        # Quick Setup's answers and the configuration they build
+│   │   ├── quick-setup-review.ts # What its review lists: each setting's page, and the YAML
 │   │   ├── stories.ts            # The Example Stories Quick Setup starts from
 │   │   ├── preview.ts            # Configurations previewed before a change is made
 │   │   ├── calendar-list.ts      # Entries grouped by calendar, and the list's operations

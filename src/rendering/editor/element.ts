@@ -19079,8 +19079,7 @@ export class CalendarCardProEditor extends LitElement {
     const narrow = Value.narrowFormBlock(merged);
     const narrowFields = this._narrowFields(ctx.language, built);
 
-    return html`${this._renderQuickSetupPreviewLine(ctx, session, answers)}
-    ${QuickSetupView.stepPart({
+    return html`${QuickSetupView.stepPart({
       id: 'wide',
       title: t('quick_setup.wide'),
       note: t('quick_setup.wide_note'),
@@ -19098,14 +19097,16 @@ export class CalendarCardProEditor extends LitElement {
       id: 'narrow',
       title: t('heading_narrow_cards'),
       note: t('quick_setup.narrow_note', { width: String(narrow.below) }),
-      body: this._quickSetupForm(
+      // The line comes with a start of its own, under the fields, so nothing moves as one is picked.
+      body: html`${this._quickSetupForm(
         ctx,
         'narrow',
         narrowFields,
         { view: narrow.view, mode: narrow.mode },
         (value) => QuickSetup.withNarrow(answers, value),
         { path: [Value.NARROW_KEY] },
-      ),
+      )}
+      ${this._renderQuickSetupPreviewLine(ctx, session, answers)}`,
     })}
     ${QuickSetupView.stepPart({
       id: 'toolbar',
@@ -19724,6 +19725,9 @@ export class CalendarCardProEditor extends LitElement {
     run();
     if (this._quickSetup !== undefined) return;
     void this.updateComplete.then(() => {
+      // The review was long: the overview shows from its top, where Apply says what it did.
+      const top = this.renderRoot.querySelector('.card-config');
+      if (top !== null) Focus.keepInView(this, top);
       const now = deepActive();
       if (now !== null && now !== document.body && now !== this) return;
       Focus.focusFirst(this.renderRoot, QUICK_SETUP_OPENER);

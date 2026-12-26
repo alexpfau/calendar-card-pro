@@ -360,7 +360,7 @@ export default css`
     padding: 0;
   }
 
-  .wizard-option.answer label {
+  .wizard-option .answer-row {
     align-items: center;
     min-height: 48px;
     padding: 8px 16px;
@@ -468,7 +468,7 @@ export default css`
     gap: 0;
   }
 
-  .quick-setup-folded > summary {
+  .quick-setup-fold {
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -482,23 +482,23 @@ export default css`
     list-style: none;
   }
 
-  .quick-setup-folded > summary > .icon {
+  .quick-setup-fold > .icon {
     fill: var(--secondary-text-color);
   }
 
-  .quick-setup-folded > summary::-webkit-details-marker {
+  .quick-setup-fold::-webkit-details-marker {
     display: none;
   }
 
-  .quick-setup-folded[open] > summary > .icon {
+  .quick-setup-folded[open] > .quick-setup-fold > .icon {
     rotate: 180deg;
   }
 
-  .quick-setup-folded[open] > summary {
+  .quick-setup-folded[open] > .quick-setup-fold {
     margin-bottom: 4px;
   }
 
-  .quick-setup-folded > summary:focus-visible,
+  .quick-setup-fold:focus-visible,
   .quick-setup-yaml:focus-visible {
     outline: 2px solid var(--calendar-card-editor-focus-ring);
     outline-offset: -4px;
@@ -4652,6 +4652,8 @@ export default css`
   .chip-choice:not(:has(input:checked)):active,
   .color-row:active,
   .color-row:has(input:checked):active,
+  .answer-row:active,
+  .quick-setup-fold:active,
   .story-tile:active {
     background: rgba(var(--rgb-primary-color, 3, 169, 244), 0.14);
   }

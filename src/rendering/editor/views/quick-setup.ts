@@ -161,7 +161,7 @@ export function answerList(
     ${answers.map(
       (answer) =>
         html`<div class="wizard-option answer${answer.value === value ? ' checked' : ''}">
-          <label>
+          <label class="answer-row">
             <input
               type="radio"
               name=${`quick-setup-${name}`}
@@ -228,7 +228,7 @@ export function reviewGroups(groups: ReadonlyArray<ReviewGroup>): TemplateResult
  */
 export function foldedPart(id: string, title: string, body: unknown): TemplateResult {
   return html`<details class="quick-setup-folded wizard-card" data-quick-setup-folded=${id}>
-    <summary>${title}${icon(mdiChevronDown)}</summary>
+    <summary class="quick-setup-fold">${title}${icon(mdiChevronDown)}</summary>
     ${body}
   </details>`;
 }

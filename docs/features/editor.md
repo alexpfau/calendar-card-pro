@@ -215,8 +215,8 @@ the top, Back and the title share the first row, and **Search Settings**, **Undo
 
 **Quick Setup** starts a card from a [Simple Agenda](/guide/usage#your-first-card) or one of the
 [Example Stories](/reference/examples) and asks only
-what a story cannot know about your home: the title, your calendars, your weather and how the
-card should answer a tap. Use it on a new card to get a finished-looking one in a few steps, or
+what a story cannot know about your home: the title, your calendars, which layouts the card opens
+in, your weather and how the card should answer a tap. Use it on a new card to get a finished-looking one in a few steps, or
 on an existing card to try a different look without retyping anything.
 
 Quick Setup offers six starting points: a Simple Agenda and five of the stories. Pick one and the
@@ -271,12 +271,21 @@ agenda:
 | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | **Starting Point**    | [Simple Agenda](/guide/usage#your-first-card), [Family Hub](/guide/family-calendar), [Small Card, Big Picture](/guide/small-card-big-picture), [Now & Next](/guide/now-and-next), [Birthdays & Holidays](/guide/birthdays-and-holidays) or [House Log](/guide/house-log) |
 | **Title & Calendars** | The card's title, and its calendars; at least one                                                                                                                                                                                                                        |
+| **Layouts & Toolbar** | What the card opens in where it is wide, and what it opens in where it is narrow, such as on a phone; whether to show the toolbar, and which layouts its view switcher offers                                                                                            |
 | **Weather**           | A weather entity, or none                                                                                                                                                                                                                                                |
-| **Taps & Toolbar**    | Whether to show the toolbar, open an event on a tap, and add an event on a tap on a day                                                                                                                                                                                  |
-| **Review**            | The example, calendars with their colors, every layout the card can show with its own days and Grid's hours, what the card opens full size with, the title, weather and the toolbar controls Apply turns on, each setting it replaces, then **Apply**                    |
+| **Taps**              | Whether pressing an event opens it, and what pressing a day does: Open Day, Open Day Panel or Add Event                                                                                                                                                                  |
+| **Review**            | Every answer under the page of the editor where you change it later, each setting Apply replaces, everything else the example writes, and the whole card as YAML, then **Apply**                                                                                         |
 
-- **The preview follows every answer.** **Cancel** puts the card back exactly as it was, and
-  after **Apply**, one **Undo** does.
+- **Wide and narrow cards can open in different layouts**, such as a week in Grid on the wall tablet
+  and a list on the phone. **Narrow Cards Open In** starts at **Same as Wide Cards**, and a card is
+  narrow below 600 px of its own width; the
+  [Narrow Start](/features/header-toolbar#starting-another-way-on-a-narrow-card) page moves that line. The preview
+  has one width, so a line under it says which of the two starts it shows.
+- **A day opens when you press it**, unless you choose otherwise. With **Add Event**, a press on an
+  empty part of the day adds one, and its date still opens the day. An example whose card opens full
+  size or expands on a tap also offers **Same as Pressing the Card**, and starts there.
+- **The preview follows every answer, and nothing changes until Apply.** **Exit Quick Setup** leaves
+  the card exactly as it was, and after **Apply**, one **Undo** does.
 - **Apply sets the card up in the editor, and does not save it.** Press Home Assistant's **Save**
   after it, then **Done** to leave the dashboard's edit mode. Until **Apply**, only the preview
   shows your answers: Home Assistant's code editor shows the card as it was, and **Save** keeps
@@ -285,6 +294,12 @@ agenda:
   every other setting the steps do not ask about. On a card with settings, the review names each one it
   replaces, with its value now and after, such as "Days To Show: 7 → 3". It lists five at first,
   and a button such as **Show All 12** lists the rest.
+- **The review says where everything lives.** Its headings are pages, such as "Whole Card › Card &
+  Header", so a change a week later needs one page rather than Quick Setup again. **Everything Else
+  Apply Writes** lists the example's other settings the same way, and **The Whole Card as YAML** is
+  exactly what Apply writes, to read or copy.
+- **What a narrow card opens in stays your card's** until you change it on the Layouts step, as its
+  title, calendars and weather do.
 - **Lines in your YAML that no page of the editor shows stay**, on the card and under `overlay:`, such
   as `agenda → summary` or an option the editor doesn't know.
 - **Whether events can be changed is not part of the look.** **Allow Editing Events** and **Allow

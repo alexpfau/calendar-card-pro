@@ -1049,8 +1049,20 @@ describe('Quick Setup', () => {
     await click(editor, '[data-quick-setup-next]');
     // A pick on a step leaves the page where it is.
     await click(editor, '[role="radiogroup"] [value="agenda"]');
+    for (let i = 0; i < 3; i++) await click(editor, '[data-quick-setup-next]');
+    await click(editor, '[data-quick-setup-apply]');
+    await editor.updateComplete;
     keepInView.mockRestore();
-    expect(shown).toEqual(['story: wizard-head', 'calendars: wizard-head', 'layouts: wizard-head']);
+    expect(shown).toEqual([
+      'story: wizard-head',
+      'calendars: wizard-head',
+      'layouts: wizard-head',
+      'weather: wizard-head',
+      'taps: wizard-head',
+      'review: wizard-head',
+      // And the overview, where the line saying what Apply did stands.
+      'undefined: card-config',
+    ]);
   });
 
   it('asks what a press on a day does, with the example’s own tap where it has one', async () => {

@@ -386,7 +386,7 @@ describe('the Escape guard', () => {
         editor,
         `#${$(editor, '.quick-setup-title')!.getAttribute('aria-describedby')}`,
       )!.textContent!.trim(),
-    ).toBe('Step 1 of 5: Starting Point');
+    ).toBe('Step 1 of 6: Starting Point');
     await click(editor, '[data-story="family_hub"]');
     (editor.shadowRoot!.activeElement as HTMLElement | null)?.blur();
     await click(editor, '[data-quick-setup-next]');
