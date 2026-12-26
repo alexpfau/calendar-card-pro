@@ -96,7 +96,7 @@ profiles:
 
 - **With one profile alone,** initials would only repeat, so there are none unless a calendar has `show_avatar: true`. A picture or an
   avatar you chose still shows.
-- **In a lane** the avatar is at the top, and not on each event.
+- **In a lane** the avatar is at the top, and not on each event, unless several share the lane.
 - **An event several people have,** merged by [`filter_duplicates`](/features/filtering#filtering-duplicate-events), shows up
   to three faces and then "+2".
 - **For a whole layout,** [`show_labels: false`](/features/event-content#hiding-calendar-labels) hides avatars and labels.
@@ -109,9 +109,8 @@ way.
 
 ## 🛤️ One Lane per Profile
 
-Where a layout draws [lanes](/features/lanes), each profile has one. `lane` puts it into
-[another's](/features/lanes#one-lane-for-several-calendars), has it start in the lane [Others](/features/lanes#a-lane-for-everybody-else),
-or draws its events and to-dos [across all of them](/features/lanes#across-all-lanes).
+Where a layout draws [lanes](/features/lanes), each profile has one of its own, unless `lane` says otherwise: see
+[Who Has a Lane](/features/lanes#who-has-a-lane).
 
 ## 👯 One Calendar in Two Profiles
 
