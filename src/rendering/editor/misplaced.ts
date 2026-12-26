@@ -23,6 +23,24 @@ import * as Helpers from '../../utils/helpers';
 export type Place = string | null;
 
 /**
+ * What Agenda's page calls the mode it opens in and those viewers can pick, which the working form
+ * keeps in List's block (`layout-lines.ts` › `MODE_PAGES`). The YAML never holds them there.
+ */
+const AGENDA_PAGE_WORDS: ReadonlySet<string> = new Set(['start', 'modes']);
+
+/**
+ * The options a card ignores, as the editor names them: the card's own rule, over the working form.
+ *
+ * @param raw - The configuration as the editor stores it
+ * @returns The findings, without the form's own words
+ */
+export const ignoredOptions = (raw: Readonly<Record<string, unknown>>): MisplacedOption[] =>
+  ViewConfig.findMisplacedOptions(raw).filter(
+    ({ from, key }) =>
+      from !== ViewConfig.VIEW_BLOCKS.list!.blockKey || !AGENDA_PAGE_WORDS.has(key),
+  );
+
+/**
  * Whether a place can take an option without replacing a value already written there.
  *
  * A block that exists but is not an object cannot take anything: writing into it would mean

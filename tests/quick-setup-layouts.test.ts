@@ -8,6 +8,9 @@ import { describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
 
 import { CURRENT_CONFIG_VERSION } from '../src/config/config';
+import { LAYOUT_NAMES } from '../src/config/v8/layouts';
+import { layoutModes } from '../src/config/v8/resolve';
+import { ignoredOptions } from '../src/rendering/editor/misplaced';
 import * as Profiles from '../src/rendering/editor/profiles';
 import {
   type QuickSetupAnswers,
@@ -106,6 +109,29 @@ describe('what a wide card opens in', () => {
     // Left alone, Year stays as it was written, whatever the story.
     expect(written(raw, 'simple_agenda').year).toEqual(raw.year);
   });
+});
+
+describe('every start a story can be given', () => {
+  it.each(STORIES.map(({ id }) => id))(
+    'opens where it was told, and leaves no notice, for %s',
+    (id) => {
+      const opening = open(CARD);
+      const starts = LAYOUT_NAMES.flatMap((layout) => {
+        const answers = withLayout(opening, initialAnswers(opening, id, {}), layout);
+        return modesToOpenIn(opening, answers).map((mode) => ({ ...answers, mode }));
+      });
+      // Three of Agenda's, Grid's two, three of Month's and three of Year's.
+      expect(starts).toHaveLength(11);
+      for (const answers of starts) {
+        const yaml = Profiles.toNested(buildQuickSetupConfig(opening, answers));
+        const at = `${answers.layout} ${answers.mode}`;
+        expect(yaml.view ?? 'agenda', at).toBe(answers.layout);
+        expect(layoutModes(yaml, answers.layout).opens, at).toBe(answers.mode);
+        // As the editor opens it again: no line it would name as one the card ignores.
+        expect(ignoredOptions(Profiles.open(yaml).working), at).toEqual([]);
+      }
+    },
+  );
 });
 
 describe('what a narrow card opens in', () => {

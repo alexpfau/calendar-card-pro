@@ -19818,7 +19818,7 @@ export class CalendarCardProEditor extends LitElement {
    */
   private _renderMisplaced(ctx: SchemaCtx): TemplateResult | typeof nothing {
     const raw = this._rawConfig;
-    const findings = ViewConfig.findMisplacedOptions(raw);
+    const findings = Misplaced.ignoredOptions(raw);
     if (findings.length === 0) return nothing;
 
     const placeName = (place: Misplaced.Place): string => {
@@ -19880,7 +19880,7 @@ export class CalendarCardProEditor extends LitElement {
   private _renderNoticesRow(ctx: SchemaCtx): TemplateResult | typeof nothing {
     const t = this._t(ctx);
     const parts = [
-      [t('notices.ignored'), ViewConfig.findMisplacedOptions(this._rawConfig).length],
+      [t('notices.ignored'), Misplaced.ignoredOptions(this._rawConfig).length],
       [t('notices.old'), Deprecated.oldOptions(this._rawConfig).length],
     ] as const;
     const title = parts
