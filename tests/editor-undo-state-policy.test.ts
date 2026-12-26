@@ -53,8 +53,8 @@ const POLICY: Readonly<Record<string, ReadonlyArray<string>>> = {
     // line says so.
     '_daysDraft',
     '_daysPause',
-    // The modes offered while one is picked for a narrow card: which choices show, not what is written.
-    '_narrowModes',
+    // A mode kept among a narrow card's choices while the next is picked: which show, not what is written.
+    '_narrowKept',
     // The Add dialog, while open, and what it holds: nothing is written until Add.
     '_adding',
     // The line Add Here left on a profile's page.

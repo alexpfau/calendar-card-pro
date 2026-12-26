@@ -135,7 +135,7 @@ import {
   labelFamily,
   labelFamilyFor,
 } from './schemas/entity';
-import { layoutName, startOptions } from './schemas/layout';
+import { layoutName, modeOptions, startOptions } from './schemas/layout';
 import {
   QUICK_SETUP_CALENDARS_SCHEMA,
   QUICK_SETUP_NAMED_SCHEMA,
@@ -206,7 +206,7 @@ import { RETURN_PARTS } from '../../config/idle-return';
 import * as CardProfiles from '../../config/profiles';
 import { type TodoSetup, viewFullSizeOnly } from '../../config/todo-config';
 import * as Types from '../../config/types';
-import { LAYOUT_NAMES, type Place } from '../../config/v8/layouts';
+import { LAYOUT_NAMES, type Place, modesOf } from '../../config/v8/layouts';
 import { NARROW_BELOW, narrowStart, spelledOut } from '../../config/v8/resolve';
 import type { Mode } from '../../config/v8/types';
 import * as ViewConfig from '../../config/view';
@@ -836,7 +836,7 @@ const FULL_SIZE_MODES = 'actions:overlay.modes' as FieldId;
 const FULL_SIZE_DAYS = 'actions:overlay.days_to_show' as FieldId;
 const DAYS_PAUSE = 1000;
 
-/** The mode a narrow card opens in, whose choices depend on what is written (`_narrowModes`). */
+/** The mode a narrow card opens in, whose choices depend on what is written (`_narrowKept`). */
 const NARROW_MODE: FieldId = 'card:narrow.mode';
 
 /** Calendars in Year, drawn as a checkbox per calendar. */
@@ -2310,7 +2310,7 @@ export class CalendarCardProEditor extends LitElement {
       this._emptyGridHour = undefined;
       this._previousGridHour = undefined;
       this._forgetDays();
-      this._narrowModes = undefined;
+      this._narrowKept = undefined;
       this._entryNotice = undefined;
       this._returnSome = false;
       this._returnConditions = undefined;
@@ -3782,11 +3782,16 @@ export class CalendarCardProEditor extends LitElement {
    * What Full Size's Days To Show holds that is not the saved count, which its box keeps: a 1, how 14
    * begins, a number that is no count of days, or nothing, for a box emptied to type anew or one a
    * browser reads as empty halfway through a number ("1.", "-"). `said` once the line under the field
-   * says that it was not written.
+   * says that it was not written, `left` once the box shows the saved count again and only the line is
+   * still to go.
    */
-  @state() private _daysDraft?: { readonly count?: number; readonly said: boolean };
+  @state() private _daysDraft?: {
+    readonly count?: number;
+    readonly said: boolean;
+    readonly left?: boolean;
+  };
 
-  /** What says so, once nothing more is typed, or waits for a press to end (`_leaveDays`). */
+  /** What says so, once nothing more is typed. */
   private _daysPause?: ReturnType<typeof setTimeout>;
 
   /**
@@ -3827,24 +3832,48 @@ export class CalendarCardProEditor extends LitElement {
 
   /**
    * Lets go of it once focus has left the box, which then shows the saved count; one left empty takes
-   * the saved count with it. A press that took the focus ends first: the line under the field goes
-   * too, and what is pressed must not move from under it.
+   * the saved count with it.
    *
    * @param form - The field's form
    * @param clear - Takes the count out of the YAML
    */
   private _leaveDays(form: HTMLElement, clear: () => void): void {
-    if (this._daysDraft === undefined) return;
     // The browser's own window losing focus leaves the box the focused one.
-    if ((this.renderRoot as ShadowRoot).activeElement === form) return;
-    const isEmpty = this._daysDraft.count === undefined;
-    if (isEmpty || !this.matches(':active')) {
+    const isFocused = () => (this.renderRoot as ShadowRoot).activeElement === form;
+    if (this._daysDraft === undefined || isFocused()) return;
+    // The line about the count waits no longer, and leaves the draft as it is.
+    clearTimeout(this._daysPause);
+    // A number it refuses goes at once: Home Assistant's box would add a line of its own about it.
+    if (this._daysDraft.count !== undefined) this._daysDraft = { ...this._daysDraft, left: true };
+    const draft = this._daysDraft;
+    this._afterPress(() => {
+      if (this._daysDraft !== draft || (isFocused() && !draft.left)) return;
       this._forgetDays();
-      if (isEmpty) clear();
+      if (draft.count === undefined) clear();
+    });
+  }
+
+  /**
+   * Runs what redraws the page once the press that took the focus has ended, or at once where none
+   * did: a line that goes must not move what is pressed from under the pointer. It ends as the button
+   * is released, before the click, which then acts on the card as it is afterwards.
+   *
+   * @param run - What to run, once
+   */
+  private _afterPress(run: () => void): void {
+    if (!this.matches(':active')) {
+      run();
       return;
     }
-    clearTimeout(this._daysPause);
-    this._daysPause = setTimeout(() => this._leaveDays(form, clear), 50);
+    // Not asked of `:active` again: WebKit takes it from what moved from under the pointer.
+    const ends = ['mouseup', 'pointercancel', 'dragend', 'blur'] as const;
+    const end = (event: Event): void => {
+      // Only the window's own: a field inside it losing focus ends no press.
+      if (event.type === 'blur' && event.target !== window) return;
+      for (const type of ends) window.removeEventListener(type, end, true);
+      run();
+    };
+    for (const type of ends) window.addEventListener(type, end, true);
   }
 
   /** The line under Full Size's Days To Show while it holds a count that was not written. */
@@ -4523,7 +4552,7 @@ export class CalendarCardProEditor extends LitElement {
     const isDays = field.id === FULL_SIZE_DAYS;
     // What the form is handed; a write compares with the data as saved.
     const shown =
-      isDays && this._daysDraft !== undefined
+      isDays && this._daysDraft !== undefined && !this._daysDraft.left
         ? this._intern(`${slot}.draft`, WriteFrames.withValue(data, field, this._daysDraft.count))
         : data;
     const words = this._renderWords(WriteFrames.CARD_OWNER, field, all, ctx, slot, show);
@@ -7312,7 +7341,7 @@ export class CalendarCardProEditor extends LitElement {
     this._addAsks = undefined;
     this._grab = undefined;
     this._forgetDays();
-    this._narrowModes = undefined;
+    this._narrowKept = undefined;
     this._releaseSources();
   }
 
@@ -8264,14 +8293,55 @@ export class CalendarCardProEditor extends LitElement {
   }
 
   /**
-   * The modes Mode on Narrow Cards offered when one was picked, for the layout it is for. A written
-   * mode is a choice even where the card draws another, which picking the next one would take from the
-   * list under the cursor; it stays until the page is left.
+   * A written mode of Mode on Narrow Cards the card draws another for, once the next one is picked: it
+   * is a choice only while written, and must not leave the list under the keys moving through it. It
+   * goes with the focus, and with the layout and the width it was written for.
    */
-  private _narrowModes?: {
+  @state() private _narrowKept?: {
+    readonly mode: Mode;
     readonly entry: StartEntry;
-    readonly options: ReadonlyArray<SelectOption>;
+    readonly below: number;
   };
+
+  /**
+   * The choices of Mode on Narrow Cards, the kept mode ({@link _narrowKept}) in its place among them.
+   *
+   * @param own - The choices as the card's settings give them
+   * @param ctx - Schema context
+   * @returns The choices
+   */
+  private _narrowChoices(
+    own: ReadonlyArray<SelectOption>,
+    ctx: SchemaCtx,
+  ): ReadonlyArray<SelectOption> {
+    const kept = this._keptNarrow();
+    if (kept === undefined || own.some(({ value }) => value === kept.mode)) return own;
+    const layout = layoutOf(kept.entry)!;
+    const [option] = modeOptions(ctx.language, layout, [kept.mode], 'narrow.mode');
+    const order: ReadonlyArray<unknown> = [Value.SAME_START, ...modesOf(layout)];
+    return [...own, option].sort((a, b) => order.indexOf(a.value) - order.indexOf(b.value));
+  }
+
+  /** The kept mode, while the layout and the width are the ones it was written for. */
+  private _keptNarrow() {
+    const { entry } = this._starts().narrow ?? {};
+    const { below } = narrowStart({ narrow: this._rawConfig.narrow });
+    const kept = this._narrowKept;
+    return kept?.entry === entry && kept?.below === below ? kept : undefined;
+  }
+
+  /**
+   * Keeps the mode written now, where the card draws another, as the next one is picked.
+   *
+   * @param mode - The mode written now
+   * @param entry - The layout
+   */
+  private _keepNarrow(mode: unknown, entry: StartEntry): void {
+    const { below } = narrowStart({ narrow: this._rawConfig.narrow });
+    const isDrawn =
+      mode === Value.SAME_START || LayoutLines.narrowDraws(this._rawConfig, mode as Mode);
+    this._narrowKept = isDrawn ? this._keptNarrow() : { mode: mode as Mode, entry, below };
+  }
 
   /**
    * Where something opens, drawn as a list of radios: Starting Layout, Narrow Cards Open In and the mode
@@ -8289,9 +8359,7 @@ export class CalendarCardProEditor extends LitElement {
     const own = (field.node.selector as { select: { options: ReadonlyArray<SelectOption> } }).select
       .options;
     const { wide, narrow } = this._starts();
-    const kept = field.id === NARROW_MODE ? this._narrowModes : undefined;
-    const options =
-      kept && kept.entry === narrow?.entry && kept.options.length > own.length ? kept.options : own;
+    const options = field.id === NARROW_MODE ? this._narrowChoices(own, ctx) : own;
     // The first choice of a narrow start and of full size's mode follows another setting, whose value
     // its line says.
     const follows =
@@ -8326,6 +8394,13 @@ export class CalendarCardProEditor extends LitElement {
       })),
       value: String(Routing.atPath(all, field.dataPath, field.node.name)),
       line: show?.line,
+      onLeave:
+        field.id === NARROW_MODE && this._narrowKept
+          ? () =>
+              this._afterPress(() => {
+                this._narrowKept = undefined;
+              })
+          : undefined,
       onPick: (value) => {
         if (field.id === STARTING_LAYOUT) {
           this._startPreview = 'wide';
@@ -8333,7 +8408,9 @@ export class CalendarCardProEditor extends LitElement {
           return;
         }
         if (field.dataPath[0] === Value.NARROW_KEY) this._startPreview = 'narrow';
-        if (field.id === NARROW_MODE) this._narrowModes = { entry: narrow!.entry, options };
+        if (field.id === NARROW_MODE) {
+          this._keepNarrow(Routing.atPath(all, field.dataPath, field.node.name), narrow!.entry);
+        }
         const layouts = field.id === FULL_SIZE_VIEW ? this._fullSizeLayoutsKept(value) : undefined;
         this._commit(
           this._string(ctx, 'history.change', { setting: name }),
