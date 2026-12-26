@@ -237,6 +237,8 @@ export interface SearchCtx extends SchemaCtx {
   readonly data: Readonly<Record<string, unknown>>;
   /** A workspace's form data as the page of all of its layout's modes reads it, where that differs. */
   readonly dataForAll?: (workspace: EditorWorkspace) => Readonly<Record<string, unknown>>;
+  /** The configuration as stored, as that page sees it: where its lines stand. */
+  readonly rawForAll?: (workspace: EditorWorkspace) => Readonly<Record<string, unknown>>;
   readonly entries: ReadonlyArray<SearchOwner>;
   /**
    * The workspace calendars' pages are built in (`element.ts` › `_entryWorkspace`), where their
@@ -740,7 +742,15 @@ function standing(
   present: ReadonlyMap<FieldId, IndexedField> = ctx.present,
   gateData: GateData = { card: ctx.data },
 ):
-  | { field: IndexedField; status: ResultStatus; data: unknown; tag?: string; needs?: string }
+  | {
+      field: IndexedField;
+      status: ResultStatus;
+      data: unknown;
+      /** The configuration its line is named by, where not the scope's own. */
+      raw?: Readonly<Record<string, unknown>>;
+      tag?: string;
+      needs?: string;
+    }
   | undefined {
   const state = Plan.fieldState(place.id, place.appearance, plan);
   const own = present.get(place.id);
@@ -759,6 +769,7 @@ function standing(
       data: home
         ? sharedData(ctx)
         : ((isElsewhere ? ctx.dataForAll?.(plan.workspace) : undefined) ?? ctx.data),
+      ...(isElsewhere && { raw: ctx.rawForAll?.(plan.workspace) }),
     };
   }
   const t = ctx.t;
@@ -936,11 +947,13 @@ function cardRow(place: Placed, ctx: SearchCtx): SearchEntry | undefined {
   const nested = storedPath(field.dataPath, scope as EditorWorkspace) ?? field.dataPath;
   // Version 7's path finds it too, as the YAML shown in a forum post may still write it.
   const working = [...(block ? [block] : nested), written];
-  const yamlPath = LayoutLines.yamlLine(ctx.plan.raw, working).join('.');
+  const yamlPath = LayoutLines.yamlLine(found.raw ?? ctx.plan.raw, working).join('.');
   const texts: Texts = [
     ...fieldTexts(field, ctx, 'card'),
     [yamlPath, 'key'],
     [working.join('.'), 'key'],
+    // A mode named that takes the setting from its layout finds it too, at the line it takes.
+    ...(found.raw ? [[LayoutLines.yamlLine(ctx.plan.raw, working).join('.'), 'key'] as const] : []),
   ];
   const spec = absorbingSpec(place.id, ctx);
   const color =
@@ -2001,6 +2014,10 @@ function match(
   const hay = haysOf(entry);
   const holds = (text: string): boolean => terms.every((term) => holdsTerm(text, term));
   if (!holds(hay.all)) return undefined;
+  // A path written out in full names the setting it is, before any whose own path begins with it.
+  if (entry.yamlPath?.includes('.') && fold(entry.yamlPath) === wanted) {
+    return { source: 'key', score: SCORE.exact };
+  }
 
   let best = 0;
   for (const [label, source] of entry.text) {

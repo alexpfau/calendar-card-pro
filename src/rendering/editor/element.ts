@@ -196,7 +196,7 @@ import { RETURN_PARTS } from '../../config/idle-return';
 import * as CardProfiles from '../../config/profiles';
 import { type TodoSetup, viewFullSizeOnly } from '../../config/todo-config';
 import * as Types from '../../config/types';
-import { LAYOUT_NAMES, OLD_BLOCKS, type Place } from '../../config/v8/layouts';
+import { LAYOUT_NAMES, type Place } from '../../config/v8/layouts';
 import { NARROW_BELOW, spelledOut } from '../../config/v8/resolve';
 import type { Mode } from '../../config/v8/types';
 import * as ViewConfig from '../../config/view';
@@ -2955,24 +2955,20 @@ export class CalendarCardProEditor extends LitElement {
   }
 
   /**
-   * The mode a picked part of Month opens in while one is edited by itself: the one whose settings draw
-   * it, else the one edited, as far as its page has what the part names. A small month is the Day List's,
-   * whatever mode gave way to it (`config/v8/runtime.ts` › `viewBlock`).
+   * The mode a picked part opens in while the mode drawing it is edited by itself, as far as that mode's
+   * page has what the part names. A small month is the Day List's, whatever mode gave way to it
+   * (`config/v8/runtime.ts` › `viewBlock`), which has a page for what only the mode has.
    *
-   * @param element - The part
    * @param target - Where it opens
+   * @param drawnBy - The mode that draws it
    * @param edited - The mode edited
    * @returns The mode, or undefined for the page of all of them
    */
   private _pickedMode(
-    element: Element,
     target: Extract<Pick.PickTarget, { page: PageId }>,
+    drawnBy: Place,
     edited: Place,
   ): Mode | undefined {
-    // Its list stands beside the small month, not in it.
-    const card = element.getRootNode() as Document | ShadowRoot;
-    const small = card.querySelector('.month-container.month-narrow') !== null;
-    const drawnBy: Place = small ? { ...edited, mode: 'day_list' } : edited;
     const ids = this._pickedFields(target);
     const fields = universeIndex('en', LayoutLines.pageViewOf(edited)!).fields;
     return [drawnBy, edited].find((place) =>
@@ -2994,44 +2990,28 @@ export class CalendarCardProEditor extends LitElement {
   }
 
   /**
-   * The mode of Agenda or Grid whose lines a part picked in it is drawn by: the one drawn where it sets
+   * The mode whose lines a picked part is drawn by, where its page has one: the mode drawn where it sets
    * one of the part's settings for itself, or in Agenda most of what the card says
    * (`layout-lines.ts` › `homeMode`). A change for all of the layout would leave the part as it is in
    * the first.
    *
-   * @param view - The view drawn
-   * @param element - The part
+   * @param drawn - The mode that draws it
    * @param target - Where it opens
-   * @returns The mode, or undefined for all of the layout, or in another one
+   * @returns The mode, or undefined for all of the layout
    */
   private _modeDrawn(
-    view: string,
-    element: Element,
+    drawn: Place,
     target: Extract<Pick.PickTarget, { page: PageId }>,
-  ): Place | undefined {
-    const isAgenda = Workspace.isAgendaView(view);
-    if (!isAgenda && view !== 'grid') return undefined;
-    const card = element.getRootNode() as Document | ShadowRoot;
-    const { layout, mode: usual } = OLD_BLOCKS[view].place;
-    const drawn = isAgenda
-      ? card.querySelector('.summary-line') === null
-        ? usual
-        : 'summary'
-      : // Several Days on a narrow card may have room for one, by its own settings.
-        card.querySelectorAll('.grid-day-plane').length > 1
-        ? usual
-        : this._opensIn({ layout });
+  ): Mode | undefined {
     const ids = this._pickedFields(target);
     const isSet = this._modeLines(this._rawConfig, this._config!).some(
       ({ field, edited }) =>
-        edited?.layout === layout && edited.mode === drawn && ids.includes(field!),
+        edited?.layout === drawn.layout && edited.mode === drawn.mode && ids.includes(field!),
     );
-    const mode = isSet
-      ? drawn
-      : isAgenda
-        ? LayoutLines.homeMode(this._rawConfig, drawn)
-        : undefined;
-    return mode && Modes.placeIn(Workspace.scopeOf(view), mode);
+    if (isSet) return drawn.mode;
+    return drawn.layout === 'agenda'
+      ? LayoutLines.homeMode(this._rawConfig, drawn.mode)
+      : undefined;
   }
 
   /**
@@ -3099,19 +3079,20 @@ export class CalendarCardProEditor extends LitElement {
       route = { kind: 'page', page: Todos.TODOS_PAGE };
       heading = 'heading.todos_sidebar';
     } else {
-      // A part of one layout's opens under that layout; any other under the layout previewed, or where
-      // the preview is the card as it opens, the one it draws: a narrow card may open in another.
-      const drawn = this._previewedScope() ? undefined : PickView.drawnView(part.element);
-      const view = target.scope ?? drawn ?? this._layoutInView;
+      // A part of one layout's opens under that layout, any other under the one that draws it, which
+      // the card's width or someone at the preview may have chosen, else under the one edited.
+      const view = target.scope ?? PickView.drawnView(part.element) ?? this._layoutInView;
       route = this._scoped({ kind: 'page', page: target.page }, Workspace.scopeOf(view));
-      // Picked while one mode is edited, it opens in the mode the part is drawn by.
-      const place =
-        this._place ??
-        LayoutLines.oneMode(this._auditEdit?.line.edited) ??
-        this._modeDrawn(view, part.element, target);
-      if (place && route.kind === 'page' && Modes.placeIn(route.scope, place.mode)) {
-        const mode = this._pickedMode(part.element, target, place);
-        route = { ...route, ...(mode && { mode }) };
+      const drawn = PickView.drawnMode(part.element);
+      const edited = this._place ?? LayoutLines.oneMode(this._auditEdit?.line.edited);
+      const scope = route.kind === 'page' ? route.scope : undefined;
+      if (drawn !== undefined && Modes.placeIn(scope, drawn.place.mode)) {
+        // It opens in the mode edited while that is the one asked of the card.
+        const isEdited = edited?.layout === drawn.place.layout && edited.mode === drawn.asked;
+        const mode = isEdited
+          ? this._pickedMode(target, drawn.place, edited)
+          : this._modeDrawn(drawn.place, target);
+        route = { ...route, ...(mode && { mode }) } as Navigation.Route;
       }
       heading = target.heading;
       field = target.field;
@@ -4909,6 +4890,17 @@ export class CalendarCardProEditor extends LitElement {
   private _addedKey(id: string, owner: PlanOwner): string {
     if (owner.kind === 'todo_list') return `todo_list:${owner.key}:${id}`;
     return owner.kind === 'entry' ? `entry:${owner.key}:${id}` : id;
+  }
+
+  /**
+   * Keeps a card setting edited in one of the editor's own controls open, even once nothing is stored
+   * for it, so it never folds under the cursor.
+   *
+   * @param id - Field id
+   */
+  private _keepOpen(id: FieldId): void {
+    const added = this._addedKey(id, CARD);
+    if (!this._added.has(added)) this._added = new Set([...this._added, added]);
   }
 
   /**
@@ -8369,6 +8361,8 @@ export class CalendarCardProEditor extends LitElement {
       data: this._formData(),
       dataForAll: (workspace) =>
         this._dataIn(workspace, Modes.editedIn(Workspace.scopeOf(workspace), undefined)),
+      rawForAll: (workspace) =>
+        this._seen(Modes.editedIn(Workspace.scopeOf(workspace), undefined)).raw,
       entries: owners(this._entrySchemas(ctx)),
       entryWorkspace: this._entryWorkspace(),
       buttons: Config.resolveToolbar(ctx.config).show
@@ -9789,6 +9783,8 @@ export class CalendarCardProEditor extends LitElement {
             ),
           `field:${field.id}`,
         );
+        // The last one checked leaves nothing written, which would fold the setting under the cursor.
+        this._keepOpen(field.id);
       },
     });
   }
@@ -9827,7 +9823,7 @@ export class CalendarCardProEditor extends LitElement {
             : undefined,
       })),
       line: show?.line,
-      onPick: (id) =>
+      onPick: (id) => {
         this._commit(
           this._string(ctx, 'history.change', { setting: name }),
           undefined,
@@ -9838,7 +9834,9 @@ export class CalendarCardProEditor extends LitElement {
               sourcesAfter(entries, written, id),
             ),
           `field:${field.id}`,
-        ),
+        );
+        this._keepOpen(field.id);
+      },
     });
   }
 
@@ -10032,8 +10030,7 @@ export class CalendarCardProEditor extends LitElement {
       },
       `field:${field.id}`,
     );
-    const added = this._addedKey(field.id, CARD);
-    if (!this._added.has(added)) this._added = new Set([...this._added, added]);
+    this._keepOpen(field.id);
   }
 
   /**
@@ -20043,7 +20040,16 @@ export class CalendarCardProEditor extends LitElement {
               : line.text.slice(line.text.lastIndexOf('.') + 1),
         value: Audit.plainValue(line.value),
         yaml,
-        tags: Audit.HA_LAYOUT_KEYS.has(key) ? [t('audit.ha_own')] : [],
+        tags: line.overruled
+          ? [
+              t('state.layout_own', {
+                layout: this._modeName(line.overruled.place, ctx),
+                value: Audit.plainValue(line.overruled.value),
+              }),
+            ]
+          : Audit.HA_LAYOUT_KEYS.has(key)
+            ? [t('audit.ha_own')]
+            : [],
       });
     const action = (
       id: string,
@@ -20148,11 +20154,20 @@ export class CalendarCardProEditor extends LitElement {
             })
           : label;
     // With one day to show, Opens In offers no Several Days, which the line can still name.
-    const several = field.id === 'layout:time_grid.start' && line.value === 'days';
+    const several =
+      (field.id === 'layout:time_grid.start' && line.value === 'days') ||
+      (field.id === 'layout:time_grid.modes' && line.applies !== undefined);
     const value = place
       ? this._modeValue(field, line.value, place, ctx)
       : several
-        ? t(LayoutLines.modeNameKey('time_grid', 'days'))
+        ? [line.value]
+            .flat()
+            .map((mode) =>
+              mode === 'day' || mode === 'days'
+                ? t(LayoutLines.modeNameKey('time_grid', mode))
+                : t('value.from_yaml', { value: String(mode) }),
+            )
+            .join(', ')
         : (FullSize.fullSizeModeWords(line, t)?.value ??
           (Audit.outsideOptions(field.node, line.value)
             ? t('value.from_yaml', { value: String(line.value) })
@@ -20268,14 +20283,16 @@ export class CalendarCardProEditor extends LitElement {
       value,
       yaml,
       tags:
-        state?.words?.kind === 'set-layout'
-          ? state.words.sameAsDefault
-            ? [t('audit.same')]
-            : []
-          : (outcome?.kind === 'default' || outcome?.kind === 'layout-default') &&
-              Value.deepEqual(outcome.value, line.value)
-            ? [t('audit.same')]
-            : [],
+        line.applies !== undefined
+          ? []
+          : state?.words?.kind === 'set-layout'
+            ? state.words.sameAsDefault
+              ? [t('audit.same')]
+              : []
+            : (outcome?.kind === 'default' || outcome?.kind === 'layout-default') &&
+                Value.deepEqual(outcome.value, line.value)
+              ? [t('audit.same')]
+              : [],
       lines: own,
       warning: line.inactive
         ? t('audit.inactive', {

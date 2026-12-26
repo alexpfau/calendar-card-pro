@@ -335,6 +335,112 @@ describe('elsewhere in the editor', () => {
     expect($(editor, '.scope-preview-text')).toBeNull();
   });
 
+  it('resets what Grid says for all of it and again for Several Days, and nothing else', async () => {
+    const hidden: Raw = {
+      mode: 'day',
+      day_separator_width: '7px',
+      days: { day_separator_width: '3px' },
+    };
+    const editor = await mountEditor(card(hidden));
+    await press(editor, focus('more:audit'));
+    expect(text($(editor, '[data-audit="time_grid.day_separator_width"]'))).toContain(
+      'Several Days Has Its Own: 3px',
+    );
+    await press(editor, focus('reset-all:grid'));
+    expect(lastConfig(editor)).not.toHaveProperty('time_grid');
+    await press(editor, focus('undo'));
+    expect(lastConfig(editor)!.time_grid).toEqual(hidden);
+
+    const counted: Raw = {
+      mode: 'days',
+      days_to_show: 1,
+      days: { days_to_show: 3, mine: 1 },
+      own: 2,
+    };
+    const other = await mountEditor(card(counted));
+    await press(other, focus('more:audit'));
+    await press(other, focus('reset-all:grid'));
+    expect(lastConfig(other)!.time_grid).toEqual({ days: { mine: 1 }, own: 2 });
+  });
+
+  it('shows on Reset what the line had hidden, as the card then draws it', async () => {
+    const id = 'separators:day_separator_width' as FieldId;
+    const editor = await on(
+      card({ day_separator_width: '7px', days: { day_separator_width: '3px' } }),
+      id,
+    );
+    const reset = lineOf(editor, id)!.querySelector('button')!;
+    reset.click();
+    await editor.updateComplete;
+    expect(lastConfig(editor)!.time_grid).toEqual({ day_separator_width: '7px' });
+    expect(valueOf(editor, id)).toBe('7px');
+  });
+
+  it('names the modes written for viewers where one day leaves them no pick', async () => {
+    const said = async (modes: string[], days_to_show = 1) => {
+      const editor = await mountEditor(card({ days_to_show, modes }));
+      await press(editor, focus('more:audit'));
+      return text($(editor, '[data-audit="time_grid.modes"]'));
+    };
+    const why = 'With one day to show, Grid opens in Day';
+    expect(await said(['days'])).toBe(`Viewers Can PickSeveral Days ${why}`);
+    expect(await said(['day', 'days'])).toBe(`Viewers Can PickDay, Several Days ${why}`);
+    expect(await said(['day'])).not.toContain(why);
+    expect(await said(['days'], 4)).not.toContain(why);
+  });
+
+  it('keeps Viewers Can Pick open, and its checkbox in focus, once every mode is checked', async () => {
+    for (const [only, other] of [
+      ['day', 'days'],
+      ['days', 'day'],
+    ]) {
+      const editor = await on(card({ mode: only, modes: [only] }), MODES);
+      const box = () => $(editor, `${setting(MODES)} input[data-value="${other}"]`)!;
+      box().focus();
+      await press(editor, `${setting(MODES)} input[data-value="${other}"]`);
+      expect(lastConfig(editor)!.time_grid).not.toHaveProperty('modes');
+      expect(box()).not.toBeNull();
+      expect(editor.shadowRoot!.activeElement).toBe(box());
+    }
+  });
+
+  it('says at which widths it fits its days by the lines Several Days has of its own', async () => {
+    const said = async (lines: Raw, mode?: 'day' | 'days') => {
+      const editor = await on(card(lines), HEIGHT, mode);
+      return [...editor.shadowRoot!.querySelectorAll('table')].map(text);
+    };
+    const days = { min_day_width: '115px', axis_width: '185px' };
+    const own = await said({ days_to_show: 5, days });
+    expect(own).toHaveLength(2);
+    expect(own).toEqual(await said({ days_to_show: 5, ...days }));
+    expect(own).not.toEqual(await said({ days_to_show: 5, days: { min_day_width: '115px' } }));
+    // Opening in Day draws one day, but how many fit is still said for Several Days.
+    expect((await said({ mode: 'day', days_to_show: 5, days })).pop()).toBe(own[1]);
+    expect(await said({ mode: 'day', modes: ['day'], days_to_show: 5 })).toHaveLength(0);
+  });
+
+  it.each([
+    ['time_grid.day.start_time', 'time_grid.day.start_time'],
+    ['time_grid.days.start_time', 'time_grid.days.start_time'],
+    ['time_grid.day.min_day_width', 'time_grid.days.min_day_width'],
+  ])('finds %s first, by the line it writes', async (query, path) => {
+    const editor = await mountEditor(
+      card({
+        mode: 'days',
+        day: { start_time: '08:00' },
+        days: { start_time: '09:00', min_day_width: 140 },
+      }),
+      { yaml: true },
+    );
+    await goOverview(editor);
+    await searchFor(editor, query);
+    const paths = [...text($(editor, '.results')).matchAll(/YAML: ([a-z_.]+)/g)].map(
+      ([, at]) => at,
+    );
+    expect(paths[0]).toBe(path);
+    expect(paths).not.toContain('time_grid.day.start');
+  });
+
   it.each([
     ['time_grid.day.hour_height', 'day'],
     ['time_grid.days.min_day_width', undefined],
@@ -352,15 +458,44 @@ describe('elsewhere in the editor', () => {
     expect((route as { mode?: string }).mode).toBe(mode);
   });
 
-  it.each<[string, number, Raw, string | undefined]>([
-    ['Day’s own', 1, { mode: 'day', day: { event_font_size: '20px' } }, 'day'],
-    ['Several Days’ own', 3, { days: { event_font_size: '20px' } }, 'days'],
-    ['another mode’s', 3, { day: { event_font_size: '20px' } }, undefined],
-    ['no mode’s', 1, { mode: 'day', event_font_size: '20px' }, undefined],
-  ])('opens a title picked in the mode whose size it is: %s', async (_, columns, lines, mode) => {
+  it.each<[string, 'day' | 'days', Raw, string | undefined]>([
+    ['Day’s own', 'day', { mode: 'day', day: { event_font_size: '20px' } }, 'day'],
+    ['Several Days’ own', 'days', { days: { event_font_size: '20px' } }, 'days'],
+    ['another mode’s', 'days', { day: { event_font_size: '20px' } }, undefined],
+    ['no mode’s', 'day', { mode: 'day', event_font_size: '20px' }, undefined],
+    // The preview's own mode button, a narrow start or a count of one day may draw the other mode.
+    ['Day’s, picked in the preview', 'day', { day: { event_font_size: '20px' } }, 'day'],
+    [
+      'Several Days’, picked there',
+      'days',
+      { mode: 'day', days: { event_font_size: '9px' } },
+      'days',
+    ],
+  ])('opens a title picked in the mode whose size it is: %s', async (_, shown, lines, mode) => {
     const editor = await mountEditor(card(lines));
-    const drawn = document.createElement('div').attachShadow({ mode: 'open' });
-    drawn.innerHTML = `${'<div class="grid-day-plane"></div>'.repeat(columns)}<p></p>`;
+    const route = await pickTitle(editor, shown);
+    expect(route).toMatchObject({ kind: 'page', page: 'events', scope: 'grid' });
+    expect(route.mode).toBe(mode);
+  });
+
+  it('opens a title in the mode drawn, not the one edited, where the two differ', async () => {
+    const day = { event_font_size: '18px' };
+    const editor = await on(card({ day, days: { event_font_size: '11px' } }), HEIGHT, 'days');
+    expect((await pickTitle(editor, 'days')).mode).toBe('days');
+    expect((await pickTitle(editor, 'day')).mode).toBe('day');
+    await changeField(editor, 'events:event_font_size' as FieldId, '25px');
+    expect(lastConfig(editor)!.time_grid).toEqual({
+      day: { event_font_size: '25px' },
+      days: { event_font_size: '11px' },
+    });
+  });
+
+  /** Picks an event's title in a preview that draws a mode, as the card's configuration says it. */
+  async function pickTitle(editor: EditorElement, shown: 'day' | 'days') {
+    const config = { time_grid: shown === 'day' ? { days_to_show: 1 } : {} };
+    const host = Object.assign(document.createElement('div'), { effectiveView: 'grid', config });
+    const drawn = host.attachShadow({ mode: 'open' });
+    drawn.innerHTML = '<div class="grid-day-plane"></div><p></p>';
     const part = PICK_PARTS.find(
       ([, target]) =>
         'page' in target && target.page === 'events' && target.heading === 'heading_title',
@@ -370,8 +505,8 @@ describe('elsewhere in the editor', () => {
       target: part[1],
     });
     await editor.updateComplete;
-    const { route } = (editor as unknown as { _nav: { route: Route } })._nav;
-    expect(route).toMatchObject({ kind: 'page', page: 'events', scope: 'grid' });
-    expect((route as { mode?: string }).mode).toBe(mode);
-  });
+    return (editor as unknown as { _nav: { route: Route } })._nav.route as Route & {
+      mode?: string;
+    };
+  }
 });

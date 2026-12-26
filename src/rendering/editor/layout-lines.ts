@@ -379,6 +379,21 @@ export function unopenedStart(surface: Raw, layout: ModePage): unknown {
 }
 
 /**
+ * The modes a card's Grid is written to offer, where a count of one day leaves it Day alone.
+ *
+ * @param raw - The working form, as stored
+ * @returns The list in its page's words, or undefined where Grid offers what is written
+ */
+export function unofferedGrid(raw: Raw): ReadonlyArray<unknown> | undefined {
+  const written = listOf(at(raw[HELD], ['time_grid', 'modes']));
+  if (written === undefined || !isOneDayGrid(raw, false)) return undefined;
+  const words = written.map((mode) =>
+    modesOf('time_grid').includes(mode as Mode) ? wordOf(mode as Mode) : mode,
+  );
+  return words.every((word) => word === wordOf('day')) ? undefined : words;
+}
+
+/**
  * The mode a narrow card opens a layout in, in its page's word, where `narrow` names one: always
  * offered there.
  *
@@ -1966,7 +1981,7 @@ function lineIn(surface: Raw, path: Path, card?: Raw): Path {
   const view = VIEWS.find((each) => OLD_BLOCKS[each].key === first);
   if (view === undefined) return path;
   const seen = seenAs(surface);
-  const ofLayout = seen?.mode === undefined && (key === 'start' || key === 'modes');
+  const ofLayout = key === 'start' || key === 'modes';
   if (seen && viewsOf(seen).includes(view) && !ofLayout) {
     if (key === undefined) return seen.mode ? [seen.layout, seen.mode] : [seen.layout];
     const lines = linesOfSeen(seen, view, block(surface[HELD]));
@@ -2043,6 +2058,29 @@ export function otherLines(
 }
 
 /**
+ * What the YAML says for all of a layout that only one of its modes reads, and says again for that mode,
+ * which is then the one read ({@link readAlone}).
+ *
+ * @param raw - The working form
+ * @returns Each line's keys under {@link HELD}, its value, and the mode with the value read instead
+ */
+export function overruledLines(
+  raw: Raw,
+): Array<{ path: Path; value: unknown; by: { place: Place; value: unknown } }> {
+  const held = block(raw[HELD]);
+  const place: Place = { layout: 'time_grid', mode: 'days' };
+  return readAlone(place).flatMap((key) => {
+    const [all, own] = [
+      [place.layout, key],
+      [place.layout, place.mode, key],
+    ];
+    return holds(held, all) && holds(held, own)
+      ? [{ path: [HELD, ...all], value: at(held, all), by: { place, value: at(held, own) } }]
+      : [];
+  });
+}
+
+/**
  * The mode of Month a line is written for, where the card reads it there: `day_list` for
  * `month.day_list.event_gap`.
  *
@@ -2067,6 +2105,27 @@ export function monthModeOf(path: Path): Mode | undefined {
 export function openingIn(raw: Raw, { layout, mode }: Place): Block {
   const key = MODE_PAGES[layout as ModePage];
   return { ...without(raw, ['narrow']), [key]: { ...block(raw[key]), start: wordOf(mode) } };
+}
+
+/**
+ * The configuration as the card draws its layouts, whatever page it is read for: each layout in the mode
+ * it opens in, with that mode's own lines, which a page of all of its modes leaves out. To read from,
+ * never to write.
+ *
+ * @param raw - The working form, as stored or as a page sees it
+ * @param place - A mode to read its layout in instead
+ * @returns The configuration to read
+ */
+export function asDrawn(raw: Raw, place = seenPlace(raw)): Raw {
+  const lines = layoutsOf(raw);
+  const out: Block = { ...drawn(seenOut(raw)) };
+  for (const view of VIEWS) {
+    const read = place && pageViewOf(place) === view ? place : placeOf(lines, view);
+    const { key } = OLD_BLOCKS[view];
+    if (read === place) out[key] = readBlock(lines, view, place);
+    if (read.mode === 'day') out[key] = { ...block(out[key]), days_to_show: 1 };
+  }
+  return out;
 }
 
 /**

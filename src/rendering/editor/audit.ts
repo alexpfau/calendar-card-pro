@@ -37,7 +37,9 @@ import {
   offersByModes,
   oneMode,
   otherLines,
+  overruledLines,
   seenIn,
+  unofferedGrid,
   unopenedFull,
   unopenedStart,
   viewsOf,
@@ -62,7 +64,7 @@ import { yamlPathOf } from './yaml-paths';
 import * as Config from '../../config/config';
 import { ignoredInOverlay } from '../../config/overlay';
 import type * as Types from '../../config/types';
-import { OLD_BLOCKS, modesOf } from '../../config/v8/layouts';
+import { OLD_BLOCKS, type Place, modesOf } from '../../config/v8/layouts';
 import { VIEWS, viewBlockFor } from '../../config/view';
 import { isConfigBlock, memoizeLast } from '../../utils/helpers';
 
@@ -80,7 +82,7 @@ export interface AuditLine {
   readonly field?: FieldId;
   /** A line the editor owns with no one field: Card Displays, a toolbar's own buttons. */
   readonly page?: PageId | 'overview';
-  /** What applies in its place, for the mode Month opens in where `modes` leaves out the one written. */
+  /** The mode that applies where `modes`, or Grid's count of days, leaves out what is written. */
   readonly applies?: unknown;
   /** Stored but not in use: the gate holding it back. */
   readonly inactive?: { readonly gate: Gate; readonly unmet: Prereq };
@@ -115,6 +117,8 @@ export interface AuditLine {
    * the page that edits it has.
    */
   readonly edited?: Edited;
+  /** The line of one of its layout's modes that is read in its place, so no page shows this one. */
+  readonly overruled?: { readonly place: Place; readonly value: unknown };
   /** The workspace that page's field is built in, where it is not the group's. */
   readonly workspace?: EditorWorkspace;
   /**
@@ -678,8 +682,24 @@ export function auditGroups(ctx: AuditCtx): AuditGroup[] {
     groups.push({
       kind: 'layout',
       workspace,
-      lines: ofLayouts!.get(layout)!.filter((line) => line.field !== undefined),
+      lines: ofLayouts!.get(layout)!.filter((line) => line.field !== undefined || line.overruled),
     });
+  // What Grid says for all of it and again for Several Days, which alone reads it: both are its own.
+  const overruled = byLayout ? overruledLines(raw) : [];
+  if (overruled.length > 0) {
+    const texts = overruled.map(({ path }) => yamlLine(raw, path).join('.'));
+    for (let at = kept.length - 1; at >= 0; at--)
+      if (texts.includes(kept[at].text)) kept.splice(at, 1);
+    ofLayouts!.set('time_grid', [
+      ...ofLayouts!.get('time_grid')!,
+      ...overruled.map(({ path, value, by }, at) => ({
+        path,
+        text: texts[at],
+        value,
+        overruled: by,
+      })),
+    ]);
+  }
   if (byLayout) layoutGroup('agenda', 'list');
   for (const [block, view] of blocks) {
     if (byLayout) {
@@ -689,6 +709,8 @@ export function auditGroups(ctx: AuditCtx): AuditGroup[] {
     }
     const held = raw[block];
     const own = (isConfigBlock(held) ? walk(held, [block], view) : []).map((line) => {
+      const offered = view === 'grid' && line.path[1] === 'modes' ? unofferedGrid(raw) : undefined;
+      if (offered !== undefined) return { ...line, value: offered, applies: 'day' };
       const written =
         line.path[1] !== 'start' || view === 'year'
           ? undefined
