@@ -15930,14 +15930,16 @@ class CalendarCardPro extends LitElement {
     if (!row || !month || !probe) return;
     this._watchToolbarFonts();
 
-    const headingWidth = this._calendarBodyWidth(this.getBoundingClientRect().width);
-    const full = probe.getBoundingClientRect().width;
-    const rowBox = row.getBoundingClientRect();
-    const monthBox = month.getBoundingClientRect();
-    const blockBox = (
-      month.closest<HTMLElement>('.toolbar-identity') ?? month
-    ).getBoundingClientRect();
-    if (headingWidth <= 0 || full <= 0 || rowBox.width <= 0) return;
+    // In the card's own pixels: at full size it is first measured while its window still grows.
+    const widthOf = RowFit.widthsIn(row);
+    const headingWidth = this._calendarBodyWidth(widthOf(this));
+    const full = widthOf(probe);
+    const rowWidth = widthOf(row);
+    if (headingWidth <= 0 || full <= 0 || rowWidth <= 0) return;
+    const block = month.closest<HTMLElement>('.toolbar-identity') ?? month;
+    const scaled = RowFit.isScaled(row);
+    const monthBox = scaled ? RowFit.laidBox(month, block) : month.getBoundingClientRect();
+    const blockBox = scaled ? { left: 0, right: block.offsetWidth } : block.getBoundingClientRect();
 
     const style = getComputedStyle(row);
     const gap = parseFloat(style.columnGap) || 0;
@@ -15945,10 +15947,10 @@ class CalendarCardPro extends LitElement {
     // Its own width grows while the chips show, so the arrows' group is what is read.
     const navigation = row.querySelector<HTMLElement>('.date-navigation');
     const navigationRoom = row.querySelector('.toolbar-heading-end')
-      ? (navigation?.getBoundingClientRect().width ?? 0) + gap
+      ? (navigation ? widthOf(navigation) : 0) + gap
       : 0;
     const content =
-      rowBox.width - (parseFloat(style.paddingLeft) || 0) - (parseFloat(style.paddingRight) || 0);
+      rowWidth - (parseFloat(style.paddingLeft) || 0) - (parseFloat(style.paddingRight) || 0);
     const inset =
       style.direction === 'rtl' ? blockBox.right - monthBox.right : monthBox.left - blockBox.left;
     const room = content - inset;
@@ -17609,7 +17611,10 @@ class CalendarCardPro extends LitElement {
     if (!this.isConnected || !this._wantsLegendChips) return;
     this._watchToolbarFonts();
 
-    const cardWidth = this.getBoundingClientRect().width;
+    // In the card's own pixels: at full size it is first judged while its window still grows, when
+    // the row's padding would leave the chips no room.
+    const widthOf = RowFit.widthsIn(this);
+    const cardWidth = widthOf(this);
     if (cardWidth <= 0) return;
     // The To-dos view draws no chips, only the filter's button (backlog item 708): they are judged
     // on the calendar's heading row alone, a frame after the card returns to it (`_showTodos`).
@@ -17635,8 +17640,8 @@ class CalendarCardPro extends LitElement {
       return;
     }
 
-    const needed = chips.getBoundingClientRect().width;
-    const available = this._legendChipsRoom(lane);
+    const needed = widthOf(chips);
+    const available = this._legendChipsRoom(lane, widthOf);
     if (needed <= 0 || available === null) {
       ChipStrip.syncStripEdges(lane);
       return;
@@ -17654,9 +17659,7 @@ class CalendarCardPro extends LitElement {
     const plan = ToolbarFold.chipStripPlan({
       neededPx: needed,
       fitRoomPx: fitRoom,
-      firstChipsPx: [...chips.children]
-        .slice(0, 3)
-        .map((chip) => chip.getBoundingClientRect().width),
+      firstChipsPx: [...chips.children].slice(0, 3).map(widthOf),
       chipGapPx: parseFloat(getComputedStyle(chips).columnGap) || 0,
     });
     if (plan.mode === 'scroll' && scrolling) {
@@ -17708,14 +17711,15 @@ class CalendarCardPro extends LitElement {
    * must be. The same answer whichever layout is drawn. Negative while they overflow.
    *
    * @param lane - The chips' box
+   * @param widthOf - Reads a width in the card's own pixels
    * @returns The room, or null without layout
    */
-  private _legendChipsRoom(lane: HTMLElement): number | null {
+  private _legendChipsRoom(lane: HTMLElement, widthOf: (part: Element) => number): number | null {
     const row = lane.parentElement;
     const probe = row?.querySelector<HTMLElement>('.toolbar-month-probe');
     if (!row || !probe) return null;
-    const rowWidth = row.getBoundingClientRect().width;
-    const month = probe.getBoundingClientRect().width;
+    const rowWidth = widthOf(row);
+    const month = widthOf(probe);
     if (rowWidth <= 0 || month <= 0) return null;
 
     const rowStyle = getComputedStyle(row);
@@ -17730,7 +17734,7 @@ class CalendarCardPro extends LitElement {
       px(rowStyle.paddingLeft) -
       px(rowStyle.paddingRight) -
       (month + monthMargin) -
-      (navigation?.getBoundingClientRect().width ?? 0) -
+      (navigation ? widthOf(navigation) : 0) -
       2 * px(rowStyle.columnGap) -
       px(laneStyle.paddingLeft) -
       px(laneStyle.paddingRight) -

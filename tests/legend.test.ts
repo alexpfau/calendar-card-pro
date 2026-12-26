@@ -435,12 +435,15 @@ const layout = {
   lanePadding: 0,
   laneMargin: 0,
   only: 0,
+  // What a window still growing around the card draws it at.
+  scale: 1,
 };
 
 const LAYOUT_DEFAULTS = { ...layout };
 
 /** A box `left` to `right` on the toolbar's line. */
-function box(left: number, right: number): DOMRect {
+function box(from: number, to: number): DOMRect {
+  const [left, right] = [from * layout.scale, to * layout.scale];
   return {
     x: left,
     y: 0,
@@ -1154,6 +1157,19 @@ describe('chips too wide for the heading row', () => {
     Object.assign(layout, { card: 380, chips: 500 });
     return mount({ title: 'Family', toolbar: FOLDING, ...overrides });
   }
+
+  it('stay out where they fit, first measured while the full-size window still grows', async () => {
+    stubLayout();
+    // 380px less 16px on either side and 20px for the month leave room for 328px.
+    Object.assign(layout, { card: 380, chips: 300, rowPadding: 16, scale: 0.1 });
+    vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      return this.localName === 'calendar-card-pro-dev' ? layout.card : 0;
+    });
+    const card = await mount({ title: 'Family', toolbar: FOLDING });
+    expect(chips(card)).toHaveLength(3);
+  });
 
   it('fold into a button leading the action row, in the render after the measurement', async () => {
     const card = await mountFolded();

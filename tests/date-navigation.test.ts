@@ -349,9 +349,9 @@ function persistedEntries(): string[] {
  * `card` is the card's width, which `measure` keeps in step with the width it delivers, and
  * the heading row spans all of it, the month at its start. `probe` is the width of every month
  * in full laid over one another, `navigation` the width of the arrows' group, and `chips` the
- * width the chips need.
+ * width the chips need. `scale` is what a window still growing around the card draws it at.
  */
-const layout = { card: 0, probe: 0, navigation: 0, chips: 0 };
+const layout = { card: 0, probe: 0, navigation: 0, chips: 0, scale: 1 };
 
 /** The heading row's column gap, which the stubbed stylesheet reports. */
 const HEADING_GAP = 8;
@@ -362,8 +362,9 @@ function stubHeadingLayout(): void {
   vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
     this: HTMLElement,
   ) {
-    const box = (left: number, width: number) =>
-      ({
+    const box = (from: number, wide: number) => {
+      const [left, width] = [from * layout.scale, wide * layout.scale];
+      return {
         x: left,
         y: 0,
         left,
@@ -372,7 +373,8 @@ function stubHeadingLayout(): void {
         top: 0,
         bottom: 40,
         height: 40,
-      }) as DOMRect;
+      } as DOMRect;
+    };
     if (this.localName === 'calendar-card-pro-dev') return box(0, layout.card);
     if (this.classList.contains('toolbar-heading')) return box(0, layout.card);
     if (this.classList.contains('toolbar-month')) return box(0, layout.probe);
@@ -456,7 +458,7 @@ beforeEach(() => {
   EventUtils.clearPageStore();
   RecordingResizeObserver.instances = [];
   globalThis.ResizeObserver = RecordingResizeObserver as unknown as typeof ResizeObserver;
-  Object.assign(layout, { card: 0, probe: 0, navigation: 0, chips: 0 });
+  Object.assign(layout, { card: 0, probe: 0, navigation: 0, chips: 0, scale: 1 });
 });
 
 afterEach(async () => {
@@ -1953,6 +1955,20 @@ describe("the month's short form", () => {
 
     await measure(card, fullFrom() - 1);
     expect(month(card)).toBe('Jun 2026');
+  });
+
+  it('is chosen by the size the row is laid out at while the full-size window grows', async () => {
+    layout.scale = 0.1;
+    vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      return this.classList.contains('toolbar-heading') ? layout.card : 0;
+    });
+    const card = await mount();
+    await measure(card, fullFrom() - 1);
+    expect(month(card)).toBe('Jun 2026');
+    await measure(card, fullFrom());
+    expect(month(card)).toBe('June 2026');
   });
 
   it('draws the arrows large under size: large, and measures the month beside them again', async () => {
