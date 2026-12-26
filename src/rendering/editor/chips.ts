@@ -20,7 +20,7 @@ import { CHIP_LABELS } from './chip-labels';
 import { type FieldId, parseFieldId } from './field-index';
 import { fullSizeToolbarConfig } from './full-size';
 import { GATES, type GateData, firstUnmet, needsText } from './gates';
-import { agendaViews, namesUnknownLayout, startsInYear } from './layout-lines';
+import { agendaViews, namesUnknownLayout } from './layout-lines';
 import { LEGEND_OFF } from './normalize';
 import { PAGES } from './pages';
 import { configKeysForField } from './synthetic';
@@ -437,7 +437,7 @@ export function cardSwitcher(config: Readonly<Types.Config>, setup: TodoSetup): 
   const onTodos = setup.kind === 'mixed' && (config.view as string) === 'todos';
   const layout = onTodos
     ? setup.returnLayout
-    : startsInYear(config as unknown as Record<string, unknown>)
+    : (config.view as unknown) === 'year'
       ? 'year'
       : (VIEWS.find((view) => view === config.view) ?? 'list');
   return {

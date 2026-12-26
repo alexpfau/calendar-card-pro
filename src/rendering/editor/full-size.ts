@@ -9,7 +9,7 @@
  * are `audit.ts` › `fullSizeLines`, since Stored Settings already walks a card-shaped block.
  */
 
-import { HELD, fromAgenda, inheritedLayouts, startsInYear } from './layout-lines';
+import { HELD, fromAgenda, fullStartsInYear, inheritedLayouts } from './layout-lines';
 import { toNested, toWorking } from './profiles';
 import { DEFAULT_CONFIG, mergeConfig, toValidNumber } from '../../config/config';
 import { overlayConfig, overlayView, pressActionReaches } from '../../config/overlay';
@@ -91,7 +91,7 @@ const toolbarConfigOf = memoizeLast(
       ...(layouts && {
         toolbar: { ...(full.toolbar as object | undefined), view_switcher_layouts: layouts },
       }),
-      view: startsInYear({ overlay, [HELD]: held }, true)
+      view: fullStartsInYear({ overlay, [HELD]: held })
         ? 'year'
         : overlayView({ overlay } as Pick<Types.Config, 'overlay'>),
     } as unknown as Types.Config;

@@ -192,16 +192,14 @@ export function startingView(config: Readonly<Types.Config>): Types.EffectiveVie
 }
 
 /**
- * The layout the switcher always offers for being the start: Year where the card opens in it, which
- * no page shows, else {@link startingView}.
+ * The layout the switcher always offers for being the start: Year where the card opens in it, whose
+ * settings are the whole card's, else {@link startingView}.
  *
  * @param config - The card's configuration
  * @returns The layout whose checkbox stays checked
  */
 export function switcherStart(config: Readonly<Types.Config>): Types.EffectiveView {
-  return LayoutLines.startsInYear(config as unknown as Record<string, unknown>)
-    ? 'year'
-    : startingView(config);
+  return (config.view as unknown) === 'year' ? 'year' : startingView(config);
 }
 
 /**
@@ -253,9 +251,10 @@ export function workspaceFormData(
     weather_entity: weatherEntityOf(config),
     // The card's own `view`, not the layout the page projects: the switcher always offers the
     // layout the card opens in, whatever layout is being edited.
-    toolbar: Value.toolbarFormBlock({ ...projected, view: startingView(config) }),
+    toolbar: Value.toolbarFormBlock({ ...projected, view: switcherStart(config) }),
     overlay: Value.overlayFormBlock(projected),
     [Value.NARROW_KEY]: Value.narrowFormBlock(projected),
+    [LayoutLines.YEAR_KEY]: Value.yearFormBlock(config),
     idle_return: idleReturnFormBlock((projected as { idle_return?: unknown }).idle_return),
     // The To-dos page's settings, each at the value the card reads, on a card with lists alone.
     ...(todosApply(config) ? { todos: Value.todosFormBlock(projected) } : {}),

@@ -16,7 +16,7 @@ import { OVERLAY_DEFAULTS, overlaySize, overlayView } from '../../config/overlay
 import * as Types from '../../config/types';
 import { modesOf } from '../../config/v8/layouts';
 import { NARROW_BELOW } from '../../config/v8/resolve';
-import { WEEKS_SHOWN } from '../../config/v8/runtime';
+import { WEEKS_SHOWN, YEAR_ROWS } from '../../config/v8/runtime';
 import * as ViewConfig from '../../config/view';
 import { DRAWN_VIEWS } from '../../config/views';
 import { TODO_DEFAULTS, resolveTodos } from '../../todos/config';
@@ -396,9 +396,12 @@ function columnsWritten(value: string): unknown {
 /** What the form calls Summary's `lines: 0`, a day as long as its events need. */
 const ALL_LINES = 'all';
 
-/** A stored value as its dropdown names it: Summary's `lines: 0` is all of them. */
-export const asPicked = (name: string, value: unknown): unknown =>
-  name === 'lines' && value === 0 ? ALL_LINES : value;
+/** A stored value as its dropdown names it: Summary's `lines: 0` is all of them, Year's month 1 January. */
+export const asPicked = (name: string, value: unknown): unknown => {
+  if (value === 0 && name === 'lines') return ALL_LINES;
+  if (value === 0 && name === 'max_rows') return ROWS_ALL;
+  return value === 1 && name === 'start_month' ? 'january' : value;
+};
 
 /** Summary's `lines` as it is written: a number. */
 const linesWritten = (value: unknown): unknown =>
@@ -572,6 +575,12 @@ export function toStoredConfig(
   if (!holdsLine(authored, NARROW_KEY, draft[NARROW_KEY])) {
     draft[NARROW_KEY] = stripNarrowDefaults(draft[NARROW_KEY], authored?.[NARROW_KEY]);
     if (draft[NARROW_KEY] === undefined) delete draft[NARROW_KEY];
+  }
+
+  if (!holdsLine(authored, LayoutLines.YEAR_KEY, draft[LayoutLines.YEAR_KEY])) {
+    const year = stripYearDefaults(config, authored?.[LayoutLines.YEAR_KEY]);
+    if (year === undefined) delete draft[LayoutLines.YEAR_KEY];
+    else draft[LayoutLines.YEAR_KEY] = year;
   }
 
   const weather = unlessHeld('weather', () => stripWeatherDefaults(config, authored?.weather));
@@ -949,7 +958,7 @@ export function toolbarFormBlock(config: Readonly<Types.Config>): Record<string,
       }
       // The layouts the switcher offers, the starting one always among them, as its chips show.
       if (key === 'view_switcher_layouts') {
-        const start = LayoutLines.startsInYear(asRaw(config)) ? 'year' : config.view;
+        const start = config.view;
         const named = toolbar.switcherViews as ReadonlyArray<Types.EffectiveView>;
         return [key, DRAWN_VIEWS.filter((view) => view === start || named.includes(view))];
       }
@@ -1115,6 +1124,67 @@ function stripNarrowDefaults(block: unknown, authored?: unknown): unknown {
       value !== undefined &&
       (value !== NARROW_DEFAULTS[key] || (value !== SAME_START && holdsLine(authored, key, value))),
   );
+  return kept.length > 0 ? Object.fromEntries(kept) : undefined;
+}
+
+/** What the form calls `max_rows: 0`, as many trips as there are. */
+export const ROWS_ALL = 'all';
+
+/**
+ * Builds the `year` block as Year's page shows it: what its dropdowns name, each at what the card draws
+ * where nothing is written. The countdowns are the card's own there.
+ *
+ * @param config - Merged configuration
+ * @returns The block, every member but the calendars filled in
+ */
+export function yearFormBlock(config: Readonly<Types.Config>): Record<string, unknown> {
+  const held = asRaw(config)[LayoutLines.YEAR_KEY];
+  const block = Helpers.isConfigBlock(held) ? held : {};
+  const shows = (word: string, key: 'show_countdown' | 'show_countdown_allday') => {
+    const value = block[word] ?? config[key];
+    return value === true || (value as unknown) === 'once_per_day';
+  };
+  const month = block.start_month ?? 'current';
+  return {
+    ...block,
+    start: block.start ?? LayoutLines.opensUnnamed('year', asRaw(config)),
+    modes: block.modes ?? modesOf('year'),
+    months: String(block.months ?? 'auto'),
+    start_month: Number(month) === 1 ? 'january' : String(month),
+    max_rows: block.max_rows === 0 ? ROWS_ALL : String(block.max_rows ?? YEAR_ROWS),
+    countdown: shows('countdown', 'show_countdown'),
+    countdown_allday: shows('countdown_allday', 'show_countdown_allday'),
+  };
+}
+
+/** A setting of Year's page as it is written: a number where its dropdown answers in text. */
+const yearWritten = (value: unknown): unknown =>
+  value === ROWS_ALL ? 0 : typeof value === 'string' && /^\d+$/.test(value) ? Number(value) : value;
+
+/**
+ * The `year` block without what says nothing: every line that leaves the page as it would be without it,
+ * but for one the YAML holds already.
+ *
+ * @param config - Merged configuration
+ * @param authored - The block as the YAML holds it
+ * @returns The block, or undefined where nothing is left
+ */
+function stripYearDefaults(config: Readonly<Types.Config>, authored?: unknown): unknown {
+  const block = asRaw(config)[LayoutLines.YEAR_KEY];
+  if (!Helpers.isConfigBlock(block)) return block;
+  const shown = yearFormBlock(config);
+  const kept = Object.entries(block).flatMap(([key, value]): Array<[string, unknown]> => {
+    if (value === undefined) return [];
+    if (holdsLine(authored, key, value)) return [[key, value]];
+    if (key === 'sources') return Array.isArray(value) && value.length > 0 ? [[key, value]] : [];
+    const without = yearFormBlock({
+      ...config,
+      [LayoutLines.YEAR_KEY]: Object.fromEntries(
+        Object.entries(block).filter(([other]) => other !== key),
+      ),
+    } as Types.Config);
+    return deepEqual(without[key], shown[key]) ? [] : [[key, yearWritten(value)]];
+  });
   return kept.length > 0 ? Object.fromEntries(kept) : undefined;
 }
 

@@ -23,6 +23,8 @@ toolbar:
   2027", ‹ and › turn a whole year, and the home button comes back.
 - **It needs a wide card.** From about 600 px a year has room for its 31 days. A narrower card, such as
   one on a phone, shows the same year as [a list of dates](#a-year-as-a-list-of-dates).
+- **In the visual editor,** Year has a row under **Layouts**: pick it there to start in it, or open it for
+  every setting on this page.
 - **Every calendar's events are loaded for the whole year** when the card first shows one, and for
   another year when you turn to it.
 

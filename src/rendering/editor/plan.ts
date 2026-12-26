@@ -62,6 +62,7 @@ import {
   TODO_ONLY_COPIES,
   TODO_PAGES,
   WHOLE_CARD_PAGES,
+  YEAR_PAGES,
   isBorrowed,
   placementOf,
 } from './pages';
@@ -1522,7 +1523,9 @@ function entryLayouts(
   const place = entryPlace(ctx);
   if (place === undefined) return undefined;
   const across = acrossFor(place.entities[place.index], ctx);
-  return { of: across.layoutsOf.get(field.node.name) ?? across.views, all: across.views };
+  const of = across.layoutsOf.get(field.node.name) ?? across.views;
+  // Year is no layout an option is missing from, unless the option names it.
+  return { of, all: across.views.filter((view) => view !== 'year' || of.includes(view)) };
 }
 
 /**
@@ -1575,13 +1578,11 @@ export function planEntry(
  *
  * @param id - Field id
  * @param ctx - Plan context
- * @returns `true` on Card & Header, Events, Weather & Language and Taps & Refresh
+ * @returns `true` on Card & Header, Events, Weather & Language, Taps & Refresh, To-dos and Year
  */
 function onWholeCardPage(id: FieldId, ctx: PlanCtx): boolean {
   const page = ctx.page ?? placementOf(id)?.page;
-  return (
-    page !== undefined && (WHOLE_CARD_PAGES.has(page as never) || TODO_PAGES.has(page as never))
-  );
+  return [WHOLE_CARD_PAGES, TODO_PAGES, YEAR_PAGES].some((pages) => pages.has(page as never));
 }
 
 /**

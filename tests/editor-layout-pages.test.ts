@@ -353,10 +353,10 @@ describe('the start and the switcher’s list', LONG, () => {
     expect(modes(['column', ...rest])).toEqual(['summary', 'day_cards']);
   });
 
-  it('shows a start in Year as the List it draws, on the card and full size, and keeps the line', () => {
+  it('shows a start in Year, full size’s as the List its page has, and keeps the line', () => {
     const card = { ...base, view: 'year', overlay: { view: 'year' } };
     const working = toViews(card);
-    expect([working.view, (working.overlay as Raw).view]).toEqual(['list', 'list']);
+    expect([working.view, (working.overlay as Raw).view]).toEqual(['year', 'list']);
     expect(fullSizeSummary(working).view).toBe('list');
     expect(toLayouts(working)).toEqual(card);
     const answer = read(card, {}) as unknown as Surfaces;
@@ -514,15 +514,12 @@ describe('the start and the switcher’s list', LONG, () => {
           }) as Raw;
           const after = read(saved, {}) as unknown as Surfaces;
           const at = JSON.stringify([card, view, lists]);
-          // A card that opens in Year draws List until Year is built, so picking List says nothing.
-          const stays = view === 'list' && card.view === 'year';
-          const start = stays ? 'year' : view;
-          expect([at, after.card.start]).toEqual([at, start]);
+          expect([at, after.card.start]).toEqual([at, view]);
           const kept = (lists ?? list ?? before.card.offers) as string[];
           expect([at, after.card.offers]).toEqual([
             at,
             expect.arrayContaining([
-              start,
+              view,
               ...kept
                 .filter((each) => after.card.kind !== 'none' || each !== 'todos')
                 .filter((each) => (VIEWS as readonly string[]).includes(each)),

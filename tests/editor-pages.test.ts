@@ -169,7 +169,7 @@ describe('a search by a page’s title', () => {
         [...editor.shadowRoot!.querySelectorAll<HTMLElement>('[data-focus^="nav:"]')].map(
           (row) => ({
             page: row.dataset.focus!.slice('nav:'.length),
-            title: row.querySelector('.nav-title')!.textContent!.trim(),
+            title: row.querySelector('.nav-title, .display-label')!.textContent!.trim(),
           }),
         );
       const rows = read();

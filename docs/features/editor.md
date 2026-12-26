@@ -25,7 +25,7 @@ calendars and lists, the settings the whole card shares, and its layouts, each l
 | **⋯ Editor Preferences**       | Show YAML Option Names, at the end of the search row                                                                                                                             |
 | **Profiles**                   | The card's [profiles](#profiles), a row each with its calendars and lists, then Add and All Calendars & Lists                                                                    |
 | **Whole Card**                 | The pages whose settings are the same in every layout, a row each saying in one line what the page holds                                                                         |
-| **Layouts**                    | Agenda, Grid and Month, a row each with its picture, then Layout Defaults and **Narrow Start**; see [Options for the Selected View](#options-for-the-selected-view)              |
+| **Layouts**                    | Agenda, Grid, Month and Year, a row each with its picture, then Layout Defaults and **Narrow Start**; see [Options for the Selected View](#options-for-the-selected-view)        |
 | **Full Size**                  | **Full-Size Settings**, what the card opens with full size; see [Full-Size Settings](#full-size-settings)                                                                        |
 | **More**                       | [Stored Settings](#stored-settings) and Start From an Example                                                                                                                    |
 
@@ -66,6 +66,11 @@ through every day.
 
 The mode a layout opens in always stays checked under Viewers Can Pick, and so does the one a
 narrow card opens in, marked **Narrow Start**.
+
+[Year](/features/year-view) has one page for all it has. **Calendars in Year** is a checkbox per calendar,
+to leave out what fills every week. **Opens In** chooses Planner, Month Columns or Dates, **Viewers Can
+Pick** which of them viewers get, **Months Side by Side** how many Month Columns shows, and **First
+Month** where the year begins. Then come **Trips Stacked per Month** and, for Dates, the countdowns.
 
 The topics of both open on what their modes share. To give one mode a value of its own, pick it in
 the bar at the top; see [One Mode at a Time](#one-mode-at-a-time).

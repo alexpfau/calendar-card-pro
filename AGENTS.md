@@ -2888,6 +2888,16 @@ outside `layout-lines.ts`. Its topics open on one mode where the card says more 
 than for all of Agenda (`layout-lines.ts` › `homeMode`), as every card from before v8 does: on All such
 a card's own values would stand under their settings as another mode's.
 
+**Year is a layout with one page of whole-card settings.** It has no block in `VIEW_BLOCKS` and no
+workspace: it takes so little of what the other layouts do that its settings are `card:year.*`, in a
+`year` block of the working form as Narrow Start's are in `narrow` (`schemas/year.ts`, `value.ts` ›
+`yearFormBlock`). `layout-lines.ts` › `YEAR_LINES` says where each stands in the YAML; `start` is
+`year.mode` there, and `countdown` is `year.show_countdown`, named apart from the card's own option,
+which half the editor looks up by name. A line under one of its modes has no setting and is kept as
+written. A calendar's option counts Year among its layouts only where `ENTITY_VIEW_SCOPE` names it.
+`config.view` can be `year`: ask `routing.ts` › `switcherStart` for the start, and `startingView` for the
+layout whose pages stand in for it.
+
 **The bar is the one thing in the editor that stays in view**, as `.mode-slot`, by `position: sticky`
 where Home Assistant's dialog lets it and by `views/pinned-bar.ts` where it does not: below 900 px the
 editor sits in a pane that could scroll and never does. Whatever scrolls to a setting leaves room for

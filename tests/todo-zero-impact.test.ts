@@ -369,6 +369,12 @@
  * open. Now & Next's help in `editor-page-card-header*` lost its "Two lines", and
  * `editor-page-narrow-cards` offers Agenda where it had List and Day Cards. Nothing in a card's own
  * record moved.
+ *
+ * Year's page in the editor (backlog item 777) moves editor records alone. `editor-overview` has a row
+ * more under Layouts, and the page a record of its own. Search has its page and its eight settings, and
+ * Year among Starting Layout's words. A calendar's Shade Its Days says "Only in Month and Year" where it
+ * said Month, and `editor-activity` has what one page more reads and observes. Nothing in a card's own
+ * record moved.
  */
 
 import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';

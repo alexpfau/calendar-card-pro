@@ -57,6 +57,7 @@ import {
   type PageDef,
   type PageId,
   TODO_PAGES,
+  YEAR_PAGES,
   isBorrowed,
   isUnscopedPage,
   keepsNoLayoutCopy,
@@ -81,6 +82,7 @@ import type * as Types from '../../config/types';
 import { OLD_BLOCKS, type Place, modesOf } from '../../config/v8/layouts';
 import type { Mode } from '../../config/v8/types';
 import * as ViewConfig from '../../config/view';
+import { DRAWN_VIEWS } from '../../config/views';
 import { configuredCalendarName, homeAssistantName } from '../../utils/calendar-names';
 import * as Helpers from '../../utils/helpers';
 
@@ -1282,14 +1284,12 @@ function startingLayoutRow(ctx: SearchCtx): SearchEntry {
   // To-dos is one of the starts on a card with to-do lists and a calendar, read with its YAML
   // (spec §18.1); a card without lists reads `view: todos` as List, as it always did.
   const todos = todosMixed(ctx.config);
-  const views: ReadonlyArray<Types.SwitcherEntry> = todos
-    ? [...ViewConfig.VIEWS, 'todos']
-    : ViewConfig.VIEWS;
+  const views: ReadonlyArray<Types.SwitcherEntry> = todos ? [...DRAWN_VIEWS, 'todos'] : DRAWN_VIEWS;
   // Else the layout the overview checks, `view: todos` read as the card reads it.
   const shown =
     todos && todoSetupOf(ctx.plan.config as Types.Config, ctx.plan.raw).startsOnTodos
       ? 'todos'
-      : Routing.startingView(ctx.config);
+      : Routing.switcherStart(ctx.config);
   const waits = todoOnly(ctx.config);
   const data: GateData = { card: ctx.data };
   return {
@@ -1372,7 +1372,11 @@ export function buildSearchIndex(ctx: SearchCtx): ReadonlyArray<SearchEntry> {
     if (TODO_PAGES.has(page.id) && !lists) continue;
     // A card with lists alone has no layout, so no layout's topic, whose values it never reads
     // (spec §18.1, backlog item 608); Card Height is found on Card & Header, as below.
-    if (listsAlone && (!isUnscopedPage(page.id) || NARROW_PAGES.has(page.id))) continue;
+    if (
+      listsAlone &&
+      (!isUnscopedPage(page.id) || NARROW_PAGES.has(page.id) || YEAR_PAGES.has(page.id))
+    )
+      continue;
     rows.push(pageRow(page, ctx));
     for (const heading of page.headings) {
       // A copy or a reference is found once, where its home is. But on a card of lists alone,

@@ -13,10 +13,11 @@ import { SIDEBAR_MAX_WIDTH, SIDEBAR_MIN_WIDTH } from '../../../todos/sidebar-wid
 import type { HaFormSchema, SelectOption } from '../ha-form';
 import type { SchemaCtx, SubformDef } from '../panels';
 import { blockScope, bool, color, multiSelect, options, select, text } from './common';
-import { narrowDraws } from '../layout-lines';
+import { YEAR_KEY, narrowDraws } from '../layout-lines';
 import { LEGEND_EDITOR_VALUES } from '../normalize';
 import { switcherValues, todoOnly, todosApply, todosMixed } from '../todos';
 import { NARROW_KEY, SAME_START, narrowFormBlock } from '../value';
+import { yearSchema } from './year';
 import { SWITCHER_LAYOUTS } from '../workspace';
 
 /** The leading icon of each toolbar button's panel: one icon for every button, not its own. */
@@ -172,7 +173,9 @@ export function buildCardSchema(ctx: SchemaCtx): HaFormSchema[] {
           ]
         : []),
     ]),
-    ...(calendars ? [blockScope(NARROW_KEY, narrowSchema(ctx, mixed))] : []),
+    ...(calendars
+      ? [blockScope(NARROW_KEY, narrowSchema(ctx, mixed)), blockScope(YEAR_KEY, yearSchema(ctx))]
+      : []),
     ...(lists
       ? [
           blockScope('todos', [

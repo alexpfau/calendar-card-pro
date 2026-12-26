@@ -101,6 +101,12 @@ describe('Layouts and the preview', () => {
       ],
       ['grid', 'Grid', 'Grid Settings', 'Grid Days side by side on an hour axis'],
       ['month checked', 'Month', 'Month Settings', 'Month A whole month, a row per week'],
+      [
+        'year',
+        'Year',
+        'Year Settings',
+        'Year Twelve months at once, or a list of the year’s dates',
+      ],
     ]);
     // The radio is the only thing in its zone, and the name sits in the button, not the label.
     expect(rows.every((row) => row.querySelector('.layout-pick')!.children.length === 1)).toBe(

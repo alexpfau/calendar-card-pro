@@ -7,6 +7,7 @@ import * as Config from '../../../config/config';
 import * as Types from '../../../config/types';
 import { OLD_BLOCKS, modesOf } from '../../../config/v8/layouts';
 import * as ViewConfig from '../../../config/view';
+import { DRAWN_VIEWS } from '../../../config/views';
 import { intlLocales } from '../../../translations/intl-locales';
 import * as Helpers from '../../../utils/helpers';
 import { sectionRows } from '../../../utils/sections';
@@ -70,8 +71,8 @@ export function layoutName(language: string, view: Types.SwitcherEntry): string 
  */
 function viewOptions(language: string, todos: boolean): SelectOption[] {
   const entries: ReadonlyArray<Types.SwitcherEntry> = todos
-    ? [...ViewConfig.VIEWS, 'todos']
-    : ViewConfig.VIEWS;
+    ? [...DRAWN_VIEWS, 'todos']
+    : DRAWN_VIEWS;
   return entries.map((view) => ({
     value: view,
     label: lookup(language, `view.option.${view}.label`) ?? humanize(view),

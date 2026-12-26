@@ -408,6 +408,26 @@ export interface PickerHooks {
 }
 
 /**
+ * The calendar an event is from that a part of Year draws, by what a press on the part opens
+ * (`year/planner.ts`), or by the one inside it.
+ *
+ * @param element - The part, in the card
+ * @returns The calendar, or undefined for a part that stands for no single event
+ */
+export function sourceOf(element: Element): string | undefined {
+  type Tapped = Element & { calendarCardEventTap?: { event?: { _entityId?: string } } };
+  const of = (each: Element | null) => (each as Tapped | null)?.calendarCardEventTap?.event;
+  // A row of Dates holds its event on the part of it that opens.
+  const row = of(element.querySelector('.year-item-press'));
+  if (row) return row._entityId;
+  for (let each: Element | null = element; each; each = each.parentElement) {
+    const event = of(each);
+    if (event) return event._entityId;
+  }
+  return undefined;
+}
+
+/**
  * The layout a part's card draws at the moment, which its width may have chosen.
  *
  * @param element - The part, in the card

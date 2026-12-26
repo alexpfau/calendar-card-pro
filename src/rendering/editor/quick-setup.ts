@@ -21,7 +21,15 @@
 
 import { type AuditGroup, type AuditLine, auditGroups } from './audit';
 import * as Days from './calendar-days';
-import { HELD, holdsLayoutLines, monthModeOf, opensIn, otherLines, settled } from './layout-lines';
+import {
+  HELD,
+  YEAR_KEY,
+  holdsLayoutLines,
+  monthModeOf,
+  opensIn,
+  otherLines,
+  settled,
+} from './layout-lines';
 import * as Profiles from './profiles';
 import * as Routing from './routing';
 import { gridBand } from './split-review';
@@ -71,7 +79,8 @@ function ownedByCard(key: string): boolean {
     key.startsWith('_') ||
     key === 'config_version' ||
     key === 'views' ||
-    (LAYOUT_NAMES as ReadonlyArray<string>).includes(key) ||
+    // No story draws Year or asks about it, so its settings are the user's.
+    (key !== YEAR_KEY && (LAYOUT_NAMES as ReadonlyArray<string>).includes(key)) ||
     Value.VIEW_BLOCK_KEYS.includes(key) ||
     Helpers.hasOwn(Config.DEFAULT_CONFIG, key) ||
     Helpers.hasOwn(Config.DEPRECATED_CONFIG_MAP, key)

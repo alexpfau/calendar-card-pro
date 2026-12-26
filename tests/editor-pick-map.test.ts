@@ -303,9 +303,12 @@ describe('Pick From Preview part map', () => {
     expect(elements).toBeGreaterThan(300);
     // Each selector of a group on its own, so one gone stale beside a live one still fails.
     expect(
-      PICK_PARTS.flatMap(([selectors]) => selectors.split(', ')).filter(
-        (each) => !matched.has(each),
-      ),
+      // Year's are `editor-pick-year.test.ts`'s, whose file the card fetches.
+      PICK_PARTS.filter(
+        ([, target]) => !('source' in target) && !('page' in target && target.page === 'year'),
+      )
+        .flatMap(([selectors]) => selectors.split(', '))
+        .filter((each) => !matched.has(each)),
     ).toEqual([]);
     expect([...new Set(unmapped)]).toEqual([]);
     // What each part takes in from inside it, pinned whole: a part whose own entry goes missing
@@ -472,6 +475,8 @@ describe('Pick From Preview part map', () => {
       '.grid-day-body layout:time_grid.hour_height',
       '.month-narrow-marks, .month-narrow .month-day layout:month.min_day_width',
       '.month-day-list-more, .month-day-list-rows, .month-day-list layout:month.narrow_card_height',
+      '.year-pill, .columns-pill card:year.max_rows',
+      '.year-name, .year-month-name, .columns-name card:year.start_month',
     ]);
   });
 
