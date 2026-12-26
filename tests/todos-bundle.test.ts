@@ -303,7 +303,7 @@ const KIT_SHAPES: Readonly<Record<number, readonly string[]>> = {
   // on this device, a lane of theirs for the rest, and how many of a day's to-dos have a date alone (970).
   // A write asks the card to judge the viewer's conditions before it reads whom it goes to, and an add
   // reads its fields again as it goes (953); a list that failed is asked for again on its own (942).
-  250: ['61638d9d71c99e0a'],
+  250: ['fcf9e2283d8a8231'],
 };
 
 describe('the kit version', () => {
