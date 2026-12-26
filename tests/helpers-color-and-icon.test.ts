@@ -78,12 +78,23 @@ describe('convertToRGBA turns a configured opacity into a CSS alpha', () => {
 
   it('applies the alpha to a literal color the browser resolves to rgb()', () => {
     stubResolvedColor('rgb(255, 0, 0)');
-    expect(Helpers.convertToRGBA('#ff0000', 30)).toBe('rgba(255, 0, 0, 0.3)');
+    expect(Helpers.convertToRGBA('red', 30)).toBe('rgba(255, 0, 0, 0.3)');
   });
 
   it('replaces the alpha of a literal color that already resolves to rgba()', () => {
     stubResolvedColor('rgba(18, 52, 86, 0.5)');
-    expect(Helpers.convertToRGBA('#123456', 40)).toBe('rgba(18, 52, 86, 0.4)');
+    expect(Helpers.convertToRGBA('hsl(210 65% 20% / 50%)', 40)).toBe('rgba(18, 52, 86, 0.4)');
+  });
+
+  it.each([
+    ['#18f', 'rgba(17, 136, 255, 0.2)'],
+    ['#18f8', 'rgba(17, 136, 255, 0.2)'],
+    ['#8E24AA', 'rgba(142, 36, 170, 0.2)'],
+    ['#8e24aa80', 'rgba(142, 36, 170, 0.2)'],
+  ])('reads %s as the browser does, asking it for no layout', (color, expected) => {
+    const computed = vi.spyOn(window, 'getComputedStyle');
+    expect(Helpers.convertToRGBA(color, 20)).toBe(expected);
+    expect(computed).not.toHaveBeenCalled();
   });
 
   it('leaves transparent alone rather than tinting it black', () => {

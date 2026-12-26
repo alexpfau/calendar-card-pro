@@ -369,8 +369,10 @@ export class GridRoom {
     const beside = fits(area.clientHeight - head - HOURS_KEPT);
     const rows = Math.max(1, Math.min(beside, Math.max(2, fits(area.clientHeight * BAND_SHARE))));
     if (rows === this.rows) return;
+    // Every row is drawn, and has room: drawn again it would be the same.
+    const whole = tracks.length <= rows && !band.querySelector('.grid-more');
     this.rows = rows;
-    this._host.requestUpdate();
+    if (!whole) this._host.requestUpdate();
   }
 
   /**
