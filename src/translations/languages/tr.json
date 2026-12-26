@@ -40,6 +40,7 @@
   "notConfirmedIn": "Henüz onaylanmadı: {calendars}",
   "eventSeriesChanged": "Bu seri başka bir yerde değiştirildi. Bu değişiklik kaydedilmedi.",
   "eventSeriesUnchecked": "Bu seri denetlenemedi, bu yüzden hiçbir şey kaydedilmedi. Lütfen yeniden deneyin.",
+  "eventSeriesBound": "Bu günden itibaren serinin gelecekteki tüm etkinlikleri değiştirilemez. Yalnızca bu etkinlik değiştirilebilir.",
   "filterTotal": "Takvim filtresi, {count} takvim",
   "showAll": "Tümünü göster",
   "hideAll": "Tümünü gizle",

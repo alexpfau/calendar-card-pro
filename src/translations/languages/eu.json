@@ -48,6 +48,7 @@
   "notConfirmedIn": "Oraindik berretsi gabe: {calendars}",
   "eventSeriesChanged": "Serie hau beste leku batean aldatu da. Aldaketa hau ez da gorde.",
   "eventSeriesUnchecked": "Ezin izan da serie hau egiaztatu, beraz, ez da ezer gorde. Saiatu berriro.",
+  "eventSeriesBound": "Egun honetatik aurrera ezin dira serieko etorkizuneko gertaera guztiak aldatu. Gertaera hau bakarrik alda daiteke.",
   "filterTotal": "Egutegi-iragazkia, {count} egutegi",
   "showAll": "Erakutsi guztiak",
   "hideAll": "Ezkutatu guztiak",

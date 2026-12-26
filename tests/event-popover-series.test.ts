@@ -1,7 +1,7 @@
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
 
 import type * as Types from '../src/config/types';
-import type { PopoverParams } from '../src/interaction/popover-model';
+import { type PopoverParams, seriesWindow } from '../src/interaction/popover-model';
 import { EVENT_POPOVER_TAG } from '../src/rendering/event-popover';
 import * as Zone from '../src/utils/zone';
 import { createZoneEngine } from '../src/zone/engine';
@@ -92,6 +92,8 @@ async function open(
 
 const CHANGED = 'This series was changed elsewhere. This change wasn’t saved.';
 const UNCHECKED = 'This series couldn’t be checked, so nothing was saved. Please try again.';
+const BOUND =
+  'All future events of this series can’t be changed from this day. Only this event can.';
 // Changed there from a later day on: the series ends its rule before that day.
 const ENDED = 'FREQ=WEEKLY;UNTIL=20261116T160000;BYDAY=TU';
 
@@ -249,5 +251,99 @@ describe('a series that may have been changed elsewhere', () => {
     answer([row('2026-11-03')]);
     await vi.waitFor(() => expect(popover.closed).toHaveBeenCalledTimes(1));
     expect(popover.writes()).toEqual([]);
+  });
+});
+
+describe('a series changed on some of its days earlier', () => {
+  // As Local Calendar answers for nine Tuesdays, read off `ical` 14.3.1 after each change.
+  const DAYS = ['11-03', '11-10', '11-17', '11-24', '12-01', '12-08', '12-15', '12-22', '12-29'];
+  const NINE = 'FREQ=WEEKLY;COUNT=9;BYDAY=TU';
+  const FIRST = 'FREQ=WEEKLY;UNTIL=20261130T160000;BYDAY=TU';
+  const LATER = 'FREQ=WEEKLY;COUNT=5;BYDAY=TU';
+  type Rule = (index: number) => string | null;
+  const split: Rule = (index) => (index < 4 ? FIRST : LATER);
+  const alone =
+    (rule: Rule, day: number): Rule =>
+    (index) =>
+      index === day ? null : rule(index);
+  const nine: Rule = () => NINE;
+  const calendar = (rule: Rule) => DAYS.map((day, index) => row(`2026-${day}`, rule(index)));
+  const on = (rule: Rule, index: number) => ({
+    dtstart: `2026-${DAYS[index]}T16:00:00+00:00`,
+    dtend: `2026-${DAYS[index]}T17:00:00+00:00`,
+    rrule: rule(index) ?? undefined,
+    recurrence_id: `2026${DAYS[index].replace('-', '')}T160000`,
+  });
+
+  /** From which days all future events can't be changed, of each series. */
+  const series: Array<[string, Rule, number[]]> = [
+    ['never changed', nine, []],
+    ['changed from the fifth day on', split, [0, 4]],
+    ['with the third day changed alone', alone(nine, 2), [0, 2]],
+    ['with a day of its later part changed alone', alone(split, 5), [0, 4, 5]],
+    // The second day may be the first of a part, for all its rows say.
+    ['with its first day changed alone', alone(nine, 0), [0, 1]],
+    ['whose integration names no rule', () => null, []],
+  ];
+
+  it.each(
+    series.flatMap(([what, rule, days]) =>
+      DAYS.map((day, index) => [what, day, rule, index, days.includes(index)] as const),
+    ),
+  )('%s: from %s', async (_what, _day, rule, index, bound) => {
+    // Another series of the same calendar, with a rule of its own.
+    const rows = [row('2026-11-05', 'FREQ=DAILY', 'u-piano'), ...calendar(rule)];
+    const popover = await open(() => rows, on(rule, index));
+    await popover.save();
+    if (bound) {
+      await vi.waitFor(() => expect(popover.said()).toBe(BOUND));
+      expect(popover.writes()).toEqual([]);
+      expect(popover.updated).not.toHaveBeenCalled();
+      await popover.save('');
+    }
+    await vi.waitFor(() => expect(popover.closed).toHaveBeenCalledTimes(1));
+    expect(popover.writes()).toHaveLength(1);
+    expect(popover.writes()[0]).toMatchObject({ recurrence_range: bound ? '' : 'THISANDFUTURE' });
+  });
+
+  it('still moves to another calendar from any day with a rule, which deletes no other day', async () => {
+    const popover = await open(() => calendar(split), on(split, 0));
+    await popover.save('THISANDFUTURE', { calendarId: ANNA.id });
+    await vi.waitFor(() => expect(popover.closed).toHaveBeenCalledTimes(1));
+    expect(popover.writes()).toMatchObject([
+      { type: 'calendar/event/create', event: { rrule: FIRST } },
+      { type: 'calendar/event/delete', recurrence_range: 'THISANDFUTURE' },
+    ]);
+  });
+
+  it('reads all it needs in one answer, all-day events too', async () => {
+    const date = (day: string) => ({ start: { date: day }, end: { date: '2027-01-01' } });
+    const rows = calendar(split).map((each, index) => ({
+      ...each,
+      ...date(`2026-${DAYS[index]}`),
+    }));
+    const entry = { ...on(split, 4), dtstart: '2026-12-01', dtend: '2026-12-02' };
+    const popover = await open(() => rows, entry);
+    await popover.save();
+    await vi.waitFor(() => expect(popover.said()).toBe(BOUND));
+    expect(popover.callApi).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    [undefined, -403, 403],
+    ['FREQ=DAILY;COUNT=9', -403, 403],
+    ['FREQ=YEARLY;INTERVAL=2', -732, 732],
+    ['FREQ=MONTHLY;INTERVAL=18;BYDAY=1TU', -558, 558],
+    ['FREQ=YEARLY;INTERVAL=40', -1827, 1827],
+    // Past its end, where a part changed earlier goes on.
+    ['FREQ=WEEKLY;UNTIL=20261130T160000;BYDAY=TU', -403, 403],
+    ['INTERVAL=1;FREQ=WEEKLY;UNTIL=20290101T000000Z', -403, 797],
+    ['FREQ=DAILY;UNTIL=20990101', -403, 1827],
+  ])('asks for 13 months, or further where %s needs it', (storedRule, back, ahead) => {
+    const start = new Date(Date.UTC(2026, 10, 3, 16));
+    const end = new Date(Date.UTC(2026, 10, 3, 17));
+    const days = (from: Date, to: Date) => Math.round((to.getTime() - from.getTime()) / 86400000);
+    const span = seriesWindow({ times: { allDay: false, start, end }, storedRule } as never);
+    expect([days(start, span.start), days(end, span.end)]).toEqual([back, ahead]);
   });
 });

@@ -48,6 +48,7 @@
   "notConfirmedIn": "Dar nepatvirtinta: {calendars}",
   "eventSeriesChanged": "Ši serija pakeista kitur. Šis pakeitimas neišsaugotas.",
   "eventSeriesUnchecked": "Šios serijos nepavyko patikrinti, todėl niekas neišsaugota. Bandykite dar kartą.",
+  "eventSeriesBound": "Nuo šios dienos negalima pakeisti visų būsimų serijos įvykių. Galima pakeisti tik šį įvykį.",
   "filterTotal": "Kalendorių filtras, kalendorių: {count}",
   "showAll": "Rodyti visus",
   "hideAll": "Slėpti visus",

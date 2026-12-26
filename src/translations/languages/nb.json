@@ -40,6 +40,7 @@
   "notConfirmedIn": "Ikke bekreftet ennå: {calendars}",
   "eventSeriesChanged": "Denne serien ble endret et annet sted. Denne endringen ble ikke lagret.",
   "eventSeriesUnchecked": "Denne serien kunne ikke kontrolleres, så ingenting ble lagret. Prøv igjen.",
+  "eventSeriesBound": "Fra denne dagen kan ikke alle fremtidige hendelser i serien endres. Bare denne hendelsen kan endres.",
   "filterTotal": "Kalenderfilter, {count} kalendere",
   "showAll": "Vis alle",
   "hideAll": "Skjul alle",

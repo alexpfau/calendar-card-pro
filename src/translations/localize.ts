@@ -27,6 +27,8 @@ export type CardTranslations = Types.Translations &
     eventSeriesChanged: string;
     /** Said in place of saving a series that Home Assistant didn't answer for. */
     eventSeriesUnchecked: string;
+    /** Said in place of saving all future events of a series from a day that would lose others. */
+    eventSeriesBound: string;
     setup: string;
     datePickerTitle: string;
     datePickerMonth: string;

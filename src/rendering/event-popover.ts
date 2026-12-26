@@ -173,7 +173,7 @@ type StringKey = keyof typeof T;
 const UNKNOWN_ERROR = 'Unknown error';
 
 /** Why a change to a series is not saved, by the sentence that says so. */
-type SeriesProblem = 'eventSeriesChanged' | 'eventSeriesUnchecked';
+type SeriesProblem = 'eventSeriesChanged' | 'eventSeriesUnchecked' | 'eventSeriesBound';
 
 const FREQUENCIES = ['none', 'daily', 'weekly', 'monthly', 'yearly'] as const;
 const WEEKDAYS: RRule.Weekday[] = ['MO', 'TU', 'WE', 'TH', 'FR', 'SA', 'SU'];
@@ -830,7 +830,7 @@ export class EventPopover extends Shell.PopoverShell {
     this._error = undefined;
     if (original && Model.changesSeries(params.entry, range)) {
       const revision = Zone.currentRevision();
-      const problem = await this._seriesProblem(hass, params, original);
+      const problem = await this._seriesProblem(hass, params, draft, original);
       // Outdated meanwhile, it closes without writing, as it would have before Save (`updated`).
       if (this._outdated || Zone.currentRevision() !== revision) {
         if (openId === this._openId) this._phase = 'edit';
@@ -896,28 +896,33 @@ export class EventPopover extends Shell.PopoverShell {
    * on elsewhere, a series ends its rule there. Written over with the rule it had, those days came
    * twice; written with the rule it has now, from its first day on, they were erased. So nothing is
    * written over a series that changed, nor over one nobody could ask about: a day lost this way
-   * can't be brought back.
+   * can't be brought back. Nor from a day that would take others along (`Model.losesDays`), except
+   * to another calendar, since a move adds the series there and deletes no more than it here.
    *
    * @param hass - Home Assistant
    * @param params - What the popover opened with
+   * @param draft - The draft
    * @param original - The draft the popover opened with
    * @returns Why nothing may be written, or undefined
    */
   private async _seriesProblem(
     hass: Types.Hass,
     { entry, calendarId }: Model.PopoverParams,
+    draft: Model.Draft,
     original: Model.Draft,
   ): Promise<SeriesProblem | undefined> {
     const rows = await readEvents(hass, calendarId, Model.seriesWindow(original));
     if (!rows) return 'eventSeriesUnchecked';
     // An integration may name several rows alike, of which one is the event.
-    const stands = rows.some(
+    const now = rows.find(
       (each) =>
         each.uid === entry?.uid &&
         (each.recurrence_id || undefined) === (entry?.recurrence_id || undefined) &&
         (each.rrule || undefined) === original.storedRule,
     );
-    return stands ? undefined : 'eventSeriesChanged';
+    if (!now) return 'eventSeriesChanged';
+    const stays = Boolean(entry?.recurrence_id) && draft.calendarId === calendarId;
+    return stays && Model.losesDays(rows, now) ? 'eventSeriesBound' : undefined;
   }
 
   /**

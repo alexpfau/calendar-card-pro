@@ -48,6 +48,7 @@
   "notConfirmedIn": "Nog niet bevestigd: {calendars}",
   "eventSeriesChanged": "Deze reeks is elders gewijzigd. Deze wijziging is niet opgeslagen.",
   "eventSeriesUnchecked": "Deze reeks kon niet worden gecontroleerd, dus er is niets opgeslagen. Probeer het opnieuw.",
+  "eventSeriesBound": "Vanaf deze dag kunnen niet alle toekomstige afspraken van de reeks worden gewijzigd. Alleen deze afspraak kan worden gewijzigd.",
   "filterTotal": "Kalenderfilter, {count} kalenders",
   "showAll": "Alles weergeven",
   "hideAll": "Alles verbergen",

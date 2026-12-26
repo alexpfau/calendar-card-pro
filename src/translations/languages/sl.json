@@ -40,6 +40,7 @@
   "notConfirmedIn": "Še ni potrjeno: {calendars}",
   "eventSeriesChanged": "Ta niz je bil spremenjen drugje. Ta sprememba ni bila shranjena.",
   "eventSeriesUnchecked": "Tega niza ni bilo mogoče preveriti, zato ni bilo nič shranjeno. Poskusite znova.",
+  "eventSeriesBound": "Od tega dne ni mogoče spremeniti vseh prihodnjih dogodkov niza. Spremeniti je mogoče samo ta dogodek.",
   "filterTotal": "Filter koledarjev, koledarji: {count}",
   "showAll": "Prikaži vse",
   "hideAll": "Skrij vse",
