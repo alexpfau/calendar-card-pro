@@ -2341,6 +2341,20 @@ describe('the day panel', () => {
       expect(hassActions.map(({ action }) => action)).toEqual(['hold']);
     });
 
+    it('adds on the panel’s day, above it, where the card’s hold adds', async () => {
+      const { card, panel } = await open({
+        event_tap_action: { action: 'details' },
+        hold_action: { action: 'add-event' },
+      });
+      await press(card, panel!, 600);
+      expect(isOpen(panel)).toBe(true);
+      const [{ dialogParams }] = popovers();
+      expect(dialogParams).toMatchObject({
+        mode: 'new',
+        times: { start: new Date(2026, 10, 10, 9), end: new Date(2026, 10, 10, 10) },
+      });
+    });
+
     it('is a tap where it lets go before a hold, and where nothing holds', async () => {
       const short = await open({
         event_tap_action: { action: 'details' },

@@ -327,7 +327,8 @@ function originOf(node: EventTarget | null): Feedback.PressOrigin | undefined {
 
 /**
  * How a press opens the add form (`_addEventAt`): on an event alone, on an event or a to-do from a
- * press on the card or a day, or from a +, whose form opens on what was added last in every layout.
+ * press on the card or a day, or from a + or the Day Panel, whose form opens on what was added last
+ * in every layout.
  */
 type AddForm = 'event' | 'press' | 'last';
 
@@ -844,10 +845,10 @@ class CalendarCardPro extends LitElement {
   private _pointerAddContext: Activation.DayHit | null = null;
   /**
    * The day the active press landed on, events walked past, which the card's own `overlay` action
-   * opens the card full size on (`_overlayDayAt`): read at pointer-down only while `tap_action` or
-   * `hold_action` is `overlay`.
+   * opens the card full size on, and its `add-event` adds on where the context names none
+   * (`_actionDayAt`): read at pointer-down only while `tap_action` or `hold_action` is one of them.
    */
-  private _pointerOverlayDay: number | null = null;
+  private _pointerActionDay: number | null = null;
   /** The day's add button the active press began on, if any; see `_derivedClick`. */
   private _pointerDayAdd: EventTarget | null = null;
   /**
@@ -1820,7 +1821,8 @@ class CalendarCardPro extends LitElement {
    *
    * @param target - The event and the accent color it is drawn in
    * @param origin - Where the press was, for the cue while the dialog loads
-   * @param day - The day the event was held on, which the card's `overlay` opens on
+   * @param day - The day the event was held on, which the card's `overlay` opens on and its
+   *   `add-event` adds on, as the panel's + does
    */
   private _runEventHold(
     target: Activation.EventTapTarget,
@@ -1835,7 +1837,7 @@ class CalendarCardPro extends LitElement {
         this,
         this.config,
         'hold',
-        this._cardActions(null, origin, day),
+        this._cardActions(null, origin, day, 'last'),
         this._shownEntries,
       );
     }
@@ -3338,17 +3340,19 @@ class CalendarCardPro extends LitElement {
    * How `handleAction` runs the actions only the card knows, for one press.
    *
    * @param context - Where the press landed, which `add-event` starts the new event on; none
-   *   for a press with no day under it, such as the keyboard on the card
+   *   for a press read by its day alone, or with no day under it, such as the keyboard on the card
    * @param origin - Where the press was, for the cue while the dialog loads
-   * @param overlayDay - The day the press landed on, which `overlay` opens the card full size on
-   *   (`_overlayDayAt`); none where it landed on no day, which opens on the date in view
-   * @param form - The form `add-event` opens: a press on the card's, or a toolbar button's own
+   * @param day - The day the press landed on, which `overlay` opens the card full size on and
+   *   `add-event` adds on where no context names one (`_actionDayAt`); none where it landed on no
+   *   day, which is the date in view to both
+   * @param form - The form `add-event` opens: a press on the card's, the Day Panel's, or a toolbar
+   *   button's own
    * @returns The callbacks
    */
   private _cardActions(
     context?: Activation.DayHit | null,
     origin?: Feedback.PressOrigin,
-    overlayDay?: number | null,
+    day?: number | null,
     form: AddForm = 'press',
   ): Actions.CardActionCallbacks {
     return {
@@ -3356,11 +3360,11 @@ class CalendarCardPro extends LitElement {
       refresh: () => this._requestRefresh(),
       addEvent: () => {
         if (!this._addTodoInLane(context ?? undefined, origin)) {
-          this._addEventAt(context ?? undefined, origin, undefined, form);
+          this._addEventAt(context ?? undefined, origin, day ?? undefined, form);
         }
       },
       reset: () => this._resetFromAction(),
-      overlay: () => this._openOverlay(origin, overlayDay ?? undefined),
+      overlay: () => this._openOverlay(origin, day ?? undefined),
       back: (action) => this._goBack(action),
     };
   }
@@ -9222,7 +9226,7 @@ class CalendarCardPro extends LitElement {
     this._pointerMonthPick = monthPick ?? null;
     this._pointerAmongRows = amongRows;
     this._pointerAddContext = addContext ?? null;
-    this._pointerOverlayDay = onLink ? null : (this._overlayDayAt(ev, path) ?? null);
+    this._pointerActionDay = onLink ? null : (this._actionDayAt(ev, path) ?? null);
     this._pointerDayAdd = onLink ? null : (this._dayAddAt(ev, path)?.element ?? null);
     this._pointerHandedTo = press?.handedTo ?? null;
     this._swipe.pointerSwipeable = swipeable;
@@ -9463,21 +9467,22 @@ class CalendarCardPro extends LitElement {
 
   /**
    * The day a press landed on, events walked past, for the card's own `overlay` action, which opens
-   * the card full size on that day: read only while `tap_action` or `hold_action` is `overlay`, so
-   * a tap on Thursday in a month opens Thursday, an event's line a wide month lays across the week
-   * included (`Activation.monthDayAt`). A press on no day opens on the date in view.
+   * the card full size on that day, and its `add-event`, which adds on it where `_addContextAt`
+   * finds none: read only while `tap_action` or `hold_action` is one of them, so a tap on Thursday
+   * in a month is Thursday's, an event's line a wide month lays across the week included
+   * (`Activation.monthDayAt`). A press on no day is the date in view's.
    *
    * @param ev - A pointer-down on `ha-card`
    * @param path - The path the press is read from (`_pressPath`)
    * @returns The day's local midnight, or undefined
    */
-  private _overlayDayAt(
+  private _actionDayAt(
     ev: PointerEvent,
     path: ReadonlyArray<EventTarget> | undefined,
   ): number | undefined {
-    const opens = (action: Types.ActionConfig | null | undefined) =>
-      action?.action === Constants.OVERLAY_ACTION;
-    if (!path || (!opens(this.config.tap_action) && !opens(this.config.hold_action))) {
+    const reads = (action: Types.ActionConfig | null | undefined) =>
+      action?.action === Constants.OVERLAY_ACTION || action?.action === Constants.ADD_EVENT_ACTION;
+    if (!path || (!reads(this.config.tap_action) && !reads(this.config.hold_action))) {
       return undefined;
     }
     const at = { x: ev.clientX, y: ev.clientY };
@@ -9683,7 +9688,7 @@ class CalendarCardPro extends LitElement {
       rect: row?.rect,
       ...(row?.words && { words: row.words }),
     };
-    const actions = this._cardActions(this._pointerAddContext, origin, this._pointerOverlayDay);
+    const actions = this._cardActions(this._pointerAddContext, origin, this._pointerActionDay);
     let ranOffEvents = false;
     let onDay = false;
     const drew = this._edits.drawingPress;
@@ -9853,7 +9858,7 @@ class CalendarCardPro extends LitElement {
     this._pointerMonthPick = null;
     this._pointerAmongRows = false;
     this._pointerAddContext = null;
-    this._pointerOverlayDay = null;
+    this._pointerActionDay = null;
     this._pointerDayAdd = null;
     this._pointerHandedTo = null;
     this._swipe.pointerSwipeable = false;
@@ -12981,7 +12986,7 @@ class CalendarCardPro extends LitElement {
    *
    * @param hit - The day the press landed on, if any
    * @param origin - Where the press was, for the popover to open beside
-   * @param dayTimestamp - A day to add on with no hit, from a day's add button
+   * @param dayTimestamp - A day to add on with no hit, from a day's add button or the Day Panel
    * @param form - The form it opens
    */
   private _addEventAt(
@@ -13002,7 +13007,7 @@ class CalendarCardPro extends LitElement {
     // Only a pressed day dates the to-do (backlog item 844).
     const pressed = hit !== undefined || dayTimestamp !== undefined;
     // A press on a grid's hours, its all-day band or a day's date shows what is being added, where
-    // the grid will draw it; the Day Panel's + (`last`) shows nothing under the panel.
+    // the grid will draw it; the Day Panel (`last`) shows nothing under itself.
     const inGrid = pressed && form !== 'last';
     const add =
       form === 'event'
@@ -13020,7 +13025,7 @@ class CalendarCardPro extends LitElement {
    * The form shared with a to-do for a press on the calendar (spec §10.1), where a list can take
    * one now. It opens on what this device added last, but for a press in Grid, which always opens
    * on Event and remembers nothing: a pressed hour is where an appointment goes, whoever added a
-   * to-do last on a shared screen. + and the Day Panel's + keep the last one in Grid too.
+   * to-do last on a shared screen. + and the Day Panel keep the last one in Grid too.
    *
    * @param day - The pressed day, at the time pressed; undefined for a press on no day
    * @param timed - Whether the press named that time, which dates the to-do to the quarter hour
