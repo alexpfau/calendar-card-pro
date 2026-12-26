@@ -197,7 +197,7 @@ The event markup is held stable because card-mod rules and the snapshot tests de
 accent stripe is the one structural exception: an `.event-accent-bar` element, the first child of
 every list and column event and every timed grid event, painted from
 `--calendar-card-event-accent-bar-color` (see
-[Card & Event Classes](/features/theming#card-event-classes)). An intentional markup change means
+[Card & Event Classes](/features/class-names#card-event-classes)). An intentional markup change means
 reading the snapshot diff and committing it, never `vitest -u`.
 
 - **Tap targets.** `activation.ts` marks a tappable event with a Lit property

@@ -465,6 +465,8 @@ people, or use the [Summary](/features/summary-view), which counts the rest. See
 
 ## ⌨️ From the Keyboard
 
+Everything a press does works without a mouse.
+
 - **Tab** goes from event to event, and to each day's date. A month and a year are one stop each, where the arrows move.
 - **Enter** or **Space** does what a press does. In a wide month and a year, Space lists the day.
 - **The card's own `tap_action`** has a stop of its own, the first on the card.
