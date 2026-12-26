@@ -19,6 +19,7 @@ import { buildConfig } from './fixtures';
 import { declarations } from './helpers/css-declarations';
 import { drawnText } from './helpers/drawn-text';
 import { type MonthListBoxes, layOutMonthList } from './helpers/month-geometry';
+import { atUsualSize } from './helpers/text-em';
 import { memoryStorage } from './memory-storage';
 import * as Constants from '../src/config/constants';
 import type * as Types from '../src/config/types';
@@ -1400,7 +1401,7 @@ describe('the list fitted to its room', () => {
     const rule = (selector: string) =>
       declarations(cardStyles.cssText)
         .filter((d) => d.at.length === 0 && d.selectors.length === 1 && d.selectors[0] === selector)
-        .map((d) => `${d.property}: ${d.value}`);
+        .map((d) => `${d.property}: ${atUsualSize(d.value)}`);
     expect(rule('.month-day-list-date')).toContain('line-height: 1.2');
     expect(rule('.month-day-list-fit')).toEqual([
       'display: flex',
@@ -2591,7 +2592,7 @@ describe('today’s tile in the wide month', () => {
             d.selectors.includes(selector) &&
             d.at.join() === at.join(),
         )
-        .map((d) => d.value);
+        .map((d) => atUsualSize(d.value));
     // With a squircle, the narrow tile's own corner; without one, its share of the side, since
     // its 0.6em would round a 1.2em tile's ends into a pill.
     const narrow = rule(NARROW_DAY)['border-radius'];
@@ -2784,7 +2785,7 @@ describe('the selected day’s mark in a narrow month', () => {
         const rank: [number, number] = [specificity(selector), d.index];
         const held = won[d.property];
         if (!held || rank[0] > held.rank[0] || (rank[0] === held.rank[0] && rank[1] > held.rank[1]))
-          won[d.property] = { rank, value: d.value };
+          won[d.property] = { rank, value: atUsualSize(d.value) };
       }
     }
     const longhands = Object.keys(won).filter((p) => !(SHAPE as readonly string[]).includes(p));

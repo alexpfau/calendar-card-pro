@@ -492,6 +492,7 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
       display: flex;
       align-items: flex-start;
       gap: 8px;
+      flex: none;
       min-block-size: 44px;
       clip-path: inset(0 -8px);
     }
@@ -6609,7 +6610,7 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
     }
 
     .todo-mark-room-day {
-      inline-size: 1.45em;
+      inline-size: calc(1.45 * var(--calendar-card-text-em, 1em));
       font-size: var(--calendar-card-font-size-day);
     }
 
@@ -6657,8 +6658,9 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
       margin-block: calc((max(24px, 1.1em) - 1.1em) / 2);
     }
 
+    /* Its own height rather than the mark's, which a device enlarging text would double. */
     .todo-mark-overdue-n {
-      line-height: max(24px, 1.1em);
+      line-height: 1;
     }
 
     /* Today's entry beside the Day List's title, never inside its add button: drawn after the
