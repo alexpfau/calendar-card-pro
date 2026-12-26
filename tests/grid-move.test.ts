@@ -663,6 +663,38 @@ describe('moving an event in a grid by drag', () => {
       expect(writes()).toEqual([dentistMovedTo('2026-06-17T15:30:00Z', '2026-06-17T16:30:00Z')]);
     });
 
+    it.each([
+      ['the page scrolls back past a pinned card', 56, 0, false],
+      ['the page scrolls back past a pinned card and a row arrives', 56, 0, true],
+      ['the page scrolls on', 252, -98, false],
+      ['the page scrolls on and a row arrives', 252, -98, true],
+    ])('ends only where the hours moved inside the card: %s', async (_, scrolled, by, arrives) => {
+      const page = document.documentElement;
+      const ran = await mount(DETAILS);
+      const { card } = ran;
+      const actions = actionsOf(card);
+      page.scrollTop = 154;
+      const moved = () => (page.scrollTop === 154 ? 0 : by);
+      layOut(card, () => [0, moved()]);
+      const boxOf = vi.mocked(Element.prototype.getBoundingClientRect).getMockImplementation()!;
+      vi.mocked(Element.prototype.getBoundingClientRect).mockImplementation(function (
+        this: Element,
+      ) {
+        return this === card ? new DOMRect(0, moved(), 400, 1000) : boxOf.call(this);
+      });
+      const dentist = block(card, 'Dentist');
+      pointer(dentist, 'pointerdown', X(0), Y(14, 30));
+      pointer(dentist, 'pointermove', X(0), Y(15, 30));
+      page.scrollTop = scrolled;
+      if (arrives) await arrive(card, [DENTIST, FAIR]);
+      pointer(dentist, 'pointermove', X(0) + 1, Y(15, 30));
+      pointer(dentist, 'pointerup', X(0) + 1, Y(15, 30));
+      page.scrollTop = 0;
+      if (arrives) return nothingOf(ran, actions);
+      await settle();
+      expect(ran.writes()).toHaveLength(1);
+    });
+
     it('ends where a scroll cannot have carried the hours as far as they went', async () => {
       const ran = await mount(DETAILS);
       const actions = actionsOf(ran.card);
