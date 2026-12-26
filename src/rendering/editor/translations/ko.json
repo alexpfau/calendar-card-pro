@@ -53,6 +53,8 @@
   "audit.whole_note": "모든 레이아웃에 하나의 값이 적용됩니다.",
   "audit.all_layouts_note": "자체 값이 없는 모든 레이아웃은 이 값을 사용합니다.",
   "audit.agenda_note": "목록과 일별 카드는 자체 값이 없으면 이 값을 사용합니다.",
+  "reset.page_one": "이 페이지 초기화(설정 1개)",
+  "reset.page": "이 페이지 초기화(설정 {count}개)",
   "audit.reset_all": "{layout}의 모든 값 초기화",
   "audit.reset_all_done": "{layout}에 저장된 모든 값을 초기화했습니다.",
   "audit.change_here": "여기서 변경",

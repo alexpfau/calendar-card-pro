@@ -53,6 +53,8 @@
   "audit.whole_note": "どのレイアウトでも同じ値です。",
   "audit.all_layouts_note": "個別の値がないレイアウトでは、これらの値が使われます。",
   "audit.agenda_note": "リストと日別カードに個別の値がない場合、これらの値が使われます。",
+  "reset.page_one": "このページをリセット（1件の設定）",
+  "reset.page": "このページをリセット（{count}件の設定）",
   "audit.reset_all": "{layout}の値をすべてリセット",
   "audit.reset_all_done": "{layout}に保存されたすべての値をリセットしました。",
   "audit.change_here": "ここで変更",

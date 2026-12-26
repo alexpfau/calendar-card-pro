@@ -53,6 +53,8 @@
   "audit.whole_note": "Ett värde för alla layouter.",
   "audit.all_layouts_note": "Varje layout använder dessa om den inte har egna.",
   "audit.agenda_note": "Lista och Dagkort använder dessa om de inte har egna.",
+  "reset.page_one": "Återställ den här sidan (1 inställning)",
+  "reset.page": "Återställ den här sidan ({count} inställningar)",
   "audit.reset_all": "Återställ allt för {layout}",
   "audit.reset_all_done": "Alla värden som sparats för {layout} har återställts.",
   "audit.change_here": "Ändra här",

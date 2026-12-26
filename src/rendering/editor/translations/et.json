@@ -53,6 +53,8 @@
   "audit.whole_note": "Üks väärtus kõigi paigutuste jaoks.",
   "audit.all_layouts_note": "Iga paigutus kasutab neid, kui tal pole oma.",
   "audit.agenda_note": "Loetelu ja Päevakaardid kasutavad neid, kui neil pole oma.",
+  "reset.page_one": "Lähtesta see leht (1 säte)",
+  "reset.page": "Lähtesta see leht ({count} sätet)",
   "audit.reset_all": "Lähtesta kõik: {layout}",
   "audit.reset_all_done": "Kõik salvestatud väärtused lähtestati: {layout}.",
   "audit.change_here": "Muuda otse siin",

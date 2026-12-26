@@ -53,6 +53,8 @@
   "audit.whole_note": "Jedna hodnota pre všetky rozloženia.",
   "audit.all_layouts_note": "Každé rozloženie ich používa, ak nemá vlastné.",
   "audit.agenda_note": "Zoznam a Karty dní ich používajú, ak nemajú vlastné.",
+  "reset.page_one": "Resetovať túto stránku (1 nastavenie)",
+  "reset.page": "Resetovať túto stránku (nastavenia: {count})",
   "audit.reset_all": "Resetovať všetko v rozložení {layout}",
   "audit.reset_all_done": "Všetky hodnoty uložené pre rozloženie {layout} boli resetované.",
   "audit.change_here": "Zmeniť tu",

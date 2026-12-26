@@ -53,6 +53,8 @@
   "audit.whole_note": "Jedna wartość dla wszystkich układów.",
   "audit.all_layouts_note": "Każdy układ ich używa, chyba że ma własne.",
   "audit.agenda_note": "Lista i Karty dni ich używają, chyba że mają własne.",
+  "reset.page_one": "Resetuj tę stronę (1 ustawienie)",
+  "reset.page": "Resetuj tę stronę (ustawienia: {count})",
   "audit.reset_all": "Resetuj wszystko: {layout}",
   "audit.reset_all_done": "Zresetowano wszystkie wartości zapisane dla układu „{layout}”.",
   "audit.change_here": "Zmień tutaj",

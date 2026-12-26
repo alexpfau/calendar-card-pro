@@ -64,6 +64,8 @@
   "audit.whole_note": "Balio bat antolamendu guztietarako.",
   "audit.all_layouts_note": "Antolamendu guztiek hauek erabiltzen dituzte, berenak ez badituzte.",
   "audit.agenda_note": "Zerrendak eta Egun-txartelek hauek erabiltzen dituzte, berenak ez badituzte.",
+  "reset.page_one": "Berrezarri orri hau (ezarpen 1)",
+  "reset.page": "Berrezarri orri hau ({count} ezarpen)",
   "audit.reset_all": "Berrezarri dena {layout} antolamenduan",
   "audit.reset_all_done": "Berrezarri dira {layout} antolamendurako gordetako balio guztiak.",
   "audit.change_here": "Aldatu hemen",

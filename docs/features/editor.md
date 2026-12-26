@@ -209,6 +209,12 @@ the page scrolled as you left it on the way down. Nothing goes deeper than a lay
 the top, Back and the title share the first row, and **Search Settings**, **Undo**, **Redo** and
 **Pick From Preview** sit on the row under it, at every width.
 
+**Reset This Page**, at the foot of a page where something is set, takes every setting of the page back in
+one step and says how many, as in **Reset This Page (3 Settings)**. On a layout's topic it takes what
+all of its modes share, or what the one mode in the bar has of its own. A setting another page is home
+to stays, as Start Date does on How It Opens, and so do your own toolbar buttons. **Undo** brings all of
+it back.
+
 - A page you reached another way than by its row says how to return under its header:
   **Return to Results** after a search result, and **Back to** and the page's name after a link
   from another page, Pick From Preview or Undo of a step taken there. Back still goes up.

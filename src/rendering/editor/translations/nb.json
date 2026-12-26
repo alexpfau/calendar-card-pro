@@ -53,6 +53,8 @@
   "audit.whole_note": "Én verdi for alle layouter.",
   "audit.all_layouts_note": "Alle layouter bruker disse, med mindre en layout har sine egne.",
   "audit.agenda_note": "Liste og Dagskort bruker disse, med mindre de har sine egne.",
+  "reset.page_one": "Tilbakestill denne siden (1 innstilling)",
+  "reset.page": "Tilbakestill denne siden ({count} innstillinger)",
   "audit.reset_all": "Tilbakestill alt i «{layout}»",
   "audit.reset_all_done": "Tilbakestilte alle verdiene som er lagret for «{layout}».",
   "audit.change_here": "Endre her",

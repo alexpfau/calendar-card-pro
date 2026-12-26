@@ -53,6 +53,8 @@
   "audit.whole_note": "Viena reikšmė visiems išdėstymams.",
   "audit.all_layouts_note": "Kiekvienas išdėstymas jas naudoja, nebent turi savas.",
   "audit.agenda_note": "Sąrašas ir Dienų kortelės jas naudoja, nebent turi savas.",
+  "reset.page_one": "Atkurti šį puslapį (1 nustatymas)",
+  "reset.page": "Atkurti šį puslapį (nustatymų: {count})",
   "audit.reset_all": "Atkurti viską išdėstyme „{layout}“",
   "audit.reset_all_done": "Atkurtos visos išdėstymui „{layout}“ saugotos reikšmės.",
   "audit.change_here": "Keisti čia",

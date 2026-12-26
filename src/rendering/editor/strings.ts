@@ -133,6 +133,9 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'audit.whole_note': 'One value for every layout.',
   'audit.all_layouts_note': 'Every layout uses these unless it has its own.',
   'audit.agenda_note': 'List and Day Cards use these unless one has its own.',
+  // At a page's foot, where something on it is set: every one of its settings back, in one step.
+  'reset.page_one': 'Reset This Page (1 Setting)',
+  'reset.page': 'Reset This Page ({count} Settings)',
   'audit.reset_all': 'Reset All in {layout}',
   'audit.reset_all_done': 'Reset every value stored for {layout}.',
   'audit.change_here': 'Change Here',

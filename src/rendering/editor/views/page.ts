@@ -6,7 +6,14 @@
  * Assistant does not expose those as headings to assistive technology (`spike/ha-probe.md` §3).
  */
 
-import { mdiArrowRight, mdiChevronLeft, mdiChevronRight, mdiMagnify, mdiOpenInNew } from '@mdi/js';
+import {
+  mdiArrowRight,
+  mdiChevronLeft,
+  mdiChevronRight,
+  mdiMagnify,
+  mdiOpenInNew,
+  mdiRestore,
+} from '@mdi/js';
 import { type TemplateResult, html, nothing } from 'lit';
 
 import { icon } from './icon';
@@ -116,6 +123,21 @@ export function footBack(t: Translate, onBack: () => void, docs?: string): Templ
           >`
         : nothing
     }
+  </div>`;
+}
+
+/**
+ * Reset This Page, over the foot's rule: a press of its own line, since it takes more than one setting.
+ *
+ * @param label - "Reset This Page (3 Settings)"
+ * @param onReset - It was pressed
+ * @returns The button
+ */
+export function resetPage(label: string, onReset: () => void): TemplateResult {
+  return html`<div class="page-reset">
+    <button type="button" class="text-button" data-focus="reset-page" @click=${onReset}>
+      ${icon(mdiRestore)} ${label}
+    </button>
   </div>`;
 }
 

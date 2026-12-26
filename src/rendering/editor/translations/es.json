@@ -63,6 +63,8 @@
   "audit.whole_note": "Un valor para todos los diseños.",
   "audit.all_layouts_note": "Todos los diseños usan estos, salvo los que tengan los suyos.",
   "audit.agenda_note": "Lista y Tarjetas por día usan estos, salvo que tengan los suyos.",
+  "reset.page_one": "Restablecer esta página (1 ajuste)",
+  "reset.page": "Restablecer esta página ({count} ajustes)",
   "audit.reset_all": "Restablecer todo en {layout}",
   "audit.reset_all_done": "Se han restablecido todos los valores guardados para {layout}.",
   "audit.change_here": "Cambiar aquí",

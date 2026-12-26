@@ -1557,6 +1557,14 @@ export default css`
     font-weight: 600;
   }
 
+  .page-reset .text-button {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    min-height: 44px;
+    --mdc-icon-size: 18px;
+  }
+
   .page-foot {
     display: flex;
     flex-wrap: wrap;

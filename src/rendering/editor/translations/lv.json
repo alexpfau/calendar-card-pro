@@ -53,6 +53,8 @@
   "audit.whole_note": "Viena vērtība visiem izkārtojumiem.",
   "audit.all_layouts_note": "Katrs izkārtojums izmanto šīs vērtības, ja vien tam nav savu.",
   "audit.agenda_note": "Saraksts un Dienu kartītes izmanto šīs vērtības, ja vien tiem nav savu.",
+  "reset.page_one": "Atiestatīt šo lapu (1 iestatījums)",
+  "reset.page": "Atiestatīt šo lapu (iestatījumi: {count})",
   "audit.reset_all": "Atiestatīt visu: {layout}",
   "audit.reset_all_done": "Atiestatītas visas izkārtojumam „{layout}“ saglabātās vērtības.",
   "audit.change_here": "Mainīt šeit",

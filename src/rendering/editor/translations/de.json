@@ -53,6 +53,8 @@
   "audit.whole_note": "Ein Wert für alle Layouts.",
   "audit.all_layouts_note": "Jedes Layout verwendet diese Werte, sofern es keine eigenen hat.",
   "audit.agenda_note": "Liste und Tageskarten verwenden diese Werte, sofern sie keine eigenen haben.",
+  "reset.page_one": "Diese Seite zurücksetzen (1 Einstellung)",
+  "reset.page": "Diese Seite zurücksetzen ({count} Einstellungen)",
   "audit.reset_all": "Alles in „{layout}“ zurücksetzen",
   "audit.reset_all_done": "Alle für „{layout}“ gespeicherten Werte zurückgesetzt.",
   "audit.change_here": "Hier ändern",

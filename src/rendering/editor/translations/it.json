@@ -53,6 +53,8 @@
   "audit.whole_note": "Un unico valore per tutti i layout.",
   "audit.all_layouts_note": "Ogni layout li usa, a meno che non abbia i propri.",
   "audit.agenda_note": "Lista e Schede giornaliere li usano, a meno che non abbiano i propri.",
+  "reset.page_one": "Ripristina questa pagina (1 impostazione)",
+  "reset.page": "Ripristina questa pagina ({count} impostazioni)",
   "audit.reset_all": "Ripristina tutto per {layout}",
   "audit.reset_all_done": "Ripristinato ogni valore memorizzato per {layout}.",
   "audit.change_here": "Cambia qui",
