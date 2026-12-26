@@ -76,16 +76,25 @@ describe('the days the preview draws', () => {
     });
     await widen(card, 390);
     expect(readPreview(card)).toMatchObject({ widthPx: 390, days: { count: 3, total: 7 } });
-    expect(readPreview(await mount({ view: 'grid' }, 390)).days?.count).toBe(2);
-    expect(readPreview(await mount({ view: 'grid' }, 1280)).days?.count).toBe(7);
+    expect(readPreview(await mount({ view: 'grid' }, 390))?.days?.count).toBe(2);
+    expect(readPreview(await mount({ view: 'grid' }, 1280))?.days?.count).toBe(7);
   });
 
   it('count those a card scrolls sideways to, and not a day that is all Grid shows', async () => {
     const days = { min_day_width: 145, min_days_to_show: 4, min_days_fallback: 'cramp' };
     const cramped = await mount({ view: 'grid', time_grid: { days } }, 424);
-    expect(readPreview(cramped).days).toEqual({ count: 4, total: 7 });
+    expect(readPreview(cramped)?.days).toEqual({ count: 4, total: 7 });
     const one = await mount({ view: 'grid', time_grid: { mode: 'day' } }, 424);
-    expect(readPreview(one).days?.count).toBe(readPreview(one).days?.total);
+    expect(readPreview(one)?.days?.count).toBe(readPreview(one)?.days?.total);
+  });
+
+  it('are nothing of a card off the page, or not laid out', async () => {
+    const card = await mount({ view: 'grid' }, 424);
+    Object.defineProperty(card, 'offsetWidth', { value: 0, configurable: true });
+    expect(readPreview(card)).toBeUndefined();
+    Object.defineProperty(card, 'offsetWidth', { value: 424, configurable: true });
+    card.remove();
+    expect(readPreview(card)).toBeUndefined();
   });
 
   it('are read of Day Cards, and of nothing that leaves out days for being empty', async () => {
@@ -97,7 +106,7 @@ describe('the days the preview draws', () => {
       place: { layout: 'agenda', mode: 'day_cards' },
       days: { count: 2, total: 7 },
     });
-    expect(readPreview(await mount(agenda({ show_empty_days: false }), 424)).days).toBeUndefined();
-    expect(readPreview(await mount({ view: 'agenda' }, 424)).days).toBeUndefined();
+    expect(readPreview(await mount(agenda({ show_empty_days: false }), 424))?.days).toBeUndefined();
+    expect(readPreview(await mount({ view: 'agenda' }, 424))?.days).toBeUndefined();
   });
 });

@@ -547,8 +547,6 @@
   "fit_summary.list_one": "Zoznam, 1 deň",
   "fit_summary.month_wide": "Široký",
   "fit_summary.month_narrow": "Úzky",
-  "fit_summary.year_months": "{count} z 12 mesiacov",
-  "fit_summary.year_all": "Všetkých 12 mesiacov",
   "fit_summary.sidebar": "Počíta s bočným panelom úloh tam, kde ho táto karta otvorí niekomu, kto vidí jeho zoznamy.",
   "fit_summary.lanes_scroll": "{layout}, pruhy sa posúvajú",
   "day_spacing": "Medzery medzi dňami",

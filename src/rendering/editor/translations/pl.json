@@ -546,8 +546,6 @@
   "fit_summary.list_one": "Lista, 1 dzień",
   "fit_summary.month_wide": "Szeroki",
   "fit_summary.month_narrow": "Wąski",
-  "fit_summary.year_months": "{count} z 12 miesięcy",
-  "fit_summary.year_all": "Wszystkie 12 miesięcy",
   "fit_summary.sidebar": "Uwzględnia pasek boczny zadań tam, gdzie ta karta otwiera go komuś, kto widzi jego listy.",
   "fit_summary.lanes_scroll": "{layout}, pasy przewijane",
   "day_spacing": "Odstęp między dniami",

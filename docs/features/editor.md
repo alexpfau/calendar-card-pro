@@ -200,8 +200,7 @@ First on **Size & Spacing**: **Fit content**, **Fixed height** or **Maximum heig
 
 Also there: how narrow a day may be, and what happens where not all fit. **At Common Card Widths** says what your card draws
 on a phone, in a dashboard column, on a tablet and on a wide card. It counts the
-[to-do sidebar](/features/todos) where the card opens it for somebody who sees its lists. How many months Month Columns
-has room for stands there while text size and height are the defaults.
+[to-do sidebar](/features/todos) where the card opens it for somebody who sees its lists.
 
 Where the preview leaves days out and the card has no **Date Navigation** to page to them, both this page and **How It
 Opens** say how many it draws.

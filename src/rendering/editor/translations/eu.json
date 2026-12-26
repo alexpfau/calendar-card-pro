@@ -566,8 +566,6 @@
   "fit_summary.list_one": "Zerrenda, egun 1",
   "fit_summary.month_wide": "Zabala",
   "fit_summary.month_narrow": "Estua",
-  "fit_summary.year_months": "12 hilabetetik {count}",
-  "fit_summary.year_all": "12 hilabeteak",
   "fit_summary.sidebar": "Egitekoen alboko barra kontuan hartzen du, txartel honek haren zerrendak ikusten dituenari irekitzen dion lekuan.",
   "fit_summary.lanes_scroll": "{layout}, erreiak korrituz",
   "day_spacing": "Egunen arteko tartea",
