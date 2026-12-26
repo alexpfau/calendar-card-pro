@@ -1753,7 +1753,7 @@
   "profile_form.lane_mode.option.named.label": "Navngitt i YAML",
   "profiles.lane.with": "Del med",
   "profiles.lane_note": "Hvor hendelsene og gjøremålene havner når en layout tegner baner. Med «Del en bane» tar den ingen egen kolonne.",
-  "profiles.lane_others_note": "Deler banen «Andre» med alle som ikke har en egen. I menyen ved siden av datoen kan den få en egen.",
+  "profiles.lane_others_note": "Deler én bane, «Andre», med alle profiler som er satt slik.",
   "profiles.lane_none_note": "Den har ingen bane: hendelsene og gjøremålene går på tvers av alle banene. I tidsrutenettet står en hendelse med klokkeslett øverst, sammen med heldagshendelsene.",
   "profiles.lane.named": "Hendelsene deler banen {lane}, navngitt i YAML.",
   "profiles.visibility_note": "Hvem som ser kalenderne, listene, brikken og banen, og når.",

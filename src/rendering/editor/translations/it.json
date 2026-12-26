@@ -1750,7 +1750,7 @@
   "profile_form.lane_mode.option.named.label": "Indicata nello YAML",
   "profiles.lane.with": "Condividi con",
   "profiles.lane_note": "Dove vanno i suoi eventi e le sue attività quando un layout disegna corsie. Con «Condividi una corsia» non occupa una colonna propria.",
-  "profiles.lane_others_note": "Condivide la corsia «Altri» con chi non ne ha una propria. Nel menu accanto alla data gliene si può dare una.",
+  "profiles.lane_others_note": "Condivide una corsia, «Altri», con tutti i profili impostati così.",
   "profiles.lane_none_note": "Non ha una corsia: i suoi eventi e le sue attività attraversano tutte le corsie. Nella griglia oraria, un evento con orario sta in alto, con quelli di tutto il giorno.",
   "profiles.lane.named": "I suoi eventi condividono la corsia {lane}, indicata nello YAML.",
   "profiles.visibility_note": "Chi vede i suoi calendari, le sue liste, il suo chip e la sua corsia, e quando.",

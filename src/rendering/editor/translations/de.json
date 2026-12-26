@@ -1752,7 +1752,7 @@
   "profile_form.lane_mode.option.named.label": "In YAML benannt",
   "profiles.lane.with": "Teilen mit",
   "profiles.lane_note": "Wohin seine Termine und Aufgaben kommen, wenn ein Layout Spuren zeichnet. „Spur teilen“ nimmt ihm die eigene Spalte.",
-  "profiles.lane_others_note": "Teilt sich die Spur „Andere“ mit allen, die keine eigene haben. Im Menü neben dem Datum lässt sich ihm eine eigene geben.",
+  "profiles.lane_others_note": "Teilt sich eine Spur, „Andere“, mit allen so eingestellten Profilen.",
   "profiles.lane_none_note": "Es bekommt keine Spur: Seine Termine und Aufgaben gehen quer über alle Spuren. Im Zeitraster steht ein Termin mit Uhrzeit oben bei den ganztägigen.",
   "profiles.lane.named": "Seine Termine teilen sich die Spur {lane}, die in YAML benannt ist.",
   "profiles.visibility_note": "Wer seine Kalender, seine Listen, seinen Chip und seine Spur sieht, und wann.",

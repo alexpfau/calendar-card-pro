@@ -1752,7 +1752,7 @@
   "profile_form.lane_mode.option.named.label": "Pavadinta YAML",
   "profiles.lane.with": "Dalytis su",
   "profiles.lane_note": "Kur patenka jo įvykiai ir užduotys, kai išdėstymas piešia juostas. Pasirinkus „Dalytis juosta“, jis neužima savo stulpelio.",
-  "profiles.lane_others_note": "Dalijasi juosta „Kiti“ su visais, kurie neturi savos. Meniu šalia datos jam galima suteikti savą.",
+  "profiles.lane_others_note": "Dalijasi viena juosta „Kiti“ su visais taip nustatytais profiliais.",
   "profiles.lane_none_note": "Jis neturi juostos: jo įvykiai ir užduotys driekiasi per visas juostas. Laiko tinklelyje įvykis su laiku yra viršuje prie visos dienos įvykių.",
   "profiles.lane.named": "Jo įvykiai dalijasi juosta „{lane}“, pavadinta YAML.",
   "profiles.visibility_note": "Kas ir kada mato jo kalendorius, sąrašus, mygtuką ir juostą.",

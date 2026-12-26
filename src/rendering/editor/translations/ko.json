@@ -1752,7 +1752,7 @@
   "profile_form.lane_mode.option.named.label": "YAML에서 지정",
   "profiles.lane.with": "공유 대상",
   "profiles.lane_note": "레이아웃이 레인을 그릴 때 이벤트와 할 일이 들어가는 곳입니다. ‘레인 공유’를 고르면 자기 열을 차지하지 않습니다.",
-  "profiles.lane_others_note": "자기 레인이 없는 모두와 ‘기타’ 레인을 함께 씁니다. 날짜 옆 메뉴에서 자기 레인을 줄 수 있습니다.",
+  "profiles.lane_others_note": "이렇게 설정한 모든 프로필과 ‘기타’ 레인 하나를 함께 씁니다.",
   "profiles.lane_none_note": "레인을 차지하지 않습니다. 이벤트와 할 일은 모든 레인에 걸쳐 표시됩니다. 그리드에서는 시간이 있는 이벤트가 위쪽 종일 영역에 표시됩니다.",
   "profiles.lane.named": "이벤트가 YAML에서 지정한 레인 {lane}을(를) 공유합니다.",
   "profiles.visibility_note": "캘린더, 목록, 칩, 레인을 누가 언제 볼 수 있는지 정합니다.",

@@ -1752,7 +1752,7 @@
   "profile_form.lane_mode.option.named.label": "Pomenovaný v YAML",
   "profiles.lane.with": "Zdieľať s",
   "profiles.lane_note": "Kam idú jeho udalosti a úlohy, keď rozloženie kreslí pruhy. S voľbou „Zdieľať pruh“ nezaberá vlastný stĺpec.",
-  "profiles.lane_others_note": "Zdieľa pruh „Ostatní“ so všetkými, ktorí nemajú vlastný. V ponuke vedľa dátumu mu možno dať vlastný.",
+  "profiles.lane_others_note": "Zdieľa jeden pruh, „Ostatní“, so všetkými takto nastavenými profilmi.",
   "profiles.lane_none_note": "Nemá pruh: jeho udalosti a úlohy idú cez všetky pruhy. V časovej mriežke je udalosť s časom hore pri celodenných.",
   "profiles.lane.named": "Jeho udalosti zdieľajú pruh {lane}, pomenovaný v YAML.",
   "profiles.visibility_note": "Kto a kedy vidí jeho kalendáre, zoznamy, tlačidlo a pruh.",

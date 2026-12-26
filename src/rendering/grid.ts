@@ -1614,6 +1614,8 @@ interface BannerTimes {
   start: string | null;
   end: string | null;
   long: boolean;
+  /** Whether the event is shorter than a day, and so a banner only for want of a lane. */
+  short: boolean;
 }
 
 /**
@@ -1632,7 +1634,7 @@ interface BannerTimes {
  * @param config - Card configuration
  * @param language - Card language code, for a 12-hour day period
  * @param hass - Home Assistant instance
- * @returns The start and end texts, and whether they are 12-hour readings
+ * @returns The start and end texts, whether they are 12-hour readings, and the event's shortness
  */
 function bannerTimes(
   event: Types.CalendarEventData,
@@ -1642,7 +1644,7 @@ function bannerTimes(
   language: string,
   hass?: Types.Hass | null,
 ): BannerTimes {
-  const none = { start: null, end: null, long: false };
+  const none = { start: null, end: null, long: false, short: false };
   if (!parts.shouldShowTime || !event.start.dateTime || !event.end.dateTime) return none;
   const start = Zone.parse(event.start.dateTime);
   const end = Zone.parse(event.end.dateTime);
@@ -1663,6 +1665,7 @@ function bannerTimes(
         ? null
         : reading(end),
     long: !use24h,
+    short: Dates.fullDaySpan(event.start, event.end) === null,
   };
 }
 
@@ -1717,6 +1720,7 @@ function renderTimedBannerContent(
         'grid-banner-content': true,
         'grid-banner-two-times': times.start !== null && times.end !== null,
         'grid-banner-long-times': times.long,
+        'grid-banner-short': times.short,
       })}
       aria-hidden="true"
     >

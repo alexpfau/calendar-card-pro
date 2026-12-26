@@ -1752,7 +1752,7 @@
   "profile_form.lane_mode.option.named.label": "Nosaukta YAML",
   "profiles.lane.with": "Dalīt ar",
   "profiles.lane_note": "Kur nonāk tā notikumi un uzdevumi, kad izkārtojums zīmē joslas. Ar „Dalīt joslu“ tas neaizņem savu kolonnu.",
-  "profiles.lane_others_note": "Dala joslu „Citi“ ar visiem, kam nav savas. Izvēlnē blakus datumam tam var piešķirt savu.",
+  "profiles.lane_others_note": "Dala vienu joslu „Citi“ ar visiem šādi iestatītajiem profiliem.",
   "profiles.lane_none_note": "Tam nav joslas: tā notikumi un uzdevumi stiepjas pāri visām joslām. Laika režģī notikums ar laiku ir augšā pie visas dienas notikumiem.",
   "profiles.lane.named": "Tā notikumi dala joslu „{lane}“, kas nosaukta YAML.",
   "profiles.visibility_note": "Kas un kad redz tā kalendārus, sarakstus, pogu un joslu.",

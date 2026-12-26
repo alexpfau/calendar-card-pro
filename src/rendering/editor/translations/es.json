@@ -1750,7 +1750,7 @@
   "profile_form.lane_mode.option.named.label": "Con nombre en YAML",
   "profiles.lane.with": "Compartir con",
   "profiles.lane_note": "Dónde van sus eventos y tareas cuando un diseño dibuja carriles. Con Compartir un carril no ocupa una columna propia.",
-  "profiles.lane_others_note": "Comparte el carril Otros con quienes no tienen uno propio. En el menú junto a la fecha se le puede dar uno.",
+  "profiles.lane_others_note": "Comparte un carril, Otros, con todos los perfiles configurados así.",
   "profiles.lane_none_note": "No tiene carril: sus eventos y tareas cruzan todos los carriles. En Rejilla, un evento con hora está arriba, con los de todo el día.",
   "profiles.lane.named": "Sus eventos comparten el carril {lane}, con nombre en YAML.",
   "profiles.visibility_note": "Quién ve sus calendarios, sus listas, su chip y su carril, y cuándo.",

@@ -1757,7 +1757,7 @@
   "profile_form.lane_mode.option.named.label": "YAMLで指定",
   "profiles.lane.with": "共有先",
   "profiles.lane_note": "レイアウトがレーンを描画するときに、予定とToDoが入る場所です。「レーンを共有」にすると、独自の列を取りません。",
-  "profiles.lane_others_note": "独自のレーンを持たない人と「その他」のレーンを共有します。日付の横のメニューで独自のレーンに変えられます。",
+  "profiles.lane_others_note": "この設定にしたすべてのプロファイルと、1つのレーン「その他」を共有します。",
   "profiles.lane_none_note": "レーンを取りません。予定とToDoは、すべてのレーンにまたがって表示されます。グリッドでは、時刻のある予定は上の終日の欄に表示されます。",
   "profiles.lane.named": "予定はYAMLで指定されたレーン{lane}を共有します。",
   "profiles.visibility_note": "カレンダー、リスト、チップ、レーンを誰がいつ見られるかを決めます。",
