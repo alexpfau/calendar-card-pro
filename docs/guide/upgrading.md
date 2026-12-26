@@ -158,6 +158,12 @@ In a Grid with a height of its own, the all-day band takes [at most a third](/fe
 of the events area, so the hours keep their room. Where that leaves out an event, the band's last row
 counts it.
 
+### One Day With Lanes Keeps the To-do Sidebar
+
+Grid showing one day with lanes hid the to-do sidebar wherever the lanes didn't all fit beside it. It now
+shows from a card 720 pixels wide on, while two lanes fit, and the other lanes are a sideways scroll away.
+The sidebar button hides it and gives the lanes the whole card.
+
 ### Overlapping Events in a Narrow Grid Keep a Title
 
 Events at the same time share a day's column, and in a narrow one, about 25 pixels each, none had room for

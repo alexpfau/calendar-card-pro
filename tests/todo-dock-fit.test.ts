@@ -1038,6 +1038,67 @@ describe('the sidebar’s fit check against Columns and Grid', () => {
     }
   });
 
+  /** Eight people's lanes in Grid: 512 px at the least, more than the calendar column has. */
+  const EIGHT_LANES = {
+    view: 'grid',
+    lanes: true,
+    time_grid: { min_lane_width: 64 },
+    entities: Array.from({ length: 8 }, (_, at) => `calendar.person_${at}`),
+    todo_lists: [CHORES],
+  };
+
+  it('docks beside one day of lanes that scroll, and not beside several days left with one', async () => {
+    const hass = home();
+    const one = await mount({ ...EIGHT_LANES, days_to_show: 1 }, hass);
+    const several = await mount({ ...EIGHT_LANES, days_to_show: 3 }, hass);
+    for (const width of [716, 724, 800, 960]) {
+      await widen([one, several], width);
+      expect(drawn(one), `${width} px`).toEqual({ view: 'grid', days: 1, docked: width > 720 });
+      expect(drawn(several).docked, `${width} px`).toBe(false);
+    }
+    // Every lane is there still, a scroll away.
+    expect(one.shadowRoot!.querySelectorAll('.lane-header')).toHaveLength(8);
+    await widen([one], 716);
+    expect(drawn(one).docked).toBe(false);
+  });
+
+  it('docks beside one day only while two of its lanes fit there', async () => {
+    const hass = home();
+    // 240 px a lane is two lanes in 480 px of hours, which the column has from about 850 px on.
+    const card = await mount(
+      { ...EIGHT_LANES, days_to_show: 1, time_grid: { min_lane_width: 240 } },
+      hass,
+    );
+    const states: string[] = [];
+    for (const width of sweep(720, 1000, 8)) {
+      await widen([card], width);
+      const { view, days, docked } = drawn(card);
+      expect({ view, days }, `${width} px`).toEqual({ view: 'grid', days: 1 });
+      states.push(docked ? '1' : '0');
+    }
+    expect(states.join('')).toMatch(/^0+1+0+$/);
+  });
+
+  it('keeps the dock as it was while a day is open over another layout', async () => {
+    type Opening = Card & { _day: { openDay(day: Date, focus: boolean): void; dropDay(): void } };
+    const hass = home();
+    const layout = { ...EIGHT_LANES, toolbar: { show: true } };
+    // A month docks at 800 px but opens the lists by itself from 1,000 px only; List keeps them.
+    for (const [view, docked] of [
+      ['list', true],
+      ['month', false],
+    ] as const) {
+      const card = (await mount({ ...layout, view }, hass)) as Opening;
+      await widen([card], 800);
+      expect(drawn(card).docked, view).toBe(docked);
+      card._day.openDay(new Date(2026, 10, 21), false);
+      await settle([card]);
+      expect(drawn(card), view).toMatchObject({ view: 'grid', days: 1, docked });
+      await widen([card], 804);
+      expect(drawn(card), view).toMatchObject({ view: 'grid', docked });
+    }
+  });
+
   it('refits a docked lane grid to the calendar column when a calendar comes into view', async () => {
     const wide = '(min-width: 600px)';
     const matching = new Set<string>();

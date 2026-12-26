@@ -674,7 +674,9 @@ the card's whole body.
   layout the card asks for keeps its form at the calendar column's width (`todo-config.ts` ›
   `dockFits`, `calendarWidth`), entering `DOCK_HYSTERESIS` pixels past that line. For Columns and
   Grid that is their own fit at that width, the one the card then draws (`_layoutKeeps`, `_fitAt`):
-  the day count may drop, but not into List or `cramp`. Every width rule of the layouts then
+  the day count may drop, but not into List or `cramp`. One day of Grid keeps the dock while two of
+  its lanes fit, since its lanes scroll (`cramsBesideLists`), and a day opened in place never moves
+  it: the dock asks the layout behind (`_sidebarLayout`). Every width rule of the layouts then
   applies to the calendar column unchanged. Whether it shows is the device's
   choice where ◧ is drawn, else `todos.sidebar`, whose `auto` keeps a Month card under 1,000 px
   closed, and keeps Columns or Grid closed where a fresh fit of the calendar column draws fewer than

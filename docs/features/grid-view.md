@@ -937,7 +937,9 @@ time_grid:
 - The days that stay always include today, and they move on at midnight.
 - Beside a docked [to-do sidebar](/features/todos#the-sidebar), the days fit the room left beside
   it, so the grid may show fewer of them there. Where it would switch to the list layout or cram
-  its days, the sidebar stays out.
+  its days, the sidebar stays out. One day with [lanes](/features/lanes) keeps the sidebar while
+  two lanes fit beside it, and scrolls sideways to the others. A day opened from another layout leaves
+  the sidebar as it was.
 
 In the visual editor these sit under **Narrow Cards** on Grid's Size & Spacing, with the same
 **When Too Narrow** choices as

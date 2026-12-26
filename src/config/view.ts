@@ -5021,6 +5021,33 @@ export function columnFitCrams(
 }
 
 /**
+ * Whether a day-column view gives up its form beside the to-do lists: crammed there
+ * ({@link columnFitCrams}), except for Grid's one day, whose lanes scroll. Two of them side by side
+ * are enough for it ({@link dayHoldsLanes}). A Grid of several days left with one is crammed as ever.
+ *
+ * @param view - The day-column view
+ * @param config - Merged configuration, defaults already applied
+ * @param calendarPx - The width beside the lists
+ * @param current - Layout currently rendered
+ * @returns True where the lists would cram it
+ */
+export function cramsBesideLists(
+  view: Types.EffectiveView,
+  config: Types.Config,
+  calendarPx: number,
+  current: ColumnFit,
+): boolean {
+  return (
+    columnFitCrams(view, config, calendarPx, current) &&
+    !(
+      lanesMayScroll(config, view) &&
+      layoutDays(config, view) === 1 &&
+      dayHoldsLanes(config, calendarPx)
+    )
+  );
+}
+
+/**
  * Whether a width has room for a number of days side by side, however many the layout is asked for,
  * with the band a layout on screen keeps on either side of the line.
  *

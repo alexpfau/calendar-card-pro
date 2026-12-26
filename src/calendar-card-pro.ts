@@ -4469,7 +4469,7 @@ class CalendarCardPro extends LitElement {
             const fit = ViewConfig.resolveColumnFit(view, this._widthConfig, px, null);
             return (
               fit.view === view &&
-              !ViewConfig.columnFitCrams(view, this._widthConfig, px, { view, columns: 0 })
+              !ViewConfig.cramsBesideLists(view, this._widthConfig, px, { view, columns: 0 })
             );
           }
         : undefined,
@@ -4625,7 +4625,8 @@ class CalendarCardPro extends LitElement {
    * for Columns and Grid their own form, fitted at the calendar column's width as the card fits
    * its own width. They may draw fewer days there, as a narrower card does, but docking never sends
    * either into its fallback: not to List, and not into days that scroll sideways under
-   * `min_days_fallback: cramp`. Asked of the layout the card asks for, never of a fallback it
+   * `min_days_fallback: cramp`; one day of Grid keeps two of its lanes in view and scrolls to the
+   * rest. Asked of the layout the card asks for, never of a fallback it
    * is drawing: a Columns card drawn as a list beside the sidebar would otherwise read as a list
    * that fits there, and keep the sidebar that made it one. A month keeps it at any width from the
    * dock's, in the form the calendar column gives it: narrow beside the sidebar where a wide one
@@ -4655,7 +4656,7 @@ class CalendarCardPro extends LitElement {
     const docked = fit(calendarPx);
     return (
       docked.view === view &&
-      !ViewConfig.columnFitCrams(view, this._widthConfig, calendarPx, docked)
+      !ViewConfig.cramsBesideLists(view, this._widthConfig, calendarPx, docked)
     );
   }
 
@@ -4690,7 +4691,7 @@ class CalendarCardPro extends LitElement {
     return (
       fit.view === view &&
       fit.columns >= least &&
-      !ViewConfig.columnFitCrams(view, this._widthConfig, calendarPx, { view, columns: 0 })
+      !ViewConfig.cramsBesideLists(view, this._widthConfig, calendarPx, { view, columns: 0 })
     );
   }
 
