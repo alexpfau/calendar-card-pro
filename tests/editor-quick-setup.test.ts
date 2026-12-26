@@ -1204,7 +1204,7 @@ describe('Quick Setup', () => {
     );
   });
 
-  it('asks a shared screen when it goes back, and names no device where phones show the card', async () => {
+  it('asks a shared screen when it goes back, and names no device for anyone', async () => {
     const { editor } = await mount();
     await click(editor, '[data-quick-setup-open]');
     await click(editor, '[data-story="simple_agenda"]');
@@ -1214,13 +1214,18 @@ describe('Quick Setup', () => {
     expect(steps()).toBe(7);
     for (let i = 0; i < 3; i++) await click(editor, '[data-quick-setup-next]');
     expect(step(editor)).toBe('shared');
-    const phones = '[aria-label="Is This Card on Phones Too?"]';
-    expect(root(editor).querySelector(phones)).toBeNull();
+    const devices = '[aria-label="Which Devices Go Back?"]';
+    expect(root(editor).querySelector(devices)).toBeNull();
 
+    // With nothing to fall back to, minutes the card can't go by hold the step.
+    const next = () => root(editor).querySelector<HTMLButtonElement>('[data-quick-setup-next]')!;
+    await changeField(editor, 'quick_setup:return_after', 1.5);
+    expect(next().disabled).toBe(true);
     await changeField(editor, 'quick_setup:return_after', 5);
-    expect(choices(editor, phones)).toEqual(['○ No', '○ Yes']);
+    expect(next().disabled).toBe(false);
+    expect(choices(editor, devices)).toEqual(['○ Every Device', '○ Only the Ones You Name']);
     expect(shownConfig(editor)).toMatchObject({ now_next: true, idle_return: { minutes: 5 } });
-    await click(editor, `${phones} [value="no"]`);
+    await click(editor, `${devices} [value="all"]`);
     expect(shownConfig(editor).idle_return).toEqual({ minutes: 5, devices: 'all' });
     const returns = async () => {
       while (root(editor).querySelector('[data-quick-setup-next]') !== null) {
@@ -1234,11 +1239,18 @@ describe('Quick Setup', () => {
     );
 
     for (let i = 0; i < 3; i++) await click(editor, '[data-quick-setup-back]');
-    await click(editor, `${phones} [value="yes"]`);
+    await click(editor, `${devices} [value="named"]`);
     expect(shownConfig(editor).idle_return).toEqual({ minutes: 5 });
-    expect(root(editor).querySelector(phones)!.textContent).toContain(
-      'No device goes back until you name the shared screen: after Apply, on Taps & Refresh under On Which Devices.',
+    expect(root(editor).querySelector(devices)!.textContent).toContain(
+      'You name them by Home Assistant user or screen size, after Apply: on Taps & Refresh under On Which Devices. Until then no device goes back.',
     );
+    // What the card can't go by is said, and leaves the last it could.
+    await changeField(editor, 'quick_setup:return_after', 1.5);
+    const note = () => root(editor).querySelector('.quick-setup-note')?.textContent!.trim();
+    expect(note()).toBe('Whole minutes only, at least 1. The card stays at 5.');
+    expect(shownConfig(editor).idle_return).toEqual({ minutes: 5 });
+    await changeField(editor, 'quick_setup:return_after', 5);
+    expect(note()).toBeUndefined();
     await changeField(editor, 'quick_setup:say_now_next', false);
     await changeField(editor, 'quick_setup:lock_lanes', true);
     expect(await returns()).toContain('Nothing goes back yet: no device is named');

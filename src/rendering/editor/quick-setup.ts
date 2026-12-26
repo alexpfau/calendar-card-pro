@@ -97,8 +97,12 @@ export interface SharedAnswers {
   readonly lanesLocked: boolean;
   /** `idle_return:` as the YAML writes it. */
   readonly idleReturn: Readonly<Record<string, unknown>>;
-  /** Whether phones show the card too; unset until someone says so. */
-  readonly onPhones?: boolean;
+  /** What was typed for its minutes where the card can't go by it. */
+  readonly refused?: number;
+  /** Its minutes before the typing began, which stand where the card can't go by what is typed. */
+  readonly before?: unknown;
+  /** Whether every device goes back, or only those the card names; unset until someone says so. */
+  readonly everyDevice?: boolean;
 }
 
 /** What Quick Setup has been told. */
@@ -455,36 +459,74 @@ function sharedAnswers(
     nowNext: yaml.now_next === true,
     lanesLocked: valueAt(opening, [HELD, ...LANES_SWITCH]) === false,
     idleReturn,
-    ...(devices === 'all' && { onPhones: false }),
-    ...(holdsConditions(devices) && { onPhones: true }),
+    ...(devices === 'all' && { everyDevice: true }),
+    ...(holdsConditions(devices) && { everyDevice: false }),
   };
 }
 
 /** Where Grid says whether viewers may change its lanes, which no page of the editor shows. */
 const LANES_SWITCH = ['time_grid', 'lanes_switch'] as const;
 
+/** Whether a story asks about them: one for a shared screen that shows days. */
+const asksLanes = ({ story, shared }: QuickSetupAnswers): boolean =>
+  shared !== undefined && !asksOfYear(story);
+
 /**
- * What is answered once someone says whether phones show the card too. Without them every device goes
- * back to the start. With them none is named for the author: the conditions the card had stay.
+ * What is answered once someone says which devices go back to the start: every one, or only those the
+ * card names. None is named for the author: the conditions the card had stay.
  *
  * @param opening - The configuration as Quick Setup found it
  * @param shared - The answers so far
- * @param onPhones - Whether they do
+ * @param everyDevice - Whether every device does
  * @returns The answers
  */
-export function withPhones(
+export function withDevices(
   opening: Readonly<Record<string, unknown>>,
   shared: SharedAnswers,
-  onPhones: boolean,
+  everyDevice: boolean,
 ): SharedAnswers {
   const idleReturn: Record<string, unknown> = { ...shared.idleReturn };
   delete idleReturn.devices;
-  const devices = onPhones ? namedDevices(opening) : 'all';
+  const devices = everyDevice ? 'all' : namedDevices(opening);
   return {
-    ...shared,
-    onPhones,
+    ...settledMinutes(shared),
+    everyDevice,
     idleReturn: { ...idleReturn, ...(devices !== undefined && { devices }) },
   };
+}
+
+/**
+ * What is answered once minutes were typed: ones the card can go by, or none. Anything else leaves
+ * those the field held before the typing, not one of the keystrokes on the way: 1.5 over 5 passes 1
+ * and an empty field.
+ *
+ * @param shared - The answers so far
+ * @param typed - What the field holds
+ * @returns The answers
+ */
+export function withMinutes(shared: SharedAnswers, typed: unknown): SharedAnswers {
+  const { idleReturn } = shared;
+  const before = Helpers.hasOwn(shared, 'before') ? shared.before : idleReturn.minutes;
+  const isRefused = typeof typed === 'number' && !returnsAfter(typed);
+  return {
+    ...settledMinutes(shared),
+    before,
+    ...(isRefused && { refused: typed }),
+    idleReturn: { ...idleReturn, minutes: isRefused ? before : typed },
+  };
+}
+
+/**
+ * The answers once the minutes are no longer being typed: those that stand are the field's.
+ *
+ * @param shared - The answers so far
+ * @returns The answers
+ */
+export function settledMinutes(shared: SharedAnswers): SharedAnswers {
+  const settled: { -readonly [K in keyof SharedAnswers]: SharedAnswers[K] } = { ...shared };
+  delete settled.refused;
+  delete settled.before;
+  return settled;
 }
 
 /**
@@ -1012,7 +1054,7 @@ export function buildQuickSetupConfig(
     new Set(storyColors(opening, answers).map(({ calendar }) => calendar)),
   );
 
-  const whole = withUnshown(opening, desired, answers.shared === undefined ? [] : [LANES_SWITCH]);
+  const whole = withUnshown(opening, desired, asksLanes(answers) ? [[HELD, ...LANES_SWITCH]] : []);
   const merged = { ...Config.DEFAULT_CONFIG, ...whole } as unknown as Types.Config;
   return Value.toStoredConfig(merged, new Set(Object.keys(whole)), whole);
 }
@@ -1077,7 +1119,8 @@ const saysScroll = (path: ReadonlyArray<string>): boolean => path[path.length - 
  *
  * @param opening - The configuration as Quick Setup found it
  * @param built - What the story, the answers and the user's keys make
- * @param told - Lines Quick Setup asked about, by their path in the YAML, so the answer stands
+ * @param told - Lines Quick Setup asked about, by their whole path, so the answer stands. The same
+ *   line under another block, such as full size's, is one nobody was asked about
  * @returns The configuration, a new object
  */
 function withUnshown(
@@ -1089,7 +1132,7 @@ function withUnshown(
   const kept = ownedLines(opening)
     .map(({ line }) => line)
     .filter((line) => !isShown(line) && !starts(line.path))
-    .filter(({ path }) => !told.some((each) => path.slice(-each.length).join() === each.join()))
+    .filter(({ path }) => !told.some((each) => path.join() === each.join()))
     .filter(({ path }) => valueAt(built, path) === undefined);
   const lay = (lines: ReadonlyArray<AuditLine>) =>
     lines.reduce<Record<string, unknown>>(

@@ -18795,7 +18795,11 @@ export class CalendarCardProEditor extends LitElement {
     const ready =
       session.step === 'story'
         ? answers !== undefined
-        : answers !== undefined && answers.calendars.length > 0;
+        : answers !== undefined &&
+          answers.calendars.length > 0 &&
+          // Minutes the card can't go by, with none before them to fall back to, are not passed over.
+          (answers.shared?.refused === undefined ||
+            IdleReturn.returnsAfter(answers.shared.idleReturn.minutes));
     const last = index === steps.length - 1;
     const names = steps.map((step) => this._string(ctx, `quick_setup.step.${step}`));
     const stepLine = this._string(ctx, 'quick_setup.step', {
@@ -19249,7 +19253,7 @@ export class CalendarCardProEditor extends LitElement {
     shared: QuickSetup.SharedAnswers,
   ): TemplateResult {
     const t = this._t(ctx);
-    const { idleReturn, onPhones } = shared;
+    const { idleReturn, everyDevice, refused } = shared;
     const { minutes } = idleReturn;
     const named = QuickSetup.namedDevices(session.opening) !== undefined;
     const field = Audit.anyField(IdleReturn.RETURN_DEVICES_FIELD, ctx.language);
@@ -19279,45 +19283,49 @@ export class CalendarCardProEditor extends LitElement {
           ctx,
           'return',
           QUICK_SETUP_RETURN_SCHEMA,
-          minutes === undefined ? {} : { return_after: minutes },
-          (value) => {
-            const next = value.return_after;
-            return {
-              shared: {
-                ...shared,
-                idleReturn: { ...idleReturn, minutes: typeof next === 'number' ? next : undefined },
-              },
-            };
-          },
+          refused === undefined && minutes === undefined
+            ? {}
+            : { return_after: refused ?? minutes },
+          (value) => ({ shared: QuickSetup.withMinutes(shared, value.return_after ?? undefined) }),
         )}
         ${
+          refused === undefined
+            ? nothing
+            : Wizard.wizardNote(
+                IdleReturn.returnsAfter(minutes)
+                  ? t('quick_setup.whole_minutes.kept', { count: Number(minutes) })
+                  : t('quick_setup.whole_minutes'),
+                'quick-setup-note',
+              )
+        }
+        ${
           IdleReturn.returnsAfter(minutes)
-            ? html`<p class="answer-question">${t('quick_setup.phones')}</p>
+            ? html`<p class="answer-question">${t('quick_setup.devices')}</p>
                 ${QuickSetupView.answerList(
-                  'phones',
-                  t('quick_setup.phones'),
+                  'devices',
+                  t('quick_setup.devices'),
                   [
                     {
-                      value: 'no',
-                      label: t('quick_setup.phones.no'),
-                      line: t('quick_setup.phones.no.line'),
+                      value: 'all',
+                      label: t('quick_setup.devices.all'),
+                      line: t('quick_setup.devices.all.line'),
                     },
                     {
-                      value: 'yes',
-                      label: t('quick_setup.phones.yes'),
+                      value: 'named',
+                      label: t('quick_setup.devices.named'),
                       line: named
-                        ? t('quick_setup.phones.named')
-                        : t('quick_setup.phones.yes.line', {
+                        ? t('quick_setup.devices.kept')
+                        : t('quick_setup.devices.named.line', {
                             page: this._pageTitleOf('taps_refresh', ctx),
                             setting: field === undefined ? '' : fieldLabel(field, ctx.language),
                           }),
                     },
                   ],
-                  onPhones === undefined ? '' : onPhones ? 'yes' : 'no',
+                  everyDevice === undefined ? '' : everyDevice ? 'all' : 'named',
                   (picked) => {
                     this._quickSetupAnswer({
                       ...answers,
-                      shared: QuickSetup.withPhones(session.opening, shared, picked === 'yes'),
+                      shared: QuickSetup.withDevices(session.opening, shared, picked === 'all'),
                     });
                     this._keepFocusInQuickSetup();
                   },
@@ -19705,7 +19713,7 @@ export class CalendarCardProEditor extends LitElement {
           ],
         ]
       : [];
-    const { idleReturn = {}, onPhones = undefined } = shared ?? {};
+    const { idleReturn = {}, everyDevice = undefined } = shared ?? {};
     const returnRow = (): string | TemplateResult => {
       const minutes = Number(idleReturn.minutes);
       if (!IdleReturn.returnsAfter(idleReturn.minutes)) return none;
@@ -19715,7 +19723,7 @@ export class CalendarCardProEditor extends LitElement {
         ),
       );
       const where =
-        onPhones === false
+        everyDevice === true
           ? 'returns_all'
           : IdleReturn.holdsConditions(idleReturn.devices)
             ? 'returns_some'
@@ -20041,7 +20049,14 @@ export class CalendarCardProEditor extends LitElement {
    */
   private _quickSetupGo(step: QuickSetup.QuickSetupStep): void {
     if (this._quickSetup === undefined) return;
-    this._quickSetup = { ...this._quickSetup, step };
+    const { answers } = this._quickSetup;
+    this._quickSetup = {
+      ...this._quickSetup,
+      step,
+      ...(answers?.shared !== undefined && {
+        answers: { ...answers, shared: QuickSetup.settledMinutes(answers.shared) },
+      }),
+    };
     this._reviewAll = false;
     this._startQuickSetupStep();
   }

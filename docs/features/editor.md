@@ -48,7 +48,6 @@ setting has a value for every layout:
 | **Days**             | How each day announces itself: its date, week numbers, today and its indicator, past days and weekends, and Grid's and Month's shading                                                       |
 | **Event Appearance** | What each event shows, Grid's now line and overlapping events, and how each part looks, Month's day text included                                                                            |
 | **Size & Spacing**   | The card's height and spacing, Grid's hour height and hour labels, a list's columns, a compact list's and the narrow month's heights, what each layout draws on a narrow card, and the rules |
-| **Shared Screen**    | For Family Hub and Year on the Wall: whether two lines say what is on now, whether viewers may change lanes, and when the card goes back to its start                                        |
 | **Weather**          | This layout's forecast in the day header and beside each event, Month's beside its events only, and the weather entity every layout shares                                                   |
 
 **Which Events** opens with **Date Range**: Days to Show, and Start Date's choices, which write
@@ -273,6 +272,7 @@ agenda:
 | **Starting Point**    | [Simple Agenda](/guide/usage#your-first-card), [Family Hub](/guide/family-calendar), [Year on the Wall](/guide/year-on-the-wall), [Small Card, Big Picture](/guide/small-card-big-picture), [Compact Phone Agenda](/guide/now-and-next), [Birthdays & Holidays](/guide/birthdays-and-holidays) or [House Log](/guide/house-log) |
 | **Title & Calendars** | The card's title, and its calendars; at least one                                                                                                                                                                                                                                                                               |
 | **Layouts & Toolbar** | What the card opens in where it is wide, and what it opens in where it is narrow, such as on a phone; whether to show the toolbar, and which layouts its view switcher offers                                                                                                                                                   |
+| **Shared Screen**     | For Family Hub and Year on the Wall only: when the card goes back to its start, and on which devices. Family Hub also asks whether two lines say what is on now, and whether viewers may change Grid's lanes                                                                                                                    |
 | **Weather**           | A weather entity, or none                                                                                                                                                                                                                                                                                                       |
 | **Taps**              | Whether pressing an event opens it, and what pressing a day does: Open Day, Open Day Panel or Add Event                                                                                                                                                                                                                         |
 | **Review**            | Every answer under the page of the editor where you change it later, each setting Apply replaces, everything else the example writes, and the whole card as YAML, then **Apply**                                                                                                                                                |
@@ -288,9 +288,10 @@ agenda:
   of months, and whether the year begins with this month or in January.
 - **Family Hub set to open in List is read in order**: its seven days run on from column to column, in
   place of a column for each person. Day Cards compares the days side by side.
-- **Return After brings a shared screen back to its start.** Say whether phones show the card too: with
-  **No**, every device goes back. With **Yes**, none does until you name the screen under **On Which
-  Devices** on the Taps & Refresh page. See
+- **Return After brings a shared screen back to its start**, in whole minutes. **Which Devices Go
+  Back?** then asks for **Every Device**, phones included, or **Only the Ones You Name**. You name them
+  after **Apply**, by Home Assistant user or screen size, under **On Which Devices** on the Taps &
+  Refresh page, and until then none goes back. See
   [Returning to the Start by Itself](/features/header-toolbar#returning-to-the-start-by-itself).
 - **A day opens when you press it**, unless you choose otherwise. With **Add Event**, a press on an
   empty part of the day adds one, and its date still opens the day. An example whose card opens full

@@ -631,7 +631,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'quick_setup.story.family_hub.space': 'A wall tablet, and the same card on a phone',
   'quick_setup.story.year_on_the_wall': 'Year on the Wall',
   'quick_setup.story.year_on_the_wall.best_for':
-    'Twelve months at once: trips, birthdays and the next break',
+    'The year ahead: trips, birthdays and the next break',
   'quick_setup.story.year_on_the_wall.space': 'A big screen in a hallway or an office',
   'quick_setup.story.small_card_big_picture': 'Small Card, Big Picture',
   'quick_setup.story.small_card_big_picture.best_for':
@@ -702,13 +702,17 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'quick_setup.return_after': 'Return After',
   'quick_setup.return_after.helper':
     'Minutes without a touch until the card shows what it opened with again. Leave it empty to keep what was chosen last.',
-  'quick_setup.phones': 'Is This Card on Phones Too?',
-  'quick_setup.phones.no': 'No',
-  'quick_setup.phones.no.line': 'Every device that shows this card goes back to the start.',
-  'quick_setup.phones.yes': 'Yes',
-  'quick_setup.phones.yes.line':
-    'No device goes back until you name the shared screen: after Apply, on {page} under {setting}.',
-  'quick_setup.phones.named':
+  // Under the field, where what was typed is no number of minutes the card can go by.
+  'quick_setup.whole_minutes': 'Whole minutes only, at least 1.',
+  'quick_setup.whole_minutes.kept': 'Whole minutes only, at least 1. The card stays at {count}.',
+  'quick_setup.devices': 'Which Devices Go Back?',
+  'quick_setup.devices.all': 'Every Device',
+  'quick_setup.devices.all.line':
+    'Every device that shows this card goes back to the start, phones included.',
+  'quick_setup.devices.named': 'Only the Ones You Name',
+  'quick_setup.devices.named.line':
+    'You name them by Home Assistant user or screen size, after Apply: on {page} under {setting}. Until then no device goes back.',
+  'quick_setup.devices.kept':
     'The devices this card already names stay the only ones that go back.',
   // What a press on a day does. The answers are Day Tap Action's own names, each with its line here.
   'quick_setup.day': 'Pressing a Day',

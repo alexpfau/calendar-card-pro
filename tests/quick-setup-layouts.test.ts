@@ -14,6 +14,7 @@ import { ignoredOptions } from '../src/rendering/editor/misplaced';
 import * as Profiles from '../src/rendering/editor/profiles';
 import {
   type QuickSetupAnswers,
+  type SharedAnswers,
   asNarrow,
   buildQuickSetupConfig,
   dayTapsFor,
@@ -21,9 +22,11 @@ import {
   modesToOpenIn,
   narrowOpensIn,
   replacements,
+  settledMinutes,
+  withDevices,
   withLayout,
+  withMinutes,
   withNarrow,
-  withPhones,
 } from '../src/rendering/editor/quick-setup';
 import {
   otherWritten,
@@ -214,11 +217,11 @@ describe('a wall', () => {
     const card = { ...CARD, idle_return: { minutes: 5, to: ['today'], devices } };
     const opening = open(card);
     const answers = initialAnswers(opening, 'family_hub', {});
-    expect(answers.shared).toMatchObject({ onPhones: true, idleReturn: card.idle_return });
-    const none = withPhones(opening, answers.shared!, false);
+    expect(answers.shared).toMatchObject({ everyDevice: false, idleReturn: card.idle_return });
+    const none = withDevices(opening, answers.shared!, true);
     expect(none.idleReturn).toEqual({ minutes: 5, to: ['today'], devices: 'all' });
-    // Yes after No brings the card's own conditions back.
-    expect(withPhones(opening, none, true).idleReturn).toEqual(card.idle_return);
+    // Only those it names, after every device, brings the card's own conditions back.
+    expect(withDevices(opening, none, false).idleReturn).toEqual(card.idle_return);
 
     const built = buildQuickSetupConfig(opening, {
       ...answers,
@@ -242,6 +245,39 @@ describe('a wall', () => {
     expect(initialAnswers(open(card), 'family_hub', {}).shared!.lanesLocked).toBe(true);
     expect(grid(true).lanes_switch).toBe(false);
     expect(grid(false)).not.toHaveProperty('lanes_switch');
+  });
+
+  it('keeps a lock on the lanes of Grid at full size, which nobody was asked about', () => {
+    const lock = { time_grid: { lanes_switch: false } };
+    for (const story of ['family_hub', 'year_on_the_wall'] as const) {
+      expect(written({ ...CARD, overlay: lock }, story).overlay, story).toEqual(lock);
+      // A year is not asked about lanes either, so its card keeps its own.
+      const both = written({ ...CARD, ...lock, overlay: lock }, story);
+      expect([both.overlay, (both.time_grid as Raw).lanes_switch], story).toEqual([lock, false]);
+    }
+    const unlocked = written({ ...CARD, ...lock, overlay: lock }, 'family_hub', (answers) => ({
+      ...answers,
+      shared: { ...answers.shared!, lanesLocked: false },
+    }));
+    expect(unlocked.overlay).toEqual(lock);
+    expect(unlocked.time_grid).not.toHaveProperty('lanes_switch');
+  });
+
+  it('goes back to the minutes from before the typing where the card can’t go by them', () => {
+    const { shared } = initialAnswers(
+      open({ ...CARD, idle_return: { minutes: 5, devices: 'all' } }),
+      'family_hub',
+      {},
+    );
+    const type = (from: SharedAnswers, ...typed: unknown[]) => typed.reduce(withMinutes, from);
+    // As a browser reports 1.5 typed over 5, key by key.
+    const refused = type(shared!, 1, undefined, 1.5);
+    expect(refused).toMatchObject({ refused: 1.5, idleReturn: { minutes: 5, devices: 'all' } });
+    expect(settledMinutes(refused)).toEqual(shared);
+    for (const each of [0, -3]) expect(type(shared!, each).idleReturn.minutes).toBe(5);
+    expect(settledMinutes(type(shared!, 1, 12)).idleReturn.minutes).toBe(12);
+    // Emptied, it is off, as asked.
+    expect(settledMinutes(type(refused, undefined)).idleReturn.minutes).toBeUndefined();
   });
 });
 
