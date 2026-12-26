@@ -599,7 +599,7 @@
   "entry.next_named": "다음 캘린더: {name}",
   "entry.showing": "{name} 표시 중.",
   "entry.calendar": "캘린더 선택",
-  "entry.calendar.helper": "다른 캘린더를 선택해도 이 항목의 설정은 유지됩니다.",
+  "entry.calendar.helper": "다른 캘린더를 선택해도 이 항목의 설정은 유지됩니다. 이 카드에서 이미 비공개이거나 필터링된 캘린더는 그대로 유지되며, 필터가 있으면 이 항목의 필터를 대체합니다.",
   "entry.duplicate_warning": "한 항목에서 이벤트 유형이나 단어 목록을 설정하기 전까지는 두 항목이 같은 이벤트를 표시하므로, 지금은 각 이벤트가 두 번 표시됩니다.",
   "entry.duplicate_warning_in": "한 항목에서 이벤트 유형이나 단어 목록을 설정하기 전까지는 두 항목이 같은 이벤트를 표시하므로, 지금은 {layouts}에서 각 이벤트가 두 번 표시됩니다.",
   "entry.duplicate_filtered": "‘중복 필터링’이 켜져 있으므로 두 항목이 같은 이벤트를 표시하는 동안에도 각 이벤트는 한 번만 표시됩니다.",

@@ -607,7 +607,7 @@
   "entry.next_named": "Calendario successivo: {name}",
   "entry.showing": "Visualizzazione di {name}.",
   "entry.calendar": "Calendario",
-  "entry.calendar.helper": "Sceglierne un altro mantiene le impostazioni di questa voce.",
+  "entry.calendar.helper": "Sceglierne un altro mantiene le impostazioni di questa voce. Un calendario già privato o filtrato su questa scheda resta tale: se ha dei filtri, sostituiscono quelli di questa voce.",
   "entry.duplicate_warning": "Entrambe le voci mostrano gli stessi eventi finché una non imposta il tipo di evento o una lista di parole, quindi per ora ogni evento compare due volte.",
   "entry.duplicate_warning_in": "Entrambe le voci mostrano gli stessi eventi finché una non imposta il tipo di evento o una lista di parole, quindi per ora in {layouts} ogni evento compare due volte.",
   "entry.duplicate_filtered": "«Filtra i duplicati» è attivo, quindi ogni evento compare ancora una volta finché entrambe le voci mostrano gli stessi eventi.",

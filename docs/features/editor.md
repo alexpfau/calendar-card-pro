@@ -846,9 +846,10 @@ First** beside it opens [Move & Copy](#move-copy) with her calendars and lists c
 | **List**     | **Move To…** and **Copy Settings To…**, each opening [Move & Copy](#move-copy) with the list chosen                                             |
 
 - **Add a calendar or list** puts a calendar under the profile as an entry of its own, one already
-  on the card included, and a list not on the card yet. A list already under another profile says
+  on the card included, and a list not on the card yet. Where more viewers would see the calendar than
+  now, it asks first, and writes nothing until you check that. A list already under another profile says
   **Chores is under Ben. A list can be on the card once.**, with **Move Here**, which opens Move &
-  Copy at its review.
+  Copy at its review; where more viewers would see the list there, the review opens at once.
 - **Show in Calendar Filter** appears while the toolbar shows a
   [calendar filter](/features/header-toolbar#leaving-a-calendar-out-of-the-filter), and **Hidden by
   Default** while that filter lists the profile.
@@ -1065,7 +1066,8 @@ entry, within the profile it is under. Its own page has none.
   says so.
 - **The calendar an entry reads can change**: its page's **Calendar** field points it at another
   calendar and keeps its settings, except its Name, which belongs to the calendar, so an entry
-  pointed at a calendar already on the card takes that calendar's, and its page says so.
+  pointed at a calendar already on the card takes that calendar's, and its page says so. A calendar
+  already private or filtered on the card stays so: any filters it has replace the entry's.
 - **To show it under a second profile**, use **Show Twice** on
   [All Calendars & Lists](#all-calendars-lists), or [Move & Copy](#move-copy).
 
