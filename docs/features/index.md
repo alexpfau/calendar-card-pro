@@ -24,7 +24,7 @@ The editor's **Whole Card** pages: **Card & Header**, **Events, Weather & Langua
 | Page                                        | What it covers                                                                   |
 | ------------------------------------------- | -------------------------------------------------------------------------------- |
 | [Visual Editor](/features/editor)           | The editor itself: its overview, Quick Setup, search, Undo and Pick From Preview |
-| [Header Toolbar](/features/header-toolbar)  | Paging, the view switcher, the calendar filter, search and your own buttons      |
+| [Header Toolbar](/features/header-toolbar)  | Paging, the layout switcher, the calendar filter, search and your own buttons    |
 | [Dynamic Titles](/features/title-templates) | A title that changes with Home Assistant's state                                 |
 | [Actions & Interactions](/features/actions) | Taps and holds, the event popover, adding, editing, moving and deleting events   |
 | [Weather Integration](/features/weather)    | The forecast beside days and events, set per layout                              |

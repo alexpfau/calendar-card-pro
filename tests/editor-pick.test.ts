@@ -336,7 +336,7 @@ describe('Pick From Preview', () => {
     expect(said).toContain('Showing Event Appearance › Location.');
   });
 
-  it('opens Layouts in Switcher for the view switcher, on the page of the start', async () => {
+  it('opens Layouts in Switcher for the layout switcher, on the page of the start', async () => {
     const { editor, card } = await dialog();
     pickButton(editor)!.click();
     await settle(editor, card);

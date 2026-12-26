@@ -125,7 +125,7 @@ export function narrowSchema({ config, language }: SchemaCtx, mixed: boolean): H
 /**
  * Builds the Card & Header panel schema: the title and the card's own background, Now & Next, then
  * the toolbar's switches, the first of which turns the whole toolbar on or off; only while it is on
- * are the rest offered, in the order the toolbar is read, and the layouts the View Switcher
+ * are the rest offered, in the order the toolbar is read, and the layouts the Layout Switcher
  * offers only while it is on too.
  *
  * On a card with to-do lists it builds the To-dos page's settings too, under `todos:`, and the

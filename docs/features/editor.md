@@ -144,7 +144,7 @@ itself; while it reads Full Size Only, the To-dos box of the full-size layout sw
 offers the view.
 
 Each setting says where its value comes from: **Full-Size Default** for what the card opens with
-on its own, Grid, seven days, and a toolbar with date navigation and a view switcher offering
+on its own, Grid, seven days, and a toolbar with date navigation and a layout switcher offering
 every layout; **From the Card** for what the card's own settings give it, such as a control the
 card's toolbar turns off; or **Set for Full Size**, with Reset. A control pressed back to what it
 would be anyway is taken out of `overlay`. Opening the page writes nothing. Show Toolbar off
@@ -276,7 +276,7 @@ agenda:
 | **Starting Point**      | [Simple Agenda](/guide/usage#your-first-card), [Family Hub](/guide/family-calendar), [Team & To-dos](/guide/coffee-shop), [Year on the Wall](/guide/year-on-the-wall), [Small Card, Big Picture](/guide/small-card-big-picture), [Compact Phone Agenda](/guide/now-and-next), [Birthdays & Holidays](/guide/birthdays-and-holidays) or [House Log](/guide/house-log) |
 | **Who Uses This Card?** | For Family Hub and Team & To-dos: the card's title, then each person or shared space with their calendars and to-do lists; at least one calendar in all                                                                                                                                                                                                              |
 | **Title & Calendars**   | For the other examples: the card's title, and its calendars; at least one                                                                                                                                                                                                                                                                                            |
-| **Layouts & Toolbar**   | What the card opens in where it is wide, and what it opens in where it is narrow, such as on a phone; whether to show the toolbar, and which layouts its view switcher offers                                                                                                                                                                                        |
+| **Layouts & Toolbar**   | What the card opens in where it is wide, and what it opens in where it is narrow, such as on a phone; whether to show the toolbar, and which layouts its layout switcher offers                                                                                                                                                                                      |
 | **Shared Screen**       | For Family Hub, Team & To-dos and Year on the Wall only: when the card goes back to its start, and on which devices. The first two also ask whether two lines say what is on now, and whether viewers may change Grid's lanes                                                                                                                                        |
 | **Weather**             | A weather entity, or none                                                                                                                                                                                                                                                                                                                                            |
 | **Taps**                | Whether pressing an event opens it, and what pressing a day does: Open Day, Open Day Panel or Add Event                                                                                                                                                                                                                                                              |
@@ -326,7 +326,7 @@ agenda:
   and a button such as **Show All 12** lists the rest.
 - **The review says where everything lives.** Its headings are pages, such as "Whole Card › Card &
   Header", so a change a week later needs one page rather than Quick Setup again. It lists only the
-  layouts someone can get to on the card, and every layout its view switcher offers. **Everything Else
+  layouts someone can get to on the card, and every layout its layout switcher offers. **Everything Else
   Apply Writes** lists the example's other settings the same way, and **The Whole Card as YAML** is
   exactly what Apply writes, to read or copy.
 - **What a narrow card opens in stays your card's** until you change it on the Layouts step, as its
@@ -404,7 +404,7 @@ Cards), narrow cards in Month (Day List) · 4 layouts in the switcher**.
   [Starting Another Way on a Narrow Card](/features/header-toolbar#starting-another-way-on-a-narrow-card).
 - **Layout Switcher** has a checkbox per layout, under **Layouts in Switcher**. The layout the card opens
   in stays checked. Picking a start the switcher did not offer adds it there, and a line names the
-  layouts it offers now. The switcher itself is turned on and off with the **View Switcher** chip on
+  layouts it offers now. The switcher itself is turned on and off with the **Layout Switcher** chip on
   Card & Header. A narrow card also offers what it opens in; where that makes its switcher another than
   a wide card's, the page and the layouts' rows say which card offers what.
 - **Where the two starts differ, a switch at the top says which one the preview draws:** press **Wide
@@ -1099,7 +1099,7 @@ It takes three steps:
 | ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **How**    | **All-Day vs. With a Time**, or **By Words**: the words, whether to look for them in the event's title, location or description, and whether they match anywhere or only as [whole words](/features/filtering#matching-whole-words) |
 | **Colors** | A color and a label for each part; the first keeps the entry's color. If the entry follows its profile's color, the first part previews that color and keeps following the profile unless you pick another source.                  |
-| **Review** | Where the entry's upcoming events land, part by part, over the days the card shows                                                                                                                                                  |
+| **Review** | Where the entry's events land, part by part, on the days the card shows: Month's weeks and Year's twelve months too                                                                                                                 |
 
 Splitting all-day from timed events writes `event_type` on each part. Splitting by words writes
 the words as `allowlist` on the first part and adds them to the second part's `blocklist`, with
@@ -1414,7 +1414,7 @@ a search result opens one.
 - A profile's chip, its row in the filter's menu, the row heading its split there, and the header
   of its lane open the profile's page; a list's row in that split opens the list's page. A lane
   several profiles share by name opens **Calendar Lanes** on Event Appearance. The filter's button or row of chips,
-  and **Only** in its menu, open the **Calendar Filter** chip. The mode button and its menu open the **Mode Button** chip. The view switcher opens **Layouts in Switcher**
+  and **Only** in its menu, open the **Calendar Filter** chip. The mode button and its menu open the **Mode Button** chip. The layout switcher opens **Layouts in Switcher**
   on Start & Layout Switcher. A part only one layout has, such as
   the Grid's hour labels, opens on that layout's page; any other opens under the layout the
   preview shows. On Full-Size Settings, where the preview shows the full-size card, a part of its

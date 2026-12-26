@@ -200,9 +200,9 @@ stands side by side and ‹ and › turn a year:
 A day is 24 px high where nothing sets the card's height. In a height it is given, the days grow or
 shrink to fill it, down to 16 px, and below that they scroll under the months' names.
 
-## 🔀 Year in the View Switcher
+## 🔀 Year in the Layout Switcher
 
-The toolbar's [view switcher](/features/header-toolbar#switching-between-layouts) offers Year beside the
+The toolbar's [layout switcher](/features/header-toolbar#switching-between-layouts) offers Year beside the
 other layouts by default, so a card that opens in another layout has the year one press away. Its
 file and its events load the first time someone presses it. It opens on the year of the date you were on,
 with that month in view, and the next layout opens where you scrolled or turned the year to, or on the date you picked there. To leave it out, uncheck **Year** under

@@ -8289,7 +8289,7 @@ export class CalendarCardProEditor extends LitElement {
     this._say(this._layoutsNotice);
   }
 
-  /** A layout as View Switcher's line names it: Agenda, any other by its option's name, To-dos too. */
+  /** A layout as Layout Switcher's line names it: Agenda, any other by its option's name, To-dos too. */
   private _switcherName(layout: Chips.SwitcherChoice, ctx: SchemaCtx): string {
     return this._string(ctx, `view.option.${layout}.label`);
   }
@@ -9718,7 +9718,7 @@ export class CalendarCardProEditor extends LitElement {
   }
 
   /**
-   * Whether a chip is pressed: its field is on, or Mode Button follows a View Switcher that is.
+   * Whether a chip is pressed: its field is on, or Mode Button follows a Layout Switcher that is.
    *
    * @param field - The chip's field
    * @param data - Form data
@@ -9732,7 +9732,7 @@ export class CalendarCardProEditor extends LitElement {
   }
 
   /**
-   * Whether View Switcher is pressed in the toolbar a control belongs to, which Mode Button
+   * Whether Layout Switcher is pressed in the toolbar a control belongs to, which Mode Button
    * follows.
    *
    * @param field - A toolbar control
@@ -9761,7 +9761,7 @@ export class CalendarCardProEditor extends LitElement {
 
   /**
    * The qualifier lines under the toolbar's chips, one for each pressed control that has a choice,
-   * in the chips' order: View Switcher's layouts as checkboxes, Calendar Filter's form as radios.
+   * in the chips' order: Layout Switcher's layouts as checkboxes, Calendar Filter's form as radios.
    * A control that is not pressed has none.
    *
    * @param heading - The toolbar's heading
@@ -10313,7 +10313,7 @@ export class CalendarCardProEditor extends LitElement {
   }
 
   /**
-   * View Switcher's qualifier line, under the chips while it is pressed: a checkbox per layout
+   * Layout Switcher's qualifier line, under the chips while it is pressed: a checkbox per layout
    * (`chips.ts` › `layoutChips`), checked for each layout the switcher offers. The starting
    * layout's and, beside it alone, the one other layout's stay checked, focusable and
    * `aria-disabled`, their reason after their name and read in it. A check writes the whole list
@@ -10383,7 +10383,7 @@ export class CalendarCardProEditor extends LitElement {
 
   /**
    * How the switcher's checkboxes are named: under their head row by it, as on Start & Layout Switcher,
-   * else as the qualifier line of full size's View Switcher.
+   * else as the qualifier line of full size's Layout Switcher.
    */
   private _switcherLegend(
     name: string,
@@ -10433,7 +10433,7 @@ export class CalendarCardProEditor extends LitElement {
   }
 
   /**
-   * View Switcher's qualifier line on a card with to-do lists (spec §18.4, §18.5): a checkbox per
+   * Layout Switcher's qualifier line on a card with to-do lists (spec §18.4, §18.5): a checkbox per
    * layout and, on a card with a calendar, To-dos last after a rule, each read from the YAML as
    * written (`chips.ts` › `cardSwitcher`, `fullSizeSwitcher`). A press writes the YAML itself
    * (`todo-yaml.ts` › `withSwitcher`), so the list keeps the order it is written in and the
@@ -16778,7 +16778,7 @@ export class CalendarCardProEditor extends LitElement {
   }
 
   /**
-   * Moves the task to another step, reading the calendar's upcoming events as Review opens.
+   * Moves the task to another step, reading the calendar's events as Review opens.
    *
    * @param step - The step to show
    */
@@ -16795,7 +16795,7 @@ export class CalendarCardProEditor extends LitElement {
   private _splitWindow(): SplitReview.ReviewWindow {
     return SplitReview.reviewWindow(
       this._config!,
-      this._viewForConfig(this._config!),
+      Routing.switcherStart(this._config!),
       this.hass ?? undefined,
     );
   }
@@ -17230,11 +17230,11 @@ export class CalendarCardProEditor extends LitElement {
                 session.original,
                 pair,
                 window,
-                this._viewForConfig(this._config!),
+                Routing.switcherStart(this._config!),
                 this.hass,
                 ctx.language,
               );
-        const days = String(window.config.days_to_show);
+        const days = String(window.days);
         const wordRules: Readonly<Record<Types.FilterField, string>> = {
           title: t('split.rule.words.title'),
           location: t('split.rule.words.location'),
@@ -20354,7 +20354,7 @@ export class CalendarCardProEditor extends LitElement {
   }
 
   /**
-   * The entries of the view switcher, each with whether it is offered.
+   * The entries of the layout switcher, each with whether it is offered.
    *
    * @param merged - What the answers build, over the defaults
    * @param built - The same as built
@@ -20375,7 +20375,7 @@ export class CalendarCardProEditor extends LitElement {
   }
 
   /**
-   * The layouts the switcher offers, while the toolbar shows one: View Switcher's own line, answered
+   * The layouts the switcher offers, while the toolbar shows one: Layout Switcher's own line, answered
    * here.
    *
    * @param ctx - Current editor context

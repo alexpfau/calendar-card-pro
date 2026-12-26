@@ -381,7 +381,7 @@ export const PAGES: ReadonlyArray<PageDef> = [
           ['card:toolbar.search', CONTROL],
           ['card:toolbar.overlay', CONTROL],
           ['card:toolbar.navigation', CONTROL],
-          // View Switcher's qualifier line, drawn under the chips while it is pressed.
+          // Layout Switcher's qualifier line, drawn under the chips while it is pressed.
           ['card:toolbar.view_switcher_layouts', 'reference'],
           ['card:toolbar.size', A],
         ],

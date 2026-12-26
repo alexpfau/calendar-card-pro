@@ -108,7 +108,7 @@ choices made on its toolbar:
 - **Two years for [search](/features/header-toolbar#searching-the-card),** in memory only,
   for that card while the dashboard is open; see [How Search Loads](#how-search-loads).
 - **The layout and the hidden calendars a device chose,** with the
-  [view switcher](/features/header-toolbar#switching-between-layouts) and the
+  [layout switcher](/features/header-toolbar#switching-between-layouts) and the
   [calendar filter](/features/header-toolbar#showing-hiding-calendars), in the browser's
   storage, for that card, also after an edit; see
   [What Each Device Remembers](/features/header-toolbar#what-each-device-remembers). Two cards with

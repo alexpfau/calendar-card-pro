@@ -2480,7 +2480,7 @@ exist, and they are one option each, never two:
   (`_renderLegendAlone`). The harness's `changeField` takes `off`, `menu` or `chips`, pressing
   the chip and then picking in the line.
 - **Layouts in Switcher** (`toolbar.view_switcher_layouts`) is drawn by the same function under a head
-  row of its own on Start & Layout Switcher; full size's stays under its chips as **View Switcher
+  row of its own on Start & Layout Switcher; full size's stays under its chips as **Layout Switcher
   offers**, placed with `{ qualifies: … }`: no head row, no gate line while its chip is off, its facts
   and Reset the Controls' own. It is a checkbox per layout, one for Agenda,
   whose views the list names and whose offered modes only Viewers Can Pick changes
@@ -2488,7 +2488,7 @@ exist, and they are one option each, never two:
   layout in `data-value`). A check writes the whole list through `_writeFieldValue`. Two boxes can
   be kept checked, `aria-disabled` but focusable, a click on them changing nothing, with the
   reason after the name and in it: the starting layout's, and the last other one's, so the editor
-  never writes a list offering one layout, and never turns the switcher off, which is the View
+  never writes a list offering one layout, and never turns the switcher off, which is the Layout
   Switcher chip's alone. Starting Layout keeps to the same rule: a change that would leave the
   stored list offering one layout writes the list too, in the same step, adding the layout it
   leaves (`chips.ts` › `layoutsKeptOnStart`). A list written by hand can still offer the starting
@@ -2512,7 +2512,7 @@ preview draws is one switch, shared with Quick Setup (`_renderWhichStart`).
 ### Pick From Preview reads the card's class names
 
 Pick From Preview (`pick.ts`, `views/pick.ts`) maps the card's own class names to the page and
-heading each part opens, and where a part is one setting, as the view switcher is Layouts in
+heading each part opens, and where a part is one setting, as the layout switcher is Layouts in
 Switcher, to that setting (`PickTarget.field`), so those class names are a contract with the
 editor. It lives in the editor alone: it finds the card in Home Assistant's dialog by the card's
 tag, with `preview` set, in the shadow root holding the editor's host or one shadow root below it

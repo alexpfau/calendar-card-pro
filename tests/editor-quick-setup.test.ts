@@ -550,13 +550,13 @@ describe('Quick Setup', () => {
       'People & Shared Spaces: calendar.anna: calendar.anna; calendar.ben: calendar.ben',
       'Wide Cards: Grid · Several Days',
       'Narrow Cards: Same as Wide Cards',
-      'View Switcher offers: Agenda, Grid, Month, and Year',
+      'Layout Switcher offers: Agenda, Grid, Month, and Year',
       // Every layout the switcher offers, with its own days: a week here is not a week in List.
       // Grid names its hours, on the card's clock: it draws nothing entirely outside them.
       'Layouts: Grid · 7 days · 7:00 AM–10:00 PM; List · 3 days; Day Cards · 7 days; Month; Year',
       'Title: Our Week',
       // Show Toolbar turns on more than the switcher.
-      'Toolbar: Date Navigation, Search, Add Event, View Switcher, Mode Button, Calendar Filter, Reset, and Refresh',
+      'Toolbar: Date Navigation, Search, Add Event, Layout Switcher, Mode Button, Calendar Filter, Reset, and Refresh',
       'Now & Next: On',
       'Weather: weather.home',
       'Pressing an Event: Show Event Details',
@@ -567,7 +567,7 @@ describe('Quick Setup', () => {
     expect(reviewPlaces(editor)).toEqual([
       ': Example',
       'Profiles: People & Shared Spaces',
-      'Opening & Switching › Start & Layout Switcher: Wide Cards, Narrow Cards, View Switcher offers',
+      'Opening & Switching › Start & Layout Switcher: Wide Cards, Narrow Cards, Layout Switcher offers',
       'Layouts › Which Events: Layouts',
       'Whole Card › Card & Header: Title, Toolbar, Now & Next',
       'Whole Card › Events, Weather & Language: Weather',
@@ -1146,7 +1146,7 @@ describe('Quick Setup', () => {
     expect(shownConfig(editor)).toMatchObject({
       agenda: { list: { weather: { position: 'date' } } },
     });
-    expect(reviewRows(editor)).toContain('View Switcher offers: Agenda, Grid, Month, and Year');
+    expect(reviewRows(editor)).toContain('Layout Switcher offers: Agenda, Grid, Month, and Year');
   });
 
   it('reviews Grid by the mode it opens in, and names what the switcher offers', async () => {
@@ -1161,7 +1161,7 @@ describe('Quick Setup', () => {
     }
     const rows = reviewRows(editor);
     expect(rows.find((row) => row.startsWith('Layouts:'))).toMatch(/^Layouts: Grid · Day · 7:00/);
-    expect(rows).toContain('View Switcher offers: Agenda, Grid, and Year');
+    expect(rows).toContain('Layout Switcher offers: Agenda, Grid, and Year');
   });
 
   it('counts To-do among what the switcher offers, beside a single layout too', async () => {
@@ -1183,8 +1183,8 @@ describe('Quick Setup', () => {
       await click(editor, '[data-quick-setup-next]');
     }
     const rows = reviewRows(editor);
-    expect(rows).toContain('View Switcher offers: Grid and To-do');
-    expect(rows.find((row) => row.startsWith('Toolbar:'))).toContain('View Switcher');
+    expect(rows).toContain('Layout Switcher offers: Grid and To-do');
+    expect(rows.find((row) => row.startsWith('Toolbar:'))).toContain('Layout Switcher');
   });
 
   it('says what the example’s toolbar holds, and that calendars come next', async () => {
@@ -1200,7 +1200,7 @@ describe('Quick Setup', () => {
     await click(editor, '[data-quick-setup-next]');
     const form = formsOf(editor, CHASSIS).find(({ schema }) => schema[0].name === 'show_toolbar')!;
     expect(form.computeHelper!(form.schema[0])).toBe(
-      'In this example: Date Navigation, View Switcher, Mode Button, and Open Full Size.',
+      'In this example: Date Navigation, Layout Switcher, Mode Button, and Open Full Size.',
     );
   });
 

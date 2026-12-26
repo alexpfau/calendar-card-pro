@@ -17,7 +17,7 @@ profiles:
       - calendar.family
 ```
 
-`view: list` says the same thing, and is what the [view switcher](/features/header-toolbar#switching-between-layouts)
+`view: list` says the same thing, and is what the [layout switcher](/features/header-toolbar#switching-between-layouts)
 writes when someone picks List. The options only List reads go in its own `list:` block:
 
 - the compact limits and [the order of the list](#event-order), on this page;

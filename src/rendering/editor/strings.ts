@@ -770,7 +770,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'quick_setup.first_month.current': 'Rolling 12 months, from this month',
   'quick_setup.first_month.january': 'Calendar year, January to December',
   'quick_setup.narrow_note': 'Such as on a phone: whenever the card is narrower than {width} px.',
-  'quick_setup.no_switcher': 'This example shows no view switcher. Add it later on {page}.',
+  'quick_setup.no_switcher': 'This example shows no layout switcher. Add it later on {page}.',
   // Over the steps, by an eye: the one line, or the switch where the two starts differ.
   'quick_setup.preview_same': 'Preview shows what wide and narrow cards open in',
   'quick_setup.preview': 'Preview Shows',
@@ -1404,17 +1404,17 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   // A part in those lines, with whether it is on: "Countdown (Off)".
   'chip.part_state': '{part} ({state})',
   'chip.calendar_parts': '{name} ({parts})',
-  // Why a layout's checkbox under "View Switcher offers" stays checked, drawn after its name: the
+  // Why a layout's checkbox under "Layout Switcher offers" stays checked, drawn after its name: the
   // layout the card opens in is always offered, and a switcher of one layout is not drawn.
   'chip.kept_starting': 'Starting Layout',
   'chip.kept_second': 'Switcher Needs Two',
   'chip.kept_narrow': 'Narrow Start',
-  // Under "View Switcher offers", where the list stored offers the starting layout alone, so View
+  // Under "Layout Switcher offers", where the list stored offers the starting layout alone, so Layout
   // Switcher is on and the card draws no switcher; "checked" as its checkboxes are.
   'chip.switcher_alone': 'No switcher is drawn until a second layout is checked.',
   'chip.switcher_alone_wide': 'A wide card draws no switcher until a second layout is checked.',
   // The qualifier lines under the toolbar's chips, one for each pressed control with a choice.
-  'chip.qualifier.layouts': 'View Switcher offers',
+  'chip.qualifier.layouts': 'Layout Switcher offers',
   'chip.qualifier.legend': 'Calendar Filter shows',
   // A calendar entry's page.
   'entry.back': 'Back to the overview',
@@ -1473,7 +1473,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   // The task on an entry's page that turns it into two. Every refusal is a
   // whole sentence naming the entry, and the event type's four are four sentences rather than one
   // with a clause added, so a translator writes each in its own word order. Counts are a label
-  // and a number ("Days Ahead: 7 · Events: 1"), never an assembled plural.
+  // and a number ("Days Shown: 7 · Events: 1"), never an assembled plural.
   'split.title': 'Split This Calendar',
   'split.row_helper':
     'Turn this entry into two, such as all-day events and events with a time, each with its own color.',
@@ -1505,16 +1505,18 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'split.locked_match': 'Locked to {match}, as this entry’s Hide Events Containing matches.',
   'split.refused.all_day':
     'Can’t split {name} into all-day and timed events: it already shows only all-day events. ' +
-    'Duplicate it to add an entry for events with a time.',
+    'To show events with a time too, use Show Twice Here and change the copy’s Event Type.',
   'split.refused.all_day_card':
     'Can’t split {name} into all-day and timed events: it already shows only all-day events, ' +
-    'following the card’s Event Type. Duplicate it to add an entry for events with a time.',
+    'following the card’s Event Type. To show events with a time too, use Show Twice Here and ' +
+    'change the copy’s Event Type.',
   'split.refused.timed':
     'Can’t split {name} into all-day and timed events: it already shows only events with a ' +
-    'time. Duplicate it to add an entry for all-day events.',
+    'time. To show all-day events too, use Show Twice Here and change the copy’s Event Type.',
   'split.refused.timed_card':
     'Can’t split {name} into all-day and timed events: it already shows only events with a ' +
-    'time, following the card’s Event Type. Duplicate it to add an entry for all-day events.',
+    'time, following the card’s Event Type. To show all-day events too, use Show Twice Here and ' +
+    'change the copy’s Event Type.',
   'split.refused.words':
     'Can’t split {name} by words: it already shows only events containing “{words}”. One entry ' +
     'keeps one set of words, so the two parts could not show exactly what {name} shows now. ' +
@@ -1534,23 +1536,22 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'split.edit_blocklist': 'Edit Hide Events Containing',
   'split.go_budget': 'Go to Compact Events to Show',
   'split.colors.intro':
-    'Both parts keep the name {name}, which every entry of a calendar shares. The calendar list ' +
-    'and the card tell them apart by what they show and by these.',
+    'Both parts keep the name {name}, which every entry of a calendar shares. Their profile’s ' +
+    'page and the card tell them apart by what they show and by these.',
   'split.part_of': 'Part {part} of {total}',
   'split.color_now': '{name}’s color now.',
   'split.color_free': 'Not used by another calendar on this card.',
   'split.review.intro':
-    'Where {name}’s upcoming events land. Splitting writes both entries in one step, and Undo ' +
-    'takes it back.',
-  'split.review.counts': 'Days Ahead: {days} · Events: {count}',
+    'Where {name}’s events land on the days this card shows. Splitting writes both entries in ' +
+    'one step, and Undo takes it back.',
+  'split.review.counts': 'Days Shown: {days} · Events: {count}',
   'split.review.day': '{weekday} {day}',
   'split.review.event': '{day} · {title}',
   'split.review.event_time': '{day} · {time} · {title}',
   'split.review.more': '+{count}',
   'split.review.none': 'No events in the days this card shows.',
-  'split.review.loading': 'Reading {name}’s upcoming events…',
-  'split.review.failed':
-    '{name}’s upcoming events could not be read. The preview shows where they land.',
+  'split.review.loading': 'Reading {name}’s events…',
+  'split.review.failed': '{name}’s events could not be read. The preview shows where they land.',
   'split.review.conditions': 'Both parts keep {name}’s visibility conditions.',
   'split.review.note':
     'Every event {name} shows now lands in exactly one part: none shows twice, none goes missing.',
@@ -2040,7 +2041,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'month.weeks.helper': 'In Weeks. Fewer weeks make each one taller; the card keeps its height.',
   'month.scroll': 'Scroll Through Dates',
   'month.scroll.helper':
-    'For a Day List beside its month. Automatic runs through every date where the card is tall enough; Off shows one day at a time.',
+    'Weeks scroll on through the coming weeks, a Day List beside its month through every date. Automatic does so where the card is tall enough; Off turns Weeks page by page and shows one day at a time.',
   'month.scroll.option.auto.label': 'Automatic',
   'month.scroll.option.on.label': 'Also on shorter cards',
   'month.scroll.option.off.label': 'Off',
@@ -2048,7 +2049,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'month.narrow_scroll': 'Day List Under the Month',
   'month.narrow_scroll.aliases': 'reading on, scroll, wall tablet, fold the month, show week',
   'month.narrow_scroll.helper':
-    'Whether the list goes on day after day, with the month folding to one week. On a dashboard the page then no longer scrolls under a finger there, so Always suits a wall tablet whose page never scrolls. Otherwise it shows one day at a time.',
+    'Whether the list goes on day after day, with the month folding to one week. On a dashboard the page then no longer scrolls under a finger there, so Always suits a wall tablet whose page never scrolls. Otherwise it shows one day at a time. Under Weeks, only while Scroll Through Dates is not Off.',
   'month.narrow_scroll.option.auto.label': 'Full Size Only',
   'month.narrow_scroll.option.on.label': 'Always',
   'month.narrow_scroll.option.off.label': 'Never',
@@ -2229,18 +2230,20 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'toolbar.navigation': 'Date Navigation',
   'toolbar.navigation.helper':
     'Arrows, a button back to the starting days, and a date picker on the month. Swiping pages too.',
-  'toolbar.view_switcher': 'View Switcher',
+  'toolbar.view_switcher': 'Layout Switcher',
   'toolbar.view_switcher.helper': 'Each device remembers its choice.',
+  // Its name up to v7.
+  'toolbar.view_switcher.aliases': 'view switcher, switch views',
   // Also in the line under the toolbar's controls, after `toolbar.controls.hint`.
   'toolbar.mode_button': 'Mode Button',
   // Its value while it is not set, in search and Stored Settings.
-  'toolbar.mode_button.follows': 'As View Switcher',
+  'toolbar.mode_button.follows': 'As Layout Switcher',
   'toolbar.mode_button.helper':
-    'Mode Button, beside the date, lets viewers pick how a layout is drawn, how many days or weeks it shows, and lanes. It is on while View Switcher is, unless you press it.',
-  // Which layouts the switcher offers, a checkbox each, under the controls while View Switcher is
+    'Mode Button, beside the date, lets viewers pick how a layout is drawn, how many days or weeks it shows, and lanes. It is on while Layout Switcher is, unless you press it.',
+  // Which layouts the switcher offers, a checkbox each, under the controls while Layout Switcher is
   // pressed.
   'toolbar.view_switcher_layouts': 'Layouts in Switcher',
-  'toolbar.view_switcher_layouts.aliases': 'view switcher',
+  'toolbar.view_switcher_layouts.aliases': 'layout switcher, view switcher',
   'toolbar.reset': 'Reset Button',
   'toolbar.reset.helper':
     'Undoes this device’s changes to the days, the layout, the calendars and an expanded view.',
@@ -2398,7 +2401,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'toolbar.size.option.normal.label': 'Small',
   'toolbar.size.option.large.label': 'Large',
   // The toolbar's built-in controls, drawn as chips (D09): shorter than their fields' labels,
-  // which the search still finds them by. View Switcher and Date Navigation keep theirs.
+  // which the search still finds them by. Layout Switcher and Date Navigation keep theirs.
   'toolbar.controls': 'Controls',
   'toolbar.controls.hint': 'Pressed controls show in the toolbar. Search needs Date Navigation.',
   // After it on a card with to-do lists, or in its place on one with lists alone.

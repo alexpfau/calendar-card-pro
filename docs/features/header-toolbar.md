@@ -1,7 +1,7 @@
 # Header Toolbar
 
 The header toolbar puts the card's own controls in its header, for anyone at the dashboard:
-arrows to page through the dates, a view switcher, a calendar filter, refresh, search, an
+arrows to page through the dates, a layout switcher, a calendar filter, refresh, search, an
 add-event button, a button that opens the card full size, and buttons of your own.
 
 ## 🧰 Turning the Toolbar On
@@ -40,7 +40,7 @@ nothing at all. With the toolbar off, the header is exactly what it always was.
 | [Calendar filter](#showing-hiding-calendars)     | `legend`        | Top row, first, or after the sidebar button; chips in the month's row | `menu`                |
 | [Add button](/features/actions#add-event-button) | `add_event`     | Top row, after the filter's button, if any                            | On                    |
 | [Your own buttons](#your-own-buttons)            | `buttons`       | Top row, after the add button, if any                                 | None                  |
-| [View switcher](#switching-between-layouts)      | `view_switcher` | Top row, in the middle                                                | On                    |
+| [Layout switcher](#switching-between-layouts)    | `view_switcher` | Top row, in the middle                                                | On                    |
 | [Reset](#resetting-the-card)                     | `reset`         | Top row, before refresh                                               | Off                   |
 | [Refresh](#refreshing-the-events)                | `refresh`       | Top row, after reset                                                  | On                    |
 | [Search](#searching-the-card)                    | `search`        | Top row, after refresh                                                | On, with `navigation` |
@@ -57,7 +57,7 @@ toolbar:
 ```
 
 The commands in the top row are icons, each named in its tooltip by Home Assistant's own word,
-and your own buttons by their `name`. The view switcher names its layouts in words, List, Columns,
+and your own buttons by their `name`. The layout switcher names its layouts in words, List, Columns,
 Grid and Month, wherever the card is wide enough for them beside the commands, and shows a
 pictogram for each where it is not, with the name as its tooltip.
 
@@ -69,7 +69,7 @@ pictogram for each where it is not, with the name as its tooltip.
 - The month and the calendar chips are always words, and the arrows and the home button are
   always icons.
 - On a narrow card the add button and your own buttons fold into a menu; see
-  [Your Own Buttons](#your-own-buttons). Narrower still, the view switcher folds into one button;
+  [Your Own Buttons](#your-own-buttons). Narrower still, the layout switcher folds into one button;
   see [Switching Between Layouts](#switching-between-layouts).
 
 :::
@@ -187,7 +187,7 @@ does nothing, and the card shows the days it opens with.
 
 ## 🔀 Switching Between Layouts
 
-The view switcher lets each device show the card as Agenda, Grid, Month or
+The layout switcher lets each device show the card as Agenda, Grid, Month or
 [Year](/features/year-view) without editing it, so a wall tablet can show Grid while a phone keeps
 Agenda. Agenda is List, its Summary or Day Cards, the
 Columns layout, whichever you last picked in [the mode menu](#choosing-how-a-layout-is-drawn). The
@@ -210,7 +210,7 @@ toolbar:
 ::: warning Changed In v8
 The switcher now offers Year too, on every card that doesn't name its layouts itself. Nothing of a
 year loads until someone opens it. To leave Year out, name the others; see
-[The View Switcher Offers Year](/guide/upgrading#the-view-switcher-offers-year).
+[The Layout Switcher Offers Year](/guide/upgrading#the-layout-switcher-offers-year).
 :::
 
 ::: warning Changed In v6
@@ -263,7 +263,7 @@ See [What Else Changes on an Existing Card](/guide/upgrading#what-else-changes-o
   `view_switcher_layouts` you write offers it where it names `todos`; one without `todos` leaves
   the card [without a To-dos view](/features/todos#without-a-to-dos-view), unless `view: todos`
   starts the card there.
-- **In the visual editor** the View Switcher chip on Card & Header turns it on and off, and **Layouts in
+- **In the visual editor** the Layout Switcher chip on Card & Header turns it on and off, and **Layouts in
   Switcher**, on [Start & Layout Switcher](/features/editor#where-the-card-opens), has a checkbox per layout.
   Agenda is one: which of its modes viewers get is **Viewers Can Pick**, on Agenda's Which Events.
 
@@ -318,7 +318,7 @@ On a dashboard outside edit mode, Columns and Grid follow their normal width and
 
 The mode button stands at the end of the heading row, beside the arrows, and names how the layout is
 drawn now: "List", "5 Days", "5 Days · Lanes". Press it to draw the layout another way, on this
-device only. It comes with the [view switcher](#switching-between-layouts), so a toolbar has it unless
+device only. It comes with the [layout switcher](#switching-between-layouts), so a toolbar has it unless
 the switcher is off. `mode_button` turns it on or off by itself, here on a card without a switcher:
 
 ```yaml
@@ -332,8 +332,8 @@ toolbar:
 | ----------------------- | ----------------- | ------- | ------------------------------------------------------------------------------------------------ |
 | `toolbar → mode_button` | boolean or string | `auto`  | `auto`: there while `view_switcher` is on; `true`: always there; `false`: never, switcher or not |
 
-In the visual editor it is the **Mode Button** chip beside **View Switcher**, under Card & Header ›
-Toolbar. It goes on and off with View Switcher until you press it yourself. Full-Size Settings has
+In the visual editor it is the **Mode Button** chip beside **Layout Switcher**, under Card & Header ›
+Toolbar. It goes on and off with Layout Switcher until you press it yourself. Full-Size Settings has
 one for the card opened full size, which follows the switcher there.
 
 | Layout     | What the menu offers                                                                                                                                   |
@@ -416,7 +416,7 @@ mode, for all but Year and To-dos, and **Narrower Than**.
 - **What someone picked on their device goes first.** The [reset button](#resetting-the-card) brings
   that device back to this start.
 - **The layout and the mode are always offered there.** A narrow card has them in its
-  [view switcher](#switching-between-layouts) and its mode button, even where your lists leave them
+  [layout switcher](#switching-between-layouts) and its mode button, even where your lists leave them
   out. On a wide card the lists stay as you wrote them.
 - **At full size** the card opens in what `overlay` says, on a phone as well.
 
@@ -476,7 +476,7 @@ row for each profile under a **Show all** and a **Hide all** button: a check whi
 profile's avatar, and its `name`, else its Home Assistant person's or first calendar's name, in
 bold. `legend: chips` shows a chip for each profile
 instead, led by its [avatar](/features/people#name-color-avatar), in the month's row under the
-view switcher, and `legend: false` takes the filter away:
+layout switcher, and `legend: false` takes the filter away:
 
 ```yaml
 type: custom:calendar-card-pro
@@ -868,13 +868,13 @@ toolbar:
   reset: true
 ```
 
-On a card only you use, leave it off: a layout you pick on the view switcher is your preference
+On a card only you use, leave it off: a layout you pick on the layout switcher is your preference
 for that device, and the button would otherwise keep offering to undo it.
 
 One press brings back all of these at once:
 
 - **The days the card opens with,** clearing any Wide Month date mark, as the home button does.
-- **The configured `view`,** from a layout the [view switcher](#switching-between-layouts)
+- **The configured `view`,** from a layout the [layout switcher](#switching-between-layouts)
   picked. Where the card is too narrow for it, List stands in for it, as it always does.
 - **The modes, days, lanes and columns** picked in [the mode menu](#choosing-how-a-layout-is-drawn).
 - **Every calendar,** from any the [calendar filter](#showing-hiding-calendars) hid, except one
@@ -887,7 +887,7 @@ One press brings back all of these at once:
 The button, a U-turn arrow, is hidden while the card already shows how it is set up, or only
 dimmed where it is the top row's only control, and appears the moment something is changed, so
 a glance at the card says whether someone left it on a choice of their own. It is drawn only on a card with something it could undo: the date
-navigation, the view switcher, the calendar filter, or an `expand` action.
+navigation, the layout switcher, the calendar filter, or an `expand` action.
 
 The card never goes back by itself, except where you ask for it with
 [`idle_return`](#returning-to-the-start-by-itself). A layout and hidden calendars stay until someone presses the
@@ -1066,7 +1066,7 @@ in YAML.
 
 ::: details Buttons on Narrow Cards
 
-- The top row gives way in a fixed order: the view switcher's words become pictograms first, then
+- The top row gives way in a fixed order: the layout switcher's words become pictograms first, then
   controls move into the menu, your last button first, and last the switcher folds into one
   button.
 - The calendar filter's button stays at any width, and so does every control before it, so the
@@ -1241,7 +1241,7 @@ toolbar:
   option says otherwise; see [Opening the Card Full Size](/features/actions#opening-the-card-full-size).
 - When Full Size opens in the same layout after a date picker choice, it keeps the current page.
   In Month it keeps the chosen day marked as well.
-- Its toolbar draws date navigation and the view switcher whatever the card's toolbar says, and
+- Its toolbar draws date navigation and the layout switcher whatever the card's toolbar says, and
   takes every other control from the card's toolbar, so a control the card turns off is off
   there too. Set one under `overlay → toolbar` to draw it full size alone:
 
