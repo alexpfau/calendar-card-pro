@@ -619,18 +619,22 @@ export function leavesKeptOut(
  * @param page - The page
  * @param raw - The configuration as stored, as the page sees it: a layout's modes together, or one mode
  * @param workspaces - Where its fields are written: Agenda's page has two views' own
+ * @param config - Merged configuration: a card without to-do lists has none of their settings here
  * @returns The lines' keys, in the page's order
  */
 export function storedLines(
   page: PageDef,
   raw: Readonly<Record<string, unknown>>,
   workspaces: ReadonlyArray<EditorWorkspace>,
+  config: Readonly<Types.Config>,
 ): ReadonlyArray<ReadonlyArray<string>> {
   const lines = new Map<string, ReadonlyArray<string>>();
   for (const workspace of workspaces) {
     const { fields } = universeIndex('en', workspace);
     for (const [id, appearance] of page.headings.flatMap((heading) => heading.fields)) {
-      const field = isBorrowed(appearance) ? undefined : fields.get(id);
+      const elsewhere =
+        isBorrowed(appearance) || (isTodoField(id) && !todoFieldApplies(id, config));
+      const field = elsewhere ? undefined : fields.get(id);
       if (field === undefined || !storedAt(raw, field, workspace)) continue;
       for (const key of field.configKeys) {
         const block = Routing.destination(key, workspace);

@@ -10624,6 +10624,7 @@ export class CalendarCardProEditor extends LitElement {
       page,
       this._seen(edited).raw,
       scope === 'agenda' && edited ? LayoutLines.viewsOf(edited) : [workspace],
+      this._config!,
     );
     // What `overlay:` holds besides, which Full-Size Settings lists and removes a line at a time.
     const others = FULL_SIZE_PAGES.has(page.id)
