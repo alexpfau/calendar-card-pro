@@ -336,7 +336,7 @@ describe('buildQuickSetupConfig', () => {
       weather: '',
       toolbar: false,
       eventDetails: false,
-      dayAdds: false,
+      dayTap: 'open-day',
     };
     const built = buildQuickSetupConfig(OPENING, answers);
 
@@ -728,9 +728,12 @@ describe('initialAnswers', () => {
       title: 'Our Week',
       calendars: ['calendar.anna', 'calendar.ben', 'calendar.leo'],
       weather: '',
+      layout: 'agenda',
+      mode: 'list',
       toolbar: true,
       eventDetails: true,
-      dayAdds: false,
+      // Its card opens full size on a tap, which its days take too.
+      dayTap: 'card',
     });
   });
 
@@ -781,9 +784,11 @@ describe('answersForStory', () => {
       title: 'Kitchen',
       calendars: ['calendar.ben'],
       weather: 'weather.cabin',
+      layout: 'agenda',
+      mode: 'list',
       toolbar: false,
       eventDetails: false,
-      dayAdds: false,
+      dayTap: 'card',
     });
   });
 });

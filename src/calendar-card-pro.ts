@@ -4930,17 +4930,23 @@ class CalendarCardPro extends LitElement {
    * While the card is being edited it shows `view` rather than the view the dashboard asks
    * for. When the two differ, the count is fitted for that display alone, without
    * hysteresis, and the dashboard's own fit is left untouched for when editing ends.
+   *
+   * The editor's preview shows `view` even where a card that size falls back to List, so there it
+   * takes a fit of its own (`resolveColumnFitHeld`): List's draws every day, whatever the width. It
+   * asks the width alone, as a preview is no taller for the days it draws.
    */
   private get _shownFit(): ViewConfig.ColumnFit {
     if (this._previewCanSwitch && this._previewFit) return this._previewFit;
-    if (!this._isBeingEdited || this.requestedView === this.config.view) return this._fitDrawn;
+    if (!this._isBeingEdited) return this._fitDrawn;
 
-    return ViewConfig.resolveColumnFit(
-      this.config.view,
-      this._fitConfig,
-      this._measuredWidthPx,
-      null,
-    );
+    const { view } = this.config;
+    const fit =
+      this.requestedView === view
+        ? this._fitDrawn
+        : ViewConfig.resolveColumnFit(view, this._fitConfig, this._measuredWidthPx, null);
+    return this.preview && !this._previewCanSwitch && fit.view !== view
+      ? ViewConfig.resolveColumnFitHeld(view, this._widthConfig, this._measuredWidthPx)
+      : fit;
   }
 
   /** The days the layout on screen draws, `0` for as many as there are. */

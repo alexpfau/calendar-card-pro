@@ -12,6 +12,7 @@ import {
   QUICK_SETUP_CALENDARS_SCHEMA,
   QUICK_SETUP_PATH,
   QUICK_SETUP_TAPS_SCHEMA,
+  QUICK_SETUP_TOOLBAR_SCHEMA,
   QUICK_SETUP_WEATHER_SCHEMA,
 } from './schemas/quick-setup';
 import { TODO_LIST_PATH, buildTodoListSchema } from './schemas/todo-list';
@@ -240,9 +241,12 @@ export function chassisSubforms(language = 'en', config?: Readonly<Types.Config>
       ? [{ path: [...TODO_LIST_PATH], schema: buildTodoListSchema(language) }]
       : []),
     // Quick Setup, which takes the place of the panels while it is open.
-    ...[QUICK_SETUP_CALENDARS_SCHEMA, QUICK_SETUP_WEATHER_SCHEMA, QUICK_SETUP_TAPS_SCHEMA].map(
-      (schema) => ({ path: [...QUICK_SETUP_PATH], schema }),
-    ),
+    ...[
+      QUICK_SETUP_CALENDARS_SCHEMA,
+      QUICK_SETUP_TOOLBAR_SCHEMA,
+      QUICK_SETUP_WEATHER_SCHEMA,
+      QUICK_SETUP_TAPS_SCHEMA,
+    ].map((schema) => ({ path: [...QUICK_SETUP_PATH], schema })),
   ];
 }
 
