@@ -647,7 +647,9 @@ describe('Quick Setup', () => {
     };
     await click('[data-quick-setup-open]');
     await click('[data-story="family_hub"]');
-    for (let step = 0; step < 5; step++) await click('[data-quick-setup-next]');
+    while (editor.shadowRoot!.querySelector('[data-quick-setup-next]') !== null) {
+      await click('[data-quick-setup-next]');
+    }
     await click('[data-quick-setup-apply]');
 
     expect($(editor, '[data-status-bar] .status-text')!.textContent!.trim()).toBe(
@@ -669,7 +671,9 @@ describe('Quick Setup', () => {
     const apply = async () => {
       await click('[data-quick-setup-open]');
       await click('[data-story="family_hub"]');
-      for (let step = 0; step < 5; step++) await click('[data-quick-setup-next]');
+      while (editor.shadowRoot!.querySelector('[data-quick-setup-next]') !== null) {
+        await click('[data-quick-setup-next]');
+      }
       await click('[data-quick-setup-apply]');
     };
     await apply();

@@ -124,6 +124,8 @@
   "datePickerCancel": "Annuller",
   "tapDate": "Tryk på en dato for at se dens begivenheder",
   "backToMonth": "Tilbage til kalenderen",
+  "showMonth": "Vis måned",
+  "showWeek": "Vis uge",
   "dayList": "Dage",
   "endedCount": "heraf afsluttet: {count}",
   "moreAbove": "Mere ovenfor",

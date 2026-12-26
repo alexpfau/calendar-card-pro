@@ -124,6 +124,8 @@
   "datePickerCancel": "Avbryt",
   "tapDate": "Tryck på ett datum för att se dess händelser",
   "backToMonth": "Tillbaka till kalendern",
+  "showMonth": "Visa månad",
+  "showWeek": "Visa vecka",
   "dayList": "Dagar",
   "endedCount": "varav avslutade: {count}",
   "moreAbove": "Mer ovanför",

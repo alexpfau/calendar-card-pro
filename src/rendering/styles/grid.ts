@@ -567,6 +567,72 @@ export const gridStyles: CSSResult = css`
     }
   }
 
+  /* ----- A card too low for the dates and the band -----
+
+     Where a height of its own leaves less than two hours under them (GridRoom.low), each date
+     takes one line, its weekday and number, and a count of the day's all-day items stands beside it
+     in place of the band. The month is left to a screen reader. */
+
+  /* Where the column is too narrow for all of it, the weekday goes, never a digit: it wraps onto a
+     line of its own, which wrap-reverse puts under the number's, out of the one line shown. */
+  .grid-low .column-date-content {
+    display: flex;
+    flex-wrap: wrap-reverse;
+    align-items: center;
+    align-content: flex-end;
+    gap: 24px 4px;
+    height: 24px;
+    overflow: hidden;
+    white-space: nowrap;
+  }
+
+  .grid-low .column-date-content::before {
+    content: none;
+  }
+
+  /* Holds the number's line as tall as the row, with the weekday beside it or gone. */
+  .grid-low .column-date-content::after {
+    content: '';
+    height: 24px;
+    margin-inline-start: -4px;
+  }
+
+  .grid-low .column-date-content .weekday,
+  .grid-low .column-date-content .day {
+    font-size: 14px;
+    line-height: 20px;
+  }
+
+  .grid-low .column-date-content .day:not(.today-tile) {
+    min-height: 0;
+  }
+
+  .grid-low .column-date-content .month {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .grid-low .grid-day-header {
+    display: flex;
+    align-items: center;
+  }
+
+  .grid-low .column-day-header {
+    flex: 0 1 auto;
+    min-width: 0;
+    padding-bottom: 0;
+  }
+
+  .grid-low .grid-day-header > .grid-more {
+    flex: none;
+    height: 24px;
+    font-size: min(14px, 1em);
+    z-index: 3;
+  }
+
   .grid-head > .column-week-number {
     justify-self: start;
     margin-bottom: 2px;

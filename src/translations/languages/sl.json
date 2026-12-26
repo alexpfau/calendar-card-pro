@@ -124,6 +124,8 @@
   "datePickerCancel": "Prekliči",
   "tapDate": "Tapnite datum, da vidite njegove dogodke",
   "backToMonth": "Nazaj na koledar",
+  "showMonth": "Prikaži mesec",
+  "showWeek": "Prikaži teden",
   "dayList": "Dnevi",
   "endedCount": "od tega končanih: {count}",
   "moreAbove": "Več zgoraj",

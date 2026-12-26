@@ -288,6 +288,8 @@ const KIT_SHAPES: Readonly<Record<number, readonly string[]>> = {
   // The card's strings name Year's months side by side (backlog item 779), and Grid's to-dos hold the
   // last row of a short band, beside its count (changed default 32).
   223: ['72811c0941e4348a'],
+  // The card's words for the button that folds a small month to one week, and shows it whole.
+  224: ['f37af0ae95bdd0ae'],
 };
 
 describe('the kit version', () => {

@@ -81,6 +81,10 @@ This card draws a column per profile in list view, a slice per profile in grid v
 columns in column view, and its month as always. In the visual editor, turn **Calendar Lanes** on
 or off on each layout's own **Event Appearance** page.
 
+Viewers can turn Grid's lanes on and off for their own device, in the
+[mode button](/features/header-toolbar#choosing-how-a-layout-is-drawn)'s menu. To keep them as you set
+them, turn off **Lanes On and Off** on Grid's Which Events page, or write `time_grid → lanes_switch: false`.
+
 ## 📜 A Column per Lane in List View
 
 In list view, each lane is a column beside the dates, under a header naming it, so each day

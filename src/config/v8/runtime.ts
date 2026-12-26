@@ -16,6 +16,7 @@
  */
 
 import {
+  DAYS_FIT_KEYS,
   LAYOUT_NAMES,
   NARROW_CARD_KEYS,
   OLD_BLOCKS,
@@ -113,8 +114,8 @@ export function viewBlock(
     }
   }
   if (view === 'grid') {
-    // One day is a grid of one day, with everything a grid of several reads.
-    for (const key of VIEW_BLOCKS.grid!.onlyKeys) {
+    // One day is a grid of one day, which fits its width as a grid of several does.
+    for (const key of DAYS_FIT_KEYS) {
       if (!(key in block)) take(key, { layout: 'time_grid', mode: 'days' });
     }
     if (place.mode === 'day') block.days_to_show = 1;

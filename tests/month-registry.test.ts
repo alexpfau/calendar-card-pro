@@ -73,6 +73,7 @@ describe('the month block', () => {
       'modes',
       'weeks',
       'scroll',
+      'narrow_scroll',
       'weekend_background_color',
       'today_background_color',
       'cell_event_font_size',
@@ -90,6 +91,7 @@ describe('the month block', () => {
       weeks: 6,
       // The Day List beside its weeks runs through every day where the card is tall enough.
       scroll: 'auto',
+      narrow_scroll: 'auto',
       // Grid's two tints, under Grid's defaults.
       weekend_background_color: 'color-mix(in srgb, var(--primary-text-color) 4%, transparent)',
       today_background_color: 'transparent',
@@ -484,6 +486,19 @@ describe('a month-only option', () => {
     expect(['on', true].map(scroll)).toEqual(['on', 'on']);
     expect(['off', false].map(scroll)).toEqual(['off', 'off']);
     expect(['auto', undefined, 'On', 1].map(scroll)).toEqual(['auto', 'auto', 'auto', 'auto']);
+  });
+
+  it('runs a list on under the weeks full size alone, unless `narrow_scroll` says otherwise', () => {
+    const runs = (value?: unknown) =>
+      [false, true].map((fullSize) =>
+        ViewConfig.monthNarrowScroll(
+          buildConfig({ month: { narrow_scroll: value } } as never),
+          fullSize,
+        ),
+      );
+    expect([undefined, 'auto', 'sometimes'].map(runs)).toEqual(Array(3).fill([false, true]));
+    expect(['on', true].map(runs)).toEqual(Array(2).fill([true, true]));
+    expect(['off', false].map(runs)).toEqual(Array(2).fill([false, false]));
   });
 
   it('draws six weeks unless `start: week` asks for its own count', () => {

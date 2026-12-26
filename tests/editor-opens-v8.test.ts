@@ -10,6 +10,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import '../src/calendar-card-pro';
 import { FROZEN_NOW } from './fixtures';
 import {
+  type EditorElement,
   type MountedEditor,
   changeField,
   editLayout,
@@ -421,6 +422,13 @@ describe('a long event on every day it covers', () => {
 describe('a line that covers another', () => {
   const PROFILES = [{ id: 'anna', calendars: ['calendar.anna'] }];
 
+  /** One of Grid's topics, for Day by itself. */
+  async function inDay(editor: EditorElement, page: string): Promise<void> {
+    await goPage(editor, page);
+    editor.shadowRoot!.querySelector<HTMLElement>('[data-focus="mode:day"]')!.click();
+    await editor.updateComplete;
+  }
+
   it('stays where it is set to the built-in default, and goes where nothing is behind it', async () => {
     const card: Raw = {
       config_version: 8,
@@ -431,6 +439,7 @@ describe('a line that covers another', () => {
     const { editor, reports } = await mount(card);
     await editLayout(editor, 'grid');
     const height = 'layout:time_grid.hour_height';
+    await inDay(editor, 'size_spacing');
     await changeField(editor, height, '48px');
     expect(reports[0]).toEqual({
       ...card,
@@ -472,6 +481,7 @@ describe('a line that covers another', () => {
     };
     const { editor, reports } = await mount(card);
     await editLayout(editor, 'grid');
+    await inDay(editor, 'weather');
     await changeField(editor, 'weather:weather.position', 'none');
     expect((reports[0] as Raw).time_grid).toEqual({
       ...card.time_grid,

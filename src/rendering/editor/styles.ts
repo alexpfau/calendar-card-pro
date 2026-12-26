@@ -360,6 +360,12 @@ export default css`
     line-height: 1.4;
   }
 
+  /* A question of a part that asks more than one. */
+  .answer-question {
+    margin: 8px 0 0;
+    font-weight: 500;
+  }
+
   /* An answer's row: its mark, its picture and its lines, the whole row pressed. */
   .wizard-option.answer {
     padding: 0;

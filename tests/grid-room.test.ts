@@ -33,6 +33,10 @@ const EVENTS: DayEvents = [
   [17, 18, 19, 'Choir'],
 ];
 
+const FAIRS: DayEvents = ['Fair', 'Picnic', 'Market', 'Concert', 'Flea market'].map(
+  (title) => [16, 0, 0, title] as const,
+);
+
 type Card = Awaited<ReturnType<typeof cardWithDays>>;
 
 /**
@@ -441,9 +445,6 @@ describe('where one day’s hours open', () => {
 });
 
 describe('the all-day band’s share', () => {
-  const FAIRS: DayEvents = ['Fair', 'Picnic', 'Market', 'Concert', 'Flea market'].map(
-    (title) => [16, 0, 0, title] as const,
-  );
   /** Each row 20 px and 2 between, 3 around. */
   const rows = () => {
     const computed = window.getComputedStyle.bind(window);
@@ -476,6 +477,29 @@ describe('the all-day band’s share', () => {
     card.resized(area());
     await card.settle();
     expect(drawn(card)).toBe(5);
+  });
+
+  it('leaves the hours two of them, with fewer rows where the dates are tall', async () => {
+    const card = await cardWithDays(day({ time_grid: { allday_band_max_rows: 5 } }), 900, FAIRS);
+    const { area, size } = layOut(card);
+    let head = 55;
+    const of = vi.mocked(
+      Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetHeight')!.get!,
+    );
+    const drawnAt = of.getMockImplementation()!;
+    of.mockImplementation(function (this: HTMLElement) {
+      return this.classList.contains('grid-head') ? head : drawnAt.call(this);
+    });
+    rows();
+    // A third of 150 px holds two rows; under 55 px of dates and over 48 of hours there is one.
+    size.visible = 150;
+    await redraw(card);
+    expect(drawn(card)).toBe(1);
+    head = 30;
+    size.visible = 151;
+    card.resized(area());
+    await card.settle();
+    expect(drawn(card)).toBe(2);
   });
 
   it('is the author’s on a card that grows with its events', async () => {
@@ -586,5 +610,83 @@ describe('the all-day band’s share', () => {
     card.element._gridRoom.keepMoreFocus();
     expect(document.activeElement).toBe(field);
     field.remove();
+  });
+});
+
+describe('a card too low for two hours under its dates and its band', () => {
+  /** Dates as tall as `head` at full height, over an area of `visible` pixels. */
+  const lowCard = async (over: Record<string, unknown> = {}, events = FAIRS, visible = 120) => {
+    const card = await cardWithDays(day({ days_to_show: 3, ...over }), 900, events);
+    const size = { visible, head: 55 };
+    const own = (name: 'clientHeight' | 'offsetHeight', of: (element: Element) => number) =>
+      vi.spyOn(HTMLElement.prototype, name, 'get').mockImplementation(function (this: HTMLElement) {
+        return of(this);
+      });
+    own('clientHeight', (element) =>
+      element.classList.contains('content-container') ? size.visible : 0,
+    );
+    own('offsetHeight', (element) => {
+      if (!element.classList.contains('grid-head')) return 0;
+      return element.closest('.grid-low') ? 24 : size.head;
+    });
+    await redraw(card);
+    const resize = async (to: number) => {
+      size.visible = to;
+      await redraw(card);
+    };
+    const reads = () => ({
+      low: card.root.querySelector('.grid-low') !== null,
+      band: card.root.querySelector('.grid-allday-band') !== null,
+      counts: [...card.root.querySelectorAll('.grid-day-header .grid-more')].map((more) =>
+        more.textContent!.trim(),
+      ),
+    });
+    return { card, size, resize, reads };
+  };
+
+  it('draws each date on one line with a count of its all-day items, and no band', async () => {
+    const { card, resize, reads } = await lowCard();
+    expect(reads()).toEqual({ low: true, band: false, counts: [`+${FAIRS.length}`] });
+    const more = card.root.querySelector('.grid-day-header .grid-more')!;
+    expect(more.getAttribute('aria-label')).toContain('Monday, March 16');
+    // A little more room than it asks for brings both back, so nothing flickers at the edge.
+    await resize(136);
+    expect(reads().low).toBe(true);
+    await resize(138);
+    expect(reads()).toEqual({ low: false, band: true, counts: [] });
+    await resize(134);
+    expect(reads().low).toBe(false);
+    await resize(120);
+    expect(reads().low).toBe(true);
+    // An event being drawn as a banner has a band to be drawn in.
+    card.element._edits.bandOpenForNew = true;
+    await redraw(card);
+    expect(reads()).toMatchObject({ low: true, band: true });
+  });
+
+  it('needs no room for a band on days without all-day items', async () => {
+    const { resize, reads } = await lowCard({}, EVENTS);
+    expect(reads()).toEqual({ low: false, band: false, counts: [] });
+    await resize(100);
+    expect(reads()).toEqual({ low: true, band: false, counts: [] });
+  });
+
+  it('leaves out the week numbers and the weather of its dates', async () => {
+    const { card, resize } = await lowCard({ show_week_numbers: 'iso' });
+    expect(card.root.querySelector('.column-week-number')).toBeNull();
+    await resize(400);
+    expect(card.root.querySelector('.column-week-number')).not.toBeNull();
+  });
+
+  it('is never drawn on a card that grows, nor under a press that may move an event', async () => {
+    const growing = await lowCard({ height: undefined });
+    expect(growing.reads().low).toBe(false);
+    const { card, resize, reads } = await lowCard({}, FAIRS, 400);
+    card.element._edits.heldMove = { started: false };
+    await resize(120);
+    expect(reads().low).toBe(false);
+    card.element._endGesture();
+    await card.settle();
+    expect(reads().low).toBe(true);
   });
 });

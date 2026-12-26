@@ -170,8 +170,15 @@ export function monthLinesAt(scaleLines?: MonthScaleLines): (scale: number) => n
 }
 
 /** What a narrow month draws besides its weeks. */
-/** The Day List beside a small month's weeks, from the wide line on. */
+/** The Day List that stands beside a small month's weeks, or runs on under them. */
 export interface MonthBeside {
+  /** Set where it runs on under them. */
+  readonly under?: {
+    /** Whether one week stands over it, the one being read. */
+    readonly folded: boolean;
+    /** Shows the whole month, or one week again; undefined where there is room for the one alone. */
+    readonly toggle?: () => void;
+  };
   /** The weeks and the days it runs on through; else it lists the selected day alone. */
   readonly run?: RunView;
   /** The first day of the weeks the month opens on, whose number the card may leave out. */
@@ -225,7 +232,7 @@ export interface MonthNarrow {
    * Panel, and a line under them says so.
    */
   readonly short?: boolean;
-  /** The list beside the weeks, or undefined while it is under them. */
+  /** The list beside the weeks or running on under them, or undefined while one day is listed there. */
   readonly beside?: MonthBeside;
   /** Whether a tap on a day of those weeks lists it in the Day Panel, which a line then says. */
   readonly tapLists?: boolean;
@@ -2001,6 +2008,9 @@ export function monthTintProperties(config: Types.Config): Record<string, string
  */
 export const MONTH_ROWS_PROPERTY = '--calendar-card-month-rows';
 
+/** How many of a small month's weeks are in view over a list that runs on, for the stylesheet. */
+const MONTH_SHOWN_PROPERTY = '--calendar-card-month-shown';
+
 /** What a month page draws, beyond its days, from its first day and the configuration. */
 interface MonthPage {
   /** The week rows (`ViewConfig.monthWeekRows`). */
@@ -2408,6 +2418,7 @@ function renderNarrowMonth(
   const today = Dates.startOfDay(new Date());
   const beside = narrow.beside;
   const run = beside?.run;
+  const under = beside?.under;
   const weeks = run
     ? run.weeks.map((week) => week.map((day) => day.date))
     : MonthDay.monthRows(rowsStart, page.rows);
@@ -2545,7 +2556,11 @@ function renderNarrowMonth(
       lang=${language}
       aria-label=${run ? Paging.monthHeading(run.named, language) : page.name}
       aria-description=${hint ?? nothing}
-      style=${styleMap({ ...monthTintProperties(config), ...page.style })}
+      style=${styleMap({
+        ...monthTintProperties(config),
+        ...page.style,
+        ...(under && run ? { [MONTH_SHOWN_PROPERTY]: String(run.shown) } : {}),
+      })}
     >
       ${renderWeekdays(weeks[0], config, language, hass, weekNumbers)}
       ${
@@ -2581,24 +2596,48 @@ function renderNarrowMonth(
     </div>
   `;
   if (beside) {
-    return html`<div class="month-beside">
+    const translations = Localize.getTranslations(language);
+    const wayBack = run?.back
+      ? html`<button
+          class="month-return"
+          type="button"
+          @pointerdown=${stopCardGesture}
+          @click=${(ev: Event) => {
+            stopCardGesture(ev);
+            beside.back();
+          }}
+        >
+          <span aria-hidden="true">${run.back}</span>
+          <span class="label-name">${translations.backToMonth}</span>
+          ${monthDayBackTitle(narrow.selected, language)}
+        </button>`
+      : nothing;
+    // Both names stand in the one button, so it is as wide either way and the day's name beside it
+    // never changes its form for a press.
+    const names = [translations.showMonth, translations.showWeek];
+    const fold = under?.toggle
+      ? html`<button
+          class="mode-control month-fold"
+          type="button"
+          aria-expanded=${under.folded ? 'false' : 'true'}
+          aria-label=${names[under.folded ? 0 : 1]}
+          @pointerdown=${stopCardGesture}
+          @click=${(ev: Event) => {
+            stopCardGesture(ev);
+            under.toggle!();
+          }}
+        >
+          ${names.map(
+            (name, at) => html`<span ?data-shown=${(at === 0) === under.folded}>${name}</span>`,
+          )}
+        </button>`
+      : nothing;
+    return html`<div class=${under ? 'month-beside month-under' : 'month-beside'}>
       ${grid}
       ${
-        run?.back
-          ? html`<button
-              class="month-return"
-              type="button"
-              @pointerdown=${stopCardGesture}
-              @click=${(ev: Event) => {
-                stopCardGesture(ev);
-                beside.back();
-              }}
-            >
-              <span aria-hidden="true">${run.back}</span>
-              <span class="label-name">${Localize.getTranslations(language).backToMonth}</span>
-              ${monthDayBackTitle(narrow.selected, language)}
-            </button>`
-          : nothing
+        under
+          ? html`<div class=${run?.back ? 'month-foot away' : 'month-foot'}>${wayBack}${fold}</div>`
+          : wayBack
       }
       <div class="month-side">
         ${
@@ -2661,11 +2700,13 @@ function renderMonthDays(
   const today = Dates.startOfDay(new Date()).getTime();
   const { dayAdd, weatherForecasts } = narrow;
   const translations = Localize.getTranslations(language);
+  // Under the weeks the way back stands over the name of the day being read.
+  const covered = beside.under && run.back ? narrow.selected.getTime() : undefined;
   const renderDay = ({ date, events, emptyDays, waits, loaded }: RunDay): TemplateResult => {
     const todos = todosOf(date);
     const empty = events.length === 0 && !todoLeaves(todos)?.count(todos);
     return html`<div
-      class="month-days-day"
+      class=${date.getTime() === covered ? 'month-days-day month-days-covered' : 'month-days-day'}
       data-day=${FormatUtils.getLocalDateKey(date)}
       ?data-waits=${waits}
     >
@@ -2731,6 +2772,7 @@ function renderMonthDays(
                     dayAdd !== undefined,
                     dayAdd?.label,
                     dayAdd?.apart,
+                    days.some(({ date }) => date.getTime() === covered),
                   ]
                 : [{}],
               () => days.map(renderDay),

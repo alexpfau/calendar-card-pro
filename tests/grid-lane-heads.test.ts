@@ -10,6 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { type DayEvents, cardWithDays, startDays, stopDays } from './helpers/opened-day-card';
 import * as GridDraft from '../src/interaction/grid-draft';
 import { findDayHit } from '../src/rendering/activation';
+import { ringedMoreColumn } from '../src/rendering/grid';
 import '../src/calendar-card-pro';
 
 vi.mock('../src/utils/logger', () => ({
@@ -296,6 +297,31 @@ describe('the all-day events of one day in lanes', () => {
     expect(card.root.querySelector('.grid-more')!.getAttribute('aria-label')).toBe(
       '+1 more, Anna, Monday, March 16',
     );
+  });
+
+  it('are found by a search behind the count that is drawn, their lane’s or a low card’s one', async () => {
+    const card = await cardWithDays(three(), 900, FAIR.slice(0, 1));
+    const { element } = card;
+    const heads = element._lanes.laneHeadings(element._lanes.lanesDrawn);
+    const columns = (config: object) =>
+      element.events.map((event: { _entityId: string }) =>
+        ringedMoreColumn(
+          [
+            {
+              weekday: 'Mon',
+              day: 16,
+              month: 'Mar',
+              timestamp: new Date(2026, 2, 16).getTime(),
+              events: [{ ...event, _searchRing: true }],
+            },
+          ] as never,
+          0,
+          config as never,
+          heads,
+        ),
+      );
+    expect(columns(element.effectiveConfig).sort()).toEqual(['1', '2', '3']);
+    expect(columns({ ...element.effectiveConfig, _gridLow: true })).toEqual(['2', '2', '2']);
   });
 
   it('share one band over several days and under unnamed lanes', async () => {

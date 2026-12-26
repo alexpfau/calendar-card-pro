@@ -237,6 +237,8 @@ export interface SearchCtx extends SchemaCtx {
   readonly data: Readonly<Record<string, unknown>>;
   /** A workspace's form data as the page of all of its layout's modes reads it, where that differs. */
   readonly dataForAll?: (workspace: EditorWorkspace) => Readonly<Record<string, unknown>>;
+  /** The configuration as stored, as that page sees it: where its lines stand. */
+  readonly rawForAll?: (workspace: EditorWorkspace) => Readonly<Record<string, unknown>>;
   readonly entries: ReadonlyArray<SearchOwner>;
   /**
    * The workspace calendars' pages are built in (`element.ts` › `_entryWorkspace`), where their
@@ -591,7 +593,7 @@ function layoutNamer(ctx: SearchCtx): Shown.LayoutName {
 
 /**
  * The layouts a setting is offered in, by name: Agenda for the views that draw its modes, or those of
- * its modes that read the setting where not every one does.
+ * its modes, or of Grid's, that read the setting where not every one does.
  *
  * @param field - The field
  * @param views - The views it is built for
@@ -606,10 +608,11 @@ function layoutsOf(
   const name = layoutNamer(ctx);
   // A calendar's settings are no mode's.
   if (parseFieldId(field.id).scope === 'calendar') return views.map(name);
-  const readers = readersOf(field)?.map((place) => ctx.t(modeNameKey(place)));
-  const names = views.flatMap((view) =>
-    isAgendaView(view) ? (readers ?? [ctx.t('view.option.agenda.label')]) : [name(view)],
-  );
+  const names = views.flatMap((view) => {
+    const layout = isAgendaView(view) ? 'agenda' : view === 'grid' ? 'time_grid' : undefined;
+    const readers = layout && readersOf(field, layout)?.map((place) => ctx.t(modeNameKey(place)));
+    return readers ?? [isAgendaView(view) ? ctx.t('view.option.agenda.label') : name(view)];
+  });
   return [...new Set(names)];
 }
 
@@ -739,7 +742,15 @@ function standing(
   present: ReadonlyMap<FieldId, IndexedField> = ctx.present,
   gateData: GateData = { card: ctx.data },
 ):
-  | { field: IndexedField; status: ResultStatus; data: unknown; tag?: string; needs?: string }
+  | {
+      field: IndexedField;
+      status: ResultStatus;
+      data: unknown;
+      /** The configuration its line is named by, where not the scope's own. */
+      raw?: Readonly<Record<string, unknown>>;
+      tag?: string;
+      needs?: string;
+    }
   | undefined {
   const state = Plan.fieldState(place.id, place.appearance, plan);
   const own = present.get(place.id);
@@ -758,6 +769,7 @@ function standing(
       data: home
         ? sharedData(ctx)
         : ((isElsewhere ? ctx.dataForAll?.(plan.workspace) : undefined) ?? ctx.data),
+      ...(isElsewhere && { raw: ctx.rawForAll?.(plan.workspace) }),
     };
   }
   const t = ctx.t;
@@ -935,11 +947,13 @@ function cardRow(place: Placed, ctx: SearchCtx): SearchEntry | undefined {
   const nested = storedPath(field.dataPath, scope as EditorWorkspace) ?? field.dataPath;
   // Version 7's path finds it too, as the YAML shown in a forum post may still write it.
   const working = [...(block ? [block] : nested), written];
-  const yamlPath = LayoutLines.yamlLine(ctx.plan.raw, working).join('.');
+  const yamlPath = LayoutLines.yamlLine(found.raw ?? ctx.plan.raw, working).join('.');
   const texts: Texts = [
     ...fieldTexts(field, ctx, 'card'),
     [yamlPath, 'key'],
     [working.join('.'), 'key'],
+    // A mode named that takes the setting from its layout finds it too, at the line it takes.
+    ...(found.raw ? [[LayoutLines.yamlLine(ctx.plan.raw, working).join('.'), 'key'] as const] : []),
   ];
   const spec = absorbingSpec(place.id, ctx);
   const color =
@@ -1816,7 +1830,7 @@ function listFieldRows(
  * there. The blocks of version 7 name theirs too. Anything else names no layout.
  *
  * @param query - The query as typed
- * @returns The layout, with the mode where it names one of Agenda's, or `undefined`
+ * @returns The layout, with the mode where it names one of Agenda's or Grid's, or `undefined`
  */
 export function qualifiedLayout(
   query: string,
@@ -1832,7 +1846,10 @@ export function qualifiedLayout(
   const view = ViewConfig.VIEWS.find((each) => ViewConfig.viewBlockFor(each)?.blockKey === first);
   if (view === undefined) return undefined;
   const { layout, mode } = OLD_BLOCKS[view].place;
-  return layout === 'agenda' ? inAgenda(mode) : { scope: scopeOf(view) };
+  if (layout === 'agenda') return inAgenda(mode);
+  const one =
+    layout === 'time_grid' && third ? modesOf(layout).find((each) => each === second) : undefined;
+  return { scope: scopeOf(view), ...(one && { mode: one }) };
 }
 
 /** How a match ranks within its tier, highest first (the prototype's `search`). */
@@ -1997,6 +2014,10 @@ function match(
   const hay = haysOf(entry);
   const holds = (text: string): boolean => terms.every((term) => holdsTerm(text, term));
   if (!holds(hay.all)) return undefined;
+  // A path written out in full names the setting it is, before any whose own path begins with it.
+  if (entry.yamlPath?.includes('.') && fold(entry.yamlPath) === wanted) {
+    return { source: 'key', score: SCORE.exact };
+  }
 
   let best = 0;
   for (const [label, source] of entry.text) {

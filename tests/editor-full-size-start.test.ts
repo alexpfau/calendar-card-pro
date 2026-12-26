@@ -129,7 +129,9 @@ describe('Opens In', () => {
     expect(await facts({ overlay: { view: 'year', year: { modes: ['dates'] } } })).toBe(
       'Opens in Dates at full size',
     );
-    expect(await facts({ overlay: { days_to_show: 1 } })).toBe('Opens in Day at full size');
+    expect(await facts({ overlay: { days_to_show: 1 } })).toBe(
+      'From the Card Days To Show is 1, so Grid is always one day',
+    );
     expect(await facts({ overlay: { view: 'agenda' } })).not.toContain('Opens in');
   });
 

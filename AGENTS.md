@@ -2519,6 +2519,12 @@ gets nothing once Home Assistant has replaced it or called its `setConfig` again
 object: each such call makes a new `given`, and that is what is compared (`views/scope-preview.ts`).
 Never send a preview through `config-changed`: in a stack nothing can take it back.
 
+Which layout and mode a part opens in is the card's to say, not the page's: its mode button, its
+width or a count of one day can draw another than the one edited. `views/pick.ts` › `drawnMode` reads
+both off the preview's card, `effectiveView` and the `config` it draws from, so those two are part of
+the contract as well. A Day with Several Days beside it keeps their count and says so only in
+`_shown.atMost`, which a stand-in for the card leaves out: test a pick with the card itself.
+
 `tests/editor-pick-map.test.ts` renders the card in every layout, Month wide and compact, and fails
 on a selector that matches nothing, on a drawn leaf that reaches only a catch-all, and on any change to what each
 part takes in from inside it, which is pinned by value. So a markup change that renames or adds a
@@ -2870,7 +2876,7 @@ Columns too. Place a field by the rule above and let Month's split follow;
 registry's.
 
 **A layout with modes is edited one mode at a time, by the bar at the top of its topics**
-(`modes.ts` › `BAR_SCOPES`, Agenda and Month). In All, a page edits the line the modes share
+(`modes.ts` › `BAR_SCOPES`: Agenda, Grid and Month). In All, a page edits the line the modes share
 (`layout-lines.ts` › `paged`), and a mode's own, `month.day_list.event_gap`, stands under its field as
 a link into that mode. The mode is part of the route, and three rules follow. **Read and write a page
 through the place it is open in** (`SchemaCtx.place`, `element.ts` › `_seen`, `inMode`): `undefined`
@@ -2878,6 +2884,15 @@ means the open page's, `null` all modes, and a form keeps the place it was drawn
 arrives after the bar was pressed still goes to its own mode. **A mode's page draws only what that mode
 can hold**; what a single mode reads, such as Weeks' count, is that mode's in All as well. **Pages
 without a bar stay as they were, node for node**, so put a new binding only where a bar is drawn.
+
+**Three of Grid's rules are its own.** What one day has no use for, `days_to_show` and the day, week and
+month separators, is one line whichever mode's page changes it (`layout-lines.ts` › `readAlone`). How
+Grid fits its width (`modes.ts` › `READ_BY_ALL`) is on the page of all modes alone, since it decides which
+of them is drawn. And a count of one day leaves Grid only Day, so what Opens In shows can move while the
+`mode` in the YAML does not: compare the line, never the word (`writtenBefore`, `seenOut`).
+
+**What a page of all modes says of the card's width asks for the card as drawn** (`layout-lines.ts` ›
+`asDrawn`), since the page itself leaves out what the mode has of its own.
 
 **Agenda is one layout built in two workspaces.** Two views draw its modes, `list` (List and Summary) and
 `column` (Day Cards), so its fields are built in both (`workspace.ts` › `workspacesOf`): All draws List's

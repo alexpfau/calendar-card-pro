@@ -121,6 +121,11 @@ function documentedShell(documented: Record<string, unknown>): Record<string, un
   // Quick Setup picks calendars, not to-do lists or their presentation.
   delete shell.todo_lists;
   delete shell.todos;
+  // Which calendars a year shows is asked of the user's own.
+  if (shell.year) {
+    shell.year = { ...(shell.year as Record<string, unknown>) };
+    delete (shell.year as Record<string, unknown>).sources;
+  }
   return shell;
 }
 
@@ -135,10 +140,11 @@ it('reconciles the Family Hub shell even when the documented card adds to-dos', 
   expect(documentedShell(documented)).toEqual(hub.yaml());
 });
 
-it('offers Simple Agenda, then the five stories that work without per-calendar filters', () => {
+it('offers Simple Agenda, then the six stories that work without per-calendar filters', () => {
   expect(STORIES.map((story) => story.id)).toEqual([
     'simple_agenda',
     'family_hub',
+    'year_on_the_wall',
     'small_card_big_picture',
     'now_and_next',
     'birthdays_and_holidays',

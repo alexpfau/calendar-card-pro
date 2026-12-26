@@ -18,6 +18,7 @@ import { todoLeaves } from './todo-seam';
 import { stopCardGesture } from './toolbar';
 import type * as Types from '../config/types';
 import * as Localize from '../translations/localize';
+import { eventKey } from '../utils/event-key';
 import * as FormatUtils from '../utils/format';
 import * as Paging from '../utils/paging';
 import * as TextDirection from '../utils/text-direction';
@@ -92,10 +93,7 @@ function dayRowAt(
  */
 export function dayRowKey(day: Types.EventsByDay, row: number): string | undefined {
   const drawn = dayRowAt(day, row);
-  if (typeof drawn !== 'object') return drawn;
-  const { uid, recurrence_id: which } = drawn._source ?? drawn;
-  const own = uid ? `${uid} ${which}` : drawn.start.dateTime;
-  return [drawn._entityId, drawn.summary, own].join();
+  return typeof drawn === 'object' ? eventKey(drawn) : drawn;
 }
 
 /**

@@ -5,6 +5,7 @@
 
 import type { MonthController } from './month-controller';
 import type { PagesController } from './pages-controller';
+import type { ReadingRow } from './reading-place';
 import * as Toolbar from './toolbar';
 import * as Config from '../config/config';
 import type * as TodoConfig from '../config/todo-config';
@@ -25,6 +26,18 @@ export interface SwitcherHost {
   fitConfig(): Types.Config;
   focusedInCard(): Element | null;
   headerToolbar(): Toolbar.HeaderToolbar;
+  /**
+   * The place read (`ReadingPlace`): noted before the days are drawn another way, and then aimed. A day
+   * open over the view goes before what is read behind it.
+   */
+  holdPlace(opened?: Date): ReadingRow | null;
+  aimPlace(): void;
+  /** Has the layout asked for stand where it stood last (`ReadingPlace.standAgain`). */
+  goBackToPlace(): boolean;
+  /** Opens the page on a day read, where the one asked for would leave it out. */
+  keepDayRead(day: string | null): void;
+  /** Opens the view about to be drawn on what is read. */
+  openOnRead(read: ReadingRow): void;
   isBeingEdited(): boolean;
   isHidden(): boolean;
   /** The day opened over the view, or null (`opened-day.ts`), and the ways back from it. */
@@ -75,6 +88,8 @@ export interface SwitcherHost {
   /** The layout this device picked, or null to follow `view`. */
   viewChoice(): Types.EffectiveView | null;
   setViewChoice(choice: Types.EffectiveView | null): void;
+  /** Has the year that holds a day shown, with the day in view. */
+  yearToDay(day: Date): void;
   /** The view a layout is drawn by on this device; undefined where nothing draws it yet. */
   viewIn(layout: Layout): Types.EffectiveView | undefined;
 }
@@ -360,7 +375,8 @@ export class SwitcherController {
    * Draws what a press asked for: another view, another mode of it, or more or fewer of its days.
    *
    * The date in view comes along (`PagesController.dateInView`, `openOnDate`) whenever the drawn
-   * layout changes, and from home with nothing selected the next view opens on its own home. Every
+   * layout changes, and from home with nothing selected the next view opens on its own home. Where
+   * somebody has scrolled the days, the row read comes along instead (`ReadingPlace`). Every
    * view draws from one load, as far as the longest view the card can show, and a page's load holds
    * the weeks of the month its day falls in, so nothing is fetched unless a press asks for more days
    * than the author shows, or carries a day to a page no load has named yet, as a day selected on a
@@ -393,6 +409,8 @@ export class SwitcherController {
       ? this._month.headingDayOnPage(this._pages.pageRequested, now)
       : null;
     const carried = motion.day ?? headingDay ?? this._pages.dateInView(now);
+    const held = this._host.holdPlace(motion.day);
+    const read = motion.day ? null : held;
     const before = this._host.layoutDrawn();
     const config = this._host.config();
     const load = this._pages.instanceIdForPage(this._pages.pageRequested);
@@ -415,11 +433,26 @@ export class SwitcherController {
     const other =
       after.view !== before.view ||
       (after.view === 'month' && byWeeks !== this._month.monthStartsAtWeek);
-    if (other) {
+    const back = !motion.day && this._host.goBackToPlace();
+    if (other && !back) {
+      const picked = this._month.headingSelection;
       this._month.headingSelection = null;
-      this._pages.openOnDate(carried);
-      if (headingDay !== null) this._pages.keepHeadingDay(headingDay);
-    } else if (after.columns !== before.columns) this._host.refitPage();
+      if (read) {
+        this._host.openOnRead(read);
+        // A date somebody picked keeps its mark, where the month still shows it.
+        if (picked && after.view === 'month') this._month.keepPick(picked);
+      } else {
+        this._pages.openOnDate(carried);
+        // The year has no page: it shows the day carried, or its home.
+        if (after.view === 'year') this._host.yearToDay(carried ?? now);
+        if (headingDay !== null) this._pages.keepHeadingDay(headingDay);
+      }
+    } else if (!back && after.columns !== before.columns) {
+      this._host.refitPage();
+      this._host.keepDayRead(read?.day ?? null);
+    }
+    // A day or a page the caller asks for next is where the card goes, whatever was read.
+    this._host.aimPlace();
     const configured = this._host.config() !== config;
     if (motion.fade && (other || configured)) this._host.queueBodyArrival(motion.side, dockWas);
     // More days than were loaded; a page asked for just now is loading already.

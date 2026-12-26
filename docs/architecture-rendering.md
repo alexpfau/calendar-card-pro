@@ -81,8 +81,8 @@ the warning names a fault to fix.
   again by `syncMonthHeights` whenever the card's box changes, since a slot that only grows taller
   updates nothing. A small month reads the Day List's lines, whichever mode it stands in for
   (`ViewConfig.smallMonthConfig`), on the weeks that mode shows.
-- **`month-days.ts`** is the Day List beside the weeks (`MonthController.listsBeside`), which runs
-  on without an end. The list leads: a reader's scroll makes the day at its top the selected one, and
+- **`month-days.ts`** is the Day List beside the weeks (`MonthController.listsBeside`) or under
+  them (`listsUnder`), which runs on without an end. The list leads: a reader's scroll makes the day at its top the selected one, and
   only a day chosen or a page turned moves the list. A day read is marked on the weeks' cells
   directly, by places measured once per layout. Days added, filled or taken away above the reader
   take their height from an empty lead over the first day (`LEAD_PX`), so nothing on screen moves and
@@ -106,6 +106,15 @@ the warning names a fault to fix.
   as another month is read and as one's events come. At rest the month read becomes the card's page
   (`PagesController.adoptPage`), so home, the add button, a refresh and live updates are the reader's.
   Where the card turns no pages (`_runsOn`), the list ends with the page's six weeks, and they stand.
+- **The same list under the weeks** (`MonthController.listsUnder`, `month → day_list → narrow_scroll`)
+  is drawn by the same three modules: a run knows how many weeks it shows, six or the one being read
+  (`MonthRun.foldRun`), and every rule takes that number. There the box is as tall as its weeks, which
+  are as tall as their days and measured once for a width and a font (`weekPx`). `_syncUnder` reads the
+  room the card's own height leaves, never what is drawn: whether all six weeks leave the list a row,
+  and a few, decides whether they can be shown and how the card opens; what a viewer pressed wins while
+  it fits. The button and the way back stand in the line of the day's name, which leaves them room, so
+  neither takes a row from the list. A press slides the box and its weeks together
+  (`MonthTrack.growTrack`).
 - **`card-size.ts`** sizes the whole card in every layout. `card_height` and `card_max_height`,
   from a layout's block or the top level (`ViewConfig.resolveCardSize`), are written on `ha-card`,
   a flex column, and the events area takes what the header leaves (`FILL_CARD`), as it does in a
@@ -296,8 +305,31 @@ column as on a narrow card, so the row read stays where it was.
   or not it is there. **Nothing the columns draw may feed what they are measured by**, so the list
   also counts as one width, whatever its columns take (`_write`).
   The room is read by `form-room.ts` › `FormRoom`, which Day Cards' floor uses too
-  (`day-cards-fit.ts` › `DayCardsFit`). What a reader is at, the day, the event, the date or the row of
-  the menu, is noted before List takes their place and given back after (`reading-place.ts`).
+  (`day-cards-fit.ts` › `DayCardsFit`).
+- **The way back is exact, and the way on goes by the row being read** (`reading-place.ts` ›
+  `ReadingPlace`). Each layout and mode keeps where it stood last (`_stands`): its page, what was
+  selected, by identity, and how far it was scrolled, with the size it had then. `standAgain` returns it
+  there to the pixel, until somebody scrolls, turns the page or selects a day anywhere, which clears
+  them all. Year and the Day List put themselves back, once nobody sends them to a day. A layout nobody
+  has been in yet, or one whose size or content is another by then, goes by the row.
+- **The row is one for the card**: the uppermost item wholly in sight where somebody scrolled the
+  events area, the earliest day's where several are level. It is told by its calendar, owner, uid and
+  occurrence (`utils/event-key.ts`), or by a to-do's list and uid. In sight is what neither the rows
+  that stay at the top, as measured, nor the fade under them cover (`covered`). They are measured only
+  once the layout is drawn, so `settle` places it once more then. WebKit would move the area on by their
+  height as they begin to stay, so it is kept from anchoring the scroll for a second (`_holdStill`).
+- **Whose scroll it was** decides whether anybody went anywhere (`_scrolled`). A hand on the area makes
+  it a reader's. A scroll that comes with another size of the days is the browser's, as when the
+  calendar filter hides some of them, and the row stays, or its day while anything is left of it.
+- `hold` notes the place before the days are drawn another way, with what has focus, and `give` brings
+  it back once they stand. A switch asks for it itself (`SwitcherController.redraw`); the sidebar and
+  To-do, which build the events area anew, are told apart before each draw (`beforeDraw`). A return to
+  the start ends it all (`forget`).
+- List's columns, the Day List, one day's hours in Grid and the Planner scroll by themselves. Each says
+  what was read there (`wentTo`, `hours`), and the first three show an item read elsewhere
+  (`columnFirst`, `bringItem`). `GridRoom.placeHours` runs before `give`, and the Day List is placed
+  after it, so its item waits for that (`_itemToBring`). The day read in the Day List is the one its
+  weeks go back to from wherever they were browsed to, and so the one another layout opens at.
 - **Measured before the paint.** `sync` runs in the card's `updated`. A row is as tall in any column
   as in another, so one reading at the columns' width is enough. Where the plan differs from what was
   drawn, the days are drawn once more in the same frame. A width measured before is not laid out
@@ -325,8 +357,8 @@ column as on a narrow card, so the row read stays where it was.
   grouped and limited, cut before that row (`draw`), and turns the window once its end is in view. A
   day too tall for a page goes on in the same way everywhere, so ‹ has one way back. A page counts as
   arrived only once every calendar has answered; one press waits for that. `tests/list-columns-card.test.ts`
-  › "reading on" compares what random cards show stop by stop with what one column shows. A layout switch carries the first day in view
-  (`scrolledDay`).
+  › "reading on" compares what random cards show stop by stop with what one column shows. A layout switch carries the first item in
+  view, whose column stands first again on the way back (`columnFirst`).
 - **A day opened over it** (`opened-day.ts`) takes the list off the page, so the columns let go of the
   events area and hand it back unscrolled. The card asks `stands` for the height they had, and the way
   back places nothing until they stand again (`unsettled`). A date that goes on opens its day too, for
@@ -383,8 +415,15 @@ layout engine.
   track and writes on the area (`ScrollController._applyHeadPin`, `PINNED_WEEK_ROW_HEIGHT_PROPERTY`). A browser without subgrid draws neither with lanes
   (`Lanes.lanesOn`).
 - **`grid-cascade-threshold.ts` and `grid-overflow-strip.ts`** turn post-render measurements into
-  the two inputs it needs: the cascade threshold in minutes, and the `+N` strip's width as a share
-  of the column.
+  the inputs it needs: the cascade threshold in minutes, and the column's size and fonts
+  (`measureOverlapScale`). From those and each event's own data, `grid-overlaps.ts` says how wide the
+  `+N` strip is and what an event needs to show any of its title, below which a group draws fewer lanes
+  (`readableLanes`). 🚨 Never read any of that off the blocks drawn: which are drawn is decided with it,
+  so one hidden for want of room would change the answer, and the card would hide and show it without
+  end. Drawing, "+N", search and `drawsMore` all read the one layout (`layoutDayBlocks`), and
+  `OverlapFocus` moves the keyboard's focus between an event and the count it joins, else to the day's
+  date. A font size only the page can resolve, such as `1.5rem` or a variable, is watched by
+  `font-probe.ts`, text nobody sees in the card, so another size measures the day again.
 - **`grid-time-fit.ts`** picks each block's time row from a fixed ladder and never truncates a
   clock reading.
 - **`grid-title-fit.ts`** fits labels and titles after the grid's disclosure pass, in batched,
@@ -500,7 +539,10 @@ state on the card and nowhere else.
 - **Height.** A card that grows with its events keeps the height it had, at least what the all-day
   band and four hours need (`_growToLeast`) and at most the screen's (`_bringOnScreen`). A card a
   slot or `card_height` holds too low for a day (`hasRoomForDay`) opens the Day Panel instead. The band
-  takes a third of the area, in rows as tall as the tallest it has held that day (`GridRoom.fitBand`).
+  takes a third of the area and leaves the hours 48 px, in rows as tall as the tallest it has held that day (`GridRoom.fitBand`).
+  Where a height leaves less than two hours under the dates and one row of it, Grid draws both on one
+  line (`GridRoom.fitHead`, `Config._gridLow`), told from what they took at full height for these days at
+  this width, so what the one line changes never brings them back.
 - **The keyboard.** Focus goes to the heading, and back to the day on the view behind. Escape is one
   layer: a menu, a picker or a dialog takes it first, then the day, then the full-size dialog, which
   asks the card for one before it closes (`leaveOpenedDay`). With focus on nothing, one listener on
@@ -698,7 +740,11 @@ the card's whole body.
   layout the card asks for keeps its form at the calendar column's width (`todo-config.ts` ›
   `dockFits`, `calendarWidth`), entering `DOCK_HYSTERESIS` pixels past that line. For Columns and
   Grid that is their own fit at that width, the one the card then draws (`_layoutKeeps`, `_fitAt`):
-  the day count may drop, but not into List or `cramp`. Every width rule of the layouts then
+  the day count may drop, but not into List or `cramp`. One day of Grid keeps the dock while two of
+  its lanes are whole, since its lanes scroll, and by itself while more than half of them are
+  (`cramsBesideLists`), counted as `dayLanesScrollPx` draws them,
+  beside hours as wide as their font is drawn (`_gridTimeFontPx`). A day opened in place never moves
+  it: the dock asks the layout behind (`_sidebarLayout`). Every width rule of the layouts then
   applies to the calendar column unchanged. Whether it shows is the device's
   choice where ◧ is drawn, else `todos.sidebar`, whose `auto` keeps a Month card under 1,000 px
   closed, and keeps Columns or Grid closed where a fresh fit of the calendar column draws fewer than

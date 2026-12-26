@@ -124,6 +124,8 @@
   "datePickerCancel": "Hủy",
   "tapDate": "Chạm vào một ngày để xem sự kiện",
   "backToMonth": "Quay lại lịch",
+  "showMonth": "Hiện tháng",
+  "showWeek": "Hiện tuần",
   "dayList": "Ngày",
   "endedCount": "trong đó đã kết thúc: {count}",
   "moreAbove": "Còn nữa ở trên",

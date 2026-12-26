@@ -177,7 +177,7 @@ export interface TodoGridInput {
     readonly span: number;
     readonly row: number;
   }>;
-  /** `allday_band_max_rows`. */
+  /** `allday_band_max_rows`, or 0 where each day's band items are a count beside its date. */
   readonly maxRows: number;
   /**
    * By column, whether the band keeps its last row for the day's "+N more", which counts the

@@ -164,6 +164,25 @@ In a Grid with a height of its own, the all-day band takes [at most a third](/fe
 of the events area, so the hours keep their room. Where that leaves out an event, the band's last row
 counts it.
 
+### One Day With Lanes Keeps the To-do Sidebar
+
+Grid showing one day with lanes hid the to-do sidebar wherever the lanes didn't all fit beside it. From a
+card 720 pixels wide on, it now opens by itself while more than half of the lanes, and two at least, stay whole
+beside it; the others are a sideways scroll away. Where fewer would, it stays closed, and its button opens it
+while two lanes fit.
+
+### Overlapping Events in a Narrow Grid Keep a Title
+
+Events at the same time share a day's column. In a narrow one, or with low hours, none of them had room for
+its title. As many as can show one are drawn now, from the first on, and a "+2" beside them stands for the
+rest; press it to see the day.
+
+### A Low Grid Keeps Two Hours in View
+
+In a card about 250 pixels tall, Grid's dates and all-day events left a sliver of the hours. Where less than
+two hours would be left, each date now takes one line, and a count beside it stands for the day's all-day
+events; press it to see them. A card that grows with its events stays as it was.
+
 ### A To-do You Can't Check Off Has a Lock
 
 A to-do of a list that takes no changes showed a thin circle that did nothing. It now has

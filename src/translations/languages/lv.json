@@ -132,6 +132,8 @@
   "datePickerCancel": "Atcelt",
   "tapDate": "Pieskarieties datumam, lai redzētu tā notikumus",
   "backToMonth": "Atpakaļ uz kalendāru",
+  "showMonth": "Rādīt mēnesi",
+  "showWeek": "Rādīt nedēļu",
   "dayList": "Dienas",
   "endedCount": "no tiem beigušies: {count}",
   "moreAbove": "Vairāk augstāk",

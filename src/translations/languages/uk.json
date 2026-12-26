@@ -124,6 +124,8 @@
   "datePickerCancel": "Скасувати",
   "tapDate": "Торкніться дати, щоб побачити її події",
   "backToMonth": "Назад до календаря",
+  "showMonth": "Показати місяць",
+  "showWeek": "Показати тиждень",
   "dayList": "Дні",
   "endedCount": "з них завершено: {count}",
   "moreAbove": "Ще вище",

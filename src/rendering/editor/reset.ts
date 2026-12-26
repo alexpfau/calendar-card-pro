@@ -385,6 +385,8 @@ const SAID_BY_LAYOUTS: ReadonlySet<string> = new Set([
   'view',
   'list.start',
   'list.modes',
+  'time_grid.start',
+  'time_grid.modes',
   'month.start',
   'month.modes',
   'toolbar.view_switcher_layouts',

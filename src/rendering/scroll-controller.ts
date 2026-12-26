@@ -60,6 +60,8 @@ export interface ScrollHost {
   fitConfig(): Types.Config;
   /** The rows over Grid's hours were pinned, or their size or the hours' changed. */
   gridPinned(): void;
+  /** What stays over the events area was measured, and the fade under it. */
+  headPinned(): void;
   isConnected(): boolean;
   isInitialLoad(): boolean;
   /** Where List's dates end in the area while its lanes scroll under them, else null. */
@@ -396,6 +398,7 @@ export class ScrollController {
     if (parts.kind === 'grid') this._host.gridPinned();
     // What stays at the top never fades, so the fade starts under it.
     measureEdges(area);
+    this._host.headPinned();
   }
 
   stopHeadPinObserver(): void {

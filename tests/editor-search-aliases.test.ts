@@ -106,6 +106,21 @@ const FAMILIES: Readonly<Record<string, Family>> = {
     queries: ['next weeks', 'rolling', 'four weeks', 'first week', 'mini month'],
   },
   'month.modes.aliases': { field: 'modes', scope: 'card', queries: ['mode menu', 'allowed modes'] },
+  'time_grid.start.aliases': {
+    field: 'start',
+    scope: 'card',
+    queries: ['one day', 'day view', 'week view'],
+  },
+  'time_grid.modes.aliases': {
+    field: 'modes',
+    scope: 'card',
+    queries: ['mode menu', 'allowed modes'],
+  },
+  'time_grid.lanes_switch.aliases': {
+    field: 'lanes_switch',
+    scope: 'card',
+    queries: ['lock lanes', 'toggle lanes'],
+  },
   'now_next.aliases': {
     field: 'now_next',
     scope: 'card',

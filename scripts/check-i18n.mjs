@@ -1590,6 +1590,14 @@ const IDENTICAL_TO_ENGLISH_OK = new Set([
   'pl:overlay.size.option.panel.label',
   'sk:overlay.size.option.panel.label',
   'sv:overlay.size.option.panel.label',
+  // "No", and what the calendar filter is called there.
+  'es:quick_setup.phones.no',
+  'it:quick_setup.phones.no',
+  'de:idle_return.to.option.calendars.label',
+  'et:idle_return.to.option.calendars.label',
+  'nb:idle_return.to.option.calendars.label',
+  'sk:idle_return.to.option.calendars.label',
+  'sv:idle_return.to.option.calendars.label',
   // Months whose names are the same words there.
   'de:year.start_month.option.4.label',
   'de:year.start_month.option.8.label',

@@ -137,6 +137,8 @@
   "datePickerCancel": "ยกเลิก",
   "tapDate": "แตะวันที่เพื่อดูเหตุการณ์",
   "backToMonth": "กลับไปที่ปฏิทิน",
+  "showMonth": "แสดงเดือน",
+  "showWeek": "แสดงสัปดาห์",
   "dayList": "วัน",
   "endedCount": "สิ้นสุดแล้ว {count} รายการ",
   "moreAbove": "มีเพิ่มเติมด้านบน",
