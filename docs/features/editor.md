@@ -39,37 +39,17 @@ calendars and lists, the settings the whole card shares, and its layouts, each l
 
 Agenda is one layout with three ways to draw it: [List](/features/list-view), days one under another,
 [Summary](/features/summary-view), a line or two per day, and [Day Cards](/features/column-view), days
-side by side. Each layout's page lists five topics, and Layout Defaults the first four, since no forecast
+side by side. Each layout's page lists six topics, and Layout Defaults the first five, since no forecast
 setting has a value for every layout:
 
 | Topic                | What it holds                                                                                                                                                                                |
 | -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Which Events**     | Days to Show and Start Date, Grid's hours, duplicates, event order, past events, all-day and multi-day events, empty days and Compact Mode                                                   |
+| **How It Opens**     | Its modes and which of them viewers get, how many days or weeks and from when, Grid's hours, and lanes; see [How a Layout Opens](#how-a-layout-opens)                                        |
+| **Which Events**     | Duplicates, event order, past events, all-day and multi-day events, empty days and Compact Mode                                                                                              |
 | **Days**             | How each day announces itself: its date, week numbers, today and its indicator, past days and weekends, and Grid's and Month's shading                                                       |
 | **Event Appearance** | What each event shows, Grid's now line and overlapping events, and how each part looks, Month's day text included                                                                            |
 | **Size & Spacing**   | The card's height and spacing, Grid's hour height and hour labels, a list's columns, a compact list's and the narrow month's heights, what each layout draws on a narrow card, and the rules |
 | **Weather**          | This layout's forecast in the day header and beside each event, Month's beside its events only, and the weather entity every layout shares                                                   |
-
-**Which Events** opens with **Date Range**: Days to Show, and Start Date's choices, which write
-the existing `start_date` option. Tomorrow writes `today+1`, Start of Week writes
-`start_of_week`, From the Page URL writes `url`, and Relative to Today takes any offset, such as
-`today-29` or `url+1`. Month's page offers Today, From the Page URL, A Fixed Date and Relative to
-Today. It shows Tomorrow and Start of Week as Today, since
-Month opens today's month for them, and names what the other layouts start on instead.
-Agenda's page, Grid's and Month's start with **Modes**. On Agenda's, **Opens In** chooses List, Summary or Day
-Cards, **Viewers Can Pick** which of them the
-[mode button](/features/header-toolbar#choosing-how-a-layout-is-drawn) offers, and **Lines per Day** how
-many [lines a day takes](/features/summary-view#how-many-lines-a-day-takes) in Summary. On Grid's, **Opens In** chooses Day or
-Several Days, **Viewers Can Pick** which of the two viewers get, and **Lanes On and Off** whether they
-can switch [lanes](/features/lanes); see [One Day or Several](/features/grid-view#one-day-or-several).
-On Month's, **Opens In** chooses Full Month, Weeks or Day List, **Viewers Can
-Pick** which of them viewers get, **Weeks Shown** is how many [coming weeks](/features/month-view#the-coming-weeks) Weeks shows, and **Scroll Through
-Dates** whether the Day List [beside the month](/features/month-view#the-list-beside-the-month) runs
-through every day and Weeks [scroll on](/features/month-view#scrolling-through-the-weeks). **Day List
-Under the Month** says the same for the list [under a small month](/features/month-view#reading-on-under-the-month).
-
-The mode a layout opens in always stays checked under Viewers Can Pick, and so does the one a
-narrow card opens in, marked **Narrow Start**.
 
 [Year](/features/year-view) has one page for all it has. **Calendars in Year** is a checkbox per calendar,
 to leave out what fills every week. **Opens In** chooses Planner, Month Columns or Dates, **Viewers Can
@@ -90,6 +70,36 @@ forecast on in the layout you are editing, beside its days, or in Month beside i
 leaves the other layouts as they are; clearing it removes the forecast from every layout.
 Everything else on the page is that layout's own, so Agenda can show the forecast beside events while
 Grid shows it in the day header; see [Weather Per Layout](/features/weather#weather-per-layout).
+
+### How a Layout Opens
+
+**How It Opens** is the first topic of Agenda, Grid and Month, and of Layout Defaults, and starts with
+**Modes**. On Agenda's, **Opens In** chooses List, Summary or Day Cards, **Viewers Can Pick** which of them the
+[mode button](/features/header-toolbar#choosing-how-a-layout-is-drawn) offers, and **Lines per Day** how
+many [lines a day takes](/features/summary-view#how-many-lines-a-day-takes) in Summary. On Grid's, **Opens In**
+chooses Day or Several Days; see [One Day or Several](/features/grid-view#one-day-or-several).
+On Month's, **Opens In** chooses Full Month, Weeks or Day List, **Weeks Shown** is how many
+[coming weeks](/features/month-view#the-coming-weeks) Weeks shows, and **Scroll Through
+Dates** whether the Day List [beside the month](/features/month-view#the-list-beside-the-month) runs
+through every day and Weeks [scroll on](/features/month-view#scrolling-through-the-weeks). **Day List
+Under the Month** says the same for the list [under a small month](/features/month-view#reading-on-under-the-month).
+
+A setting the starting mode doesn't read says so under its name, such as "Only in Weeks. Month opens in
+Full Month."
+
+The mode a layout opens in always stays checked under Viewers Can Pick, and so does the one a
+narrow card opens in, marked **Narrow Start**.
+
+**Date Range** holds Days to Show, and Start Date's choices, which write
+the existing `start_date` option. Tomorrow writes `today+1`, Start of Week writes
+`start_of_week`, From the Page URL writes `url`, and Relative to Today takes any offset, such as
+`today-29` or `url+1`. Month's page offers Today, From the Page URL, A Fixed Date and Relative to
+Today. It shows Tomorrow and Start of Week as Today, since
+Month opens today's month for them, and names what the other layouts start on instead.
+
+**Hours**, on Grid's, are its first and last hour. **Calendars Side by Side** turns
+[lanes](/features/lanes) on with **Calendar Lanes**; under it, Grid's **Viewers Can Turn Lanes On & Off**
+says whether viewers can switch them in the menu beside the date.
 
 ### Events, Weather & Language
 
@@ -421,10 +431,10 @@ back to on a narrow screen. **Layouts**, on the overview, gives each layout a ro
   [layout switcher](/features/header-toolbar#switching-between-layouts) leaves it out. Where the card
   opens is set on [Start & Layout Switcher](#where-the-card-opens).
 - **The row** opens that layout's page, which
-  lists its topics: Which Events, Days, Event Appearance and Size & Spacing. Opening a layout
+  lists its topics: How It Opens, Which Events, Days, Event Appearance and Size & Spacing. Opening a layout
   never changes the card. Its topics write to its own block, `agenda:`, `time_grid:` or `month:`, and
   leave out the controls, per-calendar ones included, that cannot affect that
-  layout. Grid's hours are on its Which Events, its hour labels and hour height on Size &
+  layout. Grid's hours are on its How It Opens, its hour labels and hour height on Size &
   Spacing, its shading on Days and its now line and overlapping events on Event Appearance.
   Month's heights sit on its Size & Spacing, its shading on Days, and the text sizes of its days
   on Event Appearance, beside the sizes its rows take. Month's page names its two forms and the
@@ -433,7 +443,7 @@ back to on a narrow screen. **Layouts**, on the overview, gives each layout a ro
   Panel** "+N more" opens in either form; see [Month View](/features/month-view).
 - **A topic page names its layout** under its title. **Also for: Grid · Month · Layout Defaults**
   opens the same topic in another layout, and **Continue with**, at its foot, opens the
-  next topic, then the next layout's Which Events, through Agenda, Grid and Month in turn.
+  next topic, then the next layout's How It Opens, through Agenda, Grid and Month in turn.
 - **Layout Defaults**, under the rows, is what a layout uses where it has no value of its own: the
   top level of the YAML. It offers only the options with a shared meaning. A layout with no value
   of its own uses its own default where it has one, otherwise Layout Defaults, so editing Layout
@@ -1614,18 +1624,18 @@ those controls has a new home. Searching for a panel's old name, such as `day he
 nothing, and are explained below. What moved when profiles arrived is under
 [Calendars, To-do Lists & Belongs To](#calendars-to-do-lists-belongs-to).
 
-| Before v6                | Now                                                                                                 |
-| ------------------------ | --------------------------------------------------------------------------------------------------- |
-| **Calendars**            | The overview's Profiles, a page per profile, and a page per calendar entry                          |
-| **Layout**               | The layouts' rows under Layouts; Size & Spacing; Grid's settings on Grid's topic pages              |
-| **Time Range & Content** | Which Events, with Days to Show; Start Date, Time Format and Language on Events, Weather & Language |
-| **Card & Header**        | Card & Header                                                                                       |
-| **Day Header**           | Days; First Day of Week on Events, Weather & Language                                               |
-| **Events**               | Event Appearance, with what each event shows as a row of parts to press                             |
-| **Separators**           | Size & Spacing                                                                                      |
-| **Weather**              | Weather; the Weather Entity on Events, Weather & Language too                                       |
-| **Actions & Refresh**    | Taps & Refresh                                                                                      |
-| **Editing Settings For** | A page per layout, opened from its row under Layouts, and Layout Defaults                           |
+| Before v6                | Now                                                                                                                   |
+| ------------------------ | --------------------------------------------------------------------------------------------------------------------- |
+| **Calendars**            | The overview's Profiles, a page per profile, and a page per calendar entry                                            |
+| **Layout**               | The layouts' rows under Layouts; Size & Spacing; Grid's settings on Grid's topic pages                                |
+| **Time Range & Content** | How It Opens, with Days to Show, and Which Events; Start Date, Time Format and Language on Events, Weather & Language |
+| **Card & Header**        | Card & Header                                                                                                         |
+| **Day Header**           | Days; First Day of Week on Events, Weather & Language                                                                 |
+| **Events**               | Event Appearance, with what each event shows as a row of parts to press                                               |
+| **Separators**           | Size & Spacing                                                                                                        |
+| **Weather**              | Weather; the Weather Entity on Events, Weather & Language too                                                         |
+| **Actions & Refresh**    | Taps & Refresh                                                                                                        |
+| **Editing Settings For** | A page per layout, opened from its row under Layouts, and Layout Defaults                                             |
 
 ### Editing Settings For
 

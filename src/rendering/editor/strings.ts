@@ -28,8 +28,11 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   // Events and Weather keep their panel titles, Grid is the scope's own option label, and every
   // other heading reuses today's heading or group title, so all of those arrive already
   // translated.
+  // Year's heading and every other layout's first page, one name for one question.
+  'page.opening': 'How It Opens',
+  'page.opening.aliases': 'time range, modes, lanes, hours, weeks, scrolling, who is beside whom',
   'page.which_events': 'Which Events',
-  'page.which_events.aliases': 'time range, content',
+  'page.which_events.aliases': 'content',
   'page.which_events.note':
     'Hide events by words, or split one calendar, on that calendar’s own page.',
   'page.size_spacing': 'Size & Spacing',
@@ -64,7 +67,11 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'page.taps_refresh.description': 'Tap and hold actions, editing and refresh',
   'page.full_size.description': 'Layout, days and toolbar for the full-size view',
   'page.start.description': 'What the card opens in, and the layouts people can switch to',
-  'page.which_events.description': 'Date range, filters and empty days',
+  'page.opening.description': 'How many days, from when, and lanes',
+  'page.opening.description.agenda': 'Modes, how many days, and lanes',
+  'page.opening.description.grid': 'Modes, how many days, hours and lanes',
+  'page.opening.description.month': 'Modes, how many weeks, and scrolling',
+  'page.which_events.description': 'Filters, order and past events',
   'panel.day_header.description': 'Dates, week numbers, today and weekends',
   'panel.events.description': 'Event details, text styles and colors',
   'page.size_spacing.description': 'Card height, gaps and separator lines',
@@ -81,8 +88,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'heading.refresh': 'Refresh',
   // The first group of a page, a card of its own like every other heading.
   'heading.selection_and_order': 'Selection & Order',
-  // Which Events' first heading: Days To Show and Start Date.
-  // Month's modes, first on its Which Events page.
+  // How It Opens: a layout's modes, then Days To Show and Start Date.
   heading_month_modes: 'Modes',
   'heading.date_range': 'Date Range',
   'heading.general': 'General',
@@ -344,9 +350,11 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'state.set_mode': 'Set for {mode}',
   'state.same_as': '{state} · same as {layout}',
   'state.from_layout': 'From {layout}',
+  // Under a setting only some modes of a layout read, where it opens in none of them.
+  'state.read_elsewhere': 'Only in {modes}. {layout} opens in {mode}.',
   // Under Opens In, where a count of one day leaves Grid no other mode, on the card or at full size.
   'state.one_day': 'Days To Show is 1, so Grid is always one day',
-  // Under Calendar Lanes in Grid, where Lanes On and Off is off: it decides rather than starts them.
+  // Under Calendar Lanes in Grid, where viewers can’t turn them on and off: it decides rather than starts them.
   'state.lanes_fixed': 'Viewers can’t change it',
   // Under a setting some layout draws nothing for: "Not in Grid". A whole-card one says it on
   // every page, a per-layout one on Layout Defaults.
@@ -1751,7 +1759,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   // the per-calendar label closer to the card-level `Split Multi-Day Events`.
   heading_gap_and_rule: 'Gap & Rule',
   heading_hour_labels: 'Hour Labels',
-  // Grid's First and Last Hour, on Which Events after the dates.
+  // Grid's First and Last Hour, on How It Opens after the dates.
   heading_hours: 'Hours',
   // Grid's Stacked or Side by Side, and how many fit side by side, on Event Appearance.
   heading_lanes: 'Calendars Side by Side',
@@ -1907,8 +1915,8 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'time_grid.modes.aliases': 'mode menu, mode button, allowed modes, lock the mode',
   'time_grid.modes.helper':
     'What the button beside the date offers. Without Day, a pressed day still opens by the hour, unless Day Tap Action says otherwise.',
-  'time_grid.lanes_switch': 'Lanes On and Off',
-  'time_grid.lanes_switch.aliases': 'lanes switch, lock lanes, turn lanes off, toggle lanes',
+  'time_grid.lanes_switch': 'Viewers Can Turn Lanes On & Off',
+  'time_grid.lanes_switch.aliases': 'lanes on and off, lanes switch, lock lanes, toggle lanes',
   'time_grid.lanes_switch.helper':
     'Lets viewers turn lanes on and off in the menu beside the date, once the card has two lanes. Off, everyone gets what Calendar Lanes says.',
   'time_grid.min_day_width': 'Minimum Day Width',

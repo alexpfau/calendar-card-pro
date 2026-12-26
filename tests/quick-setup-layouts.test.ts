@@ -433,7 +433,7 @@ describe('what the review lists', () => {
     ]).toEqual([
       'Opening & Switching › Start & Layout Switcher',
       'Opening & Switching › Start & Layout Switcher',
-      'Layouts › Which Events',
+      'Layouts › How It Opens',
       'Whole Card › Card & Header',
       'Whole Card › Card & Header',
       'Whole Card › Events, Weather & Language',

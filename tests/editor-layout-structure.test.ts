@@ -149,7 +149,7 @@ describe('Layout panel structure', () => {
     expect(layoutOutline('grid')).toEqual([
       'Opens In',
       'Viewers Can Pick',
-      'Lanes On and Off',
+      'Viewers Can Turn Lanes On & Off',
       'First Hour',
       'Last Hour',
       'Grid Lines Every',

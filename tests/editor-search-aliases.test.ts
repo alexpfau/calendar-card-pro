@@ -14,7 +14,7 @@
  * events") with German's "Ganztagsereignisse", and "full width" (forum, "expand this card to take
  * full width of the section"), which is a job of Home Assistant's Layout tab. A page carries the
  * titles of the panels whose settings it took, on its title key: Layout and Separators on Size &
- * Spacing, Time Range & Content on Which Events, Actions & Refresh on Taps & Refresh.
+ * Spacing, Actions & Refresh on Taps & Refresh.
  *
  * Three things are pinned. The families by value against `strings.ts`, so an alias string that
  * appears or disappears fails here. Each family's words finding its setting, page or tab as a
@@ -195,11 +195,12 @@ const FAMILIES: Readonly<Record<string, Family>> = {
     scope: 'page',
     queries: ['Layout', 'Separators', 'separator'],
   },
-  'page.which_events.aliases': {
-    field: 'which_events',
+  'page.opening.aliases': {
+    field: 'opening',
     scope: 'page',
-    queries: ['Time Range & Content'],
+    queries: ['time range', 'modes', 'lanes', 'weeks', 'scrolling'],
   },
+  'page.which_events.aliases': { field: 'which_events', scope: 'page', queries: ['content'] },
   'panel.events.aliases': {
     field: 'events',
     scope: 'page',

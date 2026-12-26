@@ -16,6 +16,7 @@ export type DocsPage = PageId | 'entry' | 'audit' | 'notices' | 'profile';
 
 /** Each page's documentation, as a path and anchor on the site. */
 export const PAGE_DOCS: Readonly<Record<DocsPage, string>> = {
+  opening: '/features/editor#how-a-layout-opens',
   which_events: '/features/filtering#event-filtering',
   card_header: '/features/header-toolbar',
   events_weather_language: '/features/editor#events-weather-language',

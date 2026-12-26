@@ -131,31 +131,45 @@ describe('Layouts and the preview', () => {
         row.getAttribute('data-focus'),
       ),
     ).toEqual([
+      'nav:opening',
       'nav:which_events',
       'nav:day_header',
       'nav:events',
       'nav:size_spacing',
       'nav:weather',
     ]);
-    // Each topic says what it holds, the same in every layout, whatever the layout stores.
+    // Each topic says what it holds, whatever the layout stores; the first one what this layout asks.
     const hours = await mountEditor({ ...THREE, time_grid: { start_time: '07:00' } });
     await press(hours, 'layout:grid');
     expect(text($(hours, '[data-focus="nav:which_events"] .nav-summary'))).toBe(
-      'Date range, filters and empty days',
+      'Filters, order and past events',
     );
+    const opening = (): string => text($(hours, '[data-focus="nav:opening"] .nav-summary'));
+    expect(opening()).toBe('Modes, how many days, hours and lanes');
+    await press(hours, 'back-top');
+    await press(hours, 'layout:month');
+    expect(opening()).toBe('Modes, how many weeks, and scrolling');
     await press(hours, 'back-top');
     await press(hours, 'layout:agenda');
+    expect(opening()).toBe('Modes, how many days, and lanes');
     expect(text($(hours, '[data-focus="nav:which_events"] .nav-summary'))).toBe(
-      'Date range, filters and empty days',
+      'Filters, order and past events',
     );
-    // Layout Defaults lists four: no forecast setting has a top level.
+    // Layout Defaults lists five: no forecast setting has a top level.
     await press(hours, 'back-top');
     await press(hours, 'layout:shared');
     expect(
       [...hours.shadowRoot!.querySelectorAll('.layout-page .nav-row')].map((row) =>
         row.getAttribute('data-focus'),
       ),
-    ).toEqual(['nav:which_events', 'nav:day_header', 'nav:events', 'nav:size_spacing']);
+    ).toEqual([
+      'nav:opening',
+      'nav:which_events',
+      'nav:day_header',
+      'nav:events',
+      'nav:size_spacing',
+    ]);
+    expect(opening()).toBe('How many days, from when, and lanes');
   });
 
   it('previews the layout To-dos returns to on its page, and says the card opens in To-dos', async () => {
@@ -254,7 +268,7 @@ describe('Layouts and the preview', () => {
     expect(text($(editor, '.also-for'))).toBe('Also for: Grid · Month');
     await press(editor, 'continue');
     expect(text($(editor, '.page-sub'))).toBe('Grid');
-    expect(text($(editor, '.page-title'))).toBe('Which Events');
+    expect(text($(editor, '.page-title'))).toBe('How It Opens');
     // Also For and Continue replace the place, so Back returns to the layout's page opened first,
     // then to the overview, at the row that opened it.
     await press(editor, 'back-top');
@@ -375,7 +389,7 @@ describe('Layouts and the preview', () => {
     await goOverview(editor);
     await press(editor, 'nav:events_weather_language');
     await press(editor, 'links:content:days_to_show:grid');
-    expect(text($(editor, '.page-title'))).toBe('Which Events');
+    expect(text($(editor, '.page-title'))).toBe('How It Opens');
     expect(text($(editor, '.page-sub'))).toBe('Grid');
     // With one, it opens the layout's Show The Forecast, which choosing the entity here leaves off.
     const weather = await mountEditor({ ...THREE, weather_entity: 'weather.home' });
@@ -415,9 +429,11 @@ describe('Layouts and the preview', () => {
     // Start Date stays editable beside Days To Show, and says it is the whole card's.
     await goOverview(editor);
     await press(editor, 'layout:grid');
-    await press(editor, 'nav:which_events');
+    await press(editor, 'nav:opening');
     const chips = $(editor, '[data-field="content:start_date_mode"][data-composed="chips"]')!;
     expect([...chips.querySelectorAll('.fact')].map(text)).toContain('Whole Card');
+    await press(editor, 'back-top');
+    await press(editor, 'nav:which_events');
     expect($(editor, '[data-reference="content:event_type"]')).not.toBeNull();
     expect($(editor, '[data-reference="content:hide_when_empty"]')).not.toBeNull();
   });

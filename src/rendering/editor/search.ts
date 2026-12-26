@@ -963,6 +963,8 @@ function cardRow(place: Placed, ctx: SearchCtx): SearchEntry | undefined {
       [heading?.key, 'heading'],
       [headingKey && ctx.t(headingKey), 'heading'],
       [helperKey && ctx.t(helperKey), 'heading'],
+      // The pages it is drawn on as well: Start Date's is How It Opens, beside Days To Show.
+      ...copiedOn(place.id).map((key) => [ctx.t(key), 'heading'] as const),
     );
   }
   // Worded only when a row is drawn: matching never reads them, and a query draws few rows.
@@ -987,6 +989,14 @@ function cardRow(place: Placed, ctx: SearchCtx): SearchEntry | undefined {
     text: folded(texts),
   };
 }
+
+/** The titles of the pages that draw a copy of a setting, which finds it by them too. */
+const copiedOn = (id: FieldId): ReadonlyArray<string> =>
+  PAGES.filter((page) =>
+    page.headings.some((heading) =>
+      heading.fields.some(([each, appearance]) => each === id && appearance === 'copy'),
+    ),
+  ).map((page) => page.titleKey);
 
 /**
  * A row per value a mode has of its own for a setting, which opens the setting in that mode: found

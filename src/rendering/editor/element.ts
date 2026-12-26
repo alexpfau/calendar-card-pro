@@ -4553,7 +4553,7 @@ export class CalendarCardProEditor extends LitElement {
   }
 
   /**
-   * Start Date as radio chips on Which Events: Today, Tomorrow, Start of Week, A Fixed Date and
+   * Start Date as radio chips on How It Opens: Today, Tomorrow, Start of Week, A Fixed Date and
    * Relative to Today, the last two revealing their field below. The chosen chip is the mode as
    * presented, so Relative to Today held over a shortcut stays chosen (`synthetic.ts` ›
    * `start_date_mode`). Each choice writes through the field, one undo step.
@@ -7948,7 +7948,7 @@ export class CalendarCardProEditor extends LitElement {
     const route: Navigation.Route =
       place.layout === 'year'
         ? { kind: 'page', page: 'year' }
-        : { kind: 'page', page: 'which_events', scope: entry as Workspace.Scope };
+        : { kind: 'page', page: 'opening', scope: entry as Workspace.Scope };
     const key = 'xlink:start-modes';
     return PageView.crossLinkLine({
       text: this._string(ctx, 'start.opens_in', { layout, mode: this._modeName(place, ctx) }),
@@ -10605,10 +10605,12 @@ export class CalendarCardProEditor extends LitElement {
     return {
       mode: (place) => this._modeName(place, ctx),
       layout: (place) =>
-        this._layoutTitle(
-          place.layout === 'agenda' ? 'agenda' : (LayoutLines.pageViewOf(place) ?? 'shared'),
-          ctx,
-        ),
+        place.layout === 'year'
+          ? this._string(ctx, 'view.option.year.label')
+          : this._layoutTitle(
+              place.layout === 'agenda' ? 'agenda' : (LayoutLines.pageViewOf(place) ?? 'shared'),
+              ctx,
+            ),
     };
   }
 
@@ -10790,7 +10792,7 @@ export class CalendarCardProEditor extends LitElement {
           key: `nav:${page.id}`,
           iconPath: page.iconPath,
           title: this._pageTitle(page, ctx),
-          summary: this._string(ctx, page.descriptionKey),
+          summary: this._string(ctx, page.descriptionKeyByScope?.[layout] ?? page.descriptionKey),
         },
         () => this._open(this._topic(page.id, layout), `nav:${page.id}`),
       ),

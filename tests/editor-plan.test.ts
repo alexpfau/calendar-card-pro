@@ -437,7 +437,7 @@ describe('state words: every row of the stateOf table', () => {
     const startCtx = cardCtx(start, 'grid');
     const startField = fieldIn(startCtx, 'content:start_date_mode');
     expect(stateOf(startField, startCtx)).toEqual({ words: { kind: 'set' } });
-    expect(stateOf(startField, { ...startCtx, page: 'which_events' })).toEqual({
+    expect(stateOf(startField, { ...startCtx, page: 'opening' })).toEqual({
       words: { kind: 'whole-card', stored: true },
     });
     // A whole-card setting some layout draws nothing for says where it does not apply.

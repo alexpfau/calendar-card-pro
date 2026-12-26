@@ -1104,7 +1104,7 @@ describe('the universe', () => {
     // settings of a narrow card's start (item 788).
     // Then Return to Start's three, in every scope (backlog item 786).
     // Then Year's eight, whole-card settings too (777).
-    // Then full size's mode and those viewers can pick, and Grid's with Lanes On and Off (764).
+    // Then full size's mode and those viewers can pick, and Grid's with Viewers Can Turn Lanes On & Off (764).
     expect(sizes).toEqual({
       shared: { card: 205, calendar: 40 },
       list: { card: 241, calendar: 40 },

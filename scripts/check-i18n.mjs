@@ -615,6 +615,9 @@ function readRegistryKeys(editor) {
       name(named, key, `page ${page.id}, its note in ${view}`);
     }
     name(named, page.descriptionKey, `page ${page.id}, its row's description`);
+    for (const [scope, key] of Object.entries(page.descriptionKeyByScope ?? {})) {
+      name(named, key, `page ${page.id}, its row's description in ${scope}`);
+    }
     page.headings.forEach((def, index) => heading(def, `page ${page.id}, heading ${index}`));
   }
   ENTRY_GROUPS.forEach((def, index) => heading(def, `calendar entry group ${index}`));

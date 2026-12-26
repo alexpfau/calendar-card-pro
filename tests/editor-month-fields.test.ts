@@ -116,11 +116,11 @@ describe('words Month shares with other layouts', () => {
     editor.remove();
   });
 
-  it('describes Which Events on Month’s page without a Days To Show it lacks', async () => {
+  it('describes How It Opens on Month’s page without a Days To Show it lacks', async () => {
     const editor = await mountEditor(CARD);
     editor.shadowRoot!.querySelector<HTMLElement>('[data-focus="layout:month"]')!.click();
     await editor.updateComplete;
-    const row = editor.shadowRoot!.querySelector('[data-focus="nav:which_events"]');
+    const row = editor.shadowRoot!.querySelector('[data-focus="nav:opening"]');
     expect(row?.textContent).toMatch(/\S/);
     expect(row?.textContent).not.toMatch(/days to show/i);
     await openPageOf(editor, 'content:filter_duplicates_mode');
