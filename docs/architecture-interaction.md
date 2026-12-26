@@ -300,7 +300,7 @@ read, and every placement is the window's as before.
 
 The `interaction/` modules decide what the popover is handed and what it writes, and none touches
 the DOM. `calendar-writes.ts` alone sends writes, called by the popover and, for a single dragged
-event, by Grid's edits (`GridEditsController._writeMove`). Every write then goes through
+event, by Grid's edits (`GridEditsController._writeTimes`). Every write then goes through
 [After a Write](/architecture-data#after-a-write).
 
 - **`event-details.ts`** builds the popover's entry from `_source`, never from the row, whose text
@@ -322,6 +322,12 @@ event, by Grid's edits (`GridEditsController._writeMove`). Every write then goes
 - **`calendar-writes.ts`** reads feature bits as Home Assistant's Calendar panel does
   (`calendarSupports`) and writes timed events as UTC instants, because Home Assistant requires
   start and end in one zone, which two offsets around a clock change are not.
+- **`read-events.ts`** reads an event's calendar once before it is written over, since the entry
+  may be older than what stands there. `findEvent` tells the event by its identifiers and its time,
+  never by what changed. The popover merges the draft with it field by field (`overNow`), asks
+  where both changed one, and refuses a series that repeats otherwise now or would lose dates
+  (`_asItStands`, `losesDays`). A drag writes its times alone over it. Without an answer in five
+  seconds a single event is written as it was read; a series never is.
 - **`popover-model.ts`** builds, checks (`draftProblem`) and writes (`eventWrite`) the draft. A
   repeat rule left alone is written back exactly as stored.
 - **`rrule.ts`** reads only the rules Home Assistant's own editor offers. Any other rule is kept

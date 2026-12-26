@@ -325,6 +325,7 @@ Take a timed event and move it to another time or day:
 - **It moves in quarter hours** and is saved when you let go. A notice says where it went and offers **Undo** for 8 seconds.
 - **A repeating event** opens its details first, which ask whether to move this one or all that follow.
 - **Escape,** a second finger, or letting go where it started changes nothing.
+- **An event changed elsewhere meanwhile** keeps what was changed there; only its time is moved. If its time was changed there too, or it is gone, it goes back and a notice says so.
 
 It works wherever the card can [change the event](/features/actions#editing-deleting-events).
 `allow_event_edit: false` turns it off. All-day events and ones that run into another day are changed in their details.

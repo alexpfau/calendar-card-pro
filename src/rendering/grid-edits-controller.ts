@@ -18,11 +18,12 @@ import * as CalendarChanges from '../interaction/calendar-changes';
 import * as Writes from '../interaction/calendar-writes';
 import * as EventActions from '../interaction/event-actions';
 import * as EventDetails from '../interaction/event-details';
-import type * as Times from '../interaction/event-times';
+import * as Times from '../interaction/event-times';
 import * as Feedback from '../interaction/feedback';
 import * as GridDraft from '../interaction/grid-draft';
 import * as GridMove from '../interaction/grid-move';
 import type * as PopoverModel from '../interaction/popover-model';
+import { EVENT_WAIT, eventWindow, findEvent, readEvents } from '../interaction/read-events';
 import type { TodoHost, TodoRuntime } from '../todos/kit';
 import * as Localize from '../translations/localize';
 import * as EventUtils from '../utils/events';
@@ -332,6 +333,14 @@ export class GridEditsController {
    * a "New Event" until it is saved or thrown away (`paintNew`).
    */
   newShown: NewShown | null = null;
+
+  /**
+   * The times each event a drag moved was last written at, by its calendar and `uid`. Until the
+   * refresh brings them the grid may still draw it where it was, to be dragged from there again,
+   * and those times are then not somebody else's. Null for one that was changed or gone, which is
+   * not written without an answer again (`_writeTimes`).
+   */
+  private readonly _lastTimes = new Map<string, Times.EventTimes | null>();
 
   /**
    * What the new event is drawn into, by the element holding each: a day's plane for a timed
@@ -1244,27 +1253,64 @@ export class GridEditsController {
   }
 
   /**
+   * Writes a single event at other times, for a drop and for its Undo, and everything else of it as
+   * its calendar holds it now (backlog item 983): it may have been changed elsewhere since the card
+   * last heard. Nothing is written where the event is gone, repeats now, or stands at times neither
+   * read nor written here. Where its calendar doesn't answer, it is written as it was last read.
+   *
+   * @param key - Which event
+   * @param entry - The event as it was last read
+   * @param from - Its times then
+   * @param to - The times to write
+   * @returns The event as it was written, or why it was not, in words
+   */
+  private async _writeTimes(
+    key: GridMove.MoveKey,
+    entry: EventDetails.DetailEntry,
+    from: Times.EventTimes,
+    to: Times.EventTimes,
+  ): Promise<EventDetails.DetailEntry | string> {
+    const hass = this._host.safeHass();
+    const { entityId, uid } = key;
+    const id = `${entityId}\n${uid}`;
+    try {
+      if (!hass) throw new Error('Home Assistant is not connected');
+      const rows = await readEvents(hass, entityId, eventWindow(from), EVENT_WAIT);
+      const now = rows && findEvent(rows, { uid }, from);
+      const ours = this._lastTimes.get(id);
+      const stands = now
+        ? !now.entry.rrule &&
+          [from, to, ours].some((times) => times && Times.sameTimes(now.times, times))
+        : !rows && ours !== null;
+      if (!stands) {
+        this._lastTimes.set(id, null);
+        this._host.refreshAfterWrite({ ids: [entityId] });
+        return Localize.getTranslations(this._host.effectiveLanguage()).eventGone;
+      }
+      const written = now?.entry ?? entry;
+      await Writes.updateEvent(hass, { entityId, uid }, GridMove.moveWrite(written, to));
+      this._lastTimes.set(id, to);
+      return written;
+    } catch (error) {
+      Logger.warn('Moving the event failed', error);
+      return Writes.writeErrorMessage(error) ?? 'Unknown error';
+    }
+  }
+
+  /**
    * Writes a single event at the times it was dropped at. Refused, it goes back where it was and
-   * Home Assistant shows why, in its own notification. Saved, that notification says where it
+   * a notification of Home Assistant's shows why. Saved, that notification says where it
    * went and offers Undo (`_undoMove`), since a drop is written with nothing asked first.
    *
    * @param move - The move
    * @param shown - Its block, drawn where it was dropped
    */
   private async _writeMove(move: HeldMove, shown: NewShown): Promise<void> {
-    const hass = this._host.safeHass();
-    const entityId = move.key.entityId;
-    try {
-      if (!hass) throw new Error('Home Assistant is not connected');
-      await Writes.updateEvent(
-        hass,
-        { entityId, uid: move.key.uid },
-        GridMove.moveWrite(move.entry, shown.times),
-      );
-    } catch (error) {
-      Logger.warn('Moving the event failed', error);
+    const { entityId } = move.key;
+    const written = await this._writeTimes(move.key, move.entry, move.times, shown.times);
+    if (typeof written === 'string') {
       if (this.newShown === shown) this.dropNew();
-      this._host.notifyUser(Writes.writeErrorMessage(error) ?? 'Unknown error');
+      this._host.notifyUser(written);
       return;
     }
     Logger.debug(`Moved an event of ${entityId}`);
@@ -1275,35 +1321,35 @@ export class GridEditsController {
         move.times,
         shown.times,
         translations,
-        FormatUtils.resolveTimeFormat24h(this._host.effectiveConfig(), hass),
+        FormatUtils.resolveTimeFormat24h(
+          this._host.effectiveConfig(),
+          this._host.safeHass() ?? undefined,
+        ),
         this._host.effectiveConfig().time_two_digit_hours,
         this._host.effectiveLanguage(),
       ),
-      { text: translations.undo, action: () => void this._undoMove(move, shown) },
+      { text: translations.undo, action: () => void this._undoMove(move, shown, written) },
     );
   }
 
   /**
    * Moves an event a drag moved back to the times it had, for the Undo in the notification the
-   * move left (`_writeMove`). Writes the event as it was stored before the move, so nothing but
-   * its times changes twice. Refused, Home Assistant shows why, as for the move.
+   * move left (`_writeMove`), and nothing else of it. Refused, a notification shows why, as for
+   * the move.
    *
    * @param move - The move to undo
    * @param shown - Its block, which goes if it is still drawn where it was dropped
+   * @param written - The event as the move wrote it
    */
-  private async _undoMove(move: HeldMove, shown: NewShown): Promise<void> {
-    const hass = this._host.safeHass();
-    const entityId = move.key.entityId;
-    try {
-      if (!hass) throw new Error('Home Assistant is not connected');
-      await Writes.updateEvent(
-        hass,
-        { entityId, uid: move.key.uid },
-        GridMove.moveWrite(move.entry, move.times),
-      );
-    } catch (error) {
-      Logger.warn('Moving the event back failed', error);
-      this._host.notifyUser(Writes.writeErrorMessage(error) ?? 'Unknown error');
+  private async _undoMove(
+    move: HeldMove,
+    shown: NewShown,
+    written: EventDetails.DetailEntry,
+  ): Promise<void> {
+    const { entityId } = move.key;
+    const back = await this._writeTimes(move.key, written, shown.times, move.times);
+    if (typeof back === 'string') {
+      this._host.notifyUser(back);
       return;
     }
     Logger.debug(`Moved an event of ${entityId} back`);

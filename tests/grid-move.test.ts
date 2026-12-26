@@ -245,6 +245,12 @@ const dentistMovedTo = (dtstart: string, dtend: string) => ({
   event: { summary: 'Dentist', dtstart, dtend, location: 'Main Street 1' },
 });
 
+/** Whether a fetch looks for one event about to be written, a month either way, not for the days shown. */
+const readsOne = (path: unknown) => {
+  const query = new URLSearchParams(String(path).split('?')[1]);
+  return Date.parse(query.get('end')!) - Date.parse(query.get('start')!) > 60 * 86400000;
+};
+
 /**
  * Holds every later fetch of the card's events until the test answers it, as the refresh after
  * a write that has not come back yet.
@@ -255,8 +261,8 @@ const dentistMovedTo = (dtstart: string, dtend: string) => ({
  */
 function holdFetches(card: Card, events: unknown[]): () => Promise<void> {
   const waiting: Array<(events: unknown) => void> = [];
-  vi.mocked(card.hass.callApi).mockImplementation(
-    () => new Promise((resolve) => waiting.push(resolve)),
+  vi.mocked(card.hass.callApi).mockImplementation((_method, path) =>
+    readsOne(path) ? Promise.resolve(events) : new Promise((resolve) => waiting.push(resolve)),
   );
   const release = () => {
     for (const resolve of waiting.splice(0)) resolve(events);
@@ -1053,6 +1059,122 @@ describe('moving an event in a grid by drag', () => {
     expect(notes).toEqual(['Event overlaps a locked slot']);
     expect(drawn(card)).toEqual([]);
     expect(origin(card, 'Dentist')).toBeNull();
+  });
+
+  describe('an event changed elsewhere meanwhile', () => {
+    const GONE = 'This event was changed or deleted elsewhere. This change wasn’t saved.';
+    const at = (day: number, hour: number) => ({
+      start: { dateTime: `2026-06-${day}T${hour}:00:00Z` },
+      end: { dateTime: `2026-06-${day}T${hour + 1}:00:00Z` },
+    });
+    /** Mounts the card, answering a search for one event with `there`, once it is given. */
+    async function changed() {
+      const held = { there: undefined as undefined | (() => unknown) };
+      const mounted = await mount(DETAILS);
+      const { card } = mounted;
+      vi.mocked(card.hass.callApi).mockImplementation(async (_method, path) =>
+        held.there && readsOne(path) ? held.there() : [DENTIST],
+      );
+      const dropAt = async (hour: number) => {
+        drag(block(card, 'Dentist'), [X(0), Y(14, 30)], [X(0), Y(hour, 30)]);
+        await settle();
+      };
+      return { ...mounted, held, dropAt };
+    }
+    const wrote = (dtstart: string, dtend: string, event: object) => ({
+      type: 'calendar/event/update',
+      entity_id: ANNA,
+      uid: 'uid-dentist',
+      event: { dtstart, dtend, ...event },
+    });
+
+    it('moves its times alone, and Undo gives back those alone', async () => {
+      const { held, dropAt, writes, toasts } = await changed();
+      const ORTHO = { ...DENTIST, summary: ' Orthodontist', description: 'Card', location: null };
+      held.there = () => [ORTHO, LUNCH];
+      await dropAt(11);
+      const moved = wrote('2026-06-17T11:00:00Z', '2026-06-17T12:00:00Z', {
+        summary: ' Orthodontist',
+        description: 'Card',
+      });
+      expect(writes()).toEqual([moved]);
+      held.there = () => [{ ...ORTHO, ...at(17, 11), description: 'Card, X-ray' }];
+      toasts[0].action!.action();
+      await settle();
+      expect(writes()).toEqual([
+        moved,
+        wrote('2026-06-17T14:00:00Z', '2026-06-17T15:00:00Z', {
+          summary: ' Orthodontist',
+          description: 'Card, X-ray',
+        }),
+      ]);
+    });
+
+    it.each<[string, unknown[]]>([
+      ['is gone', [LUNCH]],
+      ['was moved', [{ ...DENTIST, ...at(18, 9) }]],
+      ['takes longer', [{ ...DENTIST, end: at(17, 15).end }]],
+      ['is all day', [{ ...DENTIST, start: { date: '2026-06-17' }, end: { date: '2026-06-18' } }]],
+      ['repeats', [{ ...DENTIST, rrule: 'FREQ=DAILY' }]],
+      ['has occurrences', [{ ...DENTIST, rrule: 'FREQ=DAILY', recurrence_id: '20260617T140000' }]],
+    ])('goes back, writing nothing, where it %s now, and says so', async (_what, there) => {
+      const { card, held, dropAt, writes, notes } = await changed();
+      held.there = () => there;
+      const loads = () =>
+        vi.mocked(card.hass.callApi).mock.calls.filter(([, path]) => !readsOne(path)).length;
+      const before = loads();
+      await dropAt(11);
+      expect(writes()).toEqual([]);
+      expect(notes).toEqual([GONE]);
+      expect(drawn(card)).toEqual([]);
+      expect(origin(card, 'Dentist')).toBeNull();
+      expect(loads()).toBeGreaterThan(before);
+      // Not without an answer either, from here on.
+      held.there = () => {
+        throw new Error('offline');
+      };
+      await dropAt(11);
+      expect(writes()).toEqual([]);
+      held.there = () => [DENTIST];
+      await dropAt(11);
+      expect(writes()).toHaveLength(1);
+    });
+
+    it('refuses an Undo once it was moved on from where it was dropped', async () => {
+      const { held, dropAt, writes, notes, toasts } = await changed();
+      await dropAt(11);
+      held.there = () => [{ ...DENTIST, ...at(19, 9) }];
+      toasts[0].action!.action();
+      await settle();
+      expect(writes()).toHaveLength(1);
+      expect(notes).toEqual(['Moved to 11:00', GONE]);
+    });
+
+    it('is dragged again from where it was before the refresh drew the first move', async () => {
+      const { held, dropAt, writes, notes } = await changed();
+      await dropAt(11);
+      held.there = () => [{ ...DENTIST, ...at(17, 11) }];
+      await dropAt(9);
+      expect(writes().map(({ event }) => (event as { dtstart: string }).dtstart)).toEqual([
+        '2026-06-17T11:00:00Z',
+        '2026-06-17T09:00:00Z',
+      ]);
+      expect(notes).toEqual(['Moved to 11:00', 'Moved to 9:00']);
+    });
+
+    it('stays where it was dropped while its calendar is silent, then goes as it was drawn', async () => {
+      const { card, held, dropAt, writes, notes } = await changed();
+      held.there = () => new Promise(() => undefined);
+      await dropAt(11);
+      expect(drawn(card)).toEqual([bodies(card)[0]]);
+      expect(label(card)).toContain('11:00');
+      await vi.advanceTimersByTimeAsync(4900);
+      expect(writes()).toEqual([]);
+      expect(drawn(card)).toEqual([bodies(card)[0]]);
+      await vi.advanceTimersByTimeAsync(200);
+      expect(writes()).toEqual([dentistMovedTo('2026-06-17T11:00:00Z', '2026-06-17T12:00:00Z')]);
+      expect(notes).toEqual(['Moved to 11:00']);
+    });
   });
 
   describe('a repeating event', () => {
