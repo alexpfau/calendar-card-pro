@@ -827,10 +827,11 @@ describe('the weeks browsed by hand', () => {
     expect([focusedDay(card), seen(card)[2]]).toEqual(['2026-11-18', '2026-10-26']);
   });
 
-  it('give focus to the day read from a date that went far away with the keyboard', async () => {
+  it('give focus to the day read by Escape from a date the keyboard is on far away', async () => {
     const card = await mount();
-    cellOf(card, '2026-11-18').focus();
-    for (let week = 0; week < 20; week += 1) await key(card, 'ArrowDown');
+    await browse(card, 20);
+    cellOf(card, '2027-03-31').focus();
+    await key(card, 'ArrowDown');
     expect(focusedDay(card)).toBe('2027-04-07');
     await key(card, 'Escape');
     await settle(card, REST);
