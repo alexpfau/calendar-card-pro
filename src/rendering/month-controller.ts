@@ -1598,9 +1598,10 @@ export class MonthController {
    * Brings an item of the list under its day's name, once an update has put the list at that day.
    *
    * @param item - The item, as drawn
+   * @param under - How far under the list's top it may stay instead, where it stands there
    */
-  bringItem(item: Element): void {
-    this._days.bringItem(item);
+  bringItem(item: Element, under?: number): void {
+    this._days.bringItem(item, under);
   }
 
   /** The day tapped, read or carried on a page, which a switch to another layout carries on. */

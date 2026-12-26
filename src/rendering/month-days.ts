@@ -357,13 +357,15 @@ export class MonthDays {
    * Brings an item of the list right under its day's name, which is no reading.
    *
    * @param item - The item, as drawn
+   * @param under - How far under the list's top it may stay instead, where it stands there
    */
-  bringItem(item: Element): void {
+  bringItem(item: Element, under?: number): void {
     const box = this.box;
     if (!box?.contains(item) || this._touched || !this._place) return;
     const { name } = this._laid ?? this._measure(box);
-    const by = item.getBoundingClientRect().top - box.getBoundingClientRect().top - name;
-    this._place.at = box.scrollTop + by;
+    const down = item.getBoundingClientRect().top - box.getBoundingClientRect().top;
+    if (under !== undefined && Math.abs(down - under) <= 2) return;
+    this._place.at = box.scrollTop + down - name;
     this._scrollTo(box, this._place.at);
   }
 
