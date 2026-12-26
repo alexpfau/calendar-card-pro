@@ -1929,5 +1929,8 @@
   "overview.start.offers_narrow": "{count} layouter i väljaren på smala kort",
   "overview.start.offers_wide": "{count} layouter i väljaren på breda kort",
   "start.wide_offers": "Bara ett brett kort erbjuder {layout}, eftersom det öppnas där.",
-  "chip.switcher_alone_wide": "På ett brett kort visas väljaren inte förrän ytterligare en layout är markerad."
+  "chip.switcher_alone_wide": "På ett brett kort visas väljaren inte förrän ytterligare en layout är markerad.",
+  "full_size.link_each": "Öppnas i full storlek i {wide} från ett brett kort, i {narrow} från ett smalt:",
+  "layouts.from_wide": "{fact} (från ett brett kort)",
+  "layouts.from_narrow": "{fact} (från ett smalt kort)"
 }

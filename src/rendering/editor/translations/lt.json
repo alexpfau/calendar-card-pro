@@ -1929,5 +1929,8 @@
   "overview.start.offers_narrow": "Išdėstymų siaurų kortelių perjungiklyje: {count}",
   "overview.start.offers_wide": "Išdėstymų plačių kortelių perjungiklyje: {count}",
   "start.wide_offers": "Tik plati kortelė siūlo „{layout}“, nes ja atsidaro.",
-  "chip.switcher_alone_wide": "Plačioje kortelėje perjungiklis nerodomas, kol nepažymėtas antras išdėstymas."
+  "chip.switcher_alone_wide": "Plačioje kortelėje perjungiklis nerodomas, kol nepažymėtas antras išdėstymas.",
+  "full_size.link_each": "Atidaroma visu dydžiu iš plačios kortelės išdėstymu „{wide}“, iš siauros – „{narrow}“:",
+  "layouts.from_wide": "{fact} (iš plačios kortelės)",
+  "layouts.from_narrow": "{fact} (iš siauros kortelės)"
 }

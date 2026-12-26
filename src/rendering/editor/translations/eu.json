@@ -1930,5 +1930,8 @@
   "overview.start.offers_narrow": "{count} antolamendu hautatzailean txartel estuetan",
   "overview.start.offers_wide": "{count} antolamendu hautatzailean txartel zabaletan",
   "start.wide_offers": "Txartel zabal batek bakarrik eskaintzen du {layout}, hor irekitzen delako.",
-  "chip.switcher_alone_wide": "Txartel zabal batek ez du hautatzailerik marrazten bigarren antolamendu bat markatu arte."
+  "chip.switcher_alone_wide": "Txartel zabal batek ez du hautatzailerik marrazten bigarren antolamendu bat markatu arte.",
+  "full_size.link_each": "Tamaina osoan irekitzen da: txartel zabal batetik, {wide}; estu batetik, {narrow}:",
+  "layouts.from_wide": "{fact} (txartel zabal batetik)",
+  "layouts.from_narrow": "{fact} (txartel estu batetik)"
 }

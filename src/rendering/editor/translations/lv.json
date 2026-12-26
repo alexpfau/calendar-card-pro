@@ -1929,5 +1929,8 @@
   "overview.start.offers_narrow": "Izkārtojumi pārslēdzējā šaurās kartēs: {count}",
   "overview.start.offers_wide": "Izkārtojumi pārslēdzējā platās kartēs: {count}",
   "start.wide_offers": "Tikai plata karte piedāvā „{layout}“, jo tā atveras tajā.",
-  "chip.switcher_alone_wide": "Platā kartē pārslēdzējs netiek rādīts, kamēr nav atzīmēts otrs izkārtojums."
+  "chip.switcher_alone_wide": "Platā kartē pārslēdzējs netiek rādīts, kamēr nav atzīmēts otrs izkārtojums.",
+  "full_size.link_each": "Atveras pilnā izmērā no platas kartes izkārtojumā „{wide}“, no šauras – „{narrow}“:",
+  "layouts.from_wide": "{fact} (no platas kartes)",
+  "layouts.from_narrow": "{fact} (no šauras kartes)"
 }

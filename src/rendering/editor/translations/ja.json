@@ -1935,5 +1935,8 @@
   "overview.start.offers_narrow": "幅の狭いカードの切り替えに{count}個のレイアウト",
   "overview.start.offers_wide": "幅の広いカードの切り替えに{count}個のレイアウト",
   "start.wide_offers": "{layout}を選べるのは、それで開く幅の広いカードだけです。",
-  "chip.switcher_alone_wide": "幅の広いカードでは、2つ目のレイアウトにチェックを入れるまでレイアウト切り替えは表示されません。"
+  "chip.switcher_alone_wide": "幅の広いカードでは、2つ目のレイアウトにチェックを入れるまでレイアウト切り替えは表示されません。",
+  "full_size.link_each": "拡大表示は、幅の広いカードからは{wide}、幅の狭いカードからは{narrow}で開きます:",
+  "layouts.from_wide": "{fact}（幅の広いカードから）",
+  "layouts.from_narrow": "{fact}（幅の狭いカードから）"
 }

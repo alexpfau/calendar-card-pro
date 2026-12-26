@@ -1927,5 +1927,8 @@
   "overview.start.offers_narrow": "{count} layout nel selettore sulle schede strette",
   "overview.start.offers_wide": "{count} layout nel selettore sulle schede larghe",
   "start.wide_offers": "Solo una scheda larga offre {layout}, perché si apre lì.",
-  "chip.switcher_alone_wide": "Su una scheda larga il selettore non compare finché non è spuntato un secondo layout."
+  "chip.switcher_alone_wide": "Su una scheda larga il selettore non compare finché non è spuntato un secondo layout.",
+  "full_size.link_each": "Si apre a dimensione intera in {wide} da una scheda larga, in {narrow} da una stretta:",
+  "layouts.from_wide": "{fact} (da una scheda larga)",
+  "layouts.from_narrow": "{fact} (da una scheda stretta)"
 }
