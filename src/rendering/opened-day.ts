@@ -729,7 +729,7 @@ export class OpenedDayController {
    */
   dayHeading(
     short: boolean,
-    step?: HeadingStep & { readonly wraps: boolean },
+    step?: HeadingStep & { readonly wraps: boolean; readonly tight: boolean },
   ): Toolbar.MonthHeading | undefined {
     const day = this.dayAsked;
     if (!day) return undefined;
@@ -746,7 +746,7 @@ export class OpenedDayController {
       short,
       // A day has no shorter form than the short one.
       shorter: [shortest, shortest],
-      ...(step && { wraps: step.wraps, tight: step.mode === 'icon' }),
+      ...(step && { wraps: step.wraps, tight: step.tight }),
       range: MonthRender.monthDayTitle(day, language),
       languageMark: TextDirection.languageMark(language, this._host.hass()),
       after: this._facts(day, language),
@@ -825,12 +825,13 @@ export class OpenedDayController {
    * The way back.
    *
    * @param inRow - Where it stands (`renderWayBack`)
+   * @param alone - Whether that is in the mode button's place
    * @returns The button, or undefined while no day is open
    */
-  wayBack(inRow: boolean): TemplateResult | undefined {
+  wayBack(inRow: boolean, alone = false): TemplateResult | undefined {
     if (!this.dayIsOpen) return undefined;
     const back = this._host.haString('ui.common.back');
-    return renderWayBack(this._opened, this._host.layoutName(), inRow, back);
+    return renderWayBack(this._opened, this._host.layoutName(), inRow, back, alone);
   }
 
   /**
