@@ -849,6 +849,8 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'quick_setup.review.toolbar': 'Toolbar',
   'quick_setup.review.days': '{count} days',
   'quick_setup.review.days_one': '1 day',
+  // On the year's line of the review, where its Planner doesn't scroll: "Year · All twelve months in view".
+  'quick_setup.review.whole_year': 'All twelve months in view',
   // Grid's hours on its line in the review, on the card's clock: "7:00 AM–10:00 PM".
   'quick_setup.review.hours': '{from}–{until}',
   'quick_setup.review.hours_note': '{layout} leaves out events entirely outside its hours.',

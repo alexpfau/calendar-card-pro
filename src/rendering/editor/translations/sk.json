@@ -464,6 +464,7 @@
   "quick_setup.review.toolbar": "Panel nástrojov",
   "quick_setup.review.days": "Dni: {count}",
   "quick_setup.review.days_one": "1 deň",
+  "quick_setup.review.whole_year": "Vidno všetkých dvanásť mesiacov",
   "quick_setup.review.hours": "{from}–{until}",
   "quick_setup.review.hours_note": "Rozloženie „{layout}“ vynechá udalosti, ktoré sú celé mimo jeho hodín.",
   "quick_setup.review.full_size": "Plná veľkosť",

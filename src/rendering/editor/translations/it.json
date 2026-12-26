@@ -462,6 +462,7 @@
   "quick_setup.review.toolbar": "Barra strumenti",
   "quick_setup.review.days": "{count} giorni",
   "quick_setup.review.days_one": "1 giorno",
+  "quick_setup.review.whole_year": "Tutti i dodici mesi in vista",
   "quick_setup.review.hours": "{from}–{until}",
   "quick_setup.review.hours_note": "{layout} tralascia gli eventi del tutto al di fuori delle sue ore.",
   "quick_setup.review.full_size": "Dimensione intera",

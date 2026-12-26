@@ -175,7 +175,8 @@ export const STORIES: ReadonlyArray<Story> = [
       title: 'Our Year',
       view: 'year',
       toolbar: { show: true, reset: true },
-      year: { mode: 'planner' },
+      // A wall shows the year at one glance: the Planner's roomy rows would scroll past nine months.
+      year: { mode: 'planner', planner: { scroll: 'off' } },
     },
     { shared: true },
   ),

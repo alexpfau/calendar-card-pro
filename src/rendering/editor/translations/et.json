@@ -463,6 +463,7 @@
   "quick_setup.review.toolbar": "Tööriistariba",
   "quick_setup.review.days": "{count} päeva",
   "quick_setup.review.days_one": "1 päev",
+  "quick_setup.review.whole_year": "Kõik kaksteist kuud korraga näha",
   "quick_setup.review.hours": "{from}–{until}",
   "quick_setup.review.hours_note": "Paigutus „{layout}“ jätab välja sündmused, mis jäävad täielikult selle tundidest väljapoole.",
   "quick_setup.review.full_size": "Täissuuruses vaade",
