@@ -1256,8 +1256,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'profiles.lane_note':
     'Where its events and to-dos go while a layout draws lanes. With Share a Lane, it takes no column of its own.',
   // Under In Others: "Others" is the lane's name on the card (`othersLane`).
-  'profiles.lane_others_note':
-    'Shares the lane Others with everyone who has none of their own. In the menu beside the date, a viewer can give it one.',
+  'profiles.lane_others_note': 'Shares one lane, Others, with every profile set this way.',
   // Under No Lane.
   'profiles.lane_none_note':
     'It takes no lane: its events and to-dos run across all of them. In Grid, an event with a time stands in the all-day band.',

@@ -1753,7 +1753,7 @@
   "profile_form.lane_mode.option.named.label": "YAMLn izendatua",
   "profiles.lane.with": "Norekin partekatu",
   "profiles.lane_note": "Nora doazen bere gertaerak eta egitekoak antolamendu batek erreiak marrazten dituenean. Partekatu errei bat aukerarekin ez du bere zutaberik hartzen.",
-  "profiles.lane_others_note": "Besteak erreia partekatzen du errei propiorik ez duten guztiekin. Dataren ondoko menuan eman dakioke errei propio bat.",
+  "profiles.lane_others_note": "Errei bat, Besteak, partekatzen du horrela ezarritako profil guztiekin.",
   "profiles.lane_none_note": "Ez du erreirik: bere gertaerek eta egitekoek errei guztiak zeharkatzen dituzte. Saretan, ordua duen gertaera goian dago, egun osokoekin.",
   "profiles.lane.named": "Bere gertaerek {lane} erreia partekatzen dute, YAMLn izendatua.",
   "profiles.visibility_note": "Nork ikusten dituen bere egutegiak, zerrendak, txipa eta erreia, eta noiz.",

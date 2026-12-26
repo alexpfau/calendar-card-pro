@@ -1752,7 +1752,7 @@
   "profile_form.lane_mode.option.named.label": "YAML-is nimetatud",
   "profiles.lane.with": "Kellega jagada",
   "profiles.lane_note": "Kuhu lähevad selle sündmused ja ülesanded, kui paigutus joonistab radu. „Jaga rada“ ei anna sellele oma veergu.",
-  "profiles.lane_others_note": "Jagab rada „Teised“ kõigiga, kellel oma rada pole. Kuupäeva kõrval olevas menüüs saab sellele oma raja anda.",
+  "profiles.lane_others_note": "Jagab üht rada, „Teised“, kõigi nii seadistatud profiilidega.",
   "profiles.lane_none_note": "Sellel pole rada: selle sündmused ja ülesanded ulatuvad üle kõigi radade. Ajarastris on kellaajaga sündmus üleval kogu päeva sündmuste juures.",
   "profiles.lane.named": "Selle sündmused jagavad rada {lane}, mis on YAML-is nimetatud.",
   "profiles.visibility_note": "Kes näeb selle kalendreid, loendeid, nuppu ja rada ning millal.",

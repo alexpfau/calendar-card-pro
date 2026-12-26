@@ -1752,7 +1752,7 @@
   "profile_form.lane_mode.option.named.label": "Namngiven i YAML",
   "profiles.lane.with": "Dela med",
   "profiles.lane_note": "Var dess händelser och uppgifter hamnar när en layout ritar banor. Med ”Dela en bana” tar den ingen egen kolumn.",
-  "profiles.lane_others_note": "Delar banan ”Andra” med alla som inte har en egen. I menyn bredvid datumet kan den få en egen.",
+  "profiles.lane_others_note": "Delar en bana, ”Andra”, med alla profiler som är inställda så här.",
   "profiles.lane_none_note": "Den har ingen bana: dess händelser och uppgifter går tvärs över alla banor. I tidsrutnätet står en händelse med klockslag överst, bland heldagshändelserna.",
   "profiles.lane.named": "Dess händelser delar banan {lane}, namngiven i YAML.",
   "profiles.visibility_note": "Vem som ser dess kalendrar, listor, bricka och bana, och när.",

@@ -952,6 +952,8 @@ export const gridStyles: CSSResult = css`
      still names its event. Measured in the banner's own width, so a banner spanning five
      narrow columns keeps its times where a one-day banner beside it drops them. The widths
      are the times, the gap and a few words of title, and 12-hour readings are longer.
+     An event shorter than a day, which stands here for want of a lane, keeps its start at any width:
+     without it, it would read as an all-day one, and its title is cut instead.
      Without container queries, before Safari 16, the times always show. */
   @container calendar-card-grid-banner (width < 12em) {
     .grid-banner-two-times .grid-banner-time-end {
@@ -960,7 +962,7 @@ export const gridStyles: CSSResult = css`
   }
 
   @container calendar-card-grid-banner (width < 8em) {
-    .grid-banner-time {
+    .grid-banner-content:not(.grid-banner-short) .grid-banner-time {
       display: none;
     }
   }
@@ -972,7 +974,7 @@ export const gridStyles: CSSResult = css`
   }
 
   @container calendar-card-grid-banner (width < 11em) {
-    .grid-banner-long-times .grid-banner-time {
+    .grid-banner-long-times:not(.grid-banner-short) .grid-banner-time {
       display: none;
     }
   }
