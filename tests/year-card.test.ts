@@ -789,6 +789,74 @@ describe('a year as a list of dates', () => {
     expect(rows(year)).toHaveLength(4);
   });
 
+  describe('on the line of what repeats', () => {
+    /** One a week from December 10 on, as many as asked for, and a trip in December. */
+    const weekly = (count: number) => [
+      ...BUSY.slice(3),
+      ...Array.from({ length: count }, (_, at) => {
+        const on = (add: number) => {
+          const date = new Date(2026, 11, 10 + 7 * at + add);
+          return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+        };
+        return { ...allDay('Swimming', on(0), on(1)), uid: `swimming-${at}` };
+      }),
+    ];
+    const focused = ({ card }: Mounted) => card.shadowRoot.activeElement as HTMLElement | null;
+    const reload = async (year: Mounted, events: ReturnType<typeof weekly>) => {
+      answers = () => events;
+      year.card._year.refreshYear();
+      await vi.advanceTimersByTimeAsync(500);
+      await year.settle();
+    };
+
+    it.each(['.year-often', '.year-earlier'])(
+      'keeps a press on %s from the card’s own action',
+      async (line) => {
+        answers = () => [BUSY[0], ...weekly(13)];
+        const year = await dates({ tap_action: { action: 'more-info' } });
+        const pressed = vi.fn();
+        year.card.shadowRoot.querySelector('ha-card').addEventListener('pointerdown', pressed);
+        const init = { bubbles: true, composed: true, pointerId: 1, isPrimary: true, button: 0 };
+        year.one(line)!.dispatchEvent(new PointerEvent('pointerdown', init));
+        expect(pressed).not.toHaveBeenCalled();
+      },
+    );
+
+    it('stays where it was pressed as its rows open under it', async () => {
+      answers = () => weekly(50);
+      const year = await dates();
+      const line = year.all('.year-often')[3];
+      const area = year.one('.content-container')!;
+      vi.spyOn(year.card._year._view._dates, '_area', 'get').mockReturnValue(area);
+      let top = 200;
+      vi.spyOn(line, 'getBoundingClientRect').mockImplementation(
+        () => new DOMRect(0, top, 300, 40),
+      );
+      const scrolled = vi.spyOn(year.card._year._view._dates, '_scrollBy');
+      const restored = vi.spyOn(year.card._year._view._dates, '_restore');
+      line.click();
+      // Whatever the browser did with the rows over it.
+      top = 230;
+      await year.settle();
+      expect(line.getAttribute('aria-expanded')).toBe('true');
+      expect([scrolled.mock.calls[0], restored.mock.calls.length]).toEqual([[30], 0]);
+    });
+
+    it('hands focus to its first date where too few are left, and takes it back', async () => {
+      const [trip, ...all] = weekly(13);
+      answers = () => [trip, ...all];
+      const year = await dates();
+      year.one('.year-often')!.focus();
+      // The first is gone, and the twelve that are left are rows of their own.
+      await reload(year, [trip, ...all.slice(1)]);
+      expect(year.all('.year-often')).toHaveLength(0);
+      const row = focused(year)?.closest('.year-item');
+      expect(row?.textContent).toMatch(/Swimming[^]*Dec 17/);
+      await reload(year, [trip, ...all]);
+      expect(focused(year)).toBe(year.one('.year-often'));
+    });
+  });
+
   it('says that nothing is left where the rest of the year is empty', async () => {
     answers = () => BUSY.slice(0, 1);
     const year = await dates();
@@ -1094,6 +1162,25 @@ describe('a press in the Planner', () => {
       );
       await year.settle();
       expect(year.card._day.dayIsOpen).toBe(true);
+    },
+  );
+
+  it.each(['planner', 'month_columns'])(
+    'is the card’s on an event whose own action is off, in %s',
+    async (mode) => {
+      const actions: unknown[] = [];
+      const year = await mount({
+        year: { mode },
+        event_tap_action: { action: 'none' },
+        tap_action: { action: 'more-info' },
+      });
+      year.card.addEventListener('hass-action', (ev: CustomEvent) =>
+        actions.push(ev.detail.config.tap_action.action),
+      );
+      for (const pressed of [mark(year, 'Mia'), year.one('.year-bar, .columns-bar')!]) {
+        await tap(year, pressed);
+      }
+      expect([actions, year.card._day.dayIsOpen]).toEqual([['more-info', 'more-info'], false]);
     },
   );
 

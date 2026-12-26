@@ -149,7 +149,9 @@ year:
 - **Each event has its face, its title and its days.** One of several days says how long it is: "Wed,
   Dec 23 – Wed, Jan 6 · lasts 15 days".
 - **What repeats** more than twelve times a year, such as the bins, stands in one line at the end of
-  each month with its dates: "Recycling 17, 31". A press on the line gives every date a row under it.
+  each month with its dates: "Recycling 17, 31". More than five dates in a month are counted, "Class
+  30×". A press on the line gives every date a row under it. A year that holds nothing else has a row
+  for each date at once.
 - **An event that runs into another month is named there too,** first in the month: "since Wed, Dec
   23, until Wed, Jan 6".
 - **What is over is folded away** behind "Earlier" at the top, with the number of events. Another year

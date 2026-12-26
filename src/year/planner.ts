@@ -433,7 +433,7 @@ function renderMark(
     })}
     .calendarCardEventTap=${tap}
     .calendarCardSource=${source}
-    .calendarCardDaySlot=${several || tap ? COVERED : daySlot(midnight)}
+    .calendarCardDaySlot=${COVERED}
     .calendarCardYearDays=${[day, day] satisfies DaysPressed}
     @pointerdown=${down}
     @click=${click}
