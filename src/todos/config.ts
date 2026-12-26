@@ -198,7 +198,7 @@ export function listLane(
  * The lane everybody without one of their own shares (backlog item 970): `utils/lanes.ts` ›
  * `OTHERS_LANE`, which `todos.js` cannot import.
  */
-const OTHERS_LANE = 'lane:others';
+const OTHERS_LANE = '\u001fothers';
 
 /**
  * The lane drawn for a list's lane: its own, or the one everybody left out shares, as

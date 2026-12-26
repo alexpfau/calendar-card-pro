@@ -77,6 +77,8 @@ export interface ModesHost {
   keepPicks(was: Picks, picks: Picks): void;
   /** Every lane a layout could draw for this viewer, whoever is left out or hidden. */
   lanesToChoose(view: Types.EffectiveView): ReadonlyArray<LaneHead>;
+  /** The same by key, for the layout on screen. */
+  laneKeysToChoose(): ReadonlyArray<string>;
   /** Whether the layout on screen draws lanes now. */
   lanesDrawnIn(view: Types.EffectiveView): boolean;
   measuredWidthPx(): number | null;
@@ -90,6 +92,8 @@ export interface ModesHost {
   startOnTodos(todos: boolean, goes: boolean): void;
   todoSetup(): TodoConfig.TodoSetup;
 }
+
+const NO_LANE_KEYS: ReadonlyArray<string> = Object.freeze([]);
 
 const dayFormats = intlCache<string, Intl.DateTimeFormat>();
 
@@ -116,6 +120,8 @@ export class ModesController {
     readonly picks: Picks;
     readonly narrowMonth: boolean;
     readonly narrowed: boolean;
+    /** Every lane there was, by key, where somebody may be left out. */
+    readonly lanes: ReadonlyArray<string>;
     readonly result: Types.Config;
   } | null = null;
 
@@ -284,6 +290,9 @@ export class ModesController {
     const narrowed = this._narrowHere === true;
     const narrowMonth = this._monthTooNarrow;
     const last = this._shown;
+    // Asked for only where somebody may be left out: a card with everybody in a lane needs no count.
+    const lanes =
+      picks.who || card._profiles?.others ? this._host.laneKeysToChoose() : NO_LANE_KEYS;
     const same =
       last?.card === card &&
       // List's columns change nothing the configuration says.
@@ -292,7 +301,8 @@ export class ModesController {
       last.picks.lanes === picks.lanes &&
       last.picks.who === picks.who &&
       last.narrowMonth === narrowMonth &&
-      last.narrowed === narrowed;
+      last.narrowed === narrowed &&
+      last.lanes.join('\n') === lanes.join('\n');
     if (!same) {
       const config = this._authored;
       const narrow = this._narrow?.config;
@@ -302,12 +312,14 @@ export class ModesController {
         picks,
         narrowMonth,
         narrowed,
+        lanes,
         result: shownConfig({
           card: this._startCard!,
           config,
           picks,
           starts: others,
           narrowMonth,
+          lanes,
         }),
       };
     }
@@ -579,14 +591,31 @@ export class ModesController {
       },
       onLane: (key) => {
         const on = without.includes(key);
-        const own = { ...this._activePicks.who?.own, [key]: on };
-        // As the author starts it, it is no choice.
-        if (on !== (this._card?._profiles?.others?.includes(key) === true)) delete own[key];
+        const own = this._ownAsDrawn(heads, without, key);
         // Once nobody shares the lane any more, whoever does next finds it drawn.
         this._pickWho(own, others || (on && without.length === 1));
       },
-      onOthers: () => this._pickWho(this._activePicks.who?.own ?? {}, !others),
+      onOthers: () => this._pickWho(this._ownAsDrawn(heads, without), !others),
     };
+  }
+
+  /**
+   * Who has a lane as the menu shows it, one of them turned over: a lane drawn only because two stay
+   * (`Lanes.keepTwoLanes`) is kept as drawn, and doesn't go again with the next press on another.
+   */
+  private _ownAsDrawn(
+    heads: ReadonlyArray<LaneHead>,
+    without: ReadonlyArray<string>,
+    turned?: string,
+  ): Record<string, boolean> {
+    const own = { ...this._activePicks.who?.own };
+    for (const { key } of heads) {
+      const on = without.includes(key) === (key === turned);
+      // As the author starts it, it is no choice.
+      if (on === (this._card?._profiles?.others?.includes(key) === true)) own[key] = on;
+      else delete own[key];
+    }
+    return own;
   }
 
   /** Keeps who has a lane, and whether the others' is drawn, in every layout with lanes. */

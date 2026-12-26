@@ -301,6 +301,7 @@ const KIT_SHAPES: Readonly<Record<number, readonly string[]>> = {
   // Who has no lane of their own on this device, a lane of theirs for the rest, and how many of a day's
   // to-dos have a date alone (backlog item 970).
   230: ['05229a5aecef1439'],
+  231: ['badec12d7bab65d0'],
 };
 
 describe('the kit version', () => {

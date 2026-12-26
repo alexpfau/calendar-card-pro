@@ -108,6 +108,45 @@ describe('the lane everybody without one of their own shares', () => {
   });
 });
 
+describe('two lanes, which always stay', () => {
+  const lanes = ['anna', 'ben', 'cleo', 'dan'];
+  it.each([
+    ['two of their own', ['cleo', 'dan'], false, ['cleo', 'dan']],
+    ['one beside the others’', ['ben', 'cleo', 'dan'], true, ['ben', 'cleo', 'dan']],
+    ['one, the others’ hidden', ['ben', 'cleo', 'dan'], false, ['cleo', 'dan']],
+    ['none beside the others’', ['anna', 'ben', 'cleo', 'dan'], true, ['ben', 'cleo', 'dan']],
+    ['none at all', ['anna', 'ben', 'cleo', 'dan'], false, ['cleo', 'dan']],
+    [
+      'one, with somebody who has gone',
+      ['ben', 'cleo', 'dan', 'eva'],
+      false,
+      ['cleo', 'dan', 'eva'],
+    ],
+  ])('gives the first left out theirs back where it leaves %s', (_name, without, others, left) => {
+    expect(Lanes.keepTwoLanes({ without, others }, lanes)).toEqual({ without: left, others });
+  });
+
+  it('leaves nobody out where there are two lanes at most, or as chosen where nobody says', () => {
+    const chosen = { without: ['ben'], others: false };
+    expect(Lanes.keepTwoLanes(chosen, ['anna', 'ben'])).toBeUndefined();
+    expect(Lanes.keepTwoLanes(chosen, [])).toBe(chosen);
+  });
+});
+
+describe('a lane somebody names as the card names its own', () => {
+  it.each(['lane:others', 'lane:none', 'others:lane'])('%s is a lane as any other', (lane) => {
+    const profiles = [person('anna', { lane }), person('ben'), person('cleo'), person('dan')];
+    const config = card(profiles, { without: ['profile:cleo', 'profile:dan'], others: false });
+    expect(keysOf(config)).toEqual([lane, 'profile:ben']);
+    expect(keysOf(card(profiles, { without: [lane], others: true }))).toEqual([
+      'profile:ben',
+      'profile:cleo',
+      'profile:dan',
+      Lanes.OTHERS_LANE,
+    ]);
+  });
+});
+
 describe('a profile without a lane (`lane: false`)', () => {
   afterEach(() => vi.useRealTimers());
 

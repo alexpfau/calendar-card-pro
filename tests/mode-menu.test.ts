@@ -851,6 +851,78 @@ describe('who has a lane of their own', () => {
     expect(checks(card)).toEqual(['-Anna', '+!Ben', '-Mia', '-Bins', '+!Others']);
   });
 
+  it('keeps two as somebody goes from the card under the choice, and says who has them', async () => {
+    const [anna, ...rest] = four;
+    const visibility = [{ condition: 'state', entity: 'calendar.anna', state: 'off' }];
+    const card = await mount(lanes({ profiles: [{ ...anna, visibility }, ...rest] }));
+    await open(card);
+    await press(card, '.lanes-choice');
+    for (const at of [3, 2, 4]) await check(card, at);
+    expect(checks(card)).toEqual(['+!Anna', '+!Ben', '-Mia', '-Bins', '-Others']);
+    const heads = () =>
+      [...card.shadowRoot!.querySelector('.grid-day-named')!.querySelectorAll('.lane-header')].map(
+        (head) => head.textContent!.trim().split(/\s+/).pop(),
+      );
+    const gone = hass();
+    gone.states['calendar.anna'] = { ...gone.states['calendar.anna'], state: 'on' };
+    card.hass = gone;
+    // In the draw that takes Anna away, never one after it.
+    await card.updateComplete;
+    // Mia's comes back, as the first of those left out.
+    expect(checks(card)).toEqual(['+!Ben', '+!Mia', '-Bins', '-Others']);
+    expect([line(card), heads()]).toEqual(['Separate Lanes 2 of 3', ['Ben', 'Mia']]);
+    // And stays as another is given one.
+    await check(card, 2);
+    expect(checks(card)).toEqual(['+Ben', '+Mia', '+Bins']);
+    card.hass = hass();
+    await settle(card);
+    expect(checks(card)).toEqual(['+Anna', '+Ben', '+Mia', '+Bins']);
+  });
+
+  it('starts with two on a card that starts everybody in Others', async () => {
+    const card = await mount(
+      lanes({ profiles: four.map((each) => ({ ...each, lane: 'others' })) }),
+    );
+    await open(card);
+    await press(card, '.lanes-choice');
+    expect(checks(card)).toEqual(['+!Anna', '-Ben', '-Mia', '-Bins', '+!Others']);
+  });
+
+  it('says what becomes of whoever is unchecked, before and after somebody is', async () => {
+    const card = await mount(lanes());
+    await open(card);
+    await press(card, '.lanes-choice');
+    const says = () => find(card, '.lanes-choice-list .mode-note')?.textContent;
+    expect(says()).toBe('Everyone unchecked shares one lane.');
+    await check(card, 3);
+    expect(says()).toBe('Everyone unchecked shares one lane.');
+  });
+
+  it('starts a new event in a calendar that shows, not in one hidden with Others', async () => {
+    const [anna, ben, mia] = four;
+    const card = await mount(
+      lanes({
+        profiles: [{ ...mia, lane: 'others' }, anna, ben],
+        toolbar: { show: true, add_event: true },
+      }),
+    );
+    const asked: unknown[] = [];
+    card.addEventListener('show-dialog', (event) =>
+      asked.push((event as CustomEvent).detail.dialogParams.calendarId),
+    );
+    const add = async () => {
+      find(card, '.add-event-button')!.click();
+      await settle(card);
+      return asked[asked.length - 1];
+    };
+    expect(await add()).toBe('calendar.mia');
+    await open(card);
+    await press(card, '.lanes-choice');
+    await check(card, 3);
+    menu(card).close();
+    expect(await add()).toBe('calendar.anna');
+  });
+
   it('is offered where lanes are drawn, from three on, and not where the author keeps them', async () => {
     const none = async (raw: Raw) => line(await mount(raw));
     expect(await none(lanes({ profiles: PEOPLE }))).toBe('Separate Lanes 3 of 3');

@@ -129,8 +129,8 @@ With three [lanes](/features/lanes) or more, in a List, Day Cards or Grid, the m
 many people have one, such as "2 of 4". Press it for the list:
 
 - **Uncheck somebody,** and their events and to-dos move to one shared lane at the end, **Others**.
-- **Uncheck Others,** and that lane goes, with what is in it. A dot on the button says so. With lanes off, everything shows.
-- **Two lanes always stay,** Others counting as one.
+- **Uncheck Others,** and that lane goes, with what is in it, from [search](#searching-the-card) too. A dot on the button says so. With lanes off, everything shows.
+- **Two lanes always stay,** Others counting as one. Where somebody leaves the card, the next one gets their lane back.
 
 The choice is the device's, one for all layouts and for full size. Somebody you add later starts as you write it, with
 [`lane: others`](/features/lanes#a-lane-for-everybody-else) for one who starts in Others.

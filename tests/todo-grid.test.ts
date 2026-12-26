@@ -1997,6 +1997,52 @@ describe('Grid’s lanes', () => {
     ]);
   });
 
+  it.each(['time_grid', 'agenda'])(
+    'keeps those hidden with Others off the days once the filter leaves no lane (%s)',
+    async (view) => {
+      unlayOut = layOutGrid();
+      lists = {
+        [CHORES]: [
+          pushed('a', 'Call the dentist', { due: '2026-06-17' }),
+          pushed('b', 'Post the letter', { due: '2026-06-17T15:00:00Z' }),
+        ],
+        [SHOPPING]: [pushed('s', 'Buy stamps', { due: '2026-06-17' })],
+      };
+      const card = await mount({
+        config_version: 8,
+        view,
+        lanes: true,
+        days_to_show: 1,
+        entities: undefined,
+        todo_lists: undefined,
+        profiles: [
+          { id: 'anna', name: 'Anna', calendars: [ANNA] },
+          { id: 'ben', name: 'Ben', calendars: [BEN] },
+          { id: 'cleo', name: 'Cleo', lane: 'others', todo_lists: [CHORES] },
+          { id: 'home', name: 'Home', lane: false, todo_lists: [SHOPPING] },
+        ],
+        toolbar: { show: true, legend: 'chips' },
+      });
+      const said = () =>
+        ['Call the dentist', 'Post the letter', 'Buy stamps'].filter((title) =>
+          text($(card, '.content-container')).includes(title),
+        );
+      const press = async (selector: string) => {
+        $(card, selector)!.click();
+        await play(card);
+      };
+      expect(said()).toContain('Call the dentist');
+      await press('.mode-button[aria-haspopup]');
+      await press('.lanes-choice');
+      await press('.lane-check:last-of-type');
+      expect(said()).toEqual(['Buy stamps']);
+      await press('[data-calendar="profile:anna"]');
+      await press('[data-calendar="profile:ben"]');
+      expect($$(card, '.lane-header')).toEqual([]);
+      expect(said()).toEqual(['Buy stamps']);
+    },
+  );
+
   it('puts one across the lanes in the band, its time first, where an event is in its way', async () => {
     unlayOut = layOutGrid();
     // Football is Ben's, from 18:00 on.

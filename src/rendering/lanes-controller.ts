@@ -319,11 +319,21 @@ export class LanesController {
    * @returns Their heads, in the order they are drawn
    */
   lanesToChoose(view: Types.EffectiveView): LaneRender.LaneHead[] {
+    return this.laneHeadings(this._everyLane(view));
+  }
+
+  /** The same lanes by key alone, of the layout on screen, or of List where it can have none. */
+  get laneKeysToChoose(): string[] {
+    const view = this._host.effectiveView();
+    return this._everyLane(Lanes.LANE_VIEWS.has(view) ? view : 'list').map(({ key }) => key);
+  }
+
+  private _everyLane(view: Types.EffectiveView): ReadonlyArray<Lanes.Lane> {
     const config = {
       ...this._unsplit(ViewConfig.resolveEffectiveConfig(this._host.config(), view)),
       lanes: true,
     };
-    return this.laneHeadings(this._lanesOf(config, view, NONE_HIDDEN));
+    return this._lanesOf(config, view, NONE_HIDDEN);
   }
 
   /**

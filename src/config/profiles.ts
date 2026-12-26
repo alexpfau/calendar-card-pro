@@ -339,9 +339,10 @@ export function profileOfKey(
 
 /**
  * A calendar's lane where its profile has none (`lane: false`): its events are drawn across all the
- * lanes there are (backlog item 970).
+ * lanes there are (backlog item 970). Led by a character no lane is named with, as `utils/lanes.ts` ›
+ * `OTHERS_LANE` is.
  */
-export const NO_LANE = 'lane:none';
+export const NO_LANE = '\u001fnone';
 
 /** `lane` as written for a profile that starts in the lane everybody without their own shares. */
 const OTHERS = 'others';

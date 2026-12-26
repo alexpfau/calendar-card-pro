@@ -203,6 +203,9 @@ import * as ZoneLoader from './utils/zone-loader';
 /** Entries of full-size cards whose conditions nothing can judge, reported once on a page. */
 const UNJUDGED_AT_FULL_SIZE = new Set<string>();
 
+/** What no lane hides while the To-dos view is on screen, which draws none. */
+const NOTHING_HIDDEN: ReadonlySet<string> = new Set();
+
 /** The feature bit of a to-do list that keeps notes, as `todos/writes.ts` › `FEATURE.notes`. */
 const TODO_NOTES_FEATURE = 64;
 
@@ -922,15 +925,13 @@ class CalendarCardPro extends LitElement {
   }
 
   /**
-   * The calendars a new event is not preselected in: those the filter hides and those with no
-   * entry left that both the filter and the visibility conditions show.
+   * The calendars a new event is not preselected in: those hidden by the filter or with the lane
+   * their people share, and those with no entry left that these and the visibility conditions show.
    */
   private get _addEventHiddenIds(): ReadonlySet<string> {
     const verdicts = this._visibility;
-    return Profiles.hiddenEntityIds(
-      this.config.entities,
-      this._calendarFilter.activeHiddenCalendars,
-      (entry) => Visibility.configEntryHidden(entry as Types.EntityConfig | string, verdicts),
+    return Profiles.hiddenEntityIds(this.config.entities, this._hiddenNow, (entry) =>
+      Visibility.configEntryHidden(entry as Types.EntityConfig | string, verdicts),
     );
   }
 
@@ -2206,6 +2207,7 @@ class CalendarCardPro extends LitElement {
         const lists = new Set(this._todoSetup.lists);
         return [...this._calendarFilter.drawnHidden].filter((id) => lists.has(id));
       },
+      lanesHide: () => (this._showsTodos ? NOTHING_HIDDEN : this._lanes.othersHidden),
       peopleFilter: () => this._calendarFilter.filterPeople(),
       // Judged now where the card has not drawn yet: `todos.js` subscribes the lists it is told
       // of as it installs, and that comes before the first update judges them.
@@ -2334,6 +2336,7 @@ class CalendarCardPro extends LitElement {
       headPinned: () => this._reading.settle(),
       gridLanesToHave: () => this._lanes.gridLanesToHave,
       lanesToChoose: (view) => this._lanes.lanesToChoose(view),
+      laneKeysToChoose: () => this._lanes.laneKeysToChoose,
       focusedInCard: () => this._focusedInCard(),
       goneIds: () => this._goneIds,
       goToPage: (start) => this._pages.goToPage(start),
@@ -7529,6 +7532,8 @@ class CalendarCardPro extends LitElement {
       : null;
     this._refreshVisibility();
     this._returnFocusFromTodos = !!focusedTodos && !this._showsTodos;
+    // Two lanes stay, of those this viewer has in the layout about to be drawn.
+    this._modes.settleShown();
     this._syncGridLanes();
 
     // A modal menu outliving its button would leave the page inert, so it closes before a

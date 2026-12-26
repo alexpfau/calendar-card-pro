@@ -247,6 +247,7 @@ function renderOwnLanes(own: OwnLanes): TemplateResult {
                 () => own.onLane(row.head.key),
               ),
             )}
+            <div class="mode-note">${own.hint}</div>
             ${
               others
                 ? renderLaneCheck(
@@ -256,7 +257,7 @@ function renderOwnLanes(own: OwnLanes): TemplateResult {
                     >`,
                     own.onOthers,
                   )
-                : html`<div class="mode-note">${own.hint}</div>`
+                : nothing
             }
             ${bound ? html`<div id="mode-lanes-least" class="mode-note">${own.least}</div>` : nothing}
           </div>`

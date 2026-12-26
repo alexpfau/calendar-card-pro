@@ -559,16 +559,20 @@ export function createCalendar(
   /**
    * A day's to-dos the calendar draws: on a laned layout, a list whose lane is not drawn is on no
    * day, its panel's included, so it adds no day and no "+N more" counts it; the overdue entry still
-   * counts every list. A list that has no lane is drawn across those there are (backlog item 970).
+   * counts every list. A list that has no lane is drawn across those there are, and one that goes with
+   * the lane its people share is drawn nowhere, lanes or none left to draw (backlog item 970).
    * Its lane is the effective one, its profile's included (`Session.laneOf`).
    */
   const drawnOn = (session: Session, calendar: TodoCalendar) => {
     const lanes = calendar.lanes?.length ? calendar.lanes : undefined;
-    if (!lanes) return (todos: readonly DayTodo[]) => todos;
+    // Asked beside the lanes drawn, which may be none once the filter hides everybody with one.
+    const hidden = session.host.lanesHide?.();
+    if (!lanes && !hidden?.size) return (todos: readonly DayTodo[]) => todos;
     return (todos: readonly DayTodo[]) =>
       todos.filter((todo) => {
+        if (hidden?.has(todo.list.id)) return false;
         const lane = session.laneOf(todo.list.id);
-        return lane === undefined || lanes.includes(lane);
+        return !lanes || lane === undefined || lanes.includes(lane);
       });
   };
 

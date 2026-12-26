@@ -65,9 +65,10 @@ export function laneKey(entry: string | Types.EntityConfig): string {
 
 /**
  * The lane shared by everyone a viewer gives none of their own (backlog item 970), after all others.
- * `todos/config.ts` › `OTHERS_LANE` repeats it, which cannot import this.
+ * `todos/config.ts` › `OTHERS_LANE` repeats it, which cannot import this. Led by a character no lane is
+ * named with, so a lane somebody writes is never taken for it.
  */
-export const OTHERS_LANE = 'lane:others';
+export const OTHERS_LANE = '\u001fothers';
 
 /** Who has a lane of their own on this device. */
 type Split = Pick<Types.Config, '_shown'>;
@@ -81,6 +82,32 @@ type Split = Pick<Types.Config, '_shown'>;
  */
 export function laneDrawnFor(key: string, config: Split): string {
   return config._shown?.lanesShown?.without.includes(key) ? OTHERS_LANE : key;
+}
+
+/** The fewest lanes a card is drawn with where it has as many: a single one is none. */
+export const LEAST_LANES = 2;
+
+/**
+ * Whom a card leaves without a lane of their own, so that two lanes stay for as long as there are two
+ * to draw, the one the others share counting as one (backlog item 970). A choice made for a card that
+ * has changed since can leave fewer: the first of those left out then get theirs back.
+ *
+ * @param chosen - Who is left out, and whether their lane is drawn
+ * @param lanes - Every lane there is for this viewer, by key, in drawing order
+ * @returns The same object where two are drawn; undefined where nobody is left out any more
+ */
+export function keepTwoLanes(
+  chosen: Types.LanesShown,
+  lanes: ReadonlyArray<string>,
+): Types.LanesShown | undefined {
+  const out = lanes.filter((key) => chosen.without.includes(key));
+  const own = lanes.length - out.length;
+  // With their lane drawn, one of its own beside it is enough, or everybody has theirs.
+  const missing = LEAST_LANES - own - (chosen.others ? 1 : 0);
+  if (missing <= 0 || out.length === 0) return chosen;
+  const back = out.slice(0, missing);
+  const without = chosen.without.filter((key) => !back.includes(key));
+  return without.length === 0 ? undefined : { ...chosen, without };
 }
 
 /**

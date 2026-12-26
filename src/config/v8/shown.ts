@@ -18,6 +18,7 @@ import { type Raw, kindOf, readStarts } from './resolve';
 import { placeOf, toRuntime } from './runtime';
 import type { Layout } from './types';
 import { isConfigBlock } from '../../utils/helpers';
+import { keepTwoLanes } from '../../utils/lanes';
 import { resolveToolbar } from '../config';
 import type * as Types from '../types';
 import * as ViewConfig from '../view';
@@ -106,6 +107,7 @@ function readWho(value: unknown): Pick<Picks, 'who'> {
 function lanesShown(
   card: Types.Config,
   { who }: Picks,
+  lanes: ReadonlyArray<string>,
 ): Pick<NonNullable<Types.Config['_shown']>, 'lanesShown'> | undefined {
   const own = who?.own ?? {};
   const starts = card._profiles?.others ?? [];
@@ -113,9 +115,9 @@ function lanesShown(
     ...starts.filter((key) => own[key] !== true),
     ...Object.keys(own).filter((key) => !own[key] && !starts.includes(key)),
   ].sort();
-  return without.length === 0
-    ? undefined
-    : { lanesShown: { without, others: who?.others !== false } };
+  if (without.length === 0) return undefined;
+  const drawn = keepTwoLanes({ without, others: who?.others !== false }, lanes);
+  return drawn && { lanesShown: drawn };
 }
 
 /** The mode a layout is drawn in: the device's, where the card still offers it, else the author's. */
@@ -185,6 +187,8 @@ export interface ShownFrom {
   readonly starts?: ReadonlyArray<Raw>;
   /** Whether the card is too narrow for titles in Month's days: it draws the mode it opens in, small. */
   readonly narrowMonth?: boolean;
+  /** Every lane the layout has for this viewer, of which two always stay; none where nobody asks. */
+  readonly lanes?: ReadonlyArray<string>;
 }
 
 /**
@@ -199,12 +203,13 @@ export function shownConfig({
   picks,
   starts = [],
   narrowMonth = false,
+  lanes = [],
 }: ShownFrom): Types.Config {
   const severalOffered = offeredModes(config, 'time_grid').includes('days');
   const opensOnADay = openingMode(config, 'time_grid') === 'day' && severalOffered;
   // A card nobody can pick anything on is drawn as it is written.
   const { show } = resolveToolbar(card);
-  const whoShown = lanesShown(card, show ? picks : NO_PICKS);
+  const whoShown = lanesShown(card, show ? picks : NO_PICKS, lanes);
   if (!show && starts.length === 0 && !opensOnADay) {
     return whoShown ? { ...card, _shown: whoShown } : card;
   }
