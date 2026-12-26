@@ -124,6 +124,8 @@
   "datePickerCancel": "Zrušiť",
   "tapDate": "Klepnutím na dátum zobrazíte jeho udalosti",
   "backToMonth": "Späť do kalendára",
+  "showMonth": "Zobraziť mesiac",
+  "showWeek": "Zobraziť týždeň",
   "dayList": "Dni",
   "endedCount": "z toho skončilo: {count}",
   "moreAbove": "Ďalšie vyššie",

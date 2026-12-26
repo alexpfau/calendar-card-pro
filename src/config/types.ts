@@ -1116,6 +1116,9 @@ export interface MonthOverrides extends Omit<SharedViewOverrides, MonthIgnoredSh
   /** Whether the Day List beside the small month runs through every day (`monthScroll`). */
   scroll?: 'auto' | 'on' | 'off';
 
+  /** Whether the Day List under the small month does (`monthNarrowScroll`). */
+  narrow_scroll?: 'auto' | 'on' | 'off';
+
   /** How many weeks the month draws under `start: week`, 1 to 6. */
   weeks?: number;
 
@@ -2990,6 +2993,9 @@ export interface Translations {
 
   /** From the Day List beside a small month back to its weeks, on a button only the keyboard sees. */
   backToMonth: string;
+  /** The button that shows the whole month over the days' list again, and the one that shows one week. */
+  showMonth: string;
+  showWeek: string;
 
   /** That list's own name, for assistive technology: "Days". */
   dayList: string;

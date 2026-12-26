@@ -343,7 +343,8 @@ describe('opening the overlay', () => {
     const rowsOf = (card: CardUnderTest) =>
       card.shadowRoot!.querySelector<HTMLElement>('.month-day-list > .month-day-list-rows')!;
 
-    const opened = await open(await mount({ overlay: { view: 'month' } }));
+    const month = { day_list: { narrow_scroll: 'off' } };
+    const opened = await open(await mount({ overlay: { view: 'month', month } }));
     const rows = rowsOf(opened);
     expect(rows.classList.contains('scrolls')).toBe(true);
     expect(rows.querySelectorAll('td.event')).toHaveLength(6);
@@ -356,11 +357,28 @@ describe('opening the overlay', () => {
     await overlay!.closeDialog();
     await vi.advanceTimersByTimeAsync(400);
     const still = rowsOf(
-      await open(await mount({ overlay: { view: 'month', event_tap_action: { action: 'none' } } })),
+      await open(
+        await mount({ overlay: { view: 'month', month, event_tap_action: { action: 'none' } } }),
+      ),
     );
     expect(still.getAttribute('tabindex')).toBe('0');
     expect(still.getAttribute('role')).toBe('group');
     expect(still.getAttribute('aria-label')).toBe('Wednesday, November 18, 2026');
+  });
+
+  it('has the list run on through the days on a phone, unless it is told not to', async () => {
+    const realRect = HTMLElement.prototype.getBoundingClientRect;
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      return this.localName === 'calendar-card-pro-dev'
+        ? new DOMRect(0, 0, 390, 0)
+        : realRect.call(this);
+    });
+    const opened = await open(await mount({ overlay: { view: 'month' } }));
+    const root = opened.shadowRoot!;
+    expect(root.querySelector('.month-under > .month-side > .month-days')).not.toBeNull();
+    expect(root.querySelector('.month-day-list-more')).toBeNull();
   });
 
   it('lists every row of a narrow month’s day in a list that scrolls, at its top for each day', async () => {
@@ -379,7 +397,8 @@ describe('opening the overlay', () => {
       EVENTS.splice(EVENTS.length - busy.length, busy.length);
     });
 
-    const card = await mount({ overlay: { view: 'month' } });
+    const month = { day_list: { narrow_scroll: 'off' } };
+    const card = await mount({ overlay: { view: 'month', month } });
     const opened = await open(card);
     expect(opened.hasAttribute('in-overlay')).toBe(true);
     expect(card.hasAttribute('in-overlay')).toBe(false);

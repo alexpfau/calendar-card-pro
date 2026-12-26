@@ -124,6 +124,8 @@
   "datePickerCancel": "Avbryt",
   "tapDate": "Trykk på ein dato for å sjå hendingane",
   "backToMonth": "Tilbake til kalenderen",
+  "showMonth": "Vis månad",
+  "showWeek": "Vis veke",
   "dayList": "Dagar",
   "endedCount": "av dei avslutta: {count}",
   "moreAbove": "Meir ovanfor",

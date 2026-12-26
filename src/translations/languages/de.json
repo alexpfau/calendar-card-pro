@@ -132,6 +132,8 @@
   "datePickerCancel": "Abbrechen",
   "tapDate": "Tippe auf ein Datum, um seine Termine zu sehen",
   "backToMonth": "Zurück zum Kalender",
+  "showMonth": "Monat anzeigen",
+  "showWeek": "Woche anzeigen",
   "dayList": "Tage",
   "endedCount": "davon beendet: {count}",
   "moreAbove": "Weiter oben mehr",
