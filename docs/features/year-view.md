@@ -140,13 +140,15 @@ year:
   mode: dates
 ```
 
-| Option         | Type   | Default   | Description                                                                                                                                     |
-| -------------- | ------ | --------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| `year → mode`  | string | `planner` | `planner`: a row per month where the card is wide enough, else the list. `month_columns`: months side by side. `dates`: the list at every width |
-| `year → modes` | list   | all       | The modes viewers can pick from the button beside the heading. The one Year opens in is always offered                                          |
+| Option         | Type   | Default   | Description                                                                                                                                                                                          |
+| -------------- | ------ | --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `year → mode`  | string | `planner` | `planner`: a row per month where the card is wide enough, else the list. `month_columns`: months side by side. `dates`: the list at every width                                                      |
+| `year → modes` | list   | -         | The modes viewers can pick from the button beside the heading. Unset, `planner` and `month_columns`; name `dates` here to offer the list on a wide card too. The one Year opens in is always offered |
 
 - **Each event has its face, its title and its days.** One of several days says how long it is: "Wed,
-  Dec 23 – Wed, Jan 6 · lasts 15 days". What repeats has a row for each date.
+  Dec 23 – Wed, Jan 6 · lasts 15 days".
+- **What repeats** more than twelve times a year, such as the bins, stands in one line at the end of
+  each month with its dates: "Recycling 17, 31". A press on the line gives every date a row under it.
 - **An event that runs into another month is named there too,** first in the month: "since Wed, Dec
   23, until Wed, Jan 6".
 - **What is over is folded away** behind "Earlier" at the top, with the number of events. Another year

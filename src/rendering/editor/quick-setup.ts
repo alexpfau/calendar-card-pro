@@ -45,7 +45,7 @@ import { objectIdOf } from '../../config/profiles';
 import { resolveTodoSetup, viewFullSizeOnly } from '../../config/todo-config';
 import * as Types from '../../config/types';
 import { LAYOUT_NAMES } from '../../config/v8/layouts';
-import { layoutModes, narrowStart, readStarts } from '../../config/v8/resolve';
+import { drawableModes, layoutModes, narrowStart, readStarts } from '../../config/v8/resolve';
 import type { Layout, Mode, View } from '../../config/v8/types';
 import * as ViewConfig from '../../config/view';
 import { DRAWN_VIEWS } from '../../config/views';
@@ -679,7 +679,10 @@ export function modesToOpenIn(
   answers: Pick<QuickSetupAnswers, 'story' | 'layout'>,
 ): ReadonlyArray<Mode> {
   const yaml = storyYaml(opening, answers.story);
-  return layoutModes(withoutMode(yaml, answers.layout), answers.layout).offered;
+  // A list the card has says which; without one its author may open it in any.
+  return Array.isArray(blockOf(yaml, answers.layout).modes)
+    ? layoutModes(withoutMode(yaml, answers.layout), answers.layout).offered
+    : drawableModes(yaml, answers.layout);
 }
 
 /**

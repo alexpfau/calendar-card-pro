@@ -41,6 +41,9 @@ const PROFILES = ['anna', 'ben'].map((id) => ({
   calendars: [`calendar.${id}`],
 }));
 
+/** The modes of a card that offers Dates on a wide card too. */
+const EVERY = ['planner', 'month_columns', 'dates'];
+
 let widthPx: number;
 let asked: Asked[];
 /** Answers every calendar at once with these, or null to have a test answer. */
@@ -734,6 +737,54 @@ describe('a year as a list of dates', () => {
     expect(await most({ year: { mode: 'planner' } })).toBe('min(760px, 100svh - 72px)');
   });
 
+  it('says what repeats in one line a month, which a press unfolds', async () => {
+    const weekly = Array.from({ length: 50 }, (_, at) => {
+      const on = (add: number) => {
+        const date = new Date(2026, 11, 3 + 7 * at + add);
+        return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+      };
+      return allDay('Swimming', on(0), on(1));
+    });
+    const daily = Array.from({ length: 14 }, (_, at) =>
+      allDay('Pills', `2027-01-${pad(at + 1)}`, `2027-01-${pad(at + 2)}`),
+    );
+    answers = () => [...BUSY.slice(1), ...weekly, ...daily];
+    const year = await dates();
+    const lines = () =>
+      year.all('.year-often').map((each) => each.textContent!.replace(/\s+/g, ' ').trim());
+    // The 3rd is over, and unfolds with everything else that is.
+    expect([year.text('.year-earlier'), ...lines().slice(0, 2)]).toEqual([
+      'Earlier (1)',
+      'ASwimming 10, 17, 24, 31',
+      'APills 14× ASwimming 7, 14, 21, 28',
+    ]);
+    expect(rows(year)).toHaveLength(4);
+    await year.press('.year-earlier');
+    expect(lines()[0]).toBe('ASwimming 3, 10, 17, 24, 31');
+    await year.press('.year-earlier');
+    const [line] = year.all('.year-often');
+    line.focus();
+    line.click();
+    await year.settle();
+    expect(year.all('.year-often')[0]).toBe(line);
+    expect(line.getAttribute('aria-expanded')).toBe('true');
+    expect(year.card.shadowRoot.activeElement).toBe(line);
+    const inMonth = [...line.parentElement!.querySelectorAll('.year-item, .year-often')];
+    expect(
+      inMonth.slice(inMonth.indexOf(line)).map((each) => each.className.split(' ')[0]),
+    ).toEqual(['year-often', ...Array(4).fill('year-item')]);
+    line.click();
+    await year.settle();
+    expect(rows(year)).toHaveLength(4);
+    // Another year begins folded.
+    line.click();
+    await year.settle();
+    year.card._year.turnYear(1);
+    year.card._year.turnYear(-1);
+    await year.settle();
+    expect(rows(year)).toHaveLength(4);
+  });
+
   it('says that nothing is left where the rest of the year is empty', async () => {
     answers = () => BUSY.slice(0, 1);
     const year = await dates();
@@ -846,8 +897,15 @@ describe('a year as a list of dates', () => {
     expect(rows(await dates(lines))).toEqual(['Ben, ben | Mon, Dec 28 · in 19 days']);
   });
 
-  it('is a mode anyone can pick, and the way a card too narrow for the Planner draws', async () => {
-    const year = await mount({ toolbar: { show: true, view_switcher: true } });
+  it('is a mode to pick where the author names it, and the way a card too narrow for the Planner draws', async () => {
+    const toolbar = { show: true, view_switcher: true };
+    const usual = (await mount({ toolbar })).card._modes.modeMenu();
+    expect(usual.rows.map(({ mode }: { mode: string }) => mode)).toEqual([
+      'planner',
+      'month_columns',
+    ]);
+    observers.length = 0;
+    const year = await mount({ toolbar, year: { modes: EVERY } });
     const menu = () => year.card._modes.modeMenu();
     expect(menu()?.rows.map((row: { label: string }) => row.label)).toEqual([
       'Planner',
@@ -864,6 +922,37 @@ describe('a year as a list of dates', () => {
     expect(year.one('.year-list')).not.toBeNull();
     expect(menu().rows.map((row: { label: string }) => row.label)).toEqual(['2 Months', 'Dates']);
     expect(menu().missing).toBe('Needs a wider card: Planner');
+  });
+
+  it('is offered on a narrow card in the Planner’s place, for the way back from its months', async () => {
+    widthPx = 390;
+    const wider = async (px: number) => {
+      widthPx = px;
+      for (const observer of [...observers]) observer([{ contentRect: { width: px } }]);
+      await vi.advanceTimersByTimeAsync(500);
+      await year.settle();
+    };
+    const toolbar = { show: true, view_switcher: true };
+    const year = await mount({ toolbar, year: { mode: 'month_columns' } });
+    const modes = () => {
+      const { rows } = year.card._modes.modeMenu();
+      return rows.map(({ mode, checked }: { mode: string; checked: boolean }) =>
+        checked ? `${mode} ✓` : mode,
+      );
+    };
+    expect(modes()).toEqual(['month_columns ✓', 'dates']);
+    year.card._modes.modeMenu().onPick('dates');
+    await year.settle();
+    expect(year.one('.year-list')).not.toBeNull();
+    expect(modes()).toEqual(['month_columns', 'dates ✓']);
+    // On a wide card it is the Planner that was picked.
+    await wider(1000);
+    expect(year.one('.year-planner')).not.toBeNull();
+    expect(modes()).toEqual(['planner ✓', 'month_columns']);
+    await wider(390);
+    year.card._modes.modeMenu().onPick('month_columns');
+    await year.settle();
+    expect(modes()).toEqual(['month_columns ✓', 'dates']);
   });
 });
 
@@ -1979,7 +2068,7 @@ describe('a press in the Planner', () => {
     });
 
     it('says in the menu how many months would fit now, whatever the year is drawn as', async () => {
-      const year = await mount({ year: { mode: 'month_columns' } });
+      const year = await mount({ year: { mode: 'month_columns', modes: EVERY } });
       const label = () =>
         year.card._modes
           .modeMenu()
@@ -2196,7 +2285,7 @@ describe('a year as months side by side', () => {
   });
 
   it.each(['Planner', 'Dates'])('comes back home after Today in %s', async (other) => {
-    const year = await mount({ year: { mode: 'month_columns' } });
+    const year = await mount({ year: { mode: 'month_columns', modes: EVERY } });
     const pick = async (name: string) => {
       await year.press('button.mode-button');
       const rows = year.all('[role="menuitemradio"]');

@@ -1454,8 +1454,13 @@ describe('the gate table', () => {
         requires: [
           p(
             'card:year.modes',
-            ['planner', 'month_columns', 'dates'],
-            [['planner', 'month_columns', 'dates'], ['month_columns'], ['month_columns', 'dates']],
+            ['planner', 'month_columns'],
+            [
+              ['planner', 'month_columns', 'dates'],
+              ['month_columns'],
+              ['planner', 'month_columns'],
+              ['month_columns', 'dates'],
+            ],
             'gate.needs.month_columns',
           ),
         ],

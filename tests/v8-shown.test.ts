@@ -75,11 +75,13 @@ describe('the table of modes', () => {
       'weeks',
     ]);
     expect(offeredModes({}, 'agenda')).toEqual(['list', 'summary', 'day_cards']);
-    expect(offeredModes({ year: { mode: 'month_columns' } }, 'year')).toEqual([
-      'planner',
-      'month_columns',
-      'dates',
-    ]);
+    // A narrow card draws a year as Dates by itself; anywhere else its author has to name them.
+    const inYear = (year: Record<string, unknown>) => offeredModes({ year }, 'year');
+    const wide = ['planner', 'month_columns'];
+    expect([inYear({}), inYear({ mode: 'month_columns' })]).toEqual([wide, wide]);
+    expect(inYear({ mode: 'dates' })).toEqual([...wide, 'dates']);
+    expect(inYear({ modes: ['dates', 'planner'] })).toEqual(['planner', 'dates']);
+    expect(inYear({ mode: 'dates', modes: ['dates'] })).toEqual(['dates']);
     expect(offeredModes({ time_grid: { modes: ['day'] } }, 'time_grid')).toContain('day');
   });
 

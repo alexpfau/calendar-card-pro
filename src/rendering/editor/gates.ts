@@ -441,7 +441,7 @@ export const GATES: Readonly<Record<string, Gate>> = {
       phrased(
         {
           field: 'card:year.modes',
-          opens: ['planner', 'month_columns', 'dates'],
+          opens: ['planner', 'month_columns'],
           holds: (value) => Array.isArray(value) && value.includes('month_columns'),
         },
         'gate.needs.month_columns',

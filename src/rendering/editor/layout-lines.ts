@@ -54,7 +54,15 @@ import {
 } from '../../config/v8/layouts';
 import { openingMode } from '../../config/v8/modes';
 import { composeFullSize } from '../../config/v8/overlay';
-import { type Raw, isWritten, layoutModes, narrowStart, nearest } from '../../config/v8/resolve';
+import {
+  type Raw,
+  drawableModes,
+  isWritten,
+  layoutModes,
+  narrowStart,
+  nearest,
+  unwrittenModes,
+} from '../../config/v8/resolve';
 import { namedLayouts, openingView, placeOf, viewBlock } from '../../config/v8/runtime';
 import { V8_CONFIG_VERSION } from '../../config/v8/shape';
 import type { Layout, Mode, View } from '../../config/v8/types';
@@ -589,7 +597,7 @@ export function fullStart(config: Raw): FullStart {
     mode: wordOf(opens),
     modes: offered.map(wordOf),
     card: wordOf(layoutModes(yaml, layout).opens),
-    every: bareModes(full, layout),
+    every: drawableModes(full, layout),
   };
   fullStarts.set(config, start);
   return start;
@@ -861,15 +869,14 @@ export function toViews(config: Raw): Block {
 
 /** A layout's modes with one more among them, where its list leaves it out. */
 function alsoOffering(own: Raw, drawnBy: (own: Raw) => Raw, layout: Layout, mode: Mode): Block {
-  const modes = listOf(at(drawnBy(own), [layout, 'modes']));
-  return modes === undefined || modes.includes(mode)
-    ? { ...own }
-    : withLine(own, [layout, 'modes'], [...modes, mode]);
+  const drawn = drawnBy(own);
+  const modes = listOf(at(drawn, [layout, 'modes'])) ?? layoutModes(drawn, layout).offered;
+  return modes.includes(mode) ? { ...own } : withLine(own, [layout, 'modes'], [...modes, mode]);
 }
 
 /**
  * A layout's `modes` with those its page checks, in the author's order. The mode it opens in is always
- * among them and stays the one it opens in; every mode is what nothing written offers.
+ * among them and stays the one it opens in; what nothing written offers is written nowhere.
  */
 function picking(own: Raw, drawnBy: (own: Raw) => Raw, layout: Layout, wanted: unknown): Block {
   const unwritten = withLine(own, [layout, 'modes'], undefined);
@@ -882,18 +889,19 @@ function picking(own: Raw, drawnBy: (own: Raw) => Raw, layout: Layout, wanted: u
       : withLine(out, [layout, 'mode'], opens);
   if (listOf(wanted) === undefined) return opening(unwritten);
   const isPicked = (mode: Mode) => mode === opens || listOf(wanted)!.includes(wordOf(mode));
-  const before = listOf(at(drawnBy(own), [layout, 'modes'])) ?? all;
+  const unsaid = unwrittenModes(layout, opens);
+  const before = listOf(at(drawnBy(own), [layout, 'modes'])) ?? unsaid;
   const isMode = (mode: unknown): mode is Mode => all.includes(mode as Mode);
   const modes = [
     ...before.filter((mode) => !isMode(mode) || isPicked(mode)),
     ...all.filter((mode) => isPicked(mode) && !before.includes(mode)),
   ];
-  // Every mode is what nothing written offers, but for a member the editor doesn't know.
-  const every =
-    all.every(isPicked) &&
+  // As with nothing written, but for a member the editor doesn't know.
+  const isUnsaid =
+    all.every((mode) => isPicked(mode) === unsaid.includes(mode)) &&
     before.every(isMode) &&
     at(drawnBy(unwritten), [layout, 'modes']) === undefined;
-  return opening(every ? unwritten : withLine(own, [layout, 'modes'], modes));
+  return opening(isUnsaid ? unwritten : withLine(own, [layout, 'modes'], modes));
 }
 
 /**
@@ -2178,14 +2186,7 @@ export const withoutModes = (raw: Raw): Block => ({
  * @returns The modes
  */
 export const everyMode = (layout: Layout, card: Raw): ReadonlyArray<Mode> =>
-  bareModes(asRead(card[HELD]), layout);
-
-/** The modes a layout offers with no list and no start: all it can draw. */
-const bareModes = (from: Raw, layout: Layout): ReadonlyArray<Mode> =>
-  layoutModes(
-    ['mode', 'modes'].reduce<Raw>((lines, key) => withLine(lines, [layout, key], undefined), from),
-    layout,
-  ).offered;
+  drawableModes(asRead(card[HELD]), layout);
 
 /**
  * The mode a layout opens in where no line names one: its own first, or the first of those viewers can
