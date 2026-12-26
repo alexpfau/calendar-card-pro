@@ -811,15 +811,19 @@ describe("focus after a profile's Remove", () => {
     );
 
   /**
-   * A change made on the overview that moves no focus: Card Displays to Grid, as a radio
-   * changes.
+   * A change made while the overview is open that moves no focus. It draws no setting of its own,
+   * so the change is written as a page's control writes one.
    *
    * @param editor - Editor element
    */
   function changeOnOverview(editor: EditorElement): void {
-    const grid = editor.shadowRoot!.querySelector<HTMLInputElement>('[data-focus="view:grid"]')!;
-    grid.checked = true;
-    grid.dispatchEvent(new Event('change'));
+    const writer = editor as unknown as {
+      _commit(label: string, keep: undefined, write: () => void): void;
+      _writeFieldValue(owner: { kind: 'card' }, id: string, value: unknown): void;
+    };
+    writer._commit('Changed Title', undefined, () =>
+      writer._writeFieldValue({ kind: 'card' }, 'card:title', 'Home'),
+    );
   }
 
   /**

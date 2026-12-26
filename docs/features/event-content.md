@@ -157,7 +157,7 @@ hide_when_empty: true
 - The card hides for the layout on screen, even where another layout it can switch to, with
   [more days](/features/layouts#showing-a-different-number-of-days-in-each-layout), would draw an
   event. A layout picked with the
-  [view switcher](/features/header-toolbar#switching-between-layouts) is the exception: while it
+  [layout switcher](/features/header-toolbar#switching-between-layouts) is the exception: while it
   is on screen, events in the card's own layout keep the card too, so the switcher back to it
   stays.
 - Compact mode limits never hide it: a card limited to zero events with
@@ -234,7 +234,10 @@ either position:
 | `tinted`  | Both — a gentle wash inside a matching outline |
 | `filled`  | A solid pill                                   |
 
-`subtle` is the default and applies as soon as `allday_badge` names a position.
+`subtle` is the default and applies as soon as `allday_badge` names a position. An outline is in
+the pill's exact color. The words in it are in a shade of that color that stays easy to read on the
+card, darker on a light theme and lighter on a dark one, in every shape but `filled`, whose words are
+black or white.
 
 ### Which Color It Is Drawn In
 
@@ -1350,7 +1353,11 @@ events you filter out are treated as in the days below.
   room for "Next" and its event side by side puts the word above it.
 - **In a [summary](/features/summary-view)** the lines have already said what is on, so today's row
   keeps its place for what comes next.
-- **The green** of "Now" is [`now_color`](#the-now-indicator).
+- **Now and Next each have one color.** Everything about Now, the word, its events and their times, is
+  in the green of a running event, which is [`now_color`](#the-now-indicator), and everything about
+  Next in the card's `event_color`. The title color of a single calendar and `time_color` don't show
+  here, so that the two stay apart; the avatar says whose it is. With `event_color: accent`, Next is
+  in your theme's text color.
 
 | Option               | Type    | Default                 | Description                                                                 |
 | -------------------- | ------- | ----------------------- | --------------------------------------------------------------------------- |

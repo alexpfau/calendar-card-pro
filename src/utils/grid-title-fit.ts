@@ -11,6 +11,7 @@
  */
 
 import { inlineContentBox } from './content-box';
+import { GRID_FIT_TOLERANCE_PX } from './grid-detail-fit';
 import { splitTitleWords } from './title-words';
 
 const PRECISION = 1 / 64;
@@ -814,6 +815,59 @@ interface TitleCut {
   room: number;
 }
 
+/** The lines a title takes before the start time takes one. */
+const LINES_BEFORE_TIME = 2;
+
+/** What a title keeps under its text, in pixels, which gives way where a row needs it. */
+const TITLE_GAP = 2;
+
+/** Whether a box stands on a line. */
+const onLine = (rect: Bounds, line: Bounds): boolean =>
+  middle(rect) >= line.top - PRECISION && middle(rect) <= line.bottom + PRECISION;
+
+/**
+ * How many of a title's lines are drawn where the start time wants one: two come before the time,
+ * any more after it, so a block that grows never trades its time for a third line.
+ *
+ * @param target - The title
+ * @param items - What its lines hold
+ * @param bands - Its lines
+ * @param lines - How many of them the block has room for
+ * @returns As many, or fewer where that makes room for the time
+ */
+function linesBesideTime(
+  target: GridTitleTarget,
+  items: FlowItem[],
+  bands: Bounds[],
+  lines: number,
+): number {
+  if (lines <= LINES_BEFORE_TIME) return lines;
+  const time = target.disclosure.querySelector<HTMLElement>('.time');
+  const reads = time?.getClientRects().length ? textRuns(time).flatMap((run) => run.rects) : [];
+  if (!time || reads.length === 0) return lines;
+  // How far below the title's last line the time's first one ends, as both are laid out now: an
+  // end or a countdown on a line of its own gives way before the time does.
+  const row = target.row.getBoundingClientRect();
+  const drawn = bands.filter((band) => middle(band) <= row.bottom);
+  const wrapped = Math.max(...reads.map((rect) => rect.bottom)) - reads[0].bottom;
+  const ends = time.getBoundingClientRect().bottom - wrapped;
+  const under = ends - (drawn[drawn.length - 1]?.bottom ?? row.bottom);
+  const clip = normalClip(target);
+  const scale = blockScale(target.block);
+  // In whole pixels, as the pass after this one reads the same heights (`gridContentOverflows`): by
+  // fractions, a title lost a line to a time that had room.
+  const room = Math.round((clip.bottom - clip.top) / scale) + GRID_FIT_TOLERANCE_PX;
+  const fits = (line: Bounds): boolean =>
+    Math.round((line.bottom + under - clip.top) / scale - TITLE_GAP) <= room;
+  let kept = lines;
+  while (kept > LINES_BEFORE_TIME && !fits(bands[kept - 1])) kept -= 1;
+  const last = bands[kept - 1];
+  const holdsTitle = items.some(
+    (item) => item.kind !== 'label' && item.rects.some((rect) => onLine(rect, last)),
+  );
+  return holdsTitle && fits(last) ? kept : lines;
+}
+
 /**
  * Where a title running past its block has to stop, or null where every line fits.
  *
@@ -838,12 +892,12 @@ function measureTitleCut(
   const { visible } = titleWindow(target);
   let lines = 0;
   while (lines < bands.length && inside(bands[lines], visible)) lines += 1;
+  lines = linesBesideTime(target, items, bands, lines);
   // No line fits: that is the compact fallback's case, decided after the detail rows.
   if (lines === 0 || lines === bands.length) return null;
 
   const last = bands[lines - 1];
-  const onLast = (rect: DOMRect): boolean =>
-    middle(rect) >= last.top - PRECISION && middle(rect) <= last.bottom + PRECISION;
+  const onLast = (rect: DOMRect): boolean => onLine(rect, last);
   const title = items.filter((item) => item.kind !== 'label');
   let end = title.length - 1;
   while (end >= 0 && !title[end].rects.some(onLast)) end -= 1;

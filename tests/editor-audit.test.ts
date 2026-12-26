@@ -641,7 +641,7 @@ describe('Stored Settings, its groups', () => {
     );
     expect(all.grid_options.meta).toBe('Home Assistant’s own, from the Layout tab');
     expect(all.grid_options.value).toBe('columns: 12');
-    expect(all.view.value).toBe('List');
+    expect(all.view.value).toBe('Agenda');
     expect(all.days_to_show.value).toBe('7');
 
     const yaml = await mountEditor(WALL, { yaml: true });
@@ -746,8 +746,8 @@ describe('Stored Settings, its groups', () => {
       { id: 'change', label: 'Change Here', name: 'Change Here: Last Hour in Grid' },
       {
         id: 'open',
-        label: 'Open in Which Events',
-        name: 'Open in Which Events: Last Hour in Grid',
+        label: 'Open in How It Opens',
+        name: 'Open in How It Opens: Last Hour in Grid',
       },
       { id: 'reset', label: 'Reset', name: 'Reset Last Hour in Grid' },
     ]);
@@ -1253,7 +1253,7 @@ describe('Stored Settings, its actions', () => {
     await openAudit(editor);
     await act(editor, 'time_grid.end_time', 'open');
 
-    expect($(editor, '.page')!.dataset.page).toBe('which_events');
+    expect($(editor, '.page')!.dataset.page).toBe('opening');
     expect($(editor, '[data-field="layout:time_grid.end_time"]')).not.toBeNull();
     // The line under the header returns to the line it left.
     expect($(editor, '[data-focus="return"]')?.textContent?.trim()).toBe('Back to Stored Settings');

@@ -16,6 +16,7 @@ export type DocsPage = PageId | 'entry' | 'audit' | 'notices' | 'profile';
 
 /** Each page's documentation, as a path and anchor on the site. */
 export const PAGE_DOCS: Readonly<Record<DocsPage, string>> = {
+  opening: '/features/editor#how-a-layout-opens',
   which_events: '/features/filtering#event-filtering',
   card_header: '/features/header-toolbar',
   events_weather_language: '/features/editor#events-weather-language',
@@ -25,7 +26,7 @@ export const PAGE_DOCS: Readonly<Record<DocsPage, string>> = {
   weather: '/features/weather',
   taps_refresh: '/features/actions',
   full_size: '/features/actions#opening-the-card-full-size',
-  narrow_cards: '/features/header-toolbar#starting-another-way-on-a-narrow-card',
+  start: '/features/editor#where-the-card-opens',
   year: '/features/year-view',
   todos: '/features/todos',
   entry: '/features/core-settings#entity-configuration',

@@ -440,23 +440,6 @@ export function seenEntries(
 }
 
 /**
- * Whether a profile could only go by what is hidden from this viewer: it has no name or person of
- * its own, and they see none of its calendars and lists.
- *
- * @param profile - The profile
- * @param config - The card's configuration
- * @returns True where it must not be named
- */
-export function isUnnamable(
-  profile: Types.Profile,
-  config: Pick<Types.Config, '_profiles'>,
-): boolean {
-  const { name, person, calendars, lists } = asSeen(profile, config);
-  const holds = profile.calendars.length + profile.lists.length > 0;
-  return holds && name === undefined && person === undefined && !calendars.length && !lists.length;
-}
-
-/**
  * Whether the conditions hide a profile from this viewer, all it holds, so nothing may name it.
  *
  * @param profile - The profile

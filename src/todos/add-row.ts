@@ -36,7 +36,13 @@
 
 import type { TemplateResult } from 'lit';
 
-import { canonicalToken, limitedGate, notesLimit, toggleAssignee } from './assignees';
+import {
+  assigneesSent,
+  canonicalToken,
+  limitedGate,
+  notesLimit,
+  toggleAssignee,
+} from './assignees';
 import { modality } from './checkoff';
 import { isComposing } from './composition';
 import { type Due, NO_DUE, dueState, timeFieldStep } from './due';
@@ -897,7 +903,7 @@ export function createAddRows(parts: AddRowParts): AddRows {
         null,
         {
           body: notes || null,
-          ...(list.assigns && draft.assignees?.length && { assignees: draft.assignees }),
+          ...(list.assigns && { assignees: assigneesTo(draft.assignees) }),
           ...(list.prioritizes && draft.priority && { priority: draft.priority }),
         },
         list.keeps.notes,
@@ -1416,9 +1422,7 @@ export function createAddRows(parts: AddRowParts): AddRows {
   };
 
   /**
-   * Whom an edit gives a to-do: the profiles picked, in the order they were picked, then every token
-   * the card does not know from its line as the row holds it, which no pick ever drops (DESIGN §3,
-   * backlog item 849); undefined where nothing was picked.
+   * Whom an edit gives a to-do ({@link assigneesSent}); undefined where nothing was picked.
    *
    * @param picked - The draft's pick
    * @param held - The to-do's assignees as its line names them
@@ -1426,11 +1430,10 @@ export function createAddRows(parts: AddRowParts): AddRows {
    */
   const assigneesTo = (
     picked: readonly string[] | undefined,
-    held: readonly string[],
+    held: readonly string[] = [],
   ): readonly string[] | undefined => {
     if (picked === undefined) return undefined;
-    const { tokens, canonical } = rosterTokens();
-    return [...picked, ...held.filter((token) => !tokens.includes(canonical(token)))];
+    return assigneesSent(session.model().notesLine?.roster, picked, held);
   };
 
   const picksOf = (
@@ -1444,6 +1447,9 @@ export function createAddRows(parts: AddRowParts): AddRows {
     return {
       tokens,
       people: [...new Set(raw.map(canonical).filter((token) => tokens.includes(token)))],
+      // Kept with every pick, so one hidden from this viewer stays even if they see them by the time
+      // the row is sent.
+      unknown: raw.filter((token) => !tokens.includes(canonical(token))),
       level: draft.priority !== undefined ? (draft.priority ?? undefined) : held.priority,
       offersAssignees: !locked && !!list.assigns && !!session.model().notesLine?.offersAssignees,
       offersPriority: !locked && !!list.prioritizes,
@@ -1530,7 +1536,10 @@ export function createAddRows(parts: AddRowParts): AddRows {
             }),
           ],
           multiple: true,
-          pick: (key) => write(rowKey, { assignees: key ? toggleAssignee(picks.people, key) : [] }),
+          pick: (key) =>
+            write(rowKey, {
+              assignees: [...(key ? toggleAssignee(picks.people, key) : []), ...picks.unknown],
+            }),
           trigger: picks.people.length
             ? {
                 className: pill(
@@ -1576,7 +1585,7 @@ export function createAddRows(parts: AddRowParts): AddRows {
         ? {
             field: s.assignedTo,
             focus: '.todo-picker-assignees',
-            run: () => write(rowKey, { assignees: [] }),
+            run: () => write(rowKey, { assignees: picks.unknown }),
           }
         : undefined,
     )}`;
@@ -2184,7 +2193,9 @@ export function createAddRows(parts: AddRowParts): AddRows {
                         title: draft.title,
                         notes: draft.notes,
                         seeded: draft.due.on,
-                        ...(draft.assignees?.length && { assignees: draft.assignees }),
+                        ...(draft.assignees?.length && {
+                          assignees: assigneesTo(draft.assignees),
+                        }),
                         ...(draft.priority && { priority: draft.priority }),
                       },
                       ev.currentTarget as Element,

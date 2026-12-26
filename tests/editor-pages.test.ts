@@ -89,7 +89,7 @@ async function escape(
 }
 
 describe('the overview', () => {
-  it('draws its blocks in order: Calendars, Whole Card, Layouts, More', async () => {
+  it('draws its blocks in order: Calendars, Whole Card, Opening & Switching, Layouts, More', async () => {
     const editor = await mountEditor(CARD);
     const blocks = [
       'section[data-heading="calendars"]',
@@ -97,9 +97,11 @@ describe('the overview', () => {
       '.row-group [data-focus="nav:card_header"]',
       '.row-group [data-focus="nav:events_weather_language"]',
       '.row-group [data-focus="nav:taps_refresh"]',
-      'section[data-heading="starting_layout"] > h3',
-      'section[data-heading="starting_layout"] fieldset.layouts',
-      'section[data-heading="starting_layout"] [data-focus="layout:shared"]',
+      '.row-group [data-focus="nav:start"]',
+      '.row-group [data-focus="nav:full_size"]',
+      'section[data-heading="layouts"] > h3',
+      'section[data-heading="layouts"] [data-focus="layout:agenda"]',
+      'section[data-heading="layouts"] [data-focus="layout:shared"]',
       '[data-quick-setup-open]',
     ].map((selector) => {
       const found = $(editor, selector);
@@ -114,25 +116,23 @@ describe('the overview', () => {
     });
   });
 
-  it('names its radio group, each option with a value', async () => {
+  it('names each start’s radio group, each option with a value', async () => {
     const editor = await mountEditor({ ...CARD, toolbar: { show: true } });
-    // Starting Layout; Start Date's chips are on Which Events.
-    for (const name of ['view']) {
-      const radios = [
-        ...editor.shadowRoot!.querySelectorAll<HTMLInputElement>(`input[type="radio"]`),
-      ].filter((radio) => radio.name === name);
-      expect(radios.length, name).toBeGreaterThan(1);
-      expect(radios.every((radio) => radio.value !== '')).toBe(true);
-      expect(radios.filter((radio) => radio.checked)).toHaveLength(1);
-      expect(radios.every((radio) => radio.closest('fieldset')?.querySelector('legend'))).toBe(
-        true,
-      );
+    expect($(editor, '.overview input[type="radio"]')).toBeNull();
+    await openPageOf(editor, 'card:starting_layout');
+    const radios = [
+      ...editor.shadowRoot!.querySelectorAll<HTMLInputElement>('input[type="radio"]'),
+    ];
+    const names = new Set(radios.map((radio) => radio.name));
+    // A wide card's, and a narrow card's.
+    expect([...names]).toEqual(['start-card-starting_layout', 'start-card-narrow-view']);
+    for (const name of names) {
+      const group = radios.filter((radio) => radio.name === name);
+      expect(group.length, name).toBeGreaterThan(1);
+      expect(group.every((radio) => radio.value !== '')).toBe(true);
+      expect(group.filter((radio) => radio.checked)).toHaveLength(1);
+      expect(group.every((radio) => radio.closest('fieldset')?.querySelector('legend'))).toBe(true);
     }
-    expect(
-      [...editor.shadowRoot!.querySelectorAll<HTMLInputElement>('input[type="radio"]')].every(
-        (radio) => ['scope', 'view'].includes(radio.name),
-      ),
-    ).toBe(true);
   });
 });
 
@@ -206,6 +206,7 @@ describe('a layout’s own settings', () => {
     await click(editor, '[data-focus="layout:grid"]');
     const grid = listed();
     expect(grid).toEqual([
+      'nav:opening',
       'nav:which_events',
       'nav:day_header',
       'nav:events',
@@ -223,17 +224,17 @@ describe('a layout’s own settings', () => {
       view: 'month',
       time_grid: { start_time: '06:00' },
     });
-    await goPage(editor, 'which_events');
+    await goPage(editor, 'opening');
     expect($(editor, '[data-heading="heading_hours"]')).toBeNull();
     await editLayout(editor, 'grid');
-    await goPage(editor, 'which_events');
+    await goPage(editor, 'opening');
     expect($(editor, '[data-heading="heading_hours"]')).not.toBeNull();
     expect($(editor, '[data-field="layout:time_grid.start_time"]')).not.toBeNull();
-    // Grid's page says what the topic holds, in every layout alike.
+    // Grid's page says what the topic holds there.
     await goOverview(editor);
     await click(editor, '[data-focus="layout:grid"]');
-    expect($(editor, '[data-focus="nav:which_events"] .nav-summary')?.textContent).toBe(
-      'Date range, filters and empty days',
+    expect($(editor, '[data-focus="nav:opening"] .nav-summary')?.textContent).toBe(
+      'Modes, how many days, hours and lanes',
     );
   });
 });

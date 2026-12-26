@@ -4,7 +4,7 @@ title: Toolbar & Navigation
 
 # Toolbar & Navigation
 
-This page is for contributors changing the header toolbar: the date navigation, the view switcher,
+This page is for contributors changing the header toolbar: the date navigation, the layout switcher,
 the calendar filter, the menus, refresh, reset and a card's to-do controls. No control writes the
 card's configuration. Most
 change only what this device shows, while add and the configuration's own buttons run actions (a
@@ -140,7 +140,7 @@ the configuration.
   no calendar (`_applyVisibility`): a card that hid itself on an empty page, or after its legend
   emptied it, would take the only way back with it.
 
-## 🔀 View Switcher
+## 🔀 Layout Switcher
 
 The switcher (`rendering/switcher-controller.ts`) offers layouts, and To-do beside them: Agenda, Grid,
 Month and Year, each a `View` of `config/v8/types.ts`. List and Columns are two modes of Agenda, so

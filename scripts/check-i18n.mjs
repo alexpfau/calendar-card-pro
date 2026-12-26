@@ -12,11 +12,14 @@
  */
 
 import { readFileSync, readdirSync, realpathSync } from 'node:fs';
-import { createRequire } from 'node:module';
 import { join, dirname, basename, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { BUILT_IN_CARD_LANGUAGES } from './compact-payloads.mjs';
+import {
+  BUILT_IN_CARD_LANGUAGES,
+  DAYJS_LOCALE_NAMES,
+  relativeGrammarSource,
+} from './compact-payloads.mjs';
 import { CASELESS_LANGUAGES, GLOSSARY_TERMS, NOUN_CAPS_LANGUAGES } from './editor-glossary.mjs';
 import { deriveEnGb } from './en-gb.mjs';
 import { loadEditorModule } from './load-editor-schema.mjs';
@@ -120,54 +123,16 @@ function readLocalizeWiring() {
   return { imports, entries };
 }
 
-/** dayjs locale imports, the supportedLocales array, mapLocale's special cases and DAYJS_LOCALE_NAMES. */
-function readDayjsWiring() {
-  const src = read(DAYJS_TS);
-
-  const imports = new Set([...src.matchAll(/import\s+'dayjs\/locale\/([^']+)'/g)].map((m) => m[1]));
-  assertFound([...imports], 'dayjs locale imports', DAYJS_TS);
-
-  const block = src.match(/const supportedLocales\s*=\s*\[([\s\S]*?)\];/);
-  assertFound(block, 'the supportedLocales array', DAYJS_TS);
-
-  const supported = new Set([...block[1].matchAll(/'([^']+)'/g)].map((m) => m[1]));
-  assertFound([...supported], 'entries in supportedLocales', DAYJS_TS);
-
-  // mapLocale() special-cases locales that keep their second subtag (zh-cn, zh-tw, sr-latn).
-  // Read them from the source rather than hardcoding, so this script tracks mapLocale
-  // instead of drifting into a second, stale source of truth.
-  const fn = src.match(/function mapLocale\([\s\S]*?\n\}/);
+/**
+ * The languages mapLocale() keeps whole (zh-cn, zh-tw, sr-latn), read from the source rather than
+ * hardcoded, so this script tracks mapLocale instead of drifting into a second source of truth.
+ */
+function readWholeLanguages() {
+  const fn = read(DAYJS_TS).match(/function mapLocale\([\s\S]*?\n\}/);
   assertFound(fn, 'the mapLocale function', DAYJS_TS);
-  const specialCased = new Set(
-    [...fn[0].matchAll(/lowerLocale\s*===\s*'([^']+)'/g)].map((m) => m[1]),
-  );
-  assertFound([...specialCased], "mapLocale's special-cased locales", DAYJS_TS);
-
-  // Day.js knows some language tags by another name: its `sr` is Latin and its Cyrillic is
-  // `sr-cyrl`. Read the table from the source for the same reason as the special cases. It
-  // may legitimately be absent, so a missing table is an empty one; a table that is present
-  // but yields no entries is an extraction failure.
-  const dayjsNames = new Map();
-  const table = src.match(/const DAYJS_LOCALE_NAMES[^=]*=\s*\{([\s\S]*?)\};/);
-  if (table) {
-    for (const m of table[1].matchAll(/'?([a-z][a-z-]*)'?\s*:\s*'([^']+)'/g)) {
-      dayjsNames.set(m[1], m[2]);
-    }
-    assertFound([...dayjsNames.keys()], 'entries in DAYJS_LOCALE_NAMES', DAYJS_TS);
-  }
-
-  return { imports, supported, specialCased, dayjsNames };
-}
-
-/** Replicates mapLocale() from dayjs.ts: keep special cases whole, else take the base code. */
-function mapLocale(locale, specialCased) {
-  const lower = locale.toLowerCase();
-  return specialCased.has(lower) ? lower : lower.split('-')[0];
-}
-
-/** Replicates getRelativeTimeString()'s lookup: the name Day.js knows a mapped tag by. */
-function dayjsName(tag, dayjsNames) {
-  return dayjsNames.get(tag) ?? tag;
+  const whole = new Set([...fn[0].matchAll(/lowerLocale\s*===\s*'([^']+)'/g)].map((m) => m[1]));
+  assertFound([...whole], "mapLocale's special-cased locales", DAYJS_TS);
+  return whole;
 }
 
 /**
@@ -276,11 +241,12 @@ export async function readEditorSchemaKeys() {
   // And a profile's own settings' on the keys its rows name (`search.ts` › `PROFILE_SETTINGS`),
   // which no schema draws.
   for (const key of editor.PROFILE_ALIAS_KEYS) aliasKeys.add(key);
-  // And the Starting Layout block's on its field's own key (`search.ts` › `startingLayoutRow`),
-  // although that field is the chassis's, and a to-do list's page's on its own (`search.ts` ›
-  // `listPageRow`).
-  aliasKeys.add(editor.STARTING_LAYOUT_BLOCK.titleKey);
+  // And a to-do list's page's on its own (`search.ts` › `listPageRow`).
   aliasKeys.add(editor.TODO_LIST_PAGE.titleKey);
+  // And the settings on it (`search.ts` › `listFieldRows`), drawn by the chassis as its page's.
+  for (const { fields } of editor.TODO_LIST_GROUPS) {
+    for (const [id] of fields) aliasKeys.add(`todo_list.${id.slice(id.indexOf(':') + 1)}`);
+  }
 
   for (const ctx of probeContexts(editor, 'en')) {
     for (const panel of PANELS) {
@@ -653,6 +619,9 @@ function readRegistryKeys(editor) {
       name(named, key, `page ${page.id}, its note in ${view}`);
     }
     name(named, page.descriptionKey, `page ${page.id}, its row's description`);
+    for (const [scope, key] of Object.entries(page.descriptionKeyByScope ?? {})) {
+      name(named, key, `page ${page.id}, its row's description in ${scope}`);
+    }
     page.headings.forEach((def, index) => heading(def, `page ${page.id}, heading ${index}`));
   }
   ENTRY_GROUPS.forEach((def, index) => heading(def, `calendar entry group ${index}`));
@@ -1032,90 +1001,34 @@ async function checkCardLanguageList(languages) {
 }
 
 /**
- * Every registered language must resolve to a dayjs locale that is both imported and listed
- * in supportedLocales. Missing either one is silent: relative times fall back to English while
- * everything else keeps working.
- *
- * `supportedLocales` holds language tags and the imports hold Day.js's names for them, so
- * the two are compared through DAYJS_LOCALE_NAMES, exactly as getRelativeTimeString() does.
+ * Every language with a file of its own must have a Day.js locale for that file to carry, and be the
+ * language mapLocale() looks it up by. Missing the second is silent: relative times fall back to
+ * English while everything else keeps working.
  */
-function checkDayjsWiring(entries, { imports, supported, specialCased, dayjsNames }) {
-  for (const code of entries.keys()) {
-    const mapped = mapLocale(code, specialCased);
-    const name = dayjsName(mapped, dayjsNames);
-
-    if (!imports.has(name)) {
-      error(
-        'dayjs.ts',
-        `'${code}' maps to dayjs locale '${name}', which is not imported — ` +
-          `dayjs will fall back to English relative times`,
-      );
-    }
-    if (!supported.has(mapped)) {
-      error(
-        'dayjs.ts',
-        `'${code}' maps to '${mapped}', which is missing from supportedLocales — ` +
-          `mapLocale() returns 'en' and relative times silently fall back to English`,
-      );
-    }
-  }
-
-  for (const tag of dayjsNames.keys()) {
-    if (!supported.has(tag)) {
-      error(
-        'dayjs.ts',
-        `DAYJS_LOCALE_NAMES renames '${tag}', which is not in supportedLocales — ` +
-          `mapLocale() never returns it, so the entry is dead`,
-      );
-    }
-  }
-
-  // The two lists must agree with each other, independently of the translations.
-  const supportedNames = new Set([...supported].map((tag) => dayjsName(tag, dayjsNames)));
-  for (const locale of imports) {
-    if (!supportedNames.has(locale)) {
-      error(
-        'dayjs.ts',
-        `'${locale}' is imported but no supportedLocales entry maps to it — ` +
-          `the import is dead weight`,
-      );
-    }
-  }
-  for (const tag of supported) {
-    const name = dayjsName(tag, dayjsNames);
-    if (!imports.has(name)) {
-      error(
-        'dayjs.ts',
-        `'${tag}' is in supportedLocales but its dayjs locale '${name}' is never imported — ` +
-          `dayjs cannot load it`,
-      );
-    }
-  }
-
-  // An import Day.js does not ship is not caught by anything above, because the import's
-  // text is all those checks read. Rollup then treats it as external and leaves a bare
-  // `import "dayjs/locale/…"` in the bundle, which a browser cannot resolve, so the card
-  // fails to load at all.
-  const require = createRequire(import.meta.url);
-  for (const locale of imports) {
-    try {
-      require.resolve(`dayjs/locale/${locale}`);
-    } catch {
-      error(
-        'dayjs.ts',
-        `'dayjs/locale/${locale}' does not exist — dayjs ships no such locale, and the ` +
-          `build would leave the import in the bundle, where the browser cannot resolve it`,
-      );
-    }
-  }
-
-  // Bundle hygiene: every dayjs locale is bytes in a single-file bundle.
-  const needed = new Set(
-    [...entries.keys()].map((c) => dayjsName(mapLocale(c, specialCased), dayjsNames)),
+function checkDayjsWiring(entries, whole) {
+  const files = [...entries.keys()].filter(
+    (code) => !BUILT_IN_CARD_LANGUAGES.some((each) => each.toLowerCase() === code),
   );
-  for (const locale of imports) {
-    if (!needed.has(locale)) {
-      warn('dayjs.ts', `dayjs locale '${locale}' is imported but no translation maps to it`);
+  for (const code of files) {
+    try {
+      relativeGrammarSource(code);
+    } catch (cause) {
+      error(`${code}.json`, `has no relative times: ${cause.message}`);
+    }
+    if (!whole.has(code) && code.includes('-')) {
+      error(
+        'dayjs.ts',
+        `mapLocale() turns '${code}' into '${code.split('-')[0]}', so the relative times in its ` +
+          `file are never read. Add it to the languages that keep their second subtag`,
+      );
+    }
+  }
+  for (const tag of Object.keys(DAYJS_LOCALE_NAMES)) {
+    if (!files.includes(tag)) {
+      error(
+        'compact-payloads.mjs',
+        `DAYJS_LOCALE_NAMES renames '${tag}', which is no card language`,
+      );
     }
   }
 }
@@ -1590,9 +1503,12 @@ const IDENTICAL_TO_ENGLISH_OK = new Set([
   'pl:overlay.size.option.panel.label',
   'sk:overlay.size.option.panel.label',
   'sv:overlay.size.option.panel.label',
-  // "No", and what the calendar filter is called there.
-  'es:quick_setup.phones.no',
-  'it:quick_setup.phones.no',
+  // What a team is called there.
+  'de:quick_setup.people.space.team',
+  'it:quick_setup.people.space.team',
+  'nb:quick_setup.people.space.team',
+  'sv:quick_setup.people.space.team',
+  // What the calendar filter is called there.
   'de:idle_return.to.option.calendars.label',
   'et:idle_return.to.option.calendars.label',
   'nb:idle_return.to.option.calendars.label',
@@ -1624,9 +1540,6 @@ const IDENTICAL_TO_ENGLISH_OK = new Set([
   // Match "Home-Assistant-Template" in the German title helper.
   'de:color.template',
   // Start, the heading of what a narrow card opens in, a word of these languages too.
-  'de:heading.narrow_cards_open',
-  'nb:heading.narrow_cards_open',
-  'sv:heading.narrow_cards_open',
   // Agenda, the card's layout, whose name is the same word in these languages.
   'de:view.option.agenda.label',
   'es:view.option.agenda.label',
@@ -2685,7 +2598,7 @@ async function checkEditorKeysUsedInCode() {
 async function main() {
   const languages = readLanguageFiles();
   const localize = readLocalizeWiring();
-  const dayjsWiring = readDayjsWiring();
+  const wholeLanguages = readWholeLanguages();
 
   checkLanguageParity(languages);
   checkTodoStrings(languages);
@@ -2693,7 +2606,7 @@ async function main() {
   checkLocalizeWiring(languages, localize);
   await checkCardLanguageList(languages);
   checkNoEditorSectionsOnEagerPath(languages);
-  checkDayjsWiring(localize.entries, dayjsWiring);
+  checkDayjsWiring(localize.entries, wholeLanguages);
 
   const editorCounts = await checkEditorStrings();
   const optionCount = await checkEditorOptions();

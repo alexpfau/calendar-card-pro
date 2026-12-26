@@ -6682,6 +6682,49 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
       margin-inline-start: 0;
     }
 
+    /* Under a small month, whose list has no such line to spare: in the heading, between the name and
+       the button that folds the month, and staying at the top with them. A box after the heading, drawn
+       over it, so it takes no room of its own (calendar.ts, placeInHeading). */
+    .month-under .month-day-list:has(> .todo-dl-after) .month-day-list-header {
+      padding-inline-end: calc(
+        var(--calendar-card-month-fold-room, 0px) + var(--todo-dl-room, 0px)
+      );
+    }
+
+    .month-under .month-days .month-day-list > .todo-dl-after {
+      position: sticky;
+      top: 0;
+      z-index: 2;
+      align-items: center;
+      box-sizing: border-box;
+      block-size: var(--calendar-card-month-foot);
+      margin-block: calc(-1 * var(--todo-dl-head, 37px))
+        calc(var(--todo-dl-head, 37px) - var(--calendar-card-month-foot));
+      margin-inline: auto var(--calendar-card-month-fold-room, 0px);
+    }
+
+    /* The way back stands over that line. */
+    .month-under .month-days-covered .month-day-list > .todo-dl-after:not([data-under]) {
+      visibility: hidden;
+    }
+
+    /* Where the three do not share it, under the name, over the heading's rule. */
+    .month-under
+      .month-day-list:has(> .todo-dl-after[data-under])
+      .month-day-list-heading
+      > .month-day-list-header {
+      min-height: calc(var(--calendar-card-month-foot) + 26px);
+      padding-block-end: 26px;
+      padding-inline-end: var(--calendar-card-month-fold-room, 0px);
+    }
+
+    .month-under .month-days .month-day-list > .todo-dl-after[data-under] {
+      top: calc(var(--todo-dl-head, 63px) - 31px);
+      block-size: 24px;
+      margin-block: -31px 7px;
+      margin-inline: 0 auto;
+    }
+
     /* And in one day's list there, whose name is in line with the weekday names and has no room
        for the entry over it. */
     .month-side > .month-day-list:has(> .todo-dl-after)::before {

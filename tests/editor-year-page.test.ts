@@ -12,6 +12,7 @@ import {
   goPage,
   lastConfig,
   mountEditor,
+  openPageOf,
   resultRows,
   searchFor,
   unfoldAll,
@@ -55,23 +56,25 @@ async function yearPage(config: Raw): Promise<EditorElement> {
 
 afterEach(() => document.body.replaceChildren());
 
+const START = 'card:starting_layout' as FieldId;
+
 describe('Year under Layouts', () => {
   it('is a start like the others, and its row opens its page', async () => {
     const editor = await mountEditor(card({ view: 'month', year: { mode: 'dates' } }));
-    await goOverview(editor);
-    await press(editor, 'input[name="view"][value="year"]');
+    await changeField(editor, START, 'year');
     expect(lastConfig(editor)).toEqual(card({ view: 'year', year: { mode: 'dates' } }));
+    await goOverview(editor);
     await press(editor, '[data-focus="nav:year"]');
     expect(text($(editor, '.page-title'))).toBe('Year');
     await press(editor, '[data-focus="back-top"]');
-    await press(editor, 'input[name="view"][value="list"]');
+    await changeField(editor, START, 'agenda');
     expect(lastConfig(editor)).toEqual(card({ year: { mode: 'dates' } }));
   });
 
-  it('is checked where the card starts in it, and every other page stays the layout’s own', async () => {
+  it('is chosen where the card starts in it, and every other page stays the layout’s own', async () => {
     const editor = await mountEditor(card({ view: 'year' }));
-    await goOverview(editor);
-    expect($(editor, 'input[name="view"]:checked')!.getAttribute('value')).toBe('year');
+    await openPageOf(editor, START);
+    expect(valueOf(editor, START)).toBe('year');
     await changeField(editor, 'card:title' as FieldId, 'Home');
     expect(lastConfig(editor)).toEqual(card({ view: 'year', title: 'Home' }));
   });
@@ -334,7 +337,27 @@ describe('what the page says beside a setting', () => {
     const facts = [...editor.shadowRoot!.querySelectorAll('.fact-layout')].map((each) =>
       text(each),
     );
-    expect(facts).toEqual(['Month Columns', 'Planner · Month Columns']);
+    expect(facts).toEqual([
+      'Planner',
+      'Only in Month Columns. Year opens in Planner.',
+      'Planner · Month Columns',
+    ]);
+  });
+
+  it('writes whether the Planner scrolls under it, and shows it while viewers can pick the Planner', async () => {
+    const SCROLL = field('scroll');
+    const editor = await yearPage(card());
+    await changeField(editor, SCROLL, 'off');
+    expect(lastConfig(editor)).toEqual(card({ year: { planner: { scroll: 'off' } } }));
+    await changeField(editor, SCROLL, 'auto');
+    expect(lastConfig(editor)).toEqual(card());
+    // A stored `on` is what nothing says, and stays as written.
+    const on = await yearPage(card({ year: { planner: { scroll: 'on' } } }));
+    expect(valueOf(on, SCROLL)).toBe('auto');
+    const dates = await yearPage(card({ year: { mode: 'dates', modes: ['dates'] } }));
+    expect(text($(dates, `.setting-gated[data-field="${SCROLL}"]`))).toBe(
+      'Scroll Through Months Appears once viewers can pick Planner.',
+    );
   });
 
   it('offers Months Side by Side while viewers can pick Month Columns', async () => {

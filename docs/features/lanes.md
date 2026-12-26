@@ -215,7 +215,7 @@ lanes: true
   another.
 - Over several days, all-day events stay in the
   [all-day band](/features/grid-view#all-day-events) every lane shares, above the hours. On one day
-  alone, each lane has its own all-day events and to-dos under its name, and its own count of what has no room.
+  alone, each lane has its own all-day events and to-dos under its name, and its own "+N more".
 - Under each date, every lane shows its profile's avatar and name, and its events leave the avatar
   out. A name that doesn't fit is cut with "…"; where fewer than about three letters would fit, the
   avatar stands alone. On a card so low that the names scroll out of view with the date, as under
@@ -277,21 +277,21 @@ profiles:
       - calendar.mia
 ```
 
-| Option            | Type            | Default      | Description                                                                                                        |
-| ----------------- | --------------- | ------------ | ------------------------------------------------------------------------------------------------------------------ |
-| `profiles → lane` | string or false | its own lane | Another profile's `id` to share its lane, a name several profiles share, or `false` to keep its lists out of lanes |
+| Option            | Type            | Default      | Description                                                                                                             |
+| ----------------- | --------------- | ------------ | ----------------------------------------------------------------------------------------------------------------------- |
+| `profiles → lane` | string or false | its own lane | Another profile's `id` to share its lane, a name several profiles share, or `false` to draw its to-dos across all lanes |
 
 - Here Anna Work's events stand in Anna's lane, under Anna's avatar and name, and Ben and Mia share
   a lane headed **Kids**. Each keeps a chip of its own in the filter.
 - A name one profile alone writes is that profile's lane under another name: its header shows the
   profile's avatar and the name written.
-- `lane: false` keeps a profile's to-do lists out of the lanes, and its calendars in a lane of
+- `lane: false` draws a profile's to-dos across all the lanes, and leaves its calendars in a lane of
   their own; see [In a Profile's Lane](/features/todos#in-a-profiles-lane).
 - One calendar splits into lanes, such as work and home, by sitting under two profiles, each
   keeping its own events with a filter; see
   [One Calendar in Two Profiles](/features/people#one-calendar-in-two-profiles).
 - In the visual editor it is **Lane** on a profile's page, under **Calendar Filter & Lane**: **Its
-  Own Lane**, **Share a Lane** with another profile, or **No Lane**. See
+  Own Lane**, **Share a Lane** with another profile, or **No Lane for To-dos**. See
   [One Lane per Profile](/features/people#one-lane-per-profile).
 
 ## 🖼️ Telling Lanes Apart
@@ -421,8 +421,8 @@ profiles:
       - todo.household
 ```
 
-`lane: false` on a profile keeps its lists in no lane: they are on no day while the lanes are
-drawn, and stay in the sidebar and the To-dos view. A to-do's
+`lane: false` on a profile draws its to-dos across all the lanes: in a row over them in List and Day
+Cards, and as wide as the day in Grid. A to-do's
 [avatar and label](/features/todos#showing-whose-list-it-is) follow an event's there: the avatar
 left to the header of a lane its profile holds alone, kept in a lane several share and in Grid. A
 to-do with a date alone stays in Grid's all-day band, which the lanes share, or on one day alone in

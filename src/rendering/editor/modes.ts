@@ -30,12 +30,11 @@ export const MODE_SCOPES = Object.keys(BAR_SCOPES) as ReadonlyArray<Scope>;
 
 /**
  * What a mode never reads though its layout has it, beyond `config/v8/layouts.ts`: nothing in
- * Month's Day List draws a Wide Month's day, and Weeks stands beside no list that scrolls.
+ * Month's Day List draws a Wide Month's day.
  */
 export const UNREAD_IN_MODE: Readonly<Record<string, ReadonlyArray<string>>> = {
   // One day has nothing between days, and is one whatever the count says.
   day: readAlone({ layout: 'time_grid', mode: 'days' }),
-  weeks: ['scroll'],
   day_list: ['multiday_banners', 'min_day_width', 'cell_event_font_size', 'cell_time_font_size'],
 };
 

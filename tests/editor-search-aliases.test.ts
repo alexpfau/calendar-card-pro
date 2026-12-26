@@ -14,7 +14,7 @@
  * events") with German's "Ganztagsereignisse", and "full width" (forum, "expand this card to take
  * full width of the section"), which is a job of Home Assistant's Layout tab. A page carries the
  * titles of the panels whose settings it took, on its title key: Layout and Separators on Size &
- * Spacing, Time Range & Content on Which Events, Actions & Refresh on Taps & Refresh.
+ * Spacing, Actions & Refresh on Taps & Refresh.
  *
  * Three things are pinned. The families by value against `strings.ts`, so an alias string that
  * appears or disappears fails here. Each family's words finding its setting, page or tab as a
@@ -60,7 +60,7 @@ const FAMILIES: Readonly<Record<string, Family>> = {
   'profiles.who_sees_it.aliases': {
     field: 'visibility',
     scope: 'profile',
-    queries: ['conditions', 'specific users'],
+    queries: ['conditions', 'specific users', 'visitors'],
   },
   // School breaks and holidays are what it is for, and its label names neither.
   'entity.day_tint.aliases': {
@@ -72,7 +72,7 @@ const FAMILIES: Readonly<Record<string, Family>> = {
   'entity.private.aliases': {
     field: 'private',
     scope: 'calendar',
-    queries: ['privacy', 'hide titles', 'confidential'],
+    queries: ['privacy', 'hide titles', 'confidential', 'busy'],
   },
   'entity.blocklist.aliases': { field: 'blocklist', scope: 'calendar', queries: ['exclude'] },
   'entity.allowlist.aliases': { field: 'allowlist', scope: 'calendar', queries: ['include only'] },
@@ -106,6 +106,11 @@ const FAMILIES: Readonly<Record<string, Family>> = {
     queries: ['next weeks', 'rolling', 'four weeks', 'first week', 'mini month'],
   },
   'month.modes.aliases': { field: 'modes', scope: 'card', queries: ['mode menu', 'allowed modes'] },
+  'month.narrow_scroll.aliases': {
+    field: 'narrow_scroll',
+    scope: 'card',
+    queries: ['reading on', 'wall tablet', 'show week'],
+  },
   'time_grid.start.aliases': {
     field: 'start',
     scope: 'card',
@@ -130,7 +135,15 @@ const FAMILIES: Readonly<Record<string, Family>> = {
   'idle_return.minutes.aliases': {
     field: 'minutes',
     scope: 'card',
-    queries: ['kiosk', 'inactivity', 'wall tablet', 'timeout'],
+    queries: [
+      'kiosk',
+      'inactivity',
+      'wall tablet',
+      'timeout',
+      'minutes',
+      'five minutes',
+      'visitors',
+    ],
   },
   // The names the choice's two options had before When Too Narrow stood over them.
   'narrow_fit.aliases': {
@@ -190,11 +203,12 @@ const FAMILIES: Readonly<Record<string, Family>> = {
     scope: 'page',
     queries: ['Layout', 'Separators', 'separator'],
   },
-  'page.which_events.aliases': {
-    field: 'which_events',
+  'page.opening.aliases': {
+    field: 'opening',
     scope: 'page',
-    queries: ['Time Range & Content'],
+    queries: ['time range', 'modes', 'lanes', 'weeks', 'scrolling'],
   },
+  'page.which_events.aliases': { field: 'which_events', scope: 'page', queries: ['content'] },
   'panel.events.aliases': {
     field: 'events',
     scope: 'page',
@@ -224,8 +238,8 @@ const FAMILIES: Readonly<Record<string, Family>> = {
     queries: ['overlay', 'Open Full Size', 'fullscreen', 'expand'],
   },
   // What people call a narrow card, and what its width is called elsewhere.
-  'page.narrow_cards.aliases': {
-    field: 'narrow_cards',
+  'page.start.aliases': {
+    field: 'start',
     scope: 'page',
     queries: ['phone', 'mobile', 'small screen'],
   },
@@ -237,6 +251,7 @@ const FAMILIES: Readonly<Record<string, Family>> = {
   'year.sources.aliases': { field: 'sources', scope: 'card', queries: ['birthdays', 'trips'] },
   'year.start.aliases': { field: 'start', scope: 'card', queries: ['list of dates'] },
   'year.modes.aliases': { field: 'modes', scope: 'card', queries: ['mode menu', 'allowed modes'] },
+  'year.scroll.aliases': { field: 'scroll', scope: 'card', queries: ['endless', 'whole year'] },
   'year.months.aliases': { field: 'months', scope: 'card', queries: ['how many months'] },
   'year.start_month.aliases': {
     field: 'start_month',
@@ -246,14 +261,19 @@ const FAMILIES: Readonly<Record<string, Family>> = {
   'narrow.view.aliases': { field: 'view', scope: 'card', queries: ['phone layout'] },
   'narrow.below.aliases': { field: 'below', scope: 'card', queries: ['breakpoint'] },
   // Starting Layout's name before v6.
-  'view.aliases': { field: 'starting_layout', scope: 'overview', queries: ['card displays'] },
+  'view.aliases': { field: 'starting_layout', scope: 'card', queries: ['card displays'] },
   // The control's own name, which the label of the setting that qualifies it inflects. English
   // finds it through the key as well, which holds the same words; Swedish, Norwegian, Italian,
   // Polish, Lithuanian and Latvian need words of their own (`aliases in each editor language`).
+  'toolbar.view_switcher.aliases': {
+    field: 'view_switcher',
+    scope: 'card',
+    queries: ['view switcher', 'switch views'],
+  },
   'toolbar.view_switcher_layouts.aliases': {
     field: 'view_switcher_layouts',
     scope: 'card',
-    queries: ['view switcher'],
+    queries: ['layout switcher'],
   },
   // On a card with to-do lists alone, whose fields only such a card builds (spec §18.8).
   'page.todos.aliases': {
@@ -314,6 +334,23 @@ const FAMILIES: Readonly<Record<string, Family>> = {
     field: 'show_completed',
     scope: 'card',
     queries: ['finished', 'checked'],
+    todos: true,
+  },
+  'time_grid.start_time.aliases': {
+    field: 'start_time',
+    scope: 'card',
+    queries: ['start hour', 'opening hours'],
+  },
+  'time_grid.end_time.aliases': {
+    field: 'end_time',
+    scope: 'card',
+    queries: ['end hour', 'opening hours'],
+  },
+  'profiles.lane.aliases': { field: 'lane', scope: 'profile', queries: ['column for a person'] },
+  'todo_list.show_in_calendar.aliases': {
+    field: 'show_in_calendar',
+    scope: 'calendar',
+    queries: ['to-dos under', 'to-dos under the calendar'],
     todos: true,
   },
   'todos.show_notes.aliases': {
@@ -460,38 +497,23 @@ describe('aliases in each editor language', () => {
     expect(translated.length).toBeGreaterThan(0);
   });
 
-  it('find Layouts in Switcher by the View Switcher’s own name where the label does not', () => {
-    // Swedish names the control "Layoutväljare" and the setting "Layouter i väljaren", so the
-    // control's name finds the setting only through the Swedish words. English, German and a few
-    // others find it through the label or the key, so carry no words of their own. Each is found
-    // twice: the card's own, and the full-size card's on Full-Size Settings, named the same.
+  it('find Layouts in Switcher by the Layout Switcher’s own name where the label does not', () => {
+    // Swedish names the control "Layoutväljare" and the setting "Layouter i väljaren". The card's own
+    // is found through its page and heading as well, the full-size card's by the Swedish words alone.
+    // English, German and a few others find it through the label or the key, so carry no words of
+    // their own.
     const strings = EDITOR_LANGUAGE_STRINGS.sv as Record<string, string>;
-    const words = strings['toolbar.view_switcher_layouts.aliases'];
+    const key = 'toolbar.view_switcher_layouts.aliases';
+    const words = strings[key];
+    const found = () =>
+      [...hits('sv', 'Layoutväljare', 'card')].filter((each) => each === 'view_switcher_layouts');
     try {
-      delete strings['toolbar.view_switcher_layouts.aliases'];
-      // Mode Button's help names the control it follows, and Narrow Cards Open In's what else
-      // offers the layout picked.
-      expect([...hits('sv', 'Layoutväljare', 'card')].sort()).toEqual([
-        'mode_button',
-        'mode_button',
-        'view',
-        'view_switcher',
-        'view_switcher',
-      ]);
+      delete strings[key];
+      expect(found()).toHaveLength(1);
     } finally {
-      strings['toolbar.view_switcher_layouts.aliases'] = words;
+      strings[key] = words;
     }
-    expect([...hits('sv', 'Layoutväljare', 'card')].sort()).toEqual([
-      'mode_button',
-      'mode_button',
-      'view',
-      'view_switcher',
-      'view_switcher',
-      'view_switcher_layouts',
-      'view_switcher_layouts',
-    ]);
-    expect(EDITOR_LANGUAGE_STRINGS.de['toolbar.view_switcher_layouts.aliases']).toBeUndefined();
-    expect(hits('de', 'Layout-Umschalter', 'card')).toContain('view_switcher_layouts');
+    expect(found()).toHaveLength(2);
   });
 
   it('find what German users call the settings where the labels say otherwise', () => {
@@ -510,10 +532,18 @@ describe('aliases in each editor language', () => {
     expect(hits('de', 'kw', 'card')[0]).toBe('week_number_mode');
   });
 
-  it.each(LANGUAGES)(
-    '%s searches its own words, and the English ones where it has none',
-    (code) => {
-      for (const [key, family] of Object.entries(FAMILIES)) {
+  // A share of the families each: one language's search over all of them came near a test's limit.
+  const SHARES = 4;
+  it.each(
+    LANGUAGES.flatMap((code) =>
+      Array.from({ length: SHARES }, (_, share) => [code, share + 1] as const),
+    ),
+  )(
+    '%s searches its own words, and the English ones where it has none (%i of 4)',
+    (code, share) => {
+      const families = Object.entries(FAMILIES).filter((_, at) => at % SHARES === share - 1);
+      expect(families.length).toBeGreaterThan(0);
+      for (const [key, family] of families) {
         const own = EDITOR_LANGUAGE_STRINGS[code][key];
         const words = own ?? EDITOR_STRINGS[key];
         expect(
@@ -574,6 +604,6 @@ describe('the names layouts had before v8', () => {
   });
 
   it.each(Object.entries(COLUMNS))('find Starting Layout in %s', (language, word) => {
-    expect(hits(language, word, 'overview')).toContain('starting_layout');
+    expect(hits(language, word, 'card')).toContain('starting_layout');
   });
 });

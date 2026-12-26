@@ -5,7 +5,7 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
 <body>
   <calendar-card-pro-zero-impact-editor>
     #shadow-root
-      #adopted 81025 0300ebe6872c6b38
+      #adopted 81349 19c7103909a7334c
       #adopted 5632 b14d76a42d80e5a6
       #adopted 831 a7023a8605d16640
       #comment ""
@@ -292,7 +292,7 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
               <div class="setting-head folds">
                 #text "\n    "
                 #comment "?lit$#$"
-                <button type="button" class="setting-text setting-toggle" data-focus="fold:card:year.modes" data-field="card:year.modes" aria-expanded="false" aria-label="Viewers Can Pick, All Modes">
+                <button type="button" class="setting-text setting-toggle" data-focus="fold:card:year.modes" data-field="card:year.modes" aria-expanded="false" aria-label="Viewers Can Pick, Planner · Month Columns">
                   #text "\n            "
                   #comment "?lit$#$"
                   <span class="setting-name">
@@ -302,7 +302,7 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
                   #comment "?lit$#$"
                   <bdi class="setting-value">
                     #comment "?lit$#$"
-                    #text "All Modes"
+                    #text "Planner · Month Columns"
                   #comment "?"
                   #text "\n          "
                 #text "\n    "
@@ -343,13 +343,87 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
               #text "\n            "
             #comment ""
             #comment ""
+            <div class="setting" data-setting="card:year.scroll">
+              #text "\n              "
+              #comment "?lit$#$"
+              <div class="setting-head folds has-facts">
+                #text "\n    "
+                #comment "?lit$#$"
+                <button type="button" class="setting-text setting-toggle" data-focus="fold:card:year.scroll" data-field="card:year.scroll" aria-expanded="false" aria-label="Scroll Through Months, Planner, On">
+                  #text "\n            "
+                  #comment "?lit$#$"
+                  <span class="setting-name">
+                    <span class="setting-label" lang="en">
+                      #comment "?lit$#$"
+                      #text "Scroll Through Months"
+                  #comment "?lit$#$"
+                  <bdi class="setting-value">
+                    #comment "?lit$#$"
+                    #text "On"
+                  #comment "?"
+                  #text "\n          "
+                #text "\n    "
+                <span class="setting-tools">
+                  #text "\n      "
+                  <span class="setting-end" aria-hidden="true">
+                    #comment "?lit$#$"
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
+                      #text "\n    "
+                      <path d="M7.41,8.58L12,13.17L16.59,8.58L18,10L12,16L6,10L7.41,8.58Z">
+                      #text "\n  "
+                  #text "\n      "
+                  #comment "?lit$#$"
+                  <button type="button" class="setting-target setting-info" aria-expanded="false" aria-controls="help-card_year_scroll" aria-label="About Scroll Through Months">
+                    #text "\n              "
+                    #comment "?lit$#$"
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
+                      #text "\n    "
+                      <path d="M11,9H13V7H11M12,20C7.59,20 4,16.41 4,12C4,7.59 7.59,4 12,4C16.41,4 20,7.59 20,12C20,16.41 16.41,20 12,20M12,2A10,10 0 0,0 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2M11,17H13V11H11V17Z">
+                      #text "\n  "
+                    #text "\n            "
+                  #text "\n    "
+                #text "\n    "
+                #comment "?lit$#$"
+                <div class="setting-facts">
+                  #text "\n    "
+                  #comment "?lit$#$"
+                  #comment "?lit$#$"
+                  #comment "?lit$#$"
+                  #comment ""
+                  <span class="fact fact-layout">
+                    #comment "?lit$#$"
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
+                      #text "\n    "
+                      <path d="M21,17V8H7V17H21M21,3A2,2 0 0,1 23,5V17A2,2 0 0,1 21,19H7C5.89,19 5,18.1 5,17V5A2,2 0 0,1 7,3H8V1H10V3H18V1H20V3H21M17.53,11.06L13.09,15.5L10.41,12.82L11.47,11.76L13.09,13.38L16.47,10L17.53,11.06M3,21H17V23H3C1.89,23 1,22.1 1,21V9H3V21Z">
+                      #text "\n  "
+                    <span>
+                      #comment "?lit$#$"
+                      #text "Planner"
+                  #comment ""
+                  #text "\n  "
+                #text "\n    "
+                #comment "?lit$#$"
+                <span class="setting-state visually-hidden">
+                  #comment "?lit$#$"
+                  #text "Default"
+                #text "\n  "
+              #text "\n              "
+              #comment "?lit$#$"
+              #text "\n              "
+              #comment "?lit$#$"
+              <p class="hint setting-help" id="help-card_year_scroll" hidden="">
+                #comment "?lit$#$"
+                #text "The months go on up and down inside the card, in rows that read well. Off shows one year at a time, all twelve months in the card’s height, for a wall that should show the year at a glance."
+              #text "\n            "
+            #comment ""
+            #comment ""
             <div class="setting" data-setting="card:year.months">
               #text "\n              "
               #comment "?lit$#$"
               <div class="setting-head folds has-facts">
                 #text "\n    "
                 #comment "?lit$#$"
-                <button type="button" class="setting-text setting-toggle" data-focus="fold:card:year.months" data-field="card:year.months" aria-expanded="false" aria-label="Months Side by Side, Month Columns, Automatic">
+                <button type="button" class="setting-text setting-toggle" data-focus="fold:card:year.months" data-field="card:year.months" aria-expanded="false" aria-label="Months Side by Side, Only in Month Columns. Year opens in Planner., Automatic">
                   #text "\n            "
                   #comment "?lit$#$"
                   <span class="setting-name">
@@ -398,7 +472,7 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
                       #text "\n  "
                     <span>
                       #comment "?lit$#$"
-                      #text "Month Columns"
+                      #text "Only in Month Columns. Year opens in Planner."
                   #comment ""
                   #text "\n  "
                 #text "\n    "
@@ -717,6 +791,8 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
             #comment "?"
             #text "\n  "
           #comment ""
+          #text "\n      "
+          #comment "?lit$#$"
           #text "\n      "
           #comment "?lit$#$"
           #text "\n      "

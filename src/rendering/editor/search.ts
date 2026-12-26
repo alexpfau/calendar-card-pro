@@ -39,22 +39,15 @@ import {
   todoListFieldIndex,
 } from './field-index';
 import { fullSizeModeWords } from './full-size';
-import {
-  CALENDAR_FILTER_GATE,
-  CALENDAR_GATE,
-  type GateData,
-  HAS_CALENDAR,
-  needsText,
-} from './gates';
+import { CALENDAR_FILTER_GATE, type GateData, needsText } from './gates';
 import * as LayoutLines from './layout-lines';
 import * as EditorLocalize from './localize';
 import { modeNameKey, readersOf, readsField } from './modes';
-import { CALENDARS_BLOCK, STARTING_LAYOUT_BLOCK, TODO_LIST_GROUPS, TODO_LIST_PAGE } from './pages';
+import { CALENDARS_BLOCK, TODO_LIST_GROUPS, TODO_LIST_PAGE } from './pages';
 import {
   type Appearance,
   ENTRY_GROUPS,
   FAMILIES,
-  NARROW_PAGES,
   PAGES,
   type PageDef,
   type PageId,
@@ -70,10 +63,11 @@ import * as Profiles from './profiles';
 import * as Routing from './routing';
 import { LABELED_ACTIONS, cardActionLabelKey } from './schemas/actions';
 import * as Shown from './shown';
+import { isHours, tellingWords } from './small-words';
 import { interpolate } from './strings';
 import { type Describe, SUMMARY_SEPARATOR, wordValue } from './summary';
 import * as TodoList from './todo-list';
-import { todoOnly, todoSetupOf, todosApply, todosMixed } from './todos';
+import { todoOnly, todoSetupOf, todosApply } from './todos';
 import { universeIndex } from './universe';
 import { CARD_TAP_ACTION } from './value';
 import { WORD_LIST_FIELDS, fromPattern } from './word-lists';
@@ -84,7 +78,6 @@ import type * as Types from '../../config/types';
 import { OLD_BLOCKS, type Place, modesOf } from '../../config/v8/layouts';
 import type { Mode } from '../../config/v8/types';
 import * as ViewConfig from '../../config/view';
-import { DRAWN_VIEWS } from '../../config/views';
 import { configuredCalendarName, homeAssistantName } from '../../utils/calendar-names';
 import * as Helpers from '../../utils/helpers';
 
@@ -118,7 +111,7 @@ export type SearchTarget =
   /** An entry's rules, Label & Color by Words, under its Name & Look. */
   | { readonly kind: 'rules'; readonly key: number }
   /** A block of the overview's own: the calendar list, where calendars are also reordered. */
-  | { readonly kind: 'overview'; readonly block: 'calendars' | 'starting_layout' }
+  | { readonly kind: 'overview'; readonly block: 'calendars' }
   /** A to-do list's page, by its key (spec §18.8). */
   | { readonly kind: 'todo-list'; readonly key: number }
   /** A profile's page, by its id, and the control on it a setting's row focuses (backlog item 821). */
@@ -500,6 +493,8 @@ function valueWords(field: IndexedField, value: unknown, ctx: SearchCtx): string
         .join(SUMMARY_SEPARATOR);
     }
   }
+  // The index holds this field as a card without lists has it, which can't start on To-dos.
+  if (field.id === 'card:starting_layout') return ctx.t(`view.option.${String(value)}.label`);
   // The index holds this field as one layout has it, without another's modes.
   if (field.id === 'card:narrow.mode' && typeof value === 'string') {
     return ctx.t(`narrow.mode.option.${value}.label`);
@@ -682,7 +677,8 @@ const sharedForms = new WeakMap<SearchCtx, Readonly<Record<string, unknown>>>();
 function sharedData(ctx: SearchCtx): Readonly<Record<string, unknown>> {
   let data = sharedForms.get(ctx);
   if (data === undefined) {
-    data = Routing.workspaceFormData(ctx.config, 'shared', ctx.plan.pending);
+    // The card's own configuration: the one projected for the search's layout starts in that layout.
+    data = Routing.workspaceFormData(ctx.plan.config as Types.Config, 'shared', ctx.plan.pending);
     sharedForms.set(ctx, data);
   }
   return data;
@@ -783,7 +779,7 @@ function standing(
       return {
         field,
         status: { kind: state.kind, by: state.unmet.field },
-        data: top ? Routing.workspaceFormData(ctx.config, 'shared', ctx.plan.pending) : ctx.data,
+        data: top ? sharedData(ctx) : ctx.data,
         tag:
           state.kind === 'gated'
             ? Plan.needsTag(state.gate, gateData, ctx.language, labelNamer(ctx))
@@ -968,6 +964,8 @@ function cardRow(place: Placed, ctx: SearchCtx): SearchEntry | undefined {
       [heading?.key, 'heading'],
       [headingKey && ctx.t(headingKey), 'heading'],
       [helperKey && ctx.t(helperKey), 'heading'],
+      // The pages it is drawn on as well: Start Date's is How It Opens, beside Days To Show.
+      ...copiedOn(place.id).map((key) => [ctx.t(key), 'heading'] as const),
     );
   }
   // Worded only when a row is drawn: matching never reads them, and a query draws few rows.
@@ -992,6 +990,14 @@ function cardRow(place: Placed, ctx: SearchCtx): SearchEntry | undefined {
     text: folded(texts),
   };
 }
+
+/** The titles of the pages that draw a copy of a setting, which finds it by them too. */
+const copiedOn = (id: FieldId): ReadonlyArray<string> =>
+  PAGES.filter((page) =>
+    page.headings.some((heading) =>
+      heading.fields.some(([each, appearance]) => each === id && appearance === 'copy'),
+    ),
+  ).map((page) => page.titleKey);
 
 /**
  * A row per value a mode has of its own for a setting, which opens the setting in that mode: found
@@ -1336,53 +1342,6 @@ function calendarsRow(ctx: SearchCtx): SearchEntry {
 }
 
 /**
- * The overview's Starting Layout: found by its label, its words from before it had that name, and
- * its layouts, with the layout the card opens in as its value. On a card with lists alone it
- * waits on a calendar, as the overview's withheld block says, and a pick opens the Calendars block.
- *
- * @param ctx - The index's context
- * @returns Its row
- */
-function startingLayoutRow(ctx: SearchCtx): SearchEntry {
-  const key = STARTING_LAYOUT_BLOCK.titleKey;
-  const label = ctx.t(key);
-  // To-dos is one of the starts on a card with to-do lists and a calendar, read with its YAML
-  // (spec §18.1); a card without lists reads `view: todos` as List, as it always did.
-  const todos = todosMixed(ctx.config);
-  const views: ReadonlyArray<Types.SwitcherEntry> = todos ? [...DRAWN_VIEWS, 'todos'] : DRAWN_VIEWS;
-  // Else the layout the overview checks, `view: todos` read as the card reads it.
-  const shown =
-    todos && todoSetupOf(ctx.plan.config as Types.Config, ctx.plan.raw).startsOnTodos
-      ? 'todos'
-      : Routing.switcherStart(ctx.config);
-  const waits = todoOnly(ctx.config);
-  const data: GateData = { card: ctx.data };
-  return {
-    target: { kind: 'overview', block: 'starting_layout' },
-    label,
-    yamlPath: 'view',
-    crumbs: [ctx.t('search.overview')],
-    value: ctx.t(`view.option.${shown}.label`),
-    status: waits ? { kind: 'gated', by: HAS_CALENDAR.field } : { kind: 'live' },
-    ...(waits && {
-      tag: Plan.needsTag(CALENDAR_GATE, data, ctx.language, labelNamer(ctx)),
-      needs: needsText(CALENDAR_GATE, data, ctx.language, labelNamer(ctx)) ?? '',
-    }),
-    tier: 0,
-    essential: true,
-    text: folded([
-      [label, 'label'],
-      [EditorLocalize.lookup('en', key), 'label'],
-      ['view', 'key'],
-      [EditorLocalize.lookup(ctx.language, `${key}.aliases`), 'alias'],
-      [EditorLocalize.lookup('en', `${key}.aliases`), 'alias'],
-      [EditorLocalize.lookup(ctx.language, `${key}.helper`), 'helper'],
-      ...views.map((view): [string, 'option'] => [ctx.t(`view.option.${view}.label`), 'option']),
-    ]),
-  };
-}
-
-/**
  * Rows for each field of one toolbar button, found by its own text and by the button's identity.
  *
  * @param owner - The button
@@ -1429,7 +1388,7 @@ export function buildSearchIndex(ctx: SearchCtx): ReadonlyArray<SearchEntry> {
     rows.push(...ownRows(place, ctx));
   };
   let shared: SearchCtx | undefined;
-  rows.push(calendarsRow(ctx), startingLayoutRow(ctx));
+  rows.push(calendarsRow(ctx));
   const lists = todosApply(ctx.config);
   const listsAlone = todoOnly(ctx.config);
   for (const page of PAGES) {
@@ -1437,11 +1396,7 @@ export function buildSearchIndex(ctx: SearchCtx): ReadonlyArray<SearchEntry> {
     if (TODO_PAGES.has(page.id) && !lists) continue;
     // A card with lists alone has no layout, so no layout's topic, whose values it never reads
     // (spec §18.1, backlog item 608); Card Height is found on Card & Header, as below.
-    if (
-      listsAlone &&
-      (!isUnscopedPage(page.id) || NARROW_PAGES.has(page.id) || YEAR_PAGES.has(page.id))
-    )
-      continue;
+    if (listsAlone && (!isUnscopedPage(page.id) || YEAR_PAGES.has(page.id))) continue;
     rows.push(pageRow(page, ctx));
     if (page.id === 'full_size') rows.push(...fullSizeModeRows(ctx));
     for (const heading of page.headings) {
@@ -1571,7 +1526,12 @@ const PROFILE_SETTINGS: ReadonlyArray<{
   { label: 'profiles.color', focus: 'profile-color', key: 'color' },
   { label: 'profiles.show_in_legend', focus: 'profile-filter', key: 'show_in_legend' },
   { label: 'profiles.hidden_by_default', focus: 'profile-filter', key: 'hidden_by_default' },
-  { label: 'profiles.lane', focus: 'profile-lane', key: 'lane' },
+  {
+    label: 'profiles.lane',
+    focus: 'profile-lane',
+    key: 'lane',
+    aliases: 'profiles.lane.aliases',
+  },
   {
     label: 'profiles.who_sees_it',
     focus: 'profile-visibility',
@@ -2087,6 +2047,12 @@ function aliasIs(entry: SearchEntry, wanted: string): boolean {
   );
 }
 
+/** What a stretch of the day names: Grid's first and last hour. */
+const HOUR_FIELDS: ReadonlyArray<FieldId> = [
+  'layout:time_grid.start_time',
+  'layout:time_grid.end_time',
+];
+
 /** What a row is named by, which a mistyped query is matched against: never its helper. */
 const NAMED_BY: ReadonlySet<MatchSource> = new Set(['label', 'key', 'alias', 'heading']);
 
@@ -2168,19 +2134,40 @@ function holdsLetters(label: string, letters: string): boolean {
  * query of three letters or more whose words no row holds falls back to the labels holding its
  * letters in order.
  *
+ * Its small words count only while what names a row holds them: "opens in" finds Opens In, and "font
+ * size of the day" every row with a font size and a day (`small-words.ts`).
+ *
  * @param index - The index
  * @param query - As typed
+ * @param language - The editor's language, whose small words these are
  * @returns The hits; none for a query of nothing but space
  */
-export function search(index: ReadonlyArray<SearchEntry>, query: string): SearchHit[] {
+export function search(
+  index: ReadonlyArray<SearchEntry>,
+  query: string,
+  language = 'en',
+): SearchHit[] {
   const wanted = fold(query);
   if (wanted === '') return [];
-  const terms = wanted.split(' ');
   const order = new Map(index.map((entry, at) => [entry, at]));
-  let hits: SearchHit[] = index.flatMap((entry) => {
-    const found = match(entry, wanted, terms);
-    return found ? [{ entry, ...found }] : [];
-  });
+  const holding = (words: ReadonlyArray<string>): SearchHit[] =>
+    index.flatMap((entry) => {
+      const found = match(entry, words.join(' '), words);
+      return found ? [{ entry, ...found }] : [];
+    });
+  let terms: ReadonlyArray<string> = wanted.split(' ');
+  let hits = holding(terms);
+  if (!hits.some(({ score }) => score >= SCORE.keyOrAlias)) {
+    const telling = tellingWords(terms, language);
+    if (isHours(query)) {
+      hits = index
+        .filter(({ target }) => target.kind === 'field' && HOUR_FIELDS.includes(target.id))
+        .map((entry) => ({ entry, source: 'alias' as const, score: SCORE.keyOrAlias }));
+    } else if (telling.length < terms.length) {
+      terms = telling;
+      hits = holding(terms);
+    }
+  }
   const letters = wanted.replace(/ /g, '');
   if (hits.length === 0 && letters.length >= 3) {
     hits = index.flatMap((entry) =>
@@ -2261,17 +2248,23 @@ export const RULES_GROUP: FieldId = 'calendar:rules';
  *
  * @param label - The label
  * @param query - As typed
+ * @param language - The editor's language
  * @returns The ranges, in order and apart
  */
 export function highlight(
   label: string,
   query: string,
+  language = 'en',
 ): ReadonlyArray<readonly [start: number, end: number]> {
   const wanted = fold(query);
   if (wanted === '') return [];
   const { folded: text, from } = foldMapped(label);
+  const words = wanted.split(' ');
+  const terms = words.every((term) => holdsTerm(text, term))
+    ? words
+    : tellingWords(words, language);
   return merged(
-    wanted.split(' ').flatMap((term) => {
+    terms.flatMap((term) => {
       const at = termAt(text, term);
       return at < 0 ? [] : [[from[at][0], from[at + term.length - 1][1]] as const];
     }),

@@ -11,7 +11,13 @@
 
 import type { TemplateResult } from 'lit';
 
-import { canonicalToken, limitedGate, notesLimit, toggleAssignee } from './assignees';
+import {
+  assigneesSent,
+  canonicalToken,
+  limitedGate,
+  notesLimit,
+  toggleAssignee,
+} from './assignees';
 import type { Intent, Press } from './checkoff';
 import { isComposing } from './composition';
 import { type Due, type DueState, NO_DUE, dueState, timeFieldStep } from './due';
@@ -1131,10 +1137,10 @@ export function itemSession(
   ): { assignees?: readonly string[]; priority?: Priority | null } => {
     const held = row.meta?.assignees ?? [];
     const level = row.meta?.priority;
+    const people =
+      draft.assignees && assigneesSent(session.model().notesLine?.roster, draft.assignees, held);
     return {
-      ...(draft.assignees !== undefined &&
-        to.assigns &&
-        !sameAssigneeOrder(draft.assignees, held) && { assignees: draft.assignees }),
+      ...(people && to.assigns && !sameAssigneeOrder(people, held) && { assignees: people }),
       ...(draft.priority !== undefined &&
         to.prioritizes &&
         (draft.priority ?? undefined) !== level && { priority: draft.priority }),
@@ -1438,7 +1444,13 @@ export function itemSession(
         // Assignees and priority are kept in the notes, and lost with them (DESIGN A3).
         // Its line as it would go, the assignee and priority picked here included.
         const sent = notesToSend(row.item.description, {
-          ...(draft.assignees !== undefined && { assignees: draft.assignees }),
+          ...(draft.assignees !== undefined && {
+            assignees: assigneesSent(
+              session.model().notesLine?.roster,
+              draft.assignees,
+              row.meta?.assignees,
+            ),
+          }),
           ...(draft.priority !== undefined && { priority: draft.priority }),
         });
         if (target && losesLine(sent, target.keeps.notes)) {
@@ -2050,6 +2062,9 @@ export function addSession(
   followTime();
   requireTime();
 
+  /** Whom it is given to as it goes, by whom the viewer sees then. */
+  const givenTo = () => assigneesSent(session.model().notesLine?.roster, assignees);
+
   // The notes it is added with. A line typed into new notes stays notes; the assignee and priority
   // picked go in the notes line, on a list that takes them (backlog item 817, DESIGN A3).
   const notesFor = (list: ListModel) =>
@@ -2057,7 +2072,7 @@ export function addSession(
       null,
       {
         body: list.keeps.notes && notes.trim() ? notes.trim() : null,
-        ...(list.assigns && assignees.length && { assignees }),
+        ...(list.assigns && { assignees: givenTo() }),
         ...(list.prioritizes && priority !== undefined && { priority }),
       },
       list.keeps.notes,
@@ -2270,7 +2285,7 @@ export function addSession(
       const kept: string[] = [];
       if (list && notes.trim() && !list.keeps.notes)
         kept.push(fill(strings.descriptionNotKept, { list: list.name }));
-      if (list && (assignees.length > 0 || priority !== undefined) && !list.keeps.notes)
+      if (list && (givenTo().length > 0 || priority !== undefined) && !list.keeps.notes)
         kept.push(fill(strings.lineNotKept, { list: list.name }));
       if (list && due.on && dueSet && !list.keeps.date)
         kept.push(fill(strings.dateNotKept, { list: list.name }));

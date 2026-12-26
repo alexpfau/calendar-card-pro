@@ -12,7 +12,8 @@
 import { HELD, fromAgenda, inheritedLayouts, modeNameKey, wordOf } from './layout-lines';
 import { toNested, toWorking } from './profiles';
 import { interpolate } from './strings';
-import { DEFAULT_CONFIG, mergeConfig, toValidNumber } from '../../config/config';
+import { SWITCHER_LAYOUTS, type SwitcherLayout, switcherLayout } from './workspace';
+import { DEFAULT_CONFIG, mergeConfig, resolveToolbar, toValidNumber } from '../../config/config';
 import { overlayConfig, overlayView, pressActionReaches } from '../../config/overlay';
 import { resolveTodoSetup } from '../../config/todo-config';
 import type * as Types from '../../config/types';
@@ -182,6 +183,43 @@ export const fullSizeCard = (raw: Readonly<Record<string, unknown>>): Record<str
   toWorking(composeFullSize(toNested(raw)));
 
 /**
+ * Whether a card opens full size on the To-dos view: one that starts on it, where full size offers it.
+ *
+ * @param raw - The opener, in the editor's working form
+ * @param full - The card opened full size, where the caller has it
+ * @returns `true` where it does
+ */
+export function fullSizeStartsOnTodos(
+  raw: Readonly<Record<string, unknown>>,
+  full: Readonly<Record<string, unknown>> = composeFullSize(toNested(raw)),
+): boolean {
+  const opener = mergeConfig(
+    DEFAULT_CONFIG as unknown as Record<string, unknown>,
+    raw as Record<string, unknown>,
+  ) as unknown as Types.Config;
+  return (
+    readStarts(full, 'mixed').offered.includes('todos') &&
+    resolveTodoSetup(raw, opener).startsOnTodos
+  );
+}
+
+/**
+ * The full-size card with what it settles by being full size said in words, since the preview's card
+ * has no overlay's frame to tell it: a Day List under a small month, left automatic, runs on there
+ * (`ViewConfig.monthNarrowScroll`).
+ *
+ * @param full - The composed card, in v8's shape
+ * @returns The configuration the preview's card is handed
+ */
+function asOpened(full: Readonly<Record<string, unknown>>): Record<string, unknown> {
+  const month = isConfigBlock(full.month) ? full.month : {};
+  const list = isConfigBlock(month.day_list) ? month.day_list : {};
+  const asked = list.narrow_scroll;
+  if (asked === 'on' || asked === 'off' || typeof asked === 'boolean') return { ...full };
+  return { ...full, month: { ...month, day_list: { ...list, narrow_scroll: 'on' } } };
+}
+
+/**
  * What the preview draws on Full-Size Settings: the card as full size opens it (`fullSizeCard`), in
  * the layout it opens in, at the height it takes there with nothing to fill. A card that starts on
  * To-dos opens full size on it where full size offers it, which `start` says; the layout To-dos
@@ -203,20 +241,31 @@ export const fullSizePreview = memoizeLast(
     readonly start?: 'todos';
   } => {
     const view = fullSizeView(raw);
-    const opener = mergeConfig(
-      DEFAULT_CONFIG as unknown as Record<string, unknown>,
-      raw as Record<string, unknown>,
-    ) as unknown as Types.Config;
     const full = composeFullSize(toNested(raw));
-    const offers = readStarts(full, 'mixed').offered.includes('todos');
-    if (!offers || !resolveTodoSetup(raw, opener).startsOnTodos) {
-      return { view, config: toWorking(full) };
+    if (!fullSizeStartsOnTodos(raw, full)) {
+      return { view, config: toWorking(asOpened(full)) };
     }
     const views = Array.isArray(full.views) ? (full.views as unknown[]) : VIEW_NAMES;
     const first = { ...full, views: [...new Set([full.view, ...views])] };
-    return { view, config: toWorking(first), start: 'todos' };
+    return { view, config: toWorking(asOpened(first)), start: 'todos' };
   },
 );
+
+/**
+ * The layouts full size can show that count days: the one it opens in, and those its Layout Switcher
+ * offers. Month draws its weeks and Year its months, so with those alone Days To Show does nothing.
+ *
+ * @param config - The configuration as the editor holds it
+ * @returns The layouts, in the switcher's order
+ */
+export function fullSizeCounts(config: Readonly<Types.Config>): ReadonlyArray<SwitcherLayout> {
+  const start = switcherLayout(fullSizeView(config));
+  const { show, viewSwitcher, switcherViews } = resolveToolbar(fullSizeToolbarConfig(config));
+  const offered = show && viewSwitcher ? switcherViews.map(switcherLayout) : [];
+  return SWITCHER_LAYOUTS.filter(
+    (each) => (each === 'agenda' || each === 'grid') && (each === start || offered.includes(each)),
+  );
+}
 
 /** The full-size card's configuration without `overlay:`, by the configuration it is built from. */
 const withoutOwn = new WeakMap<object, Record<string, unknown>>();

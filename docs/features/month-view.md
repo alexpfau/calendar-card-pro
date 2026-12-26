@@ -77,8 +77,8 @@ beside the month where the card is wide. Where not even
 the small month and a line of its list fit, the weeks stand alone and scroll, and a tap on a date
 opens its events in the [Day Panel](#the-day-panel).
 
-In the [visual editor](/features/editor#options-for-the-selected-view), the circle on a layout's
-row under **Layouts** chooses the layout the card opens with. Select the **Month** row itself to
+In the visual editor, [Start & Layout Switcher](/features/editor#where-the-card-opens) chooses the
+layout the card opens in. Open the **Month** row under **Layouts** to
 change how the month looks, such as its weekend and today shading under **Days**. Its height is
 on **Size & Spacing**; see [How Tall the Month Is](#how-tall-the-month-is).
 
@@ -135,8 +135,8 @@ while that month is today's, and otherwise by the month it goes to, such as "Jan
 
 ### Opening a Day Inside the Card
 
-A tap anywhere on a day opens it large inside the card, hour by hour, and **← Month** over its name
-comes back. An event and "+N more" keep their own tap, and on a [narrow month](#the-narrow-month) a
+A tap anywhere on a day opens it large inside the card, hour by hour, and **← Month** beside its
+name comes back. An event and "+N more" keep their own tap, and on a [narrow month](#the-narrow-month) a
 tap selects a day as before; the day's name over the list opens it. For a quick look in the
 [Day Panel](#the-day-panel) instead, or to have a tap do nothing, set `day_tap_action`:
 
@@ -835,9 +835,9 @@ in Wide Month** on Month's Event Appearance, beside the sizes the Day List and t
   fits goes behind "+N more". A to-do list's own
   [`text_scale`](/features/people#a-profiles-lists) does the same for its to-do lines.
 
-## 🧰 Month in the View Switcher
+## 🧰 Month in the Layout Switcher
 
-The toolbar's [view switcher](/features/header-toolbar#switching-between-layouts) offers Month
+The toolbar's [layout switcher](/features/header-toolbar#switching-between-layouts) offers Month
 with the other layouts by default. Month shows six weeks, so a card that can switch to it loads
 those weeks with its own days. To keep a card's loading small, name the layouts the switcher
 offers in `view_switcher_layouts` and leave Month out:
@@ -848,8 +848,8 @@ toolbar:
   view_switcher_layouts: [list, grid]
 ```
 
-In the visual editor, that is **View Switcher offers** under Card & Header › Toolbar: uncheck
-Month to take it out.
+In the visual editor, that is **Layouts in Switcher** on
+[Start & Layout Switcher](/features/editor#where-the-card-opens): uncheck Month to take it out.
 
 `hide_when_empty` counts Month's events only from its `start_date` on, or from today for Tomorrow,
 Start of Week or no `start_date`, so earlier events in the month never keep an otherwise empty

@@ -180,7 +180,7 @@ back to `2px`.
 `title_font_size` takes any CSS font size, as the
 [date column's font sizes](#date-column-customization) do. A value that is not one is ignored,
 and the title keeps Home Assistant's card header size. The header can also hold a
-[toolbar](/features/header-toolbar) with arrows to page through the dates, a view switcher and an
+[toolbar](/features/header-toolbar) with arrows to page through the dates, a layout switcher and an
 add-event button.
 
 Colors can be written as:

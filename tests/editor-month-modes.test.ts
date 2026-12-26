@@ -18,6 +18,9 @@ import {
   stateWordOf,
   valueOf,
 } from './helpers/editor-host';
+import type * as Types from '../src/config/types';
+import { toRuntime } from '../src/config/v8/runtime';
+import { monthNarrowScroll, monthScroll, smallMonthConfig } from '../src/config/view';
 import type { FieldId } from '../src/rendering/editor/field-index';
 
 const SCROLL = 'layout:month.scroll' as FieldId;
@@ -91,6 +94,64 @@ describe('a setting of Month’s', () => {
     },
   );
 
+  it('writes whether the list under the month goes on where the card reads it', async () => {
+    const under = 'layout:month.narrow_scroll' as FieldId;
+    for (const mode of ['full_month', 'day_list']) {
+      const editor = await on(card({ mode }), under);
+      await changeField(editor, under, 'on');
+      expect(valueOf(editor, under)).toBe('on');
+      const saved = lastConfig(editor)!;
+      expect(saved.month).toEqual({ mode, day_list: { narrow_scroll: 'on' } });
+      const drawn = smallMonthConfig(toRuntime(saved) as unknown as Types.Config);
+      expect(monthNarrowScroll(drawn, false)).toBe(true);
+      expect(text(lineOf(editor, under))).not.toContain('Same as the Default');
+      expect(text(lineOf(editor, under))).toContain('Reset (Full Size Only)');
+      await press(editor, `[data-focus="reset:${under}"]`);
+      expect(lastConfig(editor)!.month).toEqual({ mode });
+    }
+  });
+
+  it.each(['full_month', 'weeks', 'day_list'])(
+    'calls it the default in Stored Settings only where it is, in %s',
+    async (mode) => {
+      for (const [value, isDefault] of [
+        ['on', false],
+        ['off', false],
+        ['auto', true],
+      ] as const) {
+        const editor = await mountEditor(card({ mode, day_list: { narrow_scroll: value } }));
+        await press(editor, '[data-focus="more:audit"]');
+        const row = text($(editor, '[data-audit="month.day_list.narrow_scroll"]'));
+        expect([value, row.includes('Same as the Default')]).toEqual([value, isDefault]);
+        document.body.replaceChildren();
+      }
+    },
+  );
+
+  it('writes it there where the YAML holds a line for all of Month, which nothing reads', async () => {
+    const under = 'layout:month.narrow_scroll' as FieldId;
+    const editor = await on(card({ narrow_scroll: 'off' }), under);
+    expect([valueOf(editor, under), stateWordOf(editor, under)]).toEqual(['auto', 'Default']);
+    await changeField(editor, under, 'on');
+    const saved = lastConfig(editor)!;
+    expect(saved.month).toEqual({ narrow_scroll: 'off', day_list: { narrow_scroll: 'on' } });
+    const drawn = smallMonthConfig(toRuntime(saved) as unknown as Types.Config);
+    expect(monthNarrowScroll(drawn, false)).toBe(true);
+  });
+
+  it('says for Weeks alone whether they scroll, as the card then reads it', async () => {
+    const editor = await on(card({ mode: 'weeks', scroll: 'on' }), SCROLL);
+    await press(editor, '[data-focus="mode:weeks"]');
+    expect(text(setting(editor, SCROLL))).toContain('Also on shorter cards');
+    await press(editor, `button[data-field="${SCROLL}"]`);
+    await changeField(editor, SCROLL, 'off');
+    const saved = lastConfig(editor)!;
+    expect(saved.month).toEqual({ mode: 'weeks', scroll: 'on', weeks: { scroll: 'off' } });
+    expect(monthScroll(toRuntime(saved) as unknown as Types.Config)).toBe('off');
+    await press(editor, '[data-focus="mode:full_month"]');
+    expect(setting(editor, SCROLL)).toBeNull();
+  });
+
   it('says on Reset where it goes, and takes its own line alone', async () => {
     const editor = await on(card({ scroll: 'off', day_list: { scroll: 'on' } }), SCROLL);
     expect(text(lineOf(editor, SCROLL))).toContain('Reset (Automatic)');
@@ -152,7 +213,7 @@ describe('Stored Settings', () => {
     expect(row('month.day_list.weather.position')).not.toBeNull();
     await press(editor, '[data-audit="month.day_list.scroll"] button');
     const strip = [...row('month.day_list.scroll')!.querySelectorAll('[data-focus^="strip:"]')];
-    expect(strip.map(text)).toEqual(['Change Here', 'Open in Which Events', 'Reset']);
+    expect(strip.map(text)).toEqual(['Change Here', 'Open in How It Opens', 'Reset']);
     (strip[2] as HTMLElement).click();
     await editor.updateComplete;
     expect(lastConfig(editor)!.month).toEqual({
@@ -191,7 +252,7 @@ describe('Stored Settings', () => {
 
   it('lists a line that does nothing in its mode here alone, and claims nothing beside its setting', async () => {
     const month = {
-      weeks: { scroll: 'on' },
+      full_month: { scroll: 'on' },
       day_list: { min_day_width: 200, cell_event_font_size: '20px', multiday_banners: false },
     };
     const editor = await mountEditor(card(month));

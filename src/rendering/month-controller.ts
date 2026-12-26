@@ -9,7 +9,7 @@ import type { TemplateResult } from 'lit';
 import * as Activation from './activation';
 import { isTileIndicator } from './leaves';
 import * as MonthRender from './month';
-import { MonthDays, READ } from './month-days';
+import { COVERED_NAME, MonthDays, READ } from './month-days';
 import { MonthRun } from './month-run';
 import { joinPage } from './months-held';
 import type * as Overlay from './overlay';
@@ -723,7 +723,7 @@ export class MonthController {
       (scaleLines.size !== this.monthScaleLines.size ||
         [...scaleLines].some(([scale, lines]) => this.monthScaleLines.get(scale) !== lines));
     if (scalesMoved) {
-      Logger.debug(`Month lines by text scale: ${JSON.stringify([...scaleLines])}`);
+      Logger.debug(`Month lines by text scale: ${JSON.stringify(Object.fromEntries(scaleLines))}`);
       this.monthScaleLines = scaleLines;
     }
     const next = MonthRender.measureMonthCapacity(this._host.renderRoot());
@@ -828,7 +828,8 @@ export class MonthController {
     this._watchMonthList();
     if (!drawn) return;
     this._writeMonthListMin();
-    if (drawn.count === 0) return;
+    const { count } = drawn;
+    if (count === 0) return;
     const geometry = MonthListFit.measureMonthList(this._host.renderRoot(), this.monthListGrows);
     if (!geometry) return;
     const shown = MonthListFit.fitMonthList(geometry);
@@ -842,7 +843,7 @@ export class MonthController {
       if (settlesRing) this._host.requestUpdate();
       return;
     }
-    Logger.debug(`Month list ${drawn.day}: ${shown} of ${drawn.count} events fit`);
+    Logger.debug(`Month list ${drawn.day}: ${shown} of ${count} events fit`);
     this.monthListFit = { day: drawn.day, shown };
     this._host.requestUpdate();
   }
@@ -1482,7 +1483,7 @@ export class MonthController {
       else this._days.focusInstead(gone, FormatUtils.getLocalDateKey(day));
     }
     // The day's name goes behind the way back, which says the same day.
-    if (this._host.focusedInCard()?.closest('.month-days-covered .month-day-list-header')) {
+    if (this._host.focusedInCard()?.closest(COVERED_NAME)) {
       const back = this._host.renderRoot().querySelector<HTMLElement>('.month-return');
       back?.focus({ preventScroll: true });
     }

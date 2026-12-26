@@ -16,6 +16,8 @@ toolbar:
   reset: true
 year:
   mode: planner
+  planner:
+    scroll: off # all twelve months in view
   sources:
     - trips
     - birthdays
@@ -62,9 +64,9 @@ profiles:
 
 ## 🖥️ Across or Upright
 
-This card is for a screen that hangs across: `mode: planner` gives each month a row and each date a column, so a trip reads from left to right.
+This card is for a screen that hangs across: `mode: planner` gives each month a row and each date a column, so a trip reads from left to right. `scroll: off` fits all twelve rows into the card, where the planner would otherwise keep roomier rows, about nine months on a wall tablet, and scroll to the rest. See [All Twelve Months at Once](/features/year-view#all-twelve-months-at-once).
 
-A screen that hangs upright suits months as columns, with the days running down:
+A screen that hangs upright suits months as columns, with the days running down. These lines take the place of `mode` and `planner`:
 
 ```yaml
 year:

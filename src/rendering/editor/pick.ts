@@ -32,6 +32,8 @@ export type PickTarget =
        * the first one drawn there; the first again where it is not drawn.
        */
       readonly field?: FieldId;
+      /** The line of `overlay:` it is, under Also Set for Full Size, by its path in the YAML. */
+      readonly line?: string;
     }
   /**
    * The page of what a legend chip stands for: the profile its `data-calendar` names
@@ -61,6 +63,12 @@ export type PickTarget =
    */
   | { readonly todosView: true };
 
+/** The headings of the card's own pages whose settings the full-size card has under its Toolbar. */
+const TOOLBAR_HEADINGS: ReadonlySet<string> = new Set([
+  'card_header/heading_toolbar',
+  'start/heading.switching',
+]);
+
 /**
  * Where a part opens while the preview draws the card as full size opens it, on Full-Size
  * Settings: the toolbar's parts open the full-size card's own Toolbar there, at the setting of the
@@ -69,12 +77,21 @@ export type PickTarget =
  * the to-do parts its opener owns, the sidebar, the rail and the rows. The sidebar's button is the
  * full-size card's own, as its other controls are.
  *
+ * A part whose one setting `overlay:` has a line of its own for opens that line, since a change of
+ * the card's would leave full size as it is.
+ *
  * @param target - Where the part opens on the card's own pages
+ * @param ownLine - The line `overlay:` holds for a setting, by its path in the YAML
  * @returns Where it opens for the full-size card
  */
-export function fullSizeTarget(target: PickTarget): PickTarget {
-  if (!('page' in target) || target.page !== 'card_header') return target;
-  if (target.heading !== 'heading_toolbar') return target;
+export function fullSizeTarget(
+  target: PickTarget,
+  ownLine: (field: FieldId) => string | undefined = () => undefined,
+): PickTarget {
+  if (!('page' in target)) return target;
+  const line = target.field && ownLine(target.field);
+  if (line !== undefined) return { page: 'full_size', heading: 'heading.full_size_more', line };
+  if (!TOOLBAR_HEADINGS.has(`${target.page}/${target.heading}`)) return target;
   const field = target.field?.replace(/^card:toolbar\./, 'actions:overlay.toolbar.');
   return { page: 'full_size', heading: 'heading_toolbar', ...(field !== undefined && { field }) };
 }
@@ -94,14 +111,13 @@ export const PICK_PARTS: ReadonlyArray<readonly [selectors: string, target: Pick
   ['.legend-chip', { calendar: true }],
   ['.custom-button', { page: 'card_header', heading: 'toolbar.buttons.heading' }],
   ['.card-header', { page: 'card_header', heading: 'heading.general' }],
-  // The switcher opens Layouts in Switcher, under the Controls that hold its on and off, in
-  // either form: its segments, or the button a narrow card collapses it into and that button's
-  // menu.
+  // The switcher opens Layouts in Switcher, in either form: its segments, or the button a narrow
+  // card collapses it into and that button's menu.
   [
     '.view-switcher, .view-switcher-collapsed',
     {
-      page: 'card_header',
-      heading: 'heading_toolbar',
+      page: 'start',
+      heading: 'heading.switching',
       field: 'card:toolbar.view_switcher_layouts',
     },
   ],
@@ -155,7 +171,7 @@ export const PICK_PARTS: ReadonlyArray<readonly [selectors: string, target: Pick
   ['.lane-header[data-lane^="profile:"], .lane-header[data-lane^="profile:"] *', { profile: true }],
   [
     '.lane-header, .lane-header *, .lane-corner, .lane-cell, .lane-band, .lane-rail',
-    { page: 'events', heading: 'heading_lanes', field: 'layout:lanes' },
+    { page: 'opening', heading: 'heading_lanes', field: 'layout:lanes' },
   ],
   // An icon inside an all-day title pill is drawn twice, the copy under it included.
   [
@@ -264,7 +280,7 @@ export const PICK_PARTS: ReadonlyArray<readonly [selectors: string, target: Pick
   ['.event-gap-row', { page: 'size_spacing', heading: 'heading_event_rows' }],
   ['.grid-axis', { page: 'size_spacing', heading: 'heading_hour_labels', scope: 'grid' }],
   ['.grid-rules', { page: 'size_spacing', heading: 'heading_across_the_grid', scope: 'grid' }],
-  ['.grid-container', { page: 'which_events', heading: 'heading_hours', scope: 'grid' }],
+  ['.grid-container', { page: 'opening', heading: 'heading_hours', scope: 'grid' }],
   // A Narrow Month's day, and its dots, open what made it narrow, under Wide or Narrow Month; a
   // wide one's, and the rest of the weeks, open the card's size, which sets how many lines a day
   // holds before "+N more".
@@ -275,6 +291,26 @@ export const PICK_PARTS: ReadonlyArray<readonly [selectors: string, target: Pick
       heading: 'heading_narrow_cards',
       scope: 'month',
       field: 'layout:month.min_day_width',
+    },
+  ],
+  // Around the days of a list that goes on: the way back to earlier ones, and that more are loading.
+  [
+    '.month-days-back, .month-days-status',
+    {
+      page: 'opening',
+      heading: 'heading_month_modes',
+      scope: 'month',
+      field: 'layout:month.scroll',
+    },
+  ],
+  // The day's name under a small month whose list goes on, and the button that folds the month there.
+  [
+    '.month-foot, .month-fold',
+    {
+      page: 'opening',
+      heading: 'heading_month_modes',
+      scope: 'month',
+      field: 'layout:month.narrow_scroll',
     },
   ],
   // The Day List, its room and its "+N more" open Narrow Month Height, whose room the list fits
@@ -300,7 +336,7 @@ export const PICK_PARTS: ReadonlyArray<readonly [selectors: string, target: Pick
   ],
   ['.year-item-when', { page: 'year', heading: 'heading.year_countdown' }],
   [
-    '.year-bar, .year-mark, .year-icons, .year-repeat, .year-item, .year-wash-name, .columns-bar, .columns-on, .columns-shade-name',
+    '.year-bar, .year-mark, .year-icons, .year-repeat, .year-item, .year-often-thing, .year-wash-name, .columns-bar, .columns-on, .columns-shade-name',
     { source: true },
   ],
   [
@@ -347,8 +383,8 @@ export const TODO_PICK_PARTS: ReadonlyArray<readonly [selectors: string, target:
   [
     '.todos-entry',
     {
-      page: 'card_header',
-      heading: 'heading_toolbar',
+      page: 'start',
+      heading: 'heading.switching',
       field: 'card:toolbar.view_switcher_layouts',
     },
   ],

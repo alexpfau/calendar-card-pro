@@ -15,7 +15,7 @@ import { MINUTE_STEPS } from '../../../config/minute-step';
 import { OVERLAY_SIZES } from '../../../config/overlay';
 import type { Layout } from '../../../config/v8/types';
 import * as Helpers from '../../../utils/helpers';
-import { FULL_SIZE_KEY, fullSizeToolbarConfig } from '../full-size';
+import { FULL_SIZE_KEY, fullSizeCounts, fullSizeToolbarConfig } from '../full-size';
 import type { HaFormSchema } from '../ha-form';
 import { RETURN_DEVICES, returnsAfter } from '../idle-return';
 import { fullStart, modeNameKey, wordOf } from '../layout-lines';
@@ -146,7 +146,7 @@ export function cardActionLabelKey(action: string): string {
  * builds none of the card's own (spec §18.4).
  *
  * @param language - Effective language code
- * @param switcher - Whether the full-size toolbar draws its view switcher
+ * @param switcher - Whether the full-size toolbar draws its layout switcher
  * @param todos - Whether the card has to-do lists and a calendar, so its switcher can offer To-dos
  * @param calendars - Whether the card has a calendar, or no list at all
  * @param lists - Whether the card has to-do lists, so its toolbar has a Sidebar Button
@@ -192,7 +192,7 @@ function fullSizeToolbarControls(
  *   keeps `open_links` out
  * @param fullSizeToolbar - Whether the card opened full size shows its toolbar, which its
  *   controls depend on
- * @param fullSizeSwitcher - Whether that toolbar draws its view switcher, which the layouts it
+ * @param fullSizeSwitcher - Whether that toolbar draws its layout switcher, which the layouts it
  *   offers depend on
  * @param todos - Whether the card has to-do lists and a calendar, so that switcher can offer To-dos
  * @param calendars - Whether the card has a calendar, or no list at all: what that toolbar's
@@ -200,6 +200,7 @@ function fullSizeToolbarControls(
  * @param lists - Whether the card has to-do lists, which gives that toolbar its Sidebar Button
  * @param cardTaps - Whether the card's own tap is set, which a day then takes until given one
  * @param returns - Whether the card goes back to its start after some minutes
+ * @param days - Whether full size can show a layout that counts days
  * @returns The panel's schema
  */
 const actionsSchema = Helpers.memoizeLast(
@@ -216,6 +217,7 @@ const actionsSchema = Helpers.memoizeLast(
     returns: boolean,
     layout: Layout,
     modes: string,
+    days: boolean,
   ): HaFormSchema[] => [
     // Named as the card's, on keys of their own: `tap_action` and `hold_action` stay the terms
     // other labels are built on (Day Tap Action, a toolbar button's Tap Action).
@@ -269,7 +271,7 @@ const actionsSchema = Helpers.memoizeLast(
     // other option of the overlay is YAML's, listed on that page. A card with lists alone opens on
     // its To-dos view, with no layout or days to choose.
     blockScope('overlay', [
-      ...(calendars ? fullSizeStart(language, layout, modes.split(',')) : []),
+      ...(calendars ? fullSizeStart(language, layout, modes.split(','), days) : []),
       // How large it is drawn, a card with lists alone included.
       select(language, 'size', OVERLAY_SIZES, 'overlay.size'),
       // Its own key: the card's Show Toolbar names the card's toolbar. The controls are named as
@@ -305,12 +307,14 @@ const actionsSchema = Helpers.memoizeLast(
  * @param language - Editor language
  * @param layout - The layout it opens in
  * @param words - The modes it can draw there, in the words of the layout's page
+ * @param days - Whether it can show a layout that counts days
  * @returns The fields
  */
 function fullSizeStart(
   language: string,
   layout: Layout,
   words: ReadonlyArray<string>,
+  days: boolean,
 ): HaFormSchema[] {
   const modes = words.map((word) => ({
     value: word,
@@ -321,7 +325,7 @@ function fullSizeStart(
     select(language, 'view', SWITCHER_LAYOUTS, 'view'),
     { name: 'mode', selector: { select: { mode: 'dropdown', options: [...same, ...modes] } } },
     { name: 'modes', selector: { select: { mode: 'list', multiple: true, options: modes } } },
-    number('days_to_show', 1),
+    ...(days ? [number('days_to_show', 1)] : []),
   ];
 }
 
@@ -347,5 +351,6 @@ export function buildActionsSchema(ctx: SchemaCtx): HaFormSchema[] {
     returnsAfter((ctx.config as { idle_return?: { minutes?: unknown } }).idle_return?.minutes),
     full.layout,
     full.every.map(wordOf).join(),
+    fullSizeCounts(ctx.config).length > 0,
   );
 }

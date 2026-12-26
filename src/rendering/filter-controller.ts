@@ -136,8 +136,17 @@ export class FilterController {
    */
   private _only: string | null = null;
 
-  /** What the menu's status region last said, after Show all, Hide all or Only there. */
-  private _status = '';
+  /**
+   * What the menu's status region last said, after Show all, Hide all or Only there: nothing once
+   * the visibility conditions hide or show anything else, since it may name whom they hide now.
+   */
+  private get _status(): string {
+    return this._said && this._said.gone === this._host.goneIds() ? this._said.words : '';
+  }
+  private set _status(words: string) {
+    this._said = words === '' ? undefined : { words, gone: this._host.goneIds() };
+  }
+  private _said?: { readonly words: string; readonly gone: ReadonlySet<string> };
 
   /** The hidden set Only makes for a key (`_onlyHidden`), and what it was made from. */
   private _onlyHiddenMemo?: {

@@ -141,24 +141,49 @@ export interface LayoutModes {
 }
 
 /**
- * A layout's modes as its block says. `modes` unwritten, or no list, offers every one; one that
- * names none leaves the layout's own `mode`. A `mode` outside the list is read as the list's first.
- * A Time Grid of one day is Day, and offers nothing else.
+ * Every mode a card can draw a layout in, whatever it offers: a Time Grid of one day is Day alone.
+ *
+ * @param config - A configuration in v8's shape
+ * @param layout - The layout
+ * @returns The modes, in the menu's order
+ */
+export function drawableModes(config: Raw, layout: Layout): ReadonlyArray<Mode> {
+  if (layout === 'time_grid') {
+    const days = nearest(config, { layout, mode: 'days' }, 'days_to_show')?.value;
+    if (toValidNumber(days, 1) === 1) return ['day'];
+  }
+  return modesOf(layout);
+}
+
+/**
+ * The modes a layout offers where nothing written says which: every one but those that have to be
+ * named (`ModeDef.named`), as the mode it opens in is.
+ *
+ * @param layout - The layout
+ * @param opens - The mode it opens in
+ * @returns The modes, in the menu's order
+ */
+export function unwrittenModes(layout: Layout, opens: Mode): ReadonlyArray<Mode> {
+  const { modes } = LAYOUTS[layout];
+  return modesOf(layout).filter((each) => each === opens || !modes[each].named);
+}
+
+/**
+ * A layout's modes as its block says. `modes` unwritten, or no list, offers {@link unwrittenModes};
+ * one that names none leaves the layout's own `mode`. A `mode` outside the list is read as the list's
+ * first. A Time Grid of one day is Day, and offers nothing else.
  *
  * @param config - A configuration in v8's shape
  * @param layout - The layout
  * @returns The modes
  */
 export function layoutModes(config: Raw, layout: Layout): LayoutModes {
-  if (layout === 'time_grid') {
-    const days = nearest(config, { layout, mode: 'days' }, 'days_to_show')?.value;
-    if (toValidNumber(days, 1) === 1) return { opens: 'day', offered: ['day'] };
-  }
-  const all = modesOf(layout);
+  const all = drawableModes(config, layout);
+  if (all.length === 1) return { opens: all[0], offered: all };
   const block = config[layout];
   const { mode, modes } = isConfigBlock(block) ? block : ({} as Record<string, unknown>);
   const opens = all.find((each) => each === mode) ?? LAYOUTS[layout].opens;
-  if (!Array.isArray(modes)) return { opens, offered: all };
+  if (!Array.isArray(modes)) return { opens, offered: unwrittenModes(layout, opens) };
   const named = (modes as unknown[]).filter((each): each is Mode => all.includes(each as Mode));
   if (named.length === 0) return { opens, offered: [opens] };
   return {

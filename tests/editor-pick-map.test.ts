@@ -238,6 +238,18 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
+/** Gives a card heights, which happy-dom has none of: a screen's, with its weeks 100 px each. */
+function standTall(): void {
+  for (const name of ['offsetHeight', 'clientHeight', 'scrollHeight'] as const) {
+    vi.spyOn(HTMLElement.prototype, name, 'get').mockImplementation(function (this: HTMLElement) {
+      if (this.matches('.content-container, ha-card')) return 900;
+      if (this.matches('.month-track, .month-track-weeks, .month-weeks')) return 600;
+      if (this.matches('.month-week')) return 100;
+      return this.matches('.month-weekdays, .month-day-list-heading, [data-day]') ? 40 : 0;
+    });
+  }
+}
+
 describe('Pick From Preview part map', () => {
   it('matches every selector it holds in some layout, and leaves no drawn part unmapped', async () => {
     const matched = new Set<string>();
@@ -249,6 +261,7 @@ describe('Pick From Preview part map', () => {
     const layouts: ReadonlyArray<{
       view: Types.EffectiveView;
       width?: number;
+      tall?: boolean;
       overrides?: Record<string, unknown>;
     }> = [
       { view: 'list' },
@@ -277,8 +290,19 @@ describe('Pick From Preview part map', () => {
       { view: 'grid', overrides: { start_date: 'today-1' } },
       { view: 'month' },
       { view: 'month', width: 375 },
+      // And on a card with room for a list that goes on under its weeks, which the fold needs.
+      {
+        view: 'month',
+        width: 375,
+        tall: true,
+        overrides: {
+          config_version: 8,
+          month: { mode: 'day_list', day_list: { narrow_scroll: 'on' } },
+        },
+      },
     ];
-    for (const { view, width, overrides } of layouts) {
+    for (const { view, width, tall, overrides } of layouts) {
+      if (tall) standTall();
       const card = await mount(view, width, overrides);
       const root = card.shadowRoot!;
       for (const [selectors] of PICK_PARTS) {
@@ -347,7 +371,8 @@ describe('Pick From Preview part map', () => {
       '.grid-day-body ⊃ div.grid-day-plane',
       '.grid-day-body ⊃ div.grid-event-backdrop-rules',
       '.grid-event-overflow ⊃ button.grid-event-overflow-label',
-      '.grid-more ⊃ bdi',
+      '.grid-more ⊃ span',
+      '.grid-more ⊃ span.grid-more-words',
       '.lane-cell ⊃ div.column-events.with-event-gap',
       '.legend-button ⊃ svg.toolbar-button-icon',
       '.legend-chip[data-calendar^="profile:"] ⊃ ha-icon.ccp-avatar-mdi',
@@ -391,6 +416,10 @@ describe('Pick From Preview part map', () => {
       '.month-day-list-date ⊃ span.month-day-list-form',
       '.month-day-list-date ⊃ span.month-day-list-name',
       '.month-day-list-date ⊃ span.month-day-list-rest',
+      '.month-day-list-rows ⊃ div.month-day-list-empty',
+      '.month-day-list-rows ⊃ span',
+      '.month-day-list-rows ⊃ span.label-name',
+      '.month-fold ⊃ span',
       '.month-narrow-marks ⊃ span.month-narrow-mark',
       '.month-separator ⊃ div.month-separator-line',
       '.month-separator ⊃ span.month-separator-label',
@@ -474,6 +503,8 @@ describe('Pick From Preview part map', () => {
       '.grid-today layout:time_grid.today_background_color',
       '.grid-day-body layout:time_grid.hour_height',
       '.month-narrow-marks, .month-narrow .month-day layout:month.min_day_width',
+      '.month-days-back, .month-days-status layout:month.scroll',
+      '.month-foot, .month-fold layout:month.narrow_scroll',
       '.month-day-list-more, .month-day-list-rows, .month-day-list layout:month.narrow_card_height',
       '.year-pill, .columns-pill card:year.max_rows',
       '.year-name, .year-month-name, .columns-name card:year.start_month',

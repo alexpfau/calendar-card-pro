@@ -33,7 +33,7 @@ type Raw = Record<string, unknown>;
 
 const STARTS = 'layout:list.start' as FieldId;
 const PICKS = 'layout:list.modes' as FieldId;
-const VIEW = 'display:view' as FieldId;
+const VIEW = 'card:starting_layout' as FieldId;
 
 const card = (rest: Raw = {}): Raw => ({
   type: 'custom:calendar-card-pro',
@@ -54,11 +54,11 @@ async function press(editor: EditorElement, key: string): Promise<void> {
   await editor.updateComplete;
 }
 
-/** Agenda's Which Events, where its modes are. */
+/** Agenda's How It Opens, where its modes are. */
 async function modesPage(config: Raw): Promise<EditorElement> {
   const editor = await mountEditor(config);
   await press(editor, 'layout:agenda');
-  await press(editor, 'nav:which_events');
+  await press(editor, 'nav:opening');
   if ($(editor, '[data-focus="mode:all"]')?.getAttribute('aria-pressed') === 'false') {
     await press(editor, 'mode:all');
   }
@@ -80,9 +80,7 @@ describe('the mode Agenda opens in', () => {
   ])('stays %j as Starting Layout picks Agenda', async (agenda) => {
     for (const view of ['month', 'time_grid']) {
       const editor = await mountEditor(card({ view, agenda }));
-      await goOverview(editor);
-      $(editor, 'input[name="view"][value="list"]')!.click();
-      await editor.updateComplete;
+      await changeField(editor, 'card:starting_layout', 'agenda');
       const { view: starts, ...saved } = lastConfig(editor)!;
       expect(starts ?? 'agenda').toBe('agenda');
       expect(saved).toEqual(card({ agenda }));
@@ -429,7 +427,7 @@ describe('a Reset or a Remove', () => {
     const layout = path.split('.')[0];
     const editor = await mountEditor(card(rest));
     await press(editor, `layout:${layout}`);
-    await press(editor, 'nav:which_events');
+    await press(editor, 'nav:opening');
     const start = layout === 'agenda' ? 'layout:list.start' : 'layout:month.start';
     expect(text($(editor, `[data-focus="reset:${start}"]`))).toBe(`Reset (${word})`);
     const stored = await mountEditor(card(rest));

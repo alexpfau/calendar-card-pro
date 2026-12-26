@@ -248,7 +248,7 @@ describe('Opens In and Viewers Can Pick', () => {
   });
 });
 
-describe('Lanes On and Off', () => {
+describe('Viewers Can Turn Lanes On & Off', () => {
   it('writes only that viewers can’t, and Calendar Lanes says so', async () => {
     const editor = await on(card({ lanes: true }), LANES);
     expect(factsOf(editor, LANES)).toEqual(['Set']);
@@ -268,7 +268,7 @@ describe('Lanes On and Off', () => {
     await changeField(editor, 'card:title' as FieldId, 'Home');
     expect(lastConfig(editor)!.time_grid).toEqual({ lanes_switch: true });
     await editLayout(editor, 'grid');
-    await goPage(editor, 'which_events');
+    await goPage(editor, 'opening');
     await press(editor, focus('mode:day'));
     expect([$(editor, setting(SWITCH)), $(editor, setting(START))]).toEqual([null, null]);
   });
@@ -417,6 +417,29 @@ describe('elsewhere in the editor', () => {
     // Opening in Day draws one day, but how many fit is still said for Several Days.
     expect((await said({ mode: 'day', days_to_show: 5, days })).pop()).toBe(own[1]);
     expect(await said({ mode: 'day', modes: ['day'], days_to_show: 5 })).toHaveLength(0);
+  });
+
+  it('says at which widths a narrow card’s own mode fits, below its width alone', async () => {
+    const grid = async (time_grid: Raw, narrow?: Raw) => {
+      const editor = await on(
+        card(
+          { days_to_show: 5, ...time_grid },
+          { toolbar: { show: true }, ...(narrow && { narrow }) },
+        ),
+        HEIGHT,
+      );
+      const [head, ...rows] = [...editor.shadowRoot!.querySelectorAll('.fit-summary tr')];
+      const at = [...head.children].findIndex((cell) => text(cell) === 'Grid');
+      return rows.map((row) => text(row.children[at]));
+    };
+    const days = await grid({});
+    const day = await grid({ mode: 'day', modes: ['day', 'days'] }, { view: 'agenda' });
+    expect(day).not.toEqual(days);
+    const [phone, column, wide, wider] = await grid({}, { view: 'time_grid', mode: 'day' });
+    expect([phone, column, wide, wider]).toEqual([day[0], day[1], days[2], days[3]]);
+    const other = await grid({ mode: 'day' }, { view: 'time_grid', mode: 'days', below: 1000 });
+    expect(other).toEqual([days[0], days[1], days[2], day[3]]);
+    expect(await grid({}, { mode: 'day' })).toEqual(days);
   });
 
   it.each([

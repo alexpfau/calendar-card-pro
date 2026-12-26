@@ -338,9 +338,7 @@ describe('opening a page', () => {
     expect(formOf(editor, 'content:time_format')).toBeDefined();
 
     await openPageOf(editor, 'content:days_to_show');
-    expect(editor.shadowRoot!.querySelector('.page')!.getAttribute('data-page')).toBe(
-      'which_events',
-    );
+    expect(editor.shadowRoot!.querySelector('.page')!.getAttribute('data-page')).toBe('opening');
     expect(formOf(editor, 'content:days_to_show')).toBeDefined();
   });
 

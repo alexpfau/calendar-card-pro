@@ -12,7 +12,7 @@
  * Home Assistant's dialog draws the preview is `editor-preview-host.test.ts`'s.
  */
 
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import '../src/calendar-card-pro';
 import {
@@ -763,7 +763,7 @@ describe('Split This Calendar on an entry’s page', () => {
     const cards = [...root(editor).querySelectorAll('.split-part')].map(text);
     expect(cards[0]).toContain('Ben · All-day events');
     expect(cards[0]).toContain('Only all-day events · Blue');
-    expect(cards[0]).toContain('Days Ahead: 3 · Events: 1');
+    expect(cards[0]).toContain('Days Shown: 3 · Events: 1');
     expect(cards[0]).toContain('· Soccer Tournament');
     expect(cards[1]).toContain('Events: 2');
     // In the card's own clock: Home Assistant here names no 24-hour preference.
@@ -939,6 +939,34 @@ describe('Split This Calendar on an entry’s page', () => {
     expect(matchAgainst(form).disabled).toBe(false);
   });
 
+  it.each([
+    ['a month', { view: 'month' }, 42],
+    ['two weeks', { view: 'month', month: { mode: 'weeks', weeks: { count: 2 } } }, 14],
+    ['Year', { view: 'year' }, 365],
+  ])('reads the days the card shows, on %s', async (_, card, days) => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 5, 10, 9) });
+    try {
+      const { editor, paths } = await onBensPage(undefined, { card });
+      await press(editor, 'split-row');
+      await press(editor, 'split-next');
+      await press(editor, 'split-next');
+      await settle(editor);
+
+      const [first] = [...root(editor).querySelectorAll('.split-part')].map(text);
+      expect(first).toContain(`Days Shown: ${days} · Events: 1`);
+      const asked = new URLSearchParams(
+        paths
+          .filter((path) => path.startsWith('calendars/calendar.ben?'))
+          .pop()!
+          .split('?')[1],
+      );
+      const span = Date.parse(asked.get('end')!) - Date.parse(asked.get('start')!);
+      expect(span / 86_400_000).toBe(days);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('shows each part’s rule alone where the events cannot be read', async () => {
     const { editor } = await onBensPage(undefined, {
       callApi: () => Promise.reject(new Error('401')),
@@ -951,9 +979,9 @@ describe('Split This Calendar on an entry’s page', () => {
     const cards = [...root(editor).querySelectorAll('.split-part')].map(text);
     expect(cards[0]).toContain('Only all-day events');
     expect(cards[0]).toContain(
-      'Ben’s upcoming events could not be read. The preview shows where they land.',
+      'Ben’s events could not be read. The preview shows where they land.',
     );
-    expect(cards[0]).not.toContain('Days Ahead');
+    expect(cards[0]).not.toContain('Days Shown');
   });
 
   it.each([

@@ -12,13 +12,17 @@
 import { configure } from './v8-candidate';
 import type * as Types from '../../src/config/types';
 import { toRuntime } from '../../src/config/v8/runtime';
+import * as ViewConfig from '../../src/config/view';
 import { toNested } from '../../src/rendering/editor/profiles';
 import { type SplitHow, splitEntry } from '../../src/rendering/editor/split';
 import { entryKeeps, reviewWindow, shownOn } from '../../src/rendering/editor/split-review';
 import { toStoredConfig } from '../../src/rendering/editor/value';
 import * as EventUtils from '../../src/utils/events';
-import { getLocalDateKey } from '../../src/utils/format';
+import { getFirstDayOfWeek, getLocalDateKey } from '../../src/utils/format';
 import { drawnIn } from '../../src/utils/search';
+import { isSource, lastsADay } from '../../src/year/events';
+import { type YearMonth, yearMonths } from '../../src/year/months';
+import { planYear } from '../../src/year/plan';
 import { buildConfig } from '../fixtures';
 
 /** The moment every case is judged at. */
@@ -253,6 +257,39 @@ export function reviewCases(): ReviewCase[] {
       }
     }
   }
+  // Month's days are its weeks': those of a month, of another one, or a count from the start's week.
+  for (const start of [undefined, 'today+30', 'today-9'] as const) {
+    for (const month of [{}, { start: 'week', weeks: 1 }, { start: 'week', weeks: 3 }] as const) {
+      cases.push({
+        name: `month · ${start ?? 'today'} · ${'weeks' in month ? `${month.weeks} weeks` : 'a month'}`,
+        view: 'month',
+        hass: hassFor(undefined, undefined),
+        config: buildConfig({
+          view: 'month',
+          entities: [{ entity: CALENDAR }],
+          ...(start === undefined ? {} : { start_date: start }),
+          month,
+        } as Partial<Types.Config>),
+      });
+    }
+  }
+  // Year draws what lasts a day or longer, of the calendars and profiles it names, over its months.
+  for (const first of [undefined, 'january', 2] as const) {
+    for (const sources of [undefined, [CALENDAR], ['calendar.anna']] as const) {
+      for (const filter of [undefined, 'weekends'] as const) {
+        cases.push({
+          name: `year · from ${first ?? 'this month'} · ${sources ?? 'every calendar'} · ${filter ?? 'every day'}`,
+          view: 'year',
+          hass: hassFor(undefined, undefined),
+          config: buildConfig({
+            view: 'year',
+            entities: [{ entity: CALENDAR, ...(filter && { days_of_week: filter }) }],
+            year: { ...(first && { start_month: first }), ...(sources && { sources }) },
+          } as unknown as Partial<Types.Config>),
+        });
+      }
+    }
+  }
   for (const view of ['list', 'grid'] as const) {
     for (const start of [undefined, 'start_of_week'] as const) {
       cases.push({
@@ -288,11 +325,12 @@ export function cardFirstDays(each: ReviewCase, events: Types.CalendarEventData[
   // The card reads the YAML the editor saves: a line for the whole card reaches a layout over the
   // layout's own default there.
   const { merged: config } = configure(toRuntime(toNested(toStoredConfig(each.config))));
+  if (each.view === 'year') return yearFirstDays(each, config, events);
   // As the layout draws them: Grid leaves out a day outside the hours it shows.
   const days = drawnIn(
     EventUtils.groupEventsByDay(
       EventUtils.processEvents(events, config),
-      config,
+      each.view === 'month' ? monthPage(config, each.hass) : config,
       false,
       'en',
       each.view,
@@ -309,6 +347,68 @@ export function cardFirstDays(each: ReviewCase, events: Types.CalendarEventData[
       const title = row._source?.summary ?? row.summary ?? '';
       if (!first.has(title) || first.get(title)! > key) first.set(title, key);
     }
+  }
+  return first;
+}
+
+/**
+ * The configuration with the days Month's home page draws, as `MonthController` finds them.
+ *
+ * @param config - Merged configuration
+ * @param hass - Home Assistant
+ * @returns The configuration, its start and its count those of the page
+ */
+function monthPage(config: Types.Config, hass: Types.Hass): Types.Config {
+  const month = ViewConfig.resolveEffectiveConfig(config, 'month');
+  const weekday = getFirstDayOfWeek(month.first_day_of_week, hass.locale);
+  const { start } = EventUtils.getTimeWindow(month.days_to_show, month.start_date, weekday);
+  const home = ViewConfig.monthHomeDay(
+    start,
+    ViewConfig.monthOpensToday(month.start_date),
+    new Date(),
+  );
+  const days = {
+    start_date: getLocalDateKey(ViewConfig.monthPageRowsStart(home, config, weekday)),
+    days_to_show: ViewConfig.monthPageDays(config),
+  };
+  return { ...config, ...days, month: { ...config.month, ...days } } as Types.Config;
+}
+
+/**
+ * What Year draws for the case, as `YearEvents` keeps the events and `planYear` lays them out.
+ *
+ * @param each - The case
+ * @param config - Merged configuration
+ * @param events - The calendar's events
+ * @returns Each event's first day
+ */
+function yearFirstDays(
+  each: ReviewCase,
+  config: Types.Config,
+  events: Types.CalendarEventData[],
+): FirstDays {
+  const { start_month: startMonth, sources } = (
+    each.config as unknown as { year: { start_month?: unknown; sources?: string[] } }
+  ).year;
+  const drawn = EventUtils.processEvents(events, config).filter(
+    (event) => lastsADay(event) && isSource(event._matchedConfig ?? event._entityId ?? '', sources),
+  );
+  const first = new Map<string, string>();
+  const named = (event: Types.CalendarEventData, { year, month }: YearMonth, day: number): void => {
+    const title = event._source?.summary ?? event.summary ?? '';
+    const key = getLocalDateKey(new Date(year, month, day));
+    if (!first.has(title) || first.get(title)! > key) first.set(title, key);
+  };
+  const months = yearMonths(startMonth, new Date());
+  for (const { month, days, runs } of planYear(months, drawn, {
+    config,
+    language: 'en',
+    hass: each.hass,
+  })) {
+    days.forEach((day, at) =>
+      [...day.once, ...day.repeats].forEach((event) => named(event, month, at + 1)),
+    );
+    for (const { event, from } of runs) named(event, month, from);
   }
   return first;
 }

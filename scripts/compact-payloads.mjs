@@ -306,26 +306,243 @@ export function cardTableValues(english, translated, id) {
   );
 }
 
+/** What a log call left out of the release may call, as written there: nothing here changes anything. */
+const PURE_IN_LOGS = new Set([
+  ...['Date.now', 'JSON.stringify', 'Object.fromEntries', 'Object.keys', 'String'],
+  ...['Math.ceil', 'Math.floor', 'Math.round'],
+  ...['getLocalDateKey', 'FormatUtils.getLocalDateKey', 'Paging.pageKey'],
+  ...['this._host.layoutView'],
+]);
+
+/**
+ * What else it may hold: names, literals, templates and what joins them. A bracket read, a spread, a
+ * function, a getter of its own or anything new to this list is refused, since what it runs cannot be
+ * told from here.
+ */
+const PLAIN_IN_LOGS = new Set(
+  [
+    ...['Identifier', 'ThisKeyword', 'PropertyAccessExpression', 'QuestionDotToken'],
+    ...['StringLiteral', 'NumericLiteral', 'NoSubstitutionTemplateLiteral'],
+    ...['TrueKeyword', 'FalseKeyword', 'NullKeyword'],
+    ...['TemplateExpression', 'TemplateHead', 'TemplateSpan', 'TemplateMiddle', 'TemplateTail'],
+    ...['ConditionalExpression', 'QuestionToken', 'ColonToken', 'ParenthesizedExpression'],
+    ...['BinaryExpression', 'PrefixUnaryExpression', 'TypeOfExpression', 'NonNullExpression'],
+    ...['ArrayLiteralExpression', 'ObjectLiteralExpression', 'PropertyAssignment'],
+    ...['ShorthandPropertyAssignment', 'CallExpression', 'NewExpression'],
+  ].map((kind) => ts.SyntaxKind[kind]),
+);
+
+/**
+ * What a log call left out of the release may read under a name some getter in `src/` has, as it is
+ * written there: plain values, and getters that change nothing.
+ */
+const READ_IN_LOGS = new Set([
+  ...['colors.size', 'next.hidden.size', 'next.lists.size', 'drawn.day', 'row.day'],
+  ...['this._authored', 'this.monthNarrow', 'this.monthSelection.day'],
+]);
+
+/** Where the logger itself is handed on: to `todos.js`, which is given its warnings and errors alone. */
+const HANDS_LOGGER_ON = /[/\\]src[/\\]utils[/\\]todos-loader\.ts$/;
+
+/**
+ * The names of every getter in a folder's sources, which reading a property may run.
+ *
+ * @param directory - The folder
+ * @returns The names
+ */
+export function getterNames(directory) {
+  const names = new Set();
+  for (const file of sourceFiles(directory)) {
+    const code = readFileSync(file, 'utf8');
+    if (!/\bget\b/.test(code)) continue;
+    walk(parse(code, file), (node) => {
+      if (ts.isGetAccessor(node)) names.add(node.name.text ?? node.name.getText());
+      if (!ts.isCallExpression(node) || !/\bdefineProperty$/.test(node.expression.getText()))
+        return;
+      const [, name, described] = node.arguments;
+      if (described?.properties?.some((each) => each.name?.getText() === 'get')) {
+        names.add(name.text ?? name.getText());
+      }
+    });
+  }
+  return names;
+}
+
+/**
+ * A source file without its `Logger.debug` and `Logger.info` calls, which a released card never
+ * prints: together they were 3.5 KB of it at gzip -9. Its warnings stay, as a user can turn them on.
+ *
+ * A call goes with everything in it. So the build fails on one that holds anything but plain values
+ * and the calls and getters listed above, which are known to change nothing. It fails as well on
+ * a logger used under another name, whose calls would stay.
+ *
+ * @param code - TypeScript source
+ * @param id - The file, for a failure
+ * @param getters - From {@link getterNames}
+ * @returns The code, or `null` where it holds no such call
+ */
+export function dropQuietLogs(code, id, getters = new Set()) {
+  if (!/\bLogger\b|\/logger['"]/.test(code)) return null;
+  const ast = parse(code, id);
+  const textOf = (node) => node.getText(ast);
+  const cuts = [];
+  const judge = (call) => (part) => {
+    const refuse = (what) =>
+      fail(id, `A log call left out of the release ${what} (${textOf(part)}): ${textOf(call)}`);
+    const operator = part.operatorToken?.kind ?? part.operator;
+    if (
+      (operator >= ts.SyntaxKind.FirstAssignment && operator <= ts.SyntaxKind.LastAssignment) ||
+      operator === ts.SyntaxKind.PlusPlusToken ||
+      operator === ts.SyntaxKind.MinusMinusToken
+    ) {
+      refuse('changes something');
+    }
+    const joins = ts.isBinaryExpression(part.parent) && part.parent.operatorToken === part;
+    if (!joins && !PLAIN_IN_LOGS.has(part.kind)) refuse('holds more than plain values');
+    if (ts.isCallExpression(part)) {
+      if (!PURE_IN_LOGS.has(textOf(part.expression))) {
+        refuse('calls what is not known to change nothing');
+      }
+    }
+    if (ts.isNewExpression(part) && textOf(part.expression) !== 'Date') {
+      refuse('makes what is not known to change nothing');
+    }
+    if (
+      ts.isPropertyAccessExpression(part) &&
+      getters.has(part.name.text) &&
+      !READ_IN_LOGS.has(textOf(part)) &&
+      !(ts.isCallExpression(part.parent) && part.parent.expression === part)
+    ) {
+      refuse('may run a getter');
+    }
+  };
+  walk(ast, (node) => {
+    if (ts.isImportDeclaration(node) && /\/logger$/.test(node.moduleSpecifier.text)) {
+      const clause = node.importClause;
+      const named = clause && textOf(clause);
+      if (named !== '* as Logger' && !clause?.isTypeOnly) {
+        fail(
+          id,
+          `Import the logger as "* as Logger", not "${named}": a release drops its calls by name`,
+        );
+      }
+      return;
+    }
+    if (!ts.isIdentifier(node) || node.text !== 'Logger') return;
+    const access = node.parent;
+    if (ts.isNamespaceImport(access) || ts.isTypeQueryNode(access) || HANDS_LOGGER_ON.test(id))
+      return;
+    // A parameter keeps the name, and a type's member of that name is no logger.
+    if ((ts.isParameter(access) || ts.isPropertySignature(access)) && access.name === node) return;
+    if (ts.isPropertyAccessExpression(access) && access.name === node) return;
+    const called =
+      ts.isPropertyAccessExpression(access) &&
+      ts.isCallExpression(access.parent) &&
+      access.parent.expression === access;
+    const quiet =
+      ts.isPropertyAccessExpression(access) && ['debug', 'info'].includes(access.name.text);
+    if (!ts.isPropertyAccessExpression(access) || (quiet && !called)) {
+      fail(
+        id,
+        `The logger goes by another name (${textOf(access)}), so a release could not drop its calls`,
+      );
+    }
+    if (!quiet) return;
+    const call = access.parent;
+    for (const argument of call.arguments) walk(argument, judge(call));
+    cuts.push([
+      call.getStart(ast),
+      call.end,
+      ts.isExpressionStatement(call.parent) ? '' : 'void 0',
+    ]);
+  });
+  if (cuts.length === 0) return null;
+  let out = code;
+  for (const [start, end, instead] of cuts.sort((a, b) => b[0] - a[0])) {
+    out = out.slice(0, start) + instead + out.slice(end);
+  }
+  return out;
+}
+
+/**
+ * Card languages Day.js knows by another name than their tag.
+ *
+ * Day.js names the Serbian scripts the opposite way round from BCP 47: its `sr` is Latin and its
+ * Cyrillic is `sr-cyrl`, where `Intl` and Home Assistant read a bare `sr` as Cyrillic and write
+ * Latin as `sr-Latn`. Without this, Cyrillic users would read Latin relative times, with every other
+ * string on the card still in Cyrillic.
+ */
+export const DAYJS_LOCALE_NAMES = { sr: 'sr-cyrl', 'sr-latn': 'sr' };
+
+/**
+ * The Day.js locale module of a card language.
+ *
+ * @param code - Card language code, in any casing
+ * @returns Its path; throws where Day.js ships none
+ */
+export function dayjsLocalePath(code) {
+  const lower = code.toLowerCase();
+  const name = DAYJS_LOCALE_NAMES[lower] ?? lower;
+  try {
+    return createRequire(import.meta.url).resolve(`dayjs/locale/${name}`);
+  } catch {
+    return fail(
+      `dayjs/locale/${name}`,
+      `Day.js ships no such locale, for the card language ${code}`,
+    );
+  }
+}
+
+/**
+ * How Day.js words a relative time in a language, as an expression: its locale module, trimmed
+ * (`trimDayjsLocaleFields`), run on a stand-in for Day.js. An expression rather than data, since the
+ * plural rules of several languages are functions.
+ *
+ * @param code - Card language code
+ * @returns The expression's source, whose value holds `name` and `relativeTime`
+ */
+export function relativeGrammarSource(code) {
+  const id = dayjsLocalePath(code);
+  const ast = parse(trimDayjsLocaleFields(readFileSync(id, 'utf8'), id), id, ts.ScriptKind.JS);
+  // The module is `!function(…){…}(this, (function(dayjs){…}))`; its last argument is the locale.
+  let factory;
+  walk(ast, (node) => {
+    if (factory || !ts.isCallExpression(node)) return;
+    const last = node.arguments.length === 2 ? unwrap(node.arguments[1]) : undefined;
+    if (last && ts.isFunctionExpression(last) && last.parameters.length === 1) factory = last;
+  });
+  if (!factory) fail(id, 'Unrecognized Day.js locale module; its factory was not found');
+  const source = `(${factory.getText(ast)})({locale(){}})`;
+  const locale = new Function(`return ${source}`)();
+  if (typeof locale?.name !== 'string' || typeof locale.relativeTime?.future !== 'string') {
+    fail(id, 'The emitted relative-time grammar does not evaluate to one');
+  }
+  return source;
+}
+
 /**
  * One card language file: its version, then the card's table (`k`, `s`) and the to-do table
- * (`t`, `d`), each a key fingerprint and a value vector. Imports nothing.
+ * (`t`, `d`), each a key fingerprint and a value vector, and how Day.js words a relative time in the
+ * language (`r`). Imports nothing.
  *
  * @param version - Stamped into the file
  * @param card - The card's English keys and the language's values
  * @param todos - The to-do English keys and the language's values
+ * @param relative - From {@link relativeGrammarSource}
  * @returns The file's source
  */
-export function cardLanguageFileSource(version, card, todos) {
+export function cardLanguageFileSource(version, card, todos, relative) {
   return (
     `export default{v:${JSON.stringify(version)},` +
     `k:${JSON.stringify(editorKeyFingerprint(card.keys))},s:${JSON.stringify(card.values)},` +
-    `t:${JSON.stringify(editorKeyFingerprint(todos.keys))},d:${JSON.stringify(todos.values)}};\n`
+    `t:${JSON.stringify(editorKeyFingerprint(todos.keys))},d:${JSON.stringify(todos.values)},` +
+    `r:${relative}};\n`
   );
 }
 
 /**
  * Emits every card language but the built-in ones as a file of its own beside the card, holding
- * the card's strings and the to-do strings together (backlog item 686). Read from the JSON on
+ * the card's strings, the to-do strings (backlog item 686) and its relative times. Read from the JSON on
  * disk, so a new language needs no registration for the build: `src/translations/languages/` and
  * `src/translations/todos/` hold the same set of files, which `check:i18n` keeps.
  *
@@ -358,6 +575,7 @@ export function emitCardLanguages({ version, prefix, root = process.cwd() }) {
       ['en', ...languages()].flatMap((code) => [
         path.join(cardPath, `${code}.json`),
         path.join(todosPath, `${code}.json`),
+        ...(code === 'en' ? [] : [dayjsLocalePath(code)]),
       ]),
     source(code) {
       const card = read(cardPath, 'en');
@@ -372,6 +590,7 @@ export function emitCardLanguages({ version, prefix, root = process.cwd() }) {
           keys: Object.keys(todos),
           values: cardTableValues(todos, read(todosPath, code), `todos/${code}.json`),
         },
+        relativeGrammarSource(code),
       );
     },
   });
@@ -947,38 +1166,33 @@ function sourceFiles(directory) {
   });
 }
 
-/** Trim only Day.js locale payloads after validating every source file and imported locale. */
-export function compactDayjsLocales(root = process.cwd()) {
+/**
+ * Holds every source file to the relative-time calls the trimmed locales support
+ * (`validateDayjsUsage`), and keeps every Day.js locale out of the bundles: a language's comes in its
+ * own file (`relativeGrammarSource`).
+ */
+export function guardDayjsUsage(root = process.cwd()) {
   const sourcePath = path.join(path.resolve(root), 'src');
-  let expected;
-  const localeId = (id) =>
-    /[/\\]node_modules[/\\]dayjs[/\\](?:esm[/\\])?locale[/\\]([^/\\]+)\.js$/.exec(id);
+  const refuse = (id, what) =>
+    fail(
+      id,
+      `${what} a Day.js locale; a card language's comes in its own file (emitCardLanguages)`,
+    );
   return {
-    name: 'compact-dayjs-locales',
+    name: 'guard-dayjs-usage',
     buildStart() {
-      expected = new Set();
       this.addWatchFile(sourcePath);
       for (const file of sourceFiles(sourcePath)) {
         this.addWatchFile(file);
         for (const dependency of validateDayjsUsage(readFileSync(file, 'utf8'), file)) {
-          if (dependency.startsWith('dayjs/locale/')) {
-            const payload = createRequire(file).resolve(dependency);
-            if (!localeId(payload)) fail(file, `Unrecognized Day.js locale layout: ${payload}`);
-            this.addWatchFile(payload);
-            trimDayjsLocaleFields(readFileSync(payload, 'utf8'), payload);
-            expected.add(path.basename(payload, '.js'));
-          }
+          if (dependency.startsWith('dayjs/locale/')) refuse(file, 'Imports');
         }
       }
     },
-    shouldTransformCachedModule({ id }) {
-      return localeId(id) ? true : null;
-    },
     transform(code, id) {
-      const match = localeId(id);
-      if (!match) return null;
-      if (!expected.has(match[1])) fail(id, 'Locale bypassed the validated source imports');
-      return { code: trimDayjsLocaleFields(code, id), map: null };
+      if (/[/\\]node_modules[/\\]dayjs[/\\](?:esm[/\\])?locale[/\\][^/\\]+\.js$/.test(id))
+        refuse(id, 'Bundles');
+      return null;
     },
   };
 }

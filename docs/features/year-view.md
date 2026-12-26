@@ -1,9 +1,10 @@
 # Year View
 
-A year shows twelve months at once, a row each, as on a year planner on the wall. It suits a big
-screen in a hallway or an office, where people look up when the next break is and how far off it is.
+A year stands month under month, a row each, as on a year planner on the wall, and scrolls on into the
+next one. It suits a tablet or a big screen in a hallway or an office, where people look up when the next
+break is and how far off it is.
 
-## 📅 Twelve Months on One Card
+## 📅 A Row for Every Month
 
 ```yaml
 type: custom:calendar-card-pro
@@ -19,14 +20,42 @@ toolbar:
 
 - **Each row is a month and each column a date,** 1 to 31. The weekday stands in every day, and
   weekends are shaded.
-- **The year begins with this month** and runs for twelve. The heading names it, "Dec 2026 – Nov
-  2027", ‹ and › turn a whole year, and the home button comes back.
+- **The year begins with this month.** The heading names the months you see, "Dec 2026 – Aug 2027".
+- **Scroll or swipe up and down** to go on, and it rests on a whole month. ‹ and › turn as many months as
+  you see, and the home button comes back. The months reach from a year before this one to two after it.
 - **It needs a wide card.** From about 600 px a year has room for its 31 days. A narrower card, such as
   one on a phone, shows the same year as [a list of dates](#a-year-as-a-list-of-dates).
-- **In the visual editor,** Year has a row under **Layouts**: pick it there to start in it, or open it for
-  every setting on this page.
+- **In the visual editor,** Year has a row under **Layouts** for every setting on this page. To start in
+  it, choose it on [Start & Layout Switcher](/features/editor#where-the-card-opens).
 - **Every calendar's events are loaded for the whole year** when the card first shows one, and for
-  another year when you turn to it.
+  another year when you come to it. Until they are here, "…" stands under the name of each of its months.
+
+### All Twelve Months at Once
+
+The rows keep a height that reads well, so a card shows as many months as it has room for: nine on one of
+760 px, all twelve from about 910 px. For a wall that should show the year at one glance, turn the
+scrolling off. The rows then shrink until all twelve fit, with shorter weekdays, and ‹ and › turn a whole
+year:
+
+```yaml
+view: year
+year:
+  planner:
+    scroll: off
+```
+
+| Option                    | Type   | Default | Description                                                                                                                                         |
+| ------------------------- | ------ | ------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `year → planner → scroll` | string | `auto`  | `auto`: the months go on up and down inside the card, in rows that read well. `off`: one year at a time, all its twelve months in the card's height |
+
+::: details How Tall the Card Is
+Where nothing sets its height, a card takes what twelve months need, about 910 px, and never more than
+the screen, so the rest is a scroll away. With `scroll: off` it is always as tall as its year.
+`card_height` and `card_max_height` set another height.
+
+A finger on the months scrolls the months, not the page. To move a dashboard past the card, start on its
+heading or beside it.
+:::
 
 ## 🧳 Trips, Birthdays & What Repeats
 
@@ -37,7 +66,8 @@ a year of them would bury the trips.
   the bar's end. In a short bar the title takes the avatar's room, and where not even its first letters
   fit, the avatar stands alone. An arrow says that it goes on in the next month.
 - **What happens once,** such as a birthday or a public holiday, is an avatar on its day with the
-  title beside it, as far as there is room up to the next one.
+  title beside it, as far as there is room up to the next one. A day with several of them has their
+  number in the avatar's place, and their titles beside it.
 - **What repeats** steps back: a title that comes more than twelve times a year, such as the bins, is a
   small icon beside the weekday on each of its days, and its name stands once a month where there is
   room. The icon is the calendar's own [`label`](/features/event-content), such as `mdi:recycle`,
@@ -77,7 +107,8 @@ profiles:
 ```
 
 - **A light tint of the calendar's color** lies behind the days, with a line at their foot and the name
-  in the first place with room. A press on the name opens its details, and one on the days lists them.
+  on the first of them, on a later one only where that has no room. A press on the name opens its
+  details, and one on a day opens the day.
 - **A name longer than its days** runs on past them where nothing is in the way. Where no room is left,
   "+1" under the month's name counts it, and a press on that lists it.
 - **Up to three shades** lie over each other where breaks share a day, each lighter for it, with a line
@@ -93,41 +124,44 @@ Trips that share a day stand in rows, and the month grows with them. `max_rows` 
 | ----------------- | ------ | ------- | ---------------------------------------------------------------------------------------- |
 | `year → max_rows` | number | `4`     | The most rows of trips in a month, `2` at the least, or `0` for as many as a month needs |
 
-What finds no row is counted over its days, "+3 more". On a card with a set height the rows come closer
-together first, then a month draws fewer of them, two at the least, before the year scrolls.
+What finds no row is counted over its days, "+3 more". With [`scroll: off`](#all-twelve-months-at-once), a
+card with a set height brings the rows closer together first, then a month draws fewer of them, two at
+the least, before the year scrolls.
 
 ## 👆 Looking Closer
 
-In the twelve rows, and with months side by side, a day is small, so a press shows what doesn't fit:
+In every form of the year, what you press is what opens:
 
-- **A press on a trip** opens its [details](/features/actions#event-details), and so does one on a
-  birthday or a holiday that is alone on its day.
-- **A press on a day** lists everything on it, appointments included, and ends in **Open Day**, which
-  opens [the whole day](/features/actions#opening-a-day). A day that holds several things is
-  listed wherever you press it.
-- **A press on "+3 more"** lists those three.
+- **A trip, a birthday or a holiday,** its title too, opens its
+  [details](/features/actions#event-details), whatever else is on the day.
+- **Anywhere else on a day,** the small icons of what repeats too, opens
+  [the whole day](/features/actions#opening-a-day) inside the card, appointments included. **← Year**
+  leads back.
+- **A number** in an avatar's place lists the events it counts, and **"+3 more"** lists those three.
 - **A press on a month's name** goes to that month in [Month view](/features/month-view), on a card
   whose [layout switcher](/features/header-toolbar#switching-between-layouts) offers it. **← Year**
   leads back, as Escape and the browser's Back do, and a day opened there leads back to the month
   first. The card still remembers Year, so a reload shows the year.
 
-A press on a day lists it whatever [`day_tap_action`](/features/actions#running-another-action-from-a-day)
-says; with `add-event`, the day's name at the top of that list adds an event there.
+A press on a day opens it whatever [`day_tap_action`](/features/actions#running-another-action-from-a-day)
+says, or lists it with `day-panel`.
 [`event_tap_action`](/features/actions#tapping-an-event) applies as everywhere.
 
 ::: details From the Keyboard
 The year is one stop for Tab. The arrows move by a day and by a month, Home and End go to the ends of
-the month, and Page Up and Page Down turn a year. With [months side by side](#months-side-by-side), up
-and down move by a day, left and right by a month, and the Page keys turn the months you see. Space lists the day, and Enter does what a tap on a
-day does in the other layouts, so it opens the day unless you changed that. Before the 1st is the
+the month, and Page Up and Page Down turn the months you see. With [months side by
+side](#months-side-by-side), up and down move by a day and left and right by a month. Enter
+opens the day and Space lists it, each event a stop of its own there. Before the 1st is the
 month's name, where Enter goes to the month and Space lists what "+3 more" stands for. A screen reader
-hears how much each day holds, and whose it is.
+hears how much each day holds and what, appointments and to-dos included, each person's after their
+name. Months side by side read as a table, a column for each month and a row for each date, ‹ and › say
+the months they lead to, and the home button, pressed with a key, goes on to today in a grid of days.
 :::
 
 ## 📃 A Year as a List of Dates
 
 A phone has no room for 31 columns, so there a year is one column: every event that lasts a day or
-longer, from today on, under the name of its month. The twelve rows are called Planner and this list
+longer, from today on, under the name of its month. The rows of months are called Planner and this list
 Dates. They are modes of one year, as [Month Columns](#months-side-by-side) is, and a wide card can
 show any of them:
 
@@ -137,13 +171,17 @@ year:
   mode: dates
 ```
 
-| Option         | Type   | Default   | Description                                                                                                                                     |
-| -------------- | ------ | --------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| `year → mode`  | string | `planner` | `planner`: a row per month where the card is wide enough, else the list. `month_columns`: months side by side. `dates`: the list at every width |
-| `year → modes` | list   | all       | The modes viewers can pick from the button beside the heading. The one Year opens in is always offered                                          |
+| Option         | Type   | Default   | Description                                                                                                                                                                                          |
+| -------------- | ------ | --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `year → mode`  | string | `planner` | `planner`: a row per month where the card is wide enough, else the list. `month_columns`: months side by side. `dates`: the list at every width                                                      |
+| `year → modes` | list   | -         | The modes viewers can pick from the button beside the heading. Unset, `planner` and `month_columns`; name `dates` here to offer the list on a wide card too. The one Year opens in is always offered |
 
 - **Each event has its face, its title and its days.** One of several days says how long it is: "Wed,
-  Dec 23 – Wed, Jan 6 · lasts 15 days". What repeats has a row for each date.
+  Dec 23 – Wed, Jan 6 · lasts 15 days".
+- **What repeats** more than twelve times a year, such as the bins, stands in one line at the end of
+  each month with its dates: "Recycling 17, 31". More than five dates in a month are counted, "Class
+  30×". A press on the line gives every date a row under it. A year that holds nothing else has a row
+  for each date at once.
 - **An event that runs into another month is named there too,** first in the month: "since Wed, Dec
   23, until Wed, Jan 6".
 - **What is over is folded away** behind "Earlier" at the top, with the number of events. Another year
@@ -188,6 +226,7 @@ year:
 - **[`max_rows`](#trips-at-the-same-time)** says how many trips stand side by side at most. A month has
   only so much room for them, and "+3" counts the rest.
 - **[`day_tint`](#school-breaks-behind-the-rest)** shades the days here too, with a line at the month's edge.
+  The name stands beside the first day, after what is on it, and over two rows where the first two are free.
 
 The menu beside the heading, which says "8 Months", changes how many you see on this device, with
 **Auto** for as many as stay readable. `months` sets the number for the card. With `12` a whole year
@@ -200,13 +239,13 @@ stands side by side and ‹ and › turn a year:
 A day is 24 px high where nothing sets the card's height. In a height it is given, the days grow or
 shrink to fill it, down to 16 px, and below that they scroll under the months' names.
 
-## 🔀 Year in the View Switcher
+## 🔀 Year in the Layout Switcher
 
-The toolbar's [view switcher](/features/header-toolbar#switching-between-layouts) offers Year beside the
+The toolbar's [layout switcher](/features/header-toolbar#switching-between-layouts) offers Year beside the
 other layouts by default, so a card that opens in another layout has the year one press away. Its
 file and its events load the first time someone presses it. It opens on the year of the date you were on,
 with that month in view, and the next layout opens where you scrolled or turned the year to, or on the date you picked there. To leave it out, uncheck **Year** under
-**View Switcher offers** on Card & Header in the visual editor, or name the other layouts:
+**Layouts in Switcher** on Start & Layout Switcher in the visual editor, or name the other layouts:
 
 ```yaml
 toolbar:

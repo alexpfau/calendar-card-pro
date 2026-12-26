@@ -857,7 +857,8 @@ export class PagesController {
     if (!hass || this._host.isBeingEdited() || this.pageLoads) return false;
     const { config, instanceId } = this._loadOf(page);
     const store = page === null ? 'persistent' : 'page';
-    if (!EventUtils.readEventSnapshot(hass, config, instanceId, store)) return false;
+    const held = EventUtils.readEventSnapshot(hass, config, instanceId, store);
+    if (!held || (page !== null && held.outdated)) return false;
 
     Logger.debug(`Reading on in ${page ?? 'home'}`);
     this.pageRequested = page;

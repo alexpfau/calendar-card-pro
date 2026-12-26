@@ -14,11 +14,12 @@ import {
   mdiCalendarToday,
   mdiCalendarWeekBegin,
   mdiCardTextOutline,
-  mdiCellphone,
   mdiCheckboxMultipleMarkedOutline,
   mdiFullscreen,
   mdiGestureTapButton,
+  mdiMonitorCellphone,
   mdiResize,
+  mdiViewDashboardOutline,
   mdiWeatherPartlyCloudy,
 } from '@mdi/js';
 
@@ -32,6 +33,7 @@ import type * as Types from '../../config/types';
 import { VIEWS, appliesToView, entityScopeFor } from '../../config/view';
 
 export type PageId =
+  | 'opening'
   | 'which_events'
   | 'card_header'
   | 'events_weather_language'
@@ -42,7 +44,7 @@ export type PageId =
   | 'taps_refresh'
   | 'year'
   | 'full_size'
-  | 'narrow_cards'
+  | 'start'
   | 'todos';
 
 export type FamilyId = 'compact_mode' | 'past_days' | 'weekend_colors' | 'replace';
@@ -117,7 +119,9 @@ export function isBorrowed(appearance: Appearance): appearance is 'copy' | 'refe
 }
 
 /**
- * What a page draws besides its fields, at one heading. `full-size-lines` lists what `overlay:`
+ * What a page draws besides its fields, at one heading. `start-modes` is the mode the starting layout
+ * opens in, with a link to where it is set; `start-widths` is which start applies at which width, while
+ * there are two; `full-size-lines` lists what `overlay:`
  * holds beyond the Full Size page's own settings; `full-size-link` is the line leading to that
  * page, drawn while a tap or a hold opens it; `todos-full-size-link` is the same line, drawn while
  * Offered On keeps the To-dos view for the card opened full size and something opens it;
@@ -128,6 +132,8 @@ export type HeadingExtra =
   | 'own-buttons'
   | 'rules'
   | 'split'
+  | 'start-modes'
+  | 'start-widths'
   | 'full-size-lines'
   | 'full-size-link'
   | 'todos-full-size-link'
@@ -198,6 +204,8 @@ export interface PageDef {
    * A row describes its page rather than naming values, which read as a riddle at a glance.
    */
   readonly descriptionKey: string;
+  /** Another line on one layout's own page, where the layouts' pages hold different things. */
+  readonly descriptionKeyByScope?: Partial<Record<Scope, string>>;
 }
 
 const E = 'essential';
@@ -229,15 +237,21 @@ const W = 'weather:weather.';
 
 export const PAGES: ReadonlyArray<PageDef> = [
   {
-    id: 'which_events',
-    titleKey: 'page.which_events',
-    iconPath: mdiCalendarFilterOutline,
-    noteKey: 'page.which_events.note',
-    descriptionKey: 'page.which_events.description',
+    // What a layout shows before anyone presses it: the mode, the days, the hours, and who stands beside
+    // whom. Ahead of which events show and how they look, since it is what a layout is opened for, and
+    // Year's page asks the same under the same name.
+    id: 'opening',
+    titleKey: 'page.opening',
+    iconPath: mdiViewDashboardOutline,
+    descriptionKey: 'page.opening.description',
+    descriptionKeyByScope: {
+      agenda: 'page.opening.description.agenda',
+      grid: 'page.opening.description.grid',
+      month: 'page.opening.description.month',
+    },
     headings: [
       {
-        // A layout's modes before anything else its page asks: which it opens in, which viewers can
-        // pick, then what Weeks and the Day List each have of their own. Weeks Shown is Month's Days To Show.
+        // Which mode it opens in, which viewers can pick, then what each has of its own.
         key: 'heading_month_modes',
         fields: [
           ['layout:list.start', E],
@@ -245,18 +259,16 @@ export const PAGES: ReadonlyArray<PageDef> = [
           ['layout:list.lines', A],
           ['layout:time_grid.start', E],
           ['layout:time_grid.modes', A],
-          // Beside the modes viewers can pick, since the same menu holds the switch.
-          ['layout:time_grid.lanes_switch', A],
           ['layout:month.start', E],
           ['layout:month.modes', A],
           ['layout:month.weeks', A],
           ['layout:month.scroll', A],
+          ['layout:month.narrow_scroll', A],
         ],
       },
       {
-        // How many days, and from when, is the widest question this page answers. Start
-        // Date is the whole card's, at home on Events, Weather & Language; it stays editable
-        // here, where it is set together with the days it starts.
+        // How many days, and from when. Start Date is the whole card's, at home on Events, Weather &
+        // Language; it stays editable here, where it is set together with the days it starts.
         key: 'heading.date_range',
         fields: [
           ['content:days_to_show', E],
@@ -274,6 +286,25 @@ export const PAGES: ReadonlyArray<PageDef> = [
           ['layout:time_grid.end_time', E],
         ],
       },
+      {
+        // Everyone side by side within those days: whether, then whether viewers may change that, then
+        // what names them.
+        key: 'heading_lanes',
+        fields: [
+          ['layout:lanes', E],
+          ['layout:time_grid.lanes_switch', A],
+          ['layout:time_grid.lane_headers', A],
+        ],
+      },
+    ],
+  },
+  {
+    id: 'which_events',
+    titleKey: 'page.which_events',
+    iconPath: mdiCalendarFilterOutline,
+    noteKey: 'page.which_events.note',
+    descriptionKey: 'page.which_events.description',
+    headings: [
       {
         key: 'heading.selection_and_order',
         fields: [
@@ -376,8 +407,8 @@ export const PAGES: ReadonlyArray<PageDef> = [
           ['card:toolbar.search', CONTROL],
           ['card:toolbar.overlay', CONTROL],
           ['card:toolbar.navigation', CONTROL],
-          // View Switcher's qualifier line, drawn under the chips while it is pressed.
-          ['card:toolbar.view_switcher_layouts', { qualifies: 'card:toolbar.view_switcher' }],
+          // Layout Switcher's qualifier line, drawn under the chips while it is pressed.
+          ['card:toolbar.view_switcher_layouts', 'reference'],
           ['card:toolbar.size', A],
         ],
       },
@@ -417,7 +448,7 @@ export const PAGES: ReadonlyArray<PageDef> = [
         layoutLinks: {
           after: 'content:start_date_offset',
           to: 'content:days_to_show',
-          page: 'which_events',
+          page: 'opening',
           textKey: 'links.days_to_show',
         },
         fields: [
@@ -580,17 +611,8 @@ export const PAGES: ReadonlyArray<PageDef> = [
         ],
       },
       {
-        // Where each calendar's events sit in a day, before how events that share a time sit
-        // beside each other: lanes divide the day first, and overlaps share a lane.
-        key: 'heading_lanes',
-        fields: [
-          ['layout:lanes', E],
-          ['layout:time_grid.lane_headers', A],
-        ],
-      },
-      {
         // How Grid places events that share a time: how an event sits beside the others, before
-        // how its parts look.
+        // how its parts look. Whether a day has lanes, the wider question, is on How It Opens.
         key: 'heading_overlapping_events',
         fields: [
           ['layout:time_grid.overlap_layout', A],
@@ -990,19 +1012,36 @@ export const PAGES: ReadonlyArray<PageDef> = [
   {
     // What a narrow card opens in, a row of its own under Layouts: the layout, then its mode there
     // and the width that makes a card a narrow one, both only once a layout is picked.
-    id: 'narrow_cards',
-    titleKey: 'page.narrow_cards',
-    iconPath: mdiCellphone,
-    noteKey: 'page.narrow_cards.note',
-    descriptionKey: 'page.narrow_cards.description',
+    // What the card opens in, wide and narrow, then what viewers can switch to from there.
+    id: 'start',
+    titleKey: 'page.start',
+    iconPath: mdiMonitorCellphone,
+    descriptionKey: 'page.start.description',
     headings: [
       {
-        key: 'heading.narrow_cards_open',
+        key: 'heading.wide_cards',
+        helperKey: 'heading.wide_cards.helper',
+        extras: ['start-modes'],
+        fields: [['card:starting_layout', E]],
+      },
+      {
+        key: 'heading.narrow_cards',
+        helperKey: 'heading.narrow_cards.helper',
+        extras: ['start-widths'],
         fields: [
           ['card:narrow.view', E],
           ['card:narrow.mode', E],
           ['card:narrow.below', E],
         ],
+      },
+      {
+        key: 'heading.switching',
+        fields: [['card:toolbar.view_switcher_layouts', E]],
+        crossLink: {
+          page: 'card_header',
+          heading: 'heading_toolbar',
+          textKey: 'heading.switching.toolbar',
+        },
       },
     ],
   },
@@ -1021,6 +1060,8 @@ export const PAGES: ReadonlyArray<PageDef> = [
         fields: [
           ['card:year.start', E],
           ['card:year.modes', A],
+          // What one mode has of its own, in the modes' order.
+          ['card:year.scroll', A],
           ['card:year.months', A],
           ['card:year.start_month', E],
         ],
@@ -1096,12 +1137,6 @@ export const PAGES: ReadonlyArray<PageDef> = [
 
 /** The overview's Calendars block: the calendar list (`views/calendars.ts`). */
 export const CALENDARS_BLOCK = { titleKey: 'panel.profiles' } as const;
-
-/**
- * The overview's Starting Layout block: the `view` control, whose label is the block's heading, so
- * search finds it by the field's own words (`search.ts` › `startingLayoutRow`).
- */
-export const STARTING_LAYOUT_BLOCK = { titleKey: 'view' } as const;
 
 /** A calendar entry's page. */
 export const ENTRY_GROUPS: ReadonlyArray<HeadingDef> = [
@@ -1348,21 +1383,24 @@ export const FULL_SIZE_PAGES: ReadonlySet<PageId> = new Set(['full_size']);
  */
 export const TODO_PAGES: ReadonlySet<PageId> = new Set(['todos']);
 
-/** The page of what a narrow card opens in, one value for the whole card. It opens from Layouts. */
-export const NARROW_PAGES: ReadonlySet<PageId> = new Set(['narrow_cards']);
+/**
+ * The page of what the card opens in and what viewers can switch to, one value for the whole card. It
+ * opens from Opening & Switching, beside Full Size.
+ */
+export const START_PAGES: ReadonlySet<PageId> = new Set(['start']);
 
 /** Year's page, whose settings have one value for the whole card. It opens from Layouts. */
 export const YEAR_PAGES: ReadonlySet<PageId> = new Set(['year']);
 
 /**
- * Whether a page edits outside any layout: a Whole Card page, Full Size, Narrow Cards, Year or To-dos. Such a page
+ * Whether a page edits outside any layout: a Whole Card page, Full Size, Start & Layout Switcher, Year or To-dos. Such a page
  * edits in the shared scope, and Back takes it to the overview.
  *
  * @param page - A page
  * @returns `true` for a page no layout owns
  */
 export function isUnscopedPage(page: PageId): boolean {
-  return [WHOLE_CARD_PAGES, FULL_SIZE_PAGES, NARROW_PAGES, YEAR_PAGES, TODO_PAGES].some((pages) =>
+  return [WHOLE_CARD_PAGES, FULL_SIZE_PAGES, START_PAGES, YEAR_PAGES, TODO_PAGES].some((pages) =>
     pages.has(page),
   );
 }
@@ -1386,21 +1424,23 @@ export function wholeCardPages(): ReadonlyArray<PageDef> {
  */
 export function editorPageOf(id: FieldId, layout?: string): ReadonlyArray<string> {
   const page = placementOf(id)?.page;
-  return page === undefined ? [] : wayTo(page as PageId | 'overview', layout);
+  return page === undefined || page === 'overview' ? [] : wayTo(page as PageId, layout);
 }
 
 /**
- * The way to a page from the overview, or to the overview's own Starting Layout, as string keys.
+ * The way to a page from the overview, as string keys.
  *
  * @param id - The page
  * @param layout - The key of the layout's name, for a page each layout has
  * @returns The keys, outermost first
  */
-export function wayTo(id: PageId | 'overview', layout?: string): ReadonlyArray<string> {
+export function wayTo(id: PageId, layout?: string): ReadonlyArray<string> {
   const page = PAGES.find((each) => each.id === id);
-  if (page === undefined) return id === 'overview' ? ['overview.layouts'] : [];
+  if (page === undefined) return [];
   if (WHOLE_CARD_PAGES.has(page.id)) return ['overview.whole_card', page.titleKey];
-  if (FULL_SIZE_PAGES.has(page.id)) return ['overview.full_size', page.titleKey];
+  if (FULL_SIZE_PAGES.has(page.id) || START_PAGES.has(page.id)) {
+    return ['overview.opening', page.titleKey];
+  }
   return [
     'overview.layouts',
     ...(layout === undefined || isUnscopedPage(page.id) ? [] : [layout]),

@@ -20,6 +20,10 @@ export const columnsStyles = css`
     color: var(--primary-text-color);
   }
 
+  .columns-grid {
+    height: 100%;
+  }
+
   .columns-track {
     display: flex;
     box-sizing: border-box;
@@ -134,7 +138,7 @@ export const columnsStyles = css`
 
   .year-columns.stacked .columns-day {
     align-items: flex-start;
-    padding-top: calc(4px * var(--year-scale));
+    padding-top: calc(4px * var(--columns-room));
   }
 
   .columns-day::before {
@@ -148,9 +152,18 @@ export const columnsStyles = css`
     outline: none;
   }
 
-  /* Where a browser scrolls to it, as for Tab. */
+  /* Where a browser scrolls to it, as for Tab: the fades keep their own room (edge-fade.ts). */
   .columns-day {
-    scroll-margin: var(--columns-head) 16px 32px;
+    scroll-margin-top: var(--columns-head);
+  }
+
+  /* A date a shorter month doesn't have: a cell to what reads the grid, and nothing else. */
+  .columns-none {
+    position: absolute;
+    inset-inline: 0;
+    top: calc(var(--columns-at) * var(--columns-row));
+    height: var(--columns-row);
+    pointer-events: none;
   }
 
   /* Over the trips at the month's edge, which would hide a side of it, and in no press's way. */
@@ -201,7 +214,7 @@ export const columnsStyles = css`
   }
 
   .columns-day > b {
-    width: calc(20px * var(--year-scale));
+    width: calc(20px * var(--columns-room));
     font-size: calc(12px * var(--year-scale));
     font-variant-numeric: tabular-nums;
     font-weight: 600;
@@ -215,9 +228,18 @@ export const columnsStyles = css`
     font-style: normal;
   }
 
-  .columns-day.over > *,
-  .columns-items > .over {
-    opacity: 0.5;
+  /* A day that is over steps back by its weight and its color, and stays as readable as a weekday. */
+  .columns-day.over > b {
+    color: var(--secondary-text-color);
+    font-weight: 400;
+  }
+
+  .columns-day.weekend.over::before {
+    opacity: 0.025;
+  }
+
+  .year.dark .columns-day.weekend.over::before {
+    opacity: 0.05;
   }
 
   .columns-items > span,
@@ -248,6 +270,48 @@ export const columnsStyles = css`
 
   .columns-on.repeats {
     --ccp-avatar-size: var(--columns-icon);
+  }
+
+  /* A press on what happens once reaches as wide as a finger needs, over its own row alone: the next
+     one is another day. The icon of what repeats beside it is the day's, and lets a press through. */
+  .columns-on.opens,
+  .columns-on.opens > .columns-aside {
+    pointer-events: none;
+  }
+
+  .columns-on.opens > *,
+  .columns-on.opens::before {
+    pointer-events: auto;
+  }
+
+  .columns-on.opens {
+    isolation: isolate;
+  }
+
+  .columns-on.opens::before {
+    position: absolute;
+    inset-block: 0;
+    inset-inline: var(--columns-before, 0)
+      calc(var(--columns-beside, 0px) - var(--columns-after, 0px));
+    z-index: -1;
+    content: '';
+  }
+
+  .columns-on.opens:has(> .columns-aside) {
+    --columns-beside: calc(var(--columns-icon) + 5px * var(--year-scale));
+  }
+
+  @media (hover: hover) {
+    .columns-on.opens:hover::before {
+      border-radius: 6px;
+      background: ${EVENT_WASH_HOVER};
+    }
+  }
+
+  .columns-on > .year-count {
+    width: var(--ccp-avatar-size);
+    height: var(--ccp-avatar-size);
+    font-size: var(--columns-text);
   }
 
   /* Until their shapes are here (icons.ts). */
@@ -351,8 +415,8 @@ export const columnsStyles = css`
   /* Under a date that has a line of its own. */
   .year-columns.stacked .columns-on,
   .year-columns.stacked .columns-shade-name {
-    height: calc(var(--columns-row) - 18px * var(--year-scale));
-    margin-top: calc(18px * var(--year-scale));
+    height: calc(var(--columns-row) - 18px * var(--columns-room));
+    margin-top: calc(18px * var(--columns-room));
   }
 
   /* Fill alone says where a trip ends and which day is today, and forced colors take it away. */
@@ -389,41 +453,6 @@ export const columnsStyles = css`
     .columns-shade-name {
       color: color-mix(in srgb, var(--year-color) 25%, var(--primary-text-color));
     }
-  }
-
-  /* Where other months wait, and where days do. */
-  .columns-fade {
-    --columns-ground: var(--calendar-card-background-color, var(--card-background-color));
-    position: absolute;
-    inset-block: 0;
-    z-index: 3;
-    width: 16px;
-    pointer-events: none;
-  }
-
-  .columns-fade.before {
-    inset-inline-start: 0;
-    background: linear-gradient(to right, var(--columns-ground), transparent);
-  }
-
-  .columns-fade.after {
-    inset-inline-end: 0;
-    background: linear-gradient(to left, var(--columns-ground), transparent);
-  }
-
-  .columns-fade.before:dir(rtl) {
-    background: linear-gradient(to left, var(--columns-ground), transparent);
-  }
-
-  .columns-fade.after:dir(rtl) {
-    background: linear-gradient(to right, var(--columns-ground), transparent);
-  }
-
-  .columns-fade.below {
-    inset: auto 0 0;
-    width: auto;
-    height: 32px;
-    background: linear-gradient(to top, var(--columns-ground), transparent);
   }
 
   /* The track ends there. */

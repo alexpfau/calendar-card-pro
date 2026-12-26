@@ -18,6 +18,7 @@ import { render as litRender } from 'lit';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { FROZEN_NOW, buildConfig } from './fixtures';
+import { withEditorReport } from './helpers/config-report';
 import { type Declaration, declarations } from './helpers/css-declarations';
 import type * as Types from '../src/config/types';
 import * as ViewConfig from '../src/config/view';
@@ -236,6 +237,7 @@ describe('a week mark color written as something other than text', () => {
   afterEach(() => {
     vi.useRealTimers();
     vi.restoreAllMocks();
+    vi.unstubAllGlobals();
     document.body.innerHTML = '';
   });
 
@@ -244,6 +246,8 @@ describe('a week mark color written as something other than text', () => {
     haCard: HTMLElement;
     warnings: string[];
   }> {
+    const reported = withEditorReport();
+    vi.stubGlobal('calendarCardProLogLevel', 1);
     const warn = vi.spyOn(Logger, 'warn').mockImplementation(() => undefined);
     const card = document.createElement('calendar-card-pro-dev') as unknown as CardUnderTest;
     card.setConfig({ entities: ['calendar.personal'], show_week_numbers: 'iso', ...config });
@@ -254,6 +258,7 @@ describe('a week mark color written as something other than text', () => {
     await card.updateComplete;
     // What the card reports of its configuration once it has drawn.
     await vi.advanceTimersByTimeAsync(0);
+    await reported();
     const haCard = card.shadowRoot?.querySelector('ha-card') as HTMLElement | null;
     expect(haCard, 'rendered ha-card').not.toBeNull();
     return { haCard: haCard!, warnings: warn.mock.calls.map(([message]) => String(message)) };

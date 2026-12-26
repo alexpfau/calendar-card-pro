@@ -17,6 +17,7 @@ import {
   goPage,
   lastPages as lastConfig,
   mountEditor,
+  openPageOf,
   pressReset,
   pageReportsOf as reportsOf,
   resultRows,
@@ -30,8 +31,8 @@ import type * as Types from '../src/config/types';
 import { DRAWN_VIEWS, VIEWS } from '../src/config/views';
 import { buildFieldIndex, schemaCtx } from '../src/rendering/editor/field-index';
 import type { HaFormSchema } from '../src/rendering/editor/ha-form';
-import { chassisSchemas } from '../src/rendering/editor/subforms';
 import * as Value from '../src/rendering/editor/value';
+import { switcherLayout } from '../src/rendering/editor/workspace';
 
 type Editor = Awaited<ReturnType<typeof mountEditor>>;
 
@@ -111,24 +112,24 @@ function controls(editor: Editor): string[] {
 }
 
 describe('the To-dos page on a card with a list and a calendar', () => {
-  it('opens at the top from the settings button beside the starting-layout radio', async () => {
+  it('opens at the top from its row under Layouts', async () => {
     const editor = await mountEditor(mixed());
     const root = editor.shadowRoot!;
-    const radios = [...root.querySelectorAll<HTMLInputElement>('.layout-block input[type=radio]')];
-    expect(radios.map((radio) => radio.value)).toEqual(['list', 'grid', 'month', 'year', 'todos']);
-    const links = root.querySelectorAll<HTMLElement>('[data-focus="nav:todos"]');
-    expect(links).toHaveLength(1);
-    const todoRadio = radios[radios.length - 1];
-    const option = todoRadio.closest('.layout-choice')!;
-    const settings = option.querySelector<HTMLButtonElement>('button.layout-open');
-    expect(settings).toBe(links[0]);
-    expect(settings!.getAttribute('aria-label')).toBe('To-do Settings');
-    expect(
-      root.getElementById(settings!.getAttribute('aria-describedby')!)?.textContent?.trim(),
-    ).toBe('Every to-do list, to work through');
-    expect(option.querySelector('img')?.getAttribute('src')).toMatch(/^data:image\/svg\+xml/);
+    const rows = [...root.querySelectorAll<HTMLElement>('.layout-rows > button')];
+    expect(rows.map((row) => row.dataset.focus)).toEqual([
+      'layout:agenda',
+      'layout:grid',
+      'layout:month',
+      'nav:year',
+      'nav:todos',
+    ]);
+    expect(root.querySelector('.overview input[type="radio"]')).toBeNull();
+    const settings = rows[4];
+    expect(settings.getAttribute('aria-label')).toBe('To-do Settings');
+    expect(settings.textContent).toContain('Every to-do list, to work through');
+    expect(settings.querySelector('img')?.getAttribute('src')).toMatch(/^data:image\/svg\+xml/);
 
-    settings!.click();
+    settings.click();
     await editor.updateComplete;
     await editor.updateComplete;
     expect(root.querySelector('.page-title')?.textContent?.trim()).toBe('To-do');
@@ -606,7 +607,7 @@ describe('Card & Header on a card with lists', () => {
     expect(controls(editor)).toEqual([
       'card:toolbar.todos: Sidebar Button',
       'card:toolbar.add_event: Add Button',
-      'card:toolbar.view_switcher: View Switcher',
+      'card:toolbar.view_switcher: Layout Switcher',
       'card:toolbar.mode_button: Mode Button',
       'card:toolbar.legend: Calendar Filter',
       'card:toolbar.reset: Reset',
@@ -619,7 +620,7 @@ describe('Card & Header on a card with lists', () => {
       ...editor.shadowRoot!.querySelectorAll('.page-group[data-heading="heading_toolbar"] p.hint'),
     ].map((each) => each.textContent?.trim());
     expect(hint).toContain(
-      'Pressed controls show in the toolbar. Search needs Date Navigation. Mode Button, beside the date, lets viewers pick how a layout is drawn, how many days or weeks it shows, and lanes. It is on while View Switcher is, unless you press it. Sidebar Button shows or hides the to-do sidebar and the To-do view’s list rail, together, where the card is wide enough. Add Button adds an event or a to-do, whichever the card can write.',
+      'Pressed controls show in the toolbar. Search needs Date Navigation. Mode Button, beside the date, lets viewers pick how a layout is drawn, how many days or weeks it shows, and lanes. It is on while Layout Switcher is, unless you press it. Sidebar Button shows or hides the to-do sidebar and the To-do view’s list rail, together, where the card is wide enough. Add Button adds an event or a to-do, whichever the card can write.',
     );
     // Calendar Filter's forms say it hides lists too.
     expect(
@@ -668,7 +669,7 @@ describe('Card & Header on a card with lists', () => {
         ),
       ].map((each) => each.textContent?.trim()),
     ).toEqual([
-      'Appears once the card has a calendar: View Switcher, Mode Button, Date Navigation.',
+      'Appears once the card has a calendar: Layout Switcher, Mode Button, Date Navigation.',
     ]);
     const hint = [
       ...editor.shadowRoot!.querySelectorAll('.page-group[data-heading="heading_toolbar"] p.hint'),
@@ -704,7 +705,7 @@ describe('Card & Header on a card with lists', () => {
       'actions:overlay.toolbar.search',
     ]);
     expect(gated(alone)).toEqual([
-      'Appears once the card has a calendar: View Switcher, Mode Button, Date Navigation.',
+      'Appears once the card has a calendar: Layout Switcher, Mode Button, Date Navigation.',
     ]);
 
     const beside = await mountEditor(mixed(overlay));
@@ -756,23 +757,14 @@ describe('Card & Header on a card with lists', () => {
   });
 });
 
-describe('the Layouts block’s To-dos row on a card with lists', () => {
-  /** Picks a start in the Layouts block, as a click on its radio does. */
-  async function pick(editor: Editor, value: string): Promise<void> {
-    await goOverview(editor);
-    const radio = editor.shadowRoot!.querySelector<HTMLInputElement>(
-      `.layout-block input[value="${value}"]`,
-    )!;
-    radio.checked = true;
-    radio.dispatchEvent(new Event('change'));
-    await editor.updateComplete;
-  }
+describe('To-dos among the layouts on a card with lists', () => {
+  const START = 'card:starting_layout';
 
   it('comes and goes as the card gains and loses its lists, while the editor stays open', async () => {
     const plain = { config_version: Config.CURRENT_CONFIG_VERSION, entities: ['calendar.anna'] };
     const editor = await mountEditor(plain);
     const row = (): Element | null =>
-      editor.shadowRoot!.querySelector('.layout-block [data-focus="view:todos"]');
+      editor.shadowRoot!.querySelector('.layout-block [data-focus="nav:todos"]');
     expect(row()).toBeNull();
     // A list added in the YAML editor arrives as a new configuration, not as a reload.
     editor.setConfig(mixed());
@@ -810,15 +802,12 @@ describe('the Layouts block’s To-dos row on a card with lists', () => {
     const editor = await mountEditor(
       mixed({ toolbar: { show: true, view_switcher_layouts: ['month', 'list'] }, view: 'month' }),
     );
-    await pick(editor, 'todos');
+    await changeField(editor, START, 'todos');
     expect(lastConfig(editor)).toMatchObject({
       view: 'todos',
       toolbar: { show: true, view_switcher_layouts: ['month', 'list'] },
     });
-    expect(
-      editor.shadowRoot!.querySelector<HTMLInputElement>('.layout-block input[value="todos"]')
-        ?.checked,
-    ).toBe(true);
+    expect(valueOf(editor, START)).toBe('todos');
     // One undo step.
     editor.shadowRoot!.querySelector<HTMLElement>('.history-controls [data-focus="undo"]')!.click();
     await editor.updateComplete;
@@ -830,10 +819,9 @@ describe('the Layouts block’s To-dos row on a card with lists', () => {
       mixed({ toolbar: { show: true, view_switcher_layouts: ['month', 'todos'] }, view: 'todos' }),
     );
     // The radio says To-dos, and the layouts start from the first one written.
-    expect(
-      editor.shadowRoot!.querySelector<HTMLInputElement>('.layout-block input:checked')?.value,
-    ).toBe('todos');
-    await pick(editor, 'grid');
+    await openPageOf(editor, START);
+    expect(valueOf(editor, START)).toBe('todos');
+    await changeField(editor, START, 'grid');
     expect(lastConfig(editor)).toMatchObject({
       view: 'grid',
       toolbar: { show: true, view_switcher_layouts: ['month', 'todos'] },
@@ -864,7 +852,12 @@ describe('what each surface offers to start on and to switch to', () => {
     ['with lists alone', todoOnly(), DRAWN_VIEWS],
   ] as const)('offers exactly its entries on a card %s', (_name, config, expected) => {
     const merged = { ...Config.DEFAULT_CONFIG, ...config } as Types.Config;
-    expect(values(chassisSchemas('en', merged).displayView[0])).toEqual(expected);
+    const layouts = DRAWN_VIEWS.map(switcherLayout);
+    expect(values(nodeOf(config, 'card:starting_layout'))).toEqual(
+      merged.entities.length === 0
+        ? []
+        : [...new Set(layouts), ...expected.filter((each) => each === 'todos')],
+    );
     const shown = { ...config, toolbar: { show: true } };
     const switcher = nodeOf(shown, 'card:toolbar.view_switcher_layouts');
     // A card with lists alone has no switcher at all, on the card or full size.
@@ -887,12 +880,12 @@ describe('what each surface offers to start on and to switch to', () => {
     const row = (raw: Record<string, unknown>): string | undefined => {
       const config = { ...Config.DEFAULT_CONFIG, ...raw } as Types.Config;
       return searchIndex(config, { raw }).find(
-        (entry) => entry.target.kind === 'overview' && entry.target.block === 'starting_layout',
+        (entry) => entry.target.kind === 'field' && entry.target.id === 'card:starting_layout',
       )?.value;
     };
     expect(row(mixed({ view: 'todos' }))).toBe('To-do');
     expect(row(mixed({ view: 'month' }))).toBe('Month');
-    expect(row({ entities: ['calendar.anna'], view: 'todos' })).toBe('List');
+    expect(row({ entities: ['calendar.anna'], view: 'todos' })).toBe('Agenda');
   });
 });
 
@@ -1067,7 +1060,7 @@ describe('the card opened full size, and a card with lists alone (backlog item 6
     const group = editor.shadowRoot!.querySelector('.page-group[data-heading="heading_toolbar"]')!;
     const hints = [...group.querySelectorAll('p.hint')].map((each) => each.textContent?.trim());
     expect(hints).toContain(
-      'Pressed controls show in the toolbar. Search needs Date Navigation. Mode Button, beside the date, lets viewers pick how a layout is drawn, how many days or weeks it shows, and lanes. It is on while View Switcher is, unless you press it. Sidebar Button shows or hides the to-do sidebar and the To-do view’s list rail, together, where the card is wide enough. Add Button adds an event or a to-do, whichever the card can write.',
+      'Pressed controls show in the toolbar. Search needs Date Navigation. Mode Button, beside the date, lets viewers pick how a layout is drawn, how many days or weeks it shows, and lanes. It is on while Layout Switcher is, unless you press it. Sidebar Button shows or hides the to-do sidebar and the To-do view’s list rail, together, where the card is wide enough. Add Button adds an event or a to-do, whichever the card can write.',
     );
     expect(hints).toContain(
       'Also hides to-do lists, in the To-do view too, where the filter is always a menu.',
@@ -1133,7 +1126,7 @@ describe('the card opened full size, and a card with lists alone (backlog item 6
     };
     // The control: a card with a calendar finds the layouts' Days To Show.
     const beside = await mountEditor(mixed());
-    expect(await crumbs(beside, 'days to show')).toContain('Which Events › Date Range');
+    expect(await crumbs(beside, 'days to show')).toContain('How It Opens › Date Range');
     beside.remove();
 
     const alone = await mountEditor(todoOnly());

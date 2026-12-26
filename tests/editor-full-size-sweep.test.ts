@@ -2,6 +2,8 @@
  * Every start and list of modes full size and its card can write, each changed once on Full-Size
  * Settings, against what the card itself then opens and offers (`config/v8/overlay.ts`): checking a mode
  * adds it and moves no start, unchecking takes it out alone, and a start picked is the one that opens.
+ * A mode that has to be named, as Year's Dates, is offered while it opens: with no list, picking another
+ * start leaves it out, and the page then shows it unchecked.
  */
 import { expect, it } from 'vitest';
 
@@ -9,7 +11,7 @@ import * as Config from '../src/config/config';
 import type * as Types from '../src/config/types';
 import { modesOf } from '../src/config/v8/layouts';
 import { composeFullSize } from '../src/config/v8/overlay';
-import { layoutModes } from '../src/config/v8/resolve';
+import { layoutModes, unwrittenModes } from '../src/config/v8/resolve';
 import type { Layout, Mode } from '../src/config/v8/types';
 import * as LayoutLines from '../src/rendering/editor/layout-lines';
 import * as Profiles from '../src/rendering/editor/profiles';
@@ -64,13 +66,17 @@ it.each(
               [layout]: block(cardMode, cardModes),
               overlay: { view: layout, ...beside, [layout]: block(mode, modes, inside) },
             };
-            const { opens, offered } = layoutModes(composeFullSize(card), layout);
+            const full = composeFullSize(card);
+            const { opens, offered } = layoutModes(full, layout);
+            const isListed = Array.isArray((full[layout] as Raw | undefined)?.modes);
             const page = LayoutLines.fullStart(Profiles.open(card).working);
             const check = (what: string, yaml: Raw, start: Mode, list: ReadonlyArray<Mode>) => {
               changes += 1;
               const after = layoutModes(composeFullSize(yaml), layout);
               const same = [...after.offered].sort().join() === [...list].sort().join();
-              if (after.opens === start && same) return;
+              const { modes: checked } = LayoutLines.fullStart(Profiles.open(yaml).working);
+              const says = checked.join() === after.offered.map(LayoutLines.wordOf).join();
+              if (after.opens === start && same && says) return;
               wrong.push(
                 `${JSON.stringify([card[layout], card.overlay])} ${what}: ${JSON.stringify([yaml[layout], yaml.overlay])}`,
               );
@@ -95,7 +101,11 @@ it.each(
                 `picks ${each}`,
                 saved(card, { mode: LayoutLines.wordOf(each) }),
                 each,
-                has ? offered : [...offered, each],
+                !isListed && page.every.length > 1
+                  ? unwrittenModes(layout, each)
+                  : has
+                    ? offered
+                    : [...offered, each],
               );
             }
           }
