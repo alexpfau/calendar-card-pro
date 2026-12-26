@@ -8,6 +8,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import {
   type EditorElement,
+  besidePreview,
   changeField,
   editLayout,
   factsOf,
@@ -314,6 +315,21 @@ describe('elsewhere in the editor', () => {
     expect(row('time_grid.mode')).toContain('Opens In');
     expect(row('time_grid.hour_height')).toContain('Height Per Hour50px');
     expect(row('time_grid.day.hour_height')).toContain('Height Per Hour in Day');
+  });
+
+  it('says one day where a count leaves no other, not Several Days', async () => {
+    const editor = await mountEditor(card({ mode: 'days' }, { days_to_show: 1 }));
+    await besidePreview(editor);
+    await press(editor, focus('more:audit'));
+    expect(text($(editor, '[data-audit="time_grid.mode"]'))).toContain('Several Days');
+    expect(text($(editor, '[data-audit="time_grid.mode"]'))).not.toContain('From YAML');
+    await goOverview(editor);
+    await editLayout(editor, 'grid');
+    await openPageOf(editor, DAYS);
+    await press(editor, focus('mode:days'));
+    expect(text($(editor, '.scope-preview-text'))).toBe(ONE_DAY);
+    await press(editor, focus('mode:day'));
+    expect($(editor, '.scope-preview-text')).toBeNull();
   });
 
   it.each([

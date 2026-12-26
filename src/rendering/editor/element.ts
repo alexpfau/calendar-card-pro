@@ -1971,6 +1971,11 @@ export class CalendarCardProEditor extends LitElement {
     },
   );
 
+  /** Whether the card's count of days leaves Grid no mode but Day. */
+  private _gridIsOneDay(): boolean {
+    return LayoutLines.everyMode('time_grid', this._rawConfig).length === 1;
+  }
+
   /**
    * The preview line, where the preview draws another layout than the card opens in: "Preview
    * shows Grid · The card opens in Month".
@@ -1999,6 +2004,10 @@ export class CalendarCardProEditor extends LitElement {
         : titleOf(starts);
     // A mode the card opens in, drawn as such at a width a narrow card would open elsewhere at.
     if (layout === displayed) return undefined;
+    // One day is all Grid draws with a count of one, whichever of its modes is edited.
+    if (place?.layout === 'time_grid' && this._gridIsOneDay()) {
+      return this._string(ctx, 'state.one_day');
+    }
     return this._string(ctx, 'settings_for.preview', { layout, displayed });
   }
 
@@ -20161,11 +20170,15 @@ export class CalendarCardProEditor extends LitElement {
                 : this._layoutTitle(Workspace.scopeOf(group.workspace), ctx),
             })
           : label;
+    // With one day to show, Opens In offers no Several Days, which the line can still name.
+    const several = field.id === 'layout:time_grid.start' && line.value === 'days';
     const value = place
       ? this._modeValue(field, line.value, place, ctx)
-      : Audit.outsideOptions(field.node, line.value)
-        ? t('value.from_yaml', { value: String(line.value) })
-        : this._auditWord(field, line.value, ctx);
+      : several
+        ? t(LayoutLines.modeNameKey('time_grid', 'days'))
+        : Audit.outsideOptions(field.node, line.value)
+          ? t('value.from_yaml', { value: String(line.value) })
+          : this._auditWord(field, line.value, ctx);
     const state = Plan.stateOf(field, pctx);
     const outcome = Plan.resetOutcome(field, pctx);
     const entryData =
