@@ -668,6 +668,10 @@ export function overflowStripWidth(regionPct: number, cap: number, preferredPct:
 export interface ReadableWidths {
   /** The narrowest block that still shows any of a title. */
   readonly lanePct: number;
+  /** The same for a block of one line, whose title stands beside its avatar or icon. */
+  readonly lowLanePct: number;
+  /** Events shorter than this, in minutes, are drawn with one line. */
+  readonly lowMin: number;
   /** The narrowest `+N` strip that still shows its count. */
   readonly stripPct: number;
 }
@@ -685,6 +689,7 @@ export interface OverflowWidths {
  * else as many as can, the rest going into the `+N` strip. Where not even one could beside a strip,
  * the group is drawn as its cap says, since hiding events would show no more of any.
  *
+ * @param members - The group's events
  * @param regionPct - Width of the region the group's lanes share
  * @param needed - Lanes the group needs
  * @param cap - Resolved lane cap
@@ -693,6 +698,7 @@ export interface OverflowWidths {
  * @returns The group's own cap
  */
 function readableLanes(
+  members: ReadonlyArray<{ startMin: number; endMin: number }>,
   regionPct: number,
   needed: number,
   cap: number,
@@ -700,10 +706,12 @@ function readableLanes(
   readable: ReadableWidths | undefined,
 ): number {
   if (!readable) return cap;
+  const low = members.some(({ startMin, endMin }) => endMin - startMin < readable.lowMin);
+  const least = low ? readable.lowLanePct : readable.lanePct;
   for (let lanes = Math.min(needed, cap); lanes > 0; lanes--) {
-    const least = lanes < Math.min(needed, cap) ? readable.stripPct : 0;
-    const { share } = shareRegion(0, regionPct, needed, lanes, stripPct, least);
-    if (share >= readable.lanePct) return lanes < needed ? lanes : cap;
+    const strip = lanes < Math.min(needed, cap) ? readable.stripPct : 0;
+    const { share } = shareRegion(0, regionPct, needed, lanes, stripPct, strip);
+    if (share >= least) return lanes < needed ? lanes : cap;
   }
   return cap;
 }
@@ -818,7 +826,7 @@ export function layoutLanes<T extends LaneInput>(
   for (const members of clusters) {
     let assigned = assignLanes(members, most);
     const lanesOf = () => assigned.reduce((max, entry) => Math.max(max, entry.laneIndex + 1), 0);
-    const cap = readableLanes(100, lanesOf(), most, stripPct, readable);
+    const cap = readableLanes(members, 100, lanesOf(), most, stripPct, readable);
     if (cap < most) assigned = assignLanes(members, cap);
     const needed = lanesOf();
     const least = cap < most ? readable?.stripPct : 0;
@@ -1154,6 +1162,7 @@ export function layoutCascade<T extends LaneInput>(
       for (const cluster of new Set(nodes.map((node) => node.cluster))) {
         const { start, end } = cluster.region as RegionShares;
         const own = readableLanes(
+          cluster.members.map((node) => node.event),
           end - start,
           cluster.needed,
           cluster.cap,

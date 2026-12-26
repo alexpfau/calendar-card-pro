@@ -166,7 +166,7 @@ The sidebar button hides it and gives the lanes the whole card.
 
 ### Overlapping Events in a Narrow Grid Keep a Title
 
-Events at the same time share a day's column, and in a narrow one, about 25 pixels each, none had room for
+Events at the same time share a day's column. In a narrow one, or with low hours, none of them had room for
 its title. As many as can show one are drawn now, from the first on, and a "+2" beside them stands for the
 rest; press it to see the day.
 

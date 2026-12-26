@@ -3101,6 +3101,8 @@ function layoutDayBlocks(
     maxLanes,
     widths.stripPct,
     readable?.lanePct,
+    readable?.lowLanePct,
+    readable?.lowMin,
     readable?.stripPct,
     typeof cascadeThresholdMin === 'number' ? cascadeThresholdMin : [...cascadeThresholdMin].join(),
     ...lanes.map((lane) => `${lane.key}\n${lane.name}`),
@@ -3145,7 +3147,9 @@ function layoutDayBlocks(
     // one lane as though it were the day.
     const stripPct = widths.stripPct * count;
     const needs = readable && {
+      ...readable,
       lanePct: readable.lanePct * count,
+      lowLanePct: readable.lowLanePct * count,
       stripPct: readable.stripPct * count,
     };
 

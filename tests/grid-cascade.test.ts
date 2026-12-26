@@ -717,8 +717,16 @@ describe('layoutCascade with a threshold per host', () => {
 describe('overlaps in a column too narrow to read them', () => {
   const at = (id: string, startMin: number, endMin: number): Ev => ({ id, startMin, endMin });
   const ids = (events: ReadonlyArray<Ev>) => events.map(({ id }) => id).sort();
-  /** A day column of `px`, where a block needs 32 px to show any title and a strip 16. */
-  const column = (px: number) => ({ lanePct: (32 / px) * 100, stripPct: (16 / px) * 100 });
+  /**
+   * A day column of `px`, where a block needs 32 px to show any title, or 55 where it has one line,
+   * and a strip 16.
+   */
+  const column = (px: number, lowMin = 0) => ({
+    lanePct: (32 / px) * 100,
+    lowLanePct: (55 / px) * 100,
+    lowMin,
+    stripPct: (16 / px) * 100,
+  });
   const cascaded = (day: Ev[], threshold: number, px?: number) =>
     layoutCascade(day, BAND, {
       thresholdMin: threshold,
@@ -745,6 +753,16 @@ describe('overlaps in a column too narrow to read them', () => {
     expect(drawn(78)).toEqual(['a', 'bc']);
     // Beside a strip not even one could be read, so none is hidden for it.
     expect(drawn(40)).toEqual(['abc', '']);
+  });
+
+  it('needs more where a block has one line for its title and its avatar', () => {
+    const day = [at('a', 540, 600), at('b', 545, 630), at('c', 550, 640)];
+    const drawn = (px: number, lowMin: number) =>
+      ids(layoutLanes(day, 3, (28 / px) * 100, column(px, lowMin)).placed).join('');
+    // Only the first is shorter than 70 minutes, and it shares the column with the others.
+    expect([120, 170].map((px) => drawn(px, 60))).toEqual(['abc', 'abc']);
+    expect([100, 120, 138, 170].map((px) => drawn(px, 70))).toEqual(['a', 'a', 'ab', 'abc']);
+    expect(drawn(50, 70)).toBe('abc');
   });
 
   it('gives the strip room for its count, in the narrowest column that draws one', () => {

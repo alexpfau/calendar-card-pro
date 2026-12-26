@@ -368,9 +368,23 @@ export class GridController {
    */
   private _syncReadableWidths(): void {
     const root = this._host.renderRoot();
-    const next = OverflowStrip.measureReadableWidths(root);
+    const config = this._host.effectiveConfig();
+    const band = GridUtils.resolveBand(
+      ViewConfig.resolveTimeGridOption(config, 'start_time'),
+      ViewConfig.resolveTimeGridOption(config, 'end_time'),
+    );
+    const next = OverflowStrip.measureReadableWidths(root, band.endMin - band.startMin);
     const was = this._measures.readable;
-    if (!next || (was && Math.abs(was.lanePct - next.lanePct) < was.lanePct / 200)) return;
+    const near = (from: number, to: number) => Math.abs(from - to) <= from / 200;
+    if (
+      !next ||
+      (was &&
+        near(was.lanePct, next.lanePct) &&
+        near(was.lowLanePct, next.lowLanePct) &&
+        near(was.lowMin, next.lowMin))
+    ) {
+      return;
+    }
     this._measures.readable = next;
     const drawn = (part: Element | null) =>
       ((part as HTMLElement | null)?.clientWidth ?? 0) /
@@ -378,7 +392,7 @@ export class GridController {
     const matters =
       root.querySelector('.grid-event-overflow-label') !== null ||
       [...root.querySelectorAll('.grid-event-disclosure')].some(
-        (text) => drawn(text) * 100 < next.lanePct,
+        (text) => drawn(text) * 100 < next.lowLanePct,
       );
     if (matters) this._host.requestUpdate();
   }

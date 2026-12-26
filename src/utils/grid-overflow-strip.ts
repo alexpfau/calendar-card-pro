@@ -88,6 +88,12 @@ export function measureOverflowStrip(root: ParentNode): OverflowStripScale | nul
  */
 const READABLE_LANE_PX = 32;
 
+/** The same where the block has one line: the title stands beside the avatar or icon, or alone. */
+const READABLE_LOW_PX = { marked: 55, plain: 37 };
+
+/** How tall a block of two lines is, in title sizes. */
+const TWO_LINES_EM = 3;
+
 /** The narrowest strip that shows a count of one digit at the default 12px label. */
 const READABLE_STRIP_PX = 16;
 
@@ -100,15 +106,28 @@ const BASE_TITLE_FONT_PX = 14;
  * so what is laid out with it measures the same.
  *
  * @param root - The card's render root
+ * @param bandMinutes - Length of the visible band
  * @returns The widths, or `undefined` where no title is on screen to measure
  */
-export function measureReadableWidths(root: ParentNode): ReadableWidths | undefined {
+export function measureReadableWidths(
+  root: ParentNode,
+  bandMinutes: number,
+): ReadableWidths | undefined {
   const title = root.querySelector<HTMLElement>(
     '.grid-event:not([data-grid-title-fit="compact"]) .event-title',
   );
-  const width = title?.closest<HTMLElement>('.grid-day-body')?.clientWidth ?? 0;
+  const body = title?.closest<HTMLElement>('.grid-day-body');
+  const width = body?.clientWidth ?? 0;
   const font = title && width > 0 ? Number.parseFloat(getComputedStyle(title).fontSize) : 0;
   if (!(font > 0)) return undefined;
   const share = (px: number) => ((px * font) / BASE_TITLE_FONT_PX / width) * 100;
-  return { lanePct: share(READABLE_LANE_PX), stripPct: share(READABLE_STRIP_PX) };
+  const marked = [...root.querySelectorAll('.grid-event .summary')].every((summary) =>
+    summary.querySelector(':scope > :is(.row-avatar, .label-icon, .label-image)'),
+  );
+  return {
+    lanePct: share(READABLE_LANE_PX),
+    lowLanePct: share(marked ? READABLE_LOW_PX.marked : READABLE_LOW_PX.plain),
+    lowMin: (TWO_LINES_EM * font * bandMinutes) / (body?.clientHeight || Infinity),
+    stripPct: share(READABLE_STRIP_PX),
+  };
 }

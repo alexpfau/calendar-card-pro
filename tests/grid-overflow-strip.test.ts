@@ -173,6 +173,22 @@ describe('the card', () => {
     (card as unknown as { _grid: { syncOverflowStrip(): void } })._grid.syncOverflowStrip();
     await vi.waitFor(() => expect(titles()).toHaveLength(3));
     expect(count()).toBeUndefined();
+
+    // 105 px is enough for three at a tall hour, not at 24 px.
+    day = 105;
+    const measure = () =>
+      (card as unknown as { _grid: { syncOverflowStrip(): void } })._grid.syncOverflowStrip();
+    measure();
+    await (card as unknown as { updateComplete: Promise<boolean> }).updateComplete;
+    expect(titles()).toHaveLength(3);
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      return this.classList.contains('grid-day-body') ? 24 * 24 : 0;
+    });
+    measure();
+    await vi.waitFor(() => expect(titles()).toEqual(['Swimming', 'Violin']));
+    expect(count()).toBe('+1');
   });
 
   // The unit tests above call the pieces; this is what decides whether the measurement
