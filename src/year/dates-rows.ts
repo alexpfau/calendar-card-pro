@@ -35,12 +35,19 @@ export interface DatesRow {
   readonly today: boolean;
   /** Whether it was over before today began: no day the card draws it on is left. */
   readonly over: boolean;
+  /** Whether it repeats, and stands under its month's line for that (`DatesMonth.often`). */
+  readonly often?: boolean;
 }
 
-/** One month that has rows. */
+/** One month that has rows, or something that comes round in it. */
 export interface DatesMonth {
   readonly month: YearMonth;
   readonly rows: ReadonlyArray<DatesRow>;
+  /**
+   * What repeats, a row for each date, which one line at the month's end says. They are the last of
+   * its rows too once somebody unfolds them.
+   */
+  readonly often: ReadonlyArray<DatesRow>;
 }
 
 /** A year as a list. */
@@ -66,7 +73,12 @@ const identity = (event: CalendarEventData): string => {
 export interface RowsAsk {
   readonly config: Config;
   readonly hass?: Pick<Hass, 'config' | 'locale'> | null;
+  /** The months whose repeats are unfolded (`monthKey`). */
+  readonly unfolded?: ReadonlySet<string>;
 }
+
+/** What tells a month from every other. */
+export const monthKey = ({ year, month }: YearMonth): string => `${year}-${month + 1}`;
 
 /** An event over several days, with every run of it in the year. */
 interface Long {
@@ -166,6 +178,9 @@ function join(drawn: ReadonlyArray<CalendarEventData>, config: Config): Calendar
  * began in an earlier month and is still to come has no row before today's month: the months before
  * it hold only what is over.
  *
+ * What repeats, by the Planner's own measure of it, has no row of its own, or a year of bins would
+ * push the next break off the screen. In a year that holds nothing else each of its dates has one.
+ *
  * @param plan - The year, planned
  * @param now - The current moment
  * @param ask - How the card reads its events
@@ -174,8 +189,11 @@ function join(drawn: ReadonlyArray<CalendarEventData>, config: Config): Calendar
 export function listYear(
   plan: ReadonlyArray<MonthPlan>,
   now: Date,
-  { config, hass }: RowsAsk,
+  { config, hass, unfolded }: RowsAsk,
 ): DatesList {
+  const onlyRepeats = plan.every(
+    ({ runs, days }) => runs.length === 0 && days.every(({ once }) => once.length === 0),
+  );
   const here = plan.findIndex(
     ({ month: { year, month } }) => year === Zone.year(now) && month === Zone.month(now),
   );
@@ -191,6 +209,7 @@ export function listYear(
     return nth ? `${id}\u0000${nth}` : id;
   };
   const rows = plan.map((): DatesRow[] => []);
+  const often = plan.map((): DatesRow[] => []);
 
   /** Whether an event is drawn on a day of its own that the year no longer shows. */
   const goesOn = (event: CalendarEventData, first: Date, days: number): boolean => {
@@ -240,8 +259,11 @@ export function listYear(
       const first = Zone.at(month.year, month.month, from);
       const past = getCalendarDayDiff(first, now);
       // What happens once is read before what comes round, as the Planner ranks them.
-      for (const event of [...once, ...repeats]) {
-        rows[at].push({
+      for (const [event, comesRound] of [
+        ...once.map((each) => [each, false] as const),
+        ...repeats.map((each) => [each, true] as const),
+      ]) {
+        const row = {
           key: keyOf(event),
           event,
           first,
@@ -251,16 +273,22 @@ export function listYear(
           opens: from,
           today: past === 0,
           over: past > 0,
-        });
+        };
+        if (comesRound && !onlyRepeats) often[at].push({ ...row, often: true });
+        else rows[at].push(row);
       }
     });
     rows[at].sort((a, b) => Number(b.since) - Number(a.since) || a.from - b.from);
+    if (unfolded?.has(monthKey(month))) rows[at].push(...often[at]);
   });
 
-  const over = here < 0 ? [] : rows.flat().filter((row) => row.over);
+  // Unfolded repeats are among the rows as well, and counted once.
+  const over = here < 0 ? [] : [...rows, ...often].flat().filter((row) => row.over);
   return {
     months: plan.flatMap(({ month }, at) =>
-      rows[at].length > 0 ? [{ month, rows: rows[at] }] : [],
+      rows[at].length > 0 || often[at].length > 0
+        ? [{ month, rows: rows[at], often: often[at] }]
+        : [],
     ),
     current: here >= 0,
     earlier: new Set(over.map(({ key }) => key)).size,

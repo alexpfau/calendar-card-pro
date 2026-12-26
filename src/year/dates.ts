@@ -12,8 +12,9 @@ import { type TemplateResult, html, nothing } from 'lit';
 import { repeat } from 'lit/directives/repeat.js';
 import { styleMap } from 'lit/directives/style-map.js';
 
-import { type DatesList, type DatesMonth, type DatesRow, listYear } from './dates-rows';
+import { type DatesList, type DatesMonth, type DatesRow, listYear, monthKey } from './dates-rows';
 import { yearFaces } from './faces';
+import { YearLooks } from './looks';
 import type { YearMonth } from './months';
 import { planYear } from './plan';
 import type { CalendarEventData, Config, Hass } from '../config/types';
@@ -32,8 +33,10 @@ import { renderCardContent } from '../rendering/render';
 import { getTranslations } from '../translations/localize';
 import { addDays, getCalendarDayDiff, getLocalDateKey } from '../utils/dates';
 import { isAccentTextSentinel } from '../utils/entity-colors';
+import { entryOf } from '../utils/events';
 import { deepActiveElement } from '../utils/focus';
 import { formatLasts } from '../utils/format';
+import { sayHeld } from '../utils/label-names';
 import { verticalScrollerOf } from '../utils/page-scroll';
 import { monthHeading, rangeLabel, todayWord } from '../utils/paging';
 import { focusOn } from '../utils/press-focus';
@@ -77,6 +80,7 @@ interface Worked {
   readonly today: string;
   readonly language: string;
   readonly hass: Hass | null | undefined;
+  readonly unfolded: string;
   readonly list: DatesList;
 }
 
@@ -108,6 +112,9 @@ interface Pressed extends Pick<Held, 'rows' | 'at'> {
 
 /** What Home Assistant's own bar covers of the page's top, with room to spare. */
 const PAGE_TOP = 64;
+
+/** The most dates a month's line names of one thing: a weekly one's. More are counted. */
+const DATES_NAMED = 5;
 
 /** How many faces one row holds. */
 const FACES = 2;
@@ -146,8 +153,6 @@ const icon = (path: string, name: string): TemplateResult =>
     <path d=${path}></path>
   </svg>`;
 
-const monthKey = ({ year, month }: YearMonth): string => `${year}-${month + 1}`;
-
 /** Words that stay on one line: a length or a countdown under a long range. */
 const unbroken = (words: string | null): string | undefined => words?.replace(/ /g, '\u00a0');
 
@@ -162,6 +167,8 @@ export class YearDates {
   private _worked: Worked | undefined;
   /** Whether what is over is unfolded. */
   private _open = false;
+  /** The months whose repeats are unfolded. */
+  private readonly _unfolded = new Set<string>();
   /** The day still to be brought into view. */
   private _reveal: Date | undefined;
   /** The day last brought into view. */
@@ -286,6 +293,7 @@ export class YearDates {
   /** Folds what is over again, as another year is shown. */
   fold(): void {
     this._open = false;
+    this._unfolded.clear();
   }
 
   /** Lets go, as the card shows something else; the place is kept for the way back. */
@@ -333,7 +341,8 @@ export class YearDates {
     const months = folded
       ? list.months.flatMap((each) => {
           const rows = each.rows.filter(({ over }) => !over);
-          return rows.length > 0 ? [{ ...each, rows }] : [];
+          const often = each.often.filter(({ over }) => !over);
+          return rows.length > 0 || often.length > 0 ? [{ ...each, rows, often }] : [];
         })
       : list.months;
     const words = getTranslations(language);
@@ -381,6 +390,13 @@ export class YearDates {
     this._host.requestUpdate();
   };
 
+  /** Unfolds what repeats in a month into rows of their own, or folds them again. */
+  private _toggleOften({ month }: DatesMonth): void {
+    const key = monthKey(month);
+    if (!this._unfolded.delete(key)) this._unfolded.add(key);
+    this._host.requestUpdate();
+  }
+
   /** The rows, worked out anew only where something they come from is another. */
   private _work(draw: DatesDraw, language: string, hass: Hass | null | undefined): Worked {
     const today = getLocalDateKey(new Date());
@@ -389,6 +405,7 @@ export class YearDates {
       was !== undefined &&
       was.today === today &&
       was.language === language &&
+      was.unfolded === [...this._unfolded].join() &&
       was.draw.config === draw.config &&
       was.hass?.locale === hass?.locale &&
       was.hass?.config === hass?.config &&
@@ -405,7 +422,12 @@ export class YearDates {
       today,
       language,
       hass,
-      list: listYear(plan, new Date(), { config: draw.config, hass }),
+      unfolded: [...this._unfolded].join(),
+      list: listYear(plan, new Date(), {
+        config: draw.config,
+        hass,
+        unfolded: this._unfolded,
+      }),
     };
     return this._worked;
   }
@@ -430,18 +452,74 @@ export class YearDates {
       const events = day.map(({ event }) => event);
       for (const at of repeatedCountdowns(events, config, language)) once.add(day[at]);
     }
+    const rowsOf = (rows: ReadonlyArray<DatesRow>) =>
+      rows.length === 0
+        ? nothing
+        : html`<div class="year-rows" role="list">
+            ${repeat(
+              rows,
+              ({ key }) => key,
+              (row) => this._renderRow(of, row, config, language, hass, once.has(row)),
+            )}
+          </div>`;
     return html`<section class="year-dates-month" aria-labelledby=${id}>
       <h3 class="year-dates-name" id=${id}>
         ${inLanguageDirection(name, languageMark(language, hass))}
       </h3>
-      <div class="year-rows" role="list">
-        ${repeat(
-          of.rows,
-          ({ key }) => key,
-          (row) => this._renderRow(of, row, config, language, hass, once.has(row)),
-        )}
-      </div>
+      ${rowsOf(of.rows.filter(({ often }) => !often))}${
+        of.often.length > 0 ? this._renderOften(of, config, language, hass) : nothing
+      }${rowsOf(of.rows.filter(({ often }) => often))}
     </section>`;
+  }
+
+  /**
+   * What repeats in a month, in one line at its end: each with its icon and its dates, or how many
+   * they are. A press gives every date a row of its own under it.
+   */
+  private _renderOften(
+    of: DatesMonth,
+    config: Config,
+    language: string,
+    hass: Hass | null | undefined,
+  ): TemplateResult {
+    const looks = new YearLooks(config, language, hass);
+    const { separator } = getTranslations(language);
+    const things = new Map<string, DatesRow[]>();
+    for (const row of of.often) {
+      const { _entityId, _matchedConfig, summary } = row.event;
+      const entry = _matchedConfig ? config.entities.indexOf(entryOf(_matchedConfig)) : _entityId;
+      const key = `${entry}\u0000${summary}`;
+      things.set(key, [...(things.get(key) ?? []), row]);
+    }
+    const lines = [...things.values()].map((rows) => {
+      const [{ event }] = rows;
+      const dates = rows.map(({ from }) => from).join(separator);
+      const says = rows.length > DATES_NAMED ? `${rows.length}×` : dates;
+      return { event, says, look: looks.of(event) };
+    });
+    // Read as a day in the year's grids is: each owner once, with what is theirs.
+    const spoken = lines.map(({ event, says, look }) => ({
+      ...look.by,
+      title: `${event.summary} ${says}`,
+    }));
+    return html`<button
+      type="button"
+      class="year-often"
+      aria-label=${sayHeld(spoken, separator)}
+      aria-expanded=${this._unfolded.has(monthKey(of.month)) ? 'true' : 'false'}
+      @click=${() => this._toggleOften(of)}
+    >
+      ${icon(mdiChevronRight, 'year-often-mark')}<span class="year-often-things"
+        >${lines.map(
+          ({ event, says, look }) =>
+            html`<span class="year-often-thing" .calendarCardSource=${event._entityId}
+              >${drawAvatar(look.icon)}<span dir="auto">${event.summary}</span>${' '}<b
+                >${says}</b
+              ></span
+            > `,
+        )}</span
+      >
+    </button>`;
   }
 
   private _renderRow(

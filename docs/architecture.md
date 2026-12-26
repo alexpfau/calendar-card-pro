@@ -267,6 +267,7 @@ src/
 │   ├── planner.ts                # The Planner: a row per month, a column per date
 │   ├── reading.ts                # Where a reader is in the Planner, found again as it is drawn anew
 │   ├── styles.ts                 # Year's stylesheet, adopted once its file is in
+│   ├── targets.ts                # Where a press on a mark of the Planner lands
 │   ├── view.ts                   # What Year keeps: the year on screen, its size, its place
 │   └── weekdays.ts               # The longest weekday names that fit a day
 ├── translations/                 # Localization support

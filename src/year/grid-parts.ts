@@ -10,6 +10,7 @@ import type { YearLooks } from './looks';
 import type { YearMonth } from './months';
 import type { MonthPlan } from './plan';
 import type { CalendarEventData, Config } from '../config/types';
+import { type EventTapTarget, eventTapTarget } from '../rendering/activation';
 import { monthCellName } from '../rendering/month';
 import { stopCardGesture } from '../rendering/toolbar';
 import { sayHeld } from '../utils/label-names';
@@ -26,23 +27,13 @@ export interface DayHolds {
   readonly says: string;
 }
 
-/**
- * What a press on a mark does in either grid: alone on its day it opens itself, while a day that
- * holds more is listed, as anywhere else on it. What repeats is no mark and always lists its day.
- *
- * @param holds - What the day's list holds; undefined until it is counted
- * @returns Whether the mark opens itself
- */
-export const marksOpen = (holds: DayHolds | undefined): boolean =>
-  holds !== undefined && holds.events + holds.todos === 1;
-
 /** What a grid's own parts run. */
 export interface GridPress {
   key(ev: KeyboardEvent): void;
   focus(ev: FocusEvent): void;
   /** Opens a month in Month, or undefined where that isn't offered. */
   month?(first: Date, keyboard: boolean): void;
-  /** Lists what had no row; `at` is where a press on it was, whose day focus comes back to. */
+  /** Lists what had no row, or what one mark stands for; `at` is where a press on it was, whose day focus comes back to. */
   more(
     events: ReadonlyArray<CalendarEventData>,
     from: Date,
@@ -66,6 +57,52 @@ export interface GridWords {
   readonly sure: boolean;
   /** What a day says of itself until its list is counted. */
   readonly loading: string;
+}
+
+/** What a press on a mark is, in either grid. */
+interface MarkPress {
+  /** Whether it stands for several events, which a press lists. */
+  readonly several: boolean;
+  /** The event it opens, or undefined for several and where a press on an event does nothing. */
+  readonly tap: EventTapTarget | undefined;
+  /** The calendar it is from, where it is one event. */
+  readonly source: string | undefined;
+  readonly down: (ev: PointerEvent) => void;
+  readonly click: (ev: MouseEvent) => void;
+}
+
+/**
+ * What a press on a mark does in either grid, whatever else its day holds: it opens its event, or
+ * lists all it stands for. Anywhere else on a day, on the icon of what repeats too, is a press on the
+ * day.
+ *
+ * @param grid - The looks, and what a press runs
+ * @param events - What happens once that day
+ * @param day - The day's first moment
+ * @returns It
+ */
+export function markPress(
+  {
+    looks,
+    tappable,
+    press,
+  }: { readonly looks: YearLooks; readonly tappable: boolean; readonly press: GridPress },
+  events: ReadonlyArray<CalendarEventData>,
+  day: number,
+): MarkPress {
+  const several = events.length > 1;
+  const [event] = events;
+  return {
+    several,
+    tap: several ? undefined : eventTapTarget(event, looks.of(event).color, tappable),
+    source: several ? undefined : event._entityId,
+    down: (ev) => several && stopCardGesture(ev),
+    click: (ev) => {
+      if (!several) return;
+      stopCardGesture(ev);
+      press.more(events, new Date(day), 1, ev.currentTarget as HTMLElement, ev);
+    },
+  };
 }
 
 /** What found no room in a month, or is shaded there. */

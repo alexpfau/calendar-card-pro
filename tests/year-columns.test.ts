@@ -318,6 +318,7 @@ describe('where a month’s events stand', () => {
   const WORDS = {
     title: (text: string) => text.length * 6,
     name: (text: string) => text.length * 6,
+    list: (titles: ReadonlyArray<string>) => titles.join(', '),
   };
   const event = (summary: string) =>
     ({ summary, start: {}, end: {}, _entityId: 'calendar.anna' }) as CalendarEventData;
@@ -342,7 +343,7 @@ describe('where a month’s events stand', () => {
     }: {
       runs?: YearRun[];
       tints?: YearTint[];
-      once?: Record<number, string>;
+      once?: Record<number, string | string[]>;
       repeats?: Record<number, string>;
     },
     most = 4,
@@ -353,7 +354,7 @@ describe('where a month’s events stand', () => {
       runs,
       tints,
       days: Array.from({ length: 31 }, (_, at) => ({
-        once: once[at + 1] ? [event(once[at + 1])] : [],
+        once: [once[at + 1] ?? []].flat().map((each) => event(each)),
         repeats: repeats[at + 1] ? [event(repeats[at + 1])] : [],
       })),
     };
@@ -418,7 +419,7 @@ describe('where a month’s events stand', () => {
       return [
         name?.day,
         name?.second === undefined ? name?.text : `${name.text} / ${name.second}`,
-        marks.map(({ aside, event: of }) => aside === of),
+        marks.map(({ aside, events: [of] }) => aside === of),
       ];
     };
     const tints = [tint('Winter break', 5, 7)];
@@ -488,6 +489,43 @@ describe('where a month’s events stand', () => {
     expect([narrow.size, narrow.aside, narrow.title]).toEqual([undefined, undefined, undefined]);
     expect(place(both, 4, { width: 95 }).marks[0].size).toBe(13);
     expect(place(both, 4, { width: 160 }).marks[0].aside?.summary).toBe('Bins');
+  });
+
+  it('is one mark for all that happens once on a day, with their titles', () => {
+    const { marks } = place(
+      { once: { 3: ['Mia', '', 'Fair'], 9: 'Leo' }, repeats: { 3: 'Bins' } },
+      4,
+      { width: 200 },
+    );
+    expect(marks.map(({ events, title }) => [events.length, title?.text])).toEqual([
+      [3, 'Mia, Fair'],
+      [1, 'Leo'],
+    ]);
+    expect(marks[0].aside?.summary).toBe('Bins');
+  });
+
+  it('has a press as wide as a finger needs, on what is free after the mark first', () => {
+    const pressOf = (sizes: Partial<ColumnSizes>, more: Parameters<typeof place>[0] = {}) =>
+      place({ once: { 3: 'Grandmother' }, ...more }, 4, sizes).marks[0].press;
+    // A title is wide enough, and what repeats needs none.
+    expect(pressOf({ width: 200 })).toBeUndefined();
+    expect(place({ repeats: { 3: 'Bins' } }).marks[0].press).toBeUndefined();
+    // Two trips leave a face and 3 px beside it, and the rest is its date's.
+    const trips = [run('One', 1, 5), run('Two', 2, 5)];
+    const { size = SIZES.mark, press } = place({ once: { 3: 'Grandmother' }, runs: trips }, 4, {
+      width: 103,
+    }).marks[0];
+    expect(size + press!.before + press!.after).toBe(24);
+    expect(press!.after).toBe(103 - 4 - 2 * SIZES.pitch - SIZES.date - size);
+    expect(press!.before).toBeGreaterThan(0);
+    // A shade's name beside it opens the shade, so there it ends before the name.
+    const unnamed = { once: { 5: '' } };
+    const beside = place({ ...unnamed, tints: [tint('Winter break', 5, 7)] });
+    expect(beside.tints[0].name?.day).toBe(5);
+    expect([place(unnamed), beside].map(({ marks: [mark] }) => mark.press)).toEqual([
+      { before: 0, after: 6 },
+      { before: 1, after: 5 },
+    ]);
   });
 
   it('reads no more of a long title than there is room for', () => {

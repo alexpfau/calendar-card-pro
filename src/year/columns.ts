@@ -27,7 +27,7 @@ import {
   type MonthName,
   dayName,
   eachOnce,
-  marksOpen,
+  markPress,
   monthName,
   renderMonthName,
   renderUnnamed,
@@ -117,6 +117,8 @@ export interface ColumnsDraw {
   readonly sure: boolean;
   /** What each day's list holds in a year, month by month; undefined until it is counted. */
   readonly holds: (turned: number) => DaysHeld | undefined;
+  /** What the to-dos of a day say of themselves, '' on a card without any. */
+  readonly todosOn: (day: Date) => string;
   /** What decides which events a viewer sees and what they are called: another one once that changed. */
   readonly sight: object;
   /** The day Tab goes to, by its first moment. */
@@ -182,6 +184,10 @@ export class YearColumns {
         readonly sight: object;
       }
     | undefined;
+  /** What the to-dos of that day said of themselves as a scroll began. */
+  private _heldSays: string | undefined;
+  /** What was said over the months as they were last drawn. */
+  private _said: ColumnsDraw['says'];
   /** The day that has focus, and how many months stood side by side as it was last drawn. */
   private _held: Date | undefined;
   private _count: number | undefined;
@@ -258,6 +264,7 @@ export class YearColumns {
       const isDue = this._rolls || !this._track.isFilled;
       this._resting = undefined;
       this._rolls = false;
+      this._heldSays = undefined;
       this._track.isFilled = true;
       if (isDue) this._host.requestUpdate();
       this._host.rested();
@@ -278,9 +285,12 @@ export class YearColumns {
     const was = this._shown;
     const isThere = was?.of === of && first >= was.from && first + fit.count - 1 <= was.to;
     const { shown } = this.years;
-    // A year that went out of view is counted no longer.
+    // A year that went out of view is counted no longer, but a day of it may have focus still.
+    const held = this._rolls && this._held ? by.todosOn(this._held) : undefined;
+    this._heldSays ??= held;
     const isStill = () =>
       was!.sight === by.sight &&
+      this._heldSays === held &&
       shown.every((year) => !was!.holds.has(year) || by.holds(year) === was!.holds.get(year));
     const waits = this._rolls && passing === undefined && !glides;
     if (was && isThere && waits && isStill()) return was.drawn;
@@ -477,7 +487,7 @@ export class YearColumns {
     clearTimeout(this._resting);
     this._resting = undefined;
     this._rolls = false;
-    this._shown = undefined;
+    this._shown = this._heldSays = undefined;
     this._seen = this._look = this._count = undefined;
   }
 
@@ -497,7 +507,10 @@ export class YearColumns {
    * @returns What the card shows in place of its days
    */
   draw(by: ColumnsDraw): TemplateResult {
-    const { loading, says, press } = by;
+    const { loading, press } = by;
+    // Anything added over the months lays them out anew, which has WebKit go on to the next stop.
+    const says = this._rolls ? this._said : by.says;
+    this._said = says;
     const fit = this._lay();
     const { sizes } = fit;
     const [begins, ends] = this._track.ends;
@@ -580,7 +593,11 @@ export class YearColumns {
       for (const event of eventsOf(plan)) looks.of(event);
     }
     for (const at of [...this._placed.keys()]) if (!plans.has(at)) this._placed.delete(at);
-    const words = { title: widthsIn(family, fit.title, 500), name: widthsIn(family, fit.title) };
+    const words = {
+      title: widthsIn(family, fit.title, 500),
+      name: widthsIn(family, fit.title),
+      list: (titles: ReadonlyArray<string>) => titles.join(by.separator),
+    };
     const forms = weekdayForms(getTranslations(language).daysOfWeek, language);
     const letters = forms[forms.length - 1].names;
     const weekend = getWeekendDays(hass);
@@ -610,8 +627,9 @@ export class YearColumns {
       const plan = plans.get(at);
       const placed =
         plan &&
-        this._placedOf(at).of([plan, maxRows, family, fit.title, ...Object.values(sizes)], () =>
-          placeColumn(plan, maxRows, sizes, words),
+        this._placedOf(at).of(
+          [plan, maxRows, family, separator, fit.title, ...Object.values(sizes)],
+          () => placeColumn(plan, maxRows, sizes, words),
         );
       const holds = by.holds(this._yearOf(at))?.[at - this._startOf(this._yearOf(at))];
       const midnight = (date: number) => Zone.at(own.year, own.month, date).getTime();
@@ -634,7 +652,6 @@ export class YearColumns {
             id=${idOf(at, index + 1)}
             aria-colindex=${column}
             tabindex=${start === stops ? '0' : '-1'}
-            aria-haspopup="dialog"
             aria-current=${is.today ? 'date' : nothing}
             aria-label=${dayName(read, named, holds, index + 1)}
             .calendarCardDaySlot=${daySlot(start)}
@@ -656,9 +673,7 @@ export class YearColumns {
               style=${`--columns-at:${own.days + index}`}
             ></div>`,
         ),
-        placed
-          ? renderEvents(placed, { looks, fit, over, midnight, holds, tappable, press })
-          : nothing,
+        placed ? renderEvents(placed, { looks, fit, over, midnight, tappable, press }) : nothing,
       ];
       const is = { rests: count < YEAR || (at - home) % YEAR === 0, current: day !== null };
       const hasYear = at === begins || own.month === 0 || at === first;
@@ -835,7 +850,6 @@ interface MonthDraw {
   readonly over: number;
   /** A day's first moment. */
   readonly midnight: (day: number) => number;
-  readonly holds: ReadonlyArray<DayHolds> | undefined;
   readonly tappable: boolean;
   readonly press: GridPress;
 }
@@ -843,7 +857,7 @@ interface MonthDraw {
 /** What stands on a month's days: shades behind them, what is on one of them, and trips. */
 function renderEvents(
   { bars, pills, marks, tints }: PlacedColumn,
-  { looks, fit, over, midnight, holds, tappable, press }: MonthDraw,
+  { looks, fit, over, midnight, tappable, press }: MonthDraw,
 ) {
   const {
     sizes: { row, pitch, scale },
@@ -889,24 +903,38 @@ function renderEvents(
   };
 
   const renderMark = (mark: PlacedColumn['marks'][number]) => {
-    const { day, event, repeats, aside, title, size, taken } = mark;
+    const { day, events, repeats, aside, title, size, taken, press: reach } = mark;
+    const [event] = events;
     // Beside the name of a shade, what repeats has its icon alone, at the end of the row.
     const alone = aside === event;
-    const isOne = !repeats && marksOpen(holds?.[day - 1]);
-    const tap = isOne ? tapOf(event) : undefined;
+    const is = { over: day <= over, repeats, alone };
+    // What repeats is its day's, as its icon is beside something else.
+    const own = repeats ? undefined : markPress({ looks, tappable, press }, events, midnight(day));
+    const opens = own !== undefined && (own.several || own.tap !== undefined);
     return html`<span
-      class=${classesOf('columns-on', { over: day <= over, repeats, alone })}
+      class=${classesOf('columns-on', { ...is, opens })}
       style=${styleMap({
         ...colored(event),
         ...top(day),
         ...(size !== undefined && { '--ccp-avatar-size': px(size) }),
         ...(alone && fromEdge(taken)),
+        ...(reach && { '--columns-before': px(-reach.before), '--columns-after': px(reach.after) }),
       })}
-      .calendarCardEventTap=${tap}
-      .calendarCardSource=${isOne ? event._entityId : undefined}
-      .calendarCardDaySlot=${tap ? COVERED : daySlot(midnight(day))}
+      .calendarCardEventTap=${own?.tap}
+      .calendarCardSource=${own?.source}
+      .calendarCardDaySlot=${opens ? COVERED : daySlot(midnight(day))}
       .calendarCardYearDays=${onDays({ from: day, to: day })}
-      >${alone ? nothing : repeats ? icon(event) : face(event)}${title ? renderTitle(title) : nothing}${
+      @pointerdown=${own?.down}
+      @click=${own?.click}
+      >${
+        alone
+          ? nothing
+          : repeats
+            ? icon(event)
+            : own?.several
+              ? html`<b class="year-count">${events.length}</b>`
+              : face(event)
+      }${title ? renderTitle(title) : nothing}${
         aside ? html`<span class="columns-aside">${icon(aside)}</span>` : nothing
       }</span
     >`;

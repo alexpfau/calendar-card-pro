@@ -77,6 +77,7 @@ export const YEAR = {
     'src/year/planner.ts',
     'src/year/reading.ts',
     'src/year/styles.ts',
+    'src/year/targets.ts',
     'src/year/view.ts',
     'src/year/weekdays.ts',
   ],
