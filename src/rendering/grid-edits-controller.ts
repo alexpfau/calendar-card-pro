@@ -103,7 +103,9 @@ export interface NewShown {
 interface GridGround {
   /** Each day, and the hours it draws. */
   readonly days: string;
-  /** Each day's left, width, top and height in the viewport. */
+  /** The card's left and top in the viewport. */
+  readonly card: readonly [number, number];
+  /** Each day's left and width, and its top and height, beside the card's own left and top. */
   readonly boxes: ReadonlyArray<readonly number[]>;
   /** What scrolls them. */
   readonly scrolls: ReadonlyMap<Element, GridScroll>;
@@ -242,11 +244,13 @@ export class GridEditsController {
       const day = GridDraft.dayOf(slot.timestamp);
       return hours ? `${day} ${slot.startMin}-${slot.endMin}` : day;
     });
+    const card = (this._host.renderRoot() as ShadowRoot).host.getBoundingClientRect();
     const boxes = bodies.map((body) => {
       const { left, width, top, height } = body.getBoundingClientRect();
-      return hours ? [left, width, top, height] : [left, width];
+      const across = [left - card.left, width];
+      return hours ? [...across, top - card.top, height] : across;
     });
-    return { days: days.join(), boxes, scrolls };
+    return { days: days.join(), card: [card.left, card.top], boxes, scrolls };
   }
 
   /** The days the grid has drawn, in its order. */
@@ -260,40 +264,48 @@ export class GridEditsController {
   /**
    * Whether the grid's days, or their hours, are not where the active press found them. A press tells
    * the day and the hour by where they lie, so all-day events that push the hours down under it, or
-   * midnight, would have it write a time nobody chose. A scroll is no such move: the events area's
-   * carries them all the way, the page's no further than it went, as a pinned card stays. But one the
-   * browser cuts short, as in a card that grows, is nobody's.
+   * midnight, would have it write a time nobody chose. A scroll is no such move, but one the browser
+   * cuts short, as in a card that grows, is nobody's.
+   *
+   * Two questions, asked apart, so that neither move can hide in the other: whether the hours moved
+   * inside the card, where they go exactly as far as the events area scrolled, and whether the card
+   * moved in the window, no further than the page scrolled, as a pinned card stays.
    */
   private get _groundMoved(): boolean {
     const was = this._ground;
     if (!was) return false;
     const now = this._groundNow();
     if (now.days !== was.days || now.boxes.length !== was.boxes.length) return true;
-    const scrolled = (axis: 'left' | 'top') => {
-      let [inside, around, near] = [0, 0, 0.1];
+    const strays = (axis: 'left' | 'top') => {
+      const side = axis === 'left' ? 0 : 1;
+      const [within, around] = [
+        { by: 0, near: 0.1 },
+        { by: 0, near: 0.1 },
+      ];
       for (const [element, before] of was.scrolls) {
         const after = now.scrolls.get(element) ?? before;
         const by = (before[axis] - after[axis]) * before.scale;
+        if (by === 0) continue;
         const most = after.most[axis];
-        if (by !== 0 && most < before.most[axis] && Math.abs(after[axis]) >= most - 1) return null;
-        if (this._host.renderRoot().contains(element)) inside += by;
-        else around += by;
+        if (most < before.most[axis] && Math.abs(after[axis]) >= most - 1) return true;
+        const part = this._host.renderRoot().contains(element) ? within : around;
+        part.by += by;
         // The scale is read off a rounded size, and WebKit rounds how far a zoomed page scrolled.
-        if (by !== 0 && before.scale !== 1) near += 1 + Math.abs(by) / 500;
+        if (before.scale !== 1) part.near += 1 + Math.abs(by) / 500;
       }
-      return [inside + Math.min(0, around) - near, inside + Math.max(0, around) + near];
+      const card = now.card[side] - was.card[side];
+      return (
+        card < Math.min(0, around.by) - around.near ||
+        card > Math.max(0, around.by) + around.near ||
+        now.boxes.some((box, day) => {
+          const [start, size] = [2 * side, 2 * side + 1].map(
+            (edge) => box[edge] - was.boxes[day][edge],
+          );
+          return Math.abs(start - within.by) > within.near || Math.abs(size) > 0.1;
+        })
+      );
     };
-    const still = [-0.1, 0.1];
-    const left = scrolled('left');
-    const top = scrolled('top');
-    if (!left || (!top && now.boxes[0]?.length > 2)) return true;
-    const reach = [left, still, top ?? still, still];
-    return now.boxes.some((box, day) =>
-      box.some((edge, side) => {
-        const by = edge - was.boxes[day][side];
-        return by < reach[side][0] || by > reach[side][1];
-      }),
-    );
+    return strays('left') || (now.boxes[0]?.length > 2 && strays('top'));
   }
 
   /** Where the events area was scrolled when the active drag last placed its day (`_gridDaysInView`). */
