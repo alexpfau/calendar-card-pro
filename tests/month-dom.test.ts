@@ -15,6 +15,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { buildConfig } from './fixtures';
 import { declarations } from './helpers/css-declarations';
+import { atUsualSize } from './helpers/text-em';
 import { memoryStorage } from './memory-storage';
 import '../src/calendar-card-pro';
 import type * as Types from '../src/config/types';
@@ -706,7 +707,7 @@ describe('the line pitch and the date line the card measures', () => {
     Object.fromEntries(
       declarations(cardStyles.cssText)
         .filter((d) => d.at.length === 0 && d.selectors.length === 1 && d.selectors[0] === selector)
-        .map((d) => [d.property, d.value]),
+        .map((d) => [d.property, atUsualSize(d.value)]),
     );
 
   it('are a line’s title and time and the date, each in the font it is set in', () => {
