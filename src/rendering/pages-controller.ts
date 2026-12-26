@@ -874,7 +874,7 @@ export class PagesController {
   }
 
   /** Set while a page a reader scrolled on into is drawn, whose dates are not said as those of one turned to are. */
-  private _unsaid: object | null = null;
+  private _unsaid: ReturnType<typeof setTimeout> | null = null;
 
   /**
    * Leaves dates nobody asked for unsaid as they are drawn, and has them heard again a while later. Not
@@ -887,12 +887,19 @@ export class PagesController {
   }
 
   private _leaveOff(): void {
-    const unsaid = (this._unsaid = {});
-    setTimeout(() => {
-      if (this._unsaid !== unsaid) return;
+    this.hearDates();
+    // A card's last draw may come after it left the page.
+    if (!this._host.isConnected()) return;
+    this._unsaid = setTimeout(() => {
       this._unsaid = null;
-      if (this._host.isConnected()) this._host.requestUpdate();
+      this._host.requestUpdate();
     }, Constants.TIMING.DATES_UNSAID);
+  }
+
+  /** Has the dates heard from the next draw on: as somebody turns them, or the card leaves the page. */
+  hearDates(): void {
+    if (this._unsaid !== null) clearTimeout(this._unsaid);
+    this._unsaid = null;
   }
 
   /** What the heading's dates said as it was last drawn, and what they say in the draw under way. */
@@ -910,7 +917,7 @@ export class PagesController {
    */
   sayDates(): void {
     this._asked = this._turned = true;
-    this._unsaid = null;
+    this.hearDates();
   }
 
   /** Leaves unsaid what was asked for, where focus says it or nobody asked. */
@@ -1003,7 +1010,7 @@ export class PagesController {
    */
   requestPage(page: string | null): void {
     this.pageRequested = page;
-    this._unsaid = null;
+    this.hearDates();
     this.carriedDay = null;
     this._month.headingSelection = null;
     // Another page lists its own day, and keeps a month's tab stop on it. A key or a pick that

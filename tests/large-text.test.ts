@@ -27,71 +27,109 @@ afterEach(() => {
 });
 
 describe('the weekdays over a small month', () => {
-  /** A column's width and a letter's, in pixels. */
+  /** A column's width and a letter's, in pixels, and how often a row of forms was measured. */
   let column = 48;
   let letter = 8;
+  let measured = 0;
 
   beforeEach(() => {
-    [column, letter] = [48, 8];
-    const weekday = (element: Element) => element.classList.contains('month-weekday');
-    const words = (element: Element) => element.textContent!.trim();
-    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(function (
-      this: HTMLElement,
+    [column, letter, measured] = [48, 8, 0];
+    const box = Element.prototype.getBoundingClientRect;
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (
+      this: Element,
     ) {
-      return weekday(this) ? column : 0;
-    });
-    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockImplementation(function (
-      this: HTMLElement,
-    ) {
-      return weekday(this) ? letter * 2 : 0;
-    });
-    vi.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockImplementation(function (
-      this: HTMLElement,
-    ) {
-      return weekday(this) ? Math.max(column, words(this).length * letter) : 0;
+      if (this.classList.contains('month-weekday')) {
+        measured += 1;
+        return new DOMRect(0, 0, column, 20);
+      }
+      const word = this.parentElement?.parentElement?.classList.contains('month-weekday');
+      return word ? new DOMRect(0, 0, this.textContent!.length * letter, 20) : box.call(this);
     });
   });
 
-  const names = (card: Awaited<ReturnType<typeof cardWithDays>>) =>
-    [...card.root.querySelectorAll('.month-weekday')].map((name) => name.textContent!.trim());
-  const redraw = async (card: Awaited<ReturnType<typeof cardWithDays>>) => {
-    card.element.requestUpdate();
+  type Mounted = Awaited<ReturnType<typeof cardWithDays>>;
+  const names = (card: Mounted) =>
+    [...card.root.querySelectorAll('.month-weekday')]
+      .map((name) => name.textContent!.trim())
+      .join(' ');
+  /** The row's own observer tells of another size, as a theme's text gives it without a draw. */
+  const resized = async (card: Mounted) => {
+    card.element._month._weekdayWatch.callback([]);
     await card.settle();
-    return names(card).join(' ');
+    return names(card);
   };
 
-  it('go to fewer letters together where one is cut, and back once they have room', async () => {
+  it('take the longest form they fit in, however they came to a width', async () => {
     const card = await cardWithDays({ view: 'month' }, 360);
-    expect(await redraw(card)).toBe('Mon Tue Wed Thu Fri Sat Sun');
+    expect(names(card)).toBe('Mon Tue Wed Thu Fri Sat Sun');
     letter = 17;
-    expect(await redraw(card)).toBe('Mo Tu We Th Fr Sa Su');
+    expect(await resized(card)).toBe('Mo Tu We Th Fr Sa Su');
     // In full for a screen reader, whatever is drawn.
     expect(card.root.querySelector('.month-weekday')!.getAttribute('aria-label')).toBe('Monday');
     letter = 25;
-    expect(await redraw(card)).toBe('M T W T F S S');
+    expect(await resized(card)).toBe('M T W T F S S');
     column = 60;
-    expect(await redraw(card)).toBe('Mo Tu We Th Fr Sa Su');
+    expect(await resized(card)).toBe('Mo Tu We Th Fr Sa Su');
     letter = 8;
-    expect(await redraw(card)).toBe('Mon Tue Wed Thu Fri Sat Sun');
+    expect(await resized(card)).toBe('Mon Tue Wed Thu Fri Sat Sun');
+    // Nothing of what was measured is left in the row.
+    expect(card.root.querySelectorAll('.month-weekday *')).toHaveLength(0);
   });
+
+  it('are measured by a draw only where their font or language is another', async () => {
+    const card = await cardWithDays({ view: 'month' }, 360);
+    measured = 0;
+    for (let draw = 0; draw < 5; draw += 1) {
+      card.element.requestUpdate();
+      await card.settle();
+    }
+    expect(measured).toBe(0);
+    letter = 17;
+    card.element.setConfig({ ...card.config, view: 'month', language: 'de' });
+    await card.settle();
+    expect(names(card)).toBe('Mo Di Mi Do Fr Sa So');
+    expect(measured).toBe(1);
+  });
+
+  it.each(['its event', 'its promise, all WebKit has'])(
+    'are fitted again once a font has loaded, by %s, without a toolbar too',
+    async (told) => {
+      const event = told === 'its event';
+      let arrive = () => {};
+      const ready = new Promise<void>((resolve) => (arrive = resolve));
+      const fonts = Object.assign(new EventTarget(), { ready, status: event ? '' : 'loading' });
+      Object.defineProperty(document, 'fonts', { configurable: true, value: fonts });
+      try {
+        const card = await cardWithDays({ view: 'month', toolbar: { show: false } }, 360);
+        expect(names(card)).toBe('Mon Tue Wed Thu Fri Sat Sun');
+        [letter, fonts.status] = [17, 'loaded'];
+        if (event) fonts.dispatchEvent(new Event('loadingdone'));
+        else arrive();
+        await card.settle();
+        expect(names(card)).toBe('Mo Tu We Th Fr Sa Su');
+      } finally {
+        Reflect.deleteProperty(document, 'fonts');
+      }
+    },
+  );
 
   it('never name two days alike before one letter each is all there is left', async () => {
     letter = 17;
     const card = await cardWithDays({ view: 'month', language: 'pt' }, 360);
-    // Two letters would make Segunda and Sexta one, so three stay, cut, for one letter each.
-    expect(await redraw(card)).toBe('S T Q Q S S D');
+    // Two letters would make Segunda and Sexta one, so it is three, or one.
+    expect(names(card)).toBe('S T Q Q S S D');
   });
 
   it('stay as short as they get where a language’s own shortest is longer', async () => {
     letter = 25;
     const card = await cardWithDays({ view: 'month', language: 'ca' }, 360);
-    expect(await redraw(card)).toBe('Dl Dm Dc Dj Dv Ds Dg');
+    expect(names(card)).toBe('Dl Dm Dc Dj Dv Ds Dg');
   });
 
   it('are left as they are over a wide month', async () => {
     letter = 30;
     const card = await cardWithDays({ view: 'month' }, 900);
-    expect(await redraw(card)).toBe('Mon Tue Wed Thu Fri Sat Sun');
+    expect(names(card)).toBe('Mon Tue Wed Thu Fri Sat Sun');
   });
 });
 
@@ -130,6 +168,9 @@ describe('List’s column of dates', () => {
     ['40px', '20px', '45.5px', '2.000'],
     ['40px', '40px', '2.625em', ''],
     ['40px', '20px', '2.625em', '2.000'],
+    // What a variable or a sum holds can't be told from how it is written.
+    ['40px', '40px', 'calc(var(--theme-day) * 1.75)', ''],
+    ['40px', '20px', 'calc((21px + 0.25em) * 1.75)', ''],
     // A smaller text leaves the column as it is.
     ['16px', '16px', '45.5px', ''],
   ])('takes a line %s tall and %s wide, for %s, as %j', (height, width, column, written) => {
