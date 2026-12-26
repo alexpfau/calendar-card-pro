@@ -127,6 +127,13 @@ export interface OpenedDayHost {
   weatherForecasts(): Types.WeatherForecasts;
 }
 
+/** A step into a day or out of it: where it grows from, or settles around, and whether the sidebar was drawn. */
+interface Step {
+  readonly into: boolean;
+  at: Point | null;
+  readonly dock: boolean;
+}
+
 /** A place in the events area, in its own pixels. */
 interface Point {
   readonly x: number;
@@ -188,11 +195,11 @@ export class OpenedDayController {
   /** Where on the screen that left the card, where the dashboard moved for it. */
   private _broughtTo: number | null = null;
 
-  /**
-   * The step into the day or out of it, still to be played once that is drawn: where it grows from, or
-   * settles around, and whether the sidebar was drawn before.
-   */
-  private _step: { readonly into: boolean; at: Point | null; readonly dock: boolean } | null = null;
+  /** The step into the day or out of it, still to be played once that is drawn. */
+  private _step: Step | null = null;
+
+  /** That step once the day or the view it leads to is drawn and measured (`playStep`). */
+  private _due: Step | null = null;
 
   /** What was pressed for a day, where it stood: the browser's Forward opens it from there again. */
   private _cameFrom: { readonly day: string; readonly at: Point | null } | null = null;
@@ -428,7 +435,14 @@ export class OpenedDayController {
     const day = this.dayDrawn;
     if (!day) return null;
     this._last = day;
-    this._asked = this._drawn = this._held = this._focus = this._config = this._step = null;
+    this._asked =
+      this._drawn =
+      this._held =
+      this._focus =
+      this._config =
+      this._step =
+      this._due =
+        null;
     ignoreEscape(this._opened);
     this._unguard?.();
     this._unguard = undefined;
@@ -931,20 +945,19 @@ export class OpenedDayController {
       this._room.placeHours();
     }
     this._settleFocus();
-    this._playStep();
+    if (this._step) this._due = this._step;
+    this._step = null;
   }
 
   /**
-   * Plays the step once everything is measured and in its place, since a box that is being scaled measures
-   * otherwise: in the frame that paints it first, after what that measuring drew again.
+   * Plays the step over what was just drawn, measured and put in its place, before a frame can paint it:
+   * whatever draws the card, a press, a size or a frame of the browser's, it is asked for right after.
    */
-  private _playStep(): void {
-    const step = this._step;
+  playStep(): void {
+    const step = this._due;
     if (!step) return;
-    this._step = null;
-    requestAnimationFrame(() => {
-      if (this.dayIsOpen === step.into) this._host.playStep(step.into, step.at, step.dock);
-    });
+    this._due = null;
+    if (this.dayIsOpen === step.into) this._host.playStep(step.into, step.at, step.dock);
   }
 
   /**

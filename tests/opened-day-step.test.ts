@@ -54,7 +54,7 @@ function animate(this: Element, frames: Keyframe[], options: { duration: number 
     });
   }
   const motion = {
-    cancel: () => {},
+    cancel: () => void (motion.playState = 'idle'),
     playState: 'running',
     currentTime: 90,
     finished: new Promise<void>((resolve) => (ends = resolve)),
@@ -231,15 +231,28 @@ describe('an opened day', () => {
     expect(taken()).toEqual([IN]);
   });
 
-  it('plays the last step alone where the next press comes first', async () => {
+  it('begins in the task that draws it, so no frame shows the day at rest first', async () => {
     const card = await mount();
     taken();
+    const frames = vi.spyOn(window, 'requestAnimationFrame').mockImplementation(() => 0);
     card.element._day.openDay(new Date(2026, 2, 17));
-    // Drawn, and gone again before the browser came to paint it.
     await card.element.updateComplete;
+    expect(taken().map(({ over }) => over)).toEqual(['day']);
+    card.element._day.leaveDay();
+    await card.element.updateComplete;
+    expect(taken().map(({ over }) => over)).toEqual(['view']);
+    frames.mockRestore();
+  });
+
+  it('gives way to the next step where that comes first', async () => {
+    const card = await mount();
+    card.element._day.openDay(new Date(2026, 2, 17));
+    await card.element.updateComplete;
+    const first = step!;
     card.element._day.leaveDay();
     await passed();
-    expect(taken().map(({ scale }) => scale)).toEqual([UI.STEP_OUT_SCALE]);
+    expect(first.playState).toBe('idle');
+    expect(step?.playState).toBe('running');
   });
 
   it('grows out of the middle where nothing in the view was pressed', async () => {

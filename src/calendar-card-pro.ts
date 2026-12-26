@@ -5695,9 +5695,10 @@ class CalendarCardPro extends LitElement {
     super.scheduleUpdate();
   }
 
-  /** Draws the card, and measures it, with a day's opening or closing motion out of the way. */
+  /** Draws the card, and measures it, with a day's opening or closing motion out of the way, or begins it. */
   protected override performUpdate(): void {
     this._swipe.atRest(() => super.performUpdate());
+    this._day.playStep();
   }
 
   /**
