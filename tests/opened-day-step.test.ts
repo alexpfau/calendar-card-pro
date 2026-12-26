@@ -23,6 +23,8 @@ interface Played {
   readonly scale: number;
   readonly at: string;
   readonly ms: number;
+  /** What shows before it starts: its first frame, where WebKit paints one a moment early. */
+  readonly fill: FillMode | undefined;
   /** What the card drew as it began. */
   readonly over: 'day' | 'view';
 }
@@ -43,13 +45,18 @@ const AREA = { left: 10, top: 100, right: 410, bottom: 700, width: 400, height: 
 const holds = (element: Element, name: string) => element.classList.contains(name);
 
 /** Notes what the events area plays. */
-function animate(this: Element, frames: Keyframe[], options: { duration: number }): Animation {
+function animate(
+  this: Element,
+  frames: Keyframe[],
+  options: { duration: number; fill?: FillMode },
+): Animation {
   if (holds(this, 'content-container')) {
     const [first] = frames as Array<{ transform?: string; transformOrigin?: string }>;
     played.push({
       scale: parseFloat(/scale\(([\d.]+)\)/.exec(first.transform ?? '')?.[1] ?? '1'),
       at: first.transformOrigin ?? '',
       ms: options.duration,
+      fill: options.fill,
       over: this.querySelector('.grid-day-body') ? 'day' : 'view',
     });
   }
@@ -96,7 +103,13 @@ const MONTH: DayForm = {
   width: 900,
 };
 
-const IN: Played = { scale: UI.STEP_INTO_SCALE, at: '60px 120px', ms: TIMING.STEP, over: 'day' };
+const IN: Played = {
+  scale: UI.STEP_INTO_SCALE,
+  at: '60px 120px',
+  ms: TIMING.STEP,
+  fill: 'backwards',
+  over: 'day',
+};
 const OUT: Played = { ...IN, scale: UI.STEP_OUT_SCALE, over: 'view' };
 
 const mount = (form = LIST) =>

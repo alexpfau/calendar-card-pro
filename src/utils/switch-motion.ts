@@ -71,7 +71,12 @@ export function step(
       },
       { transform: 'scale(1)', opacity: 1, transformOrigin },
     ],
-    { duration: TIMING.STEP, easing: 'cubic-bezier(0.33, 1, 0.68, 1)' },
+    {
+      duration: TIMING.STEP,
+      easing: 'cubic-bezier(0.33, 1, 0.68, 1)',
+      // WebKit can paint the first frame a moment before the start, which would show it at rest.
+      fill: 'backwards',
+    },
   );
   return alone(element, motion);
 }
