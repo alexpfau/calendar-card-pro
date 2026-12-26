@@ -33,7 +33,8 @@ export interface DayCardsFitHost {
   effectiveView(): Types.EffectiveView;
   holdsSectionsSlot(): boolean;
   inPanelView(): boolean;
-  isBeingEdited(): boolean;
+  /** Whether the card is the editor's preview, which draws the layout edited at any height. */
+  inPreview(): boolean;
   isConnected(): boolean;
   isExpanded(): boolean;
   renderRoot(): HTMLElement | DocumentFragment;
@@ -74,7 +75,7 @@ export class DayCardsFit {
     const size = ViewConfig.resolveCardSize(config, 'column');
     const given = host.holdsSectionsSlot();
     const set = given || (host.inPanelView() && size.height !== 'auto');
-    if (!set || host.isBeingEdited() || !host.dayCardsReachable()) {
+    if (!set || host.inPreview() || !host.dayCardsReachable()) {
       this._settle(false);
       this.release();
       return;

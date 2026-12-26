@@ -2322,6 +2322,7 @@ class CalendarCardPro extends LitElement {
       emptiedDay: (day, events) => this._filterEmptied(day, this.effectiveConfig, events),
       homeStale: () => this._homeStale,
       homeWindowStart: (now) => this._pages.homeWindowStart(now),
+      inPreview: () => this._isBeingEdited && !this._editedInPlace,
       isBeingEdited: () => this._isBeingEdited,
       modeWord: () => this._modeWord,
       isConnected: () => this.isConnected,
