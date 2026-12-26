@@ -6,15 +6,81 @@
  * CSS: the browser follows what it snapped to, and the weeks drawn are exchanged under it.
  */
 
+import * as ViewConfig from '../config/view';
+import * as Dates from '../utils/dates';
 import { watchFingers } from '../utils/fingers';
+import * as FormatUtils from '../utils/format';
 import { prefersReducedMotion } from '../utils/media';
-import { FOLLOW } from '../utils/month-follow';
+import { FOLLOW, TRACK_WEEKS } from '../utils/month-follow';
+import * as Zone from '../utils/zone';
 
 /** The height of a week in the track, which the card writes on the box. */
 export const WEEK = '--calendar-card-month-week';
 
 /** How the weeks slide, and their box grows. */
 const GLIDE = { duration: FOLLOW.glide, easing: 'cubic-bezier(0.2, 0.7, 0.3, 1)' } as const;
+
+/** The weeks of a track by their numbers, counted from a day years before. */
+export class WeekCount {
+  /** The track's first day, and what weeks were counted by then. */
+  private _origin: { readonly by: string; readonly day: Date } | null = null;
+
+  /**
+   * @param _firstWeekday - The first day of the week
+   * @param _laid - Hears that the track is laid anew, so every number is another
+   */
+  constructor(
+    private readonly _firstWeekday: () => number,
+    private readonly _laid: () => void,
+  ) {}
+
+  /**
+   * A week's number, by any of its days.
+   *
+   * @param day - The day
+   * @returns The number
+   */
+  weekNumber(day: Date): number {
+    const by = `${this._firstWeekday()} ${Zone.currentRevision()}`;
+    const count = (origin: Date) => Math.floor(FormatUtils.getCalendarDayDiff(origin, day) / 7);
+    const number = this._origin?.by === by ? count(this._origin.day) : -1;
+    const near = ViewConfig.MONTH_ROWS + FOLLOW.beyond;
+    if (number >= FOLLOW.beyond && number <= TRACK_WEEKS - near) return number;
+    const start = ViewConfig.monthRowsStart(day, this._firstWeekday());
+    this._origin = { by, day: Dates.addDays(start, (-7 * TRACK_WEEKS) / 2) };
+    this._laid();
+    return count(this._origin.day);
+  }
+
+  /** A week's first day. */
+  weekStart(number: number): Date {
+    return Dates.addDays(this._origin!.day, number * 7);
+  }
+}
+
+/**
+ * Keeps the weeks drawn outside their box from a screen reader, which knows nothing of the box: those
+ * of which nothing is in view. One that holds focus stays until focus has left it.
+ *
+ * @param weeks - The weeks drawn
+ * @param top - How many of them, and which part of the next, are over the box
+ * @param rows - How many weeks are in view
+ * @param held - The week with focus
+ */
+export function veilWeeks(
+  weeks: NodeListOf<Element>,
+  top: number,
+  rows: number,
+  held: Element | null | undefined,
+): void {
+  weeks.forEach((week, index) => {
+    // A hundredth of a week is what the browser rounds by.
+    const veiled = (index + 1 <= top + 0.01 || index >= top + rows - 0.01) && week !== held;
+    if (veiled === week.hasAttribute('aria-hidden')) return;
+    if (veiled) week.setAttribute('aria-hidden', 'true');
+    else week.removeAttribute('aria-hidden');
+  });
+}
 
 export class MonthTrack {
   private _box: HTMLElement | null = null;
@@ -43,12 +109,14 @@ export class MonthTrack {
    * @param _weekPx - How tall a week is in the box, in whole pixels, or 0 while it is hidden
    * @param _browsed - Hears how many weeks down a hand has them, and whether they rest there
    * @param _sized - Hears that the box may have another height
+   * @param _before - How much of the week before a week on top is in view at rest, in pixels
    */
   constructor(
     private readonly _find: () => HTMLElement | null,
     private readonly _weekPx: (box: HTMLElement) => number,
     private readonly _browsed: (at: number, rests: boolean) => void,
     private readonly _sized: () => void,
+    private readonly _before: (top: number) => number = () => 0,
   ) {}
 
   /**
@@ -133,14 +201,14 @@ export class MonthTrack {
   private readonly _scrolled = (): void => {
     const box = this._box;
     if (!box || this._week === 0) return;
-    const put = (this._top ?? 0) * this._week;
+    const put = this._place(this._top ?? 0);
     if (!this._hand && Math.abs(box.scrollTop - put) <= 1.5) return;
     if (this._taken) {
       box.scrollTop = put;
       return;
     }
     this._hand = true;
-    this._at = box.scrollTop / this._week;
+    this._at = this._weeksDown(box);
     this._browsed(this._at, false);
     this._rest();
   };
@@ -150,7 +218,7 @@ export class MonthTrack {
     clearTimeout(this._resting);
     this._resting = setTimeout(() => {
       if (this._touched || !this._box) return;
-      const week = Math.round(this._box.scrollTop / this._week);
+      const week = Math.round(this._weeksDown(this._box));
       this.moveTo(week);
       this._taken = false;
       this._browsed(week, true);
@@ -170,7 +238,7 @@ export class MonthTrack {
     this._week = week;
     if (week === 0) return false;
     box.style.setProperty(WEEK, `${week}px`);
-    if (this._hand) box.scrollTop = this._at * week;
+    if (this._hand) box.scrollTop = this._at * week - this._before(Math.round(this._at));
     else if (this._top !== null) this._put(this._top);
     return true;
   }
@@ -224,7 +292,36 @@ export class MonthTrack {
     this._slide?.cancel();
     this._slide = null;
     this._top = top;
-    if (this._box && this._week > 0) this._box.scrollTop = top * this._week;
+    if (this._box && this._week > 0) this._box.scrollTop = this._place(top);
+  }
+
+  /** How far the box is scrolled with a week on top. */
+  private _place(top: number): number {
+    return top * this._week - this._before(top);
+  }
+
+  /** How many weeks down the box is. */
+  private _weeksDown(box: HTMLElement): number {
+    const at = box.scrollTop / this._week;
+    return at + this._before(Math.round(at)) / this._week;
+  }
+
+  /** Has the next update put its week in view at once, as a page turned, which slides in as a whole. */
+  jump(): void {
+    clearTimeout(this._resting);
+    this._taken = this._hand;
+    this._hand = false;
+    this._top = null;
+  }
+
+  /**
+   * How many whole weeks are in view.
+   *
+   * @param before - How much of the week before them is, in pixels
+   * @returns The weeks
+   */
+  whole(before: number): number {
+    return this._week > 0 ? Math.floor((this._box!.clientHeight - before) / this._week) : Infinity;
   }
 
   /** How far the weeks still are from where they come to rest. */

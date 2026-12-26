@@ -66,6 +66,9 @@ import { relative, sep } from 'node:path';
  * files made faster with it, `v8-oracle`, `month-cache-key`, `font-size-nesting` and the corpus
  * files, by what they took locally before and after.
  *
+ * `month-run`, split since into itself and `month-run-weeks`: the 140 s it took as one, by what the
+ * two take locally of what it did.
+ *
  * A file missing here still runs: it counts as `DEFAULT_WEIGHT`. A stale entry costs only balance,
  * and `tests/vitest-sequencer.test.ts` fails on one naming a file that is gone. To refresh the
  * table, read the files from the summary of CI's `lint-build` job, which lists every one that took
@@ -104,13 +107,14 @@ export const WEIGHTS = {
   'tests/compact-payloads-emitted.dst.test.ts': 47,
   'tests/todo-dock-month-press-1.test.ts': 44,
   'tests/todo-zero-impact-cards-1.test.ts': 43,
+  'tests/month-run.test.ts': 42,
+  'tests/month-run-weeks.test.ts': 42,
   'tests/tap-highlight.test.ts': 40,
   'tests/editor-field-index-walk-1.test.ts': 38,
   'tests/editor-gates.test.ts': 38,
   'tests/todo-zero-impact-cards-2.test.ts': 37,
   'tests/editor-opens-v8.test.ts': 37,
   'tests/date-navigation.test.ts': 37,
-  'tests/month-run.test.ts': 140,
   'tests/opened-month.test.ts': 35,
   'tests/day-press-table.test.ts': 140,
   'tests/editor-card-actions.test.ts': 48,
@@ -190,6 +194,7 @@ export const WEIGHTS = {
   'tests/grid-band-normalization.test.ts': 12,
   'tests/swipe-paging.test.ts': 12,
   'tests/zone-render.zone.test.ts': 12,
+  'tests/weeks-run.test.ts': 12,
   'tests/editor-hass-feeds.test.ts': 11,
   'tests/editor-keeps-authored-defaults.test.ts': 11,
   'tests/editor-quick-setup.test.ts': 11,

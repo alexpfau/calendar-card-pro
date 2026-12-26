@@ -14,6 +14,7 @@ import { MonthRun } from './month-run';
 import type * as Overlay from './overlay';
 import { todoLeaves } from './todo-seam';
 import { slideMonth } from './toolbar';
+import { WeeksRun, type WeeksView } from './weeks-run';
 import { asksForToolbar } from '../config/config';
 import { TIMING, UI } from '../config/constants';
 import * as DayLine from '../config/day-line';
@@ -91,7 +92,7 @@ export interface MonthHost {
   /** Runs what a press that opens a month's day does, the author's own action included. */
   pressMonthCell(timestamp: number, cell: HTMLElement, keyboard: boolean): void;
   /** The page that draws a day's month, and how it is loaded and drawn. */
-  pageLoad(day: Date): PageLoad;
+  pageLoad(day: Date, days?: number): PageLoad;
   pageRange(page: string | null, now?: Date): Paging.PageRange;
   pageRequested(): string | null;
   pageShown(): string | null;
@@ -227,6 +228,97 @@ export class MonthController {
     } else if (this._run.browseDiffers) this._host.requestUpdate();
   });
 
+  /** The weeks that scroll in a wide month (`weeksScroll`). */
+  private readonly _weeks = new WeeksRun(
+    this._host,
+    (rests) => this._weeksMoved(rests),
+    (day) => this._adopt(day),
+    () => this.syncMonthCapacity(),
+  );
+
+  /** Whether the height leaves weeks room to scroll (`syncMonthRoom`), and whether it was read. */
+  private _weeksFit = false;
+  private _weeksRead = false;
+  private readonly _weeksLeft = new EventsRoom.GivenUp();
+
+  /** Whether the weeks are to scroll, room for it aside: not on a card that turns no pages. */
+  private get _weeksAsked(): boolean {
+    return (
+      this._host.effectiveView() === 'month' &&
+      this.monthStartsAtWeek &&
+      !this.monthNarrow &&
+      this._host.wantsNavigation() &&
+      ViewConfig.monthScroll(this._host.config()) !== 'off'
+    );
+  }
+
+  /** Whether a wide month draws its weeks scrolling, one after another without an end. */
+  get weeksScroll(): boolean {
+    return this._weeksAsked && this._weeksFit;
+  }
+
+  /** What they draw, from the card's page as it draws it; undefined where they don't scroll. */
+  scrollingWeeks(rowsStart: Date, days: ReadonlyArray<Types.EventsByDay>): WeeksView | undefined {
+    if (!this.weeksScroll) return undefined;
+    return this._weeks.weeksView(
+      { start: rowsStart, days, emptyDays: this._host.emptyDays() },
+      this.monthPageDays / 7,
+      this.monthRowsStart(null),
+      (first, count) => this._host.todosOn(first, count),
+    );
+  }
+
+  /** The first week in view where the weeks scroll and the page asked for is on screen, else null. */
+  get weekOnTop(): Date | null {
+    const page = this._host.pageShown();
+    if (this._host.pageRequested() !== page) return null;
+    if (this.weeksScroll) return this._weeks.onTop(this.monthRowsStart(page));
+    return this._readMonth && this.monthStartsAtWeek && !this._folded ? this._run.restTop : null;
+  }
+
+  /** Brings the weeks back to the card's page, as it is asked for though it is the card's already. */
+  weeksToPage(): void {
+    if (this._runsOn && this.monthStartsAtWeek) this.leaveReading();
+    if (this.weeksScroll && this._weeks.toPageShown()) this._host.requestUpdate();
+  }
+
+  /** The events a day in view was loaded with, where that is not the card's page. */
+  eventsOn(day: Date): Types.CalendarEventData[] | undefined {
+    const events = this.weeksScroll ? this._weeks.eventsOn(day) : undefined;
+    return events && this._host.shownOf([...events]);
+  }
+
+  /** Follows weeks a hand has: what is drawn, the month named, and focus, which never leaves the view. */
+  private _weeksMoved(rests: boolean): void {
+    const held = this._host.focusedInCard();
+    if (held?.closest('.month-track')) {
+      if (rests && !this._weeks.shows(held)) {
+        this.monthFocusDay = null;
+        this._weeks.firstInView()?.focus({ preventScroll: true });
+      } else this._focusGoes = held;
+    }
+    if (!rests && !this._weeks.differs) return;
+    if (rests) this._host.leaveDatesUnsaid();
+    this._host.requestUpdate();
+  }
+
+  /** Puts the scrolling weeks where they stand, after every update that draws the calendar. */
+  private _syncWeeks(): void {
+    if (!this.weeksScroll) return;
+    this._weeks.syncWeeks();
+    const { named } = this._weeks;
+    const was = this._namedDrawn;
+    if (named !== null && was !== null && named !== was) {
+      slideMonth(this._host.renderRoot(), named > was);
+    }
+    this._namedDrawn = named;
+    const gone = this._focusGoes;
+    this._focusGoes = null;
+    if (gone && !gone.isConnected && this._host.focusedInCard() === null) {
+      this._weeks.firstInView()?.focus({ preventScroll: true });
+    }
+  }
+
   /**
    * Where the running month was put last, by identity: a page turned, Home or a day picked puts it, and
    * a reader's scroll or a press on a day doesn't. The page moves along with a reader (`_takePage`).
@@ -262,11 +354,10 @@ export class MonthController {
   }
 
   /**
-   * Whether the list under the weeks is to run on through the days, room for it aside. Not under a
-   * card's own number of weeks, which are no month's.
+   * Whether the list under the weeks is to run on through the days, room for it aside.
    */
   private get _underAsked(): boolean {
-    if (!this.monthNarrow || this.listsBeside || this.monthStartsAtWeek) return false;
+    if (!this.monthNarrow || this.listsBeside) return false;
     const config = ViewConfig.smallMonthConfig(this._host.config());
     return ViewConfig.monthNarrowScroll(config, this._host.overlayFrame() !== undefined);
   }
@@ -276,7 +367,12 @@ export class MonthController {
     return this._underAsked && !this._short;
   }
 
-  /** Whether the Day List scrolls inside a card that has a height for it, which the card then keeps to. */
+  /** Whether the month scrolls inside a card that has a height for it, which the card then keeps to. */
+  get keepsHeight(): boolean {
+    return this.scrollsInside || this.weeksScroll;
+  }
+
+  /** Whether the Day List does. */
   get scrollsInside(): boolean {
     return this.listsBeside || this._underAsked;
   }
@@ -295,6 +391,11 @@ export class MonthController {
 
   /** Whether one week stands over the list, the one being read. */
   private _folded = false;
+
+  /** Whether there is more than one to fold. */
+  private get _folds(): boolean {
+    return this.monthPageDays > 7;
+  }
 
   /** What `scroll` says of the Day List, from its own block where it stands in for another mode. */
   private get _scrollAsked(): 'auto' | 'on' | 'off' {
@@ -516,6 +617,7 @@ export class MonthController {
    */
   monthsChanged(load: 'live' | 'reload', afterWrite?: number): void {
     this._run.runChanged(load, afterWrite);
+    this._weeks.weeksChanged(load, afterWrite);
   }
 
   /** Whether the month's first row is the week holding its start date (`month → start: week`). */
@@ -567,6 +669,7 @@ export class MonthController {
     if (!this._host.isConnected() || this._host.effectiveView() !== 'month') return;
 
     this._writeMonthFloors();
+    this._syncWeeks();
     const scaleLines = MonthRender.measureMonthScaleLines(this._host.renderRoot());
     const scalesMoved =
       scaleLines !== null &&
@@ -600,6 +703,7 @@ export class MonthController {
       .querySelector<HTMLElement>('.month-container:not(.month-narrow)');
     const floors = month ? MonthRender.measureMonthFloors(month) : null;
     if (!month || !floors) return;
+    this._weeks.leastPx = floors.week;
     for (const key of ['week', 'month'] as const) {
       const value = `${floors[key]}px`;
       const property = MonthRender.MONTH_FLOOR_PROPERTIES[key];
@@ -770,7 +874,7 @@ export class MonthController {
     // A pixel for the rule under the weeks.
     const room = EventsRoom.withoutPadding(area, area.clientHeight) - names - 1;
     const rows = (count: number) => LIST_NAME + count * UI.MONTH_LIST_ROW;
-    const left = room - week * ViewConfig.MONTH_ROWS;
+    const left = room - (week * this.monthPageDays) / 7;
     const { whole } = this._over;
     this._over = { whole: left >= rows(1), roomy: left >= rows(3) };
     this._underRead = true;
@@ -790,7 +894,7 @@ export class MonthController {
    * @param pressed - Whether a viewer asked for it, which slides, and waits for nothing
    */
   private _fold(pressed: boolean): void {
-    const folded = !this._over.whole || !(this._unfolded ?? this._over.roomy);
+    const folded = this._folds && (!this._over.whole || !(this._unfolded ?? this._over.roomy));
     if (folded === this._folded || this._short) return;
     const held = this._host.focusedInCard();
     const day = held === null ? undefined : Activation.monthCellOn(held);
@@ -802,7 +906,7 @@ export class MonthController {
     );
     this._folded = folded;
     const read = this.monthSelectedDay();
-    this._run.foldRun(folded ? 1 : ViewConfig.MONTH_ROWS, read, pressed);
+    this._run.foldRun(folded ? 1 : this.monthPageDays / 7, read, pressed);
     if (day !== undefined && pressed) {
       this.monthFocusDay = null;
       // Not every browser gives a button focus for a press, and the date's week may be out of view now.
@@ -1162,16 +1266,18 @@ export class MonthController {
     const judged = !this._form.narrow && (fills || this._host.inPanelView());
     const lowMonth = asked === 'full_month' && judged;
     const besideOpen = !this._besideForm.narrow && (asked === 'day_list' || lowMonth);
+    const weeksAsked = this._weeksAsked;
     let fits = true;
     let beside = this._besideFits;
-    if (judged || besideOpen) {
+    let scrolls = false;
+    if (judged || besideOpen || weeksAsked) {
       const root = this._host.renderRoot();
       const card = root.querySelector<HTMLElement>('ha-card');
       const area = root.querySelector<HTMLElement>('.content-container');
       const size = ViewConfig.resolveCardSize(
         config,
         'month',
-        judged && asked !== 'day_list' ? 'wide' : 'narrow',
+        weeksAsked || (judged && asked !== 'day_list') ? 'wide' : 'narrow',
       );
       const height = fills ? null : EventsRoom.roomHeight(size, asksForToolbar(config));
       const px = card && area ? this._room.read(card, area, height) : null;
@@ -1189,12 +1295,16 @@ export class MonthController {
       }
       this._roomRead = judged;
       if (besideOpen) beside = this._besideFitsIn(px);
+      if (weeksAsked) scrolls = this._weeksFitIn(px);
     } else {
       this._room.release();
       this._roomRead = false;
     }
     if (!besideOpen) this._besideRead = false;
-    if (fits === this._fullMonthFits && beside === this._besideFits) return;
+    this._weeksRead = weeksAsked;
+    if (fits === this._fullMonthFits && beside === this._besideFits && scrolls === this._weeksFit) {
+      return;
+    }
     if (fits !== this._fullMonthFits) {
       Logger.debug(`Month ${fits ? 'has the height for' : 'is too low for'} Full Month`);
     }
@@ -1202,8 +1312,25 @@ export class MonthController {
     const low = this.monthTooLow;
     this._fullMonthFits = fits;
     this._besideFits = beside;
+    this._weeksFit = scrolls;
     if (low !== this.monthTooLow) this._host.monthHeightMoved();
     this._host.requestUpdate();
+  }
+
+  /**
+   * Whether weeks have the height to scroll: a page's worth on a dashboard, and where they are asked to
+   * or have the whole screen, two rows.
+   */
+  private _weeksFitIn(px: number): boolean {
+    const config = this._host.config();
+    const asked =
+      ViewConfig.monthScroll(config) === 'on' ||
+      this._host.overlayFrame() !== undefined ||
+      this._host.inPanelView();
+    const line = asked ? EventsRoom.SCROLL_ROOM_LINE : EventsRoom.ROOM_LINE;
+    const fits = EventsRoom.hasRoom(px, this._weeksRead && this._weeksFit, line);
+    const drawn = this._host.renderRoot().querySelector('.month-container[data-scrolls]') !== null;
+    return this._weeksLeft.settle(fits, drawn, px, [config, this._monthWidthPx], '');
   }
 
   /**
@@ -1251,16 +1378,18 @@ export class MonthController {
     this._monthListScrolledDay = null;
     if (afresh) this._unfolded = null;
     this._days.toStart();
+    this._weeks.toPage();
   }
 
   /** Follows the list beside the weeks to the day selected, after every update. */
   syncMonthDays(): void {
     const drawn = this._host.isConnected() && this.drawsNarrowMonth && this._runs;
+    if (!this.weeksScroll) this._weeks.leaveWeeks();
     if (!drawn) {
       this._days.leave();
       this._run.leaveRun();
       this._told = null;
-      this._namedDrawn = null;
+      if (!this.weeksScroll) this._namedDrawn = null;
       return;
     }
     this._awayDrawn = this.monthSelectionAway;
@@ -1309,11 +1438,12 @@ export class MonthController {
    * not be loaded, beside the notice that says so, or there would be no way back.
    */
   get keepsReading(): boolean {
-    return this._runsOn && this._namedDrawn !== null;
+    return (this._runsOn || this.weeksScroll) && this._namedDrawn !== null;
   }
 
   /** The six weeks in view beside a list that runs on, as of when the month was last at rest. */
   get weeksSaid(): Paging.PageRange | null {
+    if (this.weeksScroll) return this.weekOnTop && this._weeks.restedOn;
     if (this.namedMonth === null) return null;
     // Asked before the weeks are drawn, where they may have been sent to since.
     this._putRun(this.monthSelectedDay());
@@ -1333,7 +1463,14 @@ export class MonthController {
   /** Whether the day being read is in the card's page's own month, or no list runs on. */
   private _onItsPage(): boolean {
     const read = this._readMonth;
-    return !read || read.getTime() === this._pageMonth(this._host.pageShown()).getTime();
+    if (!read) return true;
+    const page = this._host.pageShown();
+    if (!this.monthStartsAtWeek) return read.getTime() === this._pageMonth(page).getTime();
+    // Among weeks the page is those in view, or while one stands alone, those it is one of.
+    const range = this._host.pageRange(page);
+    return this._folded
+      ? Paging.rangeContains(range, this.monthSelectedDay())
+      : this._run.restTop?.getTime() === range.start.getTime();
   }
 
   /**
@@ -1345,13 +1482,32 @@ export class MonthController {
     clearTimeout(this._taking);
     const read = this._readMonth;
     if (!read || this._onItsPage()) return;
+    if (!this.monthStartsAtWeek) {
+      this._adopt(read);
+      return;
+    }
+    const page = this._host.pageRange(this._host.pageShown());
+    const next =
+      (!this._folded && this._run.restTop) ||
+      Paging.pageContaining(this.monthSelectedDay(), page, page.days);
+    if (!this._adopt(next) && this._run.holdPage(next)) this._host.requestUpdate();
+  }
+
+  /**
+   * Makes a day's page the card's, and what is selected a selection on it.
+   *
+   * @param day - The day
+   * @returns Whether it is the card's page now
+   */
+  private _adopt(day: Date): boolean {
     const was = this._host.pageShown();
-    if (!this._host.adoptPage(read)) return;
+    if (!this._host.adoptPage(day)) return false;
     const page = this._host.pageShown();
     // The same selection by identity, on the page it is on now.
     for (const each of [this.monthSelection, this.headingSelection, this._put]) {
       if (each?.page === was) (each as { page: string | null }).page = page;
     }
+    return true;
   }
 
   /**
@@ -1363,6 +1519,9 @@ export class MonthController {
     const chosen = this.headingSelection ?? this.monthSelection;
     const page = this._host.pageShown();
     const at = day.getTime();
+    const weeks = this.monthPageDays / 7;
+    this._run.setWeeks(weeks, this.monthStartsAtWeek ? this.monthRowsStart(page) : null);
+    this._run.foldRun(this.listsUnder && this._folded ? 1 : weeks, day, false);
     const was = this._put;
     const sent =
       chosen === null
@@ -1407,6 +1566,7 @@ export class MonthController {
     clearTimeout(this._taking);
     this._days.leave();
     this._run.leaveRun();
+    this._weeks.leaveWeeks();
   }
 
   /**
@@ -1633,6 +1793,7 @@ export class MonthController {
    * Whether Reset would clear a visible Wide Month mark or change the day Narrow Month lists.
    */
   get monthSelectionAway(): boolean {
+    if (this.weeksScroll && this._weeks.away) return true;
     if (this.headingSelection === null && this.monthSelection === null) return false;
     if (this._host.effectiveView() !== 'month') return false;
     const now = new Date();
@@ -1743,7 +1904,6 @@ export class MonthController {
     const at = listed ? listed.rows.findIndex((event) => event._searchRing === true) : -1;
     const alone = this.weeksAlone;
     if (runs) {
-      this._run.foldRun(under && this._folded ? 1 : ViewConfig.MONTH_ROWS, selected, false);
       this._putRun(selected);
     }
     const run = runs
@@ -1783,7 +1943,7 @@ export class MonthController {
               under: under
                 ? {
                     folded: this._folded,
-                    toggle: this._over.whole ? this._toggleFold : undefined,
+                    toggle: this._over.whole && this._folds ? this._toggleFold : undefined,
                   }
                 : undefined,
               opens: this.monthRowsStart(null),
@@ -1813,8 +1973,9 @@ export class MonthController {
    * @returns The day, at local midnight
    */
   monthTabStop(rowsStart: Date, now: Date = new Date()): Date {
+    const top = this.weekOnTop;
     const range = (this._weeksMove && this._run.weeksInView) || {
-      start: rowsStart,
+      start: top ?? rowsStart,
       days: this.monthPageDays,
     };
     if (this.monthFocusDay !== null) {
@@ -1829,7 +1990,7 @@ export class MonthController {
     if (picked !== null) return picked;
     const today = Dates.startOfDay(now);
     if (Paging.rangeContains(range, today)) return today;
-    return this.monthStartsAtWeek ? Dates.startOfDay(rowsStart) : Paging.majorityMonth(range);
+    return this.monthStartsAtWeek ? Dates.startOfDay(range.start) : Paging.majorityMonth(range);
   }
 
   /**
@@ -1870,15 +2031,21 @@ export class MonthController {
       this._host.requestUpdate();
       return;
     }
-    const from = this._host.pageRange(this._host.pageRequested());
+    const page = this._host.pageRange(this._host.pageRequested());
+    const top = this.weekOnTop;
+    if (top && !toItsMonth) {
+      this._weeks.showDay(day);
+      this._host.leaveDatesUnsaid();
+      this.monthFocusDay = FormatUtils.getLocalDateKey(day);
+      this.monthFocusPending = true;
+      this._host.requestUpdate();
+      return;
+    }
+    const from = { start: top ?? page.start, days: page.days };
     const drawn = Paging.rangeContains(from, day);
     if (toItsMonth || !drawn) {
       if (this._host.wantsNavigation() && !this._host.isBeingEdited()) {
-        this._host.goToPage(
-          this.monthStartsAtWeek
-            ? Paging.pageContaining(day, from, from.days)
-            : Zone.at(Zone.year(day), Zone.month(day), 1),
-        );
+        this._host.goToPage(this._pageOfDay(day, from, toItsMonth));
       } else if (!drawn) {
         return;
       }
@@ -1886,6 +2053,17 @@ export class MonthController {
     this.monthFocusDay = FormatUtils.getLocalDateKey(day);
     this.monthFocusPending = true;
     this._host.requestUpdate();
+  }
+
+  /**
+   * The page a key turns to: the day's month, or among weeks a whole page of them on, or for a day past
+   * the first or the last week the one that week alone is new on.
+   */
+  private _pageOfDay(day: Date, from: Paging.PageRange, whole: boolean): Date {
+    if (!this.monthStartsAtWeek) return Zone.at(Zone.year(day), Zone.month(day), 1);
+    if (whole) return Paging.pageContaining(day, from, from.days);
+    const week = ViewConfig.monthRowsStart(day, this._host.cardFirstWeekday());
+    return week < from.start ? week : Dates.addDays(week, 7 - from.days);
   }
 
   /**
@@ -2068,7 +2246,12 @@ export class MonthController {
    */
   private _turnMonth(direction: -1 | 1): void {
     const named = this._headed;
-    this._host.goToPage(Zone.at(Zone.year(named), Zone.month(named) + direction, 1));
+    const { start, days } = this._host.pageRange(this._host.pageRequested());
+    this._host.goToPage(
+      this.monthStartsAtWeek
+        ? Paging.stepPage(this.weekOnTop ?? start, days, direction)
+        : Zone.at(Zone.year(named), Zone.month(named) + direction, 1),
+    );
     this.headingSelection = this.monthSelection = null;
     const own = this.monthOwnDay(this._host.pageRequested(), new Date());
     this.monthFocusDay = FormatUtils.getLocalDateKey(own);

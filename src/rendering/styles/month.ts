@@ -1639,8 +1639,33 @@ export const monthStyles: CSSResult = css`
     scroll-margin-block: -20px -2px;
   }
 
+  /* Weeks that scroll with their events in them (weeks-run.ts): a share of the height for each, but
+     for the 32px in which those before and after are seen, or at least a date and a line. */
+  .month-container[data-scrolls] {
+    grid-template-rows: auto minmax(0, 1fr);
+    min-height: 0;
+  }
+
+  .month-container[data-scrolls] > .month-weekdays {
+    border-block-end: 1px solid var(--calendar-card-month-header-rule);
+  }
+
+  .month-container[data-scrolls] > .month-track {
+    position: relative;
+    overscroll-behavior: contain;
+    --calendar-card-month-week-px: var(--calendar-card-month-week, 40px);
+  }
+
+  /* A day whose events are still to come, which is not a free one. */
+  .month-waits {
+    grid-row: 2;
+    padding-inline-start: var(--calendar-card-month-text-start);
+    line-height: 1;
+    color: var(--secondary-text-color);
+  }
+
   /* By hand as well; the weeks come to rest on whole ones by the card (month-track.ts). */
-  .month-tall > .month-browses {
+  :is(.month-tall, [data-scrolls]) > .month-browses {
     overflow-y: auto;
     scrollbar-width: none;
   }

@@ -285,7 +285,11 @@ export class PagesController {
    * @returns The instance id
    */
   instanceIdForPage(page: string | null): string {
-    const identity = ViewConfig.loadIdentity(this.loadConfigForPage(page));
+    return this._instanceIdOf(this.loadConfigForPage(page));
+  }
+
+  private _instanceIdOf(load: Types.Config): string {
+    const identity = ViewConfig.loadIdentity(load);
     return Helpers.generateDeterministicId(
       this._host.config().entities,
       identity.days,
@@ -710,7 +714,8 @@ export class PagesController {
       );
       return;
     }
-    this.goToPage(Paging.stepPage(from.start, from.days, direction));
+    const start = this._month.weekOnTop ?? from.start;
+    this.goToPage(Paging.stepPage(start, from.days, direction));
   }
 
   /**
@@ -797,7 +802,10 @@ export class PagesController {
     }
 
     const page = this._pageFrom(start);
-    if (page === this.pageRequested) return;
+    if (page === this.pageRequested) {
+      this._month.weeksToPage();
+      return;
+    }
 
     Logger.debug(`Paging to ${page ?? 'home'}`);
     this.requestPage(page);
@@ -892,11 +900,34 @@ export class PagesController {
   /**
    * The page that draws a day's month, and how it is loaded and drawn.
    *
-   * @param day - The month's 1st, by which its page is named
+   * @param day - The month's 1st, by which its page is named, or a day of a week among weeks
+   * @param days - How many days from there it has to hold, though the page itself may show fewer
    */
-  pageLoad(day: Date): PageLoad {
+  pageLoad(day: Date, days = 0): PageLoad {
     const page = this._pageFrom(day);
-    return { page, ...this._loadOf(page), drawn: this.drawnConfig(page, 'month') };
+    const own = { page, ...this._loadOf(page), drawn: this.drawnConfig(page, 'month') };
+    const from = Paging.pageStart(own.config.start_date!);
+    const lacks = FormatUtils.getCalendarDayDiff(from, day) + days - own.config.days_to_show;
+    if (lacks <= 0) return own;
+    // A load of its own, by the days it asks for: no page has it.
+    const config = this._longer(own.config, own.config.days_to_show + Math.ceil(lacks / 7) * 7);
+    return {
+      ...own,
+      page: page ?? Paging.pageKey(day),
+      config,
+      instanceId: this._instanceIdOf(config),
+    };
+  }
+
+  /** Loads made longer than their page's (`pageLoad`), so a configuration stays the same object. */
+  private readonly _longerLoads = new WeakMap<Types.Config, Types.Config>();
+
+  private _longer(load: Types.Config, days: number): Types.Config {
+    const kept = this._longerLoads.get(load);
+    if (kept?.days_to_show === days) return kept;
+    const longer = { ...load, days_to_show: days };
+    this._longerLoads.set(load, longer);
+    return longer;
   }
 
   /**

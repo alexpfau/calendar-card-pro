@@ -126,6 +126,7 @@
   "backToMonth": "カレンダーに戻る",
   "showMonth": "月を表示",
   "showWeek": "週を表示",
+  "showWeeks": "複数の週を表示",
   "dayList": "日付一覧",
   "endedCount": "うち終了{count}件",
   "moreAbove": "上に続きがあります",

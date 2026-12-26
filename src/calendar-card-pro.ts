@@ -2458,7 +2458,7 @@ class CalendarCardPro extends LitElement {
       overlayFrame: () => this.overlayFrame,
       pagePartial: () => this._pagePartial,
       adoptPage: (day) => this._pages.adoptPage(day),
-      pageLoad: (day) => this._pages.pageLoad(day),
+      pageLoad: (day, days) => this._pages.pageLoad(day, days),
       pageRange: (page, now) => this._pages.pageRange(page, now),
       pageRequested: () => this._pages.pageRequested,
       pageShown: () => this._pages.pageShown,
@@ -6696,7 +6696,7 @@ class CalendarCardPro extends LitElement {
     eligibility = this._panelEligibility(this._panelConfig),
   ): Types.CalendarEventData[] {
     return MonthDay.monthDayEvents(
-      this._drawnEvents,
+      this._month.eventsOn(day) ?? this._drawnEvents,
       eligibility,
       day,
       this.effectiveLanguage,
@@ -8324,7 +8324,7 @@ class CalendarCardPro extends LitElement {
         this._drawnForm(view),
         this._holdsSectionsSlot,
         !this.isExpanded,
-        view === 'month' && this._month.scrollsInside,
+        view === 'month' && this._month.keepsHeight,
       ),
       ...(panelHeight === undefined ? {} : { height: panelHeight, ...CardSize.FILL_CARD }),
       ...(most === undefined ? {} : { 'max-height': most }),
@@ -11693,6 +11693,7 @@ class CalendarCardPro extends LitElement {
 
       if (this.effectiveView === 'month') {
         const rowsStart = this._month.monthRowsStart(this._pages.pageShown);
+        const scrolls = this._month.scrollingWeeks(rowsStart, days);
         return Render.renderMonthGroupedEvents(
           days,
           rowsStart,
@@ -11710,6 +11711,7 @@ class CalendarCardPro extends LitElement {
             dateLines: this._month.monthDateLines,
             emptyDays,
             press: this._monthDayPress,
+            scrolls,
           },
         );
       }
@@ -12859,7 +12861,10 @@ class CalendarCardPro extends LitElement {
    */
   private _headerMonth(page: Paging.PageRange): Date {
     if (this.effectiveView === 'month' && this._month.monthStartsAtWeek) {
-      return Dates.addDays(Dates.startOfDay(page.start), 6);
+      return (
+        this._month.namedMonth ??
+        Dates.addDays(Dates.startOfDay(this._month.weekOnTop ?? page.start), 6)
+      );
     }
     return this.effectiveView === 'month'
       ? (this._month.namedMonth ?? Paging.majorityMonth(page))
@@ -14934,7 +14939,7 @@ class CalendarCardPro extends LitElement {
     if (!this._scrollsToStart) return;
     this._listColumns?.toStart();
     for (const element of this.renderRoot.querySelectorAll<HTMLElement>(
-      `:not(.month-weeks):not(.month-days)${this._yearDrawn ? ':not(.content-container)' : ''}`,
+      `:not(.month-weeks, .month-track):not(.month-days)${this._yearDrawn ? ':not(.content-container)' : ''}`,
     )) {
       if (element.scrollTop !== 0) element.scrollTop = 0;
       if (element.scrollLeft !== 0) element.scrollLeft = 0;

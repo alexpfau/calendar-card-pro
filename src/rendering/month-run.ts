@@ -7,13 +7,13 @@
 
 import * as Activation from './activation';
 import type { EmptyDays } from './month';
-import { MonthTrack, WEEK } from './month-track';
-import { type MonthLists, MonthsHeld, type MonthsHeldHost } from './months-held';
+import { MonthTrack, WEEK, WeekCount, veilWeeks } from './month-track';
+import { type HeldSpan, type MonthLists, MonthsHeld, type MonthsHeldHost } from './months-held';
 import * as Types from '../config/types';
 import * as ViewConfig from '../config/view';
 import * as Dates from '../utils/dates';
 import * as FormatUtils from '../utils/format';
-import { FOLLOW, TRACK_WEEKS, drawnFrom, followWeek } from '../utils/month-follow';
+import { FOLLOW, drawnFrom, followWeek } from '../utils/month-follow';
 import type { PageRange } from '../utils/paging';
 import * as Zone from '../utils/zone';
 
@@ -41,8 +41,10 @@ export interface RunDay {
 
 /** What a running month draws. */
 export interface RunView {
-  /** The 1st of the month being read, which the heading names and the others stand back from. */
+  /** The 1st of the month being read, which the heading names. */
   readonly named: Date;
+  /** The month the others stand back from: that one, but among a card's own number of weeks. */
+  readonly dims: Date | null;
   /** Which way the day being read lies from the weeks in view, while those are browsed by hand. */
   readonly back?: '↑' | '↓';
   /** Whether the weeks can be: not on a card that turns no pages, nor while one stands alone. */
@@ -79,6 +81,12 @@ const ROWS = '--calendar-card-month-rows';
 /** The 1st of the month some months from a day's. */
 const monthFrom = (day: Date, months = 0): Date =>
   Zone.at(Zone.year(day), Zone.month(day) + months, 1);
+
+/** A month's days. */
+const monthSpan = (first: Date): HeldSpan => ({
+  first,
+  days: FormatUtils.getCalendarDayDiff(first, monthFrom(first, 1)),
+});
 
 /**
  * How many whole weeks have their numbers and marks clear of what stands over the weeks' foot.
@@ -124,8 +132,15 @@ export class MonthRun {
   );
   private readonly _held: MonthsHeld;
 
-  /** The track's first day, and what weeks were counted by then. */
-  private _origin: { readonly by: string; readonly day: Date } | null = null;
+  private readonly _count = new WeekCount(
+    () => this._host.cardFirstWeekday(),
+    () => {
+      this._from = null;
+      this._track.leaveTrack();
+      this._laid = this._browse !== null;
+      this._part = 0;
+    },
+  );
   /** The first week in view, by its first day, so a new count of the weeks leaves it standing. */
   private _top: Date | null = null;
   /** The first week in view while someone browses the weeks, which then wait where `_top` is. */
@@ -135,6 +150,11 @@ export class MonthRun {
   private _rows = WEEKS;
   /** How many weeks the month shows: all of them, or the one being read (`foldRun`). */
   private _weeks = WEEKS;
+  /** How many that is unfolded, and for a card's own number of weeks the first day of its page. */
+  private _all = WEEKS;
+  private _start: Date | null = null;
+  /** The page a reader rests on, until it is the card's (`holdPage`). */
+  private _next: Date | null = null;
   /** What the height of a week under a list was measured with. */
   private _look = '';
   /** The day the keyboard browsed to, which stays in view. */
@@ -189,6 +209,35 @@ export class MonthRun {
   }
 
   /**
+   * Says how many weeks the month shows unfolded.
+   *
+   * @param weeks - How many
+   * @param start - The first day of the page where they are the card's own number, else null
+   */
+  setWeeks(weeks: number, start: Date | null): void {
+    if (weeks !== this._all && this._weeks === this._all) this._weeks = this._rows = weeks;
+    this._all = weeks;
+    this._start = start;
+  }
+
+  /**
+   * Holds the page a reader rests on as well, which holds other days than the months.
+   *
+   * @param start - Its first day
+   * @returns Whether it wasn't held yet
+   */
+  holdPage(start: Date): boolean {
+    if (this._next?.getTime() === start.getTime()) return false;
+    this._next = start;
+    return true;
+  }
+
+  /** The first week in view as the month was put or followed a reader, wherever it is browsed to. */
+  get restTop(): Date | null {
+    return this._top;
+  }
+
+  /**
    * Has the month show one week, the one being read, or all of its own, from the 1st's on.
    *
    * @param weeks - How many
@@ -207,31 +256,24 @@ export class MonthRun {
     this._top = this._topFor(day);
   }
 
-  /** The first week in view where the month was put at a day: its 1st's, or the day's own alone. */
+  /**
+   * The first week in view where the month was put at a day: its 1st's, or of a card's own number of
+   * weeks the page's, or the day's own alone.
+   */
   private _topFor(day: Date): Date {
-    const first = this._weeks < WEEKS ? day : monthFrom(day);
+    const start = this._start;
+    const at = start && FormatUtils.getCalendarDayDiff(start, day);
+    if (start && this._weeks === this._all && at! >= 0 && at! < 7 * this._all) return start;
+    const first = this._weeks < this._all || start ? day : monthFrom(day);
     return ViewConfig.monthRowsStart(first, this._host.cardFirstWeekday());
   }
 
-  /** A week's number in the track, by any of its days. */
   private _number(day: Date): number {
-    const by = `${this._host.cardFirstWeekday()} ${Zone.currentRevision()}`;
-    const count = (origin: Date) => Math.floor(FormatUtils.getCalendarDayDiff(origin, day) / 7);
-    let number = this._origin?.by === by ? count(this._origin.day) : -1;
-    if (number < FOLLOW.beyond || number > TRACK_WEEKS - WEEKS - FOLLOW.beyond) {
-      const start = ViewConfig.monthRowsStart(day, this._host.cardFirstWeekday());
-      this._origin = { by, day: Dates.addDays(start, (-7 * TRACK_WEEKS) / 2) };
-      this._from = null;
-      this._track.leaveTrack();
-      this._laid = this._browse !== null;
-      this._part = 0;
-      number = count(this._origin.day);
-    }
-    return number;
+    return this._count.weekNumber(day);
   }
 
   private _weekStart(number: number): Date {
-    return Dates.addDays(this._origin!.day, number * 7);
+    return this._count.weekStart(number);
   }
 
   /** The first day in view. */
@@ -313,7 +355,7 @@ export class MonthRun {
    */
   readOn(day: Date, was: Date, waits: boolean): boolean {
     const { only } = this._page ?? {};
-    if (only && this._weeks === WEEKS) return false;
+    if (only && this._weeks === this._all) return false;
     this._onward = day < was ? -1 : 1;
     if (!this._reads) {
       this._reads = true;
@@ -400,23 +442,14 @@ export class MonthRun {
     return moved;
   }
 
-  /**
-   * Keeps the weeks drawn outside the box from a screen reader, which knows nothing of the box: those
-   * of which nothing is in view. One that holds focus stays until focus has left it.
-   */
+  /** Hides the weeks out of view from a screen reader (`month-track.ts`). */
   veilWeeks(): void {
     if (!this.runTop || this._from === null) return;
     const held = this._host.focusedInCard()?.closest('.month-week');
     const top = this._number(this.runTop) - this._from + (this._browse ? this._part : 0);
     const rows = this._browse ? this._rows : this._weeks;
     const weeks = this._host.renderRoot().querySelectorAll('.month-track .month-week');
-    weeks.forEach((week, index) => {
-      // A hundredth of a week is what the browser rounds by.
-      const veiled = (index + 1 <= top + 0.01 || index >= top + rows - 0.01) && week !== held;
-      if (veiled === week.hasAttribute('aria-hidden')) return;
-      if (veiled) week.setAttribute('aria-hidden', 'true');
-      else week.removeAttribute('aria-hidden');
-    });
+    veilWeeks(weeks, top, rows, held);
   }
 
   /**
@@ -430,7 +463,7 @@ export class MonthRun {
    */
   runView(day: Date, page: RunPage, ready: boolean, rests: boolean): RunView {
     const { only } = page;
-    if (only && this._weeks === WEEKS) this._top = page.start;
+    if (only && this._weeks === this._all) this._top = page.start;
     else if (only) this._top = this._topFor(day);
     else if (!this._top) this.putMonth(day);
     this._page = { start: page.start, days: page.days.length, only: only !== undefined };
@@ -450,7 +483,7 @@ export class MonthRun {
     const lists = new Map<number, MonthLists | undefined>();
     const listsOf = (first: Date) => {
       const key = first.getTime();
-      if (!lists.has(key)) lists.set(key, this._held.monthLists(first));
+      if (!lists.has(key)) lists.set(key, this._held.monthLists(monthSpan(first)));
       return lists.get(key);
     };
     const dayOf = (date: Date): RunDay => {
@@ -470,8 +503,9 @@ export class MonthRun {
       };
     };
     const from = this._from;
-    const drawn = only ? WEEKS : this._weeks + 2 * FOLLOW.beyond;
+    const drawn = only ? this._all : this._weeks + 2 * FOLLOW.beyond;
     const shown = this._weeks;
+    const dims = this._start ? null : named;
     const weeks = Array.from({ length: drawn }, (_week, row) =>
       Array.from({ length: 7 }, (_day, column) =>
         dayOf(Dates.addDays(this._weekStart(from + row), column)),
@@ -480,7 +514,7 @@ export class MonthRun {
     if (only) {
       const months = [{ first: only, days: weeks.flat() }];
       const spans = [{ start: page.start, count: drawn * 7 }];
-      return { spans, named, scrolls: false, shown, from, weeks, months };
+      return { spans, named, dims, scrolls: false, shown, from, weeks, months };
     }
     const firstWeek = this._weekStart(from);
     const firstMonth = monthFrom(day, -1);
@@ -500,8 +534,9 @@ export class MonthRun {
             ),
           ],
       named,
+      dims,
       back: this._back,
-      scrolls: shown > 1,
+      scrolls: shown > 1 && !this._start,
       shown,
       from,
       weeks,
@@ -558,7 +593,10 @@ export class MonthRun {
     const wanted = [
       ...new Map([...seen, ...read].map((month) => [month.getTime(), month])).values(),
     ].filter((month) => !inPage(month));
-    return this._held.holdMonths(wanted, rests && wanted[0]?.getTime() === first);
+    const spans = wanted.map(monthSpan);
+    if (page.start.getTime() === this._next?.getTime()) this._next = null;
+    if (this._next) spans.push({ first: this._next, days: 7 * this._all });
+    return this._held.holdMonths(spans, rests && wanted[0]?.getTime() === first);
   }
 
   /** Hears that events may have changed (`MonthsHeld.heldMonthsChanged`). */

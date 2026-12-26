@@ -1,0 +1,410 @@
+/**
+ * Weeks that scroll inside the card, week by week and without an end (`month.mode: weeks`): which
+ * stand in view and which are drawn, and where the events of those outside the card's page come from.
+ * The week on top is what the card shows: it names the month, the arrows count from it, and once the
+ * weeks are at rest it starts the card's page, so everything else of the card goes by it.
+ */
+
+import * as Activation from './activation';
+import type { EmptyDays } from './month';
+import { MonthTrack, WEEK, WeekCount, veilWeeks } from './month-track';
+import { type HeldSpan, MonthsHeld, type MonthsHeldHost } from './months-held';
+import * as Types from '../config/types';
+import * as Dates from '../utils/dates';
+import * as FormatUtils from '../utils/format';
+import { WEEKS_DRAWN, drawnFrom } from '../utils/month-follow';
+import type { PageRange } from '../utils/paging';
+import * as Zone from '../utils/zone';
+
+/** What the scrolling weeks ask of the card. */
+export interface WeeksRunHost extends MonthsHeldHost {
+  cardFirstWeekday(): number;
+  focusedInCard(): Element | null;
+  isInitialLoad(): boolean;
+  renderRoot(): HTMLElement | DocumentFragment;
+}
+
+/** The weeks a wide month draws of those that scroll. */
+export interface WeeksView {
+  /** The number of the first one drawn in the track, its first day, and how many there are. */
+  readonly from: number;
+  readonly start: Date;
+  readonly count: number;
+  /** The days with events or to-dos among them. */
+  readonly days: ReadonlyArray<Types.EventsByDay>;
+  /** What may be said of a week's days without events, or undefined while they are still to come. */
+  readonly emptyDays: ReadonlyArray<EmptyDays | undefined>;
+  /** Where the card opens, whose week number it may leave out. */
+  readonly opens: Date;
+  /** The weeks in view. */
+  readonly shown: PageRange;
+  /** How much of the weeks before and after those is seen at rest, in pixels. */
+  readonly before: number;
+  readonly after: number;
+}
+
+/** The card's page as it draws it. */
+export interface WeeksPage {
+  readonly start: Date;
+  readonly days: ReadonlyArray<Types.EventsByDay>;
+  readonly emptyDays: EmptyDays;
+}
+
+export class WeeksRun {
+  private readonly _track = new MonthTrack(
+    () => this._host.renderRoot().querySelector<HTMLElement>('[data-scrolls] > .month-track'),
+    (box) => this._weekPx(box),
+    (at, rests) => this._scrolled(at, rests),
+    () => {
+      this._veil();
+      this._sized();
+    },
+    (top) => this._before(top),
+  );
+  private readonly _held: MonthsHeld;
+  private readonly _count = new WeekCount(
+    () => this._host.cardFirstWeekday(),
+    () => {
+      this._from = null;
+      this._track.leaveTrack();
+      this._part = 0;
+    },
+  );
+
+  /** The first week in view, or the one a hand has nearest to it. */
+  private _top: Date | null = null;
+  private _part = 0;
+  /** The least a week may be, a date and a line, as the card measured it (`measureMonthFloors`). */
+  leastPx = 1;
+  /** How many are in view. */
+  private _rows = 1;
+  private _from: number | null = null;
+  /** Where the card opens: its week is the one with nothing before it in view. */
+  private _opens: Date | null = null;
+  /** The card's page when it was last drawn, by its first day. */
+  private _page: number | null = null;
+  /** How many weeks one request covers. */
+  private _span = 1;
+  /** Which way the weeks went last. */
+  private _onward = 1;
+
+  /** What the weeks around those in view and the month named were drawn as. */
+  private _drawn: { readonly before: number; readonly named: number } | null = null;
+  /** The weeks in view as of when they were last at rest. */
+  private _rested: Date | null = null;
+
+  /**
+   * @param _host - The card
+   * @param _moved - Hears that other weeks are in view, and whether they rest there
+   * @param _adopts - Makes a week the start of the card's page, once its events are at hand
+   * @param _sized - Hears that the weeks may have another height
+   */
+  constructor(
+    private readonly _host: WeeksRunHost,
+    private readonly _moved: (rests: boolean) => void,
+    private readonly _adopts: (day: Date) => boolean,
+    private readonly _sized: () => void,
+  ) {
+    this._held = new MonthsHeld(_host);
+  }
+
+  /** The weeks in view, or null while the card draws none that scroll. */
+  get inView(): PageRange | null {
+    return this._top && { start: this._top, days: 7 * this._rows };
+  }
+
+  /**
+   * The week on top while the card's page is the one it was drawn with, or null: a page turned puts its
+   * own there.
+   *
+   * @param page - The page's first day
+   */
+  onTop(page: Date): Date | null {
+    return this._page === page.getTime() ? this._top : null;
+  }
+
+  /** The weeks that were in view when they were last at rest, whose dates are said. */
+  get restedOn(): PageRange | null {
+    return this._rested && { start: this._rested, days: 7 * this._rows };
+  }
+
+  /** Whether they rest on others than the card's page, as while their events are still to come. */
+  get away(): boolean {
+    return this._page !== null && this._settles();
+  }
+
+  /** The month a week names: that of its last day. */
+  private _names(week: Date): number {
+    const last = Dates.addDays(week, 6);
+    return Zone.at(Zone.year(last), Zone.month(last), 1).getTime();
+  }
+
+  /** The month the weeks name, as drawn. */
+  get named(): number | null {
+    return this._drawn?.named ?? null;
+  }
+
+  private _before(top: number): number {
+    return this._opens && top === this._count.weekNumber(this._opens) ? 0 : WEEKS_DRAWN.before;
+  }
+
+  /** A share of the height for each, less what is seen of those before and after, and at least a line. */
+  private _weekPx(box: HTMLElement): number {
+    if (box.clientHeight === 0) return 0;
+    const share = Math.floor((box.clientHeight - WEEKS_DRAWN.peek) / this._rows);
+    const week = Math.max(share, this.leastPx);
+    box.style.setProperty(WEEK, `${week}px`);
+    return week;
+  }
+
+  private _scrolled(at: number, rests: boolean): void {
+    const week = Math.round(at);
+    this._part = at - week;
+    const top = this._count.weekStart(week);
+    const moved = top.getTime() !== this._top?.getTime();
+    if (moved) this._onward = top < this._top! ? -1 : 1;
+    this._top = top;
+    if (rests) this._rested = top;
+    this._veil();
+    if (moved || rests) this._moved(rests);
+  }
+
+  /** Whether what is drawn is no longer right for the weeks in view. */
+  get differs(): boolean {
+    if (!this._top) return false;
+    const top = this._count.weekNumber(this._top);
+    return (
+      this._names(this._top) !== this._drawn?.named ||
+      this._before(top) !== this._drawn.before ||
+      drawnFrom(this._from, top, this._rows, WEEKS_DRAWN) !== this._from
+    );
+  }
+
+  /**
+   * Brings a day's week into view with the least move, as the keyboard goes to it.
+   *
+   * @param day - The day
+   */
+  showDay(day: Date): void {
+    if (!this._top) return;
+    const week = this._count.weekNumber(day);
+    const top = this._count.weekNumber(this._top);
+    // As many as are wholly in view, which a low card has fewer of.
+    const rows = Math.max(1, Math.min(this._rows, this._track.whole(this._before(top))));
+    const next = Math.min(week, Math.max(top, week - rows + 1));
+    if (next !== top) this._goTo(next);
+  }
+
+  private _goTo(week: number): void {
+    const top = this._count.weekStart(week);
+    this._onward = this._top && top < this._top ? -1 : 1;
+    this._top = this._rested = top;
+    this._part = 0;
+    this._track.moveTo(week);
+    this._veil();
+  }
+
+  /**
+   * Brings the card's page back into view, as it is asked for again.
+   *
+   * @returns Whether other weeks were
+   */
+  toPageShown(): boolean {
+    if (this._page === null || this._top?.getTime() === this._page) return false;
+    this._goTo(this._count.weekNumber(new Date(this._page)));
+    return true;
+  }
+
+  /**
+   * What the month draws.
+   *
+   * @param page - The card's page as it draws it
+   * @param rows - How many weeks are in view
+   * @param opens - The first day of the weeks the card opens on
+   * @param todosOn - The to-dos of some days, on a card with lists
+   * @returns The weeks
+   */
+  weeksView(
+    page: WeeksPage,
+    rows: number,
+    opens: Date,
+    todosOn: (first: Date, count: number) => ReadonlyArray<unknown> | undefined,
+  ): WeeksView {
+    this._opens = opens;
+    this._rows = rows;
+    // A page turned, Home or a day picked puts its weeks in view; one that only followed them here
+    // finds them there.
+    if (this._page !== page.start.getTime()) {
+      if (this._top?.getTime() !== page.start.getTime()) {
+        this._top = this._rested = page.start;
+        this._part = 0;
+        this._track.jump();
+      }
+      this._page = page.start.getTime();
+    }
+    this._top = this._count.weekStart(this._count.weekNumber(this._top ?? page.start));
+    const top = this._count.weekNumber(this._top);
+    this._from = drawnFrom(this._from, top, rows, WEEKS_DRAWN);
+    const count = rows + 2 * WEEKS_DRAWN.beyond;
+    const before = this._before(top);
+    this._drawn = { before, named: this._names(this._top) };
+    const from = this._from;
+    const paged = this._count.weekNumber(page.start);
+    const days: Types.EventsByDay[] = [...page.days];
+    const emptyDays = Array.from({ length: count }, (_week, row): EmptyDays | undefined => {
+      const week = from + row;
+      if (week >= paged && week < paged + rows) return page.emptyDays;
+      const held = this._held.heldWeeks(this._spanOf(week));
+      if (!held) return undefined;
+      const start = this._count.weekStart(week);
+      const end = Dates.addDays(start, 7);
+      const own = held.days.filter(({ timestamp }) => {
+        const day = new Date(timestamp);
+        return day >= start && day < end;
+      });
+      days.push(...withTodos(own, start, todosOn(start, 7)));
+      return held.emptyDays;
+    });
+    return {
+      from,
+      start: this._count.weekStart(from),
+      count,
+      days,
+      emptyDays,
+      opens,
+      shown: this.inView!,
+      before,
+      after: WEEKS_DRAWN.peek - before,
+    };
+  }
+
+  /**
+   * The weeks one request covers that a week is among: counted from where the card opens, whose own
+   * load is one of them, and so the same wherever the reader is.
+   */
+  private _spanOf(week: number): HeldSpan {
+    const home = this._count.weekNumber(this._opens!);
+    const first = home + Math.floor((week - home) / this._span) * this._span;
+    return { first: this._count.weekStart(first), days: 7 * this._span };
+  }
+
+  /**
+   * Puts the weeks where they stand after an update, holds those around them, and at rest makes the
+   * week on top the start of the card's page, once its events are at hand.
+   */
+  syncWeeks(): void {
+    if (!this._top) return;
+    this._track.syncTrack(this._count.weekNumber(this._top));
+    this._veil();
+    if (this._host.isInitialLoad()) return;
+    if (this._hold()) this._host.requestUpdate();
+    if (!this._settles()) return;
+    const top = this._top.getTime();
+    if (this._adopts(this._top)) this._page = top;
+  }
+
+  /** Whether the weeks rest on others than the card's page. */
+  private _settles(): boolean {
+    return !this._track.held && this._top?.getTime() !== this._page;
+  }
+
+  /** Holds the weeks around those in view, and at rest the page that starts with the one on top. */
+  private _hold(): boolean {
+    // A page's load goes on past its weeks where a viewer may count more of them than are shown.
+    const { config } = this._host.pageLoad(this._top!);
+    this._span = Math.max(WEEKS_DRAWN.load, this._rows, config._shown?.weeks ?? 0);
+    const top = this._count.weekNumber(this._top!);
+    const weeks = Array.from({ length: this._rows }, (_week, row) => top + row);
+    // Those the reader goes toward, and on the other side the one that is seen.
+    const { ahead } = WEEKS_DRAWN;
+    const seen = this._before(top) > 0 ? 1 : 0;
+    const next = Array.from({ length: this._onward > 0 ? ahead : 1 }, (_week, row) => row);
+    const last = Array.from({ length: this._onward < 0 ? ahead : seen }, (_week, row) => row);
+    const after = next.map((row) => top + this._rows + row);
+    const before = last.map((row) => top - 1 - row);
+    const around = this._onward > 0 ? [...after, ...before] : [...before, ...after];
+    const paged = this._page === null ? null : this._count.weekNumber(new Date(this._page));
+    const inPage = (week: number) => paged !== null && week >= paged && week < paged + this._rows;
+    const spans = [...weeks, ...around].filter((week) => !inPage(week)).map((w) => this._spanOf(w));
+    if (this._settles()) spans.unshift({ first: this._top!, days: 7 * this._rows });
+    const once = new Map(spans.map((span) => [`${span.first.getTime()} ${span.days}`, span]));
+    return this._held.holdMonths([...once.values()], this._settles());
+  }
+
+  private _veil(): void {
+    if (!this._top || this._from === null) return;
+    const root = this._host.renderRoot();
+    const top = this._count.weekNumber(this._top) - this._from + this._part;
+    const held = this._host.focusedInCard()?.closest('.month-week');
+    veilWeeks(root.querySelectorAll('.month-track .month-week'), top, this._rows, held);
+  }
+
+  /**
+   * Whether something drawn in a week is in view.
+   *
+   * @param item - The element
+   * @returns True where its week is, or it is in none
+   */
+  shows(item: Element): boolean {
+    const cell = item.closest('.month-week')?.querySelector('.month-day');
+    const day = Activation.monthCellOn(cell ?? null);
+    if (day === undefined || !this._top) return true;
+    const at = FormatUtils.getCalendarDayDiff(this._top, new Date(day));
+    return at >= 0 && at < 7 * this._rows;
+  }
+
+  /**
+   * The first cell in view, for focus that a week took along as it went.
+   *
+   * @returns Its element, or undefined
+   */
+  firstInView(): HTMLElement | undefined {
+    const day = this._top?.getTime();
+    return [
+      ...this._host.renderRoot().querySelectorAll<HTMLElement>('.month-track .month-day'),
+    ].find((cell) => Activation.monthCellOn(cell) === day);
+  }
+
+  /** The events a day outside the card's page was loaded with. */
+  eventsOn(day: Date): ReadonlyArray<Types.CalendarEventData> | undefined {
+    if (!this._top || this._page === null) return undefined;
+    const at = FormatUtils.getCalendarDayDiff(new Date(this._page), day);
+    return at >= 0 && at < 7 * this._rows ? undefined : this._held.heldEvents(day);
+  }
+
+  /** Hears that events may have changed (`MonthsHeld.heldMonthsChanged`). */
+  weeksChanged(load: 'live' | 'reload', afterWrite?: number): void {
+    this._held.heldMonthsChanged(load, afterWrite);
+  }
+
+  /** Has the weeks stand where the card's page starts with the next draw, at once. */
+  toPage(): void {
+    this._page = null;
+  }
+
+  /** Lets go of the weeks, as the card draws none that scroll or leaves the page. */
+  leaveWeeks(): void {
+    this._track.leaveTrack();
+    this._held.dropMonths();
+    this._from = this._top = this._page = this._drawn = this._rested = null;
+    this._onward = 1;
+  }
+}
+
+/** Days with the to-dos of theirs, those with to-dos alone among them. */
+function withTodos(
+  days: ReadonlyArray<Types.EventsByDay>,
+  start: Date,
+  todos: ReadonlyArray<unknown> | undefined,
+): ReadonlyArray<Types.EventsByDay> {
+  if (!todos) return days;
+  return todos.flatMap((own, index) => {
+    const date = Dates.addDays(start, index);
+    const day = days.find(({ timestamp }) => Zone.sameDay(new Date(timestamp), date));
+    if (!day && own === undefined) return [];
+    return {
+      ...(day ?? { timestamp: date.getTime(), events: [] }),
+      todos: own,
+    } as Types.EventsByDay;
+  });
+}

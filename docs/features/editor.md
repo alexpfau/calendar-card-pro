@@ -62,7 +62,7 @@ Cards, **Viewers Can Pick** which of them the
 many [lines a day takes](/features/summary-view#how-many-lines-a-day-takes) in Summary. On Month's, **Opens In** chooses Full Month, Weeks or Day List, **Viewers Can
 Pick** which of them viewers get, **Weeks Shown** is how many [coming weeks](/features/month-view#the-coming-weeks) Weeks shows, and **Scroll Through
 Dates** whether the Day List [beside the month](/features/month-view#the-list-beside-the-month) runs
-through every day.
+through every day and Weeks [scroll on](/features/month-view#scrolling-through-the-weeks).
 
 The mode a layout opens in always stays checked under Viewers Can Pick, and so does the one a
 narrow card opens in, marked **Narrow Start**.

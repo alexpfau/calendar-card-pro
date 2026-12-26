@@ -115,6 +115,18 @@ the warning names a fault to fix.
   it fits. The button and the way back stand in the line of the day's name, which leaves them room, so
   neither takes a row from the list. A press slides the box and its weeks together
   (`MonthTrack.growTrack`).
+- **`weeks-run.ts`** has the weeks of a wide month scroll (`MonthController.weeksScroll`, where
+  `EventsRoom` finds the height), on the same track. The week on top leads: the heading and the arrows
+  go by it (`weekOnTop`), and at rest it is made the card's page, so everything else of the card goes by
+  that page as it does for one turned to. A hand never waits for it, nor for events: at most 14 weeks are
+  drawn, each whole from one load, the page's own or one `months-held.ts` holds (`heldWeeks`). Those
+  loads are counted from where the card opens, at least four weeks each, so they stay the same however
+  the reader moves, and `PagesController.pageLoad` makes one longer than its page where it has to. 32
+  pixels of the box show the weeks before and after, split anew once the week the card opens with has
+  left the top (`WEEKS_DRAWN`), and the fades cover no more.
+- **A card's own number of weeks under a list that runs on** is the running month with that many weeks
+  (`MonthRun.setWeeks`), none of whose days stand back. Its page is the weeks in view, or folded the
+  page the week read is in, and its months are held by loads long enough for them.
 - **`card-size.ts`** sizes the whole card in every layout. `card_height` and `card_max_height`,
   from a layout's block or the top level (`ViewConfig.resolveCardSize`), are written on `ha-card`,
   a flex column, and the events area takes what the header leaves (`FILL_CARD`), as it does in a
