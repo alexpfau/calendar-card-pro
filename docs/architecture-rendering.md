@@ -320,6 +320,15 @@ column as on a narrow card, so the row read stays where it was.
   where it happens to fit. Reading order, Tab order and DOM order are therefore one, and a day keeps
   its elements from one plan to another and between one column and several. A day that is divided
   carries the run it draws (`EventsByDay._part`).
+- **Each column is filled to its end** (`utils/list-columns.ts` › `arrange`), and a day goes on in the
+  next. `arrange` goes over every place a column could end and takes what costs least (`COST`): first
+  no date left with one item of a day that has more, then, where the columns scroll, as few of them as
+  it takes, then as few items as can be that stand in a column without the rest of their day; among
+  equals the first columns are the fullest. So a column may end early to keep a day of three whole.
+  Filling one column after the other can't do this: a height with room for one item more may leave the
+  next one alone, or need a column more. A self-sizing card takes the lowest height that costs no more
+  than the greatest it may have, so it grows by an item where that keeps a day whole. Columns left
+  without anything give their width to the others (`_work`).
 - **One answer to whether they fit** (`columns-fit.ts` › `ColumnsFit`), which the menu's switch, the
   card's form and the columns all go by. Columns need the one wide line and a floor under the height
   the events area _could_ have (`utils/events-room.ts`): the height the card is given or wrote, else a
@@ -363,9 +372,8 @@ column as on a narrow card, so the row read stays where it was.
   as in another, so one reading at the columns' width is enough. Where the plan differs from what was
   drawn, the days are drawn once more in the same frame. A width measured before is not laid out
   again until a row at the current one changes.
-- **Three plans, in this order.** Whole days, spread for the lowest card (`spreadDays`); a day
-  running on, still all in view (`fillColumns`); and columns filled to the room, scrolling sideways.
-  A day starts in a column only with its date and two items, or whole.
+- **Two plans, in this order.** All of it in the columns in view (`planInView`), or as many columns as
+  it takes, scrolling sideways (`planScrolling`).
 - **Sizes are written on elements**, never as custom properties, which every row would inherit and
   be restyled for.
 - **The events area scrolls**, as it does for lanes, snapping to columns. The place is the first row
