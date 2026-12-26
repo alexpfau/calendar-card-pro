@@ -55,6 +55,7 @@ function rowsIn(room: number | null, years: Record<number, Record<number, number
     fills: () => room !== null,
     rightToLeft: () => false,
     requestUpdate: () => {},
+    scrolled: () => {},
     rested: () => {},
     months,
     plan: (turned) => plans.get(turned) ?? [],
@@ -185,7 +186,7 @@ describe('a Planner that scrolls', () => {
 
   it('asks for the years beside only once somebody goes there', () => {
     const { rows } = rowsIn(null);
-    expect(rows.years).toEqual({ shown: [0], ahead: [], passing: [], awaited: [] });
+    expect(rows.years).toEqual({ shown: [0], ahead: [], passing: [] });
     rows.reach(new Date(2027, 11, 9), false);
     expect([rows.years.shown, rows.years.ahead]).toEqual([[0, 1], [-1]]);
   });
@@ -234,7 +235,7 @@ describe('a track whose months take other heights once their events are here', (
     expect(inView(on)).toEqual([7, 8]);
   });
 
-  it('counts a second turn from what the first one comes to hold', () => {
+  it('is sure of the months in view once they and what is before the last of them have their heights', () => {
     const FULL = full(MARCH + 5, MARCH + 40);
     const waits = (month: number) => month >= MARCH + 5 || month < MARCH;
     const later = { ...layout(full(MARCH - 12, MARCH - 1)), waits: () => false };
@@ -250,11 +251,13 @@ describe('a track whose months take other heights once their events are here', (
       slow.turn(by);
       expect(inView(slow)).toEqual(second);
       fast.lay({ ...layout(), waits });
-      for (let at = 0; at < 2; at++) fast.turn(by);
-      // The year it was turned past is still to be asked for, or nothing would say how far it was.
-      expect(fast.awaited).toHaveLength(2);
+      expect(fast.isSure).toBe(true);
+      fast.turn(by);
+      expect([fast.isSure, fast.mayTurn(-1), fast.mayTurn(1)]).toEqual([false, true, true]);
+      // Another width meanwhile leaves out no month either.
+      fast.lay({ ...layout(undefined, 400), waits });
       fast.lay(heights);
-      expect(inView(fast)).toEqual(second);
+      expect([fast.isSure, ...inView(fast)]).toEqual([true, ...first]);
     }
   });
 

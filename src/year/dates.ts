@@ -312,8 +312,14 @@ export class YearDates {
   focusDay(day: Date): boolean {
     const now = deepActiveElement();
     if (now && now !== document.body) return true;
-    if (this._byKey().size === 0) return !this._loading;
-    focusOn(this.buttonFor(day) ?? this._list?.querySelector<HTMLElement>(CONTROLS.join()) ?? null);
+    if (this._byKey().size === 0 && this._loading) return false;
+    const list = this._list;
+    focusOn(
+      this.buttonFor(day) ??
+        list?.querySelector<HTMLElement>(CONTROLS.join()) ??
+        list?.querySelector<HTMLElement>(FOLD) ??
+        this._heading,
+    );
     return true;
   }
 
@@ -986,15 +992,22 @@ export class YearDates {
     const isFolded = !often && this._dayRows().some(({ key, row }) => row.over && key === own);
     const row = isFolded ? undefined : (to ?? first);
     this._held = undefined;
-    const root = this._host.root();
     focusOn(
       (row?.matches(OFTEN) ? row : undefined) ??
         row?.querySelector<HTMLElement>(held.control) ??
         row?.querySelector<HTMLElement>(CONTROLS.join()) ??
         fold ??
-        root?.querySelector<HTMLElement>('.toolbar-month-button') ??
-        root?.querySelector<HTMLElement>('.year-dates-says') ??
-        null,
+        this._heading,
+    );
+  }
+
+  /** What takes focus where the list has nothing that could: the card's heading, else what it says. */
+  private get _heading(): HTMLElement | null {
+    const root = this._host.root();
+    return (
+      root?.querySelector<HTMLElement>('.toolbar-month-button') ??
+      root?.querySelector<HTMLElement>('.year-dates-says') ??
+      null
     );
   }
 

@@ -9,7 +9,7 @@ import { guard } from 'lit/directives/guard.js';
 import { type ColumnsHost, YearColumns } from './columns';
 import { YearDates } from './dates';
 import { YearEvents, type YearViewer, isSource } from './events';
-import { GridFocus } from './grid-focus';
+import { GridFocus, type Held } from './grid-focus';
 import { yearsOn } from './grid-keys';
 import type { GridPress } from './grid-parts';
 import { type YearHeading, yearHeading } from './heading';
@@ -34,6 +34,7 @@ import type { DayAddButtons } from '../rendering/activation';
 import { renderCalendarsHidden } from '../rendering/render';
 import { getTranslations } from '../translations/localize';
 import { getLocalDateKey } from '../utils/dates';
+import { deepActiveElement } from '../utils/focus';
 import { PINNED_HEAD_HEIGHT_PROPERTY } from '../utils/head-pin';
 import { heldBy } from '../utils/label-names';
 import { rangeLabel } from '../utils/paging';
@@ -102,7 +103,13 @@ export interface YearHost {
 type YearForm = 'planner' | 'rows' | 'dates' | 'columns';
 
 /** The one year of the Planner and of a list of dates. */
-const HERE = { shown: [0], ahead: [], passing: [], awaited: [] } as const;
+const HERE = { shown: [0], ahead: [], passing: [] } as const;
+
+/** A turn that waits until it is sure what the months in view are. */
+interface Turn {
+  readonly by: -1 | 1;
+  readonly run: () => void;
+}
 
 /** Whether a month has nothing to draw. */
 const isEmpty = ({ runs, tints, days }: MonthPlan): boolean =>
@@ -139,6 +146,7 @@ export class YearView {
       months: (turned) => this._months(turned),
       plan: (turned) => this._planOf(turned),
       waits: (turned) => !this._hasAnswers(turned),
+      scrolled: () => this._forgetTurns(),
     };
     this._columns = new YearColumns(track);
     this._rows = new YearRows(track);
@@ -195,6 +203,11 @@ export class YearView {
   });
   private readonly _columnsFocus = this._focusOn(() => this._columns, true);
   private readonly _rowsFocus = this._focusOn(() => this._rows, false);
+  /**
+   * The turns asked for while a month in view may still take another height, in order. Counted from
+   * there a page would leave months out, so each is made once the one before it stands and is sure.
+   */
+  private _turns: Turn[] = [];
   /** The keyboard on months that stand on a track. */
   private _focusOn(track: () => YearColumns | YearRows, upright: boolean): GridFocus {
     return new GridFocus({
@@ -205,25 +218,41 @@ export class YearView {
       enter: (day, cell) => this._host.enterDay(day, cell),
       arm: (cell) => this._host.armDay(cell),
       turn: (by, from) => {
-        const { first, inView } = track();
-        const at = inView.findIndex(isIn(from));
-        if (!this._host.turnYear(by) || track().first === first) return undefined;
-        // The same row or column of the page turned to, which may have fewer.
-        const months = track().inView;
-        const { year, month, days } = months[Math.min(Math.max(at, 0), months.length - 1)];
-        const to = Zone.at(year, month, Math.min(Zone.date(from), days));
-        track().reach(to, false);
-        return to;
+        const turn = (from: Date) => {
+          const { first, inView } = track();
+          const at = inView.findIndex(isIn(from));
+          if (!this._host.turnYear(by) || track().first === first) return undefined;
+          // The same row or column of the page turned to, which may have fewer.
+          const months = track().inView;
+          const { year, month, days } = months[Math.min(Math.max(at, 0), months.length - 1)];
+          const to = Zone.at(year, month, Math.min(Zone.date(from), days));
+          track().reach(to, false);
+          return to;
+        };
+        const later = () => {
+          const { held } = this._focus;
+          const to = turn(held ? new Date(held.at) : from);
+          // Focus goes along, unless it went elsewhere meanwhile.
+          if (to && held) this._focus.go(to);
+        };
+        return this._waits(by, later) ? undefined : turn(from);
       },
-      reach: (day, onName) => track().reach(day, onName),
+      reach: (day, onName) => {
+        this._forgetTurns();
+        return track().reach(day, onName);
+      },
       sight: () => track().sight,
       came: () => track().restSoon(),
     });
   }
   /** The form a list of dates took over from, and the day it was brought to for that. */
   private _left: { readonly as: YearForm; readonly day: Date } | undefined;
-  /** The day that had focus in it, until its row has. */
-  private _toFocus: Date | undefined;
+  /** What had focus in it, until its row has. */
+  private _toFocus: Held | undefined;
+  /** What had focus in it, and the row or the control that took it: to give it back while that has it. */
+  private _gave:
+    | { readonly from: Held; readonly to: number | undefined; readonly on: Element | null }
+    | undefined;
   /** What the year was last drawn as. */
   private _drawnAs: YearForm | undefined;
   /** The configuration as it applies to Year, and what it was made from. */
@@ -283,12 +312,43 @@ export class YearView {
   turn(by: -1 | 1, glides = true): boolean {
     this._picked = undefined;
     if (this._tracked) {
-      this._tracked.turn(by, glides);
+      if (!this._waits(by, () => this.turn(by, glides))) this._tracked.turn(by, glides);
       return false;
     }
     this._go(this._turned + by);
     this._isTurned = true;
     return true;
+  }
+
+  /**
+   * Has a turn wait where it isn't sure yet what the months in view are. One the other way takes back
+   * the last of those that wait.
+   *
+   * @param by - -1 for back, 1 for on
+   * @param run - Turns
+   * @returns Whether it waits
+   */
+  private _waits(by: -1 | 1, run: () => void): boolean {
+    if (!this._tracked || (this._turns.length === 0 && this._tracked.isSure)) return false;
+    if (this._turns[this._turns.length - 1]?.by === -by) this._turns.pop();
+    else this._turns.push({ by, run });
+    this._host.requestUpdate();
+    return true;
+  }
+
+  private _forgetTurns(): void {
+    this._turns = [];
+  }
+
+  /** Makes the next of the turns that wait, once it is sure where it leads. */
+  private _turnOn(track: YearColumns | YearRows): void {
+    if (this._turns.length === 0 || !track.isSure) return;
+    const [{ run }, ...later] = this._turns;
+    const { first } = track;
+    this._forgetTurns();
+    run();
+    // At the track's end there is nothing to go on to.
+    if (track.first !== first) this._turns = later;
   }
 
   /**
@@ -299,6 +359,7 @@ export class YearView {
    */
   goHome(asked = true): void {
     this._picked = undefined;
+    this._forgetTurns();
     if (this._tracked) {
       this._tracked.goHome();
       return;
@@ -343,6 +404,7 @@ export class YearView {
    */
   showDay(day: Date): number {
     this._picked = undefined;
+    this._forgetTurns();
     if (this._tracked) {
       if (getLocalDateKey(day) === getLocalDateKey(new Date())) this._tracked.goHome();
       else this._tracked.show(day);
@@ -451,7 +513,7 @@ export class YearView {
 
   /** Whether there is a page that way: the track of months ends, while the other forms turn on. */
   leadsOn(by: -1 | 1): boolean {
-    return this._tracked?.leadsOn(by) ?? true;
+    return this._turns.length > 0 || (this._tracked?.leadsOn(by) ?? true);
   }
 
   /** Whether the year is a track of months, which a finger scrolls sideways. */
@@ -476,12 +538,10 @@ export class YearView {
     this._drawnAs = as;
     if (was === undefined) return;
     const day = this._dayRead(was);
-    const at = was === 'dates' ? undefined : this._focusOf(was).held?.at;
-    const held =
-      at !== undefined ? new Date(at) : was === 'dates' ? this._dates.heldDay : undefined;
+    const held = was === 'dates' ? this._heldInDates() : this._focusOf(was).held;
     const left = this._left;
-    this._left = undefined;
-    this._toFocus = undefined;
+    this._left = this._toFocus = this._gave = undefined;
+    this._forgetTurns();
     const before = was === 'columns' ? this._columns : was === 'rows' ? this._rows : undefined;
     before?.leave();
     // A card that was narrow for a while finds its months as they were, unless somebody went on in the list.
@@ -492,23 +552,37 @@ export class YearView {
         this._tracked.goOn(read ?? (this._turned === 0 ? new Date() : firstOf(this._months()[0])));
       }
       const months = this._tracked.inView;
-      if (held) this._focus.go(months.some(isIn(held)) ? held : firstOf(months[0]));
+      const to = held && new Date(held.at);
+      if (to && months.some(isIn(to))) this._focus.go(to, held.onName);
+      else if (to) this._focus.go(firstOf(months[0]));
       return;
     }
+    // The list is brought to the day with focus, which may be in another year than the first month.
+    const to = as === 'dates' && held ? new Date(held.at) : day;
     if (before) {
       this._plans.clear();
       this._forgetHolds();
-      this._turned = day ? this._yearsTo(day) : 0;
+      this._turned = to ? this._yearsTo(to) : 0;
     }
     if (as === 'planner') {
       if (!isBack) this._reading.bring(day);
-      if (held) this._focus.go(held);
+      if (held) this._focus.go(new Date(held.at), held.onName);
       return;
     }
-    const shown = day ?? this.day;
+    const shown = to ?? this.day;
     this._dates.show(shown);
     this._left = { as: was, day: shown };
     this._toFocus = held;
+  }
+
+  /** What a grid gave focus to a row for, while that row has it still, else the day of the one that has. */
+  private _heldInDates(): Held | undefined {
+    const at = this._dates.heldDay?.getTime();
+    const gave = this._gave;
+    if (gave && (at === undefined ? gave.on === deepActiveElement() : at === gave.to)) {
+      return gave.from;
+    }
+    return at === undefined ? undefined : { at, onName: false };
   }
 
   /** The day a form was read at, or undefined where nobody moved it. */
@@ -608,6 +682,7 @@ export class YearView {
   /** Lets go, as the card shows something else or leaves the page. */
   leave(): void {
     this._events.leave();
+    this._forgetTurns();
     this._reading.forget();
     this._dates.leave();
     this._columns.leave();
@@ -800,11 +875,11 @@ export class YearView {
     const months = this._months();
     this._tracked?.hold(this._focus.held);
     const track = this._tracked;
-    const { shown, ahead, passing, awaited } = track?.years ?? HERE;
+    const { shown, ahead, passing } = track?.years ?? HERE;
     const ofYear = (by: number) => (track ? this._months(by) : months);
-    const asked = this._ask([...shown, ...awaited].map(ofYear), ahead.map(ofYear));
+    const asked = this._ask(shown.map(ofYear), ahead.map(ofYear));
     // A year's plan goes with its events, but for one the track still scrolls away from.
-    const kept = [...shown, ...ahead, ...passing, ...awaited];
+    const kept = [...shown, ...ahead, ...passing];
     for (const by of [...this._plans.keys()]) {
       // One under the other, the months of every year in memory have a height of their own.
       const isHere = as === 'rows' && this._events.has(this._windowOf(this._months(by)).key);
@@ -849,8 +924,7 @@ export class YearView {
         more,
         separator: words.separator,
         waits,
-        asks: (turned: number) =>
-          kept.includes(turned) || this._events.has(this._windowOf(this._months(turned)).key),
+        asks: (turned: number) => shown.includes(turned),
         sure,
         holds: (turned: number) => this._holdsOf(turned),
         todosOn: (day: Date) => this._host.todosSay(day, 1),
@@ -1074,6 +1148,7 @@ export class YearView {
       if (track.updated(area)) {
         this._focus.settle();
         this._focus.keep();
+        this._turnOn(track);
       }
       if (this._drawnAs === 'rows') this._measured = this._rows.look ?? this._measured;
       const { shown } = track.years;
@@ -1093,7 +1168,11 @@ export class YearView {
     }
     if (area && this._drawnAs === 'dates') {
       this._dates.updated();
-      if (this._toFocus && this._dates.focusDay(this._toFocus)) this._toFocus = undefined;
+      const from = this._toFocus;
+      if (from && this._dates.focusDay(new Date(from.at))) {
+        this._toFocus = undefined;
+        this._gave = { from, to: this._dates.heldDay?.getTime(), on: deepActiveElement() };
+      }
       this._pinned(area, this._dates.pinned);
       const list = area.querySelector<HTMLElement>('.year-list, .year-size');
       const was = this._measured;

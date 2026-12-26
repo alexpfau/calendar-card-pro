@@ -45,7 +45,7 @@ export interface TrackLayout {
   readonly byYear: boolean;
   /** How much of the months is in view, where one of them may be longer than that. */
   readonly view?: number;
-  /** Whether how high a month is may still change, as its events are still to come. */
+  /** Whether a month may still take another height: its events are to come, or to be drawn. */
   waits?(month: number): boolean;
   /** What it was laid out for, however much its months hold. */
   readonly room: string;
@@ -56,14 +56,9 @@ export interface TrackLayout {
 /**
  * Where a track stands, as months rather than pixels. A year's events may arrive once it is there and
  * change how many months fit, so it is held by what was asked for: a month at its top, and maybe one
- * that is to be in view with it, or the last one in view. A page turned from one that still waits for
- * its events is the page after that or before it, whatever that turns out to hold; without a stop to
- * count from that is home.
+ * that is to be in view with it, or the last one in view.
  */
-type Stop =
-  | { readonly from: number; readonly keeps?: number }
-  | { readonly to: number }
-  | { readonly by: -1 | 1; readonly of: Stop | undefined };
+type Stop = { readonly from: number; readonly keeps?: number } | { readonly to: number };
 
 /**
  * The layout of months all as wide as one another.
@@ -102,6 +97,8 @@ export interface TrackHost {
   readonly down?: boolean;
   /** Another month is the first in view. */
   moved(): void;
+  /** It is so because somebody scrolled there. */
+  scrolled?(): void;
 }
 
 export class Track {
@@ -134,8 +131,8 @@ export class Track {
    * @param layout - How many fit, how far apart they are, and where today is
    */
   lay(layout: TrackLayout): void {
-    // In another room the month at the top stays there.
-    if (this._stop && this._layout && this._layout.room !== layout.room) {
+    // In another room the month at the top stays there, once it is sure which one that is.
+    if (this._stop && this._layout && this._layout.room !== layout.room && this.isSure) {
       this._stop = { from: this.first, ...('keeps' in this._stop && { keeps: this._stop.keeps }) };
     }
     this._layout = layout;
@@ -173,53 +170,35 @@ export class Track {
       const isKept = keeps >= from && keeps < from + this._laid.whole(from);
       return this._aligned(isKept ? from : keeps);
     }
-    return 'to' in stop
-      ? this._aligned(this._laid.upTo(stop.to))
-      : this._firstAt(this._beside(stop.of, stop.by));
+    return this._aligned(this._laid.upTo(stop.to));
   }
 
-  /** The page before one or after it, by the months that one holds now: none between is left out. */
-  private _beside(stop: Stop | undefined, by: -1 | 1): Stop {
+  /** The page before the months in view or after them: none between is left out. */
+  private _beside(by: -1 | 1): Stop {
+    return by > 0 ? { from: this.first + this.count } : { to: this.first - 1 };
+  }
+
+  /**
+   * Whether it is sure which months are in view, and so what the pages beside them hold: none of them
+   * may take another height any more.
+   */
+  get isSure(): boolean {
+    return this._isSureAt(this._stop);
+  }
+
+  private _isSureAt(stop: Stop | undefined): boolean {
+    const { waits } = this._laid;
+    if (!waits) return true;
     const first = this._firstAt(stop);
-    return by > 0 ? { from: first + this.countFrom(first) } : { to: first - 1 };
+    // The last page may have room for more than there is.
+    const count = Math.min(this.countFrom(first), this.ends[1] - first + 1);
+    return !Array.from({ length: count }, (_, at) => first + at).some(waits);
   }
 
-  /** Whether the months of a page may still take another height. */
-  private _waits(stop: Stop | undefined): boolean {
-    if (!this._laid.waits) return false;
-    const first = this._firstAt(stop);
-    return Array.from({ length: this.countFrom(first) }, (_, at) => first + at).some((month) =>
-      this._laid.waits!(month),
-    );
-  }
-
-  /** The same place by months of its own, as far as what it is counted from has its events. */
-  private _settled(stop: Stop | undefined): Stop | undefined {
-    if (!stop || !('of' in stop)) return stop;
-    const of = this._settled(stop.of);
-    return (of && 'of' in of) || this._waits(of)
-      ? { by: stop.by, of }
-      : this._standing(this._beside(of, stop.by));
-  }
-
-  /** Has it stand by months of its own once the pages it was turned from have their events. */
-  settle(): void {
-    if (!this.moves) this._stop = this._settled(this._stop);
-  }
-
-  /** The months of the pages it is counted from, whose events it waits for though they are out of view. */
-  get awaited(): number[] {
-    const months: number[] = [];
-    for (let stop = this._stop; stop && 'of' in stop; stop = stop.of) {
-      const first = this._firstAt(stop.of);
-      months.push(first, first + this.countFrom(first) - 1);
-    }
-    return months;
-  }
-
-  /** The page before the months in view or after them. */
-  private _page(by: -1 | 1): Stop {
-    return this._waits(this._stop) ? { by, of: this._stop } : this._beside(this._stop, by);
+  /** Whether there may be a page that way, as long as that isn't sure. */
+  mayTurn(by: -1 | 1): boolean {
+    const isLast = this._stop !== undefined && 'to' in this._stop;
+    return by > 0 || isLast || this.first > this.ends[0];
   }
 
   /** How many whole months are in view. */
@@ -296,7 +275,7 @@ export class Track {
   }
 
   /**
-   * Turns a page of the months in view.
+   * Turns a page of the months in view, which it has to be sure of ({@link isSure}).
    *
    * @param by - -1 for back, 1 for on
    * @param glides - Whether it is scrolled to, rather than there at once
@@ -305,7 +284,7 @@ export class Track {
   turn(by: -1 | 1, glides = true): boolean {
     const before = this.first;
     if (this.pageBeside(by) === undefined) return false;
-    this._go(this._page(by));
+    this._go(this._beside(by));
     this._glides &&= glides;
     this._isRead ||= this.first !== before;
     return this.first !== before;
@@ -313,7 +292,7 @@ export class Track {
 
   /** The first month of the page that way, or undefined where there is none. */
   pageBeside(by: -1 | 1): number | undefined {
-    const first = this._firstAt(this._page(by));
+    const first = this._firstAt(this._beside(by));
     return first === this.first ? undefined : first;
   }
 
@@ -363,7 +342,8 @@ export class Track {
     const { home } = this;
     const [first, last] = this.ends;
     const isHome = home >= first && home <= last && this._firstAt(stop) === this._aligned(home);
-    return isHome ? undefined : stop;
+    // Months still to grow may only seem to end the page that home is.
+    return isHome && this._isSureAt(stop) ? undefined : stop;
   }
 
   private _go(stop: Stop | undefined, before = this.first): void {
@@ -418,12 +398,19 @@ export class Track {
     this._at = this.first;
   }
 
+  /** Ends a way that can't be scrolled, on a card that isn't on screen: it stands there once it is. */
+  land(): void {
+    this._glides = false;
+    this._end();
+  }
+
   /** Lets go of what scrolls, as the card shows something else. */
   leave(): void {
     this._element?.removeEventListener('scroll', this._scrolled);
     this._element = undefined;
     this._placed = '';
     this._from = undefined;
+    this._glides = false;
     this.isFilled = false;
     this._end();
   }
@@ -506,6 +493,7 @@ export class Track {
     this._stop = this._standing({ from: first });
     this._at = first;
     this._isRead = true;
+    this._host.scrolled?.();
     this._host.moved();
   }
 

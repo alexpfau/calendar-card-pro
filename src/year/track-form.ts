@@ -25,6 +25,8 @@ export interface TrackFormHost {
   requestUpdate(): void;
   /** Nothing moves any more: what was scrolled or turned has come to rest. */
   rested(): void;
+  /** Somebody scrolled to other months. */
+  scrolled(): void;
   /** The twelve months of the year that holds today, or of one so many years on. */
   months(turned: number): ReadonlyArray<YearMonth>;
 }
@@ -48,8 +50,6 @@ export interface YearsInView {
   readonly ahead: ReadonlyArray<number>;
   /** Those the track still scrolls away from, which nothing more is asked for. */
   readonly passing: ReadonlyArray<number>;
-  /** Those out of view that say how far a page was turned, once their events are here. */
-  readonly awaited: ReadonlyArray<number>;
 }
 
 /** The month a day is in, as a number. */
@@ -66,6 +66,7 @@ export abstract class TrackForm<Host extends TrackFormHost, Drawn> {
       down,
       rightToLeft: () => this._host.rightToLeft(),
       moved: () => this._host.requestUpdate(),
+      scrolled: () => this._host.scrolled(),
     });
   }
 
@@ -136,10 +137,10 @@ export abstract class TrackForm<Host extends TrackFormHost, Drawn> {
    * What the months are called that a page turned leads to.
    *
    * @param by - -1 for the page before, 1 for the next
-   * @returns The months, or undefined at the track's end
+   * @returns The months, or undefined at the track's end and as long as they aren't sure
    */
   beside(by: -1 | 1): string | undefined {
-    this._lay();
+    if (!this.isSure) return undefined;
     const first = this._track.pageBeside(by);
     if (first === undefined) return undefined;
     return monthsHeading(this._from(first, this._track.countFrom(first)), this._host.language())
@@ -185,8 +186,7 @@ export abstract class TrackForm<Host extends TrackFormHost, Drawn> {
     const ahead = yearsOf(near).filter((each) => !shown.includes(each));
     const passing =
       from === undefined ? [] : [from, from + count - 1].map((at) => this._yearOf(at));
-    const awaited = yearsOf(this._track.awaited).filter((each) => !shown.includes(each));
-    return { shown, ahead: ahead.filter((each) => !awaited.includes(each)), passing, awaited };
+    return { shown, ahead, passing };
   }
 
   //---------------------------------------------------------------------------
@@ -204,10 +204,15 @@ export abstract class TrackForm<Host extends TrackFormHost, Drawn> {
     this._track.turn(by, glides);
   }
 
-  /** Whether a page can be turned that way. */
+  /** Whether a page can be turned that way, or may be once it is sure what the months in view are. */
   leadsOn(by: -1 | 1): boolean {
+    return this.isSure ? this._track.pageBeside(by) !== undefined : this._track.mayTurn(by);
+  }
+
+  /** Whether what the pages beside the months in view hold is sure: a turn before that waits. */
+  get isSure(): boolean {
     this._lay();
-    return this._track.pageBeside(by) !== undefined;
+    return this._track.isSure;
   }
 
   /**
