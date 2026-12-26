@@ -1031,6 +1031,7 @@
   "multiday_banners.helper": "Vykreslí udalosť s časom, ktorá trvá deň alebo dlhšie, ako jeden banner cez všetky jej dni.",
   "lanes": "Pruhy kalendárov",
   "lanes.helper": "Každý kalendár si v každom dni drží vlastnú časť; kalendáre s rovnakým pruhom zdieľajú jeden.",
+  "hint.lane_spaces": "Nie všetko potrebuje pruh. Čo nie je osoba, napríklad odvoz odpadu, môže ísť do spoločného priestoru, ako je „Domácnosť“, alebo môžu dvaja zdieľať jeden pruh:",
   "lanes.aliases": "ľudia, osoba, stĺpec pre osobu, vedľa seba, rodina, pruhy, pevná pozícia",
   "min_lane_width": "Minimálna šírka pruhu",
   "min_lane_width.helper": "Predvolená hodnota je 112px v zozname a 56px v časovej mriežke, pri jednom dni 64px.",

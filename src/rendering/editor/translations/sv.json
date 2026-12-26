@@ -1031,6 +1031,7 @@
   "multiday_banners.helper": "Ritar en händelse med tid som varar en dag eller längre som en enda banderoll över dagarna den täcker.",
   "lanes": "Kalenderbanor",
   "lanes.helper": "Varje kalender behåller sin egen del av varje dag; kalendrar med samma bana delar en.",
+  "hint.lane_spaces": "Allt behöver inte en bana. Det som inte är en person, till exempel sophämtning, kan ligga i ett gemensamt utrymme som ”Hushåll”, eller så kan två dela en bana:",
   "lanes.aliases": "personer, person, kolumn per person, sida vid sida, familj, banor, fast position",
   "min_lane_width": "Minsta banbredd",
   "min_lane_width.helper": "Standard är 112 px i listan och 56 px i tidsrutnätet, eller 64 px när det visar en dag.",

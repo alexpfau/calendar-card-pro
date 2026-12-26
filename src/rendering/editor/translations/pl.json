@@ -1029,6 +1029,7 @@
   "multiday_banners.helper": "Rysuje wydarzenie z godziną, które trwa cały dzień lub dłużej, jako jeden baner przez wszystkie jego dni.",
   "lanes": "Pasy kalendarzy",
   "lanes.helper": "Każdy kalendarz zachowuje własny fragment każdego dnia; kalendarze z tym samym pasem dzielą jeden.",
+  "hint.lane_spaces": "Nie wszystko potrzebuje pasa. To, co nie jest osobą, na przykład wywóz śmieci, może trafić do wspólnej przestrzeni, takiej jak „Dom”, albo dwa profile mogą mieć wspólny pas:",
   "lanes.aliases": "osoby, osoba, kolumna na osobę, obok siebie, rodzina, pasy, stała pozycja",
   "min_lane_width": "Minimalna szerokość pasa",
   "min_lane_width.helper": "Domyślnie 112px na liście i 56px w siatce czasu, a 64px, gdy pokazuje jeden dzień.",

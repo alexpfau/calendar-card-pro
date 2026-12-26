@@ -2172,6 +2172,10 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   lanes: 'Calendar Lanes',
   'lanes.helper':
     'Each calendar keeps its own place in every day; calendars given the same Lane share one.',
+  // Under Calendar Lanes while several profiles that are no person's have lanes apart, before a link to
+  // Profiles.
+  'hint.lane_spaces':
+    'Not everything needs a lane. What isn’t a person, such as trash collection, can go in a shared space like Household, or two can share a lane:',
   'lanes.aliases':
     'people, person, column per person, side by side, family, swimlanes, fixed position',
   min_lane_width: 'Minimum Lane Width',

@@ -9299,7 +9299,9 @@ export class CalendarCardProEditor extends LitElement {
               ? this._renderStartWidths(ctx)
               : heading.extras?.includes('start-modes')
                 ? this._renderStartModes(ctx)
-                : nothing,
+                : heading.extras?.includes('lane-spaces')
+                  ? this._renderLaneSpaces(ctx)
+                  : nothing,
       other,
     );
     // The tables of what a width draws follow Minimum Day Width, so a mode without one has none.
@@ -10960,6 +10962,56 @@ export class CalendarCardProEditor extends LitElement {
           key,
           false,
         ),
+    });
+  }
+
+  /**
+   * Under Calendar Lanes in Agenda and Grid, while more than two lanes are drawn and several of them
+   * are for profiles linked to no person: how those take one together, and the way to the profiles.
+   * Such a profile may be somebody all the same, so the line says only what can be done.
+   *
+   * @param ctx - Schema context
+   * @returns The line, or nothing
+   */
+  private _renderLaneSpaces(ctx: SchemaCtx): TemplateResult | typeof nothing {
+    const { workspace = ctx.view, place } = ctx;
+    const scope = Workspace.scopeOf(workspace);
+    if (scope !== 'agenda' && scope !== 'grid') return nothing;
+    // Summary has no lanes, and only what a mode sets itself is no hint.
+    if (place && (this._onlyApart || !Modes.readsLine('lanes', place))) return nothing;
+    const canTurnOn =
+      Routing.atPath(this._rawConfig, [LayoutLines.HELD, 'time_grid'], LayoutLines.LANES_SWITCH) !==
+      false;
+    if (!canTurnOn && this._dataIn(workspace).lanes !== true) return nothing;
+    const profiles = this._profileList();
+    const ids = profiles.map(({ id }) => id);
+    const { entities, todo_lists } = this._config as unknown as Record<string, unknown>;
+    const holders = new Set(
+      [entities, todo_lists].flatMap((list) =>
+        (Array.isArray(list) ? (list as unknown[]) : []).map((each) =>
+          Helpers.isConfigBlock(each) ? each[Profiles.OWNER] : undefined,
+        ),
+      ),
+    );
+    const own = profiles.filter(
+      ({ id, lane }) =>
+        holders.has(id) &&
+        Profiles.laneChoiceOf(
+          lane,
+          ids.filter((each) => each !== id),
+        ).mode === 'own',
+    );
+    // Two lanes are few enough, whoever they are for.
+    if (own.length < 3 || own.filter(({ person }) => !person).length < 2) return nothing;
+    const label = this._string(ctx, CALENDARS_BLOCK.titleKey);
+    return PageView.crossLinkLine({
+      text: this._string(ctx, 'hint.lane_spaces'),
+      label,
+      key: 'xlink:lane-spaces',
+      onOpen: () => {
+        this._open(Navigation.OVERVIEW.route, 'xlink:lane-spaces');
+        this._landOnProfiles(label);
+      },
     });
   }
 

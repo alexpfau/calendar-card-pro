@@ -1028,6 +1028,7 @@
   "multiday_banners.helper": "Disegna un evento con un orario che dura un giorno o più come un unico banner che attraversa i suoi giorni.",
   "lanes": "Corsie per calendario",
   "lanes.helper": "Ogni calendario mantiene la propria fascia di ogni giorno; i calendari con la stessa corsia ne condividono una.",
+  "hint.lane_spaces": "Non tutto ha bisogno di una corsia. Ciò che non è una persona, come la raccolta rifiuti, può andare in uno spazio condiviso come «Casa», oppure due possono condividere una corsia:",
   "lanes.aliases": "persone, persona, colonna per persona, affiancati, famiglia, corsie, posizione fissa",
   "min_lane_width": "Larghezza minima corsia",
   "min_lane_width.helper": "Il valore predefinito è 112px nella lista e 56px nella griglia oraria, 64px quando mostra un solo giorno.",

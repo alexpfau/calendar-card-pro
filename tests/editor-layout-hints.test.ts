@@ -1,10 +1,18 @@
 /**
  * What a layout's pages in the editor say of settings that stand elsewhere (backlog item 764): what
- * pressing a day does.
+ * pressing a day does, and how what is no person takes no lane of its own.
  */
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { type EditorElement, goOverview, mountEditor } from './helpers/editor-host';
+import {
+  type EditorElement,
+  changeField,
+  editLayout,
+  goOverview,
+  goPage,
+  mountEditor,
+} from './helpers/editor-host';
+import type { FieldId } from '../src/rendering/editor/field-index';
 
 type Raw = Record<string, unknown>;
 
@@ -64,5 +72,63 @@ describe('what pressing a day does', () => {
     expect(await said(card({ tap_action: { action: 'expand' } }))).toBe(
       'Pressing a day: Same as Card Tap Action, Else Open Day',
     );
+  });
+});
+
+describe('what takes no lane of its own', () => {
+  const LANES = 'layout:lanes' as FieldId;
+  const family = [person('anna'), person('ben'), profile('bins'), profile('holidays')];
+  const hint = async (config: Raw, layout = 'grid') => {
+    const editor = await mountEditor(config);
+    await editLayout(editor, layout);
+    await goPage(editor, 'opening');
+    return editor;
+  };
+
+  it('is said under Calendar Lanes, and leads to Profiles', async () => {
+    for (const layout of ['agenda', 'grid']) {
+      const editor = await hint(card({}, family), layout);
+      expect(lineOf(editor, 'lane-spaces'), layout).toContain('such as trash collection');
+      expect(
+        $(editor, link('lane-spaces'))!.closest('[data-heading="heading_lanes"]'),
+      ).toBeTruthy();
+      $(editor, link('lane-spaces'))!.click();
+      await editor.updateComplete;
+      await editor.updateComplete;
+      expect(text(editor.shadowRoot!.activeElement)).toBe('Profiles');
+    }
+    for (const layout of ['month', 'shared']) {
+      expect($(await hint(card({}, family), layout), link('lane-spaces')), layout).toBeNull();
+    }
+  });
+
+  it.each<[string, Raw[]]>([
+    ['everybody is a person', [person('anna'), person('ben'), person('mia')]],
+    ['one space is left', [person('anna'), person('ben'), profile('household')]],
+    [
+      'the rest share a lane, or take none',
+      [
+        person('anna'),
+        profile('bins'),
+        profile('holidays', { lane: 'bins' }),
+        profile('ben', { lane: false }),
+      ],
+    ],
+    ['there are two lanes', [profile('anna'), profile('ben')]],
+    ['a profile holds nothing', [person('anna'), profile('bins'), { id: 'empty', name: 'Empty' }]],
+  ])('is not said once %s', async (_, profiles) => {
+    expect($(await hint(card({}, profiles)), link('lane-spaces'))).toBeNull();
+  });
+
+  it('is not said where the card draws no lanes, or the mode has none', async () => {
+    const off = card({ time_grid: { lanes_switch: false } }, family);
+    const editor = await hint(off);
+    expect($(editor, link('lane-spaces'))).toBeNull();
+    await changeField(editor, LANES, true);
+    expect($(editor, link('lane-spaces'))).not.toBeNull();
+    const agenda = await hint(card({}, family), 'agenda');
+    $(agenda, '[data-focus="mode:summary"]')!.click();
+    await agenda.updateComplete;
+    expect($(agenda, link('lane-spaces'))).toBeNull();
   });
 });

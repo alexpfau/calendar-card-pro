@@ -1032,6 +1032,7 @@
   "multiday_banners.helper": "Zeichnet einen Termin mit Uhrzeit, der einen Tag oder länger dauert, als ein einziges Banner über seine Tage.",
   "lanes": "Kalenderspuren",
   "lanes.helper": "Jeder Kalender behält seinen eigenen Abschnitt jedes Tages; Kalender mit derselben Spur teilen sich einen.",
+  "hint.lane_spaces": "Nicht alles braucht eine Spur. Was keine Person ist, etwa die Müllabfuhr, kommt in einen gemeinsamen Bereich wie „Haushalt“, oder zwei teilen sich eine Spur:",
   "lanes.aliases": "Personen, Person, Spalte pro Person, nebeneinander, Familie, Spuren, feste Position",
   "min_lane_width": "Minimale Spurbreite",
   "min_lane_width.helper": "Der Standard ist 112px in der Liste und 56px im Zeitraster, 64px, wenn es einen Tag zeigt.",

@@ -1084,6 +1084,7 @@
   "multiday_banners.helper": "Egun bat edo gehiago irauten duen eta ordua duen gertaera bat banda bakar gisa marrazten du bere egunetan zehar.",
   "lanes": "Egutegi-erreiak",
   "lanes.helper": "Egutegi bakoitzak bere lekua mantentzen du egun bakoitzean; errei bera duten egutegiek bakarra partekatzen dute.",
+  "hint.lane_spaces": "Denak ez du errei bat behar. Pertsona ez dena, zabor-bilketa adibidez, “Etxea” bezalako gune partekatu batean joan daiteke, edo bik errei bat parteka dezakete:",
   "lanes.aliases": "pertsonak, pertsona, zutabe bat pertsonako, elkarren ondoan, familia, erreiak, posizio finkoa",
   "min_lane_width": "Errearen gutxieneko zabalera",
   "min_lane_width.helper": "Balio lehenetsia 112px da Zerrendan eta 56px Saretan, edo 64px egun bakarra erakusten duenean.",

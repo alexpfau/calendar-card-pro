@@ -1030,6 +1030,7 @@
   "multiday_banners.helper": "Joonistab kellaajaga sündmuse, mis kestab päeva või kauem, ühe ribana üle selle päevade.",
   "lanes": "Kalendrite rajad",
   "lanes.helper": "Iga kalender saab igast päevast oma osa; sama rajaga kalendrid jagavad ühte.",
+  "hint.lane_spaces": "Kõik ei vaja rada. Mis pole inimene, näiteks prügivedu, võib minna jagatud alasse nagu „Majapidamine“, või võivad kaks jagada üht rada:",
   "lanes.aliases": "inimesed, isik, veerg inimese kohta, kõrvuti, pere, rajad, kindel asukoht",
   "min_lane_width": "Minimaalne raja laius",
   "min_lane_width.helper": "Vaikeväärtus on loetelus 112px ja ajarastris 56px, ühe päeva puhul 64px.",

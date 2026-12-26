@@ -1030,6 +1030,7 @@
   "multiday_banners.helper": "Zīmē notikumu ar laiku, kas ilgst dienu vai ilgāk, kā vienu baneri pāri tā dienām.",
   "lanes": "Kalendāru joslas",
   "lanes.helper": "Katrs kalendārs katrā dienā saglabā savu daļu; kalendāri ar vienu joslu to izmanto kopīgi.",
+  "hint.lane_spaces": "Ne visam vajag joslu. Kas nav cilvēks, piemēram, atkritumu izvešana, var būt kopīgā telpā, tādā kā „Mājas“, vai arī divi var dalīt vienu joslu:",
   "lanes.aliases": "cilvēki, persona, kolonna katrai personai, blakus, ģimene, joslas, fiksēta vieta",
   "min_lane_width": "Minimālais joslas platums",
   "min_lane_width.helper": "Noklusējums ir 112px sarakstā un 56px laika režģī, bet, rādot vienu dienu, 64px.",

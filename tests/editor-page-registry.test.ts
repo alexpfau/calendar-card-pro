@@ -1261,6 +1261,7 @@ describe('the page registry is consistent with itself', () => {
     expect(extras.sort()).toEqual([
       'full-size-lines',
       'full-size-link',
+      'lane-spaces',
       'own-buttons',
       'rules',
       'split',

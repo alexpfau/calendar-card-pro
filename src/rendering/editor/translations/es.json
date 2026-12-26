@@ -1083,6 +1083,7 @@
   "multiday_banners.helper": "Dibuja un evento con hora que dura un día o más como un solo banner a lo largo de sus días.",
   "lanes": "Carriles de calendario",
   "lanes.helper": "Cada calendario mantiene su propio lugar en cada día; los calendarios con el mismo Carril comparten uno.",
+  "hint.lane_spaces": "No todo necesita un carril. Lo que no es una persona, como la recogida de basura, puede ir en un espacio compartido como «Hogar», o dos pueden compartir un carril:",
   "lanes.aliases": "personas, persona, columna por persona, uno al lado del otro, familia, carriles, posición fija",
   "min_lane_width": "Ancho mínimo del carril",
   "min_lane_width.helper": "El valor predeterminado es 112px en Lista y 56px en Rejilla, o 64px cuando muestra un solo día.",

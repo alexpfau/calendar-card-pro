@@ -1032,6 +1032,7 @@
   "multiday_banners.helper": "Tegner en hendelse med klokkeslett som varer en dag eller lenger, som ett banner over dagene den dekker.",
   "lanes": "Kalenderbaner",
   "lanes.helper": "Hver kalender beholder sin egen del av hver dag; kalendere med samme bane deler én.",
+  "hint.lane_spaces": "Ikke alt trenger en bane. Det som ikke er en person, som søppeltømming, kan ligge i et fellesområde som «Husholdning», eller to kan dele en bane:",
   "lanes.aliases": "personer, person, kolonne per person, side om side, familie, baner, fast plassering",
   "min_lane_width": "Minste banebredde",
   "min_lane_width.helper": "Standard er 112 px i listen og 56 px i tidsrutenettet, eller 64 px når det viser én dag.",
