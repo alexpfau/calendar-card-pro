@@ -2,6 +2,10 @@
  * How much larger than asked text is drawn: a phone's text size and a browser's text-only zoom enlarge
  * every font, sizes in pixels included, and leave every length as it is. So a width the stylesheet
  * works out from its text's own size has to be told.
+ *
+ * It is the page's, so it is measured once for every card on it, on a box of its own that is taken out
+ * again, and anew after what may come with another text size: a card of another size, or a page that
+ * comes back on screen, as from the device's settings.
  */
 
 import { computedPx } from './content-box';
@@ -12,22 +16,61 @@ const TEXT_ZOOM = '--calendar-card-text-zoom';
 /** That column's width, as the card writes it. */
 const DATE_COLUMN = '--calendar-card-date-column-width';
 
-/** The size of the line it is measured on, `ha-card::after` in `rendering/styles/list.ts`. */
 const LINE_PX = 20;
 
 /**
- * Measures it, and writes it on the card where text is drawn larger. Nothing is written at the usual
- * size, or where nothing is laid out.
+ * One line of text, 1em wide, out of reach of every theme and stylesheet but for the one property that
+ * says whether a phone may enlarge text, which the card inherits as well.
+ */
+const BOX = [
+  'all: initial',
+  'position: fixed',
+  'visibility: hidden',
+  'contain: layout style',
+  'display: block',
+  'width: 1em',
+  `font: ${LINE_PX}px/1 sans-serif`,
+  '-webkit-text-size-adjust: inherit',
+  'text-size-adjust: inherit',
+]
+  .map((declaration) => `${declaration} !important`)
+  .join(';');
+
+/** The line as it was drawn, and the frame it was measured in. */
+let line: { readonly height: number; readonly em: number; readonly frame: unknown } | undefined;
+
+const frameNow = (): unknown => document.timeline?.currentTime ?? undefined;
+
+function measure(): typeof line {
+  const box = document.createElement('div');
+  box.style.cssText = BOX;
+  box.textContent = '0';
+  document.body.append(box);
+  const { height, width } = getComputedStyle(box);
+  const drawn = { height: computedPx(height), em: computedPx(width), frame: frameNow() };
+  box.remove();
+  // Nothing is laid out in a page that isn't shown, which is asked again.
+  return drawn.height > 0 && drawn.em > 0 ? drawn : undefined;
+}
+
+/** Has the next card ask anew. Once a frame, however many cards changed in it. */
+export function forgetTextZoom(): void {
+  const now = frameNow();
+  if (now === undefined || line?.frame !== now) line = undefined;
+}
+
+/**
+ * Writes it on a card where text is drawn larger. Nothing is written at the usual size.
  *
  * @param card - The card's `ha-card`
  */
 export function syncTextZoom(card: HTMLElement | null): void {
   if (!card) return;
-  const { height, width } = getComputedStyle(card, '::after');
-  // The line is 1em wide, and an em is enlarged with its text in one browser and not in another.
-  const em = computedPx(width);
+  line ??= measure();
+  if (!line) return;
+  // An em is enlarged with its text in one browser and not in another.
   const relative = /\dr?(?:em|ex|ch|lh)\b/i.test(card.style.getPropertyValue(DATE_COLUMN));
-  const zoom = em && computedPx(height) / (relative ? em : LINE_PX);
+  const zoom = line.height / (relative ? line.em : LINE_PX);
   // A line's height may be rounded to a whole pixel.
   const written = zoom > 1.05 ? zoom.toFixed(3) : '';
   if (card.style.getPropertyValue(TEXT_ZOOM) === written) return;

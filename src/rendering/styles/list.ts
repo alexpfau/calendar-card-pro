@@ -230,18 +230,6 @@ export const listStyles: CSSResult = css`
     );
   }
 
-  /* One line of text to measure how much larger than asked the device draws it. */
-  ha-card::after {
-    content: '0';
-    position: absolute;
-    inset-block-start: 0;
-    visibility: hidden;
-    pointer-events: none;
-    font-size: 20px;
-    line-height: 1;
-    width: 1em;
-  }
-
   /* List-view today indicators are positioned inside the full date cell.
    * Inline indicators stay in normal flow and must not receive this box. */
   .today-indicator-container:not(.inline) {

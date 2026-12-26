@@ -184,7 +184,7 @@ import type { SwitchSide } from './utils/switch-motion';
 import * as TemplateValues from './utils/template-values';
 import * as Templates from './utils/templates';
 import * as TextDirection from './utils/text-direction';
-import { syncTextZoom } from './utils/text-zoom';
+import { forgetTextZoom, syncTextZoom } from './utils/text-zoom';
 import * as TitleFit from './utils/title-fit';
 import {
   TitleMotionController,
@@ -4066,8 +4066,16 @@ class CalendarCardPro extends LitElement {
   /** What the hours are drawn at where Grid's lanes share what they leave (`_gridTimeFontPx`). */
   private _gridTimeFontPx: number | undefined;
 
-  /** Has List's dates take the width their numbers do in text a device enlarges by itself. */
-  private _syncTextZoom(): void {
+  /** The card's size as its observer last told, by which it knows a change from the first word. */
+  private _sizeSeen?: string;
+
+  /**
+   * Has List's dates take the width their numbers do in text a device enlarges by itself.
+   *
+   * @param anew - Whether the text's size may be another by now
+   */
+  private _syncTextZoom(anew = false): void {
+    if (anew) forgetTextZoom();
     if (this.effectiveView === 'list') syncTextZoom(this.renderRoot.querySelector('ha-card'));
   }
 
@@ -6168,7 +6176,10 @@ class CalendarCardPro extends LitElement {
       if (this._month.monthListGrows) this._month.syncMonthListFit();
       this._month.syncMonthHeights();
       this._month.syncWeekdays();
-      this._syncTextZoom();
+      const { width: across, height: down } = entries[0]?.contentRect ?? {};
+      const size = `${across} ${down}`;
+      if (this._sizeSeen !== undefined && this._sizeSeen !== size) this._syncTextZoom(true);
+      this._sizeSeen = size;
     });
 
     this._resizeObserver.observe(this);
@@ -8766,6 +8777,7 @@ class CalendarCardPro extends LitElement {
     this._syncClockTimer();
 
     if (document.visibilityState === 'visible') {
+      this._syncTextZoom(true);
       // A boundary, a minute or midnight may have passed while the tab was hidden and its
       // timers stopped.
       if (this._grid.wantsNowLine || this._wantsNowBoundary) {
