@@ -24,7 +24,7 @@ import { SWITCHER_LAYOUTS, type SwitcherLayout, viewForWorkspace } from '../work
 
 /**
  * Starting Layout's picture for a view: the card's shared pictogram in a fixed gray, which
- * reads on both light and dark editor themes. The toolbar's view switcher draws the same shapes
+ * reads on both light and dark editor themes. The toolbar's layout switcher draws the same shapes
  * in the text color instead.
  *
  * @param view - The view to draw

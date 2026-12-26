@@ -799,7 +799,7 @@ function composedFieldOf(
  *   takes no change;
  * - `words`, a word list one term at a time: its value is the pattern the terms write, and a change
  *   to it is sent to its form as the terms that pattern reads as;
- * - `layouts`, View Switcher's qualifier line, a checkbox per layout: its value is the layouts
+ * - `layouts`, Layout Switcher's qualifier line, a checkbox per layout: its value is the layouts
  *   checked, Agenda one of them, and a change is made by clicking each box that shows the other state; a box it keeps
  *   checked cannot be asked to change.
  *

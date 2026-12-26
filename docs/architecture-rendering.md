@@ -855,7 +855,7 @@ the card's whole body.
   column per period. A card with calendars holds its height across a switch
   between the bodies (`_todoHold`). The rail and the pane scroll on their own and hand a scroll that reaches
   either end on to the page, as the card's events do, but in the overlay, whose page stays put. The
-  selected tile or list is raised as the sidebar's shown mode and the view switcher's selected view
+  selected tile or list is raised as the sidebar's shown mode and the layout switcher's selected view
   are, so the accent's wash under the pointer is never taken for it.
 - **One row.** The sidebar, the To-dos view and the List and Columns days draw one row (`row.ts`):
   the ring in a check cell, 40 px in the sidebar and the To-dos view and 26 px in the days, then a

@@ -307,7 +307,7 @@ describe('the full-size toolbar', () => {
     // The switcher and the arrows are the full-size card's own; the rest the card turns off.
     expect(chipsOf(editor)).toEqual([
       'Add Event',
-      'View Switcher ✓',
+      'Layout Switcher ✓',
       'Mode Button ✓',
       'Calendar Filter',
       'Reset',
@@ -316,7 +316,7 @@ describe('the full-size toolbar', () => {
       'Date Navigation ✓',
     ]);
     expect(chipFacts(editor)).toEqual([
-      'Full-Size Default: View Switcher (On), Mode Button (On), Date Navigation (On), Layouts in Switcher',
+      'Full-Size Default: Layout Switcher (On), Mode Button (On), Date Navigation (On), Layouts in Switcher',
       'From the Card: Add Event (Off), Calendar Filter (Off), Reset (Off), Refresh (Off), Search (Off)',
     ]);
     expect(
@@ -342,7 +342,7 @@ describe('the full-size toolbar', () => {
     expect(card).toEqual(LEAN);
     expect(chipFacts(editor)).toEqual([
       'Set for Full Size: Add Event (On), Calendar Filter (On), Refresh (On), Search (On)',
-      'Full-Size Default: View Switcher (On), Mode Button (On), Date Navigation (On), Layouts in Switcher',
+      'Full-Size Default: Layout Switcher (On), Mode Button (On), Date Navigation (On), Layouts in Switcher',
       'From the Card: Reset (Off)',
     ]);
 
@@ -350,7 +350,7 @@ describe('the full-size toolbar', () => {
     await goPage(editor, 'card_header');
     expect(chipsOf(editor)).toEqual([
       'Add Event',
-      'View Switcher',
+      'Layout Switcher',
       'Mode Button',
       'Calendar Filter',
       'Reset',

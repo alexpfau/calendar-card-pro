@@ -255,10 +255,15 @@ const FAMILIES: Readonly<Record<string, Family>> = {
   // The control's own name, which the label of the setting that qualifies it inflects. English
   // finds it through the key as well, which holds the same words; Swedish, Norwegian, Italian,
   // Polish, Lithuanian and Latvian need words of their own (`aliases in each editor language`).
+  'toolbar.view_switcher.aliases': {
+    field: 'view_switcher',
+    scope: 'card',
+    queries: ['view switcher', 'switch views'],
+  },
   'toolbar.view_switcher_layouts.aliases': {
     field: 'view_switcher_layouts',
     scope: 'card',
-    queries: ['view switcher'],
+    queries: ['layout switcher'],
   },
   // On a card with to-do lists alone, whose fields only such a card builds (spec §18.8).
   'page.todos.aliases': {
@@ -465,7 +470,7 @@ describe('aliases in each editor language', () => {
     expect(translated.length).toBeGreaterThan(0);
   });
 
-  it('find Layouts in Switcher by the View Switcher’s own name where the label does not', () => {
+  it('find Layouts in Switcher by the Layout Switcher’s own name where the label does not', () => {
     // Swedish names the control "Layoutväljare" and the setting "Layouter i väljaren". The card's own
     // is found through its page and heading as well, the full-size card's by the Swedish words alone.
     // English, German and a few others find it through the label or the key, so carry no words of

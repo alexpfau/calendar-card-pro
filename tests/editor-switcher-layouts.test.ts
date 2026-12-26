@@ -1,8 +1,8 @@
 /**
- * Layouts in Switcher: which layouts the toolbar's View Switcher offers, on Start & Layout Switcher
- * beside what the card opens in, while View Switcher is on. Card & Header names it beside the chip.
+ * Layouts in Switcher: which layouts the toolbar's Layout Switcher offers, on Start & Layout Switcher
+ * beside what the card opens in, while Layout Switcher is on. Card & Header names it beside the chip.
  *
- * Two options, never one value: the View Switcher chip turns the switcher on and off
+ * Two options, never one value: the Layout Switcher chip turns the switcher on and off
  * (`toolbar.view_switcher`), and this one writes `views`, the list of layouts, and nothing else. It is
  * a checkbox per layout.
  * The starting layout's stays checked, as the card always offers it, and so does the one other
@@ -407,7 +407,7 @@ describe('Starting Layout keeps the switcher it offered', () => {
     ['no list is stored, which offers every layout', {}],
     ['the list stored still offers two', { view_switcher_layouts: ['list', 'grid'] }],
     [
-      'View Switcher is off, so nothing was offered',
+      'Layout Switcher is off, so nothing was offered',
       { view_switcher: false, view_switcher_layouts: ['month', 'list'] },
     ],
   ])('writes the list as it was where %s', async (_case, toolbar) => {
@@ -483,8 +483,8 @@ describe('Layouts in Switcher reads the starting layout as the card does', () =>
   });
 });
 
-describe('Layouts in Switcher waits on View Switcher', () => {
-  it('says so while View Switcher or the toolbar is off, and turns the switcher on', async () => {
+describe('Layouts in Switcher waits on Layout Switcher', () => {
+  it('says so while Layout Switcher or the toolbar is off, and turns the switcher on', async () => {
     const hidden = await mount({ show: false });
     expect(setting(hidden)).toBeNull();
     expect(
@@ -503,7 +503,7 @@ describe('Layouts in Switcher waits on View Switcher', () => {
     expect(read(editor)).toHaveLength(4);
   });
 
-  it('keeps its list while View Switcher is off, and the chip alone turns it off', async () => {
+  it('keeps its list while Layout Switcher is off, and the chip alone turns it off', async () => {
     const editor = await mount({ view_switcher_layouts: ['list', 'month'] });
     await goPage(editor, 'card_header');
     const chip = editor.shadowRoot!.querySelector<HTMLButtonElement>(
@@ -690,7 +690,7 @@ describe('Layouts in Switcher on a card with to-do lists', () => {
     });
   });
 
-  it('is not drawn on a card with lists and no calendar, nor is View Switcher', async () => {
+  it('is not drawn on a card with lists and no calendar, nor is Layout Switcher', async () => {
     const editor = await mountEditor({
       config_version: Config.CURRENT_CONFIG_VERSION,
       entities: [],
@@ -708,6 +708,6 @@ describe('Layouts in Switcher on a card with to-do lists', () => {
       editor
         .shadowRoot!.querySelector('.setting-gated[data-field="card:toolbar.view_switcher"]')
         ?.textContent?.trim(),
-    ).toBe('Appears once the card has a calendar: View Switcher, Mode Button, Date Navigation.');
+    ).toBe('Appears once the card has a calendar: Layout Switcher, Mode Button, Date Navigation.');
   });
 });

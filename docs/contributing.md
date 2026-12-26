@@ -330,7 +330,7 @@ key out where they would be the same, so the English words are searched instead.
 The strings of [to-do lists](/features/todos) live in `src/translations/todos/[lang-code].json`,
 apart from the card's, because only a card with lists needs them: they ship in `todos.js`, every
 language in that one file. Every card language has one, holding every key of `todos/en.json`.
-`viewTodos`, the To-dos view's name in the view switcher, is the one to-do string in the card's own
+`viewTodos`, the To-dos view's name in the layout switcher, is the one to-do string in the card's own
 file, since the switcher draws it before `todos.js` arrives.
 
 A string that counts, such as `{count} overdue`, holds a form for each plural category your

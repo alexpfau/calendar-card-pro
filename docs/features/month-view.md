@@ -835,9 +835,9 @@ in Wide Month** on Month's Event Appearance, beside the sizes the Day List and t
   fits goes behind "+N more". A to-do list's own
   [`text_scale`](/features/people#a-profiles-lists) does the same for its to-do lines.
 
-## 🧰 Month in the View Switcher
+## 🧰 Month in the Layout Switcher
 
-The toolbar's [view switcher](/features/header-toolbar#switching-between-layouts) offers Month
+The toolbar's [layout switcher](/features/header-toolbar#switching-between-layouts) offers Month
 with the other layouts by default. Month shows six weeks, so a card that can switch to it loads
 those weeks with its own days. To keep a card's loading small, name the layouts the switcher
 offers in `view_switcher_layouts` and leave Month out:

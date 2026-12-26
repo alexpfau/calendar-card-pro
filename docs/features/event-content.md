@@ -157,7 +157,7 @@ hide_when_empty: true
 - The card hides for the layout on screen, even where another layout it can switch to, with
   [more days](/features/layouts#showing-a-different-number-of-days-in-each-layout), would draw an
   event. A layout picked with the
-  [view switcher](/features/header-toolbar#switching-between-layouts) is the exception: while it
+  [layout switcher](/features/header-toolbar#switching-between-layouts) is the exception: while it
   is on screen, events in the card's own layout keep the card too, so the switcher back to it
   stays.
 - Compact mode limits never hide it: a card limited to zero events with

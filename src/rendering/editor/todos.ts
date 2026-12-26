@@ -162,7 +162,7 @@ export function todoFieldApplies(id: FieldId, config: Readonly<Types.Config>): b
 }
 
 /**
- * The toolbar controls a to-do-only card withholds, since they act on calendars: View Switcher and
+ * The toolbar controls a to-do-only card withholds, since they act on calendars: Layout Switcher and
  * its layouts, Mode Button, and Date Navigation (spec §18.4). Search stays: it finds the card's to-dos
  * (backlog items 530 and 608). So does Calendar Filter, which hides the card's lists.
  */

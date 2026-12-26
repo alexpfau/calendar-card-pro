@@ -882,7 +882,7 @@ In the editor's preview it starts as configured and does nothing when pressed.
 ## 📋 The To-dos View
 
 The To-dos view takes the calendar's place in the card, for working through the lists. Press
-**To-dos** in the view switcher, and press a layout to go back. `view: todos` starts the card there.
+**To-dos** in the layout switcher, and press a layout to go back. `view: todos` starts the card there.
 
 ```yaml
 type: custom:calendar-card-pro
@@ -921,7 +921,7 @@ view: todos
 - The tile or list you are on is shaded in its own color, a tile in its icon's (Today blue,
   Scheduled red, All blue-gray, Completed gray) and a list in the list's, with its name in bold. A
   tile or list under the pointer takes a fainter shade of the same color.
-- Where the toolbar draws no view switcher, the card draws a small one of its own: the layout and
+- Where the toolbar draws no layout switcher, the card draws a small one of its own: the layout and
   **To-dos**, at the end of the title's line without a toolbar, or in the switcher's place with one.
 - On a narrow card the layouts fold into one button beside **To-dos**, and whichever of the two is
   showing is drawn selected. From the To-dos view, a press on it returns to the layout; on the
@@ -1209,7 +1209,7 @@ toolbar:
 | --------------------------------- | ---- | --------------------------------------------- | -------------------------------------------------------------------------------------------- |
 | `toolbar → view_switcher_layouts` | list | `['list', 'column', 'grid', 'month', 'year']` | The layouts the switcher offers; on a card with lists, To-dos too, unless written without it |
 
-- The view switcher offers the layouts alone, and without a toolbar the card draws no small
+- The layout switcher offers the layouts alone, and without a toolbar the card draws no small
   switcher.
 - The sidebar's headers and headings open nothing. Today's overdue count still opens its panel of
   overdue to-dos, whose name then opens nothing either.

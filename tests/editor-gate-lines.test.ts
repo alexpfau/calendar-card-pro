@@ -85,7 +85,7 @@ describe('the gate lines’ clauses', () => {
       'today_when_empty content:show_empty_days': 'gate.when.empty_days_off',
       'duplicates content:filter_duplicates_mode': 'gate.when.duplicates',
       'toolbar card:toolbar.show': 'gate.when.on',
-      // Layouts in Switcher waits on the bar, then on its View Switcher chip.
+      // Layouts in Switcher waits on the bar, then on its Layout Switcher chip.
       'switcher_layouts card:toolbar.show': 'gate.when.on',
       'switcher_layouts card:toolbar.view_switcher': 'gate.when.pressed',
       // A narrow card's mode and width wait on a layout of its own.

@@ -20,7 +20,7 @@ import {
 } from './helpers/editor-host';
 import type * as Types from '../src/config/types';
 import { toRuntime } from '../src/config/v8/runtime';
-import { monthNarrowScroll, smallMonthConfig } from '../src/config/view';
+import { monthNarrowScroll, monthScroll, smallMonthConfig } from '../src/config/view';
 import type { FieldId } from '../src/rendering/editor/field-index';
 
 const SCROLL = 'layout:month.scroll' as FieldId;
@@ -139,6 +139,19 @@ describe('a setting of Month’s', () => {
     expect(monthNarrowScroll(drawn, false)).toBe(true);
   });
 
+  it('says for Weeks alone whether they scroll, as the card then reads it', async () => {
+    const editor = await on(card({ mode: 'weeks', scroll: 'on' }), SCROLL);
+    await press(editor, '[data-focus="mode:weeks"]');
+    expect(text(setting(editor, SCROLL))).toContain('Also on shorter cards');
+    await press(editor, `button[data-field="${SCROLL}"]`);
+    await changeField(editor, SCROLL, 'off');
+    const saved = lastConfig(editor)!;
+    expect(saved.month).toEqual({ mode: 'weeks', scroll: 'on', weeks: { scroll: 'off' } });
+    expect(monthScroll(toRuntime(saved) as unknown as Types.Config)).toBe('off');
+    await press(editor, '[data-focus="mode:full_month"]');
+    expect(setting(editor, SCROLL)).toBeNull();
+  });
+
   it('says on Reset where it goes, and takes its own line alone', async () => {
     const editor = await on(card({ scroll: 'off', day_list: { scroll: 'on' } }), SCROLL);
     expect(text(lineOf(editor, SCROLL))).toContain('Reset (Automatic)');
@@ -239,7 +252,7 @@ describe('Stored Settings', () => {
 
   it('lists a line that does nothing in its mode here alone, and claims nothing beside its setting', async () => {
     const month = {
-      weeks: { scroll: 'on' },
+      full_month: { scroll: 'on' },
       day_list: { min_day_width: 200, cell_event_font_size: '20px', multiday_banners: false },
     };
     const editor = await mountEditor(card(month));

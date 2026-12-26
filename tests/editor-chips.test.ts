@@ -196,7 +196,7 @@ describe('which fields are chips', () => {
       'Now',
       'Sidebar Button',
       'Add Event',
-      'View Switcher',
+      'Layout Switcher',
       'Mode Button',
       'Calendar Filter',
       'Reset',
@@ -206,7 +206,7 @@ describe('which fields are chips', () => {
       'Date Navigation',
       'Sidebar Button',
       'Add Event',
-      'View Switcher',
+      'Layout Switcher',
       'Mode Button',
       'Calendar Filter',
       'Reset',
@@ -491,7 +491,7 @@ describe('the toolbar on Card & Header', () => {
     await changeField(editor, 'card:toolbar.show', true);
     expect(read(editor, 'Controls')).toEqual([
       'Add Event ✓',
-      'View Switcher ✓',
+      'Layout Switcher ✓',
       'Mode Button ✓',
       'Calendar Filter ✓',
       'Reset',
@@ -519,7 +519,7 @@ describe('the toolbar on Card & Header', () => {
       (toolbar: object) => ({ overlay: { toolbar } }),
     ],
   ])(
-    'presses %s Mode Button with View Switcher until it is set by itself',
+    'presses %s Mode Button with Layout Switcher until it is set by itself',
     async (_, at, page, wrap) => {
       const editor = await mount({ ...wrap({ show: true }) });
       await goPage(editor, page);
@@ -547,7 +547,7 @@ describe('the toolbar on Card & Header', () => {
     },
   );
 
-  it('says in search whether Mode Button is on, following View Switcher or not', async () => {
+  it('says in search whether Mode Button is on, following Layout Switcher or not', async () => {
     const word = async (toolbar: Record<string, unknown>) => {
       const editor = await mount({ toolbar: { show: true, ...toolbar } });
       await searchFor(editor, 'mode button');
@@ -555,7 +555,7 @@ describe('the toolbar on Card & Header', () => {
       document.body.replaceChildren();
       return meta;
     };
-    expect(await word({ view_switcher: false })).toContain('As View Switcher');
+    expect(await word({ view_switcher: false })).toContain('As Layout Switcher');
     expect(await word({ mode_button: false })).toContain('Off');
   });
 
@@ -642,7 +642,7 @@ describe('the toolbar on Card & Header', () => {
       [...editor.shadowRoot!.querySelectorAll<HTMLElement>('.qualifier')].map(
         (line) => line.dataset.qualifies,
       );
-    // View Switcher's own is on Start & Layout Switcher.
+    // Layout Switcher's own is on Start & Layout Switcher.
     expect(lines()).toEqual(['card:toolbar.legend']);
     // A legend over native controls, unlike the chips above them.
     expect(

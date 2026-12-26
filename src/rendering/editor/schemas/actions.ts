@@ -146,7 +146,7 @@ export function cardActionLabelKey(action: string): string {
  * builds none of the card's own (spec §18.4).
  *
  * @param language - Effective language code
- * @param switcher - Whether the full-size toolbar draws its view switcher
+ * @param switcher - Whether the full-size toolbar draws its layout switcher
  * @param todos - Whether the card has to-do lists and a calendar, so its switcher can offer To-dos
  * @param calendars - Whether the card has a calendar, or no list at all
  * @param lists - Whether the card has to-do lists, so its toolbar has a Sidebar Button
@@ -192,7 +192,7 @@ function fullSizeToolbarControls(
  *   keeps `open_links` out
  * @param fullSizeToolbar - Whether the card opened full size shows its toolbar, which its
  *   controls depend on
- * @param fullSizeSwitcher - Whether that toolbar draws its view switcher, which the layouts it
+ * @param fullSizeSwitcher - Whether that toolbar draws its layout switcher, which the layouts it
  *   offers depend on
  * @param todos - Whether the card has to-do lists and a calendar, so that switcher can offer To-dos
  * @param calendars - Whether the card has a calendar, or no list at all: what that toolbar's
