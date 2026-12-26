@@ -34,6 +34,23 @@ export const FOLLOW = {
   ahead: 14,
 } as const;
 
+/** The same for weeks that scroll with their events in them, each as tall as several small ones. */
+export const WEEKS_DRAWN = {
+  beyond: 4,
+  spare: 2,
+  /** How many weeks before and after those in view are loaded. */
+  ahead: 2,
+  /** How many one request asks for at least. */
+  load: 4,
+  /**
+   * How much of the weeks around those in view is seen, in pixels: all of it under the last one where
+   * the card opens, and once scrolled from there, some over the first. The fades lie on that alone, so
+   * nothing of a week at rest pales.
+   */
+  peek: 32,
+  before: 8,
+} as const;
+
 /** How many weeks the month's track holds, half before and half after where it was laid. */
 export const TRACK_WEEKS = 1200;
 
@@ -66,11 +83,16 @@ export function followWeek(top: number, week: number, was: number, weeks: number
  * @param from - The first week drawn so far, or null
  * @param top - The first week in view
  * @param weeks - How many are in view
+ * @param drawn - How many are drawn around them, and how few may be left
  * @returns The first week to draw
  */
-export function drawnFrom(from: number | null, top: number, weeks: number): number {
-  const until = (from ?? 0) + weeks + 2 * FOLLOW.beyond;
-  const enough =
-    from !== null && top - from >= FOLLOW.spare && until - (top + weeks) >= FOLLOW.spare;
-  return enough ? from : top - FOLLOW.beyond;
+export function drawnFrom(
+  from: number | null,
+  top: number,
+  weeks: number,
+  { beyond, spare }: { readonly beyond: number; readonly spare: number } = FOLLOW,
+): number {
+  const until = (from ?? 0) + weeks + 2 * beyond;
+  const enough = from !== null && top - from >= spare && until - (top + weeks) >= spare;
+  return enough ? from : top - beyond;
 }

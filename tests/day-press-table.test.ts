@@ -290,6 +290,61 @@ describe('a finger beside a date, which Chromium hands to a control near it', ()
   });
 });
 
+describe('the date as a finger finds it', () => {
+  /** Where the stylesheet makes something of a date's answer past its box, and how far, in px. */
+  const reaches = declarations(cardStyles.cssText).filter(
+    ({ property, value, at, selectors }) =>
+      at.length === 0 &&
+      /^inset(-block)?$/.test(property) &&
+      value.includes('-') &&
+      selectors.every((each) => /::(before|after)$/.test(each) && !each.includes(':focus')),
+  );
+  const px = (value: string) => value.split(/\s+/).map(parseFloat);
+
+  // One line of a date is some 20px tall, two or more 48px, as measured in Chromium and WebKit.
+  const LINE = 20;
+  const DATES = RULED.filter(({ day }) => day === 'date');
+
+  it.each(
+    DATES.flatMap((form) =>
+      (['add-event', 'none written'] as const).map((tap) => [form.name, tap, form] as const),
+    ),
+  )('%s, %s: is tall enough to press', async (_name, tap, form) => {
+    const card = await mount(form, tap, false);
+    const dates = [...card.root.querySelectorAll<HTMLElement>('.day-opens-apart, .day-add-button')];
+    expect(dates.length).toBeGreaterThan(0);
+    for (const date of dates) {
+      const words = date.querySelector('.month-day-list-form') ?? date;
+      // A date whose number stands under its weekday is tall by itself.
+      if (!date.closest('.summary-day') && words === date) {
+        expect(date.querySelectorAll('.weekday, .day').length, date.className).toBe(2);
+        continue;
+      }
+      const list = date.closest('.month-days') ? 16 : 12;
+      const tall = reaches
+        .filter(({ selectors }) =>
+          selectors.some((each) => {
+            const of = each.replace(/::(before|after)$/, '');
+            return words.matches(of) || date.matches(of);
+          }),
+        )
+        .map(({ value }) => px(value.replace(/calc\([^)]*\)\)/, `-${list}px`)))
+        .map(([top, , bottom = top]) => LINE - top - bottom);
+      // Summary's whole row opens the day where nothing apart does, 34px tall.
+      if (tap === 'none written' && date.closest('.summary-day')) continue;
+      expect(Math.max(...tall), date.className).toBeGreaterThanOrEqual(38);
+    }
+  });
+
+  it('is less in a month’s cell, whose other lines and days begin around it', () => {
+    // Its number is 16px tall, 6px under the day's edge.
+    const [value] = reaches
+      .filter(({ selectors }) => selectors.includes('.month-date > .day-opens-apart::before'))
+      .map((each) => each.value);
+    expect(value).toBe('-6px min(0px, calc(100% - 22px))');
+  });
+});
+
 describe('the name over a day’s list, shortened where the line has no room for it', () => {
   /** What the last rule of exactly this selector gives a property, outside any condition. */
   const says = (selector: string, property: string) =>

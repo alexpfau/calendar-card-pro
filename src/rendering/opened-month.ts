@@ -251,12 +251,13 @@ export class OpenedMonthController {
    * The way back.
    *
    * @param inRow - Where it stands (`renderWayBack`)
+   * @param alone - Whether that is in the mode button's place
    * @returns The button, or undefined while no month is visited
    */
-  wayBack(inRow: boolean): TemplateResult | undefined {
+  wayBack(inRow: boolean, alone = false): TemplateResult | undefined {
     if (!this._behind) return undefined;
     const back = this._host.haString('ui.common.back');
-    return renderWayBack(this._opened, this._host.yearName(), inRow, back);
+    return renderWayBack(this._opened, this._host.yearName(), inRow, back, alone);
   }
 
   /**

@@ -632,14 +632,17 @@ describe('a card with one profile (backlog item 895)', () => {
 
   it('holds in what Quick Setup builds, as its preview draws it in the story’s own layout', async () => {
     const opening = Profiles.open(pickerStarter(['calendar.ben'])).working;
-    const build = (story: 'simple_agenda' | 'family_hub') =>
-      Profiles.toNested(
-        QuickSetup.buildQuickSetupConfig(opening, {
-          ...QuickSetup.initialAnswers(opening, story, STATES),
-          calendars: ['calendar.ben'],
-          weather: '',
-        }),
+    const build = (story: 'simple_agenda' | 'family_hub') => {
+      const answers = { ...QuickSetup.initialAnswers(opening, story, STATES), weather: '' };
+      return Profiles.toNested(
+        QuickSetup.buildQuickSetupConfig(
+          opening,
+          story === 'family_hub'
+            ? QuickSetup.withPeople(answers, [{ key: 1, name: 'Ben', sources: ['calendar.ben'] }])
+            : { ...answers, calendars: ['calendar.ben'] },
+        ),
       );
+    };
     const agenda = await mount({ ...build('simple_agenda'), days_to_show: 1 });
     const summary = summaryOf(agenda.root, 'Gym');
     expect(summary).toBeDefined();

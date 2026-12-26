@@ -19,7 +19,7 @@ import {
   resolveTodos,
   withProfileLooks,
 } from './config';
-import type { LaneLabel, TodoHost, TodoKit, TodoPeopleFilter } from './kit';
+import type { LaneLabel, TodoHost, TodoKit, TodoPeopleFilter, TodoRoster } from './kit';
 import { listAvatar } from './list-avatar';
 import type { ListModel, RowModel } from './model';
 import { type Model, buildModel, emptyOfOpen } from './model';
@@ -74,8 +74,9 @@ export class Session {
   private veiledMemo?: { model: Model; veiled: ReadonlySet<string> };
   private laneVeiledMemo?: { veiled: ReadonlySet<string>; own: string; lists: ReadonlySet<string> };
   private displayedMemo?: { shown: Model; drop: string; displayed: Model };
-  /** The filter's hidden lists as `noticeFilter` last saw them. */
+  /** The filter's hidden lists as `noticeFilter` last saw them, and whom the card can assign. */
   private filterKey?: string;
+  private rosterSeen?: TodoRoster;
   /** The lists the viewer's conditions hid at the last sync (`goneKey`); none before it. */
   private syncedGone?: string;
   private listsMemo?: {
@@ -131,14 +132,17 @@ export class Session {
   }
 
   /**
-   * Tells the watchers, every open surface, where the filter's hidden lists, or those the viewer's
-   * visibility conditions hide, changed since this was last asked (backlog items 670, 671); the
-   * host is drawing already, so it is not asked to again.
+   * Tells the watchers, every open surface, where the filter's hidden lists, or the lists or the
+   * profiles the viewer's visibility conditions hide, changed since this was last asked (backlog
+   * items 670, 671, 953); the host is drawing already, so it is not asked to again.
    */
   noticeFilter(): void {
     const key = `${this.host.hiddenLists().join('\n')}\u0000${[...this.gone()].join('\n')}\u0000${peopleKey(this.host.peopleFilter?.())}`;
-    const changed = this.filterKey !== undefined && this.filterKey !== key;
+    const roster = rosterOf(this.host);
+    const changed =
+      this.filterKey !== undefined && (this.filterKey !== key || this.rosterSeen !== roster);
     this.filterKey = key;
+    this.rosterSeen = roster;
     this.syncGone();
     if (changed) for (const watcher of [...this.filterWatchers]) watcher();
   }

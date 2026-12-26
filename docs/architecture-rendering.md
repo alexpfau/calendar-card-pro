@@ -115,6 +115,27 @@ the warning names a fault to fix.
   it fits. The button and the way back stand in the line of the day's name, which leaves them room, so
   neither takes a row from the list. A press slides the box and its weeks together
   (`MonthTrack.growTrack`).
+- **`weeks-run.ts`** has the weeks of a wide month scroll (`MonthController.weeksScroll`, where
+  `EventsRoom` finds the height), on the same track. The week on top leads: the heading and the arrows
+  go by it (`weekOnTop`), and at rest it is made the card's page. The page may come later than the
+  weeks, so everything a viewer does goes by those in view: `PagesController.pageRange` answers with them
+  (`MonthController.weeksOver`), and so do Add, the date picker and a switch of the layout. They scroll
+  only where every week of a page fits with its dates and a line (`_weeksFitIn`), so the days named are
+  the days shown. A hand never waits for events: at most 14 weeks are drawn, each whole from one load,
+  the page's own or one `months-held.ts` holds (`heldWeeks`). Those loads are counted from where the card
+  opens, at least four weeks each, so they stay the same however the reader moves. 32 pixels of the box
+  show the weeks before and after, split anew once the week the card opens with has left the top
+  (`WEEKS_DRAWN`), and the fades cover no more.
+- **No day of those weeks is asked for twice.** A page of weeks starts where a reader rests, so its load
+  overlaps others. `joinLoad` asks only for the days no load holds or is about to
+  (`EventUtils.missingDays`) and makes the page's entry of the rest (`joinHeldDays`), as old as its
+  oldest part. The page store lets such an entry go first, since it can be made again. Loads are joined
+  only where they say the same of every event two of them should hold; else the page is asked for
+  whole. And none is relied on from before a write, a refresh or a change its calendars told of
+  (`readingOf`): a page turned to is drawn from it while it is asked for again, weeks scrolled to wait.
+- **A card's own number of weeks under a list that runs on** is the running month with that many weeks
+  (`MonthRun.setWeeks`), none of whose days stand back. Its page is the weeks in view, or folded the
+  page the week read is in, and its months are held by loads long enough for them.
 - **`card-size.ts`** sizes the whole card in every layout. `card_height` and `card_max_height`,
   from a layout's block or the top level (`ViewConfig.resolveCardSize`), are written on `ha-card`,
   a flex column, and the events area takes what the header leaves (`FILL_CARD`), as it does in a
@@ -242,7 +263,10 @@ place over it.
 - **Focus.** The region's scroll padding is the pins, the fade and 4 px for a ring, so what takes focus
   or is scrolled into view lands clear. An item too tall for the room between both fades shortens
   them and the padding while a key holds it, and the region scrolls it between them itself. Code that
-  scrolls a region itself keeps the same distance.
+  scrolls a region itself keeps the same distance, and says so (`follows`) where a scroll from the
+  region would stop its own, as a page of Year's months on its way.
+- **Whole columns.** A region that rests on whole columns says how much room lies before the first one
+  in view (`lead`) and after the last (`trail`): the fade covers that and none of the column.
 - **Something held.** A mask pales whatever is drawn in the region, on top or not, so Grid draws no
   fade while a press moves or draws an event (`holdEdges`).
 - **A line instead.** Under forced colors, more contrast or less transparency, `.edge-line`, one box
@@ -311,7 +335,12 @@ column as on a narrow card, so the row read stays where it was.
   selected, by identity, and how far it was scrolled, with the size it had then. `standAgain` returns it
   there to the pixel, until somebody scrolls, turns the page or selects a day anywhere, which clears
   them all. Year and the Day List put themselves back, once nobody sends them to a day. A layout nobody
-  has been in yet, or one whose size or content is another by then, goes by the row.
+  has been in yet goes by the row.
+- **A place is given back only where what stood there still does** (`_isUnchanged`): the item at the top
+  and the row are marked with how far into the days they are. The same height says nothing, since
+  midnight moves a page counted from today on, and an event can go from before the row to after it.
+  Otherwise the row goes back to where it stood under the top, or its day to the top, on a page that
+  holds the day (`_openStand`). Newer events that come in just after are held to the same (`settle`).
 - **The row is one for the card**: the uppermost item wholly in sight where somebody scrolled the
   events area, the earliest day's where several are level. It is told by its calendar, owner, uid and
   occurrence (`utils/event-key.ts`), or by a to-do's list and uid. In sight is what neither the rows
@@ -382,8 +411,8 @@ layout engine.
   axis held in place over them (`.lanes-across`, `ScrollController._holdDayHead`) and out of the
   sideways fade (`FadePins.still`).
   `LanesController.namedLanes` names the lanes under each date (`NamedLanes`, `renderNamedDay`),
-  and hands each event and to-do what its lane's header shows, to leave out. A band of three rows or fewer ends a busy column with its next item and
-  "+N", by the rule of a short month's days (`bandLastRows`, `MonthLayout.monthLastLines`). `GridRoom` (`rendering/grid-room.ts`) holds the band to a third of a
+  and hands each event and to-do what its lane's header shows, to leave out. A busy column's "+N more" has the band's last row to itself, so no bar over
+  several days is cut for one (`layoutBand`). `GridRoom` (`rendering/grid-room.ts`) holds the band to a third of a
   height that is given, for Grid and an opened day alike, though not under a hand moving an event. It also says where one day's hours open (`placeHours`), after
   every update and once the rows over them are pinned. Until someone scrolls it goes on with the time; then it
   keeps the minute at the area's top, so the hour stays though the band, the area or the page changes. One day's named lanes
@@ -428,6 +457,8 @@ layout engine.
   clock reading.
 - **`grid-title-fit.ts`** fits labels and titles after the grid's disclosure pass, in batched,
   bounded reads and writes, and compares text by line boxes rather than the font's content area.
+  A private event's lock gives way to a title without room beside it, so `leadEm` doesn't count it.
+  Two of a title's lines come before the start time, any more after it (`linesBesideTime`).
 - **`content-box.ts`** is how both read a box that cuts its text at its inline edges. Each such
   box keeps room there for marks and letters that lean past it, 0.125em rounded up to a whole
   pixel, padding given back by a negative margin, so its border box is wider than its text's
@@ -828,7 +859,7 @@ the card's whole body.
   column per period. A card with calendars holds its height across a switch
   between the bodies (`_todoHold`). The rail and the pane scroll on their own and hand a scroll that reaches
   either end on to the page, as the card's events do, but in the overlay, whose page stays put. The
-  selected tile or list is raised as the sidebar's shown mode and the view switcher's selected view
+  selected tile or list is raised as the sidebar's shown mode and the layout switcher's selected view
   are, so the accent's wash under the pointer is never taken for it.
 - **One row.** The sidebar, the To-dos view and the List and Columns days draw one row (`row.ts`):
   the ring in a check cell, 40 px in the sidebar and the To-dos view and 26 px in the days, then a

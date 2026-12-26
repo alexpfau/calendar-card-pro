@@ -314,14 +314,7 @@ export class GridController {
     this._measures.thresholds = next;
 
     if (moved.length > 0) {
-      Logger.debug(
-        `Cascade threshold ${moved
-          .map(([scale, min]) => {
-            const from = CascadeThreshold.thresholdForScale(previous, scale);
-            return `${scale === 1 ? '' : `at ${scale}x `}${from} -> ${min}`;
-          })
-          .join(', ')} minutes`,
-      );
+      Logger.debug(`Cascade threshold by text scale: ${JSON.stringify(Object.fromEntries(moved))}`);
       this._host.requestUpdate();
     }
   }

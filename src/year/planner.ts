@@ -60,7 +60,7 @@ export interface PlannerDraw extends GridWords {
   /** What the year is called. */
   readonly name: string;
   /** Whether events are still on their way. */
-  readonly loading: boolean;
+  readonly busy: boolean;
   /** What the year says over its days, where it holds nothing. */
   readonly says?: unknown;
   /** What each day's list holds, month by month; undefined until it is counted. */
@@ -105,7 +105,7 @@ export function renderPlanner(draw: PlannerDraw): TemplateResult {
     class="year-planner"
     role="grid"
     aria-label=${draw.name}
-    aria-busy=${draw.loading ? 'true' : 'false'}
+    aria-busy=${draw.busy ? 'true' : 'false'}
     style=${styleMap(lines)}
     @keydown=${draw.press.key}
     @focusin=${draw.press.focus}

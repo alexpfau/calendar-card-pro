@@ -11,7 +11,7 @@
  *
  * Calendar Filter is a chip whose value is a form rather than on and off: pressed, it writes the
  * form last named this session, by the YAML or its line, else Menu (`pressValue`), and its form is
- * its qualifier line under the chips. View Switcher's qualifier line is one field's values: Layouts in Switcher's checkboxes
+ * its qualifier line under the chips. Layout Switcher's qualifier line is one field's values: Layouts in Switcher's checkboxes
  * (`layoutChips`), where a check writes the whole list, as a change of starting layout does where
  * the list would otherwise leave one layout (`layoutsKeptOnStart`).
  */
@@ -143,13 +143,13 @@ export const LEGEND_FORMS: ReadonlyArray<Types.ToolbarLegendMode> = ['menu', 'ch
 /**
  * What a press on a chip writes: the other of on and off; for Calendar Filter, off, or on in the
  * form last named this editing session, by the card's YAML or in its qualifier line, else Menu,
- * the default. Mode Button is on with View Switcher by itself, so a press that leaves it as View
+ * the default. Mode Button is on with Layout Switcher by itself, so a press that leaves it as Layout
  * Switcher is goes back to following it, and any other sets it.
  *
  * @param id - The chip's field
  * @param pressed - Whether it is pressed now
  * @param form - Calendar Filter's form last named this session, where one was
- * @param switcher - Whether the same toolbar's View Switcher is pressed
+ * @param switcher - Whether the same toolbar's Layout Switcher is pressed
  * @returns The value to write
  */
 export function pressValue(
@@ -188,10 +188,10 @@ export function needsPart(
   return needsText(gate, data, language, labelOf);
 }
 
-/** The field drawn as a chip per layout: the layouts the toolbar's View Switcher offers. */
+/** The field drawn as a chip per layout: the layouts the toolbar's Layout Switcher offers. */
 export const SWITCHER_LAYOUTS_FIELD: FieldId = 'card:toolbar.view_switcher_layouts';
 
-/** The layouts the full-size card's View Switcher offers, on Full-Size Settings. */
+/** The layouts the full-size card's Layout Switcher offers, on Full-Size Settings. */
 export const FULL_SIZE_LAYOUTS_FIELD: FieldId = 'actions:overlay.toolbar.view_switcher_layouts';
 
 /**
@@ -221,7 +221,7 @@ export function isFullSizeToolbarField(id: FieldId): boolean {
  */
 export type LayoutKept = 'starting' | 'second';
 
-/** The string naming why a checkbox under "View Switcher offers" stays as it is. */
+/** The string naming why a checkbox under "Layout Switcher offers" stays as it is. */
 export const KEPT_KEYS: Readonly<Record<LayoutKept, string>> = {
   starting: 'chip.kept_starting',
   second: 'chip.kept_second',
@@ -252,7 +252,7 @@ export interface LayoutChip {
  * of them it offers is Agenda's own setting, Viewers Can Pick. Pressed for each layout the
  * switcher offers, the starting layout always among them. The starting layout's chip is kept
  * pressed, and while it has one other layout beside it so is that one's, so no press leaves a
- * switcher of one layout, which the card would not draw. Turning the switcher off is View
+ * switcher of one layout, which the card would not draw. Turning the switcher off is Layout
  * Switcher's, never this field's.
  *
  * @param offered - The layouts offered, as the field's form holds them
@@ -313,11 +313,11 @@ const viewsOfLayout = (
 /**
  * Whether the switcher is on and offers one layout, so the card draws none. Neither the chips nor
  * Starting Layout leave a switcher that is on so (`layoutsKeptOnStart`), but a list written by hand
- * can name the starting layout alone, or nothing, and so can one kept while View Switcher was off.
+ * can name the starting layout alone, or nothing, and so can one kept while Layout Switcher was off.
  *
  * @param config - The configuration
  * @param starting - The layout the card opens in
- * @returns `true` while the toolbar and View Switcher are on and fewer than two layouts are offered
+ * @returns `true` while the toolbar and Layout Switcher are on and fewer than two layouts are offered
  */
 export function switcherAlone(
   config: Readonly<Types.Config>,

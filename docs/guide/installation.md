@@ -106,7 +106,7 @@ other layout works.
 Home Assistant serves a pre-compressed `.gz` beside a file when it finds one. HACS writes one
 for every file it installs; a manual install has none, so the card transfers at its full
 size of about 1310 KB, its language file at up to 14 KB, the editor at 991 KB, an editor language
-file at up to 100 KB, the to-do file at 516 KB and the dialogs at 143 KB, once per version before
+file at up to 106 KB, the to-do file at 516 KB and the dialogs at 143 KB, once per version before
 the browser caches them.
 
 For a smaller transfer, create the `.gz` files beside the originals:

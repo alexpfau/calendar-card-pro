@@ -23,8 +23,8 @@ toolbar:
   2027", ‹ and › turn a whole year, and the home button comes back.
 - **It needs a wide card.** From about 600 px a year has room for its 31 days. A narrower card, such as
   one on a phone, shows the same year as [a list of dates](#a-year-as-a-list-of-dates).
-- **In the visual editor,** Year has a row under **Layouts**: pick it there to start in it, or open it for
-  every setting on this page.
+- **In the visual editor,** Year has a row under **Layouts** for every setting on this page. To start in
+  it, choose it on [Start & Layout Switcher](/features/editor#where-the-card-opens).
 - **Every calendar's events are loaded for the whole year** when the card first shows one, and for
   another year when you turn to it.
 
@@ -77,7 +77,7 @@ profiles:
 ```
 
 - **A light tint of the calendar's color** lies behind the days, with a line at their foot and the name
-  in the first place with room. A press on the name opens its details, and one on the days lists them.
+  on the first of them, on a later one only where that has no room. A press on the name opens its details, and one on the days lists them.
 - **A name longer than its days** runs on past them where nothing is in the way. Where no room is left,
   "+1" under the month's name counts it, and a press on that lists it.
 - **Up to three shades** lie over each other where breaks share a day, each lighter for it, with a line
@@ -121,7 +121,9 @@ the month, and Page Up and Page Down turn a year. With [months side by side](#mo
 and down move by a day, left and right by a month, and the Page keys turn the months you see. Space lists the day, and Enter does what a tap on a
 day does in the other layouts, so it opens the day unless you changed that. Before the 1st is the
 month's name, where Enter goes to the month and Space lists what "+3 more" stands for. A screen reader
-hears how much each day holds, and whose it is.
+hears how much each day holds and what, appointments and to-dos included, each person's after their
+name. Months side by side read as a table, a column for each month and a row for each date, ‹ and › say
+the months they lead to, and the home button, pressed with a key, goes on to today in a grid of days.
 :::
 
 ## 📃 A Year as a List of Dates
@@ -188,6 +190,7 @@ year:
 - **[`max_rows`](#trips-at-the-same-time)** says how many trips stand side by side at most. A month has
   only so much room for them, and "+3" counts the rest.
 - **[`day_tint`](#school-breaks-behind-the-rest)** shades the days here too, with a line at the month's edge.
+  The name stands beside the first day, after what is on it, and over two rows where the first two are free.
 
 The menu beside the heading, which says "8 Months", changes how many you see on this device, with
 **Auto** for as many as stay readable. `months` sets the number for the card. With `12` a whole year
@@ -200,13 +203,13 @@ stands side by side and ‹ and › turn a year:
 A day is 24 px high where nothing sets the card's height. In a height it is given, the days grow or
 shrink to fill it, down to 16 px, and below that they scroll under the months' names.
 
-## 🔀 Year in the View Switcher
+## 🔀 Year in the Layout Switcher
 
-The toolbar's [view switcher](/features/header-toolbar#switching-between-layouts) offers Year beside the
+The toolbar's [layout switcher](/features/header-toolbar#switching-between-layouts) offers Year beside the
 other layouts by default, so a card that opens in another layout has the year one press away. Its
 file and its events load the first time someone presses it. It opens on the year of the date you were on,
 with that month in view, and the next layout opens where you scrolled or turned the year to, or on the date you picked there. To leave it out, uncheck **Year** under
-**View Switcher offers** on Card & Header in the visual editor, or name the other layouts:
+**Layouts in Switcher** on Start & Layout Switcher in the visual editor, or name the other layouts:
 
 ```yaml
 toolbar:

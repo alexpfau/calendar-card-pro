@@ -1,5 +1,8 @@
 /**
- * Relative-time formatting and Day.js locale configuration.
+ * Relative-time formatting, by Day.js and by `Intl`.
+ *
+ * No Day.js locale is imported here: each language's own file brings what Day.js needs of it
+ * (`relative-grammar.ts`), and the build refuses an import of one (`guardDayjsUsage`).
  */
 
 import dayjs from 'dayjs';
@@ -7,49 +10,9 @@ import relativeTime from 'dayjs/plugin/relativeTime';
 
 dayjs.extend(relativeTime);
 
-import 'dayjs/locale/ar';
-import 'dayjs/locale/bg';
-import 'dayjs/locale/ca';
-import 'dayjs/locale/cs';
-import 'dayjs/locale/da';
-import 'dayjs/locale/de';
-import 'dayjs/locale/el';
-import 'dayjs/locale/en';
-import 'dayjs/locale/es';
-import 'dayjs/locale/et';
-import 'dayjs/locale/eu';
-import 'dayjs/locale/fi';
-import 'dayjs/locale/fr';
-import 'dayjs/locale/he';
-import 'dayjs/locale/hr';
-import 'dayjs/locale/hu';
-import 'dayjs/locale/is';
-import 'dayjs/locale/it';
-import 'dayjs/locale/ja';
-import 'dayjs/locale/ko';
-import 'dayjs/locale/lt';
-import 'dayjs/locale/lv';
-import 'dayjs/locale/nb';
-import 'dayjs/locale/nl';
-import 'dayjs/locale/nn';
-import 'dayjs/locale/pl';
-import 'dayjs/locale/pt';
-import 'dayjs/locale/ro';
-import 'dayjs/locale/ru';
-import 'dayjs/locale/sk';
-import 'dayjs/locale/sl';
-import 'dayjs/locale/sr';
-import 'dayjs/locale/sr-cyrl';
-import 'dayjs/locale/sv';
-import 'dayjs/locale/th';
-import 'dayjs/locale/tr';
-import 'dayjs/locale/uk';
-import 'dayjs/locale/vi';
-import 'dayjs/locale/zh-cn';
-import 'dayjs/locale/zh-tw';
-
 import { intlCache, intlLocales, intlSpeaks } from './intl-locales';
-import { DEFAULT_LANGUAGE } from './language-codes';
+import { CARD_LANGUAGES, DEFAULT_LANGUAGE } from './language-codes';
+import { RELATIVE_GRAMMARS } from './relative-grammar';
 import * as Zone from '../utils/zone';
 
 const relativeUnitFormatters = intlCache<string, Intl.RelativeTimeFormat>();
@@ -73,7 +36,7 @@ export function getRelativeUnitString(
   locale: string,
   numeric: 'auto' | 'always' = unit === 'day' && value === 1 ? 'auto' : 'always',
 ): string {
-  const mappedLocale = mapLocale(locale);
+  const mappedLocale = wordedLanguage(locale);
   const cacheKey = `${mappedLocale}:${numeric}`;
   let formatter = relativeUnitFormatters.get(cacheKey);
   if (!formatter) {
@@ -99,7 +62,7 @@ const nowLabels = intlCache<string, string>();
  * @returns The capitalized word for "now"
  */
 export function getNowString(locale: string): string {
-  const mappedLocale = mapLocale(locale);
+  const mappedLocale = wordedLanguage(locale);
   let label = nowLabels.get(mappedLocale);
   if (label === undefined) {
     const format = new Intl.RelativeTimeFormat(intlLocales(mappedLocale), { numeric: 'auto' });
@@ -159,10 +122,12 @@ export function getRelativeTimeString(date: Date, locale: string, reference?: Da
 
 /** {@link getRelativeTimeString} on dates whose browser fields are the wall clock to count. */
 function wordedRelative(date: Date, locale: string, reference?: Date): string {
-  const mappedLocale = mapLocale(locale);
+  const mappedLocale = wordedLanguage(locale);
+  const grammar = RELATIVE_GRAMMARS[mappedLocale];
   // A plain identifier, because the Day.js source guard in scripts/compact-payloads.mjs admits
-  // nothing else as the argument to locale().
-  const dayjsLocale = DAYJS_LOCALE_NAMES[mappedLocale] ?? mappedLocale;
+  // nothing else as the argument to locale(). It takes a grammar as well as a name, though its type
+  // asks a grammar for the date formats this card has no use for.
+  const dayjsLocale = (grammar ?? ENGLISH) as string;
   const target = dayjs(date).locale(dayjsLocale);
   const own = reference ? target.from(dayjs(reference)) : target.fromNow();
   const worded = INTL_WORDED[mappedLocale];
@@ -243,26 +208,24 @@ function speaksRelativeTime(language: string): boolean {
 }
 
 /**
- * Languages whose Day.js locale goes by a different name than their language tag.
+ * The language every relative time is worded in, whether Day.js or `Intl` words it: English for as
+ * long as the language's file is not there, as the card's own strings are, so that no card says
+ * "31 minutes ago" beside "in 3 Stunden". Dates stay in the language, "today" and "tomorrow" among
+ * them where they stand for one (`utils/paging.ts`), as the browser writes them all. Once the file is in, the card draws again in the language.
  *
- * Day.js names the Serbian scripts the opposite way round from BCP 47: its `sr` locale is
- * Latin and its Cyrillic one is `sr-cyrl`, where `Intl` and Home Assistant read a bare `sr`
- * as Cyrillic and write Latin as `sr-Latn`. {@link mapLocale} returns the language tag,
- * which `Intl` gets as it is; only the Day.js call is told the other name. Passing `sr`
- * straight to Day.js would give Cyrillic users Latin relative times, with every other
- * string on the card still in Cyrillic.
+ * @param locale Language code, in any casing
+ * @returns The code {@link mapLocale} returns, or English
  */
-const DAYJS_LOCALE_NAMES: Record<string, string> = {
-  sr: 'sr-cyrl',
-  'sr-latn': 'sr',
-};
+function wordedLanguage(locale: string): string {
+  const language = mapLocale(locale);
+  return RELATIVE_GRAMMARS[language] ? language : DEFAULT_LANGUAGE;
+}
 
 /**
  * Map a Home Assistant or card language to the language tag relative times are formatted in.
  *
  * @param locale Language code, in any casing
- * @returns A tag in `supportedLocales`, or English; Day.js may know it by another name
- *   ({@link DAYJS_LOCALE_NAMES})
+ * @returns The code of a card language, never British English, or English
  */
 function mapLocale(locale: string): string {
   const lowerLocale = locale.toLowerCase();
@@ -274,50 +237,7 @@ function mapLocale(locale: string): string {
 
   const baseLocale = lowerLocale.split('-')[0];
 
-  // Once renamed through DAYJS_LOCALE_NAMES, must match the imported locales, or dayjs falls
-  // back to English relative times.
-  const supportedLocales = [
-    'ar',
-    'bg',
-    'ca',
-    'cs',
-    'da',
-    'de',
-    'el',
-    'en',
-    'es',
-    'et',
-    'eu',
-    'fi',
-    'fr',
-    'he',
-    'hr',
-    'hu',
-    'is',
-    'it',
-    'ja',
-    'ko',
-    'lt',
-    'lv',
-    'nb',
-    'nl',
-    'nn',
-    'pl',
-    'pt',
-    'ro',
-    'ru',
-    'sk',
-    'sl',
-    'sr',
-    'sr-latn',
-    'sv',
-    'th',
-    'tr',
-    'uk',
-    'vi',
-    'zh-cn',
-    'zh-tw',
-  ];
-
-  return supportedLocales.includes(baseLocale) ? baseLocale : DEFAULT_LANGUAGE;
+  return (CARD_LANGUAGES as ReadonlyArray<string>).includes(baseLocale)
+    ? baseLocale
+    : DEFAULT_LANGUAGE;
 }

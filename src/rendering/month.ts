@@ -48,6 +48,7 @@ import { generateCustomPropertiesObject } from './styles';
 import * as TextScale from './text-scale';
 import { type TodoNarrowMark, todoLeaves } from './todo-seam';
 import { stopCardGesture } from './toolbar';
+import type { WeeksView } from './weeks-run';
 import { DEFAULT_CONFIG, asksForToolbar } from '../config/config';
 import * as Constants from '../config/constants';
 import { DAY_AXIS_EVENT_SIZE, dayRowsClasses, eventSizeLength } from '../config/day-line';
@@ -125,6 +126,8 @@ export interface MonthOptions {
   readonly emptyDays?: EmptyDays;
   /** What a press on a wide month's day does; absent where it is the card's own. */
   readonly press?: MonthDayPress;
+  /** Draws weeks that scroll in place of the page's own (`weeks-run.ts`). */
+  readonly scrolls?: WeeksView;
 }
 
 /** What a press on a wide month's day does, as its cell shows it (backlog item 772). */
@@ -1558,7 +1561,8 @@ function tintFoot(
  * @param more - Opens a day's panel from its "+N more"
  * @param linesAt - How many lines a to-do set at a scale takes (`monthLinesAt`)
  * @param selectedKey - The explicitly picked day, `YYYY-MM-DD`
- * @param emptyDays - What may be said of a day without events, which only a whole load may count
+ * @param emptyDays - What may be said of a day without events, which only a whole load may count;
+ *   nothing while its events are still to come, which it says itself
  * @param press - What a press on a day does
  * @returns The row
  */
@@ -1575,7 +1579,7 @@ function renderWeek(
   more?: MonthOptions['more'],
   linesAt: (scale: number) => number = monthLinesAt(),
   selectedKey?: string,
-  emptyDays: EmptyDays = 'known',
+  emptyDays?: EmptyDays,
   press?: MonthDayPress,
 ): TemplateResult {
   const lines = Math.max(0, capacity);
@@ -1832,6 +1836,18 @@ function renderWeek(
         // and go, which would take focus and the Day Panel's anchor with it.
         ...(todos.some(Boolean)
           ? week.starts.map((_, column) => todos[column]?.items ?? nothing)
+          : []),
+        ...(emptyDays === undefined && lines > 0
+          ? week.starts.map(
+              (_, column) =>
+                html`<div
+                  class="month-waits"
+                  style=${`grid-column:${column + 1}`}
+                  aria-hidden="true"
+                >
+                  …
+                </div>`,
+            )
           : []),
       ]}
     </div>
@@ -2094,18 +2110,39 @@ export function renderMonthGroupedEvents(
       options.emptyDays,
     );
   }
+  const run = options.scrolls;
   const weeks = monthWeeks(
-    days,
-    rowsStart,
+    run?.days ?? days,
+    run?.start ?? rowsStart,
     capacity,
     monthLinesOf(config, options.scaleLines),
-    page.rows,
+    run?.count ?? page.rows,
     monthLinesAt(options.scaleLines),
     config,
     options.dateLines,
   );
   const cells = cellConfig(config);
   const selectedKey = options.selectedDay ? Dates.getLocalDateKey(options.selectedDay) : undefined;
+
+  const rows = weeks.map((week, index) =>
+    renderWeek(
+      week,
+      // The first is where the card opens, whichever scroll before it.
+      run ? Number(week.starts[0].getTime() !== run.opens.getTime()) : index,
+      page.dimAgainst,
+      cells,
+      language,
+      capacity,
+      hass,
+      eventsTappable,
+      focusKey,
+      options.more,
+      monthLinesAt(options.scaleLines),
+      selectedKey,
+      run ? run.emptyDays[index] : (options.emptyDays ?? 'known'),
+      options.press,
+    ),
+  );
 
   // The weeks share the card's height, which the stylesheet hands them: the card writes no
   // height here, and the floors it measures go onto this element's style beside the tints and the
@@ -2115,30 +2152,30 @@ export function renderMonthGroupedEvents(
       class="month-container"
       role="grid"
       ?data-opens=${options.press !== undefined}
+      ?data-scrolls=${run !== undefined}
       ?data-tints=${MonthTints.tintsDays(config)}
       lang=${language}
-      aria-label=${page.name}
+      aria-label=${run ? Paging.rangeLabel(run.shown, language, new Date()) : page.name}
       style=${styleMap({ ...monthTintProperties(config), ...cellStyle(config), ...page.style })}
     >
       ${renderWeekdays(weeks[0].starts, config, language, hass)}
-      ${weeks.map((week, index) =>
-        renderWeek(
-          week,
-          index,
-          page.dimAgainst,
-          cells,
-          language,
-          capacity,
-          hass,
-          eventsTappable,
-          focusKey,
-          options.more,
-          monthLinesAt(options.scaleLines),
-          selectedKey,
-          options.emptyDays,
-          options.press,
-        ),
-      )}
+      ${
+        run
+          ? html`<div
+              class="month-track month-browses"
+              role="rowgroup"
+              ${fadeEdges({ axis: 'y', before: run.before, after: run.after })}
+            >
+              <div class="month-track-weeks" style=${`--calendar-card-month-from:${run.from}`}>
+                ${repeat(
+                  rows,
+                  (_row, index) => run.from + index,
+                  (row) => row,
+                )}
+              </div>
+            </div>`
+          : rows
+      }
       <div
         class=${MONTH_PROBE_CLASS}
         data-probe="date"
@@ -2496,7 +2533,7 @@ function renderNarrowMonth(
           const todos = own ? todosOf(start) : narrow.dayTodos?.[row * 7 + column];
           return renderNarrowDay(
             start,
-            run ? run.named : page.dimAgainst,
+            run ? run.dims : page.dimAgainst,
             FormatUtils.getLocalDateKey(start) === selectedKey,
             FormatUtils.getLocalDateKey(start) === focusKey,
             lists[column],
@@ -2530,7 +2567,7 @@ function renderNarrowMonth(
             ...days.map((day) => day.emptyDays),
             keys.indexOf(selectedKey),
             keys.indexOf(focusKey),
-            run.named.getTime(),
+            run.dims?.getTime(),
             number,
             today.getTime(),
             config,
@@ -2614,7 +2651,8 @@ function renderNarrowMonth(
       : nothing;
     // Both names stand in the one button, so it is as wide either way and the day's name beside it
     // never changes its form for a press.
-    const names = [translations.showMonth, translations.showWeek];
+    const whole = ViewConfig.monthStartsAtWeek(config) ? 'showWeeks' : 'showMonth';
+    const names = [translations[whole], translations.showWeek];
     const fold = under?.toggle
       ? html`<button
           class="mode-control month-fold"
@@ -3558,7 +3596,7 @@ export interface MonthFloors {
  * @returns The floors, or null
  */
 export function measureMonthFloors(container: HTMLElement): MonthFloors | null {
-  const weeks = container.querySelectorAll<HTMLElement>(':scope > .month-week');
+  const weeks = container.querySelectorAll<HTMLElement>('.month-week');
   const cell = weeks[0]?.querySelector<HTMLElement>('.month-day');
   const probe = (name: 'date' | 'title' | 'time') =>
     container
@@ -3583,5 +3621,7 @@ export function measureMonthFloors(container: HTMLElement): MonthFloors | null {
   // 43px week does not floor it at 44.
   const up = (pixels: number) => Math.ceil(pixels - 0.01);
   const week = up((date + pitch + rule) / scale);
+  // Weeks that scroll take the height there is.
+  if (container.matches('[data-scrolls]')) return { week, month: 0 };
   return { week, month: up(names / scale + weeks.length * week + closing) };
 }

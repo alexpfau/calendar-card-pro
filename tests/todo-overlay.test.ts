@@ -13,6 +13,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import '../src/calendar-card-pro';
 import '../src/rendering/overlay';
 import { choiceAt } from './helpers/choice';
+import { withEditorReport } from './helpers/config-report';
 import { CHOICES_KEY, storedChoices } from './helpers/device-choice';
 import { templateConnection } from './helpers/template-connection';
 import { fakeTodoHass, pushed } from './helpers/todo-fakes';
@@ -125,6 +126,7 @@ afterEach(() => {
   document.body.replaceChildren();
   vi.useRealTimers();
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
   recorder.uninstall();
 });
 
@@ -597,6 +599,8 @@ describe('the full-size card of a card with lists', () => {
 
   it('opens Grid, saying so, where its block names no layout', async () => {
     const at = home();
+    const reported = withEditorReport();
+    vi.stubGlobal('calendarCardProLogLevel', 1);
     const warn = vi.spyOn(Logger, 'warn');
     for (const view of ['todos', 'week']) {
       document.body.replaceChildren();
@@ -613,6 +617,7 @@ describe('the full-size card of a card with lists', () => {
       const inner = await overlay(card, at);
       expect(inner.effectiveView, view).toBe('grid');
       expect(inner.shadowRoot!.querySelector('.todo-view')).toBeNull();
+      await reported();
       expect(warn).toHaveBeenCalledWith(expect.stringContaining(`overlay.view: "${view}"`));
     }
   });

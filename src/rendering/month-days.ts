@@ -96,13 +96,17 @@ function dayAt(tops: ReadonlyArray<number>, y: number): number {
   return index;
 }
 
+/** The line of a day's name while the way back stands over it: the name, and a to-do entry in it. */
+export const COVERED_NAME =
+  '.month-days-covered :is(.month-day-list-header, .todo-dl-after:not([data-under]))';
+
 /** What the keyboard can go to. */
 const TARGETS = 'button, a[href], [tabindex="0"]';
 
 /** Those of a day, but for its name while the way back stands over it. */
 const targetsOf = (day: Element | null | undefined): HTMLElement[] =>
   [...(day?.querySelectorAll<HTMLElement>(TARGETS) ?? [])].filter(
-    (target) => !target.closest('.month-days-covered .month-day-list-header'),
+    (target) => !target.closest(COVERED_NAME),
   );
 
 /** The list's days, and where it stands among them. */
@@ -165,7 +169,13 @@ export class MonthDays {
         ...(last ? [last.offsetTop + last.offsetHeight] : []),
       ],
       waits: new Set(sections.filter((each) => each.hasAttribute('data-waits')).map(dayOf)),
-      name: box.querySelector<HTMLElement>('.month-day-list-heading')?.offsetHeight ?? 0,
+      // The tallest, as today's is where a to-do entry goes under its name.
+      name: Math.max(
+        0,
+        ...[...box.querySelectorAll<HTMLElement>('.month-day-list-heading')].map(
+          (heading) => heading.offsetHeight,
+        ),
+      ),
     };
     return this._laid;
   }
@@ -357,13 +367,15 @@ export class MonthDays {
    * Brings an item of the list right under its day's name, which is no reading.
    *
    * @param item - The item, as drawn
+   * @param under - How far under the list's top it may stay instead, where it stands there
    */
-  bringItem(item: Element): void {
+  bringItem(item: Element, under?: number): void {
     const box = this.box;
     if (!box?.contains(item) || this._touched || !this._place) return;
     const { name } = this._laid ?? this._measure(box);
-    const by = item.getBoundingClientRect().top - box.getBoundingClientRect().top - name;
-    this._place.at = box.scrollTop + by;
+    const down = item.getBoundingClientRect().top - box.getBoundingClientRect().top;
+    if (under !== undefined && Math.abs(down - under) <= 2) return;
+    this._place.at = box.scrollTop + down - name;
     this._scrollTo(box, this._place.at);
   }
 

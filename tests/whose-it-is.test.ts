@@ -407,6 +407,34 @@ describe('the owners of an event', () => {
   });
 });
 
+describe('what a day holds, in the words of its name', () => {
+  const heldOn = async (config: Look) => {
+    const due = { due: '2026-06-17' };
+    const items = { 'todo.groceries': [pushed('m', 'Milk', due), pushed('b', 'Bread', due)] };
+    const { host } = await mount({ view: 'month', ...config }, items);
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const card = host as any;
+    return card
+      ._countDays(card._shownEvents, new Date(2026, 5, 17), 2)
+      .map(({ says }: { says: string }) => says);
+  };
+
+  it('says each owner once, with all that is theirs by calendar and list', async () => {
+    const list = { todo_lists: [{ entity: 'todo.groceries', name: 'Groceries' }] };
+    expect(await heldOn({ profiles: [{ ...anna(), ...list }, ben()] })).toEqual([
+      'Ben: Trip, Anna, Private: Dentist, Job: Standup, Groceries: Milk, Bread',
+      'Ben: Gym, Concert, Anna, Private: Concert',
+    ]);
+    expect((await heldOn({ profiles: [{ ...annaAlone(), ...list }, ben()] }))[0]).toBe(
+      'Ben: Trip, Anna: Dentist, Groceries: Milk, Bread',
+    );
+  });
+
+  it('says nobody where everything is one calendar’s', async () => {
+    expect(await heldOn({ profiles: [annaAlone()] })).toEqual(['Dentist', 'Concert']);
+  });
+});
+
 describe('names', () => {
   it('are said by words that hold them whole', () => {
     expect(saysName('👩 Anna', 'anna')).toBe(true);

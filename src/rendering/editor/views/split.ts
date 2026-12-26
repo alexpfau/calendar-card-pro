@@ -224,7 +224,7 @@ export function partCard(head: PartHead, body: unknown): TemplateResult {
  * What a part's review lists: its counts, its events or what stands in for them, and what it
  * writes.
  *
- * @param counts - "Days Ahead: 7 · Events: 1", absent while reading or after a failed read
+ * @param counts - "Days Shown: 7 · Events: 1", absent while reading or after a failed read
  * @param lines - Its events, or the line saying there are none or that they could not be read
  * @param writes - "Writes Allowlist: Training, matching the event title", by words
  * @returns The block

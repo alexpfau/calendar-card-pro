@@ -289,6 +289,12 @@ profiles:
 - Each profile reads the calendar through its own entry, with that entry's
   [filters](/features/filtering) and look. A calendar may sit twice under one profile too, as
   [splitting it by event type](/features/filtering#separating-all-day-from-timed-events) does.
+- In the visual editor a second place starts as [private](/features/core-settings#keeping-a-calendar-private)
+  and as filtered as one the calendar has already, and the editor says so, such as "Shifts (private, as under
+  Anna)". Of several it is like a private one, else one everybody sees, else the one that shows the least, or
+  the first where their filters differ. Change it on the entry's own page. Who sees a profile belongs to the
+  profile, so where only some viewers see Anna, the editor says that
+  more of them see the calendar now. **Add Here** on a profile's page asks first, and adds it once you check that.
 - Two profiles linking the same Home Assistant person are two profiles to assign: Anna and Anna
   Work are each offered in **Assigned to**, as each has a chip of its own.
 
@@ -347,6 +353,7 @@ profiles:
   lists, Shopping and Household, a to-do on either can be assigned to Shopping or to Household.
   Who a to-do is for is stored as the profile's `id` in a line of its notes, which other
   apps show as text; see [Assignees & Priority](/features/todos#assignees-priority).
+- Someone a profile is hidden from isn't offered it; see [Who Sees a Profile](#who-sees-a-profile).
 - Two cards sharing a list agree on assignees when their profiles have the same ids.
 - `todos → assignees: false` turns assigning off.
 - **Only**, in the calendar filter's menu, shows one profile's calendars, the to-dos assigned to it
@@ -378,6 +385,9 @@ profiles:
   nothing, and the calendar is shown.
 - The conditions are the ones a card's **Visibility** tab takes; every rule for them is under
   [Showing a Calendar Under Conditions](/features/core-settings#showing-a-calendar-under-conditions).
+- **Hidden, a profile takes no to-dos either.** For someone who doesn't see Anna, **Assigned to**,
+  the filter and search leave her out. A to-do already assigned to her stays hers whatever they
+  change in it, and shows them no name for her; with nobody else on it, it reads as not assigned.
 - A calendar can be [private](/features/core-settings#keeping-a-calendar-private) while the rest of
   its profile is not: Ben's work calendar shows when he is busy and nothing it says.
 

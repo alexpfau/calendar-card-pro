@@ -423,16 +423,16 @@ describe('paging the weeks', () => {
     expect(month(card).rows).toEqual(['2026-11-16', '2026-12-13']);
   });
 
-  it('pages by Page Down and past the last row, to the same weekday in the same row', async () => {
+  it('pages by Page Down to the same weekday in the same row, and goes on a week past the last', async () => {
     const card = await mount({});
     await pressKey(card, '2026-11-18', 'PageDown');
     expect(month(card).rows).toEqual(['2026-12-14', '2027-01-10']);
     expect(tabStop(card)).toBe('2026-12-16');
-    // Down from the last row opens the next page, with the day in its first row.
+    // Down from the last row leaves the first, and up from the first the last.
     await pressKey(card, '2027-01-06', 'ArrowDown');
-    expect(month(card).rows).toEqual(['2027-01-11', '2027-02-07']);
+    expect(month(card).rows).toEqual(['2026-12-21', '2027-01-17']);
     expect(tabStop(card)).toBe('2027-01-13');
-    await pressKey(card, '2027-01-13', 'PageUp');
+    await pressKey(card, '2026-12-23', 'ArrowUp');
     expect(month(card).rows).toEqual(['2026-12-14', '2027-01-10']);
     expect(tabStop(card)).toBe('2026-12-16');
   });

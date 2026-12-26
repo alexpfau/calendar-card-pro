@@ -20,6 +20,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { FROZEN_NOW, buildConfig } from './fixtures';
+import { withEditorReport } from './helpers/config-report';
 import { memoryStorage } from './memory-storage';
 import * as Config from '../src/config/config';
 import type * as Types from '../src/config/types';
@@ -455,13 +456,15 @@ describe('a folded icon size is reported', () => {
     document.body.innerHTML = '';
   });
 
-  it.each(ICON_SIZES)('is reported once by the card for %s, under its path', (path) => {
+  it.each(ICON_SIZES)('is reported once by the card for %s, under its path', async (path) => {
+    const reported = withEditorReport();
     const warn = vi.spyOn(Logger, 'warn').mockImplementation(() => undefined);
     const card = document.createElement('calendar-card-pro-dev') as unknown as CardUnderTest;
 
     card.setConfig({ entities: ['calendar.personal'], ...onCard('list', path, 'big') });
     // As once it has drawn.
     card._report!();
+    await reported();
 
     const reports = warn.mock.calls.filter(([message]) => String(message).includes(path));
     expect(reports).toHaveLength(1);

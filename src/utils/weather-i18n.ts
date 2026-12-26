@@ -265,7 +265,7 @@ function reportIncompletePayload(haLanguage: string, conditions: Record<string, 
 
   Logger.debug(
     `Home Assistant returned ${Object.keys(conditions).length} weather conditions for ` +
-      `${haLanguage}, without ${missing.join(', ')}; ` +
+      `${haLanguage}, without ${String(missing)}; ` +
       "those will follow the instance's language instead",
   );
 }

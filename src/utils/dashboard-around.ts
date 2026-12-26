@@ -49,10 +49,35 @@ function unseen(why: string, error?: unknown): undefined {
   if (!said.has(why)) {
     said.add(why);
     const text = `An edit of this card starts every device over: ${why}`;
-    if (error === undefined) Logger.info(text);
-    else Logger.info(text, error);
+    if (error === undefined) Logger.warn(text);
+    else Logger.warn(text, error);
   }
   return undefined;
+}
+
+/** What Home Assistant's elements around a card hold of its dashboard, the nearest first. */
+function lovelaceAround(card: Element): Readonly<Record<string, unknown>> | undefined {
+  for (let node: Node | null = card; node;) {
+    const { lovelace } = node as Node & { lovelace?: unknown };
+    if (isConfigBlock(lovelace)) return lovelace;
+    node = node.parentNode ?? (node as Partial<ShadowRoot>).host ?? null;
+  }
+  return undefined;
+}
+
+/**
+ * Whether a card is in its place on a dashboard, rather than in the editor's preview, which Home
+ * Assistant marks the same way (`preview` and `editMode`) while the dashboard is edited.
+ *
+ * @param card - The card's element, on the page
+ * @returns False for a preview, and for a card nothing around says anything of
+ */
+export function standsOnDashboard(card: Element): boolean {
+  try {
+    return lovelaceAround(card) !== undefined;
+  } catch {
+    return false;
+  }
 }
 
 /**
@@ -75,12 +100,8 @@ export function dashboardAround(
   now: number = Date.now(),
 ): DashboardAround | undefined {
   try {
-    let lovelace: unknown;
-    for (let node: Node | null = card; node && !isConfigBlock(lovelace);) {
-      lovelace = (node as Node & { lovelace?: unknown }).lovelace;
-      node = node.parentNode ?? (node as Partial<ShadowRoot>).host ?? null;
-    }
-    if (!isConfigBlock(lovelace)) return unseen('it finds no dashboard around it');
+    const lovelace = lovelaceAround(card);
+    if (!lovelace) return unseen('it finds no dashboard around it');
     const dashboard = lovelace.config;
     const { urlPath, editMode } = lovelace;
     if (

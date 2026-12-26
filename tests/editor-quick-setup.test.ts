@@ -28,7 +28,6 @@ import {
   shownConfig,
 } from './helpers/editor-host';
 import * as Config from '../src/config/config';
-import type { HaFormSchema } from '../src/rendering/editor/ha-form';
 import * as Profiles from '../src/rendering/editor/profiles';
 import * as QuickSetup from '../src/rendering/editor/quick-setup';
 import { storyById } from '../src/rendering/editor/stories';
@@ -288,22 +287,28 @@ describe('Quick Setup', () => {
     expect(root(editor).querySelector<HTMLButtonElement>('[data-quick-setup-next]')!.disabled).toBe(
       true,
     );
+    // What is missing is said right above Next.
+    const missing = () => root(editor).querySelector('.quick-setup-missing');
+    expect(missing()!.textContent!.trim()).toBe('Choose an example to go on.');
+    expect(missing()!.nextElementSibling!.classList).toContain('quick-setup-actions');
     expect(
       [...root(editor).querySelectorAll<HTMLElement>('.story-tile')].map((t) => t.dataset.story),
     ).toEqual([
       'simple_agenda',
       'family_hub',
+      'team_and_todos',
       'year_on_the_wall',
       'small_card_big_picture',
       'now_and_next',
       'birthdays_and_holidays',
       'house_log',
     ]);
-    // Each link is named for its example, so a list of links reads as seven different ones.
+    // Each link is named for its example, so a list of links reads as eight different ones.
     const links = [...root(editor).querySelectorAll<HTMLAnchorElement>('.story-link')];
     expect(links.map((link) => link.textContent!.trim())).toEqual([
       'Read about Simple Agenda',
       'Read about Family Hub',
+      'Read about Team & To-dos',
       'Read about Year on the Wall',
       'Read about Small Card, Big Picture',
       'Read about Compact Phone Agenda',
@@ -540,29 +545,22 @@ describe('Quick Setup', () => {
     await click(editor, '[data-quick-setup-open]');
     await click(editor, '[data-story="family_hub"]');
     await click(editor, '[data-quick-setup-next]');
-    // The calendars step shows the color the example gives each calendar chosen.
-    expect(
-      [...root(editor).querySelectorAll('.quick-setup-colors .quick-setup-swatches li')].map(
-        (item) => item.textContent!.trim(),
-      ),
-    ).toEqual(['calendar.anna']);
     while (root(editor).querySelector('[data-quick-setup-next]') !== null) {
       await click(editor, '[data-quick-setup-next]');
     }
     expect(step(editor)).toBe('review');
     expect(reviewRows(editor)).toEqual([
       'Example: Family Hub',
-      'Calendars: calendar.anna and calendar.ben',
-      'Colors From the Example: calendar.anna',
+      'People & Shared Spaces: calendar.anna: calendar.anna; calendar.ben: calendar.ben',
       'Wide Cards: Grid · Several Days',
       'Narrow Cards: Same as Wide Cards',
+      'Layout Switcher offers: Agenda, Grid, Month, and Year',
       // Every layout the switcher offers, with its own days: a week here is not a week in List.
       // Grid names its hours, on the card's clock: it draws nothing entirely outside them.
       'Layouts: Grid · 7 days · 7:00 AM–10:00 PM; List · 3 days; Day Cards · 7 days; Month; Year',
       'Title: Our Week',
       // Show Toolbar turns on more than the switcher.
-      'Toolbar: Date Navigation, Search, Add Event, View Switcher, Mode Button, Calendar Filter, Reset, and Refresh',
-      'View Switcher offers: Agenda, Grid, Month, and Year',
+      'Toolbar: Date Navigation, Search, Add Event, Layout Switcher, Mode Button, Calendar Filter, Reset, and Refresh',
       'Now & Next: On',
       'Weather: weather.home',
       'Pressing an Event: Show Event Details',
@@ -572,11 +570,10 @@ describe('Quick Setup', () => {
     // Each under the page it is changed on later.
     expect(reviewPlaces(editor)).toEqual([
       ': Example',
-      'Profiles: Calendars, Colors From the Example',
-      'Layouts: Wide Cards',
-      'Layouts › Narrow Start: Narrow Cards',
+      'Profiles: People & Shared Spaces',
+      'Opening & Switching › Start & Layout Switcher: Wide Cards, Narrow Cards, Layout Switcher offers',
       'Layouts › Which Events: Layouts',
-      'Whole Card › Card & Header: Title, Toolbar, View Switcher offers, Now & Next',
+      'Whole Card › Card & Header: Title, Toolbar, Now & Next',
       'Whole Card › Events, Weather & Language: Weather',
       'Whole Card › Taps & Refresh: Pressing an Event, Pressing a Day, Return to Start',
     ]);
@@ -765,7 +762,7 @@ describe('Quick Setup', () => {
     const { editor } = await mount();
     await click(editor, '[data-quick-setup-open]');
     const rows = [...root(editor).querySelectorAll<HTMLElement>('.story-option')];
-    expect(rows).toHaveLength(7);
+    expect(rows).toHaveLength(8);
     for (const row of rows) expect(getComputedStyle(row).flexDirection).toBe('row');
   });
 
@@ -780,11 +777,11 @@ describe('Quick Setup', () => {
     const items = [...root(editor).querySelectorAll('[data-quick-setup-replaced] li')].map((item) =>
       item.textContent!.replace(/\s+/g, ' ').trim(),
     );
-    expect(items).toContain('Filter Duplicates: Same title, start, end and location → Default');
+    expect(items).toContain('Filter Duplicates: Same title, start, end and location → Off');
     expect(items.join('|')).not.toMatch(/\b(true|false)\b/);
   });
 
-  it('lists five settings Apply replaces, then all of them on Show All', async () => {
+  it('lists every setting Apply replaces, none of them folded', async () => {
     const { editor } = await mount({
       ...OPENING,
       title: 'Everything',
@@ -812,15 +809,41 @@ describe('Quick Setup', () => {
     expect(items()).toEqual([
       'Show Empty Days: Off → Default',
       'Days To Show: 7 → 3',
-      'Day Spacing: 12px → Default',
-      'Event Font Size: 16px → Default',
-      'Show Countdown: On → Default',
+      'Day Spacing: 12px → 10px',
+      'Event Font Size: 16px → 14px',
+      'Show Countdown: On → Off',
+      'Show Past Events in List: On → Off',
     ]);
-    await click(editor, '[data-focus="quick-setup-show-all"]');
-    expect(items().slice(5)).toEqual(['Show Past Events in List: On → Default']);
-    expect(root(editor).querySelector('[data-focus="quick-setup-show-all"]')).toBeNull();
+    expect(root(editor).querySelector('[data-quick-setup-replaced] button')).toBeNull();
     // Simple Agenda keeps the title the card has: the user's, which Apply does not replace.
     expect(items().join('|')).not.toContain('Title');
+  });
+
+  it('names what applies where Apply leaves no line: in one mode, and by another setting', async () => {
+    const { editor } = await mount({
+      type: 'custom:calendar-card-pro',
+      config_version: Config.CURRENT_CONFIG_VERSION,
+      profiles: [{ id: 'anna', calendars: ['calendar.anna'] }],
+      weekend_day_color: '#ff0000',
+      agenda: { day_cards: { event_spacing: '9px' } },
+      month: { event_font_size: '20px' },
+      overlay: { day_spacing: '30px' },
+    });
+    await click(editor, '[data-quick-setup-open]');
+    await click(editor, '[data-story="simple_agenda"]');
+    while (root(editor).querySelector('[data-quick-setup-next]') !== null) {
+      await click(editor, '[data-quick-setup-next]');
+    }
+    const items = [...root(editor).querySelectorAll('[data-quick-setup-replaced] li')].map((item) =>
+      item.textContent!.trim(),
+    );
+    expect(items).toEqual([
+      'Weekend Day Number Color: #ff0000 → Same as Day Number Color',
+      'Event Spacing in Day Cards: 9px → 4px',
+      'Event Font Size in Month: 20px → 14px',
+      // What full size follows is the card, which no field of its own words.
+      'Day Spacing, at full size: 30px → Default',
+    ]);
   });
 
   it('names whole-card settings Apply replaces, each value in words', async () => {
@@ -841,10 +864,10 @@ describe('Quick Setup', () => {
 
     // Whole-card settings first, then those every layout shares, as Stored Settings groups.
     expect(items).toEqual([
-      'Starting Layout: Grid → Default',
-      'Day Tap Action: Add Event → Default',
+      'Starting Layout: Grid → Agenda',
+      'Day Tap Action: Add Event → Same as Card Tap Action, Else Open Day',
       'Show Empty Days: Off → Default',
-      'Filter Duplicates: Same title, start, end and location → Default',
+      'Filter Duplicates: Same title, start, end and location → Off',
     ]);
   });
 
@@ -972,26 +995,33 @@ describe('Quick Setup', () => {
     ).toEqual([['boolean']]);
   });
 
-  it('draws exactly the forms subforms.ts declares for it, and Narrow Start’s, in order', async () => {
+  it('draws exactly the forms subforms.ts declares for it, and Narrow Start’s', async () => {
     // The i18n gate reads Quick Setup's strings through `chassisSubforms`, so a form drawn here
     // and not declared there would escape it.
-    const { editor } = await mount();
-    await click(editor, '[data-quick-setup-open]');
-    await click(editor, '[data-story="family_hub"]');
-
-    const drawn: Array<ReadonlyArray<HaFormSchema>> = [];
-    for (let i = 0; i < 6; i++) {
-      // What a narrow card opens in is asked with its own page's fields, under their own strings.
-      for (const form of formsOf(editor, CHASSIS)) {
-        if (form.schema[0].name !== 'view') drawn.push(form.schema);
+    const drawn = new Set<string>();
+    // One story asks for calendars alone, the other who uses the card, two of whom share one here.
+    for (const story of ['simple_agenda', 'family_hub']) {
+      const { editor } = await mount({
+        config_version: Config.CURRENT_CONFIG_VERSION,
+        profiles: ['anna', 'ben'].map((id) => ({ id, calendars: ['calendar.shifts'] })),
+      });
+      await click(editor, '[data-quick-setup-open]');
+      await click(editor, `[data-story="${story}"]`);
+      while (root(editor).querySelector('[data-quick-setup-next]') !== null) {
+        await click(editor, '[data-quick-setup-next]');
+        // What a narrow card opens in is asked with its own page's fields, under their own strings.
+        for (const form of formsOf(editor, CHASSIS)) {
+          if (form.schema[0].name !== 'view') drawn.add(JSON.stringify(form.schema));
+        }
       }
-      await click(editor, '[data-quick-setup-next]');
+      editor.remove();
     }
 
-    expect(drawn).toEqual(
+    expect([...drawn].sort()).toEqual(
       chassisSubforms()
         .filter((subform) => subform.path.join('.') === 'quick_setup')
-        .map((subform) => subform.schema),
+        .map((subform) => JSON.stringify(subform.schema))
+        .sort(),
     );
   });
 
@@ -1103,11 +1133,11 @@ describe('Quick Setup', () => {
     expect(heading()).toBe(true);
     await go('[data-story="family_hub"]');
     await go('[data-quick-setup-next]');
-    expect([step(editor), heading()]).toEqual(['calendars', true]);
+    expect([step(editor), heading()]).toEqual(['people', true]);
     await go('[data-quick-setup-next]');
     expect([step(editor), heading()]).toEqual(['layouts', true]);
     await go('[data-quick-setup-back]');
-    expect([step(editor), heading()]).toEqual(['calendars', true]);
+    expect([step(editor), heading()]).toEqual(['people', true]);
     root(editor).activeElement!.dispatchEvent(
       new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, composed: true }),
     );
@@ -1146,7 +1176,7 @@ describe('Quick Setup', () => {
     expect(shownConfig(editor)).toMatchObject({
       agenda: { list: { weather: { position: 'date' } } },
     });
-    expect(reviewRows(editor)).toContain('View Switcher offers: Agenda, Grid, Month, and Year');
+    expect(reviewRows(editor)).toContain('Layout Switcher offers: Agenda, Grid, Month, and Year');
   });
 
   it('reviews Grid by the mode it opens in, and names what the switcher offers', async () => {
@@ -1161,7 +1191,7 @@ describe('Quick Setup', () => {
     }
     const rows = reviewRows(editor);
     expect(rows.find((row) => row.startsWith('Layouts:'))).toMatch(/^Layouts: Grid · Day · 7:00/);
-    expect(rows).toContain('View Switcher offers: Agenda, Grid, and Year');
+    expect(rows).toContain('Layout Switcher offers: Agenda, Grid, and Year');
   });
 
   it('counts To-do among what the switcher offers, beside a single layout too', async () => {
@@ -1183,14 +1213,14 @@ describe('Quick Setup', () => {
       await click(editor, '[data-quick-setup-next]');
     }
     const rows = reviewRows(editor);
-    expect(rows).toContain('View Switcher offers: Grid and To-do');
-    expect(rows.find((row) => row.startsWith('Toolbar:'))).toContain('View Switcher');
+    expect(rows).toContain('Layout Switcher offers: Grid and To-do');
+    expect(rows.find((row) => row.startsWith('Toolbar:'))).toContain('Layout Switcher');
   });
 
   it('says what the example’s toolbar holds, and that calendars come next', async () => {
     const { editor } = await mount({ type: 'custom:calendar-card-pro' });
     await click(editor, '[data-quick-setup-open]');
-    expect(root(editor).querySelector('.quick-setup-note')).toBeNull();
+    expect(root(editor).querySelector('.quick-setup-note:not(.quick-setup-missing)')).toBeNull();
     await click(editor, '[data-story="small_card_big_picture"]');
     expect(root(editor).querySelector('.quick-setup-note')?.textContent).toContain(
       'The next step asks for your calendars.',
@@ -1200,7 +1230,7 @@ describe('Quick Setup', () => {
     await click(editor, '[data-quick-setup-next]');
     const form = formsOf(editor, CHASSIS).find(({ schema }) => schema[0].name === 'show_toolbar')!;
     expect(form.computeHelper!(form.schema[0])).toBe(
-      'In this example: Date Navigation, View Switcher, Mode Button, and Open Full Size.',
+      'In this example: Date Navigation, Layout Switcher, Mode Button, and Open Full Size.',
     );
   });
 
@@ -1337,7 +1367,7 @@ describe('Quick Setup', () => {
     keepInView.mockRestore();
     expect(shown).toEqual([
       'story: quick-setup wizard',
-      'calendars: quick-setup wizard',
+      'people: quick-setup wizard',
       'layouts: quick-setup wizard',
       'shared: quick-setup wizard',
       'weather: quick-setup wizard',

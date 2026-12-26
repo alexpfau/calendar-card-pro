@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type * as Types from '../src/config/types';
+import * as Logger from '../src/utils/logger';
 import * as Templates from '../src/utils/templates';
 
 /**
@@ -100,6 +101,49 @@ describe('template result and error handling', () => {
     // the assertion above is about the level and not about errors never firing.
     captured[0].handler({ error: 'TemplateSyntaxError', level: 'ERROR' });
     expect(onError).toHaveBeenCalledWith('TemplateSyntaxError');
+  });
+
+  it('passes a warning on once for each template, without the template itself', async () => {
+    const warn = vi.spyOn(Logger, 'warn').mockImplementation(() => undefined);
+    const { hass, captured } = makeHass();
+    const callbacks = { onResult: vi.fn(), onError: vi.fn() };
+    const secret = "{{ states('sensor.anna_diary') ~ mood }}";
+    await Templates.subscribeToTemplate(hass, secret, callbacks);
+    await Templates.subscribeToTemplate(hass, '{{ weekday }}', callbacks);
+    const undefinedIn = (name: string, template: string) => ({
+      error: `Template variable warning: '${name}' is undefined when rendering '${template}'`,
+      level: 'WARNING',
+    });
+    captured[0].handler(undefinedIn('mood', secret));
+    captured[0].handler(undefinedIn('mood', secret));
+    captured[1].handler(undefinedIn('weekday', '{{ weekday }}'));
+    expect(warn.mock.calls).toEqual(
+      ['mood', 'weekday'].map((name) => [
+        'Home Assistant warns of a template on this card: ' +
+          `Template variable warning: '${name}' is undefined`,
+      ]),
+    );
+    warn.mockRestore();
+  });
+
+  it('passes one on that came up again once somebody asked for warnings', async () => {
+    const host = globalThis as { calendarCardProLogLevel?: number };
+    const warn = vi.spyOn(Logger, 'warn').mockImplementation(() => undefined);
+    const { hass, captured } = makeHass();
+    await Templates.subscribeToTemplate(hass, '{{ late }}', {
+      onResult: vi.fn(),
+      onError: vi.fn(),
+    });
+    const warning = { error: "'late' is undefined when rendering '{{ late }}'", level: 'WARNING' };
+    host.calendarCardProLogLevel = 0;
+    captured[0].handler(warning);
+    expect(warn).not.toHaveBeenCalled();
+    host.calendarCardProLogLevel = 1;
+    captured[0].handler(warning);
+    captured[0].handler(warning);
+    expect(warn).toHaveBeenCalledOnce();
+    delete host.calendarCardProLogLevel;
+    warn.mockRestore();
   });
 
   it('returns no unsubscribe handle when there is nothing to subscribe to', async () => {

@@ -19,6 +19,7 @@ import {
   sameAssignees,
   sameBody,
   sameNotes,
+  storedBody,
   withAssignees,
   withPriority,
 } from './notes-line';
@@ -81,7 +82,8 @@ export function composeChange(
   change: NotesChange,
   limit?: number,
 ): { readonly description: string | null } | Reason {
-  const { body, line, newer } = parseNotes(description);
+  const read = parseNotes(description);
+  const { body, line, newer } = read;
   if (newer && (change.assignees || change.priority)) return 'newer';
   const moved = <T>(now: T, { from, to }: { from: T; to: T }, same: (a: T, b: T) => boolean) =>
     !same(now, from) && !same(now, to);
@@ -96,7 +98,7 @@ export function composeChange(
     ...(change.assignees && { assignees: change.assignees.to }),
     ...(change.priority && { priority: change.priority.to ?? null }),
   });
-  const written = composeNotes(change.body ? change.body.to : body, next);
+  const written = composeNotes(storedBody(read, change.body?.to), next);
   if (limit !== undefined && written !== null && [...written].length > limit) return 'too_long';
   return { description: written };
 }
@@ -112,7 +114,7 @@ export function composeChange(
 export function showsChange(description: string | null, change: NotesChange): boolean {
   const { body, line } = parseNotes(description);
   return (
-    (!change.body || sameBody(body, change.body.to)) &&
+    (!change.body || sameBody(body, parseNotes(change.body.to).body)) &&
     (!change.assignees || sameAssigneeOrder(assigneesOf(line), change.assignees.to)) &&
     (!change.priority || priorityOf(line) === change.priority.to)
   );
@@ -346,8 +348,8 @@ export function notesToSend(
   if (edit.body === undefined && !edit.assignees && edit.priority === undefined) {
     return stored || null;
   }
-  const { body, line } = parseNotes(stored);
-  return composeNotes(edit.body !== undefined ? edit.body : body, lineWith(line, edit));
+  const read = parseNotes(stored);
+  return composeNotes(storedBody(read, edit.body), lineWith(read.line, edit));
 }
 
 /**

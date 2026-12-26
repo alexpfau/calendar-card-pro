@@ -1255,7 +1255,7 @@ describe('an event kept from an earlier load that has since ended (backlog item 
     expect(content(card).textContent).toContain('Anna stand-up');
   });
 
-  it("keeps the days in grid where its band's +N stands for what it kept", async () => {
+  it("keeps the days in grid where its band's +N more stands for what it kept", async () => {
     const day = (summary: string) => ({
       summary,
       start: { date: '2026-06-17' },
@@ -1268,9 +1268,7 @@ describe('an event kept from an earlier load that has since ended (backlog item 
     );
 
     expect(failureNotice(card)).toContain('calendar.anna');
-    const last = content(card).querySelector('.grid-last');
-    expect(last?.querySelector('.grid-banner')?.textContent).toContain('Anna moving day');
-    expect(last?.querySelector('.grid-more')?.textContent?.trim()).toBe('+1');
+    expect(content(card).querySelector('.grid-more')?.textContent?.trim()).toBe('+2 more');
   });
 
   it('keeps the days folded where the compact limits hold back what it kept', async () => {

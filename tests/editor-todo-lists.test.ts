@@ -290,7 +290,7 @@ describe('lists on the overview and in search', () => {
     const editor = await mountEditor(listsAlone(['todo.chores', 'todo.groceries']), {
       hass: hass(),
     });
-    expect(blocks(editor).slice(0, 2)).toEqual(['calendars', 'starting_layout']);
+    expect(blocks(editor).slice(0, 2)).toEqual(['calendars', 'layouts']);
     const calendars = editor.shadowRoot!.querySelector('[data-heading="calendars"]')!;
     expect(
       [...calendars.querySelectorAll<HTMLElement>('[data-profile]')].map(
@@ -299,7 +299,7 @@ describe('lists on the overview and in search', () => {
     ).toEqual(['chores', 'groceries']);
     expect(calendars.querySelector('.cal-empty')).toBeNull();
     expect(calendars.querySelector('[data-focus="add"]')).not.toBeNull();
-    const layouts = editor.shadowRoot!.querySelector('[data-heading="starting_layout"]')!;
+    const layouts = editor.shadowRoot!.querySelector('[data-heading="layouts"]')!;
     expect(layouts.querySelector('.hint')?.textContent?.trim()).toBe(
       'Layouts apply once the card has a calendar.',
     );
@@ -313,7 +313,7 @@ describe('lists on the overview and in search', () => {
     );
     for (const [query, key, label] of [
       ['Show Completed To-dos', 'result:card:todos.show_completed', 'Show Completed To-dos'],
-      ['Starting Layout', 'result:overview:starting_layout', 'Starting Layout'],
+      ['Starting Layout', 'result:card:starting_layout', 'Starting Layout'],
     ]) {
       await searchFor(editor, query);
       const found = resultRows(editor).find((row) => row.key === key);
@@ -1051,7 +1051,7 @@ describe('the hints a card needs before it has a list (backlog item 583)', () =>
     await press(editor, 'move-to-lists:todo.groceries');
     expect(storedEntries(lastConfig(editor))).toEqual([]);
     expect(written(editor)).toEqual(['todo.groceries']);
-    const layouts = editor.shadowRoot!.querySelector('[data-heading="starting_layout"]');
+    const layouts = editor.shadowRoot!.querySelector('[data-heading="layouts"]');
     expect(layouts?.querySelector('.hint')?.textContent?.trim()).toBe(
       'Layouts apply once the card has a calendar.',
     );

@@ -74,7 +74,37 @@ const PAGE_STORE_LIMIT = 16;
  *
  * Module state, so every card on the page shares it, as they share `localStorage`.
  */
-const pageStore = new Map<string, { entry: Types.CacheEntry; writeGeneration: number }>();
+const pageStore = new Map<
+  string,
+  { entry: Types.CacheEntry; writeGeneration: number; joined: boolean; reading: number }
+>();
+
+/** How often somebody had each calendar read anew (`readAnew`), by entity id. */
+const refreshes = new Map<string, number>();
+
+/** The `readingOf` each window a card opens with was asked for at, by its cache key. */
+const homeReadings = new Map<string, number>();
+
+/**
+ * How often calendars were refreshed, or said themselves that their events changed. An answer asked
+ * for at an earlier count may hold what has changed since.
+ */
+function readingOf(entityIds: readonly string[]): number {
+  return entityIds.reduce(
+    (sum, id) => sum + (refreshes.get(id) ?? 0),
+    LiveCalendars.eventChanges(entityIds),
+  );
+}
+
+/**
+ * Has every window held for some calendars asked for again before it is relied on, as somebody
+ * refreshes the card.
+ *
+ * @param entityIds The calendars
+ */
+export function readAnew(entityIds: readonly string[]): void {
+  for (const id of entityIds) refreshes.set(id, (refreshes.get(id) ?? 0) + 1);
+}
 
 /**
  * Forget every window kept in memory: paged windows, and those storage refused
@@ -83,6 +113,8 @@ const pageStore = new Map<string, { entry: Types.CacheEntry; writeGeneration: nu
 export function clearPageStore(): void {
   pageStore.clear();
   heldEntries.clear();
+  homeReadings.clear();
+  refreshes.clear();
 }
 
 /**
@@ -158,7 +190,8 @@ function readHeldEntry(key: string): Types.CacheEntry | null {
  * A paged entry older than a calendar write made since its request started is dropped
  * rather than drawn: the write may have touched it, and unlike the window a card opens with,
  * no card on the page refreshes it. The write generation lives on `globalThis`, so this holds
- * for writes made through another copy of the card as well.
+ * for writes made through another copy of the card as well. One from before a refresh or a pushed
+ * change (`readingOf`) reads as expired: it is drawn while it is asked for again.
  *
  * The window a card opens with is read from `localStorage`, or from memory where storage
  * refused it (`heldEntries`), whichever is newer: a write refused for want of space leaves the
@@ -190,7 +223,9 @@ function readStoredEntry(store: CacheStore, key: string): Types.CacheEntry | nul
   // Most recently used last, so the oldest is the first to go.
   pageStore.delete(key);
   pageStore.set(key, held);
-  return held.entry;
+  return held.reading === readingOf(entryCalendars(held.entry))
+    ? held.entry
+    : { ...held.entry, expired: true };
 }
 
 /**
@@ -200,24 +235,234 @@ function readStoredEntry(store: CacheStore, key: string): Types.CacheEntry | nul
  * @param key Cache key
  * @param entry Entry to store
  * @param writeGeneration The write generation its request started at
+ * @param reading `readingOf` its calendars as its request started
+ * @param joined Whether it is made of other entries (`joinHeldDays`)
  */
 function writeStoredEntry(
   store: CacheStore,
   key: string,
   entry: Types.CacheEntry,
   writeGeneration: number,
+  reading: number,
+  joined = false,
 ): void {
   if (store === 'persistent') {
+    homeReadings.set(key, reading);
     if (writeCacheEntry(key, entry)) heldEntries.delete(key);
     else holdEntry(key, entry, writeGeneration);
     return;
   }
 
   pageStore.delete(key);
-  pageStore.set(key, { entry, writeGeneration });
+  pageStore.set(key, { entry, writeGeneration, joined, reading });
   while (pageStore.size > PAGE_STORE_LIMIT) {
-    pageStore.delete(pageStore.keys().next().value as string);
+    // One made of others first, since it can be made of them again.
+    const [oldest] = pageStore.keys();
+    const made = [...pageStore].find(([other, { joined }]) => joined && other !== key);
+    pageStore.delete(made ? made[0] : oldest);
   }
+}
+
+/** A load, as its events are asked for and kept. */
+export interface StoredLoad {
+  readonly config: Types.Config;
+  readonly instanceId: string;
+}
+
+/**
+ * The entries in memory, and the one a card opens with, that hold days for the same calendars, whole and
+ * as current as an answer is trusted to be, first days first.
+ */
+function wholeEntries(
+  hass: Types.Hass,
+  config: Types.Config,
+  home: StoredLoad,
+): Array<{ entry: Types.CacheEntry; start: number; end: number }> {
+  const ids = calendarEntityIds(config.entities);
+  const now = Date.now();
+  const { cacheKey } = resolveRequest(hass, home.config, home.instanceId, 'persistent');
+  const read = readingOf(calendarEntityIds(home.config.entities));
+  const opens = (homeReadings.get(cacheKey) ?? 0) === read;
+  const entries = [...pageStore.keys()].map((key) => readStoredEntry('page', key));
+  return [opens ? readStoredEntry('persistent', cacheKey) : null, ...entries]
+    .flatMap((entry) => {
+      const whole =
+        entry?.window &&
+        !(entry.failedEntities?.length ?? 0) &&
+        !isEntryDue(entry, config, undefined, now) &&
+        ids.every((id) => lastSuccessOf(entry, id) !== undefined);
+      if (!whole) return [];
+      return {
+        entry,
+        start: Zone.parse(entry.window!.start).getTime(),
+        end: Zone.parse(entry.window!.end).getTime(),
+      };
+    })
+    .sort((one, other) => one.start - other.start);
+}
+
+/**
+ * Which of a load's days no other load holds.
+ *
+ * @param hass Home Assistant instance
+ * @param config The load's configuration
+ * @param home The load the card opens with
+ * @param coming Loads on their way, whose days count as held
+ * @returns The first of them and how many there are up to the last, or null where every day is held
+ */
+export function missingDays(
+  hass: Types.Hass,
+  config: Types.Config,
+  home: StoredLoad,
+  coming: ReadonlyArray<{ start: number; end: number }> = [],
+): { first: Date; days: number } | null {
+  const { window } = resolveRequest(hass, config, '', 'page');
+  const end = window.end.getTime();
+  let held = window.start.getTime();
+  let first: number | null = null;
+  let last = held;
+  const others = [...wholeEntries(hass, config, home), ...coming, { start: end, end }];
+  for (const each of others.sort((one, other) => one.start - other.start)) {
+    if (each.start > held && held < end) {
+      first ??= held;
+      last = Math.min(each.start, end);
+    }
+    held = Math.max(held, each.end);
+  }
+  if (first === null) return null;
+  const from = new Date(first);
+  return { first: from, days: FormatUtils.getCalendarDayDiff(from, new Date(last)) };
+}
+
+/**
+ * Makes a load of the days other loads hold, as an answer to its own request would be kept. Only of
+ * loads that say the same of every event two of them should hold: where one was renamed, moved or
+ * deleted between them, or anything else differs, nobody can tell which other events did too.
+ *
+ * @param hass Home Assistant instance
+ * @param load The load
+ * @param home The load the card opens with
+ * @returns Whether every day of it was held, by loads that agree
+ */
+export function joinHeldDays(hass: Types.Hass, load: StoredLoad, home: StoredLoad): boolean {
+  if (missingDays(hass, load.config, home)) return false;
+  const { window, cacheKey } = resolveRequest(hass, load.config, load.instanceId, 'page');
+  // The latest first, and of the older ones only those with days it lacks.
+  let lacking = [{ start: window.start.getTime(), end: window.end.getTime() }];
+  const whole = wholeEntries(hass, load.config, home);
+  const parts = [...whole]
+    .sort((one, other) => other.entry.timestamp - one.entry.timestamp)
+    .filter(({ start, end }) => {
+      if (!lacking.some((gap) => start < gap.end && end > gap.start)) return false;
+      lacking = lacking
+        .flatMap((gap) => [
+          { start: gap.start, end: Math.min(gap.end, start) },
+          { start: Math.max(gap.start, end), end: gap.end },
+        ])
+        .filter((gap) => gap.start < gap.end);
+      return true;
+    });
+  const ids = calendarEntityIds(load.config.entities);
+  const shared = (one: (typeof parts)[number], other: (typeof parts)[number]) =>
+    ids.map((id) =>
+      LiveCalendars.fingerprintEvents(
+        one.entry.events.filter(
+          (event) => event._entityId === id && fallsIn(event, one) && fallsIn(event, other),
+        ),
+      ),
+    );
+  const agree = parts.every((one, at) =>
+    parts.slice(at + 1).every((other) => {
+      const said = shared(other, one);
+      return shared(one, other).every((events, index) => events === said[index]);
+    }),
+  );
+  if (!agree || namesApart(parts, whole)) return false;
+
+  const lastSuccess: Record<string, number> = {};
+  for (const id of ids) {
+    lastSuccess[id] = Math.min(...parts.map(({ entry }) => lastSuccessOf(entry, id)!));
+  }
+  const from = { start: window.start.getTime(), end: window.end.getTime() };
+  writeStoredEntry(
+    'page',
+    cacheKey,
+    {
+      // Each from the first load that has it, twice where that answer has it twice.
+      events: parts.flatMap((part, at) =>
+        part.entry.events.filter(
+          (event) =>
+            ids.includes(event._entityId!) &&
+            fallsIn(event, from) &&
+            fallsIn(event, part) &&
+            !parts.slice(0, at).some((earlier) => fallsIn(event, earlier)),
+        ),
+      ),
+      timestamp: Math.min(...parts.map(({ entry }) => entry.timestamp)),
+      window: { start: window.start.toISOString(), end: window.end.toISOString() },
+      lastSuccess,
+    },
+    currentWriteGeneration(),
+    readingOf(ids),
+    true,
+  );
+  return true;
+}
+
+/** The occurrence an event is, in whichever calendar, by what Home Assistant tells it by. */
+const occurrenceOf = ({ uid, recurrence_id: id, rrule }: Types.CalendarEventData): string | null =>
+  uid && (id || !rrule) ? JSON.stringify([uid, id ?? '']) : null;
+
+/**
+ * Whether loads tell of the same occurrence differently, as where it was moved from the days of one
+ * to those of another. A uid alone that one load holds twice is a series', whose occurrences the
+ * calendar doesn't tell apart, and says nothing.
+ *
+ * What no identity gives away stays unseen until its load is due: an event without a uid moved
+ * that way, or one deleted that a single load holds.
+ *
+ * @param parts The loads to be joined
+ * @param held Every load held, which may show that a uid is a series'
+ */
+function namesApart(
+  parts: ReadonlyArray<{ entry: Types.CacheEntry }>,
+  held: ReadonlyArray<{ entry: Types.CacheEntry }>,
+): boolean {
+  if (parts.length < 2) return false;
+  const byOccurrence = (events: Types.CalendarEventData[]) => {
+    const found = new Map<string, Types.CalendarEventData[]>();
+    for (const event of events) {
+      const key = occurrenceOf(event);
+      if (key !== null) found.set(key, [...(found.get(key) ?? []), event]);
+    }
+    return found;
+  };
+  const series = new Set(
+    held.flatMap(({ entry }) =>
+      [...byOccurrence(entry.events)]
+        .filter(([, events]) => events.length > 1 && !events[0].recurrence_id)
+        .map(([key]) => key),
+    ),
+  );
+  const told = new Map<string, string>();
+  return parts.some(({ entry }) =>
+    [...byOccurrence(entry.events)].some(([key, events]) => {
+      if (series.has(key)) return false;
+      const now = LiveCalendars.fingerprintEvents(events);
+      const before = told.get(key) ?? now;
+      told.set(key, now);
+      return before !== now;
+    }),
+  );
+}
+
+/** Whether some of an event is in a window, as Home Assistant is asked for it. */
+function fallsIn({ start, end }: Types.CalendarEventData, window: { start: number; end: number }) {
+  const at = (edge: { dateTime?: string; date?: string }) =>
+    edge.dateTime ? Zone.parse(edge.dateTime) : FormatUtils.parseAllDayDate(edge.date ?? '');
+  const from = at(start).getTime();
+  const until = Math.max(at(end).getTime(), from + 1);
+  return from < window.end && until > window.start;
 }
 
 /**
@@ -256,6 +501,8 @@ interface InFlightRequest {
   load: EventLoad;
   /** `LiveCalendars.changeCount()` when it started: it may hold events from before any later. */
   liveChanges: number;
+  /** `readingOf` its calendars when it started. */
+  reading: number;
 }
 
 /**
@@ -411,6 +658,7 @@ export function readEventSnapshot(
   return {
     ...resultFromEntry(entry, paintableEvents(entry, now), config, request.firstDayOfWeek),
     due: isEntryDue(entry, config, request.window, now),
+    outdated: entry.expired === true,
     inFlight: inFlightRawFetches.has(request.signature),
   };
 }
@@ -676,6 +924,7 @@ function startRawFetch(
     watchers: new Set(),
     load,
     liveChanges: LiveCalendars.changeCount(),
+    reading: readingOf(calendarEntityIds(config.entities)),
   } as unknown as InFlightRequest;
   inFlight.promise = fetchRawEvents(hass, config, request, seq, failureCountHint, inFlight).finally(
     () => {
@@ -819,7 +1068,13 @@ async function fetchRawEvents(
   if (inFlight.expired) entry.expired = true;
 
   if (latestRequestSeq.get(`${request.store}|${request.cacheKey}`) === seq) {
-    writeStoredEntry(request.store, request.cacheKey, entry, inFlight.writeGeneration);
+    writeStoredEntry(
+      request.store,
+      request.cacheKey,
+      entry,
+      inFlight.writeGeneration,
+      inFlight.reading,
+    );
   } else {
     Logger.info('A newer request for the same calendars has started; not caching this response');
   }

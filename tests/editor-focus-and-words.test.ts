@@ -13,12 +13,12 @@ import {
   entryAction,
   fakeHass,
   goEntry,
-  goOverview,
   goPage,
   helperOf,
   keysOf,
   lastConfig,
   mountEditor,
+  openPageOf,
 } from './helpers/editor-host';
 import * as Config from '../src/config/config';
 
@@ -214,13 +214,16 @@ describe('focus', () => {
     });
     const [anna] = keysOf(editor, 'entry');
     const radios = (): HTMLInputElement[] => [
-      ...editor.shadowRoot!.querySelectorAll<HTMLInputElement>('input[name="view"]'),
+      ...editor.shadowRoot!.querySelectorAll<HTMLInputElement>(
+        '[data-field="card:starting_layout"] input',
+      ),
     ];
     const checked = (): string | undefined => radios().find((input) => input.checked)?.value;
+    await openPageOf(editor, 'card:starting_layout');
     expect(checked()).toBe('grid');
 
     await entryAction(editor, anna, 'twice');
-    await goOverview(editor);
+    await openPageOf(editor, 'card:starting_layout');
     expect(checked()).toBe('grid');
 
     // The browser can uncheck a radio behind Lit's back, as Home Assistant showed after

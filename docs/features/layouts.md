@@ -1,7 +1,7 @@
 # Choose a Layout
 
 The card draws the same events in four layouts. `view` picks the one it opens in, and the
-[view switcher](/features/header-toolbar#switching-between-layouts) lets anyone at the dashboard
+[layout switcher](/features/header-toolbar#switching-between-layouts) lets anyone at the dashboard
 change it.
 
 ## 🗺️ The Four Layouts
@@ -22,11 +22,11 @@ view: column
 | [Month](/features/month-view)    | `month`  | Six weeks at a glance, as on a wall calendar; on a phone, a narrow month with the chosen day's events under it |
 
 - **Columns and Grid need room.** On a card too narrow for even their fewest days, they draw a
-  list instead, and switch back once there is room. The view switcher marks List meanwhile, as
+  list instead, and switch back once there is room. The layout switcher marks List meanwhile, as
   that is what it shows.
 - **Month shows six weeks**, or [the coming weeks](/features/month-view#the-coming-weeks) in a
   count of its own, whatever `days_to_show` says.
-- **One card can offer all four.** With the [toolbar](/features/header-toolbar) on, the view
+- **One card can offer all four.** With the [toolbar](/features/header-toolbar) on, the layout
   switcher offers every layout, and
   [each device remembers](/features/header-toolbar#what-each-device-remembers) the one picked on it.
 - **The agenda has a short form.** [Summary](/features/summary-view), `agenda → mode: summary`,
@@ -133,7 +133,7 @@ never loads anything. The rest of the card follows the layout on screen:
   the days dropped; without it, Columns keeps every day or draws a list.
 - `hide_when_empty` judges the layout on screen, the list a narrow card falls back to
   included, so a week with nothing on the grid hides the card even though its list would show
-  something next week. While a layout picked with the view switcher is on screen, an event in
+  something next week. While a layout picked with the layout switcher is on screen, an event in
   `view`'s own layout keeps the card too, so the switcher back stays in reach.
 
 **→ [Column View](/features/column-view)** — what column may override, and what it ignores.

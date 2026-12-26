@@ -542,8 +542,8 @@ describe('what each button is named', () => {
     ]);
     const reported = () =>
       vi
-        .mocked(Logger.debug)
-        .mock.calls.filter(([message]) => String(message).includes('has no name')).length;
+        .mocked(Logger.warn)
+        .mock.calls.filter(([message]) => String(message).includes('has no "name"')).length;
     expect(reported()).toBe(2);
 
     card.isExpanded = !card.isExpanded;

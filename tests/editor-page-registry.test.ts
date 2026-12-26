@@ -175,6 +175,7 @@ const APPROVED_MAP: ReadonlyArray<
       'layout:month.modes A M',
       'layout:month.weeks A M',
       'layout:month.scroll A M',
+      'layout:month.narrow_scroll A M',
     ],
   ],
   // Start Date's home is Events, Weather & Language; its copy here is in BORROWED_MAP.
@@ -257,8 +258,6 @@ const APPROVED_MAP: ReadonlyArray<
       'card:toolbar.search T',
       'card:toolbar.overlay T',
       'card:toolbar.navigation T',
-      // View Switcher's qualifier line: its layouts, as checkboxes under the chips.
-      'card:toolbar.view_switcher_layouts Q',
       'card:toolbar.size A',
     ],
   ],
@@ -726,12 +725,14 @@ const APPROVED_MAP: ReadonlyArray<
     '',
     ['actions:refresh_interval A', 'actions:refresh_on_navigate A'],
   ],
+  ['Start & Layout Switcher', 'Wide Cards', '', ['card:starting_layout E']],
   [
-    'Narrow Start',
-    'Start',
+    'Start & Layout Switcher',
+    'Narrow Cards',
     '',
     ['card:narrow.view E', 'card:narrow.mode E', 'card:narrow.below E'],
   ],
+  ['Start & Layout Switcher', 'Layout Switcher', '', ['card:toolbar.view_switcher_layouts E']],
   ['Year', 'What a Year Shows', '', ['card:year.sources E']],
   [
     'Year',
@@ -922,8 +923,9 @@ describe('the page registry places every built field exactly once', () => {
     // Then which mode Agenda opens in, which viewers can pick, and Summary's Lines per Day (764).
     // Then Year's eight (777), and full size's mode and those viewers can pick (764), and Grid's
     // two with Lanes On and Off (764).
-    expect(BUILT.size).toBe(343);
-    expect(PLACED).toHaveLength(343);
+    // Then Starting Layout, which stood on the overview until it had a page (764).
+    expect(BUILT.size).toBe(345);
+    expect(PLACED).toHaveLength(345);
   });
 
   it('has no field built but unplaced', () => {
@@ -1040,6 +1042,8 @@ const BORROWED_MAP: ReadonlyArray<string> = [
   'Card & Header › To-do Text: events:event_font_size copy',
   'Card & Header › To-do Text: events:time_font_size copy',
   'Card & Header › To-do Text: events:time_two_digit_hours copy',
+  // Which layouts the switcher offers stands beside what the card opens in (item 764).
+  'Card & Header › Toolbar: card:toolbar.view_switcher_layouts reference',
   'Days › Date: content:secondary_calendar_mode reference',
   'Days › Weeks: content:first_day_of_week reference',
   'Event Appearance › Visible Event Parts: content:time_format reference',
@@ -1074,6 +1078,11 @@ describe('a whole-card setting drawn on a topic', () => {
           [['size_spacing', 'events'].includes(placementOf(id)?.page as string), page],
           id,
         ).toEqual([true, 'card_header']);
+        continue;
+      }
+      // The switcher's layouts are named beside the chip that draws it.
+      if (id === 'card:toolbar.view_switcher_layouts') {
+        expect([placementOf(id)?.page, page]).toEqual(['start', 'card_header']);
         continue;
       }
       // A to-do setting names its counterpart across the pages no layout owns, To-dos among them:
@@ -1134,7 +1143,7 @@ describe('the page registry is consistent with itself', () => {
       'weather',
       'todos',
       'taps_refresh',
-      'narrow_cards',
+      'start',
       'year',
       'full_size',
     ]);
@@ -1226,7 +1235,7 @@ describe('the page registry is consistent with itself', () => {
 
   it('cross-links to headings that exist', () => {
     const links = HEADINGS.flatMap((heading) => (heading.crossLink ? [heading.crossLink] : []));
-    expect(links).toHaveLength(2);
+    expect(links).toHaveLength(3);
     for (const link of links) {
       const target = PAGES.find((page) => page.id === link.page);
       expect(
@@ -1244,6 +1253,8 @@ describe('the page registry is consistent with itself', () => {
       'own-buttons',
       'rules',
       'split',
+      'start-modes',
+      'start-widths',
       'todo-facts',
       'todos-full-size-link',
     ]);
@@ -1291,7 +1302,7 @@ describe('the page registry is consistent with itself', () => {
       'card_header',
       'events_weather_language',
       'todos',
-      'narrow_cards',
+      'start',
       'year',
       'full_size',
     ]);

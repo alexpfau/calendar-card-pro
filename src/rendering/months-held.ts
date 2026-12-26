@@ -12,13 +12,15 @@ import * as FormatUtils from '../utils/format';
 import * as LiveCalendars from '../utils/live-calendars';
 import * as Logger from '../utils/logger';
 import * as MonthDay from '../utils/month-day';
-import * as Zone from '../utils/zone';
 
 /** What the held months ask of the card. */
 export interface MonthsHeldHost {
   effectiveLanguage(): string;
   hass(): Types.Hass | undefined;
-  pageLoad(day: Date): PageLoad;
+  /** The load the card opens with. */
+  homeLoad(): EventUtils.StoredLoad;
+  /** The page a day is on, held for that many days at least, or `alone` for no others. */
+  pageLoad(day: Date, days?: number, alone?: boolean): PageLoad;
   requestUpdate(): void;
   shownOf(events: Types.CalendarEventData[]): Types.CalendarEventData[];
 }
@@ -31,9 +33,18 @@ export interface MonthLists {
   readonly loaded: ReadonlyArray<Types.CalendarEventData>;
 }
 
-interface HeldMonth {
-  /** The month's 1st. */
+/** Days to hold beside the page: a month, or some weeks, which a page's own load covers. */
+export interface HeldSpan {
   readonly first: Date;
+  readonly days: number;
+  /**
+   * Has only those days asked for that no other load holds: `days` for a load of these alone, `page` for
+   * the page they are, once the others are there. Without it the page is loaded as it would be itself.
+   */
+  readonly joins?: 'days' | 'page';
+}
+
+interface HeldMonth extends HeldSpan {
   readonly load: PageLoad;
   result?: Types.EventFetchResult;
   /** The request under way, or the last one made. */
@@ -47,7 +58,19 @@ interface HeldMonth {
   drift: string;
   /** Its days as last listed, and what they were listed from. */
   lists?: { readonly from: ReadonlyArray<unknown>; readonly lists: MonthLists };
+  /** The same as a wide month draws them (`heldWeeks`). */
+  weeks?: { readonly from: ReadonlyArray<unknown>; readonly weeks: HeldWeeks };
 }
+
+/** Days as a wide month draws them, and what may be said of an empty one. */
+export interface HeldWeeks {
+  /** Those with events. */
+  readonly days: ReadonlyArray<Types.EventsByDay>;
+  readonly emptyDays: EmptyDays;
+}
+
+const keyOf = ({ first, days, joins }: HeldSpan): string =>
+  `${FormatUtils.getLocalDateKey(first)} ${days} ${joins}`;
 
 const storeOf = ({ page }: PageLoad): 'persistent' | 'page' =>
   page === null ? 'persistent' : 'page';
@@ -63,6 +86,81 @@ const BESIDE = 4;
 const same = (one: ReadonlyArray<unknown>, other: ReadonlyArray<unknown>): boolean =>
   one.length === other.length && one.every((each, index) => each === other[index]);
 
+/** What may be said of a day without events, by which of its calendars answered. */
+function emptyDaysOf(month: HeldMonth, result: Types.EventFetchResult): EmptyDays {
+  const failed = new Set(result.failedEntities);
+  if (failed.size === 0) return 'known';
+  const ids = EventUtils.calendarEntityIds(month.load.config.entities);
+  return ids.some((id) => !failed.has(id)) ? 'partial' : 'unknown';
+}
+
+/** Loads on their way for others to be made of (`joinLoad`): whose calendars, from when until when. */
+const coming = new Set<{ ids: string; start: number; end: number; came: Promise<unknown> }>();
+
+/** Asks for a load that others may be made of. */
+function askFor(
+  hass: Types.Hass,
+  { config, instanceId }: PageLoad,
+): Promise<Types.EventFetchResult> {
+  const { entityIds, window } = EventUtils.liveScope(hass, config);
+  const came = EventUtils.fetchEventData(hass, config, instanceId, 'network', 0, undefined, 'page');
+  const [start, end] = [window.start.getTime(), window.end.getTime()];
+  const own = { ids: entityIds.join(), start, end, came };
+  coming.add(own);
+  void came.catch(() => {}).then(() => coming.delete(own));
+  return came;
+}
+
+/** What joining a load asks of the card. */
+type JoinHost = Pick<MonthsHeldHost, 'hass' | 'homeLoad' | 'pageLoad'>;
+
+/** The loads on their way that hold some of a load's days, and what then is still missing of it. */
+function lackingOf(host: JoinHost, hass: Types.Hass, config: Types.Config) {
+  const { entityIds, window } = EventUtils.liveScope(hass, config);
+  const [ids, from, until] = [entityIds.join(), window.start.getTime(), window.end.getTime()];
+  const others = [...coming].filter(
+    (each) => each.ids === ids && each.start < until && each.end > from,
+  );
+  const missing = EventUtils.missingDays(hass, config, host.homeLoad(), others);
+  return { others, missing, whole: missing !== null && missing.days >= config.days_to_show };
+}
+
+/**
+ * Has a load's events in the store without asking for a day another load holds or is about to.
+ *
+ * @param host - The card
+ * @param load - The load
+ * @returns Whether they are, once what was missing has come; false where all of it was, or it failed
+ */
+export async function joinLoad(host: JoinHost, load: PageLoad): Promise<boolean> {
+  const hass = host.hass();
+  if (!hass) return false;
+  const { others, missing, whole } = lackingOf(host, hass, load.config);
+  if (whole) return false;
+  const waits = others.map(({ came }) => came);
+  if (missing) waits.push(askFor(hass, host.pageLoad(missing.first, missing.days, true)));
+  await Promise.allSettled(waits);
+  return EventUtils.joinHeldDays(hass, load, host.homeLoad());
+}
+
+/**
+ * The same for a page asked for, which is loaded as any other where none of its days is held.
+ *
+ * @param host - The card
+ * @param load - The page's load
+ * @returns The way it is joined, or null where the page can be loaded now
+ */
+export function joinPage(host: JoinHost, load: PageLoad): Promise<boolean> | null {
+  const hass = host.hass();
+  if (!hass || EventUtils.readEventSnapshot(hass, load.config, load.instanceId, 'page'))
+    return null;
+  if (EventUtils.joinHeldDays(hass, load, host.homeLoad())) return null;
+  if (!lackingOf(host, hass, load.config).whole) return joinLoad(host, load);
+  // The page's own request joins this one, which the pages turned to next are made of too.
+  void askFor(hass, load).catch(() => {});
+  return null;
+}
+
 export class MonthsHeld {
   private readonly _months = new Map<string, HeldMonth>();
   /** The months on their way, dropped ones too, and whether a reader rested on each. */
@@ -75,21 +173,21 @@ export class MonthsHeld {
    * Holds these months and no others: asks for those not held yet, or due again, as far as others are
    * not still on their way. The rest follow as those come.
    *
-   * @param firsts - Each month's 1st, the one being read first
+   * @param spans - The days of each, the one being read first
    * @param rests - Whether the reader rests on the first, which then waits for hardly any
    * @returns Whether one was at hand, so it can be drawn
    */
-  holdMonths(firsts: ReadonlyArray<Date>, rests: boolean): boolean {
-    const keys = new Set(firsts.map(FormatUtils.getLocalDateKey));
+  holdMonths(spans: ReadonlyArray<HeldSpan>, rests: boolean): boolean {
+    const keys = new Set(spans.map(keyOf));
     for (const [key, month] of this._months) {
       if (!keys.has(key)) this._drop(key, month);
     }
-    return firsts.map((first, index) => this._hold(first, rests && index === 0)).includes(true);
+    return spans.map((span, index) => this._hold(span, rests && index === 0)).includes(true);
   }
 
-  private _hold(first: Date, rested: boolean): boolean {
-    const key = FormatUtils.getLocalDateKey(first);
-    const load = this._host.pageLoad(first);
+  private _hold(span: HeldSpan, rested: boolean): boolean {
+    const key = keyOf(span);
+    const load = this._host.pageLoad(span.first, span.days, span.joins === 'days');
     let month = this._months.get(key);
     // Another configuration, day or first weekday loads another window.
     if (month && month.load.config !== load.config) {
@@ -97,12 +195,11 @@ export class MonthsHeld {
       month = undefined;
     }
     if (!month) {
-      month = { first, load, waits: false, due: true, releases: [], drift: '' };
+      month = { ...span, load, waits: false, due: true, releases: [], drift: '' };
       this._months.set(key, month);
       // At once where it is at hand, so a month that was the card's page a moment ago stays drawn.
       const hass = this._host.hass();
-      const kept =
-        hass && EventUtils.readEventSnapshot(hass, load.config, load.instanceId, storeOf(load));
+      const kept = hass && this._stored(hass, month);
       if (kept) {
         this._answer(month, kept);
         month.due = kept.due || kept.inFlight;
@@ -118,8 +215,22 @@ export class MonthsHeld {
     return false;
   }
 
+  /** What the store has of it, made of what other loads hold where it may be. */
+  private _stored(hass: Types.Hass, { load, joins }: HeldMonth): Types.EventSnapshot | null {
+    const read = () =>
+      EventUtils.readEventSnapshot(hass, load.config, load.instanceId, storeOf(load));
+    const own = read();
+    if (!joins || load.page === null) return own;
+    // One from before a change is asked for again rather than drawn beside what is newer.
+    if (own && !own.outdated) return own;
+    return EventUtils.joinHeldDays(hass, load, this._host.homeLoad()) ? read() : null;
+  }
+
   private _askDue(month: HeldMonth, rested: boolean): void {
     if (!month.due || month.waits) return;
+    // A page is made of the days around it, which may be on their way.
+    const others = [...this._months.values()].filter((other) => other !== month);
+    if (month.joins === 'page' && others.some(({ due, waits }) => due || waits)) return;
     const ahead = [...this._underWay.values()].filter((other) => !other).length;
     if (rested ? this._underWay.size > BESIDE : ahead >= AHEAD) return;
     this._ask(month, 'network');
@@ -143,12 +254,20 @@ export class MonthsHeld {
   private _ask(month: HeldMonth, load: EventUtils.EventLoad, afterWrite?: number): void {
     const hass = this._host.hass();
     if (!hass) return;
-    const { config, instanceId } = month.load;
+    const { config, instanceId, page } = month.load;
+    const joins = month.joins !== undefined && page !== null && !month.result;
     const asked = (month.asked = {});
     month.waits = true;
     month.due = false;
     this._underWay.set(asked, false);
-    EventUtils.fetchEventData(hass, config, instanceId, load, 0, afterWrite, storeOf(month.load))
+    const whole = () =>
+      EventUtils.fetchEventData(hass, config, instanceId, load, 0, afterWrite, storeOf(month.load));
+    (joins && load === 'network'
+      ? joinLoad(this._host, month.load)
+          .catch(() => false)
+          .then((joined) => (joined && this._stored(hass, month)) || askFor(hass, month.load))
+      : whole()
+    )
       .catch((error: unknown): Types.EventFetchResult => {
         Logger.error('Failed to load a month beside the page:', error);
         const now = Date.now();
@@ -185,13 +304,13 @@ export class MonthsHeld {
   }
 
   /**
-   * A month's days as the card draws them.
+   * Its days as the card draws them.
    *
-   * @param first - The month's 1st
-   * @returns Them, or undefined until its events are there
+   * @param span - The days
+   * @returns Them, or undefined until their events are there
    */
-  monthLists(first: Date): MonthLists | undefined {
-    const month = this._months.get(FormatUtils.getLocalDateKey(first));
+  monthLists(span: HeldSpan): MonthLists | undefined {
+    const month = this._months.get(keyOf(span));
     const result = month?.result;
     if (!month || !result) return undefined;
     const hass = this._host.hass();
@@ -199,24 +318,63 @@ export class MonthsHeld {
     const events = this._host.shownOf(result.events);
     const from = [events, result, language, hass?.locale, hass?.config];
     if (month.lists && same(month.lists.from, from)) return month.lists.lists;
-    const failed = new Set(result.failedEntities);
-    const answered = EventUtils.calendarEntityIds(month.load.config.entities).some(
-      (id) => !failed.has(id),
-    );
     const lists: MonthLists = {
       days: MonthDay.monthDayLists(
         events,
         month.load.drawn,
-        first,
-        MonthDay.daysInMonth(Zone.year(first), Zone.month(first)),
+        month.first,
+        month.days,
         language,
         hass,
       ),
-      emptyDays: failed.size === 0 ? 'known' : answered ? 'partial' : 'unknown',
+      emptyDays: emptyDaysOf(month, result),
       loaded: result.events,
     };
     month.lists = { from, lists };
     return lists;
+  }
+
+  /**
+   * Its days as a wide month draws them, bars and lines.
+   *
+   * @param span - The days
+   * @returns Them, or undefined until their events are there
+   */
+  heldWeeks(span: HeldSpan): HeldWeeks | undefined {
+    const month = this._months.get(keyOf(span));
+    const result = month?.result;
+    if (!month || !result) return undefined;
+    const hass = this._host.hass();
+    const language = this._host.effectiveLanguage();
+    const events = this._host.shownOf(result.events);
+    const { drawn } = month.load;
+    const from = [events, result, drawn, language, hass?.locale, hass?.config];
+    if (month.weeks && same(month.weeks.from, from)) return month.weeks.weeks;
+    const config = {
+      ...drawn,
+      start_date: FormatUtils.getLocalDateKey(month.first),
+      days_to_show: month.days,
+    };
+    const weeks = {
+      days: EventUtils.groupEventsByDay(events, config, true, language, 'month', hass),
+      emptyDays: emptyDaysOf(month, result),
+    };
+    month.weeks = { from, weeks };
+    return weeks;
+  }
+
+  /**
+   * The events of a day held, as they were loaded.
+   *
+   * @param day - The day
+   * @returns Every event of its load, or undefined where none holds it
+   */
+  heldEvents(day: Date): ReadonlyArray<Types.CalendarEventData> | undefined {
+    for (const { first, days, result } of this._months.values()) {
+      const at = FormatUtils.getCalendarDayDiff(first, day);
+      if (result && at >= 0 && at < days) return result.events;
+    }
+    return undefined;
   }
 
   /**

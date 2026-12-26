@@ -6,6 +6,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import * as Config from '../src/config/config';
+import * as Constants from '../src/config/constants';
 import {
   NO_TODOS,
   filterableIds,
@@ -540,22 +541,32 @@ describe('the card reading its to-do lists', () => {
   it('reports todos in the switcher list only on a card without lists, as it always did', async () => {
     await import('../src/calendar-card-pro');
     const toolbar = { show: true, view_switcher_layouts: ['list', 'todos', 'agenda'] };
-    // As once the card has drawn.
-    const drawn = (config: Record<string, unknown>) =>
+    const { reportConfig } = await import('../src/config/v8/report');
+    const Card = customElements.get('calendar-card-pro-dev') as unknown as {
+      loadEditorFile(): Promise<object>;
+    };
+    vi.spyOn(Card, 'loadEditorFile').mockResolvedValue({
+      EDITOR_VERSION: Constants.VERSION.CURRENT,
+      reportConfig,
+    });
+    // As once the card has drawn, for somebody who asked for warnings.
+    const drawn = async (config: Record<string, unknown>) => {
       (card(config) as unknown as { _report?: () => void })._report!();
-    drawn({ entities: ['calendar.anna'], todo_lists: ['todo.chores'], toolbar });
+      await new Promise((done) => setTimeout(done));
+    };
+    await drawn({ entities: ['calendar.anna'], todo_lists: ['todo.chores'], toolbar });
     const withLists = vi.mocked(Logger.warn).mock.calls.map(([message]) => message);
     expect(withLists.some((message) => /todos/.test(message))).toBe(false);
     expect(withLists.some((message) => /"agenda"/.test(message))).toBe(true);
 
     vi.mocked(Logger.warn).mockClear();
-    drawn({ entities: ['calendar.anna'], toolbar });
+    await drawn({ entities: ['calendar.anna'], toolbar });
     const without = vi.mocked(Logger.warn).mock.calls.map(([message]) => message);
     expect(without.filter((message) => /names none: "todos"/.test(message))).toHaveLength(1);
 
     // The same for v8's own list, which names To-dos on any card.
     vi.mocked(Logger.warn).mockClear();
-    drawn({ entities: undefined, profiles: [], views: ['agenda', 'todos', 'list'] });
+    await drawn({ entities: undefined, profiles: [], views: ['agenda', 'todos', 'list'] });
     const inV8 = vi.mocked(Logger.warn).mock.calls.map(([message]) => message);
     expect(inV8.filter((message) => /left out of views/.test(message))).toHaveLength(1);
     expect(inV8.some((message) => /names none: "list"/.test(message))).toBe(true);

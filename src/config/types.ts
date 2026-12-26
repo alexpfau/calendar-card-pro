@@ -2395,6 +2395,8 @@ export interface EventFetchResult {
  * Cached events processed for the current config, plus what the cache knows about them.
  */
 export interface EventSnapshot extends EventFetchResult {
+  /** Whether it is from before a write, a refresh or a change its calendars told of, and so may be wrong. */
+  outdated: boolean;
   /** Whether the payload is worth a network attempt now. */
   due: boolean;
   /** Whether a request for this exact query and window is already in flight. */
@@ -3005,8 +3007,12 @@ export interface Translations {
 
   /** From the Day List beside a small month back to its weeks, on a button only the keyboard sees. */
   backToMonth: string;
-  /** The button that shows the whole month over the days' list again, and the one that shows one week. */
+  /**
+   * The button that shows the whole month over the days' list again, or the card's own number of weeks,
+   * and the one that shows one week.
+   */
   showMonth: string;
+  showWeeks: string;
   showWeek: string;
 
   /** That list's own name, for assistive technology: "Days". */

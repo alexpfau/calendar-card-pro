@@ -500,6 +500,16 @@ describe('the all-day band’s share', () => {
     card.resized(area());
     await card.settle();
     expect(drawn(card)).toBe(2);
+    // A third of 127 px holds one row, where a busy day's "+N more" would stand alone. A second fits
+    // over the two hours.
+    size.visible = 127;
+    card.resized(area());
+    await card.settle();
+    expect(drawn(card)).toBe(2);
+    size.visible = 119;
+    card.resized(area());
+    await card.settle();
+    expect(drawn(card)).toBe(1);
   });
 
   it('is the author’s on a card that grows with its events', async () => {
@@ -569,7 +579,7 @@ describe('the all-day band’s share', () => {
     expect(drawn(card)).toBe(4);
   });
 
-  it('keeps the button of a count as more events find room, short band or tall', async () => {
+  it('keeps the button of a count as more events find room', async () => {
     const card = await cardWithDays(day({ time_grid: { allday_band_max_rows: 5 } }), 900, [
       ...FAIRS,
       ...FAIRS,
@@ -579,11 +589,11 @@ describe('the all-day band’s share', () => {
     await redraw(card);
     const more = card.root.querySelector('.grid-more')!;
     const reads = () => more.textContent!.trim();
-    expect(reads()).toBe('+9');
+    expect(reads()).toBe('+10 more');
     for (const [visible, count] of [
-      [220, '+7'],
+      [220, '+8 more'],
       [300, '+7 more'],
-      [220, '+7'],
+      [220, '+8 more'],
     ] as const) {
       size.visible = visible;
       card.resized(area());

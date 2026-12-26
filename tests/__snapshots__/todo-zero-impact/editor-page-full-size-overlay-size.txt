@@ -3,7 +3,7 @@
 <body>
   <calendar-card-pro-zero-impact-editor>
     #shadow-root
-      #adopted 81025 0300ebe6872c6b38
+      #adopted 81020 1a7fe8ffc06c59be
       #adopted 5632 b14d76a42d80e5a6
       #adopted 831 a7023a8605d16640
       #comment ""
@@ -635,7 +635,7 @@
                 #text "\n        "
               #comment ""
               #comment ""
-              <button type="button" class="chip" data-field="actions:overlay.toolbar.view_switcher" data-composed="toggle" aria-label="View Switcher, Full-Size Default" aria-pressed="true">
+              <button type="button" class="chip" data-field="actions:overlay.toolbar.view_switcher" data-composed="toggle" aria-label="Layout Switcher, Full-Size Default" aria-pressed="true">
                 #text "\n          "
                 #comment "?lit$#$"
                 <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
@@ -644,7 +644,7 @@
                   #text "\n  "
                 <span>
                   #comment "?lit$#$"
-                  #text "View Switcher"
+                  #text "Layout Switcher"
                 #comment "?lit$#$"
                 #comment "?lit$#$"
                 #comment "?lit$#$"
@@ -761,7 +761,7 @@
                     #text "\n  "
                   <span>
                     #comment "?lit$#$"
-                    #text "Full-Size Default: View Switcher (On), Mode Button (On), Date Navigation (On), Layouts in Switcher"
+                    #text "Full-Size Default: Layout Switcher (On), Mode Button (On), Date Navigation (On), Layouts in Switcher"
                 #comment ""
                 #comment ""
                 <span class="fact fact-source setting-state">
@@ -782,7 +782,7 @@
             #text "\n      "
             <p class="hint">
               #comment "?lit$#$"
-              #text "Pressed controls show in the toolbar. Search needs Date Navigation. Mode Button, beside the date, lets viewers pick how a layout is drawn, how many days or weeks it shows, and lanes. It is on while View Switcher is, unless you press it."
+              #text "Pressed controls show in the toolbar. Search needs Date Navigation. Mode Button, beside the date, lets viewers pick how a layout is drawn, how many days or weeks it shows, and lanes. It is on while Layout Switcher is, unless you press it."
             #text "\n      "
             #comment "?lit$#$"
             #comment ""
@@ -794,7 +794,7 @@
                 <legend class="label">
                   #text "\n      "
                   #comment "?lit$#$"
-                  #text "View Switcher offers"
+                  #text "Layout Switcher offers"
                   #comment "?lit$#$"
                   #text "\n    "
                 #text "\n    "

@@ -357,7 +357,7 @@ todos:
   To-dos that would touch are drawn
   as one, such as **Feed the cat · +1 more**, with a small list in place of the circle: a press on
   it opens the day's panel, which lists them all. What Grid cannot draw is counted in the day's
-  **+N more**, or **+N** after the day's last item, in the all-day band, with the all-day events the band has no row for, and opens the
+  **+N more** in the all-day band, with the all-day events the band has no row for, and opens the
   day's panel; it takes the lowest row the day leaves free, or its last, as Month's takes a day's
   last line. Where the band has no row for today's overdue count, Grid puts the count beside
   today's day number, above the month when shown. Checking off the last overdue to-do empties
@@ -882,7 +882,7 @@ In the editor's preview it starts as configured and does nothing when pressed.
 ## 📋 The To-dos View
 
 The To-dos view takes the calendar's place in the card, for working through the lists. Press
-**To-dos** in the view switcher, and press a layout to go back. `view: todos` starts the card there.
+**To-dos** in the layout switcher, and press a layout to go back. `view: todos` starts the card there.
 
 ```yaml
 type: custom:calendar-card-pro
@@ -921,7 +921,7 @@ view: todos
 - The tile or list you are on is shaded in its own color, a tile in its icon's (Today blue,
   Scheduled red, All blue-gray, Completed gray) and a list in the list's, with its name in bold. A
   tile or list under the pointer takes a fainter shade of the same color.
-- Where the toolbar draws no view switcher, the card draws a small one of its own: the layout and
+- Where the toolbar draws no layout switcher, the card draws a small one of its own: the layout and
   **To-dos**, at the end of the title's line without a toolbar, or in the switcher's place with one.
 - On a narrow card the layouts fold into one button beside **To-dos**, and whichever of the two is
   showing is drawn selected. From the To-dos view, a press on it returns to the layout; on the
@@ -1209,7 +1209,7 @@ toolbar:
 | --------------------------------- | ---- | --------------------------------------------- | -------------------------------------------------------------------------------------------- |
 | `toolbar → view_switcher_layouts` | list | `['list', 'column', 'grid', 'month', 'year']` | The layouts the switcher offers; on a card with lists, To-dos too, unless written without it |
 
-- The view switcher offers the layouts alone, and without a toolbar the card draws no small
+- The layout switcher offers the layouts alone, and without a toolbar the card draws no small
   switcher.
 - The sidebar's headers and headings open nothing. Today's overdue count still opens its panel of
   overdue to-dos, whose name then opens nothing either.
@@ -1517,7 +1517,7 @@ writes that profile's `id` in its place only when someone changes the to-do's **
 
 ::: details When Another App Edits the Notes
 A line of notes added below it in another app is fine: the card reads the last line in that shape
-wherever it stands, unless that line names a priority the card does not know and an earlier line in that shape does not, and writes it back at the end. Deleting the line there unassigns the to-do and
+wherever it stands, unless that line names a priority the card does not know and an earlier line in that shape does not, and writes it back at the end. Another line in that shape counts for nothing: the card neither shows nor searches it, and keeps it in the notes. Deleting the line there unassigns the to-do and
 clears its priority. Where the part an edit changes was changed elsewhere in the meantime, the card
 stops rather than overwrite it, and says it was not saved. A change that would make the
 notes longer than the list's integration keeps, 8,192 characters for Google Tasks, is not sent.

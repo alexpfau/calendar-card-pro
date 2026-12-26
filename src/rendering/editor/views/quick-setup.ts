@@ -5,6 +5,7 @@
  */
 
 import {
+  mdiAccountGroup,
   mdiCakeVariant,
   mdiCalendarMultiple,
   mdiChevronDown,
@@ -17,6 +18,7 @@ import {
 } from '@mdi/js';
 import { type TemplateResult, html, nothing } from 'lit';
 import { live } from 'lit/directives/live.js';
+import { repeat } from 'lit/directives/repeat.js';
 import { styleMap } from 'lit/directives/style-map.js';
 
 import { renderPicture } from '../../picture';
@@ -27,6 +29,7 @@ import { icon } from './icon';
 const STORY_ICONS: Readonly<Record<StoryId, string>> = {
   simple_agenda: mdiFormatListBulleted,
   family_hub: mdiHomeHeart,
+  team_and_todos: mdiAccountGroup,
   year_on_the_wall: mdiCalendarMultiple,
   small_card_big_picture: mdiFullscreen,
   now_and_next: mdiTimelineClockOutline,
@@ -93,23 +96,77 @@ export function storyOptions(stories: ReadonlyArray<StoryChoice>): TemplateResul
 
 /**
  * The calendars an example colors, each with its swatch: "● Anna ● Ben", on the calendars step and
- * in the review, so the colors are seen before Apply rather than found after it.
+ * in the review, so the colors are seen before Apply rather than found after it. People and shared
+ * spaces stand one under the other, each with what it holds.
  *
- * @param items - Each calendar's name and the color the example gives it
+ * @param items - Each one's name, its color, and what it holds where that is said
  * @returns The list
  */
 export function swatches(
-  items: ReadonlyArray<{ readonly name: string; readonly color: string }>,
+  items: ReadonlyArray<{
+    readonly name: string;
+    readonly color: string;
+    readonly holds?: string;
+  }>,
 ): TemplateResult {
-  return html`<ul class="quick-setup-swatches">
+  const isListed = items.some(({ holds }) => holds !== undefined);
+  return html`<ul class="quick-setup-swatches${isListed ? ' listed' : ''}">
     ${items.map(
-      ({ name, color }) =>
+      ({ name, color, holds }) =>
         html`<li>
           <span class="cal-dot" aria-hidden="true" style=${styleMap({ '--cal-dot': color })}></span
-          >${name}
+          >${holds === undefined ? name : html`<span>${name}: ${holds}</span>`}
         </li>`,
     )}
   </ul>`;
+}
+
+/** Someone who uses the card, as their row draws them. */
+export interface MemberRow {
+  readonly key: number;
+  readonly name: string;
+  readonly avatar: TemplateResult;
+  /** Their calendars and lists, or that they have none. */
+  readonly line: unknown;
+  readonly editName: string;
+  readonly open: boolean;
+  /** What is asked about them, while the row is open. */
+  readonly body?: TemplateResult;
+  readonly onToggle: () => void;
+}
+
+/**
+ * Who uses the card, a row each in one card, opened one at a time.
+ *
+ * @param rows - The rows, in order
+ * @returns The card
+ */
+export function memberRows(rows: ReadonlyArray<MemberRow>): TemplateResult {
+  return html`<div class="wizard-options quick-setup-people">
+    ${repeat(
+      rows,
+      (row) => row.key,
+      (row) =>
+        html`<div class="wizard-option member${row.open ? ' open' : ''}" data-member=${row.key}>
+          <button
+            type="button"
+            class="story-tile member-row"
+            data-focus=${`quick-setup-member:${row.key}`}
+            aria-expanded=${row.open ? 'true' : 'false'}
+            aria-label=${row.editName}
+            @click=${row.onToggle}
+          >
+            ${row.avatar}
+            <span class="story-text">
+              <span class="story-name">${row.name}</span>
+              <span class="story-detail profile-children">${row.line}</span>
+            </span>
+            ${icon(mdiChevronDown, 'member-chevron')}
+          </button>
+          ${row.body === undefined ? nothing : html`<div class="member-body">${row.body}</div>`}
+        </div>`,
+    )}
+  </div>`;
 }
 
 /** One part of a step, under a heading of its own. */
