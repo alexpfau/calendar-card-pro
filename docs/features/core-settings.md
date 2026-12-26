@@ -243,7 +243,8 @@ the dashboard can read its configuration, conditions included.
 `private: true` shows when a calendar's events are and whose they are, and nothing they say: each
 event's title reads Private behind a lock, and its location and description are left out. It is
 for a screen everyone walks past, such as a hallway tablet that shows Ben is busy on Thursday
-afternoon but not with what.
+afternoon but not with what. A Grid block too narrow for both leaves the lock out and keeps the
+word.
 
 ```yaml
 profiles:
