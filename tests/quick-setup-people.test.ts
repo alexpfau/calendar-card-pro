@@ -197,6 +197,9 @@ describe('a calendar the card has already, given to one more', () => {
     expect(given(card([{ ...hers, label: 'A', color: '#000000' }]), 'team_and_todos')).toEqual(
       kept(hers),
     );
+    // Its calendar first, as every entry is written.
+    const [first] = given(card([hers])) as Raw[];
+    expect(Object.keys(first)[0]).toBe('entity');
     // Split under her, it comes split, with the open half open.
     const halves = [{ private: true, event_type: 'timed' }, { event_type: 'all_day' }];
     expect(given(card(halves))).toEqual(kept(...halves));

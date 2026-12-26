@@ -641,7 +641,12 @@ export function withMembers(
         delete settings[OWN_WORDS];
         delete settings.filter_match;
       }
-      return { ...settings, ...(hidden && { private: true }), entity, [Profiles.OWNER]: owner };
+      return {
+        entity,
+        ...settings,
+        ...(hidden && { private: true }),
+        [Profiles.OWNER]: owner,
+      };
     });
     const isFiltered = taken.some((each) => Object.keys(filtersOf(each)).length > 0);
     const isKept = taken.some(isPrivate);
