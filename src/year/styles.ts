@@ -53,13 +53,20 @@ export const yearStyles = css`
     scroll-snap-align: start;
   }
 
-  /* The line under the last month where it ends at the foot, as the next one's is outside. */
-  .year-planner.whole::after {
+  /* The line under the last month where it ends at the foot, as the next one's is outside. It is there
+     all the time: added during a scroll it would lay the months out anew, and WebKit goes on to the next
+     stop then. */
+  .year-planner.scrolls::after {
     position: absolute;
     inset: auto 0 0;
     border-bottom: 1px solid var(--divider-color);
     content: '';
     pointer-events: none;
+    visibility: hidden;
+  }
+
+  .year-planner.whole::after {
+    visibility: visible;
   }
 
   .year-dates,

@@ -9,13 +9,9 @@
 const YEAR = 12;
 
 /**
- * How many months on each side have their days before a scroll begins, since none is drawn on its way
- * (`TrackForm._monthsNow`): more than a strong turn of a mouse's wheel or a flick brings, and all of
- * the next year where a whole one is in view.
+ * How many months on each side have their days with the first picture and with a page turned: what one
+ * flick brings.
  */
-const BESIDE = 12;
-
-/** How many of them come with the first picture and with a page turned: what one flick brings. */
 const NEAR = 4;
 
 /** How many pages at most a scroll begun here passes. */
@@ -42,6 +38,11 @@ export interface TrackLayout {
   lands(month: number): number;
   /** How far it is from one month to a later one, in pixels. */
   between(from: number, to: number): number;
+  /**
+   * How many months on each side have their days before a scroll begins, since none is drawn on its way
+   * (`TrackForm._monthsNow`): more than a strong turn of a mouse's wheel or a flick brings.
+   */
+  readonly ahead: number;
   /** Whether it rests on whole years alone, each from where years begin. */
   readonly byYear: boolean;
   /** What its months' places come from: it stands where it did as long as this is the same. */
@@ -72,6 +73,8 @@ export const evenly = ({
   page: (first, by) => first + by * count,
   lands: (month) => month,
   between: (from, to) => (to - from) * month,
+  // Of the narrowest there are, a thousand pixels pass ten; and a whole year goes on to all of the next.
+  ahead: 12,
   byYear: count === YEAR,
   places: String(month),
 });
@@ -92,7 +95,7 @@ export class Track {
   private _first: number | undefined;
   /** Whether somebody turned or scrolled it since a month was last brought into view. */
   private _isRead = false;
-  /** Whether the months further out are drawn too, once what is in view stands ({@link BESIDE}). */
+  /** Whether the months further out are drawn too, once what is in view stands ({@link TrackLayout.ahead}). */
   isFilled = false;
   /** How many years on the track's own four begin, for a day that lies past them. */
   private _around = 0;
@@ -168,12 +171,13 @@ export class Track {
   reach(drawn?: MonthRange): MonthRange {
     const [from, to] = [this.first, this._from ?? this.first].sort((a, b) => a - b);
     const last = to + this._laid.whole(to) - 1;
-    if (this.isFilled) return [from - BESIDE, last + BESIDE];
+    const { ahead } = this._laid;
+    if (this.isFilled) return [from - ahead, last + ahead];
     const near = [from - NEAR, last + NEAR] as const;
     if (!drawn || drawn[0] > near[1] || drawn[1] < near[0]) return near;
     return [
-      Math.min(near[0], Math.max(drawn[0], from - BESIDE)),
-      Math.max(near[1], Math.min(drawn[1], last + BESIDE)),
+      Math.min(near[0], Math.max(drawn[0], from - ahead)),
+      Math.max(near[1], Math.min(drawn[1], last + ahead)),
     ];
   }
 
