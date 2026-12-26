@@ -340,6 +340,8 @@ describe('the Birthdays & Holidays card behaves as its page describes', () => {
       'layout-menu-row selected',
       'layout-menu-row',
       'layout-menu-row',
+      // Lanes, off, for the card's two profiles.
+      'custom-menu-row mode-switch',
       'Previous',
       'Today',
       'Next',

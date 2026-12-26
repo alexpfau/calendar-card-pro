@@ -427,12 +427,12 @@ describe('a card without the line', () => {
       await settle(card);
       $(card, '.mode-button[aria-haspopup]')?.click();
       await settle(card);
-      return $(card, '.mode-switch');
+      return $(card, '[data-switch="columns"]');
     };
     const flip = async (card: CardUnderTest) => {
-      $(card, '.mode-switch')!.click();
+      $(card, '[data-switch="columns"]')!.click();
       await settle(card);
-      return $(card, '.mode-switch')!.getAttribute('aria-checked');
+      return $(card, '[data-switch="columns"]')!.getAttribute('aria-checked');
     };
     const beside = (card: CardUnderTest) => $(card, '.list-columns.beside') !== null;
 
@@ -566,6 +566,20 @@ describe('a card without the line', () => {
       expect(columns(card)).toEqual(rest);
       await turn(card, 0);
       expect(columns(card)).toEqual(home);
+    });
+
+    it('goes with the lanes turned on beside it, and is on again without them', async () => {
+      const { profiles } = LANES;
+      const card = await mount({ columns: 2 }, { profiles });
+      await openMenu(card);
+      expect(beside(card)).toBe(true);
+      const lanes = async () => {
+        $(card, '[data-switch="lanes"]')!.click();
+        await settle(card);
+        return [beside(card), $(card, '[data-switch="columns"]')?.getAttribute('aria-checked')];
+      };
+      expect(await lanes()).toEqual([false, undefined]);
+      expect(await lanes()).toEqual([true, 'true']);
     });
 
     it.each([

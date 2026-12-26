@@ -42,7 +42,7 @@ day_tap_action:
 - **In the day,** ‹ and ›, or a swipe, turn a day at a time, and the day's name picks another date. **Lanes** give each
   [profile](/features/lanes) a place where two or more fit.
 - **On a phone** the way back takes the place of the mode button, and on the narrowest it stands over the date. To turn lanes
-  on or off for an opened day there, do it in Grid's own mode menu.
+  on or off for an opened day there, do it in the mode menu of Grid's Day.
 
 ::: warning Cards With a tap_action
 A card whose `tap_action` does something keeps it on its days too. To open days there all the same, write

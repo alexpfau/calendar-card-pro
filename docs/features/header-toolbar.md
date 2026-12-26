@@ -101,14 +101,19 @@ On a phone the switcher is one button with a menu. `view_switcher: false` turns 
 The button beside the arrows says how the layout is drawn, such as "List" or "5 Days · Lanes". Press it to change that on
 this device:
 
-| Layout     | What it offers                                                                                                                |
-| ---------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| **Agenda** | [List](/features/list-view), [Summary](/features/summary-view) or [Day Cards](/features/column-view), and the list in columns |
-| **Grid**   | [One day or several](/features/grid-view#one-day-or-several), and [lanes](/features/lanes)                                    |
-| **Month**  | [Full Month, Weeks or Day List](/features/month-view#full-month-weeks-day-list)                                               |
-| **Year**   | [Planner, Month Columns or Dates](/features/year-view#planner-month-columns-dates)                                            |
+| Layout     | What it offers                                                                                                                       |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| **Agenda** | [List](/features/list-view), [Summary](/features/summary-view) or [Day Cards](/features/column-view), lanes, and the list in columns |
+| **Grid**   | [One day or several](/features/grid-view#one-day-or-several), and [lanes](/features/lanes)                                           |
+| **Month**  | [Full Month, Weeks or Day List](/features/month-view#full-month-weeks-day-list)                                                      |
+| **Year**   | [Planner, Month Columns or Dates](/features/year-view#planner-month-columns-dates)                                                   |
 
 Under the modes, − and + show fewer or more days, weeks or months, and **Auto** goes back to the card's own number.
+
+**Lanes** turns [lanes](/features/lanes) on or off for the mode you are in, so Day can show who has what while several days
+stay an overview. List and Day Cards have a switch of their own too. A card too narrow for two days in lanes draws several
+days without them, and the switch says "Needs a wider card: Lanes". They come back once there is room. A card that starts on
+several days with lanes, and has room for one of them, opens as Day until somebody picks several days.
 
 A layout's [`modes`](/features/layouts) says which it offers. The button comes with the layout switcher; `mode_button: true`
 has it without one. With `false` there is none, and
@@ -121,7 +126,8 @@ toolbar:
   mode_button: true
 ```
 
-There is no button where there is nothing to choose, as on a card too narrow for a second mode.
+There is no button where there is nothing to choose, as on a card too narrow for a second mode. Lanes alone bring one
+only where you write `lanes`, and never on a card from before v8.
 
 ### Choosing Who Has a Lane
 
@@ -134,7 +140,7 @@ many people have one, such as "2 of 4". Press it for the list:
 
 The choice is the device's, one for all layouts and for full size. Somebody you add later starts as you write it, with
 [`lane: others`](/features/lanes#a-lane-for-everybody-else) for one who starts in Others.
-`time_grid → lanes_switch: false` takes it out of the menu.
+`time_grid → lanes_switch: false` takes this and **Lanes** out of the menu, in every layout.
 
 ## 📲 Starting Another Way on a Narrow Card
 
@@ -259,7 +265,7 @@ to-do sidebar. Your YAML and other devices never change.
 | `view`                                                               | the layout picked                   |
 | a layout's `mode`                                                    | the mode picked there               |
 | `days_to_show`, or `month → weeks → count`                           | the number asked for                |
-| `time_grid → lanes`, or `agenda → list → columns`                    | lanes, or columns, turned on or off |
+| `lanes` for a layout or a mode, or `agenda → list → columns`         | lanes, or columns, turned on or off |
 | a profile's `hidden_by_default`                                      | whether that profile is hidden      |
 | a profile's `lane`                                                   | whether it has a lane of its own    |
 | `todos → sidebar`, `sidebar_mode`, `sidebar_width` or `default_sort` | the same of the to-dos              |

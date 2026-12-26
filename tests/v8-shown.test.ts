@@ -124,8 +124,10 @@ describe('a card with picks', () => {
     };
     const lanes = (picks: Picks) =>
       ViewConfig.resolveViewOption(shown(raw, picks).result, 'lanes', 'grid');
-    expect([lanes({}), lanes({ lanes: false })]).toEqual([true, false]);
-    expect(lanes({ lanes: false, modes: { time_grid: 'day' } })).toBe(false);
+    const day = { modes: { time_grid: 'day' } } as const;
+    expect([lanes({}), lanes({ lanes: { days: false } })]).toEqual([true, false]);
+    expect(lanes({ ...day, lanes: { days: false } })).toBe(true);
+    expect(lanes({ ...day, lanes: { day: false } })).toBe(false);
   });
 
   it('keeps the weeks of a card set to them while Month is narrow', () => {
@@ -186,12 +188,12 @@ describe('stored picks', () => {
       readPicks({
         modes: { agenda: 'day_cards', time_grid: 'weeks', month: 'planner', year: 'planner' },
         counts: { days: 31, day_cards: 32, weeks: 7, list: 2 },
-        lanes: false,
+        lanes: { days: false, list: 'on', month: true },
       }),
     ).toEqual({
       modes: { agenda: 'day_cards', year: 'planner' },
       counts: { days: 31 },
-      lanes: false,
+      lanes: { days: false },
     });
     for (const junk of [undefined, null, 'day', [], {}, { modes: [] }, { counts: { days: '3' } }]) {
       expect(readPicks(junk)).toBeUndefined();

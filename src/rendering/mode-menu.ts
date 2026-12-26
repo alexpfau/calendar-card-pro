@@ -66,6 +66,14 @@ export interface OwnLanes {
   readonly onOthers: () => void;
 }
 
+/** A switch of the mode's. */
+export interface ModeSwitch {
+  readonly label: string;
+  readonly on: boolean;
+  /** Why it can't be turned on here: "Needs a wider card: Lanes". It stays, dimmed, and does nothing. */
+  readonly note?: string;
+}
+
 /** What the card hands the toolbar for the mode button. */
 export interface ModeMenu {
   /** The mode drawn, as the button names it, and shorter where the name has a part to spare. */
@@ -96,7 +104,9 @@ export interface ModeMenu {
     readonly room?: string;
   };
   /** The layout's one switch: Grid's lanes, or List's days in columns. */
-  readonly toggle?: { readonly label: string; readonly on: boolean };
+  /** List's days in columns. */
+  readonly columns?: ModeSwitch;
+  readonly lanes?: ModeSwitch;
   /** Who has a lane of their own, where the layout draws lanes and there is a choice. */
   readonly ownLanes?: OwnLanes;
   /** Which modes the width leaves out. */
@@ -106,7 +116,8 @@ export interface ModeMenu {
   readonly onPick: (mode: string) => void;
   readonly onStep: (by: -1 | 1) => void;
   readonly onAuto: () => void;
-  readonly onToggle: () => void;
+  readonly onColumns: () => void;
+  readonly onLanes: () => void;
 }
 
 const MODE_MENU: Menu.MenuParts = {
@@ -183,6 +194,32 @@ function renderCount(count: NonNullable<ModeMenu['count']>, menu: ModeMenu): Tem
       ${step(1, count.more)}
     </div>
     ${count.room === undefined ? nothing : html`<div class="mode-note">${count.room}</div>`}`;
+}
+
+/** A switch of the mode's, and under it why it can't be turned on here. */
+function renderSwitch(
+  { label, on, note }: ModeSwitch,
+  about: string,
+  press: () => void,
+): TemplateResult {
+  const id = `mode-switch-${about}`;
+  return html`<button
+      type="button"
+      class="custom-menu-row mode-switch"
+      data-switch=${about}
+      role="menuitemcheckbox"
+      aria-checked=${on ? 'true' : 'false'}
+      aria-disabled=${note === undefined ? nothing : 'true'}
+      aria-describedby=${note === undefined ? nothing : id}
+      @click=${(ev: Event) => {
+        ev.stopPropagation();
+        if (note === undefined) press();
+      }}
+    >
+      <span class="custom-menu-label">${label}</span>
+      <span class="mode-switch-track" aria-hidden="true"></span>
+    </button>
+    ${note === undefined ? nothing : html`<div id=${id} class="mode-note">${note}</div>`}`;
 }
 
 /** One check of the list: a lane's, or the lane everybody else shares. */
@@ -292,10 +329,10 @@ const face = (menu: ModeMenu, form: ModeForm) =>
  * @returns The button and its menu
  */
 export function renderModeMenu(menu: ModeMenu): TemplateResult {
-  const { form, rows, count, toggle } = menu;
+  const { form, rows, count, columns, lanes } = menu;
   const hiding = menu.ownLanes?.hiding;
   const name = hiding === undefined ? menu.name : `${menu.name}. ${hiding}`;
-  const more = count !== undefined || toggle !== undefined || menu.ownLanes !== undefined;
+  const more = [count, columns, lanes, menu.ownLanes].some((each) => each !== undefined);
   const open = (ev: MouseEvent) => {
     ev.stopPropagation();
     const dialog = (ev.currentTarget as HTMLElement).nextElementSibling;
@@ -366,23 +403,8 @@ export function renderModeMenu(menu: ModeMenu): TemplateResult {
         )}
         ${rows.length > 0 && more ? html`<div class="mode-rule" role="separator"></div>` : nothing}
         ${count ? renderCount(count, menu) : nothing}
-        ${
-          toggle
-            ? html`<button
-                type="button"
-                class="custom-menu-row mode-switch"
-                role="menuitemcheckbox"
-                aria-checked=${toggle.on ? 'true' : 'false'}
-                @click=${(ev: Event) => {
-                  ev.stopPropagation();
-                  menu.onToggle();
-                }}
-              >
-                <span class="custom-menu-label">${toggle.label}</span>
-                <span class="mode-switch-track" aria-hidden="true"></span>
-              </button>`
-            : nothing
-        }
+        ${columns ? renderSwitch(columns, 'columns', menu.onColumns) : nothing}
+        ${lanes ? renderSwitch(lanes, 'lanes', menu.onLanes) : nothing}
         ${menu.ownLanes ? renderOwnLanes(menu.ownLanes) : nothing}
       </div>
       ${
