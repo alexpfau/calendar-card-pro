@@ -2217,6 +2217,14 @@ class CalendarCardPro extends LitElement {
         return this._visibility.lists;
       },
       roster: () => this._todoRoster(),
+      judge: () => {
+        if (!this.config) return;
+        this._refreshVisibility();
+        // The update this asks for finds nothing changed since, so it is told.
+        if (!this._visibilityChanged) return;
+        this._judgedAhead = true;
+        this.requestUpdate();
+      },
       profiles: () => this._todoProfiles(),
       openTodos: (destination, headline) =>
         this._showTodos(
@@ -2886,6 +2894,7 @@ class CalendarCardPro extends LitElement {
     focusCard: () => Render.focusCard(this.renderRoot.querySelector<HTMLElement>('ha-card')),
     focusLost: () => this._focusLost,
     focusedInCard: () => this._focusedInCard(),
+    passesOn: (part) => this._reading.passesOn(part),
     renderRoot: () => this.renderRoot,
   });
   /** A day opened over the view on screen. */
@@ -3158,6 +3167,9 @@ class CalendarCardPro extends LitElement {
 
   /** Whether the update under way judged the conditions differently from the one before. */
   private _visibilityChanged = false;
+
+  /** Whether a to-do's write judged the conditions since the card last drew, and they had changed. */
+  private _judgedAhead = false;
 
   /** A `screen` condition's media query, and how to stop listening to it. */
   private _visibilityQueries = new Map<string, () => void>();
@@ -3815,8 +3827,10 @@ class CalendarCardPro extends LitElement {
           },
           this._listEntries,
         );
-    this._visibilityChanged = !Visibility.sameVerdicts(next, this._visibility);
-    if (this._visibilityChanged) {
+    const moved = !Visibility.sameVerdicts(next, this._visibility);
+    this._visibilityChanged = moved || this._judgedAhead;
+    this._judgedAhead = false;
+    if (moved) {
       const listsShown = this._listsShown;
       this._visibility = next;
       Logger.debug(

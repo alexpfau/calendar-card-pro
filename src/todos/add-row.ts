@@ -863,6 +863,7 @@ export function createAddRows(parts: AddRowParts): AddRows {
     const pressed = stateOf(rowKey);
     pressed.pressingAdd = undefined;
     pressed.leave = undefined;
+    session.seeNow();
     takeTyped(rowKey);
     const draft = draftOfRow(rowKey);
     const state = stateOf(rowKey);
@@ -897,18 +898,21 @@ export function createAddRows(parts: AddRowParts): AddRows {
     const notes = list.keeps.notes ? draft.notes.trim() : '';
     // On a card that reads the notes line, a line typed into new notes stays notes (backlog item
     // 817); the assignee and priority picked go in the line, on a list that takes them (847).
-    const { data, bits } = addData(
-      due,
-      notesToSend(
-        null,
-        {
-          body: notes || null,
-          ...(list.assigns && { assignees: assigneesTo(draft.assignees) }),
-          ...(list.prioritizes && draft.priority && { priority: draft.priority }),
-        },
-        list.keeps.notes,
-      ),
-    );
+    const fields = () =>
+      addData(
+        due,
+        notesToSend(
+          null,
+          {
+            body: notes || null,
+            ...(list.assigns && { assignees: assigneesTo(draft.assignees) }),
+            ...(list.prioritizes && draft.priority && { priority: draft.priority }),
+          },
+          list.keeps.notes,
+        ),
+      );
+    const { bits, ...first } = fields();
+    let { data } = first;
     const s = session.strings();
     // The row first: the coordinator tells of the add before `add` returns, a refusal included.
     const entry: Pending = {
@@ -925,11 +929,15 @@ export function createAddRows(parts: AddRowParts): AddRows {
       listId: list.id,
       title,
       data,
+      compose: () => {
+        session.seeNow();
+        return (data = fields().data);
+      },
       bits,
       gate: limitedGate(
         session.host.hass(),
         list.id,
-        data.description as string | null | undefined,
+        () => data.description,
         session.gate(list.id),
       ),
       onChange: (add) => {
@@ -2407,7 +2415,7 @@ export function createAddRows(parts: AddRowParts): AddRows {
     const edit = rowKey === undefined ? undefined : edits.get(rowKey);
     if (!rowKey || !edit) return;
     const s = session.strings();
-    const list = session.model().lists.find((each) => each.id === edit.listId);
+    const list = session.seeNow().lists.find((each) => each.id === edit.listId);
     const row = list?.rows.find((each) => each.key === edit.key);
     const state = stateOf(rowKey);
     state.pressingAdd = undefined;

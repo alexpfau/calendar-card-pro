@@ -246,12 +246,29 @@ describe('the To-dos view', () => {
     );
     await press(card, '.todo-tile[data-at="today"]');
     const notice = $(card, '.todo-today > .todo-load-error');
-    expect(text(notice)).toBe("Couldn't load: Shopping");
+    expect(text(notice)).toBe("Couldn't load: Shopping Retry");
     expect(notice?.nextElementSibling?.textContent).toContain('Bins out');
     const failed = $(card, `[data-at="list:${SHOPPING}"]`)!;
     expect(failed.querySelector('.todo-count')).toBeNull();
     expect(failed.getAttribute('aria-label')).toContain("Couldn't load: Shopping");
     expect($(card, `[data-at="list:${CHORES}"] .todo-count`)?.textContent?.trim()).toBe('4');
+  });
+
+  it('asks for a failed list again with Retry, on its own page and on its card in All (942)', async () => {
+    const at = home({}, { [SHOPPING]: 'home_assistant_error' });
+    const card = await mount({ view: 'todos', todo_lists: [CHORES, SHOPPING] }, at);
+    const line = () => $(card, '.todo-pane .todo-load-error');
+    await press(card, '.todo-tile[data-at="all"]');
+    expect(text(line())).toBe("Couldn't load: Shopping Retry");
+    await press(card, `.todo-rail [data-at="list:${SHOPPING}"]`);
+    expect(text(line())).toBe("Couldn't load: Shopping Retry");
+    delete at.fake.refuse[SHOPPING];
+    await press(card, '.todo-pane .fetch-error-retry');
+    expect(text(line())).toBe("Couldn't load: Shopping Retry");
+    at.fake.push(SHOPPING, [pushed('m1', 'Oat milk')]);
+    await settle([card]);
+    expect(line()).toBeNull();
+    expect($(card, '.todo-pane')!.textContent).toContain('Oat milk');
   });
 
   it('opens on All the first time, then where this card was last on this device', async () => {

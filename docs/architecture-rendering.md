@@ -778,10 +778,9 @@ arrives, takes the renderer's own path, untouched.
   entry, its rows the sidebar's Overdue section's. In an open Day Panel's head it turns that
   panel's body to the peek instead (`DayPanelHandle.open`), a back button drawn above the head
   through a directive on the panel (`beforeHead`), which adds no node until a page is turned;
-  Escape and Home Assistant's Back turn the page back before they close the panel; Back has taken
-  the panel's history entry by then, and Home Assistant puts none back for a dialog that stays
-  open, so the panel puts it back itself (`closeDialog`), or the next Back would leave the
-  dashboard with the panel still open. While the peek is open, the entry keeps its place at its
+  Escape turns the page back before it closes the panel, and Home Assistant's Back closes the panel
+  with its page: Back has taken the panel's one history entry by then, and an entry of the panel's
+  own would either be skipped by the browser or outlive a reload (`closeDialog`). While the peek is open, the entry keeps its place at its
   last count (`entryHolds` in `calendar.ts`), so the peek keeps its anchor through the last
   check-off, as the sidebar keeps a block's "+N more" line. Its line keeps its place while a
   check-off can still be taken back (`CalendarDay.entryPlace`), so no press moves a line under the

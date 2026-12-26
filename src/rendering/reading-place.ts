@@ -15,7 +15,7 @@ import { dayControlOn, daySlotOn, tapTargetOn } from './activation';
 import type * as Types from '../config/types';
 import { computedPx } from '../utils/content-box';
 import { getLocalDateKey } from '../utils/dates';
-import { eventKey } from '../utils/event-key';
+import { eventIdentity, eventKey } from '../utils/event-key';
 import { PINNED_HEAD_HEIGHT_PROPERTY } from '../utils/head-pin';
 import type { MonthSelection } from '../utils/month-day';
 import * as Zone from '../utils/zone';
@@ -97,6 +97,8 @@ export interface ReadingRow {
   /** The day, `YYYY-MM-DD`. */
   readonly day: string;
   readonly key?: string;
+  /** Which event it is, whatever its title says by then; none for a to-do, or without an id. */
+  readonly id?: string;
   /** The page it was read on, which another view keeps where it holds the day. */
   readonly page: string | null;
 }
@@ -199,6 +201,8 @@ export class ReadingPlace {
     /** Whether it was given back to the pixel, with the days as they were. */
     readonly exact: boolean;
   } | null = null;
+  /** What the keyboard is on in the days, an event or a date, and which of the page's days it is in. */
+  private _keyed: { readonly on: Element; readonly day: string; readonly at: number } | null = null;
   /** The day of the search result ringed as last drawn. */
   private _ring: string | null = null;
   /** When a hand was last on the events area. */
@@ -382,6 +386,7 @@ export class ReadingPlace {
     if (this._around !== undefined && around !== this._around && !this._place) this.hold();
     this._around = around;
     this.aim();
+    this._noteKeyed();
   }
 
   /** Nothing is read any more, as the card goes back to its start. */
@@ -412,6 +417,8 @@ export class ReadingPlace {
     // Another page of Agenda starts at its top, where the one before was scrolled away.
     const turned = page !== this._page && this._page !== undefined && AGENDA.test(form);
     if (area && wins && turned && !this._host.ringedDay()) area.scrollTop = 0;
+    if (!place && page !== this._page) this._passOn(form);
+    this._keyed = null;
     this._page = page;
     // A day or a page somebody asked for is where they are, whatever they had scrolled to before.
     const chose = this._anchors !== undefined && !same(this._anchors, anchors);
@@ -655,6 +662,68 @@ export class ReadingPlace {
     });
   }
 
+  /** Notes what the keyboard is on, which stays noted while the page asked for has it nowhere. */
+  private _noteKeyed(): void {
+    const on = this._host.focusedInCard();
+    if (!on) {
+      if (!isFocusLost()) this._keyed = null;
+      return;
+    }
+    const day =
+      DAYS.test(this._host.form()) &&
+      on.matches(`.content-container :is(${[EVENT, ...DATES].join()})`) &&
+      on.matches(':focus-visible')
+        ? this._rowOf(on)?.day
+        : undefined;
+    const at = day === undefined ? -1 : this._days().findIndex((each) => this._keyOf(each) === day);
+    this._keyed = day === undefined || at < 0 ? null : { on, day, at };
+  }
+
+  /**
+   * Whether a page turned to takes the keyboard's place on something, which nothing else is to give
+   * away then (`_passOn`).
+   *
+   * @param part - What had focus
+   * @returns Whether it does
+   */
+  passesOn(part: Element): boolean {
+    return this._keyed?.on === part && this._host.pageRequested() !== this._page;
+  }
+
+  /**
+   * Has the keyboard go on in a page turned to, where what it was on left with the page before: on the
+   * date in the same place where the days stand side by side, else on the first, as the page starts at
+   * its top. Where dates can't be pressed, on the first event of that day, or of the page, and on the
+   * title where it has none. What was drawn again for another day keeps it, in view, but in a list,
+   * where it may stand anywhere down the page.
+   */
+  private _passOn(form: string): void {
+    const keyed = this._keyed;
+    const now = this._host.focusedInCard();
+    if (!keyed || (now ? now !== keyed.on : keyed.on.isConnected)) return;
+    const listed = form.startsWith('list');
+    if (now && (!listed || this._rowOf(now)?.day === keyed.day)) {
+      this._reveal(now as HTMLElement, !DATES.some((on) => now.matches(on)));
+      return;
+    }
+    const days = this._days();
+    const day = this._keyOf(days[listed ? 0 : keyed.at] ?? days[0] ?? null);
+    const root = this._host.renderRoot();
+    const all = (selector: string) => [
+      ...root.querySelectorAll<HTMLElement>(`.content-container ${selector}`),
+    ];
+    const events = all(EVENT).filter((each) => tapTargetOn(each));
+    const date = DATES.flatMap(all).find((each) => this._dateOn(each) === day);
+    const to =
+      date ??
+      events.find((each) => this._rowOf(each)?.day === day) ??
+      events[0] ??
+      root.querySelector<HTMLElement>('.toolbar-month-button');
+    to?.focus({ preventScroll: true });
+    // A date stands at the top, or stays there over the hours, which are not moved for it.
+    if (to) this._reveal(to, to !== date);
+  }
+
   private _giveFocus(place: Place, reveals: boolean): void {
     const { was } = place;
     const root = this._host.renderRoot();
@@ -755,17 +824,29 @@ export class ReadingPlace {
     }
     day ??= event && startDay(event);
     const key = event ? eventKey(event) : todo.key;
-    return day ? { day, key, page: this._host.pageRequested() } : null;
+    const id = event && eventIdentity(event);
+    return day ? { day, key, id, page: this._host.pageRequested() } : null;
   }
 
-  /** An item as drawn now: on its day, else where an event of several days is drawn first. */
-  private _find({ day, key }: ReadingRow): HTMLElement | null {
+  /**
+   * An item as drawn now: on its day, else where an event of several days is drawn first. One whose
+   * title was edited meanwhile is found by its id, on its day or as the only one of that id: a
+   * calendar may give a whole series the same.
+   */
+  private _find({ day, key, id }: ReadingRow): HTMLElement | null {
     if (key === undefined) return null;
-    const drawn = this._items().filter((each) => {
+    const items = this._items();
+    const onDay = (drawn: HTMLElement[]) => drawn.find((each) => this._rowOf(each)?.day === day);
+    const drawn = items.filter((each) => {
       const event = tapTargetOn(each)?.event;
       return key === (event ? eventKey(event) : each.dataset.key);
     });
-    return drawn.find((each) => this._rowOf(each)?.day === day) ?? drawn[0] ?? null;
+    if (drawn.length || id === undefined) return onDay(drawn) ?? drawn[0] ?? null;
+    const edited = items.filter((each) => {
+      const event = tapTargetOn(each)?.event;
+      return event && eventIdentity(event) === id;
+    });
+    return onDay(edited) ?? (edited.length === 1 ? edited[0] : null);
   }
 
   private _dayOf(day: string): HTMLElement | null {
@@ -842,12 +923,12 @@ export class ReadingPlace {
     );
   }
 
-  /** Brings something into view in the events area, and moves nothing around it. */
-  private _reveal(target: HTMLElement): void {
+  /** Brings something into view in the events area, sideways alone if asked, and moves nothing around it. */
+  private _reveal(target: HTMLElement, downToo = true): void {
     const area = target.closest('.content-container');
     const [across, down] = this._past(target) ?? [0, 0];
     if (area && across) area.scrollLeft += across;
-    if (area && down) area.scrollTop += down;
+    if (area && down && downToo) area.scrollTop += down;
   }
 
   private _dateOn(control: Element): string | undefined {
@@ -905,6 +986,13 @@ const OWN = /^(month|year)/;
 
 /** The forms that list a page's days one after another. */
 const AGENDA = /^(list|column)/;
+
+/** The forms that leave the focus of a page turned to the browser; a month and a year have their own. */
+const DAYS = /^(list|column|grid)/;
+
+/** Whether nothing on the page has focus. */
+const isFocusLost = (): boolean =>
+  !document.activeElement || document.activeElement === document.body;
 
 /** The day an event starts on, `YYYY-MM-DD`. */
 const startDay = ({ start }: Types.CalendarEventData): string =>
