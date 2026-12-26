@@ -839,12 +839,19 @@ const ONE_DAY_PAUSE = 1000;
 /** Calendars in Year, drawn as a checkbox per calendar. */
 const YEAR_SOURCES = 'card:year.sources' as FieldId;
 
-/** What the card opens in, and what a narrow one does: each drawn as a list of radios. */
+/** What the card, a narrow one, full size and each layout open in: each drawn as a list of radios. */
 const STARTING_LAYOUT: FieldId = 'card:starting_layout';
+const FULL_SIZE_VIEW = 'actions:overlay.view' as FieldId;
 const START_FIELDS: ReadonlyArray<FieldId> = [
   STARTING_LAYOUT,
   'card:narrow.view',
   'card:narrow.mode',
+  FULL_SIZE_VIEW,
+  'actions:overlay.mode',
+  'layout:list.start',
+  'layout:time_grid.start',
+  'layout:month.start',
+  'card:year.start',
 ];
 
 /** What Starting Layout offers, and what it writes. */
@@ -3743,10 +3750,6 @@ export class CalendarCardProEditor extends LitElement {
     const typed = moved && ('text' in moved.node.selector || 'number' in moved.node.selector);
     const cleared =
       moved && path ? this._clearedSelect(frame, moved, path, incoming, focusKey) : undefined;
-    const kept =
-      frame.owner.kind === 'card' && path !== undefined
-        ? this._fullSizeLayoutsKept(path, incoming)
-        : undefined;
     this._commit(
       label,
       // By owner as well: two entries' pages give the same field the same focus key.
@@ -3757,17 +3760,6 @@ export class CalendarCardProEditor extends LitElement {
         ? () => this._applyReset(cleared, [], frame.edited ?? null)
         : () => {
             this._writeOwned(frame, incoming);
-            // After the layout: the list's form counts the layout opened in as offered. On a card
-            // with lists the YAML's own list is edited in place (spec §18.5).
-            if (kept !== undefined && 'layouts' in kept) {
-              this._writeFieldValue(
-                WriteFrames.CARD_OWNER,
-                Chips.FULL_SIZE_LAYOUTS_FIELD,
-                kept.layouts,
-              );
-            } else if (kept !== undefined) {
-              this._writeYaml((raw) => TodoYaml.withSwitcher(raw, kept.write, true));
-            }
           },
       focusKey,
     );
@@ -3839,17 +3831,13 @@ export class CalendarCardProEditor extends LitElement {
    * (`chips.ts` › `fullSizeEntriesKept`), so its order, To-dos and the members the card cannot draw
    * stay.
    *
-   * @param path - The data path of the field that moved, its name last
-   * @param incoming - The form's whole data, as it sent it
+   * @param to - The layout full size is to open in
    * @returns The layouts to write beside it, the YAML's list on a card with lists, or `undefined`
    *   where none is needed
    */
   private _fullSizeLayoutsKept(
-    path: ReadonlyArray<string>,
-    incoming: Record<string, unknown>,
+    to: string,
   ): { layouts: Types.EffectiveView[] } | { write: Chips.SwitcherWrite } | undefined {
-    if (path.join('.') !== `${FullSize.FULL_SIZE_KEY}.view`) return undefined;
-    const to = Routing.atPath(incoming, [FullSize.FULL_SIZE_KEY], 'view');
     // Agenda by the view of the mode full size opens it in.
     const mode = LayoutLines.opensIn(
       'agenda',
@@ -3874,6 +3862,21 @@ export class CalendarCardProEditor extends LitElement {
       LayoutLines.agendaViews(this._config!, true),
     );
     return layouts === undefined ? undefined : { layouts };
+  }
+
+  /**
+   * Writes what `_fullSizeLayoutsKept` keeps, after the layout: the list's form counts the layout opened
+   * in as offered. On a card with lists the YAML's own list is edited in place (spec §18.5).
+   *
+   * @param kept - What to write
+   */
+  private _writeFullSizeLayouts(kept: ReturnType<typeof this._fullSizeLayoutsKept>): void {
+    if (kept === undefined) return;
+    if ('layouts' in kept) {
+      this._writeFieldValue(WriteFrames.CARD_OWNER, Chips.FULL_SIZE_LAYOUTS_FIELD, kept.layouts);
+    } else {
+      this._writeYaml((raw) => TodoYaml.withSwitcher(raw, kept.write, true));
+    }
   }
 
   /**
@@ -8162,8 +8165,8 @@ export class CalendarCardProEditor extends LitElement {
   }
 
   /**
-   * What a card opens in, drawn as a list of radios: Starting Layout, Narrow Cards Open In and the mode
-   * there.
+   * Where something opens, drawn as a list of radios: Starting Layout, Narrow Cards Open In and the mode
+   * there, full size's two, and each layout's Opens In.
    *
    * @param field - The field
    * @param ctx - Schema context
@@ -8178,13 +8181,16 @@ export class CalendarCardProEditor extends LitElement {
       field.node.selector as { select: { options: ReadonlyArray<SelectOption> } }
     ).select;
     const { wide, narrow } = this._starts();
-    // The first choice of a narrow start follows another setting, whose value its line says.
+    // The first choice of a narrow start and of full size's mode follows another setting, whose value
+    // its line says.
     const follows =
-      field.id === STARTING_LAYOUT
-        ? undefined
-        : field.id === 'card:narrow.view'
-          ? this._string(ctx, 'start.same_layout', { start: this._startWords(wide, ctx) })
-          : this._sameModeLine(ctx);
+      field.id === 'card:narrow.view'
+        ? this._string(ctx, 'start.same_layout', { start: this._startWords(wide, ctx) })
+        : field.id === 'card:narrow.mode'
+          ? this._sameModeLine(narrow?.place, ctx)
+          : field.id === 'actions:overlay.mode'
+            ? this._sameModeLine(FullSize.fullSizeSummary(this._rawConfig).place, ctx)
+            : undefined;
     // Offered On holds a wide card back alone: a narrow one opens on To-dos where its start says so.
     const wideOnly = field.id === STARTING_LAYOUT && viewFullSizeOnly(this._config!);
     const keptOut =
@@ -8205,29 +8211,46 @@ export class CalendarCardProEditor extends LitElement {
       value: String(Routing.atPath(all, field.dataPath, field.node.name)),
       line: show?.line,
       onPick: (value) => {
-        this._startPreview = field.id === STARTING_LAYOUT ? 'wide' : 'narrow';
         if (field.id === STARTING_LAYOUT) {
+          this._startPreview = 'wide';
           this._pickStartingLayout(ctx, value as StartEntry);
           return;
         }
+        if (field.dataPath[0] === Value.NARROW_KEY) this._startPreview = 'narrow';
+        const kept = field.id === FULL_SIZE_VIEW ? this._fullSizeLayoutsKept(value) : undefined;
         this._commit(
           this._string(ctx, 'history.change', { setting: name }),
           undefined,
-          () => this._writeFieldValue(WriteFrames.CARD_OWNER, field.id, value, workspace),
+          () => {
+            this._writeFieldValue(
+              WriteFrames.CARD_OWNER,
+              field.id,
+              value,
+              workspace,
+              ctx.edited ?? null,
+            );
+            this._writeFullSizeLayouts(kept);
+          },
           `field:${field.id}`,
         );
       },
     });
   }
 
-  /** What the first choice of a narrow card's mode follows: "Now Day Cards, as set on Agenda's page". */
-  private _sameModeLine(ctx: SchemaCtx): string | undefined {
-    const { narrow } = this._starts();
-    if (narrow?.place === undefined) return undefined;
-    const { layout } = narrow.place;
+  /**
+   * What the first choice of a mode follows, on a narrow card or at full size: "Now Day Cards, as set
+   * for Agenda".
+   *
+   * @param place - Where it opens
+   * @param ctx - Schema context
+   * @returns The line, or undefined where it opens in no layout
+   */
+  private _sameModeLine(place: Place | undefined, ctx: SchemaCtx): string | undefined {
+    if (place === undefined) return undefined;
+    const { layout } = place;
     return this._string(ctx, 'start.same_mode', {
       mode: this._modeName({ layout, mode: this._opensIn({ layout }) }, ctx),
-      layout: this._string(ctx, `view.option.${narrow.entry}.label`),
+      layout: this._string(ctx, `view.option.${layout === 'time_grid' ? 'grid' : layout}.label`),
     });
   }
 
@@ -20632,13 +20655,22 @@ export class CalendarCardProEditor extends LitElement {
 
   /**
    * Narrow Cards' fields for what is built so far, without how narrow is narrow, which stays
-   * with that page: the line above them says it. Kept while the configuration is, as `ha-form` needs.
+   * with that page: the line above them says it. In Home Assistant's own dropdowns, which keep the step
+   * short. Kept while the configuration is, as `ha-form` needs.
    */
   private _narrowFields = Helpers.memoizeLast(
     (language: string, built: Record<string, unknown>): ReadonlyArray<HaFormSchema> => {
       const config = { ...Config.DEFAULT_CONFIG, ...built } as unknown as Types.Config;
-      return narrowSchema(schemaCtx(config, 'list', language), Todos.todosMixed(config)).filter(
-        ({ name }) => name !== 'below',
+      return narrowSchema(schemaCtx(config, 'list', language), Todos.todosMixed(config)).flatMap(
+        (field) =>
+          field.name === 'below' || !('selector' in field) || !('select' in field.selector)
+            ? []
+            : [
+                {
+                  ...field,
+                  selector: { select: { ...field.selector.select!, mode: 'dropdown' as const } },
+                },
+              ],
       );
     },
   );

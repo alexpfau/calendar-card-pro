@@ -49,6 +49,9 @@ const POLICY: Readonly<Record<string, ReadonlyArray<string>>> = {
     '_status',
     '_entryNotice',
     '_openStrip',
+    // A 1 typed for full size's days, which stays out of the YAML, and the pause before a line says so.
+    '_fullSizeOneDay',
+    '_oneDayPause',
     // The Add dialog, while open, and what it holds: nothing is written until Add.
     '_adding',
     // The line Add Here left on a profile's page.

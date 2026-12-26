@@ -7,17 +7,17 @@ import { mdiButtonCursor } from '@mdi/js';
 import { ACTION_OPTIONS } from './actions';
 import * as Config from '../../../config/config';
 import { modesOf } from '../../../config/v8/layouts';
-import type { Mode } from '../../../config/v8/types';
+import type { Layout, Mode } from '../../../config/v8/types';
 import { TODO_SORT_ORDERS } from '../../../todos/config';
 import { SIDEBAR_MAX_WIDTH, SIDEBAR_MIN_WIDTH } from '../../../todos/sidebar-width';
-import type { HaFormSchema, SelectOption } from '../ha-form';
+import type { HaFormSchema } from '../ha-form';
 import type { SchemaCtx, SubformDef } from '../panels';
 import { blockScope, bool, color, multiSelect, options, select, text } from './common';
 import { YEAR_KEY, narrowDraws } from '../layout-lines';
 import { LEGEND_EDITOR_VALUES } from '../normalize';
 import { switcherValues, todoOnly, todosApply, todosMixed } from '../todos';
 import { NARROW_KEY, SAME_START, narrowFormBlock } from '../value';
-import { startOptions } from './layout';
+import { modeOptions, startOptions, startSelect } from './layout';
 import { yearSchema } from './year';
 
 /** The leading icon of each toolbar button's panel: one icon for every button, not its own. */
@@ -91,22 +91,28 @@ export const NARROW_MODES: Readonly<Record<string, ReadonlyArray<Mode>>> = {
  * @returns The block's fields
  */
 export function narrowSchema({ config, language }: SchemaCtx, mixed: boolean): HaFormSchema[] {
-  const pick = (name: string, options: SelectOption[]): HaFormSchema => ({
-    name,
-    selector: { select: { mode: 'dropdown', options } },
-  });
   const { view, mode: written } = narrowFormBlock(config);
   // A mode this card would not draw is no choice, unless it is the one written.
   const modes = NARROW_MODES[String(view)]?.filter(
     (mode) => mode === written || narrowDraws(config as unknown as Record<string, unknown>, mode),
   );
   return [
-    pick('view', [
+    startSelect('view', [
       ...options(language, `${NARROW_KEY}.view`, [SAME_START]),
       ...startOptions(language, mixed),
     ]),
     ...(modes
-      ? [pick('mode', options(language, `${NARROW_KEY}.mode`, [SAME_START, ...modes]))]
+      ? [
+          startSelect('mode', [
+            ...options(language, `${NARROW_KEY}.mode`, [SAME_START]),
+            ...modeOptions(
+              language,
+              view === 'grid' ? 'time_grid' : (view as Layout),
+              modes,
+              `${NARROW_KEY}.mode`,
+            ),
+          ]),
+        ]
       : []),
     ...(view === SAME_START
       ? []
@@ -176,10 +182,9 @@ export function buildCardSchema(ctx: SchemaCtx): HaFormSchema[] {
     ...(calendars
       ? [
           {
-            name: 'starting_layout',
+            ...startSelect('starting_layout', startOptions(ctx.language, mixed)),
             titleKey: 'view',
-            selector: { select: { mode: 'list', options: startOptions(ctx.language, mixed) } },
-          } as HaFormSchema,
+          },
         ]
       : []),
     ...(calendars

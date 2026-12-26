@@ -1102,6 +1102,12 @@ describe('Quick Setup', () => {
     expect(shows()).toEqual(['○ Wide Cards', '✓ Narrow Cards']);
     // How narrow is said above it, and asked on its own page alone.
     expect(formsOf(editor, CHASSIS)[0].schema.map(({ name }) => name)).toEqual(['view', 'mode']);
+    // In dropdowns, where its own page has a list of radios.
+    expect(
+      formsOf(editor, CHASSIS)[0].schema.map((field) =>
+        JSON.stringify(field).includes('"mode":"dropdown"'),
+      ),
+    ).toEqual([true, true]);
     await changeField(editor, 'quick_setup:mode', 'day_list');
     expect(want()).toMatchObject({ view: 'month', month: { mode: 'day_list' } });
 

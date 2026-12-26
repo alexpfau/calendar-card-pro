@@ -13,20 +13,19 @@ import {
 import { RETURN_PARTS } from '../../../config/idle-return';
 import { MINUTE_STEPS } from '../../../config/minute-step';
 import { OVERLAY_SIZES } from '../../../config/overlay';
-import type { Layout } from '../../../config/v8/types';
+import type { Layout, Mode } from '../../../config/v8/types';
 import * as Helpers from '../../../utils/helpers';
 import { FULL_SIZE_KEY, fullSizeCounts, fullSizeToolbarConfig } from '../full-size';
 import type { HaFormSchema } from '../ha-form';
 import { RETURN_DEVICES, returnsAfter } from '../idle-return';
-import { fullStart, modeNameKey, wordOf } from '../layout-lines';
-import { lookup } from '../localize';
+import { fullStart } from '../layout-lines';
 import { LEGEND_EDITOR_VALUES } from '../normalize';
 import type { SchemaCtx } from '../panels';
 import * as Synthetic from '../synthetic';
 import { switcherValues, todoOnly, todosApply, todosMixed } from '../todos';
 import { CARD_TAP_ACTION, SAME_START, cardTapIsSet, fullSizeTapIsSet } from '../value';
-import { SWITCHER_LAYOUTS } from '../workspace';
 import { blockScope, bool, multiSelect, number, options, select } from './common';
+import { modeOptions, startOptions, startSelect } from './layout';
 
 /**
  * Actions this card implements itself, which Home Assistant cannot know about.
@@ -283,7 +282,7 @@ const actionsSchema = Helpers.memoizeLast(
     blockScope('overlay', [
       ...(calendars
         ? [
-            ...fullSizeStart(language, layout, modes.split(','), fewestDays),
+            ...fullSizeStart(language, layout, modes.split(',') as Mode[], fewestDays),
             { name: 'day_tap_action', selector: dayTapSelector(fullSizeTaps) },
           ]
         : []),
@@ -321,25 +320,31 @@ const actionsSchema = Helpers.memoizeLast(
  *
  * @param language - Editor language
  * @param layout - The layout it opens in
- * @param words - The modes it can draw there, in the words of the layout's page
+ * @param every - The modes it can draw there
  * @param fewestDays - The least Days To Show takes, where it can show a layout that counts days
  * @returns The fields
  */
 function fullSizeStart(
   language: string,
   layout: Layout,
-  words: ReadonlyArray<string>,
+  every: ReadonlyArray<Mode>,
   fewestDays: number | undefined,
 ): HaFormSchema[] {
-  const modes = words.map((word) => ({
-    value: word,
-    label: lookup(language, modeNameKey(layout, word)) ?? word,
-  }));
+  const modes = modeOptions(language, layout, every);
   const same = options(language, `${FULL_SIZE_KEY}.mode`, [SAME_START]);
   return [
-    select(language, 'view', SWITCHER_LAYOUTS, 'view'),
-    { name: 'mode', selector: { select: { mode: 'dropdown', options: [...same, ...modes] } } },
-    { name: 'modes', selector: { select: { mode: 'list', multiple: true, options: modes } } },
+    startSelect('view', startOptions(language, false)),
+    startSelect('mode', [...same, ...modes]),
+    {
+      name: 'modes',
+      selector: {
+        select: {
+          mode: 'list',
+          multiple: true,
+          options: modes.map(({ value, label }) => ({ value, label })),
+        },
+      },
+    },
     ...(fewestDays === undefined ? [] : [number('days_to_show', fewestDays)]),
   ];
 }
@@ -365,7 +370,7 @@ export function buildActionsSchema(ctx: SchemaCtx): HaFormSchema[] {
     cardTapIsSet(ctx.config.tap_action),
     returnsAfter((ctx.config as { idle_return?: { minutes?: unknown } }).idle_return?.minutes),
     full.layout,
-    full.every.map(wordOf).join(),
+    full.every.join(),
     // One day is Grid's Day, not a count every layout takes. Written already, it stays a choice.
     fullSizeCounts(ctx.config).length === 0
       ? undefined

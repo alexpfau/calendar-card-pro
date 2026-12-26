@@ -270,6 +270,17 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'layouts.from_wide': '{fact} (from a wide card)',
   'layouts.from_narrow': '{fact} (from a narrow card)',
   'layouts.not_offered': 'Not in the layout switcher',
+  // A line about each mode where something can open in it, in the words of the card's own mode menu.
+  'modes.line.list': 'Events in order',
+  'modes.line.summary': 'Each day in short lines',
+  'modes.line.day_cards': 'A column per day',
+  'modes.line.day': 'One day, hour by hour',
+  'modes.line.days': 'Days side by side',
+  'modes.line.weeks': 'The coming weeks',
+  'modes.line.day_list': 'A small month and its days',
+  'modes.line.planner': 'A row per month',
+  'modes.line.month_columns': 'Months side by side',
+  'modes.line.dates': 'A list of dates',
   // Under a layout's Modes, each with a link to where that is set.
   'modes.on_narrow': 'Narrow cards open {layout} in {mode}:',
   'modes.at_full_size': 'Full size opens {layout} in {mode}:',

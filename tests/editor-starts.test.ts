@@ -10,13 +10,19 @@ import {
   changeField,
   goOverview,
   goPage,
+  lastConfig,
   mountEditor,
   openPageOf,
 } from './helpers/editor-host';
 import { searchIndex } from './helpers/search-index';
 import type * as Types from '../src/config/types';
+import { PICKABLE, modeRow } from '../src/config/v8/modes';
 import type { FieldId } from '../src/rendering/editor/field-index';
 import { toWorking } from '../src/rendering/editor/profiles';
+import { EDITOR_STRINGS } from '../src/rendering/editor/strings';
+import de from '../src/rendering/editor/translations/de.json';
+import deCard from '../src/translations/languages/de.json';
+import en from '../src/translations/languages/en.json';
 
 const card = (rest: Record<string, unknown>, lists = false) => ({
   type: 'custom:calendar-card-pro',
@@ -297,4 +303,98 @@ describe('the two starts, in words', () => {
       }
     },
   );
+});
+
+describe('where something opens, as a list of radios', () => {
+  const OPENS: ReadonlyArray<readonly [string, FieldId, ReadonlyArray<string>]> = [
+    ['Agenda', 'layout:list.start', ['list', 'summary', 'day_cards']],
+    ['Grid', 'layout:time_grid.start', ['day', 'days']],
+    ['Month', 'layout:month.start', ['month', 'week', 'day_list']],
+    ['Year', 'card:year.start', ['planner', 'month_columns', 'dates']],
+    ['a narrow card', 'card:narrow.mode', ['same', 'full_month', 'weeks', 'day_list']],
+    ['full size', 'actions:overlay.view', ['agenda', 'grid', 'month', 'year']],
+    ['full size, in a mode', 'actions:overlay.mode', ['same', 'planner', 'month_columns', 'dates']],
+  ];
+  const START = card({
+    view: 'agenda',
+    narrow: { view: 'month' },
+    overlay: { view: 'year' },
+    year: { modes: ['planner', 'month_columns', 'dates'] },
+  });
+  /** The page a field is on: a layout's from its row, any other by its own. */
+  const opened = async (editor: EditorElement, id: string) => {
+    const layout = /^layout:(\w+)\./.exec(id)?.[1];
+    if (layout === undefined) {
+      await goPage(
+        editor,
+        id.startsWith('card:year') ? 'year' : id.startsWith('card:') ? 'start' : 'full_size',
+      );
+      return;
+    }
+    const scope = { list: 'agenda', time_grid: 'grid', month: 'month' }[layout];
+    for (const focus of [`layout:${scope}`, 'nav:opening']) {
+      editor.shadowRoot!.querySelector<HTMLElement>(`[data-focus="${focus}"]`)!.click();
+      await editor.updateComplete;
+    }
+  };
+  const rows = (editor: EditorElement, id: FieldId) => [
+    ...editor.shadowRoot!.querySelectorAll(`fieldset[data-field="${id}"] .display-choice`),
+  ];
+
+  it.each(OPENS)('draws %s with a picture and a line for each choice', async (_, id, values) => {
+    const editor = await mountEditor(START);
+    await opened(editor, id);
+    const drawn = rows(editor, id);
+    expect(drawn.map((row) => row.querySelector('input')!.value)).toEqual(values);
+    const pictures = drawn.map((row) => row.querySelector('.display-image'));
+    // The first choice of a start that follows another has no picture of its own.
+    expect(pictures.map((picture) => picture !== null)).toEqual(
+      values.map((value) => value !== 'same'),
+    );
+    for (const row of drawn) {
+      const [label, line] = ['.display-label', '.display-description'].map((at) =>
+        clean(row.querySelector(at)),
+      );
+      expect([label, line === '' || line === label]).toEqual([label, false]);
+    }
+  });
+
+  it('writes the one picked as one step, in every layout, and takes it back', async () => {
+    for (const [id, value, written] of [
+      ['layout:list.start', 'summary', { agenda: { mode: 'summary' } }],
+      ['layout:time_grid.start', 'day', { time_grid: { mode: 'day' } }],
+      ['layout:month.start', 'week', { month: { mode: 'weeks' } }],
+      ['card:year.start', 'dates', { year: {} }],
+      ['actions:overlay.mode', 'dates', { overlay: { view: 'year', year: { mode: 'dates' } } }],
+      ['actions:overlay.view', 'month', { overlay: { view: 'month' } }],
+    ] as const) {
+      const editor = await mountEditor(START);
+      await opened(editor, id);
+      await changeField(editor, id as FieldId, value);
+      const [key] = Object.keys(written);
+      const after = lastConfig(editor)![key];
+      expect([id, after]).toEqual([
+        id,
+        key === 'year' ? expect.objectContaining({ mode: 'dates' }) : Object.values(written)[0],
+      ]);
+      editor.shadowRoot!.querySelector<HTMLElement>('[data-focus="undo"]')!.click();
+      await editor.updateComplete;
+      expect([id, lastConfig(editor)]).toEqual([id, START]);
+    }
+  });
+
+  it('says of each mode what the card’s own mode menu says', () => {
+    for (const mode of PICKABLE) {
+      if (mode === 'full_month') continue;
+      const { line } = modeRow(mode);
+      expect([mode, EDITOR_STRINGS[`modes.line.${mode}`]]).toEqual([
+        mode,
+        en[line as keyof typeof en],
+      ]);
+      expect([mode, de[`modes.line.${mode}` as keyof typeof de]]).toEqual([
+        mode,
+        deCard[line as keyof typeof deCard],
+      ]);
+    }
+  });
 });
