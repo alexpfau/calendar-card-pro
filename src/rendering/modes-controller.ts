@@ -111,6 +111,10 @@ const NO_LANE_KEYS: ReadonlyArray<string> = Object.freeze([]);
 const asksForDays = ({ modes, counts, lanes }: Picks): boolean =>
   modes?.time_grid === 'days' || counts?.days !== undefined || lanes?.days !== undefined;
 
+/** Several Days and Weeks as the author has them, which the menu names numbers of. */
+const AUTHORS_DAYS: Picks = { modes: { time_grid: 'days' } };
+const AUTHORS_WEEKS: Picks = { modes: { month: 'weeks' } };
+
 const dayFormats = intlCache<string, Intl.DateTimeFormat>();
 
 /** One card's modes. */
@@ -182,6 +186,8 @@ export class ModesController {
   takeAuthored(card: Types.Config, config: Raw, older: boolean): void {
     this._card = card;
     this._config = config;
+    // The author's object can be the one from last time, changed since.
+    this._narrowOf = undefined;
     this._older = older;
   }
 
@@ -229,10 +235,14 @@ export class ModesController {
 
   /** `narrow`'s start for this card, and the width it is for; undefined where it names none. */
   private get _narrow(): { readonly config: Raw; readonly below: number } | undefined {
-    if (!isConfigBlock(this._config.narrow)) return undefined;
-    const start = narrowStart(this._config);
-    return start.config === this._config ? undefined : start;
+    const config = this._config;
+    if (!isConfigBlock(config.narrow)) return undefined;
+    if (this._narrowOf?.from !== config) this._narrowOf = { from: config, ...narrowStart(config) };
+    return this._narrowOf.config === config ? undefined : this._narrowOf;
   }
+
+  /** That start, and what it was read from: the same object until the card is configured again. */
+  private _narrowOf?: { readonly from: Raw; readonly config: Raw; readonly below: number };
 
   /**
    * Decides, at the first width, whether the card starts as `narrow` says. Once per configuration:
@@ -889,13 +899,17 @@ export class ModesController {
   /** What Grid's width would be fitted to in Several Days, picked in the menu from another mode. */
   private get _severalFit(): Types.Config {
     const picks = this._several;
-    const config = shownConfig({
-      card: this._startCard!,
-      config: this._authored,
-      picks,
-      lanes: this._laneKeys(this._startCard!, picks),
-      several: this._severalAs(picks) === 'plain' ? 'plain' : undefined,
-    });
+    const card = this._startCard!;
+    const config =
+      this._severalAs(picks) === 'plain'
+        ? shownConfig({
+            card,
+            config: this._authored,
+            picks,
+            lanes: this._laneKeys(card, picks),
+            several: 'plain',
+          })
+        : this._askedFor(card, picks);
     return this._host.gridFitConfig(config, true);
   }
 
@@ -904,12 +918,7 @@ export class ModesController {
     const card = this._startCard!;
     const { layout } = LAYOUT_OF[view];
     if (layout !== 'time_grid') return ViewConfig.configuredDays(card, view);
-    const several = shownConfig({
-      card,
-      config: this._authored,
-      picks: { modes: { time_grid: 'days' } },
-    });
-    return ViewConfig.configuredDays(several, view);
+    return ViewConfig.configuredDays(this._askedFor(card, AUTHORS_DAYS), view);
   }
 
   /** Whether a mode draws at this size, and not something in its place. */
@@ -931,8 +940,23 @@ export class ModesController {
 
   /** The picks with Several Days among them. */
   private get _several(): Picks {
-    return this._withMode('time_grid', 'days');
+    return this._made('several', (picks) => this._withMode('time_grid', 'days', picks));
   }
+
+  /**
+   * Picks made from the ones that count now, the same object as long as those are, so what is worked
+   * out for them ({@link _askedFor}) is worked out once.
+   */
+  private _made(name: string, make: (picks: Picks) => Picks): Picks {
+    const picks = this._activePicks;
+    let made = this._madePicks.get(picks);
+    if (!made) this._madePicks.set(picks, (made = new Map<string, Picks>()));
+    let result = made.get(name);
+    if (!result) made.set(name, (result = make(picks)));
+    return result;
+  }
+
+  private readonly _madePicks = new WeakMap<Picks, Map<string, Picks>>();
 
   /** Whether nothing but the height keeps Day Cards from being drawn. */
   private get _dayCardsLow(): boolean {
@@ -958,12 +982,7 @@ export class ModesController {
     if (mode !== 'weeks') return Math.max(1, this._fitOf(mode).columns);
     const asked = this._activePicks.counts?.weeks;
     if (asked !== undefined) return asked;
-    const weeks = shownConfig({
-      card: this._startCard!,
-      config: this._authored,
-      picks: { modes: { month: 'weeks' } },
-    });
-    return ViewConfig.monthWeekRows(weeks);
+    return ViewConfig.monthWeekRows(this._askedFor(this._startCard!, AUTHORS_WEEKS));
   }
 
   /** The count's line for a mode, or undefined where there is one number to have. */
@@ -1121,8 +1140,11 @@ export class ModesController {
   private _lanesFit(mode: LaneMode): boolean {
     if (mode === 'list') return this._host.listLanesFit();
     if (mode !== 'days') return true;
-    const picks = this._activePicks;
-    return this._severalAs({ ...picks, lanes: { ...picks.lanes, days: true } }) === undefined;
+    const picks = this._made('lanes', (picks) => ({
+      ...picks,
+      lanes: { ...picks.lanes, days: true },
+    }));
+    return this._severalAs(picks) === undefined;
   }
 
   /** The most columns the author lets List have, or undefined where no line says. */

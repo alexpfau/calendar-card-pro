@@ -4084,6 +4084,8 @@ class CalendarCardPro extends LitElement {
    */
   private _syncTextZoom(anew = false): void {
     if (anew) forgetTextZoom();
+    // Days and dates are all that ask for it, so a card still loading has nothing laid out for it.
+    if (this.isInitialLoad && this._todoSetup.kind === 'none' && !this._yearDrawn) return;
     syncTextZoom(this.renderRoot.querySelector('ha-card'));
   }
 

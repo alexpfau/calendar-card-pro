@@ -28,8 +28,8 @@ const DATE_COLUMN = '--calendar-card-date-column-width';
 const LINE_PX = 20;
 
 /**
- * One line of text, 1em wide, out of reach of every theme and stylesheet but for the one property that
- * says whether a phone may enlarge text, which the card inherits as well.
+ * One line of text, 1em wide, out of reach of every theme and stylesheet but for the font's name and the
+ * one property that says whether a phone may enlarge text, which the card inherits as well.
  */
 const BOX = [
   'all: initial',
@@ -39,6 +39,8 @@ const BOX = [
   'display: block',
   'width: 1em',
   `font: ${LINE_PX}px/1 sans-serif`,
+  // Its line is as tall in any font, and this one the page has already loaded.
+  'font-family: inherit',
   '-webkit-text-size-adjust: inherit',
   'text-size-adjust: inherit',
 ]

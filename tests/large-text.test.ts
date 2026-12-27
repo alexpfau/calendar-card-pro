@@ -216,6 +216,22 @@ describe('List’s column of dates', () => {
     expect(measured).toBe(1);
   });
 
+  it('waits for the days, which are all that ask for it', async () => {
+    enlarge('30px', '20px');
+    const card = await cardWithDays({ view: 'list' });
+    const drawn = async (isInitialLoad: boolean) => {
+      card.element.isInitialLoad = isInitialLoad;
+      await card.settle();
+      return measured;
+    };
+    forgetTextZoom();
+    measured = 0;
+    expect(await drawn(true)).toBe(0);
+    expect(card.root.querySelector('.loading')).not.toBeNull();
+    expect(await drawn(false)).toBe(1);
+    expect(em(inner(card))).toBe('1.500em');
+  });
+
   it('writes nothing on a card in text of the usual size', async () => {
     enlarge('20px', '20px');
     const card = inner(await cardWithDays({ view: 'month' }));

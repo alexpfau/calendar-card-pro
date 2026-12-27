@@ -12,16 +12,17 @@
  *   in the menu fetches nothing but days beyond what the author shows.
  */
 
-import { viewOf } from './layouts';
+import { OLD_BLOCKS, viewOf } from './layouts';
 import { PICKABLE, type PickableMode, modeRow, offeredModes, openingMode } from './modes';
 import { type Raw, kindOf, readStarts } from './resolve';
-import { placeOf, toRuntime } from './runtime';
+import { placeOf, writtenBlock } from './runtime';
 import type { Layout } from './types';
 import { isConfigBlock } from '../../utils/helpers';
 import { keepTwoLanes } from '../../utils/lanes';
 import { resolveToolbar } from '../config';
 import type * as Types from '../types';
 import * as ViewConfig from '../view';
+import { VIEWS } from '../views';
 
 /** The modes that draw lanes, each with a switch of its own. */
 export const LANE_MODES = ['day', 'days', 'list', 'day_cards'] as const;
@@ -159,10 +160,17 @@ function withLanes(config: Raw, lanes: Picks['lanes'] = {}): Raw {
   }, config);
 }
 
-/** The views' blocks as a configuration in v8's shape has them, over the card's. */
-function withBlocks(card: Types.Config, config: Raw): Types.Config {
-  const { list, column, time_grid, month } = toRuntime(config);
-  return { ...card, list, column, time_grid, month } as Types.Config;
+/**
+ * The views' blocks as a configuration in v8's shape has them, over the card's: all of them, or the
+ * one a caller goes on to read.
+ */
+function withBlocks(
+  card: Types.Config,
+  config: Raw,
+  views: ReadonlyArray<Types.BlockView> = VIEWS,
+): Types.Config {
+  const blocks = views.map((view) => [OLD_BLOCKS[view].key, writtenBlock(config, view)]);
+  return { ...card, ...(Object.fromEntries(blocks) as Partial<Types.Config>) };
 }
 
 const daysOf = (card: Types.Config, view: Types.EffectiveView) =>
@@ -272,7 +280,7 @@ export function shownConfig({
   /** The author's number for Several Days, which a Day's block says nothing of. */
   const several =
     grid === 'day' && severalOffered
-      ? daysOf(withBlocks(card, withLayout(drawn, 'time_grid', { mode: 'days' })), 'grid')
+      ? daysOf(withBlocks(card, withLayout(drawn, 'time_grid', { mode: 'days' }), ['grid']), 'grid')
       : daysOf(next, 'grid');
   if (grid === 'day' && severalOffered) {
     next = withDays(next, 'time_grid', several);
@@ -307,11 +315,13 @@ export function shownConfig({
     // The list's days in each of the two modes it draws, since its block holds one of them.
     const listed = (['list', 'summary'] as const)
       .filter((mode) => modes.has(mode) && mode !== placeOf(each, 'list').mode)
-      .map((mode) => daysOf(withBlocks(card, withLayout(each, 'agenda', { mode })), 'list'));
+      .map((mode) =>
+        daysOf(withBlocks(card, withLayout(each, 'agenda', { mode }), ['list']), 'list'),
+      );
     return {
       days: Math.max(ViewConfig.loadedDaysToShow({ ...counted, _shown: { reach } }), ...listed),
       weeks: ViewConfig.resolveMonthOption(
-        withBlocks(card, withLayout(each, 'month', { mode: 'weeks' })),
+        withBlocks(card, withLayout(each, 'month', { mode: 'weeks' }), ['month']),
         'weeks',
       ),
     };
