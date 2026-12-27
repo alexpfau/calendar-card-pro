@@ -4,6 +4,7 @@
  * is always drawn from its own month's load, so an event two loads hold is never drawn twice.
  */
 
+import type { LoadedDays } from './list-days';
 import type { EmptyDays } from './month';
 import type { PageLoad } from './month-controller';
 import * as Types from '../config/types';
@@ -12,6 +13,7 @@ import * as FormatUtils from '../utils/format';
 import * as LiveCalendars from '../utils/live-calendars';
 import * as Logger from '../utils/logger';
 import * as MonthDay from '../utils/month-day';
+import * as Paging from '../utils/paging';
 import * as Zone from '../utils/zone';
 
 /** What the held months ask of the card. */
@@ -53,6 +55,8 @@ interface HeldMonth extends HeldSpan {
   waits: boolean;
   /** Whether it is to be asked for, once fewer others are on their way. */
   due: boolean;
+  /** How, where that is again for what may have changed. */
+  again?: { readonly load: EventUtils.EventLoad; readonly afterWrite?: number };
   /** Lets go of the live subscriptions it follows. */
   releases: ReadonlyArray<(linger: number) => void>;
   /** The live changes it last loaded for, so one it can't settle isn't loaded for again. */
@@ -61,6 +65,11 @@ interface HeldMonth extends HeldSpan {
   lists?: { readonly from: ReadonlyArray<unknown>; readonly lists: MonthLists };
   /** The same as a wide month draws them (`heldWeeks`). */
   weeks?: { readonly from: ReadonlyArray<unknown>; readonly weeks: HeldWeeks };
+  /** Its events as List's columns take them (`heldEventsOf`). */
+  loaded?: {
+    readonly from: Types.EventFetchResult;
+    readonly load: LoadedDays;
+  };
 }
 
 /** Days as a wide month draws them, and what may be said of an empty one. */
@@ -176,6 +185,31 @@ export function joinPage(host: JoinHost, load: PageLoad): Promise<boolean> | nul
   return null;
 }
 
+/**
+ * Has a page asked for loaded without the days other loads hold.
+ *
+ * @param host - The card
+ * @param page - The page
+ * @returns Whether it is on its way that way, and drawn as it comes; else it is loaded as any page
+ */
+export function gatherPage(
+  host: JoinHost & {
+    loadPage(): void;
+    pageRequested(): string | null;
+    pageShown(): string | null;
+  },
+  page: string,
+): boolean {
+  const joined = joinPage(host, host.pageLoad(Paging.pageStart(page)));
+  void joined
+    ?.catch(() => false)
+    .then(() => {
+      const waits = host.pageRequested() === page && host.pageShown() !== page;
+      if (waits) host.loadPage();
+    });
+  return joined !== null;
+}
+
 export class MonthsHeld {
   private readonly _months = new Map<string, HeldMonth>();
   /** The months on their way, dropped ones too, and whether a reader rested on each. */
@@ -183,6 +217,11 @@ export class MonthsHeld {
   /** The time zone those are of. */
   private _zone = Zone.currentRevision();
   private _liveTimer?: ReturnType<typeof setTimeout>;
+  /** What is held, the one being read first, and whether the reader rests there. */
+  private _order: { readonly keys: ReadonlyArray<string>; readonly rests: boolean } = {
+    keys: [],
+    rests: false,
+  };
 
   constructor(private readonly _host: MonthsHeldHost) {}
 
@@ -199,6 +238,7 @@ export class MonthsHeld {
     if (this._zone !== Zone.currentRevision()) this._underWay.clear();
     this._zone = Zone.currentRevision();
     const keys = new Set(spans.map(keyOf));
+    this._order = { keys: [...keys], rests };
     for (const [key, month] of this._months) {
       if (!keys.has(key)) this._drop(key, month);
     }
@@ -253,7 +293,9 @@ export class MonthsHeld {
     if (month.joins === 'page' && others.some(({ due, waits }) => due || waits)) return;
     const ahead = [...this._underWay.values()].filter((other) => !other).length;
     if (rested ? this._underWay.size > BESIDE : ahead >= AHEAD) return;
-    this._ask(month, 'network');
+    const { load = 'network', afterWrite } = month.again ?? {};
+    month.again = undefined;
+    this._ask(month, load, afterWrite);
     this._underWay.set(month.asked!, rested);
   }
 
@@ -384,6 +426,25 @@ export class MonthsHeld {
   }
 
   /**
+   * The events of some days held, those the calendar filter hides too.
+   *
+   * @param span - The days
+   * @returns Them, the same object until they are loaded again, or undefined until they are there
+   */
+  heldEventsOf(span: HeldSpan): LoadedDays | undefined {
+    const month = this._months.get(keyOf(span));
+    const result = month?.result;
+    if (!month || !result) return undefined;
+    if (month.loaded?.from !== result) {
+      const { first, days } = month;
+      const { events, failedEntities: failed = [], lastSuccess = {} } = result;
+      const missing = failed.filter((id) => lastSuccess[id] === undefined);
+      month.loaded = { from: result, load: { first, days, events, failed, missing } };
+    }
+    return month.loaded.load;
+  }
+
+  /**
    * The events of a day held, as they were loaded.
    *
    * @param day - The day
@@ -406,11 +467,26 @@ export class MonthsHeld {
   heldMonthsChanged(load: 'live' | 'reload', afterWrite?: number): void {
     if (this._months.size === 0) return;
     if (load === 'reload') {
-      for (const month of this._months.values()) this._ask(month, load, afterWrite);
+      for (const month of this._months.values()) {
+        // What is on its way may be from before.
+        month.asked = undefined;
+        month.waits = false;
+        month.due = true;
+        month.again = { load, afterWrite };
+      }
+      this._askInOrder();
       return;
     }
     clearTimeout(this._liveTimer);
     this._liveTimer = setTimeout(() => this._takeLive(), 0);
+  }
+
+  /** Asks for those due, the one being read first and the rest as far as few are on their way. */
+  private _askInOrder(): void {
+    this._order.keys.forEach((key, index) => {
+      const month = this._months.get(key);
+      if (month) this._askDue(month, this._order.rests && index === 0);
+    });
   }
 
   private _takeLive(): void {
@@ -423,8 +499,10 @@ export class MonthsHeld {
       const drift = EventUtils.liveDrift(hass, month.load.config, result.raw, failed).join();
       if (!drift || drift === month.drift) continue;
       month.drift = drift;
-      this._ask(month, 'live');
+      month.due = true;
+      month.again ??= { load: 'live' };
     }
+    this._askInOrder();
   }
 
   /** Lets go of every month, as the card draws no list of them or leaves the page. */

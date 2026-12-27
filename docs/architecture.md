@@ -165,12 +165,14 @@ src/
 │   ├── month-controller.ts       # Month's part of the card: its form, what fits, the day selected, focus
 │   ├── month-days.ts             # The Day List beside the weeks: the day read, and its place in the list
 │   ├── month-run.ts              # The weeks that follow that list, and the months it holds
-│   ├── month-track.ts            # Those weeks' box: years of weeks, moved a week at a time
+│   ├── month-track.ts            # A box of many weeks, or of List's columns, moved by whole ones
 │   ├── weeks-run.ts              # Weeks that scroll in a wide month, and where their events come from
 │   ├── months-held.ts            # The months and weeks beside the page: loaded, followed live, let go
 │   ├── year-controller.ts        # Year's part of the card: its file, its heading, its turns, its failures
 │   ├── list-columns.ts           # List's days side by side: its rows in one run, wrapped into columns
 │   ├── list-columns-controller.ts # What that needs of the page: measuring, scrolling, paging, the place kept
+│   ├── list-run.ts               # Those columns as they scroll on without an end: which row stands where
+│   ├── list-days.ts              # The days they are filled from, beside the card's page
 │   ├── reading-place.ts          # The row being read, and focus, kept as the days are drawn another way
 │   ├── lanes-controller.ts       # The card's lanes: which are drawn, and how List draws them
 │   ├── scroll-controller.ts      # The events area as it scrolls: sideways days, pinned rows, its tab stop
@@ -307,6 +309,7 @@ src/
     ├── month-follow.ts           # How a small month follows its list: the rule and its numbers
     ├── wide-line.ts              # The one width a layout's wide form starts and holds at
     ├── list-columns.ts           # Which day, or part of one, stands in which of List's columns
+    ├── columns-flow.ts           # The same for columns without an end, filled either way from a row
     ├── events-room.ts            # How tall the events area could be, whatever it draws now
     ├── content-box.ts            # A clipping text box's width without its inline room
     ├── typography-watch.ts       # What the fitting passes listen to for a change of type

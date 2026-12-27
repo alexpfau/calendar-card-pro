@@ -92,6 +92,8 @@
   "timeLeft": "เหลืออีก {duration}",
   "noEvents": "ไม่มีเหตุการณ์",
   "noEventsLoaded": "ไม่มีเหตุการณ์จากปฏิทินที่โหลดได้",
+  "noEventsUntil": "ไม่พบเหตุการณ์จนถึง {month}",
+  "noEventsSince": "ไม่พบเหตุการณ์ตั้งแต่ {month}",
   "laneEmpty": "ไม่มีกำหนดการ",
   "yearEmpty": "ไม่มีเหตุการณ์ตลอดวันหรือหลายวันจากปฏิทินเหล่านี้",
   "yearEarlier": "ก่อนหน้านี้ ({count})",

@@ -222,6 +222,7 @@ import * as LanguageCodes from '../../translations/language-codes';
 import { configuredCalendarName } from '../../utils/calendar-names';
 import * as EntityColors from '../../utils/entity-colors';
 import * as Helpers from '../../utils/helpers';
+import { columnsLimit } from '../../utils/list-columns';
 import * as Logger from '../../utils/logger';
 import * as PersonPictures from '../../utils/person-pictures';
 import * as TemplateValues from '../../utils/template-values';
@@ -9825,7 +9826,9 @@ export class CalendarCardProEditor extends LitElement {
                   ? this._renderLaneSpaces(ctx)
                   : heading.extras?.includes('other-starts')
                     ? this._renderOtherStarts(ctx)
-                    : nothing,
+                    : heading.extras?.includes('endless-columns')
+                      ? this._renderEndlessColumns(ctx)
+                      : nothing,
       other,
     );
     // The tables of what a width draws follow Minimum Day Width, so a mode without one has none.
@@ -11622,6 +11625,30 @@ export class CalendarCardProEditor extends LitElement {
         this._landOnProfiles(label);
       },
     });
+  }
+
+  /**
+   * Under Days To Show, that List in Columns doesn't go by it, on a card whose List has columns that
+   * scroll on.
+   *
+   * @param ctx - Schema context
+   * @returns The line, or nothing
+   */
+  private _renderEndlessColumns(ctx: SchemaCtx): TemplateResult | typeof nothing {
+    const { workspace = ctx.view, place } = ctx;
+    const scope = Workspace.scopeOf(workspace);
+    if (scope !== 'agenda' && scope !== 'shared') return nothing;
+    if (place && (this._onlyApart || !Modes.readsLine('columns', place))) return nothing;
+    const config = LayoutLines.drawn(this._config!);
+    const { show, navigation } = Config.resolveToolbar(config);
+    const endless =
+      (columnsLimit(config.list?.columns) ?? 1) > 1 &&
+      ViewConfig.listScroll(config.list?.scroll) === 'auto' &&
+      show &&
+      navigation &&
+      !ViewConfig.listKeepsPages(ViewConfig.resolveEffectiveConfig(config, 'list'));
+    if (!endless) return nothing;
+    return PageView.pageLine(this._string(ctx, 'hint.endless_columns'));
   }
 
   /**

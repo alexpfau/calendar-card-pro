@@ -383,6 +383,8 @@ export function stripListDefaults(
     if (key === 'lines') {
       // A day of one line is what no line says.
       if (linesWritten(value) !== 1) result[key] = linesWritten(value);
+    } else if (key === 'scroll') {
+      if (value === 'off') result[key] = value;
     } else if (key !== 'columns') result[key] = value;
     else {
       // Home Assistant's dropdown answers in text, and names what holds without a line.
@@ -988,6 +990,8 @@ export function listFormBlock(config: Readonly<Types.Config>): Record<string, un
     ...block,
     lines: String(ViewConfig.linesOf(block.lines) || ALL_LINES),
     columns: String(block.columns ?? NO_COLUMNS),
+    // A bare `off` is a boolean in YAML, which no choice of the dropdown is.
+    scroll: ViewConfig.listScroll(block.scroll),
   };
 }
 

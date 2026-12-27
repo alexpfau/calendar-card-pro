@@ -2034,6 +2034,11 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'list.columns.option.3.label': 'Up to 3',
   'list.columns.option.4.label': 'Up to 4',
   'list.columns.option.1.label': 'Always one column',
+  'list.scroll': 'Scroll Through Dates',
+  'list.scroll.helper':
+    'Automatic: the columns scroll on through every day, forward and back, whatever Days To Show says. Off: they show Days To Show, page by page.',
+  'list.scroll.option.auto.label': 'Automatic',
+  'list.scroll.option.off.label': 'Off',
   'list.narrow_card_height': 'Height in One Column',
   'list.narrow_card_height.helper':
     'While the list has one column, as on a phone. Unset, it follows Card Height. auto makes the card as tall as its events.',
@@ -2193,6 +2198,8 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
     'Each calendar keeps its own place in every day; calendars given the same Lane share one.',
   // Under Calendar Lanes while several profiles that are no person's have lanes apart, before a link to
   // Profiles.
+  'hint.endless_columns':
+    'Not used by List in Columns, which scrolls on. Still used by the plain List, also on narrow cards.',
   'hint.lane_spaces':
     'Not everything needs a lane. What isn’t a person, such as trash collection, can go in a shared space like Household, or two can share a lane:',
   'lanes.aliases':

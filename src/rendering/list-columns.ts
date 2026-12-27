@@ -13,10 +13,12 @@ import { classMap } from 'lit/directives/class-map.js';
 import { repeat } from 'lit/directives/repeat.js';
 
 import type * as Activation from './activation';
-import { listDayLead, renderDay } from './render';
+import type { RunEdge } from './list-days';
+import { type ListDayLead, listDayLead, renderDay } from './render';
 import { todoLeaves } from './todo-seam';
 import { stopCardGesture } from './toolbar';
 import type * as Types from '../config/types';
+import * as ViewConfig from '../config/view';
 import * as Localize from '../translations/localize';
 import { eventIdentity, eventKey } from '../utils/event-key';
 import * as FormatUtils from '../utils/format';
@@ -34,6 +36,14 @@ export interface DrawnPart {
   readonly cutPx?: number;
 }
 
+/** What lies past the days drawn at one end, where they scroll on: a line in a column of theirs. */
+export interface EdgeNote extends RunEdge {
+  /** The column it stands in, by its number. */
+  readonly column: number;
+  /** The outermost day looked at. */
+  readonly day: Date;
+}
+
 /** What the list draws of its columns. */
 export interface ListColumnsDraw {
   /** The columns; one run of every day where there are none, or none yet. */
@@ -44,6 +54,15 @@ export interface ListColumnsDraw {
   readonly scrolls: boolean;
   /** The days they stand for, in order: those that draw a row. */
   readonly days: Types.EventsByDay[];
+  /** Where they scroll on without an end (`list-run.ts`). */
+  readonly run?: {
+    /** The number of the first column. */
+    readonly from: number;
+    /** The days a List would start with, by their dates, and the one it would name above each. */
+    readonly starts: ReadonlyMap<string, Date>;
+    readonly before?: EdgeNote;
+    readonly after?: EdgeNote;
+  };
 }
 
 /** What each of the days takes from the card. */
@@ -58,6 +77,11 @@ export interface ListColumnsContext {
   readonly headingMonth?: Date;
   /** Opens an item's details, for one drawn cut. */
   readonly openEvent: (event: Types.CalendarEventData, button: HTMLElement) => void;
+  /** What to say of calendars that failed next to the days drawn, and asking for them again. */
+  readonly failed?: (ids: ReadonlyArray<string>) => {
+    readonly names: string;
+    readonly retry: () => void;
+  };
 }
 
 /**
@@ -108,6 +132,35 @@ export function dayRowIdentity(day: Types.EventsByDay, row: number): string | un
   return typeof drawn === 'object' ? eventIdentity(drawn) : undefined;
 }
 
+/** A row by the day it belongs to and its place there, which another arrangement still holds. */
+export interface RowPlace {
+  /** The day's date, `YYYY-MM-DD`. */
+  readonly day: string;
+  readonly row: number;
+  /** What it draws, which it follows as others come in before it (`dayRowKey`). */
+  readonly key?: string;
+  /** Which event that is, which it follows where its title was edited (`dayRowIdentity`). */
+  readonly identity?: string;
+}
+
+/**
+ * The row of a day that a place names: the one drawing what it did, else the one event of the day that
+ * is the same under another title, else the one at its place.
+ */
+export function rowOf(day: Types.EventsByDay, { row, key, identity }: RowPlace): number {
+  const count = dayRowCount(day);
+  const last = count - 1;
+  if (key === undefined || dayRowKey(day, row) === key) return Math.min(row, last);
+  for (let at = 0; at <= last; at += 1) if (dayRowKey(day, at) === key) return at;
+  const same =
+    identity === undefined
+      ? []
+      : Array.from({ length: count }, (_, at) => at).filter(
+          (at) => dayRowIdentity(day, at) === identity,
+        );
+  return same.length === 1 ? same[0] : Math.min(row, last);
+}
+
 /**
  * A list day's date, which stays the day's own whatever comes first on it: `timestamp` is its first
  * event's moment.
@@ -129,6 +182,7 @@ type Item =
       readonly opens: boolean;
     }
   | { readonly key: string; readonly foot: Types.EventsByDay; readonly column: number }
+  | { readonly key: string; readonly note: EdgeNote; readonly earlier: boolean }
   | { readonly key: string };
 
 /** The line under a column that says its last day goes on in the next, read with the whole date. */
@@ -150,11 +204,85 @@ function renderFoot(
   </div>`;
 }
 
+/**
+ * What lies past the days at one end: that more are on their way, that none came for a long time, as
+ * far as was looked and no further, or which calendars failed.
+ */
+function renderNote(
+  { edge, failed: ids, day }: EdgeNote,
+  earlier: boolean,
+  { language, hass, failed }: ListColumnsContext,
+): TemplateResult {
+  const strings = Localize.getTranslations(language);
+  const says = (text: string) =>
+    TextDirection.inLanguageDirection(text, TextDirection.languageMark(language, hass));
+  const failure = edge === 'failed' ? failed?.(ids) : undefined;
+  if (failure) {
+    return html`<div class="list-note">
+      <span>${says(`${strings.loadFailed} ${failure.names}`)}</span>
+      <button
+        type="button"
+        class="list-retry"
+        @pointerdown=${stopCardGesture}
+        @click=${(ev: MouseEvent) => {
+          ev.stopPropagation();
+          failure.retry();
+        }}
+      >
+        ${strings.retry}
+      </button>
+    </div>`;
+  }
+  const month = Paging.monthHeading(day, language);
+  const ended = (earlier ? strings.noEventsSince : strings.noEventsUntil).replace('{month}', month);
+  return html`<div class="list-note">${says(edge === 'ended' ? ended : strings.loading)}</div>`;
+}
+
+/**
+ * What stands above a day where the days scroll on. One a List would start with has what a List's first
+ * day has, whichever days come in before it. A month is named by itself and its year, which no date
+ * says: the first of another year than the day before it, or than the heading names, and on a card whose
+ * dates don't name their month every other one too, since the next day may be months away.
+ */
+function runDayLead(
+  days: Types.EventsByDay[],
+  at: number,
+  starts: ReadonlyMap<string, Date>,
+  top: boolean,
+  { config, language, hass }: ListColumnsContext,
+): ListDayLead {
+  const day = days[at];
+  const date = new Date(day.timestamp);
+  const start = starts.get(dayKey(day));
+  const before = days[at - 1] as Types.EventsByDay | undefined;
+  const from = start ?? (before && new Date(before.timestamp));
+  if (!from) return listDayLead([day, day], 1, config, language, hass, undefined, false, true);
+  const isNewYear = Zone.year(date) !== Zone.year(from);
+  const says = isNewYear || (!config.show_month && Zone.month(date) !== Zone.month(from));
+  const drawn = says
+    ? {
+        ...config,
+        month_separator_label: true,
+        // Where the author draws no rule there, one as quiet as those between the columns.
+        ...(ViewConfig.isZeroLength(config.month_separator_width) && {
+          month_separator_width: '1px',
+          month_separator_color: 'var(--divider-color)',
+          month_separator_label_color: 'var(--secondary-text-color)',
+        }),
+      }
+    : config;
+  if (start) return listDayLead([day], 0, drawn, language, hass, says ? undefined : start);
+  // By its number alone the same month of another year would be no other.
+  const other = isNewYear ? { ...before!, monthNumber: NaN } : before!;
+  return listDayLead([other, day], 1, drawn, language, hass, undefined, false, top);
+}
+
 /** A part of a day, or a whole one, with what stands above it. */
 function renderPart(
   { part, top, bottom, opens }: Extract<Item, { readonly part: DrawnPart }>,
   days: Types.EventsByDay[],
   context: ListColumnsContext,
+  starts?: ReadonlyMap<string, Date>,
 ): TemplateResult {
   const { config, language, hass, weatherForecasts, eventsTappable, dayAdd } = context;
   const day = days[part.day];
@@ -172,16 +300,18 @@ function renderPart(
   const lead =
     part.from > 0
       ? undefined
-      : listDayLead(
-          days,
-          part.day,
-          config,
-          language,
-          hass,
-          context.headingMonth,
-          false,
-          top && part.day > 0,
-        );
+      : starts
+        ? runDayLead(days, part.day, starts, top, context)
+        : listDayLead(
+            days,
+            part.day,
+            config,
+            language,
+            hass,
+            context.headingMonth,
+            false,
+            top && part.day > 0,
+          );
   const cut = part.cutPx === undefined ? undefined : dayRowAt(day, part.from);
   const event = typeof cut === 'object' ? cut : undefined;
   return html`<div
@@ -234,22 +364,30 @@ export function renderListColumns(
   draw: ListColumnsDraw,
   context: ListColumnsContext,
 ): TemplateResult {
-  const { days } = draw;
+  const { days, run } = draw;
   const items: Item[] = [];
-  draw.columns.forEach((parts, column) => {
-    if (column > 0) items.push({ key: `break-${column}` });
+  const first = run?.from ?? 0;
+  draw.columns.forEach((parts, at) => {
+    const column = first + at;
+    if (at > 0) items.push({ key: `break-${column}` });
+    if (run?.before?.column === column) {
+      items.push({ key: 'before', note: run.before, earlier: true });
+    }
     parts.forEach((part, at) =>
       items.push({
         key: `${dayKey(days[part.day])}-${part.from}`,
         part,
         top: at === 0,
         bottom: at === parts.length - 1,
-        opens: column === 0 && at === 0 && part.from > 0,
+        opens: !run && column === 0 && at === 0 && part.from > 0,
       }),
     );
     const last = parts[parts.length - 1];
-    if (draw.scrolls && last && draw.columns[column + 1]?.[0]?.day === last.day) {
+    if (draw.scrolls && last && draw.columns[at + 1]?.[0]?.day === last.day) {
       items.push({ key: `foot-${column}`, foot: days[last.day], column });
+    }
+    if (run?.after?.column === column) {
+      items.push({ key: 'after', note: run.after, earlier: false });
     }
   });
   return html`<div class=${classMap({ 'list-columns': true, beside: draw.beside })}>
@@ -258,10 +396,13 @@ export function renderListColumns(
       ({ key }) => key,
       (item) =>
         'part' in item
-          ? renderPart(item, days, context)
+          ? renderPart(item, days, context, run?.starts)
           : 'foot' in item
             ? renderFoot(item.foot, item.column, context)
-            : html`<div class="list-break"></div>`,
+            : 'note' in item
+              ? renderNote(item.note, item.earlier, context)
+              : html`<div class="list-break"></div>`,
     )}
+    ${run ? html`<div class="list-reach"></div>` : nothing}
   </div>`;
 }

@@ -26,7 +26,8 @@ List is one of [Agenda's modes](/features/agenda). What only a List reads goes i
 
 On a card at least 594 pixels wide, `columns` runs the days side by side, as a newspaper runs its text:
 down one column and on at the top of the next. It suits a wall tablet, where one column leaves most of
-the card empty and the end of the week below the screen.
+the card empty and the end of the week below the screen. The columns scroll sideways without an end, through
+the coming days and back through the past ones.
 
 ```yaml
 type: custom:calendar-card-pro
@@ -42,6 +43,7 @@ agenda:
 | Option                               | Type             | Default                | Description                                                                                                           |
 | ------------------------------------ | ---------------- | ---------------------- | --------------------------------------------------------------------------------------------------------------------- |
 | `agenda → list → columns`            | string or number | -                      | `auto` for as many as the card is wide enough for, or `2`, `3` or `4` for that many at most. `1`, or no line, for one |
+| `agenda → list → scroll`             | string           | `auto`                 | `auto` scrolls on without an end. `off` shows the days of `days_to_show`, page by page                                |
 | `agenda → list → narrow_card_height` | string           | inherits `card_height` | The card's height while the List has one column. `auto` lets it be as tall as its events                              |
 
 In the visual editor, pick **List in Columns** under **Opens In**, on Agenda's How It Opens, for a card that
@@ -53,13 +55,35 @@ line. A written `columns: 1` takes List in Columns away.
 - **Every column is filled to its end.** A day that isn't through there goes on at the top of the next,
   under its date again, in gray. Its first two events stay with its date, and a column ends a little
   early rather than leave the day's last event on its own.
-- **The card is as low as its events allow,** and at most as tall as a month or the screen. With a
-  [`card_height`](/features/layout-appearance#card-dimensions-scrolling) of your own, the first column fills first, so a quiet
-  week may stand in one.
-- **Where more days wait,** the columns scroll sideways, and a line at the foot says so, such as
-  "Fri continues ›". The arrows turn to the first day you haven't seen in full.
+- **The day the card opens on starts a column,** and later days follow. Swipe, scroll or use the arrows to go
+  on, and **Today** to come back. The heading names the month you are in.
+- **The card is as tall as a month,** 760 pixels with the toolbar, or as the screen where that is lower. It
+  keeps that height however much there is to show, unless you write a
+  [`card_height`](/features/layout-appearance#card-dimensions-scrolling) of your own.
+- **Where nothing comes for a year,** a line says how far the card looked, such as "No events found until
+  December 2027". With `show_empty_days` the days go on. If a calendar couldn't be loaded there, the line names it
+  instead, with **Retry**.
 - **`auto` keeps columns from 250 to 400 pixels wide:** two on a tablet held upright, three or more on a
   wider card.
+
+### A Fixed Number of Days
+
+Columns that scroll on don't use `days_to_show`. The plain List still does, on a narrow card too. To see that many
+days and no more, turn the scrolling off:
+
+```yaml
+days_to_show: 5
+agenda:
+  list:
+    columns: auto
+    scroll: 'off'
+```
+
+The card is then as low as its events allow. Where they need more columns than are in view, a line at the foot says
+so, such as "Fri continues ›", and the arrows turn to the first day you haven't seen in full.
+
+A card with any compact limit, `skip_first_events` or `latest_first` shows its days this way too, and so does one without
+the toolbar's [date navigation](/features/header-toolbar#paging-through-dates).
 
 ### When the List Keeps One Column
 
@@ -83,12 +107,13 @@ agenda:
 
 ::: details Keys, Long Events & the To-do Sidebar
 
-- **With the keyboard,** ← and → scroll by a column while the columns have focus, and Home and End go to the
-  first and the last. Tab goes through the events in reading order.
+- **With the keyboard,** ← and → scroll by a column while the columns have focus. Home goes back to where the card
+  opens, and End to the last column loaded. Tab goes through the events in view, and then on to what follows the days.
 - **An event taller than a column** is cut at its foot. **Show all** opens its details.
 - **Dates stand at the top** of their day, whatever `date_vertical_alignment` says.
-- **With compact limits, `skip_first_events` or `latest_first`,** › shows the rest of the page before it
-  turns to the next.
+- **An event over several days** stands on the day it began, and once more where the card opens while it runs.
+- **Page by page with compact limits, `skip_first_events` or `latest_first`,** › shows the rest of the page
+  before it turns to the next.
 - **The [to-do sidebar](/features/todos#the-sidebar)** opens by itself only where the List keeps its columns
   beside it.
 

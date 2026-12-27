@@ -459,8 +459,17 @@ function doubted(
   });
 }
 
-/** Whether some of an event is in a window, as Home Assistant is asked for it. */
-function fallsIn({ start, end }: Types.CalendarEventData, window: { start: number; end: number }) {
+/**
+ * Whether some of an event is in a window, as Home Assistant is asked for it.
+ *
+ * @param event The event
+ * @param window The window, in epoch milliseconds
+ * @returns Whether it is
+ */
+export function fallsIn(
+  { start, end }: Types.CalendarEventData,
+  window: { start: number; end: number },
+): boolean {
   const at = (edge: { dateTime?: string; date?: string }) =>
     edge.dateTime ? Zone.parse(edge.dateTime) : FormatUtils.parseAllDayDate(edge.date ?? '');
   const from = at(start).getTime();

@@ -793,6 +793,8 @@ export type ListColumns = 'auto' | 1 | 2 | 3 | 4;
  */
 export interface ListBlock extends ListOverrides {
   columns?: ListColumns;
+  /** Whether the columns scroll on past the page, without an end. */
+  scroll?: 'auto' | 'off';
   /** The card's height while it draws one column. */
   narrow_card_height?: string;
 }
@@ -2774,6 +2776,9 @@ export interface Translations {
   noEvents: string;
   /** What an empty day says instead while a calendar shown could not be loaded (backlog item 782). */
   noEventsLoaded: string;
+  /** At the ends of columns that scroll on, once nothing came for a year: how far was looked, `{month}`. */
+  noEventsUntil: string;
+  noEventsSince: string;
   /** What a lane of one day says that holds nothing. */
   laneEmpty: string;
   /** Said over a year that holds nothing Year draws. */
