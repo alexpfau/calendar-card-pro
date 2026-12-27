@@ -15,6 +15,9 @@ import { type WeekdayForm, weekdayForms } from '../utils/weekday-forms';
 /** The month names' column, at the card's own text size. */
 const NAMES = 52;
 
+/** What a month has beside its days, for what is drawn around one. */
+const ROOM = 6;
+
 /** The room a date and a weekday keep on each side. */
 const SIDES = 4;
 
@@ -30,8 +33,21 @@ const DAY_FOR_LETTER = 22;
 /** That icon's size. */
 const ICON = 12;
 
-/** The width of a day. */
-const dayWidth = ({ width, scale }: Look): number => (width - NAMES * scale) / 31;
+/** The least a day takes where all 31 are in view, at any size of the text. */
+const DAY_LEAST = 15.5;
+
+/** The same over the text's size: in less, two letters beside one another touch. */
+const DAY_FOR_TEXT = 10.3;
+
+/** What a day takes where they aren't all in view. */
+const DAY_SCROLLED = 20;
+
+/** The width of a day, and whether the card has less than 31 of them take. */
+const daysOf = ({ width, scale }: Look): { readonly day: number; readonly sideways: boolean } => {
+  const day = (width - NAMES * scale) / 31;
+  const sideways = day < Math.max(DAY_LEAST, DAY_FOR_TEXT * scale);
+  return { day: sideways ? DAY_SCROLLED * scale : day, sideways };
+};
 
 /**
  * Whether the icon of what repeats needs a line under the weekday.
@@ -39,11 +55,20 @@ const dayWidth = ({ width, scale }: Look): number => (width - NAMES * scale) / 3
  * @param look - What the days are drawn in
  * @returns Whether a day has no room for it beside the weekday
  */
-export const wantsIconLine = (look: Look): boolean => dayWidth(look) < DAY_FOR_ICON * look.scale;
+export const wantsIconLine = (look: Look): boolean => daysOf(look).day < DAY_FOR_ICON * look.scale;
+
+/** What days that scroll sideways are measured by, in pixels. */
+export interface Across {
+  readonly day: number;
+  /** The room after the 31st, which the days before it pass through (`styles.ts`). */
+  readonly room: number;
+}
 
 /** What came of it. */
 export interface PlannerFit {
   readonly sizes: PlaceSizes;
+  /** Where the days scroll sideways, for want of room for 31 of them. */
+  readonly sideways: Across | undefined;
   readonly weekdays: WeekdayForm;
   /** What `styles.ts` sizes its text by. */
   readonly style: string;
@@ -72,7 +97,7 @@ export function fitPlanner(
 ): PlannerFit {
   const { scale, family } = look;
   const { daysOfWeek, separator } = getTranslations(language);
-  const day = dayWidth(look);
+  const { day, sideways } = daysOf(look);
   const beside = !wantsIconLine(look);
   const icons: IconsAt =
     beside || !repeats
@@ -110,8 +135,11 @@ export function fitPlanner(
   };
   return {
     sizes,
+    sideways: sideways ? { day, room: ROOM * scale } : undefined,
     weekdays,
-    style: `--year-scale:${scale};--year-weekday-size:${size.text}px;--year-date-size:${dateSize.toFixed(1)}px`,
+    style:
+      `--year-scale:${scale};--year-weekday-size:${size.text}px;--year-date-size:${dateSize.toFixed(1)}px` +
+      (sideways ? `;--year-days:${31 * day}px` : ''),
     words: (looks) => ({
       title: widthsIn(family, size.text, 500),
       name: widthsIn(family, size.text),

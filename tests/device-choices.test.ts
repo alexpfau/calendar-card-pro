@@ -124,6 +124,8 @@ const ROWS: Array<[name: string, value: unknown, own: Config, other: Config]> = 
   ],
   ['mode.time_grid', 'day', { time_grid: { mode: 'day' } }, { time_grid: { lanes: true } }],
   ['mode.month', 'weeks', { month: { mode: 'weeks' } }, { month: { weeks: { count: 2 } } }],
+  // Nobody offers Dates by that name, and a narrow card has it beside the Planner all the same.
+  ['mode.year', 'dates', { year: { mode: 'month_columns' } }, { year: { start_month: 9 } }],
   [
     'count.days',
     5,
@@ -178,6 +180,7 @@ describe('an edit of the card', () => {
     ['the only layout left', 'view', 'month', { views: ['agenda', 'time_grid'] }],
     ['To-dos, no longer offered', 'surface', 'todos', { views: ['agenda', 'month'] }],
     ['a mode no longer offered', 'mode.agenda', 'day_cards', { agenda: { modes: ['list'] } }],
+    ['Dates without a Planner', 'mode.year', 'dates', { year: { modes: ['month_columns'] } }],
     ['its number', 'count.day_cards', 2, { agenda: { modes: ['list'] } }],
     ['lanes the author keeps', 'lanes', true, { time_grid: { lanes_switch: false } }],
     ['a mode’s lanes the author keeps', 'lanes.list', true, { time_grid: { lanes_switch: false } }],
