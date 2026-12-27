@@ -488,12 +488,12 @@ describe('a month-only option', () => {
     expect(['auto', undefined, 'On', 1].map(scroll)).toEqual(['auto', 'auto', 'auto', 'auto']);
   });
 
-  it('runs a list on under the weeks full size alone, unless `narrow_scroll` says otherwise', () => {
+  it('runs a list on under the weeks where it does by itself, unless `narrow_scroll` says otherwise', () => {
     const runs = (value?: unknown) =>
-      [false, true].map((fullSize) =>
+      [false, true].map((byItself) =>
         ViewConfig.monthNarrowScroll(
           buildConfig({ month: { narrow_scroll: value } } as never),
-          fullSize,
+          byItself,
         ),
       );
     expect([undefined, 'auto', 'sometimes'].map(runs)).toEqual(Array(3).fill([false, true]));

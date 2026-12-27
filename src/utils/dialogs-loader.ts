@@ -11,6 +11,7 @@ import { property, state } from 'lit/decorators.js';
 import { Directive, directive } from 'lit/directive.js';
 import { styleMap } from 'lit/directives/style-map.js';
 
+import { ownSize } from './content-box';
 import { addDaysKeepingTime, getCalendarDayDiff, getLocalDateKey, startOfDay } from './dates';
 import { appendAgeCount, cutMarker, digitsOf, resolveAgeCount, splitNotes } from './event-age';
 import { deepActiveElement } from './focus';
@@ -127,6 +128,7 @@ const cardKit = () => ({
   getCalendarDayDiff,
   getLocalDateKey,
   startOfDay,
+  ownSize,
   deepActiveElement,
   followKey,
   appendAgeCount,

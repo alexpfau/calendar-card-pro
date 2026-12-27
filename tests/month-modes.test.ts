@@ -612,6 +612,8 @@ describe('the Day List beside the weeks', () => {
     ['[data-length]', area + 140],
   ];
   const DAY_LIST = { mode: 'day_list' };
+  /** The list beside the weeks, and not the one that runs on under them. */
+  const BESIDE = '.month-beside:not(.month-under)';
   const NAVIGATION = { toolbar: { show: true } };
   const slot = { grid_options: { rows: 8 } };
   const active = (card: CardUnderTest) => card.shadowRoot!.activeElement as HTMLElement;
@@ -673,13 +675,13 @@ describe('the Day List beside the weeks', () => {
     const forms: string[] = [];
     for (const width of [594, 593, 621, 622]) {
       await setWidth(card, width);
-      forms.push(`${width}: ${find(card, '.month-beside') ? 'beside' : 'under'}`);
+      forms.push(`${width}: ${find(card, BESIDE) ? 'beside' : 'under'}`);
     }
     expect(forms).toEqual(['594: beside', '593: under', '621: under', '622: beside']);
     // Below Month's own line, which its author raised, Full Month keeps its list under the weeks.
     const raised = await mount({ min_day_width: 120 }, 700);
     expect(raised._month.drawnMode).toBe('day_list');
-    expect(find(raised, '.month-beside')).toBeNull();
+    expect([find(raised, BESIDE), find(raised, '.month-under') !== null]).toEqual([null, true]);
   });
 
   it('needs 320 px of height to come in and 304 to stay, less where it is asked to scroll', async () => {
@@ -688,7 +690,7 @@ describe('the Day List beside the weeks', () => {
       for (const area of areas) {
         // Under the area's own 1 px of padding.
         await setArea(card, area + 1, beside(area + 1));
-        forms.push(`${area}: ${find(card, '.month-beside') ? 'beside' : 'under'}`);
+        forms.push(`${area}: ${find(card, BESIDE) ? 'beside' : 'under'}`);
       }
       return forms;
     };
@@ -704,7 +706,7 @@ describe('the Day List beside the weeks', () => {
     // A Full Month in a slot too low for it takes the same form.
     heights = beside(400);
     const low = await mount(undefined, 900, slot, 'grid');
-    expect([low._month.drawnMode, Boolean(find(low, '.month-beside'))]).toEqual(['day_list', true]);
+    expect([low._month.drawnMode, Boolean(find(low, BESIDE))]).toEqual(['day_list', true]);
   });
 
   it('is never taller than the screen, on a dashboard that gives the card no height', async () => {
@@ -876,9 +878,11 @@ describe('the Day List beside the weeks', () => {
     const forms: string[] = [];
     for (const area of [200, 312, 313, 297, 296]) {
       await setArea(card, area, beside(area));
-      forms.push(`${area}: ${find(card, '.month-beside') ? 'beside' : 'not'}`);
+      const under = find(card, '.month-under') ? 'under' : 'one day';
+      forms.push(`${area}: ${find(card, BESIDE) ? 'beside' : under}`);
     }
-    expect(forms).toEqual(['200: not', '312: not', '313: beside', '297: beside', '296: not']);
+    // Under them the list has the week being read over it, which leaves it room.
+    expect(forms).toEqual(['200: under', '312: under', '313: beside', '297: beside', '296: under']);
     const rules = declarations(cardStyles.cssText).filter(({ selectors }) =>
       selectors.includes('.month-tall > .month-weeks'),
     );
@@ -904,7 +908,7 @@ describe('the Day List beside the weeks', () => {
       change();
       await setWidth(card, width);
       await setArea(card, 400, beside(400));
-      return find(card, '.month-beside') !== null;
+      return find(card, BESIDE) !== null;
     };
     expect(await form(() => {})).toBe(true);
     expect(await form(() => (size = '44px'))).toBe(false);
@@ -946,7 +950,8 @@ describe('the Day List beside the weeks', () => {
       define('offsetHeight', area);
       define('clientHeight', area);
       const { card, draws, again } = await settled(month);
-      expect(draws).toBeLessThan(12);
+      // Beside the weeks, under them, and one day under them, each tried once.
+      expect(draws).toBeLessThan(16);
       expect(again).toBe(1);
       expect(find(card, form)).toBeNull();
       expect(find(card, '.month-narrow')).not.toBeNull();
@@ -970,7 +975,7 @@ describe('the Day List beside the weeks', () => {
       const { card, draws, again } = await settled(DAY_LIST);
       expect(draws).toBeLessThan(12);
       expect(again).toBe(1);
-      expect(find(card, '.month-tall')).toBeNull();
+      expect(find(card, BESIDE)).toBeNull();
     });
   });
 
@@ -979,9 +984,9 @@ describe('the Day List beside the weeks', () => {
     const card = await mount(DAY_LIST, 900, slot, 'grid');
     await setWidth(card, 610);
     await setArea(card, 280, beside(280));
-    expect(find(card, '.month-beside')).toBeNull();
+    expect(find(card, BESIDE)).toBeNull();
     await setArea(card, 340, beside(340));
-    expect(find(card, '.month-beside')).not.toBeNull();
+    expect(find(card, BESIDE)).not.toBeNull();
   });
 
   it('takes the Day List’s own lines where a low Full Month draws it', async () => {
@@ -1075,7 +1080,7 @@ describe('the Day List beside the weeks', () => {
     scroll(card, 2570);
     expect(selected(card)).toEqual(['November 20']);
     await setWidth(card, 500);
-    expect(find(card, '.month-beside')).toBeNull();
+    expect(find(card, BESIDE)).toBeNull();
     expect([focused(card), ...selected(card)]).toEqual(['November 20', 'November 20']);
   });
 

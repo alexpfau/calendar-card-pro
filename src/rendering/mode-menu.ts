@@ -292,8 +292,12 @@ function renderOwnLanes(own: OwnLanes): TemplateResult {
               others
                 ? renderLaneCheck(
                     others,
-                    html`<span class="layout-menu-label"
-                      >${others.label}<span class="mode-line">${others.who}</span></span
+                    html`<span class="lane-check-face"
+                      ><span class="lane-label" aria-hidden="true"
+                        >${LaneRender.othersMark(others.label)}</span
+                      ><span class="layout-menu-label"
+                        >${others.label}<span class="mode-line">${others.who}</span></span
+                      ></span
                     >`,
                     own.onOthers,
                   )

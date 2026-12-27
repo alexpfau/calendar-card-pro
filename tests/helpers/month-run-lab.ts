@@ -20,6 +20,7 @@ export interface CardUnderTest extends HTMLElement {
   refreshEvents(afterWrite?: number): Promise<void>;
   requestUpdate(): void;
   updateComplete: Promise<boolean>;
+  readonly isLoading: boolean;
   readonly _pages: {
     readonly pageShown: string | null;
     readonly pageRequested: string | null;
@@ -207,7 +208,7 @@ export function setUpLab(): void {
       'ResizeObserver',
       class {
         constructor(heard: (entries: unknown[]) => void) {
-          lab.widths.push((width) => heard([{ contentRect: { width } }]));
+          lab.widths.push((width) => heard([{ target: document.body, contentRect: { width } }]));
         }
         observe(): void {}
         unobserve(): void {}

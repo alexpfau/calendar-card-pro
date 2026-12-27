@@ -148,6 +148,23 @@ export const datesStyles = css`
     ${PINNED_GROUND}
   }
 
+  /* The pixels under the name that stands at the area's edge (PINNED_REACH, styles/pinned.ts), as one
+     strip that stays there itself: every other month's name has a row right under it. It starts two
+     pixels up behind that name, since the two are rounded apart as well, and comes before all of
+     them, so the next name passes over it. */
+  .year-list::before {
+    position: sticky;
+    top: calc(var(--calendar-card-pinned-head-height, 2px) - 2px);
+    z-index: 2;
+    display: block;
+    height: 4px;
+    margin: 0 -8px -4px;
+    content: '';
+    pointer-events: none;
+    ${PINNED_GROUND}
+  }
+
+  .content-container[data-scrolled-under] .year-list::before,
   .content-container[data-scrolled-under] .year-dates-name {
     --calendar-card-pinned-ground: var(
       --calendar-card-ground,

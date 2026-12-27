@@ -13,6 +13,7 @@ import {
   PINNED_WEEK_ROW_HEIGHT_PROPERTY,
 } from '../src/utils/head-pin';
 import * as Helpers from '../src/utils/helpers';
+import { datesStyles } from '../src/year/dates-styles';
 
 /**
  * The stylesheet gate.
@@ -2146,7 +2147,9 @@ describe('card stylesheet', () => {
         `${beside}.lane-day > .date-column`,
       ]);
       // And each of them paints it, or what it draws around itself does.
-      const paints = RULES.filter((r) => /--calendar-card-pinned-ground, transparent/.test(r.body))
+      const paints = RULES.filter((r) =>
+        /background[^;]*--calendar-card-pinned-ground, transparent/.test(r.body),
+      )
         .flatMap((r) => r.selectors)
         .map(flat);
       expect(paints.filter((s) => !/:hover|data-add-pressed/.test(s))).toEqual([
@@ -2169,6 +2172,90 @@ describe('card stylesheet', () => {
         'ha-card.days-scroll .grid-container.axis-pinned > .grid-allday-row::before',
       ]);
       expect(CSS).not.toContain('animation-timeline: scroll(');
+    });
+
+    it('reaches two pixels under each row a fade begins at, where the two round apart', () => {
+      // A row's foot and the fade's start are rounded to the screen's pixels each for itself, and
+      // what scrolls showed between them in one position of two (backlog item 997).
+      const reach = `0 2px ${GROUND}`;
+      const reaches = [cardStyles, datesStyles]
+        .flatMap(({ cssText }) => declarations(cssText))
+        .filter(({ property, value }) => property === 'box-shadow' && value === reach)
+        .flatMap(({ selectors }) => selectors);
+      expect(reaches).toEqual([
+        ".grid-head[data-pinned='alone']",
+        '.grid-allday-row[data-pinned]',
+        '.column-grid[data-pinned] > .day-column .column-day-header::before',
+        '.column-grid.with-lanes[data-pinned] > .lane-band',
+        '.lane-matrix > .lane-heads[data-pinned]',
+      ]);
+      // Every month in Dates has a name, and only the one at the edge has a fade under it: there a
+      // strip of its own stays, so no other covers the focus ring of the row right under it.
+      const dates = declarations(datesStyles.cssText);
+      const strip = Object.fromEntries(
+        dates
+          .filter(({ selectors }) => selectors.includes('.year-list::before'))
+          .map(({ property, value }) => [property, value]),
+      );
+      expect(strip).toMatchObject({
+        position: 'sticky',
+        top: 'calc(var(--calendar-card-pinned-head-height, 2px) - 2px)',
+        height: '4px',
+        margin: '0 -8px -4px',
+        'background-color': GROUND,
+      });
+      expect(dates.some(({ property }) => property === 'box-shadow')).toBe(false);
+      // Its ground comes with the first pixel that lies under the name, as the name's own does.
+      expect(
+        dates.filter(({ property }) => property === '--calendar-card-pinned-ground')[0].selectors,
+      ).toEqual([
+        '.content-container[data-scrolled-under] .year-list::before',
+        '.content-container[data-scrolled-under] .year-dates-name',
+      ]);
+      // Under a wide month's weekdays their rule comes first; with lanes the band has the headers'.
+      const month =
+        '.content-container[data-scrolled-under] ' +
+        '.month-container:not(.month-narrow) > .month-weekdays[data-pinned]';
+      expect(flat(declared(month, 'box-shadow')!)).toBe(
+        '0 1px 0 var(--calendar-card-month-header-rule), ' + `0 2px 0 ${GROUND}`,
+      );
+      expect(
+        declared(
+          '.column-grid.with-lanes[data-pinned] > .day-column .column-day-header::before',
+          'box-shadow',
+        ),
+      ).toBe('none');
+    });
+  });
+
+  describe('an opened day’s facts beside its date', () => {
+    it('wrap away whole where there is no room, the first of them too', () => {
+      // A flex line keeps its first item however little room it has, so the week number was cut
+      // under the way back (backlog item 1003). What stands first takes no room, its gap included.
+      expect(declared('.day-facts', 'flex-wrap')).toBe('wrap');
+      expect(declared('.day-facts', 'height')).toBe('24px');
+      expect(declared('.day-facts', 'gap')).toBe('0 10px');
+      expect(declared('.day-facts::before', 'content')).toBe("''");
+      expect(declared('.day-facts::before', 'width')).toBe('0');
+      expect(declared('.day-facts::before', 'margin-inline-end')).toBe('-10px');
+    });
+  });
+
+  describe('a narrow month’s first and last column', () => {
+    it('are cut in the card’s padding, where the mark on "Nov 1" ends', () => {
+      // The mark is up to 0.4em wider than its day (backlog item 1004). Whatever cuts it gives the
+      // room back inside, so no day moves.
+      const reach = 'var(--calendar-card-month-reach)';
+      const area = '.month-view .content-container:has(.month-narrow)';
+      expect(declared(area, '--calendar-card-month-reach')).toBe('8px');
+      expect(declared(area, 'box-sizing')).toBe('border-box');
+      expect(declared(area, 'width')).toBe(`calc(100% + 2 * ${reach})`);
+      expect(declared(area, 'margin-inline')).toBe(`calc(-1 * ${reach})`);
+      expect(declared(area, 'padding-inline')).toBe(reach);
+      const or = 'var(--calendar-card-month-reach, 0px)';
+      expect(declared('.month-narrow > .month-weeks', 'margin-inline')).toBe(`calc(-1 * ${or})`);
+      expect(declared('.month-narrow > .month-weeks', 'padding-inline')).toBe(or);
+      expect(declared('.month-track-weeks', 'inset-inline')).toBe(or);
     });
   });
 

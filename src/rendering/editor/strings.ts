@@ -268,9 +268,9 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'modes.line.planner': 'A row per month',
   'modes.line.month_columns': 'Months side by side',
   'modes.line.dates': 'A list of dates',
-  // A narrow card's mode where that is Planner and the card may be too narrow for it, in place of the
-  // mode's name in any line: "Narrow cards open Year in Planner, or Dates where it doesn’t fit:".
-  'modes.planner_narrow': '{planner}, or {dates} where it doesn’t fit',
+  // The mode of a narrow card where that is Planner for the wider ones alone, in place of the mode's name
+  // in any line: "Narrow cards open Year in Planner, or Dates under 594 px:".
+  'modes.planner_or_dates': '{planner}, or {dates} under {width} px',
   // Under a layout's Modes, each with a link to where that is set.
   'modes.on_narrow': 'Narrow cards open {layout} in {mode}:',
   'modes.at_full_size': 'Full size opens {layout} in {mode}:',
@@ -315,9 +315,9 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   // Under it for Full Month and Weeks, which give way to the small month on a narrow card.
   'modes.narrow_form':
     'A card too narrow for {mode} draws the Day List instead, with the Day List’s settings.',
-  // The same for Year's Planner, which gives way to Dates.
+  // The same for Year's Planner, which a narrow card draws once somebody asks for it.
   'modes.narrow_form_year':
-    'A card too narrow for {mode} draws Dates instead, with the settings of Dates.',
+    'A narrow card opens in Dates instead, with the settings of Dates, until someone picks {mode}.',
   'modes.now': 'Editing {name}.',
   // Hides what the mode takes from its layout, and what it says where the mode sets nothing. The
   // number the bar gives the mode follows it: "Show Only What's Set Here (2)".
@@ -2105,8 +2105,8 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'month.narrow_scroll': 'Day List Under the Month',
   'month.narrow_scroll.aliases': 'reading on, scroll, wall tablet, fold the month, show week',
   'month.narrow_scroll.helper':
-    'Whether the list goes on day after day, with the month folding to one week. On a dashboard the page then no longer scrolls under a finger there, so Always suits a wall tablet whose page never scrolls. Otherwise it shows one day at a time. Under Weeks, only while Scroll Through Dates is not Off.',
-  'month.narrow_scroll.option.auto.label': 'Full Size Only',
+    'Whether the list goes on day after day, with the month folding to one week. Automatic does so at full size, and on a card with room for the list beside the month, also while an open to-do sidebar moves it under. Always does so on a narrow card too. The page then no longer scrolls under a finger there, so it suits a wall tablet whose page never scrolls. Otherwise the list shows one day at a time. With Scroll Through Dates Off, Automatic goes on at full size only, and Weeks never does.',
+  'month.narrow_scroll.option.auto.label': 'Automatic',
   'month.narrow_scroll.option.on.label': 'Always',
   'month.narrow_scroll.option.off.label': 'Never',
 
@@ -2354,7 +2354,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'narrow.view.option.same.label': 'Same as Wide Cards',
   'narrow.mode': 'Mode on Narrow Cards',
   'narrow.mode.helper':
-    'In Grid, Day shows one day and Several Days as many as fit. A narrow Month shows the chosen day’s list under its weeks. A year too narrow for its Planner shows Dates.',
+    'In Grid, Day shows one day and Several Days as many as fit. A narrow Month shows the chosen day’s list under its weeks. Year’s Planner scrolls sideways on a narrow card, which shows Dates unless you pick Planner here.',
   'narrow.mode.option.same.label': 'Same as the Layout',
   'narrow.mode.option.list.label': 'List',
   'narrow.mode.option.summary.label': 'Summary',
@@ -2391,7 +2391,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'year.start': 'Opens In',
   'year.start.aliases': 'planner, wall planner, list of dates',
   'year.start.helper':
-    'Planner has a row per month and a column per date, and needs a wide card: a narrow one shows Dates. Month Columns has months side by side. Dates lists the year’s events.',
+    'Planner has a row per month and a column per date, and scrolls sideways where not all of them fit. A narrow card opens in Dates, and Planner can be picked there. Month Columns has months side by side. Dates lists the year’s events.',
   'year.start.option.planner.label': 'Planner',
   'year.start.option.month_columns.label': 'Month Columns',
   'year.start.option.dates.label': 'Dates',

@@ -42,7 +42,8 @@ agenda:
 ```
 
 On a card too narrow or too low for what is asked, the card draws what fits: Day Cards and Grid turn into a List,
-Full Month into the small month, and Year into its list of dates.
+and Full Month into the small month. Year opens a narrow card in its list of dates, and its Planner
+[scrolls sideways](/features/year-view#on-a-narrow-card) there for whoever picks it.
 
 ## 🧱 Per-View Options
 
