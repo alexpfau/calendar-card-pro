@@ -33,6 +33,7 @@
 
 import { normalizeRootValue } from './normalize';
 import * as Config from '../../config/config';
+import { UI } from '../../config/constants';
 import { LINE_DEFAULT_KEYS, TINTED_LINE_GAP, rootDefaults } from '../../config/day-line';
 import type { TodoKind } from '../../config/todo-config';
 import { todoListIds } from '../../config/todo-config';
@@ -54,7 +55,6 @@ import {
 import { openingMode } from '../../config/v8/modes';
 import { composeFullSize } from '../../config/v8/overlay';
 import {
-  NARROW_BELOW,
   type Raw,
   drawableModes,
   isWritten,
@@ -839,15 +839,15 @@ function narrowLines(working: Raw): unknown {
 
 /**
  * The mode a narrow card opens a layout in where nothing names one for it: the layout's own, but Year's
- * Dates in place of its Planner. Of cards called narrow at more than the usual width, the wider ones keep
- * that (`starts.ts` › `StartsIn.orDates`).
+ * Dates in place of its Planner. Where cards are called narrow from more than its own line on, the wider
+ * ones keep that (`starts.ts` › `StartsIn.orDates`).
  *
  * @param config - The working form, as stored
  * @param own - The mode the layout opens in
  * @returns The mode
  */
 export const unnamedNarrowMode = (config: Raw, own: Mode): Mode =>
-  own === 'planner' && narrowStart(config).below <= NARROW_BELOW ? 'dates' : own;
+  own === 'planner' && narrowStart(config).below <= UI.WIDE_LINE_HOLD ? 'dates' : own;
 
 /**
  * Whether a narrow card that starts in a mode draws it: one day for the whole card leaves Grid no

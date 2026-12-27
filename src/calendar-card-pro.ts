@@ -6137,7 +6137,7 @@ class CalendarCardPro extends LitElement {
         }
         this._syncToolbarLabels(width);
         // A month's form is decided from the width alone.
-        if (this._month.syncMonthForm(layoutPx) && this.effectiveView === 'month') {
+        if (this._month.syncMonthForm(layoutPx, width) && this.effectiveView === 'month') {
           this.requestUpdate();
         }
         this._listColumns?.refit();
@@ -7470,7 +7470,7 @@ class CalendarCardPro extends LitElement {
     // toolbar is planned at the card's width, which the dock never moves, and its heading row reads
     // the calendar body's from it (`_monthFormShort`).
     this._syncToolbarLabels(cardPx);
-    if (this._month.syncMonthForm(widthPx) || docked) this.requestUpdate();
+    if (this._month.syncMonthForm(widthPx, cardPx) || docked) this.requestUpdate();
     this._modes.settleShown();
     // A layout this device picked, or remembers picking, is fitted by the pick rule until a
     // measurement has confirmed it, as `SwitcherController.chooseLayout` fitted it; the cold entry rule is the
@@ -8743,7 +8743,7 @@ class CalendarCardPro extends LitElement {
         this._drawnForm(view),
         this._holdsSectionsSlot,
         !this.isExpanded,
-        view === 'month' && this._month.keepsHeight,
+        view === 'month' ? this._month.keepsHeight : false,
       ),
       ...(panelHeight === undefined ? {} : { height: panelHeight, ...CardSize.FILL_CARD }),
       ...(most === undefined ? {} : { 'max-height': most }),
@@ -11300,7 +11300,7 @@ class CalendarCardPro extends LitElement {
   public fitToWidth(widthPx: number): void {
     if (!(widthPx > 0)) return;
     this._syncToolbarLabels(widthPx);
-    this._month.syncMonthForm(widthPx);
+    this._month.syncMonthForm(widthPx, widthPx);
     this._handleWidthMeasured(widthPx, false, true);
   }
 

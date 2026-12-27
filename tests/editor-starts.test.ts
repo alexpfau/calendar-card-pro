@@ -180,16 +180,21 @@ describe('the two starts, in words', () => {
     expect(link).toContain('Narrow cards open Year in Planner:');
     expect(page).toContain('Under 600 px: Year (Planner).');
     // Left to the mode Year has, it is Dates, and says so wherever it is named.
-    const same = await at({}, 'planner');
+    const same = await at({ below: 594 }, 'planner');
     expect(same[0]).toContain('Narrow cards open Year in Dates:');
-    expect(same[1]).toContain('Under 600 px: Year (Dates).');
+    expect(same[1]).toContain('Under 594 px: Year (Dates).');
     expect(same[1]).toContain('Now Dates');
-    // Called narrow from a width where a card is a wide one, it is either by the card's width.
+    // Called narrow from a wider one on, as by default, it is either by the card's width.
     const both = 'Planner, or Dates under 594 px';
-    const wide = await at({ below: 800 }, 'planner');
-    expect(wide[0]).toContain(`Narrow cards open Year in ${both}:`);
-    expect(wide[1]).toContain(`Under 800 px: Year (${both}). From 800 px: Agenda`);
-    expect(wide[1]).toContain(`Now ${both}, as set for Year`);
+    for (const [narrow, below] of [
+      [{}, 600],
+      [{ below: 800 }, 800],
+    ] as const) {
+      const wide = await at(narrow, 'planner');
+      expect(wide[0]).toContain(`Narrow cards open Year in ${both}:`);
+      expect(wide[1]).toContain(`Under ${below} px: Year (${both}). From ${below} px: Agenda`);
+      expect(wide[1]).toContain(`Now ${both}, as set for Year`);
+    }
     // Named, it is the Planner on every one of them.
     const named = await at({ below: 800, mode: 'planner' }, 'planner');
     expect(named[0]).toBe('');

@@ -454,9 +454,9 @@ async function recordReads(config: Record<string, unknown>, forecast = false, wi
   const card = await mount(config, hass);
   if (width !== undefined) {
     // The width a resize observer would report, for a month's narrow form.
-    (card as unknown as { _month: { syncMonthForm(width: number): boolean } })._month.syncMonthForm(
-      width,
-    );
+    (
+      card as unknown as { _month: { syncMonthForm(width: number, card: number): boolean } }
+    )._month.syncMonthForm(width, width);
     card.requestUpdate();
     await card.updateComplete;
   }

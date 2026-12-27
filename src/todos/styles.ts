@@ -346,7 +346,9 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
       touch-action: pan-y;
     }
 
-    ha-card:not(.column-view):not(.grid-view):not(.month-view) > .todo-dock > .todo-resize {
+    ha-card:not(.column-view):not(.grid-view):not(.month-view):not(.year-view)
+      > .todo-dock
+      > .todo-resize {
       --todo-resize-gap: 8px;
     }
 
@@ -4323,6 +4325,18 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
       inset: 0;
       z-index: -1;
       pointer-events: none;
+    }
+
+    /* Two pixels past its edge, into the clear end of the fade there: the two are rounded to the screen's
+       pixels apart, and a row would show between them. */
+    [data-pinned] > .todo-sb-tile::before,
+    [data-pinned] > .todo-sb-tile::after {
+      inset-block-end: -2px;
+    }
+
+    .todo-sb-ahead::before,
+    .todo-sb-ahead::after {
+      inset-block-start: -2px;
     }
 
     [data-pinned] > .todo-sb-tile::before,

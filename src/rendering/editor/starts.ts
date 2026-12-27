@@ -25,7 +25,7 @@ export interface StartsIn {
   readonly place?: Place;
   /**
    * Whether that is Year's Planner only for the wider of the cards it is for, the others opening in Dates:
-   * where cards are called narrow from more than the usual width on, and no mode is named for them.
+   * where cards are called narrow from more than Year's own line on, and no mode is named for them.
    */
   readonly orDates?: boolean;
 }

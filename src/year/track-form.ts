@@ -12,8 +12,12 @@ import * as Zone from '../utils/zone';
 
 const YEAR = 12;
 
-/** How near the end of the years loaded the months in view come before the next one is asked for. */
-const LEAD = 3;
+/**
+ * How near the end of the years loaded the months in view come before the next one is asked for, in
+ * months, once somebody scrolled: a whole year, so that one beside those on screen is always here or on
+ * its way. At home it is as many as are in view.
+ */
+const LEAD = 12;
 
 /** How long nothing may have moved before it is at rest. */
 export const REST = 200;
@@ -181,8 +185,8 @@ export abstract class TrackForm<Host extends TrackFormHost, Drawn> {
       ...new Set(months.map((each) => this._yearOf(each))),
     ];
     const shown = yearsOf([first, last]);
-    // At home a year often begins right beside the months in view, and is asked for by who goes there.
-    const near = away ? [Math.max(begins, first - LEAD), Math.min(ends, last + LEAD)] : [];
+    const lead = away ? LEAD : count;
+    const near = [Math.max(begins, first - lead), Math.min(ends, last + lead)];
     const ahead = yearsOf(near).filter((each) => !shown.includes(each));
     const passing =
       from === undefined ? [] : [from, from + count - 1].map((at) => this._yearOf(at));

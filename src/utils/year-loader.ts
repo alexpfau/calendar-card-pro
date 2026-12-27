@@ -9,6 +9,7 @@ import { repeat } from 'lit/directives/repeat.js';
 import { styleMap } from 'lit/directives/style-map.js';
 
 import { calendarName } from './calendar-names';
+import { ownSize } from './content-box';
 import { addDays, fullDaySpan, getCalendarDayDiff, getLocalDateKey, reachesFullDay } from './dates';
 import { entityColors, isAccentTextSentinel } from './entity-colors';
 import {
@@ -153,6 +154,7 @@ const cardKit = () => ({
   monthHeadingMonth,
   monthHeadingParts,
   monthHeadingYear,
+  ownSize,
   processEvents,
   reachesFullDay,
   renderCalendarsHidden,

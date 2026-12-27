@@ -21,6 +21,7 @@ import {
   CHORES,
   type Card,
   MONTH,
+  ONE_DAY,
   PRESS_PREFIX,
   PRESS_SHARDS,
   PRESS_WIDTHS,
@@ -144,8 +145,8 @@ describe('Month beside the sidebar (backlog item 607)', () => {
   });
 
   it.each([
-    ['without week numbers', MONTH],
-    ['with week numbers', WEEKS],
+    ['without week numbers', { ...MONTH, ...ONE_DAY }],
+    ['with week numbers', { ...WEEKS, ...ONE_DAY }],
   ])(
     'docks from 720 px open, %s, in the form its column gives it, a pixel at a time both ways',
     async (_, layout) => {

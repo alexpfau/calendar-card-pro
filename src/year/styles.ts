@@ -14,6 +14,7 @@ export const yearStyles = css`
   }
 
   .calendar-card-pro.year-view .card-header,
+  .calendar-card-pro.year-view .calendar-waiting.shown,
   .calendar-card-pro.year-view .fetch-error {
     margin-inline-start: 0;
   }
@@ -120,14 +121,23 @@ export const yearStyles = css`
     font-weight: 500;
   }
 
+  /* No wider than its column, since the air beside the number gives way first, and never narrower
+     than the number, which a browser's own larger text can draw wider than the day. */
   .year-date.today > b {
-    padding: 0.2em 0.45em;
-    margin-inline: -0.45em;
+    display: grid;
+    grid-template-columns: minmax(0, 0.45em) auto minmax(0, 0.45em);
+    min-width: min-content;
+    max-width: 100%;
+    padding-block: 0.2em;
     border-radius: 0.45em;
     background: var(--calendar-card-today-indicator-color);
     background: ${todayTileFill};
     color: ${todayTileInk};
     font-weight: 700;
+  }
+
+  .year-date.today > b::before {
+    content: '';
   }
 
   .year-month {
