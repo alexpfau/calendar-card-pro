@@ -124,7 +124,8 @@ describe('what it takes from List', () => {
     const opened = async (agenda: Raw) => {
       const editor = await mountEditor(card({ mode: 'column_list', ...agenda }));
       await openPageOf(editor, GAP);
-      return editor.shadowRoot!.querySelector('[data-focus^="mode:"][aria-pressed="true"]')!
+      return editor
+        .shadowRoot!.querySelector('[data-focus^="mode:"][aria-pressed="true"]')!
         .textContent!.trim();
     };
     expect(await opened({ list })).toBe('Column List');
