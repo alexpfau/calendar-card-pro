@@ -354,11 +354,21 @@ that couldn't be loaded. `rendering/notice.ts` draws it, in `dialogs.js`.
   without popovers (Safari before 17), and for a card that has left the page. What is left of a message's
   time goes along. A message from full size goes to the card that opened it (`OverlayFrame.tell`).
 - **Its place** (`placeNotice`) is the foot of what is in sight of its card. Where it would cover the
-  event it is about (`GridEditsController._whereabouts`), it stands beside it. Without room there, or in a
-  card too low or too narrow, it stands at the foot of the screen, or above the event. While it stands, it
-  follows the page and the card frame by frame.
+  event it is about (`GridEditsController.whereabouts`), it stands beside it. Without room there, or in a
+  card too low or too narrow for its measured size, it stands at the foot of the screen, or above the
+  event. The event is looked for in the card that says it, which after full size is the opener. While it
+  stands, it follows the page and the card frame by frame.
 - **What opens over it** is asked of the browser (`elementFromPoint`), ten times a second, so Home
-  Assistant's dialogs and other cards' count too. It is unseen meanwhile, and its time stands still.
+  Assistant's dialogs and other cards' count too: at its middle, and all over its button. It is out of
+  sight, of focus and of any press meanwhile, and its time stands still.
+- **A press is for the message it began on.** Each has a button of its own, and a click whose pointer went
+  down on anything else does nothing, so neither a message that comes under a finger nor one that takes
+  another's place is pressed. A click without a pointer, a key's or a screen reader's, always counts. Enter
+  held down on it presses nothing after it (`followKey`).
+- **It names an event for as long as the card does** (`GridEditsController.offersMove`): once its calendar
+  is private, hidden, off the card or not to be changed any more, the message goes at once, and one still
+  waiting for its answer or its turn is never said. Its Undo works for as long as it is offered, however
+  long that is (`event-moves.ts`).
 - **One on the page.** The next takes its place. An Undo returns once a line without a button has gone,
   unless the line is about the same event (`Notice.about`), whose Undo is void then.
 - **Its time** (`utils/notice-time.ts`) is 8 seconds with a button and 4 to 8 by its length without. It
@@ -366,8 +376,9 @@ that couldn't be loaded. `rendering/notice.ts` draws it, in `dialogs.js`.
 - **By keyboard,** the first Tab in the card goes to its button, once for a message, and the next one goes
   on from where focus was. Escape puts it away without reaching the dialog around it.
 - **For a screen reader,** a `role="status"` region holds the event, the words and the button's, written
-  after the region was empty, so it is told once and focus stays. The words drawn are hidden from it, and
-  describe the button.
+  after the region was empty, so it is told once and focus stays. Under a dialog, or where another took its
+  place first, it is told as it comes back. The region is in the card's language, and the event's name is
+  an element of its own. The words drawn are hidden from it, and describe the button.
 
 ## 🔍 Search
 

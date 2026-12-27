@@ -284,6 +284,13 @@ describe('the keyboard and a screen reader', () => {
     over.element = undefined;
     await pass(300);
     expect(noticeOf(on.card)?.said).toBe('Dentist. Moved to 11:00. Undo');
+
+    // Nor where something opens just before it would be told.
+    showNotice(on, { ...MOVED }, 8000);
+    await pass(20);
+    over.element = document.body.appendChild(document.createElement('dialog'));
+    await pass(40);
+    expect(noticeOf(on.card)?.said).toBe('');
   });
 
   it('is told in the card’s language, the event’s name on its own', async () => {
