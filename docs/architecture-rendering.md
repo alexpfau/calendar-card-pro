@@ -126,7 +126,8 @@ the warning names a fault to fix.
   every week of a page fits with its dates and a line (`_weeksFitIn`), so the days named are the days
   shown. A hand never waits for events: at most 14 weeks are drawn, each whole from one load,
   the page's own or one `months-held.ts` holds (`heldWeeks`). Those loads are counted from where the card
-  opens, at least four weeks each, so they stay the same however the reader moves. 32 pixels of the box
+  opens, at least eight weeks each, so they stay the same however the reader moves. At rest as many weeks
+  as are in view are loaded before and after them, and twice as many the way a reader goes. 32 pixels of the box
   show the weeks before and after, split anew once the week the card opens with has left the top
   (`WEEKS_DRAWN`), and the fades cover no more.
 - **No day of those weeks is asked for twice.** A page of weeks starts where a reader rests, so its load

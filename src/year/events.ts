@@ -19,8 +19,8 @@ import { calendarEntityIds, getCacheDuration, processEvents } from '../utils/eve
 import * as Visibility from '../utils/visibility';
 import * as Zone from '../utils/zone';
 
-/** How many years stay in memory at the least: the one shown and the one before it. */
-const YEARS_KEPT = 2;
+/** How many years stay in memory at the least: the one shown, the two beside it and the one before. */
+const YEARS_KEPT = 4;
 
 /** How often at most a calendar that keeps changing live is asked for a whole year. */
 const LIVE_EVERY = 60_000;

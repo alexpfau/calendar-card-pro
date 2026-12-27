@@ -47,7 +47,10 @@ const EVERY = ['planner', 'month_columns', 'dates'];
 let widthPx: number;
 let asked: Asked[];
 /** Answers every calendar at once with these, or null to have a test answer. */
-let answers: ((id: string) => unknown[] | Error) | null;
+let answers: ((id: string, from: string) => unknown[] | Error | null) | null;
+/** The same for the year at home and those before it, the ones to come to be answered by a test. */
+const upToHome = (of: typeof answers) => (id: string, from: string) =>
+  from > '2026-12-01' ? null : of!(id, from);
 let fetchFile: ReturnType<typeof vi.fn>;
 const observers: Array<(entries: unknown[]) => void> = [];
 
@@ -91,7 +94,7 @@ function hass(): Types.Hass {
           .join('-');
         const one = { id, from, answer: resolve, fail: () => reject(new Error('gone')) };
         asked.push(one);
-        const now = answers?.(id);
+        const now = answers?.(id, from);
         if (now instanceof Error) one.fail();
         else if (now) resolve(now);
       }),
@@ -246,12 +249,14 @@ describe('a card that opens in Year', () => {
     expect(year.text('.view-switcher .selected')).toBe('Year');
   });
 
-  it('asks each calendar once for the twelve months, beside the card’s own load', async () => {
+  it('asks each calendar once for the twelve months, and then for the years beside them', async () => {
     await mount();
-    expect(forYear().map(({ id, from }) => [id, from])).toEqual([
-      ['calendar.anna', '2026-12-01'],
-      ['calendar.ben', '2026-12-01'],
-    ]);
+    expect(forYear().map(({ id, from }) => [id, from])).toEqual(
+      ['2026-12-01', '2025-12-01', '2027-12-01'].flatMap((from) => [
+        ['calendar.anna', from],
+        ['calendar.ben', from],
+      ]),
+    );
     expect(asked.length).toBeGreaterThan(2);
   });
 
@@ -264,11 +269,8 @@ describe('a card that opens in Year', () => {
     await year.press(on);
     expect(heading(year)).toBe('Dec 2027 – Nov 2028');
     expect(year.one('.year-day.today')).toBeNull();
-    // The year gone to, and with it the one after, whose first month is right beside.
-    expect(asked.slice(-4).map(({ from }) => from)).toEqual([
-      ...['2027-12-01', '2027-12-01'],
-      ...['2028-12-01', '2028-12-01'],
-    ]);
+    // The year gone to is here already, and the one after it is asked for.
+    expect(asked.slice(-2).map(({ from }) => from)).toEqual(['2028-12-01', '2028-12-01']);
     await year.press(back);
     await year.press(back);
     expect(heading(year)).toBe('Dec 2025 – Nov 2026');
@@ -433,7 +435,8 @@ describe('what a year says of its calendars', () => {
     asked.length = 0;
     answers = () => [TRIP];
     await year.press('.fetch-error-retry');
-    expect(asked.map(({ id }) => id)).toEqual(['calendar.ben']);
+    const again = asked.filter(({ from }) => from === '2026-12-01');
+    expect(again.map(({ id }) => id)).toEqual(['calendar.ben']);
     expect([year.one('.fetch-error'), year.one('.year-says')]).toEqual([null, null]);
   });
 
@@ -526,7 +529,8 @@ describe('the events of a year', () => {
     const year = await mount({ refresh_interval: 1 });
     const view = year.card._year._view;
     const kept = () => [view._plans.size, view._rows._placed.size, view._rows._geometry];
-    expect(kept()).toEqual([1, 12, expect.anything()]);
+    // With the years beside it, and the months of theirs drawn around the twelve.
+    expect(kept()).toEqual([3, 20, expect.anything()]);
     year.card.remove();
     await vi.advanceTimersByTimeAsync(120_000);
     expect(kept()).toEqual([0, 0, undefined]);
@@ -575,6 +579,7 @@ describe('a Planner that scrolls', () => {
   });
 
   it('says of another year that it is still to come, month by month', async () => {
+    answers = upToHome(answers);
     const year = await mount();
     const under = () => year.all('.year-name > span').map((each) => each.textContent!.trim());
     expect(under()).toEqual(['2026', '2027']);
@@ -621,7 +626,7 @@ describe('a Planner that scrolls', () => {
     };
     /** At home in a year of quiet months, nine in view, the next years to be answered by hand. */
     const atHome = async () => {
-      answers = () => [];
+      answers = upToHome(() => []);
       const year = await mount();
       const { _view: view } = year.card._year;
       view._rows._look = { ...view._guess(1000), room: 619 };
@@ -861,7 +866,8 @@ describe('a year that isn’t on screen', () => {
     // With them shown it is shown again, and the calendar that failed gets its next chance.
     await hide([]);
     expect(names(year)).toHaveLength(12);
-    expect(forYear().map(({ id }) => id)).toEqual(['calendar.ben']);
+    const again = forYear().filter(({ from }) => from === '2026-12-01');
+    expect(again.map(({ id }) => id)).toEqual(['calendar.ben']);
   });
 
   it('keeps the year it is asked for as a list of dates on a card too narrow for more', async () => {
@@ -881,7 +887,7 @@ describe('a year that isn’t on screen', () => {
     expect(forYear()).toEqual([]);
     document.body.append(year.card);
     await year.settle();
-    expect(forYear()).toHaveLength(2);
+    expect(forYear().filter(({ from }) => from === '2026-12-01')).toHaveLength(2);
     expect(names(year)).toHaveLength(12);
   });
 });
@@ -1775,6 +1781,7 @@ describe('a press in the Planner', () => {
   });
 
   it('keeps last year’s counts out of the year turned to', async () => {
+    answers = upToHome(answers);
     const year = await mount();
     answers = null;
     year.card._year.turnYear(1);
@@ -2736,7 +2743,9 @@ describe('a year as months side by side', () => {
 
   it('turns by the months in view, asks for the next year as it comes near, and goes home', async () => {
     const year = await mount(COLUMNS);
-    expect(forYear().map(({ from }) => from)).toEqual(['2026-12-01', '2026-12-01']);
+    // Six months in view: those before them are another year's, those after them still this one's.
+    const HERE = ['2026-12-01', '2026-12-01', '2025-12-01', '2025-12-01'];
+    expect(forYear().map(({ from }) => from)).toEqual(HERE);
     await year.press('.date-navigation button:nth-of-type(3)');
     expect(heading(year)).toBe('Jun – Nov 2027');
     expect(inView(year)).toContain('November 2027');
@@ -2744,17 +2753,14 @@ describe('a year as months side by side', () => {
     expect(
       forYear()
         .map(({ from }) => from)
-        .slice(2),
+        .slice(4),
     ).toEqual(['2027-12-01', '2027-12-01']);
     await year.press('.date-navigation button:nth-of-type(2)');
     expect(heading(year)).toBe('Dec 2026 – May 2027');
     await year.press('.date-navigation button:nth-of-type(1)');
     expect(heading(year)).toBe('Jun – Nov 2026');
-    expect(
-      forYear()
-        .slice(4)
-        .map(({ from }) => from),
-    ).toEqual(['2025-12-01', '2025-12-01']);
+    // That year is here since home, and the months go back no further than its first.
+    expect(forYear()).toHaveLength(6);
   });
 
   it('holds the months its author asks for, a whole year from where years begin', async () => {
