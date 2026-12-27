@@ -120,7 +120,8 @@ export const renderDates = (
         ? html`<div class="year-strip" role="presentation" ${fades}>
             <div class="year-strip-days" role="presentation">${dates}</div>
           </div>`
-        : dates
+        : // In a template of its own: Lit lets no directive go where an array takes its place.
+          html`${dates}`
     }
   </div>`;
 };
@@ -268,7 +269,7 @@ export function renderPlanner(draw: YearDraw): TemplateResult {
       undefined,
       isSideways ? sideways.fades() : undefined,
     )}${renderSays(draw.says)}${
-      isSideways ? renderBeside(each(renderMonthHead), months, sideways) : months
+      isSideways ? renderBeside(each(renderMonthHead), months, sideways) : html`${months}`
     }
   </div>`;
 }
