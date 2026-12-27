@@ -365,7 +365,7 @@ export function draftFromParams(params: PopoverParams, now: Date = new Date()): 
     location: entry.location ?? '',
     description: entry.description ?? '',
     times,
-    repeat: RRule.parseRRule(entry.rrule, entry.dtstart),
+    repeat: RRule.parseRRule(entry.rrule),
     storedRule: entry.rrule || undefined,
   };
 }
@@ -605,13 +605,17 @@ const REPEAT_DAYS: Record<string, number> = { DAILY: 1, WEEKLY: 7, MONTHLY: 31, 
 /**
  * The days a series is read over before all its future events are changed (`losesDays`): a repeat
  * back and forward, at least 13 months, and forward past the end of its rule, where a part changed
- * earlier goes on. One that ends after a count may have all of it behind or ahead (`futureRule`).
- * Never more than five years either way.
+ * earlier goes on. Never more than five years either way.
  *
  * @param original - The draft the popover opened with
+ * @param counted - Whether every date of a series that ends after a count is to be among them
+ *   (`futureRule`)
  * @returns The span to ask Home Assistant for
  */
-export function partsWindow({ times, storedRule = '' }: Draft): { start: Date; end: Date } {
+export function partsWindow(
+  { times, storedRule = '' }: Draft,
+  counted = false,
+): { start: Date; end: Date } {
   const part = (name: string) =>
     new RegExp(`(?:^|;)${name}=(\\w+)`, 'i').exec(storedRule)?.[1] ?? '';
   const repeat = (REPEAT_DAYS[part('FREQ').toUpperCase()] ?? 0) * (Number(part('INTERVAL')) || 1);
@@ -619,12 +623,45 @@ export function partsWindow({ times, storedRule = '' }: Draft): { start: Date; e
   const toEnd = year
     ? (Date.UTC(+year, +month - 1, +day) - times.start.getTime()) / 86400000 + repeat
     : 0;
-  const counted = repeat * (Number(part('COUNT')) || 1);
+  const all = repeat * ((counted && Number(part('COUNT'))) || 1);
   const days = (count: number) => Math.min(Math.max(403, Math.ceil(count)), 1827);
   return {
-    start: addDaysKeepingTime(times.start, -days(counted)),
-    end: addDaysKeepingTime(times.end, days(Math.max(counted, toEnd))),
+    start: addDaysKeepingTime(times.start, -days(all)),
+    end: addDaysKeepingTime(times.end, days(Math.max(all, toEnd))),
   };
+}
+
+/**
+ * Whether a series that ends after a count is changed so that its dates have to be counted
+ * (`futureRule`): in its rule, or in when it starts.
+ *
+ * @param draft - The draft
+ * @param original - The draft the popover opened with
+ * @returns Whether it is
+ */
+export function recounts(draft: Draft, original: Draft): boolean {
+  return (
+    /(?:^|;)COUNT=/i.test(original.storedRule ?? '') &&
+    (draft.times.allDay !== original.times.allDay ||
+      draft.times.start.getTime() !== original.times.start.getTime() ||
+      repeatKey(draft) !== repeatKey(original))
+  );
+}
+
+/** The events of a calendar that stand, in part at least, within a span. */
+export function within<Row extends SeriesRow>(
+  rows: readonly Row[],
+  span: { start: Date; end: Date },
+): Row[] {
+  return rows.filter(({ start, end }) => {
+    const times = Times.timesFromEntry(
+      start?.dateTime ?? start?.date ?? '',
+      end?.dateTime ?? end?.date ?? '',
+    );
+    if (!times) return true;
+    const until = times.allDay ? addDaysKeepingTime(times.end, 1) : times.end;
+    return times.start < span.end && until > span.start;
+  });
 }
 
 /**
@@ -702,6 +739,7 @@ export interface SeriesRow {
   readonly recurrence_id?: string | null;
   readonly rrule?: string | null;
   readonly start: { readonly dateTime?: string; readonly date?: string };
+  readonly end?: { readonly dateTime?: string; readonly date?: string };
 }
 
 /** Why Home Assistant would refuse a draft: no title, or an end that is not after the start. */

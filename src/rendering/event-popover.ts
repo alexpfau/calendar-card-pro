@@ -989,7 +989,7 @@ export class EventPopover extends Shell.PopoverShell {
     this._editing = undefined;
     this._error = undefined;
     let saved = draft;
-    let series: (SeriesRead & { now: Model.Draft }) | undefined;
+    let series: SeriesRead | undefined;
     if (original && params.entry?.uid) {
       const revision = Zone.currentRevision();
       const stop = new AbortController();
@@ -1038,11 +1038,11 @@ export class EventPopover extends Shell.PopoverShell {
           return;
         }
         saved = merged.draft;
-        series = read && { ...read, now };
+        series = read;
       }
     }
     if (params.mode === 'event' && draft.calendarId !== params.calendarId) {
-      await this._move(hass, params, saved, original, range, openId, focused);
+      await this._move(hass, params, saved, original, range, openId, focused, series);
       return;
     }
     // A retry after an add to several goes the same way, so it still names what went unanswered.
@@ -1061,8 +1061,7 @@ export class EventPopover extends Shell.PopoverShell {
           original,
           entry.recurrence_id ? range : undefined,
         );
-        const rule =
-          original && series ? futureRule(rrule, saved, original, series.now, series) : rrule;
+        const rule = original && series ? futureRule(rrule, saved, original, series) : rrule;
         await Writes.updateEvent(
           hass,
           { entityId: params.calendarId, uid: entry.uid, recurrenceId: entry.recurrence_id, range },
@@ -1129,11 +1128,18 @@ export class EventPopover extends Shell.PopoverShell {
     const alone: Types.CalendarEventData[] = [];
     let found: FoundEvent | undefined;
     let whole = false;
+    const timeZone = hass.config?.time_zone;
+    const local =
+      timeZone !== undefined &&
+      [calendarId, draft.calendarId].every(
+        (id) => hass.entities?.[id]?.platform === 'local_calendar',
+      );
+    const counted = local && Model.recounts(draft, original);
     // An integration may answer for fewer days than it is asked, from the first on. So a long
     // answer without the event at its time says nothing of it, and the days around it are asked for alone.
     for (const long of parts ? [true, false] : [false]) {
       const near = series ? Model.seriesWindow(original) : eventWindow(original.times);
-      const span = long ? Model.partsWindow(original) : near;
+      const span = long ? Model.partsWindow(original, counted) : near;
       const wait = until - Date.now();
       const reach = long ? 'cut' : series ? 'whole' : undefined;
       const read = await readEvents(hass, calendarId, span, wait, entry ?? {}, reach, stop);
@@ -1159,14 +1165,18 @@ export class EventPopover extends Shell.PopoverShell {
     if (series && changed) return { problem: 'eventSeriesChanged' };
     if (!parts) return { now };
     rows.push(...alone);
+    const read = whole && local ? { rows, row: found.row, timeZone } : undefined;
+    // What was read further off to count by asks for no other answer than without it.
+    const near = counted ? Model.within(rows, Model.partsWindow(original)) : rows;
     if (draft.calendarId === calendarId) {
-      if (Model.losesDays(rows, found.row)) return { now, problem: 'eventSeriesBound' };
-      const local = hass.entities?.[calendarId]?.platform === 'local_calendar';
-      const timeZone = hass.config?.time_zone;
-      return { now, ...(whole && local && { read: { rows, row: found.row, timeZone } }) };
+      return {
+        now,
+        read,
+        ...(Model.losesDays(near, found.row) && { problem: 'eventSeriesBound' }),
+      };
     }
-    const doubles = Model.doublesDays(rows, found.row, draft, original);
-    return { now, ...(doubles && { problem: 'eventSeriesMoveBound' }) };
+    const doubles = Model.doublesDays(near, found.row, draft, original);
+    return { now, read, ...(doubles && { problem: 'eventSeriesMoveBound' }) };
   }
 
   /** Names the fields changed both here and elsewhere, for the question about them. */
@@ -1286,6 +1296,7 @@ export class EventPopover extends Shell.PopoverShell {
    * @param range - For a repeating event, which occurrences
    * @param openId - The open this move belongs to
    * @param focused - What had the focus as the save began (`_refocusAfterFailure`)
+   * @param series - What both calendars' integration, Local Calendar, holds of the series
    */
   private async _move(
     hass: Types.Hass,
@@ -1295,6 +1306,7 @@ export class EventPopover extends Shell.PopoverShell {
     range: Writes.RecurrenceRange | undefined,
     openId: number,
     focused: HTMLElement | null,
+    series?: SeriesRead,
   ): Promise<void> {
     const entry = params.entry;
     const from = params.calendarId;
@@ -1308,7 +1320,8 @@ export class EventPopover extends Shell.PopoverShell {
       if (scoped === 'THISANDFUTURE' && !Model.seriesMovable(event.rrule)) {
         throw new Error('This series cannot be moved from here on');
       }
-      await Writes.createEvent(hass, draft.calendarId, event);
+      const rule = original && series && futureRule(event.rrule, draft, original, series);
+      await Writes.createEvent(hass, draft.calendarId, { ...event, ...(rule && { rrule: rule }) });
       added = true;
       await Writes.deleteEvent(hass, {
         entityId: from,

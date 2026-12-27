@@ -11,15 +11,19 @@
  *   dates before it off the count they hold;
  * - the last day as an `UNTIL` where either changes, which both take as it is.
  *
- * An `UNTIL` is always sent: up to 14.4 one kept in a time zone can't be left out. It is written as
- * the whole of its day on Home Assistant's clock, so neither another start, a clock change nor a
- * browser in another zone lets its last date go or another in.
+ * An `UNTIL` is always sent: up to 14.4 one kept in a time zone can't be left out.
+ *
+ * **Only what is certain is changed.** Everything else goes as the draft writes it: where the dates
+ * read don't make up the count, whether one was deleted or the answer was short; a series kept in
+ * another time zone than Home Assistant's; a rule the popover can't show, moved to another day; and
+ * an end or a count chosen anew. A wrong guess here would delete dates.
  */
 
 import * as Times from './event-times';
-import { type Draft, type SeriesRow, partsWindow } from './popover-model';
+import type { Draft, SeriesRow } from './popover-model';
 import * as RRule from './rrule';
 import { intlLocales } from '../translations/intl-locales';
+import * as Zone from '../utils/zone';
 
 /** What the calendar said of the series, read over `partsWindow`. */
 export interface SeriesRead {
@@ -27,53 +31,69 @@ export interface SeriesRead {
   /** The date the change is made from, one of `rows`. */
   readonly row: SeriesRow;
   /** Home Assistant's time zone, which Local Calendar keeps its events in. */
-  readonly timeZone?: string;
+  readonly timeZone: string;
+}
+
+/** A time on Home Assistant's clock, which is all Local Calendar goes by. */
+interface Wall {
+  /** Its day, counted from January 1, 1970. */
+  day: number;
+  /** `HHMMSS`, or empty for a whole day. */
+  clock: string;
 }
 
 const DAY = 86400000;
 
-/** How far a rule is followed: longer than any that Home Assistant can hold. */
-const FOLLOWED = 400000;
+/** How many days a rule is followed at most: some hundred years. */
+const FOLLOWED = 40000;
 
-/** The day a date falls on, written `YYYY-MM-DD…` or `YYYYMMDD…`, counted from January 1, 1970. */
-function dayOf(text: string): number {
-  const date = text.replace(/-/g, '');
-  return Date.UTC(+date.slice(0, 4), +date.slice(4, 6) - 1, +date.slice(6, 8)) / DAY;
+/** A date or a time as Home Assistant or a rule writes it, on Home Assistant's clock already. */
+function written(text: string | null | undefined): Wall | undefined {
+  const parts = /^(\d{4})-?(\d\d)-?(\d\d)(?:T(\d\d):?(\d\d):?(\d\d))?/.exec(text ?? '');
+  if (!parts) return undefined;
+  const [, year, month, date, ...clock] = parts;
+  return { day: Date.UTC(+year, +month - 1, +date) / DAY, clock: clock.join('') };
 }
 
-/** The day it is somewhere, or undefined for a zone the browser doesn't know. */
-function dayIn(timeZone: string, at: Date): number | undefined {
+/** A moment on Home Assistant's clock, or undefined for a zone the browser doesn't know. */
+function wallIn(timeZone: string, at: Date): Wall | undefined {
   try {
-    const format = new Intl.DateTimeFormat(intlLocales('en'), {
+    const parts = new Intl.DateTimeFormat(intlLocales('en'), {
       timeZone,
+      hourCycle: 'h23',
       year: 'numeric',
       month: 'numeric',
       day: 'numeric',
-    });
-    const parts = format.formatToParts(at);
-    const [year, month, day] = ['year', 'month', 'day'].map((type) =>
-      Number(parts.find((part) => part.type === type)?.value),
-    );
-    return Date.UTC(year, month - 1, day) / DAY;
+      hour: 'numeric',
+      minute: 'numeric',
+      second: 'numeric',
+    }).formatToParts(at);
+    const part = (type: string) => parts.find((each) => each.type === type)?.value ?? '';
+    return {
+      day: Date.UTC(+part('year'), +part('month') - 1, +part('day')) / DAY,
+      clock: ['hour', 'minute', 'second'].map((type) => part(type).padStart(2, '0')).join(''),
+    };
   } catch {
     return undefined;
   }
 }
 
-const countOf = (rule: string): number => Number(/(?:^|;)COUNT=(\d+)/i.exec(rule)?.[1] ?? 0);
+/** The last day an end covers of an event at a time of day. */
+const covered = (end: Wall, clock: string): number =>
+  end.clock && clock > end.clock ? end.day - 1 : end.day;
 
-/** The next day a rule repeats on, from `day` on or back. */
-function nextDay(
-  rule: RRule.RepeatRule,
-  from: number,
-  day: number,
-  step: 1 | -1 = 1,
-): number | undefined {
-  for (let left = FOLLOWED; left; left--, day += step) {
-    if (RRule.repeatsOn(rule, from, day)) return day;
-  }
-  return undefined;
-}
+const secondsOf = (clock: string): number =>
+  +clock.slice(0, 2) * 3600 + +clock.slice(2, 4) * 60 + +clock.slice(4);
+
+const partOf = (rule: string, name: string): string =>
+  new RegExp(`(?:^|;)${name}=([^;]*)`, 'i').exec(rule)?.[1] ?? '';
+
+/** How a draft repeats, whatever that ends on. */
+const repeatOf = ({ repeat }: Draft): string =>
+  JSON.stringify(repeat.kind === 'rule' ? { ...repeat.rule, end: 0 } : repeat);
+
+const endOf = ({ repeat }: Draft): string =>
+  JSON.stringify(repeat.kind === 'rule' ? repeat.rule.end : 0);
 
 /** How many days a rule repeats on from one day up to another, that one left out. */
 function daysBetween(rule: RRule.RepeatRule, from: number, to: number): number {
@@ -82,49 +102,113 @@ function daysBetween(rule: RRule.RepeatRule, from: number, to: number): number {
   return count;
 }
 
-/**
- * How many dates a series ending after a count has before one of them, and from it on, those deleted
- * or changed alone included: told by its first and its last, or by one of them where the other is too
- * far off to be read. With its first or its last deleted the two are fewer than the count. A date
- * changed alone in a part before this one may be among those read, and isn't one of its own.
- *
- * @param rule - The series' rule
- * @param here - The date
- * @param days - The days its dates that were read stand on in it
- * @param original - The draft the popover opened with, which they were read around
- * @returns Both, or undefined where neither end was read
- */
-function datesAround(
-  rule: RRule.RepeatRule,
-  here: number,
-  days: readonly number[],
-  original: Draft,
-): { before: number; left: number } | undefined {
-  const count = rule.end.kind === 'after' ? rule.end.count : 0;
-  const window = partsWindow(original);
-  const [first, last] = [Math.min(...days), Math.max(...days)];
-  const [previous, next] = [nextDay(rule, here, first - 1, -1), nextDay(rule, here, last + 1)];
-  const before =
-    !previous || previous > window.start.getTime() / DAY + 1
-      ? daysBetween(rule, first, here)
-      : undefined;
-  const left =
-    !next || next < window.end.getTime() / DAY - 1 ? daysBetween(rule, here, last + 1) : undefined;
-  if (left === undefined)
-    return before === undefined ? undefined : { before, left: count - before };
-  return { before: Math.min(before ?? count, count - left), left };
+/** The day of a rule's nth date from one it repeats on, or undefined where that is too far off. */
+function nthDay(rule: RRule.RepeatRule, from: number, nth: number): number | undefined {
+  for (let day = from; day < from + FOLLOWED; day++) {
+    if (RRule.repeatsOn(rule, from, day) && --nth < 1) return day;
+  }
+  return undefined;
 }
+
+/**
+ * The last day to send for a series that ends on a day, where the rule as the draft writes it would
+ * cover another.
+ *
+ * That is written at the new start's time of day, as it is here. So the first part of a series split
+ * by `ical` from 14.5 on, which ends a second before the next one's first event, takes that day
+ * along; and with Home Assistant in another zone the last date may fall out.
+ *
+ * @param sent - The end the draft writes
+ * @param stored - The end the series has
+ * @param at - The event as it stands
+ * @param start - Its new start
+ * @param alike - Whether it goes on repeating as it does, on the same days
+ * @returns The day, or undefined where the end sent covers what it should
+ */
+function lastOfUntil(
+  sent: Wall,
+  stored: Wall,
+  at: Wall,
+  start: Wall,
+  alike: boolean,
+): number | undefined {
+  const [held, sends] = [covered(stored, at.clock), covered(sent, start.clock)];
+  const early = held < stored.day;
+  // Any other end before its day's event is somebody's own, or a date lost earlier.
+  if (early && secondsOf(at.clock) - secondsOf(stored.clock) !== 1) return undefined;
+  let last = alike || (early && sends > held) ? held : sends;
+  // Moved past its end, the event itself would be gone.
+  last = Math.max(last, start.day);
+  return last === sends ? undefined : last;
+}
+
+/**
+ * The last day to send for a series that ends after a count, changed from a later date on.
+ *
+ * A count that is changed still counts the whole series, as the number it replaces did: one more is
+ * one date more. One chosen for a series that had none, or repeats otherwise now, goes as it is.
+ *
+ * @param next - The rule sent, without its end
+ * @param asked - The count sent
+ * @param at - The event as it stands
+ * @param start - Its new start
+ * @param alike - Whether it goes on repeating as it does
+ * @param read - What the calendar said of the series
+ * @returns The day, or undefined where it isn't certain, or the count is right as it is
+ */
+function lastOfCount(
+  next: RRule.ParsedRRule,
+  asked: number,
+  at: Wall,
+  start: Wall,
+  alike: boolean,
+  { rows, row }: SeriesRead,
+): number | undefined {
+  const stored = row.rrule ?? '';
+  const before = RRule.parseRRule(stored);
+  const held = Number(partOf(stored, 'COUNT'));
+  const own = rows.filter(({ uid }) => uid === row.uid);
+  const ruled = own.filter(({ rrule }) => rrule === stored).map((each) => written(startOf(each)));
+  const alone = own.filter(({ rrule }) => !rrule).map((each) => written(each.recurrence_id));
+  const days = [...ruled, ...alone].map((each) => each?.day ?? NaN);
+  const [first, last] = [Math.min(...days), Math.max(...days)];
+  // From its first date on, every version takes a count as it is sent.
+  if (Number.isNaN(first) || first === at.day) return undefined;
+
+  // Up to 14.4 a date changed alone stays beside the series' own. The last one is right there with
+  // a count one short, and with an end before it would be lost from 14.5 on.
+  if (!held || alone.some((each) => each?.day === last)) return undefined;
+  // One before all others may be of a part changed earlier.
+  const parts = own.some(({ rrule }) => rrule && rrule !== stored);
+  if (parts && !ruled.some((each) => each?.day === first)) return undefined;
+
+  if (next.kind !== 'rule') {
+    // Kept as it came: not to be followed, but all of it is there, and on its days with another time as well.
+    const daily = /^(?:DAILY|WEEKLY|MONTHLY|YEARLY)$/i.test(partOf(stored, 'FREQ'));
+    const once = daily && !/BY(?:HOUR|MINUTE|SECOND)=/i.test(stored);
+    return once && start.day === at.day && new Set(days).size === held ? last : undefined;
+  }
+  if (before.kind !== 'rule' || before.rule.freq !== next.rule.freq) return undefined;
+  const { rule } = before;
+  if (!days.every((day) => RRule.repeatsOn(rule, at.day, day))) return undefined;
+  const [gone, left] = [daysBetween(rule, first, at.day), daysBetween(rule, at.day, last + 1)];
+  if (gone + left !== held) return undefined;
+  // Moved to a day it doesn't repeat on, or among several, how many are left is anyone's guess.
+  if (!RRule.repeatsOn(next.rule, start.day, start.day)) return undefined;
+  if (alike && start.day !== at.day && next.rule.weekdays.length > 1) return undefined;
+  // As many as it had before the change, or fewer, can't be meant of the whole.
+  const more = left + asked - held;
+  return more < 1 ? undefined : nthDay(next.rule, start.day, more);
+}
+
+const startOf = ({ start }: SeriesRow): string => start.dateTime ?? start.date ?? '';
 
 /**
  * The rule to send for a change of this and all future events of a series Local Calendar keeps.
  *
- * A count that is changed still counts the whole series, as the number it replaces did: one more is
- * one date more. A count the series didn't have counts from the event changed.
- *
  * @param sent - The rule as the draft writes it
  * @param draft - The draft
  * @param original - The draft the popover opened with
- * @param now - The draft it would open with now
  * @param read - What the calendar said of the series
  * @returns The rule, or undefined to leave it out, which keeps the one the series has
  */
@@ -132,79 +216,47 @@ export function futureRule(
   sent: string | undefined,
   draft: Draft,
   original: Draft,
-  now: Draft,
-  { rows, row, timeZone }: SeriesRead,
+  read: SeriesRead,
 ): string | undefined {
+  const { row, timeZone } = read;
   const stored = row.rrule;
-  if (!sent || !stored) return sent;
-  const { start, allDay } = draft.times;
-  const [asked, held] = [countOf(sent), countOf(stored)];
-  const ends = /(?:^|;)UNTIL=/i.test(sent);
-  if (!asked && !ends) return sent;
-  if (
-    sent === stored &&
-    allDay === now.times.allDay &&
-    start.getTime() === now.times.start.getTime()
-  ) {
+  const { allDay } = draft.times;
+  const at = written(startOf(row));
+  const start = allDay
+    ? written(Times.dateValue(draft.times.start))
+    : wallIn(timeZone, draft.times.start);
+  if (!sent || !stored || !at || !start) return sent;
+
+  const asked = Number(partOf(sent, 'COUNT'));
+  if (sent === stored && start.day === at.day && start.clock === at.clock) {
     return asked ? undefined : sent;
   }
+  // The date it stands on in its series, on that one's own clock.
+  const slot = written(row.recurrence_id);
+  if (slot?.day !== at.day || slot.clock !== at.clock) return sent;
 
-  const here = dayOf(row.start.dateTime ?? row.start.date ?? '');
-  const shown = dayOf(Times.dateValue(start));
-  const day = allDay ? shown : timeZone && dayIn(timeZone, start);
-  if (typeof day !== 'number') return sent;
+  const alike = repeatOf(draft) === repeatOf(original);
   const plain = sent.replace(/(^|;)(?:COUNT|UNTIL)=[^;]*/gi, '').replace(/^;/, '');
   const next = RRule.parseRRule(plain);
-  const before = RRule.parseRRule(stored);
   let last: number | undefined;
-
   if (asked) {
-    const days = rows
-      .filter(({ uid, rrule }) => uid === row.uid && (!rrule || rrule === stored))
-      .map((each) => (each.rrule ? (each.start.dateTime ?? each.start.date) : each.recurrence_id))
-      .map((text) => dayOf(text ?? ''))
-      .filter((each) => !Number.isNaN(each));
-    if (next.kind !== 'rule') {
-      // A rule the popover can't show is never changed, only its start: it ends as many days later.
-      // With a date missing, its last one may be another.
-      if (new Set(days).size !== held) return sent;
-      last = Math.max(...days) + day - here;
-    } else {
-      let left: number | undefined = asked;
-      if (before.kind === 'rule' && held && before.rule.freq === next.rule.freq) {
-        const around = datesAround(before.rule, here, days, original);
-        // From its first date on, a count is taken as it is sent.
-        if (!around || around.left === held) return sent;
-        left = around.left;
-        if (asked !== held) {
-          // One is missing at either end, and only the first would be before it.
-          if (around.before + left !== held) return sent;
-          left += asked - held;
-        }
-      } else if (before.kind === 'rule' && !days.some((each) => each < here)) {
-        // No date before it, where one would have been read.
-        const previous = nextDay(before.rule, here, here - 1, -1);
-        if (previous && previous > partsWindow(original).start.getTime() / DAY + 1) return sent;
-      }
-      last = nextDay(next.rule, day, day);
-      while (last !== undefined && --left > 0) last = nextDay(next.rule, day, last + 1);
-    }
+    last = lastOfCount(next, asked, at, start, alike, read);
   } else {
-    const endOf = ({ repeat }: Pick<Draft, 'repeat'>) =>
-      repeat.kind === 'rule' && repeat.rule.end.kind === 'on' ? repeat.rule.end.until : undefined;
-    const until = /(?:^|;)(UNTIL=\w+)/i.exec(stored)?.[1];
-    const chosen = endOf(draft);
-    if (until && chosen === endOf(original)) {
-      // As the series has it: on Home Assistant's clock, or in UTC and read on this one.
-      const repeat = RRule.parseRRule(`FREQ=DAILY;${until}`, row.start.dateTime);
-      const utc = /Z$/i.test(until) ? here - dayOf(Times.dateValue(now.times.start)) : 0;
-      last = dayOf(endOf({ repeat }) ?? '') + utc;
-    } else if (chosen) {
-      last = dayOf(chosen) + day - shown;
-    }
+    const [ends, held] = [partOf(sent, 'UNTIL'), partOf(stored, 'UNTIL')];
+    // An end in UTC is that of a series kept in a zone.
+    if (!ends || !held || /Z$/i.test(held) || endOf(draft) !== endOf(original)) return sent;
+    const instant = /Z$/i.test(ends) && ends.replace(/^(.{4})(..)(..T..)(..)/, '$1-$2-$3:$4:');
+    const [end, until] = [
+      instant ? wallIn(timeZone, Zone.parse(instant)) : written(ends),
+      written(held),
+    ];
+    if (!end || !until) return sent;
+    const same = alike && start.day === at.day;
+    const on = next.kind === 'rule' && RRule.repeatsOn(next.rule, start.day, start.day);
+    if (!same && !on) return sent;
+    last = lastOfUntil(end, until, at, start, same);
   }
-  if (last === undefined || Number.isNaN(last)) return sent;
-  // Never before the event itself, which would then be gone.
-  const until = new Date(Math.max(last, day) * DAY).toISOString().slice(0, 10).replace(/-/g, '');
-  return `${plain};UNTIL=${until}${allDay ? '' : 'T235959'}`;
+  if (last === undefined) return sent;
+  const day = new Date(last * DAY).toISOString().slice(0, 10).replace(/-/g, '');
+  return `${plain};UNTIL=${day}${allDay ? '' : 'T235959'}`;
 }

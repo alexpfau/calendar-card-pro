@@ -2,7 +2,7 @@ import { describe, expect, it, onTestFinished, vi } from 'vitest';
 
 import type * as Types from '../src/config/types';
 import type { Draft, PopoverParams } from '../src/interaction/popover-model';
-import { type RepeatEnd, parseRRule } from '../src/interaction/rrule';
+import type { RepeatEnd } from '../src/interaction/rrule';
 import { EVENT_POPOVER_TAG } from '../src/rendering/event-popover';
 
 /**
@@ -104,6 +104,10 @@ interface Where {
   timeZone?: string;
   /** The days an integration answers for at most. */
   most?: number;
+  /** The calendar to move it to, of the same integration. */
+  to?: string;
+  /** Takes what Home Assistant is asked for. */
+  asked?: string[];
 }
 
 /** Saves a change from one of the dates on, and answers with the event sent. */
@@ -116,6 +120,8 @@ async function send(
     platform = 'local_calendar',
     timeZone = 'UTC',
     most = Infinity,
+    to = CALENDAR,
+    asked = [],
   }: Where = {},
 ): Promise<Record<string, unknown>> {
   const sent: Array<Record<string, unknown>> = [];
@@ -123,14 +129,15 @@ async function send(
   const time = (bound: Row['start']) => Date.parse((bound.dateTime ?? bound.date)!);
   el.hass = {
     states: {},
-    entities: { [CALENDAR]: { platform } },
+    entities: { [CALENDAR]: { platform }, [to]: { platform } },
     config: { time_zone: timeZone },
     localize: () => '',
     callWS: async (message: Record<string, unknown>) => {
       if (message.type === 'map_tiles/access_token') throw { code: 'unknown_command' };
-      if (message.type === 'calendar/event/update') sent.push(message);
+      if (/event\/(?:create|update)$/.test(String(message.type))) sent.push(message);
     },
     callApi: async (_method: string, path: string) => {
+      asked.push(path);
       const query = new URL(path, 'http://home.invalid').searchParams;
       const start = Date.parse(query.get('start')!);
       const end = Math.min(Date.parse(query.get('end')!), start + most * DAY);
@@ -152,7 +159,10 @@ async function send(
     canEdit: true,
     canDelete: true,
     color: 'red',
-    calendars: [{ id: CALENDAR, name: 'Ben', color: 'red' }],
+    calendars: [
+      { id: CALENDAR, name: 'Ben', color: 'red' },
+      { id: 'calendar.anna', name: 'Anna', color: 'blue' },
+    ],
     language: 'en',
     hour24: true,
     dark: false,
@@ -162,7 +172,7 @@ async function send(
   onTestFinished(() => el.remove());
   const { times: moved, ...rest } = change(el._draft);
   if (moved) el._setTimes(moved);
-  el._update({ summary: 'Swim lesson', ...rest });
+  el._update({ summary: 'Swim lesson', calendarId: to, ...rest });
   el._requestClose('save', range);
   await vi.waitFor(() => expect(sent).toHaveLength(1));
   return sent[0].event as Record<string, unknown>;
@@ -199,8 +209,6 @@ describe(`a series that ends, kept by ical ${TRIED.join(', ')}`, () => {
     ['all day', nine(), 1, wholeDay, 'failed', 10, 9, `${OPEN};UNTIL=20261229`],
     ['one date more', nine(), 1, times(10), 10, 11, 10, `${OPEN};UNTIL=20270105T235959`],
     ['one date less', nine(), 1, times(8), 8, 9, 8, `${OPEN};UNTIL=20261222T235959`],
-    // Fewer than have been: the one changed stays.
-    ['fewer than before it', nine(), 4, times(3), 'failed', 7, 5, `${OPEN};UNTIL=20261201T235959`],
     [
       'every other week, from the third',
       nine(),
@@ -211,8 +219,6 @@ describe(`a series that ends, kept by ical ${TRIED.join(', ')}`, () => {
       9,
       'FREQ=WEEKLY;INTERVAL=2;BYDAY=TU;UNTIL=20270209T235959',
     ],
-    // A count it didn't have counts from the event changed.
-    ['an end after five', nine(OPEN), 3, times(5), 5, 8, 8, `${OPEN};UNTIL=20261222T235959`],
     [
       'an end after five, from the first',
       nine(OPEN),
@@ -222,27 +228,6 @@ describe(`a series that ends, kept by ical ${TRIED.join(', ')}`, () => {
       5,
       5,
       `${NINE.replace('9', '5')}`,
-    ],
-    [
-      'five days running',
-      nine(),
-      1,
-      rule({ freq: 'daily', end: { kind: 'after', count: 5 } }),
-      'failed',
-      6,
-      6,
-      'FREQ=DAILY;UNTIL=20261114T235959',
-    ],
-    // With its last date deleted, it stays deleted.
-    [
-      'a later time, the last deleted',
-      without(nine(), 8),
-      1,
-      later,
-      8,
-      10,
-      8,
-      `${OPEN};UNTIL=20261222T235959`,
     ],
     [
       'one date less, from the first, the last deleted',
@@ -274,7 +259,7 @@ describe(`a series that ends, kept by ical ${TRIED.join(', ')}`, () => {
       9,
       9,
       9,
-      `${OPEN};UNTIL=20261229T235959`,
+      `${OPEN};UNTIL=20261229T170000Z`,
     ],
     // Moved past its end, the event changed was gone.
     [
@@ -336,48 +321,9 @@ describe(`a series that ends, kept by ical ${TRIED.join(', ')}`, () => {
       times(5),
       '20270228',
     ],
-    // Its first date is read, and its last isn't: ten dates end nine years on.
-    [
-      'yearly',
-      'FREQ=YEARLY',
-      Array.from({ length: 10 }, (_, i) => `${2026 + i}-11-03`),
-      1,
-      later,
-      '20351103',
-    ],
-    // Its last is read, and its first isn't.
-    [
-      'yearly, late',
-      'FREQ=YEARLY',
-      Array.from({ length: 10 }, (_, i) => `${2026 + i}-11-03`),
-      8,
-      later,
-      '20351103',
-    ],
   ])('ends %s on the day of its last', async (_what, freq, days, at, change, until) => {
     const event = await send(series(`${freq};COUNT=${days.length}`, days), at, change);
     expect(event.rrule).toBe(`${freq};UNTIL=${until}T235959`);
-  });
-
-  it('ends on its last date where that was changed alone', async () => {
-    // From 14.5.0 on that date goes with the change, and one ending before it would lose it. Up to
-    // 14.4.0 it stays beside the series' own, as any date changed alone does with another time.
-    const event = await send(alone(nine(), 8), 1, later);
-    expect(event.rrule).toBe(`${OPEN};UNTIL=20261229T235959`);
-  });
-
-  it('counts an end from the event where the date before it was too long ago to be read', async () => {
-    const event = await send(series('FREQ=YEARLY', ['2024-02-29', '2028-02-29']), 1, times(2));
-    expect(event.rrule).toBe('FREQ=YEARLY;UNTIL=20320229T235959');
-  });
-
-  it('counts a date changed alone in the part before as none of its own', async () => {
-    const seven = `${OPEN};COUNT=7`;
-    const rows = nine().map((row, at) => ({
-      ...row,
-      rrule: at ? (at === 1 ? PART : seven) : null,
-    }));
-    expect((await send(rows, 3, times(8))).rrule).toBe(`${OPEN};UNTIL=20270105T235959`);
   });
 
   describe('a rule the popover can’t show', () => {
@@ -408,56 +354,141 @@ describe(`a series that ends, kept by ical ${TRIED.join(', ')}`, () => {
     const last = `${OPEN};UNTIL=20261229T235959`;
     expect((await send(rows(NINE), 1, later, west)).rrule).toBe(last);
     expect((await send(rows(ENDS), 1, later, west)).rrule).toBe(last);
-    // Chosen on this browser's calendar, on which that Tuesday's is on Wednesday.
-    const until = rule({ end: { kind: 'on', until: '2026-12-16' } });
-    const chosen: Change = (draft) => ({ ...later(draft), ...until(draft) });
-    expect((await send(rows(NINE), 1, chosen, west)).rrule).toBe(`${OPEN};UNTIL=20261215T235959`);
   });
 
-  it('leaves everything else as it was', async () => {
-    // Another integration may count as it likes, and take a missing rule for none.
-    expect((await send(nine(), 1, title, { platform: 'other' })).rrule).toBe(NINE);
-    expect((await send(nine(), 1, later, { platform: 'other' })).rrule).toBe(NINE);
-    // One occurrence has no rule.
-    expect(await send(nine(), 1, later, { range: '' })).not.toHaveProperty('rrule');
-    // Without an end there is none to keep.
-    expect((await send(nine(OPEN), 1, later)).rrule).toBe(OPEN);
-    // Neither its first date nor its last is read, twenty years apart.
-    const years = Array.from({ length: 20 }, (_, i) => `${2026 + i}-11-03`);
-    const yearly = 'FREQ=YEARLY;COUNT=20';
-    expect((await send(series(yearly, years), 9, later)).rrule).toBe(yearly);
-    // Its first date or its last was deleted, and which can't be told: only the first would count.
-    for (const gone of [0, 8]) {
-      expect((await send(without(nine(), gone), 2, times(10))).rrule).toBe(NINE.replace('9', '10'));
-    }
-    // Not all the days asked for are answered, so its last date may be another.
-    expect((await send(nine(), 1, later, { most: 20 })).rrule).toBe(NINE);
-    // Nor in a zone the browser doesn't know.
-    expect((await send(nine(), 1, later, { timeZone: 'Nowhere/Town' })).rrule).toBe(NINE);
-  });
-});
+  describe('sends what the draft writes, as for any other calendar', () => {
+    const FIVE = 'FREQ=DAILY;COUNT=5;BYDAY=MO,TU,WE,TH,FR';
+    const week = ['2027-03-01', '2027-03-02', '2027-03-03', '2027-03-04', '2027-03-05'];
+    const FIRST_MONDAYS = 'FREQ=MONTHLY;COUNT=4;BYDAY=MO;BYSETPOS=1';
+    const mondays = ['2027-03-01', '2027-04-05', '2027-05-03', '2027-06-07'];
+    const years = (count: number) => Array.from({ length: count }, (_, i) => `${2027 + i}-03-01`);
+    const SEVEN = 'FREQ=YEARLY;COUNT=7';
+    const hundred = `${OPEN};COUNT=100`;
+    const back = by(-DAY);
+    const everyDay: Change = () => ({
+      repeat: {
+        kind: 'rule',
+        rule: { freq: 'daily', interval: 1, weekdays: [], end: { kind: 'after', count: 5 } },
+      },
+    });
 
-describe('the day a rule ends on', () => {
-  const until = (value: string, dtstart?: string) => {
-    const parsed = parseRRule(`FREQ=WEEKLY;UNTIL=${value}`, dtstart);
-    return parsed.kind === 'rule' && parsed.rule.end.kind === 'on' && parsed.rule.end.until;
-  };
-  it.each([
-    [
-      'a second before that day’s event',
-      '20261201T155959',
-      '2026-11-03T16:00:00+01:00',
-      '2026-11-30',
-    ],
-    ['at that day’s event', '20261201T160000', '2026-11-03T16:00:00+01:00', '2026-12-01'],
-    ['at midnight', '20261201T000000', '2026-11-03T16:00:00+01:00', '2026-11-30'],
-    ['in UTC, before it', '20261201T145959Z', '2026-11-03T16:00:00+01:00', '2026-11-30'],
-    ['in UTC, at it', '20261201T150000Z', '2026-11-03T16:00:00+01:00', '2026-12-01'],
-    ['on a date', '20261201', '2026-11-03T16:00:00+01:00', '2026-12-01'],
-    ['of an all-day event', '20261201', '2026-11-03', '2026-12-01'],
-    ['before the first of a month', '20270101T155959', '2026-11-03T16:00:00Z', '2026-12-31'],
-    ['of no event', '20261201T155959', undefined, '2026-12-01'],
-  ])('is the last it covers, ending %s', (_what, value, dtstart, day) => {
-    expect(until(value, dtstart)).toBe(day);
+    it.each<[string, Row[], number, Change, rule: string, Where?]>([
+      // From the first date on every version takes the count, whatever the rule.
+      ['workdays moved from the first', series(FIVE, week), 0, nextDay, FIVE],
+      ['workdays all day from the first', allDay(series(FIVE, week)), 0, nextDay, FIVE],
+      // Which day the last moves to can't be told of a rule the popover can't show.
+      ['a rule it can’t show, moved', series(FIRST_MONDAYS, mondays), 1, back, FIRST_MONDAYS],
+      ['a rule it can’t show, for another', series(FIVE, week), 1, everyDay, 'FREQ=DAILY;COUNT=5'],
+      ['the last date deleted', without(nine(), 8), 1, later, NINE],
+      ['the first date deleted', without(nine(), 0), 1, later, NINE],
+      ['a deleted anniversary', without(allDay(series(SEVEN, years(7))), 6), 1, nextDay, SEVEN],
+      // Up to 14.4.0 it would stay beside the series' own, and with an end before it be lost after.
+      ['the last date changed alone', alone(nine(), 8), 1, later, NINE],
+      [
+        'ten years, too long to be read',
+        series('FREQ=YEARLY;COUNT=10', years(10)),
+        1,
+        later,
+        'FREQ=YEARLY;COUNT=10',
+      ],
+      // Seven hundred days hold a hundred Mondays, and this answer ten of them.
+      [
+        'a short answer',
+        series(hundred, every('2027-03-02', 7, 100)),
+        2,
+        earlier,
+        hundred,
+        { most: 750 },
+      ],
+      ['an answer without the event', nine(), 1, later, NINE, { most: 20 }],
+      ['a zone the browser doesn’t know', nine(), 1, later, NINE, { timeZone: 'Nowhere/Town' }],
+      ['no end', nine(OPEN), 1, later, OPEN],
+      ['a count of no more than have been', nine(), 4, times(4), NINE.replace('9', '4')],
+      // Counted from the first date on up to 14.4.0, and from the event changed after.
+      ['a count where there was none', nine(OPEN), 3, times(5), `${NINE.replace('9', '5')}`],
+      [
+        'a count of another repeat',
+        nine(),
+        1,
+        rule({ freq: 'daily', end: { kind: 'after', count: 5 } }),
+        'FREQ=DAILY;COUNT=5',
+      ],
+      ['the title, for another integration', nine(), 1, title, NINE, { platform: 'other' }],
+      ['a later time, for another integration', nine(), 1, later, NINE, { platform: 'other' }],
+      [
+        'a part ending early, for another integration',
+        nine(PART).slice(0, 4),
+        1,
+        later,
+        `${OPEN};UNTIL=20261201T170000Z`,
+        { platform: 'other' },
+      ],
+    ])('of %s', async (_what, rows, at, change, sent, where) => {
+      expect((await send(rows, at, change, where)).rrule).toBe(sent);
+    });
+
+    it('of a series a file keeps in a zone, and of an end chosen anew, where clocks change', async () => {
+      // Ten in New York, whose clocks change on March 14: an hour less here from then on.
+      const ends = 'FREQ=WEEKLY;UNTIL=20270322T140000Z;BYDAY=MO';
+      const rows = [
+        ...series(ends, ['2027-03-01', '2027-03-08'], '-05:00'),
+        ...series(ends, ['2027-03-15', '2027-03-22'], '-04:00'),
+      ].map((row) => JSON.parse(JSON.stringify(row).replace(/T16:00/g, 'T10:00')) as Row);
+      const files = rows.map((row) => ({
+        ...row,
+        recurrence_id: row.recurrence_id!.replace('T16', 'T10'),
+      }));
+      const there = { timeZone: 'America/New_York' };
+      const kept = 'FREQ=WEEKLY;BYDAY=MO;UNTIL=20270322T160000Z';
+      for (const platform of ['local_calendar', 'other']) {
+        expect((await send(files, 1, later, { ...there, platform })).rrule).toBe(kept);
+        const moved = await send(files, 1, later, { ...there, platform, to: 'calendar.anna' });
+        expect(moved.rrule).toBe(kept);
+      }
+      const until = rule({ end: { kind: 'on', until: '2027-03-15' } });
+      expect((await send(files, 1, until, there)).rrule).toBe(
+        'FREQ=WEEKLY;BYDAY=MO;UNTIL=20270315T150000Z',
+      );
+    });
+
+    it('of one occurrence, which has no rule', async () => {
+      expect(await send(nine(), 1, later, { range: '' })).not.toHaveProperty('rrule');
+    });
+  });
+
+  it('ends the copy in another Local Calendar where the part moved there does', async () => {
+    const rows = nine(PART).slice(0, 4);
+    const both = { to: 'calendar.anna' };
+    expect((await send(rows, 0, later, both)).rrule).toBe(`${OPEN};UNTIL=20261130T235959`);
+    expect((await send(rows, 0, title, both)).rrule).toBe(PART);
+    expect((await send(rows, 0, later, { ...both, platform: 'other' })).rrule).toBe(
+      `${OPEN};UNTIL=20261201T170000Z`,
+    );
+  });
+
+  it('reads further only to count the dates of a series it has to', async () => {
+    const hundred = series(`${OPEN};COUNT=100`, every('2027-03-02', 7, 100));
+    const days = async (change: Change, where?: Where) => {
+      const asked: string[] = [];
+      await send(hundred, 2, change, { ...where, asked });
+      const query = new URL(asked[0], 'http://home.invalid').searchParams;
+      return Math.round((Date.parse(query.get('end')!) - Date.parse(query.get('start')!)) / DAY);
+    };
+    expect(await days(title)).toBe(806);
+    expect(await days(later, { platform: 'other' })).toBe(806);
+    expect(await days(later)).toBe(1400);
+  });
+
+  it('refuses for what the shorter span shows, and for no more', async () => {
+    // Two years on, one date was changed alone: from the first day on it would go, which isn't new.
+    const SEVEN = 'FREQ=YEARLY;COUNT=7';
+    const rows = alone(
+      series(
+        SEVEN,
+        Array.from({ length: 7 }, (_, i) => `${2027 + i}-03-01`),
+      ),
+      4,
+    );
+    expect((await send(rows, 0, later)).rrule).toBe(SEVEN);
   });
 });
