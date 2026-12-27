@@ -1061,7 +1061,7 @@ describe('paging', () => {
     size.width = 960;
 
     const edited = await inside();
-    edited.setConfig({ ...CONFIG, agenda: { list: { columns: 3 } } });
+    edited.setConfig({ ...CONFIG, agenda: { list: { columns: 3, scroll: 'off' } } });
     await settle(edited);
     expect(columns(edited)[0]).toBe('17:9');
   });

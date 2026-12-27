@@ -447,6 +447,7 @@ describe('one mode of a layout, edited by itself', () => {
       'agenda.list.columns',
       'agenda.list.height',
       'agenda.list.max_height',
+      'agenda.list.scroll',
       'agenda.summary.height',
       'agenda.summary.lines',
       'agenda.summary.max_height',

@@ -22,12 +22,14 @@ import { drawnScale, measureEdges } from './edge-fade';
 import {
   type DrawnPart,
   type ListColumnsDraw,
+  type RowPlace,
   dayKey,
   dayRowCount,
   dayRowIdentity,
   dayRowKey,
+  rowOf,
 } from './list-columns';
-import { ListRun, type ListRunHost, type RowPlace, rowOf } from './list-run';
+import { ListRun, type ListRunHost } from './list-run';
 import { gatherPage } from './months-held';
 import { keepsListColumns } from '../config/beside-lists';
 import { asksForToolbar } from '../config/config';
@@ -250,7 +252,7 @@ export class ListColumnsController {
     return (
       this.active &&
       !this._off &&
-      this._host.config().list?.scroll !== 'off' &&
+      ViewConfig.listScroll(this._host.config().list?.scroll) === 'auto' &&
       this._host.wantsNavigation() &&
       !this._limits
     );
@@ -1472,19 +1474,10 @@ export class ListColumnsController {
 
   private _countsFrom(unfolded: boolean): boolean {
     const config = ViewConfig.resolveEffectiveConfig(this._host.config(), 'list');
-    const limits = (count: unknown) => typeof count === 'number' && Number.isFinite(count);
-    return (
-      ViewConfig.listsLatestFirst(config, 'list') ||
-      (config.skip_first_events ?? 0) > 0 ||
-      (!unfolded &&
-        (limits(config.compact_events_to_show) ||
-          (config.compact_days_to_show ?? Infinity) < config.days_to_show ||
-          config.entities.some(
-            (entry) =>
-              typeof entry !== 'string' &&
-              limits(entry.compact_events_to_show) &&
-              !this._host.entryHidden(entry),
-          )))
+    return ViewConfig.listCountsFromPage(
+      config,
+      (entry) => this._host.entryHidden(entry),
+      unfolded,
     );
   }
 
@@ -1565,7 +1558,7 @@ export class ListColumnsController {
 
   /** Every event the days drawn were made of, where they are more than the card's page. */
   get eventsHeld(): Types.CalendarEventData[] | undefined {
-    return this._onTrack?.events;
+    return this._onTrack?.heldEvents;
   }
 
   /**

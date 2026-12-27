@@ -112,7 +112,7 @@ export class ListDays {
   }
 
   /** Every event of the days known, each once. */
-  get events(): Types.CalendarEventData[] | undefined {
+  get heldEvents(): Types.CalendarEventData[] | undefined {
     return this._grouped?.events;
   }
 

@@ -320,12 +320,16 @@ whose menu could offer that switch makes a controller, which measures nothing bu
 configuration drawn: the controller asks for it (`listColumnsChoice`) and lets the days go to one
 column as on a narrow card, so the row read stays where it was.
 
+The columns come in two kinds. Kept to pages (`agenda.list.scroll: off`, a limit, `skip_first_events`,
+`latest_first`, no date navigation) they hold the card's page. All others scroll on without an end, which has
+[its own section](#columns-without-an-end); what follows holds for both but where it says so.
+
 - **One flat run.** `.list-columns` holds the days in reading order with a `.list-break` between
   columns, which takes a whole line of the flex box, so a day wraps where the plan says and never
   where it happens to fit. Reading order, Tab order and DOM order are therefore one, and a day keeps
   its elements from one plan to another and between one column and several. A day that is divided
   carries the run it draws (`EventsByDay._part`).
-- **Each column is filled to its end** (`utils/list-columns.ts` › `arrange`), and a day goes on in the
+- **On a page, each column is filled to its end** (`utils/list-columns.ts` › `arrange`), and a day goes on in the
   next. `arrange` goes over every place a column could end and takes what costs least (`COST`): first
   no date left with one item of a day that has more, then, where the columns scroll, as few of them as
   it takes, then as few items as can be that stand in a column without the rest of their day; among
@@ -405,6 +409,29 @@ column as on a narrow card, so the row read stays where it was.
   events area and hand it back unscrolled. The card asks `stands` for the height they had, and the way
   back places nothing until they stand again (`unsettled`). A date that goes on opens its day too, for
   a pointer alone.
+
+### Columns Without an End
+
+`rendering/list-run.ts` › `ListRun` numbers the columns, all one width, and stands them on the same track the
+weeks use (`month-track.ts` › `MonthTrack`, told by a `TrackLine` that this one runs sideways, from the right in
+a right-to-left language). The scroll position is a column's number times that width, so nothing drawn is ever
+measured for it, and it is written by a move of the card's alone, never under a finger.
+
+- **Filled outward from one row** (`utils/columns-flow.ts`): downward after it, upward before it. The day the
+  card opens on starts a column whichever way it is come to. A column before the reader is drawn once it is full;
+  one after may be drawn while more is on its way, since nothing in view moves as it fills.
+- **What is in view stays.** The two ways to fill cut a day at different rows, so columns that stood on the page
+  are kept while they hold what there is and still fit (`_keepInView`), and only those around them are filled anew.
+- **Heights are kept by the day,** and only a part that was never read, or draws something else, is measured. The
+  columns around those in view are drawn once the browser has painted.
+- **The days** (`rendering/list-days.ts` › `ListDays`) are the card's page and loads on either side
+  (`months-held.ts` › `MonthsHeld`), grouped together, each event from one load alone. The next load is as long as
+  two screens take by what the last days held. After a year without an event it asks no further that way, and the
+  end says how far it looked, apart from days still loading and a calendar that failed.
+- **The card's page follows at rest** (`PagesController.adoptPage`), so everything that goes by the page goes by
+  the first day in view.
+- **Loaded later, one day?** Only the controller imports `ListRun`, where it makes one, and nothing else imports
+  `ListDays`, so no other card needs either for its first draw. Keep it so.
 
 ## 📐 Grid Geometry & Fitting
 

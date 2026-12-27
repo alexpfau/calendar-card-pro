@@ -866,6 +866,43 @@ export function listsLatestFirst(config: Types.Config, view: Types.EffectiveView
 }
 
 /**
+ * Whether List's columns scroll on, as `agenda.list.scroll` says it.
+ *
+ * @param value - The option as written: a bare `off` is a boolean in YAML
+ * @returns `off` where it is, else `auto`
+ */
+export const listScroll = (value: unknown): 'auto' | 'off' =>
+  value === 'off' || value === false ? 'off' : 'auto';
+
+/**
+ * Whether what List draws depends on the day its page starts with: it lists the latest day first,
+ * skips events, or has a limit, which count from there.
+ *
+ * @param config - Configuration already resolved for List
+ * @param isOut - Whether an entry's calendar is not on the card now, so its own limit counts for nothing
+ * @param unfolded - Whether the card is open past its limits
+ * @returns `true` where it does
+ */
+export function listCountsFromPage(
+  config: Types.Config,
+  isOut: (entry: Types.EntityConfig) => boolean = () => false,
+  unfolded = false,
+): boolean {
+  const limits = (count: unknown) => typeof count === 'number' && Number.isFinite(count);
+  return (
+    listsLatestFirst(config, 'list') ||
+    (config.skip_first_events ?? 0) > 0 ||
+    (!unfolded &&
+      (limits(config.compact_events_to_show) ||
+        (config.compact_days_to_show ?? Infinity) < config.days_to_show ||
+        config.entities.some(
+          (entry) =>
+            typeof entry !== 'string' && limits(entry.compact_events_to_show) && !isOut(entry),
+        )))
+  );
+}
+
+/**
  * Whether an option is worth setting on the shared base rather than in a view block.
  *
  * 🚨 The answer is *more than one view*, not *any view*. The shared workspace exists to

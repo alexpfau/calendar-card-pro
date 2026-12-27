@@ -6,17 +6,20 @@
  * the scroll position is written by a move of the card's alone and never under a finger. They are
  * filled outward from one row (`utils/columns-flow.ts`), and those around the reader are drawn. Which
  * days there are comes from `list-days.ts`, and what the page says of itself and of its rows from
- * `list-columns-controller.ts`, which draws them.
+ * `list-columns-controller.ts`, which draws them. That alone imports this file, and makes one where the
+ * columns first scroll on: no card without them needs it, nor `list-days.ts`, for its first draw.
  */
 
 import {
   type DrawnPart,
   type EdgeNote,
   type ListColumnsDraw,
+  type RowPlace,
   dayKey,
   dayRowCount,
   dayRowIdentity,
   dayRowKey,
+  rowOf,
 } from './list-columns';
 import { type KnownDays, ListDays, type ListDaysHost, RUN_LOADS } from './list-days';
 import { MonthTrack, type TrackLine } from './month-track';
@@ -39,17 +42,6 @@ export interface ListRunHost extends ListDaysHost {
   leaveDatesUnsaid(): void;
   pageRequested(): string | null;
   pageShown(): string | null;
-}
-
-/** A row by the day it belongs to and its place there, which another arrangement still holds. */
-export interface RowPlace {
-  /** The day's date, `YYYY-MM-DD`. */
-  readonly day: string;
-  readonly row: number;
-  /** What it draws, which it follows as others come in before it (`dayRowKey`). */
-  readonly key?: string;
-  /** Which event that is, which it follows where its title was edited (`dayRowIdentity`). */
-  readonly identity?: string;
 }
 
 /** What the track goes by, in numbers. */
@@ -997,8 +989,8 @@ export class ListRun {
   }
 
   /** Every event the days known were made of. */
-  get events(): Types.CalendarEventData[] | undefined {
-    return this._days.events;
+  get heldEvents(): Types.CalendarEventData[] | undefined {
+    return this._days.heldEvents;
   }
 
   /** The calendars that failed next to the days known. */
@@ -1036,22 +1028,4 @@ function rowsOf(day: Types.EventsByDay): string {
     Array.from({ length: count }, (_row, row) => dayRowKey(day, row) ?? '').join();
   drawnRows.set(day, rows);
   return rows;
-}
-
-/**
- * The row of a day that a place names: the one drawing what it did, else the one event of the day that
- * is the same under another title, else the one at its place.
- */
-export function rowOf(day: Types.EventsByDay, { row, key, identity }: RowPlace): number {
-  const count = dayRowCount(day);
-  const last = count - 1;
-  if (key === undefined || dayRowKey(day, row) === key) return Math.min(row, last);
-  for (let at = 0; at <= last; at += 1) if (dayRowKey(day, at) === key) return at;
-  const same =
-    identity === undefined
-      ? []
-      : Array.from({ length: count }, (_, at) => at).filter(
-          (at) => dayRowIdentity(day, at) === identity,
-        );
-  return same.length === 1 ? same[0] : Math.min(row, last);
 }
