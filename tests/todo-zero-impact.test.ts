@@ -162,6 +162,13 @@
  * every record and in the rebuilt one (`reconfigured-from-a-list`) by hand. The laned records'
  * headers draw a name and its initials, whose box and place in the DOM are as they were.
  *
+ * A dialog of the card's having its own step in the browser's history moves, in the three cases
+ * that open one, activity alone: `event-popover-open`, `day-panel-open` and `overlay-open` step
+ * back over it as it closes, one timer set and cleared again, and full size no longer listens for
+ * `location-changed` itself, as the history does so once for every dialog on the page. Those
+ * listeners are the page's rather than a card's, so they are there before the first card is
+ * recorded (`useCards`).
+ *
  * Wednesday, June 17, 2026, 10:00 UTC; Mondays first. Every name is invented.
  *
  * Every profile has a color (DESIGN A22). The cards here write `entities: [calendar.anna,
