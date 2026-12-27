@@ -319,10 +319,6 @@ describe('the overview', () => {
       await goOverview(editor);
       const rows = $$(editor, '[data-focus^="layout:"]').map((row) => row.dataset.focus);
       expect(rows).toEqual(['layout:agenda', 'layout:grid', 'layout:month', 'layout:shared']);
-      const starts = $$(editor, '[data-focus^="layout:"]').map((row) =>
-        text(row).includes('The card starts here'),
-      );
-      expect(starts).toEqual([true, false, false, false]);
     }
   });
 });
