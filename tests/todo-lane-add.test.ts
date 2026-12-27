@@ -208,6 +208,14 @@ const modes = (root: ShadowRoot) =>
     each.getAttribute('aria-pressed'),
   ]);
 
+/** Presses a half of the shared form's switch, Event or To-do. */
+async function switchTo(popover: Popover, card: Card, words: string): Promise<void> {
+  [...popover.shadowRoot!.querySelectorAll<HTMLButtonElement>('.todo-add-switch button')]
+    .find((each) => text(each) === words)!
+    .click();
+  await settle([popover, card]);
+}
+
 /** The list a to-do form opened on, and the lists its picker offers. */
 const listOf = (root: ShadowRoot) => {
   const choice = choiceAt(root, '.cell.calendar');
@@ -552,7 +560,7 @@ describe('a tap in a list’s own slice of Grid', () => {
     expect(dueWords(root)).toBe('Tomorrow, 10:15');
   });
 
-  it('adds events alone once a draft in the all-day band has left its first day', async () => {
+  it('offers a to-do due on the first day of what is drawn across the all-day band', async () => {
     const at = home();
     // An all-day event gives the grid its band.
     Object.assign(at.hass, {
@@ -575,21 +583,31 @@ describe('a tap in a list’s own slice of Grid', () => {
         toJSON: () => rect,
       } as DOMRect);
     }
-    const draw = async (...days: number[]) => {
-      pointer(band, 'pointerdown', 75, 40, 'touch');
+    const draw = async (from: number, ...days: number[]) => {
+      pointer(band, 'pointerdown', 75 + from * 150, 40, 'touch');
       vi.advanceTimersByTime(Constants.TIMING.HOLD_THRESHOLD + 1);
       for (const day of days) pointer(band, 'pointermove', 75 + day * 150, 40, 'touch');
-      pointer(band, 'pointerup', 75 + (days[days.length - 1] ?? 0) * 150, 40, 'touch');
+      pointer(band, 'pointerup', 75 + (days[days.length - 1] ?? from) * 150, 40, 'touch');
       await settle([card]);
       const { times, shared } = last().dialogParams;
       const length = (times!.end.getTime() - times!.start.getTime()) / 86_400_000;
       return { allDay: times!.allDay, length, shared: shared?.mode };
     };
-    const still = await draw();
+    const still = await draw(0);
     expect(still).toMatchObject({ allDay: true, shared: 'event' });
-    expect(await draw(1)).toEqual({ allDay: true, length: still.length + 1, shared: undefined });
-    // Back on its first day, it is still a length the viewer drew.
-    expect(await draw(1, 0)).toEqual({ ...still, shared: undefined });
+    expect(await draw(0, 1, 0)).toEqual(still);
+    for (const [from, to] of [
+      [0, 1],
+      [1, 0],
+    ]) {
+      expect(await draw(from, to)).toEqual({ ...still, length: still.length + 1 });
+      const popover = await shown(card, at);
+      await switchTo(popover, card, 'To-do');
+      // Chores keeps times, and the band names none.
+      expect(listOf(popover.shadowRoot!).chosen).toBe(CHORES);
+      expect(dueWords(popover.shadowRoot!)).toBe('Today');
+      popover.remove();
+    }
   });
 
   it('adds from a lane whose lists take no to-do as anywhere else, and leaves the card’s tap where no list does', async () => {
@@ -657,12 +675,6 @@ describe('a tap in a list’s own slice of Grid', () => {
     ]);
     // The new event's block stands for the event half alone, and keeps its length.
     const block = () => card.shadowRoot!.querySelector('.grid-new-event');
-    const switchTo = async (words: string) => {
-      [...root.querySelectorAll<HTMLButtonElement>('.todo-add-switch button')]
-        .find((each) => text(each) === words)!
-        .click();
-      await settle([popover, card]);
-    };
     const redraw = async () => {
       (card as unknown as { requestUpdate(): void }).requestUpdate();
       await settle([card]);
@@ -672,38 +684,125 @@ describe('a tap in a list’s own slice of Grid', () => {
     await redraw();
     const drawn = block()?.outerHTML;
     expect(drawn).toBeDefined();
-    await switchTo('To-do');
+    await switchTo(popover, card, 'To-do');
     expect(block()).toBeNull();
     await redraw();
     expect(block()).toBeNull();
     expect(listOf(root).chosen).toBe(CHORES);
     expect(dueWords(root)).toBe('Tomorrow, 10:15');
-    await switchTo('Event');
+    await switchTo(popover, card, 'Event');
     expect(block()?.outerHTML).toBe(drawn);
     // An add from Grid leaves what + opens on as it was.
     last().dialogParams.shared!.added('todo');
     expect(stored()).toBeNull();
   });
 
-  it('adds what a tap would where a finger is held and lifted in place, and events alone once drawn', async () => {
-    const at = home();
-    const { card, plane } = await grid(at);
-    const hold = async (to: number) => {
-      pointer(plane, 'pointerdown', X[BEN], Y(12), 'touch');
-      vi.advanceTimersByTime(Constants.TIMING.HOLD_THRESHOLD + 1);
-      if (to !== 12) pointer(plane, 'pointermove', X[BEN], Y(to), 'touch');
-      pointer(plane, 'pointerup', X[BEN], Y(to), 'touch');
-      await settle([card]);
-    };
-    await hold(12);
+  /** Draws from one hour to another, a finger once held and a mouse at once. */
+  async function draw(
+    { card, plane }: Awaited<ReturnType<typeof grid>>,
+    from: number,
+    to: number,
+    { x = X[BEN], type = 'touch' } = {},
+  ) {
+    pointer(plane, 'pointerdown', x, Y(from), type);
+    if (type === 'touch') vi.advanceTimersByTime(Constants.TIMING.HOLD_THRESHOLD + 1);
+    if (to !== from) pointer(plane, 'pointermove', x, Y(to), type);
+    pointer(plane, 'pointerup', x, Y(to), type);
+    await settle([card]);
+  }
+  /** 13:00 to 16:15 on the second day: a length holds the quarter hour it ends in. */
+  const DRAWN = {
+    start: new Date('2026-11-21T13:00:00Z'),
+    end: new Date('2026-11-21T16:15:00Z'),
+  };
+
+  it('adds what a tap would where a finger is held and lifted in place', async () => {
+    const ha = home();
+    await draw(await grid(ha), 12, 12);
+    expect(requests).toHaveLength(1);
     expect(last().dialogParams.shared?.mode).toBe('event');
-    await hold(14);
-    expect(requests).toHaveLength(2);
-    expect(last().dialogParams.times).toMatchObject({ allDay: false });
-    expect(last().dialogParams.shared).toBeUndefined();
   });
 
-  it('draws nothing where no calendar takes a new event, since a length is an event’s', async () => {
+  it('offers a to-do due where a drawn length starts, and keeps the length for the event', async () => {
+    for (const type of ['touch', 'mouse']) {
+      for (const [from, to] of [
+        [13, 16],
+        [16, 13],
+      ]) {
+        const ha = home();
+        const drawn = await grid(ha);
+        const { card } = drawn;
+        await draw(drawn, from, to, { type });
+        const span = { allDay: false, ...DRAWN };
+        expect(last().dialogParams).toMatchObject({ calendarId: BEN, times: span });
+        const popover = await shown(card, ha);
+        const root = popover.shadowRoot!;
+        expect(modes(root)).toEqual([
+          ['Event', 'true'],
+          ['To-do', 'false'],
+        ]);
+        const words = () => text(root.querySelector('.time'));
+        const block = () => text(card.shadowRoot!.querySelector('.grid-new-event'));
+        const event = { words: words(), block: block() };
+        expect(event.block).toContain('13:00 - 16:15');
+
+        await switchTo(popover, card, 'To-do');
+        expect(block()).toBeUndefined();
+        expect(listOf(root).chosen).toBe(CHORES);
+        expect(dueWords(root)).toBe('Tomorrow, 13:00');
+        // What the to-do half alone holds: its time, and a list that keeps none.
+        dueRow(root)!.click();
+        await settle([popover, card]);
+        const time = root.querySelector<HTMLInputElement>('.todo-due input[type="time"]')!;
+        time.value = '08:30';
+        time.dispatchEvent(new Event('change', { bubbles: true, composed: true }));
+        choose(root, '.cell.calendar', GROCERIES);
+        await settle([popover, card]);
+
+        await switchTo(popover, card, 'Event');
+        expect({ words: words(), block: block() }).toEqual(event);
+        // An add from Grid leaves what + opens on as it was.
+        last().dialogParams.shared!.added('todo');
+        expect(stored()).toBeNull();
+        document.body.replaceChildren();
+      }
+    }
+  });
+
+  it('dates the to-do to the day alone on a list that keeps no times', async () => {
+    const ha = home();
+    const drawn = await grid(ha, { todo_lists: [...HOUSEHOLD].reverse() });
+    await draw(drawn, 13, 16);
+    const popover = await shown(drawn.card, ha);
+    await switchTo(popover, drawn.card, 'To-do');
+    expect(listOf(popover.shadowRoot!).chosen).toBe(GROCERIES);
+    expect(dueWords(popover.shadowRoot!)).toBe('Tomorrow');
+  });
+
+  it('opens on Event for a length drawn in a list’s own lane, its to-do on that lane’s list', async () => {
+    const ha = home();
+    // Groceries is the card's first list, and Chores has the lane.
+    const drawn = await grid(ha, { todo_lists: [GROCERIES, HOUSEHOLD[0]] });
+    await draw(drawn, 13, 16, { x: X.Household });
+    expect(last().dialogParams.shared?.mode).toBe('event');
+    expect(last().dialogParams.times).toMatchObject(DRAWN);
+    const popover = await shown(drawn.card, ha);
+    await switchTo(popover, drawn.card, 'To-do');
+    expect(listOf(popover.shadowRoot!).chosen).toBe(CHORES);
+    expect(dueWords(popover.shadowRoot!)).toBe('Tomorrow, 13:00');
+  });
+
+  it('draws an event alone where the card has no list, or none that takes a to-do', async () => {
+    for (const todo_lists of [undefined, [{ entity: NOTES, lane: 'Household' }]]) {
+      const drawn = await grid(home(), { todo_lists });
+      await draw(drawn, 13, 16);
+      expect(last().dialogParams.times).toMatchObject(DRAWN);
+      expect(last().dialogParams.shared).toBeUndefined();
+      document.body.replaceChildren();
+    }
+  });
+
+  it('draws nothing where no calendar takes a new event', async () => {
     const at = home(false);
     const { card, plane } = await grid(at);
     pointer(plane, 'pointerdown', X[BEN], Y(12), 'touch');

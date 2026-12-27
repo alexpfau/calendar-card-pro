@@ -898,7 +898,7 @@ export class GridEditsController {
 
   /**
    * Whether a press on this card may draw a new event: a grid whose day taps add, and a calendar
-   * that takes one, since a length drawn is an event's.
+   * that takes one, since the form a length drawn opens starts on an event.
    */
   get drawsNewEvents(): boolean {
     return this.gridDaysAdd && this._host.canAddEvents();
