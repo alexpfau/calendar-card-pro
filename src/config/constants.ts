@@ -192,6 +192,12 @@ export const TIMING = {
   /** How long a day takes to open out of what was pressed, and the view behind to come back. */
   STEP: 260,
 
+  /** A frame of the browser's at 60 a second: how far in a motion is as its second frame shows. */
+  FRAME: 16,
+
+  /** The longest a motion waits for its first frame before it plays without one. */
+  FIRST_FRAME_WAIT: 1000,
+
   VISIBILITY_REFRESH_THRESHOLD: 300000, // 5 minutes
 
   /**

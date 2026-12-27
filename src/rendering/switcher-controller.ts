@@ -20,7 +20,6 @@ import type { SwitchSide } from '../utils/switch-motion';
 /** What the switcher asks of the card. */
 export interface SwitcherHost {
   config(): Types.Config;
-  drawsSidebar(): boolean;
   effectiveLanguage(): string;
   effectiveView(): Types.EffectiveView;
   fitConfig(): Types.Config;
@@ -73,7 +72,7 @@ export interface SwitcherHost {
   previewLayout(): Types.EffectiveView;
   setPreviewChoice(choice: Types.SwitcherEntry, again?: boolean): void;
   /** Has the card's body arrive as it is next drawn (`SwipeController.queueBodyArrival`). */
-  queueBodyArrival(side: SwitchSide | undefined, dockWas: boolean): void;
+  queueBodyArrival(side: SwitchSide | undefined): void;
   reconcileDock(switchingView: boolean): void;
   refitPage(): void;
   renderRoot(): HTMLElement | DocumentFragment;
@@ -351,7 +350,6 @@ export class SwitcherController {
     // chosen as ever, the one already asked for included. The body arrives once (`_showTodos`);
     // the layout does not animate on top of it.
     const fromTodos = this._host.todosAsked();
-    const dockWas = this._host.drawsSidebar();
     if (view === 'todos' || fromTodos) {
       this._host.showTodosBody(view === 'todos', side);
       if (view === 'todos') return;
@@ -370,7 +368,7 @@ export class SwitcherController {
         change?.();
         this._host.settleShown();
       },
-      { side, dockWas, fade: !fromTodos, ...(openedDay && { day: openedDay }) },
+      { side, fade: !fromTodos, ...(openedDay && { day: openedDay }) },
     );
     Logger.debug(`Switched to ${view}`);
   }
@@ -392,15 +390,14 @@ export class SwitcherController {
    * narrow month at home does.
    *
    * @param change - Makes the change
-   * @param motion - Which side the body arrives from, whether it fades in where it changes, and
-   *   whether the sidebar was beside it before; and the opened day it leaves, which comes along;
-   *   and whether more presses may follow, so what it needs is loaded a moment later
+   * @param motion - Which side the body arrives from, and whether it arrives where it changes; the
+   *   opened day it leaves, which comes along; and whether more presses may follow, so what it needs
+   *   is loaded a moment later
    */
   redraw(
     change: () => void,
     motion: {
       side?: SwitchSide;
-      dockWas?: boolean;
       fade: boolean;
       day?: Date;
       loadsSoon?: boolean;
@@ -413,7 +410,6 @@ export class SwitcherController {
     }
     // Read before the view changes: each view names the date in view its own way.
     const now = new Date();
-    const dockWas = motion.dockWas ?? this._host.drawsSidebar();
     const headingDay = this._pages.canCarryHeadingDay()
       ? this._month.headingDayOnPage(this._pages.pageRequested, now)
       : null;
@@ -463,7 +459,7 @@ export class SwitcherController {
     // A day or a page the caller asks for next is where the card goes, whatever was read.
     this._host.aimPlace();
     const configured = this._host.config() !== config;
-    if (motion.fade && (other || configured)) this._host.queueBodyArrival(motion.side, dockWas);
+    if (motion.fade && (other || configured)) this._host.queueBodyArrival(motion.side);
     // More days than were loaded; a page asked for just now is loading already.
     if (
       configured &&

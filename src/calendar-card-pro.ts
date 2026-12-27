@@ -2350,8 +2350,8 @@ class CalendarCardPro extends LitElement {
       closeOpenedDay: () => this._day.closeDay(),
       yearName: () => Localize.getTranslations(this.effectiveLanguage).viewYear,
       yearNameOf: (first) => this._year.yearNameOf(first),
-      queueArrival: () => this._swipe.queueBodyArrival(undefined, this._drawsSidebar),
-      playStep: (into, at, dockWas) => this._swipe.playStep(into, at, dockWas),
+      queueArrival: () => this._swipe.queueBodyArrival(),
+      playStep: (into, at, stood) => this._swipe.playStep(into, at, stood),
       measureAgain: () => this.requestUpdate(),
       atRest: (run) => this._swipe.atRest(run),
       cardDayKey: (now) => this._dayKey(now),
@@ -2360,7 +2360,7 @@ class CalendarCardPro extends LitElement {
       kept: (stored) => this._kept(stored),
       detailsParams: (event, color, origin) => this._detailsParams(event, color, origin),
       drawnHidden: () => this._calendarFilter.drawnHidden,
-      drawsSidebar: () => this._drawsSidebar,
+      bodyDrawn: () => this._swipe.body,
       drawsDay: () => this._day.dayDrawn !== null,
       effectiveConfig: () => this.effectiveConfig,
       effectiveConfigCache: () => this._effectiveConfigCache,
@@ -2614,7 +2614,7 @@ class CalendarCardPro extends LitElement {
       pointerDayHit: () => this._pointerDayHit,
       previewCanSwitch: () => this._previewCanSwitch,
       previewLayout: () => this._previewLayout,
-      queueBodyArrival: (side, dockWas) => this._swipe.queueBodyArrival(side, dockWas),
+      queueBodyArrival: (side) => this._swipe.queueBodyArrival(side),
       reconcileDock: (switchingView) => this._reconcileDock(switchingView),
       refitPage: () => this._refitPage(),
       writtenConfig: () => this._rawConfig,
@@ -2961,7 +2961,7 @@ class CalendarCardPro extends LitElement {
     hass: () => this.hass,
     isBeingEdited: () => this._isBeingEdited,
     answerFor: (key) => this._coreConditions.answer(key, this.hass),
-    bodyMoves: () => this._swipe.swipeMotion?.playState === 'running',
+    bodyMoves: () => this._swipe.moves,
     menuStandsOpen: () => Menu.hasOpenMenu(this.renderRoot),
     shutMenus: () => Menu.closeMenus(this.renderRoot),
     dashboardSeen: () => dashboardAround(this, this.given?.config),
@@ -15660,10 +15660,7 @@ class CalendarCardPro extends LitElement {
           this._drawsSidebar !== was.dock ||
           (parts.has('view') && was.sidebar)))
     ) {
-      this._swipe.queueBodyArrival(
-        undefined,
-        this._todosShown || was.todos || was.sidebar ? undefined : was.dock,
-      );
+      this._swipe.queueBodyArrival(undefined, was.sidebar === true);
     }
     if (!pressed) this._pages.quiet();
     this.requestUpdate();

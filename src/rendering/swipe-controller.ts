@@ -9,6 +9,16 @@ import * as Logger from '../utils/logger';
 import { prefersReducedMotion } from '../utils/media';
 import { type SwitchSide, arrive, arriveFrom, step } from '../utils/switch-motion';
 
+/** What stands under the toolbar's row: To-do, the calendar beside its lists, or the days alone. */
+const BODY = 'ha-card > :is(.todo-view, .todo-dock, .content-container)';
+
+/** A place in the days, in their own pixels, and where the days stood on the card as it was read. */
+export interface StepPlace {
+  readonly x: number;
+  readonly y: number;
+  readonly days: { readonly left: number; readonly top: number };
+}
+
 /**
  * How far the days follow a swipe's finger: half its pace at first, easing toward
  * `SWIPE_NUDGE_MAX` and never past it, so the hint stays a hint however far the finger goes.
@@ -39,7 +49,6 @@ export interface SwipeHost {
   cardRightToLeft(): boolean;
   /** Whether Grid's lanes scroll sideways under one day's date. */
   dayLanesScroll(): boolean;
-  drawsSidebar(): boolean;
   endGesture(): void;
   isBeingEdited(): boolean;
   /** Draws the card again, with everything it measures of what is drawn. */
@@ -88,7 +97,12 @@ export class SwipeController {
    * finger came from, in either reading direction.
    */
   swipeArrival: { page: string | null; from: -1 | 1; step?: true; edge?: true } | null = null;
-  bodyArrival?: { side?: SwitchSide; dockWas?: boolean };
+  /**
+   * What the next draw has arrive: the side it comes from, none for a fade in place, and what stood
+   * under the toolbar's row as it was asked for (`_arriving`); `whole` where all of that is new though
+   * it still stands.
+   */
+  bodyArrival?: { side?: SwitchSide; stood: Element | null; whole: boolean };
 
   /**
    * Whether the next update fades in the form a month just took as the sidebar beside it opened or
@@ -309,14 +323,53 @@ export class SwipeController {
     const offset =
       arrival.from *
       (arrival.step ? Constants.UI.STEP_ARRIVAL_OFFSET : Constants.UI.SWIPE_ARRIVAL_OFFSET);
-    this.swipeMotion?.cancel();
-    this.swipeMotion = arrive(element, offset) ?? null;
+    this._play(arrive(element, offset));
   }
 
-  /** Plays the next body (or just the days if the sidebar stays docked) after Lit draws it. */
-  queueBodyArrival(side?: SwitchSide, dockWas?: boolean): void {
+  /** What stands under the toolbar's row now: read before a change, it says afterwards what is new. */
+  get body(): HTMLElement | null {
+    return this._host.renderRoot().querySelector<HTMLElement>(BODY);
+  }
+
+  /** Whether a change of view is on its way in, its first frame still to come included. */
+  get moves(): boolean {
+    const state = this.swipeMotion?.playState;
+    return state === 'running' || state === 'paused';
+  }
+
+  /**
+   * What moves for a change of view, the one rule for every change: all of what stands under the
+   * toolbar's row where another part took its place, as to or from To-do or as the lists beside the
+   * calendar come or go, and the days alone where it is the one that stood there.
+   *
+   * @param stood - What stood there before the change
+   * @returns What moves, if the card draws any of it
+   */
+  private _arriving(stood: Element | null): HTMLElement | null {
+    const { body } = this;
+    return body !== stood
+      ? body
+      : this._host.renderRoot().querySelector<HTMLElement>('.content-container');
+  }
+
+  /** Has a motion take the place of whatever still plays or waits. */
+  private _play(motion: Animation | undefined): void {
     this.swipeArrival = null;
-    this.bodyArrival = { side, dockWas };
+    this.swipeMotion?.cancel();
+    this.swipeMotion = motion ?? null;
+  }
+
+  /**
+   * Has the next draw arrive (`_arriving`). Asked for before it is drawn, and by a second press before
+   * that as well, which moves what the first changed.
+   *
+   * @param side - The side it comes from, or undefined to fade in place
+   * @param whole - Whether the lists beside the days are new as well, though they stay
+   */
+  queueBodyArrival(side?: SwitchSide, whole = false): void {
+    this.swipeArrival = null;
+    const { stood } = this.bodyArrival ?? { stood: this.body };
+    this.bodyArrival = { side, stood, whole };
   }
 
   /** Plays before the paint of the new layout, without replaying on its later data updates. */
@@ -325,40 +378,28 @@ export class SwipeController {
     if (!arrival) return false;
     this.bodyArrival = undefined;
     if (this._host.isBeingEdited()) return false;
-    const selector =
-      arrival.dockWas === this._host.drawsSidebar()
-        ? '.content-container'
-        : 'ha-card > :is(.todo-view, .todo-dock, .content-container)';
-    const pane = this._host.renderRoot().querySelector<HTMLElement>(selector);
+    const pane = this._arriving(arrival.whole ? null : arrival.stood);
     if (!pane) return false;
-    this.swipeArrival = null;
-    this.swipeMotion?.cancel();
-    this.swipeMotion = arriveFrom(pane, arrival.side) ?? null;
+    this._play(arriveFrom(pane, arrival.side));
     return true;
   }
 
   /**
-   * Plays the step into a day or out of one, over the days just drawn. A sidebar that came or went with
-   * it fades in with the rest, as for a switch.
+   * Plays the step into a day or out of one, over the days just drawn, the lists beside them with it
+   * where they came or went (`_arriving`).
    *
    * @param into - Whether a day was opened
-   * @param at - Where in the events area, or null for its middle
-   * @param dockWas - Whether the sidebar was drawn before
+   * @param at - Where in the days, or null for the middle
+   * @param stood - What stood under the toolbar's row before (`body`)
    */
-  playStep(into: boolean, at: { x: number; y: number } | null, dockWas: boolean): void {
+  playStep(into: boolean, at: StepPlace | null, stood: Element | null): void {
     this.bodyArrival = undefined;
     if (this._host.isBeingEdited()) return;
-    if (dockWas !== this._host.drawsSidebar()) {
-      this.queueBodyArrival(undefined, dockWas);
-      this.syncBodyArrival();
-      return;
-    }
-    const pane = this._host.renderRoot().querySelector<HTMLElement>('.content-container');
+    const pane = this._arriving(stood);
     if (!pane) return;
-    this.swipeArrival = null;
-    this.swipeMotion?.cancel();
-    const motion = step(pane, into, at) ?? null;
-    this.swipeMotion = this._step = motion;
+    const motion = step(pane, into, at && this.body !== stood ? this._placeIn(pane, at) : at);
+    this._play(motion);
+    this._step = motion ?? null;
     if (!motion) return;
     // What measures between two draws, as a font that arrives does, measures again at rest.
     const rest = () => {
@@ -372,6 +413,17 @@ export class SwipeController {
     motion.finished?.then(rest, rest);
   }
 
+  /** A place in the days as it lies in what moves now, which stands elsewhere on the card. */
+  private _placeIn(pane: HTMLElement, { x, y, days }: StepPlace): { x: number; y: number } {
+    const card = this._host.renderRoot().querySelector('ha-card')!.getBoundingClientRect();
+    const now = pane.getBoundingClientRect();
+    const within = (at: number, size: number) => Math.round(Math.min(Math.max(at, 0), size));
+    return {
+      x: within(x + days.left - (now.left - card.left), now.width),
+      y: within(y + days.top - (now.top - card.top), now.height),
+    };
+  }
+
   /**
    * Runs what measures, a draw above all, with a step held where it ends, so everything has its own size
    * and place, and lets the step go on from where it was. No frame is painted in between.
@@ -380,7 +432,8 @@ export class SwipeController {
    */
   atRest(run: () => void): void {
     const motion = this._step;
-    const at = motion?.playState === 'running' ? motion.currentTime : null;
+    const at =
+      motion?.playState === 'running' || motion?.playState === 'paused' ? motion.currentTime : null;
     if (!motion || at === null) return run();
     motion.currentTime = Constants.TIMING.STEP;
     try {
@@ -400,7 +453,6 @@ export class SwipeController {
     this.formFade = false;
     const element = this._host.renderRoot().querySelector<HTMLElement>('.content-container');
     if (!element || this._host.isBeingEdited()) return;
-    this.swipeMotion?.cancel();
-    this.swipeMotion = arrive(element) ?? null;
+    this._play(arrive(element));
   }
 }

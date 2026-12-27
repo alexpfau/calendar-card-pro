@@ -3288,6 +3288,11 @@ export function createView(
       if (observed !== body && typeof ResizeObserver === 'function') {
         observer?.disconnect();
         observed = body;
+        // The height known is of the body this one replaced, which may have been another layout's:
+        // the panes are settled before the first paint, not after it, or they jump as they arrive.
+        const fits = railFits();
+        bodyHeight = body.offsetHeight || bodyHeight;
+        if (fits !== railFits()) host.requestUpdate();
         observer = new ResizeObserver((entries) => {
           const entry = entries[entries.length - 1];
           const height =
