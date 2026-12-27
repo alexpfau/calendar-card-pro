@@ -362,16 +362,17 @@ export class MonthsHeld {
     this._follow(month);
   }
 
-  /** Follows its calendars live, those anew whose subscription a refresh or a write closed. */
+  /**
+   * Follows its calendars live with a share of its own in each subscription, anew each time: a refresh or a
+   * write closes them all, and one that is open again may be another card's.
+   */
   private _follow(month: HeldMonth): void {
     const hass = this._host.hass();
     if (!hass) return;
     const { entityIds, window } = EventUtils.liveScope(hass, month.load.config);
-    const isOpen = (id: string) => LiveCalendars.peek(hass, id, window) !== undefined;
-    if (month.releases.length > 0 && entityIds.every(isOpen)) return;
     const was = month.releases;
     month.releases = entityIds.flatMap((id) => LiveCalendars.hold(hass, id, window) ?? []);
-    for (const release of was) release(LiveCalendars.DISCONNECT_LINGER);
+    for (const release of was) release(0);
   }
 
   /**
