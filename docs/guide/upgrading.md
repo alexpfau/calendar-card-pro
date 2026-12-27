@@ -178,6 +178,8 @@ These hold for every layout.
 
 - **What scrolls fades at its edge** where more waits, in place of a "+N more" floating over the narrow month's list.
   No setting changes it.
+- **A layout picked from the switcher's menu slides in,** as on a phone, from the side its button would be on. It
+  faded in place before.
 - **Each device keeps its choices when you edit the card,** but for one about the very setting you change.
   Before, any edit brought every device back to the start. The
   [reset button](/features/header-toolbar#resetting-the-card) does it for one device; see
@@ -396,8 +398,9 @@ now holds v6.2's **Custom**, with **Down To**, and **Below That** is gone. See
 
 ### Layouts Slide in
 
-The new layout slides in from the side of the button you chose, like a page turn. A pick from
-the collapsed menu fades in place. With reduced motion on, both changes happen at once.
+The new layout slides in from the side of the button you chose, like a page turn. In v7 a pick from
+the collapsed menu faded in place; since v8 it slides in too. With reduced motion on, both changes
+happen at once.
 
 ### The Popover Follows Your Theme's Primary Color
 

@@ -2741,6 +2741,24 @@ describe('a press in the Planner', () => {
       expect(ends()).toEqual([2, 31]);
     });
 
+    it('waits with them while the year is on its way in, whose motion a draw would hold up', async () => {
+      inRows(900);
+      const year = await mount(COLUMNS);
+      const columns = year.card._year._view._columns;
+      const filled = () => columns._track.isFilled;
+      const arriving = { playState: 'running', cancel: () => {} };
+      year.card._swipe.swipeMotion = arriving;
+      columns.leave();
+      year.card.requestUpdate();
+      await vi.advanceTimersByTimeAsync(900);
+      await year.settle();
+      expect(filled()).toBe(false);
+      arriving.playState = 'finished';
+      await vi.advanceTimersByTimeAsync(300);
+      await year.settle();
+      expect(filled()).toBe(true);
+    });
+
     it('does so after a new month began under a day that had focus', async () => {
       inRows(300);
       vi.setSystemTime(new Date(2026, 11, 31, 23, 50));
