@@ -1,6 +1,7 @@
 /**
  * `dialogs.js`: everything the card opens over the page. The event popover, the day panel, search,
- * the date picker and full size, with the shell they share.
+ * the date picker and full size, with the shell they share, and the card's messages, drawn in the same
+ * look.
  *
  * None of it draws before somebody presses something, so it is no part of the card's own file: the
  * card fetches it quietly once it has drawn (`utils/dialogs-loader.ts`), beside itself and by a URL
@@ -23,3 +24,4 @@ import '../rendering/search-panel';
 export const STAMP = 'DIALOGS_STAMP';
 
 export { openDateFieldPicker } from '../rendering/date-field-picker';
+export { showNotice } from '../rendering/notice';
