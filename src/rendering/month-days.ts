@@ -207,9 +207,14 @@ export class MonthDays {
     return this._laid;
   }
 
-  /** Notes how far the list is scrolled as a draw begins. */
+  /**
+   * Notes how far the list is scrolled as a draw begins. Days laid out before they are placed here get
+   * room under them until then, or the browser would scroll a list back that is shorter meanwhile.
+   */
   beforeDraw(): void {
-    this._stood = this._place?.box?.scrollTop ?? null;
+    const box = this._place?.box;
+    this._stood = box?.scrollTop ?? null;
+    if (this._host.parts) box?.style.setProperty(ROOM, `${LEAD_PX}px`);
   }
 
   /**
@@ -250,9 +255,9 @@ export class MonthDays {
     }
     const { days, tops } = this._measure(box);
     const index = days.indexOf(day);
-    if (index < 0) return;
-    this._set = day;
+    if (index >= 0) this._set = day;
     this._fill(box);
+    if (index < 0) return;
     this._slides = null;
     const top = tops[index];
     const height = tops[index + 1] - top;
@@ -291,6 +296,13 @@ export class MonthDays {
    *   during one, so any other place is the browser's, of a list that was shorter for a moment
    */
   private _keep(stood: number | null = null): void {
+    this._keepPlace(stood);
+    // Once the room above is what it takes: less under the days would have the browser scroll them.
+    const box = this._place?.box;
+    if (box && this._laid) this._fill(box);
+  }
+
+  private _keepPlace(stood: number | null): void {
     const place = this._place;
     const box = place?.box;
     // Hidden, the days have no height and the list no place.
@@ -301,7 +313,6 @@ export class MonthDays {
     }
     this._leave(box);
     const { days, tops } = this._measure(box);
-    this._fill(box);
     const index = days.indexOf(place.day);
     if (index < 0) return;
     const moved = stood !== null && !this._touched && Math.abs(box.scrollTop - stood) >= 1;
@@ -351,10 +362,15 @@ export class MonthDays {
 
   /**
    * Makes the room above what it was, once the list is at rest and much of it was taken or given back;
-   * none where the days begin with the first.
+   * none where the days begin with the first. A list flung up past the first day there is comes back
+   * to it.
    */
   even(): void {
     const box = this._place?.box;
+    const first = this._laid?.days[0];
+    if (box && first && !this._touched && !this.scrolls && box.scrollTop < this._lead - 1) {
+      if (this._host.before?.(first, 1).count === 0) this._scrollTo(box, this._lead);
+    }
     const lead = this.begins ? 0 : LEAD_PX;
     const more = lead - this._lead;
     const least = this.begins ? 1 : LEAD_PX / 2;
