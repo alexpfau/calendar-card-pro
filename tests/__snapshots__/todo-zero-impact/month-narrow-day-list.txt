@@ -3008,7 +3008,7 @@ todos: policy and lock: dom 1, activity 1
                   #comment ""
                   <div class="mode-note" id="mode-menu-missing">
                     #comment "?lit$#$"
-                    #text "Needs a wider card: List in Columns"
+                    #text "Needs a wider card: Column List"
                   #comment ""
                   #text "\n      "
                   <span class="toolbar-range-text" role="status">
