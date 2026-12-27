@@ -95,8 +95,8 @@ export interface ModesHost {
   gridFitConfig(config: Types.Config, filtered: boolean): Types.Config;
   /** How many lanes a layout could draw for this viewer, whoever the filter hides. */
   lanesToHave(view: Types.EffectiveView): number;
-  /** Whether List draws lanes at this width, or would: not where it gives them up when narrow. */
-  listLanesFit(): boolean;
+  /** Whether List draws lanes at this width, or would, or at the card's with the to-do lists closed. */
+  listLanesFit(alone?: boolean): boolean;
   isBeingEdited(): boolean;
   /** Remembers what a press in the menu changed, where the card remembers anything. */
   keepPicks(was: Picks, picks: Picks): void;
@@ -757,7 +757,12 @@ export class ModesController {
     const same = this._asksLanes(without, { ...rest, lanes: others }) === on;
     const lanes = same ? others : { ...others, [mode]: on };
     const picks = Object.keys(lanes).length === 0 ? rest : { ...rest, lanes };
-    this._draw(mode === 'list' ? this._besideLanes(picks, on) : picks, { fade: true });
+    const closes = on && !this._lanesFit(mode) && this._lanesFitAlone(mode);
+    this._draw(
+      mode === 'list' ? this._besideLanes(picks, on) : picks,
+      { fade: true },
+      closes ? () => this._host.closeLists() : undefined,
+    );
   }
 
   /**
@@ -1278,7 +1283,7 @@ export class ModesController {
     if (this._host.effectiveView() !== view) return undefined;
     const label = this._words.lanes;
     const on = this._host.lanesDrawnIn(view);
-    if (on || this._lanesFit(mode)) return { label, on };
+    if (on || this._lanesFit(mode) || this._lanesFitAlone(mode)) return { label, on };
     return { label, on, note: this._words.widerCard.replace('{modes}', () => label) };
   }
 
@@ -1301,15 +1306,25 @@ export class ModesController {
     return !this._older && line !== undefined;
   }
 
-  /** Whether the mode on screen has room for lanes, asked while it draws none. */
-  private _lanesFit(mode: LaneMode): boolean {
-    if (mode === 'list') return this._host.listLanesFit();
+  /**
+   * Whether the mode on screen has room for lanes, asked while it draws none.
+   *
+   * @param mode - The mode
+   * @param alone - Whether with the to-do lists beside the calendar closed
+   */
+  private _lanesFit(mode: LaneMode, alone = false): boolean {
+    if (mode === 'list') return this._host.listLanesFit(alone);
     if (mode !== 'days') return true;
     const picks = this._made('lanes', (picks) => ({
       ...picks,
       lanes: { ...picks.lanes, days: true },
     }));
-    return this._severalAs(picks) === undefined;
+    return this._severalAs(picks, alone) === undefined;
+  }
+
+  /** Whether it has once the open to-do lists are closed, as turning lanes on does then. */
+  private _lanesFitAlone(mode: LaneMode): boolean {
+    return this._host.listsYield() && this._lanesFit(mode, true);
   }
 
   /** The most columns the author lets List have, or undefined where no line says. */

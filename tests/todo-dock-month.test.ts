@@ -19,6 +19,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { storedChoices } from './helpers/device-choice';
 import {
   $,
+  ANNA,
   CHORES,
   type Card,
   MONTH,
@@ -852,6 +853,68 @@ describe('lists that leave a mode no room (backlog item 763)', () => {
     await pickMode(card, 'days');
     await settle([card]);
     expect(offered(card)).toEqual(['day days*', false]);
+  });
+
+  it.each<[string, Record<string, unknown>, string | undefined]>([
+    [
+      'Several Days',
+      { view: 'time_grid', time_grid: { mode: 'days', min_lane_width: 150 } },
+      'days',
+    ],
+    [
+      'a List',
+      { view: 'agenda', agenda: { lanes_fallback: 'list', min_lane_width: 300 } },
+      undefined,
+    ],
+  ])('offers lanes in %s all the same, and closes for them', async (_name, layout, mode) => {
+    const ben = 'calendar.ben';
+    const hass = home();
+    hass.states[ben] = { ...hass.states[ANNA], entity_id: ben } as never;
+    const card = document.createElement('calendar-card-pro-dev') as Card;
+    const config = {
+      config_version: 8,
+      profiles: [
+        { name: 'Anna', calendars: [ANNA], todo_lists: [CHORES] },
+        { name: 'Ben', calendars: [ben] },
+      ],
+      toolbar: { show: true },
+      todos: { sidebar: 'closed' },
+      days_to_show: 3,
+      ...layout,
+    };
+    card.setConfig(config);
+    card.hass = hass;
+    document.body.appendChild(card);
+    await settle([card]);
+    await widen([card], 820);
+    const lanes = () => {
+      const button = $(card, '.mode-menu [data-switch="lanes"]');
+      return [
+        button?.getAttribute('aria-checked') ?? null,
+        button?.getAttribute('aria-disabled') ?? null,
+        drawn(card).sidebar,
+      ];
+    };
+    const flip = async () => {
+      $(card, '.mode-menu [data-switch="lanes"]')!.click();
+      await settle([card]);
+      await settle([card]);
+    };
+    expect(lanes()).toEqual(['false', null, false]);
+    await toggle(card);
+    if (mode) await pickMode(card, mode);
+    expect(lanes()).toEqual(['false', null, true]);
+    await flip();
+    expect(lanes()).toEqual(['true', null, false]);
+    expect(said(card)).toContain('Sidebar closed');
+    // Turned off, they give no room back and close nothing.
+    await flip();
+    await toggle(card);
+    expect(lanes()).toEqual(['false', null, true]);
+    // With room beside the lists for them, nothing closes.
+    await widen([card], 1300);
+    await flip();
+    expect(lanes()).toEqual(['true', null, true]);
   });
 
   it('takes no Planner from a year, and closes for no other of its modes', async () => {

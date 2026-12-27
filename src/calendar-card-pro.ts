@@ -2387,7 +2387,8 @@ class CalendarCardPro extends LitElement {
       gridFitConfig: (config, filtered) =>
         this._fittedTo(config, this._lanes.gridLanesIn(config, filtered)),
       lanesToHave: (view) => this._lanes.lanesToHave(view),
-      listLanesFit: () => this._listLanesFit,
+      listLanesFit: (alone) =>
+        this._listLanesFit(alone ? this._cardWidthPx : this._measuredWidthPx),
       lanesToChoose: (view) => this._lanes.lanesToChoose(view),
       laneKeysToChoose: () => this._lanes.laneKeysToChoose,
       focusedInCard: () => this._focusedInCard(),
@@ -4073,11 +4074,11 @@ class CalendarCardPro extends LitElement {
     };
   }
 
-  /** Whether List draws lanes at this width, once they are on: not where it gives them up. */
-  private get _listLanesFit(): boolean {
+  /** Whether List draws lanes at a width, once they are on: not where it gives them up. */
+  private _listLanesFit(widthPx: number | null): boolean {
     const list = { ...this.config.list, lanes: true };
     const config = this._fittedTo({ ...this.config, list } as Types.Config, null);
-    const mode = ViewConfig.resolveListLaneMode(config, this._measuredWidthPx, null);
+    const mode = ViewConfig.resolveListLaneMode(config, widthPx, null);
     return mode !== null && mode !== 'list';
   }
 

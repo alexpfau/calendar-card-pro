@@ -116,7 +116,8 @@ show who has what while several days stay an overview.
 
 ::: details When Several Days Have No Room for Lanes
 Where two days have no room in lanes, as on a phone, a card that starts on Several Days with lanes opens as Day. Pick
-**Several Days**, and they are drawn without lanes until there is room; the switch then says "Needs a wider card: Lanes".
+**Several Days**, and they are drawn without lanes until there is room; the switch then says "Needs a wider card: Lanes". Where only an open
+[to-do sidebar](/features/todos#the-sidebar) takes the room, turning lanes on closes it.
 :::
 
 A layout's [`modes`](/features/layouts) says which it offers. The button comes with the layout switcher; `mode_button: true`
