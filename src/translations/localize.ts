@@ -38,7 +38,7 @@ export type CardTranslations = Types.Translations &
     eventSeriesMoveBound: string;
     /** Said in place of saving an event its calendar no longer holds as it was opened. */
     eventGone: string;
-    /** Said in place of writing an event whose calendar's answer isn't settled, or wasn't given. */
+    /** Said in place of writing an event whose calendar gave no answer that could be relied on. */
     eventUnchecked: string;
     /** Asked before saving over what was changed elsewhere too: `{fields}` names it. */
     eventBothChanged: string;

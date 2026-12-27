@@ -10,9 +10,6 @@ import { addDaysKeepingTime } from '../utils/dates';
 import { fetchEvents } from '../utils/events';
 import { type Arrival, fingerprintEvents, overhear } from '../utils/live-calendars';
 
-/** How long a write of one event waits to read it as it stands now, in milliseconds. */
-export const EVENT_WAIT = 5000;
-
 /** How many days either side of its times one event is looked for, which it may have moved by. */
 const EVENT_REACH = 31;
 
@@ -32,33 +29,29 @@ export function eventWindow(times: Times.EventTimes): { start: Date; end: Date }
 
 type Rows = readonly Types.CalendarEventData[];
 
-/** What came of reading a calendar before a write to one of its events (`readEvents`). */
+/** What a calendar says before a write to one of its events (`readEvents`). */
 export interface CalendarAnswer {
-  /** Its events; undefined where it didn't answer in time, or where what it said isn't settled. */
+  /** Its events; undefined where it gave no answer in time that agrees with what arrived. */
   rows?: Rows;
-  /** Whether it did answer, but not in agreement with what arrived meanwhile. */
-  unsettled?: boolean;
   /** Everything that was said of the event's identifier meanwhile, by any answer or push. */
   said: Rows;
 }
 
-/** Whether what arrived says of an event what an answer says: all it has, and all it would have. */
-function agrees({ window, events }: Arrival, rows: Rows, isIt: (row: Rows[number]) => boolean) {
+/** Every day there is, for what counts wherever it is. */
+const ALWAYS = { start: new Date(-864e13), end: new Date(864e13) };
+
+/** Whether an answer lacks something of an event another one has on the days both are about. */
+function lacks(answer: Arrival, other: Arrival, isIt: (row: Rows[number]) => boolean): boolean {
   const says = (row: Rows[number]) => fingerprintEvents([row]);
-  const here = rows.filter(isIt);
-  const known = new Set(here.map(says));
-  const there = new Set(events.filter(isIt).map(says));
-  const covered = (row: Rows[number]) => {
+  const known = new Set(answer.events.filter(isIt).map(says));
+  return other.events.some((row) => {
+    if (!isIt(row) || known.has(says(row))) return false;
     const entry = buildDetailEntry(row);
     const times = entry && Times.timesFromEntry(entry.dtstart, entry.dtend);
     if (!times) return false;
     const end = times.allDay ? addDaysKeepingTime(times.end, 1) : times.end;
-    return times.start < window.end && end > window.start;
-  };
-  return (
-    [...there].every((each) => known.has(each)) &&
-    here.every((row) => there.has(says(row)) || !covered(row))
-  );
+    return times.start < answer.window.end && end > answer.window.start;
+  });
 }
 
 /**
@@ -73,9 +66,10 @@ function agrees({ window, events }: Arrival, rows: Rows, isIt: (row: Rows[number
  * @param span - The time to read
  * @param wait - How long to wait for its answer, in milliseconds
  * @param event - The event's identifiers
- * @param cut - Whether it may answer for fewer days than it is asked: an answer without the event
- *   then says nothing of it, and isn't read again
- * @returns What came of it
+ * @param series - Where the write is for more than this date, so that every date of its series
+ *   counts: `cut` where the calendar may answer for fewer days than it is asked. An answer without
+ *   the event then says nothing of it, and isn't read again
+ * @returns What it says
  */
 export async function readEvents(
   hass: Types.Hass,
@@ -83,30 +77,31 @@ export async function readEvents(
   span: { start: Date; end: Date },
   wait: number,
   { uid, recurrence_id: slot }: Pick<DetailEntry, 'uid' | 'recurrence_id'>,
-  cut = false,
+  series?: 'whole' | 'cut',
 ): Promise<CalendarAnswer> {
   const until = Date.now() + wait;
-  const isIt = (row: Rows[number]) =>
-    row?.uid === uid && Boolean(row.start) && (!slot || row.recurrence_id === slot);
+  const isAny = (row: Rows[number]) => row?.uid === uid && Boolean(row.start);
+  const isIt = (row: Rows[number]) => isAny(row) && (!slot || row.recurrence_id === slot);
+  const counts = series ? isAny : isIt;
   // This read's own answer too, which agrees with itself.
   const arrived: Arrival[] = [];
   const deaf = overhear(entityId, (arrival) => arrived.push(arrival));
   let rows: Rows | undefined;
-  let unsettled = false;
   try {
     do {
       const before = arrived.length;
-      const answer = await readOnce(hass, entityId, span, until - Date.now());
-      if (!answer) break;
-      const says = cut && !answer.some(isIt) ? [] : arrived.slice(before);
-      if (says.every((each) => agrees(each, answer, isIt))) rows = answer;
-      else unsettled = true;
+      const events = await readOnce(hass, entityId, span, until - Date.now());
+      if (!events) break;
+      // One date counts wherever it is said to be, a series in the days that were read.
+      const answer = { window: series ? span : ALWAYS, events };
+      const differs = (each: Arrival) => lacks(answer, each, counts) || lacks(each, answer, counts);
+      const silent = series === 'cut' && !events.some(isIt);
+      if (silent || !arrived.slice(before).some(differs)) rows = events;
     } while (!rows && Date.now() < until);
   } finally {
     deaf();
   }
-  const said = arrived.flatMap(({ events }) => events.filter((row) => row?.uid === uid));
-  return { rows, unsettled: unsettled && !rows, said };
+  return { rows, said: arrived.flatMap(({ events }) => events.filter(isAny)) };
 }
 
 /** One read of a calendar's events (`readEvents`), or undefined where it doesn't answer in time. */

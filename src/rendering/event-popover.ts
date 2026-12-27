@@ -48,13 +48,7 @@ import * as Writes from '../interaction/calendar-writes';
 import * as EventMap from '../interaction/event-map';
 import * as Times from '../interaction/event-times';
 import * as Model from '../interaction/popover-model';
-import {
-  EVENT_WAIT,
-  type FoundEvent,
-  eventWindow,
-  findEvent,
-  readEvents,
-} from '../interaction/read-events';
+import { type FoundEvent, eventWindow, findEvent, readEvents } from '../interaction/read-events';
 import * as RRule from '../interaction/rrule';
 import type { AvatarData } from '../todos/avatar';
 import * as Localize from '../translations/localize';
@@ -182,8 +176,8 @@ type StringKey = keyof typeof T;
  */
 const UNKNOWN_ERROR = 'Unknown error';
 
-/** How long a save waits to read a series as it stands now, in milliseconds. */
-const SERIES_WAIT = 15000;
+/** How long a save waits to read an event as it stands now, in milliseconds. */
+const SAVE_WAIT = 15000;
 
 /** Why a change is not saved, by the sentence that says so. */
 type SaveProblem =
@@ -334,11 +328,6 @@ export class EventPopover extends Shell.PopoverShell {
   };
 
   private _original?: Model.Draft;
-  /**
-   * The event as its calendar last answered with it, once a save has asked (`_asItStands`): null
-   * for one that is gone, which nothing is written over until an answer holds it again.
-   */
-  private _now?: Model.Draft | null;
   /** The last press that raised or answered a question, or saved (`_once`). */
   private _pressed?: MouseEvent;
   /** What `both` asks about: the fields, by what stands in each elsewhere, and what Save covered. */
@@ -534,7 +523,6 @@ export class EventPopover extends Shell.PopoverShell {
     this._timeLeftOpen = false;
     this._carriedDay = undefined;
     this._original = { ...draft, times: { ...draft.times } };
-    this._now = undefined;
     this._conflict = undefined;
     // Dropped by a drag: the move is the change, and the only question left is which
     // occurrences it covers (`_requestClose` asks it for a repeating event).
@@ -897,7 +885,7 @@ export class EventPopover extends Shell.PopoverShell {
     let saved = draft;
     if (original && params.entry?.uid) {
       const revision = Zone.currentRevision();
-      const answer = await this._asItStands(hass, params, draft, original, range).catch(
+      const { now, problem } = await this._asItStands(hass, params, draft, original, range).catch(
         (error: unknown): Awaited<ReturnType<typeof this._asItStands>> => {
           Logger.warn('Event popover: reading failed', error);
           return { problem: 'eventUnchecked' };
@@ -908,11 +896,7 @@ export class EventPopover extends Shell.PopoverShell {
         if (openId === this._openId) this._phase = 'edit';
         return;
       }
-      // Without an answer now, an earlier one still says more than what it was opened with.
       const held = openId === this._openId;
-      const now = answer.now === undefined && held ? this._now : answer.now;
-      if (held) this._now = now;
-      const problem = answer.problem ?? (now === null ? 'eventGone' : undefined);
       if (problem) {
         // The card may not know either, and would open the event as it was once more.
         if (problem === 'eventSeriesChanged' || problem === 'eventGone') {
@@ -986,9 +970,10 @@ export class EventPopover extends Shell.PopoverShell {
 
   /**
    * Reads an event as its calendar holds it now, before it is written over (backlog item 983): it
-   * may have been changed elsewhere since the popover opened, or since the card last heard.
+   * may have been changed elsewhere since the popover opened, or since the card last heard. Without
+   * an answer nothing is written: what it was opened with may be a date of a series by now.
    *
-   * A write over more than one occurrence needs more than that, and the answer. The series has to
+   * A write over more than one occurrence needs more than that. The series has to
    * repeat as it did: changed from a later day on elsewhere, it ends its rule there. Written over
    * with the rule it had, those days came twice; written with the rule it has now, from its first
    * day on, they were erased. Nor may it be written from a day that would take others along
@@ -1001,8 +986,7 @@ export class EventPopover extends Shell.PopoverShell {
    * @param draft - The draft
    * @param original - The draft the popover opened with
    * @param range - For a repeating event, which occurrences the change covers
-   * @returns The draft it would open with now, null where the event is gone, or undefined where its
-   *   calendar doesn't answer; and why nothing may be written
+   * @returns The draft it would open with now, or why nothing may be written
    */
   private async _asItStands(
     hass: Types.Hass,
@@ -1010,10 +994,10 @@ export class EventPopover extends Shell.PopoverShell {
     draft: Model.Draft,
     original: Model.Draft,
     range: Writes.RecurrenceRange | undefined,
-  ): Promise<{ now?: Model.Draft | null; problem?: SaveProblem }> {
+  ): Promise<{ now?: Model.Draft; problem?: SaveProblem }> {
     const series = Model.changesSeries(entry, range);
     const parts = series && entry?.recurrence_id;
-    const until = Date.now() + (series ? SERIES_WAIT : EVENT_WAIT);
+    const until = Date.now() + SAVE_WAIT;
     const rows: Types.CalendarEventData[] = [];
     const alone: Types.CalendarEventData[] = [];
     let found: FoundEvent | undefined;
@@ -1023,28 +1007,25 @@ export class EventPopover extends Shell.PopoverShell {
       const near = series ? Model.seriesWindow(original) : eventWindow(original.times);
       const span = long ? Model.partsWindow(original) : near;
       const wait = until - Date.now();
-      const read = await readEvents(hass, calendarId, span, wait, entry ?? {}, long);
-      const answer = read.rows;
-      if (!answer) {
-        if (series) return { problem: 'eventSeriesUnchecked' };
-        return read.unsettled ? { problem: 'eventUnchecked' } : {};
-      }
-      rows.push(...answer);
+      const reach = long ? 'cut' : series ? 'whole' : undefined;
+      const read = await readEvents(hass, calendarId, span, wait, entry ?? {}, reach);
+      if (!read.rows) return { problem: series ? 'eventSeriesUnchecked' : 'eventUnchecked' };
+      rows.push(...read.rows);
       alone.push(...read.said.filter((row) => row.recurrence_id && !row.rrule));
       // All that was read counts: a day named as the event is stays another one in a short answer.
       // And a day only the long one holds isn't the event, which the short one would hold too.
-      found = findEvent(rows, entry, original.times) && findEvent(answer, entry, original.times);
+      found = findEvent(rows, entry, original.times) && findEvent(read.rows, entry, original.times);
       if (found && Times.sameTimes(found.times, original.times)) break;
     }
     const changed = (found?.entry.rrule || undefined) !== original.storedRule;
     // An occurrence changed alone has no rule, and is still that occurrence. An event with no
     // occurrence named is another one once it repeats otherwise.
     if (!found || (changed && !entry?.recurrence_id)) {
-      return { now: null, ...(series && { problem: 'eventSeriesChanged' }) };
+      return { problem: series ? 'eventSeriesChanged' : 'eventGone' };
     }
     const { summary, description = '', location = '' } = found.entry;
     const now = { ...original, summary, description, location, times: found.times };
-    if (series && changed) return { now, problem: 'eventSeriesChanged' };
+    if (series && changed) return { problem: 'eventSeriesChanged' };
     if (!parts) return { now };
     rows.push(...alone);
     if (draft.calendarId === calendarId) {
