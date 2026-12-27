@@ -13,7 +13,7 @@ import type * as Types from '../config/types';
 /** How long a move waits to read its event as it stands now, in milliseconds. */
 const EVENT_WAIT = 5000;
 
-/** How long a move's times are remembered, in milliseconds. */
+/** How long a move is remembered, in milliseconds. */
 const REMEMBERED = 60000;
 
 /** What is known of an event moved a moment ago. */
@@ -95,13 +95,15 @@ export type MoveOutcome = { untold?: boolean } & (
  */
 export async function moveEvent(hass: Types.Hass, move: EventMove): Promise<MoveOutcome> {
   const id = idOf(move.entityId, move.uid);
-  for (const [key, { at, busy, latest }] of moves) {
-    // Its number stays: its Undo is on offer for as long as somebody's focus holds the message, and
-    // is good until the event is moved again.
-    if (busy === 0 && Date.now() - at > REMEMBERED) moves.set(key, { latest, busy, at });
+  for (const [key, { at, busy }] of moves) {
+    if (busy === 0 && Date.now() - at > REMEMBERED) moves.delete(key);
   }
   let known = moves.get(id);
-  if (move.undoes !== undefined && known?.latest !== move.undoes) return { kind: 'superseded' };
+  // Its Undo may be pressed long after, as focus holds the message: a newer move would have taken it
+  // away, and the calendar is asked where the event stands all the same.
+  if (move.undoes !== undefined && known && known.latest !== move.undoes) {
+    return { kind: 'superseded' };
+  }
   if (!known) moves.set(id, (known = { latest: 0, busy: 0, at: 0 }));
   const number = (known.latest = ++count);
   known.busy++;

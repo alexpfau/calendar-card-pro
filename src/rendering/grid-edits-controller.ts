@@ -33,7 +33,6 @@ import * as GridUtils from '../utils/grid';
 import * as Lanes from '../utils/lanes';
 import * as Logger from '../utils/logger';
 import * as PrivateEvents from '../utils/private-events';
-import * as Visibility from '../utils/visibility';
 import * as Zone from '../utils/zone';
 
 /** An event a press holds in Grid, and where the pointer takes it (`heldMove`). */
@@ -174,11 +173,12 @@ export interface GridEditsHost {
   setHoldIndicator(value: HTMLElement | null): void;
   setSwallowTouchEndUntil(value: number): void;
   lanesDrawn(): ReadonlyArray<Lanes.Lane>;
+  /** Whether the card draws an event: neither the filter nor its conditions hide it. */
+  showsEvent(event: Types.CalendarEventData): boolean;
   syncTitleScroll(): void;
   todoDays(): boolean;
   todoHost(): TodoHost;
   todos(): TodoRuntime | null | undefined;
-  visibility(): Visibility.EntryVerdicts;
   washDay(hit: Activation.DayHit | undefined): void;
   weatherForecasts(): Types.WeatherForecasts;
   writableCalendars(): string[];
@@ -1401,37 +1401,35 @@ export class GridEditsController {
     });
   }
 
-  /** What `offersMove` was last asked, and answered. */
-  private _offer?: { readonly asked: ReadonlyArray<unknown>; readonly answer: boolean };
+  /** The entries of the configuration that show an event `offersMove` was asked about, by its name. */
+  private _namedBy?: {
+    readonly event: Types.CalendarEventData;
+    readonly config: Types.Config;
+    readonly as: ReadonlyArray<Types.CalendarEventData>;
+  };
 
   /**
    * Whether the card still shows an event it moved by its name and may change it, for the message that
-   * says so and offers Undo: its calendar may be private by now, or changes turned off. Asked as often
-   * as the page is drawn, so an answer is kept until something it depends on is another.
+   * says so and offers Undo: its calendar may be private or filtered out by now, or changes turned off.
+   * Asked in every frame, so what the configuration makes of the event is kept while neither changes.
    *
    * @param event - The event as its calendar returned it
    * @returns False where the message has to go
    */
   offersMove(event: Types.CalendarEventData): boolean {
     const config = this._host.config();
+    const hass = this._host.safeHass();
     const id = event._entityId ?? '';
-    const state = this._host.safeHass()?.states?.[id];
-    const verdicts = this._host.visibility();
-    const asked = [event, config, state?.attributes, verdicts];
-    if (this._offer && asked.every((each, at) => each === this._offer?.asked[at])) {
-      return this._offer.answer;
-    }
+    if (config.allow_event_edit === false) return false;
     // A calendar Home Assistant doesn't know for the moment says so itself, once it is asked.
-    const changes =
-      config.allow_event_edit !== false &&
-      (!state || Writes.calendarSupports(this._host.safeHass(), id, Writes.UPDATE_EVENT_FEATURE));
-    const answer =
-      changes &&
-      EventUtils.processEvents([event], config).some(
-        (each) => !PrivateEvents.isPrivate(each) && !Visibility.entryHidden(each, verdicts),
-      );
-    this._offer = { asked, answer };
-    return answer;
+    if (hass?.states?.[id] && !Writes.calendarSupports(hass, id, Writes.UPDATE_EVENT_FEATURE)) {
+      return false;
+    }
+    if (this._namedBy?.event !== event || this._namedBy.config !== config) {
+      const as = EventUtils.processEvents([event], config);
+      this._namedBy = { event, config, as: as.filter((each) => !PrivateEvents.isPrivate(each)) };
+    }
+    return this._namedBy.as.some((each) => this._host.showsEvent(each));
   }
 
   /**

@@ -96,6 +96,9 @@ const CARD_MIN_WIDTH = 260;
 const PAD = 12;
 const PAD_NARROW = 8;
 
+/** The room above and below its words and its button. */
+const INSET = 10;
+
 /** Below these widths it is as wide as what it stands in: a card, and the screen. */
 const NARROW_CARD = 480;
 const NARROW_SCREEN = 600;
@@ -111,10 +114,12 @@ const LEAVE_MS = 180;
 /** How long after a pointer let go its click may come, in milliseconds: WebKit's for a finger is late. */
 const CLICK_WITHIN = 500;
 
-/** How often the button is looked at for what covers it: its middle, its ends and its edges. */
-const BUTTON_POINTS = [
-  [0.5, 0.5],
+/** Where a part of the message is looked at for what covers it, as shares of its width and height. */
+const LOOKED_AT = [
   [0.1, 0.5],
+  [0.3, 0.5],
+  [0.5, 0.5],
+  [0.7, 0.5],
   [0.9, 0.5],
   [0.5, 0.2],
   [0.5, 0.8],
@@ -538,8 +543,8 @@ export class CardNotice extends LitElement {
   }
 
   private readonly _press = (ev: MouseEvent): void => {
-    // Pressed twice, or as it goes.
-    if (!this._host) return;
+    // Pressed twice, as it goes, or on the button of a message another took the place of.
+    if (!this._host || !(ev.currentTarget as Element).isConnected) return;
     // A press is for what it began on, and a message may come, or another take its place, under it.
     // A click no pointer made has no count, and one a screen reader makes no press before it.
     const recent = press && performance.now() - (press.ended ?? Infinity) < CLICK_WITHIN;
@@ -581,27 +586,32 @@ export class CardNotice extends LitElement {
   }
 
   /**
-   * Whether something is over its middle or its button, a menu or a dialog, or keeps it from being
-   * pressed, as a modal dialog does all that is outside it. Asked of the browser, which knows every
-   * one of them, Home Assistant's and other cards' included. Out of sight it stays where it is, and
-   * is there for as long as the question takes: hidden, the browser would find what is behind it.
+   * Whether something is over it, its event's name, its words or its button, a menu or a dialog, or
+   * keeps it from being pressed, as a modal dialog does all that is outside it. Asked of the browser,
+   * which knows every one of them, Home Assistant's and other cards' included. Out of sight it stays
+   * where it is, and is there for as long as the question takes: hidden, the browser would find what is
+   * behind it. Words scrolled out of its own sight are covered by nothing.
    */
   private _isCovered(): boolean {
     const panel = this._panel;
     if (!panel || typeof document.elementFromPoint !== 'function') return false;
+    const words = panel.querySelector('#words')!.getBoundingClientRect();
     panel.style.visibility = 'visible';
-    const button = panel.querySelector('button');
-    const covered =
-      this._isCoveredAt(panel, 0.5, 0.5) ||
-      (button !== null && BUTTON_POINTS.some(([x, y]) => this._isCoveredAt(button, x, y)));
+    const covered = [panel, ...panel.querySelectorAll('bdi, button')].some((part) => {
+      const box = part.getBoundingClientRect();
+      const seen = part.localName === 'bdi' ? cut(box, words) : box;
+      const [width, height] = [widthOf(seen), heightOf(seen)];
+      if (width < 0 || height < 0) return false;
+      return LOOKED_AT.some(([across, down]) =>
+        this._isCoveredAt(seen.left + width * across, seen.top + height * down),
+      );
+    });
     panel.style.visibility = '';
     return covered;
   }
 
-  /** Whether something else is on top at a point of an element of its own, a share of the way in. */
-  private _isCoveredAt(element: HTMLElement, across: number, down: number): boolean {
-    const box = element.getBoundingClientRect();
-    const [x, y] = [box.left + box.width * across, box.top + box.height * down];
+  /** Whether something else is on top at a point. */
+  private _isCoveredAt(x: number, y: number): boolean {
     let hit = document.elementFromPoint(x, y);
     if (!hit) return false;
     while (hit !== this && hit.shadowRoot) {
@@ -641,13 +651,16 @@ export class CardNotice extends LitElement {
     const { origin } = readViewport();
     const box = this._host.box?.();
     const event = box && origin ? inLayout({ ...box }, origin) : box;
-    // Higher than the screen, as at a large text size on a phone lying down, it scrolls.
-    panel.style.maxHeight = `${Math.max(0, heightOf(screen) - 2 * PAD_NARROW)}px`;
+    const words = panel.querySelector<HTMLElement>('#words')!;
+    const button = panel.querySelector('button');
     const at = placeNotice({ screen, card, event }, (room, narrow) => {
       const widest = Math.min(MAX_WIDTH, room);
       panel.style.width = narrow ? `${widest}px` : 'max-content';
       panel.style.minWidth = narrow ? '' : `${Math.min(MIN_WIDTH, widest)}px`;
       panel.style.maxWidth = `${widest}px`;
+      // On a screen too low for it, as at a large text size, its words scroll above the button.
+      const rest = 2 * PAD_NARROW + 2 * INSET + (button ? button.offsetHeight + PAD_NARROW : 0);
+      words.style.maxHeight = `${Math.max(0, heightOf(screen) - rest)}px`;
       return { width: panel.offsetWidth, height: panel.offsetHeight };
     });
     panel.style.left = `${at.left}px`;
@@ -752,8 +765,9 @@ export class CardNotice extends LitElement {
         width: max-content;
         height: auto;
         min-height: 56px;
-        overflow: auto;
-        padding: 10px 14px;
+        max-height: none;
+        overflow: visible;
+        padding: ${INSET}px 14px;
         border-radius: 18px;
         color: var(--text);
         /* Solid, not the popovers' glass: laid over events, their words shone through its own. */
@@ -798,6 +812,8 @@ export class CardNotice extends LitElement {
          don't fit in a line, as at a large text size. */
       #words {
         flex: 1 1 min-content;
+        min-width: min-content;
+        overflow: hidden auto;
         overflow-wrap: break-word;
       }
       #words > * {

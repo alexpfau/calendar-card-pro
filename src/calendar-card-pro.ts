@@ -2333,6 +2333,7 @@ class CalendarCardPro extends LitElement {
       headScrollsAway: () => this._scroll.headScrollsAway,
       emptyDays: () => this._emptyDays,
       laneFailures: () => this._laneFailures(),
+      showsEvent: (event) => this._eventShown(event),
       entryHidden: (entry) =>
         Profiles.entryFiltered(entry, this._hiddenNow) ||
         Visibility.configEntryHidden(entry, this._visibility),
