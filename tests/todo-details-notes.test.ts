@@ -4,8 +4,10 @@
  * Assistant is a fake.
  */
 
+import { css } from 'lit';
 import { describe, expect, it, vi } from 'vitest';
 
+import { declarations } from './helpers/css-declarations';
 import { pushed } from './helpers/todo-fakes';
 import {
   CHORES,
@@ -16,6 +18,7 @@ import {
   text,
   useMoveCard,
 } from './helpers/todo-move-card';
+import { todoStyles } from '../src/todos/styles';
 
 vi.mock('../src/utils/todos-loader', async (importOriginal) => {
   const original = await importOriginal<typeof import('../src/utils/todos-loader')>();
@@ -80,6 +83,21 @@ describe('a to-do’s notes in its details', () => {
     expect(lines.querySelector('a')?.getAttribute('href')).toBe(MAP);
     // The line the last break opens, which text alone does not draw.
     expect(lines.lastElementChild?.localName).toBe('br');
+  });
+
+  it('keeps a title’s room at the tile’s edge where it reads the other way than the panel', () => {
+    const rooms = declarations(todoStyles(css).cssText)
+      .filter((each) => each.selectors.some((at) => at.includes('.todo-check + .cell.title')))
+      .map((each) => [each.selectors.join(', '), each.property, each.value]);
+    expect(rooms).toEqual([
+      ['.todo-joined-head > .todo-check + .cell.title', 'padding-inline-start', '0'],
+      [
+        '.todo-joined-head:dir(ltr) > .todo-check + .cell.title:dir(rtl), ' +
+          '.todo-joined-head:dir(rtl) > .todo-check + .cell.title:dir(ltr)',
+        'padding-inline',
+        '14px 0',
+      ],
+    ]);
   });
 
   it('leaves a press on the link to the link', async () => {
@@ -193,6 +211,21 @@ describe('a to-do’s notes in its details', () => {
     await click(panel);
     expect(field()).toBeNull();
     expect(notesIn(root)).toBe(NOTES);
+  });
+
+  it.each([
+    ['the keyboard', false],
+    ['a press', true],
+  ])('reads on where the field was, once %s has left it', async (_, pressed) => {
+    const { root, edit, draw, click, pointer } = await open();
+    const box = await edit();
+    const panel = root.querySelector('.panel')!;
+    box.scrollTop = 90;
+    if (pressed) pointer('pointerdown', panel);
+    box.blur();
+    await draw();
+    if (pressed) await click(panel);
+    expect(root.querySelector('.todo-notes-read')!.scrollTop).toBe(90);
   });
 
   it('keeps the field while only the window has lost the focus', async () => {
