@@ -307,6 +307,8 @@ const KIT_SHAPES: Readonly<Record<number, readonly string[]>> = {
   // The words of the keyboard's own controls, and the role of a named area that scrolls (784).
   251: ['5b33bed327363d37'],
   252: ['0884f275aee7fc24'],
+  // A date field takes the date format someone wrote in their profile (backlog item 921).
+  253: ['17430d7a05f356bc'],
 };
 
 describe('the kit version', () => {

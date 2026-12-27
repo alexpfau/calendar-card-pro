@@ -865,15 +865,20 @@ describe('saving and closing', () => {
     ['DMY', '7/3/2026'],
     ['MDY', '3/7/2026'],
     ['YMD', '2026/3/7'],
+    ['custom', '2026-03-07', 'YYYY-MM-DD'],
+    ['custom', '7.3.26', 'D.M.YY'],
+    ['custom', '3/7/2026', 'YYYY-MMM-DD'],
+    ['custom', '3/7/2026', undefined],
+    ['DMY', '7/3/2026', 'YYYY-MM-DD'],
   ])(
-    'uses the HA numeric date setting %s only on the date buttons',
-    async (date_format, expected) => {
+    'uses the HA numeric date setting %s only on the date buttons, as %s',
+    async (date_format, expected, date_format_custom?: string) => {
       const { root, press } = await open(
         {
           cardLanguage: 'de',
           entry: { ...SWIM, dtstart: '2026-03-07T12:00:00Z', dtend: '2026-03-07T13:00:00Z' },
         },
-        { locale: { language: 'en-US', date_format } },
+        { locale: { language: 'en-US', date_format, date_format_custom } },
       );
       const before = root.querySelector('.when')?.textContent;
       await press(root.querySelector('button.time')!);

@@ -2731,6 +2731,7 @@ export class EventPopover extends Shell.PopoverShell {
       language: this._cardLanguage,
       numericLanguage: locale?.language ?? this._params!.language,
       format: locale?.date_format,
+      customFormat: locale?.date_format_custom,
       ...(kind === 'start' && {
         onFocus: this._holdStart,
         onBlur: (ev: FocusEvent) => {

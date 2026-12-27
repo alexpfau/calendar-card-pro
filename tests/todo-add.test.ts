@@ -476,89 +476,95 @@ describe('the add form shared with a to-do', () => {
     ]);
   });
 
-  it('uses the Home Assistant date format and heading calendar in Due, and guards Add after Cancel', async () => {
-    const at = home();
-    at.hass.locale = { language: 'en', date_format: 'YMD', first_weekday: 'saturday' };
-    const card = await mount(
-      {
-        ...LIST_CARD,
-        first_day_of_week: 'system',
-        month: { show_week_numbers: 'iso', today_indicator_color: 'rebeccapurple' },
-      },
-      at,
-    );
-    await press(card, '.add-event-button');
-    const popover = await shown(card, at);
-    const root = popover.shadowRoot!;
-    modeButton(root, 'To-do').click();
-    await settle([popover, card]);
-    type(root.querySelector<HTMLInputElement | HTMLTextAreaElement>('.cell.title')!, 'Bins out');
-    await settle([popover, card]);
-    expect(footButton(root, 'Add')?.disabled).toBe(false);
-    await dueOn(root, popover, card);
-    const date = root.querySelector<HTMLButtonElement>('.todo-due .date-field')!;
-    expect(text(date.querySelector('bdi'))).toBe('2026/11/20');
-    const picker = await openEventDatePicker(date);
-    const calendar = picker.shadowRoot!;
-    expect(
-      calendar
-        .querySelector('.weekdays [role="columnheader"]:nth-child(2)')
-        ?.getAttribute('aria-label'),
-    ).toBe('Saturday');
-    expect(
-      calendar.querySelectorAll('.week:not(.weekdays) [role="rowheader"]').length,
-    ).toBeGreaterThan(0);
-    expect(
-      calendar
-        .querySelector<HTMLElement>('.picker-choices')
-        ?.style.getPropertyValue('--calendar-card-today-indicator-color'),
-    ).toBe('rebeccapurple');
-    const pointer = (kind: string, clientX: number) =>
-      new PointerEvent(kind, {
-        bubbles: true,
-        composed: true,
-        cancelable: true,
-        pointerType: 'touch',
-        pointerId: 5,
-        clientX,
-        clientY: 400,
-        detail: kind === 'click' ? 1 : 0,
+  it.each([
+    [{ date_format: 'YMD' }, '2026/11/20'],
+    [{ date_format: 'custom', date_format_custom: 'DD. MM. YYYY' }, '20. 11. 2026'],
+  ])(
+    'uses the Home Assistant date format and heading calendar in Due, and guards Add after Cancel: %o',
+    async (format, expected) => {
+      const at = home();
+      at.hass.locale = { language: 'en', ...format, first_weekday: 'saturday' };
+      const card = await mount(
+        {
+          ...LIST_CARD,
+          first_day_of_week: 'system',
+          month: { show_week_numbers: 'iso', today_indicator_color: 'rebeccapurple' },
+        },
+        at,
+      );
+      await press(card, '.add-event-button');
+      const popover = await shown(card, at);
+      const root = popover.shadowRoot!;
+      modeButton(root, 'To-do').click();
+      await settle([popover, card]);
+      type(root.querySelector<HTMLInputElement | HTMLTextAreaElement>('.cell.title')!, 'Bins out');
+      await settle([popover, card]);
+      expect(footButton(root, 'Add')?.disabled).toBe(false);
+      await dueOn(root, popover, card);
+      const date = root.querySelector<HTMLButtonElement>('.todo-due .date-field')!;
+      expect(text(date.querySelector('bdi'))).toBe(expected);
+      const picker = await openEventDatePicker(date);
+      const calendar = picker.shadowRoot!;
+      expect(
+        calendar
+          .querySelector('.weekdays [role="columnheader"]:nth-child(2)')
+          ?.getAttribute('aria-label'),
+      ).toBe('Saturday');
+      expect(
+        calendar.querySelectorAll('.week:not(.weekdays) [role="rowheader"]').length,
+      ).toBeGreaterThan(0);
+      expect(
+        calendar
+          .querySelector<HTMLElement>('.picker-choices')
+          ?.style.getPropertyValue('--calendar-card-today-indicator-color'),
+      ).toBe('rebeccapurple');
+      const pointer = (kind: string, clientX: number) =>
+        new PointerEvent(kind, {
+          bubbles: true,
+          composed: true,
+          cancelable: true,
+          pointerType: 'touch',
+          pointerId: 5,
+          clientX,
+          clientY: 400,
+          detail: kind === 'click' ? 1 : 0,
+        });
+      const tap = (target: Element, clientX: number) => {
+        for (const kind of ['pointerdown', 'pointerup', 'click'])
+          target.dispatchEvent(pointer(kind, clientX));
+      };
+      let finish!: () => void;
+      const finished = new Promise<void>((resolve) => (finish = resolve));
+      Object.defineProperty(calendar.querySelector('.panel')!, 'animate', {
+        value: () => ({ finished, cancel: vi.fn() }),
       });
-    const tap = (target: Element, clientX: number) => {
-      for (const kind of ['pointerdown', 'pointerup', 'click'])
-        target.dispatchEvent(pointer(kind, clientX));
-    };
-    let finish!: () => void;
-    const finished = new Promise<void>((resolve) => (finish = resolve));
-    Object.defineProperty(calendar.querySelector('.panel')!, 'animate', {
-      value: () => ({ finished, cancel: vi.fn() }),
-    });
-    tap(calendar.querySelector('.foot button:last-child')!, 120);
-    await settle([popover, card]);
-    vi.advanceTimersByTime(145);
-    expect(picker.isConnected).toBe(true);
-    const down = pointer('pointerdown', 136);
-    calendar.querySelector('dialog')!.dispatchEvent(down);
-    expect(down.defaultPrevented).toBe(true);
-    finish();
-    await settle([picker, popover, card]);
-    vi.advanceTimersByTime(255);
-    const add = footButton(root, 'Add');
-    add.dispatchEvent(pointer('pointerup', 136));
-    expect(add.dispatchEvent(pointer('click', 136))).toBe(false);
-    tap(footButton(root, 'Add'), 134);
-    tap(footButton(root, 'Cancel'), 134);
-    await settle([popover, card]);
-    expect(picker.isConnected).toBe(false);
-    expect(root.activeElement).toBe(date);
-    expect(root.querySelector('dialog')?.open).toBe(true);
-    expect(date.value).toBe('2026-11-20');
-    expect(at.fake.calls).toEqual([]);
-    vi.advanceTimersByTime(110);
-    tap(footButton(root, 'Add'), 134);
-    await settle([popover, card]);
-    expect(at.fake.calls.map(({ message }) => message.service)).toEqual(['add_item']);
-  });
+      tap(calendar.querySelector('.foot button:last-child')!, 120);
+      await settle([popover, card]);
+      vi.advanceTimersByTime(145);
+      expect(picker.isConnected).toBe(true);
+      const down = pointer('pointerdown', 136);
+      calendar.querySelector('dialog')!.dispatchEvent(down);
+      expect(down.defaultPrevented).toBe(true);
+      finish();
+      await settle([picker, popover, card]);
+      vi.advanceTimersByTime(255);
+      const add = footButton(root, 'Add');
+      add.dispatchEvent(pointer('pointerup', 136));
+      expect(add.dispatchEvent(pointer('click', 136))).toBe(false);
+      tap(footButton(root, 'Add'), 134);
+      tap(footButton(root, 'Cancel'), 134);
+      await settle([popover, card]);
+      expect(picker.isConnected).toBe(false);
+      expect(root.activeElement).toBe(date);
+      expect(root.querySelector('dialog')?.open).toBe(true);
+      expect(date.value).toBe('2026-11-20');
+      expect(at.fake.calls).toEqual([]);
+      vi.advanceTimersByTime(110);
+      tap(footButton(root, 'Add'), 134);
+      await settle([popover, card]);
+      expect(at.fake.calls.map(({ message }) => message.service)).toEqual(['add_item']);
+    },
+  );
 
   it('seeds a pressed day, which a list without dates then says it does not keep', async () => {
     const at = home();
