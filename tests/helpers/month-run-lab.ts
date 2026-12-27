@@ -20,6 +20,7 @@ export interface CardUnderTest extends HTMLElement {
   refreshEvents(afterWrite?: number): Promise<void>;
   requestUpdate(): void;
   updateComplete: Promise<boolean>;
+  readonly isLoading: boolean;
   readonly _pages: {
     readonly pageShown: string | null;
     readonly pageRequested: string | null;

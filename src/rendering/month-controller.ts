@@ -172,6 +172,9 @@ export class MonthController {
    */
   private _fullMonthFits = true;
 
+  /** Whether it would not with the to-do lists closed, where they alone leave it no width. */
+  private _fullMonthLowAlone = false;
+
   /** Whether a height a host sets was read yet, before which no form holds its line. */
   private _roomRead = false;
 
@@ -308,7 +311,18 @@ export class MonthController {
       this.monthPageDays / 7,
       this.monthRowsStart(null),
       (first, count) => this._host.todosOn(first, count),
+      this._backOn(),
     );
+  }
+
+  /** The page of weeks asked for as the list that ran on gave way to them. */
+  private _back: { readonly page: string | null } | null = null;
+
+  /** Its first day while it is on its way, which weeks that scroll show at once, its events or not. */
+  private _backOn(): Date | null {
+    const page = this._host.pageRequested();
+    if (this._back?.page !== page) return null;
+    return page === this._host.pageShown() ? null : this.monthRowsStart(page);
   }
 
   /** The first week in view where the weeks scroll and the page asked for is on screen, else null. */
@@ -344,7 +358,7 @@ export class MonthController {
    * @returns Whether it is on its way that way, and drawn as it comes; else it is loaded as any page
    */
   gathersPage(page: string | null): boolean {
-    if (page === null || !this.monthStartsAtWeek) return false;
+    if (page === null || !this.monthStartsAtWeek || this._leaving) return false;
     if (!this.weeksScroll && !this._runsOn) return false;
     const joined = joinPage(this._host, this._host.pageLoad(Paging.pageStart(page)));
     void joined
@@ -468,9 +482,25 @@ export class MonthController {
     return this._underAsked && !this._short;
   }
 
-  /** Whether the month scrolls inside a card that has a height for it, which the card then keeps to. */
-  get keepsHeight(): boolean {
-    return this.scrollsInside || this.weeksScroll;
+  /**
+   * Whether the month scrolls inside a card that has a height for it, which the card then keeps to: what
+   * the screen leaves it, or where Full Month only waits for the to-do lists to close, `month`'s own,
+   * since opening them never changes how tall a card is.
+   */
+  get keepsHeight(): MonthRender.KeptHeight {
+    if (!this.scrollsInside && !this.weeksScroll) return false;
+    return this._waitsForLists && !this._fullMonthLowAlone ? 'month' : 'screen';
+  }
+
+  /** Whether Full Month is asked for and has no width but what open to-do lists take. */
+  private get _waitsForLists(): boolean {
+    const config = this._host.config();
+    return (
+      ViewConfig.monthMode(config) === 'full_month' &&
+      this._form.narrow &&
+      this._cardWidthPx !== null &&
+      this._form.wouldBeWide(this._cardWidthPx, ViewConfig.monthWideLine(config))
+    );
   }
 
   /** Whether the Day List does. */
@@ -1372,15 +1402,18 @@ export class MonthController {
   }
 
   /**
-   * Turns to the month of the day being read where the list stops running on and the card's page
-   * doesn't hold it, so the form that comes lists that day.
+   * Turns to the day being read where the list stops running on and the card's page doesn't hold it, so
+   * the form that comes shows that day: to its month, or among weeks to its own week, which the month's
+   * first may be weeks away from. A reader need not have come to rest, nor the day's events be there.
    *
    * @param day - The day read before the form changed, or null where no list ran
    */
   private _keepReading(day: Date | null): void {
     if (day === null || this._runs) return;
     if (Paging.rangeContains(this._host.pageRange(this._host.pageShown()), day)) return;
-    this._host.goToPage(Zone.at(Zone.year(day), Zone.month(day), 1));
+    const first = Zone.at(Zone.year(day), Zone.month(day), 1);
+    this._host.goToPage(this.monthStartsAtWeek ? day : first);
+    this._back = this.monthStartsAtWeek ? { page: this._host.pageRequested() } : null;
     this.monthSelection = MonthDay.monthSelectionOf(day, this._host.pageRequested());
   }
 
@@ -1491,6 +1524,7 @@ export class MonthController {
     let beside = this._besideFits;
     let under = this._underFits;
     let scrolls = false;
+    const wasLowAlone = this._fullMonthLowAlone;
     if (judged || besideOpen || underOpen || weeksAsked) {
       const root = this._host.renderRoot();
       const card = root.querySelector<HTMLElement>('ha-card');
@@ -1514,13 +1548,20 @@ export class MonthController {
           '',
         );
       }
+      // The height a host gives is the same with the to-do lists closed, whose Full Month it was or not.
+      const given = fills || this._host.inPanelView();
+      this._fullMonthLowAlone = judged
+        ? !fits
+        : given &&
+          this._waitsForLists &&
+          !EventsRoom.hasRoom(px, !this._fullMonthLowAlone, EventsRoom.MONTH_ROOM_LINE);
       this._roomRead = judged;
       if (besideOpen) beside = this._besideFitsIn(px);
       if (underOpen) under = this._underFitsIn(px);
       if (weeksAsked) scrolls = this._weeksFitIn(px);
     } else {
       this._room.release();
-      this._roomRead = false;
+      this._roomRead = this._fullMonthLowAlone = false;
     }
     if (!besideOpen) this._besideRead = false;
     this._underJudged = underOpen;
@@ -1531,6 +1572,7 @@ export class MonthController {
       under === this._underFits &&
       scrolls === this._weeksFit
     ) {
+      if (this._fullMonthLowAlone !== wasLowAlone) this._host.requestUpdate();
       return;
     }
     if (fits !== this._fullMonthFits) {
@@ -1634,8 +1676,15 @@ export class MonthController {
     const top = this._weeks.away ? this._weeks.inView!.start : null;
     this._weeks.leaveWeeks();
     const settled = this._host.pageRequested() === this._host.pageShown();
-    if (top && settled && this._host.effectiveView() === 'month') this._host.goToPage(top);
+    if (!top || !settled || this._host.effectiveView() !== 'month') return;
+    // The form that comes says nothing of days on their way, so the card does: it loads the page.
+    this._leaving = true;
+    this._host.goToPage(top);
+    this._leaving = false;
   }
+
+  /** Set while the page of weeks that scrolled is asked for by another form. */
+  private _leaving = false;
 
   /** The days drawn beside a list that runs on. */
   private _cells(): HTMLElement[] {
