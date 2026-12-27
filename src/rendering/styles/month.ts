@@ -256,7 +256,7 @@ export const monthStyles: CSSResult = css`
     > .month-weekdays[data-pinned] {
     box-shadow:
       0 1px 0 var(--calendar-card-month-header-rule),
-      0 2px 0 var(--calendar-card-pinned-ground, transparent);
+      0 3px 0 var(--calendar-card-pinned-ground, transparent);
   }
 
   /* A day that takes focus, or that a search rings, is brought into view below the pinned
