@@ -692,14 +692,18 @@ const CREATE_ICON_SCHEMA: ReadonlyArray<HaFormSchema> = [{ name: 'icon', selecto
  * card from before version 6 is told at the top of the overview.
  */
 interface StatusLine {
-  readonly kind: 'entry' | 'button' | 'rule' | 'story' | 'details' | 'audit' | 'todo_list';
+  readonly kind:
+    'entry' | 'button' | 'rule' | 'story' | 'details' | 'audit' | 'todo_list' | 'columns';
   readonly text: string;
   /**
    * The removed calendar's place among the calendars, or the removed list's among the lists, where
    * the line stands in the list.
    */
   readonly at: number;
-  /** For a line reset on Stored Settings, its group's key, atop which the line stands. */
+  /**
+   * For a line reset on Stored Settings, its group's key, atop which the line stands; for a number of
+   * columns a start took out, the start's field, under which it stands.
+   */
   readonly group?: string;
   /** The calendars that hide a field an event's details show since version 6, by entry key. */
   readonly details?: {
@@ -852,6 +856,7 @@ const YEAR_SOURCES = 'card:year.sources' as FieldId;
 /** What the card, a narrow one, full size and each layout open in: each drawn as a list of radios. */
 const STARTING_LAYOUT: FieldId = 'card:starting_layout';
 const FULL_SIZE_VIEW = 'actions:overlay.view' as FieldId;
+const LIST_COLUMNS = 'layout:list.columns' as FieldId;
 /** Agenda's starts, which can be List in Columns, with whose they are. */
 const AGENDA_STARTS: Readonly<Record<FieldId, ListInColumns.Surface>> = {
   'layout:list.start': 'card',
@@ -2332,6 +2337,7 @@ export class CalendarCardProEditor extends LitElement {
       this._releaseSources(true);
       this._history.clear();
       this._status = undefined;
+      this._columnsGone = {};
       // Stored Settings knows the line it edits by its path, which the YAML may now give another
       // entry's line, as Anna's `entities[0]` becomes Ben's once Anna's entry is removed.
       this._auditEdit = undefined;
@@ -2790,6 +2796,10 @@ export class CalendarCardProEditor extends LitElement {
     }
     if (status.kind === 'todo_list') {
       void this._focusAfterListRemove(status.at);
+      return;
+    }
+    if (status.kind === 'columns') {
+      this._focusSoon([`[data-field="${CSS.escape(status.group!)}"] input:checked`]);
       return;
     }
     this._focusSoon(
@@ -6960,7 +6970,7 @@ export class CalendarCardProEditor extends LitElement {
       () => {
         const columns = surface && this._columnsWrite(surface);
         this._applyReset(target, [this._addedKey(field.id, owner)]);
-        if (surface && columns) this._writeColumns(surface, columns);
+        if (surface && columns) this._writeColumns(field.id, surface, columns);
       },
       `field:${field.id}`,
     );
@@ -8397,7 +8407,7 @@ export class CalendarCardProEditor extends LitElement {
           }),
       })),
       value: surface ? ListInColumns.shownStart(this._rawConfig, surface, held) : held,
-      line: show?.line,
+      line: this._status?.group === field.id ? this._renderStatus(ctx, ['columns']) : show?.line,
       onLeave:
         field.id === NARROW_MODE && this._narrowKept
           ? () =>
@@ -8429,7 +8439,7 @@ export class CalendarCardProEditor extends LitElement {
               ctx.edited ?? null,
             );
             this._writeFullSizeLayouts(layouts);
-            if (surface && columns) this._writeColumns(surface, columns);
+            if (surface && columns) this._writeColumns(field.id, surface, columns);
           },
           `field:${field.id}`,
         );
@@ -8460,13 +8470,25 @@ export class CalendarCardProEditor extends LitElement {
     return ListInColumns.columnsWrite(this._rawConfig, surface, picked, this._columnsGone[surface]);
   }
 
-  /** Writes List's columns beside the start that was picked. */
+  /** Writes List's columns beside the start that was picked, and says so where a number goes. */
   private _writeColumns(
+    start: FieldId,
     surface: ListInColumns.Surface,
     { value, gone }: ListInColumns.ColumnsWrite,
   ): void {
-    if (gone !== undefined) this._columnsGone = { ...this._columnsGone, [surface]: gone };
     this._writeYaml((raw) => ListInColumns.withColumns(raw, surface, value));
+    if (gone === undefined) return;
+    this._columnsGone = { ...this._columnsGone, [surface]: gone };
+    const ctx = this._ctx;
+    const field = Audit.anyField(LIST_COLUMNS, ctx.language)!;
+    const name = this._string(ctx, 'start.layout_mode', {
+      layout: fieldLabel(field, ctx.language),
+      mode: this._auditWord(field, gone, ctx),
+    });
+    // Focus stays on the choice, which its arrow keys go on from.
+    const text = this._string(ctx, 'status.removed', { name });
+    this._status = { kind: 'columns', text, at: 0, group: start };
+    this._say(this._string(ctx, 'announce.removed', { name }));
   }
 
   /** The same line for full size, whose own columns go with the choice they came with. */

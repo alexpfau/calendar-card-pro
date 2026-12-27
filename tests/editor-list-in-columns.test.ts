@@ -176,6 +176,37 @@ describe('a pick', () => {
     expect(checked(editor, START)).toBe(IN_COLUMNS);
   });
 
+  it('says so under the choices when a number goes, with Undo', async () => {
+    const before = agenda({ list: { columns: 3 } });
+    const editor = await opening(before);
+    const bar = () =>
+      editor.shadowRoot!.querySelector(`[data-field="${START}"] [data-status-bar] .status-text`)
+        ?.textContent;
+    const undo = () =>
+      editor.shadowRoot!.querySelector<HTMLElement>('[data-focus="status-undo"]')!.click();
+    await pick(editor, START, 'list');
+    expect(bar()).toBe('Removed Columns Side by Side (Up to 3)');
+    undo();
+    await editor.updateComplete;
+    expect(lastConfig(editor)).toEqual(before);
+    expect(bar()).toBeUndefined();
+
+    // Until the next change; and a pick that takes no number says nothing.
+    await pick(editor, START, 'list');
+    await pick(editor, START, 'summary');
+    expect(bar()).toBeUndefined();
+    const auto = await opening(agenda({ list: { columns: 'auto' } }));
+    await pick(auto, START, 'list');
+    expect(auto.shadowRoot!.querySelector('[data-status-bar]')).toBeNull();
+
+    const own = { mode: 'list', list: { columns: 2 } };
+    const full = await fullSize(card({ overlay: { view: 'agenda', agenda: own } }));
+    await pick(full, FULL, 'list');
+    expect(full.shadowRoot!.querySelector(`[data-field="${FULL}"] .status-text`)!.textContent).toBe(
+      'Removed Columns Side by Side (Up to 2)',
+    );
+  });
+
   it('brings the number back that a pick of List took away', async () => {
     const before = agenda({ list: { columns: 3 } });
     const editor = await opening(before);
