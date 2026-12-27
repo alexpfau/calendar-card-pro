@@ -47,26 +47,31 @@ export function preciseMinuteAt(
   return startMin + Math.min(1, Math.max(0, (y - rect.top) / rect.height)) * span;
 }
 
+type Box = Pick<DOMRect, 'left' | 'right' | 'top' | 'bottom'>;
+
 /**
- * Whether a drag is off the card, past its edges by more than a slip (`DROP_SLIP`), where letting
- * go changes nothing.
+ * Whether a drag is off the calendar, past the card's edges or over the to-do sidebar docked beside
+ * the days, by more than a slip (`DROP_SLIP`), where letting go changes nothing.
  *
  * @param card - The card's client rect; one without a size, as before it is laid out, has no outside
  * @param at - The pointer
- * @returns True off the card
+ * @param sidebar - The docked sidebar's client rect, where there is one. What stands over it, the
+ *   card's header, is still the card
+ * @returns True off the calendar
  */
-export function isOffCard(
-  card: Pick<DOMRect, 'left' | 'right' | 'top' | 'bottom'>,
+export function isOffCalendar(
+  card: Box,
   at: Pick<PointerEvent, 'clientX' | 'clientY' | 'pointerType'>,
+  sidebar?: Box,
 ): boolean {
   if (!(card.right > card.left) || !(card.bottom > card.top)) return false;
+  const { clientX: x, clientY: y } = at;
   const slip = at.pointerType === 'mouse' ? Constants.UI.DROP_SLIP : Constants.UI.DROP_SLIP_TOUCH;
-  return (
-    at.clientX < card.left - slip ||
-    at.clientX > card.right + slip ||
-    at.clientY < card.top - slip ||
-    at.clientY > card.bottom + slip
-  );
+  if (x < card.left - slip || x > card.right + slip) return true;
+  if (y < card.top - slip || y > card.bottom + slip) return true;
+  if (!sidebar || !(sidebar.right > sidebar.left) || y < sidebar.top) return false;
+  const isAfter = sidebar.left + sidebar.right > card.left + card.right;
+  return isAfter ? x > sidebar.left + slip : x < sidebar.right - slip;
 }
 
 /**

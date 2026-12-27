@@ -324,8 +324,9 @@ Take a timed event and move it to another time or day:
 - **With a mouse,** press and drag. **With a finger,** hold the event for half a second until it lifts, then drag.
 - **It moves in quarter hours** and is saved when you let go. A notice says where it went and offers **Undo** for 8 seconds.
 - **A repeating event** opens its details first, which ask whether to move this one or all that follow.
-- **To leave it where it was,** drag it off the card and let go; the block is back in its place as you leave. Escape, a second
-  finger, or letting go where it started changes nothing either. Just past the edge still counts as the card.
+- **To leave it where it was,** drag it off the card, or over the [to-do sidebar](/features/todos#the-sidebar), and let go; the
+  block is back in its place as you leave the days. Escape, a second finger, or letting go where it started changes nothing
+  either. Just past the edge still counts.
 - **If the hours move under your finger,** as when a new all-day event needs a row, the drag ends and nothing is saved. Drag the event again.
 - **An event changed elsewhere meanwhile** keeps what was changed there; only its time is moved. If its time was changed there too, or it is gone, it goes back and a notice says so. So it does where its calendar doesn't answer within five seconds: nothing is saved, and you can try again.
 

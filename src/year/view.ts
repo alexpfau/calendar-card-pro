@@ -652,7 +652,7 @@ export class YearView {
   private _calendars(drawn: boolean): string[] {
     const { hidden, visibility } = this._host.viewer();
     const { sources } = this._host.options();
-    return this._host.config().entities.flatMap((entry) => {
+    const shown = this._host.config().entities.flatMap((entry) => {
       const id = typeof entry === 'string' ? entry : entry.entity;
       const isShown =
         (!drawn || isSource(entry, sources)) &&
@@ -660,18 +660,41 @@ export class YearView {
         !entryFiltered(entry, hidden, id);
       return isShown ? [id] : [];
     });
+    return [...new Set(shown)];
   }
 
   /**
-   * Whether every calendar this viewer is shown failed, so that nothing may be said of what the year,
-   * or a day of it, holds: the card's notice says what couldn't be loaded.
+   * What may be said of a day that lists nothing, by the calendars of its own year: another year on
+   * screen may have loaded where this one failed.
    *
-   * @param drawn - Whether of those the year draws, or of those a day's list holds
+   * @param day - The day
+   * @returns Whether an answer is still out, which calendars it lists failed, and whether all did
    */
-  noneLoaded(drawn = false): boolean {
-    const { failed } = this;
-    const calendars = this._calendars(drawn);
-    return calendars.length > 0 && calendars.every((id) => failed.includes(id));
+  dayAnswers(day: Date): { awaited: boolean; failed: ReadonlyArray<string>; none: boolean } {
+    const { key } = this._windowOf(this._months(this._yearsTo(day)));
+    const answers = this._events.answersFor(key);
+    const { calendars } = this._host.viewer().visibility;
+    const listed = this._calendars(false);
+    const failed = listed.filter((id) => answers?.failed.includes(id));
+    return {
+      awaited:
+        answers === undefined ||
+        [...answers.waiting, ...answers.retried].some((id) => !calendars.has(id)) ||
+        !this._host.todosIn(),
+      failed,
+      none: listed.length > 0 && failed.length === listed.length,
+    };
+  }
+
+  /**
+   * Whether no calendar this viewer may know of failed the last time it answered, so that a day
+   * without events is free.
+   */
+  private get _sure(): boolean {
+    const { calendars } = this._host.viewer().visibility;
+    return !this._events.answers.some(({ failed, retried }) =>
+      [...failed, ...retried].some((id) => !calendars.has(id)),
+    );
   }
 
   /**
@@ -944,7 +967,7 @@ export class YearView {
     const more = (count: number) => words.moreEvents.replace('{count}', () => String(count));
     const month = this._host.openMonth();
     const tappable = this._host.eventsTappable();
-    const sure = this.failed.length === 0;
+    const sure = this._sure;
     const { stop } = this._focus;
     const press: GridPress = {
       key: this._focus.key,
@@ -994,7 +1017,6 @@ export class YearView {
       </div>`;
     }
     if (as === 'dates') {
-      const failed = this.failed.length > 0;
       const config = this._config;
       return html`<div class=${names} lang=${language}>
         ${this._dates.draw({
@@ -1003,7 +1025,7 @@ export class YearView {
           config,
           name,
           loading: loading || !asked,
-          failed,
+          failed: !sure,
           says: said(false),
           empty: this._emptyWords(words, says),
         })}
@@ -1141,13 +1163,19 @@ export class YearView {
     return says(`${this.heading.range} · ${words.loading}`);
   }
 
-  /** What a year without events says, or undefined where no calendar of it loaded. */
+  /**
+   * What the years on screen say without events, or undefined where no calendar loaded in any of them:
+   * the card's notice says what couldn't be loaded.
+   */
   private _emptyWords(
     words: ReturnType<typeof getTranslations>,
     says: (text: string) => string,
   ): string | undefined {
-    if (this.noneLoaded(true)) return undefined;
-    return says(this.failed.length > 0 ? words.noEventsLoaded : words.yearEmpty);
+    const drawn = this._calendars(true);
+    const { answers } = this._events;
+    const noneLoaded = answers.every(({ failed }) => drawn.every((id) => failed.includes(id)));
+    if (noneLoaded && drawn.length > 0 && answers.length > 0) return undefined;
+    return says(this._sure ? words.yearEmpty : words.noEventsLoaded);
   }
 
   /** What a first draw goes by, before anything of it can be measured. */

@@ -3627,8 +3627,10 @@ export class EventPopover extends Shell.PopoverShell {
     .clock-field::-webkit-calendar-picker-indicator {
       margin-inline-start: 0;
     }
-    .date-field > bdi {
+    /* A format of someone's own may hold several spaces in a row. */
+    .date-value {
       overflow-wrap: anywhere;
+      white-space: pre-wrap;
     }
     .date-field > .field-end {
       inline-size: 18px;

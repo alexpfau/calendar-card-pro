@@ -81,7 +81,7 @@ export interface NewShown {
   context: string;
   /**
    * Whether the block is off the grid for now: while the form it is added in shows its to-do half,
-   * or while the press drawing it is off the card (`dragDraft`).
+   * or while the press drawing it is off the calendar (`dragDraft`).
    */
   aside?: boolean;
   /** Whether the add popover is open on it, which it outlives the press that drew it for. */
@@ -207,14 +207,27 @@ export class GridEditsController {
   /**
    * Begins a press that may draw or move an event.
    *
+   * @param at - The pointer-down
    * @param draftFrom - Where it may draw a new one from
    * @param move - The event it may move
    */
-  pressBegan(draftFrom: GridDraft.DraftAnchor | undefined, move: HeldMove | undefined): void {
+  pressBegan(
+    at: PointerEvent,
+    draftFrom: GridDraft.DraftAnchor | undefined,
+    move: HeldMove | undefined,
+  ): void {
+    this._beganAt = this._pointer = at;
     this.pointerDraftFrom = draftFrom ?? null;
     this.heldMove = move ?? null;
     this._ground = this.pressHeld ? this._groundNow() : null;
   }
+
+  /** Where the active press began, and where its pointer was last heard of. */
+  private _beganAt: PointerEvent | null = null;
+  private _pointer: PointerEvent | null = null;
+
+  /** What the days scroll in, heard while a press draws or moves. */
+  private _scrollers: ReadonlyArray<EventTarget> = [];
 
   /** Whether a press is on an hour or an event it may draw or move. */
   get pressHeld(): boolean {
@@ -317,7 +330,7 @@ export class GridEditsController {
   }
 
   /** Where the events area was scrolled when the active drag last placed its day (`_gridDaysInView`). */
-  dragScrollLeft: number | null = null;
+  private _dragScrollLeft: number | null = null;
 
   /** The new event the active press is drawing, if any; see `startDraft`. */
   heldDraft: {
@@ -454,7 +467,7 @@ export class GridEditsController {
     }
     this.dropNew();
     this.heldDraft = { anchor, moved: false, under: this._host.pointerDayHit()?.element ?? null };
-    this.dragScrollLeft = this.daysArea()?.scrollLeft ?? null;
+    this._dragScrollLeft = this.daysArea()?.scrollLeft ?? null;
     this.newShown = {
       times: anchor.allDay
         ? GridDraft.allDayDraft(anchor.timestamp, anchor.timestamp)
@@ -467,8 +480,7 @@ export class GridEditsController {
       saved: false,
       arrived: false,
     };
-    window.addEventListener('keydown', this._draftKeyDown, true);
-    window.addEventListener('pointerdown', this._draftSecondContact, true);
+    this._hearWhileDrawing();
     this.paintNew();
   }
 
@@ -523,22 +535,66 @@ export class GridEditsController {
     if (this.drawingPress && ev.pointerId !== this._host.activePointerId()) this._host.endGesture();
   };
 
+  /** Hears what may end the drawing press, and what scrolls the days under a pointer that rests. */
+  private _hearWhileDrawing(): void {
+    window.addEventListener('keydown', this._draftKeyDown, true);
+    window.addEventListener('pointerdown', this._draftSecondContact, true);
+    // Each by itself: a scroll inside a shadow root is heard nowhere above it.
+    this._scrollers = [document, ...(this._ground?.scrolls.keys() ?? [])];
+    for (const each of this._scrollers) each.addEventListener('scroll', this._scrolled);
+  }
+
+  private _stopHearing(): void {
+    window.removeEventListener('keydown', this._draftKeyDown, true);
+    window.removeEventListener('pointerdown', this._draftSecondContact, true);
+    for (const each of this._scrollers) each.removeEventListener('scroll', this._scrolled);
+    this._scrollers = [];
+  }
+
+  private readonly _scrolled = (): void => {
+    if (this._pointer) this.place(this._pointer);
+  };
+
+  /**
+   * Places what the active press draws or moves by the calendar as it stands now, which may have
+   * scrolled under a pointer that rests, or been left or reached with the release alone. A hold that
+   * stayed where it began stays one, and adds or runs what it would have: only leaving the calendar,
+   * or days that went by sideways, make it anything else.
+   *
+   * @param at - The pointer
+   */
+  place(at: PointerEvent): void {
+    if (!this.drawingPress) return;
+    const began = this._beganAt;
+    const isStill =
+      began !== null &&
+      !(this.heldDraft ? this.heldDraft.moved : this.heldMove?.left) &&
+      Math.hypot(at.clientX - began.clientX, at.clientY - began.clientY) <=
+        Constants.UI.POINTER_MOVE_TOLERANCE;
+    const was = this._dragScrollLeft;
+    const wentBy = was !== null && (this.daysArea()?.scrollLeft ?? was) !== was;
+    if (isStill && !wentBy && !this._isOff(at)) return;
+    if (this.heldDraft) this.dragDraft(at);
+    else this.followMove(at);
+  }
+
   /**
    * Follows the pointer while a new event is drawn: the slot under it in the time area of the
    * day whose column is nearest, or that day in the all-day band, which may be another day
-   * than the one the press began on. Off the card there is no new event: its block goes, and
+   * than the one the press began on. Off the calendar there is no new event: its block goes, and
    * comes back with the pointer.
    *
    * @param at - The pointer
    */
   dragDraft(at: PointerEvent): void {
+    this._pointer = at;
     if (!this.draftStillShown()) return;
     const draft = this.heldDraft;
     const shown = this.newShown;
     if (!draft || !shown) return;
     const { clientX: x, clientY: y } = at;
     const wasOff = shown.aside === true;
-    shown.aside = this._offCard(at);
+    shown.aside = this._isOff(at);
     if (shown.aside) {
       if (wasOff) return;
       draft.moved = true;
@@ -812,8 +868,7 @@ export class GridEditsController {
     if (!this.heldDraft) return;
     this.heldDraft = null;
     this._holdFades();
-    window.removeEventListener('keydown', this._draftKeyDown, true);
-    window.removeEventListener('pointerdown', this._draftSecondContact, true);
+    this._stopHearing();
     if (!this.newShown?.inPopover) this.dropNew();
   }
 
@@ -1157,7 +1212,7 @@ export class GridEditsController {
     }
     this.dropNew();
     move.started = true;
-    this.dragScrollLeft = this.daysArea()?.scrollLeft ?? null;
+    this._dragScrollLeft = this.daysArea()?.scrollLeft ?? null;
     this._host.washDay(undefined);
     const indicator = this._host.holdIndicator();
     if (indicator) {
@@ -1176,8 +1231,7 @@ export class GridEditsController {
       moving: { key: move.key, source: event._source ?? event },
       lane: Lanes.eventLaneKey(event, this._host.effectiveConfig()),
     };
-    window.addEventListener('keydown', this._draftKeyDown, true);
-    window.addEventListener('pointerdown', this._draftSecondContact, true);
+    this._hearWhileDrawing();
     this.paintNew();
   }
 
@@ -1189,7 +1243,7 @@ export class GridEditsController {
    */
   private _gridDaysInView(): { left: number; right: number } | undefined {
     const area = this.daysArea();
-    this.dragScrollLeft = area?.scrollLeft ?? null;
+    this._dragScrollLeft = area?.scrollLeft ?? null;
     return Activation.daysInView(
       area,
       this._host.renderRoot().querySelector('.grid-container > .grid-axis'),
@@ -1206,27 +1260,30 @@ export class GridEditsController {
   }
 
   /**
-   * Whether the pointer of a press that draws or moves is off the card, where letting go changes
-   * nothing (`GridMove.isOffCard`).
+   * Whether the pointer of a press that draws or moves is off the calendar, where letting go changes
+   * nothing (`GridMove.isOffCalendar`).
    */
-  private _offCard(at: PointerEvent): boolean {
-    const card = this._host.renderRoot().querySelector('ha-card');
-    return card !== null && GridMove.isOffCard(card.getBoundingClientRect(), at);
+  private _isOff(at: PointerEvent): boolean {
+    const root = this._host.renderRoot();
+    const card = root.querySelector('ha-card');
+    const sidebar = root.querySelector('.todo-dock > .todo-sidebar')?.getBoundingClientRect();
+    return card !== null && GridMove.isOffCalendar(card.getBoundingClientRect(), at, sidebar);
   }
 
   /**
    * Follows the pointer with the event a press moves: the time area of the day whose column is
-   * nearest, and as many quarter hours up or down as the pointer went (`movedTimes`). Off the card
+   * nearest, and as many quarter hours up or down as the pointer went (`movedTimes`). Off the calendar
    * it is back where it was taken from, which is where letting go there leaves it.
    *
    * @param at - The pointer
    */
   followMove(at: PointerEvent): void {
+    this._pointer = at;
     if (!this.draftStillShown()) return;
     const move = this.heldMove;
     const shown = this.newShown;
     if (!move || !shown) return;
-    if (this._offCard(at)) {
+    if (this._isOff(at)) {
       move.left = true;
       move.blocked = false;
       if (GridDraft.sameSpan(shown.times, move.times)) return;
@@ -1426,10 +1483,7 @@ export class GridEditsController {
       element: move.clickOwner,
       deadline: Date.now() + Constants.TIMING.DERIVED_CLICK_WINDOW,
     });
-    if (!this.heldDraft) {
-      window.removeEventListener('keydown', this._draftKeyDown, true);
-      window.removeEventListener('pointerdown', this._draftSecondContact, true);
-    }
+    if (!this.heldDraft) this._stopHearing();
     const shown = this.newShown;
     if (shown?.moving && !shown.inPopover && !shown.saved) this.dropNew();
   }

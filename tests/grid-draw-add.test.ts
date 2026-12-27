@@ -441,6 +441,27 @@ describe('drawing a new event in a grid', () => {
     },
   );
 
+  it('adds nothing where only the release is off the card, and adds where only that is on it', async () => {
+    const { card, dialogs } = await mount(ADD);
+    placeAt(card.shadowRoot!.querySelector('ha-card')!, {
+      left: 40,
+      top: 0,
+      width: 320,
+      height: 990,
+    });
+    const draw = async (last: number, letGo: number) => {
+      pointer(plane(card, 0), 'pointerdown', X(0), Y(10), 'mouse');
+      pointer(plane(card, 0), 'pointermove', X(0), Y(11), 'mouse');
+      pointer(plane(card, 0), 'pointermove', last, Y(11), 'mouse');
+      pointer(plane(card, 0), 'pointerup', letGo, Y(12), 'mouse');
+      await settle();
+    };
+    await draw(X(0), 500);
+    expect(adds(dialogs)).toEqual([]);
+    await draw(500, X(0));
+    expect(adds(dialogs)).toEqual([[false, AT(17, 10), AT(17, 12, 15)]]);
+  });
+
   it('throws the drawing away for a second finger on a toolbar control, which keeps its press', async () => {
     const { card, dialogs } = await mount({
       ...ADD,

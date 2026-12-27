@@ -6924,7 +6924,7 @@ class CalendarCardPro extends LitElement {
               ? this._filterEmptied(day, eligibility)
               : undefined;
           if (emptied !== undefined) return emptied;
-          if (this._yearDrawn && events.length === 0 && !todos) return this._yearDayEmpty();
+          if (this._yearDrawn && events.length === 0 && !todos) return this._yearDayEmpty(day);
           return MonthRender.renderMonthDayRows(
             ring && ring.page === this._pages.pageShown
               ? Search.ringRows(events, ring.target).rows
@@ -7070,16 +7070,17 @@ class CalendarCardPro extends LitElement {
   }
 
   /** What the list of a day says where a year holds nothing on it, or can't say so yet. */
-  private _yearDayEmpty(): TemplateResult {
+  private _yearDayEmpty(day: Date): TemplateResult {
     const words = Localize.getTranslations(this.effectiveLanguage);
-    const failed = this._shownFailures;
-    const text = !this._year.yearComplete
-      ? words.loading
-      : this._year.noneOfYearLoaded
-        ? `${words.loadFailed} ${this._failedNames(failed).join(', ')}`
-        : failed.length > 0
-          ? words.noEventsLoaded
-          : words.noEvents;
+    const answers = this._year.yearDayAnswers(day);
+    const text =
+      !answers || answers.awaited
+        ? words.loading
+        : answers.none
+          ? `${words.loadFailed} ${this._failedNames(answers.failed).join(', ')}`
+          : answers.failed.length > 0
+            ? words.noEventsLoaded
+            : words.noEvents;
     return html`<div class="month-day-list-empty">
       ${TextDirection.inLanguageDirection(
         text,
@@ -9319,7 +9320,7 @@ class CalendarCardPro extends LitElement {
       window.addEventListener('pointerdown', this._swipe.edgeSecondContact, true);
     }
     this._pointerOnLink = onLink;
-    this._edits.pressBegan(draftFrom, moveFrom);
+    this._edits.pressBegan(ev, draftFrom, moveFrom);
     // A new gesture: whatever click the last one owed has had its chance.
     this._derivedClick = null;
     // Not for a link: capture would retarget the click a tap derives to `ha-card`, and the
@@ -9779,20 +9780,15 @@ class CalendarCardPro extends LitElement {
     let ranOffEvents = false;
     let onDay = false;
     const drew = this._edits.drawingPress;
-    // The days scrolled since the drag last placed its day: read it again where it is let go.
-    const scrolled = this._edits.dragScrollLeft;
-    this._edits.dragScrollLeft = null;
-    if (scrolled !== null && (this._edits.daysArea()?.scrollLeft ?? scrolled) !== scrolled) {
-      if (this._edits.heldMove?.started) this._edits.followMove(ev);
-      else if (this._edits.heldDraft) this._edits.dragDraft(ev);
-    }
+    // Where it is let go counts, on the card as it stands now, whatever the last move showed.
+    this._edits.place(ev);
     // Thrown away, here or by the lines above, it runs nothing else: it was never a tap.
     if (drew && !this._edits.draftStillShown()) return;
     const move = this._edits.heldMove?.started ? this._edits.heldMove : null;
     const moved = move ? this._edits.newShown : null;
     const draft = this._edits.heldDraft;
     const drawn = draft ? this._edits.newShown : null;
-    // Let go off the card, what was drawn is thrown away, as by Escape.
+    // Let go off the calendar, what was drawn is thrown away, as by Escape.
     if (drawn?.aside) {
       this._dropPress();
       return;

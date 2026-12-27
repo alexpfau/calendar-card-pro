@@ -126,6 +126,7 @@ export function renderDateField(field: DateField): TemplateResult {
     <span class="visually-hidden" id=${labelId}>${label}</span>
     <span class="visually-hidden" id=${valueId} lang=${language}>${full}</span>
     <bdi
+      class="date-value"
       aria-hidden="true"
       lang=${!date ? language : format === 'system' ? nothing : numericLanguage}
       >${short}</bdi
