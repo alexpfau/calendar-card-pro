@@ -47,6 +47,9 @@ const DAY = 86400000;
 /** How many days a rule is followed at most: some hundred years. */
 const FOLLOWED = 40000;
 
+/** What Local Calendar names an event it made, which it keeps on Home Assistant's clock; not a file's. */
+const OWN_ID = /^[\da-f]{8}-[\da-f]{4}-[14][\da-f]{3}-[\da-f]{4}-[\da-f]{12}$/;
+
 /** A date or a time as Home Assistant or a rule writes it, on Home Assistant's clock already. */
 function written(text: string | null | undefined): Wall | undefined {
   const parts = /^(\d{4})-?(\d\d)-?(\d\d)(?:T(\d\d):?(\d\d):?(\d\d))?/.exec(text ?? '');
@@ -178,6 +181,9 @@ function lastOfCount(
   // Up to 14.4 a date changed alone stays beside the series' own. The last one is right there with
   // a count one short, and with an end before it would be lost from 14.5 on.
   if (!held || alone.some((each) => each?.day === last)) return undefined;
+  // Up to 14.4 a series kept in a time zone may lose the day before the change as well, which no row
+  // tells of it. One with a count can't be split there at all, and only an end would make it so.
+  if (days.includes(at.day - 1) && !OWN_ID.test(row.uid ?? '')) return undefined;
   // One before all others may be of a part changed earlier.
   const parts = own.some(({ rrule }) => rrule && rrule !== stored);
   if (parts && !ruled.some((each) => each?.day === first)) return undefined;

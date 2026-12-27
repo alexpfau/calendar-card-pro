@@ -29,7 +29,7 @@ type Row = Pick<
 const series = (rrule: string, days: readonly string[], offset = '+00:00'): Row[] =>
   days.map((day) => ({
     summary: 'Swim',
-    uid: 'u-swim',
+    uid: '4d7aa704-023c-11f2-9083-960745467cfe',
     rrule,
     recurrence_id: `${day.replace(/-/g, '')}T160000`,
     start: { dateTime: `${day}T16:00:00${offset}` },
@@ -56,6 +56,8 @@ const allDay = (rows: Row[]): Row[] =>
 /** Without some of its dates, as after deleting them. */
 const without = (rows: Row[], ...gone: number[]) =>
   rows.filter((_, index) => !gone.includes(index));
+/** As a file named it that was brought in. */
+const filed = (rows: Row[]) => rows.map((row) => ({ ...row, uid: '7kq2@calendar.invalid' }));
 /** With one of its dates changed alone, which has no rule any more. */
 const alone = (rows: Row[], at: number) =>
   rows.map((row, index) => (index === at ? { ...row, rrule: null } : row));
@@ -336,6 +338,11 @@ describe(`a series that ends, kept by ical ${TRIED.join(', ')}`, () => {
       expect(await send(rows, 1, title)).not.toHaveProperty('rrule');
     });
 
+    it('does so for a file’s too, where no date is a day before', async () => {
+      const rows = filed(series(`${second};COUNT=3`, days));
+      expect((await send(rows, 1, later)).rrule).toBe(`${second};UNTIL=20270112T235959`);
+    });
+
     it('is sent as it is where a date is missing, since its last may be another', async () => {
       const rows = series(`${second};COUNT=4`, days);
       expect((await send(rows, 1, later)).rrule).toBe(`${second};COUNT=4`);
@@ -379,6 +386,8 @@ describe(`a series that ends, kept by ical ${TRIED.join(', ')}`, () => {
       // Which day the last moves to can't be told of a rule the popover can't show.
       ['a rule it can’t show, moved', series(FIRST_MONDAYS, mondays), 1, back, FIRST_MONDAYS],
       ['a rule it can’t show, for another', series(FIVE, week), 1, everyDay, 'FREQ=DAILY;COUNT=5'],
+      // Up to 14.4.0 one a file keeps in a time zone would lose the day before, instead of failing.
+      ['days on end from a file', filed(series(FIVE, week)), 2, later, FIVE],
       ['the last date deleted', without(nine(), 8), 1, later, NINE],
       ['the first date deleted', without(nine(), 0), 1, later, NINE],
       ['a deleted anniversary', without(allDay(series(SEVEN, years(7))), 6), 1, nextDay, SEVEN],
