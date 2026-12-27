@@ -98,6 +98,23 @@ const beginsOn = ({ start, _source }: CalendarEventData): string => {
 const waitingIn = ({ load }: Shown): string[] =>
   [...load.pending.keys()].filter((id) => !load.answered.has(id));
 
+/** How a year's calendars answered. */
+const answersOf = (shown: Shown): YearAnswers => ({
+  failed: [...shown.load.failed],
+  retried: [...shown.load.retried],
+  waiting: waitingIn(shown),
+});
+
+/** What a year's calendars say of a day without events. */
+export interface YearAnswers {
+  /** The calendars that failed and weren't asked again since. */
+  readonly failed: ReadonlyArray<string>;
+  /** Those asked again since they failed, still to answer. */
+  readonly retried: ReadonlyArray<string>;
+  /** Those still to answer for the first time. */
+  readonly waiting: ReadonlyArray<string>;
+}
+
 /** One card's years. */
 export class YearEvents {
   /**
@@ -259,11 +276,29 @@ export class YearEvents {
     }, getCacheDuration(first.ask.config));
   }
 
-  /** Whether a calendar the year draws has still to answer for the first time. */
+  /** Whether a calendar the year draws has still to answer, for the first time or since it failed. */
   get loading(): boolean {
     return this._onScreen.some(({ ask, load }) =>
-      [...this._drawn(ask)].some((id) => load.pending.has(id) && !load.answered.has(id)),
+      [...this._drawn(ask)].some(
+        (id) => load.retried.has(id) || (load.pending.has(id) && !load.answered.has(id)),
+      ),
     );
+  }
+
+  /** How the calendars of each year on screen answered. */
+  get answers(): ReadonlyArray<YearAnswers> {
+    return this._onScreen.map(answersOf);
+  }
+
+  /**
+   * The same of one year, loaded ahead or on screen.
+   *
+   * @param key - Its window's key
+   * @returns How they answered, or undefined for a year that isn't there
+   */
+  answersFor(key: string): YearAnswers | undefined {
+    const shown = this._shown.find(({ ask }) => ask.window.key === key);
+    return shown && answersOf(shown);
   }
 
   /** The calendars that have still to answer for the first time, those the year doesn't draw too. */

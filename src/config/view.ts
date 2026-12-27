@@ -1613,11 +1613,12 @@ export function summaryLines(config: Types.Config): Types.SummaryLines | undefin
 export const isColumnList = (config: Types.Config): boolean =>
   (blockValues(config, 'list') as Types.SummaryBlock | undefined)?.mode === 'column_list';
 
-/** How wide Column List's columns are where nobody wrote a width. */
+/** How wide Column List's columns are unless their author says. */
 export const COLUMN_LIST_WIDTH = '260px';
 
 /**
- * How wide each of Column List's columns is, as a CSS length.
+ * How wide each of Column List's columns is, whatever the card's width, as written: larger text makes it
+ * wider.
  *
  * @param config - Configuration as `config/v8/runtime.ts` hands it on
  * @returns The width: `agenda.column_list.column_width`, or the default where it is no length

@@ -14,7 +14,7 @@ import { computedPx } from './content-box';
  * What the stylesheet multiplies the list's date column by, and lengths in pixels that hold text: a
  * small month's gutter, a low grid's dates. Unwritten, 1.
  */
-const TEXT_ZOOM = '--calendar-card-text-zoom';
+export const TEXT_ZOOM = '--calendar-card-text-zoom';
 
 /**
  * An em as large as the text is drawn, for a box that holds one line of it: today's tile, a cut line.

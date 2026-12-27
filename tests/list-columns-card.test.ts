@@ -20,6 +20,12 @@ import * as EventUtils from '../src/utils/events';
 import * as Loader from '../src/utils/todos-loader';
 import '../src/calendar-card-pro';
 
+// Two columns on a card 960px wide, whatever the default.
+vi.mock('../src/config/view', async (load) => ({
+  ...(await load<typeof import('../src/config/view')>()),
+  columnListWidth: () => size.column,
+}));
+
 vi.mock('../src/utils/logger', () => ({
   warn: vi.fn(),
   error: vi.fn(),

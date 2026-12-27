@@ -12,8 +12,11 @@ import { vi } from 'vitest';
 
 vi.mock('../../src/utils/dialogs-loader', async (importOriginal) => {
   const loader = await importOriginal<typeof import('../../src/utils/dialogs-loader')>();
-  const { STAMP, openDateFieldPicker } = await import('../../src/dialogs/index');
-  loader.setDialogsImporter(async () => ({ STAMP, install: () => ({ openDateFieldPicker }) }));
+  const { STAMP, openDateFieldPicker, showNotice } = await import('../../src/dialogs/index');
+  loader.setDialogsImporter(async () => ({
+    STAMP,
+    install: () => ({ openDateFieldPicker, showNotice }),
+  }));
   await loader.loadDialogs('http://localhost/calendar-card-pro-dev.js');
   return loader;
 });

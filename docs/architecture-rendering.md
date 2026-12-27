@@ -439,14 +439,17 @@ measured for it, and it is written by a move of the card's alone, never under a 
 - **Heights are kept by the day,** and only a part that was never read, or draws something else, is measured. The
   columns around those in view are drawn once the browser has painted.
 - **The days** (`rendering/list-days.ts` › `ListDays`) are the card's page and loads on either side
-  (`months-held.ts` › `MonthsHeld`), grouped together. Whether a day is known is asked per calendar: an event comes
-  from the first load that heard from its calendar, so one another load failed for is never lost. The loads are laid
-  from the start on, by what two screens take and never by `days_to_show`, which only decides what the card's own page
-  asks for, as every layout shares it. After a year without an event it asks no further that way, and the end says
-  how far it looked, or which calendar failed among those days (`_unheard`).
+  (`months-held.ts` › `MonthsHeld`), grouped together. What is known is asked per calendar: a day has what the load
+  that heard from it last says, so an event another load failed for is never lost, and a page read before never
+  covers what came since. The loads are laid from the start on, by what two screens take and never by
+  `days_to_show`, which only decides what the card's own page asks for, as every layout shares it.
+- **The search ends by the dates alone** (`_lastBefore`): where nothing comes for longer than a year after the last
+  event, wherever a load happened to reach. The end says how far it looked, or which calendar failed among those days
+  (`_unheard`).
 - **What is held has a bound,** however far a reader goes: three screens on either side, or a year where those hold
   fewer days, and one load more (`_farthest`). That is up to eight loads. The heights go with their days. A refresh
-  asks for the load being read first and for the others two at a time, and the subscriptions are those of the loads.
+  asks for the load being read first and for the others two at a time. The subscriptions are those of the loads, opened
+  again after a refresh or a write closed them (`MonthsHeld._follow`).
 - **Tab stays in view.** What stands in the columns around it is taken out of the tab order and hidden from a screen
   reader (`ListColumnsController._veil`). Focus in a column that left goes to the first item in view at rest.
 - **The card's page follows at rest** (`PagesController.adoptPage`), so everything that goes by the page goes by
