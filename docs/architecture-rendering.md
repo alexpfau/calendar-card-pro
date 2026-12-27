@@ -107,7 +107,8 @@ the warning names a fault to fix.
   (`PagesController.adoptPage`), so home, the add button, a refresh and live updates are the reader's.
   Where the card turns no pages (`_runsOn`), the list ends with the page's six weeks, and they stand.
 - **The same list under the weeks** (`MonthController.listsUnder`, `month → day_list → narrow_scroll`)
-  is drawn by the same three modules: a run knows how many weeks it shows, six or the one being read
+  runs on by itself at full size, and on a card that is wide itself (`_underOnWide`) and as tall as the list beside them
+  asks (`_underFitsIn`), so an open to-do sidebar changes where the list stands and not what it does. It is drawn by the same three modules: a run knows how many weeks it shows, six or the one being read
   (`MonthRun.foldRun`), and every rule takes that number. There the box is as tall as its weeks, which
   are as tall as their days and measured once for a width and a font (`weekPx`). `_syncUnder` reads the
   room the card's own height leaves, never what is drawn: whether all six weeks leave the list a row,

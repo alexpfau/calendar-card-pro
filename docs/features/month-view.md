@@ -136,7 +136,8 @@ In the visual editor it is **Scroll Through Dates**, under **Modes** on Month's 
 ::: details When the List Goes Under the Month
 
 - Where the card has less than about 320 pixels for it.
-- Beside an open [to-do sidebar](/features/todos#the-sidebar), on a card narrower than about 870 pixels.
+- Beside an open [to-do sidebar](/features/todos#the-sidebar), on a card narrower than about 870 pixels. It
+  [goes on there](#reading-on-under-the-month) as it does beside the month, and keeps the day you are reading.
 - Without the toolbar's [date navigation](/features/header-toolbar#paging-through-dates) it stays beside the month, and
   ends with the six weeks shown.
 
@@ -170,7 +171,7 @@ which width.
 
 - Once narrow, a card turns wide again 28 pixels later, so it never goes back and forth.
 - An open [to-do sidebar](/features/todos#the-sidebar) takes its width from the month, which may turn narrow until it is
-  closed.
+  closed. Its list then [goes on day after day](#reading-on-under-the-month).
 - The [add button](/features/actions#add-event-button) dates a new event on the chosen day.
 - On a card too low for a list, the weeks stand alone, and a press on a day opens the [Day Panel](#the-day-panel).
 - Where larger text leaves no room for a weekday, on a phone set to it or with a large `weekday_font_size`, all seven go to
@@ -181,9 +182,11 @@ which width.
 ### Reading On Under the Month
 
 At [full size](/features/actions#opening-the-card-full-size), the list under a small month goes on day after day as well.
-**Show week** folds the month to one week, so that most of the card is list, and **Show month** brings it back.
+So it does on a card that is wide itself, while an open [to-do sidebar](/features/todos#the-sidebar) leaves the list no
+room beside the month. **Show week** folds the month to one week, so that most of the card is list, and **Show month**
+brings it back.
 
-On a dashboard, turn it on for a wall tablet whose page never scrolls:
+A narrow card, such as one on a phone, shows one day at a time. Turn it on there for a wall tablet whose page never scrolls:
 
 ```yaml
 view: month
@@ -193,11 +196,22 @@ month:
     narrow_scroll: 'on'
 ```
 
-| Option                             | Type   | Default | Description                                                                               |
-| ---------------------------------- | ------ | ------- | ----------------------------------------------------------------------------------------- |
-| `month → day_list → narrow_scroll` | string | `auto`  | `auto`: at full size alone. `'on'`: on a dashboard too. `'off'`: always one day at a time |
+| Option                             | Type   | Default | Description                                                                                      |
+| ---------------------------------- | ------ | ------- | ------------------------------------------------------------------------------------------------ |
+| `month → day_list → narrow_scroll` | string | `auto`  | `auto`: at full size and on a wide card. `'on'`: on a narrow one too. `'off'`: one day at a time |
 
 On a page that does scroll, a finger on the list then moves the list and not the page.
+
+In the visual editor it is **Day List Under the Month**, under **Modes** on Month's **How It Opens**.
+
+::: details When a Card Counts as Wide
+
+- From 594 pixels of its own width, whatever the to-do sidebar takes of it. Once narrow, it is wide again from 622.
+- A wide card with less than about 320 pixels for the list, such as one on a phone held sideways, shows one day at a time,
+  with the sidebar open or closed.
+- With `month → scroll: 'off'` a wide card shows one day at a time as well, under the month as beside it.
+
+:::
 
 ## 🟦 Bars & Lines
 

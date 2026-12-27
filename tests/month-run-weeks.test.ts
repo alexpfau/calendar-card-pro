@@ -948,6 +948,130 @@ describe('a list that runs on under the weeks', () => {
   });
 });
 
+describe('a list under the weeks of a card that is wide itself', () => {
+  /** What the list is: beside the weeks or under them and running on, or one day under them. */
+  const form = (card: CardUnderTest) => {
+    const root = card.shadowRoot!;
+    if (root.querySelector('.month-container:not(.month-narrow)')) return 'wide';
+    if (!root.querySelector('.month-days')) return 'one day';
+    return root.querySelector('.month-under') ? 'under' : 'beside';
+  };
+  const listsOpen = (card: CardUnderTest) =>
+    $(card, '[aria-controls="todo-sidebar"]').getAttribute('aria-expanded');
+  const toggleLists = async (card: CardUnderTest) => {
+    $(card, '[aria-controls="todo-sidebar"]').click();
+    await settle(card, REST);
+  };
+  const selected = (card: CardUnderTest) =>
+    card.shadowRoot!.querySelector('.month-selected') &&
+    keyOf(card.shadowRoot!.querySelector('.month-selected')!);
+  const sized = async (card: CardUnderTest, width: number, px = lab.areaPx) => {
+    lab.areaPx = px;
+    for (const heard of lab.widths) heard(width);
+    await settle(card, REST);
+  };
+  /** A card with to-do lists, closed at first. */
+  const withLists = async (month: Record<string, unknown>, width = 820) => {
+    const fake = fakeTodoHass({ lists: { [CHORES]: '1' } });
+    const own = hass();
+    const states = { ...own.states, ...fake.hass.states };
+    lab.given = { ...fake.hass, callApi: own.callApi, states } as never;
+    const card = await mount(month, width, {
+      profiles: [{ ...CONFIG.profiles[0], todo_lists: [CHORES] }],
+      todos: { sidebar: 'closed' },
+    });
+    fake.push(CHORES, [pushed('1', 'Buy milk')]);
+    await settle(card, REST);
+    expect(listsOpen(card)).toBe('false');
+    return card;
+  };
+
+  it('goes on under them while the to-do lists are open, and keeps the day read as they close', async () => {
+    lab.areaPx = 900;
+    const card = await withLists({ mode: 'day_list' });
+    expect(form(card)).toBe('beside');
+    const height = card._cardSize('month');
+    await read(card, '2026-11-19', '2026-11-23');
+    await toggleLists(card);
+    expect([listsOpen(card), form(card), selected(card)]).toEqual(['true', 'under', '2026-11-23']);
+    expect(card._cardSize('month')).toEqual(height);
+    await read(card, '2026-11-24', '2026-11-26');
+    await settle(card, REST);
+    await toggleLists(card);
+    expect([listsOpen(card), form(card), selected(card)]).toEqual([
+      'false',
+      'beside',
+      '2026-11-26',
+    ]);
+  });
+
+  it.each(['full_month', 'weeks'])('does so in place of %s', async (mode) => {
+    lab.areaPx = 900;
+    const card = await withLists({ mode });
+    expect(form(card)).toBe('wide');
+    await toggleLists(card);
+    expect(form(card)).toBe('under');
+    await read(card, '2026-11-19', '2026-12-03');
+    await settle(card, REST);
+    await toggleLists(card);
+    expect(form(card)).toBe('wide');
+    expect(words($(card, '.toolbar-month-text'))).toBe(
+      mode === 'weeks' ? 'November 2026' : 'December 2026',
+    );
+  });
+
+  it.each([
+    { mode: 'day_list', scroll: 'off' },
+    { mode: 'full_month', scroll: 'off' },
+    { mode: 'weeks', scroll: 'off' },
+    { mode: 'day_list', day_list: { narrow_scroll: 'off' } },
+  ])('shows one day where the dates are not to scroll: %j', async (month) => {
+    lab.areaPx = 900;
+    const card = await withLists(month);
+    await toggleLists(card);
+    expect(form(card)).toBe('one day');
+  });
+
+  it('shows one day on a card too low for the list beside the weeks, the to-do lists open or not', async () => {
+    lab.areaPx = 300;
+    const card = await withLists({ mode: 'day_list' });
+    expect(form(card)).toBe('one day');
+    await toggleLists(card);
+    expect(form(card)).toBe('one day');
+    document.body.replaceChildren();
+    localStorage.clear();
+    // By the lines of that list: a little more to begin than to stay.
+    lab.areaPx = 330;
+    const taller = await withLists({ mode: 'day_list' });
+    await toggleLists(taller);
+    const forms: string[] = [];
+    for (const px of [330, 310, 300]) {
+      await sized(taller, 820, px);
+      forms.push(`${px} ${form(taller)}`);
+    }
+    expect(forms).toEqual(['330 under', '310 under', '300 one day']);
+  });
+
+  it('goes by the one wide line, read off the card, and keeps the day read across it', async () => {
+    lab.areaPx = 900;
+    // Narrow by its own line, so the list is under the weeks whatever the card's width.
+    const card = await mount({ mode: 'full_month', min_day_width: 120 }, 800);
+    expect(form(card)).toBe('under');
+    await read(card, '2026-11-19', '2026-11-24');
+    const forms: string[] = [];
+    for (const width of [594, 593, 621, 622]) {
+      await sized(card, width);
+      forms.push(`${width} ${form(card)} ${selected(card)}`);
+    }
+    expect(forms).toEqual([
+      '594 under 2026-11-24',
+      '593 one day 2026-11-24',
+      '621 one day 2026-11-24',
+      '622 under 2026-11-24',
+    ]);
+  });
+});
+
 describe('today’s overdue entry in the heading of a list under the weeks', () => {
   /** The list on today, one to-do two days late, in a line of that many pixels. */
   const late = async (line: number) => {

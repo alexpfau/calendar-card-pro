@@ -207,7 +207,7 @@ export function setUpLab(): void {
       'ResizeObserver',
       class {
         constructor(heard: (entries: unknown[]) => void) {
-          lab.widths.push((width) => heard([{ contentRect: { width } }]));
+          lab.widths.push((width) => heard([{ target: document.body, contentRect: { width } }]));
         }
         observe(): void {}
         unobserve(): void {}
