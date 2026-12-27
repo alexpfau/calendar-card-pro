@@ -95,9 +95,9 @@ the warning names a fault to fix.
   a screen reader (`veilWeeks`): a move sets
   its scroll position once, on a whole week, and slides the weeks there. It snaps by no CSS, since the
   weeks drawn are exchanged under what the browser snapped to. A hand scrolls the box as the browser
-  does it (`MonthRun.runTop`, `browsedMonth`): the day read and the page stay, the heading goes by the
-  week nearest the top, where they would come to rest, and the weeks go back to where they waited. What
-  is hidden from a screen reader goes by the exact place instead. The way back stands under the last
+  does it (`MonthRun.runTop`, `browsedMonth`): the day read and the page stay, the heading and the
+  days that stand back go by the month most of the days in view are in (`Paging.monthInView`), and the weeks go back to
+  where they waited. The way back stands under the last
   week's marks, measured after every draw, or takes that week's place where they reach down to it
   (`_makeRoom`). `months-held.ts` loads the months
   beside the page as the pages they are, from the page store, follows them live, and drops them with

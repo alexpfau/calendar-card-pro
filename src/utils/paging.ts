@@ -375,18 +375,55 @@ export function rangeContains(range: PageRange, date: Date): boolean {
  */
 export function majorityMonth(range: PageRange): Date {
   const days = Math.max(1, Math.floor(range.days));
+  return mostDays(range.start, days, addDays(range.start, Math.floor(days / 2)));
+}
+
+/** Less of a day than a scroll by one pixel shows, in {@link monthInView}. */
+const NO_DAY = 0.05;
+
+/**
+ * The month most of the days in view belong to, in weeks scrolled by hand: a row partly in view counts
+ * by as much as is seen of it. On a tie the month named before stays, so the name never goes back and
+ * forth.
+ *
+ * @param top - The first day of the first week in view, wholly or in part
+ * @param into - How much of that week is scrolled past, from 0 up to 1
+ * @param weeks - How many weeks are in view
+ * @param named - Any day of the month named before
+ * @returns The first day of the month
+ */
+export function monthInView(top: Date, into: number, weeks: number, named: Date): Date {
+  const last = Math.ceil(into + weeks) - 1;
+  const seen = (week: number): number => Math.min(week + 1, into + weeks) - Math.max(week, into);
+  return mostDays(top, 7 * (last + 1), named, (day) => seen(Math.floor(day / 7)));
+}
+
+/**
+ * The month with the most of some days.
+ *
+ * @param start - The first of them
+ * @param days - How many
+ * @param stays - Any day of the month that wins a tie
+ * @param share - How much each counts, by its number from 0
+ * @returns The first day of that month, at local midnight
+ */
+function mostDays(
+  start: Date,
+  days: number,
+  stays: Date,
+  share: (day: number) => number = () => 1,
+): Date {
   const counts = new Map<number, number>();
+  const monthOf = (day: Date): number => Zone.year(day) * 12 + Zone.month(day);
   for (let i = 0; i < days; i++) {
-    const day = addDays(range.start, i);
-    const month = Zone.year(day) * 12 + Zone.month(day);
-    counts.set(month, (counts.get(month) ?? 0) + 1);
+    const month = monthOf(addDays(start, i));
+    counts.set(month, (counts.get(month) ?? 0) + share(i));
   }
   const most = Math.max(...counts.values());
-  const middle = addDays(range.start, Math.floor(days / 2));
-  const middleMonth = Zone.year(middle) * 12 + Zone.month(middle);
+  const own = monthOf(stays);
   const month =
-    counts.get(middleMonth) === most
-      ? middleMonth
+    (counts.get(own) ?? 0) >= most - NO_DAY
+      ? own
       : [...counts].find(([, count]) => count === most)![0];
   return Zone.at(Math.floor(month / 12), month % 12, 1);
 }

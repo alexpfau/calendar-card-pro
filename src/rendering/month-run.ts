@@ -14,7 +14,7 @@ import * as ViewConfig from '../config/view';
 import * as Dates from '../utils/dates';
 import * as FormatUtils from '../utils/format';
 import { FOLLOW, drawnFrom, followWeek } from '../utils/month-follow';
-import { KeptDay, type PageRange } from '../utils/paging';
+import { KeptDay, type PageRange, monthInView } from '../utils/paging';
 import * as Zone from '../utils/zone';
 
 /** What the running month asks of the card. */
@@ -41,7 +41,7 @@ export interface RunDay {
 
 /** What a running month draws. */
 export interface RunView {
-  /** The 1st of the month being read, which the heading names. */
+  /** The 1st of the month the heading names: the one being read, or while the weeks are browsed the one most in view. */
   readonly named: Date;
   /** The month the others stand back from: that one, but among a card's own number of weeks. */
   readonly dims: Date | null;
@@ -318,11 +318,15 @@ export class MonthRun {
   }
 
   /**
-   * The month of the week on top, by its last day: of two weeks a hand has there, the one the more of
-   * is seen, which is where they would come to rest. Null unless the weeks are browsed.
+   * The month most of the days in view are in, as the weeks stand, and between two alike the one named
+   * already. Null unless the weeks are browsed.
    */
   get browsedMonth(): Date | null {
-    return this._browse.day && monthFrom(Dates.addDays(this._browse.day, 6));
+    const top = this._browse.day;
+    if (!top) return null;
+    const past = Math.floor(this._part);
+    const first = Dates.addDays(top, 7 * past);
+    return monthInView(first, this._part - past, this._rows, new Date(this._named));
   }
 
   private _browseTo(at: number, rests: boolean): void {

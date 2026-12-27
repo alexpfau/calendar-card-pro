@@ -341,3 +341,40 @@ describe('the load where month is reachable', () => {
     expect(window(load, MONDAY)).toEqual(expected);
   });
 });
+
+describe('the month most of the days in view belong to', () => {
+  const NOVEMBER = new Date(2026, 10, 1);
+
+  it.each([1, 2, 3, 4, 5, 6])(
+    'is counted day by day over %i weeks, wherever they begin',
+    (weeks) => {
+      for (let week = 0; week < 110; week += 1) {
+        const top = new Date(2026, 0, 5 + 7 * week);
+        const days = new Map<string, number>();
+        for (let day = 0; day < 7 * weeks; day += 1) {
+          const month = key(new Date(2026, 0, 5 + 7 * week + day)).slice(0, 7);
+          days.set(month, (days.get(month) ?? 0) + 1);
+        }
+        const most = Math.max(...days.values());
+        const alike = [...days.keys()].filter((month) => days.get(month) === most);
+        // Named before by one of them, by the others, or by a month out of view.
+        for (const before of [...days.keys(), '2025-01']) {
+          const named = Paging.monthInView(top, 0, weeks, new Date(`${before}-15T12:00:00`));
+          expect(key(named)).toBe(`${alike.includes(before) ? before : alike[0]}-01`);
+        }
+      }
+    },
+  );
+
+  it('counts a week partly in view by what is seen of it', () => {
+    // One week from Monday, October 26: six days of October, then one of November and a week of it.
+    const at = (into: number) => key(Paging.monthInView(new Date(2026, 9, 26), into, 1, NOVEMBER));
+    expect([0, 0.3, 0.4, 0.5, 0.9].map(at)).toEqual([
+      '2026-10-01',
+      '2026-10-01',
+      '2026-10-01',
+      '2026-11-01',
+      '2026-11-01',
+    ]);
+  });
+});

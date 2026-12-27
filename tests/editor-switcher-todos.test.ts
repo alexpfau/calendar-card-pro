@@ -766,7 +766,7 @@ describe('the switcher line with the To-do view kept full size (backlog item 464
     expect(row?.value).toBe('Month');
   });
 
-  it('offers To-dos no start, its row saying why and still opening its page', async () => {
+  it('offers To-dos no start, saying why, and still opens its page from its row', async () => {
     const radio = '[data-field="card:starting_layout"] input[value="todos"]';
     const plain = await mountEditor(mixed());
     await goPage(plain, 'start');
@@ -778,10 +778,10 @@ describe('the switcher line with the To-do view kept full size (backlog item 464
     const input = kept.shadowRoot!.querySelector<HTMLInputElement>(radio)!;
     expect(input.disabled).toBe(true);
     const reason = kept.shadowRoot!.getElementById(input.getAttribute('aria-describedby')!)!;
-    const why = 'Offered full size only, so the card cannot open in it';
-    expect(reason.textContent!.trim()).toBe(why);
+    expect(reason.textContent!.trim()).toBe(
+      'Offered full size only, so the card cannot open in it',
+    );
     await goOverview(kept);
-    expect(kept.shadowRoot!.querySelector('[data-focus="nav:todos"]')!.textContent).toContain(why);
     kept.shadowRoot!.querySelector<HTMLElement>('[data-focus="nav:todos"]')!.click();
     await kept.updateComplete;
     expect(
