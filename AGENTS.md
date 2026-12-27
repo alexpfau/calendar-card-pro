@@ -2524,6 +2524,15 @@ In and full size's two as well (`START_FIELDS`).
 The choices come from `schemas/layout.ts`: `startOptions` for layouts, and `modeOptions` for modes, whose
 pictures and lines are the card's own mode menu's (`config/v8/modes.ts`). A new mode brings its line under
 `modes.line.*`; `tests/editor-starts.test.ts` holds it to the card's words.
+
+**Agenda's Opens In has a choice that is no mode**: List in Columns, on its page, at full size and in
+Quick Setup, never for a narrow card. The working form's `start` stays `list`, so read what is shown
+through `list-in-columns.ts` › `opensInColumns` and write through `columnsWrite`, which takes back only
+the `auto` this choice wrote. List picked over a number takes the number out and keeps it for the
+session, rather than write `columns: 1`, which takes List in Columns from the viewers' menu; at full
+size, where the card's columns come through, it writes an empty `columns:`. Words for a start go through
+`_startMode` with the surface they are for.
+
 Starting Layout is a synthetic field over `view` (`synthetic.ts` › `starting_layout`) that knows
 layouts, not views: `agenda` for either of Agenda's. Never import `workspace.ts` there, which imports
 it: the build refuses the cycle, and neither `tsc` nor the suite does. Which of the two starts the

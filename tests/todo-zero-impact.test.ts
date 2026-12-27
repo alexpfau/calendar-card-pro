@@ -422,6 +422,9 @@
  * is read a few times less. In the editor the same lines stand in another order, in Agenda's bar and
  * its lists of modes, the line under it and the search index's words.
  *
+ * List in Columns as something Agenda opens in (backlog item 1008) adds its choice to Opens In, in
+ * `editor-layout-agenda-opening`, and to that setting's words in search.
+ *
  * The overview's rows then say what each is for and no longer what is set (backlog item 1001), which
  * moves editor records alone. `editor-overview` loses the line under each layout and has what the pages
  * hold in the rows of Start & Layout Switcher and Full-Size Settings. The rest moved by the editor's

@@ -17,7 +17,7 @@ import {
 } from './helpers/editor-host';
 import { searchIndex } from './helpers/search-index';
 import type * as Types from '../src/config/types';
-import { PICKABLE, modeRow } from '../src/config/v8/modes';
+import { PICKABLE, choiceRow } from '../src/config/v8/modes';
 import { composeFullSize } from '../src/config/v8/overlay';
 import { layoutModes } from '../src/config/v8/resolve';
 import type { FieldId } from '../src/rendering/editor/field-index';
@@ -358,7 +358,7 @@ describe('the two starts, in words', () => {
 
 describe('where something opens, as a list of radios', () => {
   const OPENS: ReadonlyArray<readonly [string, FieldId, ReadonlyArray<string>]> = [
-    ['Agenda', 'layout:list.start', ['list', 'day_cards', 'summary']],
+    ['Agenda', 'layout:list.start', ['list', 'list_columns', 'day_cards', 'summary']],
     ['Grid', 'layout:time_grid.start', ['day', 'days']],
     ['Month', 'layout:month.start', ['month', 'week', 'day_list']],
     ['Year', 'card:year.start', ['planner', 'month_columns', 'dates']],
@@ -435,9 +435,9 @@ describe('where something opens, as a list of radios', () => {
   });
 
   it('says of each mode what the card’s own mode menu says', () => {
-    for (const mode of PICKABLE) {
+    for (const mode of [...PICKABLE, 'list_columns'] as const) {
       if (mode === 'full_month') continue;
-      const { line } = modeRow(mode);
+      const { line } = choiceRow(mode);
       expect([mode, EDITOR_STRINGS[`modes.line.${mode}`]]).toEqual([
         mode,
         en[line as keyof typeof en],

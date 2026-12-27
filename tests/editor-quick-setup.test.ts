@@ -1052,7 +1052,18 @@ describe('Quick Setup', () => {
 
     // Another start asks for its own modes, and the switcher keeps it.
     await click(editor, '[role="radiogroup"] [value="agenda"]');
-    expect(choices(editor, mode)).toEqual(['✓ List', '○ Day Cards', '○ Summary']);
+    // The Hub's List runs in columns, until the plain one is picked.
+    const starts = (picked: string) =>
+      ['List', 'List in Columns', 'Day Cards', 'Summary'].map(
+        (each) => `${each === picked ? '✓' : '○'} ${each}`,
+      );
+    expect(choices(editor, mode)).toEqual(starts('List in Columns'));
+    await click(editor, `${mode} [value="list"]`);
+    expect(choices(editor, mode)).toEqual(starts('List'));
+    expect(shownConfig(editor)).not.toHaveProperty('agenda.list.columns');
+    await click(editor, `${mode} [value="list_columns"]`);
+    expect(choices(editor, mode)).toEqual(starts('List in Columns'));
+    expect(shownConfig(editor)).toMatchObject({ agenda: { list: { columns: 'auto' } } });
     await click(editor, `${mode} [value="day_cards"]`);
     await click(editor, `${offers} [value="year"]`);
     expect(choices(editor, offers)).toEqual([

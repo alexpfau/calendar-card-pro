@@ -33,6 +33,7 @@ import {
   otherLines,
   settled,
 } from './layout-lines';
+import { isList } from './list-in-columns';
 import * as Profiles from './profiles';
 import * as People from './quick-setup-people';
 import * as Routing from './routing';
@@ -129,6 +130,10 @@ export interface QuickSetupAnswers {
   /** What a wide card opens in, and the mode it opens that layout in. */
   readonly layout: Layout;
   readonly mode: Mode;
+  /**
+   * Whether List, as what Agenda opens in, has its days in columns; unset, as the story draws it.
+   */
+  readonly columns?: boolean;
   /** `narrow:` as the YAML writes it, where a narrow card opens in something else. */
   readonly narrow?: Readonly<Record<string, unknown>>;
   /**
@@ -636,9 +641,11 @@ function answeredYaml(
     else yaml.views = [...answers.layouts];
   }
   const own = layout === 'agenda' ? storyById(answers.story).startingIn?.[mode] : undefined;
-  if (own !== undefined) {
+  // What the story makes of List in columns says nothing of a plain List.
+  if (own !== undefined && !(answers.columns === false && Helpers.hasOwn(own, 'columns'))) {
     yaml.agenda = { ...blockOf(yaml, 'agenda'), [mode]: structuredClone(own) };
   }
+  answerColumns(answers, yaml);
   answerYear(opening, answers, yaml);
   answerShared(answers, yaml);
   return yaml;
@@ -648,6 +655,25 @@ const blockOf = (yaml: Readonly<Record<string, unknown>>, key: string): Record<s
   const block = yaml[key];
   return Helpers.isConfigBlock(block) ? block : {};
 };
+
+/** Puts List's days in columns, or in one, where a card that opens in List was told which. */
+function answerColumns(
+  { layout, mode, columns }: QuickSetupAnswers,
+  yaml: Record<string, unknown>,
+): void {
+  if (columns === undefined || !isList({ layout, mode })) return;
+  const agenda = { ...blockOf(yaml, 'agenda') };
+  const list = { ...blockOf(agenda, 'list') };
+  if (columns) {
+    list.columns ??= 'auto';
+    // Lanes would stand in their place.
+    if ((list.lanes ?? agenda.lanes ?? yaml.lanes) === true) list.lanes = false;
+  } else delete list.columns;
+  if (Object.keys(list).length > 0) agenda.list = list;
+  else delete agenda.list;
+  if (Object.keys(agenda).length > 0) yaml.agenda = agenda;
+  else delete yaml.agenda;
+}
 
 /** Puts what was answered about a year on a story: its calendars, and in the story of one the rest. */
 function answerYear(
@@ -733,6 +759,7 @@ export function withLayout(
     ...answers,
     layout,
     mode: opens,
+    columns: undefined,
     ...(layouts && !layouts.includes(layout) && { layouts: [...layouts, layout] }),
   };
 }

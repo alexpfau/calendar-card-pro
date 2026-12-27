@@ -475,6 +475,8 @@ const ALL_LINES = 'all';
 export const asPicked = (name: string, value: unknown): unknown => {
   if (value === 0 && name === 'lines') return ALL_LINES;
   if (value === 0 && name === 'max_rows') return ROWS_ALL;
+  // At full size an empty line keeps the card's columns out (`list-in-columns.ts`).
+  if (value === null && name === 'columns') return NO_COLUMNS;
   return value === 1 && name === 'start_month' ? 'january' : value;
 };
 

@@ -259,6 +259,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
     'Offered full size and on narrow cards only, so a wide card cannot open in it',
   // A line about each mode where something can open in it, in the words of the card's own mode menu.
   'modes.line.list': 'Events in order',
+  'modes.line.list_columns': 'Runs on, column by column',
   'modes.line.summary': 'Each day in short lines',
   'modes.line.day_cards': 'A column per day',
   'modes.line.day': 'One day, hour by hour',
@@ -280,6 +281,8 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'layouts.offer': 'Offer {layout}',
   // Start & Layout Switcher. A start in a sentence: "Agenda (Day Cards)".
   'start.layout_mode': '{layout} ({mode})',
+  // Why Opens In can't be List in Columns: lanes stand before List's columns.
+  'start.needs_lanes_off': 'Needs Calendar Lanes off for List',
   'start.opens_in': '{layout} opens in {mode}, set with the modes viewers can pick:',
   'start.modes_link': '{layout} Modes',
   // The lines of the first choices, which follow another setting.
@@ -792,7 +795,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'quick_setup.opens_in': '{layout} Opens In',
   // What tells Agenda's three modes apart, under them. The names are the modes' own.
   'quick_setup.agenda_modes':
-    '{list} reads events in order, {day_cards} compares days side by side, and {summary} gives each day a short block.',
+    '{list} reads events in order, {list_columns} runs them on from column to column, {day_cards} compares days side by side, and {summary} gives each day a short block.',
   // Year on the Wall asks how the screen hangs in place of the mode Year opens in, which it decides.
   'quick_setup.hangs': 'How Does the Screen Hang?',
   'quick_setup.hangs.planner': 'Across',
@@ -2065,6 +2068,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'list.start.helper':
     'List shows days one under another, Day Cards side by side, Summary in a line or two each.',
   'list.start.option.list.label': 'List',
+  'list.start.option.list_columns.label': 'List in Columns',
   'list.start.option.summary.label': 'Summary',
   'list.start.option.day_cards.label': 'Day Cards',
   'list.modes': 'Viewers Can Pick',

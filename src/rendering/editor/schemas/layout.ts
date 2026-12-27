@@ -7,7 +7,7 @@ import { freshCalendarWidth } from '../../../config/beside-lists';
 import * as Config from '../../../config/config';
 import * as Types from '../../../config/types';
 import { OLD_BLOCKS, type Place, modesOf, viewOf } from '../../../config/v8/layouts';
-import { modeRow } from '../../../config/v8/modes';
+import { choiceRow, modeRow } from '../../../config/v8/modes';
 import type { Layout, Mode } from '../../../config/v8/types';
 import * as ViewConfig from '../../../config/view';
 import { intlLocales } from '../../../translations/intl-locales';
@@ -32,6 +32,7 @@ import {
   opensIn,
   wordOf,
 } from '../layout-lines';
+import { LIST, LIST_IN_COLUMNS } from '../list-in-columns';
 import { humanize, lookup } from '../localize';
 import type { FitSummaryRow, PanelExtra, SchemaCtx, WidthTableRow } from '../panels';
 import { interpolate } from '../strings';
@@ -134,6 +135,34 @@ export function modeOptions(
     image: svgDataUri(artwork(rectMarkup(modeRow(mode).pictogram), VIEW_PICTOGRAM_VIEWBOX)),
   }));
 }
+
+/**
+ * What Agenda can open in: its modes, and right after List its days in columns where viewers can pick
+ * List, a choice of its own that `agenda.list.columns` says (`list-in-columns.ts`).
+ *
+ * @param language - Editor language
+ * @param modes - The modes
+ * @param columns - Whether List in Columns is among them
+ * @returns One option per choice
+ */
+export function agendaOptions(
+  language: string,
+  modes: ReadonlyArray<Mode>,
+  columns: boolean,
+): SelectOption[] {
+  return modeOptions(language, 'agenda', modes).flatMap((option) =>
+    option.value === LIST.mode && columns ? [option, columnsOption(language)] : [option],
+  );
+}
+
+const columnsOption = (language: string): SelectOption => ({
+  value: LIST_IN_COLUMNS,
+  label: lookup(language, modeNameKey('agenda', LIST_IN_COLUMNS)) ?? humanize(LIST_IN_COLUMNS),
+  description: lookup(language, `modes.line.${LIST_IN_COLUMNS}`),
+  image: svgDataUri(
+    artwork(rectMarkup(choiceRow(LIST_IN_COLUMNS).pictogram), VIEW_PICTOGRAM_VIEWBOX),
+  ),
+});
 
 /**
  * What a layout, a narrow card or full size opens in, which the editor draws as a list of radios
@@ -284,13 +313,14 @@ const DAY_LINES = ['1', '2', '3', 'all'] as const;
  *
  * @param blockKey - Config key holding this view's override block
  * @param language - Effective language code
+ * @param listOffered - Whether viewers can pick List, whose columns are then something to open in
  * @returns The fields, in the view's own block
  */
-function listFields(blockKey: string, language: string): HaFormSchema[] {
+function listFields(blockKey: string, language: string, listOffered: boolean): HaFormSchema[] {
   const modes = modesOf('agenda');
   return [
     blockScope(blockKey, [
-      startSelect('start', modeOptions(language, 'agenda', modes)),
+      startSelect('start', agendaOptions(language, modes, listOffered)),
       multiSelect(language, 'modes', modes, `${blockKey}.start`),
       select(language, 'lines', [...DAY_LINES], `${blockKey}.lines`),
       select(language, 'columns', [...LIST_COLUMNS], `${blockKey}.columns`),
@@ -351,6 +381,7 @@ function monthFields(blockKey: string, language: string): HaFormSchema[] {
  * @param lanes - Whether the layout draws lanes (`lanes`), which Minimum Lane Width sizes and,
  *   in List, When Lanes Don't Fit follows
  * @param ownColumns - Whether the page has List's columns, which only its own does
+ * @param listOffered - Whether viewers can pick List, on its own page
  * @param gridModes - The modes Grid can draw, joined, on its own page
  * @returns The panel's schema
  */
@@ -364,6 +395,7 @@ const layoutSchema = Helpers.memoizeLast(
     language: string,
     lanes: boolean,
     ownColumns: boolean,
+    listOffered: boolean,
     gridModes: string,
   ): HaFormSchema[] => {
     // Grid keeps none of them: `event_spacing` and `event_gap` are inert there and withheld
@@ -430,7 +462,7 @@ const layoutSchema = Helpers.memoizeLast(
     }
 
     if (ownColumns && blockKey !== undefined) {
-      schema.push(...listFields(blockKey, language));
+      schema.push(...listFields(blockKey, language, listOffered));
     }
 
     if (view === 'month' && blockKey !== undefined) {
@@ -474,6 +506,8 @@ export function buildLayoutSchema(ctx: SchemaCtx): HaFormSchema[] {
   const fit = ViewConfig.VIEWS_WITH_WIDTH_FALLBACK.has(view)
     ? ViewConfig.narrowFit(ctx.config, view)
     : '';
+  // The shared page is built as List's, and has no block to store them in.
+  const ownColumns = ViewConfig.isBlockOnly('columns', view) && ctx.workspace !== 'shared';
   return layoutSchema(
     view,
     Synthetic.heightMode(ctx.config),
@@ -482,8 +516,9 @@ export function buildLayoutSchema(ctx: SchemaCtx): HaFormSchema[] {
     ViewConfig.layoutDays(ctx.config, view),
     ctx.language,
     drawsLanes(ctx),
-    // The shared page is built as List's, and has no block to store them in.
-    ViewConfig.isBlockOnly('columns', view) && ctx.workspace !== 'shared',
+    ownColumns,
+    ownColumns &&
+      offeredIn('agenda', ctx.config as unknown as Record<string, unknown>).includes('list'),
     view === 'grid'
       ? everyMode('time_grid', ctx.config as unknown as Record<string, unknown>).join(' ')
       : '',
