@@ -413,6 +413,10 @@
  * Text a device draws larger than asked then moves the stylesheet's fingerprint: List's column of
  * dates is as wide as its number is drawn, and a small month's weekdays go to fewer letters.
  * `month-narrow-day-list` watches the weekdays' row, one observer more.
+ *
+ * An event's title, notes and place then run in their own direction (backlog item 935), which moves
+ * `event-popover-open` alone: `dir` on its title and its place, and the popover's fingerprint, for the
+ * box its notes stand in.
  */
 
 import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
