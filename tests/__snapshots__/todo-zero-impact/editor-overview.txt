@@ -508,7 +508,7 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
                   #comment "?lit$#$"
                   <span class="layout-facts" id="row-layout-agenda-facts">
                     #comment "?lit$#$"
-                    #text "Opens in List · Viewers can also pick Summary or Day Cards · The card starts here"
+                    #text "Opens in List · Viewers can also pick Day Cards or Summary · The card starts here"
                   #text "\n        "
                 #text "\n        "
                 #comment "?lit$#$"

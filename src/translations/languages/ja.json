@@ -32,6 +32,7 @@
   "modeMonths": "月",
   "modeMonthCount": "other={count}か月",
   "lineList": "予定を順番に表示",
+  "lineListColumns": "列から列へ続けて表示",
   "lineSummary": "1日を短い行で表示",
   "lineDayCards": "1日ごとに1列",
   "lineDay": "1日を時間ごとに表示",

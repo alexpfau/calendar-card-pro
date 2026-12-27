@@ -32,6 +32,7 @@
   "modeMonths": "개월",
   "modeMonthCount": "other={count}개월",
   "lineList": "일정을 순서대로",
+  "lineListColumns": "열에서 열로 이어서 표시",
   "lineSummary": "하루를 짧은 줄로",
   "lineDayCards": "하루에 한 열씩",
   "lineDay": "하루를 시간별로",

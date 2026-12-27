@@ -32,6 +32,7 @@
   "modeMonths": "Luni",
   "modeMonthCount": "one=1 lună|few={count} luni|other={count} de luni",
   "lineList": "Evenimente în ordine",
+  "lineListColumns": "Continuă coloană după coloană",
   "lineSummary": "Fiecare zi în rânduri scurte",
   "lineDayCards": "O coloană pe zi",
   "lineDay": "O zi, oră cu oră",

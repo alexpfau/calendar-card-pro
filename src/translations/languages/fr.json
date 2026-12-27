@@ -32,6 +32,7 @@
   "modeMonths": "Mois",
   "modeMonthCount": "one={count} mois|other={count} mois",
   "lineList": "Événements dans l’ordre",
+  "lineListColumns": "Se poursuit colonne par colonne",
   "lineSummary": "Chaque jour en lignes courtes",
   "lineDayCards": "Une colonne par jour",
   "lineDay": "Un jour, heure par heure",

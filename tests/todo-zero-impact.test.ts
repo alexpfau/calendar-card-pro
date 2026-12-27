@@ -413,6 +413,12 @@
  * Text a device draws larger than asked then moves the stylesheet's fingerprint: List's column of
  * dates is as wide as its number is drawn, and a small month's weekdays go to fewer letters.
  * `month-narrow-day-list` watches the weekdays' row, one observer more.
+ * List in Columns becoming a row of the mode menu, and Summary the last of Agenda's modes (backlog
+ * item 990), move the menu's Summary row under Day Cards, take out the switch for columns, which none
+ * of these cards drew, and add the line "Needs a wider card: List in Columns", since nothing is laid
+ * out here. `data-switch` is a static attribute since, so it comes earlier, and the language's locale
+ * is read a few times less. In the editor the same lines stand in another order, in Agenda's bar and
+ * its lists of modes, the overview's row and the search index's words.
  */
 
 import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';

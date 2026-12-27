@@ -38,6 +38,7 @@
   "modeMonths": "חודשים",
   "modeMonthCount": "one=חודש אחד|two=חודשיים|other={count} חודשים",
   "lineList": "אירועים לפי הסדר",
+  "lineListColumns": "נמשכת עמודה אחר עמודה",
   "lineSummary": "כל יום בשורות קצרות",
   "lineDayCards": "עמודה לכל יום",
   "lineDay": "יום אחד, שעה אחר שעה",

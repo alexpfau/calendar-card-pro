@@ -1,9 +1,10 @@
 /**
- * Whether List has room for its days in columns: the one answer the menu's switch, the card's form
- * and the columns themselves go by, whether columns are drawn, switched off or were never asked for.
+ * Whether List has room for its days in columns: the one answer the menu's row for them, the card's
+ * form and the columns themselves go by, whether columns are drawn, left for one or were never asked for.
  *
  * It depends on what no drawing of the card changes, and is asked again as one of these moves:
- * - **the calendar's width**, by the line every wide form keeps (`WideForm`);
+ * - **the calendar's width with columns in it**, which a sidebar that opens by itself gives way to, by
+ *   the line every wide form keeps (`WideForm`);
  * - **the height the columns would have**: the one the card is given, or its wide form's height and
  *   cap as written, or the most a card takes by itself, less what else stands on the card;
  * - **the configuration, full size, and this viewer's choice.**
@@ -24,14 +25,16 @@ export const PANEL_HEIGHT = 'calc(100svh - var(--header-height, 56px))';
 
 /** What the answer asks of the card. */
 export interface ColumnsFitHost {
-  /** The calendar's width, a docked sidebar already off it. */
-  calendarPx(): number;
+  /** The author's configuration, the same object whatever a viewer picks. */
+  authoredConfig(): Types.Config;
+  /** The calendar's width once List draws columns, a sidebar that stays beside them already off it. */
+  columnsPx(): number;
   config(): Types.Config;
   holdsSectionsSlot(): boolean;
   /** Whether a dashboard's panel gives the card the screen. */
   inPanelView(): boolean;
   isExpanded(): boolean;
-  /** What this device switched the columns to, or undefined where it follows the card. */
+  /** Whether this device picked the columns or one, or undefined where it follows the card. */
   listColumnsChoice(): boolean | undefined;
   renderRoot(): HTMLElement | DocumentFragment;
   requestUpdate(): void;
@@ -64,11 +67,17 @@ export class ColumnsFit {
     () => this._moved(),
   );
   private _fits: boolean | undefined;
+  private _low = false;
   private _taken: { readonly roomPx: number; readonly fixed: boolean } | null = null;
 
   /** Whether they fit, as last judged; by the width alone before anything is laid out. */
   get fits(): boolean {
-    return this._fits ?? isWideAt(this._host.calendarPx(), false);
+    return this._fits ?? isWideAt(this._host.columnsPx(), false);
+  }
+
+  /** Whether nothing but the height keeps them out, as last judged. */
+  get low(): boolean {
+    return this._low && !this.fits;
   }
 
   /**
@@ -84,40 +93,44 @@ export class ColumnsFit {
    * another than it was drawn with.
    *
    * @param beside - Whether the columns stand side by side now
+   * @param elsewhere - Whether Agenda draws another mode now, whose own sizes say nothing of List's
    * @returns Whether anything is laid out to judge by
    */
-  judge(beside: boolean): boolean {
+  judge(beside: boolean, elsewhere = false): boolean {
     const root = this._host.renderRoot();
     const area = root.querySelector<HTMLElement>('.content-container');
     const card = area?.closest<HTMLElement>('ha-card');
-    const px = this._host.calendarPx();
+    const px = this._host.columnsPx();
     if (!area || !card || px <= 0) return false;
     let enough = true;
     this._taken = null;
     // Too narrow, whatever the height: nothing more to read.
     if (!isWideAt(px, false)) this.release();
     else {
-      this._taken = this._available(card, area);
+      this._taken = this._available(card, area, elsewhere);
       if (!this._taken) return false;
       enough = this._room.holds(
         card,
         area,
         this._taken.roomPx,
         { held: this._fits === true, drawn: beside },
-        [this._host.config(), px, this._host.isExpanded()],
+        // Without the picks: the lanes that come back as columns are given up are no other card.
+        [this._host.authoredConfig(), px, this._host.isExpanded()],
         this._host.listColumnsChoice(),
       );
     }
     const was = this.fits;
     this._form.fit(px, undefined, enough);
-    this._form.seen(area.querySelector('.day-table'));
+    if (!elsewhere) this._form.seen(area.querySelector('.day-table'));
     this._fits = !this._form.narrow;
-    if (this._fits !== was) this._host.requestUpdate();
+    const wasLow = this._low;
+    this._low = !enough;
+    if (this._fits !== was || this._low !== wasLow) this._host.requestUpdate();
     return true;
   }
 
   /** What the events area could take, whatever form the card has now. */
-  private _available(card: HTMLElement, area: HTMLElement) {
+  private _available(card: HTMLElement, area: HTMLElement, elsewhere: boolean) {
     const size = columnsSize(this._host);
     const given = this._host.holdsSectionsSlot();
     const panel = this._host.inPanelView() && size.height === 'auto';
@@ -128,17 +141,26 @@ export class ColumnsFit {
       given
         ? null
         : roomHeight(panel ? { ...size, height: PANEL_HEIGHT } : size, asksForToolbar(config)),
+      elsewhere,
     );
     if (roomPx === null) return null;
     // The area's own height and most (`height`, `max_height`), which size its content. A height of
     // the card's sets the first aside.
     const fixed = given || panel || size.height !== 'auto';
+    if (elsewhere) return { roomPx, fixed };
     const { height: own = 'auto' } = ViewConfig.resolveEffectiveConfig(config, 'list');
     const drawn = getComputedStyle(area);
     const keeps = !fixed && own !== 'auto';
     if (keeps) roomPx = Math.min(roomPx, computedPx(drawn.height));
     if (drawn.maxHeight.endsWith('px')) roomPx = Math.min(roomPx, computedPx(drawn.maxHeight));
     return { roomPx, fixed: fixed || keeps };
+  }
+
+  /** Goes by the width alone again, until it is judged anew. */
+  forget(): void {
+    this._fits = undefined;
+    this._low = false;
+    this.release();
   }
 
   /** Lets go of what it measures with, as the list or the card goes. */

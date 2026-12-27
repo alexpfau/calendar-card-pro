@@ -32,6 +32,7 @@
   "modeMonths": "Mjeseci",
   "modeMonthCount": "one={count} mjesec|few={count} mjeseca|other={count} mjeseci",
   "lineList": "Događaji redom",
+  "lineListColumns": "Nastavlja se stupac po stupac",
   "lineSummary": "Svaki dan u kratkim redovima",
   "lineDayCards": "Stupac za svaki dan",
   "lineDay": "Jedan dan, sat po sat",

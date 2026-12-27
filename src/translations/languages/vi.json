@@ -32,6 +32,7 @@
   "modeMonths": "Tháng",
   "modeMonthCount": "other={count} tháng",
   "lineList": "Sự kiện theo thứ tự",
+  "lineListColumns": "Nối tiếp từ cột này sang cột khác",
   "lineSummary": "Mỗi ngày trong vài dòng ngắn",
   "lineDayCards": "Mỗi ngày một cột",
   "lineDay": "Một ngày, theo từng giờ",

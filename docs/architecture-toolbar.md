@@ -205,7 +205,22 @@ How a layout is drawn, how many days or weeks of it, and its lanes, chosen besid
 - **One table.** `config/v8/modes.ts` › `MODES` has a row per mode: its layout, its name and line,
   how it is counted and within what limits, and its pictogram, with lanes too. **A new mode joins by a row there**, its strings, and its view in
   `layouts.ts`; the menu, the button, the count, what is kept and what is loaded follow. A mode
-  without a row is read and kept, and offered to nobody.
+  without a row is read and kept, and offered to nobody. The order is that of `layouts.ts` ›
+  `LAYOUTS`, which the editor's pages and lists go by as well; the upgrade has one of its own, since
+  devices' choices are kept under what it writes.
+- **List in Columns is a row and no mode** (`choiceRow`, `ModesController._drawnChoice`). List draws it,
+  and the YAML says it with `agenda.list.columns` alone. A pick of it is `Picks.columns: 'picked'`,
+  which takes List's lanes out of the configuration drawn for as long as the columns fit, and List is
+  drawn with them again where they don't. `true` is what the menu kept while it had a switch for
+  columns, and still gives way to lanes. A pick of List is `false`, or nothing where the author's List
+  is in one column or in lanes. Turning the lanes off never brings the author's columns
+  (`_besideLanes`).
+- **Whether it fits** is asked of List as it would be with columns, a sidebar that opens by itself
+  already out of their way (`CalendarCardPro._columnsWidth`). While Agenda draws another mode the
+  height is judged only as the menu opens (`ListColumnsController.look`).
+- **Its name yields to the filter's chips.** It is twice as long as List's, whose place it takes, so
+  the chips are measured beside its pictogram, and the name is said where they leave it the room
+  (`FilterController.modeForm`).
 - **List and Summary are one view,** `list`, whose block says which of them it draws. So a pick between
   them changes the configuration and not the view: `SwitcherController.chooseLayout` takes the mode
   as well, and `ModesController._drawnMode` reads it back from `ViewConfig.summaryLines`.
@@ -218,7 +233,7 @@ How a layout is drawn, how many days or weeks of it, and its lanes, chosen besid
   Without it `ModesController.keepsPicks` is false: stored picks are not read, a layout a device
   picked opens in the author's mode, and only the modes the layouts open in are loaded for.
 - **What Month draws** is Month's to say: `MonthController.drawnMode`, and `modeFits` for what a mode
-  lacks, width or height, which the menu's last line names.
+  lacks, width or height, which the menu's last lines name.
 - **What a configuration can't say** goes along as `_shown`: the views a pick can reach and the days
   and weeks to load for them, so a pick fetches nothing, Weeks from a
   whole month aside, and the most days a view draws at once.

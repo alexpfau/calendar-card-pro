@@ -32,6 +32,7 @@
   "modeMonths": "Mesiace",
   "modeMonthCount": "one=1 mesiac|few={count} mesiace|other={count} mesiacov",
   "lineList": "Udalosti po poradí",
+  "lineListColumns": "Pokračuje stĺpec po stĺpci",
   "lineSummary": "Každý deň v krátkych riadkoch",
   "lineDayCards": "Stĺpec pre každý deň",
   "lineDay": "Jeden deň po hodinách",

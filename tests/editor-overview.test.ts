@@ -114,7 +114,7 @@ describe('Layouts and the preview', () => {
       overlay: { view: 'time_grid', time_grid: { mode: 'day' } },
     });
     expect(narrow.map(([, , facts]) => facts)).toEqual([
-      'Opens in List · Viewers can also pick Summary or Day Cards · Narrow cards start here, in Summary',
+      'Opens in List · Viewers can also pick Day Cards or Summary · Narrow cards start here, in Summary',
       'Opens in Several Days · Viewers can also pick Day · Full size starts here, in Day',
       'Opens in Full Month · Viewers can also pick Weeks or Day List · Wide cards start here',
       'Opens in Planner · Viewers can also pick Month Columns',

@@ -32,6 +32,7 @@
   "modeMonths": "Місяці",
   "modeMonthCount": "one={count} місяць|few={count} місяці|other={count} місяців",
   "lineList": "Події за порядком",
+  "lineListColumns": "Продовжується стовпець за стовпцем",
   "lineSummary": "Кожен день у коротких рядках",
   "lineDayCards": "Стовпець на кожен день",
   "lineDay": "Один день за годинами",

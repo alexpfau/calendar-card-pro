@@ -40,6 +40,7 @@
   "modeMonths": "Miesiące",
   "modeMonthCount": "one=1 miesiąc|few={count} miesiące|other={count} miesięcy",
   "lineList": "Wydarzenia po kolei",
+  "lineListColumns": "Ciąg dalszy w kolejnej kolumnie",
   "lineSummary": "Każdy dzień w krótkich wierszach",
   "lineDayCards": "Kolumna na każdy dzień",
   "lineDay": "Jeden dzień, godzina po godzinie",

@@ -32,6 +32,7 @@
   "modeMonths": "Aylar",
   "modeMonthCount": "other={count} ay",
   "lineList": "Etkinlikler sırayla",
+  "lineListColumns": "Sütundan sütuna devam eder",
   "lineSummary": "Her gün kısa satırlarda",
   "lineDayCards": "Her gün için bir sütun",
   "lineDay": "Bir gün, saat saat",

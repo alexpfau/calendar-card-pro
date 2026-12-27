@@ -40,6 +40,7 @@
   "modeMonths": "Maanden",
   "modeMonthCount": "one=1 maand|other={count} maanden",
   "lineList": "Afspraken op volgorde",
+  "lineListColumns": "Loopt kolom na kolom door",
   "lineSummary": "Elke dag in korte regels",
   "lineDayCards": "Een kolom per dag",
   "lineDay": "Eén dag, uur voor uur",

@@ -40,6 +40,7 @@
   "modeMonths": "Mesos",
   "modeMonthCount": "one=1 mes|other={count} mesos",
   "lineList": "Esdeveniments per ordre",
+  "lineListColumns": "Continua columna a columna",
   "lineSummary": "Cada dia en línies curtes",
   "lineDayCards": "Una columna per dia",
   "lineDay": "Un dia, hora a hora",
