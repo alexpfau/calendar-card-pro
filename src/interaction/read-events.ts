@@ -43,24 +43,21 @@ export interface CalendarAnswer {
 }
 
 /** Whether what arrived says of an event what an answer says: all it has, and all it would have. */
-function agrees(
-  { window, events }: Arrival,
-  rows: Rows,
-  isIt: (row: Types.CalendarEventData) => boolean,
-): boolean {
-  const says = (row: Types.CalendarEventData) => fingerprintEvents([row]);
-  const there = new Set(events.filter(isIt).map(says));
+function agrees({ window, events }: Arrival, rows: Rows, isIt: (row: Rows[number]) => boolean) {
+  const says = (row: Rows[number]) => fingerprintEvents([row]);
   const here = rows.filter(isIt);
   const known = new Set(here.map(says));
-  const covered = here.filter((row) => {
+  const there = new Set(events.filter(isIt).map(says));
+  const covered = (row: Rows[number]) => {
     const entry = buildDetailEntry(row);
     const times = entry && Times.timesFromEntry(entry.dtstart, entry.dtend);
     if (!times) return false;
     const end = times.allDay ? addDaysKeepingTime(times.end, 1) : times.end;
     return times.start < window.end && end > window.start;
-  });
+  };
   return (
-    [...there].every((each) => known.has(each)) && covered.every((row) => there.has(says(row)))
+    [...there].every((each) => known.has(each)) &&
+    here.every((row) => there.has(says(row)) || !covered(row))
   );
 }
 
@@ -89,30 +86,27 @@ export async function readEvents(
   cut = false,
 ): Promise<CalendarAnswer> {
   const until = Date.now() + wait;
-  const isIt = (row: Types.CalendarEventData) =>
-    row?.uid === uid && (!slot || row.recurrence_id === slot);
+  const isIt = (row: Rows[number]) =>
+    row?.uid === uid && Boolean(row.start) && (!slot || row.recurrence_id === slot);
   // This read's own answer too, which agrees with itself.
   const arrived: Arrival[] = [];
   const deaf = overhear(entityId, (arrival) => arrived.push(arrival));
-  const said = () => arrived.flatMap(({ events }) => events.filter((row) => row?.uid === uid));
+  let rows: Rows | undefined;
+  let unsettled = false;
   try {
-    let unsettled = false;
     do {
       const before = arrived.length;
-      const rows = await readOnce(hass, entityId, span, until - Date.now());
-      if (!rows) break;
-      if (
-        (cut && !rows.some(isIt)) ||
-        arrived.slice(before).every((arrival) => agrees(arrival, rows, isIt))
-      ) {
-        return { rows, said: said() };
-      }
-      unsettled = true;
-    } while (Date.now() < until);
-    return { unsettled, said: said() };
+      const answer = await readOnce(hass, entityId, span, until - Date.now());
+      if (!answer) break;
+      const says = cut && !answer.some(isIt) ? [] : arrived.slice(before);
+      if (says.every((each) => agrees(each, answer, isIt))) rows = answer;
+      else unsettled = true;
+    } while (!rows && Date.now() < until);
   } finally {
     deaf();
   }
+  const said = arrived.flatMap(({ events }) => events.filter((row) => row?.uid === uid));
+  return { rows, unsettled: unsettled && !rows, said };
 }
 
 /** One read of a calendar's events (`readEvents`), or undefined where it doesn't answer in time. */
@@ -159,7 +153,7 @@ export function findEvent(
   const named = new Map<string, FoundEvent>();
   for (const row of rows) {
     // Another event's row may be anything.
-    if (row.uid !== event?.uid) continue;
+    if (row.uid !== event?.uid || !row.start) continue;
     const entry = buildDetailEntry(row);
     const same = (entry?.recurrence_id || undefined) === (event?.recurrence_id || undefined);
     const times = entry && same && Times.timesFromEntry(entry.dtstart, entry.dtend);

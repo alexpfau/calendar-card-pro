@@ -1012,8 +1012,16 @@ describe('an event changed elsewhere while its details are open', () => {
       expect(popover.writes()).toHaveLength(1);
     });
 
-    it('stays usable where its own row says nothing', async () => {
-      const popover = await open(() => [{ uid: WEEKLY.uid, summary: 'Missing start' }], SINGLE);
+    it('stays usable where reading it fails in any other way', async () => {
+      const popover = await open(() => {
+        const broken = Object.defineProperty({ uid: WEEKLY.uid }, 'start', {
+          get: () => {
+            throw new Error('broken');
+          },
+        });
+        hears([broken]);
+        return [stored()];
+      }, SINGLE);
       await popover.save(undefined, { summary: 'Swim', location: 'Lake' });
       await vi.waitFor(() => expect(popover.said()).toBe(UNCHECKED_ONE));
       expect(popover.writes()).toEqual([]);
