@@ -334,7 +334,7 @@ export class ListDays {
       end: addDays(first, days).getTime(),
       heardAt: (id: string) => loadedAt[id] ?? (failed.includes(id) ? -Infinity : 0),
     }));
-    return this._loads.flatMap((load, at) =>
+    const events = this._loads.flatMap((load, at) =>
       this._host.shownOf(load.events).filter((event) => {
         const id = event._entityId ?? '';
         const own = windows[at].heardAt(id);
@@ -344,6 +344,10 @@ export class ListDays {
         });
       }),
     );
+    // Those that start together stand in the calendars' order, as within one load.
+    const order = new Map(this._host.calendarsShown().map((id, at) => [id, at]));
+    const place = ({ _entityId: id }: Types.CalendarEventData) => order.get(id ?? '') ?? 0;
+    return events.sort((one, other) => place(one) - place(other));
   }
 
   /** Some days as a List that starts with the first of them draws them. */

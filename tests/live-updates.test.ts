@@ -544,7 +544,8 @@ describe('a calendar Home Assistant cannot read', () => {
     const snapshot = () => EventUtils.readEventSnapshot(ha.hass, config, card._instanceId);
     await settleFor(card, 100);
     expect(drawn(card)).toEqual(['Anna swim', 'Ben piano']);
-    const deadline = snapshot()!.nextAttemptAt;
+    // Ben's own, by when he answered, which is a little after Anna did.
+    const deadline = snapshot()!.lastSuccess!['calendar.ben'] + 60_000;
     expect(deadline - Date.now()).toBeGreaterThan(59_000);
     expect(ha.restCalls('calendar.ben')).toBe(1);
 

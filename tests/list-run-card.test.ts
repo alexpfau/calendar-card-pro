@@ -60,8 +60,8 @@ let asked: string[] = [];
 let fails: (from: string, to: string, whose: string) => boolean = () => false;
 /** What every answer waits for. */
 let line: Promise<void> | null = null;
-/** What one waits for besides, by its first day and the one after its last. */
-let waits: (from: string, to: string) => Promise<void> | null = () => null;
+/** What one waits for besides, by its first day, the one after its last, and whose it is. */
+let waits: (from: string, to: string, whose: string) => Promise<void> | null = () => null;
 /** How many requests are on their way, and the most that were at once. */
 let underWay = { now: 0, most: 0 };
 let restore = () => {};
@@ -121,7 +121,7 @@ const hass = () => ({
     asked.push(`${keyOf(from)}+${Math.round((to.getTime() - from.getTime()) / 86_400_000)}`);
     underWay = { now: underWay.now + 1, most: Math.max(underWay.most, underWay.now + 1) };
     await line;
-    await waits(keyOf(from), keyOf(to));
+    await waits(keyOf(from), keyOf(to), whose);
     underWay.now -= 1;
     if (fails(keyOf(from), keyOf(to), whose)) throw new Error('no answer');
     return answer(from, to, whose);
@@ -761,6 +761,28 @@ describe('what a calendar says last', () => {
     expect(titles(card).filter((title) => title.startsWith('Old'))).toEqual([]);
   });
 
+  it('goes on being heard once another card that shows the same days is gone', async () => {
+    onDay = (date) => each(4)().map(() => `Old ${date}`);
+    const { open, hass: given } = live();
+    const other = await mount({}, { days_to_show: 1 }, given);
+    const card = await mount({}, { days_to_show: 1 }, given);
+    await settle(card, 50);
+    // It closes every subscription, and has them open again first.
+    await other.refreshEvents();
+    await settle(card, 50);
+    const count = open.size;
+    vi.useRealTimers();
+    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] });
+    vi.setSystemTime(NOW);
+    other.remove();
+    vi.advanceTimersByTime(60_000);
+    vi.useRealTimers();
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(NOW);
+    await settle(card, 20);
+    expect(open.size).toBe(count);
+  });
+
   it('counts over a page read before, whether it has an event more or none', async () => {
     onDay = (date) => (date === '2026-06-17' ? ['Gone'] : each(4)());
     const card = await mount({}, { days_to_show: 1 });
@@ -778,6 +800,33 @@ describe('what a calendar says last', () => {
     await settle(card, 20);
     expect(said(card)).toContain('17Jun:4');
     expect(titles(card)).not.toContain('Gone');
+  });
+
+  it('counts by its own answer, whenever the calendars asked beside it come in', async () => {
+    const anna = (what: string) => (date: string, whose?: string) =>
+      whose === 'anna' ? [`${what} ${date.slice(-2)}`] : [];
+    onDay = anna('Old');
+    const card = await mount({}, { ...BOTH, days_to_show: 3 });
+    // The page hears from Anna before her event is renamed and from Ben last; the days around it hear
+    // from her after.
+    let [ben, late] = [() => {}, () => {}];
+    const [bens, lates] = [
+      new Promise<void>((resolve) => (ben = resolve)),
+      new Promise<void>((resolve) => (late = resolve)),
+    ];
+    const isPage = (from: string, to: string) => from === '2026-06-17' && to <= '2026-06-20';
+    waits = (from, to, whose) =>
+      isPage(from, to) ? (whose === 'ben' ? bens : null) : whose === 'anna' ? lates : null;
+    void card.refreshEvents();
+    await settle(card, 20);
+    vi.setSystemTime(new Date(+NOW + 1000));
+    onDay = anna('New');
+    late();
+    await settle(card, 20);
+    vi.setSystemTime(new Date(+NOW + 2000));
+    ben();
+    await settle(card, 50);
+    expect(titles(card)[0]).toBe('New 17');
   });
 });
 
