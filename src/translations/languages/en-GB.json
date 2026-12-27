@@ -78,6 +78,8 @@
   "timeLeft": "{duration} left",
   "noEvents": "No events",
   "noEventsLoaded": "No events from the calendars that loaded",
+  "noEventsUntil": "No events found until {month}",
+  "noEventsSince": "No events found since {month}",
   "laneEmpty": "Nothing scheduled",
   "yearEmpty": "No all-day or multi-day events from these calendars",
   "yearEarlier": "Earlier ({count})",

@@ -78,6 +78,8 @@
   "timeLeft": "{duration} att",
   "noEvents": "Ingen hendingar",
   "noEventsLoaded": "Ingen hendingar frå kalendrane som vart lasta",
+  "noEventsUntil": "Ingen hendingar funne til og med {month}",
+  "noEventsSince": "Ingen hendingar funne sidan {month}",
   "laneEmpty": "Ingenting planlagt",
   "yearEmpty": "Ingen heildags- eller fleirdagshendingar frå desse kalendrane",
   "yearEarlier": "Tidlegare ({count})",

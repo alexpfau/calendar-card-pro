@@ -78,6 +78,8 @@
   "timeLeft": "残り{duration}",
   "noEvents": "予定なし",
   "noEventsLoaded": "読み込めたカレンダーに予定なし",
+  "noEventsUntil": "{month}まで予定は見つかりませんでした",
+  "noEventsSince": "{month}以降の予定は見つかりませんでした",
   "laneEmpty": "予定なし",
   "yearEmpty": "これらのカレンダーに終日または複数日の予定なし",
   "yearEarlier": "これまで（{count}）",

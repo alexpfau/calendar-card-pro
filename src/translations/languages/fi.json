@@ -99,6 +99,8 @@
   "timeLeft": "{duration} jäljellä",
   "noEvents": "Ei tapahtumia",
   "noEventsLoaded": "Ei tapahtumia ladatuissa kalentereissa",
+  "noEventsUntil": "Tapahtumia ei löytynyt (asti: {month})",
+  "noEventsSince": "Tapahtumia ei löytynyt (alkaen: {month})",
   "laneEmpty": "Ei mitään ajoitettua",
   "yearEmpty": "Ei koko päivän tai monipäiväisiä tapahtumia näissä kalentereissa",
   "yearEarlier": "Aiemmin ({count})",

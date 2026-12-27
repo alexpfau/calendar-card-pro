@@ -91,6 +91,8 @@
   "timeLeft": "още {duration}",
   "noEvents": "Няма събития",
   "noEventsLoaded": "Няма събития от заредените календари",
+  "noEventsUntil": "Няма намерени събития до {month}",
+  "noEventsSince": "Няма намерени събития от {month}",
   "laneEmpty": "Нищо не е планирано",
   "yearEmpty": "Няма целодневни или многодневни събития от тези календари",
   "yearEarlier": "По-рано ({count})",

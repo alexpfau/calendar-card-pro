@@ -78,6 +78,8 @@
   "itemCount": "{count} elem",
   "noEvents": "Nincs esemény",
   "noEventsLoaded": "Nincs esemény a betöltött naptárakban",
+  "noEventsUntil": "Nem található esemény (eddig: {month})",
+  "noEventsSince": "Nem található esemény (ettől: {month})",
   "laneEmpty": "Nincs semmi beütemezve",
   "yearEmpty": "Nincs egész napos vagy többnapos esemény ezekben a naptárakban",
   "yearEarlier": "Korábban ({count})",

@@ -78,6 +78,8 @@
   "itemCount": "{count} פריטים",
   "noEvents": "אין אירועים",
   "noEventsLoaded": "אין אירועים מלוחות השנה שנטענו",
+  "noEventsUntil": "לא נמצאו אירועים עד {month}",
+  "noEventsSince": "לא נמצאו אירועים מאז {month}",
   "laneEmpty": "לא מתוכנן דבר",
   "yearEmpty": "אין אירועים של יום שלם או של כמה ימים מלוחות השנה האלה",
   "yearEarlier": "מוקדם יותר ({count})",

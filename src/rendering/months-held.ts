@@ -12,6 +12,7 @@ import * as FormatUtils from '../utils/format';
 import * as LiveCalendars from '../utils/live-calendars';
 import * as Logger from '../utils/logger';
 import * as MonthDay from '../utils/month-day';
+import * as Paging from '../utils/paging';
 import * as Zone from '../utils/zone';
 
 /** What the held months ask of the card. */
@@ -61,6 +62,16 @@ interface HeldMonth extends HeldSpan {
   lists?: { readonly from: ReadonlyArray<unknown>; readonly lists: MonthLists };
   /** The same as a wide month draws them (`heldWeeks`). */
   weeks?: { readonly from: ReadonlyArray<unknown>; readonly weeks: HeldWeeks };
+  /** Its events as List's columns take them (`heldEventsOf`). */
+  loaded?: {
+    readonly from: Types.EventFetchResult;
+    readonly load: {
+      readonly first: Date;
+      readonly days: number;
+      readonly events: Types.CalendarEventData[];
+      readonly emptyDays: EmptyDays;
+    };
+  };
 }
 
 /** Days as a wide month draws them, and what may be said of an empty one. */
@@ -174,6 +185,31 @@ export function joinPage(host: JoinHost, load: PageLoad): Promise<boolean> | nul
   // The page's own request joins this one, which the pages turned to next are made of too.
   void askFor(hass, load).catch(() => {});
   return null;
+}
+
+/**
+ * Has a page asked for loaded without the days other loads hold.
+ *
+ * @param host - The card
+ * @param page - The page
+ * @returns Whether it is on its way that way, and drawn as it comes; else it is loaded as any page
+ */
+export function gatherPage(
+  host: JoinHost & {
+    loadPage(): void;
+    pageRequested(): string | null;
+    pageShown(): string | null;
+  },
+  page: string,
+): boolean {
+  const joined = joinPage(host, host.pageLoad(Paging.pageStart(page)));
+  void joined
+    ?.catch(() => false)
+    .then(() => {
+      const waits = host.pageRequested() === page && host.pageShown() !== page;
+      if (waits) host.loadPage();
+    });
+  return joined !== null;
 }
 
 export class MonthsHeld {
@@ -381,6 +417,41 @@ export class MonthsHeld {
     };
     month.weeks = { from, weeks };
     return weeks;
+  }
+
+  /**
+   * The events of some days held, those the calendar filter hides too.
+   *
+   * @param span - The days
+   * @returns Them, the same object until they are loaded again, or undefined until they are there
+   */
+  heldEventsOf(span: HeldSpan):
+    | {
+        readonly first: Date;
+        readonly days: number;
+        readonly events: Types.CalendarEventData[];
+        readonly emptyDays: EmptyDays;
+      }
+    | undefined {
+    const month = this._months.get(keyOf(span));
+    const result = month?.result;
+    if (!month || !result) return undefined;
+    if (month.loaded?.from !== result) {
+      const { first, days } = month;
+      const emptyDays = emptyDaysOf(month, result);
+      month.loaded = { from: result, load: { first, days, events: result.events, emptyDays } };
+    }
+    return month.loaded.load;
+  }
+
+  /**
+   * The calendars that failed as some days were loaded.
+   *
+   * @param span - The days
+   * @returns Their entity ids
+   */
+  heldFailuresOf(span: HeldSpan): ReadonlyArray<string> {
+    return this._months.get(keyOf(span))?.result?.failedEntities ?? [];
   }
 
   /**

@@ -260,7 +260,8 @@ async function mountAgain(list: unknown, more: object = {}): Promise<CardUnderTe
   const card = document.createElement('calendar-card-pro-dev') as unknown as CardUnderTest;
   card.setConfig({
     ...CONFIG,
-    ...(list === undefined ? {} : { agenda: { list } }),
+    // Kept to pages: columns that scroll on without an end are `list-run-card.test.ts`'s.
+    ...(list === undefined ? {} : { agenda: { list: { scroll: 'off', ...(list as object) } } }),
     ...more,
   });
   card.hass = hass();
@@ -394,7 +395,11 @@ describe('a card without the line', () => {
 
   it('is Day Cards until a viewer picks List', async () => {
     june = { 17: 9, 18: 9, 19: 9, 20: 9 };
-    const agenda = { mode: 'day_cards', modes: ['list', 'day_cards'], list: { columns: 2 } };
+    const agenda = {
+      mode: 'day_cards',
+      modes: ['list', 'day_cards'],
+      list: { columns: 2, scroll: 'off' },
+    };
     const card = await mount(undefined, { agenda });
     card.fitToWidth(size.width);
     await settle(card);

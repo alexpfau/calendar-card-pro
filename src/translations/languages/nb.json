@@ -78,6 +78,8 @@
   "timeLeft": "{duration} igjen",
   "noEvents": "Ingen hendelser",
   "noEventsLoaded": "Ingen hendelser fra kalenderne som ble lastet",
+  "noEventsUntil": "Ingen hendelser funnet til og med {month}",
+  "noEventsSince": "Ingen hendelser funnet siden {month}",
   "laneEmpty": "Ingenting planlagt",
   "yearEmpty": "Ingen heldags- eller flerdagshendelser fra disse kalenderne",
   "yearEarlier": "Tidligere ({count})",

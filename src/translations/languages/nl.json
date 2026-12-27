@@ -86,6 +86,8 @@
   "timeLeft": "nog {duration}",
   "noEvents": "Geen afspraken",
   "noEventsLoaded": "Geen afspraken uit de geladen kalenders",
+  "noEventsUntil": "Geen afspraken gevonden tot en met {month}",
+  "noEventsSince": "Geen afspraken gevonden sinds {month}",
   "laneEmpty": "Niets gepland",
   "yearEmpty": "Geen afspraken van een hele dag of meerdere dagen uit deze kalenders",
   "yearEarlier": "Eerder ({count})",

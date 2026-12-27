@@ -91,6 +91,8 @@
   "timeLeft": "還剩{duration}",
   "noEvents": "沒有活動",
   "noEventsLoaded": "已載入的日曆中沒有活動",
+  "noEventsUntil": "截至 {month} 未找到活動",
+  "noEventsSince": "自 {month} 起未找到活動",
   "laneEmpty": "沒有安排",
   "yearEmpty": "這些日曆中沒有整天或跨日活動",
   "yearEarlier": "更早（{count}）",

@@ -86,6 +86,8 @@
   "timeLeft": "jeszcze {duration}",
   "noEvents": "Brak wydarzeń",
   "noEventsLoaded": "Brak wydarzeń z wczytanych kalendarzy",
+  "noEventsUntil": "Nie znaleziono wydarzeń (do: {month})",
+  "noEventsSince": "Nie znaleziono wydarzeń (od: {month})",
   "laneEmpty": "Nic nie zaplanowano",
   "yearEmpty": "Brak wydarzeń całodniowych i wielodniowych z tych kalendarzy",
   "yearEarlier": "Wcześniej ({count})",

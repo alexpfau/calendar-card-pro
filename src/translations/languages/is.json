@@ -86,6 +86,8 @@
   "timeLeft": "{duration} eftir",
   "noEvents": "Engir viðburðir",
   "noEventsLoaded": "Engir viðburðir úr dagatölunum sem hlóðust inn",
+  "noEventsUntil": "Engir viðburðir fundust (til: {month})",
+  "noEventsSince": "Engir viðburðir fundust (frá: {month})",
   "laneEmpty": "Ekkert tímasett",
   "yearEmpty": "Engir heils dags eða margra daga viðburðir úr þessum dagatölum",
   "yearEarlier": "Fyrr ({count})",

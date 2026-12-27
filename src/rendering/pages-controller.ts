@@ -61,6 +61,11 @@ export interface PagesHost {
   requestUpdate(): void;
   /** Turns the page where List's days run in columns; false for any other view. */
   turnColumns(direction: -1 | 1): boolean;
+  /** Whether List's columns scroll on without an end, and the days in view then. */
+  columnsRun(): boolean;
+  columnsInView(): Paging.PageRange | null;
+  /** Has a page those columns are to start with loaded without the days they hold (`gatherPage`). */
+  columnsGather(page: string): boolean;
   /** Brings List's columns back to the page's first. */
   columnsToStart(): void;
   /** Scrolls the days to where they start, a year aside, which finds its day alone. */
@@ -494,6 +499,8 @@ export class PagesController {
     return (
       this.wantsNavigation &&
       this._host.effectiveView() !== 'month' &&
+      // Columns that scroll on leave no day out between two weeks.
+      !this._host.columnsRun() &&
       Paging.pagesByWeek(startDate, this.viewDays, this._host.cardFirstWeekday())
     );
   }
@@ -533,7 +540,7 @@ export class PagesController {
    */
   pageRange(page: string | null, now: Date = new Date()): Paging.PageRange {
     // Weeks that scroll are where a hand has them, whether or not their events are there yet.
-    const inView = this._month.weeksOver(page);
+    const inView = this._month.weeksOver(page) ?? this._columnsOver(page);
     if (inView) return inView;
     if (page === null) return this.homePageRange(now);
     if (this._host.effectiveView() === 'month') {
@@ -552,6 +559,31 @@ export class PagesController {
         : Paging.pageSpan(this.viewDays, this._host.shedColumns()),
     };
   }
+
+  /** The days List's columns have in view, where a hand has them and not the page. */
+  private _columnsOver(page: string | null): Paging.PageRange | null {
+    const stands = page === this.pageShown && page === this.pageRequested;
+    return stands ? this._host.columnsInView() : null;
+  }
+
+  /** The days the events on hand were loaded for, as of when they were, or null before any. */
+  loadedDays(): Paging.PageRange | null {
+    const loaded = this.loadedWindowShown;
+    if (!loaded) return null;
+    let days = this._loadedDays.get(loaded);
+    if (!days) {
+      const { start, end } = EventUtils.getTimeWindow(
+        loaded.days,
+        loaded.startDate,
+        this._host.cardFirstWeekday(),
+      );
+      days = { start, days: FormatUtils.getCalendarDayDiff(start, end) };
+      this._loadedDays.set(loaded, days);
+    }
+    return days;
+  }
+
+  private readonly _loadedDays = new WeakMap<LoadedWindow, Paging.PageRange>();
 
   /** The dates a page covers, in the card's language, as the heading's tooltip has them. */
   rangeShown(now: Date = new Date()): string {
@@ -606,7 +638,7 @@ export class PagesController {
       // Only while the card is still home: paging away ends it at once.
       homeConfirming: this._homeConfirming && this.pageRequested === null,
       onPrevious: () => this.slidePage(() => this.turnPage(-1)),
-      onHome: () => this.slidePage(() => this._pressHome()),
+      onHome: () => this.turnHome(),
       onNext: () => this.slidePage(() => this.turnPage(1)),
       onOpenPicker: (button, pressed) => this._host.openPageDatePicker(button, pressed),
       onPressPicker: () => this._host.pressPageDatePicker(),
@@ -633,6 +665,11 @@ export class PagesController {
       from: forward !== this._host.cardRightToLeft() ? 1 : -1,
       step: true,
     });
+  }
+
+  /** Goes home as a press on its button does. */
+  turnHome(): void {
+    this.slidePage(() => this._pressHome());
   }
 
   /**
@@ -742,6 +779,12 @@ export class PagesController {
       return;
     }
 
+    if (this._host.columnsRun()) {
+      this.goToPage(date);
+      this._host.columnsToDay(value);
+      return;
+    }
+
     const home = this.homePageRange();
     const weekly = this.turnsByWeek;
     if (Paging.rangeContains(home, date)) {
@@ -815,7 +858,8 @@ export class PagesController {
     Logger.debug(`Paging to ${page ?? 'home'}`);
     this.requestPage(page);
     this._host.requestUpdate();
-    if (!this._month.gathersPage(page)) this.loadPage();
+    const gathers = this._month.gathersPage(page) || (page && this._host.columnsGather(page));
+    if (!gathers) this.loadPage();
   }
 
   /**

@@ -78,6 +78,8 @@
   "timeLeft": "ještě {duration}",
   "noEvents": "Žádné události",
   "noEventsLoaded": "Žádné události z načtených kalendářů",
+  "noEventsUntil": "Nenalezeny žádné události (do: {month})",
+  "noEventsSince": "Nenalezeny žádné události (od: {month})",
   "laneEmpty": "Nic není naplánováno",
   "yearEmpty": "Žádné celodenní ani vícedenní události z těchto kalendářů",
   "yearEarlier": "Dříve ({count})",

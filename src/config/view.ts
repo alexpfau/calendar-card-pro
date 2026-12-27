@@ -298,9 +298,11 @@ export const LIST_SUMMARY_KEYS = ['mode', 'lines'] as const satisfies ReadonlyAr
  * What `config/v8/runtime.ts` hands List in its block beside that: the options of v8's `agenda.list`
  * alone (`Types.ListBlock`). No card in an older shape writes them.
  */
-export const LIST_V8_KEYS = ['columns', 'narrow_card_height'] as const satisfies ReadonlyArray<
-  keyof Types.ListBlock
->;
+export const LIST_V8_KEYS = [
+  'columns',
+  'scroll',
+  'narrow_card_height',
+] as const satisfies ReadonlyArray<keyof Types.ListBlock>;
 
 /**
  * The shared options a month draws nothing for (`Types.MonthIgnoredSharedKeys`), each kept out of

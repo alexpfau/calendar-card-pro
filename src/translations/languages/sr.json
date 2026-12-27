@@ -78,6 +78,8 @@
   "timeLeft": "још {duration}",
   "noEvents": "Нема догађаја",
   "noEventsLoaded": "Нема догађаја из учитаних календара",
+  "noEventsUntil": "Нема пронађених догађаја (до: {month})",
+  "noEventsSince": "Нема пронађених догађаја (од: {month})",
   "laneEmpty": "Ништа није заказано",
   "yearEmpty": "Нема целодневних ни вишедневних догађаја из ових календара",
   "yearEarlier": "Раније ({count})",

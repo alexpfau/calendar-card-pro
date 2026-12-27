@@ -86,6 +86,8 @@
   "timeLeft": "{duration} per acabar",
   "noEvents": "Cap esdeveniment",
   "noEventsLoaded": "Cap esdeveniment dels calendaris que s'han carregat",
+  "noEventsUntil": "No s'ha trobat cap esdeveniment fins al {month}",
+  "noEventsSince": "No s'ha trobat cap esdeveniment des del {month}",
   "laneEmpty": "Res programat",
   "yearEmpty": "Cap esdeveniment de tot el dia o de diversos dies en aquests calendaris",
   "yearEarlier": "Abans ({count})",

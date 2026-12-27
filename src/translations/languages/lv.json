@@ -86,6 +86,8 @@
   "timeLeft": "vēl {duration}",
   "noEvents": "Nav notikumu",
   "noEventsLoaded": "Nav notikumu no ielādētajiem kalendāriem",
+  "noEventsUntil": "Notikumi nav atrasti (līdz: {month})",
+  "noEventsSince": "Notikumi nav atrasti (no: {month})",
   "laneEmpty": "Nekas nav ieplānots",
   "yearEmpty": "Šajos kalendāros nav visas dienas vai vairāku dienu notikumu",
   "yearEarlier": "Agrāk ({count})",

@@ -86,6 +86,8 @@
   "timeLeft": "ещё {duration}",
   "noEvents": "Нет событий",
   "noEventsLoaded": "Нет событий из загруженных календарей",
+  "noEventsUntil": "Событий не найдено (до: {month})",
+  "noEventsSince": "Событий не найдено (с: {month})",
   "laneEmpty": "Ничего не запланировано",
   "yearEmpty": "Нет событий на весь день или на несколько дней из этих календарей",
   "yearEarlier": "Ранее ({count})",

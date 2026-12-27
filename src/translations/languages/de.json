@@ -86,6 +86,8 @@
   "timeLeft": "noch {duration}",
   "noEvents": "Keine Termine",
   "noEventsLoaded": "Keine Termine aus den geladenen Kalendern",
+  "noEventsUntil": "Keine Termine gefunden bis {month}",
+  "noEventsSince": "Keine Termine gefunden seit {month}",
   "laneEmpty": "Nichts geplant",
   "yearEmpty": "Keine ganztägigen oder mehrtägigen Termine aus diesen Kalendern",
   "yearEarlier": "Früher ({count})",
