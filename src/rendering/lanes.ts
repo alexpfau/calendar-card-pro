@@ -41,6 +41,9 @@ export type LaneLists = ReadonlyMap<string, NonNullable<TodoChrome['lists']>[num
 /** A list lane's color before `todos.js` has colored its lists. */
 const LIST_LANE_ACCENT = 'var(--secondary-text-color)';
 
+/** The lane everybody without one of their own shares: several people, in no one's color. */
+const OTHERS_ICON = 'mdi:account-group';
+
 /** A lane as a layout draws it. */
 export interface LaneHead {
   /** The lane's key (`Lanes.laneKey`). */
@@ -64,7 +67,8 @@ export interface LaneHead {
   /**
    * The avatar of the profile the lane is keyed by, which the header draws in place of a label,
    * and, where the lane holds that profile alone, its id, whose rows then leave their avatar to the
-   * header (backlog item 821). Absent for a lane named by text.
+   * header (backlog item 821). Absent for a lane named by text; the lane the others share has one
+   * that is no profile's.
    */
   readonly avatar?: { readonly data: AvatarData; readonly profile?: string };
 
@@ -231,6 +235,21 @@ function laneAvatar(
   return { data, ...(alone && { profile: profile.id }) };
 }
 
+/** The avatar of the lane the others share, which its header and the menu that chooses draw. */
+const othersAvatar = (name: string): AvatarData => ({
+  shape: { kind: 'icon', icon: OTHERS_ICON },
+  name,
+});
+
+/**
+ * The same as the menu draws it ahead of the lane's name.
+ *
+ * @param name - The lane's name
+ * @returns The avatar
+ */
+export const othersMark = (name: string): TemplateResult =>
+  drawAvatar(othersAvatar(name), { className: 'lane-avatar' });
+
 /**
  * Resolves the name, label and color of each lane. A lane of a list's own (backlog item 494) is
  * named as its lists name it, and takes the label of its first list with one and the color of its
@@ -255,15 +274,16 @@ export function laneHeads(
   const registryColors = EntityColors.entityColors();
 
   return lanes.map((lane) => {
-    // Everybody left out shares it, so it is named alone, and each row keeps its own avatar.
+    // Everybody left out shares it, so its avatar is nobody's, and each row keeps its own.
     if (lane.key === Lanes.OTHERS_LANE) {
+      const name = Localize.getTranslations(language ?? 'en').othersLane;
       return {
         key: lane.key,
         entityIds: lane.entityIds,
-        name: Localize.getTranslations(language ?? 'en').othersLane,
+        name,
         labels: [],
         accent: LIST_LANE_ACCENT,
-        bare: true,
+        avatar: { data: othersAvatar(name) },
       };
     }
     if (lane.lists) {

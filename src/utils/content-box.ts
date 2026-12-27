@@ -54,6 +54,21 @@ export function pageScale(
 }
 
 /**
+ * A box's size in its own CSS pixels, fractions included, which no transform changes. `offsetHeight`
+ * and `offsetWidth` round them away, so what begins at such a box's edge, as the fade under a pinned
+ * row, would stand off it or reach under it by up to half a pixel.
+ *
+ * @param element - The box, or nothing
+ * @returns Its border box's width and height; 0 for no box
+ */
+export function ownSize(element: Element | null | undefined): { width: number; height: number } {
+  if (!element) return { width: 0, height: 0 };
+  const rect = element.getBoundingClientRect();
+  const scale = pageScale(element, rect);
+  return { width: rect.width / scale, height: rect.height / scale };
+}
+
+/**
  * A box's border box with its inline sides brought in to its content box.
  *
  * In the page's pixels, as the rectangle is: lengths come in the card's own and are scaled to

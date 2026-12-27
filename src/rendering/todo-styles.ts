@@ -285,12 +285,12 @@ export const todoSeamStyles: CSSResult = css`
      the 8px back. The dock and the To-dos view do the same, so the sidebar and the rail stand
      where they stand in every layout; the dock's gap gives the 8px back, so List's own column,
      and the title over it, start where they always did. */
-  ha-card:not(.column-view, .grid-view, .month-view) > .todo-dock,
-  ha-card:not(.column-view, .grid-view, .month-view) > .todo-view {
+  ha-card:not(.column-view, .grid-view, .month-view, .year-view) > .todo-dock,
+  ha-card:not(.column-view, .grid-view, .month-view, .year-view) > .todo-view {
     margin-inline-start: 8px;
   }
 
-  ha-card:not(.column-view, .grid-view, .month-view) > .todo-dock {
+  ha-card:not(.column-view, .grid-view, .month-view, .year-view) > .todo-dock {
     gap: 8px;
   }
 
