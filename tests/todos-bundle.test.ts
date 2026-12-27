@@ -309,6 +309,8 @@ const KIT_SHAPES: Readonly<Record<number, readonly string[]>> = {
   252: ['0884f275aee7fc24'],
   // The line under List in Columns in the mode menu (backlog item 990).
   253: ['51ea2add18da7b16'],
+  // A date field takes the date format someone wrote in their profile (backlog item 921).
+  254: ['b7f831506edd62f7'],
 };
 
 describe('the kit version', () => {

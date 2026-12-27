@@ -795,6 +795,68 @@ describe('a calendar that failed (backlog item 782)', () => {
     expect(notices(await mount(config))).toEqual(new Set(['Free!']));
   });
 
+  // Backlog item 918: what loaded once is no word on a day once no calendar answers any more.
+  describe.each([
+    ['list', { view: 'list' }],
+    ['column', { view: 'column' }],
+    ['summary', { view: 'agenda', agenda: { mode: 'summary' }, config_version: 8 }],
+    ['grid', { view: 'grid' }],
+    ['month', { view: 'month' }],
+    ['a narrow month', { view: 'month' }, 380],
+  ] as Array<[string, object, number?]>)('on a card without lists, in %s', (name, view, width) => {
+    it.each([
+      ['an event it still knows', true],
+      ['none', false],
+    ])('calls no day free once every calendar fails, with %s', async (_kept, kept) => {
+      callApi.mockImplementation(async (_method: string, path: string) =>
+        kept && path.includes('calendar.anna')
+          ? [
+              {
+                summary: 'Dentist',
+                start: { dateTime: '2026-06-18T15:00:00.000Z' },
+                end: { dateTime: '2026-06-18T16:00:00.000Z' },
+              },
+            ]
+          : [],
+      );
+      const card = document.createElement('calendar-card-pro-dev') as unknown as CardUnderTest;
+      card.setConfig({
+        entities: ['calendar.anna', 'calendar.ben'],
+        days_to_show: 3,
+        show_empty_days: true,
+        toolbar: REFRESH_ONLY,
+        ...view,
+      });
+      card.hass = hass();
+      document.body.appendChild(card);
+      await settle(card);
+      if (width) await measure(card, width);
+      // An unknown day's words are hidden rather than left out, so that nothing beside them moves:
+      // `todo-projection.test.ts` holds the stylesheet to it.
+      const isHidden = (element: Element) =>
+        element.closest('.empty-day-title') !== null &&
+        root(card).querySelector('.content-container')!.classList.contains('unknown-empty-days');
+      const claims = () => [
+        ...[...root(card).querySelectorAll('.content-container *')]
+          .filter((element) => element.childElementCount === 0 && !isHidden(element))
+          .map((element) => element.textContent!.trim()),
+        ...[...root(card).querySelectorAll('[aria-label]')].map((element) =>
+          element.getAttribute('aria-label')!,
+        ),
+      ];
+      // Grid says it of no day, loaded or not.
+      expect(claims().some((words) => words.includes('No events'))).toBe(name !== 'grid');
+
+      fail('calendar.anna', 'calendar.ben');
+      refreshButton(card)!.click();
+      await settle(card);
+      await advance(card, TURN);
+      expect(rows(card)).toEqual(["Couldn't load: calendar.anna, calendar.ben"]);
+      expect(claims().filter((words) => words.includes('No events'))).toEqual([]);
+      expect(claims().some((words) => words.includes('Dentist'))).toBe(kept);
+    });
+  });
+
   it('keeps an empty day’s date, and focus on it, as the calendar recovers', async () => {
     fail('calendar.ben');
     const card = await mount({ ...THREE, show_empty_days: true });

@@ -344,6 +344,15 @@ export const UI = {
   ADD_SLOT_MINUTES: 15,
 
   /**
+   * How far past the card's edges, or over the to-do sidebar beside its days, in CSS pixels, an event
+   * drawn or dragged in a grid is still let go on the calendar, so that a drop at its first or last hour that slips over the edge counts: half
+   * a target's size for a finger or a pen (`DROP_SLIP_TOUCH`), and half of that for a mouse, whose
+   * point is on screen. Further out, letting go changes nothing.
+   */
+  DROP_SLIP: 12,
+  DROP_SLIP_TOUCH: 24,
+
+  /**
    * Horizontal travel, in CSS pixels, from which a touch or pen gesture that lifts pages the
    * card. Far past the tap tolerance above and the 16dp Android gives a pager before it
    * starts to drag, so only a deliberate swipe pages.
