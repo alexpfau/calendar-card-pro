@@ -4506,7 +4506,7 @@ export class CalendarCardProEditor extends LitElement {
     for (const surface of ['card', 'full'] as const) {
       const replaced = this._columnsReplaced[surface];
       if (replaced && !ListInColumns.stillReplaced(this._rawConfig, surface, replaced)) {
-        this._columnsReplaced = { ...this._columnsReplaced, [surface]: undefined };
+        this._forgetColumns(surface);
       }
     }
     // What `todo_lists` holds while the card has no list is what the last list's removal puts back.
@@ -7003,6 +7003,7 @@ export class CalendarCardProEditor extends LitElement {
           const columns = surface && this._columnsWrite(surface);
           this._applyReset(target, [this._addedKey(field.id, owner)]);
           if (surface && columns) this._writeColumns(field.id, surface, columns);
+          if (surface) this._forgetColumns(surface);
         }),
       `field:${field.id}`,
     );
@@ -8402,7 +8403,7 @@ export class CalendarCardProEditor extends LitElement {
     // its line says.
     const follows =
       field.id === 'card:narrow.view'
-        ? this._string(ctx, 'start.same_layout', { start: this._startWords(wide, ctx) })
+        ? this._string(ctx, 'start.same_layout', { start: this._startWords(wide, ctx, 'card') })
         : field.id === NARROW_MODE
           ? narrow?.place && this._sameNarrowLine(narrow.place.layout, ctx)
           : field.id === 'actions:overlay.mode'
@@ -8499,6 +8500,11 @@ export class CalendarCardProEditor extends LitElement {
       picked,
       this._columnsReplaced[surface],
     );
+  }
+
+  /** Has nothing for the next pick to bring back, once a start is reset. */
+  private _forgetColumns(surface: ListInColumns.Surface): void {
+    this._columnsReplaced = { ...this._columnsReplaced, [surface]: undefined };
   }
 
   /** Writes List's columns beside the start that was picked, and says so where a number goes. */
@@ -11271,12 +11277,14 @@ export class CalendarCardProEditor extends LitElement {
     const label = count === 1 ? t('reset.page_one') : this._string(ctx, 'reset.page', { count });
     const step = this._string(ctx, 'history.reset', { setting: name });
     return PageView.resetPage(label, () => {
-      this._commit(step, undefined, () =>
+      this._commit(step, undefined, () => {
         this._applyReset(
           lines.map((path) => ({ kind: 'path' as const, path, edited })),
           [],
-        ),
-      );
+        );
+        if (isStart) this._forgetColumns('card');
+        else if (FULL_SIZE_PAGES.has(page.id)) this._forgetColumns('full');
+      });
       this._say(`${step}.`);
       this._focusSoon(['.page-title']);
     });

@@ -279,6 +279,23 @@ describe('a pick', () => {
     expect(button()).toBeUndefined();
   });
 
+  it.each(['its own Reset', 'Reset This Page'])('starts afresh after %s', async (which) => {
+    // With the number still written, and once a pick has taken it.
+    for (const picks of [[], ['list', 'summary']]) {
+      const editor = await opening(agenda({ list: { columns: 3 } }));
+      for (const value of picks) await pick(editor, START, value);
+      if (which === 'its own Reset') await pressReset(editor, START);
+      else {
+        [...editor.shadowRoot!.querySelectorAll('button')]
+          .find((each) => each.textContent!.includes('Reset This Page'))!
+          .click();
+        await editor.updateComplete;
+      }
+      await pick(editor, START, IN_COLUMNS);
+      expect(lastConfig(editor)!.agenda).toEqual({ list: { columns: 'auto' } });
+    }
+  });
+
   it('says the same as Columns on List’s page, whichever is changed', async () => {
     const editor = await opening(card());
     await pick(editor, START, IN_COLUMNS);
@@ -325,6 +342,10 @@ describe('a pick', () => {
     );
     await goPage(narrow, 'start');
     expect(page(narrow)).toContain('From 600 px: Agenda (List in Columns).');
+    // What a narrow start follows is the wide card's.
+    expect(lineUnder(narrow, 'card:narrow.view' as FieldId, 'same')).toBe(
+      'Now Agenda (List in Columns)',
+    );
     expect(radios(narrow, 'card:narrow.mode' as FieldId).map(({ value }) => value)).not.toContain(
       IN_COLUMNS,
     );
