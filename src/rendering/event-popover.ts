@@ -405,6 +405,8 @@ export class EventPopover extends Shell.PopoverShell {
   private _keyed = false;
   /** Whether the popover is moving the focus into a field itself (`_focusOnPurpose`). */
   private _focusing = false;
+  /** Whether the write under way is a delete's. */
+  private _deleting = false;
   /** Counts opens, so a write that finishes after the popover was opened again leaves it be. */
   private _openId = 0;
 
@@ -587,6 +589,7 @@ export class EventPopover extends Shell.PopoverShell {
     this._touched = pressedWith === 'touch' || pressedWith === 'pen';
     this._ghostPossible = this._touched;
     this._scope = undefined;
+    this._deleting = false;
     this._phase = this._recurring && this._dropped ? 'update' : 'edit';
     this._checking = undefined;
     this._outdated = false;
@@ -692,6 +695,9 @@ export class EventPopover extends Shell.PopoverShell {
     // A question takes focus, so the keyboard and a screen reader land on its choices; backing
     // out of it puts focus back where the popover started.
     const phases = changed as Map<string, unknown>;
+    const drew = phases.get('_draft') as Model.Draft | undefined;
+    const picked = drew !== undefined && drew.calendarId !== this._draft?.calendarId;
+    if (picked || (phases.has('_scope') && this._scope)) this._showReturning();
     if (phases.has('_phase')) {
       const before = phases.get('_phase');
       if (this._asks) {
@@ -721,6 +727,21 @@ export class EventPopover extends Shell.PopoverShell {
           this._phase === 'update' ? 'input, button' : 'input, .cancel',
         ),
     );
+  }
+
+  /**
+   * Brings what a moved series brings back out from under the foot as it is said, where large text
+   * on a small phone puts it. The foot stays where it is, and Save with it. Not for its room alone:
+   * that would push the calendar just picked out of sight.
+   */
+  private _showReturning(): void {
+    const line = this.renderRoot.querySelector('.returning');
+    const said = line?.querySelector('span:not([style])');
+    const foot = this.renderRoot.querySelector('.foot');
+    const body = this._panelBody;
+    if (!line || !said || !foot || !body) return;
+    const under = line.getBoundingClientRect().bottom - foot.getBoundingClientRect().top;
+    if (under > 0) body.scrollTop += under + FADE;
   }
 
   /** The title as tall as its words, drawn or rewrapped at a new width (`fitHeight`). */
@@ -1338,6 +1359,7 @@ export class EventPopover extends Shell.PopoverShell {
     if (this._busy || !params || !entry?.uid || !hass) return;
 
     const openId = this._openId;
+    this._deleting = true;
     this._phase = 'saving';
     this._error = undefined;
     try {
@@ -1350,6 +1372,7 @@ export class EventPopover extends Shell.PopoverShell {
     } catch (error) {
       Logger.warn('Event popover: deleting failed', error);
       if (openId !== this._openId) return;
+      this._deleting = false;
       this._phase = 'delete';
       this._error = Writes.writeErrorMessage(error) ?? UNKNOWN_ERROR;
       return;
@@ -1747,14 +1770,17 @@ export class EventPopover extends Shell.PopoverShell {
   private _update(changes: Partial<Model.Draft>): void {
     if (!this._draft || this._busy) return;
     const chose = this._choosesScope;
+    const calendar = this._draft.calendarId;
     this._draft = { ...this._draft, ...changes };
     // A year refused until now that the event's new date counts from: the notes take it at once.
     if (changes.times && this._yearTyped !== undefined && !this._yearWrong) {
       this._takeYear(this._yearTyped);
       this._yearTyped = undefined;
     }
-    // Changed under its question so that one answer is left, or both are again: chosen afresh.
-    if (chose !== this._choosesScope) this._scope = undefined;
+    // Changed under its question so that one answer is left, or both are again: chosen afresh. So is
+    // what to move, whose answer says what it brings back, once another calendar is picked.
+    const picked = this._drawn === 'update' && this._draft.calendarId !== calendar;
+    if (picked || chose !== this._choosesScope) this._scope = undefined;
     this._error = undefined;
     this._params?.changed?.(this._draft);
   }
@@ -1950,6 +1976,7 @@ export class EventPopover extends Shell.PopoverShell {
       | 'eventBothChanged'
       | 'eventSaveMine'
       | 'eventDateTime'
+      | 'eventSeriesReturns'
       | SaveProblem,
   ): string {
     return Localize.getTranslations(this._cardLanguage)[key];
@@ -2360,6 +2387,9 @@ export class EventPopover extends Shell.PopoverShell {
    */
   private _renderFields(): TemplateResult {
     const notes = this._renderDescription();
+    const row = this._renderCalendar();
+    const returning = this._renderReturning();
+    const calendar = returning === nothing ? row : html`${row}${returning}`;
     return html`<div class="group">
         <span class="bar"></span>
         <div class="stack">
@@ -2373,7 +2403,7 @@ export class EventPopover extends Shell.PopoverShell {
           </div>
         </div>
       </div>
-      ${this._renderTime()}${this._renderYear()} ${this._renderCalendar()} ${this._renderLocation()}`;
+      ${this._renderTime()}${this._renderYear()} ${calendar} ${this._renderLocation()}`;
   }
 
   /**
@@ -3248,6 +3278,7 @@ export class EventPopover extends Shell.PopoverShell {
       return html`<div class="ask" role="radiogroup" aria-label=${question}>
         <b>${question}</b>
         ${answer('', this._t('thisEvent'))} ${answer('THISANDFUTURE', this._t('future'))}
+        ${asksDelete ? nothing : this._renderReturning(true)}
       </div>`;
     }
     const conflict = this._drawn === 'both' ? this._conflict : undefined;
@@ -3274,6 +3305,38 @@ export class EventPopover extends Shell.PopoverShell {
         ${this._t('cancel')}
       </button>
     </div>`;
+  }
+
+  /**
+   * What moving a series to another calendar brings back, said before Save (backlog item 985): it is
+   * added there from its rule, which knows nothing of a date deleted from it. Always said, since the
+   * days a calendar answers with never tell that none was; the sentence is true then too.
+   *
+   * Under the answers of the question it says so for all future events alone, in room kept from the
+   * start, so neither answer moves Save. A series its integration names as a whole moves without a
+   * question, so for one it is said under the calendar picked, but not while it is deleted. What
+   * says it is there before the words are, which a screen reader then hears; without words, out of
+   * the rows and their gaps.
+   *
+   * @param asked - Whether it stands with the question
+   * @returns The line; nothing for what moves no series
+   */
+  private _renderReturning(asked = false): TemplateResult | typeof nothing {
+    const params = this._params!;
+    const draft = this._draft!;
+    const moves = draft.calendarId !== params.calendarId;
+    if (asked ? !moves : this._recurring || !this._editable || !Model.changesSeries(params.entry)) {
+      return nothing;
+    }
+    const deletes = this._phase === 'delete' || this._deleting;
+    const said = asked
+      ? this._scope === 'THISANDFUTURE'
+      : moves && !deletes && Model.writtenRule(draft);
+    const words = this._card('eventSeriesReturns');
+    const kept = asked ? html`<span style=${UNSEEN}>${words}</span>` : nothing;
+    return html`<p class="returning" role="status" style=${said || asked ? nothing : OVER_ROW}>
+      ${said ? html`<span>${words}</span>` : kept}
+    </p>`;
   }
 
   /**
@@ -4051,6 +4114,18 @@ export class EventPopover extends Shell.PopoverShell {
     }
     .scope input:checked::before {
       border: 5.5px solid var(--accent-ink);
+    }
+    /* What a series moved to another calendar brings back: under the answer it belongs to, from
+       where that answer's words start, or under the calendar picked. */
+    .returning {
+      margin: 0;
+      padding-inline: 14px;
+      font-size: 13px;
+      color: var(--dim-text);
+      text-align: start;
+    }
+    .ask .returning {
+      padding-inline-start: 42px;
     }
     .foot .confirm:disabled {
       pointer-events: none;
