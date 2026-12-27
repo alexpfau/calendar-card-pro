@@ -2241,10 +2241,9 @@ describe('card stylesheet', () => {
     });
 
     it('keep the week number’s pill within the line, whatever size the weeks have', () => {
-      // 1.5em tall, it was cut at its foot from 17px on.
-      expect(declared('.day-facts > .week-number', 'font-size')).toBe(
-        'min(var(--calendar-card-week-number-font-size), 16px)',
-      );
+      // 1.5em tall, it was cut at its foot from 17px on. A size of its own, since a cap on the
+      // author's would be invalid for a keyword such as x-large.
+      expect(declared('.day-facts > .week-number', 'font-size')).toBe('12px');
       expect(declared('.week-number', 'height')).toBe('1.5em');
     });
   });
