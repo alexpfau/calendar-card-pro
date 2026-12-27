@@ -32,7 +32,7 @@ export function fromFirstFrame(motion: Animation): void {
   let first: number | null = null;
   let late: ReturnType<typeof setTimeout> | undefined;
   const now = () => document.timeline?.currentTime as number | null | undefined;
-  const begin = () => {
+  const start = () => {
     clearTimeout(late);
     // Canceled or ended meanwhile, it stays so.
     if (motion.playState !== 'paused') return;
@@ -41,10 +41,10 @@ export function fromFirstFrame(motion: Animation): void {
     else motion.startTime = Math.max(first, at - TIMING.FRAME);
   };
   // A page that gets no frame, as in a window that is covered, must not keep a view half faded.
-  late = setTimeout(begin, TIMING.FIRST_FRAME_WAIT);
+  late = setTimeout(start, TIMING.FIRST_FRAME_WAIT);
   requestAnimationFrame(() => {
     first = now() ?? null;
-    requestAnimationFrame(begin);
+    requestAnimationFrame(start);
   });
 }
 
