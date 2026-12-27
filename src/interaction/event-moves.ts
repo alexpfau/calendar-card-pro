@@ -41,6 +41,15 @@ let count = 0;
 
 const idOf = (entityId: string, uid: string) => `${entityId}\n${uid}`;
 
+/**
+ * What a message about an event is about (`Notice.about`): the event, whatever its times.
+ *
+ * @param event - Its calendar and `uid`
+ * @returns A key for it
+ */
+export const aboutEvent = ({ entityId, uid }: { entityId: string; uid: string }): string =>
+  idOf(entityId, uid);
+
 /** The times a write sends, which carries no fraction of a second. */
 function asSent(times: Times.EventTimes): Times.EventTimes {
   const { dtstart, dtend } = Times.writeTimes(times);

@@ -11,6 +11,7 @@ import { property, state } from 'lit/decorators.js';
 import { Directive, directive } from 'lit/directive.js';
 import { styleMap } from 'lit/directives/style-map.js';
 
+import { computedPx } from './content-box';
 import { addDaysKeepingTime, getCalendarDayDiff, getLocalDateKey, startOfDay } from './dates';
 import { appendAgeCount, cutMarker, digitsOf, resolveAgeCount, splitNotes } from './event-age';
 import { deepActiveElement } from './focus';
@@ -123,6 +124,7 @@ const cardKit = () => ({
   Directive,
   directive,
   styleMap,
+  computedPx,
   addDaysKeepingTime,
   getCalendarDayDiff,
   getLocalDateKey,
@@ -251,7 +253,7 @@ const cardKit = () => ({
 });
 
 /** What the file gives back once it is handed the kit. */
-export type Dialogs = Pick<typeof DialogsFile, 'openDateFieldPicker'>;
+export type Dialogs = Pick<typeof DialogsFile, 'openDateFieldPicker' | 'showNotice'>;
 
 const file = new KitFile<ReturnType<typeof cardKit>, Dialogs>({
   url: './dialogs-dev.js',
@@ -277,6 +279,9 @@ export const setDialogsImporter: typeof file.importFrom = (use) => file.importFr
  * @returns The dialogs
  */
 export const loadDialogs = (cardUrl: string): Promise<Dialogs> => file.load(cardUrl);
+
+/** The page's dialogs where they are in already, for what waits for nothing. */
+export const dialogsNow = (): Dialogs | undefined => file.given;
 
 /** What a press wants of the dialogs. */
 export interface Press {

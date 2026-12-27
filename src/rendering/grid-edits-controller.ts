@@ -10,6 +10,7 @@ import * as Activation from './activation';
 import { holdEdges } from './edge-fade';
 import * as GridRender from './grid';
 import type { GridController } from './grid-controller';
+import type { Box, Notice } from './notice';
 import * as Constants from '../config/constants';
 import * as Types from '../config/types';
 import * as ViewConfig from '../config/view';
@@ -158,7 +159,7 @@ export interface GridEditsHost {
     readonly calendarId?: string;
     readonly lane?: string;
   }): { key: string; index: number; count: number } | undefined;
-  notifyUser(message: string, action?: { text: string; action: () => void }): void;
+  notifyUser(notice: Notice): void;
   openEventPopover(
     params: Omit<PopoverModel.PopoverParams, 'language' | 'cardLanguage' | 'hour24' | 'dark'>,
   ): void;
@@ -1285,8 +1286,7 @@ export class GridEditsController {
 
   /**
    * Writes a single event at other times, for a drop and for its Undo (`EventMoves.moveEvent`), and
-   * has its calendar read again where it may stand elsewhere now. Not written, a notification of Home
-   * Assistant's says why; superseded by a newer move of the event, that one says what came of it.
+   * has its calendar read again where it may stand elsewhere now. Not written, the card says why; superseded by a newer move of the event, that one says what came of it.
    *
    * @param move - The move
    * @param shown - Its block, kept until that reading where it stays there
@@ -1296,7 +1296,7 @@ export class GridEditsController {
   private async _writeTimes(
     move: EventMoves.EventMove,
     shown?: NewShown,
-    again?: { text: string; action: () => void },
+    again?: Notice['action'],
   ): Promise<EventMoves.MoveOutcome> {
     const hass = this._host.safeHass();
     const outcome: EventMoves.MoveOutcome = hass
@@ -1312,18 +1312,20 @@ export class GridEditsController {
       );
     }
     const { eventGone, eventUnchecked } = Localize.getTranslations(this._host.effectiveLanguage());
-    if (kind === 'changed') this._host.notifyUser(eventGone);
-    if (kind === 'unchecked') this._host.notifyUser(eventUnchecked, again);
+    const failed = (text: string, action?: Notice['action']) =>
+      this._host.notifyUser({ text, action, failed: true, about: EventMoves.aboutEvent(move) });
+    if (kind === 'changed') failed(eventGone);
+    if (kind === 'unchecked') failed(eventUnchecked, again);
     if (kind === 'failed') {
       Logger.warn('Moving the event failed', outcome.error);
-      this._host.notifyUser(Writes.writeErrorMessage(outcome.error) ?? 'Unknown error');
+      failed(Writes.writeErrorMessage(outcome.error) ?? 'Unknown error');
     }
     return outcome;
   }
 
   /**
    * Writes a single event at the times it was dropped at. Refused, it goes back where it was. Saved,
-   * a notification says where it went and offers Undo, since a drop is written with nothing asked
+   * the card says where it went and offers Undo, since a drop is written with nothing asked
    * first: once, and as long as the event isn't moved again.
    *
    * @param move - The move
@@ -1354,15 +1356,16 @@ export class GridEditsController {
       const back = await this._writeTimes(
         { entityId, uid, from: is, to: was, began: Date.now(), undoes: number },
         undefined,
-        button,
+        { ...button, text: translations.retry },
       );
       if ((back.kind === 'moved' || back.kind === 'there') && this.newShown === shown) {
         this.dropNew();
       }
     };
-    const button = { text: translations.undo, action: () => void undo() };
-    this._host.notifyUser(
-      GridMove.movedMessage(
+    const button = { text: translations.undo, run: () => void undo() };
+    const { event, color } = move.target;
+    this._host.notifyUser({
+      text: GridMove.movedMessage(
         move.times,
         shown.times,
         translations,
@@ -1373,8 +1376,45 @@ export class GridEditsController {
         this._host.effectiveConfig().time_two_digit_hours,
         language,
       ),
-      button,
-    );
+      action: button,
+      event: { title: event.summary ?? '', color: color ?? 'var(--primary-color)' },
+      about: EventMoves.aboutEvent(move.key),
+      box: this._whereabouts({ ...move.key, times: shown.times }, shown),
+    });
+  }
+
+  /**
+   * Finds where a moved event is drawn as often as it is asked, for the message about it to keep
+   * clear of: its own block, or the one it was dropped as until the card's events bring it. The block
+   * found is asked first, since a grid may hold hundreds.
+   *
+   * @param key - The event at its new times
+   * @param shown - The block it was dropped as
+   * @returns Asks for its box in client coordinates, as far as the events area shows it
+   */
+  private _whereabouts(key: GridMove.MoveKey, shown: NewShown): () => Box | undefined {
+    let last: Element | undefined;
+    const draws = (block: Element): boolean => {
+      if (block.closest(`.${GridRender.NEW_EVENT_HOST_CLASS}`)) return this.newShown === shown;
+      const event = Activation.tapTargetOn(block)?.event;
+      if (!event) return false;
+      return GridMove.isMoveOrigin(key, event._entityId, EventDetails.buildDetailEntry(event));
+    };
+    return () => {
+      if (!last?.isConnected || !draws(last)) {
+        last = [...this._host.renderRoot().querySelectorAll('.grid-event')].find(draws);
+      }
+      const area = this.daysArea()?.getBoundingClientRect();
+      const box = last?.getBoundingClientRect();
+      if (!area || !box) return undefined;
+      const seen = {
+        left: Math.max(box.left, area.left),
+        top: Math.max(box.top, area.top),
+        right: Math.min(box.right, area.right),
+        bottom: Math.min(box.bottom, area.bottom),
+      };
+      return seen.right > seen.left && seen.bottom > seen.top ? seen : undefined;
+    };
   }
 
   /**

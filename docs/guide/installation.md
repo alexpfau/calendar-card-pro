@@ -85,7 +85,8 @@ Keep `calendar-card-pro.js`, `dialogs.js` and `editor.js` together, in a folder 
 add only `calendar-card-pro.js` as a resource. All three have to come from the same release.
 
 Without `dialogs.js` beside it, the card draws normally, but nothing opens from it: a press on an
-event, on "+N more", on search, on the date or on full size only shows "Couldn't load: dialogs.js".
+event, on "+N more", on search, on the date or on full size only shows "Couldn't load: dialogs.js". The card's messages, such as
+Undo after a drag, are Home Assistant's own then.
 Without `editor.js`, the card cannot be configured: opening the visual editor reports that a file
 is missing. Use a subfolder rather than `/config/www/` itself, where another file called `editor.js` can take
 its place and stop the editor from opening.

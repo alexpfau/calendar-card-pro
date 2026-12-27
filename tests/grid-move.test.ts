@@ -1,12 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 
 import { FROZEN_NOW } from './fixtures';
+import { noticeOf, withPopovers } from './helpers/popover-api';
 import type { PopoverRequest } from './popover-spy';
 import * as Constants from '../src/config/constants';
 import type * as Types from '../src/config/types';
 import { forgetMoves, moveEvent } from '../src/interaction/event-moves';
 import * as Times from '../src/interaction/event-times';
 import { measureEdges } from '../src/rendering/edge-fade';
+import type { Notice } from '../src/rendering/notice';
 import { clearPageStore } from '../src/utils/events';
 import '../src/calendar-card-pro';
 
@@ -367,7 +369,7 @@ describe('moving an event in a grid by drag', () => {
       {
         message: 'Moved to 11:00',
         action: { text: 'Undo', action: expect.any(Function) },
-        duration: Constants.TIMING.MOVE_UNDO_TOAST,
+        duration: Constants.TIMING.NOTICE_WITH_BUTTON,
       },
     ]);
 
@@ -389,6 +391,68 @@ describe('moving an event in a grid by drag', () => {
     expect(drawn(card)).toEqual([]);
     expect(all(card, '[data-move-origin]')).toEqual([]);
     expect(toasts).toHaveLength(1);
+  });
+
+  describe('in a message of the card’s own', () => {
+    // A modal dialog, as full size is, leaves everything outside it inert: Home Assistant's
+    // notification was seen over it, and its Undo couldn't be pressed (backlog item 993).
+    it('offers Undo inside the dialog that holds the card, where it can be pressed', async () => {
+      withPopovers();
+      const { card, writes, toasts } = await mount(DETAILS);
+      const dialog = document.body.appendChild(document.createElement('dialog'));
+      dialog.append(card);
+      await settle();
+      holdFetches(card, [DENTIST]);
+      drag(block(card, 'Dentist'), [X(0), Y(14, 30)], [X(0), Y(11, 30)]);
+      await settle();
+      const said = noticeOf(card)!;
+      expect(said).toMatchObject({ title: 'Dentist', text: 'Moved to 11:00', failed: false });
+      expect(toasts).toEqual([]);
+      const within = (node: Node | null): boolean =>
+        node !== null &&
+        (node === dialog || within(node.parentNode ?? (node as ShadowRoot).host ?? null));
+      expect(within(said.button)).toBe(true);
+      const moved = {
+        ...DENTIST,
+        start: { dateTime: '2026-06-17T11:00:00Z' },
+        end: { dateTime: '2026-06-17T12:00:00Z' },
+      };
+      holdFetches(card, [DENTIST], [moved]);
+      said.button!.click();
+      await settle();
+      expect(writes().map(({ event }) => (event as { dtstart: string }).dtstart)).toEqual([
+        '2026-06-17T11:00:00Z',
+        '2026-06-17T14:00:00Z',
+      ]);
+    });
+
+    it('knows where the event stands, dropped and once the refresh has drawn it there', async () => {
+      withPopovers();
+      const { card } = await mount(DETAILS);
+      const moved = {
+        ...DENTIST,
+        start: { dateTime: '2026-06-18T11:00:00Z' },
+        end: { dateTime: '2026-06-18T12:00:00Z' },
+      };
+      const refresh = holdFetches(card, [moved]);
+      drag(block(card, 'Dentist'), [X(0), Y(14, 30)], [X(1), Y(11, 30)]);
+      await settle();
+      const area = { left: 0, top: 0, width: 400, height: 300 };
+      placeAt(card.shadowRoot!.querySelector('.content-container')!, area);
+      const notice = card.shadowRoot!.querySelector('calendar-card-pro-dev-notice');
+      const { box } = (notice as unknown as { _notice: Notice })._notice;
+      const at = { left: 150, top: 280, width: 100, height: 60 };
+      placeAt(all(card, '.grid-new-event .grid-event')[0], at);
+      // As far as the events area shows it.
+      expect(box!()).toEqual({ left: 150, top: 280, right: 250, bottom: 300 });
+
+      await refresh();
+      await card.updateComplete;
+      placeAt(block(card, 'Dentist'), { ...at, top: 200 });
+      expect(box!()).toEqual({ left: 150, top: 200, right: 250, bottom: 260 });
+      placeAt(block(card, 'Dentist'), { ...at, top: 900 });
+      expect(box!()).toBeUndefined();
+    });
   });
 
   it('names the day in what it says where the move took the event to another day', async () => {
@@ -1531,7 +1595,7 @@ describe('moving an event in a grid by drag', () => {
       expect(writes()).toHaveLength(1);
       expect(notes).toEqual(['Moved to 11:00', UNCHECKED]);
       held.there = () => [{ ...DENTIST, ...at(17, 11) }];
-      expect(toasts[1].action?.text).toBe('Undo');
+      expect(toasts[1].action?.text).toBe('Retry');
       toasts[1].action!.action();
       await settle();
       toasts[1].action!.action();

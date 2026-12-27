@@ -35,6 +35,7 @@ export const DIALOGS = {
     'src/rendering/date-picker.ts',
     'src/rendering/day-panel.ts',
     'src/rendering/event-popover.ts',
+    'src/rendering/notice.ts',
     'src/rendering/overlay.ts',
     'src/rendering/popover-shell.ts',
     'src/rendering/search-panel.ts',

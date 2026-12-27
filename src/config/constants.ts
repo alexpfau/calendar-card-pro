@@ -173,11 +173,14 @@ export const TIMING = {
   DERIVED_CLICK_WINDOW: 1000,
 
   /**
-   * How long Home Assistant shows the notification a drag's move leaves, with its Undo. Longer
-   * than its own default of three seconds, which is short for reading the time and reaching the
-   * button.
+   * How long a message of the card's stands (`utils/notice-time.ts`): one with a button, for reading
+   * it and reaching the button, and one without, by its length. The shortest is Home Assistant's own
+   * time for a notification, which takes no shorter one.
    */
-  MOVE_UNDO_TOAST: 8000,
+  NOTICE_WITH_BUTTON: 8000,
+  NOTICE_SHORTEST: 4000,
+  NOTICE_LONGEST: 8000,
+  NOTICE_PER_LETTER: 70,
 
   HOLD_INDICATOR_TRANSITION: 200,
 
