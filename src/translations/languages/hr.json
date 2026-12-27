@@ -102,6 +102,7 @@
   "eventSeriesBound": "Promjena budućih događaja od ovog datuma mogla bi ukloniti druge datume. Odaberite „{choice}”.",
   "eventSeriesMoveBound": "Premještanje budućih događaja moglo bi udvostručiti datum ili izgubiti promjenu. Odaberite „{choice}”.",
   "eventGone": "Ovaj je događaj promijenjen ili izbrisan drugdje. Ova promjena nije spremljena.",
+  "eventUnchecked": "Ovaj događaj nije bilo moguće provjeriti. Ova promjena nije spremljena. Pokušajte ponovno.",
   "eventBothChanged": "Promijenjeno i drugdje: {fields}.",
   "eventSaveMine": "Spremi moju verziju",
   "eventDateTime": "Datum i vrijeme",

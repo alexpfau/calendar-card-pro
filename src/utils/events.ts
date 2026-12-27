@@ -4356,6 +4356,7 @@ export async function fetchEvents(
             Logger.warn(`Invalid response for ${entityId}`);
             return { entityId, events: null };
           }
+          if (!pushed) LiveCalendars.announceArrival(entityId, { window: timeWindow, events });
 
           return {
             entityId,

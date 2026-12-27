@@ -3114,6 +3114,13 @@ describe('its fields, in a to-do’s order', () => {
       expect(when()).toBe('Tue, Nov 3, 16:00 – 17:00');
       el.remove();
       expect(vi.getTimerCount()).toBe(0);
+      // Nor does an update after that, such as a save's answer, start it again; its return does.
+      el.requestUpdate();
+      await el.updateComplete;
+      expect(vi.getTimerCount()).toBe(0);
+      document.body.append(el);
+      expect(vi.getTimerCount()).toBe(1);
+      el.remove();
     } finally {
       vi.useRealTimers();
     }
