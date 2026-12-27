@@ -4455,6 +4455,100 @@ describe('moving to another calendar', () => {
       expect(writes()[0]).toMatchObject({ event: { rrule: expect.any(String) } });
     });
 
+    it('out from under the foot where it comes under the calendar, too', async () => {
+      const { el, root } = await open({
+        entry: { ...WEEKLY, recurrence_id: undefined },
+        calendars: [BEN, ANNA],
+      });
+      const at = (edges: object) => () => edges as DOMRect;
+      root.querySelector('.returning')!.getBoundingClientRect = at({ bottom: 535 });
+      root.querySelector('.foot')!.getBoundingClientRect = at({ top: 500 });
+      const scrolled = vi.fn();
+      Object.defineProperty(root.querySelector('.panel-body')!, 'scrollTop', {
+        get: () => 0,
+        set: scrolled,
+      });
+      await pick(root, el, 'calendar.anna');
+      expect(scrolled).toHaveBeenCalledTimes(1);
+      expect(scrolled.mock.calls[0][0]).toBeGreaterThanOrEqual(35);
+    });
+
+    it('scrolls nothing for its room alone, as a calendar is picked under the question', async () => {
+      const { el, root, type, press } = await open({ entry: WEEKLY, calendars: [BEN, ANNA] });
+      await type('textarea.title', 'Swim lesson');
+      await press(saveButton(root));
+      const box = vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (
+        this: Element,
+      ) {
+        return { bottom: 600, top: this.matches('.foot') ? 500 : 0 } as DOMRect;
+      });
+      onTestFinished(() => box.mockRestore());
+      const scrolled = vi.fn();
+      Object.defineProperty(root.querySelector('.panel-body')!, 'scrollTop', {
+        get: () => 0,
+        set: scrolled,
+      });
+      await pick(root, el, 'calendar.anna');
+      expect(root.querySelector('.ask .returning')).not.toBeNull();
+      expect(scrolled).not.toHaveBeenCalled();
+    });
+
+    it('not while a series named as a whole is deleted, and again once that is canceled', async () => {
+      let refuse = (_error: unknown): void => undefined;
+      const { el, root, press, button, writes } = await open(
+        { entry: { ...WEEKLY, recurrence_id: undefined }, calendars: [BEN, ANNA] },
+        { write: () => new Promise((_done, reject) => (refuse = reject)) },
+      );
+      await pick(root, el, 'calendar.anna');
+      expect(heard(root)).toBe(LINE);
+      await press(button('Delete'));
+      expect(root.querySelector('.ask b')?.textContent).toBe('Do you want to delete this event?');
+      expect(heard(root)).toBe('');
+      await press(button('Cancel'));
+      expect(heard(root)).toBe(LINE);
+      await press(button('Delete'));
+      await press(root.querySelector('.ask .danger')!);
+      expect(writes().map((each) => each.type)).toEqual(['calendar/event/delete']);
+      expect(heard(root)).toBe('');
+      refuse({ message: 'Calendar is read-only' });
+      await vi.waitFor(() => expect(root.querySelector('[role="alert"]')).not.toBeNull());
+      expect(heard(root)).toBe('');
+      await press(button('Cancel'));
+      expect(heard(root)).toBe(LINE);
+    });
+
+    it('for a calendar picked under the question, which asks afresh, as does going back', async () => {
+      const { el, root, type, press, answers, chooseScope, confirm, writes, closed } = await open({
+        entry: WEEKLY,
+        calendars: [BEN, ANNA],
+      });
+      const chosen = () => answers().filter((each) => each.chosen).length;
+      await type('textarea.title', 'Swim lesson');
+      await press(saveButton(root));
+      await chooseScope('This and all future events');
+      expect(confirm().disabled).toBe(false);
+      await pick(root, el, 'calendar.anna');
+      expect([chosen(), confirm().disabled, heard(root)]).toEqual([0, true, '']);
+      confirm().click();
+      await el.updateComplete;
+      expect(writes()).toEqual([]);
+      await chooseScope('This and all future events');
+      expect([confirm().disabled, heard(root)]).toEqual([false, LINE]);
+      // The calendar it holds already changes nothing.
+      await pick(root, el, 'calendar.anna');
+      expect([chosen(), heard(root)]).toEqual([1, LINE]);
+      await pick(root, el, 'calendar.ben');
+      expect([chosen(), confirm().disabled, heard(root)]).toEqual([0, true, undefined]);
+      await pick(root, el, 'calendar.anna');
+      await chooseScope('This and all future events');
+      await press(confirm());
+      await vi.waitFor(() => expect(closed).toHaveBeenCalledTimes(1));
+      expect(writes().map((each) => each.type)).toEqual([
+        'calendar/event/create',
+        'calendar/event/delete',
+      ]);
+    });
+
     it('not for an event that repeats only from now on', async () => {
       const { el, root, press } = await open({ calendars: [BEN, ANNA] });
       await pick(root, el, 'calendar.anna');
