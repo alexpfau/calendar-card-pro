@@ -591,6 +591,7 @@ function dueEditor(
                   language,
                   numericLanguage: locale?.language ?? language,
                   format: locale?.date_format,
+                  customFormat: locale?.date_format_custom,
                   onOpen: (field) => {
                     if (!parts.openDate) {
                       parts.session.kit.Logger.warn('To-do due date: no attached popover');

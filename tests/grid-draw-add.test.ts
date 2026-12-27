@@ -397,6 +397,71 @@ describe('drawing a new event in a grid', () => {
     expect(adds(dialogs)).toEqual([]);
   });
 
+  it.each([
+    ['an hour', 'touch', (card: Card) => plane(card, 1), Y(10)],
+    ['an hour', 'mouse', (card: Card) => plane(card, 1), Y(10)],
+    ['the all-day row', 'touch', (card: Card) => all(card, '.grid-allday-band')[0], 60],
+  ])(
+    'takes the drawing from %s away off the card, by %s, and brings it back with the pointer',
+    async (_name, type, from, y) => {
+      const { card, dialogs, hassActions } = await mount({
+        ...ADD,
+        tap_action: { action: 'more-info' },
+        hold_action: { action: 'more-info' },
+      });
+      placeAt(card.shadowRoot!.querySelector('ha-card')!, {
+        left: 40,
+        top: 0,
+        width: 320,
+        height: 990,
+      });
+      const press = async (letGo: boolean) => {
+        pointer(from(card), 'pointerdown', X(1), y, type);
+        if (type !== 'mouse') hold();
+        pointer(from(card), 'pointermove', X(2), y, type);
+        // The all-day row opens in a render of its own.
+        await card.updateComplete;
+        expect(drawn(card)).not.toEqual([]);
+        pointer(from(card), 'pointermove', 385, y, type);
+        expect(drawn(card)).toEqual([]);
+        await card.updateComplete;
+        if (!letGo) pointer(from(card), 'pointermove', X(2), y, type);
+        pointer(from(card), 'pointerup', letGo ? 385 : X(2), y, type);
+      };
+      await press(true);
+      await settle();
+      await card.updateComplete;
+      expect(drawn(card)).toEqual([]);
+      expect([adds(dialogs), hassActions]).toEqual([[], []]);
+
+      await press(false);
+      await settle();
+      expect(drawn(card)).not.toEqual([]);
+      expect(adds(dialogs)).toHaveLength(1);
+    },
+  );
+
+  it('adds nothing where only the release is off the card, and adds where only that is on it', async () => {
+    const { card, dialogs } = await mount(ADD);
+    placeAt(card.shadowRoot!.querySelector('ha-card')!, {
+      left: 40,
+      top: 0,
+      width: 320,
+      height: 990,
+    });
+    const draw = async (last: number, letGo: number) => {
+      pointer(plane(card, 0), 'pointerdown', X(0), Y(10), 'mouse');
+      pointer(plane(card, 0), 'pointermove', X(0), Y(11), 'mouse');
+      pointer(plane(card, 0), 'pointermove', last, Y(11), 'mouse');
+      pointer(plane(card, 0), 'pointerup', letGo, Y(12), 'mouse');
+      await settle();
+    };
+    await draw(X(0), 500);
+    expect(adds(dialogs)).toEqual([]);
+    await draw(500, X(0));
+    expect(adds(dialogs)).toEqual([[false, AT(17, 10), AT(17, 12, 15)]]);
+  });
+
   it('throws the drawing away for a second finger on a toolbar control, which keeps its press', async () => {
     const { card, dialogs } = await mount({
       ...ADD,
@@ -504,8 +569,55 @@ describe('drawing a new event in a grid', () => {
     pointer(start, 'pointermove', X(2), Y(12) + 20);
     pointer(start, 'pointerup', X(2), Y(12) + 20);
     await settle();
-    expect(adds(dialogs)).toEqual([[false, AT(17, 10), AT(19, 12, 15)]]);
+    // By the hours as the press found them, not where the banner has pushed them.
+    expect(adds(dialogs)).toEqual([[false, AT(17, 10), AT(19, 12, 30)]]);
   });
+
+  // Where the card's top is out of view, the browser scrolls the page by what the banner's row adds, so
+  // that the hours stay where they are on screen: Chromium a frame later, WebKit in the layout itself.
+  it.each([
+    ['at once', true],
+    ['a frame later', false],
+  ])(
+    'reads the hours where they are once the browser has kept them there, %s',
+    async (_, atOnce) => {
+      const { card, dialogs } = await mount(ADD, false, [EVENTS[0]]);
+      const page = document.documentElement;
+      page.scrollTop = 200;
+      onTestFinished(() => {
+        page.scrollTop = 0;
+      });
+      let kept = 0;
+      const row = () => (card.shadowRoot!.querySelector('.grid-allday-band') ? 20 : 0);
+      const keep = () => {
+        kept = row();
+        page.scrollTop = 200 + kept;
+      };
+      vi.spyOn(card, 'getBoundingClientRect').mockImplementation(() => {
+        if (atOnce && kept !== row()) keep();
+        return new DOMRect(0, -kept, 400, 1000);
+      });
+      for (const [index, body] of all(card, '.grid-day-body').entries()) {
+        vi.spyOn(body, 'getBoundingClientRect').mockImplementation(() => {
+          if (atOnce && kept !== row()) keep();
+          return new DOMRect(50 + index * 100, 80 + row() - kept, 100, 900);
+        });
+      }
+      const start = plane(card, 0);
+      pointer(start, 'pointerdown', X(0), Y(10));
+      hold();
+      pointer(start, 'pointermove', X(1), Y(12, 5));
+      await card.updateComplete;
+      if (!atOnce) keep();
+      document.dispatchEvent(new Event('scroll'));
+      expect(bodies(card)[0].getBoundingClientRect().top).toBe(80);
+      pointer(start, 'pointermove', X(1) + 1, Y(13, 5));
+      pointer(start, 'pointermove', X(1), Y(12, 5));
+      pointer(start, 'pointerup', X(1), Y(12, 5));
+      await settle();
+      expect(adds(dialogs)).toEqual([[false, AT(17, 10), AT(18, 12, 15)]]);
+    },
+  );
 
   it('goes on drawing days in the all-day band as it grows', async () => {
     const { card, dialogs } = await mount(ADD);

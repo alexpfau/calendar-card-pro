@@ -440,6 +440,64 @@ describe('what a year says of its calendars', () => {
     expect([year.one('.fetch-error'), year.one('.year-says')]).toEqual([null, null]);
   });
 
+  /** The forms a year has, and what each of them alone draws. */
+  const FORMS: Array<[string, object, string]> = [
+    ['a Planner that scrolls', { mode: 'planner' }, '.year-track'],
+    ['one that doesn’t', { mode: 'planner', planner: { scroll: 'off' } }, '.year-planner'],
+    ['Month Columns', { mode: 'month_columns' }, '.columns-grid'],
+    ['Dates', { mode: 'dates' }, 'i.year-size'],
+  ];
+  const SAYS = '.year-says, .columns-says, .year-dates-says';
+
+  it.each(FORMS)(
+    'is nothing once every calendar failed, which the notice says, in %s',
+    async (_name, form, own) => {
+      answers = () => [];
+      const year = await mount({ year: form, toolbar: { show: true, refresh: true } });
+      expect(year.card.shadowRoot.querySelector(own)).not.toBeNull();
+      expect(year.one('.year-track') !== null).toBe(own === '.year-track');
+      expect(year.text(SAYS)).toBe('No all-day or multi-day events from these calendars');
+      answers = () => new Error('gone');
+      await year.press('.refresh-button');
+      await vi.advanceTimersByTimeAsync(3000);
+      await year.settle();
+      expect(year.text('.fetch-error-text')).toBe("Couldn't load: Anna, Ben");
+      expect(year.text('.content-container')).not.toMatch(/No |Loading/);
+      expect(year.one(SAYS)).toBeNull();
+    },
+  );
+
+  it.each(FORMS)(
+    'calls nothing empty while a Retry is out, in %s, and does once one answers',
+    async (_name, form) => {
+      answers = () => [];
+      const year = await mount({ year: form, toolbar: { show: true, refresh: true } });
+      const free = () => year.all('[aria-label*="No events"]').length;
+      const wasFree = free();
+      answers = () => new Error('gone');
+      await year.press('.refresh-button');
+      await vi.advanceTimersByTimeAsync(3000);
+      await year.settle();
+      answers = null;
+      asked.length = 0;
+      await year.press('.fetch-error-retry');
+      expect(forYear().length).toBeGreaterThanOrEqual(2);
+      expect(year.text('.content-container')).not.toMatch(/No (all-day|events)/);
+      expect(free()).toBe(0);
+      for (const each of asked) each.answer([]);
+      await year.settle();
+      expect(year.text(SAYS)).toBe('No all-day or multi-day events from these calendars');
+      expect(free()).toBe(wasFree);
+    },
+  );
+
+  it('is nothing where those the year is for failed, whatever else loaded', async () => {
+    answers = (id) => (id === 'calendar.anna' ? new Error('gone') : []);
+    const year = await mount({ year: { sources: ['anna'] } });
+    expect(year.text('.fetch-error-text')).toBe("Couldn't load: Anna");
+    expect(year.one('.year-says')).toBeNull();
+  });
+
   it('is that the filter hides them, with a button that shows them', async () => {
     const year = await mount({
       profiles: PROFILES.map((profile) => ({ ...profile, hidden_by_default: true })),
@@ -1893,6 +1951,51 @@ describe('a press in the Planner', () => {
     answers = (id) => (id === 'calendar.anna' ? new Error('gone') : [TRIP]);
     const year = await mount();
     expect(await list(year, 'February 3')).toMatch(/: No events from the calendars that loaded$/);
+    // Where none loaded, the list says which, as the card's own notice does.
+    answers = () => new Error('gone');
+    EventUtils.clearPageStore();
+    const none = await mount();
+    expect(await list(none, 'February 3')).toMatch(/: Couldn't load: Anna, Ben$/);
+  });
+
+  it('doesn’t call a day empty while a Retry is out, though it was before the calendars failed', async () => {
+    answers = () => [];
+    const year = await mount({ toolbar: { show: true, refresh: true } });
+    answers = () => new Error('gone');
+    await year.press('.refresh-button');
+    await vi.advanceTimersByTimeAsync(3000);
+    await year.settle();
+    answers = null;
+    await year.press('.fetch-error-retry');
+    expect(await list(year, 'February 3')).toMatch(/: Loading calendar events\.\.\.$/);
+  });
+
+  it('goes by the calendars of a day’s own year, where two years are on screen', async () => {
+    const year = await mount({ year: { start_month: 'january', mode: 'month_columns' } });
+    const { _view } = year.card._year;
+    const failing = (first: string[], next: string[]) => {
+      const all = ['calendar.anna', 'calendar.ben'];
+      const of = (failed: string[]) => ({
+        failed,
+        retried: [],
+        waiting: [],
+        answered: all.filter((id) => !failed.includes(id)),
+      });
+      const events = _view._events;
+      vi.spyOn(events, 'answersFor').mockImplementation(((key: string) =>
+        of(key.startsWith('2026') ? first : next)) as never);
+      vi.spyOn(events, 'answers', 'get').mockReturnValue([of(first), of(next)]);
+      return [new Date(2026, 11, 20), new Date(2027, 0, 4)].map((day) => _view.dayAnswers(day));
+    };
+    const BOTH = ['calendar.anna', 'calendar.ben'];
+    expect(failing([], BOTH)).toEqual([
+      { awaited: false, failed: [], none: false },
+      { awaited: false, failed: BOTH, none: true },
+    ]);
+    expect(failing(['calendar.ben'], ['calendar.anna'])).toEqual([
+      { awaited: false, failed: ['calendar.ben'], none: false },
+      { awaited: false, failed: ['calendar.anna'], none: false },
+    ]);
     answers = (id) => (id === 'calendar.anna' ? YEAR : [TRIP]);
     EventUtils.clearPageStore();
     const hidden = await mount();

@@ -72,8 +72,11 @@ export interface DatesDraw {
   readonly failed: boolean;
   /** What stands in place of the rows while the first are on their way, or undefined for the card's own. */
   readonly says?: string;
-  /** What stands there once every calendar has answered, and none has a day to list. */
-  readonly empty: string;
+  /**
+   * What stands there once every calendar has answered, and none has a day to list; undefined where
+   * none loaded, which the card's notice says.
+   */
+  readonly empty: string | undefined;
 }
 
 /** The rows as worked out, and what from. */
@@ -386,12 +389,15 @@ export class YearDates {
     const { list } = this._work(draw, language, hass);
     this._loading = draw.loading;
     if (list.months.length === 0) {
-      const says = draw.loading ? draw.says : draw.empty;
+      const { loading, empty } = draw;
+      const says = loading ? draw.says : empty;
       // What the text's size is read from, as from the list where there is one.
       return html`<i class="year-size" hidden></i>${
-          says === undefined
-            ? renderCardContent('loading', language, hass)
-            : html`<p class="year-dates-says" role="status">${says}</p>`
+          says !== undefined
+            ? html`<p class="year-dates-says" role="status">${says}</p>`
+            : loading
+              ? renderCardContent('loading', language, hass)
+              : nothing
         }`;
     }
     const reveal = this._reveal && this._rowFor(list, this._reveal);
@@ -432,9 +438,11 @@ export class YearDates {
       }
       ${
         months.length === 0
-          ? html`<p class="year-dates-says">
-              ${says(draw.failed ? words.noEventsLoaded : words.noEvents)}
-            </p>`
+          ? draw.empty === undefined
+            ? nothing
+            : html`<p class="year-dates-says">
+                ${says(draw.failed ? words.noEventsLoaded : words.noEvents)}
+              </p>`
           : repeat(
               months,
               ({ month }) => monthKey(month),
