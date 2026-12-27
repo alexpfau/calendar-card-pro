@@ -401,7 +401,7 @@ export class EventPopover extends Shell.PopoverShell {
    * until a press ends with its click (`_holdReveal`).
    */
   private readonly _heldReveals = new Set<HTMLElement>();
-  /** Whether a key has been pressed in it since it opened: a field focused since may be its. */
+  /** Whether a key, or a press no pointer made, came since it opened: a field focused may be its. */
   private _keyed = false;
   /** Whether the popover is moving the focus into a field itself (`_focusOnPurpose`). */
   private _focusing = false;
@@ -1592,7 +1592,8 @@ export class EventPopover extends Shell.PopoverShell {
 
   /**
    * A field the derived events focused anyway leaves the focus where the popover put it. Not one
-   * the keyboard may have focused, nor one the popover focuses itself, as Edit Description does.
+   * the keyboard or a screen reader's press may have focused, nor one the popover focuses itself,
+   * as Edit Description does.
    */
   private readonly _ghostFocus = {
     handleEvent: (ev: FocusEvent): void => {
@@ -1637,6 +1638,8 @@ export class EventPopover extends Shell.PopoverShell {
     handleEvent: (ev: MouseEvent): void => {
       this._ghostGuard.handleEvent(ev);
       if (ev.defaultPrevented) return;
+      // No pointer made it: what it focuses is meant, as what a key does (`_ghostFocus`).
+      if (!ev.detail) this._keyed = true;
       const during = ev.detail ? this._pointerIn : this._spaceIn?.during;
       if (ev.detail) this._pointerIn = undefined;
       else this._spaceIn = undefined;
