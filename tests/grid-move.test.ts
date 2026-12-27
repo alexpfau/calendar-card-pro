@@ -1215,6 +1215,33 @@ describe('moving an event in a grid by drag', () => {
       expect(notes).toEqual(['Moved to 9:00']);
     });
 
+    it('shows it where another card moved it back to, once its own late write is answered', async () => {
+      const { card, hold, from, release, change, starts, notes } = await kept();
+      const other = await mount(DETAILS, [DENTIST]);
+      vi.mocked(other.card.hass.callApi).mockImplementation(card.hass.callApi);
+      other.callWS.mockImplementation(card.hass.callWS as never);
+      hold.writes = true;
+      await from(14, 11);
+      // Written, though not answered yet, and the other card is refreshed.
+      change(hours(11));
+      clearPageStore();
+      await (other.card as unknown as { refreshEvents(): Promise<void> }).refreshEvents();
+      await other.card.updateComplete;
+      stubGeometry(other.card);
+      drag(block(other.card, 'Dentist'), [X(0), Y(11, 30)], [X(0), Y(14, 30)]);
+      await settle();
+      hold.writes = false;
+      await release();
+      await settle();
+      expect(starts()).toEqual(['11', '14']);
+      expect([...notes, ...other.notes]).toEqual(['Moved to 14:00']);
+      for (const each of [card, other.card]) {
+        await each.updateComplete;
+        expect(drawn(each)).toEqual([]);
+        expect(origin(each, 'Dentist')).toBeNull();
+      }
+    });
+
     it('takes back only the last move, once', async () => {
       const { from, undo, starts, notes } = await kept();
       await from(14, 11);
@@ -1315,7 +1342,7 @@ describe('moving an event in a grid by drag', () => {
 
   describe('an event changed elsewhere meanwhile', () => {
     const GONE = 'This event was changed or deleted elsewhere. This change wasn’t saved.';
-    const UNCHECKED = 'This event couldn’t be checked, so nothing was saved. Please try again.';
+    const UNCHECKED = 'This event couldn’t be checked. This change wasn’t saved. Please try again.';
     const at = (day: number, hour: number) => ({
       start: { dateTime: `2026-06-${day}T${hour}:00:00Z` },
       end: { dateTime: `2026-06-${day}T${hour + 1}:00:00Z` },
@@ -1385,6 +1412,26 @@ describe('moving an event in a grid by drag', () => {
       held.there = () => [DENTIST];
       await dropAt(11);
       expect(writes()).toHaveLength(1);
+    });
+
+    it.each([
+      ['its new title', { summary: 'Hygienist' }, ['Hygienist'], ['Moved to 11:00']],
+      ['its new time', at(17, 13), [], [GONE]],
+      ['that it repeats', { rrule: 'FREQ=DAILY' }, [], [GONE]],
+    ])('minds %s, drawn while an older answer is on its way', async (_what, patch, wrote, said) => {
+      const { card, dropAt, writes, notes } = await changed();
+      const newer = [{ ...DENTIST, ...patch }];
+      let reads = 0;
+      vi.mocked(card.hass.callApi).mockImplementation(async (_method, path) => {
+        if (!readsOne(path) || ++reads > 1) return newer;
+        clearPageStore();
+        await (card as unknown as { refreshEvents(): Promise<void> }).refreshEvents();
+        return [DENTIST];
+      });
+      await dropAt(11);
+      expect(reads).toBe(2);
+      expect(writes().map(({ event }) => (event as { summary: string }).summary)).toEqual(wrote);
+      expect(notes).toEqual(said);
     });
 
     it('refuses an Undo once it was moved on from where it was dropped', async () => {

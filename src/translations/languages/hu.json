@@ -101,7 +101,7 @@
   "eventSeriesBound": "A jövőbeli események módosítása ettől a dátumtól más dátumokat törölhet. Válassza ezt: „{choice}”.",
   "eventSeriesMoveBound": "A jövőbeli események áthelyezése megkettőzhet egy dátumot, vagy elveszhet egy módosítás. Válassza ezt: „{choice}”.",
   "eventGone": "Ezt az eseményt máshol módosították vagy törölték. Ez a módosítás nem lett mentve.",
-  "eventUnchecked": "Ezt az eseményt nem sikerült ellenőrizni, ezért semmi sem lett mentve. Próbálja újra.",
+  "eventUnchecked": "Ezt az eseményt nem sikerült ellenőrizni. Ez a módosítás nem lett mentve. Próbálja újra.",
   "eventBothChanged": "Máshol is módosítva: {fields}.",
   "eventSaveMine": "Saját változat mentése",
   "eventDateTime": "Dátum és idő",

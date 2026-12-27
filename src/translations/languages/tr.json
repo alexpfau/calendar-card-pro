@@ -101,7 +101,7 @@
   "eventSeriesBound": "Gelecekteki etkinlikleri bu tarihten itibaren değiştirmek başka tarihleri kaldırabilir. “{choice}” seçeneğini seçin.",
   "eventSeriesMoveBound": "Gelecekteki etkinlikleri taşımak bir tarihi ikiye katlayabilir veya bir değişikliği kaybettirebilir. “{choice}” seçeneğini seçin.",
   "eventGone": "Bu etkinlik başka bir yerde değiştirildi veya silindi. Bu değişiklik kaydedilmedi.",
-  "eventUnchecked": "Bu etkinlik denetlenemediği için hiçbir şey kaydedilmedi. Lütfen yeniden deneyin.",
+  "eventUnchecked": "Bu etkinlik denetlenemedi. Bu değişiklik kaydedilmedi. Lütfen yeniden deneyin.",
   "eventBothChanged": "Başka bir yerde de değiştirildi: {fields}.",
   "eventSaveMine": "Benim sürümümü kaydet",
   "eventDateTime": "Tarih ve saat",

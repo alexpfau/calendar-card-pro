@@ -101,7 +101,7 @@
   "eventSeriesBound": "Sprememba prihodnjih dogodkov od tega datuma lahko odstrani druge datume. Izberite »{choice}«.",
   "eventSeriesMoveBound": "Premik prihodnjih dogodkov lahko podvoji datum ali izgubi spremembo. Izberite »{choice}«.",
   "eventGone": "Ta dogodek je bil spremenjen ali izbrisan drugje. Ta sprememba ni bila shranjena.",
-  "eventUnchecked": "Tega dogodka ni bilo mogoče preveriti, zato ni bilo nič shranjeno. Poskusite znova.",
+  "eventUnchecked": "Tega dogodka ni bilo mogoče preveriti. Ta sprememba ni bila shranjena. Poskusite znova.",
   "eventBothChanged": "Spremenjeno tudi drugje: {fields}.",
   "eventSaveMine": "Shrani mojo različico",
   "eventDateTime": "Datum in čas",

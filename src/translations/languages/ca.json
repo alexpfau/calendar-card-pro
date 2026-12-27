@@ -109,7 +109,7 @@
   "eventSeriesBound": "Canviar els esdeveniments futurs des d’aquesta data podria eliminar altres dates. Tria «{choice}».",
   "eventSeriesMoveBound": "Moure els esdeveniments futurs podria duplicar una data o perdre un canvi. Tria «{choice}».",
   "eventGone": "Aquest esdeveniment s’ha canviat o suprimit en un altre lloc. Aquest canvi no s’ha desat.",
-  "eventUnchecked": "No s’ha pogut comprovar aquest esdeveniment, així que no s’ha desat res. Torna-ho a provar.",
+  "eventUnchecked": "No s’ha pogut comprovar aquest esdeveniment. Aquest canvi no s’ha desat. Torna-ho a provar.",
   "eventBothChanged": "També s’ha canviat en un altre lloc: {fields}.",
   "eventSaveMine": "Desa la meva versió",
   "eventDateTime": "Data i hora",

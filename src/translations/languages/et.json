@@ -122,7 +122,7 @@
   "eventSeriesBound": "Tulevaste sündmuste muutmine alates sellest kuupäevast võib eemaldada teisi kuupäevi. Vali „{choice}“.",
   "eventSeriesMoveBound": "Tulevaste sündmuste teisaldamine võib kuupäeva kahekordistada või muudatuse kaotada. Vali „{choice}“.",
   "eventGone": "Seda sündmust muudeti või see kustutati mujal. Seda muudatust ei salvestatud.",
-  "eventUnchecked": "Seda sündmust ei saanud kontrollida, seega ei salvestatud midagi. Proovi uuesti.",
+  "eventUnchecked": "Seda sündmust ei saanud kontrollida. Seda muudatust ei salvestatud. Proovi uuesti.",
   "eventBothChanged": "Muudetud ka mujal: {fields}.",
   "eventSaveMine": "Salvesta minu versioon",
   "eventDateTime": "Kuupäev ja kellaaeg",

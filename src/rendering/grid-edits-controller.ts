@@ -1336,9 +1336,13 @@ export class GridEditsController {
       shown,
     );
     if (outcome.kind !== 'moved') {
-      // Written before a newer move, it stands there until that one's reading brings the event.
-      const stays = outcome.kind === 'there' || (outcome.kind === 'superseded' && outcome.untold);
-      if (!stays && this.newShown === shown) this.dropNew();
+      if (outcome.kind === 'superseded' && outcome.untold) {
+        // Written before a newer move, it stands there until that one has the calendar read again,
+        // which brings the event wherever it is by then, back where it was taken from even.
+        shown.writeGeneration = EventUtils.currentWriteGeneration() + 1;
+      } else if (outcome.kind !== 'there' && this.newShown === shown) {
+        this.dropNew();
+      }
       return;
     }
     Logger.debug('Moved an event of ' + entityId);

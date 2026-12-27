@@ -109,7 +109,7 @@
   "eventSeriesBound": "Zmiana przyszłych wydarzeń od tej daty może usunąć inne daty. Wybierz „{choice}”.",
   "eventSeriesMoveBound": "Przeniesienie przyszłych wydarzeń może podwoić datę lub utracić zmianę. Wybierz „{choice}”.",
   "eventGone": "To wydarzenie zostało zmienione lub usunięte gdzie indziej. Ta zmiana nie została zapisana.",
-  "eventUnchecked": "Nie udało się sprawdzić tego wydarzenia, więc nic nie zapisano. Spróbuj ponownie.",
+  "eventUnchecked": "Nie udało się sprawdzić tego wydarzenia. Ta zmiana nie została zapisana. Spróbuj ponownie.",
   "eventBothChanged": "Zmieniono też gdzie indziej: {fields}.",
   "eventSaveMine": "Zapisz moją wersję",
   "eventDateTime": "Data i godzina",
