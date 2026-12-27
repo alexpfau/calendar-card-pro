@@ -2337,7 +2337,7 @@ export class CalendarCardProEditor extends LitElement {
       this._releaseSources(true);
       this._history.clear();
       this._status = undefined;
-      this._columnsGone = {};
+      this._columnsReplaced = {};
       // Stored Settings knows the line it edits by its path, which the YAML may now give another
       // entry's line, as Anna's `entities[0]` becomes Ben's once Anna's entry is removed.
       this._auditEdit = undefined;
@@ -2492,6 +2492,7 @@ export class CalendarCardProEditor extends LitElement {
       ruleLabelModes: [...this._ruleLabelModes],
       returnSome: this._returnSome,
       returnConditions: structuredClone(this._returnConditions),
+      columnsReplaced: { ...this._columnsReplaced },
     };
   }
 
@@ -2582,6 +2583,7 @@ export class CalendarCardProEditor extends LitElement {
     this._ruleLabelModes = new Map(snapshot.ruleLabelModes);
     this._returnSome = snapshot.returnSome === true;
     this._returnConditions = snapshot.returnConditions;
+    this._columnsReplaced = { ...snapshot.columnsReplaced };
     this._status = undefined;
     this._entryNotice = undefined;
     this._layoutsNotice = undefined;
@@ -4501,6 +4503,12 @@ export class CalendarCardProEditor extends LitElement {
     this._forgetEditedAvatars(this._rawConfig, raw as Record<string, unknown>);
     // Read again as opening the YAML would, so each page's lines are the ones that decide there.
     this._rawConfig = LayoutLines.settled(structuredClone(raw) as Record<string, unknown>);
+    for (const surface of ['card', 'full'] as const) {
+      const replaced = this._columnsReplaced[surface];
+      if (replaced && !ListInColumns.stillReplaced(this._rawConfig, surface, replaced)) {
+        this._columnsReplaced = { ...this._columnsReplaced, [surface]: undefined };
+      }
+    }
     // What `todo_lists` holds while the card has no list is what the last list's removal puts back.
     this._listsBefore = TodoList.listsBefore(this._rawConfig) ?? this._listsBefore;
     // A form of Calendar Filter's the YAML names is one named this session, for its chip: the
@@ -4535,7 +4543,30 @@ export class CalendarCardProEditor extends LitElement {
   private _send(config: Record<string, unknown>): void {
     const nested = Profiles.toNested(config);
     this._lastDispatched = nested;
-    this._dispatchConfig(nested);
+    if (!this._holdsSends) this._dispatchConfig(nested);
+  }
+
+  /** Whether writes wait to be sent as one (`_asOneSend`). */
+  private _holdsSends = false;
+
+  /**
+   * Makes several writes one for Home Assistant, which hears what the last of them leaves, if that is
+   * anything new.
+   *
+   * @param run - Makes the writes
+   */
+  private _asOneSend(run: () => void): void {
+    const before = this._lastDispatched;
+    this._holdsSends = true;
+    try {
+      run();
+    } finally {
+      this._holdsSends = false;
+    }
+    const after = this._lastDispatched;
+    if (after !== undefined && after !== before && !Value.equalConfigs(after, before ?? {})) {
+      this._dispatchConfig(after);
+    }
   }
 
   /**
@@ -6967,11 +6998,12 @@ export class CalendarCardProEditor extends LitElement {
     this._commit(
       this._string(ctx, 'history.reset', { setting: label }),
       undefined,
-      () => {
-        const columns = surface && this._columnsWrite(surface);
-        this._applyReset(target, [this._addedKey(field.id, owner)]);
-        if (surface && columns) this._writeColumns(field.id, surface, columns);
-      },
+      () =>
+        this._asOneSend(() => {
+          const columns = surface && this._columnsWrite(surface);
+          this._applyReset(target, [this._addedKey(field.id, owner)]);
+          if (surface && columns) this._writeColumns(field.id, surface, columns);
+        }),
       `field:${field.id}`,
     );
     if (action === 'remove') {
@@ -8429,18 +8461,19 @@ export class CalendarCardProEditor extends LitElement {
         this._commit(
           this._string(ctx, 'history.change', { setting: name }),
           undefined,
-          () => {
-            const columns = surface && this._columnsWrite(surface, value);
-            this._writeFieldValue(
-              WriteFrames.CARD_OWNER,
-              field.id,
-              value === ListInColumns.LIST_IN_COLUMNS ? ListInColumns.LIST.mode : value,
-              workspace,
-              ctx.edited ?? null,
-            );
-            this._writeFullSizeLayouts(layouts);
-            if (surface && columns) this._writeColumns(field.id, surface, columns);
-          },
+          () =>
+            this._asOneSend(() => {
+              const columns = surface && this._columnsWrite(surface, value);
+              this._writeFieldValue(
+                WriteFrames.CARD_OWNER,
+                field.id,
+                value === ListInColumns.LIST_IN_COLUMNS ? ListInColumns.LIST.mode : value,
+                workspace,
+                ctx.edited ?? null,
+              );
+              this._writeFullSizeLayouts(layouts);
+              if (surface && columns) this._writeColumns(field.id, surface, columns);
+            }),
           `field:${field.id}`,
         );
       },
@@ -8448,10 +8481,11 @@ export class CalendarCardProEditor extends LitElement {
   }
 
   /**
-   * The number of columns a pick of List took out of the YAML, by whose start it was, for List in
-   * Columns to bring back while the editor is open.
+   * The line of List's columns the last pick replaced, by whose start it was, for the next one to bring
+   * back until something else changes them (`_adopt`).
    */
-  private _columnsGone: Partial<Record<ListInColumns.Surface, unknown>> = {};
+  private _columnsReplaced: Partial<Record<ListInColumns.Surface, ListInColumns.ReplacedColumns>> =
+    {};
 
   /**
    * What a start picked, or reset, makes of List's columns.
@@ -8467,23 +8501,32 @@ export class CalendarCardProEditor extends LitElement {
     if (surface === 'full' && LayoutLines.fullStart(this._rawConfig).layout !== 'agenda') {
       return undefined;
     }
-    return ListInColumns.columnsWrite(this._rawConfig, surface, picked, this._columnsGone[surface]);
+    return ListInColumns.columnsWrite(
+      this._rawConfig,
+      surface,
+      picked,
+      this._columnsReplaced[surface],
+    );
   }
 
   /** Writes List's columns beside the start that was picked, and says so where a number goes. */
   private _writeColumns(
     start: FieldId,
     surface: ListInColumns.Surface,
-    { value, gone }: ListInColumns.ColumnsWrite,
+    write: ListInColumns.ColumnsWrite,
   ): void {
+    const { value, before } = write;
     this._writeYaml((raw) => ListInColumns.withColumns(raw, surface, value));
-    if (gone === undefined) return;
-    this._columnsGone = { ...this._columnsGone, [surface]: gone };
+    this._columnsReplaced = {
+      ...this._columnsReplaced,
+      [surface]: { value: before, by: value },
+    };
+    if (!ListInColumns.takesNumber(write)) return;
     const ctx = this._ctx;
     const field = Audit.anyField(LIST_COLUMNS, ctx.language)!;
     const name = this._string(ctx, 'start.layout_mode', {
       layout: fieldLabel(field, ctx.language),
-      mode: this._auditWord(field, gone, ctx),
+      mode: this._auditWord(field, before, ctx),
     });
     // Focus stays on the choice, which its arrow keys go on from.
     const text = this._string(ctx, 'status.removed', { name });
@@ -8491,14 +8534,10 @@ export class CalendarCardProEditor extends LitElement {
     this._say(this._string(ctx, 'announce.removed', { name }));
   }
 
-  /** The same line for full size, whose own columns go with the choice they came with. */
+  /** The same line for full size, whose own columns stay whatever it opens in. */
   private _fullSizeSameLine(ctx: SchemaCtx): string {
-    const write = this._columnsWrite('full');
-    const raw = write
-      ? ListInColumns.withColumns(this._rawConfig, 'full', write.value)
-      : this._rawConfig;
-    const place = FullSize.fullSizeSamePlace(raw);
-    const inColumns = ListInColumns.runsInColumns(raw, 'full', place);
+    const place = FullSize.fullSizeSamePlace(this._rawConfig);
+    const inColumns = this._isInColumns(place, 'full');
     return this._sameModeLine(place, ctx, false, inColumns);
   }
 
@@ -11213,18 +11252,20 @@ export class CalendarCardProEditor extends LitElement {
     const others = FULL_SIZE_PAGES.has(page.id)
       ? Audit.fullSizeLines(this._rawConfig.overlay, this._config!).map(({ path }) => path)
       : [];
-    const lines = [...own, ...others];
+    // Opens In takes back the columns the card opens in with it (`_columnsWrite`), as one setting.
+    const isStart = page.id === 'opening' && scope === 'agenda' && ctx.place === undefined;
+    const columns = isStart && this._columnsWrite('card') ? [['list', 'columns']] : [];
+    const isMode = own.some((path) => path.join('.') === 'list.start');
+    const lines = [...own, ...others, ...columns];
     if (lines.length === 0) return nothing;
+    const count = isMode ? lines.length - columns.length : lines.length;
     const title = this._pageTitle(page, ctx);
     const where =
       ctx.place !== undefined
         ? this._modeName(ctx.place, ctx)
         : scope && this._layoutPlace(scope, ctx);
     const name = where === undefined ? title : `${where} · ${title}`;
-    const label =
-      lines.length === 1
-        ? t('reset.page_one')
-        : this._string(ctx, 'reset.page', { count: lines.length });
+    const label = count === 1 ? t('reset.page_one') : this._string(ctx, 'reset.page', { count });
     const step = this._string(ctx, 'history.reset', { setting: name });
     return PageView.resetPage(label, () => {
       this._commit(step, undefined, () =>
@@ -11258,6 +11299,7 @@ export class CalendarCardProEditor extends LitElement {
   private _placeNames(ctx: SchemaCtx): Shown.PlaceNames {
     return {
       mode: (place) => this._modeName(place, ctx),
+      opens: (place) => this._startMode(place, ctx, false, 'card'),
       layout: (place) =>
         place.layout === 'year'
           ? this._string(ctx, 'view.option.year.label')

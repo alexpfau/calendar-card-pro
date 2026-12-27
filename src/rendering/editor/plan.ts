@@ -46,6 +46,7 @@ import {
   needsText,
 } from './gates';
 import * as LayoutLines from './layout-lines';
+import { shownStart } from './list-in-columns';
 import { humanize, lookup } from './localize';
 import { SEEN_TOGETHER, isOnlyOf, placesOf, readersOf, readsField } from './modes';
 import { normalizeRootValue } from './normalize';
@@ -1741,7 +1742,7 @@ function fullSizeState(path: ReadonlyArray<string>, ctx: PlanCtx): StateWords {
     );
     if (every.length === 1) return { words, oneDay: true };
     if (source === 'set') return { words };
-    if (mode !== card) return { opensIn: { layout, word: mode } };
+    if (mode !== card) return { opensIn: { layout, word: shownStart(ctx.raw, 'full', mode) } };
   }
   // Month draws its weeks and Year its months, whatever the count says: then it is for what viewers
   // switch to.

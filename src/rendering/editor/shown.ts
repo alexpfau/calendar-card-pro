@@ -23,6 +23,8 @@ export type LayoutName = (view: Named) => string;
 /** Names a layout's mode, "Day List", and the layout itself, "Month", for one mode's page. */
 export interface PlaceNames {
   readonly mode: (place: Place) => string;
+  /** What the layout opens in, where that has a name of its own: List in Columns. */
+  readonly opens?: (place: Place) => string;
   readonly layout: (place: Place) => string;
 }
 
@@ -195,7 +197,7 @@ export function stateFacts(
         ? interpolate(t('state.read_elsewhere'), {
             modes: list(modes),
             layout: names?.layout(opens) ?? '',
-            mode: names?.mode(opens) ?? '',
+            mode: (names?.opens ?? names?.mode)?.(opens) ?? '',
           })
         : modes.join(' · '),
     });

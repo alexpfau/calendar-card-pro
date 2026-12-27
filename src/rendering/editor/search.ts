@@ -41,7 +41,7 @@ import {
 import { fullSizeModeWords } from './full-size';
 import { CALENDAR_FILTER_GATE, type GateData, needsText } from './gates';
 import * as LayoutLines from './layout-lines';
-import { LIST_IN_COLUMNS, opensInColumns } from './list-in-columns';
+import { LIST_IN_COLUMNS, opensInColumns, runsInColumns } from './list-in-columns';
 import * as EditorLocalize from './localize';
 import { modeNameKey, readersOf, readsField } from './modes';
 import { CALENDARS_BLOCK, TODO_LIST_GROUPS, TODO_LIST_PAGE } from './pages';
@@ -667,6 +667,12 @@ function stateWords(
 ): string | undefined {
   return Shown.stateText(state, ctx.t, {
     mode: (place) => ctx.t(modeNameKey(place)),
+    opens: (place) =>
+      ctx.t(
+        runsInColumns(ctx.plan.raw, 'card', place)
+          ? LayoutLines.modeNameKey('agenda', LIST_IN_COLUMNS)
+          : modeNameKey(place),
+      ),
     layout: (place) =>
       ctx.t(`view.option.${scopeOf(LayoutLines.pageViewOf(place) ?? 'list')}.label`),
   });

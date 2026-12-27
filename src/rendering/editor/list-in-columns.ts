@@ -11,7 +11,7 @@ import type { Place } from '../../config/v8/layouts';
 import { composeFullSize } from '../../config/v8/overlay';
 import { type Raw, layoutModes, nearest } from '../../config/v8/resolve';
 import type { Mode } from '../../config/v8/types';
-import { hasOwn, isConfigBlock } from '../../utils/helpers';
+import { isConfigBlock } from '../../utils/helpers';
 import { columnsLimit } from '../../utils/list-columns';
 
 /** The choice's value, beside Agenda's modes. */
@@ -151,50 +151,81 @@ export function withColumns(raw: Raw, surface: Surface, value: unknown): Record<
   return put(raw, 'overlay', put(isConfigBlock(raw.overlay) ? raw.overlay : {}, 'list', list));
 }
 
+/** A line of List's columns as a pick replaced it, and what it put there. */
+export interface ReplacedColumns {
+  readonly value: unknown;
+  readonly by: unknown;
+}
+
+/**
+ * Whether a line a pick replaced can still come back: nothing else has changed List's columns since.
+ *
+ * @param raw - The configuration in the editor's working form
+ * @param surface - Whose columns
+ * @param replaced - The line
+ * @returns `true` where it can
+ */
+export const stillReplaced = (raw: Raw, surface: Surface, replaced: ReplacedColumns): boolean =>
+  listOf(raw, surface).columns === replaced.by;
+
+const isMany = (value: unknown): boolean => (columnsLimit(value) ?? 1) > 1;
+
 /** What a pick makes of List's columns. */
 export interface ColumnsWrite {
   /** The value to write, or undefined to take the line out. */
   readonly value: unknown;
-  /** The most columns the author had written, where the pick takes that away. */
-  readonly gone?: unknown;
+  /** The value the YAML held, or undefined for no line. */
+  readonly before: unknown;
 }
 
 /**
- * What picking a start makes of List's columns. List in Columns brings `auto` where nothing has them
- * yet. Leaving it takes back `auto`, as this choice writes it, and leaves a number alone, except for
- * List, which opens as one list: there a number goes too, and at full size, where the card's columns
+ * What picking a start makes of List's columns. Only the two that are List touch them: List in Columns
+ * writes `auto` where nothing has them, and List takes away what has. At full size, where the card's
  * would come through, an empty line keeps them out. `columns: 1` would do both, and take List in Columns
- * from the viewers' menu with it.
+ * from the viewers' menu with it. Each brings back what the other replaced: a number, or a `1`.
  *
  * @param raw - The configuration before the pick, in the editor's working form
  * @param surface - The card's start, or full size's
- * @param picked - The choice, or undefined for a reset
- * @param kept - The number an earlier pick took away
+ * @param picked - The choice, or undefined for a reset, which takes the line of a card that opens in
+ *   columns
+ * @param replaced - What an earlier pick replaced
  * @returns The write, or undefined where the line stays as it is
  */
 export function columnsWrite(
   raw: Raw,
   surface: Surface,
   picked: string | undefined,
-  kept?: unknown,
+  replaced?: ReplacedColumns,
 ): ColumnsWrite | undefined {
-  const list = listOf(raw, surface);
-  const own = list.columns;
+  const before = listOf(raw, surface).columns;
   const { columns, lanes } = listDrawn(raw, surface);
   const cardHas = () =>
     surface === 'full' && listDrawn(withColumns(raw, surface, undefined), surface).columns;
-  if (picked === LIST_IN_COLUMNS) {
-    if (columns) return undefined;
-    return { value: kept ?? (cardHas() ? undefined : 'auto') };
+  switch (picked) {
+    case LIST_IN_COLUMNS:
+      if (columns) return undefined;
+      if (replaced && isMany(replaced.value)) return { value: replaced.value, before };
+      return { value: cardHas() ? undefined : 'auto', before };
+    case LIST.mode:
+      if (!columns || lanes) return undefined;
+      if (replaced?.value !== undefined && !isMany(replaced.value)) {
+        return { value: replaced.value, before };
+      }
+      return { value: cardHas() ? null : undefined, before };
+    case undefined:
+      return surface === 'card' && opensInColumns(raw, surface)
+        ? { value: undefined, before }
+        : undefined;
+    default:
+      return undefined;
   }
-  // A reset at full size goes back to the card's own, columns included.
-  const isOne = picked === LIST.mode || (picked === undefined && surface === 'card');
-  if (isOne && (picked === LIST.mode ? columns && !lanes : opensInColumns(raw, surface))) {
-    const isNumber = own !== undefined && own !== null && own !== 'auto';
-    return { value: cardHas() ? null : undefined, ...(isNumber && { gone: own }) };
-  }
-  const isOurs =
-    (surface === 'full' && own === null && picked !== LIST.mode) ||
-    (own === 'auto' && opensInColumns(raw, surface));
-  return isOurs && hasOwn(list, 'columns') ? { value: undefined } : undefined;
 }
+
+/**
+ * Whether a write takes a number of columns away, which the page then says.
+ *
+ * @param write - The write
+ * @returns `true` where it does
+ */
+export const takesNumber = ({ value, before }: ColumnsWrite): boolean =>
+  isMany(before) && before !== 'auto' && !isMany(value);

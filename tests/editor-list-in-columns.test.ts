@@ -128,16 +128,11 @@ describe('a pick', () => {
     [{ mode: 'summary', list: { columns: 3 } }, IN_COLUMNS, { mode: 'list', list: { columns: 3 } }],
     [{ list: { columns: 1 } }, IN_COLUMNS, { list: { columns: 'auto' } }],
     [{ list: { columns: 'auto' } }, 'list', undefined],
-    [{ list: { columns: 'auto' } }, 'day_cards', { mode: 'day_cards' }],
-    [
-      { list: { columns: 'auto', event_gap: '9px' } },
-      'summary',
-      { mode: 'summary', list: { event_gap: '9px' } },
-    ],
-    // A number is the author's, and says nothing of another mode.
+    // Neither reads the line, whoever wrote it, so both leave it.
+    [{ list: { columns: 'auto' } }, 'day_cards', { mode: 'day_cards', list: { columns: 'auto' } }],
+    [{ list: { columns: 1 } }, 'summary', { mode: 'summary', list: { columns: 1 } }],
     [{ list: { columns: 2 } }, 'day_cards', { mode: 'day_cards', list: { columns: 2 } }],
     [{ list: { columns: 2 } }, 'list', undefined],
-    // Written for viewers of a card that opens in another mode, so none of this choice's.
     [
       { mode: 'day_cards', list: { columns: 'auto' } },
       'summary',
@@ -216,6 +211,74 @@ describe('a pick', () => {
     expect(lastConfig(editor)).toEqual(before);
   });
 
+  it('brings back a `1` it replaced, which keeps List in Columns from viewers', async () => {
+    const before = agenda({ list: { columns: 1 } });
+    const editor = await opening(before);
+    await pick(editor, START, IN_COLUMNS);
+    expect(lastConfig(editor)!.agenda).toEqual({ list: { columns: 'auto' } });
+    await pick(editor, START, 'list');
+    expect(lastConfig(editor)).toEqual(before);
+  });
+
+  it('forgets what it replaced once undone, or once Columns is changed', async () => {
+    const editor = await opening(agenda({ list: { columns: 3 } }));
+    const columns = async (value: string) => {
+      await editLayout(editor, 'list');
+      await openPageOf(editor, COLUMNS);
+      await changeField(editor, COLUMNS, value);
+      await editLayout(editor, 'agenda');
+      await openPageOf(editor, START);
+    };
+    await pick(editor, START, 'list');
+    editor.shadowRoot!.querySelector<HTMLElement>('[data-focus="status-undo"]')!.click();
+    await editor.updateComplete;
+    await columns('one');
+    await pick(editor, START, IN_COLUMNS);
+    expect(lastConfig(editor)!.agenda).toEqual({ list: { columns: 'auto' } });
+
+    await columns('4');
+    await pick(editor, START, 'list');
+    await columns('2');
+    await columns('one');
+    await pick(editor, START, IN_COLUMNS);
+    expect(lastConfig(editor)!.agenda).toEqual({ list: { columns: 'auto' } });
+  });
+
+  it('sends one configuration a pick, and one a reset', async () => {
+    const editor = await opening(agenda({ mode: 'summary', modes: ['list', 'summary'] }));
+    const sent = () => reportsOf(editor).length;
+    let before = sent();
+    for (const value of [IN_COLUMNS, 'list', IN_COLUMNS, 'day_cards', 'list']) {
+      await pick(editor, START, value);
+      expect([value, sent() - before]).toEqual([value, 1]);
+      before = sent();
+    }
+    await pick(editor, START, IN_COLUMNS);
+    before = sent();
+    await pressReset(editor, START);
+    expect(sent() - before).toBe(1);
+
+    const full = await fullSize(
+      card({ agenda: { list: { columns: 3 } }, overlay: { view: 'agenda' } }),
+    );
+    await pick(full, FULL, 'list');
+    expect(reportsOf(full)).toHaveLength(1);
+  });
+
+  it('goes with Reset This Page, as one setting', async () => {
+    const editor = await opening(agenda({ list: { columns: 3 } }));
+    const button = () =>
+      [...editor.shadowRoot!.querySelectorAll('button')].find((each) =>
+        each.textContent!.includes('Reset This Page'),
+      );
+    expect(button()!.textContent!.trim()).toBe('Reset This Page (1 Setting)');
+    button()!.click();
+    await editor.updateComplete;
+    expect(lastConfig(editor)!.agenda).toBeUndefined();
+    expect(checked(editor, START)).toBe('list');
+    expect(button()).toBeUndefined();
+  });
+
   it('says the same as Columns on List’s page, whichever is changed', async () => {
     const editor = await opening(card());
     await pick(editor, START, IN_COLUMNS);
@@ -252,6 +315,9 @@ describe('a pick', () => {
     const editor = await mountEditor(agenda({ list: { columns: 'auto' } }));
     await goPage(editor, 'start');
     expect(page(editor)).toContain('Agenda opens in List in Columns');
+    // Also where a setting only another mode reads says what Agenda opens in.
+    const own = await opening(agenda({ list: { columns: 'auto' } }));
+    expect(page(own)).toContain('Only in Summary. Agenda opens in List in Columns.');
     await goOverview(editor);
     // A narrow card has no room for columns.
     const narrow = await mountEditor(
@@ -277,15 +343,26 @@ describe('at full size', () => {
     expect(lineUnder(editor, FULL, 'same')).toBe('Now List in Columns, as set for Agenda');
   });
 
-  it('is picked there alone, and taken back with what follows the card', async () => {
+  it('is picked there alone, and stays for viewers when it follows the card again', async () => {
     const before = full(undefined);
     const editor = await fullSize(before);
     await pick(editor, FULL, IN_COLUMNS);
     expect(lastConfig(editor)).toEqual(full({ mode: 'list', list: { columns: 'auto' } }));
-    // What the first choice comes to, the columns gone with it.
-    expect(lineUnder(editor, FULL, 'same')).toBe('Now List, as set for Agenda');
+    // What the first choice comes to, full size's own columns kept.
+    expect(lineUnder(editor, FULL, 'same')).toBe('Now List in Columns');
     expect(checked(editor, FULL)).toBe(IN_COLUMNS);
     await pick(editor, FULL, 'same');
+    expect(lastConfig(editor)).toEqual(full({ list: { columns: 'auto' } }));
+  });
+
+  it('brings back its own line over the card’s, not the card’s', async () => {
+    const before = full(
+      { mode: 'list', list: { columns: 'auto', event_gap: '9px' } },
+      { agenda: { list: { columns: 2 } } },
+    );
+    const editor = await fullSize(before);
+    for (const value of ['summary', IN_COLUMNS, 'list', IN_COLUMNS])
+      await pick(editor, FULL, value);
     expect(lastConfig(editor)).toEqual(before);
   });
 
@@ -304,9 +381,10 @@ describe('at full size', () => {
     await pick(editor, FULL, IN_COLUMNS);
     expect(checked(editor, FULL)).toBe(IN_COLUMNS);
     expect(columnsThere(lastConfig(editor)!)).toBe(3);
+    // An empty line there already stays while Summary is picked.
     await pick(editor, FULL, 'list');
-    await pick(editor, FULL, 'same');
-    expect(lastConfig(editor)).toEqual(full(undefined, own));
+    await pick(editor, FULL, 'summary');
+    expect(columnsThere(lastConfig(editor)!)).toBeNull();
   });
 
   it('leaves the columns of a layout it doesn’t open', async () => {
