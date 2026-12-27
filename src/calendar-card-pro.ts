@@ -154,6 +154,7 @@ import * as DialogsLoader from './utils/dialogs-loader';
 import { editorModuleUrl } from './utils/editor-url';
 import * as EntityColors from './utils/entity-colors';
 import * as EventUtils from './utils/events';
+import { focusIsLostAround } from './utils/focus';
 import { FontProbe } from './utils/font-probe';
 import * as FormatUtils from './utils/format';
 import * as GridUtils from './utils/grid';
@@ -4796,12 +4797,15 @@ class CalendarCardPro extends LitElement {
   private _closeLists(): void {
     this._todos?.slideLeft?.(this._todoHost);
     this._listsGaveWay = true;
+    this._pickRings = this._focusedInCard()?.matches(':focus-visible') === true;
     this._sidebarShown = this._storedSidebar = false;
     this._storeTodoChoice({ sidebarOpen: false });
   }
 
   /** Whether the lists just closed for a mode, which is said: nobody pressed `◧`. */
   private _listsGaveWay = false;
+  /** Whether the pick that closed them came from the keyboard, whose focus rings where it goes. */
+  private _pickRings = false;
 
   /**
    * Decides the dock again after the viewer opened or closed the left column, by `◧` or the
@@ -7887,6 +7891,7 @@ class CalendarCardPro extends LitElement {
         this._todoSurfaces.delete('sidebar');
       }
     }
+    if (this._listsGaveWay) this._handFocusToMode();
     // Said now or never: a sidebar whose file never came had nobody to say it.
     this._listsGaveWay = false;
     this._handFocusFromDock();
@@ -15276,6 +15281,21 @@ class CalendarCardPro extends LitElement {
       root.querySelector<HTMLElement>('.toolbar-start > button') ??
       root.querySelector<HTMLElement>('ha-card');
     target?.focus({ preventScroll: true, ...(this._dockDragged && { focusVisible: false }) });
+  }
+
+  /**
+   * Hands focus on to the mode button where a pick closed the to-do lists: the heading row leaves the
+   * calendar's column for the card's width, and its button, which the menu gives focus back to, is drawn
+   * anew there. Not where focus went elsewhere, or is in the menu still.
+   */
+  private _handFocusToMode(): void {
+    const active = this._focusedInCard();
+    if (active !== null && active !== this.renderRoot.querySelector('ha-card')) return;
+    // On the page, or on what holds the card, as full size: a field beside it keeps what it has.
+    if (active === null && !focusIsLostAround(this)) return;
+    this.renderRoot
+      .querySelector<HTMLElement>('.mode-button')
+      ?.focus({ preventScroll: true, ...(!this._pickRings && { focusVisible: false }) });
   }
 
   /**

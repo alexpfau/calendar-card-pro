@@ -839,6 +839,47 @@ describe('lists that leave a mode no room (backlog item 763)', () => {
     expect(offered(card)).toEqual(['full_month weeks day_list*', true]);
   });
 
+  it.each([true, false])(
+    'hands focus on to the mode button drawn anew as a pick closes them, from the keyboard: %s',
+    async (keyed) => {
+      const card = await mount(closed({ view: 'month' }), home());
+      await widen([card], 800);
+      await toggle(card);
+      const { matches } = Element.prototype;
+      vi.spyOn(Element.prototype, 'matches').mockImplementation(function (
+        this: Element,
+        selector: string,
+      ) {
+        return selector === ':focus-visible' ? keyed : matches.call(this, selector);
+      } as typeof matches);
+      $(card, '.mode-menu [data-mode="full_month"]')!.focus();
+      const was = $(card, '.mode-button');
+      const focus = vi.spyOn(HTMLElement.prototype, 'focus');
+      await pickMode(card, 'full_month');
+      await settle([card]);
+      const button = $(card, '.mode-button')!;
+      expect(button).not.toBe(was);
+      expect(card.shadowRoot!.activeElement).toBe(button);
+      const at = focus.mock.instances.indexOf(button);
+      const quiet = keyed ? {} : { focusVisible: false };
+      expect(focus.mock.calls[at]).toEqual([{ preventScroll: true, ...quiet }]);
+      vi.restoreAllMocks();
+    },
+  );
+
+  it('leaves focus where it went as a pick closes them', async () => {
+    const card = await mount(closed({ view: 'month' }), home());
+    await widen([card], 800);
+    await toggle(card);
+    const field = document.createElement('input');
+    document.body.append(field);
+    $(card, '.mode-menu [data-mode="full_month"]')!.click();
+    field.focus();
+    await settle([card]);
+    expect(drawn(card).sidebar).toBe(false);
+    expect(document.activeElement).toBe(field);
+  });
+
   it('leaves a card narrow by itself its one mode, and one without ◧ what it has room for', async () => {
     const without = { toolbar: { show: true, todos: false }, todos: { sidebar: 'open' } };
     const card = await mount(closed({ view: 'month', ...without }), home());

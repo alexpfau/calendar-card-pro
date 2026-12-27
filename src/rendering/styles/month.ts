@@ -1533,11 +1533,10 @@ export const monthStyles: CSSResult = css`
      (MonthNarrow.scroll); the cut is the scroll's own. Its rows keep their own padding, as the
      card's content scroller's do. It runs to the card's foot, under the device's home indicator,
      and keeps the card's foot room inside its scroll instead, where its last row comes to rest
-     (--calendar-card-overlay-foot, below). A scroll that reaches either end stays in the box, and
-     where no row takes focus the box does, ringed as an event is. */
+     (--calendar-card-overlay-foot, below). Where no row takes focus the box does, ringed as an event
+     is. A day that scrolls beside or under the weeks of a wide card's month is the same box. */
   .month-day-list-rows.scrolls {
     overflow: hidden auto;
-    overscroll-behavior: contain;
     clip-path: none;
     padding-block-end: var(--calendar-card-overlay-foot, 0px);
   }
@@ -1904,7 +1903,12 @@ export const monthStyles: CSSResult = css`
      finger that goes on. The full-size card's page is dimmed and stays where it is, so there the scroll
      stays in the box. */
   :host([in-overlay])
-    :is(.month-container:not(.month-tall) > .month-weeks, .month-track, .month-days) {
+    :is(
+      .month-container:not(.month-tall) > .month-weeks,
+      .month-track,
+      .month-days,
+      .month-day-list-rows.scrolls
+    ) {
     overscroll-behavior: contain;
   }
 

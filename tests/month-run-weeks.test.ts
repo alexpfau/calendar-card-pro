@@ -1275,6 +1275,20 @@ describe('a list under the weeks of a card that is wide itself', () => {
     expect(forms).toEqual(['330 under', '310 under', '300 one day']);
   });
 
+  it.each([
+    { mode: 'weeks' },
+    { mode: 'weeks', scroll: 'off' },
+    { mode: 'day_list' },
+    { mode: 'full_month', scroll: 'off' },
+  ])('scrolls nothing in a narrow card without lists: %j', async (month) => {
+    lab.areaPx = 900;
+    const card = await mount(month, 500);
+    expect(form(card)).toBe('one day');
+    const scrollers = '.month-browses, .month-day-list-rows.scrolls, [data-scrolls]';
+    expect(card.shadowRoot!.querySelector(scrollers)).toBeNull();
+    expect(card._cardSize('month').height).toBe('760px');
+  });
+
   it.each(['day_list', 'weeks'])(
     'stays as it scrolls at a height it holds as the lists open and close: %s',
     async (mode) => {

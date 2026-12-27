@@ -1229,6 +1229,37 @@ describe('to-dos', () => {
     expect(open(one)).toBe(true);
   });
 
+  it.each([{}, { columns: 2 }])(
+    'keep a height that holds them as the lists open and close (%j)',
+    async (list) => {
+      const row = (card: CardUnderTest) => $(card, '[data-mode="list_columns"]') !== null;
+      const columnsDrawn = (card: CardUnderTest) => $(card, '.list-columns.beside') !== null;
+      size.width = 768;
+      const card = await mount(list, { ...people, todos: { sidebar: 'closed' } });
+      await loaded(card);
+      const written = 'columns' in list;
+      // Less than they need to begin with, and more than they need to stay.
+      Object.assign(size, { height: 410, screen: 410 });
+      await redraw(card);
+      expect([row(card), columnsDrawn(card)]).toEqual([true, written]);
+      for (const open of [true, false]) {
+        $(card, '.todos-button')!.click();
+        await redraw(card);
+        await redraw(card);
+        expect([row(card), columnsDrawn(card)]).toEqual([true, written && !open]);
+      }
+      await pick(card, 'list_columns');
+      expect(columnsDrawn(card)).toBe(true);
+      // Given up for want of height, they wait for the height that begins them.
+      Object.assign(size, { height: 400, screen: 400 });
+      await redraw(card);
+      expect([row(card), columnsDrawn(card)]).toEqual([false, false]);
+      Object.assign(size, { height: 410, screen: 410 });
+      await redraw(card);
+      expect(columnsDrawn(card)).toBe(false);
+    },
+  );
+
   it('are offered beside a sidebar that opens by itself, which gives way to them', async () => {
     const open = (card: CardUnderTest) => $(card, '.todo-sidebar') !== null;
     const row = (card: CardUnderTest) =>

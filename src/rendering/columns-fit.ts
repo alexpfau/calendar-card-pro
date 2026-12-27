@@ -75,6 +75,11 @@ export class ColumnsFit {
   private _fits: boolean | undefined;
   private _low = false;
   private _lowAlone = false;
+  /**
+   * Whether the columns had the height when last judged, drawn or left without the width by open to-do
+   * lists alone: a height that holds them goes on holding them as those open and close.
+   */
+  private _held = false;
   private _taken: { readonly roomPx: number; readonly fixed: boolean } | null = null;
 
   /** Whether they fit, as last judged; by the width alone before anything is laid out. */
@@ -124,7 +129,8 @@ export class ColumnsFit {
       const alone = this._form.wouldBeWide(this._host.columnsAlonePx())
         ? this._available(card, area, elsewhere)
         : null;
-      const low = alone !== null && !hasRoom(alone.roomPx, false);
+      const low = alone !== null && !hasRoom(alone.roomPx, this._held);
+      this._held = alone !== null && !low;
       if (low !== this._lowAlone) this._host.requestUpdate();
       this._lowAlone = low;
       if (!alone) this.release();
@@ -136,7 +142,7 @@ export class ColumnsFit {
         card,
         area,
         this._taken.roomPx,
-        { held: this._fits === true, drawn: beside },
+        { held: this._held, drawn: beside },
         // Without the picks: the lanes that come back as columns are given up are no other card.
         [this._host.authoredConfig(), px, this._host.isExpanded()],
         this._host.listColumnsChoice(),
@@ -146,6 +152,7 @@ export class ColumnsFit {
     this._form.fit(px, undefined, enough);
     if (!elsewhere) this._form.seen(area.querySelector('.day-table'));
     this._fits = !this._form.narrow;
+    if (this._taken) this._held = this._fits;
     const wasLow = this._low;
     this._low = !enough;
     if (this._fits !== was || this._low !== wasLow) this._host.requestUpdate();
@@ -192,7 +199,7 @@ export class ColumnsFit {
   /** Goes by the width alone again, until it is judged anew. */
   forget(): void {
     this._fits = undefined;
-    this._low = this._lowAlone = false;
+    this._low = this._lowAlone = this._held = false;
     this.release();
   }
 

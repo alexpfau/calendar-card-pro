@@ -239,7 +239,8 @@ How a layout is drawn, how many days or weeks of it, and its lanes, chosen besid
 - **Open to-do lists take no mode away.** The menu offers what fits beside them (`ModesController._draws`) and
   what would fit with them closed (`_drawsAlone`), asked of the card's own width: `MonthController.modeFitsAlone`,
   `ColumnsFit.fitsAlone`, and Grid and Day Cards fitted anew. A pick of the second kind closes the lists in the
-  same step as `◧` would (`_closeLists`), and says so to a screen reader; one that fits beside them leaves them open.
+  same step as `◧` would (`_closeLists`), says so to a screen reader and hands focus on to the mode button, drawn anew
+  over the whole card (`_handFocusToMode`); one that fits beside them leaves them open.
   The Lanes switch goes by the same two questions (`_lanesFit`, `_lanesFitAlone`).
   A layout added here answers both. Where the lists have no `◧`, only the first kind is offered.
 - **What Month draws** is Month's to say: `MonthController.drawnMode`, and `modeFits` for what a mode
