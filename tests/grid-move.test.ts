@@ -516,6 +516,175 @@ describe('moving an event in a grid by drag', () => {
     );
   });
 
+  describe('off the card', () => {
+    const onCard = async (events?: unknown[]) => {
+      const made = await mount(DETAILS, events);
+      placeAt(made.card.shadowRoot!.querySelector('ha-card')!, {
+        left: 40,
+        top: 0,
+        width: 320,
+        height: 990,
+      });
+      return made;
+    };
+    const lift = (element: Element, type: string, x: number, y: number) => {
+      pointer(element, 'pointerdown', x, y, type);
+      if (type !== 'mouse') hold();
+      pointer(element, 'pointermove', x, y + 60, type);
+    };
+
+    it.each([
+      ['mouse', 'a single event', DENTIST, X(0), Y(14, 30), 0, 'Dentist\n14:00 - 15:00'],
+      ['touch', 'a single event', DENTIST, X(0), Y(14, 30), 0, 'Dentist\n14:00 - 15:00'],
+      ['mouse', 'a repeating event', SWIM, X(1), Y(9, 30), 1, 'Swim\n9:00 - 10:00'],
+    ])(
+      'puts back, with a %s, %s let go there',
+      async (type, _name, event, x, y, column, atStart) => {
+        const { card, dialogs, notes, writes } = await onCard([event]);
+        const element = block(card, event.summary);
+        lift(element, type, x, y);
+        pointer(element, 'pointermove', X(2), Y(17), type);
+        expect(drawn(card)).toEqual([bodies(card)[2]]);
+
+        // It shows that it goes back before it is let go.
+        pointer(element, 'pointermove', 385, Y(17), type);
+        expect(drawn(card)).toEqual([bodies(card)[column]]);
+        expect(label(card)).toBe(atStart);
+
+        pointer(element, 'pointerup', 385, Y(17), type);
+        element.dispatchEvent(
+          new MouseEvent('click', { bubbles: true, composed: true, detail: 1 }),
+        );
+        await settle();
+        expect(drawn(card)).toEqual([]);
+        expect(origin(card, event.summary)).toBeNull();
+        expect([writes(), dialogs, notes]).toEqual([[], [], []]);
+      },
+    );
+
+    /** Has the page scroll the card and its days up, as a wheel does under a pointer that rests. */
+    const scrolls = (card: Card) => {
+      const page = document.documentElement;
+      onTestFinished(() => {
+        page.scrollTop = 0;
+      });
+      const boxes = [card, card.shadowRoot!.querySelector('ha-card')!, ...bodies(card)].map(
+        (element) => {
+          const { left, top, width, height } = element.getBoundingClientRect();
+          return { element, left, top, width, height };
+        },
+      );
+      return (to: number) => {
+        page.scrollTop = to;
+        for (const { element, top, ...box } of boxes) placeAt(element, { ...box, top: top - to });
+        document.dispatchEvent(new Event('scroll'));
+      };
+    };
+
+    it('puts it back where only the release is off the card, and moves it where only that is on it', async () => {
+      const out = await onCard();
+      const first = block(out.card, 'Dentist');
+      lift(first, 'mouse', X(0), Y(14, 30));
+      pointer(first, 'pointerup', 500, Y(16, 30));
+      await settle();
+      expect([out.writes(), drawn(out.card)]).toEqual([[], []]);
+      out.card.remove();
+
+      const { card, writes } = await onCard();
+      const dentist = block(card, 'Dentist');
+      lift(dentist, 'mouse', X(0), Y(14, 30));
+      pointer(dentist, 'pointermove', 500, Y(16, 30));
+      pointer(dentist, 'pointerup', X(1), Y(16, 30));
+      await settle();
+      expect(writes()).toEqual([dentistMovedTo('2026-06-18T16:00:00Z', '2026-06-18T17:00:00Z')]);
+    });
+
+    it('goes by where a scroll takes the card under a pointer that rests', async () => {
+      const { card, writes } = await onCard();
+      const scrollTo = scrolls(card);
+      const dentist = block(card, 'Dentist');
+      lift(dentist, 'mouse', X(0), Y(14, 30));
+      expect(label(card)).toBe('Dentist\n15:00 - 16:00');
+      scrollTo(60);
+      expect(label(card), 'it stays under the pointer').toBe('Dentist\n16:00 - 17:00');
+      scrollTo(900);
+      expect(label(card), 'the card has gone from under it').toBe('Dentist\n14:00 - 15:00');
+      scrollTo(120);
+      expect(label(card)).toBe('Dentist\n17:00 - 18:00');
+      pointer(dentist, 'pointerup', X(0), Y(15, 30));
+      await settle();
+      expect(writes()).toEqual([dentistMovedTo('2026-06-17T17:00:00Z', '2026-06-17T18:00:00Z')]);
+    });
+
+    it('writes nothing once a scroll has taken the card away', async () => {
+      const { card, writes, dialogs } = await onCard();
+      const scrollTo = scrolls(card);
+      const dentist = block(card, 'Dentist');
+      lift(dentist, 'mouse', X(0), Y(14, 30));
+      scrollTo(900);
+      pointer(dentist, 'pointerup', X(0), Y(15, 30));
+      await settle();
+      expect([writes(), dialogs, drawn(card)]).toEqual([[], [], []]);
+    });
+
+    it('leaves a hold that stays put the tap it is, whatever scrolls by under it', async () => {
+      const { card, writes, dialogs } = await onCard();
+      const scrollTo = scrolls(card);
+      const dentist = block(card, 'Dentist');
+      pointer(dentist, 'pointerdown', X(0), Y(14, 30), 'touch');
+      hold();
+      scrollTo(60);
+      expect(label(card)).toBe('Dentist\n14:00 - 15:00');
+      pointer(dentist, 'pointerup', X(0) + 3, Y(14, 30) + 3, 'touch');
+      await settle();
+      expect(writes()).toEqual([]);
+      expect(dialogs.map(({ dialogParams }) => dialogParams.entry?.summary)).toEqual(['Dentist']);
+    });
+
+    it('puts it back over the to-do sidebar beside the days', async () => {
+      const { card, writes } = await onCard();
+      const dock = document.createElement('div');
+      dock.className = 'todo-dock';
+      dock.innerHTML = '<aside class="todo-sidebar"></aside>';
+      card.shadowRoot!.querySelector('ha-card')!.append(dock);
+      placeAt(dock.firstElementChild!, { left: 250, top: 60, width: 110, height: 920 });
+      const dentist = block(card, 'Dentist');
+      lift(dentist, 'mouse', X(0), Y(14, 30));
+      pointer(dentist, 'pointermove', 262, Y(16, 30));
+      expect(drawn(card)).toEqual([bodies(card)[2]]);
+      pointer(dentist, 'pointermove', 263, Y(16, 30));
+      expect(drawn(card)).toEqual([bodies(card)[0]]);
+      pointer(dentist, 'pointerup', 263, Y(16, 30));
+      await settle();
+      expect(writes()).toEqual([]);
+    });
+
+    it('follows the pointer again once it is back on the card', async () => {
+      const { card, writes } = await onCard();
+      const dentist = block(card, 'Dentist');
+      lift(dentist, 'mouse', X(0), Y(14, 30));
+      pointer(dentist, 'pointermove', 500, Y(16, 30));
+      pointer(dentist, 'pointermove', X(1), Y(16, 30));
+      expect(drawn(card)).toEqual([bodies(card)[1]]);
+      pointer(dentist, 'pointerup', X(1), Y(16, 30));
+      await settle();
+      expect(writes()).toEqual([dentistMovedTo('2026-06-18T16:00:00Z', '2026-06-18T17:00:00Z')]);
+    });
+
+    it.each([
+      ['mouse', 1002],
+      ['touch', 1014],
+    ])('keeps a %s’s drop at the last hour that slips just past the edge', async (type, y) => {
+      const { card, writes } = await onCard();
+      const dentist = block(card, 'Dentist');
+      lift(dentist, type, X(0), Y(14, 30));
+      pointer(dentist, 'pointermove', X(0), y, type);
+      pointer(dentist, 'pointerup', X(0), y, type);
+      await settle();
+      expect(writes()).toEqual([dentistMovedTo('2026-06-17T21:30:00Z', '2026-06-17T22:30:00Z')]);
+    });
+  });
+
   it('draws no fade over the events while a drag holds one, and the fade again after', async () => {
     const { card } = await mount(DETAILS);
     const area = card.shadowRoot!.querySelector<HTMLElement>('.content-container')!;
