@@ -4,10 +4,11 @@
  *
  * **A new mode joins by a row here.** It needs its strings, its pictogram and, in `layouts.ts`, the
  * view that draws it; the menu, the button, the count, what is remembered and what is loaded follow
- * from the row. A mode without a row is read and kept, and offered to nobody.
+ * from the row. A mode without a row is read and kept, and offered to nobody. The rows stand here as
+ * the menu lists them, but the order is `LAYOUTS`'s, which the editor goes by as well.
  */
 
-import { viewOf } from './layouts';
+import { LAYOUT_NAMES, modesOf, viewOf } from './layouts';
 import { type Raw, layoutModes } from './resolve';
 import type { Layout, Mode } from './types';
 import type { PictogramRect } from '../../rendering/view-pictograms';
@@ -65,6 +66,20 @@ export const MODES = {
       ['2', '24.75', '22', '4.5', '2', '.4'],
     ],
   },
+  day_cards: {
+    layout: 'agenda',
+    name: 'modeDayCards',
+    line: 'lineDayCards',
+    count: { words: DAYS, least: 1 },
+    pictogram: [
+      ['2', '3', '13', '5', '2'],
+      ['17.5', '3', '13', '5', '2'],
+      ['33', '3', '13', '5', '2'],
+      ['2', '10.5', '13', '18.5', '2', '.4'],
+      ['17.5', '10.5', '13', '18.5', '2', '.4'],
+      ['33', '10.5', '13', '18.5', '2', '.4'],
+    ],
+  },
   summary: {
     layout: 'agenda',
     name: 'modeSummary',
@@ -80,20 +95,6 @@ export const MODES = {
       ['34', '17.5', '12', '4.5', '2'],
       ['2', '24.75', '19', '4.5', '2'],
       ['24', '24.75', '15', '4.5', '2'],
-    ],
-  },
-  day_cards: {
-    layout: 'agenda',
-    name: 'modeDayCards',
-    line: 'lineDayCards',
-    count: { words: DAYS, least: 1 },
-    pictogram: [
-      ['2', '3', '13', '5', '2'],
-      ['17.5', '3', '13', '5', '2'],
-      ['33', '3', '13', '5', '2'],
-      ['2', '10.5', '13', '18.5', '2', '.4'],
-      ['17.5', '10.5', '13', '18.5', '2', '.4'],
-      ['33', '10.5', '13', '18.5', '2', '.4'],
     ],
   },
   day: {
@@ -226,10 +227,37 @@ export const MODES = {
 export type PickableMode = keyof typeof MODES;
 
 /** The modes with a row, in the menu's order. */
-export const PICKABLE = Object.keys(MODES) as ReadonlyArray<PickableMode>;
+export const PICKABLE = LAYOUT_NAMES.flatMap(modesOf).filter(
+  (mode): mode is PickableMode => mode in MODES,
+);
 
 /** A mode's row. */
 export const modeRow = (mode: PickableMode): ModeRow => MODES[mode];
+
+/** List's days in columns: a row of the menu under List's, and no mode, since List is what draws it. */
+const LIST_COLUMNS: ModeRow = {
+  layout: 'agenda',
+  name: 'listColumns',
+  line: 'lineListColumns',
+  // List's bars, half as long and twice as many.
+  pictogram: [
+    ['2', '3', '20', '4.5', '2'],
+    ['26', '3', '20', '4.5', '2'],
+    ['2', '10.25', '17', '4.5', '2', '.4'],
+    ['26', '10.25', '20', '4.5', '2', '.4'],
+    ['2', '17.5', '20', '4.5', '2', '.4'],
+    ['26', '17.5', '13', '4.5', '2', '.4'],
+    ['2', '24.75', '13', '4.5', '2', '.4'],
+    ['26', '24.75', '17', '4.5', '2', '.4'],
+  ],
+};
+
+/** What the menu has a row for. */
+export type MenuChoice = PickableMode | 'list_columns';
+
+/** A choice's row. */
+export const choiceRow = (choice: MenuChoice): ModeRow =>
+  choice === 'list_columns' ? LIST_COLUMNS : MODES[choice];
 
 /**
  * The layout each view is part of, and the mode it is there where a view is one of its

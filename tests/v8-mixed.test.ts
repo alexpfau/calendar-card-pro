@@ -232,7 +232,7 @@ describe('each case, before the save and in what is saved', () => {
     ]);
     expect(opens({ view: 'list', ...only('list'), agenda: { mode: 'day_cards' } })).toEqual([
       'day_cards',
-      ['list', 'summary', 'day_cards'],
+      ['list', 'day_cards', 'summary'],
     ]);
     expect(opens({ view: 'column', ...only('column'), agenda: { modes: ['summary'] } })).toEqual([
       'summary',
@@ -241,7 +241,7 @@ describe('each case, before the save and in what is saved', () => {
     // The same where the card's own old list says what full size's does.
     expect(
       opens({ view: 'list', ...only('list'), agenda: { mode: 'day_cards' } }, only('list')),
-    ).toEqual(['day_cards', ['list', 'summary', 'day_cards']]);
+    ).toEqual(['day_cards', ['list', 'day_cards', 'summary']]);
     expect(
       opens({ view: 'column', ...only('column'), agenda: { mode: 'list' } }, only('column')),
     ).toEqual(['list', ['list', 'day_cards']]);

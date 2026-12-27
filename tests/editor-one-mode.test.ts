@@ -182,8 +182,8 @@ describe('one mode of a layout, edited by itself', () => {
   it('is every mode a view draws', () => {
     expect(MODES_TO_EDIT.map(name)).toEqual([
       'agenda.list',
-      'agenda.summary',
       'agenda.day_cards',
+      'agenda.summary',
       'time_grid.day',
       'time_grid.days',
       'month.full_month',

@@ -137,6 +137,7 @@ const ROWS: Array<[name: string, value: unknown, own: Config, other: Config]> = 
   ['lanes', true, { time_grid: { day: { lanes: true } } }, { agenda: { lanes: true } }],
   // The most it allows counts too: another number is another start.
   ['columns', false, { agenda: { list: { columns: 3 } } }, { agenda: { lanes: true } }],
+  ['columns', 'picked', { agenda: { list: { columns: 3 } } }, { agenda: { lanes: true } }],
   // Full size answers to its own settings, and to the card's where it takes those.
   ['full.view', 'month', { overlay: { view: 'agenda' } }, { view: 'month' }],
   [
@@ -181,6 +182,7 @@ describe('an edit of the card', () => {
     ['lanes the author keeps', 'lanes', true, { time_grid: { lanes_switch: false } }],
     ['a mode’s lanes the author keeps', 'lanes.list', true, { time_grid: { lanes_switch: false } }],
     ['one column the author keeps', 'columns', true, { agenda: { list: { columns: 1 } } }],
+    ['the same of List in Columns', 'columns', 'picked', { agenda: { list: { columns: 1 } } }],
     ['a person who is gone', 'only', 'profile:ben', { profiles: [PEOPLE[0], PEOPLE[2]] }],
     [
       'a person left out of the filter',

@@ -67,7 +67,7 @@ import {
   readStarts,
 } from '../config/v8/resolve';
 import { WEEKS_SHOWN, placeOf } from '../config/v8/runtime';
-import { LANE_MODES, NO_PICKS, type Picks, readPicks } from '../config/v8/shown';
+import { LANE_MODES, NO_PICKS, type Picks, isPickedColumns, readPicks } from '../config/v8/shown';
 import type { Layout, Mode } from '../config/v8/types';
 import { VIEWS } from '../config/views';
 import { isTodoListId } from '../todos/id';
@@ -253,13 +253,14 @@ const TABLE = {
   /** Whether the lane those share is hidden; it is there from the first one left out. */
   othersLane: ({ config }, _about, value) =>
     value === false && block(config.time_grid).lanes_switch !== false ? true : undefined,
-  /** List's days in columns, on or off, unless the author keeps one. Any other line is another card. */
+  /**
+   * List in Columns, or List (`Picks.columns`), unless the author keeps one column. Any other line is
+   * another card.
+   */
   columns: ({ config }, _about, value) => {
     const line = nearest(config, { layout: 'agenda', mode: 'list' }, 'columns')?.value;
     const most = columnsLimit(line);
-    return typeof value !== 'boolean' ||
-      most === 1 ||
-      !offeredModes(config, 'agenda').includes('list')
+    return !isPickedColumns(value) || most === 1 || !offeredModes(config, 'agenda').includes('list')
       ? undefined
       : says('agenda.list.columns', most === Infinity ? 'auto' : (most ?? 1), line);
   },

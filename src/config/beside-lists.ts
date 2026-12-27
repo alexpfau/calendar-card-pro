@@ -131,6 +131,16 @@ export function keepsDays(
 }
 
 /**
+ * Whether columns keep their room beside the sidebar, or had none without it.
+ *
+ * @param cardPx - The card's width
+ * @param calendarPx - The calendar's width beside the sidebar
+ * @returns Whether they do
+ */
+export const keepsColumns = (cardPx: number, calendarPx: number): boolean =>
+  !isWideAt(cardPx, false) || isWideAt(calendarPx, false);
+
+/**
  * Whether a list keeps its columns beside the sidebar, which opens by itself only where it leaves them.
  *
  * @param columns - Whether the list may stand in more than one, viewers' choice counted
@@ -146,9 +156,9 @@ export const keepsListColumns = (
   calendarPx: number,
 ): boolean =>
   !columns ||
-  ViewConfig.asksForLanes(config, 'list') ||
-  !isWideAt(cardPx, false) ||
-  isWideAt(calendarPx, false);
+  (ViewConfig.asksForLanes(config, 'list') &&
+    ViewConfig.resolveViewOption(config, 'lanes', 'list')) ||
+  keepsColumns(cardPx, calendarPx);
 
 /**
  * From which card width a month opens the sidebar by itself: later where a list stands beside its weeks.

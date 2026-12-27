@@ -148,6 +148,25 @@ export class GivenUp {
 }
 
 /**
+ * A CSS length in pixels, for a height no box is drawn with now.
+ *
+ * @param length - The length
+ * @param area - The box to read it in, whose font size and custom properties it may name
+ * @returns The pixels, or null for a length that has none of its own, a percentage or a keyword,
+ *   which is what a drawn box's `max-height` says of it too
+ */
+export function lengthIn(length: string, area: Element): number | null {
+  if (length === 'auto' || length === 'none') return null;
+  const box = document.createElement('div');
+  box.style.cssText = 'position:fixed;visibility:hidden';
+  box.style.maxHeight = drawnLength(length);
+  area.append(box);
+  const drawn = getComputedStyle(box).maxHeight;
+  box.remove();
+  return drawn.endsWith('px') ? parseFloat(drawn) : null;
+}
+
+/**
  * What a box leaves its content.
  *
  * @param box - The box

@@ -3,7 +3,7 @@
 <body>
   <calendar-card-pro-zero-impact-editor>
     #shadow-root
-      #adopted 81349 19c7103909a7334c
+      #adopted 81296 0e78a43181d75b63
       #adopted 5632 b14d76a42d80e5a6
       #adopted 831 a7023a8605d16640
       #comment ""
@@ -191,7 +191,7 @@
                       #comment "?lit$#$"
                       <span class="display-description" id="start-actions-overlay-view-agenda-line">
                         #comment "?lit$#$"
-                        #text "Your days in order: a list, a summary or side by side"
+                        #text "Your days in order: a list, side by side or a summary"
                       #text "\n            "
                     #text "\n          "
                   #comment ""

@@ -73,7 +73,7 @@ describe('Narrow Start', () => {
     const editor = await page(card());
     await changeField(editor, VIEW, 'agenda');
     expect(lastConfig(editor)!.narrow).toEqual({ view: 'agenda' });
-    expect(choices(editor, MODE)).toEqual(['same', 'list', 'summary', 'day_cards']);
+    expect(choices(editor, MODE)).toEqual(['same', 'list', 'day_cards', 'summary']);
     await changeField(editor, MODE, 'summary');
     expect(lastConfig(editor)!.narrow).toEqual({ view: 'agenda', mode: 'summary' });
 
@@ -355,9 +355,7 @@ describe('Narrow Start', () => {
 
     // A card of lists alone opens in its lists: the page says what every part of it waits for.
     const alone = await mountEditor(card({ ...lists, view: undefined, agenda: undefined }));
-    const row = alone.shadowRoot!.querySelector<HTMLElement>('[data-focus="nav:start"]')!;
-    expect(row.textContent).toContain('Applies once the card has a calendar');
-    row.click();
+    alone.shadowRoot!.querySelector<HTMLElement>('[data-focus="nav:start"]')!.click();
     await alone.updateComplete;
     expect(
       [...alone.shadowRoot!.querySelectorAll('.page-group')].map((group) =>

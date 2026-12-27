@@ -307,6 +307,10 @@ const KIT_SHAPES: Readonly<Record<number, readonly string[]>> = {
   // The words of the keyboard's own controls, and the role of a named area that scrolls (784).
   251: ['5b33bed327363d37'],
   252: ['0884f275aee7fc24'],
+  // The line under List in Columns in the mode menu (backlog item 990).
+  253: ['51ea2add18da7b16'],
+  // How far List's endless columns looked for events, at either end (backlog item 989).
+  254: ['6e5464ff375a7a09'],
 };
 
 describe('the kit version', () => {

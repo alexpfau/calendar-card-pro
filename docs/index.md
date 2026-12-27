@@ -107,8 +107,8 @@ two columns up to a wall tablet.
 </div>
 </div>
 
-Each layout has a page of its own: [Agenda](/features/agenda) with its List, Summary
-and Day Cards, [Grid](/features/grid-view), [Month](/features/month-view) and [Year](/features/year-view). [To-dos](/features/todos) covers the lists, the
+Each layout has a page of its own: [Agenda](/features/agenda) with its List, Day Cards
+and Summary, [Grid](/features/grid-view), [Month](/features/month-view) and [Year](/features/year-view). [To-dos](/features/todos) covers the lists, the
 sidebar and the To-do view, and [Profiles](/features/people) who owns each calendar and list, and who is assigned each
 to-do.
 

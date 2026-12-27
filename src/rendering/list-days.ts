@@ -32,7 +32,7 @@ export interface ListDaysHost extends MonthsHeldHost {
   /** The days the card's own page is loaded with, and its events; null before any load. */
   loadedPage(): LoadedDays | null;
   /** What List draws its days with where the card opens. */
-  listConfig(): Types.Config;
+  daysConfig(): Types.Config;
   isExpanded(): boolean;
   /** The first day the card opens on. */
   homeWindowStart(now: Date): Date;
@@ -190,7 +190,7 @@ export class ListDays {
   ): Types.EventsByDay[] {
     const host = this._host;
     const hass = host.hass();
-    const config = host.listConfig();
+    const config = host.daysConfig();
     const language = host.effectiveLanguage();
     const now = new Date();
     const { first } = loads[0];
@@ -324,14 +324,14 @@ export class ListDays {
   }
 
   private _endsBefore(days: ReadonlyArray<Types.EventsByDay>, first: Date): RunEdge {
-    if (this._host.listConfig().show_empty_days) return 'more';
+    if (this._host.daysConfig().show_empty_days) return 'more';
     const event = days.find((day) => !isEmpty(day) || day.todos !== undefined);
     const last = event ? new Date(event.timestamp) : this._startDay;
     return getCalendarDayDiff(first, last) >= RUN_LOADS.quiet ? 'ended' : 'more';
   }
 
   private _endsAfter(days: ReadonlyArray<Types.EventsByDay>, end: Date): RunEdge {
-    if (this._host.listConfig().show_empty_days) return 'more';
+    if (this._host.daysConfig().show_empty_days) return 'more';
     const event = [...days].reverse().find((day) => !isEmpty(day) || day.todos !== undefined);
     const last = event ? new Date(event.timestamp) : this._startDay;
     return getCalendarDayDiff(last, end) > RUN_LOADS.quiet ? 'ended' : 'more';

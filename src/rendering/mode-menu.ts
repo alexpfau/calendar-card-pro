@@ -1,11 +1,12 @@
 /**
  * The mode button at the end of the heading row and the menu it opens: how a layout is drawn, how
- * many days or weeks of it, and the switches: Grid's lanes, List's days in columns. One of the toolbar's menus (`menu.ts`), drawn from
- * what `modes-controller.ts` says is there to choose.
+ * many days or weeks of it, and its lanes. One of the toolbar's menus (`menu.ts`), drawn from what
+ * `modes-controller.ts` says is there to choose.
  */
 
 import { mdiCheck, mdiMenuDown, mdiMinus, mdiPlus } from '@mdi/js';
 import { TemplateResult, html, nothing } from 'lit';
+import { repeat } from 'lit/directives/repeat.js';
 
 import * as LaneRender from './lanes';
 import * as Menu from './menu';
@@ -15,7 +16,7 @@ import type { PictogramRect } from './view-pictograms';
 /** How the button is drawn: its full name, a shorter one, or its mode's pictogram. */
 export type ModeForm = 'full' | 'brief' | 'icon';
 
-/** One mode in the menu. */
+/** One mode in the menu, or List in Columns. */
 export interface ModeMenuRow {
   readonly mode: string;
   readonly label: string;
@@ -66,7 +67,7 @@ export interface OwnLanes {
   readonly onOthers: () => void;
 }
 
-/** A switch of the mode's. */
+/** The mode's switch for lanes. */
 export interface ModeSwitch {
   readonly label: string;
   readonly on: boolean;
@@ -81,6 +82,8 @@ export interface ModeMenu {
   readonly brief?: string;
   readonly pictogram: ReadonlyArray<PictogramRect>;
   readonly form: ModeForm;
+  /** Whether its name gives way to the filter's chips, which leave it its pictogram (`FilterController`). */
+  readonly yields?: boolean;
   /** "Mode: Day Cards", the button's name and its tooltip while it draws a pictogram. */
   readonly name: string;
   /** True while the card is being edited: the button is drawn, and opens nothing. */
@@ -103,20 +106,18 @@ export interface ModeMenu {
     /** "7 where there is room", while fewer fit than were asked for. */
     readonly room?: string;
   };
-  /** The layout's one switch: Grid's lanes, or List's days in columns. */
-  /** List's days in columns. */
-  readonly columns?: ModeSwitch;
   readonly lanes?: ModeSwitch;
   /** Who has a lane of their own, where the layout draws lanes and there is a choice. */
   readonly ownLanes?: OwnLanes;
-  /** Which modes the width leaves out. */
-  readonly missing?: string;
+  /** Which modes the width leaves out, and which the height, a sentence each. */
+  readonly missing?: ReadonlyArray<string>;
   /** What a press in the open menu came to, said once. */
   readonly said: string;
+  /** Called as the menu is about to open. */
+  readonly onOpen?: () => void;
   readonly onPick: (mode: string) => void;
   readonly onStep: (by: -1 | 1) => void;
   readonly onAuto: () => void;
-  readonly onColumns: () => void;
   readonly onLanes: () => void;
 }
 
@@ -196,21 +197,16 @@ function renderCount(count: NonNullable<ModeMenu['count']>, menu: ModeMenu): Tem
     ${count.room === undefined ? nothing : html`<div class="mode-note">${count.room}</div>`}`;
 }
 
-/** A switch of the mode's, and under it why it can't be turned on here. */
-function renderSwitch(
-  { label, on, note }: ModeSwitch,
-  about: string,
-  press: () => void,
-): TemplateResult {
-  const id = `mode-switch-${about}`;
+/** The switch for lanes, and under it why it can't be turned on here. */
+function renderLanesSwitch({ label, on, note }: ModeSwitch, press: () => void): TemplateResult {
   return html`<button
       type="button"
       class="custom-menu-row mode-switch"
-      data-switch=${about}
+      data-switch="lanes"
       role="menuitemcheckbox"
       aria-checked=${on ? 'true' : 'false'}
       aria-disabled=${note === undefined ? nothing : 'true'}
-      aria-describedby=${note === undefined ? nothing : id}
+      aria-describedby=${note === undefined ? nothing : 'mode-switch-lanes'}
       @click=${(ev: Event) => {
         ev.stopPropagation();
         if (note === undefined) press();
@@ -219,8 +215,15 @@ function renderSwitch(
       <span class="custom-menu-label">${label}</span>
       <span class="mode-switch-track" aria-hidden="true"></span>
     </button>
-    ${note === undefined ? nothing : html`<div id=${id} class="mode-note">${note}</div>`}`;
+    ${
+      note === undefined
+        ? nothing
+        : html`<div id="mode-switch-lanes" class="mode-note">${note}</div>`
+    }`;
 }
+
+/** What names a sentence about missing modes, for the menu they describe. */
+const missingId = (at: number) => `mode-menu-missing${at === 0 ? '' : `-${at + 1}`}`;
 
 /** One check of the list: a lane's, or the lane everybody else shares. */
 function renderLaneCheck(
@@ -320,25 +323,26 @@ const face = (menu: ModeMenu, form: ModeForm) =>
  * word it draws the mode's pictogram and the caret, named by its tooltip.
  *
  * The menu is a menu of items: the modes, of which one is checked; under a rule how many days or
- * weeks, with Auto, fewer and more; and the switches. A press on a mode closes it where the menu
- * holds nothing else, and every other press keeps it open and focus where it is. An item at its end
- * is marked disabled and keeps its focus. Its last line says which modes the width leaves out, which
- * describes the menu as well.
+ * weeks, with Auto, fewer and more; and the switch for lanes. A press on a mode closes it where the
+ * menu holds nothing else, and every other press keeps it open and focus where it is. An item at its
+ * end is marked disabled and keeps its focus. Its last lines say which modes the width leaves out and
+ * which the height, which describes the menu as well.
  *
  * @param menu - What there is to choose
  * @returns The button and its menu
  */
 export function renderModeMenu(menu: ModeMenu): TemplateResult {
-  const { form, rows, count, columns, lanes } = menu;
+  const { form, rows, count, lanes, missing = [] } = menu;
   const hiding = menu.ownLanes?.hiding;
   const name = hiding === undefined ? menu.name : `${menu.name}. ${hiding}`;
-  const more = [count, columns, lanes, menu.ownLanes].some((each) => each !== undefined);
+  const more = [count, lanes, menu.ownLanes].some((each) => each !== undefined);
   const open = (ev: MouseEvent) => {
     ev.stopPropagation();
     const dialog = (ev.currentTarget as HTMLElement).nextElementSibling;
     if (dialog instanceof HTMLDialogElement) {
       // As left the last time, since closing draws nothing.
       if (menu.ownLanes?.open && !dialog.open) menu.ownLanes.onList();
+      if (!dialog.open && !menu.inert) menu.onOpen?.();
       Menu.pressMenuButton(ev, dialog, menu.inert, MODE_MENU);
     }
   };
@@ -380,9 +384,12 @@ export function renderModeMenu(menu: ModeMenu): TemplateResult {
         class="layout-menu-list"
         role="menu"
         aria-label=${menu.name}
-        aria-describedby=${menu.missing === undefined ? nothing : 'mode-menu-missing'}
+        aria-describedby=${missing.length === 0 ? nothing : missing.map((_, at) => missingId(at)).join(' ')}
       >
-        ${rows.map(
+        ${repeat(
+          rows,
+          // A row may come or go in the open menu, and the one with focus stays itself.
+          ({ mode }) => mode,
           (row) =>
             html`<button
               type="button"
@@ -403,14 +410,15 @@ export function renderModeMenu(menu: ModeMenu): TemplateResult {
         )}
         ${rows.length > 0 && more ? html`<div class="mode-rule" role="separator"></div>` : nothing}
         ${count ? renderCount(count, menu) : nothing}
-        ${columns ? renderSwitch(columns, 'columns', menu.onColumns) : nothing}
-        ${lanes ? renderSwitch(lanes, 'lanes', menu.onLanes) : nothing}
+        ${lanes ? renderLanesSwitch(lanes, menu.onLanes) : nothing}
         ${menu.ownLanes ? renderOwnLanes(menu.ownLanes) : nothing}
       </div>
       ${
-        menu.missing === undefined
+        missing.length === 0
           ? nothing
-          : html`<div id="mode-menu-missing" class="mode-note">${menu.missing}</div>`
+          : missing.map(
+              (line, at) => html`<div id=${missingId(at)} class="mode-note">${line}</div>`,
+            )
       }
       <span class="toolbar-range-text" role="status">${menu.said}</span>
       <span class="layout-menu-surface" aria-hidden="true"></span>

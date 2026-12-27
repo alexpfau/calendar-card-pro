@@ -195,11 +195,14 @@ describe('what there is to choose', () => {
     expect(button(card)!.getAttribute('aria-label')).toBe('Mode: List');
     expect(rows(card)).toEqual([
       { mode: 'list', name: 'List', line: 'Events in order', on: true },
-      { mode: 'summary', name: 'Summary', line: 'Each day in short lines', on: false },
       { mode: 'day_cards', name: 'Day Cards', line: 'A column per day', on: false },
+      { mode: 'summary', name: 'Summary', line: 'Each day in short lines', on: false },
     ]);
     expect(find(card, '.mode-count')).toBeNull();
-    expect(find(card, '[data-switch="columns"]')).toBeNull();
+    // Nothing is laid out here, so columns have no room.
+    expect(find(card, '#mode-menu-missing')!.textContent).toBe(
+      'Needs a wider card: List in Columns',
+    );
   });
 
   it('names the day a press on Day opens, and the number of days drawn', async () => {
@@ -242,7 +245,7 @@ describe('what there is to choose', () => {
     const both = { show: true, ...off, view_switcher_layouts: ['list', 'column'] };
     const card = await mount(config({ days_to_show: 3, toolbar: both }));
     expect(entries(card)).toEqual([]);
-    expect(rows(card).map((row) => row.name)).toEqual(['List', 'Summary', 'Day Cards']);
+    expect(rows(card).map((row) => row.name)).toEqual(['List', 'Day Cards', 'Summary']);
     const none = await mount(config({ toolbar: { show: true, ...off, view_switcher: false } }));
     expect(find(none, '.card-toolbar')).toBeNull();
   });
@@ -424,8 +427,8 @@ describe('the Summary', () => {
     expect(state(card)).toEqual(['Summary', 'list', true, summary]);
     expect(rows(card).map(({ mode, on }) => [mode, on])).toEqual([
       ['list', false],
-      ['summary', true],
       ['day_cards', false],
+      ['summary', true],
     ]);
     expect(find(card, '.mode-count')).toBeNull();
     expect(find(card, '.toolbar-range-text')!.textContent).toMatch(/^Summary, /);

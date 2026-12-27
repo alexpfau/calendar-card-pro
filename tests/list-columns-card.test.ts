@@ -207,6 +207,12 @@ const controller = (card: CardUnderTest) =>
 
 const beside = (card: CardUnderTest) => $(card, '.list-columns')!.classList.contains('beside');
 
+/** Picks a row of the menu beside the date, which the caller opened. */
+async function pick(card: CardUnderTest, mode: string): Promise<void> {
+  $(card, `[data-mode="${mode}"]`)!.click();
+  await settle(card);
+}
+
 /** Presses ‹ (0), the home button (1) or › (2). */
 async function turn(card: CardUnderTest, segment: 0 | 1 | 2): Promise<void> {
   all(card, '.date-navigation-segment')[segment].click();
@@ -289,10 +295,10 @@ describe('a card without the line', () => {
     const card = await mount(undefined, { agenda });
     expect($(card, '.summary-day')).not.toBeNull();
     expect($(card, '.list-columns')).toBeNull();
-    expect(controller(card)).toBeUndefined();
+    expect(controller(card)?.active).toBe(false);
   });
 
-  it('is Day Cards until a viewer picks List', async () => {
+  it('is Day Cards until a viewer picks List in Columns', async () => {
     june = { 17: 9, 18: 9, 19: 9, 20: 9 };
     const agenda = {
       mode: 'day_cards',
@@ -303,16 +309,15 @@ describe('a card without the line', () => {
     card.fitToWidth(size.width);
     await settle(card);
     expect($(card, '.list-columns')).toBeNull();
-    const pick = async (mode: string) => {
-      $(card, '.mode-button[aria-haspopup]')!.click();
-      await settle(card);
-      $(card, `[data-mode="${mode}"]`)!.click();
-      await settle(card);
-    };
-    await pick('list');
+    $(card, '.mode-button[aria-haspopup]')!.click();
+    await settle(card);
+    await pick(card, 'list_columns');
     expect(columns(card)).toEqual(['17:9', '18:9', '19:9', '20:9']);
-    await pick('day_cards');
+    await pick(card, 'day_cards');
     expect($(card, '.list-columns')).toBeNull();
+    // List is one column, whatever the author's line says of the other row.
+    await pick(card, 'list');
+    expect(beside(card)).toBe(false);
   });
 
   it.each([
@@ -325,20 +330,34 @@ describe('a card without the line', () => {
 
   it('is every card so far', () => expect(DEFAULT_CONFIG.list).toBeUndefined());
 
-  describe('the menu’s switch', () => {
+  describe('the menu’s row', () => {
     const openMenu = async (card: CardUnderTest) => {
       card.fitToWidth(size.width);
       await settle(card);
       $(card, '.mode-button[aria-haspopup]')?.click();
       await settle(card);
-      return $(card, '[data-switch="columns"]');
     };
-    const flip = async (card: CardUnderTest) => {
-      $(card, '[data-switch="columns"]')!.click();
+    /** The menu's rows for the list: which are there, and which is checked. */
+    const rows = (card: CardUnderTest) =>
+      all(card, '.mode-menu [data-mode^="list"]').map(
+        (row) => (row.getAttribute('aria-checked') === 'true' ? '✓' : '') + row.dataset.mode,
+      );
+    const IN_COLUMNS = ['list', '✓list_columns'];
+    const IN_ONE = ['✓list', 'list_columns'];
+    const missing = (card: CardUnderTest) =>
+      all(card, '.mode-menu > .mode-note').map((note) => note.textContent);
+    const lanesSwitch = (card: CardUnderTest) =>
+      $(card, '[data-switch="lanes"]')?.getAttribute('aria-checked');
+    const lanesDrawn = (card: CardUnderTest) => $(card, '.lane-label') !== null;
+    const flipLanes = async (card: CardUnderTest) => {
+      $(card, '[data-switch="lanes"]')!.click();
       await settle(card);
-      return $(card, '[data-switch="columns"]')!.getAttribute('aria-checked');
     };
-    const beside = (card: CardUnderTest) => $(card, '.list-columns.beside') !== null;
+    const inColumns = (card: CardUnderTest) => $(card, '.list-columns.beside') !== null;
+    const kept = (name: string): unknown => {
+      const all = JSON.stringify({ ...localStorage }).replace(/\\"/g, '"');
+      return all.match(new RegExp(`"${name}":\\{"value":([^,}]+)`))?.[1];
+    };
 
     beforeEach(() => {
       localStorage.clear();
@@ -347,34 +366,47 @@ describe('a card without the line', () => {
 
     it('draws auto on a card without the line, which draws nothing for it until then', async () => {
       const card = await mount({});
-      expect((await openMenu(card))?.getAttribute('aria-checked')).toBe('false');
-      expect($(card, '.mode-switch .custom-menu-label')!.textContent).toBe('List in Columns');
+      await openMenu(card);
+      expect(rows(card)).toEqual(IN_ONE);
+      const row = $(card, '[data-mode="list_columns"]')!;
+      expect(row.querySelector('.layout-menu-label')!.textContent).toBe(
+        'List in ColumnsRuns on, column by column',
+      );
+      expect([row.getAttribute('role'), row.getAttribute('aria-label')]).toEqual([
+        'menuitemradio',
+        null,
+      ]);
       expect(controller(card)!.active).toBe(false);
-      expect(await flip(card)).toBe('true');
+      await pick(card, 'list_columns');
+      expect(rows(card)).toEqual(IN_COLUMNS);
       expect(columns(card)).toEqual(['17:9', '18:9', '19:9', '20:9']);
+      expect($(card, '.mode-button')!.getAttribute('aria-label')).toBe('Mode: List in Columns');
+      expect($(card, '.toolbar-range-text')!.textContent).toMatch(/^List in Columns, /);
       // Kept on this device, and off again as the card has it.
+      expect(kept('columns')).toBe('"picked"');
+      card.remove();
       const again = await mountAgain({});
       again.fitToWidth(size.width);
       await settle(again);
-      expect(beside(again)).toBe(true);
-      expect(await flip(card)).toBe('false');
-      expect(beside(card)).toBe(false);
-      expect(beside(await mountAgain({}))).toBe(false);
+      expect(inColumns(again)).toBe(true);
+      await pick(again, 'list');
+      expect([rows(again), inColumns(again), kept('columns')]).toEqual([IN_ONE, false, undefined]);
+      again.remove();
+      expect(inColumns(await mountAgain({}))).toBe(false);
     });
 
-    it('turns the author’s columns off, and never draws more than they allow', async () => {
+    it('leaves the author’s columns for one, and never draws more than they allow', async () => {
       size.width = 1200;
       const card = await mount({ columns: 2 });
-      expect((await openMenu(card))?.getAttribute('aria-checked')).toBe('true');
+      await openMenu(card);
+      expect(rows(card)).toEqual(IN_COLUMNS);
       const both = columns(card);
-      expect(await flip(card)).toBe('false');
-      expect(beside(card)).toBe(false);
-      expect(await flip(card)).toBe('true');
-      expect(columns(card)).toEqual(both);
+      await pick(card, 'list');
+      expect([rows(card), inColumns(card), kept('columns')]).toEqual([IN_ONE, false, 'false']);
+      await pick(card, 'list_columns');
+      expect([rows(card), columns(card)]).toEqual([IN_COLUMNS, both]);
       // What the line says is no pick.
-      expect(
-        localStorage.length === 0 || !/columns/.test(JSON.stringify({ ...localStorage })),
-      ).toBe(true);
+      expect(kept('columns')).toBeUndefined();
     });
 
     it('comes and goes with the room alone, as the columns do', async () => {
@@ -386,18 +418,21 @@ describe('a card without the line', () => {
           // As the card hears of its own size, or the probe of the screen's.
           controller(card)!.refit();
           await settle(card);
-          const offered = $(card, '.mode-switch') !== null;
-          if ('columns' in list) expect($(card, '.list-columns.beside') !== null).toBe(offered);
-          return offered;
+          const offered = $(card, '[data-mode="list_columns"]') !== null;
+          if ('columns' in list) expect(inColumns(card)).toBe(offered);
+          return offered || missing(card)[0];
         };
-        expect(await there({})).toBe(false);
-        expect(await there({ width: 621 })).toBe(false);
+        const wider = 'Needs a wider card: List in Columns';
+        const taller = 'Needs a taller card: List in Columns';
+        expect(await there({})).toBe(wider);
+        expect(await there({ width: 621 })).toBe(wider);
         expect(await there({ width: 622 })).toBe(true);
         expect(await there({ width: 594 })).toBe(true);
-        expect(await there({ width: 593 })).toBe(false);
+        expect(await there({ width: 593 })).toBe(wider);
         expect(await there({ width: 960 })).toBe(true);
-        expect(await there({ height: 390, screen: 390 })).toBe(false);
-        expect(await there({ height: 410, screen: 410 })).toBe(false);
+        expect(missing(card)).toEqual([]);
+        expect(await there({ height: 390, screen: 390 })).toBe(taller);
+        expect(await there({ height: 410, screen: 410 })).toBe(taller);
         expect(await there({ height: 420, screen: 420 })).toBe(true);
         expect(await there({ height: 410, screen: 410 })).toBe(true);
         card.remove();
@@ -407,7 +442,7 @@ describe('a card without the line', () => {
     it.each([{}, { columns: 'auto' }])(
       'judges the room with the row its button takes, and settles (%j)',
       async (list) => {
-        // 335px without the button, 295 with it, on a card that has it for the switch alone.
+        // 335px without the button, 295 with it, on a card that has it for the columns alone.
         Object.assign(size, { height: 370, screen: 370, chrome: 35, button: 40 });
         const agenda = { modes: ['list'], list };
         const card = await mount(undefined, { agenda, views: ['agenda'] });
@@ -442,7 +477,7 @@ describe('a card without the line', () => {
       );
       Object.assign(size, { height: 430, screen: 430 });
       const card = await mount({}, { card_height: '430px' });
-      expect($(card, '.mode-switch')).not.toBeNull();
+      expect(rows(card)).toEqual(IN_ONE);
       expect(watched.filter(({ element }) => element.closest('tr'))).toEqual([]);
       const areaMoved = async () => {
         for (const { element, heard } of watched) if (element === area(card)) heard();
@@ -451,10 +486,10 @@ describe('a card without the line', () => {
       // A font arrives late and the title takes another line, on a card of the same size.
       size.chrome += 40;
       await areaMoved();
-      expect($(card, '.mode-switch')).toBeNull();
+      expect(rows(card)).toEqual(['✓list']);
       size.chrome -= 40;
       await areaMoved();
-      expect($(card, '.mode-switch')).not.toBeNull();
+      expect(rows(card)).toEqual(IN_ONE);
     });
 
     it('keeps the page as it was read, and the way back from it', async () => {
@@ -464,37 +499,247 @@ describe('a card without the line', () => {
       await turn(card, 2);
       const rest = columns(card);
       expect(rest).not.toEqual(home);
-      await flip(card);
-      expect(beside(card)).toBe(false);
-      await flip(card);
+      await pick(card, 'list');
+      expect(inColumns(card)).toBe(false);
+      await pick(card, 'list_columns');
       expect(columns(card)).toEqual(rest);
       await turn(card, 0);
       expect(columns(card)).toEqual(home);
     });
 
-    it('goes with the lanes turned on beside it, and is on again without them', async () => {
+    it('stands before the lanes, which List has again', async () => {
       const { profiles } = LANES;
-      const card = await mount({ columns: 2 }, { profiles });
-      await openMenu(card);
-      expect(beside(card)).toBe(true);
-      const lanes = async () => {
-        $(card, '[data-switch="lanes"]')!.click();
-        await settle(card);
-        return [beside(card), $(card, '[data-switch="columns"]')?.getAttribute('aria-checked')];
-      };
-      expect(await lanes()).toEqual([false, undefined]);
-      expect(await lanes()).toEqual([true, 'true']);
+      for (const list of [{ lanes: true }, { lanes: true, columns: 'auto' }]) {
+        const card = await mount(list, { profiles });
+        await openMenu(card);
+        expect([rows(card), lanesDrawn(card), lanesSwitch(card)]).toEqual([IN_ONE, true, 'true']);
+        await pick(card, 'list_columns');
+        expect([rows(card), inColumns(card), lanesDrawn(card)]).toEqual([IN_COLUMNS, true, false]);
+        // No switch beside them, for lanes or for anything else.
+        expect($(card, '.mode-switch')).toBeNull();
+        const again = await mountAgain(list, { profiles });
+        again.fitToWidth(size.width);
+        await settle(again);
+        expect([rows(again), lanesDrawn(again)]).toEqual([IN_COLUMNS, false]);
+        again.remove();
+        await pick(card, 'list');
+        expect([rows(card), lanesDrawn(card), lanesSwitch(card)]).toEqual([IN_ONE, true, 'true']);
+        // As its author starts it, so nothing is kept.
+        expect([kept('columns'), kept('lanes.list')]).toEqual([undefined, undefined]);
+        card.remove();
+      }
     });
+
+    it('leaves the filter’s chips their room, its name giving way to its pictogram', async () => {
+      const laidOut = Element.prototype.getBoundingClientRect;
+      const form = (button: HTMLElement) =>
+        button.dataset.form === 'icon' ? 50 : button.textContent!.trim().length * 10;
+      vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (
+        this: Element,
+      ) {
+        const width = this.matches('calendar-card-pro-dev, .toolbar-heading')
+          ? size.width
+          : this.matches('.toolbar-month-probe, .date-navigation')
+            ? 100
+            : this.matches('.mode-button')
+              ? form(this as HTMLElement)
+              : this.matches('.legend-chips')
+                ? 300
+                : undefined;
+        return width === undefined ? laidOut.call(this) : new DOMRect(0, 0, width, 24);
+      });
+      const drawn = async (width: number) => {
+        size.width = width;
+        const toolbar = { show: true, legend: 'chips' };
+        const card = await mount({ columns: 2 }, { profiles: LANES.profiles, toolbar });
+        await openMenu(card);
+        const look = () => [
+          $(card, '.legend-chips') !== null,
+          $(card, '.toolbar-heading .mode-button')!.dataset.form,
+        ];
+        const inTwo = look();
+        await pick(card, 'list');
+        const inOne = look();
+        card.remove();
+        return { inTwo, inOne };
+      };
+      // Beside 200px for the date and the arrows, 300 for the chips and 150 for the whole name.
+      expect(await drawn(649)).toEqual({ inTwo: [true, 'icon'], inOne: [true, 'full'] });
+      expect(await drawn(650)).toEqual({ inTwo: [true, 'full'], inOne: [true, 'full'] });
+    });
+
+    /** What the menu says of columns on a card that opens in a mode, and what a pick of them draws. */
+    const answer = async (mode: string, list: object, more: object) => {
+      const card = await mount(undefined, { days_to_show: 4, agenda: { mode, list }, ...more });
+      await openMenu(card);
+      const offered = $(card, '[data-mode="list_columns"]') !== null;
+      const named = missing(card).some((note) => note!.includes('List in Columns'));
+      if (offered) await pick(card, 'list_columns');
+      const drawn = inColumns(card);
+      card.remove();
+      return { offered, named, drawn };
+    };
+    const YES = { offered: true, named: false, drawn: true };
+    const NO = { offered: false, named: true, drawn: false };
+
+    it.each<[limit: Record<string, string>, expected: typeof YES]>([
+      [{}, YES],
+      [{ max_height: '250px' }, NO],
+      [{ height: '250px' }, NO],
+      [{ max_height: '360px' }, YES],
+      [{ height: '360px' }, YES],
+      [{ max_height: '15em' }, NO],
+      [{ height: '15em' }, NO],
+      [{ max_height: '30em' }, YES],
+    ])('is offered from every mode as List has it, with %j', async (limit, expected) => {
+      Object.assign(size, { width: 1200 });
+      for (const mode of ['list', 'day_cards', 'summary']) {
+        for (const [where, list, more] of [
+          ['on List', limit, {}],
+          ['on the card', {}, limit],
+        ] as const) {
+          expect([mode, where, await answer(mode, list, more)]).toEqual([mode, where, expected]);
+        }
+      }
+    });
+
+    it('goes by List’s own lines from another mode, not by that mode’s', async () => {
+      const summary = { max_height: '200px' };
+      const card = await mount(undefined, { agenda: { mode: 'summary', summary } });
+      await openMenu(card);
+      expect(rows(card)).toEqual(['list', 'list_columns']);
+    });
+
+    it('says what was drawn, where a pick comes to one column after all', async () => {
+      const card = await mount({}, { agenda: { mode: 'summary' } });
+      await openMenu(card);
+      expect(rows(card)).toEqual(['list', 'list_columns']);
+      // The room goes with the pick, as a rule from outside can have it.
+      Object.assign(size, { height: 300, screen: 300 });
+      await pick(card, 'list_columns');
+      expect(inColumns(card)).toBe(false);
+      expect($(card, '.toolbar-range-text')!.textContent).toMatch(/^List, /);
+    });
+
+    it('says apart what waits for a wider card and what for a taller one', async () => {
+      Object.assign(size, { width: 700, height: 390, screen: 390 });
+      const card = await mount({}, { agenda: { day_cards: { min_day_width: 800 } } });
+      await openMenu(card);
+      expect(rows(card)).toEqual(['✓list']);
+      const both = ['Needs a wider card: Day Cards', 'Needs a taller card: List in Columns'];
+      expect(missing(card)).toEqual(both);
+      // The menu is described by the two of them.
+      const ids = $(card, '.mode-menu [role="menu"]')!.getAttribute('aria-describedby')!;
+      expect(ids.split(' ').map((id) => $(card, `#${id}`)!.textContent)).toEqual(both);
+    });
+
+    it('gives way to the lanes on a card too narrow for it', async () => {
+      const card = await mount({ lanes: true }, { profiles: LANES.profiles });
+      await openMenu(card);
+      await pick(card, 'list_columns');
+      size.width = 560;
+      card.fitToWidth(560);
+      controller(card)!.refit();
+      await settle(card);
+      expect([rows(card), lanesDrawn(card), lanesSwitch(card)]).toEqual([['✓list'], true, 'true']);
+      // Switched there, they are List's: List in Columns still waits for a wider card.
+      await flipLanes(card);
+      expect(lanesDrawn(card)).toBe(false);
+      size.width = 960;
+      card.fitToWidth(960);
+      controller(card)!.refit();
+      await settle(card);
+      expect([rows(card), inColumns(card)]).toEqual([IN_COLUMNS, true]);
+    });
+
+    it('is not what List comes to as its lanes are turned off', async () => {
+      const { profiles } = LANES;
+      const card = await mount({ lanes: true, columns: 'auto' }, { profiles });
+      await openMenu(card);
+      await flipLanes(card);
+      expect([rows(card), inColumns(card), lanesSwitch(card)]).toEqual([IN_ONE, false, 'false']);
+      expect([kept('columns'), kept('lanes.list')]).toEqual(['false', 'false']);
+      await flipLanes(card);
+      expect([rows(card), lanesDrawn(card)]).toEqual([IN_ONE, true]);
+      expect([kept('columns'), kept('lanes.list')]).toEqual([undefined, undefined]);
+    });
+
+    it.each<[name: string, list: object, chosen: object, drawn: 'columns' | 'lanes' | 'list']>([
+      ['on', {}, { columns: true }, 'columns'],
+      ['on, under lanes', {}, { columns: true, 'lanes.list': true }, 'lanes'],
+      ['on, under the author’s lanes', { lanes: true }, { columns: true }, 'lanes'],
+      ['on, their lanes off', { lanes: true }, { columns: true, 'lanes.list': false }, 'columns'],
+      ['off', { columns: 'auto' }, { columns: false }, 'list'],
+      ['off, under lanes', { columns: 'auto' }, { columns: false, 'lanes.list': true }, 'lanes'],
+    ])('draws what the switch before it left on a device: %s', async (_, list, chosen, drawn) => {
+      const { profiles } = LANES;
+      const card = await mount(list, { profiles });
+      // Any choice, for the record to put these in.
+      await openMenu(card);
+      await pick(card, 'day_cards');
+      card.remove();
+      for (const [key, text] of Object.entries({ ...localStorage })) {
+        const put = (value: unknown): unknown => {
+          if (typeof value !== 'object' || value === null) return value;
+          if ('mode.agenda' in value) {
+            return Object.fromEntries(Object.entries(chosen).map(([k, v]) => [k, { value: v }]));
+          }
+          return Array.isArray(value)
+            ? value.map(put)
+            : Object.fromEntries(Object.entries(value).map(([k, v]) => [k, put(v)]));
+        };
+        localStorage.setItem(key, JSON.stringify(put(JSON.parse(text as string))));
+      }
+      const again = await mountAgain(list, { profiles });
+      again.fitToWidth(size.width);
+      await settle(again);
+      expect([inColumns(again), lanesDrawn(again)]).toEqual([
+        drawn === 'columns',
+        drawn === 'lanes',
+      ]);
+      expect(rows(again)).toEqual(drawn === 'columns' ? IN_COLUMNS : IN_ONE);
+    });
+
+    it.each(['day_cards', 'summary'])(
+      'is picked straight from %s, and judged there',
+      async (from) => {
+        size.width = 1200;
+        const card = await mount({}, { days_to_show: 2 });
+        await openMenu(card);
+        await pick(card, from);
+        Object.assign(size, { height: 300, screen: 300 });
+        await redraw(card);
+        $(card, 'dialog.mode-menu')!.removeAttribute('open');
+        $(card, 'dialog.mode-menu')!.dispatchEvent(new Event('close'));
+        await openMenu(card);
+        expect(rows(card)).toEqual(['list']);
+        expect(missing(card)).toEqual(['Needs a taller card: List in Columns']);
+        Object.assign(size, { height: 600, screen: 600 });
+        controller(card)!.refit();
+        await settle(card);
+        await pick(card, 'list_columns');
+        expect([rows(card), inColumns(card)]).toEqual([IN_COLUMNS, true]);
+      },
+    );
 
     it.each([
       ['a card too narrow for two', {}, {}, { width: 560 }],
       ['a card too low for them', {}, {}, { height: 300, screen: 300 }],
       ['one column asked for', { columns: 1 }, {}, {}],
-      ['lanes', {}, LANES, {}],
+      [
+        'List left out of the modes',
+        undefined,
+        { agenda: { modes: ['day_cards', 'summary'] } },
+        {},
+      ],
     ])('is not there with %s', async (_name, list, more, sized) => {
       Object.assign(size, sized);
       const low = 'height' in sized && { card_height: '300px' };
-      expect(await openMenu(await mount(list, { ...more, ...low }))).toBeNull();
+      const card = await mount(list, { ...more, ...low });
+      await openMenu(card);
+      expect($(card, '[data-mode="list_columns"]')).toBeNull();
+      const named = missing(card).some((note) => note!.includes('List in Columns'));
+      expect(named).toBe(Object.keys(sized).length > 0);
     });
   });
 
@@ -833,6 +1078,26 @@ describe('to-dos', () => {
     const one = await mount({ columns: 1 }, people);
     await loaded(one);
     expect(open(one)).toBe(true);
+  });
+
+  it('are offered beside a sidebar that opens by itself, which gives way to them', async () => {
+    const open = (card: CardUnderTest) => $(card, '.todo-sidebar') !== null;
+    const row = (card: CardUnderTest) =>
+      $(card, '[data-mode="list_columns"]')?.getAttribute('aria-checked');
+    size.width = 768;
+    const card = await mount({}, people);
+    await loaded(card);
+    // It leaves the days no room for two columns, and would leave them all of the card.
+    expect([open(card), row(card)]).toEqual([true, 'false']);
+    await pick(card, 'list_columns');
+    expect([open(card), row(card), beside(card)]).toEqual([false, 'true', true]);
+    await pick(card, 'list');
+    expect([open(card), row(card)]).toEqual([true, 'false']);
+    card.remove();
+    // One its author keeps open stays, and the columns wait.
+    const kept = await mount({}, { ...people, todos: { sidebar: 'open' } });
+    await loaded(kept);
+    expect([open(kept), row(kept)]).toEqual([true, undefined]);
   });
 });
 
@@ -1595,56 +1860,52 @@ describe('from columns to one and back', () => {
     expect(size.scrolled).toBe(0);
   });
 
-  it('keeps it as well where a viewer turns the columns off and on', async () => {
+  it('keeps it as well where a viewer picks one column and columns again', async () => {
     const down = screen();
     // Low enough that the row read leaves it on the way up to the toolbar.
     vi.stubGlobal('innerHeight', 520);
     june = { 17: 9, 18: 9, 19: 9, 20: 9 };
-    const card = await mount({});
+    const card = await mount({}, { profiles: LANES.profiles });
     card.fitToWidth(size.width);
     await settle(card);
     $(card, '.mode-button[aria-haspopup]')!.click();
     await settle(card);
-    const flip = async () => {
-      $(card, '.mode-switch')!.click();
-      await settle(card);
-    };
-    await flip();
+    await pick(card, 'list_columns');
     await press(card, 'End');
     // Three fit, so the second day is the first in view.
     const { scrollLeft } = area(card);
     expect(scrollLeft).toBeGreaterThan(0);
     expect(down(card, '18-0')).toBe(100);
-    await flip();
+    await pick(card, 'list');
     expect(beside(card)).toBe(false);
     expect(down(card, '18-0')).toBe(100);
     expect(size.scrolled).toBe(9 * 50);
     // The menu would have gone along, off the screen, with the page beneath it locked.
     expect($(card, 'dialog.mode-menu')!.hasAttribute('open')).toBe(false);
     expect(card.shadowRoot!.activeElement?.closest('tr')?.textContent).toContain('18-0');
-    // Back up to the toolbar, to turn them on again.
+    // Back up to the toolbar, to have them again.
     size.scrolled = 0;
-    await flip();
+    await pick(card, 'list_columns');
     expect(area(card).scrollLeft).toBe(scrollLeft);
   });
 
-  describe('switched off where the page has to scroll', () => {
+  describe('left for one column where the page has to scroll', () => {
     const off = async (more: object = {}) => {
       screen();
       june = { 17: 9, 18: 9, 19: 9, 20: 9 };
-      const card = await mount({ columns: 2 }, more);
+      // With people to give lanes, the menu stays open on a pick, and closes for the page alone.
+      const card = await mount({ columns: 2 }, { profiles: LANES.profiles, ...more });
       card.fitToWidth(size.width);
       await settle(card);
       await press(card, 'End');
       $(card, '.mode-button[aria-haspopup]')!.click();
       await settle(card);
-      $(card, '.mode-switch')!.click();
-      await settle(card);
+      await pick(card, 'list');
       expect($(card, 'dialog.mode-menu')!.hasAttribute('open')).toBe(false);
       return card;
     };
 
-    it('keeps a second tap on the switch from what came up under it', async () => {
+    it('keeps a second tap on the row from what came up under it', async () => {
       const now = vi.spyOn(performance, 'now').mockReturnValue(1000);
       const card = await off();
       const row = card.shadowRoot!.activeElement!.closest('tr')!;

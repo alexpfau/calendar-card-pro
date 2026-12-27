@@ -16,7 +16,7 @@ import type * as Types from '../types';
 
 /** Every layout's modes, by layout. */
 export interface ModeOf {
-  agenda: 'list' | 'summary' | 'day_cards';
+  agenda: 'list' | 'day_cards' | 'summary';
   time_grid: 'day' | 'days';
   month: 'full_month' | 'weeks' | 'day_list';
   year: 'planner' | 'month_columns' | 'dates';

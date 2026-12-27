@@ -262,6 +262,8 @@
  * stylesheet fingerprint in `event-popover-open`.
  * The size a repeating event's choices state for iOS (backlog item 929) changes only that
  * fingerprint again.
+ * The line saying that a moved series brings back its deleted dates (backlog item 985) changes only
+ * that fingerprint again.
  *
  * An event's time row says its day as a to-do's due does (backlog item 932): on purpose, for every
  * card. `event-popover-open` alone moves: the row reads "Today," and "15:00 – 16:00" where it read
@@ -413,6 +415,18 @@
  * Text a device draws larger than asked then moves the stylesheet's fingerprint: List's column of
  * dates is as wide as its number is drawn, and a small month's weekdays go to fewer letters.
  * `month-narrow-day-list` watches the weekdays' row, one observer more.
+ *
+ * List in Columns becoming a row of the mode menu, and Summary the last of Agenda's modes (backlog
+ * item 990), move the menu's Summary row under Day Cards, take out the switch for columns, which none
+ * of these cards drew, and add the line "Needs a wider card: List in Columns", since nothing is laid
+ * out here. `data-switch` is a static attribute since, so it comes earlier, and the language's locale
+ * is read a few times less. In the editor the same lines stand in another order, in Agenda's bar and
+ * its lists of modes, the line under it and the search index's words.
+ *
+ * The overview's rows then say what each is for and no longer what is set (backlog item 1001), which
+ * moves editor records alone. `editor-overview` loses the line under each layout and has what the pages
+ * hold in the rows of Start & Layout Switcher and Full-Size Settings. The rest moved by the editor's
+ * stylesheet.
  *
  * List's columns that scroll on without an end (backlog item 989) change the card's stylesheet
  * fingerprint alone in every card's record. The editor's page of List's sizes has their setting, Scroll
