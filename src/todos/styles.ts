@@ -3416,14 +3416,15 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
       max-block-size: 15em;
     }
 
-    /* The text breaks its lines and reads each its own way as its field does. */
     .todo-panel .todo-notes-read {
       cursor: text;
-      unicode-bidi: plaintext;
     }
 
+    /* The text breaks its lines and reads each its own way as its field does. Said of the text
+       itself, which is a box of its own: the direction does not reach into it from around it. */
     .todo-notes-read > .lines {
       white-space: pre-wrap;
+      unicode-bidi: plaintext;
     }
 
     /* The add form's Event | To-do switch (spec 10.1): a track in the cells' fill, the shown

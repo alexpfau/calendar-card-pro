@@ -4,8 +4,10 @@
  * Assistant is a fake.
  */
 
+import { css } from 'lit';
 import { describe, expect, it, vi } from 'vitest';
 
+import { declarations } from './helpers/css-declarations';
 import { pushed } from './helpers/todo-fakes';
 import {
   CHORES,
@@ -18,6 +20,7 @@ import {
   useMoveCard,
 } from './helpers/todo-move-card';
 import { measureEdges } from '../src/rendering/edge-fade';
+import { todoStyles } from '../src/todos/styles';
 
 vi.mock('../src/utils/todos-loader', async (importOriginal) => {
   const original = await importOriginal<typeof import('../src/utils/todos-loader')>();
@@ -94,6 +97,16 @@ describe('a to-do’s notes in its details', () => {
     expect(lines.querySelector('a')?.getAttribute('href')).toBe(MAP);
     // The line the last break opens, which text alone does not draw.
     expect(lines.lastElementChild?.localName).toBe('br');
+  });
+
+  it('reads each line its own way, as the field does, said of the text, which is its own box', () => {
+    const own = declarations(todoStyles(css).cssText)
+      .filter((each) => each.selectors.includes('.todo-notes-read > .lines'))
+      .map((each) => [each.property, each.value]);
+    expect(Object.fromEntries(own)).toMatchObject({
+      'white-space': 'pre-wrap',
+      'unicode-bidi': 'plaintext',
+    });
   });
 
   it('leaves a press on the link to the link', async () => {
