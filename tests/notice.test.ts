@@ -188,7 +188,9 @@ describe('one at a time', () => {
     expect(noticeOf(on.card)).toMatchObject({ text: LINE.text, button: null });
     await pass(4300);
     expect(noticeOf(on.card)?.text).toBe('Moved to 11:00');
-    noticeOf(on.card)!.button!.click();
+    const { button } = noticeOf(on.card)!;
+    button!.click();
+    button!.click();
     expect(UNDO).toHaveBeenCalledOnce();
     // For what was left of its time.
     expect(on.told).toEqual([[MOVED, expect.closeTo(7000, -2)]]);
@@ -309,6 +311,23 @@ describe('what is over it, and where its card goes', () => {
     on.card.remove();
     await pass(100);
     expect(on.told).toEqual([[MOVED, expect.closeTo(5000, -2)]]);
+  });
+
+  it('is one of one still where another card says it on, as the opener of full size does', async () => {
+    const [opener, full] = [host(), host()];
+    full.tell = (notice, left) => showNotice(opener, notice, left, true);
+    showNotice(full, MOVED, 8000);
+    showNotice(full, LINE, 4000);
+    full.card.remove();
+    await pass(100);
+    expect(noticeOf(opener.card)?.text).toBe(LINE.text);
+    // Its Undo, which made way for the line, comes there as well, and gives way again.
+    await pass(4300);
+    expect(noticeOf(opener.card)?.text).toBe('Moved to 11:00');
+    const other = host();
+    showNotice(other, { text: 'Another' }, 4000);
+    await pass(300);
+    expect([noticeOf(opener.card), noticeOf(other.card)?.text]).toEqual([undefined, 'Another']);
   });
 
   it('stays where the page only moves its card', async () => {

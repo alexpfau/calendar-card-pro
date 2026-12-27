@@ -262,6 +262,7 @@ export class CardNotice extends LitElement {
     this._host = host;
     this._notice = notice;
     this._left = stands;
+    this._since = undefined;
     this._holds.clear();
     this._focusFrom = undefined;
     this._ground = '';
@@ -282,7 +283,6 @@ export class CardNotice extends LitElement {
         easing: 'cubic-bezier(0.2, 0.9, 0.3, 1)',
       });
     }
-    this._since = undefined;
     this._run();
     cancelAnimationFrame(this._frame);
     this._frame = requestAnimationFrame(this._follow);
@@ -339,8 +339,10 @@ export class CardNotice extends LitElement {
       }
       const last = this.leave();
       if (!last) return;
+      standing = undefined;
       last.host.tell(last.notice, last.left);
-      goOn();
+      // Another card may say it now; else Home Assistant does, beside an Undo that waits.
+      if (!standing) goOn();
     });
   }
 
@@ -441,6 +443,8 @@ export class CardNotice extends LitElement {
   }
 
   private readonly _press = (): void => {
+    // Pressed twice, or as it goes.
+    if (!this._host) return;
     const run = this._notice?.action?.run;
     this._end();
     run?.();
@@ -637,6 +641,7 @@ export class CardNotice extends LitElement {
       }
       :host([leaving]) .panel {
         opacity: 0;
+        pointer-events: none;
         transition: opacity ${LEAVE_MS}ms ease;
       }
       .bar {
