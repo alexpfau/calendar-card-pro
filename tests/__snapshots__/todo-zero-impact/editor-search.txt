@@ -1,69 +1,69 @@
 # editor: search index
-shared · no key: 381 rows, 7e4bd1dbbd3d9a7a, difference 1
-shared · todo_lists: []: 381 rows, 7e4bd1dbbd3d9a7a, difference 1
-shared · todo_lists: null: 381 rows, 7e4bd1dbbd3d9a7a, difference 1
-shared · todo_lists: [calendar.family]: 381 rows, 7e4bd1dbbd3d9a7a, difference 1
-shared · todo_lists: [{ name }]: 381 rows, 7e4bd1dbbd3d9a7a, difference 1
-shared · todos: block: 381 rows, 7e4bd1dbbd3d9a7a, difference 1
-shared · toolbar.todos: 381 rows, 7e4bd1dbbd3d9a7a, difference 1
-shared · overlay.todo_lists: 381 rows, 7e4bd1dbbd3d9a7a, difference 1
-shared · overlay.todos: 381 rows, 7e4bd1dbbd3d9a7a, difference 1
-shared · overlay.toolbar.todos: 381 rows, 7e4bd1dbbd3d9a7a, difference 1
-shared · view: todos: 381 rows, 7e4bd1dbbd3d9a7a, difference 1
-shared · switcher names todos: 381 rows, 9f7bc65f5939f123, difference 2
-shared · todos: policy and lock: 381 rows, 7e4bd1dbbd3d9a7a, difference 1
-list · no key: 383 rows, c28723ec79c92d99, difference 1
-list · todo_lists: []: 383 rows, c28723ec79c92d99, difference 1
-list · todo_lists: null: 383 rows, c28723ec79c92d99, difference 1
-list · todo_lists: [calendar.family]: 383 rows, c28723ec79c92d99, difference 1
-list · todo_lists: [{ name }]: 383 rows, c28723ec79c92d99, difference 1
-list · todos: block: 383 rows, c28723ec79c92d99, difference 1
-list · toolbar.todos: 383 rows, c28723ec79c92d99, difference 1
-list · overlay.todo_lists: 383 rows, c28723ec79c92d99, difference 1
-list · overlay.todos: 383 rows, c28723ec79c92d99, difference 1
-list · overlay.toolbar.todos: 383 rows, c28723ec79c92d99, difference 1
-list · view: todos: 383 rows, c28723ec79c92d99, difference 1
-list · switcher names todos: 383 rows, 8bdd9065fd01e941, difference 2
-list · todos: policy and lock: 383 rows, c28723ec79c92d99, difference 1
-column · no key: 383 rows, 2b34aaa5db675c1f, difference 1
-column · todo_lists: []: 383 rows, 2b34aaa5db675c1f, difference 1
-column · todo_lists: null: 383 rows, 2b34aaa5db675c1f, difference 1
-column · todo_lists: [calendar.family]: 383 rows, 2b34aaa5db675c1f, difference 1
-column · todo_lists: [{ name }]: 383 rows, 2b34aaa5db675c1f, difference 1
-column · todos: block: 383 rows, 2b34aaa5db675c1f, difference 1
-column · toolbar.todos: 383 rows, 2b34aaa5db675c1f, difference 1
-column · overlay.todo_lists: 383 rows, 2b34aaa5db675c1f, difference 1
-column · overlay.todos: 383 rows, 2b34aaa5db675c1f, difference 1
-column · overlay.toolbar.todos: 383 rows, 2b34aaa5db675c1f, difference 1
-column · view: todos: 383 rows, 2b34aaa5db675c1f, difference 1
-column · switcher names todos: 383 rows, 8f01932e85696a74, difference 2
-column · todos: policy and lock: 383 rows, 2b34aaa5db675c1f, difference 1
-grid · no key: 381 rows, a1ecfd12aa67dac0, difference 1
-grid · todo_lists: []: 381 rows, a1ecfd12aa67dac0, difference 1
-grid · todo_lists: null: 381 rows, a1ecfd12aa67dac0, difference 1
-grid · todo_lists: [calendar.family]: 381 rows, a1ecfd12aa67dac0, difference 1
-grid · todo_lists: [{ name }]: 381 rows, a1ecfd12aa67dac0, difference 1
-grid · todos: block: 381 rows, a1ecfd12aa67dac0, difference 1
-grid · toolbar.todos: 381 rows, a1ecfd12aa67dac0, difference 1
-grid · overlay.todo_lists: 381 rows, a1ecfd12aa67dac0, difference 1
-grid · overlay.todos: 381 rows, a1ecfd12aa67dac0, difference 1
-grid · overlay.toolbar.todos: 381 rows, a1ecfd12aa67dac0, difference 1
-grid · view: todos: 381 rows, a1ecfd12aa67dac0, difference 1
-grid · switcher names todos: 381 rows, 674f624b707d3674, difference 2
-grid · todos: policy and lock: 381 rows, a1ecfd12aa67dac0, difference 1
-month · no key: 377 rows, 906dce768541dd24, difference 1
-month · todo_lists: []: 377 rows, 906dce768541dd24, difference 1
-month · todo_lists: null: 377 rows, 906dce768541dd24, difference 1
-month · todo_lists: [calendar.family]: 377 rows, 906dce768541dd24, difference 1
-month · todo_lists: [{ name }]: 377 rows, 906dce768541dd24, difference 1
-month · todos: block: 377 rows, 906dce768541dd24, difference 1
-month · toolbar.todos: 377 rows, 906dce768541dd24, difference 1
-month · overlay.todo_lists: 377 rows, 906dce768541dd24, difference 1
-month · overlay.todos: 377 rows, 906dce768541dd24, difference 1
-month · overlay.toolbar.todos: 377 rows, 906dce768541dd24, difference 1
-month · view: todos: 377 rows, 906dce768541dd24, difference 1
-month · switcher names todos: 377 rows, 2956f5f6270eae11, difference 3
-month · todos: policy and lock: 377 rows, 906dce768541dd24, difference 1
+shared · no key: 381 rows, 7d756f0849bd73d0, difference 1
+shared · todo_lists: []: 381 rows, 7d756f0849bd73d0, difference 1
+shared · todo_lists: null: 381 rows, 7d756f0849bd73d0, difference 1
+shared · todo_lists: [calendar.family]: 381 rows, 7d756f0849bd73d0, difference 1
+shared · todo_lists: [{ name }]: 381 rows, 7d756f0849bd73d0, difference 1
+shared · todos: block: 381 rows, 7d756f0849bd73d0, difference 1
+shared · toolbar.todos: 381 rows, 7d756f0849bd73d0, difference 1
+shared · overlay.todo_lists: 381 rows, 7d756f0849bd73d0, difference 1
+shared · overlay.todos: 381 rows, 7d756f0849bd73d0, difference 1
+shared · overlay.toolbar.todos: 381 rows, 7d756f0849bd73d0, difference 1
+shared · view: todos: 381 rows, 7d756f0849bd73d0, difference 1
+shared · switcher names todos: 381 rows, 7249aee193bd9c16, difference 2
+shared · todos: policy and lock: 381 rows, 7d756f0849bd73d0, difference 1
+list · no key: 383 rows, bc2a3081055d7ace, difference 1
+list · todo_lists: []: 383 rows, bc2a3081055d7ace, difference 1
+list · todo_lists: null: 383 rows, bc2a3081055d7ace, difference 1
+list · todo_lists: [calendar.family]: 383 rows, bc2a3081055d7ace, difference 1
+list · todo_lists: [{ name }]: 383 rows, bc2a3081055d7ace, difference 1
+list · todos: block: 383 rows, bc2a3081055d7ace, difference 1
+list · toolbar.todos: 383 rows, bc2a3081055d7ace, difference 1
+list · overlay.todo_lists: 383 rows, bc2a3081055d7ace, difference 1
+list · overlay.todos: 383 rows, bc2a3081055d7ace, difference 1
+list · overlay.toolbar.todos: 383 rows, bc2a3081055d7ace, difference 1
+list · view: todos: 383 rows, bc2a3081055d7ace, difference 1
+list · switcher names todos: 383 rows, d4c13846417cb1bb, difference 2
+list · todos: policy and lock: 383 rows, bc2a3081055d7ace, difference 1
+column · no key: 383 rows, 2a1e6f10eadb39c7, difference 1
+column · todo_lists: []: 383 rows, 2a1e6f10eadb39c7, difference 1
+column · todo_lists: null: 383 rows, 2a1e6f10eadb39c7, difference 1
+column · todo_lists: [calendar.family]: 383 rows, 2a1e6f10eadb39c7, difference 1
+column · todo_lists: [{ name }]: 383 rows, 2a1e6f10eadb39c7, difference 1
+column · todos: block: 383 rows, 2a1e6f10eadb39c7, difference 1
+column · toolbar.todos: 383 rows, 2a1e6f10eadb39c7, difference 1
+column · overlay.todo_lists: 383 rows, 2a1e6f10eadb39c7, difference 1
+column · overlay.todos: 383 rows, 2a1e6f10eadb39c7, difference 1
+column · overlay.toolbar.todos: 383 rows, 2a1e6f10eadb39c7, difference 1
+column · view: todos: 383 rows, 2a1e6f10eadb39c7, difference 1
+column · switcher names todos: 383 rows, 4978cdc55c038376, difference 2
+column · todos: policy and lock: 383 rows, 2a1e6f10eadb39c7, difference 1
+grid · no key: 381 rows, bbd685883dcd8d14, difference 1
+grid · todo_lists: []: 381 rows, bbd685883dcd8d14, difference 1
+grid · todo_lists: null: 381 rows, bbd685883dcd8d14, difference 1
+grid · todo_lists: [calendar.family]: 381 rows, bbd685883dcd8d14, difference 1
+grid · todo_lists: [{ name }]: 381 rows, bbd685883dcd8d14, difference 1
+grid · todos: block: 381 rows, bbd685883dcd8d14, difference 1
+grid · toolbar.todos: 381 rows, bbd685883dcd8d14, difference 1
+grid · overlay.todo_lists: 381 rows, bbd685883dcd8d14, difference 1
+grid · overlay.todos: 381 rows, bbd685883dcd8d14, difference 1
+grid · overlay.toolbar.todos: 381 rows, bbd685883dcd8d14, difference 1
+grid · view: todos: 381 rows, bbd685883dcd8d14, difference 1
+grid · switcher names todos: 381 rows, abff4bdb8907fdfc, difference 2
+grid · todos: policy and lock: 381 rows, bbd685883dcd8d14, difference 1
+month · no key: 377 rows, 6516edac7d44284c, difference 1
+month · todo_lists: []: 377 rows, 6516edac7d44284c, difference 1
+month · todo_lists: null: 377 rows, 6516edac7d44284c, difference 1
+month · todo_lists: [calendar.family]: 377 rows, 6516edac7d44284c, difference 1
+month · todo_lists: [{ name }]: 377 rows, 6516edac7d44284c, difference 1
+month · todos: block: 377 rows, 6516edac7d44284c, difference 1
+month · toolbar.todos: 377 rows, 6516edac7d44284c, difference 1
+month · overlay.todo_lists: 377 rows, 6516edac7d44284c, difference 1
+month · overlay.todos: 377 rows, 6516edac7d44284c, difference 1
+month · overlay.toolbar.todos: 377 rows, 6516edac7d44284c, difference 1
+month · view: todos: 377 rows, 6516edac7d44284c, difference 1
+month · switcher names todos: 377 rows, 501f2715ea5eb6d4, difference 3
+month · todos: policy and lock: 377 rows, 6516edac7d44284c, difference 1
 ## rows: shared · no key
 {"target":{"kind":"overview","block":"calendars"},"tier":0,"essential":true,"status":{"kind":"live"},"label":"Profiles","yamlPath":"entities","crumbs":["Overview"],"value":"Entries: 2","text":"47292da637b7"}
 {"target":{"kind":"page","page":"opening"},"tier":0,"essential":true,"status":{"kind":"info"},"label":"How It Opens","yamlPath":"","crumbs":["Settings"],"text":"4fa7db0a1a02"}
@@ -311,12 +311,12 @@ month · todos: policy and lock: 377 rows, 906dce768541dd24, difference 1
 {"target":{"kind":"page","page":"start"},"tier":0,"essential":true,"status":{"kind":"info"},"label":"Start & Layout Switcher","yamlPath":"","crumbs":["Settings"],"text":"fd641aab799a"}
 {"target":{"kind":"field","id":"card:starting_layout","page":"start"},"tier":0,"essential":true,"status":{"kind":"live"},"label":"Starting Layout","yamlPath":"view","crumbs":["Start & Layout Switcher","Wide Cards"],"value":"Agenda","words":"Set","text":"ce3d5a69e6e9"}
 {"target":{"kind":"field","id":"card:narrow.view","page":"start"},"tier":0,"essential":true,"status":{"kind":"live"},"label":"Narrow Cards Open In","yamlPath":"narrow.view","crumbs":["Start & Layout Switcher","Narrow Cards"],"value":"Same as Wide Cards","text":"794436c823e7"}
-{"target":{"kind":"field","id":"card:narrow.mode","page":"start"},"tier":0,"essential":true,"status":{"kind":"gated","by":"card:narrow.view"},"label":"Mode on Narrow Cards","yamlPath":"narrow.mode","crumbs":["Start & Layout Switcher","Narrow Cards"],"value":"Same as the Layout","tag":"Needs Agenda, Grid, Month or Year for narrow cards","needs":"Agenda, Grid, Month or Year for narrow cards","text":"82b3637c823d"}
+{"target":{"kind":"field","id":"card:narrow.mode","page":"start"},"tier":0,"essential":true,"status":{"kind":"gated","by":"card:narrow.view"},"label":"Mode on Narrow Cards","yamlPath":"narrow.mode","crumbs":["Start & Layout Switcher","Narrow Cards"],"value":"Same as the Layout","tag":"Needs Agenda, Grid, Month or Year for narrow cards","needs":"Agenda, Grid, Month or Year for narrow cards","text":"1649111f5579"}
 {"target":{"kind":"field","id":"card:narrow.below","page":"start"},"tier":0,"essential":true,"status":{"kind":"gated","by":"card:narrow.view"},"label":"Narrower Than","yamlPath":"narrow.below","crumbs":["Start & Layout Switcher","Narrow Cards"],"value":"600px","tag":"Needs a layout for narrow cards","needs":"a layout for narrow cards","text":"f593e5d50d15"}
 {"target":{"kind":"field","id":"card:toolbar.view_switcher_layouts","page":"start"},"tier":0,"essential":true,"status":{"kind":"live"},"label":"Layouts in Switcher","yamlPath":"views","crumbs":["Start & Layout Switcher","Layout Switcher"],"value":"All Layouts","text":"bca4334df1db"}
 {"target":{"kind":"page","page":"year"},"tier":0,"essential":true,"status":{"kind":"info"},"label":"Year","yamlPath":"","crumbs":["Settings"],"text":"6bccd02df919"}
 {"target":{"kind":"field","id":"card:year.sources","page":"year"},"tier":0,"essential":true,"status":{"kind":"live"},"label":"Calendars in Year","yamlPath":"year.sources","crumbs":["Year","What a Year Shows"],"value":"Not Set","text":"c2d5d2bb8fd2"}
-{"target":{"kind":"field","id":"card:year.start","page":"year"},"tier":0,"essential":true,"status":{"kind":"live"},"label":"Opens In","yamlPath":"year.mode","crumbs":["Year","How It Opens"],"value":"Planner","text":"e271b1030d3e"}
+{"target":{"kind":"field","id":"card:year.start","page":"year"},"tier":0,"essential":true,"status":{"kind":"live"},"label":"Opens In","yamlPath":"year.mode","crumbs":["Year","How It Opens"],"value":"Planner","text":"6c47503585d8"}
 {"target":{"kind":"field","id":"card:year.modes","page":"year"},"tier":0,"essential":false,"status":{"kind":"add"},"label":"Viewers Can Pick","yamlPath":"year.modes","crumbs":["Year","How It Opens"],"value":"Planner · Month Columns","text":"fcd8c403e398"}
 {"target":{"kind":"field","id":"card:year.scroll","page":"year"},"tier":0,"essential":false,"status":{"kind":"add"},"label":"Scroll Through Months","yamlPath":"year.planner.scroll","crumbs":["Year","How It Opens"],"value":"On","text":"4bf58401030f"}
 {"target":{"kind":"field","id":"card:year.months","page":"year"},"tier":0,"essential":false,"status":{"kind":"add"},"label":"Months Side by Side","yamlPath":"year.month_columns.months","crumbs":["Year","How It Opens"],"value":"Automatic","text":"cd4919d9faa0"}
@@ -693,12 +693,12 @@ month · todos: policy and lock: 377 rows, 906dce768541dd24, difference 1
 {"target":{"kind":"page","page":"start"},"tier":0,"essential":true,"status":{"kind":"info"},"label":"Start & Layout Switcher","yamlPath":"","crumbs":["Settings"],"text":"fd641aab799a"}
 {"target":{"kind":"field","id":"card:starting_layout","page":"start"},"tier":0,"essential":true,"status":{"kind":"live"},"label":"Starting Layout","yamlPath":"view","crumbs":["Start & Layout Switcher","Wide Cards"],"value":"Agenda","words":"Set","text":"ce3d5a69e6e9"}
 {"target":{"kind":"field","id":"card:narrow.view","page":"start"},"tier":0,"essential":true,"status":{"kind":"live"},"label":"Narrow Cards Open In","yamlPath":"narrow.view","crumbs":["Start & Layout Switcher","Narrow Cards"],"value":"Same as Wide Cards","text":"794436c823e7"}
-{"target":{"kind":"field","id":"card:narrow.mode","page":"start"},"tier":0,"essential":true,"status":{"kind":"gated","by":"card:narrow.view"},"label":"Mode on Narrow Cards","yamlPath":"narrow.mode","crumbs":["Start & Layout Switcher","Narrow Cards"],"value":"Same as the Layout","tag":"Needs Agenda, Grid, Month or Year for narrow cards","needs":"Agenda, Grid, Month or Year for narrow cards","text":"82b3637c823d"}
+{"target":{"kind":"field","id":"card:narrow.mode","page":"start"},"tier":0,"essential":true,"status":{"kind":"gated","by":"card:narrow.view"},"label":"Mode on Narrow Cards","yamlPath":"narrow.mode","crumbs":["Start & Layout Switcher","Narrow Cards"],"value":"Same as the Layout","tag":"Needs Agenda, Grid, Month or Year for narrow cards","needs":"Agenda, Grid, Month or Year for narrow cards","text":"1649111f5579"}
 {"target":{"kind":"field","id":"card:narrow.below","page":"start"},"tier":0,"essential":true,"status":{"kind":"gated","by":"card:narrow.view"},"label":"Narrower Than","yamlPath":"narrow.below","crumbs":["Start & Layout Switcher","Narrow Cards"],"value":"600px","tag":"Needs a layout for narrow cards","needs":"a layout for narrow cards","text":"f593e5d50d15"}
 {"target":{"kind":"field","id":"card:toolbar.view_switcher_layouts","page":"start"},"tier":0,"essential":true,"status":{"kind":"live"},"label":"Layouts in Switcher","yamlPath":"views","crumbs":["Start & Layout Switcher","Layout Switcher"],"value":"All Layouts","text":"bca4334df1db"}
 {"target":{"kind":"page","page":"year"},"tier":0,"essential":true,"status":{"kind":"info"},"label":"Year","yamlPath":"","crumbs":["Settings"],"text":"6bccd02df919"}
 {"target":{"kind":"field","id":"card:year.sources","page":"year"},"tier":0,"essential":true,"status":{"kind":"live"},"label":"Calendars in Year","yamlPath":"year.sources","crumbs":["Year","What a Year Shows"],"value":"Not Set","text":"c2d5d2bb8fd2"}
-{"target":{"kind":"field","id":"card:year.start","page":"year"},"tier":0,"essential":true,"status":{"kind":"live"},"label":"Opens In","yamlPath":"year.mode","crumbs":["Year","How It Opens"],"value":"Planner","text":"e271b1030d3e"}
+{"target":{"kind":"field","id":"card:year.start","page":"year"},"tier":0,"essential":true,"status":{"kind":"live"},"label":"Opens In","yamlPath":"year.mode","crumbs":["Year","How It Opens"],"value":"Planner","text":"6c47503585d8"}
 {"target":{"kind":"field","id":"card:year.modes","page":"year"},"tier":0,"essential":false,"status":{"kind":"add"},"label":"Viewers Can Pick","yamlPath":"year.modes","crumbs":["Year","How It Opens"],"value":"Planner · Month Columns","text":"fcd8c403e398"}
 {"target":{"kind":"field","id":"card:year.scroll","page":"year"},"tier":0,"essential":false,"status":{"kind":"add"},"label":"Scroll Through Months","yamlPath":"year.planner.scroll","crumbs":["Year","How It Opens"],"value":"On","text":"4bf58401030f"}
 {"target":{"kind":"field","id":"card:year.months","page":"year"},"tier":0,"essential":false,"status":{"kind":"add"},"label":"Months Side by Side","yamlPath":"year.month_columns.months","crumbs":["Year","How It Opens"],"value":"Automatic","text":"cd4919d9faa0"}
@@ -1077,12 +1077,12 @@ month · todos: policy and lock: 377 rows, 906dce768541dd24, difference 1
 {"target":{"kind":"page","page":"start"},"tier":0,"essential":true,"status":{"kind":"info"},"label":"Start & Layout Switcher","yamlPath":"","crumbs":["Settings"],"text":"fd641aab799a"}
 {"target":{"kind":"field","id":"card:starting_layout","page":"start"},"tier":0,"essential":true,"status":{"kind":"live"},"label":"Starting Layout","yamlPath":"view","crumbs":["Start & Layout Switcher","Wide Cards"],"value":"Agenda","words":"Set","text":"ce3d5a69e6e9"}
 {"target":{"kind":"field","id":"card:narrow.view","page":"start"},"tier":0,"essential":true,"status":{"kind":"live"},"label":"Narrow Cards Open In","yamlPath":"narrow.view","crumbs":["Start & Layout Switcher","Narrow Cards"],"value":"Same as Wide Cards","text":"794436c823e7"}
-{"target":{"kind":"field","id":"card:narrow.mode","page":"start"},"tier":0,"essential":true,"status":{"kind":"gated","by":"card:narrow.view"},"label":"Mode on Narrow Cards","yamlPath":"narrow.mode","crumbs":["Start & Layout Switcher","Narrow Cards"],"value":"Same as the Layout","tag":"Needs Agenda, Grid, Month or Year for narrow cards","needs":"Agenda, Grid, Month or Year for narrow cards","text":"82b3637c823d"}
+{"target":{"kind":"field","id":"card:narrow.mode","page":"start"},"tier":0,"essential":true,"status":{"kind":"gated","by":"card:narrow.view"},"label":"Mode on Narrow Cards","yamlPath":"narrow.mode","crumbs":["Start & Layout Switcher","Narrow Cards"],"value":"Same as the Layout","tag":"Needs Agenda, Grid, Month or Year for narrow cards","needs":"Agenda, Grid, Month or Year for narrow cards","text":"1649111f5579"}
 {"target":{"kind":"field","id":"card:narrow.below","page":"start"},"tier":0,"essential":true,"status":{"kind":"gated","by":"card:narrow.view"},"label":"Narrower Than","yamlPath":"narrow.below","crumbs":["Start & Layout Switcher","Narrow Cards"],"value":"600px","tag":"Needs a layout for narrow cards","needs":"a layout for narrow cards","text":"f593e5d50d15"}
 {"target":{"kind":"field","id":"card:toolbar.view_switcher_layouts","page":"start"},"tier":0,"essential":true,"status":{"kind":"live"},"label":"Layouts in Switcher","yamlPath":"views","crumbs":["Start & Layout Switcher","Layout Switcher"],"value":"All Layouts","text":"bca4334df1db"}
 {"target":{"kind":"page","page":"year"},"tier":0,"essential":true,"status":{"kind":"info"},"label":"Year","yamlPath":"","crumbs":["Settings"],"text":"6bccd02df919"}
 {"target":{"kind":"field","id":"card:year.sources","page":"year"},"tier":0,"essential":true,"status":{"kind":"live"},"label":"Calendars in Year","yamlPath":"year.sources","crumbs":["Year","What a Year Shows"],"value":"Not Set","text":"c2d5d2bb8fd2"}
-{"target":{"kind":"field","id":"card:year.start","page":"year"},"tier":0,"essential":true,"status":{"kind":"live"},"label":"Opens In","yamlPath":"year.mode","crumbs":["Year","How It Opens"],"value":"Planner","text":"e271b1030d3e"}
+{"target":{"kind":"field","id":"card:year.start","page":"year"},"tier":0,"essential":true,"status":{"kind":"live"},"label":"Opens In","yamlPath":"year.mode","crumbs":["Year","How It Opens"],"value":"Planner","text":"6c47503585d8"}
 {"target":{"kind":"field","id":"card:year.modes","page":"year"},"tier":0,"essential":false,"status":{"kind":"add"},"label":"Viewers Can Pick","yamlPath":"year.modes","crumbs":["Year","How It Opens"],"value":"Planner · Month Columns","text":"fcd8c403e398"}
 {"target":{"kind":"field","id":"card:year.scroll","page":"year"},"tier":0,"essential":false,"status":{"kind":"add"},"label":"Scroll Through Months","yamlPath":"year.planner.scroll","crumbs":["Year","How It Opens"],"value":"On","text":"4bf58401030f"}
 {"target":{"kind":"field","id":"card:year.months","page":"year"},"tier":0,"essential":false,"status":{"kind":"add"},"label":"Months Side by Side","yamlPath":"year.month_columns.months","crumbs":["Year","How It Opens"],"value":"Automatic","text":"cd4919d9faa0"}
@@ -1461,12 +1461,12 @@ month · todos: policy and lock: 377 rows, 906dce768541dd24, difference 1
 {"target":{"kind":"page","page":"start"},"tier":0,"essential":true,"status":{"kind":"info"},"label":"Start & Layout Switcher","yamlPath":"","crumbs":["Settings"],"text":"fd641aab799a"}
 {"target":{"kind":"field","id":"card:starting_layout","page":"start"},"tier":0,"essential":true,"status":{"kind":"live"},"label":"Starting Layout","yamlPath":"view","crumbs":["Start & Layout Switcher","Wide Cards"],"value":"Agenda","words":"Set","text":"ce3d5a69e6e9"}
 {"target":{"kind":"field","id":"card:narrow.view","page":"start"},"tier":0,"essential":true,"status":{"kind":"live"},"label":"Narrow Cards Open In","yamlPath":"narrow.view","crumbs":["Start & Layout Switcher","Narrow Cards"],"value":"Same as Wide Cards","text":"794436c823e7"}
-{"target":{"kind":"field","id":"card:narrow.mode","page":"start"},"tier":0,"essential":true,"status":{"kind":"gated","by":"card:narrow.view"},"label":"Mode on Narrow Cards","yamlPath":"narrow.mode","crumbs":["Start & Layout Switcher","Narrow Cards"],"value":"Same as the Layout","tag":"Needs Agenda, Grid, Month or Year for narrow cards","needs":"Agenda, Grid, Month or Year for narrow cards","text":"82b3637c823d"}
+{"target":{"kind":"field","id":"card:narrow.mode","page":"start"},"tier":0,"essential":true,"status":{"kind":"gated","by":"card:narrow.view"},"label":"Mode on Narrow Cards","yamlPath":"narrow.mode","crumbs":["Start & Layout Switcher","Narrow Cards"],"value":"Same as the Layout","tag":"Needs Agenda, Grid, Month or Year for narrow cards","needs":"Agenda, Grid, Month or Year for narrow cards","text":"1649111f5579"}
 {"target":{"kind":"field","id":"card:narrow.below","page":"start"},"tier":0,"essential":true,"status":{"kind":"gated","by":"card:narrow.view"},"label":"Narrower Than","yamlPath":"narrow.below","crumbs":["Start & Layout Switcher","Narrow Cards"],"value":"600px","tag":"Needs a layout for narrow cards","needs":"a layout for narrow cards","text":"f593e5d50d15"}
 {"target":{"kind":"field","id":"card:toolbar.view_switcher_layouts","page":"start"},"tier":0,"essential":true,"status":{"kind":"live"},"label":"Layouts in Switcher","yamlPath":"views","crumbs":["Start & Layout Switcher","Layout Switcher"],"value":"All Layouts","text":"bca4334df1db"}
 {"target":{"kind":"page","page":"year"},"tier":0,"essential":true,"status":{"kind":"info"},"label":"Year","yamlPath":"","crumbs":["Settings"],"text":"6bccd02df919"}
 {"target":{"kind":"field","id":"card:year.sources","page":"year"},"tier":0,"essential":true,"status":{"kind":"live"},"label":"Calendars in Year","yamlPath":"year.sources","crumbs":["Year","What a Year Shows"],"value":"Not Set","text":"c2d5d2bb8fd2"}
-{"target":{"kind":"field","id":"card:year.start","page":"year"},"tier":0,"essential":true,"status":{"kind":"live"},"label":"Opens In","yamlPath":"year.mode","crumbs":["Year","How It Opens"],"value":"Planner","text":"e271b1030d3e"}
+{"target":{"kind":"field","id":"card:year.start","page":"year"},"tier":0,"essential":true,"status":{"kind":"live"},"label":"Opens In","yamlPath":"year.mode","crumbs":["Year","How It Opens"],"value":"Planner","text":"6c47503585d8"}
 {"target":{"kind":"field","id":"card:year.modes","page":"year"},"tier":0,"essential":false,"status":{"kind":"add"},"label":"Viewers Can Pick","yamlPath":"year.modes","crumbs":["Year","How It Opens"],"value":"Planner · Month Columns","text":"fcd8c403e398"}
 {"target":{"kind":"field","id":"card:year.scroll","page":"year"},"tier":0,"essential":false,"status":{"kind":"add"},"label":"Scroll Through Months","yamlPath":"year.planner.scroll","crumbs":["Year","How It Opens"],"value":"On","text":"4bf58401030f"}
 {"target":{"kind":"field","id":"card:year.months","page":"year"},"tier":0,"essential":false,"status":{"kind":"add"},"label":"Months Side by Side","yamlPath":"year.month_columns.months","crumbs":["Year","How It Opens"],"value":"Automatic","text":"cd4919d9faa0"}
@@ -1843,12 +1843,12 @@ month · todos: policy and lock: 377 rows, 906dce768541dd24, difference 1
 {"target":{"kind":"page","page":"start"},"tier":0,"essential":true,"status":{"kind":"info"},"label":"Start & Layout Switcher","yamlPath":"","crumbs":["Settings"],"text":"fd641aab799a"}
 {"target":{"kind":"field","id":"card:starting_layout","page":"start"},"tier":0,"essential":true,"status":{"kind":"live"},"label":"Starting Layout","yamlPath":"view","crumbs":["Start & Layout Switcher","Wide Cards"],"value":"Agenda","words":"Set","text":"ce3d5a69e6e9"}
 {"target":{"kind":"field","id":"card:narrow.view","page":"start"},"tier":0,"essential":true,"status":{"kind":"live"},"label":"Narrow Cards Open In","yamlPath":"narrow.view","crumbs":["Start & Layout Switcher","Narrow Cards"],"value":"Same as Wide Cards","text":"794436c823e7"}
-{"target":{"kind":"field","id":"card:narrow.mode","page":"start"},"tier":0,"essential":true,"status":{"kind":"gated","by":"card:narrow.view"},"label":"Mode on Narrow Cards","yamlPath":"narrow.mode","crumbs":["Start & Layout Switcher","Narrow Cards"],"value":"Same as the Layout","tag":"Needs Agenda, Grid, Month or Year for narrow cards","needs":"Agenda, Grid, Month or Year for narrow cards","text":"82b3637c823d"}
+{"target":{"kind":"field","id":"card:narrow.mode","page":"start"},"tier":0,"essential":true,"status":{"kind":"gated","by":"card:narrow.view"},"label":"Mode on Narrow Cards","yamlPath":"narrow.mode","crumbs":["Start & Layout Switcher","Narrow Cards"],"value":"Same as the Layout","tag":"Needs Agenda, Grid, Month or Year for narrow cards","needs":"Agenda, Grid, Month or Year for narrow cards","text":"1649111f5579"}
 {"target":{"kind":"field","id":"card:narrow.below","page":"start"},"tier":0,"essential":true,"status":{"kind":"gated","by":"card:narrow.view"},"label":"Narrower Than","yamlPath":"narrow.below","crumbs":["Start & Layout Switcher","Narrow Cards"],"value":"600px","tag":"Needs a layout for narrow cards","needs":"a layout for narrow cards","text":"f593e5d50d15"}
 {"target":{"kind":"field","id":"card:toolbar.view_switcher_layouts","page":"start"},"tier":0,"essential":true,"status":{"kind":"live"},"label":"Layouts in Switcher","yamlPath":"views","crumbs":["Start & Layout Switcher","Layout Switcher"],"value":"All Layouts","text":"bca4334df1db"}
 {"target":{"kind":"page","page":"year"},"tier":0,"essential":true,"status":{"kind":"info"},"label":"Year","yamlPath":"","crumbs":["Settings"],"text":"6bccd02df919"}
 {"target":{"kind":"field","id":"card:year.sources","page":"year"},"tier":0,"essential":true,"status":{"kind":"live"},"label":"Calendars in Year","yamlPath":"year.sources","crumbs":["Year","What a Year Shows"],"value":"Not Set","text":"c2d5d2bb8fd2"}
-{"target":{"kind":"field","id":"card:year.start","page":"year"},"tier":0,"essential":true,"status":{"kind":"live"},"label":"Opens In","yamlPath":"year.mode","crumbs":["Year","How It Opens"],"value":"Planner","text":"e271b1030d3e"}
+{"target":{"kind":"field","id":"card:year.start","page":"year"},"tier":0,"essential":true,"status":{"kind":"live"},"label":"Opens In","yamlPath":"year.mode","crumbs":["Year","How It Opens"],"value":"Planner","text":"6c47503585d8"}
 {"target":{"kind":"field","id":"card:year.modes","page":"year"},"tier":0,"essential":false,"status":{"kind":"add"},"label":"Viewers Can Pick","yamlPath":"year.modes","crumbs":["Year","How It Opens"],"value":"Planner · Month Columns","text":"fcd8c403e398"}
 {"target":{"kind":"field","id":"card:year.scroll","page":"year"},"tier":0,"essential":false,"status":{"kind":"add"},"label":"Scroll Through Months","yamlPath":"year.planner.scroll","crumbs":["Year","How It Opens"],"value":"On","text":"4bf58401030f"}
 {"target":{"kind":"field","id":"card:year.months","page":"year"},"tier":0,"essential":false,"status":{"kind":"add"},"label":"Months Side by Side","yamlPath":"year.month_columns.months","crumbs":["Year","How It Opens"],"value":"Automatic","text":"cd4919d9faa0"}

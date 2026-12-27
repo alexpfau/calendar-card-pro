@@ -8082,37 +8082,6 @@ export class CalendarCardProEditor extends LitElement {
     return Starts.cardStarts(this._rawConfig);
   }
 
-  /**
-   * The mode a start opens in, by name. A narrow card in Planner may have no room for it, which draws
-   * Dates then, so its name says both.
-   *
-   * @param place - The layout and mode
-   * @param ctx - Schema context
-   * @param isNarrow - Whether it is a narrow card's
-   * @param surface - Whose List may be in columns, for a wide start, which its name says then
-   * @returns The name
-   */
-  private _startMode(
-    place: Place,
-    ctx: SchemaCtx,
-    isNarrow: boolean,
-    surface?: ListInColumns.Surface,
-  ): string {
-    if (surface !== undefined && !isNarrow && this._isInColumns(place, surface)) {
-      return this._inColumnsName(ctx);
-    }
-    if (
-      !isNarrow ||
-      place.mode !== 'planner' ||
-      LayoutLines.narrowDraws(this._rawConfig, 'planner')
-    )
-      return this._modeName(place, ctx);
-    const [planner, dates] = (['planner', 'dates'] as const).map((mode) =>
-      this._modeName({ layout: 'year', mode }, ctx),
-    );
-    return this._string(ctx, 'modes.planner_narrow', { planner, dates });
-  }
-
   /** List in Columns by name. */
   private _inColumnsName(ctx: SchemaCtx): string {
     return this._string(ctx, LayoutLines.modeNameKey('agenda', ListInColumns.LIST_IN_COLUMNS));
@@ -8125,9 +8094,8 @@ export class CalendarCardProEditor extends LitElement {
 
   /** A start in words: "Agenda (Day Cards)", or "To-do"; List in Columns for a card wide enough. */
   private _startWords(
-    { entry, place }: StartsIn,
+    { entry, place, orDates }: StartsIn,
     ctx: SchemaCtx,
-    isNarrow = false,
     surface?: ListInColumns.Surface,
   ): string {
     const layout = this._string(ctx, `view.option.${entry}.label`);
@@ -8135,8 +8103,34 @@ export class CalendarCardProEditor extends LitElement {
       ? layout
       : this._string(ctx, 'start.layout_mode', {
           layout,
-          mode: this._startMode(place, ctx, isNarrow, surface),
+          mode: this._startMode(place, ctx, orDates, surface),
         });
+  }
+
+  /**
+   * The mode a start opens in, by name: both of Year's, where only some narrow cards draw its Planner.
+   *
+   * @param place - The layout and mode
+   * @param ctx - Schema context
+   * @param orDates - Whether some of the cards it is for open in Dates ({@link StartsIn.orDates})
+   * @param surface - Whose List may be in columns, for a wide start, which its name says then
+   * @returns The name
+   */
+  private _startMode(
+    place: Place,
+    ctx: SchemaCtx,
+    orDates = false,
+    surface?: ListInColumns.Surface,
+  ): string {
+    if (surface !== undefined && this._isInColumns(place, surface)) return this._inColumnsName(ctx);
+    const mode = this._modeName(place, ctx);
+    if (!orDates) return mode;
+    const dates = this._modeName({ layout: 'year', mode: 'dates' }, ctx);
+    return this._string(ctx, 'modes.planner_or_dates', {
+      planner: mode,
+      dates,
+      width: Constants.UI.WIDE_LINE_HOLD,
+    });
   }
 
   /**
@@ -8283,7 +8277,10 @@ export class CalendarCardProEditor extends LitElement {
       return PageView.crossLinkLine({
         text: this._string(ctx, textKey, {
           layout: this._string(ctx, `view.option.${entry}.label`),
-          mode: this._startMode({ layout, mode }, ctx, to === 'start', 'full'),
+          mode:
+            to === 'start'
+              ? this._startMode({ layout, mode }, ctx, narrow?.orDates)
+              : this._startMode({ layout, mode }, ctx, false, 'full'),
         }),
         label: this._pageTitle(
           PAGES.find((each) => each.id === to)!,
@@ -8299,7 +8296,7 @@ export class CalendarCardProEditor extends LitElement {
       ? FullSize.fullSizeModeOf(this._rawConfig, layout)
       : undefined;
     const lines = [
-      ...(onNarrow === undefined || onNarrow === opens
+      ...(onNarrow === undefined || (onNarrow === opens && !narrow?.orDates)
         ? []
         : [line('modes.on_narrow', onNarrow, 'start', 'heading.narrow_cards')]),
       ...(atFullSize === undefined ||
@@ -8325,8 +8322,8 @@ export class CalendarCardProEditor extends LitElement {
     return html`<p class="hint start-widths">
       ${this._string(ctx, 'start.widths', {
         width: below,
-        narrow: this._startWords(narrow, ctx, true),
-        wide: this._startWords(wide, ctx, false, 'card'),
+        narrow: this._startWords(narrow, ctx),
+        wide: this._startWords(wide, ctx, 'card'),
       })}
     </p>`;
   }
@@ -8407,12 +8404,7 @@ export class CalendarCardProEditor extends LitElement {
       field.id === 'card:narrow.view'
         ? this._string(ctx, 'start.same_layout', { start: this._startWords(wide, ctx) })
         : field.id === NARROW_MODE
-          ? narrow?.place &&
-            this._sameModeLine(
-              { ...narrow.place, mode: this._opensIn({ layout: narrow.place.layout }) },
-              ctx,
-              true,
-            )
+          ? narrow?.place && this._sameNarrowLine(narrow.place.layout, ctx)
           : field.id === 'actions:overlay.mode'
             ? this._fullSizeSameLine(ctx)
             : undefined;
@@ -8547,15 +8539,20 @@ export class CalendarCardProEditor extends LitElement {
    *
    * @param place - Where it opens with that choice
    * @param ctx - Schema context
-   * @param isNarrow - Whether it is a narrow card's
-   * @param inColumns - Whether that is List with its days in columns, for a wide start
+   * @param orDates - Whether some of the cards it is for open in Dates ({@link StartsIn.orDates})
+   * @param inColumns - For full size, whether that is List with its days in columns
    * @returns The line
    */
-  private _sameModeLine(place: Place, ctx: SchemaCtx, isNarrow = false, inColumns = false): string {
+  private _sameModeLine(
+    place: Place,
+    ctx: SchemaCtx,
+    orDates = false,
+    inColumns?: boolean,
+  ): string {
     const { layout } = place;
-    const mode = inColumns ? this._inColumnsName(ctx) : this._startMode(place, ctx, isNarrow);
+    const mode = inColumns ? this._inColumnsName(ctx) : this._startMode(place, ctx, orDates);
     return place.mode === this._opensIn({ layout }) &&
-      (isNarrow || inColumns === this._isInColumns(place, 'card'))
+      (inColumns === undefined || inColumns === this._isInColumns(place, 'card'))
       ? this._string(ctx, 'start.same_mode', {
           mode,
           layout: this._string(
@@ -8564,6 +8561,12 @@ export class CalendarCardProEditor extends LitElement {
           ),
         })
       : this._string(ctx, 'start.same_layout', { start: mode });
+  }
+
+  /** The same on a narrow card, for the mode a layout has there where none is named. */
+  private _sameNarrowLine(layout: Place['layout'], ctx: SchemaCtx): string {
+    const mode = LayoutLines.unnamedNarrowMode(this._rawConfig, this._opensIn({ layout }));
+    return this._sameModeLine({ layout, mode }, ctx, mode === 'planner');
   }
 
   /**

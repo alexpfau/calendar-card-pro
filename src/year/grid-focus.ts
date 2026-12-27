@@ -125,7 +125,7 @@ export class GridFocus {
       const to = Math.min(days, Math.max(first, Math.min(last, wanted)));
       const next = name ?? (to >= first ? this.cell(Zone.at(year, month, to)) : undefined);
       if (!next) continue;
-      this._focus(next);
+      next.focus({ preventScroll: true });
       return;
     }
   }

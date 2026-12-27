@@ -697,17 +697,16 @@ function fitCell(ctx: SchemaCtx, fit: ViewConfig.LayoutFit): string {
 }
 
 /**
- * What Year draws at one width: the mode it opens in, or the Dates a narrow card has in place of its
- * Planner. How many months are in view goes by the text and the height as well, which a dashboard can
+ * What Year draws at one width of the card, whatever its lists take: the mode it opens in, or the Dates
+ * a narrow card has in place of its Planner unless `narrow` names that. How many months are in view goes by the text and the height as well, which a dashboard can
  * give the card, so no width tells.
  *
  * @param ctx - Schema context
  * @param mode - The mode Year opens in at that width
- * @param width - The width it has
+ * @param isDrawn - Whether the card draws that one
  * @returns The cell's text
  */
-function yearCell(ctx: SchemaCtx, mode: Mode, width: number): string {
-  const isDrawn = mode !== 'planner' || isWideAt(width, false);
+function yearCell(ctx: SchemaCtx, mode: Mode, isDrawn: boolean): string {
   return translate(ctx, modeNameKey('year', isDrawn ? mode : 'dates'));
 }
 
@@ -741,7 +740,8 @@ export function fitSummary(
       isBeside ||= calendar < width;
       if (view !== 'year') return fitCell(ctx, ViewConfig.fitAtWidth(read, view, calendar));
       const isNarrow = place?.layout === 'year' && width < below;
-      return yearCell(ctx, isNarrow ? place.mode : opensIn('year', raw), calendar);
+      const mode = isNarrow ? place.mode : opensIn('year', raw);
+      return yearCell(ctx, mode, isNarrow || mode !== 'planner' || isWideAt(width, false));
     }),
   }));
   // A card that draws the same at every width, a List card above all, has nothing to summarize.

@@ -406,7 +406,7 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
               #comment "?lit$#$"
               <p class="hint setting-help" id="help-card_year_start" hidden="">
                 #comment "?lit$#$"
-                #text "Planner has a row per month and a column per date, and needs a wide card: a narrow one shows Dates. Month Columns has months side by side. Dates lists the year’s events."
+                #text "Planner has a row per month and a column per date, and scrolls sideways where not all of them fit. A narrow card opens in Dates, and Planner can be picked there. Month Columns has months side by side. Dates lists the year’s events."
               #text "\n            "
             #comment ""
             #comment ""
