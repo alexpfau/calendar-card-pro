@@ -372,16 +372,16 @@ year:
   start_month: january
 ```
 
-| Option                          | Type             | Default   | Description                                                                                                                                            |
-| ------------------------------- | ---------------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `year`                          | object           | -         | Year's own lines: the options below                                                                                                                    |
-| `year → mode`                   | string           | `planner` | What Year opens in: `planner`, `month_columns` or `dates`. A card too narrow for the first two draws `dates`                                           |
-| `year → modes`                  | list             | all       | The modes viewers can pick. Where the list leaves `mode` out, Year opens in its first. On a wide card `dates` is offered only where this list names it |
-| `year → start_month`            | string or number | `current` | The month a year begins with: `current` for this one, `january`, or a month's number                                                                   |
-| `year → sources`                | list             | all       | The calendars and profiles a year shows, by entity or by profile `id`                                                                                  |
-| `year → max_rows`               | number           | `4`       | Most trips shown at the same time in a month, at least `2`; `0` for as many as it needs. Not in `dates`                                                |
-| `year → planner → scroll`       | string           | `auto`    | Whether the Planner's months scroll inside the card: `auto`, or `off` for all twelve in its height, a year at a time                                   |
-| `year → month_columns → months` | string or number | `auto`    | Months side by side: `auto` for as many as stay readable, or `1` to `12`, no more than fit                                                             |
+| Option                          | Type             | Default   | Description                                                                                                                                                                       |
+| ------------------------------- | ---------------- | --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `year`                          | object           | -         | Year's own lines: the options below                                                                                                                                               |
+| `year → mode`                   | string           | `planner` | What Year opens in: `planner`, `month_columns` or `dates`. A card under 594 px opens in `dates` in place of `planner`, unless [`narrow`](#opening-switching) or a viewer picks it |
+| `year → modes`                  | list             | all       | The modes viewers can pick. Where the list leaves `mode` out, Year opens in its first. On a wide card `dates` is offered only where this list names it                            |
+| `year → start_month`            | string or number | `current` | The month a year begins with: `current` for this one, `january`, or a month's number                                                                                              |
+| `year → sources`                | list             | all       | The calendars and profiles a year shows, by entity or by profile `id`                                                                                                             |
+| `year → max_rows`               | number           | `4`       | Most trips shown at the same time in a month, at least `2`; `0` for as many as it needs. Not in `dates`                                                                           |
+| `year → planner → scroll`       | string           | `auto`    | Whether the Planner's months scroll inside the card: `auto`, or `off` for all twelve in its height, a year at a time. Days that don't fit the width scroll sideways either way    |
+| `year → month_columns → months` | string or number | `auto`    | Months side by side: `auto` for as many as stay readable, or `1` to `12`, no more than fit                                                                                        |
 
 `show_countdown` and `show_countdown_allday` may go in this block too, for the list of dates.
 
@@ -538,7 +538,7 @@ day_separator_width: 1px
 | `first_day_of_week`            | string  | `system`                                             | `monday`, `sunday`, or `system` to follow Home Assistant                                                        |
 | `show_week_numbers`            | string  | `null`                                               | [Week numbers](/features/layout-appearance#week-numbers-visual-separators): `iso`, `simple`, or `null` for none |
 | `show_current_week_number`     | boolean | `true`                                               | Show the number of the first week in view                                                                       |
-| `week_number_font_size`        | string  | `12px`                                               | Their size. `13.5px` in Month                                                                                   |
+| `week_number_font_size`        | string  | `12px`                                               | Their size in the days. `13.5px` in Month. In an opened day's heading the number is always `12px`               |
 | `week_number_color`            | string  | inherits the tile's shade of `today_indicator_color` | Their color                                                                                                     |
 | `week_number_background_color` | string  | inherits the date tile's wash                        | Their background. Month draws none                                                                              |
 | `day_separator_width`          | string  | unset                                                | Width of the line between days. `1px` in Grid; elsewhere none, but a quiet one where lanes are drawn            |

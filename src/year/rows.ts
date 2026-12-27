@@ -23,8 +23,17 @@ import { type Look, measure } from './measure';
 import { firstOf, monthNumber } from './months';
 import { type PlacedMonth, placeMonth, rowsOf } from './place';
 import type { MonthPlan } from './plan';
-import { type PlannerDraw, plannerLines, renderDates, renderMonthRow, renderSays } from './planner';
+import {
+  type PlannerDraw,
+  plannerLines,
+  renderBeside,
+  renderDates,
+  renderMonthHead,
+  renderMonthRow,
+  renderSays,
+} from './planner';
 import { type PlannerFit, fitPlanner, wantsIconLine } from './planner-fit';
+import { Sideways } from './sideways';
 import { TrackForm, numberOf } from './track-form';
 import type { CalendarEventData } from '../config/types';
 import { type FadePins, fadeEdges } from '../rendering/edge-fade';
@@ -88,6 +97,8 @@ export class YearRows extends TrackForm<ColumnsHost, ReadonlyArray<TemplateResul
   private _isRenamed = false;
   /** How far the months were scrolled as that was last heard. */
   private _at = 0;
+  /** Where their days are, on a card too narrow for all 31. */
+  private readonly _sideways = new Sideways(this._host, () => this.restSoon(), true);
 
   //---------------------------------------------------------------------------
   // HOW TALL THE MONTHS ARE
@@ -232,9 +243,41 @@ export class YearRows extends TrackForm<ColumnsHost, ReadonlyArray<TemplateResul
     return { ...this._host.look(), width: Math.max(0, (px ?? 0) - 32) };
   }
 
-  /** Every date is a column, so all of a month is in sight; undefined while anything moves. */
+  /** Every date is a column, so the same ones are in sight in every month; undefined while anything moves. */
   get sight(): readonly [first: number, last: number] | undefined {
-    return this._moves ? undefined : [1, 31];
+    return this._moves ? undefined : this._sideways.sight;
+  }
+
+  /** Whether the days scroll sideways. */
+  get scrollsSideways(): boolean {
+    return this._fit.last?.sideways !== undefined;
+  }
+
+  /** Turns a page, with today in view where that is on it, else the 1st. */
+  override turn(by: -1 | 1, glides = true): void {
+    const { first } = this;
+    super.turn(by, glides);
+    if (this.first !== first) this._sideways.bring(this.day);
+  }
+
+  /** @inheritDoc */
+  override reach(day: Date, onName: boolean): boolean {
+    if (!super.reach(day, onName)) return false;
+    // A name is in sight however far the days are scrolled.
+    if (!onName) this._sideways.bring(day, true);
+    return true;
+  }
+
+  /** @inheritDoc */
+  override goHome(): void {
+    this._sideways.bring(new Date());
+    super.goHome();
+  }
+
+  /** @inheritDoc */
+  override show(day: Date): void {
+    this._sideways.bring(day);
+    super.show(day);
   }
 
   /** A higher screen leaves a card more room, which nothing of the card itself says. */
@@ -244,6 +287,7 @@ export class YearRows extends TrackForm<ColumnsHost, ReadonlyArray<TemplateResul
   override leave(): void {
     super.leave();
     window.removeEventListener('resize', this._resized);
+    this._sideways.leave();
     this._look = undefined;
   }
 
@@ -294,8 +338,9 @@ export class YearRows extends TrackForm<ColumnsHost, ReadonlyArray<TemplateResul
     const lastPage = ends - this._track.lastPage + 1;
     const spare = view - sumOf(lastPage, (at) => this._heightOf(ends - at));
     const next = view - sumOf(count, (at) => this._heightOf(first + at));
+    const classes = ['year-planner scrolls', next <= 0 && 'whole', fit.sideways && 'sideways'];
     return html`<div
-      class=${next > 0 ? 'year-planner scrolls' : 'year-planner scrolls whole'}
+      class=${classes.filter(Boolean).join(' ')}
       role="grid"
       aria-label=${this.heading.range}
       aria-busy=${loading ? 'true' : 'false'}
@@ -360,13 +405,13 @@ export class YearRows extends TrackForm<ColumnsHost, ReadonlyArray<TemplateResul
     const weekend = getWeekendDays(hass);
     const { size } = home;
 
-    const drawMonth = (at: number) => {
+    const drawMonth = (render: typeof renderMonthRow) => (at: number) => {
       const year = this._yearOf(at);
       const height = this._heightOf(at);
       if (!isDrawn(at)) {
         // Its place alone: assistive technology hears of the months that are drawn.
         return html`<div
-          class="year-month"
+          class=${render === renderMonthHead ? 'year-head' : 'year-month'}
           aria-hidden="true"
           style=${`height:${height}px`}
         ></div>`;
@@ -425,6 +470,7 @@ export class YearRows extends TrackForm<ColumnsHost, ReadonlyArray<TemplateResul
             heights: { ...home, rows, months: [height] },
             holds: holds && [holds],
             sizes: fit.sizes,
+            isSideways: fit.sideways !== undefined,
             weekdays: fit.weekdays,
             looks,
             firstDay,
@@ -440,20 +486,29 @@ export class YearRows extends TrackForm<ColumnsHost, ReadonlyArray<TemplateResul
             stop: by.stop,
             loading,
           };
-          return renderMonthRow(draw, 0, { row: at - begins + 2, under });
+          return render(draw, 0, { row: at - begins + 2, under });
         },
       );
     };
     // Drawn here, not as they are rendered: held during a scroll, they stay what they were.
-    const drawn = track.map(drawMonth);
-    const isHere = now >= first && now < first + count;
-    return [
-      renderDates(isHere ? Zone.date(today) : null, 1),
-      html`${repeat(
+    const each = (render: typeof renderMonthRow) => {
+      const drawn = track.map(drawMonth(render));
+      return html`${repeat(
         track,
         (at) => at,
         (_, index) => drawn[index],
-      )}`,
+      )}`;
+    };
+    const { sideways } = fit;
+    const isHere = now >= first && now < first + count;
+    const months = each(renderMonthRow);
+    return [
+      renderDates(
+        isHere ? Zone.date(today) : null,
+        1,
+        sideways ? this._sideways.fades() : undefined,
+      ),
+      sideways ? renderBeside(each(renderMonthHead), months, this._sideways) : months,
     ];
   }
 
@@ -495,6 +550,7 @@ export class YearRows extends TrackForm<ColumnsHost, ReadonlyArray<TemplateResul
       return false;
     }
     this._track.place(track);
+    this._sideways.place(whole, this._fit.last?.sideways, this._held);
     if (this._isRenamed) this._host.requestUpdate();
     this._isRenamed = false;
     // Where it was put is nobody's scroll.

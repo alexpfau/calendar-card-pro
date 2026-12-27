@@ -67,9 +67,9 @@ export const saysOf = (key: string, place: Place | undefined): boolean =>
   place === undefined || SAYS_OF[key]?.includes(place.mode) === true;
 
 /**
- * Whether a card too narrow for a mode draws another in its place, by that one's settings: Full
- * Month and Weeks give way to the Day List (`config/v8/runtime.ts` › `viewBlock`), Year's Planner to
- * its Dates.
+ * Whether a narrow card draws another mode in this one's place, by that one's settings: Full Month and
+ * Weeks give way to the Day List (`config/v8/runtime.ts` › `viewBlock`), and Year opens in Dates rather
+ * than its Planner until somebody asks for that.
  *
  * @param place - The mode
  * @returns `true` where it does

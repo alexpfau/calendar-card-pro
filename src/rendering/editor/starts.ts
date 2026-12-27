@@ -8,7 +8,7 @@
 
 import type { SwitcherChoice } from './chips';
 import { fullSizeStartsOnTodos, fullSizeSummary } from './full-size';
-import { type ModePage, opensIn } from './layout-lines';
+import { type ModePage, opensIn, unnamedNarrowMode } from './layout-lines';
 import { asNarrow } from './quick-setup';
 import { startingLayout } from './routing';
 import { todoOnly, todoSetupOf } from './todos';
@@ -23,6 +23,11 @@ import { memoizeLast } from '../../utils/helpers';
 export interface StartsIn {
   readonly entry: SwitcherChoice;
   readonly place?: Place;
+  /**
+   * Whether that is Year's Planner only for the wider of the cards it is for, the others opening in Dates:
+   * where cards are called narrow from more than Year's own line on, and no mode is named for them.
+   */
+  readonly orDates?: boolean;
 }
 
 /** One of the two starts, with what the switcher offers beside it. */
@@ -88,8 +93,16 @@ export const cardStarts = memoizeLast((raw: Record<string, unknown>): CardStarts
   const wide = startOf(raw);
   const own = asNarrow(raw);
   if (own === raw || todoOnly(own as unknown as Types.Config)) return { wide, differs: false };
-  const narrow = startOf(own, raw);
-  const differs = narrow.entry !== wide.entry || narrow.place?.mode !== wide.place?.mode;
+  const start = startOf(own, raw);
+  const isNamed = (raw.narrow as { mode?: unknown } | undefined)?.mode === start.place?.mode;
+  const mode = start.place && !isNamed && unnamedNarrowMode(raw, start.place.mode);
+  const narrow: CardStart = mode
+    ? { ...start, place: { ...start.place!, mode }, orDates: mode === 'planner' }
+    : start;
+  const differs =
+    narrow.entry !== wide.entry ||
+    narrow.place?.mode !== wide.place?.mode ||
+    narrow.orDates === true;
   return { wide, narrow, differs };
 });
 

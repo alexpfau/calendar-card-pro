@@ -77,7 +77,7 @@ year:
 
 A month takes about 96 px at the least, so all twelve stand side by side from about 1,200 px of card width. A narrower screen shows as many as fit, nine or ten on one of 1,080 px, and you swipe to the rest. See [Months Side by Side](/features/year-view#months-side-by-side).
 
-On a phone, the planner is [a list of dates](/features/year-view#a-year-as-a-list-of-dates) instead, and months as columns show two or three at a time.
+On a phone, the card opens in [a list of dates](/features/year-view#a-year-as-a-list-of-dates) in the planner's place, where viewers can still pick [the planner, which then scrolls sideways](/features/year-view#on-a-narrow-card). Months as columns show two or three at a time.
 
 ## 🗓️ Which Twelve Months
 

@@ -32,9 +32,11 @@ import type {
   PlacedPill,
 } from './place';
 import type { MonthPlan, YearRun } from './plan';
+import type { Sideways } from './sideways';
 import { type Box, markTargets } from './targets';
 import { COVERED, daySlot, eventTapTarget } from '../rendering/activation';
 import { drawAvatar } from '../rendering/avatar';
+import type { fadeEdges } from '../rendering/edge-fade';
 import { stopCardGesture } from '../rendering/toolbar';
 import type { AvatarData } from '../todos/avatar';
 import { monthChoiceLabel, monthHeadingYear } from '../utils/paging';
@@ -57,6 +59,8 @@ export interface PlannerDraw extends GridWords {
   readonly heights: PlannerHeights;
   /** The sizes its events were placed with (`placeMonth`). */
   readonly sizes: PlaceSizes;
+  /** Whether the days scroll sideways, for want of room for 31 of them. */
+  readonly isSideways: boolean;
   readonly weekdays: WeekdayForm;
   /** The first day of the week, 0 for Sunday. */
   readonly firstDay: number;
@@ -95,18 +99,31 @@ export const plannerLines = ({ size, dates }: PlannerHeights, { face, barFace }:
  *
  * @param today - Today's date, or null where its month isn't among them
  * @param row - Which row of a longer grid it is
+ * @param fades - What fades their edges where they scroll sideways
  * @returns The row
  */
-export const renderDates = (today: number | null, row?: number): TemplateResult =>
-  html`<div class="year-dates" role="row" aria-rowindex=${row ?? nothing}>
+export const renderDates = (
+  today: number | null,
+  row?: number,
+  fades?: ReturnType<typeof fadeEdges>,
+): TemplateResult => {
+  const dates = DATES.map(
+    (day) =>
+      html`<span class=${day === today ? 'year-date today' : 'year-date'} role="columnheader"
+        ><b>${day}</b></span
+      >`,
+  );
+  return html`<div class="year-dates" role="row" aria-rowindex=${row ?? nothing}>
     <span role="columnheader"></span>
-    ${DATES.map(
-      (day) =>
-        html`<span class=${day === today ? 'year-date today' : 'year-date'} role="columnheader"
-          ><b>${day}</b></span
-        >`,
-    )}
+    ${
+      fades
+        ? html`<div class="year-strip" role="presentation" ${fades}>
+            <div class="year-strip-days" role="presentation">${dates}</div>
+          </div>`
+        : dates
+    }
   </div>`;
+};
 
 /** What a year says over its days. */
 export const renderSays = (says: unknown) =>
@@ -114,43 +131,93 @@ export const renderSays = (says: unknown) =>
     ? nothing
     : html`<div class="year-says"><span role="status">${says}</span></div>`;
 
+/** What a month is drawn with besides its year. */
+interface MonthOwn {
+  /** Which row of a longer grid it is. */
+  readonly row?: number;
+  /** What stands under its name: its year, or nothing. */
+  readonly under: string | undefined;
+}
+
+/** The element that holds a month's days where they scroll sideways, for the row its name is in. */
+const daysId = ({ month }: MonthPlan) => `year-days-${monthNumber(month)}`;
+
 /**
- * Draws a month.
+ * Draws a month: its row, but its days alone where they scroll sideways, beside {@link renderMonthHead}.
  *
  * @param draw - The year it is in
  * @param at - Which of its months
- * @param own - Which row of a longer grid it is, and what stands under its name: its year, or nothing
+ * @param own - What it has of its own
  * @returns The row
  */
-export function renderMonthRow(
-  draw: PlannerDraw,
-  at: number,
-  { row, under }: { readonly row?: number; readonly under: string | undefined },
-): TemplateResult {
+export function renderMonthRow(draw: PlannerDraw, at: number, own: MonthOwn): TemplateResult {
   const { month } = draw.plan[at];
-  const { today } = draw;
-  const first = Zone.at(month.year, month.month, 1);
+  const { today, isSideways } = draw;
   const from =
     monthNumber(month) - monthNumber({ year: Zone.year(today), month: Zone.month(today) });
   // The days that are over: all of an earlier month, and none of a later one.
   const over = from < 0 ? month.days : from === 0 ? Zone.date(today) - 1 : 0;
-  const name = monthName(month, monthChoiceLabel(first, draw.language), draw.placed[at]);
   return html`<div
     class=${from === 0 ? 'year-month current' : 'year-month'}
-    role="row"
-    aria-rowindex=${row ?? nothing}
+    role=${isSideways ? 'presentation' : 'row'}
+    id=${isSideways ? daysId(draw.plan[at]) : nothing}
+    aria-rowindex=${isSideways ? nothing : (own.row ?? nothing)}
     style=${styleMap({ height: `${draw.heights.months[at]}px` })}
   >
-    <div class="year-name" role="rowheader">
-      ${renderMonthName(draw, name)}${
-        under === undefined
-          ? renderUnnamed(draw, name)
-          : html`<span aria-hidden=${isNameButton(draw, name) ? 'true' : nothing}
-              >${under}${renderUnnamed(draw, name)}</span
-            >`
-      }
-    </div>
+    ${isSideways ? nothing : renderName(draw, at, own)}
     ${renderDays(draw, at, from === 0 ? Zone.date(today) : null, over)}${renderItems(draw, at, over)}
+  </div>`;
+}
+
+/**
+ * Draws the start of a month's row where its days scroll sideways: its name, which stays, in a row that
+ * takes the days from where they are drawn.
+ *
+ * @param draw - The year it is in
+ * @param at - Which of its months
+ * @param own - What it has of its own
+ * @returns The row
+ */
+export const renderMonthHead = (draw: PlannerDraw, at: number, own: MonthOwn): TemplateResult =>
+  html`<div
+    class="year-head"
+    role="row"
+    aria-rowindex=${own.row ?? nothing}
+    aria-owns=${daysId(draw.plan[at])}
+    style=${styleMap({ height: `${draw.heights.months[at]}px` })}
+  >
+    ${renderName(draw, at, own)}
+  </div>`;
+
+/**
+ * Sets the months' names beside their days, which scroll sideways by themselves.
+ *
+ * @param heads - The names, each in its row
+ * @param months - The days, month by month
+ * @param sideways - What scrolls them
+ * @returns Both
+ */
+export const renderBeside = (heads: unknown, months: unknown, sideways: Sideways): TemplateResult =>
+  html`<div class="year-beside" role="presentation">
+    <div class="year-heads" role="presentation">${heads}</div>
+    <div class="year-across" role="presentation" @scroll=${sideways.scrolled} ${sideways.fades()}>
+      ${months}
+    </div>
+  </div>`;
+
+/** A month's name, with what stands under it. */
+function renderName(draw: PlannerDraw, at: number, { under }: MonthOwn) {
+  const { month } = draw.plan[at];
+  const first = Zone.at(month.year, month.month, 1);
+  const name = monthName(month, monthChoiceLabel(first, draw.language), draw.placed[at]);
+  return html`<div class="year-name" role="rowheader">
+    ${renderMonthName(draw, name)}${
+      under === undefined
+        ? renderUnnamed(draw, name)
+        : html`<span aria-hidden=${isNameButton(draw, name) ? 'true' : nothing}
+            >${under}${renderUnnamed(draw, name)}</span
+          >`
+    }
   </div>`;
 }
 
@@ -162,6 +229,8 @@ export interface YearDraw extends PlannerDraw {
   readonly busy: boolean;
   /** What the year says over its days, where it holds nothing. */
   readonly says?: unknown;
+  /** What scrolls its days, where they scroll sideways ({@link PlannerDraw.isSideways}). */
+  readonly sideways: Sideways;
 }
 
 /**
@@ -171,11 +240,22 @@ export interface YearDraw extends PlannerDraw {
  * @returns The Planner
  */
 export function renderPlanner(draw: YearDraw): TemplateResult {
-  const { plan, language, today } = draw;
+  const { plan, language, today, isSideways, sideways } = draw;
   const now = monthNumber({ year: Zone.year(today), month: Zone.month(today) });
   const hasToday = plan.some(({ month }) => monthNumber(month) === now);
+  const each = (render: typeof renderMonthRow) =>
+    repeat(
+      plan,
+      ({ month }) => monthNumber(month),
+      ({ month }, at) =>
+        render(draw, at, {
+          under:
+            at === 0 || month.month === 0 ? monthHeadingYear(firstOf(month), language) : undefined,
+        }),
+    );
+  const months = each(renderMonthRow);
   return html`<div
-    class="year-planner"
+    class=${isSideways ? 'year-planner sideways' : 'year-planner'}
     role="grid"
     aria-label=${draw.name}
     aria-busy=${draw.busy ? 'true' : 'false'}
@@ -183,15 +263,13 @@ export function renderPlanner(draw: YearDraw): TemplateResult {
     @keydown=${draw.press.key}
     @focusin=${draw.press.focus}
   >
-    ${renderDates(hasToday ? Zone.date(today) : null)}${renderSays(draw.says)}${repeat(
-      plan,
-      ({ month }) => monthNumber(month),
-      ({ month }, at) =>
-        renderMonthRow(draw, at, {
-          under:
-            at === 0 || month.month === 0 ? monthHeadingYear(firstOf(month), language) : undefined,
-        }),
-    )}
+    ${renderDates(
+      hasToday ? Zone.date(today) : null,
+      undefined,
+      isSideways ? sideways.fades() : undefined,
+    )}${renderSays(draw.says)}${
+      isSideways ? renderBeside(each(renderMonthHead), months, sideways) : months
+    }
   </div>`;
 }
 
@@ -380,12 +458,18 @@ function renderTint(
   }`;
 }
 
+/**
+ * How many days a bar runs on past its title for that to go along in it. A browser lays out each title
+ * that does on its own in every frame of a scroll, and most bars end soon after theirs.
+ */
+const RUNS_ON = 3;
+
 /** A day's first moment, which it is known by. */
 const midnightOf = ({ plan }: PlannerDraw, at: number, day: number): number =>
   Zone.at(plan[at].month.year, plan[at].month.month, day).getTime();
 
 function renderBar(
-  { looks, tappable }: PlannerDraw,
+  { looks, tappable, isSideways, sizes }: PlannerDraw,
   bar: PlacedBar,
   over: boolean,
   bottom: string,
@@ -402,6 +486,16 @@ function renderBar(
     over && 'over',
   ];
   const color = { '--year-color': look.color, bottom };
+  const says = html`${bar.faces > 0 ? faces(look.faces, bar.faces) : nothing}${
+    inside
+      ? html`<span
+          class="year-title"
+          dir="auto"
+          style=${isSideways ? styleMap({ 'max-width': px(inside.width) }) : nothing}
+          >${inside.text}</span
+        >`
+      : nothing
+  }`;
   return html`<span
     class=${classes.filter(Boolean).join(' ')}
     style=${styleMap({
@@ -414,8 +508,10 @@ function renderBar(
     .calendarCardSource=${run.event._entityId}
     .calendarCardDaySlot=${COVERED}
     .calendarCardYearDays=${onDays(run)}
-    >${bar.faces > 0 ? faces(look.faces, bar.faces) : nothing}${
-      inside ? html`<span class="year-title" dir="auto">${inside.text}</span>` : nothing
+    >${
+      isSideways && inside && inside.past > RUNS_ON * sizes.day
+        ? html`<span class="year-run"><span class="year-label">${says}</span></span>`
+        : says
     }</span
   >`;
 }

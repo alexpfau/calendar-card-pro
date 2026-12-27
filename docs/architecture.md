@@ -269,6 +269,7 @@ src/
 │   ├── planner-fit.ts            # How large its dates, weekdays and icons are, and in how many letters
 │   ├── reading.ts                # Where a reader is in a year alone, found again as it is drawn anew
 │   ├── rows.ts                   # The Planner as it scrolls through the years, months under one another
+│   ├── sideways.ts               # Where a Planner's days are scrolled, on a card with no room for 31
 │   ├── styles.ts                 # Year's stylesheet, adopted once its file is in
 │   ├── targets.ts                # Where a press on a mark of the Planner lands
 │   ├── track-form.ts             # What the two forms on a track share: where they are, and at rest
@@ -644,6 +645,17 @@ that as months (`Stop`), the first in view, the last, or one to be shown, so ‹
 are still to come ends with the month before this page whatever they add. A page is what stands whole in
 view, and the next one begins right after it. `year.planner.scroll: off` is a year alone, which
 grows with its months or shares the room it is given, and finds its place by `reading.ts`.
+
+The Planner is drawn at every width. Where 31 days would be narrower than they are read (`planner-fit.ts` ›
+`daysOf`), each takes a width of its own and the days scroll sideways in a scroller of their own, inside the
+one that scrolls the months (`planner.ts` › `renderBeside`). One scroller for both ways would let a swipe up
+drift sideways in WebKit; of two, a swipe moves one. The months' names stand beside the inner one, each in a
+row that takes its days by `aria-owns`. The dates stand at the top of the outer one, so they follow the days
+by script. `sideways.ts` holds how far the days are scrolled, as days, and brings one into view. The title of
+a trip that runs on past it sticks inside its bar; a browser lays out each such title by itself in every frame
+of a scroll, so a shorter trip's doesn't. Which mode Year is in goes by the width of the card, not of the calendar
+(`ModesController._yearMode`): a card narrower than the wide line draws Dates in the Planner's place until
+its viewer, or `narrow`, asks for the Planner. So a sidebar beside the year changes neither the mode nor the menu.
 
 Months side by side are elements of their own, which stick, snap and are drawn by themselves, so the
 rows of their table can hold none of them. Thirty-two empty rows beside the track take the dates and
