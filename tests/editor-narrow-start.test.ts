@@ -112,17 +112,14 @@ describe('Narrow Start', () => {
     expect(lastConfig(editor)!.narrow).toEqual({ view: 'agenda', mode: 'day_cards', below: 700 });
   });
 
-  it('offers Year in a mode a narrow card has room for', async () => {
+  it('offers Year in every mode, since its Planner is drawn at any width', async () => {
     const editor = await page(card());
     await changeField(editor, VIEW, 'year');
     expect(lastConfig(editor)!.narrow).toEqual({ view: 'year' });
-    // Below the usual width Planner would draw Dates, so it is a choice only where the card is
-    // called narrow from a wider one on, or where it is written.
-    expect(choices(editor, MODE)).toEqual(['same', 'month_columns', 'dates']);
+    expect(choices(editor, MODE)).toEqual(['same', 'planner', 'month_columns', 'dates']);
     await changeField(editor, MODE, 'month_columns');
     expect(lastConfig(editor)!.narrow).toEqual({ view: 'year', mode: 'month_columns' });
     await changeField(editor, BELOW, 900);
-    expect(choices(editor, MODE)).toEqual(['same', 'planner', 'month_columns', 'dates']);
     await changeField(editor, MODE, 'same');
     expect(lastConfig(editor)!.narrow).toEqual({ view: 'year', below: 900 });
     const written = await page(card({ narrow: { view: 'year', mode: 'planner' } }));
@@ -169,35 +166,36 @@ describe('Narrow Start', () => {
       await changeField(editor, VIEW, 'year');
       await goPage(editor, 'card_header');
       await goPage(editor, 'start');
-      expect(radios().some(({ value }) => value === 'planner')).toBe(below === 800);
+      expect(radios().some(({ value }) => value === 'planner')).toBe(true);
     },
   );
 
-  describe('a written Planner the card is too narrow for, once another mode is picked', () => {
+  describe('a written mode the card draws another for, once one is picked', () => {
     const radios = (editor: EditorElement) => [
       ...editor.shadowRoot!.querySelectorAll<HTMLInputElement>(`[data-field="${MODE}"] input`),
     ];
     const offered = (editor: EditorElement) => radios(editor).map(({ value }) => value);
-    const without = ['same', 'month_columns', 'dates'];
+    const without = ['same', 'day'];
     const pick = async (editor: EditorElement, mode: string): Promise<void> => {
       const radio = radios(editor).find(({ value }) => value === mode)!;
       radio.focus();
       radio.click();
       await editor.updateComplete;
     };
-    const planner = (below: number) =>
-      page(card({ narrow: { view: 'year', mode: 'planner', below } }));
+    // One day for the whole card leaves Grid no Several Days.
+    const several = (below: number) =>
+      page(card({ days_to_show: 1, narrow: { view: 'time_grid', mode: 'days', below } }));
 
     it('goes as focus leaves the list, once a press that took it has ended', async () => {
-      const editor = await planner(480);
-      await pick(editor, 'dates');
-      expect(offered(editor)).toContain('planner');
+      const editor = await several(480);
+      await pick(editor, 'day');
+      expect(offered(editor)).toContain('days');
       const matches = vi.spyOn(editor, 'matches').mockReturnValue(true);
       radios(editor)
-        .find(({ value }) => value === 'dates')!
+        .find(({ value }) => value === 'day')!
         .dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
       await editor.updateComplete;
-      expect(offered(editor)).toContain('planner');
+      expect(offered(editor)).toContain('days');
       matches.mockRestore();
       window.dispatchEvent(new MouseEvent('mouseup'));
       await editor.updateComplete;
@@ -205,28 +203,22 @@ describe('Narrow Start', () => {
     });
 
     it('goes with the width it was written for', async () => {
-      const editor = await planner(480);
-      await pick(editor, 'dates');
+      const editor = await several(480);
+      await pick(editor, 'day');
       await changeField(editor, BELOW, 470);
       expect(offered(editor)).toEqual(without);
-      // From a width with the room it was never kept: it goes with the room.
-      const wide = await planner(800);
-      await pick(wide, 'dates');
-      expect(offered(wide)).toContain('planner');
-      await changeField(wide, BELOW, 480);
-      expect(offered(wide)).toEqual(without);
     });
 
     it('is named in the language the editor is drawn in', async () => {
-      const editor = await planner(480);
-      await pick(editor, 'dates');
+      const editor = await several(480);
+      await pick(editor, 'day');
       const names = () => radios(editor).map((radio) => radio.getAttribute('aria-label'));
-      expect(names()).toEqual(['Same as the Layout', 'Planner', 'Month Columns', 'Dates']);
+      expect(names()).toEqual(['Same as the Layout', 'Day', 'Several Days']);
       const { hass } = editor as unknown as { hass: Record<string, unknown> };
       Object.assign(editor, { hass: { ...hass, locale: { language: 'de' }, language: 'de' } });
       await editor.updateComplete;
       await editor.updateComplete;
-      expect(names()).toEqual(['Wie im Layout', 'Planer', 'Monatsspalten', 'Termine']);
+      expect(names()).toEqual(['Wie im Layout', 'Tag', 'Mehrere Tage']);
     });
   });
 

@@ -162,12 +162,12 @@ describe('the two starts, in words', () => {
     expect(await leftOut({ views: ['agenda', 'year'] })).toBe(false);
   });
 
-  it('says a narrow card draws Dates where its Planner has no room', async () => {
-    const at = async (below?: number) => {
+  it('says a narrow card draws Dates in its Planner’s place unless that is named for it', async () => {
+    const at = async (narrow: Record<string, unknown>, mode = 'dates') => {
       const editor = await mountEditor(
         card({
-          year: { mode: 'dates' },
-          narrow: { view: 'year', mode: 'planner', ...(below && { below }) },
+          year: { mode },
+          narrow: { view: 'year', ...narrow },
         }),
       );
       await goPage(editor, 'year');
@@ -176,18 +176,17 @@ describe('the two starts, in words', () => {
       await goPage(editor, 'start');
       return [line, notes(editor)];
     };
-    const both = 'Planner, or Dates where it doesn’t fit';
-    const [link, page] = await at();
-    expect(link).toContain(`Narrow cards open Year in ${both}:`);
-    expect(page).toContain(`Under 600 px: Year (${both}).`);
-    // Called narrow from a width that has the room, it is Planner.
-    const wide = await at(800);
-    expect(wide.join()).toContain('Narrow cards open Year in Planner:');
-    expect(wide.join()).not.toContain('where it doesn’t fit');
-    // So it is for the mode Year has.
-    const same = await mountEditor(card({ year: { mode: 'planner' }, narrow: { view: 'year' } }));
-    await goPage(same, 'start');
-    expect(notes(same)).toContain(`Now ${both}, as set for Year`);
+    const [link, page] = await at({ mode: 'planner' });
+    expect(link).toContain('Narrow cards open Year in Planner:');
+    expect(page).toContain('Under 600 px: Year (Planner).');
+    // Left to the mode Year has, it is Dates, and says so wherever it is named.
+    const same = await at({}, 'planner');
+    expect(same[0]).toContain('Narrow cards open Year in Dates:');
+    expect(same[1]).toContain('Under 600 px: Year (Dates).');
+    expect(same[1]).toContain('Now Dates');
+    // Called narrow from a width where a card is a wide one, it keeps the Planner.
+    const wide = await at({ below: 800 }, 'planner');
+    expect(wide[1]).toContain('Now Planner, as set for Year');
   });
 
   it('says under a layout’s Modes who opens it in another, and leads there', async () => {

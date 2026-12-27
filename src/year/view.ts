@@ -23,9 +23,10 @@ import { type YearMonth, firstOf, yearMonths } from './months';
 import { type PlacedMonth, placeMonth, rowsOf } from './place';
 import { type MonthPlan, planYear } from './plan';
 import { renderPlanner } from './planner';
-import { fitPlanner, wantsIconLine } from './planner-fit';
+import { type Across, fitPlanner, wantsIconLine } from './planner-fit';
 import { Reading } from './reading';
 import { YearRows } from './rows';
+import { Sideways } from './sideways';
 import { yearStyles } from './styles';
 import { entryFiltered } from '../config/profiles';
 import type { CalendarEventData, Config, Hass } from '../config/types';
@@ -92,6 +93,8 @@ export interface YearHost {
   showCalendars(): void;
   /** The width the calendar has, in pixels, or null before it is measured. */
   widthPx(): number | null;
+  /** The card's own, its lists' among it. */
+  cardPx(): number | null;
   /** Whether the card has a height the months share, rather than one that follows them. */
   fills(): boolean;
   dark(): boolean;
@@ -130,6 +133,7 @@ const endOf = ({ end, _source }: CalendarEventData): string | undefined => {
 export class YearView {
   constructor(private readonly _host: YearHost) {
     this._dates = new YearDates(_host);
+    this._sideways = new Sideways(_host);
     const track: ColumnsHost = {
       config: () => _host.config(),
       language: () => _host.language(),
@@ -198,6 +202,7 @@ export class YearView {
       if (!this._host.turnYear(by)) return undefined;
       const to = yearsOn(from, by);
       this._reading.bring(to);
+      this._sideways.bring(to);
       return to;
     },
   });
@@ -267,6 +272,9 @@ export class YearView {
   private _measured: Look | undefined;
   private _heights: PlannerHeights | undefined;
   private readonly _reading = new Reading();
+  /** Where the days of a year alone are, on a card too narrow for all 31, and what they are measured by. */
+  private readonly _sideways: Sideways;
+  private _across: Across | undefined;
   private _styled: ShadowRoot | undefined;
   /** Whether the page went to the background since the year was last looked at. */
   private _resting = false;
@@ -466,27 +474,25 @@ export class YearView {
     this._dates.show(day ?? this.day);
     const isToday = day !== undefined && getLocalDateKey(day) === getLocalDateKey(new Date());
     this._reading.bring(isToday ? undefined : day);
+    this._sideways.bring(day ?? this.day);
     this._host.requestUpdate();
   }
 
-  /**
-   * Whether the year is a list of dates here: where that is its mode, and wherever the card has no
-   * width for twelve rows of days.
-   */
+  /** Whether the year is a list of dates here. */
   get drawsDates(): boolean {
     return this._as === 'dates';
   }
 
   /**
-   * What the year is drawn as here. Months side by side fit any width, as fewer of them; the Planner
-   * gives way to a list of dates.
+   * What the year is drawn as here. Its mode goes by the card's own width where nobody chose one,
+   * which is why that is taken in first.
    */
   private get _as(): YearForm {
-    const width = this._host.widthPx();
+    const width = this._host.cardPx();
     if (width !== null) this._form.fit(width);
     const { mode, scrolls } = this._host.options();
     if (mode === 'month_columns') return 'columns';
-    if (this._form.narrow || mode === 'dates') return 'dates';
+    if (mode === 'dates') return 'dates';
     return scrolls ? 'rows' : 'planner';
   }
 
@@ -521,9 +527,11 @@ export class YearView {
     return this._turns.length > 0 || (this._tracked?.leadsOn(by) ?? true);
   }
 
-  /** Whether the year is a track of months, which a finger scrolls sideways. */
+  /** Whether a finger scrolls the year sideways: a track of months, and days with no room for all 31. */
   get scrollsSideways(): boolean {
-    return this._as === 'columns';
+    const as = this._as;
+    if (as === 'rows') return this._rows.scrollsSideways;
+    return as === 'columns' || (as === 'planner' && this._across !== undefined);
   }
 
   /** Whether the year is one a finger scrolls up and down in the card, however long it is. */
@@ -531,7 +539,7 @@ export class YearView {
     return this._as === 'dates' || this._as === 'rows';
   }
 
-  /** Whether the card is too narrow for twelve rows of days. */
+  /** Whether the card itself is a narrow one, which draws Dates unless somebody asks for another mode. */
   get narrow(): boolean {
     return this._form.narrow;
   }
@@ -570,7 +578,10 @@ export class YearView {
       this._turned = to ? this._yearsTo(to) : 0;
     }
     if (as === 'planner') {
-      if (!isBack) this._reading.bring(day);
+      if (!isBack) {
+        this._reading.bring(day);
+        this._sideways.bring(day ?? new Date());
+      }
       if (held) this._focus.go(new Date(held.at), held.onName);
       return;
     }
@@ -696,6 +707,7 @@ export class YearView {
     this._events.leave();
     this._forgetTurns();
     this._reading.forget();
+    this._sideways.leave();
     this._dates.leave();
     this._columns.leave();
     this._rows.leave();
@@ -1002,6 +1014,7 @@ export class YearView {
       tinted: plan.some(({ tints }) => tints.length > 0),
     }));
     const fit = fitPlanner(look, heights, repeats, language, more);
+    this._across = fit.sideways;
     const looks = new YearLooks(this._host.config(), language, hass);
     for (const event of events) looks.of(event);
     const placed = this._placed.of(
@@ -1035,6 +1048,7 @@ export class YearView {
           tappable,
           month !== undefined,
           config,
+          fit.sideways !== undefined,
         ],
         () =>
           renderPlanner({
@@ -1043,6 +1057,7 @@ export class YearView {
             looks,
             heights,
             sizes: fit.sizes,
+            isSideways: fit.sideways !== undefined,
             weekdays: fit.weekdays,
             firstDay,
             weekend,
@@ -1060,6 +1075,7 @@ export class YearView {
             stop,
             tappable,
             press,
+            sideways: this._sideways,
           }),
       )}
     </div>`;
@@ -1158,7 +1174,7 @@ export class YearView {
 
   /** The card is another size: the year is drawn again where that changes it. */
   resized(): void {
-    const width = this._host.widthPx();
+    const width = this._host.cardPx();
     if (width !== null && this._form.fit(width)) this._host.requestUpdate();
     else {
       this._dates.resized();
@@ -1231,6 +1247,12 @@ export class YearView {
     const { dates, scrolls } = this._heights!;
     this._pinned(area, scrolls ? dates : 0);
     this._reading.place(area, this._months(), dates);
+    const { held } = this._focus;
+    this._sideways.place(
+      planner,
+      this._across,
+      held && !held.onName ? new Date(held.at) : undefined,
+    );
     this._focus.settle();
     if (this.complete) this._count(this._holds, this._months());
   }

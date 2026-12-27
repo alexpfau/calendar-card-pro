@@ -58,8 +58,7 @@ export interface ModesHost {
   dayIsOpen(): boolean;
   /** Whether the opened day draws lanes, or undefined where fewer than two have room. */
   dayLanes(): boolean | undefined;
-  /** Whether Year is a list of dates here, and whether for want of width. */
-  yearDrawsDates(): boolean;
+  /** Whether the card itself is a narrow one for Year, whatever its lists take of it. */
   yearNarrow(): boolean;
   /** How many months Year has side by side for a number asked for, and could; undefined before it can say. */
   yearMonths(months: unknown): { readonly count: number; readonly most: number } | undefined;
@@ -284,14 +283,34 @@ export class ModesController {
     return (this._narrowHere && this._narrow?.config) || this._config;
   }
 
-  /** What Year goes by, for the start the card took: a card too narrow for its mode draws Dates. */
+  /** What Year goes by, for the start the card took. */
   get yearOptions(): YearOptions {
-    const mode = this.modeOf('year');
-    // Only the Planner has a width it can't be drawn at.
-    const gives = mode === 'planner' && this._host.yearNarrow();
-    const options = yearOptions(this._authored, gives ? 'dates' : mode);
+    const options = yearOptions(this._authored, this._yearMode(this._activePicks.modes?.year));
     const months = this._activePicks.counts?.month_columns;
     return months === undefined ? options : { ...options, months };
+  }
+
+  /**
+   * The mode Year is drawn in. A narrow card draws Dates in the Planner's place, until somebody asks
+   * it for the Planner: its viewer, or its author in `narrow`.
+   *
+   * @param picked - What this device picked for Year, if anything
+   */
+  private _yearMode(picked: PickableMode | undefined): PickableMode {
+    const modes = picked && { year: picked };
+    const mode = modeIn(this._authored, 'year', { modes })!;
+    if (!this._yearAddsDates) return mode;
+    if (picked === 'dates') return picked;
+    const { narrow } = this._config;
+    const isAsked =
+      picked === 'planner' ||
+      (this._narrowHere && isConfigBlock(narrow) && narrow.mode === 'planner');
+    return mode === 'planner' && !isAsked ? 'dates' : mode;
+  }
+
+  /** Whether Year has Dates here whether or not its author offers them: on a narrow card, beside the Planner. */
+  private get _yearAddsDates(): boolean {
+    return this._host.yearNarrow() && offeredModes(this._authored, 'year').includes('planner');
   }
 
   /** The same in the form the views read, which `narrow` starts in another layout or mode. */
@@ -429,6 +448,8 @@ export class ModesController {
     return modes.some(
       (mode) =>
         modeRow(mode).count !== undefined ||
+        // A narrow card has Dates beside it.
+        mode === 'planner' ||
         (mode === 'list' && this._columnsWritten !== 1) ||
         modes.some((other) => other !== mode && modeRow(other).layout === modeRow(mode).layout),
     );
@@ -514,8 +535,8 @@ export class ModesController {
     const modes = { ...picks.modes };
     // Several Days left to the author may come to a Day for want of room, and asked for they don't. So
     // in Grid the author's own mode is a choice as well, at any width.
-    if (layout !== 'time_grid' && mode === openingMode(this._authored, layout))
-      delete modes[layout];
+    const own = layout === 'year' ? this._yearMode(undefined) : openingMode(this._authored, layout);
+    if (layout !== 'time_grid' && mode === own) delete modes[layout];
     else modes[layout] = mode;
     return { ...picks, modes };
   }
@@ -545,30 +566,15 @@ export class ModesController {
    *
    * @param mode - The mode
    */
-  private _pickMode(shown: PickableMode): void {
-    const { layout } = modeRow(shown);
-    const mode = this._standsForPlanner(shown) ? 'planner' : shown;
+  private _pickMode(mode: PickableMode): void {
+    const { layout } = modeRow(mode);
     const view = viewOf({ layout, mode })!;
     // Agenda's modes are views of their own, or two of one. The one drawn may stand in for one this
     // device asked for; a press on it asks for it.
     if (LAYOUT_OF[view].mode !== undefined) {
       this._switcher.chooseLayout(view, undefined, mode);
       this._say();
-    } else this._draw(this._withMode(layout, mode), { fade: shown !== this._drawnMode });
-  }
-
-  /**
-   * Whether a mode is Dates in the Planner's place: a card too narrow for the Planner draws it so, and
-   * its menu offers it there, whether or not the author offers Dates on a wide one.
-   */
-  private _standsForPlanner(mode: PickableMode): boolean {
-    const offered = offeredModes(this._authored, 'year');
-    return (
-      mode === 'dates' &&
-      this._host.yearNarrow() &&
-      offered.includes('planner') &&
-      !offered.includes('dates')
-    );
+    } else this._draw(this._withMode(layout, mode), { fade: mode !== this._drawnMode });
   }
 
   private _askFor(mode: PickableMode, count: number | undefined): void {
@@ -852,7 +858,7 @@ export class ModesController {
     }
     if (mode !== undefined) return mode;
     if (view === 'month') return this._month.drawnMode;
-    if (view === 'year' && this._host.yearDrawsDates()) return 'dates';
+    if (view === 'year') return this._yearMode(this._activePicks.modes?.year);
     if (this._drawnAsDay) return 'day';
     return modeIn(this._authored, layout, this._activePicks);
   }
@@ -930,8 +936,7 @@ export class ModesController {
         ? mode === this._month.drawnMode
         : this._month.modeFits(mode as ViewConfig.MonthMode) === true;
     }
-    if (view === 'year') return mode !== 'planner' || !this._host.yearNarrow();
-    if (view === 'list') return true;
+    if (view === 'year' || view === 'list') return true;
     const fit = this._fitOf(mode);
     // One day is Day, and Several Days wait for a wider card.
     const single = mode === 'days' && fit.columns < 2 && this._severalAs(this._several) === 'day';
@@ -1250,7 +1255,7 @@ export class ModesController {
     const offered = PICKABLE.filter(
       (mode) =>
         offeredModes(this._authored, layout).includes(mode) ||
-        (layout === 'year' && this._standsForPlanner(mode)),
+        (mode === 'dates' && layout === 'year' && this._yearAddsDates),
     );
     const drawable = offered.filter((mode) => mode === drawn || this._draws(mode));
     const open = this._host.modeMenuOpen();

@@ -332,6 +332,7 @@ export const yearStyles = css`
   /* What is over steps back and stays readable, in either grid: faces, icons and shades fade, a trip's
      tint is half as strong, and words are the gray of a date that is over. */
   .year .over > .year-faces,
+  .year .over > .year-run .year-faces,
   .year .over:not(.year-icons) > .ccp-avatar,
   .year .over > .columns-label > .ccp-avatar,
   .year .over > .columns-aside,
@@ -609,6 +610,95 @@ export const yearStyles = css`
 
   .year-pill > i + i {
     margin-inline-start: -2px;
+  }
+
+  /* ----- Days that scroll sideways -----
+
+     Where the card has no room for 31 of them. The names stand beside a scroller with the days of every
+     month in it, and the dates over it in one that follows it (sideways.ts). */
+  .sideways .year-dates,
+  .year-beside {
+    display: flex;
+  }
+
+  .sideways .year-dates > :first-child,
+  .year-heads {
+    flex: none;
+    width: calc(52px * var(--year-scale, 1));
+  }
+
+  .year-head {
+    position: relative;
+    box-sizing: border-box;
+    border-top: 1px solid var(--divider-color);
+    scroll-snap-align: start;
+  }
+
+  .year-head:last-child {
+    border-bottom: 1px solid var(--divider-color);
+  }
+
+  /* As far as what is drawn around a day reaches, beyond the 31st. */
+  .year-strip,
+  .year-across {
+    --year-room: calc(6px * var(--year-scale, 1));
+    flex: 1;
+    min-width: 0;
+    margin-inline-end: calc(-1 * var(--year-room));
+    overflow: hidden;
+    scrollbar-width: none;
+  }
+
+  .year-across {
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+  }
+
+  .year-across::-webkit-scrollbar {
+    display: none;
+  }
+
+  .year-strip-days,
+  .sideways .year-month {
+    display: grid;
+    grid-template-columns: repeat(31, minmax(0, 1fr));
+    width: var(--year-days);
+    margin-inline-end: var(--year-room);
+  }
+
+  .year-strip-days {
+    height: 100%;
+  }
+
+  .sideways .year-items {
+    inset-inline: 0;
+  }
+
+  /* The title of a trip that runs on past it stays in sight as long as some of the trip is: it goes along
+     inside it, clear of the arrows, and is cut where the trip ends. Clipped both ways, since a box that clips one alone has
+     what sticks in it tremble on iOS. */
+  .sideways .year-items > .year-bar,
+  .year-run {
+    overflow: clip;
+  }
+
+  .year-run {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .year-label {
+    position: sticky;
+    inset-inline-start: calc(4px * var(--year-scale, 1));
+    display: flex;
+    align-items: center;
+    gap: calc(5px * var(--year-scale, 1));
+    width: min(100%, 48px * var(--year-scale, 1));
+    height: 100%;
+  }
+
+  .year-label > .year-title {
+    flex: none;
   }
 
   /* What the year says of itself stands over its days, which stay to be read, and stays in sight where

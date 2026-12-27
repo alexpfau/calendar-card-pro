@@ -8,7 +8,7 @@
 
 import type { SwitcherChoice } from './chips';
 import { fullSizeStartsOnTodos, fullSizeSummary } from './full-size';
-import { type ModePage, opensIn } from './layout-lines';
+import { type ModePage, opensIn, unnamedNarrowMode } from './layout-lines';
 import { asNarrow } from './quick-setup';
 import { startingLayout } from './routing';
 import { todoOnly, todoSetupOf } from './todos';
@@ -88,7 +88,12 @@ export const cardStarts = memoizeLast((raw: Record<string, unknown>): CardStarts
   const wide = startOf(raw);
   const own = asNarrow(raw);
   if (own === raw || todoOnly(own as unknown as Types.Config)) return { wide, differs: false };
-  const narrow = startOf(own, raw);
+  const start = startOf(own, raw);
+  const isNamed = (raw.narrow as { mode?: unknown } | undefined)?.mode === start.place?.mode;
+  const narrow =
+    start.place && !isNamed
+      ? { ...start, place: { ...start.place, mode: unnamedNarrowMode(raw, start.place.mode) } }
+      : start;
   const differs = narrow.entry !== wide.entry || narrow.place?.mode !== wide.place?.mode;
   return { wide, narrow, differs };
 });

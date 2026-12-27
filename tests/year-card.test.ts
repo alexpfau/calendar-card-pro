@@ -1264,7 +1264,7 @@ describe('a year as a list of dates', () => {
     expect(rows(await dates(lines))).toEqual(['Ben, ben | Mon, Dec 28 · in 19 days']);
   });
 
-  it('is a mode to pick where the author names it, and the way a card too narrow for the Planner draws', async () => {
+  it('is a mode to pick where the author names it, and stays picked on a narrow card', async () => {
     const toolbar = { show: true, view_switcher: true };
     const usual = (await mount({ toolbar })).card._modes.modeMenu();
     expect(usual.rows.map(({ mode }: { mode: string }) => mode)).toEqual([
@@ -1287,11 +1287,15 @@ describe('a year as a list of dates', () => {
     await vi.advanceTimersByTimeAsync(500);
     await year.settle();
     expect(year.one('.year-list')).not.toBeNull();
-    expect(menu().rows.map((row: { label: string }) => row.label)).toEqual(['2 Months', 'Dates']);
-    expect(menu().missing).toBe('Needs a wider card: Planner');
+    expect(menu().rows.map((row: { label: string }) => row.label)).toEqual([
+      'Planner',
+      '2 Months',
+      'Dates',
+    ]);
+    expect(menu().missing).toBeUndefined();
   });
 
-  it('is offered on a narrow card in the Planner’s place, for the way back from its months', async () => {
+  it('is offered on a narrow card beside the Planner, whether or not the author names it', async () => {
     widthPx = 390;
     const wider = async (px: number) => {
       widthPx = px;
@@ -1307,19 +1311,122 @@ describe('a year as a list of dates', () => {
         checked ? `${mode} ✓` : mode,
       );
     };
-    expect(modes()).toEqual(['month_columns ✓', 'dates']);
+    expect(modes()).toEqual(['planner', 'month_columns ✓', 'dates']);
     year.card._modes.modeMenu().onPick('dates');
     await year.settle();
     expect(year.one('.year-list')).not.toBeNull();
-    expect(modes()).toEqual(['month_columns', 'dates ✓']);
-    // On a wide card it is the Planner that was picked.
+    expect(modes()).toEqual(['planner', 'month_columns', 'dates ✓']);
+    // A wide card offers none, so it draws what its author asks for until it is narrow again.
     await wider(1000);
-    expect(year.one('.year-planner')).not.toBeNull();
-    expect(modes()).toEqual(['planner ✓', 'month_columns']);
+    expect(modes()).toEqual(['planner', 'month_columns ✓']);
     await wider(390);
+    expect(modes()).toEqual(['planner', 'month_columns', 'dates ✓']);
     year.card._modes.modeMenu().onPick('month_columns');
     await year.settle();
-    expect(modes()).toEqual(['month_columns ✓', 'dates']);
+    expect(modes()).toEqual(['planner', 'month_columns ✓', 'dates']);
+  });
+});
+
+describe('the Planner on a narrow card', () => {
+  const toolbar = { show: true, view_switcher: true };
+  const menu = ({ card }: Mounted) => card._modes.modeMenu();
+  const pick = async (year: Mounted, mode: string) => {
+    menu(year).onPick(mode);
+    await year.settle();
+  };
+  const form = (year: Mounted) => {
+    if (year.one('.year-list')) return 'dates';
+    return year.one('.year-planner.sideways') ? 'planner, sideways' : 'planner';
+  };
+
+  it('opens in Dates and is the Planner once picked, on this device from then on', async () => {
+    widthPx = 390;
+    const year = await mount({ toolbar, year: { mode: 'planner' } });
+    expect([form(year), menu(year).label]).toEqual(['dates', 'Dates']);
+    expect(year.card._modes.picksDiffer).toBe(false);
+    await pick(year, 'planner');
+    expect([form(year), menu(year).label]).toEqual(['planner, sideways', 'Planner']);
+    // A second press on it changes nothing.
+    await pick(year, 'planner');
+    expect(menu(year).label).toBe('Planner');
+    year.card.remove();
+    const again = await mount({ toolbar, year: { mode: 'planner' } });
+    expect(form(again)).toBe('planner, sideways');
+    // Dates is what the card opens in, so picking it leaves no choice behind.
+    await pick(again, 'dates');
+    expect([form(again), again.card._modes.picksDiffer]).toEqual(['dates', false]);
+  });
+
+  it('opens in the Planner where `narrow` names it, and in Dates where that names the layout alone', async () => {
+    widthPx = 390;
+    const named = await mount({ toolbar, narrow: { view: 'year', mode: 'planner' } });
+    expect(form(named)).toBe('planner, sideways');
+    await pick(named, 'dates');
+    expect([form(named), named.card._modes.picksDiffer]).toEqual(['dates', true]);
+    named.card.remove();
+    localStorage.clear();
+    expect(form(await mount({ toolbar, view: 'agenda', narrow: { view: 'year' } }))).toBe('dates');
+  });
+
+  it('is what the card’s own width decides, not what its lists leave of it', async () => {
+    const year = await mount({ toolbar });
+    const offered = () => menu(year).rows.map(({ mode }: { mode: string }) => mode);
+    const wide = offered();
+    expect(form(year)).toBe('planner');
+    vi.spyOn(year.card, '_layoutWidth').mockReturnValue(430);
+    await resize(year, 800);
+    year.card.requestUpdate();
+    await year.settle();
+    expect(form(year)).toBe('planner, sideways');
+    expect(offered()).toEqual(wide);
+    expect(wide).not.toContain('dates');
+  });
+
+  it.each(['auto', 'off'])(
+    'names each month beside its days and gives them to its row, scroll %s',
+    async (scroll) => {
+      widthPx = 390;
+      const year = await mount({ toolbar, year: { planner: { scroll } } });
+      await pick(year, 'planner');
+      const root: ShadowRoot = year.card.shadowRoot;
+      const rows = [...root.querySelectorAll('.year-head[role="row"]')];
+      expect(rows.length).toBeGreaterThanOrEqual(12);
+      for (const row of rows) {
+        const days = root.getElementById(row.getAttribute('aria-owns')!)!;
+        expect(row.querySelectorAll('[role="rowheader"]')).toHaveLength(1);
+        expect(days.closest('.year-across')).not.toBeNull();
+        expect(days.querySelectorAll('[role="gridcell"]').length).toBeGreaterThanOrEqual(28);
+        expect([days.getAttribute('role'), days.style.height]).toEqual([
+          'presentation',
+          (row as HTMLElement).style.height,
+        ]);
+      }
+      expect(root.querySelectorAll('.year-strip [role="columnheader"]')).toHaveLength(31);
+    },
+  );
+
+  it('leaves a finger to its days, which no swipe turns, and turns a wide one as ever', async () => {
+    widthPx = 390;
+    const year = await mount({ toolbar });
+    await pick(year, 'planner');
+    expect(year.one('ha-card')!.classList.contains('swipe-paging')).toBe(false);
+  });
+
+  it('has the title of a long trip go along inside it, clear of its arrows, and no other', async () => {
+    widthPx = 390;
+    const long = {
+      ...TRIP,
+      summary: 'Rome',
+      start: { date: '2027-03-02' },
+      end: { date: '2027-03-20' },
+    };
+    answers = (id) => (id === 'calendar.anna' ? [TRIP, long] : []);
+    const year = await mount({ toolbar });
+    await pick(year, 'planner');
+    const titles = (path: string) =>
+      [...new Set(year.all(`.year-bar > ${path}`).map((each) => each.textContent))].sort();
+    expect(titles('.year-run > .year-label > .year-title')).toEqual(['Rome']);
+    expect(titles('.year-title')).toEqual(['Trip']);
   });
 });
 
