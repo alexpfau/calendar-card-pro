@@ -115,7 +115,7 @@ async function write(
   const superseded = () => known.latest !== number;
   if (known.writing) await known.writing;
   if (superseded()) return { kind: 'superseded' };
-  const { rows } = await readEvents(hass, entityId, eventWindow(from), EVENT_WAIT, uid, from);
+  const { rows } = await readEvents(hass, entityId, eventWindow(from), EVENT_WAIT, { uid });
   if (superseded()) return { kind: 'superseded' };
   if (!rows) return { kind: 'unchecked' };
 

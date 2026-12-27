@@ -4,7 +4,8 @@ import { FROZEN_NOW } from './fixtures';
 import type { PopoverRequest } from './popover-spy';
 import * as Constants from '../src/config/constants';
 import type * as Types from '../src/config/types';
-import { forgetMoves } from '../src/interaction/event-moves';
+import { forgetMoves, moveEvent } from '../src/interaction/event-moves';
+import * as Times from '../src/interaction/event-times';
 import { measureEdges } from '../src/rendering/edge-fade';
 import { clearPageStore } from '../src/utils/events';
 import '../src/calendar-card-pro';
@@ -1432,6 +1433,53 @@ describe('moving an event in a grid by drag', () => {
       expect(reads).toBe(2);
       expect(writes().map(({ event }) => (event as { summary: string }).summary)).toEqual(wrote);
       expect(notes).toEqual(said);
+    });
+
+    it('minds what another event of the same hours, moved at once, is answered', async () => {
+      const newer = { ...DENTIST, summary: 'Hygienist' };
+      const other = { ...DENTIST, uid: 'uid-other', summary: 'Other' };
+      const { card, writes, callWS } = await mount(DETAILS, [DENTIST]);
+      const span = Times.timesFromEntry(DENTIST.start.dateTime, DENTIST.end.dateTime)!;
+      const answers: Array<(rows: unknown[]) => void> = [];
+      vi.mocked(card.hass.callApi).mockImplementation(
+        () => new Promise((resolve) => answers.push(resolve)),
+      );
+      const move = (uid: string) =>
+        moveEvent({ ...card.hass, callWS } as never, {
+          entityId: ANNA,
+          uid,
+          from: span,
+          to: { ...span, end: new Date(span.end.getTime() + 60_000) },
+          began: Date.now(),
+        });
+      const first = move(DENTIST.uid);
+      const second = move(other.uid);
+      answers[1]([newer, other]);
+      await second;
+      answers[0]([DENTIST, other]);
+      await settle();
+      answers[2]([newer, other]);
+      await first;
+      expect(writes().map(({ event }) => (event as { summary: string }).summary)).toEqual([
+        'Other',
+        'Hygienist',
+      ]);
+    });
+
+    it('writes nothing where the second read fails', async () => {
+      const { card, dropAt, writes, notes } = await changed();
+      let reads = 0;
+      vi.mocked(card.hass.callApi).mockImplementation(async (_method, path) => {
+        if (!readsOne(path)) return [{ ...DENTIST, summary: 'Hygienist' }];
+        if (++reads > 1) throw new Error('offline');
+        clearPageStore();
+        await (card as unknown as { refreshEvents(): Promise<void> }).refreshEvents();
+        return [DENTIST];
+      });
+      await dropAt(11);
+      expect(reads).toBe(2);
+      expect(writes()).toEqual([]);
+      expect(notes).toEqual([UNCHECKED]);
     });
 
     it('refuses an Undo once it was moved on from where it was dropped', async () => {

@@ -191,6 +191,7 @@ type SaveProblem =
   | 'eventSeriesUnchecked'
   | 'eventSeriesBound'
   | 'eventSeriesMoveBound'
+  | 'eventUnchecked'
   | 'eventGone';
 
 const FREQUENCIES = ['none', 'daily', 'weekly', 'monthly', 'yearly'] as const;
@@ -456,7 +457,7 @@ export class EventPopover extends Shell.PopoverShell {
    * Today and Tomorrow, which are then another day's.
    */
   private _watchMidnight(): void {
-    if (this._midnight !== undefined || !this._params) return;
+    if (this._midnight !== undefined || !this._params || !this.isConnected) return;
     const now = new Date();
     const next = Zone.at(Zone.year(now), Zone.month(now), Zone.date(now) + 1);
     this._midnight = window.setTimeout(() => {
@@ -896,7 +897,12 @@ export class EventPopover extends Shell.PopoverShell {
     let saved = draft;
     if (original && params.entry?.uid) {
       const revision = Zone.currentRevision();
-      const answer = await this._asItStands(hass, params, draft, original, range);
+      const answer = await this._asItStands(hass, params, draft, original, range).catch(
+        (error: unknown): Awaited<ReturnType<typeof this._asItStands>> => {
+          Logger.warn('Event popover: reading failed', error);
+          return { problem: 'eventUnchecked' };
+        },
+      );
       // Outdated meanwhile, it closes without writing, as it would have before Save (`updated`).
       if (this._outdated || Zone.currentRevision() !== revision) {
         if (openId === this._openId) this._phase = 'edit';
@@ -987,7 +993,8 @@ export class EventPopover extends Shell.PopoverShell {
    * with the rule it had, those days came twice; written with the rule it has now, from its first
    * day on, they were erased. Nor may it be written from a day that would take others along
    * (`Model.losesDays`), as a day lost this way can't be brought back; nor moved to another calendar
-   * with a day changed alone, which would stand in both (`Model.doublesDays`).
+   * with a day changed alone, which would stand in both (`Model.doublesDays`). A day anybody said was
+   * changed alone while the calendar was read counts as well.
    *
    * @param hass - Home Assistant
    * @param params - What the popover opened with
@@ -995,7 +1002,7 @@ export class EventPopover extends Shell.PopoverShell {
    * @param original - The draft the popover opened with
    * @param range - For a repeating event, which occurrences the change covers
    * @returns The draft it would open with now, null where the event is gone, or undefined where its
-   *   calendar doesn't answer; and for a series, why nothing may be written
+   *   calendar doesn't answer; and why nothing may be written
    */
   private async _asItStands(
     hass: Types.Hass,
@@ -1008,25 +1015,22 @@ export class EventPopover extends Shell.PopoverShell {
     const parts = series && entry?.recurrence_id;
     const until = Date.now() + (series ? SERIES_WAIT : EVENT_WAIT);
     const rows: Types.CalendarEventData[] = [];
+    const alone: Types.CalendarEventData[] = [];
     let found: FoundEvent | undefined;
     // An integration may answer for fewer days than it is asked, from the first on. So a long
     // answer without the event at its time says nothing of it, and the days around it are asked for alone.
-    for (const span of [
-      ...(parts ? [Model.partsWindow(original)] : []),
-      series ? Model.seriesWindow(original) : eventWindow(original.times),
-    ]) {
-      const { rows: read, heard } = await readEvents(
-        hass,
-        calendarId,
-        span,
-        until - Date.now(),
-        entry?.uid ?? '',
-        original.times,
-      );
-      // Saved all the same, a single event then goes by what arrived of it meanwhile, if anything did.
-      const answer = read ?? (series ? undefined : heard);
-      if (!answer) return series ? { problem: 'eventSeriesUnchecked' } : {};
+    for (const long of parts ? [true, false] : [false]) {
+      const near = series ? Model.seriesWindow(original) : eventWindow(original.times);
+      const span = long ? Model.partsWindow(original) : near;
+      const wait = until - Date.now();
+      const read = await readEvents(hass, calendarId, span, wait, entry ?? {}, long);
+      const answer = read.rows;
+      if (!answer) {
+        if (series) return { problem: 'eventSeriesUnchecked' };
+        return read.unsettled ? { problem: 'eventUnchecked' } : {};
+      }
       rows.push(...answer);
+      alone.push(...read.said.filter((row) => row.recurrence_id && !row.rrule));
       // All that was read counts: a day named as the event is stays another one in a short answer.
       // And a day only the long one holds isn't the event, which the short one would hold too.
       found = findEvent(rows, entry, original.times) && findEvent(answer, entry, original.times);
@@ -1042,6 +1046,7 @@ export class EventPopover extends Shell.PopoverShell {
     const now = { ...original, summary, description, location, times: found.times };
     if (series && changed) return { now, problem: 'eventSeriesChanged' };
     if (!parts) return { now };
+    rows.push(...alone);
     if (draft.calendarId === calendarId) {
       return { now, ...(Model.losesDays(rows, found.row) && { problem: 'eventSeriesBound' }) };
     }
@@ -1397,6 +1402,7 @@ export class EventPopover extends Shell.PopoverShell {
 
   connectedCallback(): void {
     super.connectedCallback();
+    this._watchMidnight();
     // Its fields hold wall times read in the zone it opened in; saved in another they would move
     // the event. So a change of zone closes it without writing, a question about which events to
     // change included. A write under way finishes; should it fail, the popover closes then
