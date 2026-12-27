@@ -1487,6 +1487,22 @@ describe('the Planner on a narrow card', () => {
   );
 
   it.each(['auto', 'off'])(
+    'lets go of what scrolled sideways as all of its days fit, scroll %s',
+    async (scroll) => {
+      inWidths();
+      widthPx = 480;
+      const year = await mount(scrolled(scroll));
+      const root: ShadowRoot = year.card.shadowRoot;
+      const regions = ['.year-strip', '.year-across'].map((each) => root.querySelector(each)!);
+      const gone = vi.spyOn(Observer.prototype, 'disconnect');
+      await resize(year, 580);
+      expect(form(year)).toBe('planner');
+      expect(regions.some((each) => each.isConnected)).toBe(false);
+      expect(gone.mock.calls.length).toBeGreaterThanOrEqual(regions.length);
+    },
+  );
+
+  it.each(['auto', 'off'])(
     'moves focus to a day in sight once its days were scrolled away from it, scroll %s',
     async (scroll) => {
       inWidths();
@@ -2543,6 +2559,54 @@ describe('a press in the Planner', () => {
         [days, { top: expect.any(Number), behavior: 'smooth' }],
       ]);
     });
+
+    it.each([
+      ['come to it', 0, /^June 1$/],
+      ['are stopped on their way', 200, /^June (?!1$)/],
+    ])(
+      'keeps focus on the day asked for until its month and its days both rest: they %s',
+      async (_how, rests, then) => {
+        inRows(300);
+        const year = await mount(SCROLLS);
+        const [track, days] = ['.columns-track', '.columns-down'].map((each) => year.one(each)!);
+        // The last day of the last month in view: the next is in the month after it, and up at its start.
+        cell(year, 'May 31, 2027').focus();
+        await scroll(year, 400);
+        expect(label(year)).toBe('May 31');
+        const asked = new Map<Element, ScrollToOptions>();
+        vi.spyOn(Element.prototype, 'scrollTo').mockImplementation(function (this: Element, to) {
+          asked.set(this, to as ScrollToOptions);
+        });
+        /** A scroller is somewhere by so many milliseconds later. */
+        const at = async (
+          element: Element,
+          key: 'scrollLeft' | 'scrollTop',
+          px: number,
+          ms = 60,
+        ) => {
+          element[key] = px;
+          element.dispatchEvent(new Event('scroll'));
+          await vi.advanceTimersByTimeAsync(ms);
+          await year.card.updateComplete;
+        };
+        await key(year, 'ArrowDown');
+        expect(label(year)).toBe('June 1');
+        const { left } = asked.get(track)!;
+        const { top } = asked.get(days)!;
+        expect(top).toBe(0);
+        // The month is there first, and longer than anything takes to rest its days are still on the way.
+        await at(track, 'scrollLeft', left!);
+        for (const px of [320, 240, 160, 80, 40]) await at(days, 'scrollTop', px, 150);
+        expect(label(year)).toBe('June 1');
+        await at(days, 'scrollTop', rests, 600);
+        await year.settle();
+        expect(label(year)).toMatch(then);
+        // A reader's own scroll afterward has it go along.
+        await at(days, 'scrollTop', 300, 600);
+        await year.settle();
+        expect(label(year)).toMatch(/^June (?!1$)/);
+      },
+    );
 
     it('draws the months once a scroll has come to rest, or as one comes that isn’t drawn', async () => {
       inRows(900);

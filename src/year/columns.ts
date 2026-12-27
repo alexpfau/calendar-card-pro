@@ -38,6 +38,7 @@ import { YearLooks } from './looks';
 import { type Look, measure, widthsIn } from './measure';
 import { firstOf, monthNumber } from './months';
 import type { MonthPlan } from './plan';
+import { Still } from './still';
 import { type NamedBy, TrackForm, type TrackFormHost, numberOf } from './track-form';
 import type { CalendarEventData, Config, Hass } from '../config/types';
 import { COVERED, daySlot, eventTapTarget } from '../rendering/activation';
@@ -160,6 +161,12 @@ export class YearColumns extends TrackForm<ColumnsHost, DrawnMonths> {
   private _left = 0;
   private _put = 0;
   private _putFor = '';
+  /** Where the days are on their way to, as somebody asked for one, and what ends it anywhere else. */
+  private _sinksTo: number | undefined;
+  private readonly _still = new Still(
+    () => (this._sinksTo === undefined ? undefined : this._seen?.scrollTop),
+    () => this._land(),
+  );
 
   //---------------------------------------------------------------------------
   // WHERE IT STANDS
@@ -197,7 +204,8 @@ export class YearColumns extends TrackForm<ColumnsHost, DrawnMonths> {
   get sight(): readonly [first: number, last: number] | undefined {
     const days = this._seen;
     const { sizes, head, scrolls } = this._lay();
-    if (!days || this._moves || this._reveal) return undefined;
+    // A day asked for is in sight once both the months and their days have come to rest.
+    if (!days || this._moves || this._reveal || this._sinksTo !== undefined) return undefined;
     if (!scrolls) return [1, DATES];
     const { scrollTop } = days;
     const fade = this._fade(days);
@@ -255,7 +263,8 @@ export class YearColumns extends TrackForm<ColumnsHost, DrawnMonths> {
   /** @inheritDoc */
   override leave(): void {
     super.leave();
-    this._seen = this._look = this._count = undefined;
+    this._still.end();
+    this._seen = this._look = this._count = this._sinksTo = undefined;
   }
 
   /** The years leave memory, and what was worked out from them with them. */
@@ -326,7 +335,7 @@ export class YearColumns extends TrackForm<ColumnsHost, DrawnMonths> {
               class="columns-down"
               role="presentation"
               @scroll=${this._scrolled}
-              ${fadeEdges({ axis: 'y', pins: this._pins, follows: true })}
+              ${fadeEdges({ axis: 'y', pins: this._pins, says: '.columns-grid', follows: true })}
             >
               ${months}
             </div>
@@ -558,10 +567,28 @@ export class YearColumns extends TrackForm<ColumnsHost, DrawnMonths> {
     this._top = days.scrollTop;
     this._handOn(days);
     this.restSoon();
+    if (this._sinksTo !== undefined) {
+      if (Math.abs(this._top - this._sinksTo) >= 1) this._still.wait();
+      else this._land();
+      return;
+    }
+    this._readDays(days);
+  };
+
+  /** The days have come to rest, where they were asked to or where somebody stopped them. */
+  private _land(): void {
+    this._still.end();
+    this._sinksTo = undefined;
+    if (this._seen) this._readDays(this._seen);
+    this.restSoon();
+  }
+
+  /** Takes in that somebody scrolled the days away from where they were put. */
+  private _readDays(days: HTMLElement): void {
     // Not what a browser moves because the height changed, nor what is on its way to where it was put.
     const isOwn = this._track.glides || this._heights(days) !== this._putFor;
-    if (!isOwn && Math.abs(this._top - this._put) >= 1) this._kept = undefined;
-  };
+    if (!isOwn && Math.abs(days.scrollTop - this._put) >= 1) this._kept = undefined;
+  }
 
   /**
    * Has the page take over from a finger that is past the first or the last day. iOS asks no scroller
@@ -626,13 +653,19 @@ export class YearColumns extends TrackForm<ColumnsHost, DrawnMonths> {
     if (!glides) this._left = track.scrollLeft;
     if (scrolls && top !== undefined) {
       const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-      if (glides && !calm) days.scrollTo({ top, behavior: 'smooth' });
-      else days.scrollTop = top;
+      this._still.end();
+      this._sinksTo = undefined;
+      if (glides && !calm && Math.abs(days.scrollTop - top) >= 1) {
+        this._sinksTo = top;
+        this._still.wait();
+        days.scrollTo({ top, behavior: 'smooth' });
+      } else days.scrollTop = top;
     }
     if (scrolls) this._handOn(days);
     this._fillSoon();
     this._putFor = heights;
-    this._put = glides && top !== undefined ? top : days.scrollTop;
+    if (this._sinksTo === undefined) this._put = days.scrollTop;
+    else if (top !== undefined) this._put = top;
     if (!scrolls) {
       // The day waits for a height at which the days scroll, and all of them are in sight until then.
       this._kept = this._reveal ?? this._kept;

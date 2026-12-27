@@ -6,6 +6,8 @@
  * Months are counted in months since year 0, so that a page is a sum.
  */
 
+import { Still } from './still';
+
 const YEAR = 12;
 
 /**
@@ -16,9 +18,6 @@ const NEAR = 4;
 
 /** How many pages at most a scroll begun here passes. */
 const FAR = 2;
-
-/** How long a scroll begun here may stand still before it is taken to have ended somewhere else. */
-const STILL = 160;
 
 /** Months from the first of them to the last. */
 export type MonthRange = readonly [first: number, last: number];
@@ -121,7 +120,13 @@ export class Track {
   private _glides = false;
   /** Where a scroll begun here leads, and what ends it where it doesn't arrive. */
   private _leads: number | undefined;
-  private _still: ReturnType<typeof setTimeout> | undefined;
+  private readonly _still = new Still(
+    () => (this._leads === undefined || !this._element ? undefined : this._along),
+    () => {
+      this._end();
+      this._read();
+    },
+  );
   /** The month that was first before, while the track scrolls from it. */
   private _from: number | undefined;
 
@@ -384,7 +389,7 @@ export class Track {
       }
       const to = this._host.down ? { top: left } : { left };
       element.scrollTo({ ...to, behavior: calm ? 'auto' : 'smooth' });
-      this._waitStill();
+      this._still.wait();
     } else if (!stays) {
       this._end();
       this._along = left;
@@ -434,30 +439,11 @@ export class Track {
 
   /** A scroll is over: the months it passed are drawn no longer. */
   private _end(): void {
-    clearTimeout(this._still);
+    this._still.end();
     this._leads = undefined;
     if (this._from === undefined) return;
     this._from = undefined;
     this._host.moved();
-  }
-
-  private _waitStill(): void {
-    clearTimeout(this._still);
-    const from = this._along;
-    const still = (this._still = setTimeout(() => {
-      // A page too busy to say so may still be scrolling: two frames tell.
-      requestAnimationFrame(() =>
-        requestAnimationFrame(() => {
-          if (this._still !== still || this._leads === undefined || !this._element) return;
-          if (Math.abs(this._along - from) >= 1) {
-            this._waitStill();
-            return;
-          }
-          this._end();
-          this._read();
-        }),
-      );
-    }, STILL));
   }
 
   private readonly _scrolled = (): void => {
@@ -467,7 +453,7 @@ export class Track {
     }
     // The month it leads to is said to be first already.
     if (Math.abs(this._along - this._leads) >= 1) {
-      this._waitStill();
+      this._still.wait();
       return;
     }
     // Its last fraction of a pixel too, which drawing the months anew would stop it short of.
