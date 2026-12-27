@@ -437,7 +437,6 @@ describe('one mode of a layout, edited by itself', () => {
     expect(held.length).toBeGreaterThan(200);
     // What full size takes from nowhere, or a mode from its own block alone.
     expect(left.sort()).toEqual([
-      'agenda.column_list.column_width',
       'agenda.column_list.height',
       'agenda.column_list.max_height',
       'agenda.column_list.scroll',

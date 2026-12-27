@@ -152,7 +152,7 @@ describe('the days', () => {
 describe('a day’s heading', () => {
   const layouts = [
     ['List', { view: 'list' }],
-    ['List in columns', { config_version: 8, view: 'agenda', agenda: { list: { columns: 2 } } }],
+    ['Column List', { config_version: 8, view: 'agenda', agenda: { mode: 'column_list' } }],
     ['Summary', SUMMARY],
     ['Day Cards', DAY_CARDS],
   ] as const;

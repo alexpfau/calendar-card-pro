@@ -1529,6 +1529,7 @@ export const LENGTH_OPTIONS_WITHOUT_PIXEL_DEFAULT: ReadonlySet<string> = new Set
   'height',
   'max_height',
   'axis_width',
+  'column_width',
 ]);
 
 /**

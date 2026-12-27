@@ -34,12 +34,12 @@ const DAYS = { card: { days_to_show: 5 } } as const;
 export const DAY_FORMS: ReadonlyArray<DayForm> = [
   { name: 'List', day: 'date', layout: 'agenda', mode: 'list', width: 390 },
   {
-    name: 'List, in columns',
+    name: 'Column List',
     day: 'date',
     layout: 'agenda',
-    mode: 'list',
+    mode: 'column_list',
     width: 1000,
-    block: { columns: 2 },
+    block: { column_width: '440px' },
     card: { days_to_show: 6 },
   },
   {

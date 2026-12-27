@@ -40,6 +40,8 @@ describe('the Example Stories cards', () => {
   it('trips every rule on a card planted in v8’s shape', () => {
     const base = { type: 'custom:calendar-card-pro', config_version: V8_CONFIG_VERSION };
     const profiles = [{ id: 'anna', calendars: ['calendar.anna'] }];
+    expect(problems({ ...base, profiles, agenda: { mode: 'column_list' } })).toEqual([]);
+    // Read as a test build wrote it.
     expect(problems({ ...base, profiles, agenda: { list: { columns: 'auto' } } })).toEqual([]);
 
     // A line v7 wrote elsewhere, each on its own.
