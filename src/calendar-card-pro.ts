@@ -8694,7 +8694,7 @@ class CalendarCardPro extends LitElement {
   private _cardSize(view: Types.EffectiveView): Record<string, string> {
     const panelHeight =
       view === 'list'
-        ? this._listColumns?.panelHeight
+        ? this._listColumns?.ownHeight
         : view === 'year'
           ? this._year.yearPanelHeight
           : undefined;

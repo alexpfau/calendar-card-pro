@@ -91,6 +91,8 @@ interface Column {
     readonly rows: string;
   }>;
   readonly full: boolean;
+  /** Whether it has been on the page with every height read, after which it stays as it is in view. */
+  stood?: boolean;
 }
 
 /** The room the note at an end takes with the last days, in pixels. */
@@ -126,6 +128,7 @@ export class ListRun {
   private _moved = false;
   /** The first column drawn, and whether more than those in view are by now. */
   private _from: number | null = null;
+  private _until = 0;
   private _wide = false;
   private _widens?: ReturnType<typeof setTimeout>;
   /** Where the arrows are to go once its days are there. */
@@ -431,8 +434,8 @@ export class ListRun {
   }
 
   /**
-   * Has the columns filled anew but for those in view that still hold what there is, so that nothing in
-   * view moves for what came or was measured elsewhere.
+   * Has the columns filled anew but for those in view that stood on the page and still hold what there
+   * is, so that nothing in view moves for what came or was measured elsewhere.
    *
    * @param number - The first column of which anything is in view
    * @param place - Its first row
@@ -440,7 +443,8 @@ export class ListRun {
   private _keepInView(number: number, place = this.placeAt(number)): void {
     const until = Math.min(this._changesFrom(number), number + this._size!.inView + 2);
     let next = number;
-    while (next < until && this._heightOf(this._columns.get(next)!) <= this._inner + 1) next += 1;
+    const stands = (column: Column) => column.stood && this._heightOf(column) <= this._inner + 1;
+    while (next < until && stands(this._columns.get(next)!)) next += 1;
     if (next === number) {
       if (place) this._fillFrom(number, place);
       return;
@@ -652,6 +656,7 @@ export class ListRun {
     const from = drawnFrom(this._from, this._edge, inView + 1, { beyond, spare });
     const until = from + inView + 1 + 2 * beyond;
     this._from = from;
+    this._until = until;
     this._fill(from, until - 1);
     const known = this._known!;
     const seen = (note: EdgeNote | undefined) =>
@@ -777,6 +782,10 @@ export class ListRun {
    */
   sync(): void {
     if (!this._size || !this._known) return;
+    for (const number of this._numbers(this._from ?? 0, this._until)) {
+      const column = this._columns.get(number);
+      if (column) column.stood = true;
+    }
     if (!this._track.held) this._relay();
     this._payOwed();
     this._track.syncTrack(this._top);

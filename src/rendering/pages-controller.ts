@@ -400,7 +400,11 @@ export class PagesController {
 
   /** The days the page asked for is loaded with. */
   private _loadWindow(): Paging.PageRange {
-    const load = this.loadConfigForPage(this.pageRequested);
+    return this._windowOf(this.loadConfigForPage(this.pageRequested));
+  }
+
+  /** The days a load asks for, whether or not its first is written as a date. */
+  private _windowOf(load: Types.Config): Paging.PageRange {
     let window = this._loadWindows.get(load);
     if (!window) {
       const { start, end } = EventUtils.getTimeWindow(
@@ -1019,7 +1023,7 @@ export class PagesController {
   pageLoad(day: Date, days = 0, alone = false): PageLoad {
     const page = this._pageFrom(day);
     const own = { page, ...this._loadOf(page), drawn: this.drawnConfig(page, 'month') };
-    const from = Paging.pageStart(own.config.start_date!);
+    const from = this._windowOf(own.config).start;
     const lacks = FormatUtils.getCalendarDayDiff(from, day) + days - own.config.days_to_show;
     if (!alone && lacks <= 0) return own;
     // A load of its own, by the days it asks for: no page has it.

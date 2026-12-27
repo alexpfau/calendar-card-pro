@@ -30,9 +30,11 @@ import {
 import { ListRun, type ListRunHost, type RowPlace, rowOf } from './list-run';
 import { gatherPage } from './months-held';
 import { keepsListColumns } from '../config/beside-lists';
+import { asksForToolbar } from '../config/config';
 import type * as Types from '../config/types';
 import * as ViewConfig from '../config/view';
 import { computedPx } from '../utils/content-box';
+import { drawnLength, roomHeight } from '../utils/events-room';
 import * as FormatUtils from '../utils/format';
 import * as Helpers from '../utils/helpers';
 import * as Columns from '../utils/list-columns';
@@ -398,12 +400,20 @@ export class ListColumnsController {
     return { columns, beside: true, scrolls, days };
   }
 
-  /** The declarations for the card's height where the dashboard's panel gives it the screen. */
-  get panelHeight(): string | undefined {
+  /**
+   * The card's height where its author wrote none: the screen's in a dashboard's panel, and where the
+   * columns scroll on the one a month has, which holds a sidebar beside them to it as well.
+   */
+  get ownHeight(): string | undefined {
     if (!this.stands || this._host.holdsSectionsSlot()) return undefined;
-    return this._host.inPanelView() && columnsSize(this._host).height === 'auto'
-      ? PANEL_HEIGHT
-      : undefined;
+    const config = this._host.config();
+    const size = columnsSize(this._host);
+    if (size.height !== 'auto') return undefined;
+    if (this._host.inPanelView()) return PANEL_HEIGHT;
+    // One written for the events area goes before it.
+    const { height, max_height: most } = ViewConfig.resolveEffectiveConfig(config, 'list');
+    if (!this._runsOn || height !== 'auto' || most !== 'none') return undefined;
+    return drawnLength(roomHeight(size, asksForToolbar(config)));
   }
 
   /** What the events area keeps clear at its edges while the columns scroll. */
@@ -624,14 +634,15 @@ export class ListColumnsController {
     const { columns, days, run: drawn } = this._drawn!;
     const before = drawn!.from * step;
     const own = PAD.start + columns.length * step;
-    put(list, 'width', `${own}px`);
-    put(list, 'margin-inline-start', `${before}px`);
-    // Of one width to whatever lays the card out, as in `_write`.
+    // Of one width to whatever lays the card out, as in `_write`. Read before anything is written: laid
+    // out with half of it, the track would end before where the reader is, and take them back there.
     const counted = this._host.calendarPx() - 2 * (PAD.start + PAD.end);
-    put(list, 'margin-inline-end', `${counted - before - own}px`);
-    put(list, 'height', `${room}px`);
     const reach = list.querySelector<HTMLElement>(':scope > .list-reach');
     if (reach) put(reach, 'inset-inline-start', `${run.reach + wide - before - 1}px`);
+    put(list, 'width', `${own}px`);
+    put(list, 'margin-inline-start', `${before}px`);
+    put(list, 'margin-inline-end', `${counted - before - own}px`);
+    put(list, 'height', `${room}px`);
     for (const foot of list.querySelectorAll<HTMLElement>(':scope > .list-foot')) {
       const at = PAD.start + (Number(foot.dataset.column) - drawn!.from) * step;
       put(foot, 'inset-inline-start', `${at}px`);
