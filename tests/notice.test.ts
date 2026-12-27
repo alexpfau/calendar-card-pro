@@ -36,10 +36,11 @@ function host() {
     card,
     dark: false,
     language: 'en',
+    allows: () => true,
     told,
     tell: (notice: Notice, left: number) => {
       told.push([notice, left]);
-      if (card.isConnected) showNotice(made, notice, left, true);
+      if (card.isConnected) showNotice(made, notice, left);
     },
     takeFocus: () => card.shadowRoot!.querySelector<HTMLElement>('.in-card')!.focus(),
   };
@@ -48,6 +49,15 @@ function host() {
 
 const element = (of: NoticeHost) =>
   of.card.shadowRoot!.querySelector<CardNotice>('calendar-card-pro-dev-notice')!;
+/** Lets an element of the page lie over a part of the message, as the browser would answer. */
+function coverable(on: ReturnType<typeof host>) {
+  const over: { element?: Element; at: (x: number, y: number) => boolean } = { at: () => true };
+  vi.spyOn(document, 'elementFromPoint').mockImplementation((x, y) =>
+    over.element && over.at(x, y) ? over.element : on.card,
+  );
+  Object.assign(on.card.shadowRoot!, { elementFromPoint: () => element(on) });
+  return over;
+}
 const pass = async (ms: number) => {
   await vi.advanceTimersByTimeAsync(ms);
 };
@@ -123,8 +133,13 @@ describe('where a message stands', () => {
     ],
     [
       'at the foot of the screen, in line with it, for a card too low to hold it',
-      { screen: TABLET, card: box(700, 100, 400, 150) },
+      { screen: TABLET, card: box(700, 100, 400, 75) },
       { left: 760, top: 728 },
+    ],
+    [
+      'in a card just high enough for it',
+      { screen: TABLET, card: box(100, 100, 500, 84) },
+      { left: 210, top: 112 },
     ],
     [
       'there for a card scrolled nearly out of sight',
@@ -138,6 +153,18 @@ describe('where a message stands', () => {
     ],
   ])('stands %s', (_where, ground, at) => {
     expect(placeNotice(ground, measure)).toEqual(at);
+  });
+
+  // 200% text on a narrow phone: 202 px of the card were in sight, and the message was 349 px high.
+  it('never begins above the screen, however high it is', () => {
+    const screen = box(0, 56, 320, 512);
+    const high = (room: number) => ({ width: room, height: 349 });
+    expect(placeNotice({ screen, card: box(0, -400, 320, 658) }, high)).toEqual({
+      left: 12,
+      top: 207,
+    });
+    const low = box(0, 56, 568, 264);
+    expect(placeNotice({ screen: low, card: box(0, 56, 568, 900) }, high).top).toBe(64);
   });
 });
 
@@ -227,7 +254,7 @@ describe('the keyboard and a screen reader', () => {
     const on = host();
     const field = document.body.appendChild(document.createElement('input'));
     field.focus();
-    showNotice(on, MOVED, 8000);
+    showNotice(on, { ...MOVED }, 8000);
     // An empty region first: its words are what a screen reader hears.
     expect(noticeOf(on.card)?.said).toBe('');
     await pass(100);
@@ -236,6 +263,66 @@ describe('the keyboard and a screen reader', () => {
     showNotice(on, LINE, 4000);
     await pass(4300);
     expect(noticeOf(on.card)).toMatchObject({ text: 'Moved to 11:00', said: '' });
+  });
+
+  it('is told as it comes back where a line took its place before it was', async () => {
+    const [one, other] = [host(), host()];
+    showNotice(one, { ...MOVED }, 8000);
+    await pass(10);
+    showNotice(other, LINE, 4000);
+    await pass(4350);
+    expect(noticeOf(one.card)?.said).toBe('Dentist. Moved to 11:00. Undo');
+  });
+
+  it('is told once nothing keeps it from being heard', async () => {
+    const on = host();
+    const over = coverable(on);
+    over.element = document.body.appendChild(document.createElement('dialog'));
+    showNotice(on, { ...MOVED }, 8000);
+    await pass(500);
+    expect(element(on).shadowRoot!.querySelector('[role="status"]')!.textContent!.trim()).toBe('');
+    over.element = undefined;
+    await pass(300);
+    expect(noticeOf(on.card)?.said).toBe('Dentist. Moved to 11:00. Undo');
+  });
+
+  it('is told in the card’s language, the event’s name on its own', async () => {
+    const on = { ...host(), language: 'de' };
+    showNotice(on, { ...MOVED, text: 'Verschoben auf 11:00' }, 8000);
+    await pass(100);
+    const status = element(on).shadowRoot!.querySelector('[role="status"]')!;
+    expect([status.getAttribute('lang'), status.querySelector('bdi')?.textContent]).toEqual([
+      'de',
+      'Dentist',
+    ]);
+  });
+
+  it('is pressed by Enter once, whatever has focus while the key is held on', () => {
+    const on = host();
+    const inCard = on.card.shadowRoot!.querySelector<HTMLElement>('.in-card')!;
+    const enter = (at: Element, repeat: boolean) => {
+      const ev = new KeyboardEvent('keydown', {
+        key: 'Enter',
+        cancelable: true,
+        bubbles: true,
+        composed: true,
+        repeat,
+      });
+      at.dispatchEvent(ev);
+      return ev.defaultPrevented;
+    };
+    inCard.focus();
+    showNotice(on, MOVED, 8000);
+    key('Tab');
+    const { button } = noticeOf(on.card)!;
+    // Held down since before Tab: it was never pressed here.
+    expect(enter(button!, true)).toBe(true);
+    expect(enter(button!, false)).toBe(false);
+    button!.click();
+    expect([UNDO.mock.calls.length, deepActiveElement()]).toEqual([1, inCard]);
+    expect(enter(inCard, true)).toBe(true);
+    window.dispatchEvent(new KeyboardEvent('keyup', { key: 'Enter' }));
+    expect(enter(inCard, false)).toBe(false);
   });
 
   it('takes the first Tab from the card to its button, and gives the next ones back', () => {
@@ -282,26 +369,118 @@ describe('the keyboard and a screen reader', () => {
   });
 });
 
+describe('what a press is for', () => {
+  const point = (at: Element, type: string) =>
+    at.dispatchEvent(new PointerEvent(type, { bubbles: true, composed: true }));
+  const click = (at: Element, detail: number) =>
+    at.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true, detail }));
+  const CHOIR = vi.fn();
+  const NEXT: Notice = { ...MOVED, about: 'choir', action: { text: 'Undo', run: CHOIR } };
+  beforeEach(() => void CHOIR.mockClear());
+
+  it('is the message it began on, not one that took its place under it', async () => {
+    const on = host();
+    showNotice(on, MOVED, 8000);
+    const first = noticeOf(on.card)!.button!;
+    point(first, 'pointerdown');
+    showNotice(on, NEXT, 8000);
+    const { button } = noticeOf(on.card)!;
+    expect(button).not.toBe(first);
+    point(button!, 'pointerup');
+    click(button!, 1);
+    expect([UNDO.mock.calls.length, CHOIR.mock.calls.length]).toEqual([0, 0]);
+    point(button!, 'pointerdown');
+    point(button!, 'pointerup');
+    click(button!, 1);
+    expect([UNDO.mock.calls.length, CHOIR.mock.calls.length]).toEqual([0, 1]);
+  });
+
+  it('is what lay there before the message came', () => {
+    const on = host();
+    point(on.card, 'pointerdown');
+    showNotice(on, MOVED, 8000);
+    const { button } = noticeOf(on.card)!;
+    point(button!, 'pointerup');
+    click(button!, 1);
+    expect(UNDO).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['a key, right after a pointer was elsewhere', 0, 0],
+    ['a screen reader, which may count it as a click', 1, 600],
+  ])('works by %s', async (_by, detail, later) => {
+    const on = host();
+    point(on.card, 'pointerdown');
+    point(on.card, 'pointerup');
+    showNotice(on, MOVED, 8000);
+    await pass(later);
+    click(noticeOf(on.card)!.button!, detail);
+    expect(UNDO).toHaveBeenCalledOnce();
+  });
+});
+
+describe('what the card allows', () => {
+  it('goes at once where the card no longer does, and no press on it works', async () => {
+    const on = host();
+    let allowed = true;
+    on.allows = () => allowed;
+    showNotice(on, { ...MOVED }, 8000);
+    const { button } = noticeOf(on.card)!;
+    allowed = false;
+    button!.click();
+    expect([UNDO.mock.calls.length, noticeOf(on.card)]).toEqual([0, undefined]);
+
+    allowed = true;
+    showNotice(on, { ...MOVED }, 8000);
+    allowed = false;
+    await pass(20);
+    expect([noticeOf(on.card), on.told]).toEqual([undefined, []]);
+    await pass(100);
+    expect(element(on).shadowRoot!.textContent).not.toContain('Dentist');
+  });
+});
+
 describe('what is over it, and where its card goes', () => {
   it('steps aside for what covers it, its time held, and comes back', async () => {
     const on = host();
-    let over: Element | null = null;
-    vi.spyOn(document, 'elementFromPoint').mockImplementation(() => over ?? on.card);
-    Object.assign(on.card.shadowRoot!, { elementFromPoint: () => element(on) });
+    const over = coverable(on);
     showNotice(on, MOVED, 8000);
     await pass(1000);
     expect(element(on).hasAttribute('aside')).toBe(false);
-    over = document.body.appendChild(document.createElement('dialog'));
+    over.element = document.body.appendChild(document.createElement('dialog'));
     await pass(300);
     expect(element(on).hasAttribute('aside')).toBe(true);
     // A Tab is the dialog's then.
     expect(key('Tab').defaultPrevented).toBe(false);
     await pass(60_000);
-    over = null;
+    over.element = undefined;
     await pass(300);
     expect(element(on).hasAttribute('aside')).toBe(false);
     await pass(6000);
     expect(noticeOf(on.card)).toBeDefined();
+  });
+
+  it('steps aside for what covers its button alone, which gives its focus back', async () => {
+    const on = host();
+    const inCard = on.card.shadowRoot!.querySelector<HTMLElement>('.in-card')!;
+    inCard.focus();
+    const over = coverable(on);
+    showNotice(on, MOVED, 8000);
+    const { button } = noticeOf(on.card)!;
+    vi.spyOn(button!, 'getBoundingClientRect').mockReturnValue(new DOMRect(300, 0, 80, 36));
+    over.at = (x) => x > 250;
+    over.element = document.body.appendChild(document.createElement('div'));
+    // Seen before the next look, so the Tab is not taken either.
+    expect(key('Tab').defaultPrevented).toBe(false);
+    expect(element(on).hasAttribute('aside')).toBe(true);
+    over.element = undefined;
+    await pass(200);
+    key('Tab');
+    expect(deepActiveElement()).toBe(button);
+    over.element = document.body.appendChild(document.createElement('div'));
+    button!.click();
+    await pass(200);
+    expect([UNDO.mock.calls.length, deepActiveElement()]).toEqual([0, inCard]);
   });
 
   it('is handed on with what is left of its time where its card leaves the page', async () => {
@@ -315,7 +494,7 @@ describe('what is over it, and where its card goes', () => {
 
   it('is one of one still where another card says it on, as the opener of full size does', async () => {
     const [opener, full] = [host(), host()];
-    full.tell = (notice, left) => showNotice(opener, notice, left, true);
+    full.tell = (notice, left) => showNotice(opener, notice, left);
     showNotice(full, MOVED, 8000);
     showNotice(full, LINE, 4000);
     full.card.remove();
@@ -336,6 +515,26 @@ describe('what is over it, and where its card goes', () => {
     document.body.appendChild(document.createElement('section')).append(on.card);
     await pass(100);
     expect([on.told, noticeOf(on.card)?.text]).toEqual([[], 'Moved to 11:00']);
+  });
+
+  it('runs on there, though what held it was left behind', async () => {
+    const on = host();
+    on.card.shadowRoot!.querySelector<HTMLElement>('.in-card')!.focus();
+    showNotice(on, MOVED, 8000);
+    key('Tab');
+    const { panel } = noticeOf(on.card)!;
+    panel.dispatchEvent(new Event('focusin'));
+    panel.dispatchEvent(new Event('pointerenter'));
+    await pass(20_000);
+    // WebKit says nothing of either as an element is moved.
+    const move = document.body.appendChild(document.createElement('section'));
+    panel.addEventListener('focusout', (ev) => ev.stopImmediatePropagation(), true);
+    move.append(on.card);
+    (deepActiveElement() as HTMLElement | null)?.blur();
+    await pass(6000);
+    expect(noticeOf(on.card)).toBeDefined();
+    await pass(2500);
+    expect(noticeOf(on.card)).toBeUndefined();
   });
 
   it('is not drawn in a browser without popovers', () => {

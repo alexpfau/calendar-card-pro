@@ -8,7 +8,7 @@ import type * as Types from '../src/config/types';
 import { forgetMoves, moveEvent } from '../src/interaction/event-moves';
 import * as Times from '../src/interaction/event-times';
 import { measureEdges } from '../src/rendering/edge-fade';
-import type { Notice } from '../src/rendering/notice';
+import type { NoticeHost } from '../src/rendering/notice';
 import { clearPageStore } from '../src/utils/events';
 import '../src/calendar-card-pro';
 
@@ -440,7 +440,7 @@ describe('moving an event in a grid by drag', () => {
       const area = { left: 0, top: 0, width: 400, height: 300 };
       placeAt(card.shadowRoot!.querySelector('.content-container')!, area);
       const notice = card.shadowRoot!.querySelector('calendar-card-pro-dev-notice');
-      const { box } = (notice as unknown as { _notice: Notice })._notice;
+      const { box } = (notice as unknown as { _host: NoticeHost })._host;
       const at = { left: 150, top: 280, width: 100, height: 60 };
       placeAt(all(card, '.grid-new-event .grid-event')[0], at);
       // As far as the events area shows it.
@@ -453,6 +453,139 @@ describe('moving an event in a grid by drag', () => {
       placeAt(block(card, 'Dentist'), { ...at, top: 900 });
       expect(box!()).toBeUndefined();
     });
+
+    const MOVED = {
+      ...DENTIST,
+      start: { dateTime: '2026-06-17T11:00:00Z' },
+      end: { dateTime: '2026-06-17T12:00:00Z' },
+    };
+    const move = (card: Card) => drag(block(card, 'Dentist'), [X(0), Y(14, 30)], [X(0), Y(11, 30)]);
+    const hostOf = (card: Card) =>
+      (
+        card.shadowRoot!.querySelector('calendar-card-pro-dev-notice') as unknown as {
+          _host: NoticeHost;
+        }
+      )._host;
+
+    it('looks for the event in the card that says it on, once full size has closed', async () => {
+      withPopovers();
+      const { card: opener } = await mount(DETAILS);
+      const { card: full } = await mount(DETAILS);
+      const tell = vi.fn((notice, left) =>
+        (opener as unknown as { _notify(...all: unknown[]): void })._notify(notice, left),
+      );
+      Object.assign(full, { overlayFrame: { close: vi.fn(), hidden: [], tell } });
+      const refresh = holdFetches(full, [MOVED]);
+      move(full);
+      await settle();
+      await refresh();
+      expect(noticeOf(full)).toBeDefined();
+      full.remove();
+      await settle();
+      expect(tell).toHaveBeenCalledOnce();
+      expect(noticeOf(opener)).toMatchObject({ title: 'Dentist' });
+      placeAt(opener.shadowRoot!.querySelector('.content-container')!, {
+        left: 0,
+        top: 0,
+        width: 400,
+        height: 900,
+      });
+      placeAt(block(opener, 'Dentist'), { left: 50, top: 320, width: 100, height: 60 });
+      expect(hostOf(opener).box!()).toEqual({ left: 50, top: 320, right: 150, bottom: 380 });
+    });
+
+    it('knows where the event stands when it offers Retry, too', async () => {
+      withPopovers();
+      const { card } = await mount(DETAILS);
+      const refresh = holdFetches(card, [MOVED]);
+      move(card);
+      await settle();
+      await refresh();
+      vi.mocked(card.hass.callApi).mockRejectedValue(new Error('offline'));
+      noticeOf(card)!.button!.click();
+      await settle();
+      expect(noticeOf(card)?.button?.textContent?.trim()).toBe('Retry');
+      const area = { left: 0, top: 0, width: 400, height: 900 };
+      placeAt(card.shadowRoot!.querySelector('.content-container')!, area);
+      const at = { left: 50, top: 320, width: 100, height: 60 };
+      placeAt(block(card, 'Dentist'), at);
+      expect(hostOf(card).box!()).toEqual({ left: 50, top: 320, right: 150, bottom: 380 });
+    });
+
+    it.each<[string, Record<string, unknown>]>([
+      ['private', { entities: [{ entity: ANNA, private: true }] }],
+      ['no longer the card’s to change', { allow_event_edit: false }],
+      ['no longer on the card', { entities: [READ_ONLY] }],
+    ])('goes once its calendar is %s, or is never said', async (_what, more) => {
+      withPopovers();
+      const { card } = await mount(DETAILS);
+      const config = (card as unknown as { given: { config: Record<string, unknown> } }).given
+        .config;
+      move(card);
+      await settle();
+      expect(noticeOf(card)?.title).toBe('Dentist');
+      card.setConfig({ ...config, ...more });
+      await vi.waitFor(() => expect(noticeOf(card)).toBeUndefined());
+
+      let answer: () => void = () => undefined;
+      const { card: slow, writes } = await mount(
+        DETAILS,
+        [DENTIST],
+        () => new Promise<undefined>((resolve) => (answer = () => resolve(undefined))),
+      );
+      move(slow);
+      await settle();
+      expect(writes()).toHaveLength(1);
+      slow.setConfig({ ...config, ...more });
+      answer();
+      await settle();
+      expect(noticeOf(slow)).toBeUndefined();
+    });
+
+    it('stays where another entry of its calendar became private', async () => {
+      withPopovers();
+      const { card } = await mount(DETAILS);
+      const { config } = (card as unknown as { given: { config: Record<string, unknown> } }).given;
+      move(card);
+      await settle();
+      const entities = [
+        { entity: ANNA, private: true, allowlist: 'Doctor' },
+        { entity: ANNA, blocklist: 'Doctor' },
+      ];
+      card.setConfig({ ...config, entities });
+      await settle();
+      await settle();
+      expect(noticeOf(card)?.title).toBe('Dentist');
+    });
+  });
+
+  it('undoes it however long the message was held', async () => {
+    const { card, writes, toasts } = await mount(DETAILS);
+    drag(block(card, 'Dentist'), [X(0), Y(14, 30)], [X(0), Y(11, 30)]);
+    await settle();
+    const now = Date.now();
+    vi.spyOn(Date, 'now').mockReturnValue(now + 10 * 60_000);
+    // Another event, whose move lets go of what isn't needed of the first.
+    await moveEvent(card.hass, {
+      entityId: ANNA,
+      uid: 'uid-other',
+      from: Times.timesFromEntry('2026-06-17T09:00:00Z', '2026-06-17T10:00:00Z')!,
+      to: Times.timesFromEntry('2026-06-17T10:00:00Z', '2026-06-17T11:00:00Z')!,
+      began: 0,
+    });
+    vi.mocked(card.hass.callApi).mockImplementation(async () => [
+      {
+        ...DENTIST,
+        start: { dateTime: '2026-06-17T11:00:00Z' },
+        end: { dateTime: '2026-06-17T12:00:00Z' },
+      },
+    ]);
+    toasts[0].action!.action();
+    await settle();
+    expect(writes().map(({ event }) => (event as { dtstart: string }).dtstart)).toEqual([
+      '2026-06-17T11:00:00Z',
+      '2026-06-17T14:00:00Z',
+    ]);
   });
 
   it('names the day in what it says where the move took the event to another day', async () => {

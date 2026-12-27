@@ -9453,25 +9453,25 @@ class CalendarCardPro extends LitElement {
     if (!this.isConnected && this.overlayFrame?.tell) {
       return this.overlayFrame.tell(notice, left);
     }
+    const { text, action, event, moved } = notice;
+    // An event is named, and its Undo offered, for as long as the card would.
+    const allows = () => !moved || !(event || action) || this._edits.offersMove(moved.event);
+    if (!allows()) return;
     const host: NoticeHost = {
       card: this,
       dark: this._panelsDark(),
       language: this.effectiveLanguage,
+      allows,
+      box: moved && this._edits.whereabouts(moved.key),
       tell: (again, rest) => this._notify(again, rest),
       takeFocus: () => this._takeFocusBack(),
     };
     const time = left ?? noticeTime(notice);
-    if (
-      this.isConnected &&
-      DialogsLoader.dialogsNow()?.showNotice(host, notice, time, left !== undefined)
-    ) {
-      return;
-    }
-    const { text, action } = notice;
+    if (this.isConnected && DialogsLoader.dialogsNow()?.showNotice(host, notice, time)) return;
     const notification = new Event('hass-notification', { bubbles: true, composed: true });
     (notification as Event & { detail?: unknown }).detail = {
       message: text,
-      ...(action && { action: { text: action.text, action: action.run } }),
+      ...(action && { action: { text: action.text, action: () => allows() && action.run() } }),
       // Home Assistant's own time is the shortest it takes.
       ...(time > Constants.TIMING.NOTICE_SHORTEST && { duration: time }),
     };

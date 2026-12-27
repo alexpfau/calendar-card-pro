@@ -9,6 +9,7 @@
 import { LitElement, css, html, nothing, render, svg, unsafeCSS } from 'lit';
 import { property, state } from 'lit/decorators.js';
 import { Directive, directive } from 'lit/directive.js';
+import { keyed } from 'lit/directives/keyed.js';
 import { styleMap } from 'lit/directives/style-map.js';
 
 import { computedPx } from './content-box';
@@ -123,6 +124,7 @@ const cardKit = () => ({
   state,
   Directive,
   directive,
+  keyed,
   styleMap,
   computedPx,
   addDaysKeepingTime,

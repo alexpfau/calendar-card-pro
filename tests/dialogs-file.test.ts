@@ -52,7 +52,7 @@ let notices: string[];
 const picker = { remove: vi.fn() };
 const openDateFieldPicker = vi.fn((_field, _value, _options) => picker as never);
 /** Draws every message, or none, as in a browser that can't. */
-const showNotice = vi.fn((_host, _notice, _stands, _again) => false);
+const showNotice = vi.fn((_host, _notice, _stands) => false);
 
 beforeEach(async () => {
   vi.resetModules();

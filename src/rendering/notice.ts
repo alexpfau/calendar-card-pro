@@ -16,13 +16,17 @@
 import { mdiAlertCircleOutline } from '@mdi/js';
 import { LitElement, css, html, nothing } from 'lit';
 import { state } from 'lit/decorators.js';
+import { keyed } from 'lit/directives/keyed.js';
 
 import { IN_OVERLAY_ATTRIBUTE, NOTICE_TAG } from './dialog-names';
 import { inLayout, readViewport } from './pinch-zoom';
 import { shellStyles } from './popover-shell';
+import type * as Types from '../config/types';
+import type { MoveKey } from '../interaction/grid-move';
 import { languageDirection } from '../translations/language-codes';
 import { computedPx } from '../utils/content-box';
 import { deepActiveElement } from '../utils/focus';
+import { followKey } from '../utils/held-key';
 
 //-----------------------------------------------------------------------------
 // TYPES
@@ -39,8 +43,8 @@ export interface Notice {
   readonly event?: { readonly title: string; readonly color: string };
   /** What it is about, for a later message on the same thing to replace it for good. */
   readonly about?: string;
-  /** Where the event it is about is drawn, which it never covers; undefined while out of sight. */
-  readonly box?: () => Box | undefined;
+  /** The event a drag moved, by where it stands now, and as its calendar returned it. */
+  readonly moved?: { readonly key: MoveKey; readonly event: Types.CalendarEventData };
 }
 
 /** The card that says it. */
@@ -48,6 +52,10 @@ export interface NoticeHost {
   readonly card: HTMLElement;
   readonly dark: boolean;
   readonly language: string;
+  /** Whether the card still shows the event it names, and may change it. */
+  readonly allows: () => boolean;
+  /** Where the card draws the event it is about, which it never covers; undefined while out of sight. */
+  readonly box?: () => Box | undefined;
   /** Says it again for what is left of its time, by whatever still can. */
   readonly tell: (notice: Notice, left: number) => void;
   /** Gives focus a place in the card, where the button that held it is gone. */
@@ -81,8 +89,8 @@ const BACK_FOR = 4000;
 const MAX_WIDTH = 440;
 const MIN_WIDTH = 260;
 
-/** The part of a card in sight it needs, to stand in it. Smaller, it goes to the screen's foot. */
-const CARD_MIN = { width: 260, height: 200 };
+/** The width of a card in sight it needs, to stand in it. */
+const CARD_MIN_WIDTH = 260;
 
 /** Its distance from the edge of a card, of a narrow one, and of the screen. */
 const PAD = 12;
@@ -99,6 +107,18 @@ const CLEAR = 10;
 const LOOK_EVERY = 100;
 
 const LEAVE_MS = 180;
+
+/** How long after a pointer let go its click may come, in milliseconds: WebKit's for a finger is late. */
+const CLICK_WITHIN = 500;
+
+/** How often the button is looked at for what covers it: its middle, its ends and its edges. */
+const BUTTON_POINTS = [
+  [0.5, 0.5],
+  [0.1, 0.5],
+  [0.9, 0.5],
+  [0.5, 0.2],
+  [0.5, 0.8],
+];
 
 //-----------------------------------------------------------------------------
 // WHERE IT STANDS
@@ -133,7 +153,7 @@ const cut = (box: Box, by: Box): Box => ({
 /**
  * Finds a message its place: at the foot of what is in sight of its card, in the middle, or beside
  * the event it is about where it would cover that. Where neither side of the event has room for it,
- * and where too little of the card is in sight, at the foot of the screen, in line with the card, or
+ * and where what is in sight of the card is too low or too narrow for it, at the foot of the screen, in line with the card, or
  * right above the event where that is there too.
  *
  * @param ground - What it is placed by
@@ -147,10 +167,11 @@ export function placeNotice(
   const seen = cut(card, screen);
   const middle = (seen.left + seen.right) / 2;
   const width = widthOf(seen);
-  if (width >= CARD_MIN.width && heightOf(seen) >= CARD_MIN.height) {
-    const narrow = width < NARROW_CARD;
-    const pad = narrow ? PAD_NARROW : PAD;
-    const size = measure(width - 2 * pad, narrow);
+  const narrow = width < NARROW_CARD;
+  const pad = narrow ? PAD_NARROW : PAD;
+  const inCard = width >= CARD_MIN_WIDTH ? measure(width - 2 * pad, narrow) : undefined;
+  if (inCard && inCard.height + 2 * pad <= heightOf(seen)) {
+    const size = inCard;
     const top = seen.bottom - pad - size.height;
     const at = { left: middle - size.width / 2, top };
     if (!covers(at, size, event)) return at;
@@ -165,9 +186,10 @@ export function placeNotice(
     screen.left + PAD,
     Math.min(screen.right - PAD - size.width, around - size.width / 2),
   );
-  const at = { left, top: screen.bottom - PAD - size.height };
+  const highest = screen.top + PAD_NARROW;
+  const at = { left, top: Math.max(highest, screen.bottom - PAD - size.height) };
   if (!covers(at, size, event)) return at;
-  return { left, top: Math.max(screen.top + PAD_NARROW, event!.top - CLEAR - size.height) };
+  return { left, top: Math.max(highest, event!.top - CLEAR - size.height) };
 }
 
 //-----------------------------------------------------------------------------
@@ -180,6 +202,25 @@ let standing: CardNotice | undefined;
 /** An Undo a mere line took the place of, for once that line has gone. */
 let kept: { readonly host: NoticeHost; readonly notice: Notice; readonly left: number } | undefined;
 
+/** What a screen reader was told already, which isn't told again as it comes back. */
+const heard = new WeakSet<Notice>();
+
+/** The last press on the page: the message whose button it began on, and when it was let go. */
+let press: { readonly on?: Notice; ended?: number } | undefined;
+
+// Followed from before a message comes: a finger that is down as one appears lets go on its button.
+const passive = { capture: true, passive: true };
+window.addEventListener(
+  'pointerdown',
+  (ev) => {
+    press = { on: standing?.pressedOn(ev) };
+  },
+  passive,
+);
+for (const end of ['pointerup', 'pointercancel']) {
+  window.addEventListener(end, () => press && (press.ended = performance.now()), passive);
+}
+
 /**
  * Says something in the card.
  *
@@ -189,15 +230,9 @@ let kept: { readonly host: NoticeHost; readonly notice: Notice; readonly left: n
  * @param host - The card
  * @param notice - What it says
  * @param stands - For how long, in milliseconds
- * @param again - Whether it was said before, and only goes on
  * @returns False where the browser can't lift it over the page, as Safari before 17
  */
-export function showNotice(
-  host: NoticeHost,
-  notice: Notice,
-  stands: number,
-  again = false,
-): boolean {
+export function showNotice(host: NoticeHost, notice: Notice, stands: number): boolean {
   const root = host.card.shadowRoot;
   if (!root || typeof HTMLElement.prototype.showPopover !== 'function') return false;
   const before = standing?.leave();
@@ -211,7 +246,7 @@ export function showNotice(
     root.querySelector<CardNotice>(NOTICE_TAG) ??
     root.appendChild(document.createElement(NOTICE_TAG) as CardNotice);
   standing = element;
-  element.stand(host, notice, stands, again);
+  element.stand(host, notice, stands);
   return true;
 }
 
@@ -234,7 +269,7 @@ type Hold = 'pointer' | 'focus' | 'covered';
 export class CardNotice extends LitElement {
   @state() private _notice?: Notice;
   /** What a screen reader is told, once for a message. */
-  @state() private _said = '';
+  @state() private _said?: Notice;
   private _host?: NoticeHost;
   private _left = 0;
   /** When its time last ran on; undefined while it is held. */
@@ -254,9 +289,8 @@ export class CardNotice extends LitElement {
    * @param host - The card
    * @param notice - What it says
    * @param stands - For how long
-   * @param again - Whether it was said before
    */
-  stand(host: NoticeHost, notice: Notice, stands: number, again: boolean): void {
+  stand(host: NoticeHost, notice: Notice, stands: number): void {
     this.removeAttribute('leaving');
     this.removeAttribute('aside');
     this._host = host;
@@ -266,17 +300,14 @@ export class CardNotice extends LitElement {
     this._holds.clear();
     this._focusFrom = undefined;
     this._ground = '';
-    clearTimeout(this._sayTimer);
-    this._said = '';
-    // Said once the region has been seen empty, so the same words are heard again too.
-    if (!again) this._sayTimer = setTimeout(() => (this._said = this._words(notice)), 50);
+    this._hush();
     window.addEventListener('keydown', this._onKey, true);
     this.performUpdate();
     const panel = this._panel;
     if (!panel) return;
     if (!panel.matches(':popover-open')) panel.showPopover();
     this._look();
-    if (panel.matches(':hover')) this._holds.add('pointer');
+    if (this._isHovered(panel)) this._holds.add('pointer');
     if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
       panel.animate?.([{ transform: 'translateY(24px)', opacity: 0 }, { transform: 'none' }], {
         duration: 220,
@@ -291,26 +322,19 @@ export class CardNotice extends LitElement {
   /**
    * Takes the message away, for another or once its time is over.
    *
+   * @param atOnce - Whether nobody may read it any longer
    * @returns What it said, with what was left of its time
    */
-  leave(): { host: NoticeHost; notice: Notice; left: number } | undefined {
+  leave(atOnce = false): { host: NoticeHost; notice: Notice; left: number } | undefined {
     const { _host: host, _notice: notice } = this;
     if (!host || !notice) return undefined;
     const left = this._timeLeft();
-    const focused = deepActiveElement();
-    const held = focused?.getRootNode() === this.shadowRoot;
     this._host = undefined;
     clearTimeout(this._timer);
-    clearTimeout(this._sayTimer);
     cancelAnimationFrame(this._frame);
     window.removeEventListener('keydown', this._onKey, true);
-    this._said = '';
-    // A press with a pointer leaves focus as it is anywhere else.
-    if (held && (this._focusFrom !== undefined || focused?.matches(':focus-visible'))) {
-      const from = this._focusFrom;
-      if (from?.isConnected && from !== document.body) from.focus({ preventScroll: true });
-      else host.takeFocus();
-    }
+    this._hush();
+    this._giveFocusBack(host);
     const gone = () => {
       if (this._host) return;
       this.removeAttribute('leaving');
@@ -318,7 +342,8 @@ export class CardNotice extends LitElement {
       const panel = this._panel;
       if (panel?.matches(':popover-open')) panel.hidePopover();
     };
-    if (!this.isConnected || matchMedia('(prefers-reduced-motion: reduce)').matches) gone();
+    if (atOnce || !this.isConnected || matchMedia('(prefers-reduced-motion: reduce)').matches)
+      gone();
     else {
       this.setAttribute('leaving', '');
       // By a timer, which a page nobody looks at runs as well.
@@ -334,7 +359,16 @@ export class CardNotice extends LitElement {
     setTimeout(() => {
       if (this.isConnected) {
         const panel = this._panel;
-        if (this._host && panel && !panel.matches(':popover-open')) panel.showPopover();
+        if (!this._host || !panel) return;
+        if (!panel.matches(':popover-open')) panel.showPopover();
+        // Neither the pointer nor the focus says that it was left behind.
+        if (!this._isHovered(panel)) this._holds.delete('pointer');
+        if (!this._hasFocus()) {
+          this._holds.delete('focus');
+          this._focusFrom = undefined;
+        }
+        this._look();
+        this._run();
         return;
       }
       const last = this.leave();
@@ -350,11 +384,47 @@ export class CardNotice extends LitElement {
     return this.shadowRoot?.querySelector<HTMLElement>('.panel') ?? null;
   }
 
-  private _words({ event, text, action }: Notice): string {
-    return [event?.title, text, action?.text]
-      .filter((part) => part)
-      .map((part) => part!.replace(/[.。।]$/, ''))
-      .join('. ');
+  /** Whether a pointer that hovers is over it. A finger leaves that behind where it tapped. */
+  private _isHovered(panel: HTMLElement): boolean {
+    return panel.matches(':hover') && matchMedia('(hover: hover)').matches;
+  }
+
+  private _hasFocus(): boolean {
+    return deepActiveElement()?.getRootNode() === this.shadowRoot;
+  }
+
+  /** Puts focus back where it came from. A press with a pointer leaves it as it is anywhere else. */
+  private _giveFocusBack(host: NoticeHost): void {
+    const from = this._focusFrom;
+    if (!this._hasFocus()) return;
+    if (from === undefined && !deepActiveElement()?.matches(':focus-visible')) return;
+    if (from?.isConnected && from !== document.body) from.focus({ preventScroll: true });
+    else host.takeFocus();
+  }
+
+  //---------------------------------------------------------------------------
+  // WHAT A SCREEN READER HEARS
+  //---------------------------------------------------------------------------
+
+  /**
+   * Tells a screen reader, once the region has been seen empty, so the same words are heard again
+   * too, and only where it can hear: under a modal dialog the message waits to be told, as to be seen.
+   */
+  private _tell(): void {
+    const notice = this._notice;
+    if (!notice || heard.has(notice) || this._sayTimer !== undefined) return;
+    this._sayTimer = setTimeout(() => {
+      this._sayTimer = undefined;
+      if (!this._host?.allows() || this._isCovered()) return;
+      heard.add(notice);
+      this._said = notice;
+    }, 50);
+  }
+
+  private _hush(): void {
+    clearTimeout(this._sayTimer);
+    this._sayTimer = undefined;
+    this._said = undefined;
   }
 
   //---------------------------------------------------------------------------
@@ -394,6 +464,14 @@ export class CardNotice extends LitElement {
     goOn();
   };
 
+  /** Whether the card still allows it; taken away at once where it doesn't, as its calendar is private. */
+  private _isAllowed(): boolean {
+    if (this._host?.allows()) return true;
+    this.leave(true);
+    goOn();
+    return false;
+  }
+
   //---------------------------------------------------------------------------
   // KEYS AND THE POINTER
   //---------------------------------------------------------------------------
@@ -408,6 +486,11 @@ export class CardNotice extends LitElement {
     if (!button || ev.defaultPrevented) return;
     const active = deepActiveElement() as HTMLElement | null;
     const inside = active === button;
+    if (inside) {
+      // Held down since before the focus came, it presses nothing here; pressed here, nothing after.
+      if (ev.key === 'Enter' && ev.repeat) ev.preventDefault();
+      followKey(ev);
+    }
     if (ev.key === 'Escape' && inside) {
       ev.preventDefault();
       ev.stopPropagation();
@@ -422,8 +505,9 @@ export class CardNotice extends LitElement {
       if (ev.shiftKey) ev.preventDefault();
       return;
     }
-    if (from !== undefined || ev.shiftKey || this._holds.has('covered')) return;
-    if (active && !this._isAround(active)) return;
+    if (from !== undefined || ev.shiftKey || (active && !this._isAround(active))) return;
+    this._look();
+    if (this._holds.has('covered')) return;
     this._focusFrom = active;
     ev.preventDefault();
     button.focus({ preventScroll: true });
@@ -442,9 +526,25 @@ export class CardNotice extends LitElement {
     return card !== undefined && (above(card, active) || above(active, card));
   }
 
-  private readonly _press = (): void => {
+  /**
+   * The message whose button a press begins on.
+   *
+   * @param ev - A pointer-down anywhere on the page
+   * @returns The message, or undefined where the press is on anything else
+   */
+  pressedOn(ev: PointerEvent): Notice | undefined {
+    const button = this.shadowRoot?.querySelector('button');
+    return button && ev.composedPath().includes(button) ? this._notice : undefined;
+  }
+
+  private readonly _press = (ev: MouseEvent): void => {
     // Pressed twice, or as it goes.
     if (!this._host) return;
+    // A press is for what it began on, and a message may come, or another take its place, under it.
+    // A click no pointer made has no count, and one a screen reader makes no press before it.
+    const recent = press && performance.now() - (press.ended ?? Infinity) < CLICK_WITHIN;
+    if (ev.detail > 0 && recent && press?.on !== this._notice) return;
+    if (!this._isAllowed() || this._isCovered()) return;
     const run = this._notice?.action?.run;
     this._end();
     run?.();
@@ -458,7 +558,7 @@ export class CardNotice extends LitElement {
   //---------------------------------------------------------------------------
 
   private readonly _follow = (now: number): void => {
-    if (!this._host) return;
+    if (!this._host || !this._isAllowed()) return;
     this._frame = requestAnimationFrame(this._follow);
     if (now - this._lastLook < LOOK_EVERY && this._ground === this._groundNow().key) return;
     this._lastLook = now;
@@ -470,20 +570,38 @@ export class CardNotice extends LitElement {
     if (!this.isConnected) return;
     this._place();
     const covered = this._isCovered();
+    if (!covered) this._tell();
     if (covered === this._holds.has('covered')) return;
+    if (covered) {
+      this._giveFocusBack(this._host!);
+      this._focusFrom = undefined;
+    }
     this.toggleAttribute('aside', covered);
     this._hold('covered', covered);
   }
 
   /**
-   * Whether something is over it, a menu or a dialog, or keeps it from being pressed, as a modal
-   * dialog does all that is outside it. Asked of the browser, which knows every one of them, Home
-   * Assistant's and other cards' included. It stays where it is meanwhile, unseen, to ask again.
+   * Whether something is over its middle or its button, a menu or a dialog, or keeps it from being
+   * pressed, as a modal dialog does all that is outside it. Asked of the browser, which knows every
+   * one of them, Home Assistant's and other cards' included. Out of sight it stays where it is, and
+   * is there for as long as the question takes: hidden, the browser would find what is behind it.
    */
   private _isCovered(): boolean {
-    const box = this._panel?.getBoundingClientRect();
-    if (!box || typeof document.elementFromPoint !== 'function') return false;
-    const [x, y] = [box.left + box.width / 2, box.top + box.height / 2];
+    const panel = this._panel;
+    if (!panel || typeof document.elementFromPoint !== 'function') return false;
+    panel.style.visibility = 'visible';
+    const button = panel.querySelector('button');
+    const covered =
+      this._isCoveredAt(panel, 0.5, 0.5) ||
+      (button !== null && BUTTON_POINTS.some(([x, y]) => this._isCoveredAt(button, x, y)));
+    panel.style.visibility = '';
+    return covered;
+  }
+
+  /** Whether something else is on top at a point of an element of its own, a share of the way in. */
+  private _isCoveredAt(element: HTMLElement, across: number, down: number): boolean {
+    const box = element.getBoundingClientRect();
+    const [x, y] = [box.left + box.width * across, box.top + box.height * down];
     let hit = document.elementFromPoint(x, y);
     if (!hit) return false;
     while (hit !== this && hit.shadowRoot) {
@@ -521,8 +639,10 @@ export class CardNotice extends LitElement {
     const { key, screen, card } = this._groundNow();
     this._ground = key;
     const { origin } = readViewport();
-    const box = this._notice?.box?.();
+    const box = this._host.box?.();
     const event = box && origin ? inLayout({ ...box }, origin) : box;
+    // Higher than the screen, as at a large text size on a phone lying down, it scrolls.
+    panel.style.maxHeight = `${Math.max(0, heightOf(screen) - 2 * PAD_NARROW)}px`;
     const at = placeNotice({ screen, card, event }, (room, narrow) => {
       const widest = Math.min(MAX_WIDTH, room);
       panel.style.width = narrow ? `${widest}px` : 'max-content';
@@ -540,14 +660,30 @@ export class CardNotice extends LitElement {
 
   /**
    * The words are drawn for the eye and said by the region beside them, so they are in the page once
-   * for a screen reader. They describe the button too, for whoever comes to it later.
+   * for a screen reader, in the card's language: that is the card's, which this is beside. They describe the button too, for whoever comes to it later.
    */
   protected override render() {
     const notice = this._notice;
     const language = this._host?.language ?? '';
     const own = (text: string) =>
       html`<bdi lang=${language} dir=${languageDirection(language)}>${text}</bdi>`;
-    return html`<span class="visually-hidden" role="status">${this._said}</span>
+    const plain = (text: string) => text.replace(/[.。।]$/, '');
+    const said = this._said;
+    return html`<span class="visually-hidden" role="status" lang=${language || nothing}
+        >${
+          said
+            ? html`<span
+                >${said.event?.title ? html`<bdi>${plain(said.event.title)}</bdi>. ` : nothing}${[
+                  said.text,
+                  said.action?.text ?? '',
+                ]
+                  .filter((part) => part)
+                  .map(plain)
+                  .join('. ')}</span
+              >`
+            : nothing
+        }</span
+      >
       <div
         class=${`panel ${this._host?.dark ? 'dark' : 'light'}`}
         popover="manual"
@@ -576,14 +712,17 @@ export class CardNotice extends LitElement {
         </span>
         ${
           notice?.action
-            ? html`<button
-                type="button"
-                lang=${language}
-                aria-describedby="words"
-                @click=${this._press}
-              >
-                ${notice.action.text}
-              </button>`
+            ? keyed(
+                notice,
+                html`<button
+                  type="button"
+                  lang=${language}
+                  aria-describedby="words"
+                  @click=${this._press}
+                >
+                  ${notice.action.text}
+                </button>`,
+              )
             : nothing
         }
       </div>`;
@@ -613,8 +752,7 @@ export class CardNotice extends LitElement {
         width: max-content;
         height: auto;
         min-height: 56px;
-        max-height: none;
-        overflow: visible;
+        overflow: auto;
         padding: 10px 14px;
         border-radius: 18px;
         color: var(--text);
@@ -637,7 +775,7 @@ export class CardNotice extends LitElement {
         display: flex;
       }
       :host([aside]) .panel {
-        opacity: 0;
+        visibility: hidden;
       }
       :host([leaving]) .panel {
         opacity: 0;

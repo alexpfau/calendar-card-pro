@@ -33,6 +33,7 @@ import * as GridUtils from '../utils/grid';
 import * as Lanes from '../utils/lanes';
 import * as Logger from '../utils/logger';
 import * as PrivateEvents from '../utils/private-events';
+import * as Visibility from '../utils/visibility';
 import * as Zone from '../utils/zone';
 
 /** An event a press holds in Grid, and where the pointer takes it (`heldMove`). */
@@ -177,6 +178,7 @@ export interface GridEditsHost {
   todoDays(): boolean;
   todoHost(): TodoHost;
   todos(): TodoRuntime | null | undefined;
+  visibility(): Visibility.EntryVerdicts;
   washDay(hit: Activation.DayHit | undefined): void;
   weatherForecasts(): Types.WeatherForecasts;
   writableCalendars(): string[];
@@ -1289,12 +1291,14 @@ export class GridEditsController {
    * has its calendar read again where it may stand elsewhere now. Not written, the card says why; superseded by a newer move of the event, that one says what came of it.
    *
    * @param move - The move
+   * @param event - The event as its calendar returned it
    * @param shown - Its block, kept until that reading where it stays there
    * @param again - For an Undo, a button that tries again where the calendar didn't answer
    * @returns What came of it
    */
   private async _writeTimes(
     move: EventMoves.EventMove,
+    event: Types.CalendarEventData,
     shown?: NewShown,
     again?: Notice['action'],
   ): Promise<EventMoves.MoveOutcome> {
@@ -1312,8 +1316,15 @@ export class GridEditsController {
       );
     }
     const { eventGone, eventUnchecked } = Localize.getTranslations(this._host.effectiveLanguage());
+    const { entityId, uid, from: times } = move;
     const failed = (text: string, action?: Notice['action']) =>
-      this._host.notifyUser({ text, action, failed: true, about: EventMoves.aboutEvent(move) });
+      this._host.notifyUser({
+        text,
+        action,
+        failed: true,
+        about: EventMoves.aboutEvent(move),
+        moved: { key: { entityId, uid, times }, event },
+      });
     if (kind === 'changed') failed(eventGone);
     if (kind === 'unchecked') failed(eventUnchecked, again);
     if (kind === 'failed') {
@@ -1333,8 +1344,15 @@ export class GridEditsController {
    */
   private async _writeMove(move: HeldMove, shown: NewShown): Promise<void> {
     const { entityId, uid } = move.key;
+    const { event, color } = move.target;
+    // As its calendar returned it, whose end `movableTimes` read; what is drawn may read otherwise.
+    const source = {
+      ...(event._source ?? event),
+      _entityId: entityId,
+    } as Types.CalendarEventData;
     const outcome = await this._writeTimes(
       { entityId, uid, from: move.times, to: shown.times, began: move.began },
+      source,
       shown,
     );
     if (outcome.kind !== 'moved') {
@@ -1355,6 +1373,7 @@ export class GridEditsController {
     const undo = async () => {
       const back = await this._writeTimes(
         { entityId, uid, from: is, to: was, began: Date.now(), undoes: number },
+        source,
         undefined,
         { ...button, text: translations.retry },
       );
@@ -1363,7 +1382,6 @@ export class GridEditsController {
       }
     };
     const button = { text: translations.undo, run: () => void undo() };
-    const { event, color } = move.target;
     this._host.notifyUser({
       text: GridMove.movedMessage(
         move.times,
@@ -1379,33 +1397,76 @@ export class GridEditsController {
       action: button,
       event: { title: event.summary ?? '', color: color ?? 'var(--primary-color)' },
       about: EventMoves.aboutEvent(move.key),
-      box: this._whereabouts({ ...move.key, times: shown.times }, shown),
+      moved: { key: { ...move.key, times: shown.times }, event: source },
     });
+  }
+
+  /** What `offersMove` was last asked, and answered. */
+  private _offer?: { readonly asked: ReadonlyArray<unknown>; readonly answer: boolean };
+
+  /**
+   * Whether the card still shows an event it moved by its name and may change it, for the message that
+   * says so and offers Undo: its calendar may be private by now, or changes turned off. Asked as often
+   * as the page is drawn, so an answer is kept until something it depends on is another.
+   *
+   * @param event - The event as its calendar returned it
+   * @returns False where the message has to go
+   */
+  offersMove(event: Types.CalendarEventData): boolean {
+    const config = this._host.config();
+    const id = event._entityId ?? '';
+    const state = this._host.safeHass()?.states?.[id];
+    const verdicts = this._host.visibility();
+    const asked = [event, config, state?.attributes, verdicts];
+    if (this._offer && asked.every((each, at) => each === this._offer?.asked[at])) {
+      return this._offer.answer;
+    }
+    // A calendar Home Assistant doesn't know for the moment says so itself, once it is asked.
+    const changes =
+      config.allow_event_edit !== false &&
+      (!state || Writes.calendarSupports(this._host.safeHass(), id, Writes.UPDATE_EVENT_FEATURE));
+    const answer =
+      changes &&
+      EventUtils.processEvents([event], config).some(
+        (each) => !PrivateEvents.isPrivate(each) && !Visibility.entryHidden(each, verdicts),
+      );
+    this._offer = { asked, answer };
+    return answer;
   }
 
   /**
    * Finds where a moved event is drawn as often as it is asked, for the message about it to keep
-   * clear of: its own block, or the one it was dropped as until the card's events bring it. The block
-   * found is asked first, since a grid may hold hundreds.
+   * clear of, in whichever card says it: full size hands its message to the one that opened it. Its
+   * own block or row, or the block it was dropped as until the card's events bring it. What is found
+   * is asked first, since a card may hold hundreds.
    *
    * @param key - The event at its new times
-   * @param shown - The block it was dropped as
    * @returns Asks for its box in client coordinates, as far as the events area shows it
    */
-  private _whereabouts(key: GridMove.MoveKey, shown: NewShown): () => Box | undefined {
+  whereabouts(key: GridMove.MoveKey): () => Box | undefined {
     let last: Element | undefined;
     const draws = (block: Element): boolean => {
-      if (block.closest(`.${GridRender.NEW_EVENT_HOST_CLASS}`)) return this.newShown === shown;
+      if (block.closest(`.${GridRender.NEW_EVENT_HOST_CLASS}`)) {
+        const { moving, times } = this.newShown ?? {};
+        return (
+          moving?.key.uid === key.uid &&
+          moving.key.entityId === key.entityId &&
+          times !== undefined &&
+          Times.sameTimes(times, key.times)
+        );
+      }
       const event = Activation.tapTargetOn(block)?.event;
       if (!event) return false;
       return GridMove.isMoveOrigin(key, event._entityId, EventDetails.buildDetailEntry(event));
     };
     return () => {
       if (!last?.isConnected || !draws(last)) {
-        last = [...this._host.renderRoot().querySelectorAll('.grid-event')].find(draws);
+        last = [
+          ...this._host.renderRoot().querySelectorAll('.grid-event, .event-interactive'),
+        ].find(draws);
       }
       const area = this.daysArea()?.getBoundingClientRect();
-      const box = last?.getBoundingClientRect();
+      const box = (last?.closest('.event') ?? last)?.getBoundingClientRect();
       if (!area || !box) return undefined;
       const seen = {
         left: Math.max(box.left, area.left),
