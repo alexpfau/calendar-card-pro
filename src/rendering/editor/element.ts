@@ -11435,7 +11435,7 @@ export class CalendarCardProEditor extends LitElement {
       ViewConfig.listScroll(config.list?.scroll) === 'auto' &&
       show &&
       navigation &&
-      !ViewConfig.listCountsFromPage(ViewConfig.resolveEffectiveConfig(config, 'list'));
+      !ViewConfig.listKeepsPages(ViewConfig.resolveEffectiveConfig(config, 'list'));
     if (!endless) return nothing;
     return PageView.pageLine(this._string(ctx, 'hint.endless_columns'));
   }

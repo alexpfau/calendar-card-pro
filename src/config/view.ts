@@ -903,6 +903,19 @@ export function listCountsFromPage(
 }
 
 /**
+ * Whether List's columns turn by pages though they may scroll on: where {@link listCountsFromPage}, and
+ * for any limit on the days, however many a page has, since scrolling on would show more than that.
+ *
+ * @param config - Configuration already resolved for List
+ * @param isOut - Whether an entry's calendar is not on the card now
+ * @returns `true` where they do
+ */
+export const listKeepsPages = (
+  config: Types.Config,
+  isOut?: (entry: Types.EntityConfig) => boolean,
+): boolean => config.compact_days_to_show !== undefined || listCountsFromPage(config, isOut);
+
+/**
  * Whether an option is worth setting on the shared base rather than in a view block.
  *
  * 🚨 The answer is *more than one view*, not *any view*. The shared workspace exists to

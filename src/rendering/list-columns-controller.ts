@@ -679,7 +679,44 @@ export class ListColumnsController {
   /** Reads which columns are in view, and shows the line at the last one's foot. */
   private _showFoot(): void {
     const run = this._onTrack;
-    if (run && this._area) this._markFoot(this._area, run.top + run.size!.inView - 1);
+    if (!run || !this._area) return;
+    this._markFoot(this._area, run.top + run.size!.inView - 1);
+    if (this._list && this._veiled !== run.top) this._veil(this._list, run);
+  }
+
+  /** The first column in view as those around it were last kept from Tab. */
+  private _veiled: number | null = null;
+
+  /**
+   * Keeps Tab to the columns in view, and those out of it from a screen reader. The next one may show an
+   * edge, which can still be pressed.
+   */
+  private _veil(list: HTMLElement, run: ListRun): void {
+    const end = run.top + run.size!.inView;
+    const focused = run.held ? this._host.focusedInCard() : null;
+    let column = this._drawn!.run!.from;
+    for (const box of list.children) {
+      if (box.matches('.list-break')) column += 1;
+      const isIn = (column >= run.top && column < end) || box.contains(focused);
+      if (isIn || column === end) box.removeAttribute('aria-hidden');
+      else box.setAttribute('aria-hidden', 'true');
+      if (isIn) {
+        for (const each of box.querySelectorAll<HTMLElement>('[data-tab]')) {
+          const { tab } = each.dataset;
+          delete each.dataset.tab;
+          if (tab) each.setAttribute('tabindex', tab);
+          else each.removeAttribute('tabindex');
+        }
+      } else {
+        for (const each of box.querySelectorAll<HTMLElement>(FOCUSABLE)) {
+          const tab = each.getAttribute('tabindex') ?? '';
+          if (tab.startsWith('-')) continue;
+          each.dataset.tab = tab;
+          each.setAttribute('tabindex', '-1');
+        }
+      }
+    }
+    this._veiled = run.top;
   }
 
   /** Once columns that scroll on stand where they go: the area is bound, and what had focus has it. */
@@ -690,6 +727,7 @@ export class ListColumnsController {
     this._bind(area);
     this._arrive = null;
     run.sync();
+    this._veiled = null;
     this._showFoot();
     const month = run.dayRead.slice(0, 7);
     if (this._monthRead && month !== this._monthRead) {
@@ -704,6 +742,11 @@ export class ListColumnsController {
       // Its column has left the page: what is in view now has it.
       const next = target ?? (run.held ? null : (this._itemFrom(list, run.top) ?? area));
       (next as HTMLElement | null)?.focus({ preventScroll: true });
+    }
+    const focused = this._host.focusedInCard();
+    const column = focused && !run.held ? this._columnOf(list, focused) : null;
+    if (column !== null && (column < run.top || column >= run.top + run.size!.inView)) {
+      (this._itemFrom(list, run.top) ?? area).focus({ preventScroll: true });
     }
     measureEdges(area);
   }
@@ -1487,7 +1530,10 @@ export class ListColumnsController {
 
   /** Whether the author limits the days at all, unfolded or not, which keeps them to pages. */
   private get _limits(): boolean {
-    return this._countsFrom(false);
+    return ViewConfig.listKeepsPages(
+      ViewConfig.resolveEffectiveConfig(this._host.config(), 'list'),
+      (entry) => this._host.entryHidden(entry),
+    );
   }
 
   /**
@@ -1497,15 +1543,10 @@ export class ListColumnsController {
    * calendar the card shows nothing of limits nothing.
    */
   private get _readsWholeWindows(): boolean {
-    return this._countsFrom(this._host.isExpanded());
-  }
-
-  private _countsFrom(unfolded: boolean): boolean {
-    const config = ViewConfig.resolveEffectiveConfig(this._host.config(), 'list');
     return ViewConfig.listCountsFromPage(
-      config,
+      ViewConfig.resolveEffectiveConfig(this._host.config(), 'list'),
       (entry) => this._host.entryHidden(entry),
-      unfolded,
+      this._host.isExpanded(),
     );
   }
 
@@ -1599,11 +1640,6 @@ export class ListColumnsController {
     return this.runs && gatherPage(this._host, page);
   }
 
-  /** The calendars that failed next to the days drawn. */
-  get failures(): ReadonlyArray<string> {
-    return this._onTrack?.failures ?? [];
-  }
-
   /**
    * Hears that events may have changed, for the days held beside the page's own.
    *
@@ -1675,7 +1711,9 @@ function sameColumns(one: ListColumnsDraw, other: ListColumnsDraw): boolean {
         parts.map(({ day, from, to, cutPx }) => [dayKey(days[day]), from, to, cutPx]),
       ),
       run?.from,
-      [run?.before, run?.after].map((note) => note && [note.edge, note.column, +note.day]),
+      [run?.before, run?.after].map(
+        (note) => note && [note.edge, note.failed, note.column, +note.day],
+      ),
     ]);
   return other.run !== undefined && said(one) === said(other);
 }

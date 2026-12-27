@@ -60,7 +60,8 @@ line. A written `columns: 1` takes List in Columns away.
   keeps that height however much there is to show, unless you write a
   [`card_height`](/features/layout-appearance#card-dimensions-scrolling) of your own.
 - **Where nothing comes for a year,** a line says how far the card looked, such as "No events found until
-  December 2027". With `show_empty_days` the days go on.
+  December 2027". With `show_empty_days` the days go on. If a calendar couldn't be loaded there, the line names it
+  instead, with **Retry**.
 - **`auto` keeps columns from 250 to 400 pixels wide:** two on a tablet held upright, three or more on a
   wider card.
 
@@ -80,7 +81,7 @@ agenda:
 The card is then as low as its events allow. Where they need more columns than are in view, a line at the foot says
 so, such as "Fri continues ›", and the arrows turn to the first day you haven't seen in full.
 
-A card with compact limits, `skip_first_events` or `latest_first` shows its days this way too, and so does one without
+A card with any compact limit, `skip_first_events` or `latest_first` shows its days this way too, and so does one without
 the toolbar's [date navigation](/features/header-toolbar#paging-through-dates).
 
 ### When the List Keeps One Column
@@ -106,7 +107,7 @@ agenda:
 ::: details Keys, Long Events & the To-do Sidebar
 
 - **With the keyboard,** ← and → scroll by a column while the columns have focus. Home goes back to where the card
-  opens, and End to the last column loaded. Tab goes through the events in reading order.
+  opens, and End to the last column loaded. Tab goes through the events in view, and then on to what follows the days.
 - **An event taller than a column** is cut at its foot. **Show all** opens its details.
 - **Dates stand at the top** of their day, whatever `date_vertical_alignment` says.
 - **An event over several days** stands on the day it began, and once more where the card opens while it runs.

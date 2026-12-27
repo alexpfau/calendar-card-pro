@@ -2496,6 +2496,7 @@ class CalendarCardPro extends LitElement {
         return composed;
       },
       emptyAsLoaded: () => Localize.getTranslations(this.effectiveLanguage).noEventsLoaded,
+      calendarsShown: () => this._calendarsShown,
       daysToStart: (smooth) => {
         this._reading.forget();
         if (this._yearDrawn) return;
@@ -4419,11 +4420,16 @@ class CalendarCardPro extends LitElement {
    * @returns True where one answered
    */
   private _shownCalendarAnswered(): boolean {
+    const failed = new Set(this._failedEntities);
+    return this._calendarsShown.some((entityId) => !failed.has(entityId));
+  }
+
+  /** The calendars neither a visibility condition nor the filter keeps off the card. */
+  private get _calendarsShown(): string[] {
     const hidden = this._visibility.calendars;
     const filterHides = this._addEventHiddenIds;
-    const failed = new Set(this._failedEntities);
-    return EventUtils.calendarEntityIds(this.config.entities).some(
-      (entityId) => !failed.has(entityId) && !hidden.has(entityId) && !filterHides.has(entityId),
+    return EventUtils.calendarEntityIds(this.config.entities).filter(
+      (entityId) => !hidden.has(entityId) && !filterHides.has(entityId),
     );
   }
 
@@ -12666,8 +12672,8 @@ class CalendarCardPro extends LitElement {
             ),
             originOf(button),
           ),
-        failed: () => ({
-          names: (this._listColumns?.failures ?? [])
+        failed: (ids) => ({
+          names: ids
             .map((id) => CalendarNames.failedCalendarName(id, this.config, this.hass))
             .join(Localize.getTranslations(this.effectiveLanguage).separator),
           retry: () => void this.refreshEvents(),
@@ -12702,13 +12708,13 @@ class CalendarCardPro extends LitElement {
   private _loadedPage(): LoadedDays | null {
     const window = this.isInitialLoad ? null : this._pages.loadedDays();
     if (!window) return null;
-    const { events } = this;
-    const emptyDays = this._emptyDays;
+    const { events, _failedEntities: failed } = this;
     const was = this._loadedOnce;
-    if (was?.events === events && was.window === window && was.page.emptyDays === emptyDays) {
+    if (was?.events === events && was.window === window && was.page.failed === failed) {
       return was.page;
     }
-    const page = { first: window.start, days: window.days, events, emptyDays };
+    const missing = failed.filter((id) => this._drawnLoadedAt[id] === undefined);
+    const page = { first: window.start, days: window.days, events, failed, missing };
     this._loadedOnce = { events, window, page };
     return page;
   }

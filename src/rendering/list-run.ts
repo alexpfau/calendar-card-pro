@@ -101,7 +101,7 @@ export class ListRun {
   /** Each day's heights at the width the columns have. */
   private _heights = new Map<string, ReadDay>();
   private _gap = 0;
-  /** What stands above a day, by what parts it from the day before. */
+  /** What stands above a day, by what parts it from the day before or from the heading. */
   private _leads = new Map<string, number>();
 
   /** The row everything is filled from, and the number of its column. */
@@ -228,12 +228,28 @@ export class ListRun {
    * as well while the next day that has something stands first.
    */
   get dayRead(): string {
+    if (this._top === this._bareStart) return this._begun;
     const place = this.placeAt(Math.min(this._high, Math.max(this._low, this._top)));
     if (!place) return this._pin?.place.day ?? this._home;
     if (place.row > 0) return place.day;
     const first = this._at.get(place.day)!;
-    const from = [this._pageDay, this._days.from ?? this._home, this._home];
-    return from.find((day) => this._firstFrom(day) === first) ?? place.day;
+    const from = [this._pageDay, this._begun, this._home];
+    return from.find((day) => this._startFrom(day) === first) ?? place.day;
+  }
+
+  /** The day the reader was put on last. */
+  private get _begun(): string {
+    return this._days.from ?? this._home;
+  }
+
+  /**
+   * The column that day stands for while none from there on has anything: the one after every day known,
+   * with the note of what is being loaded or was not found. Null where one has.
+   */
+  private get _bareStart(): number | null {
+    const known = this._known;
+    const isBare = !known || this._startFrom(this._begun) === known.days.length;
+    return isBare && (!known || this._unfilled(1) === 0) ? this._high + 1 : null;
   }
 
   /** The first day known from a date on, by its place among them, or how many there are. */
@@ -248,6 +264,13 @@ export class ListRun {
     return low;
   }
 
+  /** The same for a day a List would start with, or -1 where the days known don't reach it. */
+  private _startFrom(date: string): number {
+    const [first, end] = [this._known!.first, this._known!.end].map(getLocalDateKey);
+    const isKnown = date === first || (date > first && date < end);
+    return isKnown ? this._firstFrom(date) : -1;
+  }
+
   /** The day the card opens on. */
   private get _homeKey(): string {
     return getLocalDateKey(this._host.homeWindowStart(new Date()));
@@ -255,8 +278,14 @@ export class ListRun {
 
   /** Whether the card stands where it opens. */
   get atStart(): boolean {
-    const place = this.placeAt();
-    return !place || (place.row === 0 && this._at.get(place.day) === this._firstFrom(this._home));
+    if (this._top === this._bareStart) return this._begun === this._home;
+    return this._columns.size > 0 ? this._startsWith(this._home) : this.dayRead === this._home;
+  }
+
+  /** Whether the first column in view starts with the day read for a date. */
+  private _startsWith(date: string): boolean {
+    const part = this._columns.get(this._top)?.parts[0];
+    return part?.from === 0 && this._at.get(part.key) === this._startFrom(date);
   }
 
   /** The days in view, first to last, or null before any are. */
@@ -330,7 +359,8 @@ export class ListRun {
 
   /** The row that stands first in view now, whether or not a hand has the columns. */
   private _readNow(): RowPlace | null {
-    return this.placeAt(Math.min(this._high, Math.max(this._low, this._edge)));
+    const number = this._near;
+    return this.placeAt(number) ?? (number > this._high ? { day: this._begun, row: 0 } : null);
   }
 
   private get _pageDay(): string {
@@ -366,8 +396,11 @@ export class ListRun {
   private _look(): void {
     const page = this._host.pageShown();
     const home = this._homeKey;
+    // One that stands where the reader was put stays on that day, whatever comes in before or on it.
+    const stays =
+      !this._track.held && (this._top === this._bareStart || this._startsWith(this._begun));
     const number = this._near;
-    const place = this.placeAt(number);
+    const place = stays ? { day: this._begun, row: 0 } : this._readNow();
     const turned = page === this._host.pageRequested() && page !== this._page;
     // Midnight takes a card along that stands at its start, and moves no other.
     const passed = page === null && home !== this._home && (this._home === '' || this.atStart);
@@ -379,6 +412,9 @@ export class ListRun {
 
     this._known = this._days.daysAround(this.dayRead);
     this._at = new Map(this._known.days.map((day, at) => [dayKey(day), at]));
+    if (stays && this._top !== this._bareStart && !this._startsWith(this._begun)) {
+      this._fillFrom(this._top, { day: this._begun, row: 0 });
+    }
     if (this._columns.size === 0) return;
     this._drop();
     if (this._changesFrom(this._low) <= this._high) this._keepInView(number, place);
@@ -386,6 +422,7 @@ export class ListRun {
 
   /** The filled column nearest to where a hand has the left edge. */
   private get _near(): number {
+    if (this._edge === this._bareStart) return this._edge;
     return Math.min(this._high, Math.max(this._low, this._edge));
   }
 
@@ -410,7 +447,7 @@ export class ListRun {
    */
   private _changesFrom(first: number): number {
     const { days } = this._known!;
-    const start = this._firstFrom(this._home);
+    const start = this._startFrom(this._home);
     let at = -1;
     let row = 0;
     for (let number = first; number <= this._high; number += 1) {
@@ -433,7 +470,7 @@ export class ListRun {
    * @param number - The first column of which anything is in view
    * @param place - Its first row
    */
-  private _keepInView(number: number, place = this.placeAt(number)): void {
+  private _keepInView(number: number, place = this._readNow()): void {
     const end = Math.min(this._high + 1, number + this._size!.inView + 2);
     let first = number;
     while (first < end && !this._columns.get(first)!.stood) first += 1;
@@ -493,26 +530,31 @@ export class ListRun {
   private _partingOf(at: number): string {
     const { days } = this._known!;
     const day = days[at];
-    if (this._startDays.has(dayKey(day))) return 'first';
+    const start = this._startDays.get(dayKey(day));
     const before = days[at - 1];
-    if (!before) return '';
-    const year = Zone.year(new Date(day.timestamp)) !== Zone.year(new Date(before.timestamp));
+    const from = start ?? (before && new Date(before.timestamp));
+    if (!from) return '';
+    const date = new Date(day.timestamp);
     return [
-      day.weekNumber !== before.weekNumber && 'week',
-      day.monthNumber !== before.monthNumber && 'month',
-      year && 'year',
+      start && 'first',
+      !start && day.weekNumber !== before.weekNumber && 'week',
+      Zone.month(date) !== Zone.month(from) && 'month',
+      Zone.year(date) !== Zone.year(from) && 'year',
     ]
       .filter(Boolean)
       .join();
   }
 
-  /** The first day from the card's start on, and from where the reader was put last. */
-  private get _startDays(): ReadonlySet<string> {
+  /**
+   * The first day from the card's start on, and from where the reader was put last, each with the date it
+   * is read for, which the heading names.
+   */
+  private get _startDays(): ReadonlyMap<string, Date> {
     const { days } = this._known!;
-    return new Set(
-      [this._home, this._days.from ?? this._home].flatMap((date) => {
-        const day = days[this._firstFrom(date)];
-        return day ? [dayKey(day)] : [];
+    return new Map(
+      [this._home, this._begun].flatMap((date) => {
+        const day = days[this._startFrom(date)];
+        return day ? [[dayKey(day), Paging.pageStart(date)] as const] : [];
       }),
     );
   }
@@ -530,7 +572,7 @@ export class ListRun {
         read.set(day, its);
         return its;
       },
-      starts: this._firstFrom(this._home),
+      starts: this._startFrom(this._home),
     };
     const take = (number: number, { parts, full }: Flow.FilledColumn) =>
       this._columns.set(number, {
@@ -543,8 +585,8 @@ export class ListRun {
         full,
       });
 
-    // One the days ended in may hold more by now.
-    if (this._columns.get(this._high)?.full === false) {
+    // One the days ended in may hold more by now; one they begin in ends where it did.
+    if (this._high >= pin.number && this._columns.get(this._high)?.full === false) {
       this._columns.delete(this._high);
       this._high -= 1;
     }
@@ -574,7 +616,7 @@ export class ListRun {
       const column = Flow.fillBackward(flow, at, this._inner);
       this._done.low = !column.full;
       // What isn't full yet may still move, so it is drawn once it is, or where nothing more comes.
-      if (column.parts.length === 0 || (!column.full && before === 'more')) break;
+      if (column.parts.length === 0 || (!column.full && before.edge === 'more')) break;
       this._low -= 1;
       take(this._low, column);
       if (!column.full) break;
@@ -585,15 +627,24 @@ export class ListRun {
   private _note(direction: -1 | 1): EdgeNote | undefined {
     const known = this._known!;
     if (!(direction < 0 ? this._done.low : this._done.high)) return undefined;
-    const edge = direction < 0 ? known.before : known.after;
+    const past = direction < 0 ? known.before : known.after;
     const day = direction < 0 ? known.first : addDays(known.end, -1);
     const outer = direction < 0 ? this._low : this._high;
     const column = this._columns.get(outer);
-    // With no day at all, one says it for both.
-    if (!column) return direction < 0 ? undefined : { edge, column: outer + 1, day };
-    const joins = direction < 0 ? edge !== 'more' : !column.full;
+    // With no day at all, one says it for both, and that a calendar failed before anything else.
+    if (!column) {
+      if (direction < 0) return undefined;
+      const failed = [...new Set([...known.before.failed, ...past.failed])];
+      return { ...(failed.length > 0 ? { edge: 'failed', failed } : past), column: outer + 1, day };
+    }
+    // Above a day a List would start with it would move that day down as it comes.
+    const [{ key, from }] = column.parts;
+    const joins =
+      direction < 0
+        ? past.edge !== 'more' && !(from === 0 && this._startDays.has(key))
+        : !column.full && this._bareStart === null;
     const shared = joins && this._heightOf(column) + NOTE <= this._inner;
-    return { edge, column: shared ? outer : outer + direction, day };
+    return { ...past, column: shared ? outer : outer + direction, day };
   }
 
   private get _inner(): number {
@@ -622,7 +673,8 @@ export class ListRun {
     const start = [...this._columns].flatMap(([number, { parts }]) =>
       parts[0]?.from === 0 && starts.has(parts[0].key) ? [number] : [],
     );
-    return { first, last: Math.max(first, end - this._size.inView + 1, ...start) };
+    const bare = this._bareStart ?? first;
+    return { first, last: Math.max(first, bare, end - this._size.inView + 1, ...start) };
   }
 
   /** The column to rest on where a hand or a key asks for one. */
@@ -784,7 +836,8 @@ export class ListRun {
       const column = this._columns.get(number);
       if (column) column.stood = true;
     }
-    if (!this._track.held) this._relay();
+    // Laid anew they are scrolled to once drawn there, with as far to go as that takes.
+    if (!this._track.held && this._relay()) return;
     this._payOwed();
     this._track.syncTrack(this._top);
     if (!this._wide && this._widens === undefined) {
@@ -806,15 +859,20 @@ export class ListRun {
   /** Whether the columns rest on another day than the card's page starts with. */
   private _settles(): boolean {
     if (this._track.held || this._host.pageRequested() !== this._host.pageShown()) return false;
-    return this._columns.has(this._top) && this.dayRead !== this._pageDay;
+    const stands = this._columns.has(this._top) || this._top === this._bareStart;
+    return stands && this.dayRead !== this._pageDay;
   }
 
-  /** Lays the track anew at rest where its end is near, or where its first column is known. */
-  private _relay(): void {
+  /**
+   * Lays the track anew at rest where its end is near, or where its first column is known.
+   *
+   * @returns Whether it did, and asked for a draw
+   */
+  private _relay(): boolean {
     const near = this._top < RUN.margin || this._top > RUN.track - RUN.margin;
-    const ends = this._known!.before !== 'more' && this._done.low;
+    const ends = this._known!.before.edge !== 'more' && this._done.low;
     const by = ends ? this._ends.first : near ? this._top - RUN.track / 2 : 0;
-    if (by === 0) return;
+    if (by === 0) return false;
     const columns = [...this._columns].map(([number, column]) => [number - by, column] as const);
     this._columns = new Map(columns);
     this._low -= by;
@@ -826,6 +884,7 @@ export class ListRun {
     if (this._owes !== null) this._owes -= by;
     this._track.jump();
     this._host.requestUpdate();
+    return true;
   }
 
   /** Asks for more days where too few are left on either side of those in view. */
@@ -840,16 +899,29 @@ export class ListRun {
           ? this._high - (this._top + inView - 1) + this._unfilled(1)
           : this._top - this._low + this._unfilled(-1);
       // On a quiet calendar a screen may be years, of which one is far enough ahead.
-      if (left < 0 || (left < screens * inView && this._daysPast(direction) < RUN_LOADS.most)) {
+      if (left < 0 || (left < screens * inView && this._daysPast(direction) <= RUN_LOADS.quiet)) {
         this._days.extend(direction, this._perDay(direction) / inView, hurries);
       }
     }
     if (this._track.held) return;
-    // Two screens more than are asked for stay, so that turning around asks for nothing again.
-    const spare = (AHEAD.onward + 2) * inView;
-    const low = this._columns.get(this._top - spare)?.parts[0]?.key;
-    const high = this._columns.get(this._top + inView + spare)?.parts[0]?.key;
-    this._days.keep(low, high);
+    this._days.keep(this._farthest(-1), this._farthest(1));
+    // What was read of days let go of goes with them.
+    for (const key of this._heights.keys()) if (!this._at.has(key)) this._heights.delete(key);
+  }
+
+  /** The farthest day worth keeping on one side: some screens on, and no more days than a search takes. */
+  private _farthest(direction: -1 | 1): Date {
+    const { days } = this._known!;
+    const { start, days: count } = this.inView!;
+    const edge = direction > 0 ? addDays(start, count) : start;
+    const limit = addDays(edge, direction * (RUN_LOADS.quiet + 1));
+    let at = this._firstFrom(getLocalDateKey(edge)) - (direction > 0 ? 0 : 1);
+    let screens = 0;
+    for (; days[at] && screens < AHEAD.kept; at += direction) {
+      screens += this._about([days[at]]) / this._size!.inView;
+    }
+    const day = days[at] ? Paging.pageStart(dayKey(days[at])) : limit;
+    return direction > 0 === day < limit ? day : limit;
   }
 
   /** How many days are known past those in view on one side. */
@@ -961,18 +1033,19 @@ export class ListRun {
     const owed = this._owes;
     const back = owed < this._top;
     if (to !== this._top) this._track.moveTo((this._top = this._edge = to));
-    if (to === owed || (back ? before : after) !== 'more') this._owes = null;
+    if (to === owed || (back ? before : after).edge !== 'more') this._owes = null;
   }
 
   /** Back to where the card opens, its page being the card's own already. */
   toStart(): void {
     if (!this._size) return;
     this._owes = null;
-    const start = this._firstFrom(this._home);
-    const at = [...this._columns].find(
-      ([, { parts }]) => parts[0]?.from === 0 && this._at.get(parts[0].key) === start,
-    );
-    if (at) this.goTo(at[0], true);
+    const start = this._startFrom(this._home);
+    const [at] =
+      [...this._columns].find(
+        ([, { parts }]) => parts[0]?.from === 0 && this._at.get(parts[0].key) === start,
+      ) ?? (this._begun === this._home ? [this._bareStart] : []);
+    if (typeof at === 'number') this.goTo(at, true);
     else {
       this._startAt(this._home);
       this._host.requestUpdate();
@@ -1001,11 +1074,6 @@ export class ListRun {
     return this._days.heldEvents;
   }
 
-  /** The calendars that failed next to the days known. */
-  get failures(): ReadonlyArray<string> {
-    return this._days.heldFailures();
-  }
-
   /** Hears that events may have changed. */
   eventsChanged(load: 'live' | 'reload', afterWrite?: number): void {
     this._days.daysChanged(load, afterWrite);
@@ -1023,8 +1091,11 @@ export class ListRun {
   }
 }
 
-/** How many screens are held at least past the one being read: the way the reader goes, and the other. */
-const AHEAD = { onward: 2, behind: 1 } as const;
+/**
+ * How many screens are held at least past the one being read, the way the reader goes and the other, and
+ * from how many on what is there is let go of.
+ */
+const AHEAD = { onward: 2, behind: 1, kept: 3 } as const;
 
 const drawnRows = new WeakMap<Types.EventsByDay, string>();
 

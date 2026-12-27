@@ -4,6 +4,7 @@
  * is always drawn from its own month's load, so an event two loads hold is never drawn twice.
  */
 
+import type { LoadedDays } from './list-days';
 import type { EmptyDays } from './month';
 import type { PageLoad } from './month-controller';
 import * as Types from '../config/types';
@@ -54,6 +55,8 @@ interface HeldMonth extends HeldSpan {
   waits: boolean;
   /** Whether it is to be asked for, once fewer others are on their way. */
   due: boolean;
+  /** How, where that is again for what may have changed. */
+  again?: { readonly load: EventUtils.EventLoad; readonly afterWrite?: number };
   /** Lets go of the live subscriptions it follows. */
   releases: ReadonlyArray<(linger: number) => void>;
   /** The live changes it last loaded for, so one it can't settle isn't loaded for again. */
@@ -65,12 +68,7 @@ interface HeldMonth extends HeldSpan {
   /** Its events as List's columns take them (`heldEventsOf`). */
   loaded?: {
     readonly from: Types.EventFetchResult;
-    readonly load: {
-      readonly first: Date;
-      readonly days: number;
-      readonly events: Types.CalendarEventData[];
-      readonly emptyDays: EmptyDays;
-    };
+    readonly load: LoadedDays;
   };
 }
 
@@ -219,6 +217,11 @@ export class MonthsHeld {
   /** The time zone those are of. */
   private _zone = Zone.currentRevision();
   private _liveTimer?: ReturnType<typeof setTimeout>;
+  /** What is held, the one being read first, and whether the reader rests there. */
+  private _order: { readonly keys: ReadonlyArray<string>; readonly rests: boolean } = {
+    keys: [],
+    rests: false,
+  };
 
   constructor(private readonly _host: MonthsHeldHost) {}
 
@@ -235,6 +238,7 @@ export class MonthsHeld {
     if (this._zone !== Zone.currentRevision()) this._underWay.clear();
     this._zone = Zone.currentRevision();
     const keys = new Set(spans.map(keyOf));
+    this._order = { keys: [...keys], rests };
     for (const [key, month] of this._months) {
       if (!keys.has(key)) this._drop(key, month);
     }
@@ -289,7 +293,9 @@ export class MonthsHeld {
     if (month.joins === 'page' && others.some(({ due, waits }) => due || waits)) return;
     const ahead = [...this._underWay.values()].filter((other) => !other).length;
     if (rested ? this._underWay.size > BESIDE : ahead >= AHEAD) return;
-    this._ask(month, 'network');
+    const { load = 'network', afterWrite } = month.again ?? {};
+    month.again = undefined;
+    this._ask(month, load, afterWrite);
     this._underWay.set(month.asked!, rested);
   }
 
@@ -425,33 +431,17 @@ export class MonthsHeld {
    * @param span - The days
    * @returns Them, the same object until they are loaded again, or undefined until they are there
    */
-  heldEventsOf(span: HeldSpan):
-    | {
-        readonly first: Date;
-        readonly days: number;
-        readonly events: Types.CalendarEventData[];
-        readonly emptyDays: EmptyDays;
-      }
-    | undefined {
+  heldEventsOf(span: HeldSpan): LoadedDays | undefined {
     const month = this._months.get(keyOf(span));
     const result = month?.result;
     if (!month || !result) return undefined;
     if (month.loaded?.from !== result) {
       const { first, days } = month;
-      const emptyDays = emptyDaysOf(month, result);
-      month.loaded = { from: result, load: { first, days, events: result.events, emptyDays } };
+      const { events, failedEntities: failed = [], lastSuccess = {} } = result;
+      const missing = failed.filter((id) => lastSuccess[id] === undefined);
+      month.loaded = { from: result, load: { first, days, events, failed, missing } };
     }
     return month.loaded.load;
-  }
-
-  /**
-   * The calendars that failed as some days were loaded.
-   *
-   * @param span - The days
-   * @returns Their entity ids
-   */
-  heldFailuresOf(span: HeldSpan): ReadonlyArray<string> {
-    return this._months.get(keyOf(span))?.result?.failedEntities ?? [];
   }
 
   /**
@@ -477,11 +467,26 @@ export class MonthsHeld {
   heldMonthsChanged(load: 'live' | 'reload', afterWrite?: number): void {
     if (this._months.size === 0) return;
     if (load === 'reload') {
-      for (const month of this._months.values()) this._ask(month, load, afterWrite);
+      for (const month of this._months.values()) {
+        // What is on its way may be from before.
+        month.asked = undefined;
+        month.waits = false;
+        month.due = true;
+        month.again = { load, afterWrite };
+      }
+      this._askInOrder();
       return;
     }
     clearTimeout(this._liveTimer);
     this._liveTimer = setTimeout(() => this._takeLive(), 0);
+  }
+
+  /** Asks for those due, the one being read first and the rest as far as few are on their way. */
+  private _askInOrder(): void {
+    this._order.keys.forEach((key, index) => {
+      const month = this._months.get(key);
+      if (month) this._askDue(month, this._order.rests && index === 0);
+    });
   }
 
   private _takeLive(): void {
@@ -494,8 +499,10 @@ export class MonthsHeld {
       const drift = EventUtils.liveDrift(hass, month.load.config, result.raw, failed).join();
       if (!drift || drift === month.drift) continue;
       month.drift = drift;
-      this._ask(month, 'live');
+      month.due = true;
+      month.again ??= { load: 'live' };
     }
+    this._askInOrder();
   }
 
   /** Lets go of every month, as the card draws no list of them or leaves the page. */

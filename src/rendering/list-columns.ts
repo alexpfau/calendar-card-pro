@@ -37,8 +37,7 @@ export interface DrawnPart {
 }
 
 /** What lies past the days drawn at one end, where they scroll on: a line in a column of theirs. */
-export interface EdgeNote {
-  readonly edge: RunEdge;
+export interface EdgeNote extends RunEdge {
   /** The column it stands in, by its number. */
   readonly column: number;
   /** The outermost day looked at. */
@@ -59,8 +58,8 @@ export interface ListColumnsDraw {
   readonly run?: {
     /** The number of the first column. */
     readonly from: number;
-    /** The days a List would start with, by their dates. */
-    readonly starts: ReadonlySet<string>;
+    /** The days a List would start with, by their dates, and the one it would name above each. */
+    readonly starts: ReadonlyMap<string, Date>;
     readonly before?: EdgeNote;
     readonly after?: EdgeNote;
   };
@@ -78,8 +77,11 @@ export interface ListColumnsContext {
   readonly headingMonth?: Date;
   /** Opens an item's details, for one drawn cut. */
   readonly openEvent: (event: Types.CalendarEventData, button: HTMLElement) => void;
-  /** The calendars that failed next to the days drawn, and asking for them again. */
-  readonly failed?: () => { readonly names: string; readonly retry: () => void };
+  /** What to say of calendars that failed next to the days drawn, and asking for them again. */
+  readonly failed?: (ids: ReadonlyArray<string>) => {
+    readonly names: string;
+    readonly retry: () => void;
+  };
 }
 
 /**
@@ -207,14 +209,14 @@ function renderFoot(
  * far as was looked and no further, or which calendars failed.
  */
 function renderNote(
-  { edge, day }: EdgeNote,
+  { edge, failed: ids, day }: EdgeNote,
   earlier: boolean,
   { language, hass, failed }: ListColumnsContext,
 ): TemplateResult {
   const strings = Localize.getTranslations(language);
   const says = (text: string) =>
     TextDirection.inLanguageDirection(text, TextDirection.languageMark(language, hass));
-  const failure = edge === 'failed' ? failed?.() : undefined;
+  const failure = edge === 'failed' ? failed?.(ids) : undefined;
   if (failure) {
     return html`<div class="list-note">
       <span>${says(`${strings.loadFailed} ${failure.names}`)}</span>
@@ -238,23 +240,25 @@ function renderNote(
 
 /**
  * What stands above a day where the days scroll on. One a List would start with has what a List's first
- * day has, whichever days come in before it. A new year is said by its month, and so is every month on a
- * card whose dates don't name theirs, since the next day may be months away.
+ * day has, whichever days come in before it. A month is named by itself and its year, which no date
+ * says: the first of another year than the day before it, or than the heading names, and on a card whose
+ * dates don't name their month every other one too, since the next day may be months away.
  */
 function runDayLead(
   days: Types.EventsByDay[],
   at: number,
-  starts: ReadonlySet<string>,
+  starts: ReadonlyMap<string, Date>,
   top: boolean,
   { config, language, hass }: ListColumnsContext,
 ): ListDayLead {
   const day = days[at];
   const date = new Date(day.timestamp);
-  if (starts.has(dayKey(day))) return listDayLead([day], 0, config, language, hass, date);
+  const start = starts.get(dayKey(day));
   const before = days[at - 1] as Types.EventsByDay | undefined;
-  if (!before) return listDayLead([day, day], 1, config, language, hass, undefined, false, true);
-  const isNewYear = Zone.year(date) !== Zone.year(new Date(before.timestamp));
-  const says = isNewYear || (!config.show_month && day.monthNumber !== before.monthNumber);
+  const from = start ?? (before && new Date(before.timestamp));
+  if (!from) return listDayLead([day, day], 1, config, language, hass, undefined, false, true);
+  const isNewYear = Zone.year(date) !== Zone.year(from);
+  const says = isNewYear || (!config.show_month && Zone.month(date) !== Zone.month(from));
   const drawn = says
     ? {
         ...config,
@@ -267,7 +271,10 @@ function runDayLead(
         }),
       }
     : config;
-  return listDayLead([before, day], 1, drawn, language, hass, undefined, false, top);
+  if (start) return listDayLead([day], 0, drawn, language, hass, says ? undefined : start);
+  // By its number alone the same month of another year would be no other.
+  const other = isNewYear ? { ...before!, monthNumber: NaN } : before!;
+  return listDayLead([other, day], 1, drawn, language, hass, undefined, false, top);
 }
 
 /** A part of a day, or a whole one, with what stands above it. */
@@ -275,7 +282,7 @@ function renderPart(
   { part, top, bottom, opens }: Extract<Item, { readonly part: DrawnPart }>,
   days: Types.EventsByDay[],
   context: ListColumnsContext,
-  starts?: ReadonlySet<string>,
+  starts?: ReadonlyMap<string, Date>,
 ): TemplateResult {
   const { config, language, hass, weatherForecasts, eventsTappable, dayAdd } = context;
   const day = days[part.day];
