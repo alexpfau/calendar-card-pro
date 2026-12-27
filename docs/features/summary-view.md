@@ -2,7 +2,8 @@
 
 A summary shows each day of the week ahead in a line or a few: who has what, when, and "+N" for
 whatever has no room. It suits a small card, or a corner of a bigger dashboard, where a glance
-should tell you what the days hold and a press shows the rest.
+should tell you what the days hold and a press shows the rest. On a card with a height of its own it
+[scrolls on through the days](#scrolling-through-the-days).
 
 ## 📝 Each Day in Short Lines
 
@@ -80,6 +81,45 @@ In the visual editor it is **Lines per Day**, on Agenda's **How It Opens**, unde
   before a time does, and a time before a title.
 - **Between a day's lines** the room is `event_gap`, and above and below them `event_spacing`.
 
+## 📜 Scrolling Through the Days
+
+On a card with a set height, a summary fills it with days and scrolls on without an end, through the
+coming days and back through the past ones:
+
+```yaml
+agenda:
+  mode: summary
+card_height: 480px
+```
+
+| Option                      | Type   | Default | Description                                                                                                                                        |
+| --------------------------- | ------ | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `agenda → summary → scroll` | string | `auto`  | `auto` fills a height the card is given with days and scrolls on through them. `off` shows the days of `days_to_show`, page by page, in any height |
+
+In the visual editor it is **Scroll Through Dates**, on Agenda's **How It Opens**, under **Modes**.
+
+- **A set height** is a [`card_height`](/features/layout-appearance#card-dimensions-scrolling) or `height`, the rows
+  chosen in a Sections dashboard's **Layout** tab, a panel view, or full size.
+- **Only a height the card is given makes it scroll on;** a maximum just limits how tall its days make it. Without a set
+  height a summary shows the days of `days_to_show`, on a phone as on a wide card.
+- **The heading** names the days in view. ‹ and › turn by as many as fit, **Today** comes back to where the card opens,
+  and a day picked, or one a search found, goes to the top.
+- **Where nothing comes for a year,** a line says how far the card looked, such as "No events found until
+  December 2027". With `show_empty_days` the days go on. If a calendar couldn't be loaded there, the line names it
+  instead, with **Retry**.
+
+A card with `skip_first_events`, `latest_first` or a calendar's own `compact_events_to_show` keeps pages, and so
+does one without the toolbar's [date navigation](/features/header-toolbar#paging-through-dates).
+
+::: details Keys & Long Events
+
+- **With the keyboard,** Tab goes to the days, where the arrow keys and Page Up and Page Down scroll. Home and End go to
+  the first and the last day of the month, and Enter to the first event in view. Tab goes on through the events in view.
+- **An event over several days** stands on the day it began, and once more where the card opens while it runs.
+- **What is over today** is in "+N", as on a page. The days before list what they had.
+
+:::
+
 ## 🧳 Events Over Several Days
 
 A trip or a school break stands once, as in [List](/features/multi-day-events), so it doesn't take a
@@ -115,5 +155,5 @@ to the summary.
 Each event and to-do is pressed on its own, as everywhere on the card, and opens its
 [details](/features/actions#event-details) unless `event_tap_action` says otherwise.
 
-**→ [Agenda in the configuration reference](/reference/configuration#agenda)** — both options, and
+**→ [Agenda in the configuration reference](/reference/configuration#agenda)** — all its options, and
 [what a summary leaves out](/reference/configuration#in-summary).

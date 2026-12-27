@@ -579,6 +579,29 @@ days, order, separators, paging and to-dos are List's. The mode is a flag in Lis
   before "+N" beside the date there, or on the items' last line where the date leaves too little
   (`data-on-line`).
 
+### A Summary That Scrolls On
+
+In a height it is given a Summary fills it with days and scrolls on without an end (`agenda.summary.scroll`), or
+keeps its pages: with `off`, without a set height, without navigation, and with what counts from a page's first day
+(`SummaryRun.runs`, `ViewConfig.listCountsFromPage`). A `card_max_height` is no set height: the card would always be as tall as it.
+`rendering/summary-run.ts` › `SummaryRun` answers the same calls as List's endless columns, so the card and the pages
+ask whichever of the two runs (`_daysRun`), and it owns little beside what it joins:
+
+- **The days are `ListDays`,** the page and the loads around it, as the columns have them, with the same bounds.
+- **What scrolls them is `MonthDays`,** the Day List's. It keeps the day being read where it is as days come and go
+  above it by the room it leaves over the first, never by a scroll of its own, which would stop a finger's momentum.
+  `DayParts` says what differs from a month's days: no pinned names, a day resting 8px under the top, and room below
+  the days only as long as one brought to the top needs it.
+- **Drawn are the days in view,** and one and a half views on either side once the browser has painted. The heights
+  are the browser's, so nothing is measured beforehand. A quiet calendar's view may span years, so the loads ahead are
+  bounded by days too (`RUN_LOADS.quiet`).
+- **A day is what a page draws** (`renderDay`), with its own rule before it. Which lines an event over several days may
+  stand on is worked out over all the days known, whether or not they are drawn (`SummaryController.places`).
+- **A turn waits for its days** (`_owes`): ‹ and › pressed before a load came in are made once it has. A scroll by
+  hand drops them.
+- **A height of nothing,** such as a percentage in a card that grows, has no room for a day, and the card keeps its
+  pages there until it is another width or configuration (`_boundless`).
+
 ## ⏭️ Now & Next
 
 Two lines between the header and the days, outside what scrolls (`now_next`). `_nowNext` decides
