@@ -306,6 +306,7 @@ const KIT_SHAPES: Readonly<Record<number, readonly string[]>> = {
   250: ['fcf9e2283d8a8231'],
   // The words of the keyboard's own controls, and the role of a named area that scrolls (784).
   251: ['5b33bed327363d37'],
+  252: ['0884f275aee7fc24'],
 };
 
 describe('the kit version', () => {

@@ -165,6 +165,9 @@ export class ModesController {
   /** What a press in the menu came to, for the page it was made on. */
   private _said: { readonly text: string; readonly page: string | null } | null = null;
 
+  /** The mode the lists were opened beside, and its name then, until the card has drawn itself again. */
+  private _besideLists: { readonly mode: PickableMode; readonly name: string } | null = null;
+
   //---------------------------------------------------------------------------
   // THE CONFIGURATION
   //---------------------------------------------------------------------------
@@ -800,6 +803,26 @@ export class ModesController {
     const said = this._said;
     if (!said || said.page !== this._pages.pageRequested) return range;
     return `${said.text}${this._words.separator}${range}`;
+  }
+
+  /** Notes what is drawn as somebody opens the lists, or forgets it as they close them. */
+  listsPressed(open: boolean): void {
+    const mode = open ? this._drawnMode : undefined;
+    this._besideLists = mode === undefined ? null : { mode, name: this._nameOf(mode) };
+  }
+
+  /**
+   * What to say once the card is drawn beside the lists just opened: where they left its mode no room,
+   * and another took its place, how it comes back. Asked once.
+   *
+   * @returns The sentence, or undefined where the mode stayed
+   */
+  modeLeftToLists(): string | undefined {
+    const was = this._besideLists;
+    this._besideLists = null;
+    const now = this._drawnMode;
+    if (!was || now === undefined || now === was.mode) return undefined;
+    return this._words.listsOver.replace('{mode}', () => was.name);
   }
 
   private get _words(): Types.Translations {

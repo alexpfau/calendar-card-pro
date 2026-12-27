@@ -35,7 +35,9 @@ Year has three ways to be drawn. Which suits depends on how wide the card is.
 | `year → mode`  | string | `planner` | The one Year opens in. A card under about 600 px has no room for the planner and shows the dates                                                         |
 | `year → modes` | list   | all       | The ones viewers can pick with the [mode button](/features/header-toolbar#choosing-how-a-layout-is-drawn). On a wide card `dates` is there only if named |
 
-In the visual editor, Year has a row under **Layouts** with every setting on this page.
+In the visual editor, Year has a row under **Layouts** with every setting on this page. A phone can open the
+year another way than the wall does: **Mode on Narrow Cards**, on
+[Start & Layout Switcher](/features/editor#where-the-card-opens).
 
 ## 📅 The Planner
 

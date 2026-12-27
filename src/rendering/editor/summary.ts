@@ -61,7 +61,8 @@ export function wordValue(
   }
   if ('select' in selector && selector.select?.multiple) {
     // What Returns, which may name one part alone, or something the card does not know.
-    if (field.node.name === 'to') return describe?.(field, value);
+    // So do Year's calendars, by their names.
+    if (['to', 'sources'].includes(field.node.name)) return describe?.(field, value);
     return Array.isArray(value)
       ? listWords(field, value, (selector.select.options ?? []) as Options, language)
       : undefined;

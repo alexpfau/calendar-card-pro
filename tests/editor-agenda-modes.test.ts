@@ -15,6 +15,7 @@ import {
   openPageOf,
   resultRows,
   searchFor,
+  valueOf,
 } from './helpers/editor-host';
 import { composeFullSize } from '../src/config/v8/overlay';
 import { layoutModes } from '../src/config/v8/resolve';
@@ -94,10 +95,7 @@ describe('the mode Agenda opens in', () => {
     [{ modes: ['day_cards', 'list'] }, 'list', ['list', 'day_cards']],
   ])('is shown as %j has it, which nothing written names', async (agenda, start, offered) => {
     const editor = await modesPage(card({ agenda }));
-    const select = $(editor, `[data-field="${STARTS}"]`)!.querySelector('ha-form') as unknown as {
-      data: Raw;
-    };
-    expect(JSON.stringify(select.data)).toContain(`"start":"${start}"`);
+    expect(valueOf(editor, STARTS)).toBe(start);
     if ($(editor, `[data-composed][data-field="${PICKS}"]`) === null) {
       await press(editor, `fold:${PICKS}`);
     }
@@ -184,12 +182,12 @@ describe('full size, as the card’s modes change', () => {
     }
   });
 
-  it('opens what its own page says by name', async () => {
+  it('opens in the mode written for it once Agenda is picked', async () => {
     const editor = await mountEditor(
       card({ overlay: { view: 'month', agenda: { mode: 'summary' } } }),
     );
-    await changeField(editor, 'actions:overlay.view' as FieldId, 'list');
-    expect(fullMode(lastConfig(editor)!)).toBe('list');
+    await changeField(editor, 'actions:overlay.view' as FieldId, 'agenda');
+    expect(fullMode(lastConfig(editor)!)).toBe('summary');
   });
 });
 

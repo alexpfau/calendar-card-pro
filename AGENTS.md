@@ -2510,8 +2510,11 @@ exist, and they are one option each, never two:
 
 Start & Layout Switcher (`pages.ts` › `START_PAGES`) holds every answer to what the card opens in, so
 the overview picks nothing: a layout's row is one button, and its facts say what the card does with it
-(`element.ts` › `_layoutFacts`). Each start is one control, native radios with a picture and a line
-(`views/overview.ts` › `startList`), whose choices come from `schemas/layout.ts` › `startOptions`.
+(`element.ts` › `_layoutFacts`). Every start is one control, native radios with a picture and a line
+(`views/overview.ts` › `startList`), a layout's Opens In and full size's two as well (`START_FIELDS`).
+The choices come from `schemas/layout.ts`: `startOptions` for layouts, and `modeOptions` for modes, whose
+pictures and lines are the card's own mode menu's (`config/v8/modes.ts`). A new mode brings its line under
+`modes.line.*`; `tests/editor-starts.test.ts` holds it to the card's words.
 Starting Layout is a synthetic field over `view` (`synthetic.ts` › `starting_layout`) that knows
 layouts, not views: `agenda` for either of Agenda's. Never import `workspace.ts` there, which imports
 it: the build refuses the cycle, and neither `tsc` nor the suite does. Which of the two starts the
@@ -2554,7 +2557,9 @@ Never send a preview through `config-changed`: in a stack nothing can take it ba
 Which layout and mode a part opens in is the card's to say, not the page's: its mode button, its
 width or a count of one day can draw another than the one edited. `views/pick.ts` › `drawnMode` reads
 both off the preview's card, `effectiveView` and the `config` it draws from, so those two are part of
-the contract as well. A Day with Several Days beside it keeps their count and says so only in
+the contract as well. What a page says of the preview, the mode it draws and how many days, is read the
+same way (`readPreview`), a moment after the card last drew: never work it out from the width, since a card
+keeps its days a little past the width it would first draw them at. A Day with Several Days beside it keeps their count and says so only in
 `_shown.atMost`, which a stand-in for the card leaves out: test a pick with the card itself.
 
 `tests/editor-pick-map.test.ts` renders the card in every layout, Month wide and compact, and fails
@@ -2946,9 +2951,11 @@ workspace: it takes so little of what the other layouts do that its settings are
 `year` block of the working form as Narrow Start's are in `narrow` (`schemas/year.ts`, `value.ts` ›
 `yearFormBlock`). `layout-lines.ts` › `YEAR_LINES` says where each stands in the YAML; `start` is
 `year.mode` there, and `countdown` is `year.show_countdown`, named apart from the card's own option,
-which half the editor looks up by name. A line under one of its modes has no setting and is kept as
-written, and the setting it hides for that mode names it with a link to it (`layout-lines.ts` ›
-`yearModeLines`). A calendar's option counts Year among its layouts only where `ENTITY_VIEW_SCOPE` names
+which half the editor looks up by name. Its page has the bar as a layout's topics have it, with the mode
+in the route and no scope (`modes.ts` › `placeOn`, `placesOn`): seen in a mode, the `year` block holds
+that mode's lines alone, and `layout-lines.ts` › `yearBlock` says what it draws. Name such a mode's
+workspace through `Modes.workspaceOf`, never `pageViewOf`, which has none for it. The countdowns, which
+Dates alone draws, are one line on both pages, wherever it stands. A calendar's option counts Year among its layouts only where `ENTITY_VIEW_SCOPE` names
 it, which `tests/year-calendar-options.test.ts` holds to what Year draws.
 `config.view` can be `year`: ask `routing.ts` › `switcherStart` for the start, and `startingView` for the
 layout whose pages stand in for it.

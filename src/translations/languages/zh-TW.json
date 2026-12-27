@@ -75,6 +75,7 @@
   "widerCard": "需要更寬的卡片：{modes}",
   "tallerCard": "需要更高的卡片：{modes}",
   "modeNow": "模式：{mode}",
+  "listsOver": "列表已開啟 · 關閉列表即可返回{mode}",
   "openFullSize": "放大檢視",
   "openDay": "開啟當天",
   "moreEvents": "還有 {count} 項",

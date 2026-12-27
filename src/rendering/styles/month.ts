@@ -1092,11 +1092,14 @@ export const monthStyles: CSSResult = css`
      corner, and today's tile's continuous corners where the browser draws a squircle
      (.day.today-tile). Without one, all three are plain round. The tile centers its digits its
      own way, on their cap height where the browser can, so only the other numbers are made flex
-     boxes here. */
+     boxes here.
+
+     In enlarged text it is as wide as two digits and as tall as they are, with as much air on every
+     side, not as a line of them: six weeks each a line taller took the day's list its room. */
   .month-narrow .month-date > .day {
     box-sizing: border-box;
     width: max(1.75em, calc(1.3 * var(--calendar-card-text-em, 1em)));
-    height: max(1.75em, calc(1.2 * var(--calendar-card-text-em, 1em)));
+    height: max(1.75em, calc(0.9 * var(--calendar-card-text-em, 1em)));
     margin: 0;
     border-radius: 0.6em;
   }

@@ -70,6 +70,7 @@
   "widerCard": "Þarf breiðara spjald: {modes}",
   "tallerCard": "Þarf hærra spjald: {modes}",
   "modeNow": "Hamur: {mode}",
+  "listsOver": "Listar opnir · Lokaðu listunum til að fara aftur í {mode}",
   "openFullSize": "Opna í fullri stærð",
   "openDay": "Opna daginn",
   "moreEvents": "+{count} í viðbót",

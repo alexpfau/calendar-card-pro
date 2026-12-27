@@ -8,6 +8,7 @@
 import { mdiCheck, mdiChevronRight, mdiClose, mdiCreation, mdiEyeOutline } from '@mdi/js';
 import { type TemplateResult, html, nothing } from 'lit';
 import { live } from 'lit/directives/live.js';
+import { repeat } from 'lit/directives/repeat.js';
 
 import { icon } from './icon';
 import { renderPicture } from '../../picture';
@@ -166,6 +167,8 @@ export interface StartList {
   /** Its facts and Reset, where no head row has them. */
   readonly line?: TemplateResult | typeof nothing;
   readonly onPick: (value: string) => void;
+  /** Focus left the group for elsewhere. */
+  readonly onLeave?: () => void;
 }
 
 /**
@@ -183,34 +186,46 @@ export function startList(list: StartList): TemplateResult {
     data-composed="chips"
     tabindex="-1"
     aria-describedby=${list.describedBy ?? nothing}
+    @focusout=${
+      list.onLeave
+        ? ({ currentTarget, relatedTarget }: FocusEvent) => {
+            if (!(currentTarget as Node).contains(relatedTarget as Node | null)) list.onLeave!();
+          }
+        : nothing
+    }
   >
     <legend class="visually-hidden">${list.legend}</legend>
     <div class="display-choices">
-      ${list.choices.map((choice) => {
-        const line = choice.disabled ?? choice.description;
-        const id = `${name}-${choice.value}-line`;
-        return html`<label class="display-choice">
-          <input
-            type="radio"
-            name=${name}
-            value=${choice.value}
-            data-focus=${`${list.field}:${choice.value}`}
-            aria-label=${choice.label}
-            aria-describedby=${line ? id : nothing}
-            ?disabled=${choice.disabled !== undefined}
-            .checked=${
-              // Compared with the radio as it is, not as Lit last set it.
-              live(choice.value === list.value)
-            }
-            @change=${() => list.onPick(choice.value)}
-          />
-          ${choice.image ? renderPicture(choice.image, { className: 'display-image', alt: '' }) : nothing}
-          <span class="display-text">
-            <span class="display-label">${choice.label}</span>
-            ${line ? html`<span class="display-description" id=${id}>${line}</span>` : nothing}
-          </span>
-        </label>`;
-      })}
+      ${repeat(
+        list.choices,
+        // By value: a choice that comes or goes must not hand its focused radio to another.
+        ({ value }) => value,
+        (choice) => {
+          const line = choice.disabled ?? choice.description;
+          const id = `${name}-${choice.value}-line`;
+          return html`<label class="display-choice">
+            <input
+              type="radio"
+              name=${name}
+              value=${choice.value}
+              data-focus=${`${list.field}:${choice.value}`}
+              aria-label=${choice.label}
+              aria-describedby=${line ? id : nothing}
+              ?disabled=${choice.disabled !== undefined}
+              .checked=${
+                // Compared with the radio as it is, not as Lit last set it.
+                live(choice.value === list.value)
+              }
+              @change=${() => list.onPick(choice.value)}
+            />
+            ${choice.image ? renderPicture(choice.image, { className: 'display-image', alt: '' }) : nothing}
+            <span class="display-text">
+              <span class="display-label">${choice.label}</span>
+              ${line ? html`<span class="display-description" id=${id}>${line}</span>` : nothing}
+            </span>
+          </label>`;
+        },
+      )}
     </div>
     ${list.line ?? nothing}
   </fieldset>`;

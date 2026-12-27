@@ -70,6 +70,7 @@
   "widerCard": "Txartel zabalagoa behar du: {modes}",
   "tallerCard": "Txartel altuagoa behar du: {modes}",
   "modeNow": "Modua: {mode}",
+  "listsOver": "Zerrendak irekita · Itxi zerrendak modu honetara itzultzeko: {mode}",
   "openFullSize": "Ireki tamaina osoan",
   "openDay": "Ireki eguna",
   "moreEvents": "+{count} gehiago",

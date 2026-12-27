@@ -3,23 +3,41 @@
  */
 
 import { blockScope, bool, color, multiSelect, select, text } from './common';
+import { freshCalendarWidth } from '../../../config/beside-lists';
 import * as Config from '../../../config/config';
 import * as Types from '../../../config/types';
 import { OLD_BLOCKS, type Place, modesOf, viewOf } from '../../../config/v8/layouts';
+import { modeRow } from '../../../config/v8/modes';
+import type { Layout, Mode } from '../../../config/v8/types';
 import * as ViewConfig from '../../../config/view';
 import { intlLocales } from '../../../translations/intl-locales';
 import * as Helpers from '../../../utils/helpers';
 import { sectionRows } from '../../../utils/sections';
-import { WIDE_LINE } from '../../../utils/wide-line';
-import { TODOS_PICTOGRAM, VIEW_PICTOGRAM_VIEWBOX, pictogramMarkup } from '../../view-pictograms';
-import type { HaFormSchema, SelectOption } from '../ha-form';
-import { LANES_SWITCH, asDrawn, everyMode, narrowPlace, offeredIn, oneMode } from '../layout-lines';
+import { WIDE_LINE, isWideAt } from '../../../utils/wide-line';
+import {
+  TODOS_PICTOGRAM,
+  VIEW_PICTOGRAM_VIEWBOX,
+  pictogramMarkup,
+  rectMarkup,
+} from '../../view-pictograms';
+import type { HaFormSchema, SelectOption, SelectorSchema } from '../ha-form';
+import {
+  LANES_SWITCH,
+  asDrawn,
+  everyMode,
+  modeNameKey,
+  narrowPlace,
+  offeredIn,
+  oneMode,
+  opensIn,
+  wordOf,
+} from '../layout-lines';
 import { humanize, lookup } from '../localize';
 import type { FitSummaryRow, PanelExtra, SchemaCtx, WidthTableRow } from '../panels';
 import { interpolate } from '../strings';
 import { SUMMARY_SEPARATOR } from '../summary';
 import * as Synthetic from '../synthetic';
-import { todosMixed } from '../todos';
+import { todoSetupOf, todosMixed } from '../todos';
 import { SWITCHER_LAYOUTS, type SwitcherLayout, viewForWorkspace } from '../workspace';
 
 /**
@@ -31,11 +49,14 @@ import { SWITCHER_LAYOUTS, type SwitcherLayout, viewForWorkspace } from '../work
  * @returns Standalone SVG markup
  */
 function viewArtwork(view: Types.SwitcherEntry): string {
-  return (
-    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${view === 'todos' ? TODOS_PICTOGRAM.viewBox : VIEW_PICTOGRAM_VIEWBOX}">` +
-    `<g fill="#8b8b8b">${pictogramMarkup(view)}</g></svg>`
+  return artwork(
+    pictogramMarkup(view),
+    view === 'todos' ? TODOS_PICTOGRAM.viewBox : VIEW_PICTOGRAM_VIEWBOX,
   );
 }
+
+const artwork = (shapes: string, viewBox: string): string =>
+  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${viewBox}"><g fill="#8b8b8b">${shapes}</g></svg>`;
 
 function svgDataUri(svg: string): string {
   return `data:image/svg+xml,${encodeURIComponent(svg)}`;
@@ -80,6 +101,52 @@ export function startOptions(language: string, todos: boolean): SelectOption[] {
     image: svgDataUri(viewArtwork(view === 'agenda' ? 'list' : view)),
   }));
 }
+
+/**
+ * The modes a layout can open in, each with its picture and a line about it, both the card's own mode
+ * menu's.
+ *
+ * @param language - Effective language code
+ * @param layout - The layout
+ * @param modes - The modes
+ * @param own - Where the field says a mode as the YAML does, not by the word its layout's page has: the
+ *   key its names are filed under
+ * @returns One option per mode
+ */
+export function modeOptions(
+  language: string,
+  layout: Layout,
+  modes: ReadonlyArray<Mode>,
+  own?: string,
+): SelectOption[] {
+  return modes.map((mode) => ({
+    value: own === undefined ? wordOf(mode) : mode,
+    label:
+      lookup(
+        language,
+        own === undefined ? modeNameKey(layout, wordOf(mode)) : `${own}.option.${mode}.label`,
+      ) ?? humanize(mode),
+    // The menu's line for Full Month is its name again in most languages, so Month's own stands there.
+    description: lookup(
+      language,
+      mode === 'full_month' ? 'view.option.month.description' : `modes.line.${mode}`,
+    ),
+    image: svgDataUri(artwork(rectMarkup(modeRow(mode).pictogram), VIEW_PICTOGRAM_VIEWBOX)),
+  }));
+}
+
+/**
+ * What a layout, a narrow card or full size opens in, which the editor draws as a list of radios
+ * (`views/overview.ts` › `startList`).
+ *
+ * @param name - Its key
+ * @param choices - What it can be
+ * @returns The field
+ */
+export const startSelect = (name: string, choices: SelectOption[]): SelectorSchema => ({
+  name,
+  selector: { select: { mode: 'list', options: choices } },
+});
 
 /** When Too Narrow's choices, in the order they read: the default first. */
 export const NARROW_FIT_CHOICES = ['fewer', 'list', 'cramp'] as const;
@@ -187,10 +254,14 @@ function timeAxisFields(blockKey: string, language: string): HaFormSchema[] {
  * @param modes - The modes it can draw: Day alone on a card that counts one day
  * @returns The fields, in the view's own block
  */
-function gridModeFields(blockKey: string, language: string, modes: string[]): HaFormSchema[] {
+function gridModeFields(
+  blockKey: string,
+  language: string,
+  modes: ReadonlyArray<Mode>,
+): HaFormSchema[] {
   return [
     blockScope(blockKey, [
-      select(language, 'start', modes, `${blockKey}.start`),
+      startSelect('start', modeOptions(language, 'time_grid', modes)),
       multiSelect(language, 'modes', modes, `${blockKey}.start`),
       bool(LANES_SWITCH),
     ]),
@@ -219,7 +290,7 @@ function listFields(blockKey: string, language: string): HaFormSchema[] {
   const modes = modesOf('agenda');
   return [
     blockScope(blockKey, [
-      select(language, 'start', modes, `${blockKey}.start`),
+      startSelect('start', modeOptions(language, 'agenda', modes)),
       multiSelect(language, 'modes', modes, `${blockKey}.start`),
       select(language, 'lines', [...DAY_LINES], `${blockKey}.lines`),
       select(language, 'columns', [...LIST_COLUMNS], `${blockKey}.columns`),
@@ -250,7 +321,7 @@ function monthFields(blockKey: string, language: string): HaFormSchema[] {
         name: 'min_day_width',
         selector: { number: { min: 1, step: 1, mode: 'box', unit_of_measurement: 'px' } },
       },
-      select(language, 'start', ['month', 'week', 'day_list'], `${blockKey}.start`),
+      startSelect('start', modeOptions(language, 'month', modesOf('month'))),
       multiSelect(language, 'modes', ViewConfig.MONTH_DEFAULTS.modes, `${blockKey}.start`),
       // Weeks Shown and the list's scrolling in every mode: a viewer can pick another than it opens in,
       // and a card too low for its month draws the Day List.
@@ -336,7 +407,7 @@ const layoutSchema = Helpers.memoizeLast(
     const schema: HaFormSchema[] =
       view === 'grid' && blockKey !== undefined
         ? [
-            ...gridModeFields(blockKey, language, gridModes.split(' ')),
+            ...gridModeFields(blockKey, language, gridModes.split(' ') as Mode[]),
             ...timeAxisFields(blockKey, language),
             ...cardBox,
           ]
@@ -555,6 +626,14 @@ export function cardLayouts(config: Types.Config): ReadonlyArray<Types.BlockView
   return [ViewConfig.VIEWS.find((view) => view === config.view) ?? 'list'];
 }
 
+/** The same with Year, which the fit summary has a column for wherever the card can show it. */
+function summaryLayouts(config: Types.Config): ReadonlyArray<Types.EffectiveView> {
+  const offers = Config.switcherOffers(config);
+  if (offers.length === 0 && (config.view as string) === 'year') return ['year'];
+  const layouts = cardLayouts(config);
+  return offers.includes('year') ? [...layouts, 'year'] : layouts;
+}
+
 /**
  * What a layout draws at one width, as a cell of the fit summary.
  *
@@ -583,9 +662,24 @@ function fitCell(ctx: SchemaCtx, fit: ViewConfig.LayoutFit): string {
 }
 
 /**
+ * What Year draws at one width: the mode it opens in, or the Dates a narrow card has in place of its
+ * Planner. How many months are in view goes by the text and the height as well, which a dashboard can
+ * give the card, so no width tells.
+ *
+ * @param ctx - Schema context
+ * @param mode - The mode Year opens in at that width
+ * @param width - The width it has
+ * @returns The cell's text
+ */
+function yearCell(ctx: SchemaCtx, mode: Mode, width: number): string {
+  const isDrawn = mode !== 'planner' || isWideAt(width, false);
+  return translate(ctx, modeNameKey('year', isDrawn ? mode : 'dates'));
+}
+
+/**
  * The fit summary: what each layout the card can show draws at a few common card widths, on a
- * fresh load (`ViewConfig.fitAtWidth`). `undefined` for a card that draws the same at every one of
- * them, such as one that shows List alone.
+ * fresh load (`ViewConfig.fitAtWidth`), beside a to-do sidebar where one opens by itself there.
+ * `undefined` for a card that draws the same at every one of them, such as one that shows List alone.
  *
  * @param ctx - Schema context
  * @returns The summary, or `undefined`
@@ -594,18 +688,26 @@ export function fitSummary(
   ctx: SchemaCtx,
 ): Extract<PanelExtra, { kind: 'fit-summary' }> | undefined {
   const config = asPlaced(cardConfig(ctx));
-  const layouts = cardLayouts(config);
+  const layouts = summaryLayouts(config);
+  const raw = (ctx.rawConfig ?? ctx.config) as unknown as Record<string, unknown>;
+  const sidebar = todoSetupOf(config, raw);
   const format = new Intl.NumberFormat(intlLocales(ctx.language));
   // A narrow card may open its layout in another mode. A page of one mode says what that one fits.
-  const { place, below } = narrowPlace((ctx.rawConfig ?? {}) as Record<string, unknown>);
+  const { place, below } = narrowPlace(raw);
   const narrow = place && oneMode(ctx.edited) === undefined && asPlaced(cardConfig(ctx, place));
   const configFor = (view: Types.EffectiveView, width: number): Types.Config =>
     narrow && width < below && viewOf(place) === view ? narrow : config;
+  let isBeside = false as boolean;
   const rows: FitSummaryRow[] = FIT_SUMMARY_WIDTHS.map(([width, key]) => ({
     width: translate(ctx, key, { width: format.format(width) }),
-    cells: layouts.map((view) =>
-      fitCell(ctx, ViewConfig.fitAtWidth(configFor(view, width), view, width)),
-    ),
+    cells: layouts.map((view) => {
+      const read = configFor(view, width);
+      const calendar = freshCalendarWidth(sidebar, view, read, width);
+      isBeside ||= calendar < width;
+      if (view !== 'year') return fitCell(ctx, ViewConfig.fitAtWidth(read, view, calendar));
+      const isNarrow = place?.layout === 'year' && width < below;
+      return yearCell(ctx, isNarrow ? place.mode : opensIn('year', raw), calendar);
+    }),
   }));
   // A card that draws the same at every width, a List card above all, has nothing to summarize.
   if (rows.every((row) => row.cells.join('\u0000') === rows[0].cells.join('\u0000'))) {
@@ -616,6 +718,7 @@ export function fitSummary(
     title: translate(ctx, 'fit_summary.title'),
     layouts: layouts.map((view) => translate(ctx, `view.option.${view}.label`)),
     rows,
+    ...(isBeside && { note: translate(ctx, 'fit_summary.sidebar') }),
   };
 }
 
@@ -655,8 +758,8 @@ export function monthWidthTable(ctx: SchemaCtx): Extract<PanelExtra, { kind: 'wi
 
 /**
  * Extra content rendered below the Layout panel's fields: the fit summary, then the width table of
- * the layout being edited where its form depends on the card's width, then on a card that can dock
- * a to-do sidebar, a line saying whose width they mean.
+ * the layout being edited where its form depends on the card's width, and under that, on a card that
+ * can dock a to-do sidebar, a line saying whose width it means.
  *
  * @param ctx - Schema context
  * @returns The summary, the table and the line, each where it applies
@@ -686,8 +789,8 @@ export function layoutExtras(ctx: SchemaCtx): PanelExtra[] {
     });
   }
 
-  // The sidebar takes its width off the calendar's, which every width here is read against.
-  if (extras.length > 0 && todosMixed(cardConfig(ctx))) {
+  // The sidebar takes its width off the calendar's, which every width of the tables is read against.
+  if (extras.some(({ kind }) => kind === 'width-table') && todosMixed(cardConfig(ctx))) {
     extras.push({ kind: 'width-note', note: translate(ctx, 'width_table.sidebar') });
   }
 

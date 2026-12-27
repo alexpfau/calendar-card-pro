@@ -68,6 +68,7 @@
   "widerCard": "Szélesebb kártya kell hozzá: {modes}",
   "tallerCard": "Magasabb kártya kell hozzá: {modes}",
   "modeNow": "Mód: {mode}",
+  "listsOver": "Listák megnyitva · Bezárásukkal visszatér ez a mód: {mode}",
   "openFullSize": "Megnyitás teljes méretben",
   "openDay": "Nap megnyitása",
   "moreEvents": "+{count} további",
