@@ -47,6 +47,8 @@
  * three settings of a narrow card and Layouts in Switcher moved there with their trails, and Starting
  * Layout, found on the overview until then, is a setting of that page, which says Agenda for either of
  * its views, wherever the search began: the card's own start, never the layout searched in. Day List Under the Month (backlog item 776) adds a row per workspace.
+ * That setting then reads Automatic in place of Full Size Only, with a helper of its own (backlog item
+ * 999): that row's value and text hash and the workspace hashes change, and nothing else of any row.
  *
  * Every name is invented.
  */

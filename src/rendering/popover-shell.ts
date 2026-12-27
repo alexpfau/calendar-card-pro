@@ -35,6 +35,7 @@ import { TIMING } from '../config/constants';
 import * as Types from '../config/types';
 import { type Asked, type HistoryDay, dayHistory } from '../interaction/day-history';
 import type * as Model from '../interaction/popover-model';
+import { ownSize } from '../utils/content-box';
 import { deepActiveElement } from '../utils/focus';
 import { followKey } from '../utils/held-key';
 import * as Logger from '../utils/logger';
@@ -1087,7 +1088,7 @@ export const bodyStyles = css`
 export const BODY_FADES: FadeOptions = {
   axis: 'y',
   says: 'dialog',
-  pins: (body) => ({ bottom: body.querySelector<HTMLElement>(':scope > .foot')?.offsetHeight }),
+  pins: (body) => ({ bottom: ownSize(body.querySelector(':scope > .foot')).height }),
 };
 
 //-----------------------------------------------------------------------------

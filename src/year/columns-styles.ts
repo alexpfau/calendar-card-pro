@@ -77,6 +77,11 @@ export const columnsStyles = css`
     white-space: nowrap;
   }
 
+  /* A little further down, into the clear end of the fade there (styles/pinned.ts). */
+  .columns-track[data-scrolled-under] .columns-name {
+    box-shadow: 0 2px var(--calendar-card-background-color, var(--card-background-color));
+  }
+
   .columns-name > b {
     font-weight: 700;
   }

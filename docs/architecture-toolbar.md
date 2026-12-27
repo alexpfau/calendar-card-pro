@@ -218,8 +218,10 @@ How a layout is drawn, how many days or weeks of it, and its lanes, chosen besid
 - **Whether it fits** is asked of List as it would be with columns, a sidebar that opens by itself
   already out of their way (`CalendarCardPro._columnsWidth`). While Agenda draws another mode the
   height is judged only as the menu opens (`ListColumnsController.look`), by List's own `height` and
-  `max_height` rather than that mode's (`lengthIn`), so every mode's menu says the same. Whatever is
-  drawn in the end is what is said aloud (`ModesController.sayRange`).
+  `max_height` rather than that mode's (`lengthIn`), so every mode's menu says the same. A percentage
+  is one of the card's height where that is given, by a Sections slot, a panel or `card_height`, and
+  counts for nothing on a card as high as its days. Whatever is drawn in the end is what is said aloud
+  (`ModesController.sayRange`).
 - **Its name yields to the filter's chips.** It is twice as long as List's, whose place it takes, so
   the chips are measured beside its pictogram, and the name is said where they leave it the room
   (`FilterController.modeForm`).

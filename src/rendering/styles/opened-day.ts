@@ -240,6 +240,15 @@ export const openedDayStyles: CSSResult = css`
     white-space: nowrap;
   }
 
+  /* A first line always keeps what comes first on it, so nothing does, and takes no room for it: the
+     week number too wraps where it has none, rather than stand cut under the way back. */
+  .day-facts::before {
+    width: 0;
+    height: 24px;
+    margin-inline-end: -10px;
+    content: '';
+  }
+
   .day-facts > * {
     flex: none;
   }

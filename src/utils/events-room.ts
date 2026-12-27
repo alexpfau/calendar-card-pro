@@ -152,16 +152,27 @@ export class GivenUp {
  *
  * @param length - The length
  * @param area - The box to read it in, whose font size and custom properties it may name
- * @returns The pixels, or null for a length that has none of its own, a percentage or a keyword,
- *   which is what a drawn box's `max-height` says of it too
+ * @param aroundPx - What a percentage is one of: the height the box around the area has for it, or
+ *   null where that box is as high as what it holds, where CSS lets a percentage size nothing
+ * @returns The pixels, or null for a length that sizes nothing, such a percentage or a keyword
  */
-export function lengthIn(length: string, area: Element): number | null {
+export function lengthIn(length: string, area: Element, aroundPx: number | null): number | null {
   if (length === 'auto' || length === 'none') return null;
   const box = document.createElement('div');
   box.style.cssText = 'position:fixed;visibility:hidden';
   box.style.maxHeight = drawnLength(length);
   area.append(box);
-  const drawn = getComputedStyle(box).maxHeight;
+  let drawn = getComputedStyle(box).maxHeight;
+  if (aroundPx !== null && drawn.includes('%')) {
+    // A percentage stays one in `max-height`. As the height of a box in one that high, it is drawn.
+    const around = document.createElement('div');
+    around.style.cssText = `position:fixed;visibility:hidden;height:${aroundPx}px`;
+    box.style.cssText = `height:${drawn}`;
+    around.append(box);
+    area.append(around);
+    drawn = getComputedStyle(box).height;
+    around.remove();
+  }
   box.remove();
   return drawn.endsWith('px') ? parseFloat(drawn) : null;
 }
@@ -187,7 +198,7 @@ export function withoutPadding(box: HTMLElement, height: number): number {
  * @returns The room in the card's own CSS pixels
  */
 export function unusedUnder(area: HTMLElement, card: HTMLElement): number {
-  if (!getComputedStyle(area).maxHeight.endsWith('px')) return 0;
+  if (!/px|%/.test(getComputedStyle(area).maxHeight)) return 0;
   let px = 0;
   for (let box: HTMLElement = area; box !== card;) {
     const around = box.parentElement;
