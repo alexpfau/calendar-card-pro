@@ -33,8 +33,7 @@ The three show the same days, and differ in how much of each event they show.
 
 Viewers change it with the [mode button](/features/header-toolbar#choosing-how-a-layout-is-drawn) beside
 the arrows, and each device remembers. In the visual editor both are under **Modes**, on Agenda's
-**How It Opens**. **Opens In** has [List in Columns](/features/list-view#list-in-columns) as well: a List
-whose days run in columns, which `list → columns` says in YAML.
+**How It Opens**.
 
 To offer the List alone:
 

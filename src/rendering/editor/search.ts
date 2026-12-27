@@ -41,7 +41,6 @@ import {
 import { fullSizeModeWords } from './full-size';
 import { CALENDAR_FILTER_GATE, type GateData, needsText } from './gates';
 import * as LayoutLines from './layout-lines';
-import { LIST_IN_COLUMNS, opensInColumns, runsInColumns } from './list-in-columns';
 import * as EditorLocalize from './localize';
 import { modeNameKey, readersOf, readsField } from './modes';
 import { CALENDARS_BLOCK, TODO_LIST_GROUPS, TODO_LIST_PAGE } from './pages';
@@ -500,19 +499,13 @@ function valueWords(field: IndexedField, value: unknown, ctx: SearchCtx): string
   if (field.id === 'card:narrow.mode' && typeof value === 'string') {
     return ctx.t(`narrow.mode.option.${value}.label`);
   }
-  if (field.id === 'layout:list.start' && opensInColumns(ctx.plan.raw, 'card')) {
-    return ctx.t(LayoutLines.modeNameKey('agenda', LIST_IN_COLUMNS));
-  }
   // What full size opens in and offers, in the words of the layout it opens.
   if (field.id === 'actions:overlay.mode' || field.id === 'actions:overlay.modes') {
     const { layout, mode, modes, every } = LayoutLines.fullStart(
       ctx.plan.config as unknown as Readonly<Record<string, unknown>>,
     );
     const name = (word: string) => ctx.t(LayoutLines.modeNameKey(layout, word));
-    if (field.id === 'actions:overlay.mode') {
-      const inColumns = layout === 'agenda' && opensInColumns(ctx.plan.raw, 'full');
-      return name(inColumns ? LIST_IN_COLUMNS : mode);
-    }
+    if (field.id === 'actions:overlay.mode') return name(mode);
     return modes.length === every.length && every.length > 1
       ? ctx.t('summary.all_modes')
       : modes.map(name).join(SUMMARY_SEPARATOR);
@@ -667,12 +660,6 @@ function stateWords(
 ): string | undefined {
   return Shown.stateText(state, ctx.t, {
     mode: (place) => ctx.t(modeNameKey(place)),
-    opens: (place) =>
-      ctx.t(
-        runsInColumns(ctx.plan.raw, 'card', place)
-          ? LayoutLines.modeNameKey('agenda', LIST_IN_COLUMNS)
-          : modeNameKey(place),
-      ),
     layout: (place) =>
       ctx.t(`view.option.${scopeOf(LayoutLines.pageViewOf(place) ?? 'list')}.label`),
   });

@@ -163,8 +163,7 @@ A Grid that opens in **Day** has no such line, since its day is open already.
 
 - **Modes:** **Opens In** is the mode it starts in, and **Viewers Can Pick** the ones the
   [mode button](/features/header-toolbar#choosing-how-a-layout-is-drawn) offers. Under them is what belongs to one mode, such
-  as **Lines per Day** for a Summary or **Weeks Shown** for Weeks. Agenda can also open in
-  **[List in Columns](/features/list-view#list-in-columns)**, unless its List has lanes.
+  as **Lines per Day** for a Summary or **Weeks Shown** for Weeks.
 - **Date Range:** **Days To Show**, and **Start Date**: today, tomorrow, the start of the week, a date, or some days from
   today.
 - **Hours,** in Grid: the first and the last one shown.

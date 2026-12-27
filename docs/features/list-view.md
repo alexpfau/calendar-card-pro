@@ -46,9 +46,8 @@ agenda:
 | `agenda → list → scroll`             | string           | `auto`                 | `auto` scrolls on without an end. `off` shows the days of `days_to_show`, page by page                                |
 | `agenda → list → narrow_card_height` | string           | inherits `card_height` | The card's height while the List has one column. `auto` lets it be as tall as its events                              |
 
-In the visual editor, pick **List in Columns** under **Opens In**, on Agenda's How It Opens, for a card that
-opens this way. It writes `auto`; how many stand side by side at most is **Columns Side by Side**, on
-Agenda's Size & Spacing. A new card starts with `auto`. Viewers pick **List in Columns** or **List** in the
+In the visual editor it is **Columns Side by Side**, on Agenda's Size & Spacing. A new card starts with
+`auto`. Viewers pick **List in Columns** or **List** in the
 [mode button](/features/header-toolbar#choosing-how-a-layout-is-drawn)'s menu, also on a card without the
 line. A written `columns: 1` takes List in Columns away.
 

@@ -8,7 +8,6 @@
  */
 
 import type { LabelMode } from './label-choices';
-import type { ReplacedColumns } from './list-in-columns';
 import type { Route } from './navigation';
 import { equalConfigs } from './value';
 
@@ -33,8 +32,6 @@ export interface Snapshot {
   readonly returnSome?: boolean;
   /** The conditions Every Device replaced, which Only Some brings back. */
   readonly returnConditions?: unknown;
-  /** The lines of List's columns that picks under Opens In replaced, which the next one brings back. */
-  readonly columnsReplaced?: Readonly<Record<string, ReplacedColumns>>;
 }
 
 /** Where a change was made, which Undo and Redo return to. */

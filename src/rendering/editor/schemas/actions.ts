@@ -25,7 +25,7 @@ import * as Synthetic from '../synthetic';
 import { switcherValues, todoOnly, todosApply, todosMixed } from '../todos';
 import { CARD_TAP_ACTION, SAME_START, cardTapIsSet, fullSizeDayTakesTap } from '../value';
 import { blockScope, bool, multiSelect, number, options, select } from './common';
-import { agendaOptions, modeOptions, startOptions, startSelect } from './layout';
+import { modeOptions, startOptions, startSelect } from './layout';
 
 /**
  * Actions this card implements itself, which Home Assistant cannot know about.
@@ -227,7 +227,6 @@ const actionsSchema = Helpers.memoizeLast(
     returns: boolean,
     layout: Layout,
     modes: string,
-    listOffered: boolean,
     fewestDays: number | undefined,
     fullSizeTaps: boolean,
   ): HaFormSchema[] => [
@@ -283,7 +282,7 @@ const actionsSchema = Helpers.memoizeLast(
     blockScope('overlay', [
       ...(calendars
         ? [
-            ...fullSizeStart(language, layout, modes.split(',') as Mode[], listOffered, fewestDays),
+            ...fullSizeStart(language, layout, modes.split(',') as Mode[], fewestDays),
             { name: 'day_tap_action', selector: dayTapSelector(fullSizeTaps) },
           ]
         : []),
@@ -322,7 +321,6 @@ const actionsSchema = Helpers.memoizeLast(
  * @param language - Editor language
  * @param layout - The layout it opens in
  * @param every - The modes it can draw there
- * @param listOffered - Whether viewers can pick List there
  * @param fewestDays - The least Days To Show takes, where it can show a layout that counts days
  * @returns The fields
  */
@@ -330,15 +328,13 @@ function fullSizeStart(
   language: string,
   layout: Layout,
   every: ReadonlyArray<Mode>,
-  listOffered: boolean,
   fewestDays: number | undefined,
 ): HaFormSchema[] {
   const modes = modeOptions(language, layout, every);
-  const starts = layout === 'agenda' ? agendaOptions(language, every, listOffered) : modes;
   const same = options(language, `${FULL_SIZE_KEY}.mode`, [SAME_START]);
   return [
     startSelect('view', startOptions(language, false)),
-    startSelect('mode', [...same, ...starts]),
+    startSelect('mode', [...same, ...modes]),
     {
       name: 'modes',
       selector: {
@@ -375,7 +371,6 @@ export function buildActionsSchema(ctx: SchemaCtx): HaFormSchema[] {
     returnsAfter((ctx.config as { idle_return?: { minutes?: unknown } }).idle_return?.minutes),
     full.layout,
     full.every.join(),
-    full.modes.includes('list'),
     // One day is Grid's Day, not a count every layout takes. Written already, it stays a choice.
     fullSizeCounts(ctx.config).length === 0
       ? undefined

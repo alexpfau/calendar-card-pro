@@ -27,7 +27,6 @@ const SNAPSHOT_FIELDS: Readonly<Record<keyof Snapshot, string>> = {
   ruleLabelModes: '_ruleLabelModes',
   returnSome: '_returnSome',
   returnConditions: '_returnConditions',
-  columnsReplaced: '_columnsReplaced',
 };
 
 /** Every other field, by why Undo leaves it. */
@@ -149,8 +148,6 @@ const POLICY: Readonly<Record<string, ReadonlyArray<string>>> = {
     // Calendar Filter's form last named this session, for its chip pressed on again, the card's
     // and the full-size card's: what pressing on writes, not what is stored.
     '_legendForms',
-    // Whether the writes of one pick wait to be sent as one: never beyond the pick.
-    '_holdsSends',
   ],
   // Keys never go back, so a restored entry's key is never handed to another.
   counters: [
@@ -330,7 +327,6 @@ describe('the undo state policy', () => {
     state._ruleLabelModes = new Map([['moved', 'icon']]);
     state._returnSome = true;
     state._returnConditions = ['moved'];
-    state._columnsReplaced = { card: { value: 3, by: undefined } };
     state._restore(snapshot);
     for (const [member, field] of Object.entries(SNAPSHOT_FIELDS)) {
       expect(asHeld(state[field]), member).toEqual(snapshot[member as keyof Snapshot]);

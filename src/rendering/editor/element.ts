@@ -80,7 +80,6 @@ import { History, type Snapshot } from './history';
 import * as IdleReturn from './idle-return';
 import * as LabelChoices from './label-choices';
 import * as LayoutLines from './layout-lines';
-import * as ListInColumns from './list-in-columns';
 import * as EditorLocalize from './localize';
 import * as Misplaced from './misplaced';
 import * as Modes from './modes';
@@ -693,18 +692,14 @@ const CREATE_ICON_SCHEMA: ReadonlyArray<HaFormSchema> = [{ name: 'icon', selecto
  * card from before version 6 is told at the top of the overview.
  */
 interface StatusLine {
-  readonly kind:
-    'entry' | 'button' | 'rule' | 'story' | 'details' | 'audit' | 'todo_list' | 'columns';
+  readonly kind: 'entry' | 'button' | 'rule' | 'story' | 'details' | 'audit' | 'todo_list';
   readonly text: string;
   /**
    * The removed calendar's place among the calendars, or the removed list's among the lists, where
    * the line stands in the list.
    */
   readonly at: number;
-  /**
-   * For a line reset on Stored Settings, its group's key, atop which the line stands; for a number of
-   * columns a start took out, the start's field, under which it stands.
-   */
+  /** For a line reset on Stored Settings, its group's key, atop which the line stands. */
   readonly group?: string;
   /** The calendars that hide a field an event's details show since version 6, by entry key. */
   readonly details?: {
@@ -857,12 +852,6 @@ const YEAR_SOURCES = 'card:year.sources' as FieldId;
 /** What the card, a narrow one, full size and each layout open in: each drawn as a list of radios. */
 const STARTING_LAYOUT: FieldId = 'card:starting_layout';
 const FULL_SIZE_VIEW = 'actions:overlay.view' as FieldId;
-const LIST_COLUMNS = 'layout:list.columns' as FieldId;
-/** Agenda's starts, which can be List in Columns, with whose they are. */
-const AGENDA_STARTS: Readonly<Record<FieldId, ListInColumns.Surface>> = {
-  'layout:list.start': 'card',
-  'actions:overlay.mode': 'full',
-};
 const START_FIELDS: ReadonlyArray<FieldId> = [
   STARTING_LAYOUT,
   'card:narrow.view',
@@ -2118,12 +2107,7 @@ export class CalendarCardProEditor extends LitElement {
     if (place?.layout === 'time_grid' && this._gridIsOneDay()) {
       return this._string(ctx, 'state.one_day');
     }
-    const opens = { layout: 'agenda', mode: 'list' } as const;
-    const isList = displayed === this._modeName(opens, ctx) && place?.layout === 'agenda';
-    return this._string(ctx, 'settings_for.preview', {
-      layout,
-      displayed: isList ? this._startMode(opens, ctx, false, 'card') : displayed,
-    });
+    return this._string(ctx, 'settings_for.preview', { layout, displayed });
   }
 
   /**
@@ -2338,7 +2322,6 @@ export class CalendarCardProEditor extends LitElement {
       this._releaseSources(true);
       this._history.clear();
       this._status = undefined;
-      this._columnsReplaced = {};
       // Stored Settings knows the line it edits by its path, which the YAML may now give another
       // entry's line, as Anna's `entities[0]` becomes Ben's once Anna's entry is removed.
       this._auditEdit = undefined;
@@ -2493,7 +2476,6 @@ export class CalendarCardProEditor extends LitElement {
       ruleLabelModes: [...this._ruleLabelModes],
       returnSome: this._returnSome,
       returnConditions: structuredClone(this._returnConditions),
-      columnsReplaced: { ...this._columnsReplaced },
     };
   }
 
@@ -2584,7 +2566,6 @@ export class CalendarCardProEditor extends LitElement {
     this._ruleLabelModes = new Map(snapshot.ruleLabelModes);
     this._returnSome = snapshot.returnSome === true;
     this._returnConditions = snapshot.returnConditions;
-    this._columnsReplaced = { ...snapshot.columnsReplaced };
     this._status = undefined;
     this._entryNotice = undefined;
     this._layoutsNotice = undefined;
@@ -2799,10 +2780,6 @@ export class CalendarCardProEditor extends LitElement {
     }
     if (status.kind === 'todo_list') {
       void this._focusAfterListRemove(status.at);
-      return;
-    }
-    if (status.kind === 'columns') {
-      this._focusSoon([`[data-field="${CSS.escape(status.group!)}"] input:checked`]);
       return;
     }
     this._focusSoon(
@@ -4504,12 +4481,6 @@ export class CalendarCardProEditor extends LitElement {
     this._forgetEditedAvatars(this._rawConfig, raw as Record<string, unknown>);
     // Read again as opening the YAML would, so each page's lines are the ones that decide there.
     this._rawConfig = LayoutLines.settled(structuredClone(raw) as Record<string, unknown>);
-    for (const surface of ['card', 'full'] as const) {
-      const replaced = this._columnsReplaced[surface];
-      if (replaced && !ListInColumns.stillReplaced(this._rawConfig, surface, replaced)) {
-        this._forgetColumns(surface);
-      }
-    }
     // What `todo_lists` holds while the card has no list is what the last list's removal puts back.
     this._listsBefore = TodoList.listsBefore(this._rawConfig) ?? this._listsBefore;
     // A form of Calendar Filter's the YAML names is one named this session, for its chip: the
@@ -4544,30 +4515,7 @@ export class CalendarCardProEditor extends LitElement {
   private _send(config: Record<string, unknown>): void {
     const nested = Profiles.toNested(config);
     this._lastDispatched = nested;
-    if (!this._holdsSends) this._dispatchConfig(nested);
-  }
-
-  /** Whether writes wait to be sent as one (`_asOneSend`). */
-  private _holdsSends = false;
-
-  /**
-   * Makes several writes one for Home Assistant, which hears what the last of them leaves, if that is
-   * anything new.
-   *
-   * @param run - Makes the writes
-   */
-  private _asOneSend(run: () => void): void {
-    const before = this._lastDispatched;
-    this._holdsSends = true;
-    try {
-      run();
-    } finally {
-      this._holdsSends = false;
-    }
-    const after = this._lastDispatched;
-    if (after !== undefined && after !== before && !Value.equalConfigs(after, before ?? {})) {
-      this._dispatchConfig(after);
-    }
+    this._dispatchConfig(nested);
   }
 
   /**
@@ -5389,12 +5337,6 @@ export class CalendarCardProEditor extends LitElement {
       (each) => EditorLocalize.formatList(ctx.language, each, 'conjunction'),
       names,
     );
-    // List in Columns is Agenda's start by List's own line, where no mode is written.
-    const saysColumns =
-      AGENDA_STARTS[field.id] === 'card' && ListInColumns.opensInColumns(this._rawConfig, 'card');
-    if (saysColumns && !facts.some(({ kind }) => kind === 'set')) {
-      facts.unshift({ kind: 'set', text: t('state.set') });
-    }
     const calendars =
       state?.calendars === undefined
         ? undefined
@@ -5417,27 +5359,19 @@ export class CalendarCardProEditor extends LitElement {
         ? storedHere
           ? 'reset'
           : undefined
-        : saysColumns
-          ? 'reset'
-          : this._resetActionOf(field.id, appearance, pctx, owner);
+        : this._resetActionOf(field.id, appearance, pctx, owner);
     // Month's page reads a stored Tomorrow or Start of Week as Today, so the Expression shown for
     // one offers no Reset or Remove, which would change the other layouts alone.
     const keepsShortcut =
       field.id === START_DATE_EXPRESSION && this._monthStartDateShortcut(ctx) !== undefined;
     if (action !== undefined && !keepsShortcut) {
-      const outcome =
-        AGENDA_STARTS[field.id] === 'card'
-          ? this._startAfterReset()
-          : Plan.resetOutcome(field, pctx);
-      const text = Shown.resetText(action, outcome, label, t, word, names);
+      const text = Shown.resetText(action, Plan.resetOutcome(field, pctx), label, t, word, names);
       actions.push({
         label: text.label,
         name: text.name,
         focus: `${action}:${field.id}`,
         kind: action,
-        resetKeys: [this._storedKeys(field, pctx, owner), ...(saysColumns ? ['columns'] : [])]
-          .filter(Boolean)
-          .join(' '),
+        resetKeys: this._storedKeys(field, pctx, owner),
         onPress: () => this._resetField(field, owner, action, label, heading),
       });
     }
@@ -5466,17 +5400,6 @@ export class CalendarCardProEditor extends LitElement {
         facts,
       }),
     };
-  }
-
-  /** What Agenda opens in once its Opens In is reset, List's columns with it where it wrote them. */
-  private _startAfterReset(): Plan.ResetOutcome {
-    const columns = ListInColumns.columnsWrite(this._rawConfig, 'card', undefined);
-    const raw = columns
-      ? ListInColumns.withColumns(this._rawConfig, 'card', columns.value)
-      : this._rawConfig;
-    const mode = LayoutLines.opensUnnamed('agenda', raw);
-    const inColumns = ListInColumns.runsInColumns(raw, 'card', { layout: 'agenda', mode });
-    return { kind: 'default', value: inColumns ? ListInColumns.LIST_IN_COLUMNS : mode };
   }
 
   /**
@@ -6995,17 +6918,10 @@ export class CalendarCardProEditor extends LitElement {
         : owner.kind === 'entry'
           ? { kind: 'entry', key: owner.key, keys: field.configKeys }
           : { kind: 'field', field, workspace: ctx.workspace ?? ctx.view };
-    const surface = AGENDA_STARTS[field.id];
     this._commit(
       this._string(ctx, 'history.reset', { setting: label }),
       undefined,
-      () =>
-        this._asOneSend(() => {
-          const columns = surface && this._columnsWrite(surface);
-          this._applyReset(target, [this._addedKey(field.id, owner)]);
-          if (surface && columns) this._writeColumns(field.id, surface, columns);
-          if (surface) this._forgetColumns(surface);
-        }),
+      () => this._applyReset(target, [this._addedKey(field.id, owner)]),
       `field:${field.id}`,
     );
     if (action === 'remove') {
@@ -8084,47 +8000,19 @@ export class CalendarCardProEditor extends LitElement {
     return Starts.cardStarts(this._rawConfig);
   }
 
-  /** List in Columns by name. */
-  private _inColumnsName(ctx: SchemaCtx): string {
-    return this._string(ctx, LayoutLines.modeNameKey('agenda', ListInColumns.LIST_IN_COLUMNS));
-  }
-
-  /** Whether what opens there is List with its days in columns. */
-  private _isInColumns(place: Place, surface: ListInColumns.Surface): boolean {
-    return ListInColumns.runsInColumns(this._rawConfig, surface, place);
-  }
-
-  /** A start in words: "Agenda (Day Cards)", or "To-do"; List in Columns for a card wide enough. */
-  private _startWords(
-    { entry, place, orDates }: StartsIn,
-    ctx: SchemaCtx,
-    surface?: ListInColumns.Surface,
-  ): string {
+  /** A start in words: "Agenda (Day Cards)", or "To-do". */
+  private _startWords({ entry, place, orDates }: StartsIn, ctx: SchemaCtx): string {
     const layout = this._string(ctx, `view.option.${entry}.label`);
     return place === undefined
       ? layout
       : this._string(ctx, 'start.layout_mode', {
           layout,
-          mode: this._startMode(place, ctx, orDates, surface),
+          mode: this._startMode(place, ctx, orDates),
         });
   }
 
-  /**
-   * The mode a start opens in, by name: both of Year's, where only some narrow cards draw its Planner.
-   *
-   * @param place - The layout and mode
-   * @param ctx - Schema context
-   * @param orDates - Whether some of the cards it is for open in Dates ({@link StartsIn.orDates})
-   * @param surface - Whose List may be in columns, for a wide start, which its name says then
-   * @returns The name
-   */
-  private _startMode(
-    place: Place,
-    ctx: SchemaCtx,
-    orDates = false,
-    surface?: ListInColumns.Surface,
-  ): string {
-    if (surface !== undefined && this._isInColumns(place, surface)) return this._inColumnsName(ctx);
+  /** The mode a start opens in, by name: both of Year's, where only some narrow cards draw its Planner. */
+  private _startMode(place: Place, ctx: SchemaCtx, orDates = false): string {
     const mode = this._modeName(place, ctx);
     if (!orDates) return mode;
     const dates = this._modeName({ layout: 'year', mode: 'dates' }, ctx);
@@ -8206,9 +8094,7 @@ export class CalendarCardProEditor extends LitElement {
     const isTodos = [wide, narrow].map(({ full }) => full.entry === 'todos');
     // Agenda by the mode it opens in, which its days are for.
     const opens =
-      place.layout === 'agenda'
-        ? this._startMode(place, ctx, false, 'full')
-        : this._layoutTitle(view, ctx);
+      place.layout === 'agenda' ? this._modeName(place, ctx) : this._layoutTitle(view, ctx);
     // A card that starts on To-dos opens full size on it, so the two widths can differ.
     const [fromWide, fromNarrow] = isTodos.map((is) =>
       is ? this._string(ctx, 'view.option.todos.label') : opens,
@@ -8249,10 +8135,7 @@ export class CalendarCardProEditor extends LitElement {
         : { kind: 'page', page: 'opening', scope: entry as Workspace.Scope };
     const key = 'xlink:start-modes';
     return PageView.crossLinkLine({
-      text: this._string(ctx, 'start.opens_in', {
-        layout,
-        mode: this._startMode(place, ctx, false, 'card'),
-      }),
+      text: this._string(ctx, 'start.opens_in', { layout, mode: this._modeName(place, ctx) }),
       label: this._string(ctx, 'start.modes_link', { layout }),
       key,
       onOpen: () => this._open(route, key, 'cross-link'),
@@ -8279,10 +8162,7 @@ export class CalendarCardProEditor extends LitElement {
       return PageView.crossLinkLine({
         text: this._string(ctx, textKey, {
           layout: this._string(ctx, `view.option.${entry}.label`),
-          mode:
-            to === 'start'
-              ? this._startMode({ layout, mode }, ctx, narrow?.orDates)
-              : this._startMode({ layout, mode }, ctx, false, 'full'),
+          mode: this._startMode({ layout, mode }, ctx, to === 'start' && narrow?.orDates),
         }),
         label: this._pageTitle(
           PAGES.find((each) => each.id === to)!,
@@ -8301,10 +8181,7 @@ export class CalendarCardProEditor extends LitElement {
       ...(onNarrow === undefined || (onNarrow === opens && !narrow?.orDates)
         ? []
         : [line('modes.on_narrow', onNarrow, 'start', 'heading.narrow_cards')]),
-      ...(atFullSize === undefined ||
-      (atFullSize === opens &&
-        this._isInColumns({ layout, mode: opens }, 'card') ===
-          this._isInColumns({ layout, mode: opens }, 'full'))
+      ...(atFullSize === undefined || atFullSize === opens
         ? []
         : [line('modes.at_full_size', atFullSize, 'full_size', 'heading.full_size_opens')]),
     ];
@@ -8325,7 +8202,7 @@ export class CalendarCardProEditor extends LitElement {
       ${this._string(ctx, 'start.widths', {
         width: below,
         narrow: this._startWords(narrow, ctx),
-        wide: this._startWords(wide, ctx, 'card'),
+        wide: this._startWords(wide, ctx),
       })}
     </p>`;
   }
@@ -8397,18 +8274,16 @@ export class CalendarCardProEditor extends LitElement {
     const own = (field.node.selector as { select: { options: ReadonlyArray<SelectOption> } }).select
       .options;
     const { wide, narrow } = this._starts();
-    const surface = AGENDA_STARTS[field.id];
-    const held = String(Routing.atPath(all, field.dataPath, field.node.name));
     const options = field.id === NARROW_MODE ? this._narrowChoices(own, ctx) : own;
     // The first choice of a narrow start and of full size's mode follows another setting, whose value
     // its line says.
     const follows =
       field.id === 'card:narrow.view'
-        ? this._string(ctx, 'start.same_layout', { start: this._startWords(wide, ctx, 'card') })
+        ? this._string(ctx, 'start.same_layout', { start: this._startWords(wide, ctx) })
         : field.id === NARROW_MODE
           ? narrow?.place && this._sameNarrowLine(narrow.place.layout, ctx)
           : field.id === 'actions:overlay.mode'
-            ? this._fullSizeSameLine(ctx)
+            ? this._sameModeLine(FullSize.fullSizeSamePlace(this._rawConfig), ctx)
             : undefined;
     // Offered On holds a wide card back alone: a narrow one opens on To-dos where its start says so.
     const wideOnly = field.id === STARTING_LAYOUT && viewFullSizeOnly(this._config!);
@@ -8426,14 +8301,9 @@ export class CalendarCardProEditor extends LitElement {
         image: option.image as string | undefined,
         description: option.value === Value.SAME_START ? follows : option.description,
         ...(option.value === 'todos' && wideOnly && { disabled: keptOut }),
-        ...(option.value === ListInColumns.LIST_IN_COLUMNS &&
-          surface !== undefined &&
-          ListInColumns.listDrawn(this._rawConfig, surface).lanes && {
-            disabled: this._string(ctx, 'start.needs_lanes_off'),
-          }),
       })),
-      value: surface ? ListInColumns.shownStart(this._rawConfig, surface, held) : held,
-      line: this._status?.group === field.id ? this._renderStatus(ctx, ['columns']) : show?.line,
+      value: String(Routing.atPath(all, field.dataPath, field.node.name)),
+      line: show?.line,
       onLeave:
         field.id === NARROW_MODE && this._narrowKept
           ? () =>
@@ -8455,89 +8325,20 @@ export class CalendarCardProEditor extends LitElement {
         this._commit(
           this._string(ctx, 'history.change', { setting: name }),
           undefined,
-          () =>
-            this._asOneSend(() => {
-              const columns = surface && this._columnsWrite(surface, value);
-              this._writeFieldValue(
-                WriteFrames.CARD_OWNER,
-                field.id,
-                value === ListInColumns.LIST_IN_COLUMNS ? ListInColumns.LIST.mode : value,
-                workspace,
-                ctx.edited ?? null,
-              );
-              this._writeFullSizeLayouts(layouts);
-              if (surface && columns) this._writeColumns(field.id, surface, columns);
-            }),
+          () => {
+            this._writeFieldValue(
+              WriteFrames.CARD_OWNER,
+              field.id,
+              value,
+              workspace,
+              ctx.edited ?? null,
+            );
+            this._writeFullSizeLayouts(layouts);
+          },
           `field:${field.id}`,
         );
       },
     });
-  }
-
-  /**
-   * The line of List's columns the last pick replaced, by whose start it was, for the next one to bring
-   * back until something else changes them (`_adopt`).
-   */
-  private _columnsReplaced: Partial<Record<ListInColumns.Surface, ListInColumns.ReplacedColumns>> =
-    {};
-
-  /**
-   * What a start picked, or reset, makes of List's columns.
-   *
-   * @param surface - The card's start, or full size's
-   * @param picked - The choice, or none for a reset
-   * @returns The write, or undefined where they stay
-   */
-  private _columnsWrite(
-    surface: ListInColumns.Surface,
-    picked?: string,
-  ): ListInColumns.ColumnsWrite | undefined {
-    if (surface === 'full' && LayoutLines.fullStart(this._rawConfig).layout !== 'agenda') {
-      return undefined;
-    }
-    return ListInColumns.columnsWrite(
-      this._rawConfig,
-      surface,
-      picked,
-      this._columnsReplaced[surface],
-    );
-  }
-
-  /** Has nothing for the next pick to bring back, once a start is reset. */
-  private _forgetColumns(surface: ListInColumns.Surface): void {
-    this._columnsReplaced = { ...this._columnsReplaced, [surface]: undefined };
-  }
-
-  /** Writes List's columns beside the start that was picked, and says so where a number goes. */
-  private _writeColumns(
-    start: FieldId,
-    surface: ListInColumns.Surface,
-    write: ListInColumns.ColumnsWrite,
-  ): void {
-    const { value, before } = write;
-    this._writeYaml((raw) => ListInColumns.withColumns(raw, surface, value));
-    this._columnsReplaced = {
-      ...this._columnsReplaced,
-      [surface]: { value: before, by: value },
-    };
-    if (!ListInColumns.takesNumber(write)) return;
-    const ctx = this._ctx;
-    const field = Audit.anyField(LIST_COLUMNS, ctx.language)!;
-    const name = this._string(ctx, 'start.layout_mode', {
-      layout: fieldLabel(field, ctx.language),
-      mode: this._auditWord(field, before, ctx),
-    });
-    // Focus stays on the choice, which its arrow keys go on from.
-    const text = this._string(ctx, 'status.removed', { name });
-    this._status = { kind: 'columns', text, at: 0, group: start };
-    this._say(this._string(ctx, 'announce.removed', { name }));
-  }
-
-  /** The same line for full size, whose own columns stay whatever it opens in. */
-  private _fullSizeSameLine(ctx: SchemaCtx): string {
-    const place = FullSize.fullSizeSamePlace(this._rawConfig);
-    const inColumns = this._isInColumns(place, 'full');
-    return this._sameModeLine(place, ctx, false, inColumns);
   }
 
   /**
@@ -8547,19 +8348,12 @@ export class CalendarCardProEditor extends LitElement {
    * @param place - Where it opens with that choice
    * @param ctx - Schema context
    * @param orDates - Whether some of the cards it is for open in Dates ({@link StartsIn.orDates})
-   * @param inColumns - For full size, whether that is List with its days in columns
    * @returns The line
    */
-  private _sameModeLine(
-    place: Place,
-    ctx: SchemaCtx,
-    orDates = false,
-    inColumns?: boolean,
-  ): string {
+  private _sameModeLine(place: Place, ctx: SchemaCtx, orDates = false): string {
     const { layout } = place;
-    const mode = inColumns ? this._inColumnsName(ctx) : this._startMode(place, ctx, orDates);
-    return place.mode === this._opensIn({ layout }) &&
-      (inColumns === undefined || inColumns === this._isInColumns(place, 'card'))
+    const mode = this._startMode(place, ctx, orDates);
+    return place.mode === this._opensIn({ layout })
       ? this._string(ctx, 'start.same_mode', {
           mode,
           layout: this._string(
@@ -11264,30 +11058,26 @@ export class CalendarCardProEditor extends LitElement {
     const others = FULL_SIZE_PAGES.has(page.id)
       ? Audit.fullSizeLines(this._rawConfig.overlay, this._config!).map(({ path }) => path)
       : [];
-    // Opens In takes back the columns the card opens in with it (`_columnsWrite`), as one setting.
-    const isStart = page.id === 'opening' && scope === 'agenda' && ctx.place === undefined;
-    const columns = isStart && this._columnsWrite('card') ? [['list', 'columns']] : [];
-    const isMode = own.some((path) => path.join('.') === 'list.start');
-    const lines = [...own, ...others, ...columns];
+    const lines = [...own, ...others];
     if (lines.length === 0) return nothing;
-    const count = isMode ? lines.length - columns.length : lines.length;
     const title = this._pageTitle(page, ctx);
     const where =
       ctx.place !== undefined
         ? this._modeName(ctx.place, ctx)
         : scope && this._layoutPlace(scope, ctx);
     const name = where === undefined ? title : `${where} · ${title}`;
-    const label = count === 1 ? t('reset.page_one') : this._string(ctx, 'reset.page', { count });
+    const label =
+      lines.length === 1
+        ? t('reset.page_one')
+        : this._string(ctx, 'reset.page', { count: lines.length });
     const step = this._string(ctx, 'history.reset', { setting: name });
     return PageView.resetPage(label, () => {
-      this._commit(step, undefined, () => {
+      this._commit(step, undefined, () =>
         this._applyReset(
           lines.map((path) => ({ kind: 'path' as const, path, edited })),
           [],
-        );
-        if (isStart) this._forgetColumns('card');
-        else if (FULL_SIZE_PAGES.has(page.id)) this._forgetColumns('full');
-      });
+        ),
+      );
       this._say(`${step}.`);
       this._focusSoon(['.page-title']);
     });
@@ -11313,7 +11103,6 @@ export class CalendarCardProEditor extends LitElement {
   private _placeNames(ctx: SchemaCtx): Shown.PlaceNames {
     return {
       mode: (place) => this._modeName(place, ctx),
-      opens: (place) => this._startMode(place, ctx, false, 'card'),
       layout: (place) =>
         place.layout === 'year'
           ? this._string(ctx, 'view.option.year.label')
@@ -20865,14 +20654,6 @@ export class CalendarCardProEditor extends LitElement {
     )}`;
   }
 
-  /** Whether what the answers build opens in List with its days in columns. */
-  private _startsInColumns(
-    built: Record<string, unknown>,
-    { layout, mode }: QuickSetup.QuickSetupAnswers,
-  ): boolean {
-    return ListInColumns.runsInColumns(built, 'card', { layout, mode });
-  }
-
   /**
    * The Layouts step: what a wide card opens in, what a narrow one does, and the toolbar with the
    * layouts its switcher offers, each asked as its own page asks it.
@@ -20908,12 +20689,7 @@ export class CalendarCardProEditor extends LitElement {
       };
     });
     const modes = QuickSetup.modesToOpenIn(opening, answers);
-    const { LIST_IN_COLUMNS } = ListInColumns;
-    // List's days in columns are a start of their own, right after List.
-    const starts = ListInColumns.withColumnsChoice(modes);
-    const startName = (each: (typeof starts)[number]) =>
-      this._string(ctx, LayoutLines.modeNameKey(layout, LayoutLines.wordOf(each as Mode)));
-    const opens = this._startsInColumns(built, answers) ? LIST_IN_COLUMNS : mode;
+    const modeName = (each: Mode) => this._modeName({ layout, mode: each }, ctx);
     const hangs = QuickSetup.asksOfYear(answers.story) && layout === 'year';
     const opensIn = hangs
       ? QuickSetupView.stepPart({
@@ -20932,7 +20708,7 @@ export class CalendarCardProEditor extends LitElement {
           )}
           ${this._canPick ? html`<p class="hint">${t('quick_setup.hangs.preview')}</p>` : nothing}`,
         })
-      : starts.length < 2
+      : modes.length < 2
         ? nothing
         : ChipsView.qualifier({
             qualifies: 'quick-setup-mode',
@@ -20940,10 +20716,10 @@ export class CalendarCardProEditor extends LitElement {
               layout: t(`view.option.${QuickSetup.pageWord(layout)}.label`),
             }),
             kind: 'radio',
-            choices: starts.map((each) => ({
+            choices: modes.map((each) => ({
               value: each,
-              label: startName(each),
-              checked: each === opens,
+              label: modeName(each),
+              checked: each === mode,
             })),
             notes:
               layout === 'agenda' && modes.length === 3
@@ -20952,12 +20728,12 @@ export class CalendarCardProEditor extends LitElement {
                       id: 'quick-setup-modes',
                       text: t(
                         'quick_setup.agenda_modes',
-                        Object.fromEntries(starts.map((each) => [each, startName(each)])),
+                        Object.fromEntries(modes.map((each) => [each, modeName(each)])),
                       ),
                     },
                   ]
                 : [],
-            onPick: (picked) => answer({ ...answers, ...ListInColumns.startAnswers(picked) }),
+            onPick: (picked) => answer({ ...answers, mode: picked as Mode }),
           });
 
     const narrow = Value.narrowFormBlock(merged);
@@ -21653,9 +21429,7 @@ export class CalendarCardProEditor extends LitElement {
         t('heading.wide_cards'),
         opensIn(
           QuickSetup.pageWord(answers.layout),
-          this._startsInColumns(built, answers)
-            ? this._inColumnsName(ctx)
-            : this._modeName({ layout: answers.layout, mode: answers.mode }, ctx),
+          this._modeName({ layout: answers.layout, mode: answers.mode }, ctx),
         ),
       ],
       [
