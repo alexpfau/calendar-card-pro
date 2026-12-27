@@ -68,6 +68,7 @@ src/
 │   ├── ripple-release.ts         # Ends the ripple's press where its own end never arrives
 │   ├── rrule.ts                  # Home Assistant's repeat rules: read, written, worded
 │   ├── search-session.ts         # A search's rows, and the panel open on it
+│   ├── series-end.ts             # The rule a series that ends is sent with to Local Calendar
 │   └── wide-events.ts            # Whole calendars over a long window, for a search and for Year
 ├── rendering/                    # UI rendering code
 │   ├── editor/                   # Schema-driven configuration editor (its own bundle)

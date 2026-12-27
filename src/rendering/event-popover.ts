@@ -50,6 +50,7 @@ import * as Times from '../interaction/event-times';
 import * as Model from '../interaction/popover-model';
 import { type FoundEvent, eventWindow, findEvent, readEvents } from '../interaction/read-events';
 import * as RRule from '../interaction/rrule';
+import { type SeriesRead, futureRule } from '../interaction/series-end';
 import type { AvatarData } from '../todos/avatar';
 import * as Localize from '../translations/localize';
 import { getLocalDateKey } from '../utils/dates';
@@ -967,11 +968,12 @@ export class EventPopover extends Shell.PopoverShell {
     this._editing = undefined;
     this._error = undefined;
     let saved = draft;
+    let series: (SeriesRead & { now: Model.Draft }) | undefined;
     if (original && params.entry?.uid) {
       const revision = Zone.currentRevision();
       const stop = new AbortController();
       this._checking = { stop, from, focused };
-      const { now, problem } = await this._asItStands(
+      const { now, problem, read } = await this._asItStands(
         hass,
         params,
         draft,
@@ -1015,6 +1017,7 @@ export class EventPopover extends Shell.PopoverShell {
           return;
         }
         saved = merged.draft;
+        series = read && { ...read, now };
       }
     }
     if (params.mode === 'event' && draft.calendarId !== params.calendarId) {
@@ -1032,10 +1035,17 @@ export class EventPopover extends Shell.PopoverShell {
       } else {
         const entry = params.entry;
         if (!entry?.uid) throw new Error('The event has no identifier to save it by');
+        const { rrule, ...event } = Model.eventWrite(
+          saved,
+          original,
+          entry.recurrence_id ? range : undefined,
+        );
+        const rule =
+          original && series ? futureRule(rrule, saved, original, series.now, series) : rrule;
         await Writes.updateEvent(
           hass,
           { entityId: params.calendarId, uid: entry.uid, recurrenceId: entry.recurrence_id, range },
-          Model.eventWrite(saved, original, entry.recurrence_id ? range : undefined),
+          { ...event, ...(rule ? { rrule: rule } : {}) },
         );
       }
     } catch (error) {
@@ -1080,7 +1090,8 @@ export class EventPopover extends Shell.PopoverShell {
    * @param original - The draft the popover opened with
    * @param range - For a repeating event, which occurrences the change covers
    * @param stop - Ends the reading at once
-   * @returns The draft it would open with now, or why nothing may be written
+   * @returns The draft it would open with now, or why nothing may be written; for a series Local
+   *   Calendar keeps, what it holds of it (`futureRule`)
    */
   private async _asItStands(
     hass: Types.Hass,
@@ -1089,13 +1100,14 @@ export class EventPopover extends Shell.PopoverShell {
     original: Model.Draft,
     range: Writes.RecurrenceRange | undefined,
     stop: AbortSignal,
-  ): Promise<{ now?: Model.Draft; problem?: SaveProblem }> {
+  ): Promise<{ now?: Model.Draft; problem?: SaveProblem; read?: SeriesRead }> {
     const series = Model.changesSeries(entry, range);
     const parts = series && entry?.recurrence_id;
     const until = Date.now() + SAVE_WAIT;
     const rows: Types.CalendarEventData[] = [];
     const alone: Types.CalendarEventData[] = [];
     let found: FoundEvent | undefined;
+    let whole = false;
     // An integration may answer for fewer days than it is asked, from the first on. So a long
     // answer without the event at its time says nothing of it, and the days around it are asked for alone.
     for (const long of parts ? [true, false] : [false]) {
@@ -1112,6 +1124,7 @@ export class EventPopover extends Shell.PopoverShell {
       // All that was read counts: a day named as the event is stays another one in a short answer.
       // And a day only the long one holds isn't the event, which the short one would hold too.
       found = findEvent(rows, entry, original.times) && findEvent(read.rows, entry, original.times);
+      if (long) whole = Boolean(found);
       if (found && Times.sameTimes(found.times, original.times)) break;
     }
     const changed = (found?.entry.rrule || undefined) !== original.storedRule;
@@ -1126,7 +1139,10 @@ export class EventPopover extends Shell.PopoverShell {
     if (!parts) return { now };
     rows.push(...alone);
     if (draft.calendarId === calendarId) {
-      return { now, ...(Model.losesDays(rows, found.row) && { problem: 'eventSeriesBound' }) };
+      if (Model.losesDays(rows, found.row)) return { now, problem: 'eventSeriesBound' };
+      const local = hass.entities?.[calendarId]?.platform === 'local_calendar';
+      const timeZone = hass.config?.time_zone;
+      return { now, ...(whole && local && { read: { rows, row: found.row, timeZone } }) };
     }
     const doubles = Model.doublesDays(rows, found.row, draft, original);
     return { now, ...(doubles && { problem: 'eventSeriesMoveBound' }) };

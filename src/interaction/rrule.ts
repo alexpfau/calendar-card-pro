@@ -188,17 +188,22 @@ function weekdayOf(date: Date): Weekday {
  *
  * `UNTIL` is kept as the local calendar date it falls on. A `DATE`, or a floating `DATE-TIME`
  * with no `Z`, is its written date; a UTC `DATE-TIME` is the date that instant falls on here.
+ * Where the event starts later in the day than that, the rule ends before that date's event, so
+ * it is kept as the day before: Local Calendar ends a series changed from a day on a second
+ * before that day's event, from `ical` 14.5 on.
  *
  * `WKST` is read and dropped, as Home Assistant's editor drops it, except where it changes
  * which days repeat: a weekly rule with an interval above 1 and a `BYDAY`, whose weeks begin
  * on `WKST`. There a start other than the default Monday makes the rule custom.
  *
  * @param rrule - The rule as Home Assistant stores it, without `RRULE:`
+ * @param dtstart - The event's start as Home Assistant answers with it; none where only a date
+ *   counts
  * @returns None for no rule, the rule when the editor can show it, and the raw text otherwise
  */
-export function parseRRule(rrule: string | null | undefined): ParsedRRule {
+export function parseRRule(rrule: string | null | undefined, dtstart = ''): ParsedRRule {
   if (rrule === null || rrule === undefined || rrule.trim() === '') return { kind: 'none' };
-  const rule = readRule(rrule);
+  const rule = readRule(rrule, dtstart);
   return rule ? { kind: 'rule', rule } : { kind: 'custom', raw: rrule };
 }
 
@@ -223,14 +228,14 @@ function readParts(text: string): Map<string, string> | undefined {
   return parts;
 }
 
-function readRule(text: string): RepeatRule | undefined {
+function readRule(text: string, dtstart: string): RepeatRule | undefined {
   const parts = readParts(text);
   const freq = parts && FREQS.get(parts.get('FREQ') ?? '');
   if (!parts || !freq) return undefined;
 
   const intervalValue = parts.get('INTERVAL');
   const interval = intervalValue === undefined ? 1 : readPositive(intervalValue);
-  const end = readEnd(parts);
+  const end = readEnd(parts, dtstart);
   if (interval === undefined || !end) return undefined;
 
   const byDay = parts.get('BYDAY');
@@ -273,7 +278,7 @@ function readPositive(value: string): number | undefined {
   return POSITIVE.test(value) && Number.isSafeInteger(number) && number >= 1 ? number : undefined;
 }
 
-function readEnd(parts: Map<string, string>): RepeatEnd | undefined {
+function readEnd(parts: Map<string, string>, dtstart: string): RepeatEnd | undefined {
   const count = parts.get('COUNT');
   const until = parts.get('UNTIL');
   if (count !== undefined && until !== undefined) return undefined;
@@ -282,14 +287,14 @@ function readEnd(parts: Map<string, string>): RepeatEnd | undefined {
     return value === undefined ? undefined : { kind: 'after', count: value };
   }
   if (until !== undefined) {
-    const date = readUntil(until);
+    const date = readUntil(until, dtstart);
     return date === undefined ? undefined : { kind: 'on', until: date };
   }
   return { kind: 'never' };
 }
 
-/** The local calendar date an `UNTIL` falls on, as `YYYY-MM-DD`. */
-function readUntil(value: string): string | undefined {
+/** The last local calendar date an `UNTIL` covers of an event starting at `dtstart`, as `YYYY-MM-DD`. */
+function readUntil(value: string, dtstart: string): string | undefined {
   const match = UNTIL_VALUE.exec(value);
   if (!match) return undefined;
   const [year, month, day] = [Number(match[1]), Number(match[2]), Number(match[3])];
@@ -298,11 +303,22 @@ function readUntil(value: string): string | undefined {
 
   const [hours, minutes, seconds] = [Number(match[4]), Number(match[5]), Number(match[6])];
   if (hours > 23 || minutes > 59 || seconds > 60) return undefined;
-  if (!match[7]) return isoDate(year, month, day);
-
-  const instant = utcDate(year, month - 1, day);
-  instant.setUTCHours(hours, minutes, seconds);
-  return isoDate(Zone.year(instant), Zone.month(instant) + 1, Zone.date(instant));
+  let covers: boolean;
+  const last = utcDate(year, month - 1, day);
+  if (!match[7]) {
+    // Both on Home Assistant's clock, which it answers with.
+    covers = !(`T${match.slice(4, 7).join(':')}` < (/T[\d:]{8}/.exec(dtstart)?.[0] ?? ''));
+  } else {
+    const instant = new Date(last.getTime());
+    instant.setUTCHours(hours, minutes, seconds);
+    const [y, m, d] = [Zone.year(instant), Zone.month(instant), Zone.date(instant)];
+    last.setUTCFullYear(y, m, d);
+    const start = Zone.parse(dtstart);
+    Zone.setFullYear(start, y, m, d);
+    covers = !dtstart.includes('T') || !(instant < start);
+  }
+  if (!covers) last.setUTCDate(last.getUTCDate() - 1);
+  return isoDate(last.getUTCFullYear(), last.getUTCMonth() + 1, last.getUTCDate());
 }
 
 function isWeekday(value: string): value is Weekday {
@@ -421,6 +437,48 @@ export function monthlyOptions(start: Date): MonthlyMode[] {
   if (inLastWeek) options.push({ kind: 'weekday', nth: -1, weekday });
   if (day === length) options.push({ kind: 'last-day' });
   return options;
+}
+
+//-----------------------------------------------------------------------------
+// COUNTING
+//-----------------------------------------------------------------------------
+
+/**
+ * Whether a rule repeats on a day, whatever it ends on. Days are counted from January 1, 1970.
+ *
+ * @param rule - The rule
+ * @param from - A day it repeats on, which its interval counts from in both directions
+ * @param day - The day asked about
+ * @returns Whether it does
+ */
+export function repeatsOn(rule: RepeatRule, from: number, day: number): boolean {
+  const { freq, interval, weekdays, monthly } = rule;
+  const [first, date, weekOn] = [from, day, day + 7].map((each) => new Date(each * 86400000));
+  const every = (periods: number) => periods % interval === 0;
+  if (freq === 'daily') return every(day - from);
+  const weekday = WEEKDAYS[(date.getUTCDay() + 6) % 7];
+  if (freq === 'weekly') {
+    // Day 4 was a Monday, on which weeks begin.
+    const week = (each: number) => Math.floor((each + 3) / 7);
+    return (
+      every(week(day) - week(from)) &&
+      (weekdays.length ? weekdays.includes(weekday) : (day - from) % 7 === 0)
+    );
+  }
+  const months =
+    (date.getUTCFullYear() - first.getUTCFullYear()) * 12 +
+    date.getUTCMonth() -
+    first.getUTCMonth();
+  const on = date.getUTCDate();
+  if (freq === 'yearly') return every(months / 12) && on === first.getUTCDate();
+  if (!every(months)) return false;
+  if (monthly?.kind === 'weekday') {
+    const nth = monthly.nth < 0 ? weekOn.getUTCDate() <= 7 : Math.ceil(on / 7) === monthly.nth;
+    return nth && weekday === monthly.weekday;
+  }
+  if (monthly?.kind === 'last-day')
+    return on === daysInMonth(date.getUTCFullYear(), date.getUTCMonth());
+  return on === (monthly?.day ?? first.getUTCDate());
 }
 
 //-----------------------------------------------------------------------------

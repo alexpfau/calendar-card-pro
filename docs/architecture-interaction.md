@@ -332,7 +332,15 @@ event, by `event-moves.ts` (`moveEvent`). Every write then goes through
 - **`popover-model.ts`** builds, checks (`draftProblem`) and writes (`eventWrite`) the draft. A
   repeat rule left alone is written back exactly as stored.
 - **`rrule.ts`** reads only the rules Home Assistant's own editor offers. Any other rule is kept
-  verbatim, because rewording it would change the days it repeats on.
+  verbatim, because rewording it would change the days it repeats on. An end is read as the last day
+  it covers of that event, so one a second before a day's event is the day before.
+- **`series-end.ts`** says which rule goes with a change of this and all future events in a Local
+  Calendar (`futureRule`), so that a series that ends keeps its dates. Up to `ical` 14.4 the store
+  takes the dates before the change off a `COUNT` it is sent, from 14.5 on it takes it as sent, and
+  the card can't tell which it writes to. So a rule with a `COUNT` is left out while neither it nor
+  the start changes, and otherwise its last day is worked out and sent as an `UNTIL`, which every
+  version takes as it is. `tests/popover-series-end.test.ts` names the versions tried. Other
+  integrations get the rule as before.
 - **`calendar-changes.ts`** announces a write on `window`, naming the calendar, with the write's
   generation. The event name must never contain `calendar-card-pro-dev`, which the production build
   rewrites.

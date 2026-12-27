@@ -365,7 +365,7 @@ export function draftFromParams(params: PopoverParams, now: Date = new Date()): 
     location: entry.location ?? '',
     description: entry.description ?? '',
     times,
-    repeat: RRule.parseRRule(entry.rrule),
+    repeat: RRule.parseRRule(entry.rrule, entry.dtstart),
     storedRule: entry.rrule || undefined,
   };
 }
@@ -605,7 +605,8 @@ const REPEAT_DAYS: Record<string, number> = { DAILY: 1, WEEKLY: 7, MONTHLY: 31, 
 /**
  * The days a series is read over before all its future events are changed (`losesDays`): a repeat
  * back and forward, at least 13 months, and forward past the end of its rule, where a part changed
- * earlier goes on. Never more than five years either way.
+ * earlier goes on. One that ends after a count may have all of it behind or ahead (`futureRule`).
+ * Never more than five years either way.
  *
  * @param original - The draft the popover opened with
  * @returns The span to ask Home Assistant for
@@ -618,10 +619,11 @@ export function partsWindow({ times, storedRule = '' }: Draft): { start: Date; e
   const toEnd = year
     ? (Date.UTC(+year, +month - 1, +day) - times.start.getTime()) / 86400000 + repeat
     : 0;
+  const counted = repeat * (Number(part('COUNT')) || 1);
   const days = (count: number) => Math.min(Math.max(403, Math.ceil(count)), 1827);
   return {
-    start: addDaysKeepingTime(times.start, -days(repeat)),
-    end: addDaysKeepingTime(times.end, days(Math.max(repeat, toEnd))),
+    start: addDaysKeepingTime(times.start, -days(counted)),
+    end: addDaysKeepingTime(times.end, days(Math.max(counted, toEnd))),
   };
 }
 
@@ -694,8 +696,8 @@ export function doublesDays(
   });
 }
 
-/** What `losesDays` and `doublesDays` read of a calendar's event. */
-interface SeriesRow {
+/** What is read of a calendar's event to tell what its series holds. */
+export interface SeriesRow {
   readonly uid?: string | null;
   readonly recurrence_id?: string | null;
   readonly rrule?: string | null;
