@@ -970,8 +970,6 @@
   "list.scroll.helper": "Automatico: le colonne proseguono in tutti i giorni, avanti e indietro, qualunque sia «Giorni da mostrare». Disattivato: mostrano quei giorni, una pagina alla volta.",
   "list.scroll.option.auto.label": "Automatico",
   "list.scroll.option.off.label": "Disattivato",
-  "list.narrow_card_height": "Altezza con una colonna",
-  "list.narrow_card_height.helper": "Finché la Lista in colonne ha posto per una sola colonna, come su un telefono. Se non impostata, segue l’altezza della scheda. auto rende la scheda alta quanto i suoi eventi.",
   "month.narrow_card_height": "Altezza mese stretto",
   "month.narrow_card_height.helper": "Se non impostata, segue l’altezza della scheda. auto è l’altezza predefinita, 632px o 760px con la barra strumenti, come nel mese largo.",
   "month.narrow_card_max_height": "Altezza massima mese stretto",

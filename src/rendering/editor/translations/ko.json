@@ -1435,8 +1435,6 @@
   "list.scroll.helper": "자동: ‘표시할 일수’와 관계없이 열이 앞뒤의 모든 날로 이어서 스크롤합니다. 끔: ‘표시할 일수’만큼 한 페이지씩 표시합니다.",
   "list.scroll.option.auto.label": "자동",
   "list.scroll.option.off.label": "끔",
-  "list.narrow_card_height": "한 열일 때 높이",
-  "list.narrow_card_height.helper": "휴대전화에서처럼 열 목록에 한 열만 들어갈 때의 높이입니다. 설정하지 않으면 카드 높이를 따릅니다. auto는 카드를 이벤트만큼 높게 합니다.",
   "month.narrow_card_height": "좁은 월 형식 높이",
   "month.narrow_card_height.helper": "설정하지 않으면 카드 높이를 따릅니다. auto는 넓은 월 형식과 같은 기본 높이(632px, 도구 모음이 있으면 760px)입니다.",
   "month.narrow_card_max_height": "좁은 월 형식 최대 높이",

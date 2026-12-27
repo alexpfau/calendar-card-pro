@@ -25,6 +25,8 @@ export const PANEL_HEIGHT = 'calc(100svh - var(--header-height, 56px))';
 
 /** What the answer asks of the card. */
 export interface ColumnsFitHost {
+  /** Whether the list is to be Column List, which one without the room draws as List. */
+  asksColumnList(): boolean;
   /** The author's configuration, the same object whatever a viewer picks. */
   authoredConfig(): Types.Config;
   /** The calendar's width once List draws columns, a sidebar that stays beside them already off it. */
@@ -115,10 +117,14 @@ export class ColumnsFit {
         card,
         area,
         this._taken.roomPx,
-        { held: this._fits === true, drawn: beside },
+        {
+          held: this._fits === true,
+          drawn: beside,
+          coming: this._fits === true && !beside && ViewConfig.isColumnList(this._host.config()),
+        },
         // Without the picks: the lanes that come back as columns are given up are no other card.
         [this._host.authoredConfig(), px, this._host.isExpanded()],
-        ViewConfig.isColumnList(this._host.config()),
+        this._host.asksColumnList(),
       );
     }
     const was = this.fits;

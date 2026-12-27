@@ -973,8 +973,6 @@
   "list.scroll.helper": "Automatiskt: kolumnerna rullar vidare genom alla dagar, framåt och bakåt, vad Dagar att visa än säger. Av: de visar så många dagar, sida för sida.",
   "list.scroll.option.auto.label": "Automatiskt",
   "list.scroll.option.off.label": "Av",
-  "list.narrow_card_height": "Höjd med en kolumn",
-  "list.narrow_card_height.helper": "Så länge kolumnlistan bara har plats för en kolumn, som på en telefon. Utan värde följer den korthöjden. auto gör kortet lika högt som dess händelser.",
   "month.narrow_card_height": "Höjd för smal månad",
   "month.narrow_card_height.helper": "Utan värde följer den korthöjden. auto är standardhöjden, 632 px, eller 760 px med verktygsfält, som i den breda månaden.",
   "month.narrow_card_max_height": "Maxhöjd för smal månad",

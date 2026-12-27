@@ -9,11 +9,8 @@
 import { type Raw, unwrittenModes } from './resolve';
 import { hasOwn, isConfigBlock } from '../../utils/helpers';
 
-/** What moved from `agenda.list` to `agenda.column_list`. */
-const MOVED = ['scroll', 'narrow_card_height'] as const;
-
 /** Every line of `agenda.list` read here, none of which a List of v7's may wake. */
-export const COLUMN_LINES: ReadonlyArray<string> = ['columns', ...MOVED];
+export const COLUMN_LINES: ReadonlyArray<string> = ['columns', 'scroll', 'narrow_card_height'];
 
 const block = (value: unknown): Raw => (isConfigBlock(value) ? value : {});
 
@@ -28,24 +25,32 @@ function said(columns: unknown): 'several' | 'one' | undefined {
  * A surface's `agenda` with those lines as v8 writes them.
  *
  * @param agenda - The block
- * @param card - The card's, as written, for `overlay`'s
+ * @param root - What the whole card says
+ * @param card - The card's block, as written, for `overlay`'s
  * @returns The block, the same object where it holds none of them
  */
-function readAgenda(agenda: unknown, card?: unknown): unknown {
+function readAgenda(agenda: unknown, root: Raw, card?: unknown): unknown {
   const written = block(agenda);
   const list = block(written.list);
   const over = block(block(card).list);
   const had = said(hasOwn(list, 'columns') ? list.columns : over.columns);
-  const holds = hasOwn(list, 'columns') || MOVED.some((key) => hasOwn(list, key));
+  const holds = COLUMN_LINES.some((key) => hasOwn(list, key));
   // Full size took the card's columns, whichever of its own lines named List.
   const names = card !== undefined && had === 'several' && written.mode === 'list';
   const takesNone = card !== undefined && said(over.columns) === 'several' && had !== 'several';
   if (!holds && !names) return agenda;
 
-  const lines = Object.entries(list).filter(([, value]) => value !== undefined);
-  const moves = (key: string) => (MOVED as ReadonlyArray<string>).includes(key);
-  const moved = Object.fromEntries(lines.filter(([key]) => moves(key)));
-  const rest = Object.fromEntries(lines.filter(([key]) => !COLUMN_LINES.includes(key)));
+  const rest = Object.fromEntries(
+    Object.entries(list).filter(([key]) => !COLUMN_LINES.includes(key)),
+  );
+  const moved: Record<string, unknown> = {};
+  if (list.scroll !== undefined) moved.scroll = list.scroll;
+  // The height in one column is List's now, and the one the columns had Column List's.
+  if (list.narrow_card_height != null) {
+    const height = list.card_height ?? written.card_height ?? root.card_height;
+    if (height !== undefined) moved.card_height = height;
+    rest.card_height = list.narrow_card_height;
+  }
   const own = { ...moved, ...block(written.column_list) };
   const out: Record<string, unknown> = { ...written, list: rest, column_list: own };
   if (Object.keys(rest).length === 0) delete out.list;
@@ -53,7 +58,7 @@ function readAgenda(agenda: unknown, card?: unknown): unknown {
 
   const opensInList = (written.mode ?? block(card).mode ?? 'list') === 'list';
   // Lanes stood before the columns.
-  const laned = (list.lanes ?? over.lanes ?? written.lanes) === true;
+  const laned = (list.lanes ?? over.lanes ?? written.lanes ?? root.lanes) === true;
   const modes = Array.isArray(written.modes) ? (written.modes as unknown[]) : undefined;
   if (had === 'several') {
     if (opensInList && !laned) out.mode = 'column_list';
@@ -76,9 +81,9 @@ function readAgenda(agenda: unknown, card?: unknown): unknown {
  * @returns It, the same object where it holds none of them
  */
 export function withColumnList(config: Raw): Raw {
-  const agenda = readAgenda(config.agenda);
+  const agenda = readAgenda(config.agenda, config);
   const overlay = block(config.overlay);
-  const full = readAgenda(overlay.agenda, config.agenda ?? {});
+  const full = readAgenda(overlay.agenda, { ...config, ...overlay }, config.agenda ?? {});
   if (agenda === config.agenda && full === overlay.agenda) return config;
   return {
     ...config,

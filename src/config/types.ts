@@ -793,8 +793,6 @@ export interface ListBlock extends ListOverrides {
   column_width?: string | number;
   /** Whether the columns scroll on past the page, without an end. */
   scroll?: 'auto' | 'off';
-  /** The card's height while it draws one column. */
-  narrow_card_height?: string;
 }
 
 /** How many lines a day of Agenda's Summary takes at most; 0 for as many as it needs. */

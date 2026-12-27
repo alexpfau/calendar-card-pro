@@ -972,8 +972,6 @@
   "list.scroll.helper": "Automaatne: veerud jätkuvad läbi kõigi päevade, edasi ja tagasi, olenemata kuvatavate päevade arvust. Väljas: need näitavad seda arvu päevi, lehekülje kaupa.",
   "list.scroll.option.auto.label": "Automaatne",
   "list.scroll.option.off.label": "Väljas",
-  "list.narrow_card_height": "Kõrgus ühe veeruga",
-  "list.narrow_card_height.helper": "Kui veeruloetelul on ruumi ainult ühele veerule, näiteks telefonis. Määramata järgib see kaardi kõrgust. auto teeb kaardi sama kõrgeks kui selle sündmused.",
   "month.narrow_card_height": "Kitsa kuu kõrgus",
   "month.narrow_card_height.helper": "Määramata järgib see kaardi kõrgust. auto on vaikekõrgus, 632px või tööriistaribaga 760px, nagu laias kuus.",
   "month.narrow_card_max_height": "Kitsa kuu maksimaalne kõrgus",

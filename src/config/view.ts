@@ -302,11 +302,9 @@ export const LIST_SUMMARY_KEYS = ['mode', 'lines'] as const satisfies ReadonlyAr
  * What it hands List in its block beside that for Column List: the options of `agenda.column_list`
  * alone (`Types.ListBlock`). No card in an older shape writes them.
  */
-export const COLUMN_LIST_KEYS = [
-  'column_width',
-  'scroll',
-  'narrow_card_height',
-] as const satisfies ReadonlyArray<keyof Types.ListBlock>;
+export const COLUMN_LIST_KEYS = ['column_width', 'scroll'] as const satisfies ReadonlyArray<
+  keyof Types.ListBlock
+>;
 
 /**
  * The shared options a month draws nothing for (`Types.MonthIgnoredSharedKeys`), each kept out of
@@ -1640,8 +1638,7 @@ export const linesOf = (written: unknown): Types.SummaryLines =>
   SUMMARY_LINES.find((lines) => lines === toValidNumber(written, 0)) ?? 1;
 
 /**
- * The two forms a month draws, its weeks at full width or the narrow form with a day list, and the
- * two a List whose days may run in columns draws, the columns or one column.
+ * The two forms a month draws, its weeks at full width or the narrow form with a day list.
  */
 export type MonthCardForm = 'wide' | 'narrow';
 
@@ -1658,8 +1655,7 @@ export interface CardSize {
  * Resolves the whole height a card is drawn at in one layout, and its cap.
  *
  * Every layout reads `card_height` and `card_max_height`, from its block or the top level, each
- * folded to `auto` or `none` where unusable. A Column List of one column reads `narrow_card_height` in
- * their place where its block writes one, by the rule that follows. A month's narrow form reads `narrow_card_height` and
+ * folded to `auto` or `none` where unusable. A month's narrow form reads `narrow_card_height` and
  * `narrow_card_max_height`, each of which counts as set by being written in the `month:` block, so
  * an explicit `auto` or `none` keeps the wide value out; written as nothing or as something
  * unusable, it is unset, and the narrow form takes the wide value. `auto` is left for the
@@ -1669,7 +1665,7 @@ export interface CardSize {
  *
  * @param config - Merged configuration, defaults already applied
  * @param view - The layout drawn
- * @param form - The form a month or a List draws; ignored by the other layouts
+ * @param form - The form a month draws; ignored by the other layouts
  * @returns The height and the cap
  */
 export function resolveCardSize(
@@ -1682,7 +1678,7 @@ export function resolveCardSize(
     height: toValidCardHeight(resolveViewOption(config, 'card_height', view)) ?? 'auto',
     max: toValidCardMaxHeight(resolveViewOption(config, 'card_max_height', view)) ?? 'none',
   };
-  if ((view !== 'month' && view !== 'list') || form === 'wide') return wide;
+  if (view !== 'month' || form === 'wide') return wide;
 
   const overrides = blockValues(config, view);
   const own = (
@@ -1732,14 +1728,10 @@ export function monthSetsCardSize(config: Types.Config): boolean {
  * the caller decides.
  *
  * @param config - Merged configuration, defaults already applied
- * @param form - Whether the list draws columns (`wide`) or one column
  * @returns The height and the cap the compact card is drawn at
  */
-export function resolveCompactCardSize(
-  config: Types.Config,
-  form: MonthCardForm = 'wide',
-): CardSize {
-  const card = resolveCardSize(config, 'list', form);
+export function resolveCompactCardSize(config: Types.Config): CardSize {
+  const card = resolveCardSize(config, 'list');
   const list = resolveEffectiveConfig(config, 'list');
   const own = (
     key: 'compact_card_height' | 'compact_card_max_height',
@@ -1761,18 +1753,16 @@ export function resolveCompactCardSize(
  * @param config - Merged configuration
  * @param view - The layout drawn
  * @param holdsSlot - Whether a Sections dashboard gives the card a slot of its own
- * @param form - Whether the list draws columns (`wide`) or one column
  * @returns `true` where compact and expanded heights differ
  */
 export function compactHeightsApply(
   config: Types.Config,
   view: Types.EffectiveView,
   holdsSlot: boolean,
-  form: MonthCardForm = 'wide',
 ): boolean {
   if (holdsSlot || !viewAppliesCompactLimits(view)) return false;
-  const card = resolveCardSize(config, 'list', form);
-  const compact = resolveCompactCardSize(config, form);
+  const card = resolveCardSize(config, 'list');
+  const compact = resolveCompactCardSize(config);
   return compact.height !== card.height || compact.max !== card.max;
 }
 

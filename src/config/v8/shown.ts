@@ -211,6 +211,8 @@ export interface ShownFrom {
    * Day and everything else as Several Days has it.
    */
   readonly several?: 'plain' | 'day';
+  /** Whether a Column List has no room for its columns, and List is drawn in its place. */
+  readonly oneColumn?: boolean;
 }
 
 /**
@@ -227,13 +229,14 @@ export function shownConfig({
   narrowMonth = false,
   lanes = [],
   several: drawnAs,
+  oneColumn = false,
 }: ShownFrom): Types.Config {
   const severalOffered = offeredModes(config, 'time_grid').includes('days');
   const opensOnADay = openingMode(config, 'time_grid') === 'day' && severalOffered;
   // A card nobody can pick anything on is drawn as it is written.
   const { show } = resolveToolbar(card);
   const whoShown = lanesShown(card, show ? picks : NO_PICKS, lanes);
-  if (!show && starts.length === 0 && !opensOnADay && drawnAs === undefined) {
+  if (!show && starts.length === 0 && !opensOnADay && drawnAs === undefined && !oneColumn) {
     return whoShown ? { ...card, _shown: whoShown } : card;
   }
   const grid = modeIn(config, 'time_grid', picks);
@@ -259,6 +262,8 @@ export function shownConfig({
   ) {
     drawn = withLayout(drawn, 'agenda', { mode: agenda });
   }
+  // Two columns have no room, so it is a List, as List is set.
+  if (oneColumn) drawn = withLayout(drawn, 'agenda', { mode: 'list', modes: undefined });
   if (month !== undefined && month !== openingMode(config, 'month')) {
     drawn = withLayout(drawn, 'month', { mode: month });
   }

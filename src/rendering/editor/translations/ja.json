@@ -979,8 +979,6 @@
   "list.scroll.helper": "「自動」では、「表示日数」に関係なく、列が前後のすべての日へ続けてスクロールします。「オフ」では、「表示日数」の分をページ単位で表示します。",
   "list.scroll.option.auto.label": "自動",
   "list.scroll.option.off.label": "オフ",
-  "list.narrow_card_height": "1列のときの高さ",
-  "list.narrow_card_height.helper": "スマートフォンなど、段組みリストに1列分の幅しかないときの高さです。未設定のときはカードの高さに従います。autoではカードが予定の分だけの高さになります。",
   "month.narrow_card_height": "幅の狭い表示の高さ",
   "month.narrow_card_height.helper": "未設定のときはカードの高さに従います。autoはデフォルトの高さ（632px、ツールバーありでは760px）で、幅の広い表示と同じです。",
   "month.narrow_card_max_height": "幅の狭い表示の最大の高さ",

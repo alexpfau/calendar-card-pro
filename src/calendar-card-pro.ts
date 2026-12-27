@@ -2564,6 +2564,7 @@ class CalendarCardPro extends LitElement {
         this._runListColumns(true);
         this._listColumns?.look(true);
       },
+      asksColumnList: () => this._modes.asksColumnList,
       offersColumnList: () => this._modes.offersColumnList,
       columnsPx: () => this._columnsWidth,
       authoredConfig: () => this._modes.authored ?? this.config,
@@ -8716,8 +8717,7 @@ class CalendarCardPro extends LitElement {
    * known once the card draws.
    */
   private _runListColumns(drawing = false): void {
-    const isAsked = ViewConfig.isColumnList(this.config);
-    if (!isAsked && !(drawing && this._modes.offersColumnList)) return;
+    if (!this._modes.asksColumnList && !(drawing && this._modes.offersColumnList)) return;
     this._listColumns ??= new ListColumnsController(this._viewHost);
   }
 
@@ -8763,7 +8763,7 @@ class CalendarCardPro extends LitElement {
       ...CardSize.cardSizeStyle(
         this.config,
         view,
-        this._drawnForm(view),
+        this._month.monthNarrow ? 'narrow' : 'wide',
         this._holdsSectionsSlot,
         !this.isExpanded,
         view === 'month' ? this._month.keepsHeight : false,
@@ -8771,12 +8771,6 @@ class CalendarCardPro extends LitElement {
       ...(panelHeight === undefined ? {} : { height: panelHeight, ...CardSize.FILL_CARD }),
       ...(most === undefined ? {} : { 'max-height': most }),
     };
-  }
-
-  /** The form a month draws, or whether List's days stand in columns (`wide`) or in one. */
-  private _drawnForm(view: Types.EffectiveView): ViewConfig.MonthCardForm {
-    const narrow = view === 'list' ? !this._listColumns?.stands : this._month.monthNarrow;
-    return narrow ? 'narrow' : 'wide';
   }
 
   /**
@@ -12218,7 +12212,6 @@ class CalendarCardPro extends LitElement {
         this.config,
         this.effectiveView,
         this._holdsSectionsSlot,
-        this._drawnForm(this.effectiveView),
       )
     ) {
       return true;

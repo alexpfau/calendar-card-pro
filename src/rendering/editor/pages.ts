@@ -736,8 +736,6 @@ export const PAGES: ReadonlyArray<PageDef> = [
           ['layout:height_mode', E],
           ['layout:fixed_height', withMode('layout:height_mode')],
           ['layout:maximum_height', withMode('layout:height_mode')],
-          // What it is while a Column List has room for one column.
-          ['layout:list.narrow_card_height', A],
           // The events area's own pair, which Card Height replaced, drawn only where a card holds
           // one.
           ['layout:height', 'kept'],

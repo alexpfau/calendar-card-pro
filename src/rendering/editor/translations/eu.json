@@ -1036,8 +1036,6 @@
   "list.scroll.helper": "Automatikoa: zutabeek egun guztietan zehar jarraitzen dute, aurrera eta atzera, «Erakutsi beharreko egunak» aukerak dioena diola. Desaktibatuta: egun horiek erakusten dituzte, orriz orri.",
   "list.scroll.option.auto.label": "Automatikoa",
   "list.scroll.option.off.label": "Desaktibatuta",
-  "list.narrow_card_height": "Altuera zutabe bakarrarekin",
-  "list.narrow_card_height.helper": "Zutabe-zerrendak zutabe bakarrarentzat lekua duen bitartean, telefonoan adibidez. Ezarri gabe, Txartelaren altuera ezarpenari jarraitzen dio. auto balioarekin txartela gertaerak bezain altua da.",
   "month.narrow_card_height": "Hilabete estuaren altuera",
   "month.narrow_card_height.helper": "Ezarri gabe, Txartelaren altuera ezarpenari jarraitzen dio. auto altuera lehenetsia da, 632px, edo 760px tresna-barrarekin, Hilabete zabalean bezala.",
   "month.narrow_card_max_height": "Hilabete estuaren gehienezko altuera",

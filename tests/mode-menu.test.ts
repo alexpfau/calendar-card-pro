@@ -200,9 +200,7 @@ describe('what there is to choose', () => {
     ]);
     expect(find(card, '.mode-count')).toBeNull();
     // Nothing is laid out here, so columns have no room.
-    expect(find(card, '#mode-menu-missing')!.textContent).toBe(
-      'Needs a wider card: Column List',
-    );
+    expect(find(card, '#mode-menu-missing')!.textContent).toBe('Needs a wider card: Column List');
   });
 
   it('names the day a press on Day opens, and the number of days drawn', async () => {

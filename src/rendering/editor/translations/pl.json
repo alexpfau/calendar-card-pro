@@ -971,8 +971,6 @@
   "list.scroll.helper": "Automatycznie: kolumny przewijają się dalej przez wszystkie dni, w przód i wstecz, niezależnie od „Dni do wyświetlenia”. Wyłączone: pokazują tyle dni, strona po stronie.",
   "list.scroll.option.auto.label": "Automatycznie",
   "list.scroll.option.off.label": "Wyłączone",
-  "list.narrow_card_height": "Wysokość przy jednej kolumnie",
-  "list.narrow_card_height.helper": "Gdy Lista kolumnowa mieści tylko jedną kolumnę, np. na telefonie. Bez wartości przyjmuje wysokość karty. auto dopasowuje wysokość karty do jej wydarzeń.",
   "month.narrow_card_height": "Wysokość wąskiego miesiąca",
   "month.narrow_card_height.helper": "Bez wartości przyjmuje wysokość karty. auto to domyślna wysokość, 632px lub 760px z paskiem narzędzi, jak w szerokim miesiącu.",
   "month.narrow_card_max_height": "Maksymalna wysokość wąskiego miesiąca",

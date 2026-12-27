@@ -91,8 +91,13 @@ describe('a card from before Column List was a mode', () => {
     [{ modes: ['list', 'summary'], list: { columns: 1 } }, { modes: ['list', 'summary'] }],
     [{ list: { columns: 'many' } }, {}],
     [
-      { list: { narrow_card_height: 'auto' }, column_list: { column_width: '300px' } },
-      { column_list: { narrow_card_height: 'auto', column_width: '300px' } },
+      { card_height: '600px', list: { columns: 'auto', narrow_card_height: 'auto' } },
+      {
+        mode: 'column_list',
+        card_height: '600px',
+        list: { card_height: 'auto' },
+        column_list: { card_height: '600px' },
+      },
     ],
   ])('%j is read as %j', (was, now) => expect(agenda({ agenda: was })).toEqual(now));
 

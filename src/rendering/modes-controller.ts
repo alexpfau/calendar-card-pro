@@ -28,7 +28,13 @@ import {
   viewsOfModes,
 } from '../config/v8/modes';
 import { type Raw, narrowStart, nearest } from '../config/v8/resolve';
-import { type YearOptions, openingView, toRuntime, yearOptions } from '../config/v8/runtime';
+import {
+  type YearOptions,
+  openingView,
+  placeOf,
+  toRuntime,
+  yearOptions,
+} from '../config/v8/runtime';
 import {
   type LaneMode,
   MOST_DAYS,
@@ -146,6 +152,7 @@ export class ModesController {
     /** Every lane there was, by key, where somebody may be left out. */
     readonly lanes: ReadonlyArray<string>;
     readonly several: 'plain' | 'day' | undefined;
+    readonly oneColumn: boolean;
     readonly result: Types.Config;
   } | null = null;
 
@@ -356,6 +363,7 @@ export class ModesController {
         : undefined;
     const last = this._shown;
     const lanes = this._laneKeys(card, picks);
+    const oneColumn = this.asksColumnList && !this._host.listColumnsFit();
     const same =
       last?.card === card &&
       last.picks.modes === picks.modes &&
@@ -364,6 +372,7 @@ export class ModesController {
       last.picks.who === picks.who &&
       last.narrowMonth === narrowMonth &&
       last.several === several &&
+      last.oneColumn === oneColumn &&
       last.narrowed === narrowed &&
       last.lanes.join('\n') === lanes.join('\n');
     if (!same) {
@@ -377,6 +386,7 @@ export class ModesController {
         narrowed,
         lanes,
         several,
+        oneColumn,
         result: shownConfig({
           card: this._startCard!,
           config,
@@ -385,6 +395,7 @@ export class ModesController {
           narrowMonth,
           lanes,
           several,
+          oneColumn,
         }),
       };
     }
@@ -870,9 +881,7 @@ export class ModesController {
     if (view === 'list' && ViewConfig.summaryLines(this._host.config()) !== undefined) {
       return 'summary';
     }
-    if (view === 'list' && ViewConfig.isColumnList(this._host.config())) {
-      return this._host.listColumnsFit() ? 'column_list' : 'list';
-    }
+    if (view === 'list' && ViewConfig.isColumnList(this._host.config())) return 'column_list';
     if (mode !== undefined) return mode;
     if (view === 'month') return this._month.drawnMode;
     if (view === 'year') return this._yearMode(this._activePicks.modes?.year);
@@ -1181,6 +1190,18 @@ export class ModesController {
       lanes: { ...picks.lanes, days: true },
     }));
     return this._severalAs(picks) === undefined;
+  }
+
+  /**
+   * Whether the list is to be Column List: as this device or the author has Agenda, or in the place of
+   * Day Cards that have no room on a card that opens in it.
+   */
+  get asksColumnList(): boolean {
+    const mode = modeIn(this._authored, 'agenda', this._activePicks);
+    return (
+      mode === 'column_list' ||
+      (mode === 'day_cards' && placeOf(this._authored, 'list').mode === 'column_list')
+    );
   }
 
   /**

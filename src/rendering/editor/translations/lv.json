@@ -972,8 +972,6 @@
   "list.scroll.helper": "„Automātiski“: kolonnas ritinās tālāk pa visām dienām, uz priekšu un atpakaļ, lai kāds būtu rādāmo dienu skaits. „Izslēgts“: tās rāda tik dienu, lapu pa lapai.",
   "list.scroll.option.auto.label": "Automātiski",
   "list.scroll.option.off.label": "Izslēgts",
-  "list.narrow_card_height": "Augstums ar vienu kolonnu",
-  "list.narrow_card_height.helper": "Kamēr kolonnu sarakstam ir vieta tikai vienai kolonnai, piemēram, tālrunī. Ja nav iestatīts, tas seko kartes augstumam. auto padara karti tikpat augstu kā tās notikumi.",
   "month.narrow_card_height": "Šaurā mēneša augstums",
   "month.narrow_card_height.helper": "Ja nav iestatīts, tas seko kartes augstumam. auto ir noklusējuma augstums – 632px vai ar rīkjoslu 760px, kā platajā mēnesī.",
   "month.narrow_card_max_height": "Šaurā mēneša maksimālais augstums",

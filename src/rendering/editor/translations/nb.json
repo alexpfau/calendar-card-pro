@@ -974,8 +974,6 @@
   "list.scroll.helper": "Automatisk: Kolonnene ruller videre gjennom alle dagene, fremover og bakover, uansett hva Dager å vise sier. Av: De viser så mange dager, side for side.",
   "list.scroll.option.auto.label": "Automatisk",
   "list.scroll.option.off.label": "Av",
-  "list.narrow_card_height": "Høyde med én kolonne",
-  "list.narrow_card_height.helper": "Så lenge kolonnelisten bare har plass til én kolonne, som på en telefon. Uten verdi følger den korthøyden. auto gjør kortet like høyt som hendelsene.",
   "month.narrow_card_height": "Høyde for smal måned",
   "month.narrow_card_height.helper": "Uten verdi følger den korthøyden. auto er standardhøyden, 632 px, eller 760 px med verktøylinje, som i den brede måneden.",
   "month.narrow_card_max_height": "Maksimal høyde for smal måned",

@@ -59,8 +59,6 @@ export interface AgendaColumnListBlock extends Omit<Types.ListOverrides, ColumnL
   column_width?: string | number;
   /** Whether the columns scroll on without an end. `off` keeps them to pages of `days_to_show`. */
   scroll?: Exclude<AutoSwitch, 'on'>;
-  /** The card's height while its days stand in one column. */
-  narrow_card_height?: string;
 }
 
 /** What Agenda's modes share and Summary's lines have no place for (`SUMMARY_IGNORED_KEYS`). */

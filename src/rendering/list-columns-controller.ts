@@ -212,7 +212,7 @@ export class ListColumnsController {
   // WHETHER THERE ARE COLUMNS
   //---------------------------------------------------------------------------
 
-  /** Whether Agenda is in its Column List, as its author or this viewer has it. */
+  /** Whether the list is drawn from Column List's lines, which it is where that has the room. */
   private get _asked(): boolean {
     return ViewConfig.isColumnList(this._host.config());
   }
@@ -545,7 +545,11 @@ export class ListColumnsController {
         this._arrive = left;
       }
       this._hold(list);
-      this._kept = { opening: this._opening, before: this._before, off: !this._asked };
+      this._kept = {
+        opening: this._opening,
+        before: this._before,
+        off: !this._host.asksColumnList(),
+      };
       this._layout = this._opening = null;
       this._before = [];
       return this._redraw();

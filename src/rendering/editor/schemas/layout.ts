@@ -273,8 +273,8 @@ const DAY_LINES = ['1', '2', '3', 'all'] as const;
 
 /**
  * What Agenda alone writes: the mode it opens in and those viewers can pick, how many lines a day of
- * its Summary takes, and Column List's own: how wide a column is, whether they scroll on without an end,
- * and the card's height while the days stand in one.
+ * its Summary takes, and Column List's own: how wide a column is, and whether they scroll on without an
+ * end.
  *
  * @param blockKey - Config key holding this view's override block
  * @param language - Effective language code
@@ -289,7 +289,6 @@ function listFields(blockKey: string, language: string): HaFormSchema[] {
       select(language, 'lines', [...DAY_LINES], `${blockKey}.lines`),
       text('column_width'),
       select(language, 'scroll', ['auto', 'off'], `${blockKey}.scroll`),
-      text('narrow_card_height'),
     ]),
   ];
 }

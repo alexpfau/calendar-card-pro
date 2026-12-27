@@ -1035,8 +1035,6 @@
   "list.scroll.helper": "Automático: las columnas siguen por todos los días, hacia delante y hacia atrás, diga lo que diga «Días que mostrar». Desactivado: muestran esos días, página a página.",
   "list.scroll.option.auto.label": "Automático",
   "list.scroll.option.off.label": "Desactivado",
-  "list.narrow_card_height": "Altura con una columna",
-  "list.narrow_card_height.helper": "Mientras Lista en columnas solo tiene sitio para una, como en un teléfono. Sin establecer, sigue a Altura de la tarjeta. auto hace la tarjeta tan alta como sus eventos.",
   "month.narrow_card_height": "Altura del Mes estrecho",
   "month.narrow_card_height.helper": "Sin establecer, sigue a Altura de la tarjeta. auto es la altura predeterminada, 632px, o 760px con la barra de herramientas, como en el Mes ancho.",
   "month.narrow_card_max_height": "Altura máxima del Mes estrecho",

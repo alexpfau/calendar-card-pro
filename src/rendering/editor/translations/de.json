@@ -974,8 +974,6 @@
   "list.scroll.helper": "Automatisch: Die Spalten laufen durch alle Tage weiter, vor und zurück, egal was bei „Angezeigte Tage“ steht. Aus: Sie zeigen die angezeigten Tage, Seite für Seite.",
   "list.scroll.option.auto.label": "Automatisch",
   "list.scroll.option.off.label": "Aus",
-  "list.narrow_card_height": "Höhe bei einer Spalte",
-  "list.narrow_card_height.helper": "Solange die Spaltenliste nur für eine Spalte Platz hat, etwa auf dem Handy. Ohne Wert folgt sie der Kartenhöhe. auto macht die Karte so hoch wie ihre Termine.",
   "month.narrow_card_height": "Höhe des schmalen Monats",
   "month.narrow_card_height.helper": "Ohne Wert folgt sie der Kartenhöhe. auto ist die Standardhöhe, 632px oder mit Symbolleiste 760px, wie im breiten Monat.",
   "month.narrow_card_max_height": "Maximale Höhe des schmalen Monats",

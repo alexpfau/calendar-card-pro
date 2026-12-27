@@ -2032,10 +2032,6 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
     'Automatic: the columns scroll on through every day, forward and back, whatever Days To Show says. Off: they show Days To Show, page by page.',
   'list.scroll.option.auto.label': 'Automatic',
   'list.scroll.option.off.label': 'Off',
-  'list.narrow_card_height': 'Height in One Column',
-  'list.narrow_card_height.helper':
-    'While Column List has room for one column, as on a phone. Unset, it follows Card Height. auto makes the card as tall as its events.',
-
   // --- The month's own block --------------------------------------------------
   //
   // Options stored in `month:`, labeled under its prefix (`schemas/common.ts` › `blockScope`).
