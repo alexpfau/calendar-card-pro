@@ -28,6 +28,7 @@ import {
   key,
   lastPopoverParams,
   lines,
+  notesIn,
   removes,
   text,
   useMoveCard,
@@ -147,13 +148,13 @@ describe('before Save', () => {
 
   it('says what the list chosen cannot keep, and what a move is, hiding what it drops', async () => {
     const { root, pick } = await details('w1');
-    expect(root.querySelector('textarea.notes')).not.toBeNull();
+    expect(notesIn(root)).toBe('Twice a week');
     await pick(SHOPPING);
     expect(lines(root)).toBe(
       "Shopping doesn't keep notes. Shopping doesn't keep dates. Moves it as a new to-do. " +
         "Details Home Assistant doesn't show, such as subtasks, may not carry over.",
     );
-    expect(root.querySelector('textarea.notes')).toBeNull();
+    expect(root.querySelector('.cell.notes')).toBeNull();
     expect(root.querySelector('.todo-due-summary')).toBeNull();
     expect(choiceAt(root, '.cell.calendar')!.trigger.getAttribute('aria-describedby')).toBe(
       'todo-move-lines',
@@ -161,7 +162,7 @@ describe('before Save', () => {
     // Back to its own list, everything returns as it was.
     await pick(CHORES);
     expect(root.querySelector('.todo-move-line')).toBeNull();
-    expect(root.querySelector<HTMLTextAreaElement>('textarea.notes')!.value).toBe('Twice a week');
+    expect(notesIn(root)).toBe('Twice a week');
   });
 
   // A step held while a time field has focus belongs to its popover (issue #1123): one ended while
@@ -448,12 +449,10 @@ describe('what a move draft carries', () => {
     await pick(ERRANDS);
     expect(root.querySelector('input[type="time"]')).toBeNull();
     await pick(SHOPPING);
-    expect(root.querySelector('textarea.notes')).toBeNull();
+    expect(root.querySelector('.cell.notes')).toBeNull();
     await pick(CHORES);
     expect(root.querySelector<HTMLInputElement>('input[type="time"]')!.value).toBe('18:30');
-    expect(root.querySelector<HTMLTextAreaElement>('textarea.notes')!.value).toBe(
-      'Twice a week, more in summer',
-    );
+    expect(notesIn(root)).toBe('Twice a week, more in summer');
   });
 
   it('starts one move however often Save is pressed', async () => {
@@ -471,7 +470,7 @@ describe('what a move draft carries', () => {
     await pick(CHORES);
     await type('textarea.notes', 'For the chores list');
     await pick(SHOPPING);
-    expect(root.querySelector('textarea.notes')).toBeNull();
+    expect(root.querySelector('.cell.notes')).toBeNull();
     await type('textarea.title', 'Oat milk');
     await press('Save');
     expect(at.fake.calls.map((call) => [call.message.service, data(call)])).toEqual([
@@ -548,7 +547,7 @@ describe('what a move draft carries', () => {
     await features(opened, SHOPPING, 15 | 64);
     (opened.element as unknown as { requestUpdate(): void }).requestUpdate();
     await opened.draw();
-    expect(root.querySelector<HTMLTextAreaElement>('textarea.notes')!.value).toBe('');
+    expect(notesIn(root)).toBe('');
     expect(button('Save')).toBeUndefined();
     expect(at.fake.calls).toEqual([]);
   });

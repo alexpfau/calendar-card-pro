@@ -22,6 +22,7 @@ import {
   home,
   key,
   mount,
+  notesIn,
   text,
   useMoveCard,
 } from './helpers/todo-move-card';
@@ -651,10 +652,7 @@ describe('a named profile hidden from this viewer', () => {
       config: CARD,
       chores: [receipt],
     });
-    const notes = () => root.querySelector<HTMLTextAreaElement>('textarea.notes, .notes textarea');
-    const field =
-      notes() ?? root.querySelectorAll('textarea')[1] ?? root.querySelector('textarea')!;
-    expect(field.value).toBe('Saved in March');
+    expect(notesIn(root)).toBe('Saved in March');
     for (const each of [root, card.shadowRoot!]) {
       expect(said(each)).not.toContain('CCP-META');
       expect(said(each)).not.toMatch(/dana/i);
@@ -668,8 +666,7 @@ describe('a named profile hidden from this viewer', () => {
     await settle([card]);
     expect(params!.source.find('dana').groups).toEqual([]);
     expect(params!.source.find('march').groups).toHaveLength(1);
-    field.dataset.test = 'notes';
-    await type('[data-test="notes"]', 'Saved in April');
+    await type('textarea.notes', 'Saved in April');
     await button('Save');
     expect(updates(at)).toEqual([
       { item: 'r1', description: `Saved in April\n${older}\n${line('ben')}` },
