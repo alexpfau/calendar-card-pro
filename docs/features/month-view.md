@@ -210,7 +210,8 @@ In the visual editor it is **Day List Under the Month**, under **Modes** on Mont
 - From 594 pixels of its own width, whatever the to-do sidebar takes of it. Once narrow, it is wide again from 622.
 - A wide card with less than about 320 pixels for the list, such as one on a phone held sideways, shows one day at a time,
   with the sidebar open or closed.
-- With `month → scroll: 'off'` a wide card shows one day at a time as well, under the month as beside it.
+- With `month → scroll: 'off'` a wide card shows one day at a time as well, under the month as beside it. A long day scrolls
+  there, where a narrow card ends it with "+2 more".
 
 :::
 

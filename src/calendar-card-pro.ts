@@ -2552,6 +2552,10 @@ class CalendarCardPro extends LitElement {
       },
       offersColumns: () => this._modes.offersColumns,
       columnsPx: () => this._columnsWidth,
+      columnsAlonePx: () => this.offsetWidth,
+      listColumnsFitAlone: () => this._listColumns?.fitsAlone ?? isWideAt(this.offsetWidth, false),
+      listsYield: () => this._drawsSidebar && this._drawsTodosButton && !this._isBeingEdited,
+      closeLists: () => this._closeLists(),
       authoredConfig: () => this._modes.authored ?? this.config,
       listConfig: () => this._modes.listConfig,
       listColumnsPins: () => this._listColumns?.pins,
@@ -4782,6 +4786,20 @@ class CalendarCardPro extends LitElement {
     this._reconcileLeft();
     this.requestUpdate();
   }
+
+  /**
+   * Closes the lists beside the calendar as a press on `◧` does, for a mode picked that they leave no
+   * room. Whoever draws that mode decides the dock again.
+   */
+  private _closeLists(): void {
+    this._todos?.slideLeft?.(this._todoHost);
+    this._listsGaveWay = true;
+    this._sidebarShown = this._storedSidebar = false;
+    this._storeTodoChoice({ sidebarOpen: false });
+  }
+
+  /** Whether the lists just closed for a mode, which is said: nobody pressed `◧`. */
+  private _listsGaveWay = false;
 
   /**
    * Decides the dock again after the viewer opened or closed the left column, by `◧` or the
@@ -7861,11 +7879,14 @@ class CalendarCardPro extends LitElement {
       // A sidebar no longer drawn lets go of its observers, timers and hold (spec §6.6).
       const sidebar = this._todoSurfaces.get('sidebar');
       if (sidebar && !this._drawsSidebar) {
-        // Going from under focus, it says so; a press on ◧ is said by ◧.
-        sidebar.dispose(this._dockFocusBefore === 'sidebar' && !this._showsTodos);
+        // Going from under focus, or for a mode picked, it says so; a press on ◧ is said by ◧.
+        const said = this._dockFocusBefore === 'sidebar' && !this._showsTodos;
+        sidebar.dispose(said || this._listsGaveWay);
         this._todoSurfaces.delete('sidebar');
       }
     }
+    // Said now or never: a sidebar whose file never came had nobody to say it.
+    this._listsGaveWay = false;
     this._handFocusFromDock();
     if (this._returnFocusFromTodos && this._focusedInCard() === null) {
       const target =

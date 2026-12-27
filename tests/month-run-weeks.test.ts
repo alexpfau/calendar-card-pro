@@ -103,6 +103,25 @@ describe('the weeks browsed by hand', () => {
     expect(stops()).toEqual(['2026-09-21']);
   });
 
+  it('are browsed as much where they are a number of weeks, whose list stays', async () => {
+    lab.areaPx = 900;
+    const weeks = { mode: 'weeks', weeks: 4, day_list: { narrow_scroll: 'on' } };
+    const card = await mount(weeks, 390);
+    expect(seen(card)[2]).toBe('2026-11-16');
+    expect($(card, '.month-browses')).not.toBeNull();
+    await browse(card, 3);
+    expect(shown(card)).toEqual([
+      'December 2026',
+      '2026-11-18',
+      '2026-12-07',
+      '↑ Back to calendar Wed, Nov 18',
+    ]);
+    expect(card._pages.pageShown).toBeNull();
+    chip(card)!.click();
+    await settle(card, REST);
+    expect(shown(card)).toEqual(['November 2026', '2026-11-18', '2026-11-16', null]);
+  });
+
   /** The month named, and the months whose days don't stand back. */
   const bright = (card: CardUnderTest) => [
     words($(card, '.toolbar-month-text')),
@@ -1062,8 +1081,31 @@ describe('a list under the weeks of a card that is wide itself', () => {
   ])('shows one day where the dates are not to scroll: %j', async (month) => {
     lab.areaPx = 900;
     const card = await withLists(month);
+    const height = card._cardSize('month');
     await toggleLists(card);
     expect(form(card)).toBe('one day');
+    // A long one scrolls there as beside the weeks, and ends in no "+N more".
+    expect(card.shadowRoot!.querySelector('.month-day-list-rows.scrolls')).not.toBeNull();
+    if (month.mode === 'day_list') expect(card._cardSize('month')).toEqual(height);
+  });
+
+  it('cuts one day off with "+N more" where the weeks leave it no room, or the card is narrow', async () => {
+    const scrolls = (card: CardUnderTest) =>
+      card.shadowRoot!.querySelector('.month-day-list-rows.scrolls') !== null;
+    lab.areaPx = 900;
+    const card = await withLists({ mode: 'day_list', scroll: 'off' });
+    await toggleLists(card);
+    const forms: string[] = [];
+    for (const [width, px] of [
+      [820, 900],
+      [820, 600],
+      [820, 900],
+      [500, 900],
+    ]) {
+      await sized(card, width, px);
+      forms.push(`${width}/${px} ${scrolls(card)}`);
+    }
+    expect(forms).toEqual(['820/900 true', '820/600 false', '820/900 true', '500/900 false']);
   });
 
   it('shows one day on a card too low for the list beside the weeks, the to-do lists open or not', async () => {

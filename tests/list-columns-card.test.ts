@@ -1190,10 +1190,31 @@ describe('to-dos', () => {
     await pick(card, 'list');
     expect([open(card), row(card)]).toEqual([true, 'false']);
     card.remove();
-    // One its author keeps open stays, and the columns wait.
+    // One its author keeps open closes for them as well, and stays closed until ◧ is pressed.
     const kept = await mount({}, { ...people, todos: { sidebar: 'open' } });
     await loaded(kept);
-    expect([open(kept), row(kept)]).toEqual([true, undefined]);
+    expect([open(kept), row(kept)]).toEqual([true, 'false']);
+    await pick(kept, 'list_columns');
+    expect([open(kept), row(kept), beside(kept)]).toEqual([false, 'true', true]);
+    await pick(kept, 'list');
+    expect(open(kept)).toBe(false);
+    kept.remove();
+    // Where closing them would not do, the menu names what is missing.
+    Object.assign(size, { height: 300, screen: 300 });
+    const low = await mount({}, { ...people, todos: { sidebar: 'open' } });
+    await loaded(low);
+    const missing = all(low, '.mode-menu > .mode-note').map((note) => note.textContent);
+    expect([open(low), row(low), missing]).toEqual([
+      true,
+      undefined,
+      ['Needs a taller card: List in Columns'],
+    ]);
+    low.remove();
+    // Nor on one the lists leave the width.
+    size.width = 1200;
+    const wide = await mount({}, { ...people, todos: { sidebar: 'open' } });
+    await loaded(wide);
+    expect([open(wide), row(wide)]).toEqual([true, undefined]);
   });
 });
 

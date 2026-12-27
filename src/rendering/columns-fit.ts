@@ -17,7 +17,7 @@ import { asksForToolbar } from '../config/config';
 import type * as Types from '../config/types';
 import * as ViewConfig from '../config/view';
 import { computedPx } from '../utils/content-box';
-import { lengthIn, roomHeight } from '../utils/events-room';
+import { hasRoom, lengthIn, roomHeight } from '../utils/events-room';
 import { WideForm, isWideAt } from '../utils/wide-line';
 
 /** A panel view's height, for a card that wrote none: the screen's under the dashboard's header. */
@@ -29,6 +29,8 @@ export interface ColumnsFitHost {
   authoredConfig(): Types.Config;
   /** The calendar's width once List draws columns, a sidebar that stays beside them already off it. */
   columnsPx(): number;
+  /** The same with the to-do lists closed. */
+  columnsAlonePx(): number;
   config(): Types.Config;
   /** The configuration as List would be drawn from it, whatever Agenda draws now. */
   listConfig(): Types.Config;
@@ -72,6 +74,7 @@ export class ColumnsFit {
   );
   private _fits: boolean | undefined;
   private _low = false;
+  private _lowAlone = false;
   private _taken: { readonly roomPx: number; readonly fixed: boolean } | null = null;
 
   /** Whether they fit, as last judged; by the width alone before anything is laid out. */
@@ -79,9 +82,17 @@ export class ColumnsFit {
     return this._fits ?? isWideAt(this._host.columnsPx(), false);
   }
 
-  /** Whether nothing but the height keeps them out, as last judged. */
+  /** Whether nothing but the height keeps them out, as last judged: open to-do lists would close. */
   get low(): boolean {
-    return this._low && !this.fits;
+    return (this._low || this._lowAlone) && !this.fits;
+  }
+
+  /** Whether they would fit with the to-do lists closed, where those leave them no width. */
+  get fitsAlone(): boolean {
+    if (this.fits) return true;
+    // Too low beside the lists is too low without them.
+    const low = this._low || this._lowAlone;
+    return !low && this._form.wouldBeWide(this._host.columnsAlonePx());
   }
 
   /**
@@ -109,8 +120,16 @@ export class ColumnsFit {
     let enough = true;
     this._taken = null;
     // Too narrow, whatever the height: nothing more to read.
-    if (!isWideAt(px, false)) this.release();
-    else {
+    if (!isWideAt(px, false)) {
+      const alone = this._form.wouldBeWide(this._host.columnsAlonePx())
+        ? this._available(card, area, elsewhere)
+        : null;
+      const low = alone !== null && !hasRoom(alone.roomPx, false);
+      if (low !== this._lowAlone) this._host.requestUpdate();
+      this._lowAlone = low;
+      if (!alone) this.release();
+    } else {
+      this._lowAlone = false;
       this._taken = this._available(card, area, elsewhere);
       if (!this._taken) return false;
       enough = this._room.holds(
@@ -170,7 +189,7 @@ export class ColumnsFit {
   /** Goes by the width alone again, until it is judged anew. */
   forget(): void {
     this._fits = undefined;
-    this._low = false;
+    this._low = this._lowAlone = false;
     this.release();
   }
 

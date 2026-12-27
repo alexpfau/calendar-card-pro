@@ -130,7 +130,8 @@ toolbar:
   mode_button: true
 ```
 
-What needs more room is named at the foot of the menu, such as "Needs a wider card: List in Columns". Where the filter's
+What needs more room is named at the foot of the menu, such as "Needs a wider card: List in Columns". What an open
+[to-do sidebar](/features/todos#the-sidebar) alone leaves no room is offered all the same, and closes the sidebar. Where the filter's
 chips leave no room for a name as long as List in Columns, the button shows its pictogram.
 
 There is no button where there is nothing to choose, as on a card too narrow for a second mode. Where lanes would be the only choice, it is there only on a

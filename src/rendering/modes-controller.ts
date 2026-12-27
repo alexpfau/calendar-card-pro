@@ -54,6 +54,7 @@ import { columnsLimit } from '../utils/list-columns';
 import * as Logger from '../utils/logger';
 import * as Paging from '../utils/paging';
 import { canonicalJson } from '../utils/view-choice';
+import { WIDE_LINE } from '../utils/wide-line';
 
 /** What the modes ask of the card. */
 export interface ModesHost {
@@ -76,8 +77,14 @@ export interface ModesHost {
   fitConfig(): Types.Config;
   /** Whether List has room for two columns side by side, or would have once they are picked. */
   listColumnsFit(): boolean;
+  /** The same with the to-do lists closed. */
+  listColumnsFitAlone(): boolean;
   /** Whether nothing but the height keeps them out. */
   listColumnsLow(): boolean;
+  /** Whether to-do lists are open beside the calendar that this viewer can close. */
+  listsYield(): boolean;
+  /** Closes them, to be drawn with what is drawn next. */
+  closeLists(): void;
   /** Asks anew whether they fit, which nothing watches while they can't be drawn at once. */
   judgeListColumns(): void;
   /**
@@ -332,7 +339,7 @@ export class ModesController {
     if (!card) return false;
     const picks = this._activePicks;
     const narrowed = this._narrowHere === true;
-    const narrowMonth = this._monthTooNarrow;
+    const narrowMonth = this._monthNarrowAlone;
     // Left to the author, the one day there is room for is drawn as it always was: only its name in
     // the menu is Day's.
     const several =
@@ -567,8 +574,13 @@ export class ModesController {
   }
 
   /** Takes picks and draws them, keeping the date in view. */
-  private _draw(picks: Picks, motion: { fade: boolean; loadsSoon?: boolean }): void {
+  private _draw(
+    picks: Picks,
+    motion: { fade: boolean; loadsSoon?: boolean },
+    first?: () => void,
+  ): void {
     this._switcher.redraw(() => {
+      first?.();
       this._keep(picks);
       this.settleShown();
     }, motion);
@@ -581,8 +593,11 @@ export class ModesController {
    * @param shown - What was pressed
    */
   private _pick(shown: MenuChoice): void {
+    // Lists that leave it no room beside them close with the same press.
+    const closes = shown !== this._drawnChoice && !this._draws(shown) && this._drawsAlone(shown);
+    const change = closes ? () => this._host.closeLists() : undefined;
     if (shown === 'list' || shown === 'list_columns') {
-      this._pickList(shown === 'list_columns');
+      this._pickList(shown === 'list_columns', change);
       return;
     }
     const { layout } = modeRow(shown);
@@ -591,16 +606,16 @@ export class ModesController {
     // Agenda's modes are views of their own, or two of one. The one drawn may stand in for one this
     // device asked for; a press on it asks for it.
     if (LAYOUT_OF[view].mode !== undefined) {
-      this._switcher.chooseLayout(view, undefined, mode);
+      this._switcher.chooseLayout(view, undefined, mode, change);
       this._say();
-    } else this._draw(this._withMode(layout, mode), { fade: shown !== this._drawnMode });
+    } else this._draw(this._withMode(layout, mode), { fade: shown !== this._drawnMode }, change);
   }
 
   /**
    * List, in columns or in one. The place read stays, since the columns are measured where they stand,
    * and Lanes keeps what was chosen for List while the columns take its place.
    */
-  private _pickList(columns: boolean): void {
+  private _pickList(columns: boolean, first?: () => void): void {
     const columnsIn = (picks: Picks) => this._withColumns(picks, columns);
     const picks = this._activePicks;
     const same = columnsIn(picks).columns === picks.columns;
@@ -608,7 +623,12 @@ export class ModesController {
       'list',
       undefined,
       'list',
-      same ? undefined : () => this._keep(columnsIn(this._activePicks)),
+      same
+        ? first
+        : () => {
+            first?.();
+            this._keep(columnsIn(this._activePicks));
+          },
     );
     this._say();
   }
@@ -668,10 +688,11 @@ export class ModesController {
    * the width Grid is fitted to, beside a sidebar or not.
    *
    * @param picks - The picks to answer for
+   * @param alone - Whether with the to-do lists beside the calendar closed
    */
-  private _severalAs(picks: Picks): 'plain' | 'day' | undefined {
+  private _severalAs(picks: Picks, alone = false): 'plain' | 'day' | undefined {
     const card = this._startCard;
-    const width = this._host.gridWidthPx();
+    const width = alone ? this._host.cardWidthPx() : this._host.gridWidthPx();
     if (!card || width === null || width <= 0) return undefined;
     if (modeIn(this._authored, 'time_grid', picks) !== 'days') return undefined;
     const asked = this._askedFor(card, picks);
@@ -951,9 +972,14 @@ export class ModesController {
     );
   }
 
-  /** Whether the card is too narrow for titles in Month's days, whatever mode was asked for. */
+  /** Whether there is no width for titles in Month's days, whatever mode was asked for. */
   private get _monthTooNarrow(): boolean {
     return this._month.modeFits('full_month') === 'width';
+  }
+
+  /** Whether the card itself has none, open to-do lists aside: Month then has its one small mode. */
+  private get _monthNarrowAlone(): boolean {
+    return this._month.modeFitsAlone('full_month') === 'width';
   }
 
   /**
@@ -961,16 +987,21 @@ export class ModesController {
    *
    * @param mode - Its mode
    * @param days - The number, or undefined for the device's or the author's
+   * @param alone - Whether with the to-do lists beside the calendar closed
    * @returns The view and its columns
    */
-  private _fitOf(mode: PickableMode, days?: number): ViewConfig.ColumnFit {
+  private _fitOf(mode: PickableMode, days?: number, alone = false): ViewConfig.ColumnFit {
     const view = viewOf({ layout: modeRow(mode).layout, mode })!;
     // Another layout's columns are fitted to the whole card: a sidebar that leaves them no room
     // gives way to them (`_layoutKeeps`).
     const width =
-      view === this._host.effectiveView() ? this._host.measuredWidthPx() : this._host.cardWidthPx();
+      view === this._host.effectiveView() && !alone
+        ? this._host.measuredWidthPx()
+        : this._host.cardWidthPx();
     const fit =
-      mode === 'days' && this._drawnMode !== 'days' ? this._severalFit : this._host.fitConfig();
+      mode === 'days' && this._drawnMode !== 'days'
+        ? this._severalFit(alone)
+        : this._host.fitConfig();
     const key = view === 'grid' ? 'time_grid' : 'column';
     const asked = days ?? (mode === 'day' ? 1 : this._activePicks.counts?.[mode]);
     const config = {
@@ -991,11 +1022,11 @@ export class ModesController {
   }
 
   /** What Grid's width would be fitted to in Several Days, picked in the menu from another mode. */
-  private get _severalFit(): Types.Config {
+  private _severalFit(alone: boolean): Types.Config {
     const picks = this._several;
     const card = this._startCard!;
     const config =
-      this._severalAs(picks) === 'plain'
+      this._severalAs(picks, alone) === 'plain'
         ? shownConfig({
             card,
             config: this._authored,
@@ -1019,18 +1050,41 @@ export class ModesController {
   private _draws(mode: MenuChoice): boolean {
     if (mode === 'list_columns') return this._host.listColumnsFit();
     const view = viewOf({ layout: modeRow(mode).layout, mode })!;
-    // A narrow month draws one mode: the Day List, or a card's own Weeks over it.
     if (view === 'month') {
+      // A narrow card draws one mode: the Day List, or its own Weeks over it. A wide one draws either
+      // small beside open lists.
+      if (this._monthNarrowAlone) return mode === this._month.drawnMode;
       return this._monthTooNarrow
-        ? mode === this._month.drawnMode
+        ? mode !== 'full_month'
         : this._month.modeFits(mode as ViewConfig.MonthMode) === true;
     }
     if (view === 'year') return mode !== 'planner' || !this._host.yearNarrow();
-    if (view === 'list') return true;
-    const fit = this._fitOf(mode);
-    // One day is Day, and Several Days wait for a wider card.
-    const single = mode === 'days' && fit.columns < 2 && this._severalAs(this._several) === 'day';
+    return view === 'list' || this._drawsDays(mode, view);
+  }
+
+  /** The same of days side by side, which one day alone isn't: that is Day, and Several Days wait. */
+  private _drawsDays(mode: PickableMode, view: Types.EffectiveView, alone = false): boolean {
+    const fit = this._fitOf(mode, undefined, alone);
+    const single =
+      mode === 'days' && fit.columns < 2 && this._severalAs(this._several, alone) === 'day';
     return fit.view === view && !single;
+  }
+
+  /**
+   * Whether a choice that has no room beside the open to-do lists draws once they are closed, as a
+   * press on it does: opening them never takes a mode from the menu that the card itself has room for.
+   */
+  private _drawsAlone(choice: MenuChoice): boolean {
+    const cardPx = this._host.cardWidthPx();
+    if (cardPx === null || !this._host.listsYield()) return false;
+    if (choice === 'list_columns') return this._host.listColumnsFitAlone();
+    const view = viewOf({ layout: modeRow(choice).layout, mode: choice })!;
+    if (view === 'month') {
+      return this._month.modeFitsAlone(choice as ViewConfig.MonthMode) === true;
+    }
+    // Only the Planner has a width it can't be drawn at, which its narrow form was seen under.
+    if (view === 'year') return cardPx >= WIDE_LINE.enterPx;
+    return view === 'list' || this._drawsDays(choice, view, true);
   }
 
   /** The picks with Several Days among them. */
@@ -1056,9 +1110,11 @@ export class ModesController {
   /** Whether a choice the card can't draw waits for a taller one, rather than a wider. */
   private _tooLow(choice: MenuChoice): boolean {
     if (choice === 'list_columns') return this._host.listColumnsLow();
-    return choiceRow(choice).layout === 'month'
-      ? this._month.modeFits('full_month') === 'height'
-      : this._dayCardsLow;
+    if (choiceRow(choice).layout !== 'month') return this._dayCardsLow;
+    const lacks = this._host.listsYield()
+      ? this._month.modeFitsAlone('full_month')
+      : this._month.modeFits('full_month');
+    return lacks === 'height';
   }
 
   /** Whether nothing but the height keeps Day Cards from being drawn. */
@@ -1372,7 +1428,9 @@ export class ModesController {
     ).flatMap((mode): MenuChoice[] =>
       mode === 'list' && this.offersColumns ? [mode, 'list_columns'] : [mode],
     );
-    const drawable = offered.filter((each) => each === shown || this._draws(each));
+    const drawable = offered.filter(
+      (each) => each === shown || this._draws(each) || this._drawsAlone(each),
+    );
     const open = this._host.modeMenuOpen();
     if (!open) {
       this._countHeld = null;

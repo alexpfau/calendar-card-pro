@@ -108,7 +108,9 @@ the warning names a fault to fix.
   Where the card turns no pages (`_runsOn`), the list ends with the page's six weeks, and they stand.
 - **The same list under the weeks** (`MonthController.listsUnder`, `month → day_list → narrow_scroll`)
   runs on by itself at full size, and on a card that is wide itself (`_underOnWide`) and as tall as the list beside them
-  asks (`_underFitsIn`), so an open to-do sidebar changes where the list stands and not what it does. It is drawn by the same three modules: a run knows how many weeks it shows, six or the one being read
+  asks (`_underFitsIn`), so an open to-do sidebar changes where the list stands and not what it does. Where the author
+  has one day at a time, that day scrolls under the weeks of such a card as it does beside them (`_dayScrolls`), as long as
+  the weeks leave it a row; "+N more" is a narrow card's. It is drawn by the same three modules: a run knows how many weeks it shows, six or the one being read
   (`MonthRun.foldRun`), and every rule takes that number. There the box is as tall as its weeks, which
   are as tall as their days and measured once for a width and a font (`weekPx`). `_syncUnder` reads the
   room the card's own height leaves, never what is drawn: whether all six weeks leave the list a row,
@@ -851,7 +853,8 @@ the card's whole body.
   waiting out a tap's quiet window. A successful sidebar Add releases its own hold before the
   form's closing animation.
   A sidebar made again for the card, on the way back from the To-dos view, after a reset or a
-  reconnect, starts from the card's last reading and draws its plan in its first frame. A card's
+  reconnect, starts from the card's last reading and draws its plan in its first frame. One closed and
+  opened again stands where it was scrolled to as well (`lastSpots`). A card's
   first sidebar takes its reading before its first frame is painted: at once where it is laid out,
   else as the observer first reports it, which comes after layout and before the paint and
   corrects a reading taken at once where the layout reads otherwise, as on a scaled card; later

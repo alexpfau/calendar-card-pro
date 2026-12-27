@@ -16,6 +16,7 @@
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { storedChoices } from './helpers/device-choice';
 import {
   $,
   CHORES,
@@ -794,5 +795,79 @@ describe('lists that leave a mode no room (backlog item 763)', () => {
     await widen([card], 800);
     expect(drawn(card)).toMatchObject({ form: 'narrow', sidebar: true });
     expect(shown).toEqual([]);
+  });
+
+  /** The modes the menu offers, the one drawn starred, and whether the lists are open. */
+  const offered = (card: Card) => [
+    [...card.shadowRoot!.querySelectorAll<HTMLElement>('.mode-menu [data-mode]')]
+      .map((row) => `${row.dataset.mode}${row.getAttribute('aria-checked') === 'true' ? '*' : ''}`)
+      .join(' '),
+    drawn(card).sidebar,
+  ];
+  const pickMode = async (card: Card, mode: string) => {
+    $(card, `.mode-menu [data-mode="${mode}"]`)!.click();
+    await settle([card]);
+  };
+  const said = (card: Card) => $(card, '[role="status"].todo-status, .todo-status')?.textContent;
+
+  it('takes no mode of Month from the menu, and close for the one they leave no room alone', async () => {
+    const card = await mount(closed({ view: 'month' }), home());
+    await widen([card], 800);
+    expect(offered(card)).toEqual(['full_month* weeks day_list', false]);
+    await toggle(card);
+    expect(offered(card)).toEqual(['full_month weeks day_list*', true]);
+    await pickMode(card, 'weeks');
+    expect(offered(card)).toEqual(['full_month weeks* day_list', true]);
+    await pickMode(card, 'day_list');
+    expect(offered(card)).toEqual(['full_month weeks day_list*', true]);
+    expect(said(card) ?? '').not.toContain('Sidebar closed');
+    await pickMode(card, 'full_month');
+    await settle([card]);
+    expect(offered(card)).toEqual(['full_month* weeks day_list', false]);
+    expect(drawn(card)).toMatchObject({ form: 'wide', button: 'false' });
+    expect(said(card)).toContain('Sidebar closed');
+    expect(storedChoices()[0]).toMatchObject({ sidebarOpen: false });
+    // Closed as ◧ closes them, it opens them again.
+    await toggle(card);
+    expect(offered(card)).toEqual(['full_month weeks day_list*', true]);
+  });
+
+  it('leaves a card narrow by itself its one mode, and one without ◧ what it has room for', async () => {
+    const without = { toolbar: { show: true, todos: false }, todos: { sidebar: 'open' } };
+    const card = await mount(closed({ view: 'month', ...without }), home());
+    await widen([card], 800);
+    expect(offered(card)).toEqual(['weeks day_list*', true]);
+    const narrow = await mount(closed({ view: 'month' }), home());
+    await widen([narrow], 500);
+    expect(offered(narrow)[0]).toBe('');
+  });
+
+  it('takes no Several Days from Grid, which close them where two have no room beside them', async () => {
+    const grid = { view: 'time_grid', days_to_show: 3, time_grid: { min_day_width: 330 } };
+    const card = await mount(closed(grid), home());
+    await widen([card], 820);
+    expect(offered(card)).toEqual(['day days*', false]);
+    await toggle(card);
+    expect(offered(card)).toEqual(['day* days', true]);
+    await pickMode(card, 'days');
+    await settle([card]);
+    expect(offered(card)).toEqual(['day days*', false]);
+  });
+
+  it('takes no Planner from a year, and closes for no other of its modes', async () => {
+    const file = async () => ({ STAMP: 'YEAR_STAMP', install: () => YearFile });
+    setYearImporter(file as unknown as Parameters<typeof setYearImporter>[0]);
+    const card = await mount(closed({ view: 'year' }), home());
+    Object.defineProperty(card, 'offsetWidth', { get: () => 800 });
+    await widen([card], 800);
+    await settle([card]);
+    const all = 'planner month_columns dates';
+    const names = () => String(offered(card)[0]).replace('*', '');
+    await toggle(card);
+    await pickMode(card, 'month_columns');
+    expect([names(), offered(card)[1]]).toEqual([all, true]);
+    await pickMode(card, 'planner');
+    await settle([card]);
+    expect(offered(card)).toEqual(['planner* month_columns', false]);
   });
 });
