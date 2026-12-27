@@ -101,16 +101,17 @@ On a phone the switcher is one button with a menu. `view_switcher: false` turns 
 The button beside the arrows says how the layout is drawn, such as "List" or "5 Days · Lanes". Press it to change that on
 this device:
 
-| Layout     | What it offers                                                                                                                       |
-| ---------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| **Agenda** | [List](/features/list-view), [Summary](/features/summary-view) or [Day Cards](/features/column-view), lanes, and the list in columns |
-| **Grid**   | [One day or several](/features/grid-view#one-day-or-several), and [lanes](/features/lanes)                                           |
-| **Month**  | [Full Month, Weeks or Day List](/features/month-view#full-month-weeks-day-list)                                                      |
-| **Year**   | [Planner, Month Columns or Dates](/features/year-view#planner-month-columns-dates)                                                   |
+| Layout     | What it offers                                                                                                                                                          |
+| ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Agenda** | [List](/features/list-view), [List in Columns](/features/list-view#list-in-columns), [Day Cards](/features/column-view) or [Summary](/features/summary-view), and lanes |
+| **Grid**   | [One day or several](/features/grid-view#one-day-or-several), and [lanes](/features/lanes)                                                                              |
+| **Month**  | [Full Month, Weeks or Day List](/features/month-view#full-month-weeks-day-list)                                                                                         |
+| **Year**   | [Planner, Month Columns or Dates](/features/year-view#planner-month-columns-dates)                                                                                      |
 
 Under the modes, − and + show fewer or more days, weeks or months, and **Auto** goes back to the card's own number.
 
-**Lanes** turns [lanes](/features/lanes) on or off for the mode you are in: a List, Day Cards, Day or Several Days. So Day can
+**Lanes** turns [lanes](/features/lanes) on or off for the mode you are in: a List, Day Cards, Day or Several Days. List in
+Columns has none; back on List they are as you left them. So Day can
 show who has what while several days stay an overview.
 
 ::: details When Several Days Have No Room for Lanes
@@ -128,6 +129,9 @@ toolbar:
   view_switcher: false
   mode_button: true
 ```
+
+What needs more room is named at the foot of the menu, such as "Needs a wider card: List in Columns". Where the filter's
+chips leave no room for a name as long as List in Columns, the button shows its pictogram.
 
 There is no button where there is nothing to choose, as on a card too narrow for a second mode. Where lanes would be the only choice, it is there only on a
 v8 card with a `lanes` line.

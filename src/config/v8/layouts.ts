@@ -119,12 +119,13 @@ const without = (keys: ReadonlyArray<string>, gone: ReadonlyArray<string>) =>
 /** What every layout says about its modes. */
 const FRAME = ['mode', 'modes'];
 
+/** Every layout, and in it every mode, in the order they are listed in wherever somebody reads them. */
 export const LAYOUTS: Readonly<Record<Layout, LayoutDef>> = {
   agenda: {
     modes: {
       list: { view: 'list', own: LIST_V8_KEYS },
-      summary: { view: 'list', own: ['lines'], skips: SUMMARY_IGNORED_KEYS },
       day_cards: { view: 'column', own: [...COLUMN_V8_KEYS, ...COLUMN_ONLY_KEYS] },
+      summary: { view: 'list', own: ['lines'], skips: SUMMARY_IGNORED_KEYS },
     },
     opens: 'list',
     shared: ['weather'],

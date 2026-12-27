@@ -316,9 +316,10 @@ where that is see-through, as the menus are (`surface.ts`).
 `agenda.list.columns` lets a wide List run its days in columns. `rendering/list-columns-controller.ts`
 measures the days where they stand, `utils/list-columns.ts` decides on those heights alone what goes
 where, and `rendering/list-columns.ts` draws it, List's own rows throughout (`renderDay`). A card
-without the option draws what it always has until its viewer turns the menu's switch on; only a card
-whose menu could offer that switch makes a controller, which measures nothing but whether they fit. That choice is a pick beside the modes (`Picks.columns`), kept out of the
-configuration drawn: the controller asks for it (`listColumnsChoice`) and lets the days go to one
+without the option draws what it always has until its viewer picks List in Columns; only a card
+whose menu could offer that makes a controller, which measures nothing but whether they fit. That choice is a pick beside the modes (`Picks.columns`), kept out of the
+configuration drawn but for List's lanes ([Mode Menu](/architecture-toolbar#mode-menu)): the controller
+asks for it (`listColumnsChoice`) and lets the days go to one
 column as on a narrow card, so the row read stays where it was.
 
 - **One flat run.** `.list-columns` holds the days in reading order with a `.list-break` between
@@ -335,12 +336,12 @@ column as on a narrow card, so the row read stays where it was.
   next one alone, or need a column more. A self-sizing card takes the lowest height that costs no more
   than the greatest it may have, so it grows by an item where that keeps a day whole. Columns left
   without anything give their width to the others (`_work`).
-- **One answer to whether they fit** (`columns-fit.ts` › `ColumnsFit`), which the menu's switch, the
+- **One answer to whether they fit** (`columns-fit.ts` › `ColumnsFit`), which the menu's row, the
   card's form and the columns all go by. Columns need the one wide line and a floor under the height
   the events area _could_ have (`utils/events-room.ts`): the height the card is given or wrote, else a
   month's default and the screen's. Both have a band to stay in. Only the width, that height, the
   configuration, full size and the viewer's choice may change the answer, never a drawing: a quiet
-  week cannot take the form away, and the row that the switch's own button brings is counted whether
+  week cannot take the form away, and the row that the menu's own button brings is counted whether
   or not it is there. **Nothing the columns draw may feed what they are measured by**, so the list
   also counts as one width, whatever its columns take (`_write`).
   The room is read by `form-room.ts` › `FormRoom`, which Day Cards' floor uses too

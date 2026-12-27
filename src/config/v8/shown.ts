@@ -1,8 +1,9 @@
 /**
  * What a device's picks make of a configuration: the mode each layout is drawn in, how many days or
  * weeks of it, and its lanes. List's columns are the one pick kept here and applied where they are
- * measured (`list-columns-controller.ts`), so that the place read stays. The author's configuration stays as it is; what comes out reads as
- * if the author had written the picks, so nothing that draws, pages or loads learns of them.
+ * measured (`list-columns-controller.ts`), so that the place read stays; all they change here is that
+ * List has no lanes beside them. The author's configuration stays as it is; what comes out reads as if
+ * the author had written the picks, so nothing that draws, pages or loads learns of them.
  *
  * Three things a configuration can't say go along in `_shown`, which nobody writes:
  * - **the most days drawn.** Fewer days than the author's are the author's days with fewer of them
@@ -42,11 +43,21 @@ export interface Picks {
   readonly counts?: Readonly<Partial<Record<PickableMode, number>>>;
   /** Lanes on or off, by mode. */
   readonly lanes?: Readonly<Partial<Record<LaneMode, boolean>>>;
-  /** List's days in columns, on or off. */
-  readonly columns?: boolean;
+  /**
+   * List's days in columns: `picked` for List in Columns, which has no lanes, and false for List.
+   * True is what the menu kept while it had a switch for them, which gave way to List's lanes.
+   */
+  readonly columns?: PickedColumns;
   /** Who has a lane, the card's and full size's alike. */
   readonly who?: PickedLanes;
 }
+
+/** What a device chose about List's columns. */
+export type PickedColumns = boolean | 'picked';
+
+/** Whether something stored is one. */
+export const isPickedColumns = (value: unknown): value is PickedColumns =>
+  typeof value === 'boolean' || value === 'picked';
 
 /** What a device chose about who has a lane of their own, each absent where it follows the author. */
 export interface PickedLanes {
@@ -96,7 +107,7 @@ export function readPicks(value: unknown): Picks | undefined {
     ...(modes.length > 0 && { modes: Object.fromEntries(modes) }),
     ...(counts.length > 0 && { counts: Object.fromEntries(counts) }),
     ...(lanes.length > 0 && { lanes: Object.fromEntries(lanes) }),
-    ...(typeof value.columns === 'boolean' && { columns: value.columns }),
+    ...(isPickedColumns(value.columns) && { columns: value.columns }),
     ...readWho(value.who),
   };
   return picksNothing(picks) ? undefined : picks;
@@ -216,6 +227,8 @@ export interface ShownFrom {
    * Day and everything else as Several Days has it.
    */
   readonly several?: 'plain' | 'day';
+  /** Whether List in Columns is picked over List's lanes and has the room, which leaves them out. */
+  readonly columns?: boolean;
 }
 
 /**
@@ -232,6 +245,7 @@ export function shownConfig({
   narrowMonth = false,
   lanes = [],
   several: drawnAs,
+  columns = false,
 }: ShownFrom): Types.Config {
   const severalOffered = offeredModes(config, 'time_grid').includes('days');
   const opensOnADay = openingMode(config, 'time_grid') === 'day' && severalOffered;
@@ -251,6 +265,7 @@ export function shownConfig({
     ...laned,
     ...(drawnAs === 'plain' && { days: false }),
     ...(drawnAs === 'day' && { days: laned.day ?? laned.days }),
+    ...(columns && { list: false }),
   });
   if (grid !== undefined && grid !== openingMode(config, 'time_grid')) {
     drawn = withLayout(drawn, 'time_grid', { mode: grid });
