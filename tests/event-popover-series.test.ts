@@ -182,20 +182,6 @@ describe('a series that may have been changed elsewhere', () => {
     expect(popover.writes()).toEqual([]);
   });
 
-  it.each([
-    ['one occurrence', {}, ''],
-    ['a single event', { rrule: undefined, recurrence_id: undefined }, undefined],
-  ])('saves %s though no answer comes', async (_what, entry, range) => {
-    const popover = await open(() => new Promise(() => {}), entry);
-    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
-    onTestFinished(() => void vi.useRealTimers());
-    await popover.save(range as string);
-    await vi.advanceTimersByTimeAsync(4900);
-    expect(popover.writes()).toEqual([]);
-    await vi.advanceTimersByTimeAsync(200);
-    expect(popover.writes()).toHaveLength(1);
-  });
-
   it.each(changes)(
     'writes nothing of %s without an answer, and saves once there is one',
     async (_, change) => {
@@ -215,20 +201,27 @@ describe('a series that may have been changed elsewhere', () => {
     },
   );
 
-  it('waits fifteen seconds for an answer, and never writes on a later one', async () => {
-    let answer!: (rows: unknown) => void;
-    const popover = await open(() => new Promise((resolve) => (answer = resolve)));
-    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
-    onTestFinished(() => void vi.useRealTimers());
-    await popover.save();
-    await vi.advanceTimersByTimeAsync(14900);
-    expect(popover.said()).toBeUndefined();
-    await vi.advanceTimersByTimeAsync(200);
-    expect(popover.said()).toBe(UNCHECKED);
-    answer([row('2026-11-03')]);
-    await vi.advanceTimersByTimeAsync(100);
-    expect(popover.writes()).toEqual([]);
-  });
+  it.each<[string, object, string | undefined, string]>([
+    ['a series', {}, 'THISANDFUTURE', UNCHECKED],
+    ['one occurrence', {}, '', UNCHECKED_ONE],
+    ['a single event', { rrule: undefined, recurrence_id: undefined }, undefined, UNCHECKED_ONE],
+  ])(
+    'waits fifteen seconds for an answer about %s, and never writes on a later one',
+    async (_what, entry, range, said) => {
+      let answer!: (rows: unknown) => void;
+      const popover = await open(() => new Promise((resolve) => (answer = resolve)), entry);
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      onTestFinished(() => void vi.useRealTimers());
+      await popover.save(range as string);
+      await vi.advanceTimersByTimeAsync(14900);
+      expect(popover.said()).toBeUndefined();
+      await vi.advanceTimersByTimeAsync(200);
+      expect(popover.said()).toBe(said);
+      answer([row('2026-11-03')]);
+      await vi.advanceTimersByTimeAsync(100);
+      expect(popover.writes()).toEqual([]);
+    },
+  );
 
   it('writes nothing once the time zone changed while it waited, and closes', async () => {
     let answer!: (rows: unknown) => void;
@@ -797,6 +790,7 @@ describe('an event changed elsewhere while its details are open', () => {
     const days = (from: string, until: string) => ({ start: new Date(from), end: new Date(until) });
     const DAY = days('2026-11-03T00:00:00Z', '2026-11-04T00:00:00Z');
     const LATER = days('2026-12-20T00:00:00Z', '2026-12-21T00:00:00Z');
+    const WEEK = days('2026-11-23T00:00:00Z', '2026-11-30T00:00:00Z');
     const LATER_WEEKS = days('2026-11-01T00:00:00Z', '2026-12-01T00:00:00Z');
     /** What a card showing that day is pushed: the event as it is now, or none there any more. */
     const pushed = (over: object | null) =>
@@ -891,7 +885,7 @@ describe('an event changed elsewhere while its details are open', () => {
         () => [[POLO], [stored()]].forEach((e) => hears(e)),
       ],
       ['the same days as the read', (path) => hears([POLO], path)],
-      ['other days it was moved to', () => hears([stored(at('12-20', 9))], LATER)],
+      ['other days it was moved to', () => hears([stored(at('12-20', 10))], LATER)],
     ])('minds %s', async (_, meanwhile) => {
       let reads = 0;
       const popover = await open((path) => {
@@ -939,14 +933,60 @@ describe('an event changed elsewhere while its details are open', () => {
       expect(popover.writes()[0].event).toMatchObject({ summary: 'Polo', location: 'Lake' });
     });
 
-    it('takes a calendar silent throughout for no answer, whatever else arrives', async () => {
+    it('writes nothing on a press after a refusal whose read fails, nor on a first one', async () => {
+      const daily = [3, 4, 5].map((day) => row(`2026-11-0${day}`, 'FREQ=DAILY;COUNT=3'));
+      for (const first of [true, false]) {
+        let answers = first;
+        let reads = 0;
+        const popover = await open(() => {
+          reads++;
+          if (!answers) {
+            hears(daily.slice(0, 2), LATER_WEEKS);
+            throw new Error('offline');
+          }
+          answers = false;
+          hears([stored()]);
+          return daily;
+        }, SINGLE);
+        const save = () => popover.save(undefined, { summary: 'Swim', calendarId: ANNA.id });
+        for (const count of first ? [2, 3] : [1, 2]) {
+          await save();
+          await vi.waitFor(() => expect(reads).toBe(count));
+          await vi.waitFor(() => expect(popover.said()).toBe(UNCHECKED_ONE));
+          expect(popover.writes()).toEqual([]);
+        }
+        popover.el.remove();
+      }
+    });
+
+    it.each([
+      ['title', {}],
+      ['calendar', { calendarId: ANNA.id }],
+    ])('minds a part split off elsewhere before it writes a new %s', async (_, change) => {
+      const days = ['2026-11-03', '2026-11-10', '2026-11-17', '2026-11-24'];
+      const split = days.map((day) =>
+        day < '2026-11-24' ? row(day, ENDED) : { ...row(day), summary: 'Coffee' },
+      );
+      let reads = 0;
       const popover = await open(() => {
-        hears([POLO]);
-        throw new Error('offline');
-      }, SINGLE);
-      await popover.save(undefined, { summary: 'Swim', location: 'Lake' });
+        if (++reads > 1) return split;
+        hears([split[3]], WEEK);
+        return days.map((day) => row(day));
+      });
+      await popover.save('THISANDFUTURE', change);
+      await vi.waitFor(() => expect(popover.said()).toBe(CHANGED));
+      expect(reads).toBe(2);
+      expect(popover.writes()).toEqual([]);
+    });
+
+    it('asks once about a series whose other days are only said for days not read', async () => {
+      const popover = await open(() => {
+        hears([row('2031-12-02')], days('2031-12-01T00:00:00Z', '2031-12-08T00:00:00Z'));
+        return [row('2026-11-03'), row('2026-11-10')];
+      });
+      await popover.save();
       await vi.waitFor(() => expect(popover.closed).toHaveBeenCalledTimes(1));
-      expect(popover.writes()[0].event).toMatchObject({ ...OPENED, location: 'Lake' });
+      expect(popover.callApi).toHaveBeenCalledTimes(1);
     });
 
     it("minds only the occurrence saved, not its series' other days", async () => {
@@ -1063,7 +1103,7 @@ describe('an event changed elsewhere while its details are open', () => {
     expect(popover.writes()[0].event).toMatchObject({ ...OPENED, summary: 'Diving' });
   });
 
-  it('keeps to what an earlier answer said once none comes', async () => {
+  it('writes no version of mine without an answer, and asks once more with the next', async () => {
     let answers = true;
     const rows = [stored({ summary: 'Polo', description: 'New: cap' })];
     const popover = await open(() => {
@@ -1074,8 +1114,11 @@ describe('an event changed elsewhere while its details are open', () => {
     await vi.waitFor(() => expect(popover.answers()).toHaveLength(2));
     answers = false;
     popover.answers()[0].click();
-    await vi.waitFor(() => expect(popover.closed).toHaveBeenCalledTimes(1));
-    expect(popover.writes()[0].event).toMatchObject({ summary: 'Diving', description: 'New: cap' });
+    await vi.waitFor(() => expect(popover.said()).toBe(UNCHECKED_ONE));
+    expect(popover.writes()).toEqual([]);
+    answers = true;
+    await popover.save(undefined, { summary: 'Diving' });
+    await vi.waitFor(() => expect(popover.question()).toBe('Also changed elsewhere: Title.'));
   });
 
   it.each([
@@ -1117,23 +1160,23 @@ describe('an event changed elsewhere while its details are open', () => {
     ['a single event', SINGLE, undefined],
     ['one occurrence', { rrule: WEEKLY.rrule, recurrence_id: WEEKLY.recurrence_id }, ''],
   ])(
-    'writes nothing once %s was gone, answer or not, until an answer holds it again',
+    'writes nothing once %s was gone, until an answer holds it again',
     async (_what, entry, range) => {
       let answer: () => unknown[] = () => [];
       const popover = await open(() => answer(), entry);
       const save = () => popover.save(range, { calendarId: ANNA.id });
-      const refused = async (reads: number) => {
+      const refused = async (reads: number, said: string) => {
         await save();
         await vi.waitFor(() => expect(popover.callApi).toHaveBeenCalledTimes(reads));
-        await vi.waitFor(() => expect(popover.said()).toContain('changed or deleted elsewhere'));
+        await vi.waitFor(() => expect(popover.said()).toContain(said));
         expect(popover.writes()).toEqual([]);
       };
-      await refused(1);
+      await refused(1, 'changed or deleted elsewhere');
       answer = () => {
         throw new Error('offline');
       };
-      await refused(2);
-      await refused(3);
+      await refused(2, UNCHECKED_ONE);
+      await refused(3, UNCHECKED_ONE);
       answer = () => [stored({}, entry)];
       await save();
       await vi.waitFor(() => expect(popover.closed).toHaveBeenCalledTimes(1));

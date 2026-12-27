@@ -7,8 +7,11 @@ import { updateEvent } from './calendar-writes';
 import { buildDetailEntry } from './event-details';
 import * as Times from './event-times';
 import { moveWrite } from './grid-move';
-import { EVENT_WAIT, eventWindow, findEvent, readEvents } from './read-events';
+import { eventWindow, findEvent, readEvents } from './read-events';
 import type * as Types from '../config/types';
+
+/** How long a move waits to read its event as it stands now, in milliseconds. */
+const EVENT_WAIT = 5000;
 
 /** How long a move is remembered, in milliseconds: longer than its Undo is offered. */
 const REMEMBERED = 60000;

@@ -120,16 +120,17 @@ describe('a time a clock change skips', () => {
       showDialog(params: PopoverParams): void;
       readonly updateComplete: Promise<boolean>;
     };
-    el.hass = { states: {}, callWS, localize: () => '' } as unknown as Types.Hass;
+    const [dtstart, dtend] = [12, 13].map((hour) =>
+      localIso(new Date(y, m - 1, d, hour).getTime()),
+    );
+    const callApi = async () => [
+      { summary: 'Swim', uid: 'u-swim', start: { dateTime: dtstart }, end: { dateTime: dtend } },
+    ];
+    el.hass = { states: {}, callWS, callApi, localize: () => '' } as unknown as Types.Hass;
     el.showDialog({
       mode: 'event',
       calendarId: 'calendar.ben',
-      entry: {
-        summary: 'Swim',
-        dtstart: localIso(new Date(y, m - 1, d, 12).getTime()),
-        dtend: localIso(new Date(y, m - 1, d, 13).getTime()),
-        uid: 'u-swim',
-      },
+      entry: { summary: 'Swim', dtstart, dtend, uid: 'u-swim' },
       display: { title: 'Swim', location: '', description: '' },
       canEdit: true,
       canDelete: true,
