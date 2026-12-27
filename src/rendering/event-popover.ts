@@ -303,11 +303,6 @@ const UNSEEN_ANSWER = `${UNSEEN};position:relative`;
 const OVER_ROW = 'position:absolute';
 const OVER_ANSWER = `${OVER_ROW};inset:0;margin:auto;visibility:visible`;
 
-/** Keeps a Return held down from pressing the button its press has moved the focus to, or again. */
-function dropHeldReturn(ev: KeyboardEvent): void {
-  if (ev.repeat && ev.key === 'Enter') ev.preventDefault();
-}
-
 /**
  * The repeat rows: its choice, then the rows a rule adds. One template whatever the repeat is, so
  * the choice keeps its button, and the focus a pick leaves on it, as the rows after it change.
@@ -387,6 +382,11 @@ export class EventPopover extends Shell.PopoverShell {
    * leaves meanwhile keeps its shape until then (`_leaveCell`).
    */
   private _press?: { id: number; lifted: boolean };
+  /**
+   * What the popover waited for (`_waitsFor`) as the last press of a pointer, and of Space, went
+   * down: all that its click may stop (`_onClick`).
+   */
+  private readonly _pressedIn: Record<'pointer' | 'key', unknown> = { pointer: false, key: false };
   /** The cell a field left during the press under way, which stops being edited as it ends. */
   private _leftDuringPress?: Cell;
   /**
@@ -840,6 +840,11 @@ export class EventPopover extends Shell.PopoverShell {
     return this._phase === 'saving';
   }
 
+  /** What it waits for: a save's answer from the calendar, that one alone, or a write; or false. */
+  private get _waitsFor(): unknown {
+    return this._checking ?? this._busy;
+  }
+
   /**
    * A write under way keeps the popover open, to show how it went (`PopoverShell`). So does a save
    * still asking the calendar, which the browser closing the modal stops, as Escape does.
@@ -1098,7 +1103,9 @@ export class EventPopover extends Shell.PopoverShell {
       const wait = until - Date.now();
       const reach = long ? 'cut' : series ? 'whole' : undefined;
       const read = await readEvents(hass, calendarId, span, wait, entry ?? {}, reach, stop);
-      if (!read.rows) return { problem: series ? 'eventSeriesUnchecked' : 'eventUnchecked' };
+      if (stop.aborted || !read.rows) {
+        return { problem: series ? 'eventSeriesUnchecked' : 'eventUnchecked' };
+      }
       rows.push(...read.rows);
       alone.push(...read.said.filter((row) => row.recurrence_id && !row.rrule));
       // All that was read counts: a day named as the event is stays another one in a short answer.
@@ -1373,6 +1380,7 @@ export class EventPopover extends Shell.PopoverShell {
   private readonly _onPointerDown = (ev: PointerEvent): void => {
     this._backdropDown = ev.target === this._dialog;
     if (ev.isPrimary === false || (typeof ev.button === 'number' && ev.button !== 0)) return;
+    this._pressedIn.pointer = this._waitsFor;
     const press = this._press;
     if (press && !press.lifted && press.id !== ev.pointerId) return;
     this._press = { id: ev.pointerId, lifted: false };
@@ -1590,13 +1598,24 @@ export class EventPopover extends Shell.PopoverShell {
 
   /**
    * A click: the derived one of the opening touch, swallowed (`_ghostGuard`), or one on the
-   * backdrop, which does as Cancel does (`_pressToLeave`). In the capture phase, so the guard runs
-   * before any field's own click.
+   * backdrop, which does as Cancel does (`_pressToLeave`). One whose press went down while the
+   * popover waited for something is for that alone: once that is over, by a read that failed under
+   * the finger, it does nothing, where Cancel would throw the draft away. In the capture phase, so
+   * both run before any button's own click.
    */
   private readonly _onClick = {
     handleEvent: (ev: MouseEvent): void => {
       this._ghostGuard.handleEvent(ev);
       if (ev.defaultPrevented) return;
+      const by = ev.detail ? 'pointer' : 'key';
+      const during = this._pressedIn[by];
+      this._pressedIn[by] = false;
+      if (during && during !== this._waitsFor) {
+        ev.preventDefault();
+        ev.stopPropagation();
+        this._guardRepeatPress(ev);
+        return;
+      }
       if (this._isBackdropPress(ev)) this._pressToLeave(ev);
     },
     capture: true,
@@ -1605,11 +1624,18 @@ export class EventPopover extends Shell.PopoverShell {
   /**
    * A key: what is focused from now on may be the keyboard's (`_ghostFocus`), and a press that
    * has lifted and no click followed is over (`_endPress`). It stays in the popover
-   * (`_keepKeys`). Escape held down does what it did once: what it went back to stays.
+   * (`_keepKeys`). Escape held down does what it did once, and so does Return on a button that
+   * writes or dismisses: what it went back to stays.
    */
   private readonly _onKeyDown = (ev: KeyboardEvent): void => {
     this._keyed = true;
-    if (ev.repeat && ev.key === 'Escape') ev.preventDefault();
+    const { key, repeat, target } = ev;
+    const dismisses = target instanceof Element && target.closest('[data-guard-press]') !== null;
+    if (repeat && (key === 'Escape' || (key === 'Enter' && dismisses))) ev.preventDefault();
+    // Space presses a button as it comes up, Return as it goes down.
+    if (!repeat && (key === ' ' || key === 'Enter')) {
+      this._pressedIn.key = key === ' ' && this._waitsFor;
+    }
     if (this._press?.lifted) this._endPress();
     this._keepKeys(ev);
   };
@@ -1675,11 +1701,13 @@ export class EventPopover extends Shell.PopoverShell {
       if (openId !== this._openId || this._busy) return;
       this.renderRoot.querySelector('.error')?.scrollIntoView({ block: 'nearest' });
       const now = this._focused;
-      // A press on the backdrop leaves it on the dialog, which is no control.
+      // A press on the backdrop leaves it on the dialog, as one on a button does in WebKit, and
+      // that is no control.
       if (now?.isConnected && now !== this._dialog) return;
-      const back = from?.isConnected
-        ? from
-        : this.renderRoot.querySelector<HTMLElement>('.foot .btn.primary');
+      const back =
+        from?.isConnected && from !== this._dialog
+          ? from
+          : this.renderRoot.querySelector<HTMLElement>('.foot .btn.primary');
       if (back) this._focusOnPurpose(back);
       else this._focusStart();
     });
@@ -3193,7 +3221,7 @@ export class EventPopover extends Shell.PopoverShell {
       : asksDelete
         ? [this._t('deletePrompt'), this._t('delete'), () => void this._delete('')]
         : [this._t('updateRecurring'), this._t('thisEvent'), () => this._requestClose('save', '')];
-    return html`<div class="ask" role="group" aria-label=${question} @keydown=${dropHeldReturn}>
+    return html`<div class="ask" role="group" aria-label=${question}>
       <b>${question}</b>
       <button
         class=${asksDelete ? 'btn danger' : 'btn'}
@@ -3233,7 +3261,7 @@ export class EventPopover extends Shell.PopoverShell {
     }
     if (this._choosesScope) {
       const asksDelete = this._phase === 'delete';
-      return html`<div class="foot" @keydown=${dropHeldReturn}>
+      return html`<div class="foot">
         ${waits}<button
           class="btn end words cancel"
           data-guard-press
@@ -3256,7 +3284,7 @@ export class EventPopover extends Shell.PopoverShell {
     const canDelete = params.mode === 'event' && params.canDelete;
     const changed = this._editable && this._dirty;
     if (!canDelete && !changed) return nothing;
-    return html`<div class="foot" @keydown=${dropHeldReturn}>
+    return html`<div class="foot">
       ${
         canDelete
           ? html`<button

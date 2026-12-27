@@ -1282,6 +1282,7 @@ describe('a save stopped while its calendar is asked', () => {
   ) {
     vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] });
     onTestFinished(() => {
+      if (!vi.isFakeTimers()) return;
       vi.advanceTimersByTime(1000);
       vi.useRealTimers();
     });
@@ -1552,6 +1553,48 @@ describe('a save stopped while its calendar is asked', () => {
   });
 
   it.each([
+    ['Close', {}],
+    ['its own Back', { attach: () => () => undefined }],
+  ])('takes no Return held down on %s for a second press', async (_, params) => {
+    const popover = await edited(SINGLE, params);
+    await popover.press(popover.button('Save'));
+    const exit = popover.root.querySelector<HTMLElement>('.details-exit')!;
+    /** Return as a browser sends it: a keydown, and its click where nothing took it. */
+    const enter = async (repeat: boolean) => {
+      const init = { key: 'Enter', repeat, bubbles: true, composed: true, cancelable: true };
+      if (exit.dispatchEvent(new KeyboardEvent('keydown', init))) exit.click();
+      await settled();
+      vi.advanceTimersByTime(600);
+    };
+    await enter(false);
+    popover.isBack();
+    await enter(true);
+    await enter(true);
+    popover.isBack();
+    await enter(false);
+    await vi.waitFor(() => expect(popover.closed).toHaveBeenCalledTimes(1));
+  });
+
+  it('leaves Return held down in the notes to write its lines', async () => {
+    const popover = await edited();
+    const init = { key: 'Enter', repeat: true, bubbles: true, cancelable: true };
+    const field = document.createElement('textarea');
+    popover.dialog.append(field);
+    expect(field.dispatchEvent(new KeyboardEvent('keydown', init))).toBe(true);
+    field.remove();
+  });
+
+  it('puts the focus on Save where a press on it had left it on the dialog', async () => {
+    const popover = await edited();
+    popover.dialog.tabIndex = -1;
+    popover.dialog.focus();
+    await popover.press(popover.button('Save'));
+    expect(popover.root.activeElement).toBe(popover.dialog);
+    await popover.escape();
+    expect(popover.root.activeElement).toBe(popover.button('Save'));
+  });
+
+  it.each([
     ['Cancel', ({ button }: Edited) => button('Cancel')],
     ['outside', ({ dialog }: Edited) => dialog],
   ])('keeps the draft through a double press on %s', async (_, target) => {
@@ -1563,6 +1606,152 @@ describe('a save stopped while its calendar is asked', () => {
   });
 
   const FUTURE = 'This and all future events';
+
+  /**
+   * A press in its two halves, with what happens between them. It is up on what stands there by
+   * then, which may be drawn anew, as WebKit has a finger's click.
+   */
+  type Half = (target: () => Element) => [down: () => void, up: () => void];
+  const pointer: Half = (target) => {
+    const init = { bubbles: true, composed: true, cancelable: true, isPrimary: true };
+    return [
+      () => target().dispatchEvent(new PointerEvent('pointerdown', init)),
+      () => {
+        target().dispatchEvent(new PointerEvent('pointerup', init));
+        target().dispatchEvent(new MouseEvent('click', { ...init, detail: 1 }));
+      },
+    ];
+  };
+  const space: Half = (target) => {
+    const init = { key: ' ', bubbles: true, composed: true, cancelable: true };
+    return [
+      () => target().dispatchEvent(new KeyboardEvent('keydown', init)),
+      () => {
+        target().dispatchEvent(new KeyboardEvent('keyup', init));
+        target().dispatchEvent(new MouseEvent('click', { ...init, detail: 0 }));
+      },
+    ];
+  };
+  const targets: Array<[string, (popover: Edited) => Element]> = [
+    ['Cancel', ({ button }) => button('Cancel')],
+    ['Close', ({ root }) => root.querySelector('.details-exit:not(.details-back)')!],
+    ['its own Back', ({ root }) => root.querySelector('.details-back')!],
+    ['the backdrop', ({ dialog }) => dialog],
+  ];
+  const presses = [
+    ...targets.map(([on, target]) => ['a pointer', on, pointer, target] as const),
+    ...targets.slice(0, 3).map(([on, target]) => ['Space', on, space, target] as const),
+  ];
+
+  describe.each(presses)('%s down on %s', (by, on, half, target) => {
+    const attach = on === 'its own Back' ? { attach: () => () => undefined } : {};
+    const start = async () => {
+      const popover = await edited(SINGLE, attach);
+      await popover.press(popover.button('Save'));
+      return popover;
+    };
+
+    it('does nothing where the read failed before it is up, and a new press closes', async () => {
+      const popover = await start();
+      const [down, up] = half(() => target(popover));
+      down();
+      popover.asked[0].fail(new Error('offline'));
+      await settled();
+      expect(popover.said()).toBe(UNCHECKED_ONE);
+      up();
+      await settled();
+      expect(popover.closed).not.toHaveBeenCalled();
+      expect(popover.title().value).toBe('Diving');
+      vi.advanceTimersByTime(600);
+      const [again, done] = half(() => target(popover));
+      again();
+      done();
+      await vi.waitFor(() => expect(popover.closed).toHaveBeenCalledTimes(1));
+      expect(popover.writes()).toEqual([]);
+    });
+
+    it('stops the save where the calendar is still asked as it is up', async () => {
+      const popover = await start();
+      const [down, up] = half(() => target(popover));
+      down();
+      up();
+      await settled();
+      popover.isBack();
+    });
+
+    it('stops no save begun since, and keeps a draft whose write failed under it', async () => {
+      const popover = await start();
+      const [down, up] = half(() => target(popover));
+      down();
+      await popover.escape();
+      // Saved again by the other of the two, so the press under way stays the last of its kind.
+      await popover.press(popover.button('Save'), { detail: by === 'Space' ? 1 : 0, later: 0 });
+      expect(popover.asked).toHaveLength(2);
+      up();
+      await settled();
+      expect(popover.waits()).toBe(true);
+
+      vi.advanceTimersByTime(600);
+      const [press, release] = half(() => target(popover));
+      press();
+      popover.callWS.mockRejectedValue({ message: 'Read-only' });
+      popover.asked[1].answer([single()]);
+      await settled();
+      expect(popover.said()).toContain('Read-only');
+      release();
+      await settled();
+      expect(popover.closed).not.toHaveBeenCalled();
+      expect(popover.title().value).toBe('Diving');
+      expect(popover.writes()).toHaveLength(1);
+    });
+  });
+
+  it('keeps a draft whose write failed under a press outside, begun while it was written', async () => {
+    const popover = await edited();
+    let fail!: (reason: unknown) => void;
+    await popover.press(popover.button('Save'));
+    popover.callWS.mockImplementation(() => new Promise((_, reject) => (fail = reject)));
+    popover.asked[0].answer([single()]);
+    await settled();
+    const [down, up] = pointer(() => popover.dialog);
+    down();
+    fail({ message: 'Read-only' });
+    await settled();
+    up();
+    await settled();
+    expect(popover.closed).not.toHaveBeenCalled();
+    expect(popover.title().value).toBe('Diving');
+  });
+
+  it.each([
+    ['a series, whose long answer lacks it', {}],
+    ['one event, whose answer differs from a push', SINGLE],
+  ])('starts no read once stopped at any turn after the first: %s', async (_, entry) => {
+    const run = async (stopAt: number) => {
+      const popover = await edited(entry);
+      await popover.press(popover.button('Save'));
+      if (entry !== SINGLE) await popover.choose(FUTURE);
+      else {
+        const window = { start: new Date('2026-11-01'), end: new Date('2026-12-01') };
+        Live.announceArrival(BEN.id, { window, events: [theirs()] } as never);
+      }
+      popover.asked[0].answer(entry === SINGLE ? [single()] : []);
+      let turn = 0;
+      for (; turn < 60 && popover.asked.length === 1; turn++) {
+        if (turn === stopAt) popover.el.closeDialog();
+        await Promise.resolve();
+      }
+      const reads = popover.asked.length;
+      popover.el.remove();
+      return { turn, reads };
+    };
+    const { turn, reads } = await run(Infinity);
+    expect(reads).toBe(2);
+    for (let stopAt = 0; stopAt < turn; stopAt++) {
+      expect((await run(stopAt)).reads, `stopped at turn ${stopAt}`).toBe(1);
+    }
+  });
+
   /** Every kind of save, up to where it asks the calendar. */
   const kinds: Array<[string, () => Promise<Edited>, unknown, writes: number]> = [
     [

@@ -93,7 +93,7 @@ export async function readEvents(
     do {
       const before = arrived.length;
       const events = await readOnce(hass, entityId, span, until - Date.now(), stop);
-      if (!events) break;
+      if (!events || stop?.aborted) break;
       // One date counts wherever it is said to be, a series in the days that were read.
       const answer = { window: series ? span : ALWAYS, events };
       const differs = (each: Arrival) => lacks(answer, each, counts) || lacks(each, answer, counts);
