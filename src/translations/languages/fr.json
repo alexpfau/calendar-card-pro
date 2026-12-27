@@ -98,6 +98,7 @@
   "undo": "Annuler",
   "notAddedTo": "Non ajouté à {calendars} : {reason}",
   "notConfirmedIn": "Pas encore confirmé : {calendars}",
+  "addedTo": "Ajouté à {calendars}",
   "eventSeriesChanged": "Cette série a été modifiée ailleurs. Cette modification n’a pas été enregistrée.",
   "eventSeriesUnchecked": "Cette série n’a pas pu être vérifiée, rien n’a donc été enregistré. Veuillez réessayer.",
   "eventSeriesBound": "Modifier les événements futurs à partir de cette date pourrait supprimer d’autres dates. Choisissez « {choice} ».",

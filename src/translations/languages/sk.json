@@ -98,6 +98,7 @@
   "undo": "Späť",
   "notAddedTo": "Nepridané – {calendars}: {reason}",
   "notConfirmedIn": "Zatiaľ nepotvrdené: {calendars}",
+  "addedTo": "Pridané – {calendars}",
   "eventSeriesChanged": "Táto séria bola zmenená inde. Táto zmena nebola uložená.",
   "eventSeriesUnchecked": "Túto sériu sa nepodarilo overiť, preto sa nič neuložilo. Skúste to znova.",
   "eventSeriesBound": "Zmena budúcich udalostí od tohto dátumu by mohla odstrániť iné dátumy. Vyberte „{choice}“.",

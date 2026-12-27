@@ -125,12 +125,15 @@ const source = (row: string): DayPanelSource => ({
 /** Home Assistant on the dashboard; `answer` is what its calendars and its writes wait for. */
 function page(levels = true) {
   const manager = fakeDialogManager(levels);
-  let answers: Array<(refused?: object) => void> = [];
+  let answers: Array<{ from?: string; give(refused?: object): void }> = [];
   let holds = false;
-  const waits = <T>(value: T): Promise<T> =>
+  const waits = <T>(value: T, from?: string): Promise<T> =>
     holds
       ? new Promise((resolve, reject) => {
-          answers.push((refused) => (refused ? reject(refused) : resolve(value)));
+          answers.push({
+            from,
+            give: (refused) => (refused ? reject(refused) : resolve(value)),
+          });
         })
       : Promise.resolve(value);
   const row = {
@@ -140,9 +143,9 @@ function page(levels = true) {
     start: { dateTime: ENTRY.dtstart },
     end: { dateTime: ENTRY.dtend },
   };
-  const callWS = vi.fn((message: { type: string }) =>
+  const callWS = vi.fn((message: { type: string; entity_id?: string }) =>
     message.type.startsWith('calendar/')
-      ? waits(undefined)
+      ? waits(undefined, message.entity_id)
       : Promise.reject({ code: 'unknown_command' }),
   );
   const hass = {
@@ -162,10 +165,11 @@ function page(levels = true) {
   return {
     manager,
     hold: () => void (holds = true),
-    answer: async (refused?: object) => {
-      const all = answers;
-      answers = [];
-      for (const each of all) each(refused);
+    /** Answers all that is asked, or what one calendar is. */
+    answer: async (refused?: object, from?: string) => {
+      const now = answers.filter((each) => from === undefined || each.from === from);
+      answers = answers.filter((each) => !now.includes(each));
+      for (const { give } of now) give(refused);
       await settle();
     },
     writes: () =>
@@ -276,6 +280,15 @@ async function writing(on: Page): Promise<Popover> {
   on.hold();
   await settle(0);
   return popover;
+}
+
+/** What Home Assistant's notices say from here on. */
+function notices(): string[] {
+  const told: string[] = [];
+  const hear = (ev: Event) => told.push((ev as CustomEvent<{ message: string }>).detail.message);
+  window.addEventListener('hass-notification', hear);
+  onTestFinished(() => window.removeEventListener('hass-notification', hear));
+  return told;
 }
 
 const asks = (popover: Popover): boolean => !!popover.shadowRoot!.querySelector('.ask');
@@ -702,10 +715,7 @@ describe('a dialog and the page under it', () => {
   });
 
   it('writes on where it was left behind, and says so only where that failed', async () => {
-    const told: string[] = [];
-    const hear = (ev: Event) => told.push((ev as CustomEvent<{ message: string }>).detail.message);
-    window.addEventListener('hass-notification', hear);
-    onTestFinished(() => window.removeEventListener('hass-notification', hear));
+    const told = notices();
     for (const refused of [undefined, { message: 'Read-only' }]) {
       const on = page();
       await writing(on);
@@ -717,10 +727,7 @@ describe('a dialog and the page under it', () => {
   });
 
   it('checks and writes a save pressed before the browser jumped away, once', async () => {
-    const told: string[] = [];
-    const hear = (ev: Event) => told.push((ev as CustomEvent<{ message: string }>).detail.message);
-    window.addEventListener('hass-notification', hear);
-    onTestFinished(() => window.removeEventListener('hass-notification', hear));
+    const told = notices();
     const on = page();
     const popover = await on.details();
     popover._update({ summary: 'Swim lesson' });
@@ -740,10 +747,7 @@ describe('a dialog and the page under it', () => {
   });
 
   it('writes nothing left behind once its times would mean others, and says so', async () => {
-    const told: string[] = [];
-    const hear = (ev: Event) => told.push((ev as CustomEvent<{ message: string }>).detail.message);
-    window.addEventListener('hass-notification', hear);
-    onTestFinished(() => window.removeEventListener('hass-notification', hear));
+    const told = notices();
     const on = page();
     const popover = await on.details();
     popover._update({ summary: 'Swim lesson' });
@@ -760,10 +764,7 @@ describe('a dialog and the page under it', () => {
   });
 
   it('names a calendar that never answered an add left behind', async () => {
-    const told: string[] = [];
-    const hear = (ev: Event) => told.push((ev as CustomEvent<{ message: string }>).detail.message);
-    window.addEventListener('hass-notification', hear);
-    onTestFinished(() => window.removeEventListener('hass-notification', hear));
+    const told = notices();
     for (const alsoIn of [[], [ANNA.id]]) {
       const on = page();
       const popover = await on.adding();
@@ -776,6 +777,88 @@ describe('a dialog and the page under it', () => {
       await step(1);
     }
     expect(told).toEqual(['Not confirmed yet: Ben', 'Not confirmed yet: Ben and Anna']);
+  });
+
+  /** An add to two calendars, left behind before either answered. */
+  async function leftAdding(on: Page): Promise<void> {
+    const popover = await on.adding();
+    popover._update({ summary: 'Swim lesson', alsoIn: [ANNA.id] });
+    on.hold();
+    popover._requestClose('save');
+    await settle(0);
+    await step(-2);
+  }
+
+  it('says of an add left behind what each calendar did', async () => {
+    const told = notices();
+    for (const anna of [undefined, { code: 3 }]) {
+      const on = page();
+      await leftAdding(on);
+      await on.answer(anna, ANNA.id);
+      told.length = 0;
+      await on.answer({ message: 'Read-only' }, BEN.id);
+      expect(told).toEqual([
+        `Not added to Ben: Read-only · ${anna ? 'Not confirmed yet: Anna' : 'Added to Anna'}`,
+      ]);
+      expect(on.writes()).toBe(2);
+      await step(1);
+    }
+  });
+
+  it('says a refusal at once, and in time which calendar never answered', async () => {
+    const told = notices();
+    const on = page();
+    await leftAdding(on);
+    await on.answer({ message: 'Read-only' }, BEN.id);
+    expect(told.splice(0)).toEqual(['Not added to Ben: Read-only']);
+    await settle(13000);
+    expect(told).toEqual([]);
+    await settle(2000);
+    expect(told.splice(0)).toEqual(['Not added to Ben: Read-only · Not confirmed yet: Anna']);
+    // It does answer after all.
+    await on.answer(undefined, ANNA.id);
+    expect(told.splice(0)).toEqual(['Not added to Ben: Read-only · Added to Anna']);
+    await settle(60000);
+    expect([told, on.writes()]).toEqual([[], 2]);
+  });
+
+  it('says a single write left behind isn’t confirmed, and never writes it again', async () => {
+    const told = notices();
+    const on = page();
+    await writing(on);
+    await step(-2);
+    await settle(16000);
+    expect(told.splice(0)).toEqual(['Not confirmed yet: Ben']);
+    await on.answer();
+    await settle(60000);
+    expect([told, on.writes()]).toEqual([[], 1]);
+  });
+
+  it('says a refusal that came before it was left, but none its popover has shown', async () => {
+    const told = notices();
+    const on = page();
+    let popover = await on.adding();
+    popover._update({ summary: 'Swim lesson', alsoIn: [ANNA.id] });
+    on.hold();
+    popover._requestClose('save');
+    await settle(0);
+    await on.answer({ message: 'Read-only' }, BEN.id);
+    await step(-2);
+    expect(told.splice(0)).toEqual(['Not added to Ben: Read-only']);
+    await on.answer();
+    await step(1);
+    told.length = 0;
+
+    popover = await on.details();
+    popover._update({ summary: 'Swim lesson' });
+    popover._requestClose('save');
+    await settle(0);
+    await on.answer();
+    await on.answer({ message: 'Read-only' });
+    expect(popover._phase).toBe('edit');
+    await step(-2);
+    await settle(20000);
+    expect(told).toEqual([]);
   });
 
   it('adds the next event to every calendar, whatever one left behind has done', async () => {
@@ -798,6 +881,24 @@ describe('a dialog and the page under it', () => {
     expect(on.writes()).toBe(4);
     await on.answer();
     expect(isOpen(next)).toBe(false);
+  });
+
+  it('closes after its date picker by two Backs pressed as one', async () => {
+    const animate = vi.fn(() => ({ finished: new Promise(() => {}), cancel: vi.fn() }));
+    Object.assign(HTMLElement.prototype, { animate });
+    onTestFinished(() => void delete (HTMLElement.prototype as { animate?: unknown }).animate);
+    const popover = await page().details();
+    const root = popover.shadowRoot!;
+    root.querySelector<HTMLElement>('button.cell.time')!.click();
+    await settle();
+    root.querySelector<HTMLElement>('button.date-field')!.click();
+    await settle();
+    expect(root.querySelector(DATE_PICKER_TAG)).not.toBeNull();
+    history.go(-1);
+    await settle(60);
+    history.go(-1);
+    await settle(400);
+    expect([isOpen(popover), browser.path, browser.index]).toEqual([false, '/home', 1]);
   });
 
   it('is gone at once where its page is, and plays its way out where it isn’t', async () => {

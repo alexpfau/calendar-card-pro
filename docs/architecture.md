@@ -67,6 +67,7 @@ src/
 │   ├── pick-watch.ts             # Lets a search's pick go once the user turns to something else
 │   ├── ripple-release.ts         # Ends the ripple's press where its own end never arrives
 │   ├── rrule.ts                  # Home Assistant's repeat rules: read, written, worded
+│   ├── save-answers.ts           # What is said of a save whose popover was left behind
 │   ├── search-session.ts         # A search's rows, and the panel open on it
 │   └── wide-events.ts            # Whole calendars over a long window, for a search and for Year
 ├── rendering/                    # UI rendering code

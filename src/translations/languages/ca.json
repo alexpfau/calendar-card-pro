@@ -106,6 +106,7 @@
   "undo": "Desfés",
   "notAddedTo": "No s'ha afegit a {calendars}: {reason}",
   "notConfirmedIn": "Encara no confirmat: {calendars}",
+  "addedTo": "S'ha afegit a {calendars}",
   "eventSeriesChanged": "Aquesta sèrie s’ha canviat en un altre lloc. Aquest canvi no s’ha desat.",
   "eventSeriesUnchecked": "No s’ha pogut comprovar aquesta sèrie, així que no s’ha desat res. Torna-ho a provar.",
   "eventSeriesBound": "Canviar els esdeveniments futurs des d’aquesta data podria eliminar altres dates. Tria «{choice}».",

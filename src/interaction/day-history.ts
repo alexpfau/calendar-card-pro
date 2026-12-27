@@ -160,21 +160,17 @@ function placeOf(value: unknown): Partial<Place> {
 
 const isOurs = (id: string | undefined): boolean => id?.startsWith(BUILD) ?? false;
 
-/** What the ids of this page's own days start with, a reload making another page of it. */
-const LOADED = `${BUILD}${performance.timeOrigin.toString(36)}-`;
-
 /**
  * What the entry the page is on says of days. Nothing where it only carries a copy, another script
  * having added it with this page's state: it has another address then, or the browser calls it
- * something else. What an entry is called is asked only of this page's own, as a browser may name them
- * anew where it brings a tab back.
+ * something else. A browser that names a restored tab's entries anew leaves them standing so.
  */
 function markHere(): Mark | undefined {
   const mark = markOf(history.state);
   if (mark?.path !== undefined && mark.path !== location.pathname) return undefined;
   const key = navigation()?.currentEntry?.key;
   const isCopy = mark?.key !== undefined && key !== undefined && mark.key !== key;
-  return isCopy && mark.id?.startsWith(LOADED) ? undefined : mark;
+  return isCopy ? undefined : mark;
 }
 
 /** Whether this tab ever had an entry of the card's, before a reload or since. */
@@ -303,7 +299,7 @@ export class DayHistory {
     // A page with a day to press is drawn.
     this._page = { path: location.pathname, since: -DRAWN_AFTER };
     this._forget(day);
-    const id = `${LOADED}${++this._count}`;
+    const id = `${BUILD}${performance.timeOrigin.toString(36)}-${++this._count}`;
     const { pathname: path, search, hash } = location;
     const url = `${path}${search}${hash}`;
     const entry: Entry = { id, day: new WeakRef(day), path, url, waiting: true };

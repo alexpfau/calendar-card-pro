@@ -98,6 +98,7 @@
   "undo": "Fortryd",
   "notAddedTo": "Ikke tilføjet til {calendars}: {reason}",
   "notConfirmedIn": "Endnu ikke bekræftet: {calendars}",
+  "addedTo": "Tilføjet til {calendars}",
   "eventSeriesChanged": "Denne serie blev ændret et andet sted. Denne ændring blev ikke gemt.",
   "eventSeriesUnchecked": "Denne serie kunne ikke kontrolleres, så intet blev gemt. Prøv igen.",
   "eventSeriesBound": "Hvis du ændrer fremtidige begivenheder fra denne dato, kan andre datoer blive fjernet. Vælg “{choice}”.",

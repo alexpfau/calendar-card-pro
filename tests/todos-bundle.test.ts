@@ -311,6 +311,8 @@ const KIT_SHAPES: Readonly<Record<number, readonly string[]>> = {
   253: ['51ea2add18da7b16'],
   // A date field takes the date format someone wrote in their profile (backlog item 921).
   254: ['b7f831506edd62f7'],
+  // The word for the calendars a new event did go to, once its add form was left behind.
+  255: ['6fa20e792ea37228'],
 };
 
 describe('the kit version', () => {

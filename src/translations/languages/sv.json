@@ -98,6 +98,7 @@
   "undo": "Ångra",
   "notAddedTo": "Inte tillagt i {calendars}: {reason}",
   "notConfirmedIn": "Inte bekräftad än: {calendars}",
+  "addedTo": "Tillagt i {calendars}",
   "eventSeriesChanged": "Den här serien ändrades på ett annat ställe. Den här ändringen sparades inte.",
   "eventSeriesUnchecked": "Den här serien kunde inte kontrolleras, så inget sparades. Försök igen.",
   "eventSeriesBound": "Om du ändrar framtida händelser från det här datumet kan andra datum försvinna. Välj ”{choice}”.",

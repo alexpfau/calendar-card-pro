@@ -55,6 +55,8 @@ class Day implements DayHistory.HistoryDay {
 
 const listeners: Array<[EventTarget, string, EventListenerOrEventListenerObject]> = [];
 
+let loads = 1_700_000_000_000;
+
 /** A page just loaded: a module of its own, which knows no day yet. */
 async function load(): Promise<{ day(): Day; of: DayHistory.DayHistory }> {
   unload();
@@ -80,6 +82,8 @@ async function load(): Promise<{ day(): Day; of: DayHistory.DayHistory }> {
       add(type, heard, options);
     }) as typeof target.addEventListener);
   }
+  // Another page to the ids of its days, as a reload makes it.
+  Object.defineProperty(performance, 'timeOrigin', { configurable: true, value: (loads += 1) });
   const { dayHistory } = await import('../src/interaction/day-history');
   dayHistory.resume();
   await arrive();
@@ -661,6 +665,19 @@ describe('an opened day in the browser’s history', () => {
       expect(history.path).toBe('/home');
       await back(1);
       expect(history.path).toBe('/next');
+    });
+
+    it('nor takes such an entry in its own’s place for one a reload ended', async () => {
+      const page = await load();
+      const modal = new Modal(page.of);
+      await modal.press();
+      const copy = { ...record(history.state), foreign: true };
+      await back();
+      history.pushState(copy, '', '/home?from=kiosk');
+      await load();
+      await vi.advanceTimersByTimeAsync(5000);
+      expect([history.index, history.search]).toEqual([2, '?from=kiosk']);
+      expect(history.state).toMatchObject({ foreign: true });
     });
 
     it('leaves such an entry after a reload too, or where the browser names none', async () => {

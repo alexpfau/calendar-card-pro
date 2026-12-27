@@ -106,6 +106,7 @@
   "undo": "Rückgängig",
   "notAddedTo": "Nicht zu {calendars} hinzugefügt: {reason}",
   "notConfirmedIn": "Noch nicht bestätigt: {calendars}",
+  "addedTo": "Zu {calendars} hinzugefügt",
   "eventSeriesChanged": "Diese Serie wurde anderswo geändert. Diese Änderung wurde nicht gespeichert.",
   "eventSeriesUnchecked": "Diese Serie konnte nicht geprüft werden, daher wurde nichts gespeichert. Bitte erneut versuchen.",
   "eventSeriesBound": "Eine Änderung der zukünftigen Termine ab diesem Datum könnte andere Termine entfernen. Wähle „{choice}“.",

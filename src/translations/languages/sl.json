@@ -98,6 +98,7 @@
   "undo": "Razveljavi",
   "notAddedTo": "Ni dodano – {calendars}: {reason}",
   "notConfirmedIn": "Še ni potrjeno: {calendars}",
+  "addedTo": "Dodano – {calendars}",
   "eventSeriesChanged": "Ta niz je bil spremenjen drugje. Ta sprememba ni bila shranjena.",
   "eventSeriesUnchecked": "Tega niza ni bilo mogoče preveriti, zato ni bilo nič shranjeno. Poskusite znova.",
   "eventSeriesBound": "Sprememba prihodnjih dogodkov od tega datuma lahko odstrani druge datume. Izberite »{choice}«.",

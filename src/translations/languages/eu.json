@@ -106,6 +106,7 @@
   "undo": "Desegin",
   "notAddedTo": "Ez da gehitu – {calendars}: {reason}",
   "notConfirmedIn": "Oraindik berretsi gabe: {calendars}",
+  "addedTo": "Gehitu da – {calendars}",
   "eventSeriesChanged": "Serie hau beste leku batean aldatu da. Aldaketa hau ez da gorde.",
   "eventSeriesUnchecked": "Ezin izan da serie hau egiaztatu, beraz, ez da ezer gorde. Saiatu berriro.",
   "eventSeriesBound": "Data honetatik aurrerako gertaerak aldatzeak beste data batzuk ken ditzake. Aukeratu «{choice}».",

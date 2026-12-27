@@ -23,6 +23,7 @@ import { KitFile } from './kit-file';
 import { linkPlainText, linkText } from './links';
 import * as Logger from './logger';
 import { dayInMonth, daysInMonth, monthGridDay, monthRows } from './month-day';
+import { noticeTime } from './notice-time';
 import { noteDialog } from './open-dialogs';
 import {
   dayTime,
@@ -147,6 +148,7 @@ const cardKit = () => ({
   linkPlainText,
   linkText,
   noteDialog,
+  noticeTime,
   dayInMonth,
   daysInMonth,
   monthGridDay,

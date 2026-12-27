@@ -106,6 +106,7 @@
   "undo": "Cofnij",
   "notAddedTo": "Nie dodano – {calendars}: {reason}",
   "notConfirmedIn": "Jeszcze nie potwierdzono: {calendars}",
+  "addedTo": "Dodano – {calendars}",
   "eventSeriesChanged": "Ta seria została zmieniona gdzie indziej. Ta zmiana nie została zapisana.",
   "eventSeriesUnchecked": "Nie udało się sprawdzić tej serii, więc nic nie zostało zapisane. Spróbuj ponownie.",
   "eventSeriesBound": "Zmiana przyszłych wydarzeń od tej daty może usunąć inne daty. Wybierz „{choice}”.",

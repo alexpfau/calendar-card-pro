@@ -2809,6 +2809,12 @@ export interface Translations {
    * the connection dropped (backlog item 861), with `{calendars}` where they go, joined as a list.
    */
   notConfirmedIn: string;
+  /**
+   * The word for the calendars a new event did go to, beside those it did not, where the add form was
+   * left behind with its page, with `{calendars}` where they go, joined as a list. In the form of
+   * `notAddedTo`.
+   */
+  addedTo: string;
   allDay: string;
   multiDay: string;
   /**

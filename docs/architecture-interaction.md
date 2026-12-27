@@ -200,7 +200,8 @@ like a day's; what differs for it is [below](#a-dialog-the-browsers-back).
 - **Only an entry of the card's own is stepped off** (`markHere`). A script may add one with a copy of
   the page's state, the card's mark with it. Such a copy has another path, or the browser calls it
   something else (the Navigation API's `key`), and is left alone, its address and state as they were.
-  After a reload the path alone decides, since a browser may name the entries of a restored tab anew.
+  So does one after a reload. A browser that names a restored tab's entries anew leaves the card's own
+  standing with them.
 - **No step without proof that it is the card's own** (`_isProven`). The page shares its history with
   every frame on it, a web page card's above all, and hears nothing of a frame's steps, so
   `history.go(-1)` may take one of those back. An entry keeps how long the history was when it was
@@ -250,7 +251,7 @@ Day Panel under it, a day of the card in full size, full size, a day opened on t
   short.
 - **What was changed and not saved is gone with it,** as with Cancel, without a notice. **A save already
   pressed was asked for:** its check goes on and the write follows, once, and only a failure is said, in
-  Home Assistant's own notice (`_abandon`, `_failedUnseen`). A Back on the same page stops a save that
+  Home Assistant's own notice (`_abandon`, [`save-answers.ts`](#what-is-said-of-a-save-left-behind)). A Back on the same page stops a save that
   is still being checked, and the draft is there again.
 - **A page navigated to asks first** (`location-changed`), as Home Assistant asks its own dialogs, of
   which it knows none here. Where one stays, the address is put back before anything is drawn.
@@ -266,6 +267,19 @@ What asks which (`Asked`): a Back closes what is open inside first (`_closeInsid
 doesn't wait for a menu or a turned page, and a page already gone closes everything. `tests/dialog-back.test.ts` holds
 this with the real dialogs against a stand-in for Home Assistant's dialog manager
 (`tests/helpers/fake-dialog-manager.ts`).
+
+#### What Is Said of a Save Left Behind
+
+`SaveAnswers` (`interaction/save-answers.ts`) keeps what the calendars answer to one save or delete. While the
+popover is open it says nothing: the popover shows the outcome itself. Once it was left with its page:
+
+- **A save that worked is silent,** and so is a draft that was never saved.
+- **A refusal is said as it comes,** whatever another calendar still takes.
+- **A calendar that doesn't answer** in fifteen seconds (`ANSWER_WAIT`), the time the check before a save has, or
+  whose connection dropped, is said to be not confirmed. It may hold the event, so nothing is written again.
+- **Each notice says all that is known:** which calendars refused and why, which aren't confirmed, and which
+  have a new event that went to several. Home Assistant shows one notice at a time, and an answer that comes
+  late corrects the last one.
 
 ## 🪟 The Event Popover
 

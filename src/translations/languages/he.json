@@ -98,6 +98,7 @@
   "undo": "ביטול",
   "notAddedTo": "לא נוסף – {calendars}: {reason}",
   "notConfirmedIn": "טרם אושר: {calendars}",
+  "addedTo": "נוסף – {calendars}",
   "eventSeriesChanged": "הסדרה הזו שונתה במקום אחר. השינוי הזה לא נשמר.",
   "eventSeriesUnchecked": "לא ניתן היה לבדוק את הסדרה הזו, ולכן דבר לא נשמר. יש לנסות שוב.",
   "eventSeriesBound": "שינוי האירועים העתידיים מהתאריך הזה עלול להסיר תאריכים אחרים. יש לבחור ב„{choice}”.",

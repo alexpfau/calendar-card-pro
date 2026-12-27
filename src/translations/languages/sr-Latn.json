@@ -98,6 +98,7 @@
   "undo": "Opozovi",
   "notAddedTo": "Nije dodato – {calendars}: {reason}",
   "notConfirmedIn": "Još nije potvrđeno: {calendars}",
+  "addedTo": "Dodato – {calendars}",
   "eventSeriesChanged": "Ova serija je promenjena na drugom mestu. Ova promena nije sačuvana.",
   "eventSeriesUnchecked": "Ova serija nije mogla da se proveri, pa ništa nije sačuvano. Pokušajte ponovo.",
   "eventSeriesBound": "Promena budućih događaja od ovog datuma mogla bi da ukloni druge datume. Izaberite „{choice}“.",

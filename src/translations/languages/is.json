@@ -106,6 +106,7 @@
   "undo": "Afturkalla",
   "notAddedTo": "Ekki bætt við – {calendars}: {reason}",
   "notConfirmedIn": "Ekki staðfest enn: {calendars}",
+  "addedTo": "Bætt við – {calendars}",
   "eventSeriesChanged": "Þessari röð var breytt annars staðar. Þessi breyting var ekki vistuð.",
   "eventSeriesUnchecked": "Ekki var hægt að athuga þessa röð og því var ekkert vistað. Reyndu aftur.",
   "eventSeriesBound": "Ef síðari viðburðum er breytt frá þessari dagsetningu gætu aðrar dagsetningar horfið. Veldu „{choice}“.",

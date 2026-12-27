@@ -105,6 +105,11 @@ export class DatePicker extends Shell.PopoverShell {
     } else this._opens();
   }
 
+  /** Whether it is playing its way out, and counts as closed for whoever opened it. */
+  public get isClosing(): boolean {
+    return this._closing;
+  }
+
   /** The dialog manager's Back action cancels without picking a day. */
   public closeDialog(): boolean {
     return this._closing || this._finish();

@@ -98,6 +98,7 @@
   "undo": "실행 취소",
   "notAddedTo": "추가하지 못함 – {calendars}: {reason}",
   "notConfirmedIn": "아직 확인되지 않음: {calendars}",
+  "addedTo": "추가됨 – {calendars}",
   "eventSeriesChanged": "이 반복 일정이 다른 곳에서 변경되었습니다. 이번 변경은 저장되지 않았습니다.",
   "eventSeriesUnchecked": "이 반복 일정을 확인할 수 없어 아무것도 저장하지 않았습니다. 다시 시도해 주세요.",
   "eventSeriesBound": "이 날짜부터 이후 일정을 변경하면 다른 날짜의 일정이 삭제될 수 있습니다. ‘{choice}’ 항목을 선택하세요.",
