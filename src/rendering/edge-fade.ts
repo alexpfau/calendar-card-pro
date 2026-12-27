@@ -182,6 +182,24 @@ interface Measured {
   readonly barY: number;
 }
 
+/** Where more waits past the regions that say so on one element, as one inside another does. */
+const told = new WeakMap<Element, Map<Region, string>>();
+
+/** Says on an element where more waits past any of its regions, and gives what it says. */
+function tell(named: Element): string {
+  const waiting = [...(told.get(named)?.values() ?? [])].join();
+  const words = Localize.getTranslations(languages.get(named.getRootNode())?.() ?? '');
+  const said = (Object.keys(WORDS) as Side[])
+    .filter((side) => waiting.includes(side))
+    .map((side) => words[WORDS[side]])
+    .join(', ');
+  if (said !== (named.getAttribute('aria-description') ?? '')) {
+    if (said) named.setAttribute('aria-description', said);
+    else named.removeAttribute('aria-description');
+  }
+  return said;
+}
+
 /** The language the regions of each root describe themselves in (`speakEdges`). */
 const languages = new WeakMap<Node, () => string>();
 
@@ -243,6 +261,8 @@ class Region {
   /** The sides more waits past, joined, as last drawn, and as its description last said. */
   private _waiting = '';
   private _said = '';
+  /** The element it says so on, maybe with others ({@link told}). */
+  private _named: Element | null = null;
   private _settling?: ReturnType<typeof setTimeout>;
   /** How far it is from each end, up to a fade's length: what a scroll compares with. */
   private readonly _near = [-1, -1, -1, -1];
@@ -360,6 +380,7 @@ class Region {
   /** Stops watching it, as it leaves the page. A return measures it anew (`update`). */
   release(): void {
     this._sizes?.disconnect();
+    if (this._named && told.get(this._named)?.delete(this)) tell(this._named);
     this._children = [];
     clearTimeout(this._settling);
     clearTimeout(this._resting);
@@ -711,17 +732,14 @@ class Region {
       }, SETTLED);
       return;
     }
-    const words = Localize.getTranslations(languages.get(this._element.getRootNode())?.() ?? '');
-    const said = (Object.keys(WORDS) as Side[])
-      .filter((side) => this._waiting.includes(side))
-      .map((side) => words[WORDS[side]])
-      .join(', ');
-    if (said === this._said) return;
-    this._said = said;
     const { says } = this._options;
     const named = says ? this._element.closest(says) : this._element;
-    if (said) named?.setAttribute('aria-description', said);
-    else named?.removeAttribute('aria-description');
+    if (!named) return;
+    told.set(named, (told.get(named) ?? new Map<Region, string>()).set(this, this._waiting));
+    this._named = named;
+    const said = tell(named);
+    if (said === this._said) return;
+    this._said = said;
     this._group();
   }
 

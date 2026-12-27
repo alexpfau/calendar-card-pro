@@ -17,6 +17,7 @@ import '../src/calendar-card-pro';
 const page = vi.hoisted(() => ({ loader: undefined as unknown as typeof Loader }));
 vi.mock('../src/utils/dialogs-loader', () => ({
   DIALOGS_FILE: 'dialogs-dev.js',
+  dialogsNow: () => page.loader.dialogsNow(),
   withDialogs: (...all: Parameters<typeof Loader.withDialogs>) => page.loader.withDialogs(...all),
   fetchWhenIdle: (...all: Parameters<typeof Loader.fetchWhenIdle>) =>
     page.loader.fetchWhenIdle(...all),
@@ -50,6 +51,8 @@ let shown: string[];
 let notices: string[];
 const picker = { remove: vi.fn() };
 const openDateFieldPicker = vi.fn((_field, _value, _options) => picker as never);
+/** Draws every message, or none, as in a browser that can't. */
+const showNotice = vi.fn((_host, _notice, _stands) => false);
 
 beforeEach(async () => {
   vi.resetModules();
@@ -64,7 +67,11 @@ beforeEach(async () => {
     return new Promise((resolve, reject) => {
       const settled = () => vi.advanceTimersByTimeAsync(0).then(() => undefined);
       arrive = (file = {}) => {
-        resolve({ STAMP: 'DIALOGS_STAMP', install: () => ({ openDateFieldPicker }), ...file });
+        resolve({
+          STAMP: 'DIALOGS_STAMP',
+          install: () => ({ openDateFieldPicker, showNotice }),
+          ...file,
+        });
         return settled();
       };
       fail = () => {
@@ -83,6 +90,7 @@ afterEach(() => {
   document.body.replaceChildren();
   picker.remove.mockClear();
   openDateFieldPicker.mockClear();
+  showNotice.mockReset().mockReturnValue(false);
   vi.restoreAllMocks();
   vi.useRealTimers();
 });
@@ -413,7 +421,7 @@ describe('a file that cannot be used', () => {
     press(card, 'Football');
     expect(asked).toHaveLength(2);
     expect(asked[1]).toMatch(/\?dialogs_retry=1$/);
-    const install = vi.fn(() => ({ openDateFieldPicker }));
+    const install = vi.fn(() => ({ openDateFieldPicker, showNotice }));
     await late({ install });
     expect([shown, notices.length]).toEqual([[EVENT_POPOVER_TAG], 1]);
     // The second attempt's file comes as well, and its elements are defined already.

@@ -85,7 +85,8 @@ Keep `calendar-card-pro.js`, `dialogs.js` and `editor.js` together, in a folder 
 add only `calendar-card-pro.js` as a resource. All three have to come from the same release.
 
 Without `dialogs.js` beside it, the card draws normally, but nothing opens from it: a press on an
-event, on "+N more", on search, on the date or on full size only shows "Couldn't load: dialogs.js".
+event, on "+N more", on search, on the date or on full size only shows "Couldn't load: dialogs.js". The card's messages, such as
+Undo after a drag, are Home Assistant's own then.
 Without `editor.js`, the card cannot be configured: opening the visual editor reports that a file
 is missing. Use a subfolder rather than `/config/www/` itself, where another file called `editor.js` can take
 its place and stop the editor from opening.
@@ -106,7 +107,7 @@ other layout works.
 Home Assistant serves a pre-compressed `.gz` beside a file when it finds one. HACS writes one
 for every file it installs; a manual install has none, so the card transfers at its full
 size of about 1338 KB, its language file at up to 17 KB, the editor at 1061 KB, an editor language
-file at up to 118 KB, the to-do file at 522 KB and the dialogs at 151 KB, once per version before
+file at up to 118 KB, the to-do file at 522 KB and the dialogs at 163 KB, once per version before
 the browser caches them.
 `year.js`, which only a card that shows Year loads, is 125 KB.
 
@@ -117,7 +118,7 @@ gzip -9 -k *.js
 ```
 
 That brings the card to about 399 KB, its language file to at most 5 KB, the editor to 319 KB, an
-editor language file to at most 30 KB, the to-do file to 147 KB and the dialogs to 46 KB. Delete
+editor language file to at most 30 KB, the to-do file to 147 KB and the dialogs to 50 KB. Delete
 or regenerate the `.gz` files with every update: Home Assistant serves a stale `.gz` in preference to a newer `.js`.
 Compressed, `year.js` is 42 KB.
 :::

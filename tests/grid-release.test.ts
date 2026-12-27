@@ -43,8 +43,17 @@ const Y = (hour: number, minute = 0) => 80 + hour * 60 + minute - 7 * 60;
 const CARD = { left: 40, top: 0, right: 360, bottom: 990 };
 const OFF: Place = [500, Y(12, 5)];
 
-/** Scrolls the page and the hours, and says where that leaves everything. */
-function layOut(card: Card) {
+/** The row a drawing's banner takes over the hours. */
+const ROW = 23;
+
+/**
+ * Scrolls the page and the hours, and says where that leaves everything.
+ *
+ * @param card - The card
+ * @param fitted - How high its hours are where they share a height of their own with that row, which
+ *   then takes from them what it pushes them down by; else 900 px, whatever stands over them
+ */
+function layOut(card: Card, fitted?: number) {
   const root: ShadowRoot = card.shadowRoot;
   const area = root.querySelector('.content-container')!;
   const page = document.documentElement;
@@ -62,8 +71,9 @@ function layOut(card: Card) {
     if (!classList.contains('grid-day-body')) return new DOMRect();
     const day = [...root.querySelectorAll('.grid-day-body')].indexOf(this);
     // A drawing's banner has a row of its own, which pushes the hours down.
-    const row = root.querySelector('.grid-allday-band > .grid-new-event') ? 23 : 0;
-    return new DOMRect(50 + day * 100, 80 + row - up - area.scrollTop, 100, 900);
+    const row = root.querySelector('.grid-allday-band > .grid-new-event') ? ROW : 0;
+    const height = fitted === undefined ? 900 : fitted - row;
+    return new DOMRect(50 + day * 100, 80 + row - up - area.scrollTop, 100, height);
   });
   return {
     page: (to: number) => {
@@ -129,7 +139,7 @@ const RELEASES: Record<string, (was: Place) => Place> = {
 };
 
 /** A card to press on over and over, whose presses end in a note of what they would have done. */
-async function mount(kind: Press) {
+async function mount(kind: Press, fitted?: number) {
   const card: Card = document.createElement('calendar-card-pro-dev');
   card.setConfig({
     entities: [ANNA],
@@ -151,7 +161,7 @@ async function mount(kind: Press) {
   document.body.append(card);
   for (let turn = 0; turn < 3; turn++) await vi.advanceTimersByTimeAsync(0);
   await card.updateComplete;
-  const laid = layOut(card);
+  const laid = layOut(card, fitted);
   let came: unknown[] = [];
   // Each writes or opens the times it is handed, which `grid-move.test.ts` and `grid-draw-add.test.ts`
   // follow to Home Assistant and the form.
@@ -201,6 +211,14 @@ async function mount(kind: Press) {
       /** What the grid shows: the times of the block it draws, or nothing. */
       shown: () =>
         card.shadowRoot.querySelector('.grid-new-event') ? span(card._edits.newShown.times) : null,
+      /** The words it prints: a banner's, or those of its piece of each day. */
+      printed: () =>
+        [...card.shadowRoot.querySelectorAll('.grid-new-event > .event')].map((block) =>
+          block.textContent
+            .replace(/[\u2066-\u2069]/g, '')
+            .replace(/\s+/g, ' ')
+            .trim(),
+        ),
       /** Lets it go, and says what came of it. */
       release: async (to: Place) => {
         send('pointerup', to);
@@ -285,3 +303,24 @@ it.each(HOLDS)(
     expect(written).toBeGreaterThan(50);
   },
 );
+
+it('prints the times the pointer is on where the banner’s row takes from the hours, too', async () => {
+  // Two minutes a pixel from 07:00 at 80, so the press at 265 is on 13:10, in the slot from 13:00.
+  const press = await mount('an event drawn', 450);
+  const run = await press('resting where it went down', 'nothing scrolled', 'mouse');
+  const at = async (y: number) => {
+    await run.move([X(1), y]);
+    return run.printed();
+  };
+  // 12:46 the next day ends a full day on, which is a banner; 12:44, a pixel up, is short of one.
+  const banner = ['13:00 New event 13:00'];
+  expect(await at(253)).toEqual(banner);
+  expect(await at(252)).toEqual(['New event 13:00 - 12:45 (+1)', 'New event']);
+  expect(await at(253)).toEqual(banner);
+  // 13:46 and 13:44, both under the banner's row.
+  expect(await at(283)).toEqual(['13:00 New event 14:00']);
+  expect(await at(282)).toEqual(['13:00 New event 13:45']);
+  expect(await run.release([X(1), 282])).toEqual([
+    [Date.parse('2026-06-17T13:00:00Z'), Date.parse('2026-06-18T13:45:00Z')],
+  ]);
+});

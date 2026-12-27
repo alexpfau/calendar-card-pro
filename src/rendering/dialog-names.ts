@@ -12,6 +12,9 @@ export const SEARCH_PANEL_TAG = 'calendar-card-pro-dev-search';
 export const DATE_PICKER_TAG = 'calendar-card-pro-dev-date-picker';
 export const OVERLAY_TAG = 'calendar-card-pro-dev-overlay';
 
+/** The card's message (`notice.ts`): in the dialogs' file, and no dialog. */
+export const NOTICE_TAG = 'calendar-card-pro-dev-notice';
+
 /**
  * The attribute the overlay's card carries on itself, for its stylesheet: its foot keeps clear of
  * the device's home indicator rather than the overlay padding it away, and a narrow month's list
