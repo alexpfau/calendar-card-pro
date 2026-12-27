@@ -465,6 +465,55 @@ describe('what a screen reader hears', () => {
     expect([named.getAttribute('role'), said(named)]).toEqual([null, null]);
   });
 
+  it('says it once for a region inside another, and no longer for one that is gone', () => {
+    const host = document.createElement('div');
+    document.body.append(host);
+    const draw = (isBoth: boolean) =>
+      render(
+        html`<section>
+          <div class="across" ${fadeEdges({ axis: 'x', says: 'section' })}>
+            ${isBoth ? html`<div class="down" ${fadeEdges({ axis: 'y', says: 'section' })}></div>` : ''}
+          </div>
+        </section>`,
+        host,
+      );
+    draw(true);
+    const of = (name: string) => host.querySelector<HTMLElement>(name)!;
+    const [across, down] = [of('.across'), of('.down')];
+    for (const [each, width, height] of [
+      [across, 900, 300],
+      [down, 300, 900],
+    ] as const) {
+      for (const [name, value] of Object.entries({
+        clientWidth: 300,
+        clientHeight: 300,
+        scrollWidth: width,
+        scrollHeight: height,
+      })) {
+        Object.defineProperty(each, name, { value, configurable: true });
+      }
+      measureEdges(each);
+    }
+    const all = () => said(of('section'));
+    expect([all(), said(across), said(down)]).toEqual([
+      'More below, More to the right',
+      null,
+      null,
+    ]);
+    const to = (each: HTMLElement, key: 'scrollTop' | 'scrollLeft', px: number) => {
+      each[key] = px;
+      each.dispatchEvent(new Event('scroll'));
+      vi.advanceTimersByTime(500);
+    };
+    to(down, 'scrollTop', 600);
+    expect(all()).toBe('More above, More to the right');
+    to(across, 'scrollLeft', 200);
+    expect(all()).toBe('More above, More to the left, More to the right');
+    // One that goes takes its words with it at once, though the other has nothing new to say.
+    draw(false);
+    expect(all()).toBe('More to the left, More to the right');
+  });
+
   it('speaks its root’s language, and English where that has none', () => {
     speakEdges(document, () => 'de');
     expect(said(region(DOWN))).toBe('Weiter unten mehr');

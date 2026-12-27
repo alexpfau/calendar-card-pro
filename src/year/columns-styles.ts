@@ -25,20 +25,70 @@ export const columnsStyles = css`
     height: 100%;
   }
 
+  /* It scrolls sideways, and what is inside it scrolls down: in one scroller for both, WebKit has a swipe
+     along the days turn a month too, and one from month to month move the days. The days are the inner
+     one, whose long titles stay in sight in it. */
   .columns-track {
     display: flex;
     box-sizing: border-box;
     height: 100%;
     padding-inline: 16px;
-    overflow: auto;
+    overflow: auto hidden;
     overscroll-behavior-x: contain;
     scroll-padding-inline: 16px;
     scroll-snap-type: x mandatory;
     scrollbar-width: none;
   }
 
-  .columns-track::-webkit-scrollbar {
+  .columns-room {
+    position: relative;
+    flex: none;
+    height: 100%;
+  }
+
+  /* A pixel to scroll down, for the page to take over at the last day (_handOn): the days stay where
+     they are. */
+  .year-columns.scrolls .columns-track {
+    overflow: auto;
+  }
+
+  .year-columns.scrolls .columns-room {
+    height: calc(100% + 1px);
+  }
+
+  .year-columns.scrolls .columns-down {
+    position: sticky;
+    top: 0;
+    height: calc(100% - 1px);
+  }
+
+  .columns-down {
+    display: flex;
+    height: 100%;
+    overflow: hidden auto;
+    scrollbar-width: none;
+  }
+
+  .columns-track::-webkit-scrollbar,
+  .columns-down::-webkit-scrollbar {
     display: none;
+  }
+
+  /* Where the months rest: they are in the inner scroller, and only what is the track's own has it rest. */
+  .columns-stops {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    pointer-events: none;
+  }
+
+  .columns-stops > i {
+    flex: none;
+    width: var(--columns-month);
+  }
+
+  .columns-stops > .rests {
+    scroll-snap-align: start;
   }
 
   .columns-month {
@@ -59,10 +109,6 @@ export const columnsStyles = css`
     border-inline-end: 1px solid var(--divider-color);
   }
 
-  .columns-month.rests {
-    scroll-snap-align: start;
-  }
-
   /* The names stay while the days pass under them. */
   .columns-name {
     position: sticky;
@@ -80,7 +126,7 @@ export const columnsStyles = css`
 
   /* On one opaque color while days are under them, and a little further down, into the clear end of
      the fade there (styles/pinned.ts). */
-  .columns-track[data-scrolled-under] .columns-name {
+  .columns-down[data-scrolled-under] .columns-name {
     --calendar-card-pinned-ground: var(
       --calendar-card-ground,
       var(--calendar-card-background-color, var(--card-background-color))
