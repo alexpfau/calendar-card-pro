@@ -16,6 +16,7 @@ import { FormRoom } from './form-room';
 import { asksForToolbar } from '../config/config';
 import type * as Types from '../config/types';
 import * as ViewConfig from '../config/view';
+import { computedPx } from '../utils/content-box';
 import { lengthIn, roomHeight } from '../utils/events-room';
 import { WideForm, isWideAt } from '../utils/wide-line';
 
@@ -160,7 +161,12 @@ export class ColumnsFit {
       area,
       fixed ? this._room.aroundPx(area, roomPx) : null,
     );
-    for (const px of [ownPx, mostPx]) if (px !== null) roomPx = Math.min(roomPx, Math.floor(px));
+    // A cap from outside, a theme's or card-mod's, shows only on List's own area.
+    const drawn = elsewhere ? 'none' : getComputedStyle(area).maxHeight;
+    const drawnPx = drawn.endsWith('px') ? computedPx(drawn) : null;
+    for (const px of [ownPx, mostPx, drawnPx]) {
+      if (px !== null) roomPx = Math.min(roomPx, Math.floor(px));
+    }
     return { roomPx, fixed: fixed || ownPx !== null };
   }
 

@@ -1142,6 +1142,17 @@ describe('the card’s height', () => {
     // The card's height sets the area's own aside.
     expect(tall(await mount({ columns: 2, height: '360px', card_height: '600px' }))).toBe('500px');
     expect(beside(await mount({ columns: 2, max_height: '300px' }))).toBe(false);
+    // Said by a theme or card-mod alone, which the YAML knows nothing of.
+    const computed = window.getComputedStyle.bind(window);
+    vi.spyOn(window, 'getComputedStyle').mockImplementation((box, pseudo) => {
+      const style = computed(box, pseudo);
+      if (!(box as Element).matches('.content-container')) return style;
+      return new Proxy(style, {
+        get: (of, key) => (key === 'maxHeight' ? '250px' : Reflect.get(of, key, of)),
+      });
+    });
+    expect(beside(await mount({ columns: 'auto' }))).toBe(false);
+    expect(beside(await mount({ columns: 'auto', max_height: '400px' }))).toBe(false);
   });
 
   it('is the screen’s under the dashboard’s header in a panel, unless one is written', async () => {
