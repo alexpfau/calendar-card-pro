@@ -186,6 +186,8 @@ export class ModesController {
   takeAuthored(card: Types.Config, config: Raw, older: boolean): void {
     this._card = card;
     this._config = config;
+    // The author's object can be the one from last time, changed since.
+    this._narrowOf = undefined;
     this._older = older;
   }
 
@@ -239,7 +241,7 @@ export class ModesController {
     return this._narrowOf.config === config ? undefined : this._narrowOf;
   }
 
-  /** That start, and what it was read from: the same object as long as the configuration is. */
+  /** That start, and what it was read from: the same object until the card is configured again. */
   private _narrowOf?: { readonly from: Raw; readonly config: Raw; readonly below: number };
 
   /**

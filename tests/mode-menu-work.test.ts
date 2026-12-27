@@ -51,4 +51,35 @@ describe('the mode menu', () => {
     expect(shownConfig).toHaveBeenCalled();
     expect(card.root.querySelector('.month-container')).not.toBeNull();
   });
+
+  it('starts a narrow card anew from an object changed since it was last configured', async () => {
+    const card = await cardWithDays({ view: 'month', toolbar }, 440);
+    const config = {
+      config_version: 8,
+      profiles: [{ id: 'anna', name: 'Anna', calendars: ['calendar.anna'] }],
+      toolbar,
+      view: 'time_grid',
+      month: { mode: 'weeks', weeks: { count: 3 } },
+      narrow: { view: 'agenda', mode: 'summary', below: 630 } as Record<string, unknown>,
+    };
+    const drawn = async () => {
+      card.element.setConfig(config);
+      // Where it starts waits for a width that has settled.
+      await vi.advanceTimersByTimeAsync(1000);
+      await card.settle();
+      const views = {
+        month: '.month-container',
+        grid: '.grid-day-header',
+        summary: '.summary-line',
+      };
+      return Object.entries(views).flatMap(([view, at]) =>
+        card.root.querySelector(at) ? view : [],
+      );
+    };
+    expect(await drawn()).toEqual(['summary']);
+    config.narrow = { view: 'month', mode: 'weeks', below: 630 };
+    expect(await drawn()).toEqual(['month']);
+    config.narrow.below = 300;
+    expect(await drawn()).toEqual(['grid']);
+  });
 });
