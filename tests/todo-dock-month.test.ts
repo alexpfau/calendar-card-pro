@@ -768,7 +768,7 @@ describe('lists that leave a mode no room (backlog item 763)', () => {
     expect(shown).toEqual([GOES('Full Month'), GOES('Full Month')]);
   });
 
-  it('says it of a Planner, whose year goes by the width it is left', async () => {
+  it('says nothing of a Planner, which stays with what its menu offers', async () => {
     const file = async () => ({ STAMP: 'YEAR_STAMP', install: () => YearFile });
     setYearImporter(file as unknown as Parameters<typeof setYearImporter>[0]);
     const card = await mount(closed({ view: 'year' }), home());
@@ -778,10 +778,16 @@ describe('lists that leave a mode no room (backlog item 763)', () => {
     await settle([card]);
     const mode = () => $(card, '.mode-control')?.getAttribute('aria-label');
     const shown = listen();
-    expect(mode()).toBe('Mode: Planner');
+    const offered = () =>
+      [...card.shadowRoot!.querySelectorAll('.layout-menu-row b')].map((each) => each.textContent);
+    const wide = offered();
+    expect([mode(), wide.includes('Dates')]).toEqual(['Mode: Planner', false]);
     await toggle(card);
-    expect(mode()).toBe('Mode: Dates');
-    expect(shown).toEqual([GOES('Planner')]);
+    expect([mode(), $(card, '.year-list')]).toEqual(['Mode: Planner', null]);
+    expect($(card, '.year-planner')!.classList.contains('sideways')).toBe(true);
+    expect(offered()).toHaveLength(wide.length);
+    expect(offered()).not.toContain('Dates');
+    expect(shown).toEqual([]);
   });
 
   it('says nothing where the mode stays, or where the width took it', async () => {

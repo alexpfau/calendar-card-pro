@@ -49,6 +49,12 @@ export interface PlacedTitle {
   readonly width: number;
 }
 
+/** A title in a bar. */
+export interface InnerTitle extends PlacedTitle {
+  /** How far the bar runs on past it; less than nothing where it is cut. */
+  readonly past: number;
+}
+
 /** An event over several days. */
 export interface PlacedBar {
   readonly run: YearRun;
@@ -56,7 +62,7 @@ export interface PlacedBar {
   readonly x: number;
   readonly width: number;
   /** Its title, where that says something in it. */
-  readonly inside?: PlacedTitle;
+  readonly inside?: InnerTitle;
   /** Whether it has room to say that it goes on. */
   readonly arrows: boolean;
   /** How many of its faces are drawn, none where its title needs their room, and what is beside them. */
@@ -385,7 +391,10 @@ function placeRuns(
       const inside =
         ways.find(({ room }) => room >= least(SAYS)) ??
         ways.slice(-1).find(({ room }) => room >= least(HINTS));
-      if (inside) return { ...inside.drawn, inside: { text, width: inside.room } };
+      if (inside) {
+        const { drawn, room } = inside;
+        return { ...drawn, inside: { text, width: room, past: room - needs } };
+      }
       return withFaces(facesWidth(all, barFace) + 2 * BAR_PAD * scale <= width ? all : 1).drawn;
     }),
   );

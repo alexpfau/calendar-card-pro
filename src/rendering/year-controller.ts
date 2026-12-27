@@ -25,6 +25,8 @@ import * as Zone from '../utils/zone';
 /** What Year asks of the card. */
 export interface YearControllerHost {
   calendarPx(): number;
+  /** The card's own width, its lists' among it. */
+  cardPx(): number;
   cardRightToLeft(): boolean;
   config(): Types.Config;
   effectiveLanguage(): string;
@@ -148,6 +150,7 @@ export class YearController {
       showCalendars: () => this._host.showEveryCalendar(),
       // Read off the card, which may be drawn before its observer has said a width.
       widthPx: () => this._host.calendarPx() || null,
+      cardPx: () => this._host.cardPx() || null,
       fills: () => this._host.yearFills(),
       dark: () => this._host.panelsDark(),
       root: () => this._host.shadowRoot(),
@@ -174,7 +177,7 @@ export class YearController {
     );
   }
 
-  /** Whether the year is a list of dates here, for its mode or for want of width. */
+  /** Whether the year is a list of dates here. */
   get yearDrawsDates(): boolean {
     return this._view?.drawsDates === true;
   }
@@ -201,12 +204,12 @@ export class YearController {
     return height === 'auto' && config.height === 'auto' ? PANEL_HEIGHT : undefined;
   }
 
-  /** Whether the year is a track a finger scrolls sideways, so that no swipe turns it. */
+  /** Whether a finger scrolls the year sideways, so that no swipe turns it. */
   get yearScrollsSideways(): boolean {
     return this.yearShown && this._view?.scrollsSideways === true;
   }
 
-  /** Whether the card is too narrow for twelve rows of days. */
+  /** Whether the card itself is a narrow one for Year. */
   get yearNarrow(): boolean {
     return this._view?.narrow === true;
   }

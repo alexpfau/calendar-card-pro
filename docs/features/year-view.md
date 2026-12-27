@@ -24,16 +24,16 @@ scrolls on into the next. Nothing of it loads until someone opens it.
 
 Year has three ways to be drawn. Which suits depends on how wide the card is.
 
-| Mode                                  | `mode`          | Good for                                                 |
-| ------------------------------------- | --------------- | -------------------------------------------------------- |
-| [Planner](#the-planner)               | `planner`       | The whole year on a wide card, a row per month           |
-| [Month Columns](#months-side-by-side) | `month_columns` | A tablet, or a screen hung upright: fewer months, larger |
-| [Dates](#a-year-as-a-list-of-dates)   | `dates`         | A phone: one event under another                         |
+| Mode                                  | `mode`          | Good for                                                    |
+| ------------------------------------- | --------------- | ----------------------------------------------------------- |
+| [Planner](#the-planner)               | `planner`       | The whole year, a row per month: at its best on a wide card |
+| [Month Columns](#months-side-by-side) | `month_columns` | A tablet, or a screen hung upright: fewer months, larger    |
+| [Dates](#a-year-as-a-list-of-dates)   | `dates`         | A phone: one event under another                            |
 
-| Option         | Type   | Default   | Description                                                                                                                                              |
-| -------------- | ------ | --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `year → mode`  | string | `planner` | The one Year opens in. A card under about 600 px has no room for the planner and shows the dates                                                         |
-| `year → modes` | list   | all       | The ones viewers can pick with the [mode button](/features/header-toolbar#choosing-how-a-layout-is-drawn). On a wide card `dates` is there only if named |
+| Option         | Type   | Default   | Description                                                                                                                                                                                    |
+| -------------- | ------ | --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `year → mode`  | string | `planner` | The one Year opens in. A card under 594 px opens in `dates` in the planner's place, and viewers can [pick the planner there](#on-a-narrow-card)                                                |
+| `year → modes` | list   | all       | The ones viewers can pick with the [mode button](/features/header-toolbar#choosing-how-a-layout-is-drawn). On a wide card `dates` is there only if named; a narrow one has it beside `planner` |
 
 In the visual editor, Year has a row under **Layouts** with every setting on this page. A phone can open the
 year another way than the wall does: **Mode on Narrow Cards**, on
@@ -54,6 +54,27 @@ Each row is a month and each column a date, 1 to 31, with the weekday in every d
 - **Scroll or swipe up and down** to go on, from a year before this one to two after it. ‹ and › turn as many months as you
   see, and the home button comes back. A ring around the arrow says that it waits for a calendar.
 
+### On a Narrow Card
+
+Where the 31 days don't all fit, the planner scrolls sideways as well as up and down. That is so where the calendar has
+less than about 565 pixels, as beside open [to-do lists](/features/todos), and sooner with larger text.
+
+- **The month names stay** at the side and the dates at the top, and the title of a long trip stays in view as long as
+  some of the trip is.
+- **It opens with today in view.** ‹ and › go to the 1st, or to today where it is among the months they lead to, and the home button
+  goes to today.
+- **Opening the to-do lists** keeps the planner. What counts is the width of the card, not what the lists leave.
+
+A card that is narrow itself, under 594 pixels, such as a phone's, opens in [Dates](#a-year-as-a-list-of-dates), also where
+the card's `mode` is `planner`. Viewers can pick **Planner** in the mode button's menu, and their device remembers it. To open a phone in the planner, say so for
+[narrow cards](/features/header-toolbar#starting-another-way-on-a-narrow-card):
+
+```yaml
+narrow:
+  view: year
+  mode: planner
+```
+
 ### All Twelve Months at Once
 
 A card shows as many months as it has room for: nine at 760 pixels, all twelve from about 910. For a wall that should show
@@ -66,9 +87,9 @@ year:
     scroll: 'off'
 ```
 
-| Option                    | Type   | Default | Description                                                                                                     |
-| ------------------------- | ------ | ------- | --------------------------------------------------------------------------------------------------------------- |
-| `year → planner → scroll` | string | `auto`  | `auto` scrolls the months inside the card. `off` fits all twelve into its height, and ‹ and › turn a whole year |
+| Option                    | Type   | Default | Description                                                                                                                                                               |
+| ------------------------- | ------ | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `year → planner → scroll` | string | `auto`  | `auto` scrolls the months inside the card. `off` fits all twelve into its height, and ‹ and › turn a whole year. Days that don't fit the width scroll sideways either way |
 
 In the visual editor it is **Scroll Through Months**, with **One Year at a Time** for `off`.
 
@@ -207,7 +228,7 @@ It depends on where the card stands and how the year is drawn.
   usual height and the year scrolls, from today's month on.
 
 Titles are as small as the weekdays, 10 or 11 pixels. `event_font_size` makes it all larger, and the card then needs
-more width before a year fits.
+more width before all 31 days are in view.
 
 ## 🔀 Year in the Layout Switcher
 
