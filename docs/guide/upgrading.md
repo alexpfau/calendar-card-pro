@@ -496,7 +496,7 @@ the card's popover in every layout. Before, a tap on an event was a tap on the c
 - Enter on an event no longer runs `event_hold_action`; a hold still does.
 - `open_links` no longer draws links in event rows, since the popover has them.
 - In Grid, an event on a calendar that allows changes can be dragged to another time, and a
-  notification offers Undo for a few seconds after a single event moves.
+  message offers Undo for a few seconds after a single event moves.
 - Only **Save** keeps a change made in the popover. Closing it with Back, the backdrop or Close
   now throws the change away; in v5 those saved it.
 - The popover offers **Edit** and **Delete** where the calendar allows them;
