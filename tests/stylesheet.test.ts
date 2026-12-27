@@ -2177,9 +2177,7 @@ describe('card stylesheet', () => {
     it('reaches two pixels under each row a fade begins at, where the two round apart', () => {
       // A row's foot and the fade's start are rounded to the screen's pixels each for itself, and
       // what scrolls showed between them in one position of two (backlog item 997).
-      const reach = `0 var(--calendar-card-pinned-reach, 0) ${GROUND}`;
-      const faded = '.content-container[data-fades-under]';
-      expect(declared(faded, '--calendar-card-pinned-reach')).toBe('2px');
+      const reach = `0 2px ${GROUND}`;
       const reaches = [cardStyles, datesStyles]
         .flatMap(({ cssText }) => declarations(cssText))
         .filter(({ property, value }) => property === 'box-shadow' && value === reach)
@@ -2207,6 +2205,13 @@ describe('card stylesheet', () => {
         'background-color': GROUND,
       });
       expect(dates.some(({ property }) => property === 'box-shadow')).toBe(false);
+      // Its ground comes with the first pixel that lies under the name, as the name's own does.
+      expect(
+        dates.filter(({ property }) => property === '--calendar-card-pinned-ground')[0].selectors,
+      ).toEqual([
+        '.content-container[data-scrolled-under] .year-list::before',
+        '.content-container[data-scrolled-under] .year-dates-name',
+      ]);
       // Under a wide month's weekdays their rule comes first; with lanes the band has the headers'.
       const month =
         '.content-container[data-scrolled-under] ' +

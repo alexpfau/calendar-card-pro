@@ -86,26 +86,6 @@ const mask = (element: HTMLElement) => element.style.getPropertyValue('mask-imag
 
 const DOWN = { axis: 'y' } as const;
 
-describe('the ground of what stays, which reaches into the fade', () => {
-  it('does only while the fade under it is long enough to be all but clear', () => {
-    const element = region({ ...DOWN, pins: () => ({ top: 40 }) });
-    const reaches = () => element.hasAttribute('data-fades-under');
-    expect(reaches()).toBe(false);
-    const seen = [4, 8, 300, 7].map((top) => {
-      scrollTo(element, top);
-      return reaches();
-    });
-    expect(seen).toEqual([false, true, true, false]);
-  });
-
-  it('does not where a line stands for the fade', () => {
-    lines.on = true;
-    const element = region({ ...DOWN, pins: () => ({ top: 40 }) });
-    scrollTo(element, 300);
-    expect(element.hasAttribute('data-fades-under')).toBe(false);
-  });
-});
-
 describe('how long the fade is', () => {
   it('fades 32px at the edge more waits past, both in the middle, and none at an end', () => {
     const element = region(DOWN);

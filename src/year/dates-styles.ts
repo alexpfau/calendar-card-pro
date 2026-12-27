@@ -164,7 +164,7 @@ export const datesStyles = css`
     ${PINNED_GROUND}
   }
 
-  .content-container[data-fades-under] .year-list::before,
+  .content-container[data-scrolled-under] .year-list::before,
   .content-container[data-scrolled-under] .year-dates-name {
     --calendar-card-pinned-ground: var(
       --calendar-card-ground,
