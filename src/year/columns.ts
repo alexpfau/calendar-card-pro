@@ -117,6 +117,8 @@ export interface ColumnsDraw extends NamedBy {
 
 /** The months as they are drawn, and the rows that read them. */
 interface DrawnMonths {
+  /** Where the track rests, month by month. */
+  readonly stops: ReadonlyArray<TemplateResult>;
   readonly months: unknown;
   readonly rows: ReadonlyArray<TemplateResult>;
 }
@@ -178,8 +180,8 @@ export class YearColumns extends TrackForm<ColumnsHost, DrawnMonths> {
   }
 
   /** How long the days fade at most, above and below. */
-  private _fade(track: HTMLElement): number {
-    return Math.min(FADE, Math.max(0, (track.clientHeight - this._lay().head) / 3));
+  private _fade(days: HTMLElement): number {
+    return Math.min(FADE, Math.max(0, (days.clientHeight - this._lay().head) / 3));
   }
 
   /** What stays in place over the months, and how much of the next ones shows beside them. */
@@ -193,14 +195,14 @@ export class YearColumns extends TrackForm<ColumnsHost, DrawnMonths> {
 
   /** Which days of a month are in sight, between the fades under its name and at the foot; undefined while anything moves. */
   get sight(): readonly [first: number, last: number] | undefined {
-    const track = this._seen;
+    const days = this._seen;
     const { sizes, head, scrolls } = this._lay();
-    if (!track || this._moves || this._reveal) return undefined;
+    if (!days || this._moves || this._reveal) return undefined;
     if (!scrolls) return [1, DATES];
-    const { scrollTop } = track;
-    const fade = this._fade(track);
+    const { scrollTop } = days;
+    const fade = this._fade(days);
     const first = Math.ceil((scrollTop + Math.min(scrollTop, fade) - 1) / sizes.row) + 1;
-    const room = scrollTop + track.clientHeight - head - fade;
+    const room = scrollTop + days.clientHeight - head - fade;
     return [first, Math.max(first, Math.floor((room + 1) / sizes.row))];
   }
 
@@ -280,7 +282,7 @@ export class YearColumns extends TrackForm<ColumnsHost, DrawnMonths> {
     const today = getLocalDateKey(new Date());
     if (today !== this._drawnOn && !this._track.away) this._reveal = new Date();
     this._drawnOn = today;
-    const { months, rows } = this._monthsNow(
+    const { stops, months, rows } = this._monthsNow(
       [...Object.values(sizes), fit.count, fit.month, begins].join(),
       by,
       (range) => this._drawMonths(fit, by, range),
@@ -313,12 +315,22 @@ export class YearColumns extends TrackForm<ColumnsHost, DrawnMonths> {
         <div
           class="columns-track"
           role="presentation"
-          @scroll=${this._scrolled}
+          @scroll=${this._turned}
           @keydown=${press.key}
           @focusin=${press.focus}
-          ${fadeEdges({ axis: 'both', pins: this._pins, says: '.columns-grid', follows: true, snaps: true })}
+          ${fadeEdges({ axis: 'x', pins: this._pins, says: '.columns-grid', follows: true, snaps: true })}
         >
-          ${months}
+          <div class="columns-room" role="presentation">
+            <div class="columns-stops" role="presentation">${stops}</div>
+            <div
+              class="columns-down"
+              role="presentation"
+              @scroll=${this._scrolled}
+              ${fadeEdges({ axis: 'y', pins: this._pins, follows: true })}
+            >
+              ${months}
+            </div>
+          </div>
         </div>
         ${rows}
       </div>
@@ -443,7 +455,6 @@ export class YearColumns extends TrackForm<ColumnsHost, DrawnMonths> {
         ),
         placed ? renderEvents(placed, { looks, fit, over, midnight, tappable, press }) : nothing,
       ];
-      const is = { rests: count < YEAR || (at - home) % YEAR === 0, current: day !== null };
       const hasYear = at === begins || own.month === 0 || at === first;
       const { unnamed } = monthName(own, '', placed);
       const badge = unnamed.length ? `+${unnamed.length}` : '';
@@ -451,7 +462,7 @@ export class YearColumns extends TrackForm<ColumnsHost, DrawnMonths> {
       const name: MonthName = monthName(own, text, placed);
       const hasDays = isDrawn(at);
       // A month out of sight has no cells and so no column, until its name or a day of it has focus.
-      return html`<section class=${classesOf('columns-month', is)}>
+      return html`<section class=${classesOf('columns-month', { current: day !== null })}>
         <div
           class="columns-name"
           role=${hasDays ? 'columnheader' : nothing}
@@ -497,6 +508,10 @@ export class YearColumns extends TrackForm<ColumnsHost, DrawnMonths> {
     // Drawn here, not as they are rendered: held during a scroll, they stay what they were.
     const drawn = track.map(drawMonth);
     return {
+      stops: track.map((at) => {
+        const rests = count < YEAR || (at - home) % YEAR === 0;
+        return html`<i class=${rests ? 'rests' : nothing}></i>`;
+      }),
       months: repeat(
         track,
         (at) => at,
@@ -529,21 +544,41 @@ export class YearColumns extends TrackForm<ColumnsHost, DrawnMonths> {
   // AFTER IT IS DRAWN
   //---------------------------------------------------------------------------
 
+  /** The months were scrolled. */
+  private readonly _turned = ({ currentTarget }: Event): void => {
+    const { scrollLeft } = currentTarget as HTMLElement;
+    if (Math.abs(scrollLeft - this._left) >= 1 && !this._track.glides) this._rolls = true;
+    this._left = scrollLeft;
+    this.restSoon();
+  };
+
+  /** Their days were. */
   private readonly _scrolled = ({ currentTarget }: Event): void => {
-    const track = currentTarget as HTMLElement;
-    if (Math.abs(track.scrollLeft - this._left) >= 1 && !this._track.glides) this._rolls = true;
-    this._left = track.scrollLeft;
-    this._top = track.scrollTop;
+    const days = currentTarget as HTMLElement;
+    this._top = days.scrollTop;
+    this._handOn(days);
     this.restSoon();
     // Not what a browser moves because the height changed, nor what is on its way to where it was put.
-    const isOwn = this._track.glides || this._heights(track) !== this._putFor;
+    const isOwn = this._track.glides || this._heights(days) !== this._putFor;
     if (!isOwn && Math.abs(this._top - this._put) >= 1) this._kept = undefined;
   };
 
+  /**
+   * Has the page take over from a finger that is past the first or the last day. iOS asks no scroller
+   * but the next one up, and hands on from there only where that has come to its own end: so the track
+   * has a pixel to scroll down, which nothing is seen of, and stands at the same end of it as the days.
+   */
+  private _handOn(days: HTMLElement): void {
+    const track = days.closest('.columns-track')!;
+    const end = days.scrollTop > 0 ? 1 : 0;
+    // A scroller asked for that alone would stop on its way to a month.
+    if (!this._track.glides && Math.round(track.scrollTop) !== end) track.scrollTop = end;
+  }
+
   /** What decides which days are in sight. */
-  private _heights(track: HTMLElement): string {
+  private _heights(days: HTMLElement): string {
     const { head, sizes } = this._lay();
-    return [track.clientHeight, head, sizes.row].join();
+    return [days.clientHeight, head, sizes.row].join();
   }
 
   /**
@@ -555,7 +590,8 @@ export class YearColumns extends TrackForm<ColumnsHost, DrawnMonths> {
   updated(area: HTMLElement): boolean {
     const whole = area.querySelector<HTMLElement>('.year-columns');
     const track = whole?.querySelector<HTMLElement>('.columns-track');
-    if (!whole || !track || whole.offsetWidth <= 0) return true;
+    const days = track?.querySelector<HTMLElement>('.columns-down');
+    if (!whole || !track || !days || whole.offsetWidth <= 0) return true;
     showIcons(whole, ['.columns-on.repeats', '.columns-aside']);
     const look = measure(area, whole, this._host.fills());
     const was = this._look;
@@ -570,26 +606,33 @@ export class YearColumns extends TrackForm<ColumnsHost, DrawnMonths> {
       this._host.requestUpdate();
       return false;
     }
-    const isNew = track !== this._seen;
-    this._seen = track;
+    const isNew = days !== this._seen;
+    this._seen = days;
     const { sizes, head, scrolls } = this._lay();
     let top = isNew ? this._top : undefined;
-    const heights = this._heights(track);
+    const heights = this._heights(days);
     if (heights !== this._putFor) this._reveal ??= this._held ?? this._kept;
     if (this._reveal) {
       // Whole between the fades, with the row under it, which says that there is more.
       const day = Zone.date(this._reveal);
-      const fade = this._fade(track);
-      const least = head + (day + 1) * sizes.row + fade - track.clientHeight;
+      const fade = this._fade(days);
+      const least = head + (day + 1) * sizes.row + fade - days.clientHeight;
       const most = (day - 1) * sizes.row - fade;
-      top = Math.max(0, least, Math.min(top ?? track.scrollTop, most));
+      top = Math.max(0, least, Math.min(top ?? days.scrollTop, most));
     }
-    this._track.place(track, scrolls ? top : undefined);
+    this._track.place(track);
+    const { glides } = this._track;
     // Where it was put is nobody's scroll.
-    if (!this._track.glides) this._left = track.scrollLeft;
+    if (!glides) this._left = track.scrollLeft;
+    if (scrolls && top !== undefined) {
+      const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+      if (glides && !calm) days.scrollTo({ top, behavior: 'smooth' });
+      else days.scrollTop = top;
+    }
+    if (scrolls) this._handOn(days);
     this._fillSoon();
     this._putFor = heights;
-    this._put = this._track.glides && top !== undefined ? top : track.scrollTop;
+    this._put = glides && top !== undefined ? top : days.scrollTop;
     if (!scrolls) {
       // The day waits for a height at which the days scroll, and all of them are in sight until then.
       this._kept = this._reveal ?? this._kept;
@@ -601,7 +644,7 @@ export class YearColumns extends TrackForm<ColumnsHost, DrawnMonths> {
     return true;
   }
 
-  /** The track as last seen, which is another one after anything else was drawn in its place. */
+  /** What scrolls the days as last seen, which is another one after anything else was drawn in its place. */
   private _seen: HTMLElement | undefined;
 }
 

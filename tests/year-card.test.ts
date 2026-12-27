@@ -2483,9 +2483,9 @@ describe('a press in the Planner', () => {
     };
     const SCROLLS = { ...COLUMNS, card_height: '300px' };
     const scroll = async (year: Mounted, top: number) => {
-      const track = year.one('.columns-track')!;
-      track.scrollTop = top;
-      track.dispatchEvent(new Event('scroll'));
+      const days = year.one('.columns-down')!;
+      days.scrollTop = top;
+      days.dispatchEvent(new Event('scroll'));
       await vi.advanceTimersByTimeAsync(300);
       await year.settle();
     };
@@ -2494,17 +2494,17 @@ describe('a press in the Planner', () => {
     it('moves focus to the nearest day in sight, not the days, once a scroll has come to rest', async () => {
       inRows(300);
       const year = await mount(SCROLLS);
-      const track = year.one('.columns-track')!;
+      const days = year.one('.columns-down')!;
       const { row } = year.card._year._view._columns._lay().sizes;
       cell(year, 'December 9, 2026').focus();
       await scroll(year, 12 * row);
       // The 13th is the first under the month's name, and lies in the fade there.
       const first = 13 + Math.ceil(32 / row);
-      expect([label(year), track.scrollTop]).toEqual([`December ${first}`, 12 * row]);
+      expect([label(year), days.scrollTop]).toEqual([`December ${first}`, 12 * row]);
       // And back up, where the last day in sight is above the fade.
       cell(year, 'December 22, 2026').focus();
       await scroll(year, 0);
-      expect([label(year), track.scrollTop]).toEqual([
+      expect([label(year), days.scrollTop]).toEqual([
         `December ${Math.floor((300 - 28 - 32) / row)}`,
         0,
       ]);
@@ -2513,6 +2513,35 @@ describe('a press in the Planner', () => {
       button.focus();
       await scroll(year, 12 * row);
       expect(focused(year)).toBe(button);
+    });
+
+    it('scrolls the months and their days each in its own, so that a swipe moves one of them', async () => {
+      inRows(300);
+      const year = await mount(SCROLLS);
+      const [track, days] = ['.columns-track', '.columns-down'].map((each) => year.one(each)!);
+      expect([days.closest('.columns-track'), year.all('.columns-stops > .rests')]).toEqual([
+        track,
+        year.all('.columns-stops > *'),
+      ]);
+      const home = track.scrollLeft;
+      // At the end the days have come to, so that the page takes over from there.
+      await scroll(year, 0);
+      expect(track.scrollTop).toBe(0);
+      await scroll(year, 200);
+      expect(track.scrollTop).toBe(1);
+      const asked: unknown[] = [];
+      vi.spyOn(Element.prototype, 'scrollTo').mockImplementation(function (this: Element, to) {
+        asked.push([this, to]);
+      });
+      await year.press('.date-navigation button:nth-of-type(3)');
+      expect(asked).toEqual([[track, { left: expect.any(Number), behavior: 'smooth' }]]);
+      asked.length = 0;
+      // Home is a month and a day of it, and both are on their way at once.
+      await year.press('.date-navigation button:nth-of-type(2)');
+      expect(asked).toEqual([
+        [track, { left: home, behavior: 'smooth' }],
+        [days, { top: expect.any(Number), behavior: 'smooth' }],
+      ]);
     });
 
     it('draws the months once a scroll has come to rest, or as one comes that isn’t drawn', async () => {
@@ -2691,13 +2720,13 @@ describe('a press in the Planner', () => {
     it('leaves the days where they are as only the height changes under a month’s name', async () => {
       const shows = inRows(300);
       const year = await mount({ ...SCROLLS, toolbar: { show: true, view_switcher: true } });
-      const track = year.one('.columns-track')!;
+      const days = year.one('.columns-down')!;
       await scroll(year, 205);
       year.one('.columns-month.current .year-month-name')!.focus();
       shows.height = 260;
       year.card._year.yearResized();
       await year.settle();
-      expect(track.scrollTop).toBe(205);
+      expect(days.scrollTop).toBe(205);
       // A day that has focus is kept in sight instead.
       cell(year, 'December 12, 2026').focus();
       shows.height = 150;
@@ -2973,7 +3002,7 @@ describe('a year as months side by side', () => {
     const all = { mode: 'month_columns', start_month: 'january', month_columns: { months: 12 } };
     const year = await mount({ year: all });
     expect(heading(year)).toBe('2026');
-    expect(year.all('.columns-month.rests')).toHaveLength(4);
+    expect(year.all('.columns-stops > .rests')).toHaveLength(4);
   });
 
   it('goes on from the year and the day another form was at', async () => {

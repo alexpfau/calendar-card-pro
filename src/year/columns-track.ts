@@ -362,9 +362,8 @@ export class Track {
    * Has the track stand where it should, once the months are drawn.
    *
    * @param element - What scrolls
-   * @param top - Where the days of months side by side should stand, or undefined to leave them
    */
-  place(element: HTMLElement, top?: number): void {
+  place(element: HTMLElement): void {
     if (element !== this._element) {
       this._element?.removeEventListener('scroll', this._scrolled);
       element.addEventListener('scroll', this._scrolled, { passive: true });
@@ -376,23 +375,19 @@ export class Track {
     const stays = laid === this._placed && this.first === this._at;
     const glides = this._glides && laid === this._placed;
     this._glides = false;
-    // Both ways in one: a scroller asked for its days alone would stop on its way to a month.
-    if (glides || (stays && top !== undefined && this._leads !== undefined)) {
+    if (glides) {
       this._leads = left;
       const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
       const passes = this._laid.between(this.ends[0], this._from ?? this.first) * this._way;
-      if (!calm && glides && Math.abs(this._along - left) > Math.abs(passes - left) + 1) {
+      if (!calm && Math.abs(this._along - left) > Math.abs(passes - left) + 1) {
         this._along = passes;
       }
-      const to = this._host.down ? { top: left } : { left, top };
+      const to = this._host.down ? { top: left } : { left };
       element.scrollTo({ ...to, behavior: calm ? 'auto' : 'smooth' });
       this._waitStill();
-    } else {
-      if (!stays) {
-        this._end();
-        this._along = left;
-      }
-      if (top !== undefined) element.scrollTop = top;
+    } else if (!stays) {
+      this._end();
+      this._along = left;
     }
     this._placed = laid;
     this._at = this.first;
