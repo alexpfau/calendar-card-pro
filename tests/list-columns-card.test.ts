@@ -11,6 +11,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { declarations } from './helpers/css-declarations';
+import { computesBackground, fakeCanvas } from './helpers/fake-canvas';
 import { pushed } from './helpers/todo-fakes';
 import { DEFAULT_CONFIG } from '../src/config/config';
 import type * as Types from '../src/config/types';
@@ -1375,6 +1376,29 @@ describe('the keys', () => {
     await key('ArrowLeft');
     expect(focused()).toBe('17-18');
     expect(area(card).scrollLeft).toBe(STEP);
+  });
+
+  it('cover the event they cut on a see-through card too, after every update (backlog item 1015)', async () => {
+    june = { 17: ['Camp @900'], 18: 9, 19: 9 };
+    const card = await mount({ columns: 2 });
+    const ground = () =>
+      $(card, '.list-show-all')!.style.getPropertyValue('--calendar-card-cover-ground');
+    let background = 'rgb(9, 9, 9)';
+    fakeCanvas();
+    computesBackground(
+      (element) => element.localName === 'ha-card',
+      () => ({ background }),
+    );
+    const updated = async () => {
+      card.requestUpdate();
+      await settle(card);
+      return ground();
+    };
+    expect(await updated()).toBe('');
+    background = 'rgba(0, 0, 0, 0)';
+    expect(await updated()).toBe('rgb(255, 255, 255)');
+    background = 'rgb(9, 9, 9)';
+    expect(await updated()).toBe('');
   });
 
   it('take it along from the button under an event cut too', async () => {
