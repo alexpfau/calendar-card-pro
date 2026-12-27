@@ -148,6 +148,7 @@ src/
 │   ├── popover-shell.ts          # The popover's shell: opening, placing, its look, closing
 │   ├── pinch-zoom.ts             # The part of a pinch-zoomed page in sight, for placing
 │   ├── search-panel.ts           # The search panel: its field, its results, the keyboard
+│   ├── notice.ts                 # The card's messages, Undo after a drag above all, and their place
 │   ├── day-panel.ts              # The day panel a month's "+N more" opens: List's rows
 │   ├── opened-day.ts             # A day opened inside the card: Grid laid over the view behind it
 │   ├── opened-month.ts           # A month opened out of Year: a visit, with the year behind it
@@ -353,6 +354,7 @@ src/
     ├── kit-file.ts               # Fetches a file that is handed what it shares with the card
     ├── dialogs-loader.ts         # Fetches `dialogs.js` once the card has drawn, or for a press
     ├── year-loader.ts            # Fetches `year.js` when a card first shows Year
+    ├── notice-time.ts            # How long a message of the card's stands
     ├── focus.ts                  # Where focus is, through every shadow root
     ├── links.ts                  # Web addresses in an event's text, as link pieces
     ├── weather.ts                # Weather data fetching and processing
@@ -564,8 +566,8 @@ language, for the tests and the gates; the card does not import it.
 ### The Dialogs' File
 
 What the card opens over the page is `dialogs.js`, built from `src/dialogs/index.ts`: the event
-popover, the Day Panel, search, the date picker and full size, with the shell they share. None of it
-draws before a press, and it was a tenth of the card's file.
+popover, the Day Panel, search, the date picker and full size, with the shell they share, and the
+card's [messages](/architecture-interaction#messages). None of it draws before a press, and it was a tenth of the card's file.
 
 - **Fetched once the card has drawn.** The first card on a page to have drawn its events asks for it
   once the browser is idle (`utils/dialogs-loader.ts` › `fetchWhenIdle`), once per page, so hardly
@@ -577,7 +579,7 @@ draws before a press, and it was a tenth of the card's file.
   calendar holds it by then, and nothing where the card shows it no longer. A press that never opens
   lets go of what it held, such as a to-do's session or Grid's block for a new event. A card opens a
   dialog through `_showDialog` or `_withDialogs` alone.
-- **A file that can't be loaded** is said in Home Assistant's own notice, and the next press tries
+- **A file that can't be loaded** is said in Home Assistant's own notification, and the next press tries
   again under a URL of its own, since WebKit refuses a module's URL once it failed. After ten seconds
   a press is given up and so is its attempt, though the file is taken whenever it comes. The console
   says why there was none.

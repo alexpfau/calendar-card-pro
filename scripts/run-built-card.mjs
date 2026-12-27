@@ -21,7 +21,9 @@ import { Window } from 'happy-dom';
 
 const [dist, cardFile] = process.argv.slice(2);
 const tag = cardFile.replace(/\.js$/, '');
-const TAGS = ['event-popover', 'day', 'search', 'date-picker', 'overlay'].map((e) => `${tag}-${e}`);
+const TAGS = ['event-popover', 'day', 'search', 'date-picker', 'overlay', 'notice'].map(
+  (e) => `${tag}-${e}`,
+);
 const EVENT = 'Piano lesson';
 
 const problems = [];

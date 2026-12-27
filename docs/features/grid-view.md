@@ -319,16 +319,17 @@ In the visual editor they are **When Too Narrow**, under **Narrow Cards** on Gri
 
 Take a timed event and move it to another time or day:
 
-<video class="clip" src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/clip_grid_drag.mp4#t=0.001" width="800" height="742" loop muted playsinline controls preload="auto" aria-label="A family's week in grid view on a tablet: a finger holds Bike repair on Friday at 16:30 until it lifts, drags it to Saturday at 11:00, lets go, and later drags it back, with Home Assistant's Undo notice after each move"></video><br>
+<video class="clip" src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/clip_grid_drag.mp4#t=0.001" width="800" height="742" loop muted playsinline controls preload="auto" aria-label="A family's week in grid view on a tablet: a finger holds Bike repair on Friday at 16:30 until it lifts, drags it to Saturday at 11:00, lets go, and later drags it back, with a message offering Undo after each move"></video><br>
 
 - **With a mouse,** press and drag. **With a finger,** hold the event for half a second until it lifts, then drag.
-- **It moves in quarter hours** and is saved when you let go. A notice says where it went and offers **Undo** for 8 seconds.
+- **It moves in quarter hours** and is saved when you let go. A message in the card says where it went and offers **Undo**
+  for 8 seconds, and as long as the pointer is on it. The Tab key goes straight to it.
 - **A repeating event** opens its details first, which ask whether to move this one or all that follow.
 - **To leave it where it was,** drag it off the card, or over the [to-do sidebar](/features/todos#the-sidebar), and let go; the
   block is back in its place as you leave the days. Escape, a second finger, or letting go where it started changes nothing
   either. Just past the edge still counts.
 - **If the hours move under your finger,** as when a new all-day event needs a row, the drag ends and nothing is saved. Drag the event again.
-- **An event changed elsewhere meanwhile** keeps what was changed there; only its time is moved. If its time was changed there too, or it is gone, it goes back and a notice says so. So it does where its calendar doesn't answer within five seconds: nothing is saved, and you can try again.
+- **An event changed elsewhere meanwhile** keeps what was changed there; only its time is moved. If its time was changed there too, or it is gone, it goes back and a message says so. So it does where its calendar doesn't answer within five seconds: nothing is saved, and you can try again.
 
 It works wherever the card can [change the event](/features/actions#editing-deleting-events).
 `allow_event_edit: false` turns it off. All-day events and ones that run into another day are changed in their details.
