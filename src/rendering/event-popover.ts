@@ -383,10 +383,11 @@ export class EventPopover extends Shell.PopoverShell {
    */
   private _press?: { id: number; lifted: boolean };
   /**
-   * What the popover waited for (`_waitsFor`) as the last press of a pointer, and of Space, went
-   * down: all that its click may stop (`_onClick`).
+   * What the popover waited for (`_waitsFor`) as the last press of a pointer went down, and as
+   * Space did on a button it still holds (`_noteSpace`): all that its click may stop (`_onClick`).
    */
-  private readonly _pressedIn: Record<'pointer' | 'key', unknown> = { pointer: false, key: false };
+  private _pointerIn: unknown;
+  private _spaceIn?: { during: unknown };
   /** The cell a field left during the press under way, which stops being edited as it ends. */
   private _leftDuringPress?: Cell;
   /**
@@ -1380,7 +1381,7 @@ export class EventPopover extends Shell.PopoverShell {
   private readonly _onPointerDown = (ev: PointerEvent): void => {
     this._backdropDown = ev.target === this._dialog;
     if (ev.isPrimary === false || (typeof ev.button === 'number' && ev.button !== 0)) return;
-    this._pressedIn.pointer = this._waitsFor;
+    this._pointerIn = this._waitsFor;
     const press = this._press;
     if (press && !press.lifted && press.id !== ev.pointerId) return;
     this._press = { id: ev.pointerId, lifted: false };
@@ -1607,9 +1608,9 @@ export class EventPopover extends Shell.PopoverShell {
     handleEvent: (ev: MouseEvent): void => {
       this._ghostGuard.handleEvent(ev);
       if (ev.defaultPrevented) return;
-      const by = ev.detail ? 'pointer' : 'key';
-      const during = this._pressedIn[by];
-      this._pressedIn[by] = false;
+      const during = ev.detail ? this._pointerIn : this._spaceIn?.during;
+      if (ev.detail) this._pointerIn = undefined;
+      else this._spaceIn = undefined;
       if (during && during !== this._waitsFor) {
         ev.preventDefault();
         ev.stopPropagation();
@@ -1632,13 +1633,37 @@ export class EventPopover extends Shell.PopoverShell {
     const { key, repeat, target } = ev;
     const dismisses = target instanceof Element && target.closest('[data-guard-press]') !== null;
     if (repeat && (key === 'Escape' || (key === 'Enter' && dismisses))) ev.preventDefault();
-    // Space presses a button as it comes up, Return as it goes down.
-    if (!repeat && (key === ' ' || key === 'Enter')) {
-      this._pressedIn.key = key === ' ' && this._waitsFor;
-    }
+    // Return presses a button as it goes down, so nothing can come between the two.
+    if (!repeat && key === ' ') this._noteSpace(target);
     if (this._press?.lifted) this._endPress();
     this._keepKeys(ev);
   };
+
+  /**
+   * Notes what the popover waits for as Space goes down on a button, which it presses as it comes
+   * up. Only until that click could have come: no later than a task after the key is up, since the
+   * click follows keyup's listeners, or than the focus leaves the button, which it then never
+   * presses. Kept longer it would take the next click without a pointer, a screen reader's, for its.
+   *
+   * @param target - What Space went down on
+   */
+  private _noteSpace(target: EventTarget | null): void {
+    const button = target instanceof Element ? target.closest('button') : null;
+    const space = { during: this._waitsFor };
+    this._spaceIn = undefined;
+    if (!button || !space.during) return;
+    this._spaceIn = space;
+    const forget = (): void => {
+      button.removeEventListener('blur', forget);
+      window.removeEventListener('keyup', up, true);
+      if (this._spaceIn === space) this._spaceIn = undefined;
+    };
+    const up = (ev: KeyboardEvent): void => {
+      if (ev.key === ' ') setTimeout(forget);
+    };
+    button.addEventListener('blur', forget);
+    window.addEventListener('keyup', up, true);
+  }
 
   /**
    * Moves the focus into a field itself, which `_ghostFocus` leaves be: the popover means it,

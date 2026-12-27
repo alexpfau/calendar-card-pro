@@ -1706,6 +1706,59 @@ describe('a save stopped while its calendar is asked', () => {
     });
   });
 
+  /** Space where no click comes of it, each with where it goes down and comes up. */
+  const unpressed: Array<[string, (popover: Edited) => void]> = [
+    [
+      'on the dialog itself, which WebKit focuses',
+      ({ dialog }) => {
+        const [down] = space(() => dialog);
+        down();
+        dialog.dispatchEvent(new KeyboardEvent('keyup', { key: ' ', bubbles: true }));
+      },
+    ],
+    [
+      'on Cancel, the focus gone before it is up',
+      ({ button, root }) => {
+        button('Cancel').focus();
+        space(() => button('Cancel'))[0]();
+        root.querySelector<HTMLElement>('.details-exit')!.focus();
+      },
+    ],
+    [
+      'on Cancel, which presses nothing',
+      ({ button }) => {
+        space(() => button('Cancel'))[0]();
+        button('Cancel').dispatchEvent(
+          new KeyboardEvent('keyup', { key: ' ', bubbles: true, composed: true }),
+        );
+        vi.advanceTimersByTime(0);
+      },
+    ],
+  ];
+
+  it.each(unpressed)('takes no later click for that of a Space %s', async (_, press) => {
+    const popover = await edited();
+    await popover.press(popover.button('Save'));
+    press(popover);
+    await popover.escape();
+    popover.isBack();
+    // A click no pointer made, as a screen reader's.
+    popover.root.querySelector<HTMLElement>('button.cell.time')!.click();
+    await settled();
+    expect(popover.root.querySelector('.cell.time.open')).not.toBeNull();
+
+    await popover.press(popover.button('Save'));
+    press(popover);
+    await popover.escape();
+    await popover.press(popover.button('Save'));
+    popover.button('Cancel').click();
+    await settled();
+    popover.isBack();
+    popover.asked.forEach(({ answer }) => answer([single()]));
+    await settled();
+    expect(popover.writes()).toEqual([]);
+  });
+
   it('keeps a draft whose write failed under a press outside, begun while it was written', async () => {
     const popover = await edited();
     let fail!: (reason: unknown) => void;
