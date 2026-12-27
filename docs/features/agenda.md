@@ -16,15 +16,15 @@ agenda:
   mode: list
 ```
 
-## 🗂️ List, Summary & Day Cards
+## 🗂️ List, Day Cards & Summary
 
 The three show the same days, and differ in how much of each event they show.
 
 | Mode                               | `mode`      | Good for                                                               |
 | ---------------------------------- | ----------- | ---------------------------------------------------------------------- |
 | [List](/features/list-view)        | `list`      | Everything about each event, day under day, on a card of any width     |
-| [Summary](/features/summary-view)  | `summary`   | Each day in a line or a few: a small card, or a glance from a distance |
 | [Day Cards](/features/column-view) | `day_cards` | Days side by side, to compare them across the week                     |
+| [Summary](/features/summary-view)  | `summary`   | Each day in a line or a few: a small card, or a glance from a distance |
 
 | Option           | Type   | Default | Description                                                                            |
 | ---------------- | ------ | ------- | -------------------------------------------------------------------------------------- |
@@ -49,7 +49,7 @@ nearer one wins:
 
 ```yaml
 agenda:
-  days_to_show: 7 # List, Summary and Day Cards
+  days_to_show: 7 # List, Day Cards and Summary
   show_location: true
   day_cards:
     show_location: false # Day Cards are narrow

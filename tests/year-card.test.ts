@@ -1312,7 +1312,7 @@ describe('a year as a list of dates', () => {
     await year.settle();
     expect(year.one('.year-list')).not.toBeNull();
     expect(menu().rows.map((row: { label: string }) => row.label)).toEqual(['2 Months', 'Dates']);
-    expect(menu().missing).toBe('Needs a wider card: Planner');
+    expect(menu().missing).toEqual(['Needs a wider card: Planner']);
   });
 
   it('is offered on a narrow card in the Planner’s place, for the way back from its months', async () => {

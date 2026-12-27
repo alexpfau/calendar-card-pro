@@ -40,6 +40,7 @@
   "modeMonths": "Mēneši",
   "modeMonthCount": "zero={count} mēnešu|one={count} mēnesis|other={count} mēneši",
   "lineList": "Notikumi pēc kārtas",
+  "lineListColumns": "Turpinās kolonnu pēc kolonnas",
   "lineSummary": "Katra diena īsās rindās",
   "lineDayCards": "Kolonna katrai dienai",
   "lineDay": "Viena diena pa stundām",

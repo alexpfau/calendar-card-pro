@@ -2929,8 +2929,9 @@ export interface Translations {
   modeMonthCount: string;
   /** What each mode shows, in a line under its name. */
   lineList: string;
-  lineSummary: string;
+  lineListColumns: string;
   lineDayCards: string;
+  lineSummary: string;
   lineDay: string;
   lineDays: string;
   lineFullMonth: string;
@@ -2940,7 +2941,7 @@ export interface Translations {
   lineDates: string;
   /** The menu's switch for a lane per person. */
   lanes: string;
-  /** The menu's switch for List's days in columns. */
+  /** List with its days in columns, a row of its own under List's. */
   listColumns: string;
   /** Before the number of days in the menu, and the button that goes back to the author's. */
   days: string;

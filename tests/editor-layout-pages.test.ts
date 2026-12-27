@@ -350,7 +350,7 @@ describe('the start and the switcher’s list', LONG, () => {
       'summary',
     ]);
     expect(modes(['column', 'list', ...rest], ['day_cards'])).toEqual(['day_cards', 'list']);
-    expect(modes(['column', ...rest])).toEqual(['summary', 'day_cards']);
+    expect(modes(['column', ...rest])).toEqual(['day_cards', 'summary']);
   });
 
   it('shows a start in Year, on the card and full size, and keeps the line', () => {
@@ -573,7 +573,7 @@ describe('the start and the switcher’s list', LONG, () => {
       views: ['agenda', 'time_grid', 'year'],
       agenda: { modes: ['list', 'summary'] },
       // Full size goes on offering Day Cards.
-      overlay: { agenda: { modes: ['list', 'summary', 'day_cards'] } },
+      overlay: { agenda: { modes: ['list', 'day_cards', 'summary'] } },
     });
     const year = { ...base, views: ['agenda', 'month', 'year'] };
     // Every layout offered is what nothing written says.

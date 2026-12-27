@@ -90,7 +90,7 @@ describe('Layouts and the preview', () => {
     ]);
     const lines = {
       // One row for Agenda, whose page has List, Summary and Day Cards.
-      Agenda: 'Your days in order: a list, a summary or side by side',
+      Agenda: 'Your days in order: a list, side by side or a summary',
       Grid: 'Days side by side on an hour axis',
       Month: 'A whole month, a row per week',
       Year: 'Twelve months at once, or a list of the year’s dates',

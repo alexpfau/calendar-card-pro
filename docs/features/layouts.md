@@ -19,7 +19,7 @@ toolbar:
 
 | Layout                        | `view`      | Good for                                                | Its modes                                                                                          |
 | ----------------------------- | ----------- | ------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| [Agenda](/features/agenda)    | `agenda`    | What is coming, day after day                           | [List](/features/list-view), [Summary](/features/summary-view), [Day Cards](/features/column-view) |
+| [Agenda](/features/agenda)    | `agenda`    | What is coming, day after day                           | [List](/features/list-view), [Day Cards](/features/column-view), [Summary](/features/summary-view) |
 | [Grid](/features/grid-view)   | `time_grid` | The hours: how long things take, and when there is time | Day, Several Days                                                                                  |
 | [Month](/features/month-view) | `month`     | Weeks at a glance, as on a wall calendar                | Full Month, Weeks, Day List                                                                        |
 | [Year](/features/year-view)   | `year`      | Trips, birthdays and holidays over twelve months        | Planner, Month Columns, Dates                                                                      |

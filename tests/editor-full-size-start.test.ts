@@ -184,8 +184,8 @@ describe('Viewers Can Pick', () => {
     const editor = await page(config);
     expect(boxes(editor)).toEqual([
       ['list', true],
-      ['summary', true],
       ['day_cards', false],
+      ['summary', true],
     ]);
     const start = $$(editor, `[data-field="${MODES}"] input[value="list"]`)[0];
     expect(start.getAttribute('aria-disabled')).toBe('true');

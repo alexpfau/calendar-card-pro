@@ -232,7 +232,7 @@ describe('an option where nothing reads it', () => {
 
   it('is none of the options a layout and its modes have', () => {
     const TYPES = {
-      agenda: ['AgendaBlock', 'AgendaListBlock', 'AgendaSummaryBlock', 'AgendaDayCardsBlock'],
+      agenda: ['AgendaBlock', 'AgendaListBlock', 'AgendaDayCardsBlock', 'AgendaSummaryBlock'],
       time_grid: ['TimeGridBlock', 'TimeGridDayBlock', 'TimeGridDaysBlock'],
       month: ['MonthBlock', 'MonthModeBlock', 'MonthWeeksBlock', 'MonthDayListBlock'],
       year: ['YearBlock', 'YearPlannerBlock', 'YearMonthColumnsBlock', 'YearModeBlock'],
