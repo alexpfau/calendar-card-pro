@@ -32,6 +32,7 @@ import { renderRowLock } from '../rendering/private-lock';
 import { renderCardContent } from '../rendering/render';
 import { stopCardGesture } from '../rendering/toolbar';
 import { getTranslations } from '../translations/localize';
+import { ownSize } from '../utils/content-box';
 import { addDays, getCalendarDayDiff, getLocalDateKey } from '../utils/dates';
 import { isAccentTextSentinel } from '../utils/entity-colors';
 import { entryOf } from '../utils/events';
@@ -345,8 +346,7 @@ export class YearDates {
 
   /** What a month's name takes of the events area's top while the area scrolls, in pixels. */
   get pinned(): number {
-    const name = this._list?.querySelector<HTMLElement>('.year-dates-name');
-    return this._area ? (name?.offsetHeight ?? 0) : 0;
+    return this._area ? ownSize(this._list?.querySelector('.year-dates-name')).height : 0;
   }
 
   /** Folds what is over again, as another year is shown. */
@@ -825,7 +825,7 @@ export class YearDates {
       if (!settled || (top >= PAGE_TOP && bottom <= window.innerHeight)) return;
     }
     const top = (first && name ? name : row).getBoundingClientRect().top;
-    const clear = first || !name ? 0 : name.offsetHeight;
+    const clear = first ? 0 : ownSize(name).height;
     this._scrollBy(top - this._portTop() - clear);
   }
 

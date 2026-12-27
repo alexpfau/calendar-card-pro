@@ -107,7 +107,10 @@ the warning names a fault to fix.
   (`PagesController.adoptPage`), so home, the add button, a refresh and live updates are the reader's.
   Where the card turns no pages (`_runsOn`), the list ends with the page's six weeks, and they stand.
 - **The same list under the weeks** (`MonthController.listsUnder`, `month → day_list → narrow_scroll`)
-  is drawn by the same three modules: a run knows how many weeks it shows, six or the one being read
+  runs on by itself at full size, and on a card that is wide itself (`_underOnWide`) and as tall as the list beside them
+  asks (`_underFitsIn`), so an open to-do sidebar changes where the list stands and not what it does. The card keeps its height with it: Full Month's own where
+  that only waits for the lists to close (`keepsHeight`), else what the screen leaves. As they close, the month turns to the day
+  read (`_keepReading`), and weeks that scroll stand on its week before its events are there (`_backOn`). It is drawn by the same three modules: a run knows how many weeks it shows, six or the one being read
   (`MonthRun.foldRun`), and every rule takes that number. There the box is as tall as its weeks, which
   are as tall as their days and measured once for a width and a font (`weekPx`). `_syncUnder` reads the
   room the card's own height leaves, never what is drawn: whether all six weeks leave the list a row,
@@ -126,7 +129,8 @@ the warning names a fault to fix.
   every week of a page fits with its dates and a line (`_weeksFitIn`), so the days named are the days
   shown. A hand never waits for events: at most 14 weeks are drawn, each whole from one load,
   the page's own or one `months-held.ts` holds (`heldWeeks`). Those loads are counted from where the card
-  opens, at least four weeks each, so they stay the same however the reader moves. 32 pixels of the box
+  opens, at least eight weeks each, so they stay the same however the reader moves. At rest as many weeks
+  as are in view are loaded before and after them, and twice as many the way a reader goes. 32 pixels of the box
   show the weeks before and after, split anew once the week the card opens with has left the top
   (`WEEKS_DRAWN`), and the fades cover no more.
 - **No day of those weeks is asked for twice.** A page of weeks starts where a reader rests, so its load
@@ -306,6 +310,12 @@ where that is see-through, as the menus are (`surface.ts`).
   beside a small month, `month-days.ts` marks the one day whose name stays over its rows.
 - **A new pinned box** paints `PINNED_GROUND` and is added to the rule that sets
   `--calendar-card-pinned-ground`. What it draws around itself, as a date's tail, inherits it.
+- **Two pixels past a row a fade begins at** (`PINNED_REACH`). The row's foot and the mask's edge are
+  each rounded to the screen's pixels, up to two apart, and what scrolls would show unfaded between
+  them. A new pinned row with a fade under it takes this too, and tells the fade its height with
+  `ownSize`, never `offsetHeight`, which rounds. Where several rows could stand at that edge, as
+  the months' names in Dates can, it isn't the row's: a strip of its own stays at the edge
+  (`.year-list::before`), so the other names cover no focus ring of the row under them.
 - **Full size** takes such a color on the window itself (`layWindow`) and hands it on as
   `--calendar-card-ground-under`, which the card's own ground then lies over, so nothing stands out
   inside it. An opaque theme's window is left to the stylesheet.

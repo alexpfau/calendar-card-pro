@@ -38,10 +38,11 @@ export const FOLLOW = {
 export const WEEKS_DRAWN = {
   beyond: 4,
   spare: 2,
-  /** How many weeks before and after those in view are loaded. */
-  ahead: 2,
+  /** How many times the weeks in view are loaded past them, the way a reader goes and the other. */
+  onward: 2,
+  behind: 1,
   /** How many one request asks for at least. */
-  load: 4,
+  load: 8,
   /**
    * How much of the weeks around those in view is seen, in pixels: all of it under the last one where
    * the card opens, and once scrolled from there, some over the first. The fades lie on that alone, so

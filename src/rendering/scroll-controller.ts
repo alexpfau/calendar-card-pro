@@ -7,7 +7,7 @@
 import { FADE, type FadePins, drawnScale, measureEdges } from './edge-fade';
 import * as Types from '../config/types';
 import * as ViewConfig from '../config/view';
-import { computedPx } from '../utils/content-box';
+import { computedPx, ownSize } from '../utils/content-box';
 import { deepActiveElement } from '../utils/focus';
 import * as HeadPin from '../utils/head-pin';
 import * as Helpers from '../utils/helpers';
@@ -360,8 +360,7 @@ export class ScrollController {
     const { area } = parts;
     // In layout pixels, whatever draws the card scaled: the full-size card is first measured while
     // it grows, and nothing tells of it once it has grown.
-    const scale = drawnScale(area);
-    const height = (element: Element) => element.getBoundingClientRect().height / scale;
+    const height = (element: Element) => ownSize(element).height;
     let headPx: number;
     let bandPx = 0;
     let weekRowPx: number | null = null;
@@ -641,7 +640,7 @@ export class ScrollController {
         )
       : null;
     // Layout pixels, as the fade is, whatever transform draws the card scaled.
-    const pins = { top, clearTop: 0, start: strip?.offsetWidth ?? 0 };
+    const pins = { top, clearTop: 0, start: ownSize(strip).width };
     if (!this.dayLanesScroll) return pins;
     // A day's date stays in place over its lanes (`_holdDayHead`), and so do its all-day events where
     // the lanes share one band: as much of them as is pinned where the hours scroll too, else all.
@@ -653,7 +652,7 @@ export class ScrollController {
     const head =
       row && names
         ? (names.getBoundingClientRect().top - row.getBoundingClientRect().top) / drawnScale(area)
-        : (row?.offsetHeight ?? 0);
+        : ownSize(row).height;
     return { ...pins, still: down ? Math.min(top, head) : head };
   };
 
