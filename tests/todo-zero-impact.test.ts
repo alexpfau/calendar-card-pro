@@ -262,6 +262,8 @@
  * stylesheet fingerprint in `event-popover-open`.
  * The size a repeating event's choices state for iOS (backlog item 929) changes only that
  * fingerprint again.
+ * The line saying that a moved series brings back its deleted dates (backlog item 985) changes only
+ * that fingerprint again.
  *
  * An event's time row says its day as a to-do's due does (backlog item 932): on purpose, for every
  * card. `event-popover-open` alone moves: the row reads "Today," and "15:00 – 16:00" where it read
