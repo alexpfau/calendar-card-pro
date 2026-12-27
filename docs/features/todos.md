@@ -542,6 +542,8 @@ lane.
   [filter](#hiding-lists-with-the-filter) shows, and its list picker offers the others.
 - **Event | To-do** is there where the card can add events too, and switching to **Event** adds
   the event where a tap outside the lanes would. A tap in the lane remembers no mode.
+- [Drawing a length](/features/actions#drawing-an-event-in-grid-view) in the lane in Grid opens the
+  form on **Event**, and its **To-do** adds to the lane's list, due where the length starts.
 - A lane that holds a calendar opens the form a tap opens anywhere else, even one that holds a
   list's to-dos.
 - Where none of the lane's lists can take a new to-do, a tap there adds as it would anywhere else.
@@ -1281,16 +1283,18 @@ day_tap_action:
   `tap_action` or `hold_action`.
 - In Grid, a pressed hour dates the to-do too: press Thursday at 16:00, switch to **To-do**, and it
   is due then, on a list that keeps times. A press on a day's date or in the all-day band gives it
-  the day alone. While that form shows **To-do**, the grid draws the to-do on its day, at its time
-  if it has one, wherever it would draw it once added, and moves it as you change its date, time or
-  list. With no due date, or due on a day the grid does not show, there is nothing to draw.
+  the day alone. [Drawing a length](/features/actions#drawing-an-event-in-grid-view) offers both
+  too: the to-do is due where the length starts, and the length waits on **Event**.
+- While that form shows **To-do**, the grid draws the to-do on its day, at its time if it has one,
+  wherever it would draw it once added, and moves it as you change its date, time or list. With no
+  due date, or due on a day the grid does not show, there is nothing to draw.
 - Switching keeps the title, the notes and a day you chose: the event's start day becomes the
   to-do's due day, and back. Each keeps the rest of its form, such as the event's times and the
   to-do's time.
 - The form opens on **Event** the first time, then on whichever you last added with on this
-  device. When both can be added, a press in Grid opens it
-  on **Event**, except in a [lane of lists alone](#in-a-profiles-lane), and changes nothing about
-  what **+** opens on. From the [To-dos view](#the-to-dos-view) it opens on **To-do**.
+  device. When both can be added, a press in Grid opens it on **Event**, except a tap in a
+  [lane of lists alone](#in-a-profiles-lane), and changes nothing about what **+** opens on. From
+  the [To-dos view](#the-to-dos-view) it opens on **To-do**.
 - A new to-do goes on the first list the filter shows that keeps dates. From **+** it starts with
   no due date, so a to-do with only a title takes one press; from a pressed day it is due that
   day. Pick another list the filter shows in the form; one that cannot keep a
@@ -1303,9 +1307,8 @@ day_tap_action:
   it to be filled or switched off, so emptying one never removes the due by accident.
 
 ::: details Where Only Events Are Added
-[Drawing an event](/features/actions#drawing-an-event-in-grid-view) in Grid adds an event only,
-since a to-do has no length, and so does a toolbar button of your own that runs `add-event`. While the
-card is edited, nothing adds. In the
+A toolbar button of your own that runs `add-event` adds an event only. While the card is edited,
+nothing adds. In the
 [full-size card](/features/header-toolbar#opening-the-card-full-size), the form opens on the mode
 the card it came from would open on, Grid's days aside, and what you add with there is not
 remembered.

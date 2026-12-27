@@ -166,6 +166,10 @@ will once saved, in its calendar's colors. Let go and the popover opens beside i
 times, ready for a title; the block follows what you change there. Escape throws it away, while
 you draw or once the popover is open, and so do Cancel, Back and a press outside the popover.
 
+On a card with [to-do lists](/features/todos#adding-events-to-dos), the popover offers **To-do**
+beside the event, as it does after a tap: the to-do is due where the block starts, and switching
+back to **Event** brings the block and its length back.
+
 **All-day events** are drawn the same way in the all-day band, sideways for several days. The
 band is there whenever the days shown hold an all-day event. On other days, tap the time grid
 and switch on **All day** in the popover instead.
