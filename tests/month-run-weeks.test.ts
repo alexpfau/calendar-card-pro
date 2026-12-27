@@ -1140,32 +1140,39 @@ describe('a list under the weeks of a card that is wide itself', () => {
     expect(keyOf(cells(card)[0] ?? $(card, '.month-day'))).toBe('2026-11-30');
   });
 
-  it('leaves a Full Month as tall as it is, whatever the screen, and other modes under its cap', async () => {
-    lab.areaPx = 900;
-    const heights: Record<string, unknown> = {};
-    for (const [name, month] of Object.entries({
-      full: { mode: 'full_month' },
-      capped: { mode: 'full_month', card_max_height: '700px' },
-      written: { mode: 'full_month', card_height: '640px' },
-      weeks: { mode: 'weeks' },
-      list: { mode: 'day_list' },
-    })) {
+  const CAP = 'min(760px, 100svh - 72px)';
+
+  it.each([
+    ['Full Month', { mode: 'full_month' }, ['760px', 'none', '760px']],
+    [
+      'one with a cap',
+      { mode: 'full_month', card_max_height: '700px' },
+      ['760px', '700px', 'min(760px, 700px)'],
+    ],
+    ['one with a height', { mode: 'full_month', card_height: '640px' }, ['640px', 'none', '640px']],
+    ['Weeks', { mode: 'weeks' }, [CAP, null, CAP]],
+    ['the Day List', { mode: 'day_list' }, [CAP, null, CAP]],
+  ])(
+    'leaves %s as tall as with the lists closed, whatever the screen',
+    async (_name, month, px) => {
+      lab.areaPx = 900;
       const card = await withLists(month);
       const closed = card._cardSize('month');
       await toggleLists(card);
       expect(form(card)).toBe('under');
-      heights[name] = [closed.height, closed['max-height'] ?? null, card._cardSize('month').height];
-      document.body.replaceChildren();
-      localStorage.clear();
-    }
-    const cap = 'min(760px, 100svh - 72px)';
-    expect(heights).toEqual({
-      full: ['760px', 'none', '760px'],
-      capped: ['760px', '700px', 'min(760px, 700px)'],
-      written: ['640px', 'none', '640px'],
-      weeks: [cap, null, cap],
-      list: [cap, null, cap],
-    });
+      const open = card._cardSize('month').height;
+      expect([closed.height, closed['max-height'] ?? null, open]).toEqual(px);
+    },
+  );
+
+  it('keeps a month narrow by a line of its own, with no Full Month to come back to, to the screen', async () => {
+    lab.areaPx = 900;
+    const own = await mount({ mode: 'full_month', min_day_width: 120 }, 800);
+    expect([form(own), own._cardSize('month').height]).toEqual(['under', CAP]);
+  });
+
+  it('comes back to Full Month between the two widths of a line of its own', async () => {
+    lab.areaPx = 900;
     // A line of its own between holding the wide month and turning wide again, which closing the lists
     // is not: 804 and 832 pixels.
     const edge = await withLists({ mode: 'full_month', min_day_width: 110 });
@@ -1187,11 +1194,6 @@ describe('a list under the weeks of a card that is wide itself', () => {
       forms.push(`${width} ${form(edge)}`);
     }
     expect(forms).toEqual(['803 under', '831 under', '832 wide']);
-    document.body.replaceChildren();
-    localStorage.clear();
-    // One narrow by a line of its own has no Full Month to come back to.
-    const own = await mount({ mode: 'full_month', min_day_width: 120 }, 800);
-    expect([form(own), own._cardSize('month').height]).toEqual(['under', cap]);
   });
 
   it('goes on saying that weeks scrolled to are on their way as the lists open', async () => {
