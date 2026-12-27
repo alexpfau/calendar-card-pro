@@ -1130,11 +1130,6 @@ export default css`
     flex-direction: column;
   }
 
-  .layout-facts {
-    font-size: 12px;
-    line-height: 1.4;
-  }
-
   .layout-open {
     flex: 1;
     display: flex;

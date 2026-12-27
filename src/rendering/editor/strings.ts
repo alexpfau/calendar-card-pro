@@ -65,7 +65,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'panel.card.description': 'Title, colors and toolbar controls',
   'page.events_weather_language.description': 'Start date, week start and time format',
   'page.taps_refresh.description': 'Tap and hold actions, editing, return to start and refresh',
-  'page.full_size.description': 'Layout, days and toolbar for the full-size view',
+  'page.full_size.description': 'How the card looks and works at full size',
   'page.start.description': 'What the card opens in, and the layouts people can switch to',
   'page.opening.description': 'How many days, from when, and lanes',
   'page.opening.description.agenda': 'Modes, how many days, and lanes',
@@ -222,15 +222,6 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'overview.layouts_todo_only': 'Layouts apply once the card has a calendar.',
   // The section between Whole Card and Layouts: where the card opens, then full size.
   'overview.opening': 'Opening & Switching',
-  // Its first row, by what is set: "Opens in Agenda (Day Cards), narrow cards in Month (Day List)", then
-  // how many layouts the switcher offers. {start} and {narrow} are start.layout_mode, or To-do.
-  'overview.start.opens': 'Opens in {start}',
-  'overview.start.opens_narrow': 'Opens in {start}, narrow cards in {narrow}',
-  'overview.start.offers': '{count} layouts in the switcher',
-  'overview.start.offers_each': '{wide} layouts in the switcher, {narrow} on narrow cards',
-  'overview.start.offers_narrow': '{count} layouts in the switcher on narrow cards',
-  'overview.start.offers_wide': '{count} layouts in the switcher on wide cards',
-  'overview.start.todo_only': 'Applies once the card has a calendar',
   'overview.full_size': 'Full Size',
   // The line leading to the Full-Size Settings page, from Taps and from the toolbar's chips: what
   // the card opens full size with.
@@ -247,6 +238,9 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   // Where only a wide or only a narrow card starts on To-do, which full size then opens on.
   'full_size.link_each':
     'Opens full size in {wide} from a wide card, in {narrow} from a narrow one:',
+  // The line Full-Size Settings leads with on a card with lists and a calendar, where full size offers
+  // To-do. {todos} is To-do's name.
+  'full_size.todos': 'When the card shows {todos}, full size opens there too.',
   // The preview line on Full-Size Settings, where the preview draws the card as full size opens it
   // (`full-size.ts` › `fullSizePreview`), as wide as the dialog, and without its Close button.
   'full_size.preview':
@@ -263,18 +257,6 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'layouts.todos_full_size_only': 'Offered full size only, so the card cannot open in it',
   'layouts.todos_not_wide':
     'Offered full size and on narrow cards only, so a wide card cannot open in it',
-  // Under a layout's name on its row: what the card does with it, each a phrase of its own.
-  'layouts.opens_in': 'Opens in {mode}',
-  'layouts.viewers_pick': 'Viewers can also pick {modes}',
-  'layouts.starts': 'The card starts here',
-  'layouts.starts_wide': 'Wide cards start here',
-  'layouts.starts_narrow': 'Narrow cards start here',
-  'layouts.starts_narrow_in': 'Narrow cards start here, in {mode}',
-  'layouts.starts_full': 'Full size starts here',
-  'layouts.starts_full_in': 'Full size starts here, in {mode}',
-  'layouts.from_wide': '{fact} (from a wide card)',
-  'layouts.from_narrow': '{fact} (from a narrow card)',
-  'layouts.not_offered': 'Not in the layout switcher',
   // A line about each mode where something can open in it, in the words of the card's own mode menu.
   'modes.line.list': 'Events in order',
   'modes.line.summary': 'Each day in short lines',
@@ -296,8 +278,6 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'layouts.left_out':
     'The card’s layout switcher leaves {layout} out, so nobody can switch to it there:',
   'layouts.offer': 'Offer {layout}',
-  'layouts.offered_narrow': 'In the layout switcher on narrow cards only',
-  'layouts.offered_wide': 'In the layout switcher on wide cards only',
   // Start & Layout Switcher. A start in a sentence: "Agenda (Day Cards)".
   'start.layout_mode': '{layout} ({mode})',
   'start.opens_in': '{layout} opens in {mode}, set with the modes viewers can pick:',

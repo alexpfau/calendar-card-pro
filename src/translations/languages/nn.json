@@ -101,6 +101,7 @@
   "eventSeriesUnchecked": "Denne serien kunne ikkje kontrollerast, så ingenting vart lagra. Prøv igjen.",
   "eventSeriesBound": "Om du endrar framtidige hendingar frå denne datoen, kan andre datoar bli fjerna. Vel «{choice}».",
   "eventSeriesMoveBound": "Om du flyttar framtidige hendingar, kan ein dato bli dobla eller ei endring gå tapt. Vel «{choice}».",
+  "eventSeriesReturns": "Datoar du har sletta frå denne serien, kjem tilbake.",
   "eventGone": "Denne hendinga vart endra eller sletta ein annan stad. Denne endringa vart ikkje lagra.",
   "eventUnchecked": "Denne hendinga kunne ikkje kontrollerast. Denne endringa vart ikkje lagra. Prøv igjen.",
   "eventBothChanged": "Òg endra ein annan stad: {fields}.",
