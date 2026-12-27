@@ -65,8 +65,8 @@ less than about 565 pixels, as beside open [to-do lists](/features/todos), and s
   goes to today.
 - **Opening the to-do lists** keeps the planner. What counts is the width of the card, not what the lists leave.
 
-A card that is narrow itself, under 594 pixels, such as a phone's, opens in [Dates](#a-year-as-a-list-of-dates). Viewers can
-pick **Planner** in the mode button's menu, and their device remembers it. To open a phone in the planner, say so for
+A card that is narrow itself, under 594 pixels, such as a phone's, opens in [Dates](#a-year-as-a-list-of-dates), also where
+the card's `mode` is `planner`. Viewers can pick **Planner** in the mode button's menu, and their device remembers it. To open a phone in the planner, say so for
 [narrow cards](/features/header-toolbar#starting-another-way-on-a-narrow-card):
 
 ```yaml
