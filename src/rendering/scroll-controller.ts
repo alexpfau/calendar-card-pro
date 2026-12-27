@@ -81,6 +81,8 @@ export interface ScrollHost {
   /** Whether List's columns are more than are in view, and what they keep clear while drawn. */
   listColumnsScroll(): boolean;
   listColumnsPins(): FadePins | undefined;
+  /** Whether they scroll on without an end. */
+  columnsRun(): boolean;
   measuredWidthPx(): number | null;
   pageShown(): string | null;
   renderRoot(): HTMLElement | DocumentFragment;
@@ -462,6 +464,8 @@ export class ScrollController {
     const last = this._daysScrollDrawn;
     if (last?.view === view && last.page === page) return;
     this._daysScrollDrawn = { view, page };
+    // Columns that scroll on have the page follow them, and are put where another one starts.
+    if (this._host.columnsRun()) return;
     if (!this.scrollsSideways || (last?.view === view && this.dayLanesScroll)) return;
     this._toStart();
     const focused = this._host.focusedInCard();
