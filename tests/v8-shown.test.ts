@@ -7,11 +7,14 @@ import { describe, expect, it } from 'vitest';
 
 import * as Config from '../src/config/config';
 import type * as Types from '../src/config/types';
+import { LAYOUT_NAMES, modesOf } from '../src/config/v8/layouts';
 import { upgrade } from '../src/config/v8/migrate';
 import {
   LAYOUT_OF,
   MODES,
   type ModeRow,
+  PICKABLE,
+  choiceRow,
   modeRow,
   offeredModes,
   openingMode,
@@ -49,8 +52,8 @@ describe('the table of modes', () => {
     ]);
     expect(table).toEqual([
       ['list', 'agenda', 'List', 'Events in order', undefined],
-      ['summary', 'agenda', 'Summary', 'Each day in short lines', undefined],
       ['day_cards', 'agenda', 'Day Cards', 'A column per day', [1, undefined]],
+      ['summary', 'agenda', 'Summary', 'Each day in short lines', undefined],
       ['day', 'time_grid', 'Day', 'One day, hour by hour', undefined],
       ['days', 'time_grid', 'Several Days', 'Days side by side', [2, undefined]],
       ['full_month', 'month', 'Full Month', 'The whole month', undefined],
@@ -63,10 +66,22 @@ describe('the table of modes', () => {
   });
 
   it('gives every mode a pictogram of its own', () => {
-    const drawn = Object.values(MODES as Record<string, ModeRow>).flatMap((row) =>
+    const rows = [...Object.values(MODES as Record<string, ModeRow>), choiceRow('list_columns')];
+    const drawn = rows.flatMap((row) =>
       [row.pictogram, row.lanes].flatMap((one) => (one ? [JSON.stringify(one)] : [])),
     );
     expect(new Set(drawn).size).toBe(drawn.length);
+  });
+
+  it('lists them in the one order there is, List in Columns under List', () => {
+    expect(Object.keys(MODES)).toEqual(PICKABLE);
+    expect(PICKABLE).toEqual(LAYOUT_NAMES.flatMap(modesOf));
+    const { name, line, layout } = choiceRow('list_columns');
+    expect([layout, en[name as keyof typeof en], en[line as keyof typeof en]]).toEqual([
+      'agenda',
+      'List in Columns',
+      'Runs on, column by column',
+    ]);
   });
 
   it('offers what the author leaves', () => {
@@ -74,7 +89,7 @@ describe('the table of modes', () => {
     expect(offeredModes({ month: { mode: 'weeks', modes: ['weeks'] } }, 'month')).toEqual([
       'weeks',
     ]);
-    expect(offeredModes({}, 'agenda')).toEqual(['list', 'summary', 'day_cards']);
+    expect(offeredModes({}, 'agenda')).toEqual(['list', 'day_cards', 'summary']);
     // A narrow card draws a year as Dates by itself; anywhere else its author has to name them.
     const inYear = (year: Record<string, unknown>) => offeredModes({ year }, 'year');
     const wide = ['planner', 'month_columns'];

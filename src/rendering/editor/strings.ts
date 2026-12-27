@@ -637,7 +637,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'view.aliases': 'card displays, columns',
   // Agenda holds two of the layouts below, List and Day Cards, which its rows are named with.
   'view.option.agenda.label': 'Agenda',
-  'view.option.agenda.description': 'Your days in order: a list, a summary or side by side',
+  'view.option.agenda.description': 'Your days in order: a list, side by side or a summary',
   'view.option.list.label': 'List',
   'view.option.list.description': 'Days stacked, one per row',
   'view.option.column.label': 'Day Cards',
@@ -792,7 +792,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'quick_setup.opens_in': '{layout} Opens In',
   // What tells Agenda's three modes apart, under them. The names are the modes' own.
   'quick_setup.agenda_modes':
-    '{list} reads events in order, {summary} gives each day a short block, and {day_cards} compares days side by side.',
+    '{list} reads events in order, {day_cards} compares days side by side, and {summary} gives each day a short block.',
   // Year on the Wall asks how the screen hangs in place of the mode Year opens in, which it decides.
   'quick_setup.hangs': 'How Does the Screen Hang?',
   'quick_setup.hangs.planner': 'Across',

@@ -38,6 +38,7 @@
   "modeMonths": "Hónapok",
   "modeMonthCount": "other={count} hónap",
   "lineList": "Események sorban",
+  "lineListColumns": "Oszlopról oszlopra folytatódik",
   "lineSummary": "Minden nap rövid sorokban",
   "lineDayCards": "Naponta egy oszlop",
   "lineDay": "Egy nap óráról órára",

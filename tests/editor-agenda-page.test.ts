@@ -85,7 +85,7 @@ describe('the mode a topic opens on', () => {
       0,
     ],
     ['List, for which an earlier version wrote everything', { list: lines }, {}, 1],
-    ['Day Cards where the card opens in them', { mode: 'day_cards', day_cards: lines }, {}, 3],
+    ['Day Cards where the card opens in them', { mode: 'day_cards', day_cards: lines }, {}, 2],
     [
       'all of Agenda where another mode than it opens in has the lines',
       { day_cards: lines },
@@ -156,7 +156,7 @@ describe('the page of all of Agenda', () => {
 
   it('writes a change for every mode, over none that has a line of its own', async () => {
     const editor = await topic(card({ event_gap: '4px', day_cards: { event_gap: '9px' } }));
-    expect(bar(editor)).toEqual(['All of Agenda *', 'List', 'Summary', 'Day Cards (1)']);
+    expect(bar(editor)).toEqual(['All of Agenda *', 'List', 'Day Cards (1)', 'Summary']);
     expect(text(setting(GAP))).toContain('Day Cards: 9px');
     await changeField(editor, GAP, '7px');
     expect(lastConfig(editor)!.agenda).toEqual({

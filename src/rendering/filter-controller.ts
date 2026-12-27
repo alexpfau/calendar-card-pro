@@ -72,6 +72,8 @@ export interface FilterHost {
   isConnected(): boolean;
   /** What the mode button beside the chips says, or '' where there is none. */
   modeWord(): string;
+  /** Whether it says it only where the chips keep their room beside it. */
+  modeYields(): boolean;
   overlayFrame(): Overlay.OverlayFrame | undefined;
   renderRoot(): HTMLElement | DocumentFragment;
   requestUpdate(): void;
@@ -88,6 +90,12 @@ export interface FilterHost {
   visibility(): Visibility.EntryVerdicts;
   wantsNavigation(): boolean;
   watchToolbarFonts(): void;
+}
+
+/** How wide the mode button in the chips' row is in one of its forms, drawn so or not. */
+function modeButtonPx(lane: HTMLElement, form: string, widthOf: (part: Element) => number): number {
+  const button = lane.parentElement?.querySelector(`.mode-measure > [data-form="${form}"]`);
+  return button ? widthOf(button) : 0;
 }
 
 /**
@@ -122,6 +130,9 @@ export class FilterController {
    * with, as `legendFold` keeps it. See `syncLegendFit`.
    */
   private _legendStrip: string | null = null;
+
+  /** What the chips were drawn with that leave the mode button its pictogram, or null. */
+  private _pictogramFor: string | null = null;
 
   /** The strip's listeners, handed to the legend while its chips scroll (`chip-strip.ts`). */
   private readonly _chipStrip = new ChipStrip.ChipStrip();
@@ -1240,6 +1251,21 @@ export class FilterController {
     ].join('\u0000');
   }
 
+  /** How the mode button is drawn beside the chips, as far as they were measured. */
+  get modeForm(): 'full' | 'icon' {
+    const pictogram =
+      this._host.modeYields() &&
+      this._pictogramFor !== null &&
+      this._pictogramFor === this._chipsSignature;
+    return pictogram ? 'icon' : 'full';
+  }
+
+  /** What the chips drawn now are measured for. */
+  private get _chipsSignature(): string | null {
+    const legend = this.filterLegend();
+    return legend ? this.legendSignature(Legend.legendItems(legend)) : null;
+  }
+
   /**
    * Whether the legend's chips are folded into a button now.
    *
@@ -1558,6 +1584,7 @@ export class FilterController {
     if (needed <= 0 || available === null) {
       return;
     }
+    this._judgeModeName(lane, widthOf, needed, available);
     // A strip's room is read off the strip, whose gaps are wider; the plan reasons from the room
     // chips that fit have, so it reads the same whichever form is drawn.
     const scrolling = lane.classList.contains('scrolls');
@@ -1611,9 +1638,36 @@ export class FilterController {
   }
 
   /**
+   * Leaves a mode button whose name yields its pictogram, where all the chips need the room its name
+   * would take.
+   *
+   * @param lane - The chips' box
+   * @param widthOf - Reads a width in the card's own pixels
+   * @param needed - What the chips take
+   * @param available - What they have beside the pictogram, whichever is drawn
+   */
+  private _judgeModeName(
+    lane: HTMLElement,
+    widthOf: (part: Element) => number,
+    needed: number,
+    available: number,
+  ): void {
+    if (!this._host.modeYields()) return;
+    const more = modeButtonPx(lane, 'full', widthOf) - modeButtonPx(lane, 'icon', widthOf);
+    const room = lane.classList.contains('scrolls')
+      ? ToolbarFold.fitRoomFromStrip(available)
+      : available;
+    const tight = needed > room - more + 0.5 ? this._chipsSignature : null;
+    if (tight === this._pictogramFor) return;
+    this._pictogramFor = tight;
+    this._host.requestUpdate();
+  }
+
+  /**
    * The room the heading row leaves the legend's chips, in CSS pixels, in the form drawn: the row
    * less every month in full, which the month keeps the room of while the chips show, the mode
-   * button, drawn in full beside them, the way back before it, and the arrows, with a gap on either side of the chips, and less the chips' box's own padding, which
+   * button, drawn in full beside them or, where its name yields to them, as its pictogram, the way
+   * back before it, and the arrows, with a gap on either side of the chips, and less the chips' box's own padding, which
    * its negative margins give back, all of it but a strip's end gutter. Read from the month's hidden copy and the arrows' group rather than from
    * the chips' box, which never shrinks below nothing: a month and arrows that already overflow
    * the row would otherwise read as no room at all, and say nothing about how much wider the card
@@ -1647,7 +1701,10 @@ export class FilterController {
       computedPx(rowStyle.paddingRight) -
       (month + monthMargin) -
       (navigation ? widthOf(navigation) : 0) -
-      (modes ? widthOf(modes) + (navigation ? 8 : 0) : 0) -
+      (modes
+        ? (this._host.modeYields() ? modeButtonPx(lane, 'icon', widthOf) : widthOf(modes)) +
+          (navigation ? 8 : 0)
+        : 0) -
       (back ? widthOf(back) + computedPx(getComputedStyle(back).marginInlineEnd) : 0) -
       2 * computedPx(rowStyle.columnGap) -
       computedPx(laneStyle.paddingLeft) -
