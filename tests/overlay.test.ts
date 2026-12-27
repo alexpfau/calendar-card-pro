@@ -1024,6 +1024,30 @@ describe('closing the overlay', () => {
     expect(overlay!.shadowRoot!.querySelector('dialog')!.open).toBe(false);
   });
 
+  it('has the card on the page say what a write came to once it has closed', async () => {
+    const card = await mount();
+    const opened = await open(card);
+    const heard: Array<[Element, unknown]> = [];
+    const listen = (event: Event) =>
+      heard.push([event.target as Element, (event as CustomEvent).detail]);
+    document.addEventListener('hass-notification', listen);
+    onTestFinished(() => document.removeEventListener('hass-notification', listen));
+    const say = (message: string) =>
+      (opened as unknown as { _notify(message: string): void })._notify(message);
+    say('Moved to 11:00');
+    opened.shadowRoot!.querySelector<HTMLButtonElement>('.toolbar-end .close-button')!.click();
+    await settle();
+    await vi.advanceTimersByTimeAsync(400);
+    await settle();
+    expect(opened.isConnected).toBe(false);
+    say('Moved to 12:00');
+    expect(heard.map(([, detail]) => detail)).toEqual([
+      { message: 'Moved to 11:00' },
+      { message: 'Moved to 12:00' },
+    ]);
+    expect(heard[1][0]).toBe(card);
+  });
+
   it('closes over a page navigated to from inside it, and not for a change on its own', async () => {
     await open(await mount());
     const here = location.href;

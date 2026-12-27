@@ -39,6 +39,9 @@ export { IN_OVERLAY_ATTRIBUTE, OVERLAY_TAG } from './dialog-names';
 // TYPES
 //-----------------------------------------------------------------------------
 
+/** Shows a message in Home Assistant's notification, with a button beside it where given. */
+export type Tell = (message: string, action?: { text: string; action: () => void }) => void;
+
 /**
  * What the overlay's card is told about the overlay it is in. Its presence is what makes a card
  * the overlay's: it fills the overlay, draws Close, closes it for `back`, and stores no choice.
@@ -54,6 +57,8 @@ export interface OverlayFrame {
   readonly only?: string;
   /** The opener's to-do state, set only by a card with lists; without it the card has none. */
   readonly todos?: OverlayTodos;
+  /** Has the card that opened it say something, once its own card has left the page. */
+  readonly tell?: Tell;
 }
 
 /** The card the overlay holds, as the overlay reaches it. */
@@ -99,6 +104,8 @@ export interface OverlayParams {
   hidden: ReadonlyArray<string>;
   /** What the card's Only shows; absent for everyone. */
   only?: string;
+  /** What a write begun in full size came to, said by the opener once it closed. */
+  tell?: Tell;
   /** The opener's to-do state, from a card with lists alone (`OverlayFrame.todos`). */
   todos?: OverlayTodos;
   /**
@@ -225,6 +232,7 @@ export class CardOverlay extends Shell.PopoverShell {
       ...(params.choices && { choices: params.choices }),
       ...(params.only !== undefined && { only: params.only }),
       ...(params.todos && { todos: params.todos }),
+      ...(params.tell && { tell: params.tell }),
     };
     card.hass = this.hass;
     card.setConfig(params.config as Partial<Types.Config>);

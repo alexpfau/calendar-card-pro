@@ -18,7 +18,8 @@ import * as CalendarChanges from '../interaction/calendar-changes';
 import * as Writes from '../interaction/calendar-writes';
 import * as EventActions from '../interaction/event-actions';
 import * as EventDetails from '../interaction/event-details';
-import type * as Times from '../interaction/event-times';
+import * as EventMoves from '../interaction/event-moves';
+import * as Times from '../interaction/event-times';
 import * as Feedback from '../interaction/feedback';
 import * as GridDraft from '../interaction/grid-draft';
 import * as GridMove from '../interaction/grid-move';
@@ -46,6 +47,8 @@ interface HeldMove {
   /** The event as stored, and its span. */
   readonly entry: EventDetails.DetailEntry;
   readonly times: Times.EventTimes;
+  /** When it was pressed. */
+  readonly began: number;
   readonly key: GridMove.MoveKey;
   /** Where the pointer grabbed it. */
   readonly grab: GridMove.MovePoint;
@@ -138,6 +141,8 @@ export interface GridEditsHost {
   /** Ends the press with none of what it would have run, its click included. */
   dropPress(): void;
   endGesture(): void;
+  /** The card's events, as they are loaded or pushed. */
+  events(): ReadonlyArray<Types.CalendarEventData>;
   eventPermissions(
     event: Types.CalendarEventData,
     entry: EventDetails.DetailEntry,
@@ -357,8 +362,42 @@ export class GridEditsController {
    * drawing it thrown away).
    */
   syncNewShown(): void {
+    EventMoves.noteShown(this._host.events());
+    this._yieldToMoved();
     this._paintShown();
     if (this.pressHeld) this._ground ??= this._groundNow();
+  }
+
+  /**
+   * Takes a dropped event's block away once the card's events no longer hold it where it was: they
+   * have it from its calendar since, in the place it has there, or it is gone.
+   */
+  private _yieldToMoved(): void {
+    const shown = this.newShown;
+    const key = shown?.moving?.key;
+    if (!key || !shown.saved || shown.inPopover) return;
+    const there = this._host.events().some((event) => this._isOrigin(shown, key, event));
+    if (!there) this.dropNew();
+  }
+
+  /**
+   * Whether an event the card has is the one a block moves, where it was: at its old times, or, until
+   * the move is written, at those an older move of it wrote meanwhile (`EventMoves.onItsWay`).
+   */
+  private _isOrigin(
+    shown: NewShown,
+    key: GridMove.MoveKey,
+    event: Types.CalendarEventData,
+  ): boolean {
+    const entry = EventDetails.buildDetailEntry(event);
+    if (GridMove.isMoveOrigin(key, event._entityId, entry)) return true;
+    if (!entry || shown.writeGeneration !== undefined) return false;
+    const times = Times.timesFromEntry(entry.dtstart, entry.dtend);
+    return (
+      times !== undefined &&
+      EventMoves.onItsWay(key.entityId, key.uid, times) &&
+      GridMove.isMoveOrigin({ ...key, times }, event._entityId, entry)
+    );
   }
 
   /** The new event's block as `syncNewShown` keeps it. */
@@ -1068,11 +1107,12 @@ export class GridEditsController {
       target: hit.target,
       entry,
       times,
+      began: Date.now(),
       key: {
         entityId,
         uid: entry.uid,
         recurrenceId: entry.recurrence_id,
-        start: times.start.getTime(),
+        times,
       },
       grab: {
         timestamp: slot.timestamp,
@@ -1244,71 +1284,97 @@ export class GridEditsController {
   }
 
   /**
-   * Writes a single event at the times it was dropped at. Refused, it goes back where it was and
-   * Home Assistant shows why, in its own notification. Saved, that notification says where it
-   * went and offers Undo (`_undoMove`), since a drop is written with nothing asked first.
+   * Writes a single event at other times, for a drop and for its Undo (`EventMoves.moveEvent`), and
+   * has its calendar read again where it may stand elsewhere now. Not written, a notification of Home
+   * Assistant's says why; superseded by a newer move of the event, that one says what came of it.
+   *
+   * @param move - The move
+   * @param shown - Its block, kept until that reading where it stays there
+   * @param again - For an Undo, a button that tries again where the calendar didn't answer
+   * @returns What came of it
+   */
+  private async _writeTimes(
+    move: EventMoves.EventMove,
+    shown?: NewShown,
+    again?: { text: string; action: () => void },
+  ): Promise<EventMoves.MoveOutcome> {
+    const hass = this._host.safeHass();
+    const outcome: EventMoves.MoveOutcome = hass
+      ? await EventMoves.moveEvent(hass, move)
+      : { kind: 'failed', error: new Error('Home Assistant is not connected') };
+    const { kind, untold } = outcome;
+    if (kind === 'superseded') return outcome;
+    const stays = kind === 'moved' || kind === 'there';
+    if (stays || kind === 'changed' || untold) {
+      this._host.refreshAfterWrite(
+        { ids: [move.entityId] },
+        stays && this.newShown === shown ? shown : undefined,
+      );
+    }
+    const { eventGone, eventUnchecked } = Localize.getTranslations(this._host.effectiveLanguage());
+    if (kind === 'changed') this._host.notifyUser(eventGone);
+    if (kind === 'unchecked') this._host.notifyUser(eventUnchecked, again);
+    if (kind === 'failed') {
+      Logger.warn('Moving the event failed', outcome.error);
+      this._host.notifyUser(Writes.writeErrorMessage(outcome.error) ?? 'Unknown error');
+    }
+    return outcome;
+  }
+
+  /**
+   * Writes a single event at the times it was dropped at. Refused, it goes back where it was. Saved,
+   * a notification says where it went and offers Undo, since a drop is written with nothing asked
+   * first: once, and as long as the event isn't moved again.
    *
    * @param move - The move
    * @param shown - Its block, drawn where it was dropped
    */
   private async _writeMove(move: HeldMove, shown: NewShown): Promise<void> {
-    const hass = this._host.safeHass();
-    const entityId = move.key.entityId;
-    try {
-      if (!hass) throw new Error('Home Assistant is not connected');
-      await Writes.updateEvent(
-        hass,
-        { entityId, uid: move.key.uid },
-        GridMove.moveWrite(move.entry, shown.times),
-      );
-    } catch (error) {
-      Logger.warn('Moving the event failed', error);
-      if (this.newShown === shown) this.dropNew();
-      this._host.notifyUser(Writes.writeErrorMessage(error) ?? 'Unknown error');
+    const { entityId, uid } = move.key;
+    const outcome = await this._writeTimes(
+      { entityId, uid, from: move.times, to: shown.times, began: move.began },
+      shown,
+    );
+    if (outcome.kind !== 'moved') {
+      if (outcome.kind === 'superseded' && outcome.untold) {
+        // Written before a newer move, it stands there until that one has the calendar read again,
+        // which brings the event wherever it is by then, back where it was taken from even.
+        shown.writeGeneration = EventUtils.currentWriteGeneration() + 1;
+      } else if (outcome.kind !== 'there' && this.newShown === shown) {
+        this.dropNew();
+      }
       return;
     }
-    Logger.debug(`Moved an event of ${entityId}`);
-    this._host.refreshAfterWrite({ ids: [entityId] }, this.newShown === shown ? shown : undefined);
-    const translations = Localize.getTranslations(this._host.effectiveLanguage());
+    Logger.debug('Moved an event of ' + entityId);
+    const { number, was, is } = outcome;
+    const language = this._host.effectiveLanguage();
+    const translations = Localize.getTranslations(language);
+    // Back at the times it had before the move, and nothing else of it.
+    const undo = async () => {
+      const back = await this._writeTimes(
+        { entityId, uid, from: is, to: was, began: Date.now(), undoes: number },
+        undefined,
+        button,
+      );
+      if ((back.kind === 'moved' || back.kind === 'there') && this.newShown === shown) {
+        this.dropNew();
+      }
+    };
+    const button = { text: translations.undo, action: () => void undo() };
     this._host.notifyUser(
       GridMove.movedMessage(
         move.times,
         shown.times,
         translations,
-        FormatUtils.resolveTimeFormat24h(this._host.effectiveConfig(), hass),
+        FormatUtils.resolveTimeFormat24h(
+          this._host.effectiveConfig(),
+          this._host.safeHass() ?? undefined,
+        ),
         this._host.effectiveConfig().time_two_digit_hours,
-        this._host.effectiveLanguage(),
+        language,
       ),
-      { text: translations.undo, action: () => void this._undoMove(move, shown) },
+      button,
     );
-  }
-
-  /**
-   * Moves an event a drag moved back to the times it had, for the Undo in the notification the
-   * move left (`_writeMove`). Writes the event as it was stored before the move, so nothing but
-   * its times changes twice. Refused, Home Assistant shows why, as for the move.
-   *
-   * @param move - The move to undo
-   * @param shown - Its block, which goes if it is still drawn where it was dropped
-   */
-  private async _undoMove(move: HeldMove, shown: NewShown): Promise<void> {
-    const hass = this._host.safeHass();
-    const entityId = move.key.entityId;
-    try {
-      if (!hass) throw new Error('Home Assistant is not connected');
-      await Writes.updateEvent(
-        hass,
-        { entityId, uid: move.key.uid },
-        GridMove.moveWrite(move.entry, move.times),
-      );
-    } catch (error) {
-      Logger.warn('Moving the event back failed', error);
-      this._host.notifyUser(Writes.writeErrorMessage(error) ?? 'Unknown error');
-      return;
-    }
-    Logger.debug(`Moved an event of ${entityId} back`);
-    if (this.newShown === shown) this.dropNew();
-    this._host.refreshAfterWrite({ ids: [entityId] });
   }
 
   /**
@@ -1356,10 +1422,7 @@ export class GridEditsController {
         key && !block.closest(`.${GridRender.NEW_EVENT_HOST_CLASS}`)
           ? Activation.tapTargetOn(block)
           : undefined;
-      const origin =
-        key !== undefined &&
-        tap !== undefined &&
-        GridMove.isMoveOrigin(key, tap.event._entityId, EventDetails.buildDetailEntry(tap.event));
+      const origin = shown && key && tap && this._isOrigin(shown, key, tap.event);
       if (!origin) block.removeAttribute('data-move-origin');
       else if (block.getAttribute('data-move-origin') !== state) {
         block.setAttribute('data-move-origin', state);
