@@ -20,8 +20,10 @@ import * as Types from '../config/types';
 import { viewOf } from '../config/v8/layouts';
 import {
   LAYOUT_OF,
+  type MenuChoice,
   PICKABLE,
   type PickableMode,
+  choiceRow,
   modeRow,
   offeredModes,
   openingMode,
@@ -71,8 +73,12 @@ export interface ModesHost {
   effectiveLanguage(): string;
   effectiveView(): Types.EffectiveView;
   fitConfig(): Types.Config;
-  /** Whether List has room for two columns side by side, drawn or not. */
+  /** Whether List has room for two columns side by side, or would have once they are picked. */
   listColumnsFit(): boolean;
+  /** Whether nothing but the height keeps them out. */
+  listColumnsLow(): boolean;
+  /** Asks anew whether they fit, which nothing watches while they can't be drawn at once. */
+  judgeListColumns(): void;
   /**
    * A configuration as Grid's width is fitted to it, with the lanes it would draw for this viewer.
    *
@@ -143,6 +149,7 @@ export class ModesController {
     /** Every lane there was, by key, where somebody may be left out. */
     readonly lanes: ReadonlyArray<string>;
     readonly several: 'plain' | 'day' | undefined;
+    readonly columns: boolean;
     readonly result: Types.Config;
   } | null = null;
 
@@ -166,10 +173,14 @@ export class ModesController {
   private _lanesListed = false;
 
   /** What a press in the menu came to, for the page it was made on. */
-  private _said: { readonly text: string; readonly page: string | null } | null = null;
+  private _said: {
+    readonly choice: MenuChoice;
+    readonly text: string;
+    readonly page: string | null;
+  } | null = null;
 
   /** The mode the lists were opened beside, and its name then, until the card has drawn itself again. */
-  private _besideLists: { readonly mode: PickableMode; readonly name: string } | null = null;
+  private _besideLists: { readonly choice: MenuChoice; readonly name: string } | null = null;
 
   //---------------------------------------------------------------------------
   // THE CONFIGURATION
@@ -349,9 +360,16 @@ export class ModesController {
         : undefined;
     const last = this._shown;
     const lanes = this._laneKeys(card, picks);
+    // List's lanes give way to its columns where those have the room, and nothing else of the
+    // configuration, which the place read is kept by.
+    const columns =
+      picks.columns === 'picked' &&
+      this._mayPickColumns &&
+      this._asksLanes('list', picks) &&
+      this._host.listColumnsFit();
     const same =
       last?.card === card &&
-      // List's columns change nothing the configuration says.
+      last.columns === columns &&
       last.picks.modes === picks.modes &&
       last.picks.counts === picks.counts &&
       last.picks.lanes === picks.lanes &&
@@ -371,6 +389,7 @@ export class ModesController {
         narrowed,
         lanes,
         several,
+        columns,
         result: shownConfig({
           card: this._startCard!,
           config,
@@ -379,6 +398,7 @@ export class ModesController {
           narrowMonth,
           lanes,
           several,
+          columns,
         }),
       };
     }
@@ -452,6 +472,21 @@ export class ModesController {
         mode === 'planner' ||
         (mode === 'list' && this._columnsWritten !== 1) ||
         modes.some((other) => other !== mode && modeRow(other).layout === modeRow(mode).layout),
+    );
+  }
+
+  /** The author's configuration in the form the views read, the same object whatever is picked. */
+  get authored(): Types.Config | null {
+    return this._startCard;
+  }
+
+  /** The configuration List is drawn from once it is picked, whatever Agenda draws now. */
+  get listConfig(): Types.Config {
+    const card = this._startCard;
+    if (!card) return this._host.config();
+    return this._askedFor(
+      card,
+      this._made('list', (picks) => this._withMode('agenda', 'list', picks)),
     );
   }
 
@@ -562,19 +597,51 @@ export class ModesController {
   }
 
   /**
-   * A press on a mode in the menu.
+   * A press on a mode in the menu, or on List in Columns.
    *
-   * @param mode - The mode
+   * @param shown - What was pressed
    */
-  private _pickMode(mode: PickableMode): void {
-    const { layout } = modeRow(mode);
-    const view = viewOf({ layout, mode })!;
+  private _pick(shown: MenuChoice): void {
+    if (shown === 'list' || shown === 'list_columns') {
+      this._pickList(shown === 'list_columns');
+      return;
+    }
+    const { layout } = modeRow(shown);
+    const view = viewOf({ layout, mode: shown })!;
     // Agenda's modes are views of their own, or two of one. The one drawn may stand in for one this
     // device asked for; a press on it asks for it.
     if (LAYOUT_OF[view].mode !== undefined) {
-      this._switcher.chooseLayout(view, undefined, mode);
+      this._switcher.chooseLayout(view, undefined, shown);
       this._say();
-    } else this._draw(this._withMode(layout, mode), { fade: mode !== this._drawnMode });
+    } else this._draw(this._withMode(layout, shown), { fade: shown !== this._drawnMode });
+  }
+
+  /**
+   * List, in columns or in one. The place read stays, since the columns are measured where they stand,
+   * and Lanes keeps what was chosen for List while the columns take its place.
+   */
+  private _pickList(columns: boolean): void {
+    const columnsIn = (picks: Picks) => this._withColumns(picks, columns);
+    const picks = this._activePicks;
+    const same = columnsIn(picks).columns === picks.columns;
+    this._switcher.chooseLayout(
+      'list',
+      undefined,
+      'list',
+      same ? undefined : () => this._keep(columnsIn(this._activePicks)),
+    );
+    this._say();
+  }
+
+  /** Picks with List in Columns or List chosen: none where that is how the author's List is drawn. */
+  private _withColumns(picks: Picks, columns: boolean): Picks {
+    const rest = { ...picks };
+    delete rest.columns;
+    const written = this._columnsWritten !== undefined;
+    const lanes = this._asksLanes('list', picks);
+    if (columns) return written && !lanes ? rest : { ...rest, columns: 'picked' };
+    // Lanes stand before the author's columns, where they have the room.
+    return !written || (lanes && this._host.listLanesFit()) ? rest : { ...rest, columns: false };
   }
 
   private _askFor(mode: PickableMode, count: number | undefined): void {
@@ -674,7 +741,23 @@ export class ModesController {
     const without = this._drawnAsDay ? 'days' : mode;
     const same = this._asksLanes(without, { ...rest, lanes: others }) === on;
     const lanes = same ? others : { ...others, [mode]: on };
-    this._draw(Object.keys(lanes).length === 0 ? rest : { ...rest, lanes }, { fade: true });
+    const picks = Object.keys(lanes).length === 0 ? rest : { ...rest, lanes };
+    this._draw(mode === 'list' ? this._besideLanes(picks, on) : picks, { fade: true });
+  }
+
+  /**
+   * Picks with List's lanes just turned on or off, which are List's own: without them it is List in
+   * one column, and never the author's columns that lanes had stood before.
+   */
+  private _besideLanes(picks: Picks, on: boolean): Picks {
+    // List in Columns, waiting for a wider card, stays picked.
+    if (picks.columns === 'picked') return picks;
+    const rest = { ...picks };
+    delete rest.columns;
+    const own = picks.lanes?.list === undefined;
+    if (on) return own ? rest : picks;
+    if (this._columnsWritten === undefined) return rest;
+    return own && !this._host.listColumnsFit() ? picks : { ...rest, columns: false };
   }
 
   /** Whether Several Days, as the card starts, is one day here, which goes by Day's name. */
@@ -786,16 +869,6 @@ export class ModesController {
     );
   }
 
-  /** The place read stays, since the columns are measured where they stand and not configured. */
-  private _toggleColumns(): void {
-    const columns = !this._columnsOn;
-    const rest = { ...this._activePicks };
-    delete rest.columns;
-    const same = columns === (this._columnsWritten !== undefined);
-    this._switcher.redraw(() => this._keep(same ? rest : { ...rest, columns }), { fade: false });
-    this._say();
-  }
-
   //---------------------------------------------------------------------------
   // WHAT IS SAID
   //---------------------------------------------------------------------------
@@ -803,9 +876,9 @@ export class ModesController {
   /** Notes what a press came to, said with the range until the page is turned. */
   private _say(): void {
     this._pages.sayDates();
-    const mode = this._drawnMode;
-    if (mode !== undefined)
-      this._said = { text: this._spoken(mode), page: this._pages.pageRequested };
+    const choice = this._drawnChoice;
+    if (choice !== undefined)
+      this._said = { choice, text: this._spoken(choice), page: this._pages.pageRequested };
   }
 
   /**
@@ -818,13 +891,18 @@ export class ModesController {
   sayRange(range: string): string {
     const said = this._said;
     if (!said || said.page !== this._pages.pageRequested) return range;
-    return `${said.text}${this._words.separator}${range}`;
+    // Only List itself can measure whether its columns have the room, which may leave it in one.
+    const text =
+      said.choice === 'list_columns' && this._drawnChoice === 'list'
+        ? this._spoken('list')
+        : said.text;
+    return `${text}${this._words.separator}${range}`;
   }
 
   /** Notes what is drawn as somebody opens the lists, or forgets it as they close them. */
   listsPressed(open: boolean): void {
-    const mode = open ? this._drawnMode : undefined;
-    this._besideLists = mode === undefined ? null : { mode, name: this._nameOf(mode) };
+    const choice = open ? this._drawnChoice : undefined;
+    this._besideLists = choice === undefined ? null : { choice, name: this._nameOf(choice) };
   }
 
   /**
@@ -836,8 +914,8 @@ export class ModesController {
   modeLeftToLists(): string | undefined {
     const was = this._besideLists;
     this._besideLists = null;
-    const now = this._drawnMode;
-    if (!was || now === undefined || now === was.mode) return undefined;
+    const now = this._drawnChoice;
+    if (!was || now === undefined || now === was.choice) return undefined;
     return this._words.listsOver.replace('{mode}', () => was.name);
   }
 
@@ -861,6 +939,22 @@ export class ModesController {
     if (view === 'year') return this._yearMode(this._activePicks.modes?.year);
     if (this._drawnAsDay) return 'day';
     return modeIn(this._authored, layout, this._activePicks);
+  }
+
+  /** What is on screen as the menu lists it: List in Columns apart from List. */
+  private get _drawnChoice(): MenuChoice | undefined {
+    const mode = this._drawnMode;
+    return mode === 'list' && this._columnsDrawn ? 'list_columns' : mode;
+  }
+
+  /** Whether the list on screen has its days in columns. */
+  private get _columnsDrawn(): boolean {
+    return (
+      this._columnsWritten !== 1 &&
+      (this.columnsPicked ?? this._columnsWritten !== undefined) &&
+      !this._host.lanesDrawnIn('list') &&
+      this._host.listColumnsFit()
+    );
   }
 
   /** Whether the card is too narrow for titles in Month's days, whatever mode was asked for. */
@@ -927,8 +1021,9 @@ export class ModesController {
     return ViewConfig.configuredDays(this._askedFor(card, AUTHORS_DAYS), view);
   }
 
-  /** Whether a mode draws at this size, and not something in its place. */
-  private _draws(mode: PickableMode): boolean {
+  /** Whether a choice draws at this size, and not something in its place. */
+  private _draws(mode: MenuChoice): boolean {
+    if (mode === 'list_columns') return this._host.listColumnsFit();
     const view = viewOf({ layout: modeRow(mode).layout, mode })!;
     // A narrow month draws one mode: the Day List, or a card's own Weeks over it.
     if (view === 'month') {
@@ -962,6 +1057,14 @@ export class ModesController {
   }
 
   private readonly _madePicks = new WeakMap<Picks, Map<string, Picks>>();
+
+  /** Whether a choice the card can't draw waits for a taller one, rather than a wider. */
+  private _tooLow(choice: MenuChoice): boolean {
+    if (choice === 'list_columns') return this._host.listColumnsLow();
+    return choiceRow(choice).layout === 'month'
+      ? this._month.modeFits('full_month') === 'height'
+      : this._dayCardsLow;
+  }
 
   /** Whether nothing but the height keeps Day Cards from being drawn. */
   private get _dayCardsLow(): boolean {
@@ -1022,7 +1125,7 @@ export class ModesController {
   }
 
   /** Whether a mode's number is known: Year says its own once its file is in. */
-  private _hasNumber(mode: PickableMode): boolean {
+  private _hasNumber(mode: MenuChoice): boolean {
     return mode !== 'month_columns' || this._months !== undefined;
   }
 
@@ -1040,10 +1143,12 @@ export class ModesController {
   //---------------------------------------------------------------------------
 
   /** A mode's name on the button and in the menu: with its number, where it goes by one. */
-  private _nameOf(mode: PickableMode): string {
+  private _nameOf(mode: MenuChoice): string {
     const words = this._words;
-    const { name, counted } = modeRow(mode);
-    if (counted === undefined || !this._hasNumber(mode)) return words[name] as string;
+    const { name, counted } = choiceRow(mode);
+    if (mode === 'list_columns' || counted === undefined || !this._hasNumber(mode)) {
+      return words[name] as string;
+    }
     return countedText(
       words[counted] as string,
       this._numberOf(mode),
@@ -1052,8 +1157,8 @@ export class ModesController {
   }
 
   /** The same for assistive technology, which hears what the number counts first. */
-  private _spoken(mode: PickableMode): string {
-    const { name, counted } = modeRow(mode);
+  private _spoken(mode: MenuChoice): string {
+    const { name, counted } = choiceRow(mode);
     const own = this._words[name] as string;
     return counted === undefined || !this._hasNumber(mode)
       ? own
@@ -1078,9 +1183,9 @@ export class ModesController {
     return format.format(utcCalendarDay(day));
   }
 
-  private _row(mode: PickableMode, checked: boolean): ModeMenuRow {
+  private _row(mode: MenuChoice, checked: boolean): ModeMenuRow {
     const words = this._words;
-    const row = modeRow(mode);
+    const row = choiceRow(mode);
     const name = this._nameOf(mode);
     return {
       mode,
@@ -1090,10 +1195,8 @@ export class ModesController {
       pictogram:
         ((checked ? this._lanesDrawn : this._wouldDrawLanes(mode)) && row.lanes) || row.pictogram,
       checked,
-      leadsOn:
-        this._lanes(mode) !== undefined ||
-        this._columns(mode) !== undefined ||
-        this._count(mode) !== undefined,
+      // List in Columns has no switch and no number of its own.
+      leadsOn: mode !== 'list_columns' && (this._hasLanes(mode) || this._count(mode) !== undefined),
     };
   }
 
@@ -1103,7 +1206,7 @@ export class ModesController {
   }
 
   /** Whether a mode of Grid's that is not on screen would come in lanes. */
-  private _wouldDrawLanes(mode: PickableMode): boolean {
+  private _wouldDrawLanes(mode: MenuChoice): boolean {
     if (mode === 'day') return this._asksLanes('day');
     return mode === 'days' && this._asksLanes('days') && this._severalAs(this._several) !== 'plain';
   }
@@ -1119,13 +1222,19 @@ export class ModesController {
    * Off and unavailable, with the reason, where the card is too narrow for them in this mode.
    */
   private _lanes(mode: PickableMode): ModeMenu['lanes'] {
-    if (!isLaneMode(mode) || this._lanesFixed) return undefined;
+    if (!isLaneMode(mode) || !this._hasLanes(mode)) return undefined;
     const view = viewOf({ layout: modeRow(mode).layout, mode })!;
-    if (this._host.effectiveView() !== view || this._host.lanesToHave(view) < 2) return undefined;
+    if (this._host.effectiveView() !== view) return undefined;
     const label = this._words.lanes;
     const on = this._host.lanesDrawnIn(view);
     if (on || this._lanesFit(mode)) return { label, on };
     return { label, on, note: this._words.widerCard.replace('{modes}', () => label) };
+  }
+
+  /** Whether a mode has that switch, on screen or once it is picked. */
+  private _hasLanes(mode: PickableMode): boolean {
+    if (!isLaneMode(mode) || this._lanesFixed) return false;
+    return this._host.lanesToHave(viewOf({ layout: modeRow(mode).layout, mode })!) >= 2;
   }
 
   /**
@@ -1158,31 +1267,40 @@ export class ModesController {
     return columnsLimit(nearest(this._authored, place, 'columns')?.value);
   }
 
-  /** Whether List's days stand in columns where they have the room. */
-  private get _columnsOn(): boolean {
-    return this._activePicks.columns ?? this._columnsWritten !== undefined;
+  /**
+   * Whether this viewer picked List in Columns or List; undefined where they did neither or may not,
+   * and while Agenda draws another mode.
+   */
+  get columnsPicked(): boolean | undefined {
+    const { columns } = this._activePicks;
+    if (columns === undefined || !this._mayPickColumns || this._drawnMode !== 'list') {
+      return undefined;
+    }
+    return columns !== false;
+  }
+
+  /** Whether List, as Agenda is asked for, has its days in columns where they fit without lanes. */
+  get asksColumns(): boolean {
+    if (this._columnsWritten === 1 || this.modeOf('list') !== 'list') return false;
+    const picked = this._mayPickColumns ? this._activePicks.columns : undefined;
+    return picked === undefined ? this._columnsWritten !== undefined : picked !== false;
   }
 
   /**
-   * Whether this viewer turned List's columns on or off; undefined where they did neither, where the
-   * author keeps one column, and while Agenda draws another mode.
+   * Whether the menu over the layout drawn has List in Columns beside Agenda's modes, or says what it
+   * waits for.
    */
-  get columnsPicked(): boolean | undefined {
-    return this.mayPickColumns ? this._activePicks.columns : undefined;
+  get offersColumns(): boolean {
+    return LAYOUT_OF[this._host.effectiveView()].layout === 'agenda' && this._mayPickColumns;
   }
 
-  /** Whether viewers may turn List's columns on or off, in the list drawn now, wherever they fit. */
-  get mayPickColumns(): boolean {
-    // Asked as the card is configured too, before any layout is drawn.
-    if (!this.keepsPicks || this._host.effectiveView() !== 'list') return false;
-    return this._drawnMode === 'list' && this._columnsWritten !== 1;
-  }
-
-  /** List's switch for its columns, where two would fit: not while it draws lanes. */
-  private _columns(mode: PickableMode): ModeMenu['columns'] {
-    if (mode !== 'list') return undefined;
-    if (this._columnsWritten === 1 || !this._host.listColumnsFit()) return undefined;
-    return { label: this._words.listColumns, on: this._columnsOn };
+  /** Whether viewers may pick it at all: with List offered, unless the author keeps one column. */
+  private get _mayPickColumns(): boolean {
+    return (
+      this.keepsPicks &&
+      this._columnsWritten !== 1 &&
+      offeredModes(this._authored, 'agenda').includes('list')
+    );
   }
 
   /**
@@ -1221,7 +1339,6 @@ export class ModesController {
           },
           { fade: true },
         ),
-      onColumns: () => undefined,
     };
   }
 
@@ -1251,13 +1368,16 @@ export class ModesController {
     const words = this._words;
     const drawn = this._drawnMode;
     if (drawn === undefined) return undefined;
+    const shown = this._drawnChoice!;
     const { layout } = modeRow(drawn);
     const offered = PICKABLE.filter(
       (mode) =>
         offeredModes(this._authored, layout).includes(mode) ||
         (mode === 'dates' && layout === 'year' && this._yearAddsDates),
+    ).flatMap((mode): MenuChoice[] =>
+      mode === 'list' && this.offersColumns ? [mode, 'list_columns'] : [mode],
     );
-    const drawable = offered.filter((mode) => mode === drawn || this._draws(mode));
+    const drawable = offered.filter((each) => each === shown || this._draws(each));
     const open = this._host.modeMenuOpen();
     if (!open) {
       this._countHeld = null;
@@ -1265,24 +1385,27 @@ export class ModesController {
     }
     const count = this._count(drawn);
     this._countHeld = count ? drawn : null;
-    const lanes = this._lanes(drawn);
-    const columns = this._columns(drawn);
+    // Columns have no lanes beside them: they are List's.
+    const lanes = shown === 'list_columns' ? undefined : this._lanes(drawn);
     const view = this._host.effectiveView();
     const ownLanes = this._host.lanesDrawnIn(view) ? this._ownLanes(view) : undefined;
-    if (drawable.length < 2 && !count && !columns) {
+    if (drawable.length < 2 && !count) {
       if (!(lanes || ownLanes) || !this._offersLanesAlone(drawn)) return undefined;
     }
 
     const single = drawn === 'days' && this._numberOf(drawn) === 1;
-    const name = single ? (words.modeDay as string) : this._nameOf(drawn);
+    const name = single ? (words.modeDay as string) : this._nameOf(shown);
     // Said whether or not this viewer may switch them.
     const laned = this._lanesDrawn;
     const label = laned ? `${name} · ${words.lanes}` : name;
     // The Day List is there in a narrow card's own Weeks, as their list: nothing to widen for.
-    const missing = offered.filter((mode) => !drawable.includes(mode) && mode !== 'day_list');
-    const low =
-      layout === 'month' ? this._month.modeFits('full_month') === 'height' : this._dayCardsLow;
-    const row = modeRow(drawn);
+    const missing = offered.filter((each) => !drawable.includes(each) && each !== 'day_list');
+    const needs = (['widerCard', 'tallerCard'] as const).flatMap((need) => {
+      const these = missing.filter((each) => this._tooLow(each) === (need === 'tallerCard'));
+      const names = these.map((each) => words[choiceRow(each).name]).join(words.separator);
+      return these.length === 0 ? [] : [words[need].replace('{modes}', () => names)];
+    });
+    const row = choiceRow(shown);
     return {
       label,
       ...(laned && { brief: single || drawn === 'day' ? words.lanes : name }),
@@ -1290,25 +1413,22 @@ export class ModesController {
       form: 'full',
       name: words.modeNow.replace(
         '{mode}',
-        () => `${this._spoken(drawn)}${laned ? words.separator + words.lanes : ''}`,
+        () => `${this._spoken(shown)}${laned ? words.separator + words.lanes : ''}`,
       ),
       inert: this._host.isBeingEdited() && !this._host.previewCanSwitch(),
       alone: true,
-      rows: drawable.length < 2 ? [] : drawable.map((mode) => this._row(mode, mode === drawn)),
+      // Twice as long as List's, whose place it takes: chips that stand beside that one would fold.
+      ...(shown === 'list_columns' && { yields: true }),
+      rows: drawable.length < 2 ? [] : drawable.map((each) => this._row(each, each === shown)),
       ...(count && { count }),
-      ...(columns && { columns }),
       ...(lanes && { lanes }),
       ...(ownLanes && { ownLanes }),
-      ...(missing.length > 0 && {
-        missing: words[low ? 'tallerCard' : 'widerCard'].replace('{modes}', () =>
-          missing.map((mode) => words[modeRow(mode).name]).join(words.separator),
-        ),
-      }),
+      ...(needs.length > 0 && { missing: needs }),
       said: open && this._said ? this.sayRange(this._pages.rangeShown()) : '',
-      onPick: (mode) => this._pickMode(mode as PickableMode),
+      onOpen: () => this._host.judgeListColumns(),
+      onPick: (choice) => this._pick(choice as MenuChoice),
       onStep: (by) => this._askFor(drawn, this._numberOf(drawn) + by),
       onAuto: () => this._askFor(drawn, undefined),
-      onColumns: () => this._toggleColumns(),
       onLanes: () => {
         if (isLaneMode(drawn)) this._toggleLanes(drawn);
       },

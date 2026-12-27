@@ -40,6 +40,7 @@
   "modeMonths": "Месяцы",
   "modeMonthCount": "one={count} месяц|few={count} месяца|other={count} месяцев",
   "lineList": "События по порядку",
+  "lineListColumns": "Продолжается столбец за столбцом",
   "lineSummary": "Каждый день в коротких строках",
   "lineDayCards": "Столбец на каждый день",
   "lineDay": "Один день по часам",
