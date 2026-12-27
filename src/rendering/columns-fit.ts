@@ -4,7 +4,7 @@
  *
  * It depends on what no drawing of the card changes, and is asked again as one of these moves:
  * - **the calendar's width with columns in it**, which a sidebar that opens by itself gives way to, by
- *   the line every wide form keeps (`WideForm`);
+ *   a line of its own (`COLUMNS_LINE`), held as every wide form's is (`WideForm`);
  * - **the height the columns would have**: the one the card is given, or its wide form's height and
  *   cap as written, or the most a card takes by itself, less what else stands on the card;
  * - **the configuration, full size, and this viewer's choice.**
@@ -18,6 +18,7 @@ import type * as Types from '../config/types';
 import * as ViewConfig from '../config/view';
 import { computedPx } from '../utils/content-box';
 import { lengthIn, roomHeight } from '../utils/events-room';
+import { COLUMNS_LINE } from '../utils/list-columns';
 import { WideForm, isWideAt } from '../utils/wide-line';
 
 /** A panel view's height, for a card that wrote none: the screen's under the dashboard's header. */
@@ -76,7 +77,7 @@ export class ColumnsFit {
 
   /** Whether they fit, as last judged; by the width alone before anything is laid out. */
   get fits(): boolean {
-    return this._fits ?? isWideAt(this._host.columnsPx(), false);
+    return this._fits ?? isWideAt(this._host.columnsPx(), false, COLUMNS_LINE);
   }
 
   /** Whether nothing but the height keeps them out, as last judged. */
@@ -109,7 +110,7 @@ export class ColumnsFit {
     let enough = true;
     this._taken = null;
     // Too narrow, whatever the height: nothing more to read.
-    if (!isWideAt(px, false)) this.release();
+    if (!isWideAt(px, false, COLUMNS_LINE)) this.release();
     else {
       this._taken = this._available(card, area, elsewhere);
       if (!this._taken) return false;
@@ -124,7 +125,7 @@ export class ColumnsFit {
       );
     }
     const was = this.fits;
-    this._form.fit(px, undefined, enough);
+    this._form.fit(px, COLUMNS_LINE, enough);
     if (!elsewhere) this._form.seen(area.querySelector('.day-table'));
     this._fits = !this._form.narrow;
     const wasLow = this._low;

@@ -9,7 +9,7 @@
 import * as TodoConfig from './todo-config';
 import type * as Types from './types';
 import * as ViewConfig from './view';
-import { columnsLimit } from '../utils/list-columns';
+import { COLUMNS_LINE, columnsLimit } from '../utils/list-columns';
 import { isWideAt } from '../utils/wide-line';
 
 /** What a card says of its sidebar. */
@@ -138,7 +138,7 @@ export function keepsDays(
  * @returns Whether they do
  */
 export const keepsColumns = (cardPx: number, calendarPx: number): boolean =>
-  !isWideAt(cardPx, false) || isWideAt(calendarPx, false);
+  !isWideAt(cardPx, false, COLUMNS_LINE) || isWideAt(calendarPx, false, COLUMNS_LINE);
 
 /**
  * Whether a list keeps its columns beside the sidebar, which opens by itself only where it leaves them.

@@ -165,7 +165,7 @@ import { followKey } from './utils/held-key';
 import * as Helpers from './utils/helpers';
 import * as LabelNames from './utils/label-names';
 import { lanesOn } from './utils/lanes';
-import { columnsLimit } from './utils/list-columns';
+import { COLUMNS_LINE, columnsLimit } from './utils/list-columns';
 import * as LiveCalendars from './utils/live-calendars';
 import { LogLevel, askedLogLevel } from './utils/log-level';
 import * as Logger from './utils/logger';
@@ -8740,7 +8740,7 @@ class CalendarCardPro extends LitElement {
     const agenda = this.effectiveView === 'list' || this.effectiveView === 'column';
     return agenda && this._listColumns
       ? this._listColumns.fits
-      : isWideAt(this._columnsWidth, false);
+      : isWideAt(this._columnsWidth, false, COLUMNS_LINE);
   }
 
   /**

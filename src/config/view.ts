@@ -902,6 +902,17 @@ export function listCountsFromPage(
   );
 }
 
+/** How wide a column of List's is unless its author says. */
+export const COLUMN_LIST_WIDTH = '260px';
+
+/**
+ * How wide each column is, whatever the card's width, as written: larger text makes it wider.
+ *
+ * @param _config - Configuration
+ * @returns A CSS length
+ */
+export const columnListWidth = (_config: Types.Config): string => COLUMN_LIST_WIDTH;
+
 /**
  * Whether List's columns turn by pages though they may scroll on: where {@link listCountsFromPage}, and
  * for any limit on the days, however many a page has, since scrolling on would show more than that.

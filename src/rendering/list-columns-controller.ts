@@ -36,7 +36,7 @@ import { asksForToolbar } from '../config/config';
 import type * as Types from '../config/types';
 import * as ViewConfig from '../config/view';
 import { computedPx } from '../utils/content-box';
-import { drawnLength, roomHeight } from '../utils/events-room';
+import { drawnLength, lengthIn, roomHeight } from '../utils/events-room';
 import * as FormatUtils from '../utils/format';
 import * as Helpers from '../utils/helpers';
 import * as Columns from '../utils/list-columns';
@@ -56,9 +56,6 @@ const MOST_PASSES = 5;
 
 /** The same where the columns scroll on, each of which may bring days that were never measured. */
 const MOST_RUN_PASSES = 16;
-
-/** How many widths' rows are remembered: a layout tries three. */
-const MOST_WIDTHS = 6;
 
 const FOCUSABLE = '[tabindex]:not([tabindex^="-"]), button, a[href], input';
 
@@ -142,14 +139,13 @@ export class ListColumnsController {
   private _stood = false;
   /** What `draw` last handed the list. */
   private _drawn: ListColumnsDraw | null = null;
-  /** The count of columns drawn last, in view and scrolling, each held near its line. */
-  private _held = { inView: 0, scrolls: 0 };
+  /** How many columns stood whole in view last, held near their line. */
+  private _held = 0;
   /** What stands above a day, by what parts it from the day before, as last measured. */
   private _leads = new Map<string, number>();
   private _leadsOf: Types.Config | null = null;
   private _gap = 0;
-  /** Each day's rows at every width tried, and its date, whole and going on. */
-  private readonly _rows = new Map<number, number[][]>();
+  /** Each day's date, whole and going on. */
   private _dates: number[] = [];
   private _againDates: number[] = [];
   /** The width written on the parts, or null for none. */
@@ -506,7 +502,6 @@ export class ListColumnsController {
     this._pressed = 0;
     this._layout = null;
     this._drawn = null;
-    this._rows.clear();
     this._width = null;
     this._arrive = this._focus = null;
     this._firstOfPage = 0;
@@ -580,7 +575,8 @@ export class ListColumnsController {
       }
     }
     const wide = beside ? area.clientWidth : area.clientWidth + PAD.start + PAD.end;
-    const worked = this._work(list, { width: wide, ...PAD }, room, fills);
+    const box = { width: wide, ...PAD };
+    const worked = this._work(list, box, this._columnPx(area, box), room, fills);
     // Rows that read a little differently in every place would have the days move for ever: they
     // stay as they are drawn.
     const stays = this._passes >= MOST_PASSES && !this._same(worked) && this._layout;
@@ -604,8 +600,8 @@ export class ListColumnsController {
     const beside = list.classList.contains('beside');
     const wide = beside ? area.clientWidth : area.clientWidth + PAD.start + PAD.end;
     const box = { width: wide, ...PAD };
-    const { count, width } = Columns.fitColumns(box, true, this.most, this._held.scrolls);
-    this._held.scrolls = count;
+    const width = this._columnPx(area, box);
+    const count = (this._held = Columns.columnsIn(box, width, this._held));
     const to = wasLaid ? null : (this._arrive ?? this._comesBack(list, area));
     this._layout = this._opening = this._kept = null;
     this._wide = area.clientWidth;
@@ -758,57 +754,46 @@ export class ListColumnsController {
     return true;
   }
 
-  /** Measures the days at the widths they may have, and puts each where it goes. */
-  private _work(list: HTMLElement, box: Columns.ColumnsBox, room: number, fills: boolean): Layout {
-    const { days } = this._drawn!;
-    this._forget(list);
-    // The same rows in the same room, which most updates are, are measured once and left alone.
-    const now = [box.width, room, fills, this.most].join();
+  /** How wide a column is: as the author says, in step with the text, and never wider than its box. */
+  private _columnPx(area: HTMLElement, box: Columns.ColumnsBox): number {
+    const written = ViewConfig.columnListWidth(this._host.config());
+    const px = [written, ViewConfig.COLUMN_LIST_WIDTH]
+      .map((width) => lengthIn(`calc((${width}) * var(--calendar-card-text-zoom, 1))`, area, null))
+      .find((width) => width !== null && width > 0);
+    return Math.min(Math.round(px ?? 0) || Infinity, box.width - box.start - box.end);
+  }
+
+  /** Measures the days at the width they have, and puts each where it goes. */
+  private _work(
+    list: HTMLElement,
+    box: Columns.ColumnsBox,
+    columnPx: number,
+    room: number,
+    fills: boolean,
+  ): Layout {
+    const width = this._saysNothing ? box.width - box.start - box.end : columnPx;
+    const heights = this._measure(list, width);
+    // The same rows in the same room, which most updates are, are left alone.
+    const now = [box.width, width, room, fills].join();
     const last = this._layout;
-    if (last && this._workedFor === now && this._same(last)) {
-      const heights = this._measure(list, last.width);
-      if (JSON.stringify(heights) === JSON.stringify(last.heights)) return last;
-    }
+    const isSame = last && this._workedFor === now && this._same(last);
+    if (isSame && JSON.stringify(heights) === JSON.stringify(last.heights)) return last;
     this._workedFor = now;
+    const { days } = this._drawn!;
     const opensAt = this._drawn!.columns[0]?.[0]?.from ?? 0;
     const known = days.map((day, at) => ({
       key: dayKey(day),
       rows: dayRowCount(day) - (at === 0 ? opensAt : 0),
     }));
-    const inView = Columns.fitColumns(box, false, this.most, this._held.inView);
-    this._held.inView = inView.count;
-    let { count: used } = inView;
-    // Columns nothing goes into leave their width to the others, as long as those still hold it all.
-    let filled: Layout | null = null;
-    for (;;) {
-      const wide = this._saysNothing
-        ? box.width - box.start - box.end
-        : Columns.columnWidth(box, used, false);
-      const measured = this._measure(list, wide);
-      const plan = Columns.planInView(measured, used, room, fills);
-      if (!plan) break;
-      filled = {
-        plan,
-        days: known,
-        heights: measured,
-        inView: inView.count,
-        width: wide,
-        tallest: room,
-      };
-      if (plan.columns.length === used || used === 1) break;
-      used = Math.max(1, plan.columns.length);
-    }
-    if (filled) return filled;
-    const { count, width } = Columns.fitColumns(box, true, this.most, this._held.scrolls);
-    this._held.scrolls = count;
-    const heights = this._measure(list, width);
+    const inView = (this._held = Columns.columnsIn(box, width, this._held));
+    const plan = Columns.planInView(heights, inView, room, fills);
     return {
-      plan: Columns.planScrolling(heights, room),
+      plan: plan ?? Columns.planScrolling(heights, room),
       days: known,
       heights,
-      inView: count,
+      inView,
       width,
-      tallest: room - Columns.COLUMN_FOOT,
+      tallest: plan ? room : room - Columns.COLUMN_FOOT,
     };
   }
 
@@ -896,21 +881,12 @@ export class ListColumnsController {
   // MEASURING
   //---------------------------------------------------------------------------
 
-  /**
-   * Each day's heights at a width.
-   *
-   * Another width lays every row out again, so a width measured before is not tried again while the
-   * rows at the one drawn are as tall as they were then (`_forget`).
-   */
+  /** Each day's heights at a width. */
   private _measure(list: HTMLElement, width: number): Columns.DayHeights[] {
     const draw = this._drawn!;
     const { days } = draw;
-    let rows = this._rows.get(width);
-    if (!rows) {
-      this._setWidth(list, width);
-      this._rows.set(width, (rows = this._readRows(list)));
-      if (this._rows.size > MOST_WIDTHS) this._rows.delete(this._rows.keys().next().value!);
-    }
+    this._setWidth(list, width);
+    const rows = this._readRows(list);
     const { _dates: dates, _againDates: again } = this;
     const opens = (draw.columns[0]?.[0]?.from ?? 0) > 0;
     return days.map((_day, at): Columns.DayHeights => {
@@ -927,20 +903,6 @@ export class ListColumnsController {
         ...(at === 0 && opens && { goesOn: true }),
       };
     });
-  }
-
-  /** Reads the rows as drawn now, and forgets every other width's where any came out differently. */
-  private _forget(list: HTMLElement): void {
-    const width = this._width;
-    if (width === null) {
-      this._rows.clear();
-      return;
-    }
-    // What was just drawn may have no width yet.
-    this._setWidth(list, width);
-    const now = this._readRows(list);
-    if (JSON.stringify(now) !== JSON.stringify(this._rows.get(width))) this._rows.clear();
-    this._rows.set(width, now);
   }
 
   /**
