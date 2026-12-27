@@ -665,8 +665,10 @@ describe('a card without the line', () => {
     });
 
     /** What the menu says of columns on a card that opens in a mode, and what a pick of them draws. */
-    const answer = async (mode: string, list: object, more: object) => {
+    const answer = async (mode: string, list: object, more: object, layout?: string) => {
       const card = await mount(undefined, { days_to_show: 4, agenda: { mode, list }, ...more });
+      if (layout) card.layout = layout;
+      await settle(card);
       await openMenu(card);
       const offered = $(card, '[data-mode="list_columns"]') !== null;
       const named = missing(card).some((note) => note!.includes('List in Columns'));
@@ -698,6 +700,46 @@ describe('a card without the line', () => {
         }
       }
     });
+
+    it.each<[limit: Record<string, string>, given: boolean, expected: typeof YES]>([
+      [{ max_height: '30%' }, true, NO],
+      [{ max_height: 'calc(30% + 200px)' }, true, YES],
+      [{ max_height: '60%' }, true, YES],
+      // Of a card as high as what it holds, a percentage is nothing.
+      [{ max_height: '30%' }, false, YES],
+      [{ height: '30%' }, false, YES],
+    ])(
+      'takes a percentage of a height the card is given, with %j',
+      async (limit, given, expected) => {
+        Object.assign(size, { width: 1200, height: 700 });
+        vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockImplementation(function (
+          this: HTMLElement,
+        ) {
+          return this.localName === 'ha-card' ? size.height : 0;
+        });
+        // A box in one of a height of its own, as a browser draws it.
+        const computed = window.getComputedStyle.bind(window);
+        vi.spyOn(window, 'getComputedStyle').mockImplementation((box, pseudo) => {
+          const { height = '' } = (box as HTMLElement).style;
+          const [, share, plus = '0'] = /^(?:calc\()?(\d+)%(?: \+ (\d+)px\))?$/.exec(height) ?? [];
+          if (!share) return computed(box, pseudo);
+          const around = parseFloat(box.parentElement!.style.height);
+          return {
+            height: `${(around * Number(share)) / 100 + Number(plus)}px`,
+          } as CSSStyleDeclaration;
+        });
+        const slot = given ? { grid_options: { rows: 11 } } : {};
+        for (const mode of ['list', 'day_cards', 'summary']) {
+          for (const [where, list, more] of [
+            ['on List', limit, {}],
+            ['on the card', {}, limit],
+          ] as const) {
+            const said = await answer(mode, list, { ...more, ...slot }, given ? 'grid' : undefined);
+            expect([mode, where, said]).toEqual([mode, where, expected]);
+          }
+        }
+      },
+    );
 
     it('goes by List’s own lines from another mode, not by that mode’s', async () => {
       const summary = { max_height: '200px' };
@@ -1100,6 +1142,17 @@ describe('the card’s height', () => {
     // The card's height sets the area's own aside.
     expect(tall(await mount({ columns: 2, height: '360px', card_height: '600px' }))).toBe('500px');
     expect(beside(await mount({ columns: 2, max_height: '300px' }))).toBe(false);
+    // Said by a theme or card-mod alone, which the YAML knows nothing of.
+    const computed = window.getComputedStyle.bind(window);
+    vi.spyOn(window, 'getComputedStyle').mockImplementation((box, pseudo) => {
+      const style = computed(box, pseudo);
+      if (!(box as Element).matches('.content-container')) return style;
+      return new Proxy(style, {
+        get: (of, key) => (key === 'maxHeight' ? '250px' : Reflect.get(of, key, of)),
+      });
+    });
+    expect(beside(await mount({ columns: 'auto' }))).toBe(false);
+    expect(beside(await mount({ columns: 'auto', max_height: '400px' }))).toBe(false);
   });
 
   it('is the screen’s under the dashboard’s header in a panel, unless one is written', async () => {

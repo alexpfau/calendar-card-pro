@@ -6,12 +6,14 @@
 
 import { describe, expect, it } from 'vitest';
 
+import { declarations } from './helpers/css-declarations';
 import * as Localize from '../src/translations/localize';
 import { monthHeadingText } from '../src/utils/paging';
 import { weekdayForms } from '../src/utils/weekday-forms';
 import { yearHeading } from '../src/year/heading';
 import { type HeightsAsk, plannerHeights } from '../src/year/heights';
 import { yearMonths } from '../src/year/months';
+import { yearStyles } from '../src/year/styles';
 import { fittingForm } from '../src/year/weekdays';
 
 const QUIET = Array.from({ length: 12 }, () => 1);
@@ -186,5 +188,30 @@ describe('a year’s name', () => {
 
   it('counts its years as the language does', () => {
     expect(name('current', 'th')[1]).toBe('2569 – 2570');
+  });
+});
+
+describe('today’s tile over its days', () => {
+  it('is no wider than its column, but for a number that is, and gives up the air beside it first', () => {
+    const own = declarations(yearStyles.cssText).filter(({ at }) => at.length === 0);
+    const of = (selector: string) =>
+      Object.fromEntries(
+        own
+          .filter(({ selectors }) => selectors.includes(selector))
+          .map(({ property, value }) => [property, value]),
+      );
+    expect(of('.year-date.today > b')).toMatchObject({
+      display: 'grid',
+      // Air on either side that gives way, and the number, which doesn't.
+      'grid-template-columns': 'minmax(0, 0.45em) auto minmax(0, 0.45em)',
+      // Drawn larger by the browser itself, the number is wider than its day, and keeps its ground.
+      'min-width': 'min-content',
+      'max-width': '100%',
+    });
+    expect(
+      Object.keys(of('.year-date.today > b')).filter((key) =>
+        /^(margin|padding(-inline.*)?$)/.test(key),
+      ),
+    ).toEqual([]);
   });
 });

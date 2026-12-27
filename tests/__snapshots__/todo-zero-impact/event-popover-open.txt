@@ -18,7 +18,7 @@ todos: policy and lock: dom 1, activity 1
 <body>
   <calendar-card-pro-dev class="">
     #shadow-root
-      #adopted 247881 d8fca6a00e4c1ded
+      #adopted 248845 6a40d3d027ef4116
       #adopted 17480 d818a60ac6fa884b
       #comment ""
       #text "\n    "
@@ -1953,7 +1953,7 @@ todos: policy and lock: dom 1, activity 1
       #text "\n  "
   <calendar-card-pro-dev-event-popover>
     #shadow-root
-      #adopted 25544 942d809b139cf0a3
+      #adopted 25579 945ccf663ff87d25
       #comment ""
       #text "\n      "
       <dialog aria-labelledby="popover-title" class="light popover" style="left:342px;top:12px;" open="" data-placed="">

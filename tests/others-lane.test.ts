@@ -3,13 +3,20 @@
  * `lane: others` puts them in, and none at all under `lane: false`. The menu that chooses is
  * `mode-menu.test.ts`.
  */
+import { nothing, render } from 'lit';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { FROZEN_NOW, buildConfig } from './fixtures';
 import { flattenProfiles } from '../src/config/profiles';
 import type * as Types from '../src/config/types';
 import { upgrade } from '../src/config/v8/migrate';
-import { eventsByLane, laneHeads } from '../src/rendering/lanes';
+import {
+  eventsByLane,
+  laneHeads,
+  laneOfEvent,
+  renderGridLaneHeader,
+  renderLaneHeader,
+} from '../src/rendering/lanes';
 import { listLaneDrawn } from '../src/todos/config';
 import * as EventUtils from '../src/utils/events';
 import * as Lanes from '../src/utils/lanes';
@@ -65,11 +72,33 @@ describe('the lane everybody without one of their own shares', () => {
     expect(keysOf(card(FOUR, { without: ['profile:gone'], others: true }))).toHaveLength(4);
   });
 
-  it('is named alone, so each event in it says whose it is', () => {
+  it('has several people’s avatar in no one’s color, and each event in it still says whose it is', () => {
     const config = card(FOUR, out(), { language: 'de' });
     const heads = laneHeads(Lanes.laneUniverse(config, 'grid'), config);
-    expect(heads[2]).toMatchObject({ name: 'Andere', bare: true, labels: [] });
-    expect(heads[2].avatar).toBeUndefined();
+    expect(heads[2]).toMatchObject({ name: 'Andere', labels: [] });
+    // Of no profile, whose rows would leave theirs to the header.
+    expect(heads[2].avatar).toEqual({
+      data: { shape: { kind: 'icon', icon: 'mdi:account-group' }, name: 'Andere' },
+    });
+    expect(laneOfEvent(heads[2], 2).avatarProfile).toBeUndefined();
+
+    const header = document.createElement('div');
+    for (const drawn of [renderLaneHeader(heads[2], 2), renderGridLaneHeader(heads[2], nothing)]) {
+      render(drawn, header);
+      const face = header.querySelector('.lane-label > .ccp-avatar.ccp-avatar-neutral')!;
+      expect(face.querySelector('ha-icon')!.getAttribute('icon')).toBe('mdi:account-group');
+      // For the eye alone: a screen reader hears the name, as ever.
+      expect(face.closest('.lane-label')!.getAttribute('aria-hidden')).toBe('true');
+      expect(header.textContent!.trim()).toBe('Andere');
+      render(nothing, header);
+    }
+  });
+
+  it('leaves the author’s own profile of that name its own avatar', () => {
+    const own = [person('others', { avatar: 'mdi:star' }), person('anna'), person('ben')];
+    const config = card(own);
+    const [head] = laneHeads(Lanes.laneUniverse(config, 'grid'), config);
+    expect(head.avatar?.data.shape).toEqual({ kind: 'icon', icon: 'mdi:star' });
   });
 
   it('takes the to-dos of those in it, a list’s own lane among them', () => {

@@ -30,6 +30,7 @@ import { overlayConfig } from '../src/config/overlay';
 import * as TodoConfig from '../src/config/todo-config';
 import type * as Types from '../src/config/types';
 import type { View } from '../src/config/v8/types';
+import { viewCssClass } from '../src/config/view';
 import { TODO_TARGET_CLASS, startsOnRowLink } from '../src/rendering/activation';
 import { fullSizePreview } from '../src/rendering/editor/full-size';
 import { EVENT_POPOVER_TAG } from '../src/rendering/event-popover';
@@ -47,6 +48,7 @@ import { todoSeamStyles } from '../src/rendering/todo-styles';
 import * as Toolbar from '../src/rendering/toolbar';
 import { todoStyles } from '../src/todos/styles';
 import * as Fold from '../src/utils/toolbar-fold';
+import { yearStyles } from '../src/year/styles';
 
 /** A value with its whitespace collapsed, as `declarations` reads one. */
 const flat = (value: string): string => value.replace(/\s+/g, ' ').trim();
@@ -1712,7 +1714,7 @@ describe('the seams’ stylesheet', () => {
   });
 
   it('starts List’s dock and To-dos view 8px in, as its toolbar, giving the dock’s gap back', () => {
-    const list = 'ha-card:not(.column-view, .grid-view, .month-view)';
+    const list = 'ha-card:not(.column-view, .grid-view, .month-view, .year-view)';
     expect(
       seams
         .filter((decl) => decl.selectors.some((selector) => selector.startsWith(list)))
@@ -1739,6 +1741,49 @@ describe('the seams’ stylesheet', () => {
       parseFloat(value('.todo-dock', 'gap')!),
     );
   });
+
+  it.each(['list', 'column', 'grid', 'month', 'year'] as const)(
+    'stands the sidebar in line with the buttons over it: %s',
+    (view) => {
+      const card = document.createElement('ha-card');
+      card.className = `calendar-card-pro ${viewCssClass(view)}`;
+      card.innerHTML = '<div class="card-toolbar"></div><div class="todo-dock"></div>';
+      const [toolbar, dock] = card.children;
+      const sheet = [cardStyles, todoSeamStyles, yearStyles].flatMap((css) =>
+        declarations(css.cssText).filter(({ at }) => at.length === 0),
+      );
+      /** The last value a property gets on an element, from the rules for every card or for this view. */
+      const last = (element: Element, property: string) =>
+        sheet
+          .filter(
+            (decl) =>
+              decl.property === property &&
+              decl.selectors.some((each) => !each.includes(':dir') && element.matches(each)),
+          )
+          .pop()?.value;
+      // Grid names its inset, which other rules of its own take.
+      const px = (value = '0') =>
+        parseFloat(value.replace(/^var\((--[\w-]+)\)$/, (_, name: string) => last(card, name)!));
+      const base = sheet.filter(({ property }) => property === 'padding');
+      const side = (selector: string, at: number) =>
+        px(
+          base
+            .find(({ selectors }) => selectors.includes(selector))!
+            .value.replace(/calc\([^]*?\) \+ 16px\)/g, '0px')
+            .split(' ')[at],
+        );
+      const own = last(card, 'padding-inline-start') ?? last(card, 'padding-inline');
+      // A card's start side: its left, and its right from right to left.
+      for (const start of [side('ha-card', 3), side('ha-card:dir(rtl)', 1)]) {
+        const padding = own === undefined ? start : px(own);
+        const inset = padding + px(last(dock, 'margin-inline-start'));
+        expect(inset).toBe(16);
+        expect(padding + px(last(toolbar, 'padding-inline-start'))).toBe(inset);
+        // And the calendar beside it starts as far from it in all of them, List's own 8px in.
+        expect(px(last(dock, 'gap')) + (view === 'list' ? 8 : 0)).toBe(16);
+      }
+    },
+  );
 
   it('grows the popover’s title and notes with their words, with nothing to drag', () => {
     const todo = declarations(todoStyles(css).cssText);

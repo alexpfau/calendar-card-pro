@@ -254,7 +254,9 @@ export const monthStyles: CSSResult = css`
   .content-container[data-scrolled-under]
     .month-container:not(.month-narrow)
     > .month-weekdays[data-pinned] {
-    box-shadow: 0 1px 0 var(--calendar-card-month-header-rule);
+    box-shadow:
+      0 1px 0 var(--calendar-card-month-header-rule),
+      0 2px 0 var(--calendar-card-pinned-ground, transparent);
   }
 
   /* A day that takes focus, or that a search rings, is brought into view below the pinned
@@ -980,6 +982,22 @@ export const monthStyles: CSSResult = css`
     /* Its 6px of air, and a number that is as wide as its text is drawn (utils/text-zoom.ts). */
     --calendar-card-month-week-gutter: calc(6px + 16px * var(--calendar-card-text-zoom, 1));
     border-block-end: 1px solid var(--calendar-card-month-rule);
+  }
+
+  /* "Nov 1" on its mark is a little wider than its day (.month-first), and in the first and the last
+     column it stands over the days' edge. So what scrolls or slides them cuts them this much further
+     out, in the card's padding, and they stand where they stood. */
+  .month-view .content-container:has(.month-narrow) {
+    --calendar-card-month-reach: 8px;
+    box-sizing: border-box;
+    width: calc(100% + 2 * var(--calendar-card-month-reach));
+    margin-inline: calc(-1 * var(--calendar-card-month-reach));
+    padding-inline: var(--calendar-card-month-reach);
+  }
+
+  .month-narrow > .month-weeks {
+    margin-inline: calc(-1 * var(--calendar-card-month-reach, 0px));
+    padding-inline: var(--calendar-card-month-reach, 0px);
   }
 
   .month-narrow.with-week-numbers > .month-weekdays,
@@ -1717,8 +1735,8 @@ export const monthStyles: CSSResult = css`
 
   /* ----- The Day List that runs on under the weeks -----
 
-     Full size, and on any card that asks for it (month -> day_list -> narrow_scroll): the weeks over
-     it are as tall as their days, six of them or, folded, the one being read, and the list has the
+     Full size, on a wide card, and on any that asks for it (month -> day_list -> narrow_scroll): the
+     weeks over it are as tall as their days, six of them or, folded, the one being read, and the list has the
      rest (month-track.ts). What leads from one to the other stands in the line of the day's name,
      which leaves it room, so it takes none from the list. While the weeks are away from the day being
      read, the way back stands in the name's place and says the same day. */
@@ -1833,7 +1851,7 @@ export const monthStyles: CSSResult = css`
   /* A pixel up, so the rule over the first week in view is not drawn under the one of the names. */
   .month-track-weeks {
     position: absolute;
-    inset-inline: 0;
+    inset-inline: var(--calendar-card-month-reach, 0px);
     top: calc(var(--calendar-card-month-week-px) * var(--calendar-card-month-from) - 1px);
   }
 

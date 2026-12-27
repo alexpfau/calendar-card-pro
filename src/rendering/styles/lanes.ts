@@ -6,7 +6,7 @@
 
 import { type CSSResult, css } from 'lit';
 
-import { PINNED_GROUND } from './pinned';
+import { PINNED_GROUND, PINNED_REACH } from './pinned';
 import { WASH_GROUND } from './wash';
 
 /** How far an untinted event's washes reach in List's lanes (AN UNTINTED EVENT'S WASHES in `styles.ts`). */
@@ -597,6 +597,7 @@ export const laneStyles: CSSResult = css`
     top: 0;
     z-index: 3;
     ${PINNED_GROUND}
+    ${PINNED_REACH}
   }
 
   .lane-matrix:has(> .lane-heads[data-pinned]) .lane-cell * {
@@ -1060,6 +1061,7 @@ export const laneStyles: CSSResult = css`
 
   .column-grid.with-lanes[data-pinned] > .day-column .column-day-header::before {
     background: none;
+    box-shadow: none;
   }
 
   /* A day header's rule (day_header_separator_width) stays at the header's foot, over the band,

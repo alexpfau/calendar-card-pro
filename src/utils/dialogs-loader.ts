@@ -12,7 +12,7 @@ import { Directive, directive } from 'lit/directive.js';
 import { keyed } from 'lit/directives/keyed.js';
 import { styleMap } from 'lit/directives/style-map.js';
 
-import { computedPx } from './content-box';
+import { computedPx, ownSize } from './content-box';
 import { addDaysKeepingTime, getCalendarDayDiff, getLocalDateKey, startOfDay } from './dates';
 import { appendAgeCount, cutMarker, digitsOf, resolveAgeCount, splitNotes } from './event-age';
 import { deepActiveElement } from './focus';
@@ -131,6 +131,7 @@ const cardKit = () => ({
   getCalendarDayDiff,
   getLocalDateKey,
   startOfDay,
+  ownSize,
   deepActiveElement,
   followKey,
   appendAgeCount,
