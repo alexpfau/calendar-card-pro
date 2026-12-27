@@ -16,7 +16,7 @@ import type { PictogramRect } from './view-pictograms';
 /** How the button is drawn: its full name, a shorter one, or its mode's pictogram. */
 export type ModeForm = 'full' | 'brief' | 'icon';
 
-/** One mode in the menu, or List in Columns. */
+/** One mode in the menu. */
 export interface ModeMenuRow {
   readonly mode: string;
   readonly label: string;

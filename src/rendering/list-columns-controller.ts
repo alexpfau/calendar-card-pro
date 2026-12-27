@@ -4,16 +4,16 @@
  *
  * They scroll on without an end where nothing keeps them to a page (`list-run.ts`), which then says
  * which columns there are and where they stand. All that is said of pages here is for the others:
- * `agenda.list.scroll: off`, and a card whose limits count from a page's first day.
+ * `agenda.column_list.scroll: off`, and a card whose limits count from a page's first day.
  *
  * What the list draws is `list-columns.ts`'s, and where a day goes is decided on heights alone, in
  * `utils/list-columns.ts`. This reads those heights from the rows on the page, which are as tall in
  * any column as in another, so the days are drawn once, measured where they stand, and drawn again
  * only where that puts a day in another place. All of it happens before the browser paints.
  *
- * A card without `agenda.list.columns`, whose viewer has not picked List in Columns, draws none of
- * this. Where its menu could offer them, all it asks is whether they would fit (`columns-fit.ts`);
- * any other card makes no controller.
+ * They are Agenda's Column List, one of three modes the list draws. In List, a card whose menu could
+ * offer it asks no more than whether the columns would fit (`columns-fit.ts`); any other card makes no
+ * controller.
  */
 
 import { ColumnsFit, type ColumnsFitHost, PANEL_HEIGHT, columnsSize } from './columns-fit';
@@ -77,8 +77,8 @@ export interface ListColumnsHost extends ColumnsFitHost, ListRunHost {
   isBeingEdited(): boolean;
   isConnected(): boolean;
   modeMenuOpen(): boolean;
-  /** Whether the menu has List in Columns, or says what it waits for. */
-  offersColumns(): boolean;
+  /** Whether the menu has Column List, or says what it waits for. */
+  offersColumnList(): boolean;
   listLaneMode(): ViewConfig.ListLaneMode | null;
   /** Whether a calendar of the page shown has still to answer. */
   pagePartial(): boolean;
@@ -209,38 +209,24 @@ export class ListColumnsController {
   // WHETHER THERE ARE COLUMNS
   //---------------------------------------------------------------------------
 
-  /** The most columns the author lets this card draw: no limit where no line says, or for `auto`. */
-  get most(): number {
-    return this._written ?? Infinity;
+  /** Whether the list is drawn from Column List's lines, which it is where that has the room. */
+  private get _asked(): boolean {
+    return ViewConfig.isColumnList(this._host.config());
   }
 
-  private get _written(): number | undefined {
-    return Columns.columnsLimit(this._host.config().list?.columns);
-  }
-
-  /** Whether they are off: the viewer's choice, else the author's line. */
-  private get _off(): boolean {
-    return !(this._host.listColumnsChoice() ?? this._written !== undefined);
-  }
-
-  /** Whether List is drawn, without lanes, which keep one column, and not as Agenda's Summary. */
-  private get _isPlainList(): boolean {
+  /** Whether the list drawn could have columns: without lanes, and not as Agenda's Summary. */
+  private get _possible(): boolean {
     if (this._elsewhere) return false;
     const lanes = this._host.listLaneMode();
     return lanes === null || lanes === 'list';
   }
 
   /**
-   * Whether the list may run in columns where it is wide enough. One a viewer switched off again
+   * Whether the list may run in columns where it is wide enough. One a viewer left for List again
    * stays, in one column, so that what they read stays where it is.
    */
   get active(): boolean {
-    return this._possible && (this._written !== undefined || this._switchedOn || !this._off);
-  }
-
-  /** Whether the list drawn could have columns, by the author's word. */
-  private get _possible(): boolean {
-    return this._isPlainList && this.most > 1;
+    return this._possible && (this._asked || this._switchedOn);
   }
 
   /** Whether two columns have the room, drawn or not (`ColumnsFit`). */
@@ -254,12 +240,12 @@ export class ListColumnsController {
   }
 
   /**
-   * Whether they would fit, while List can't have them at once. In lanes the menu's button may be
+   * Whether they would fit, while List's lanes or another mode keep them out. In lanes the menu's button may be
    * there for the answer; another of Agenda's modes needs it no sooner than the menu is open.
    */
   look(open = this._host.modeMenuOpen()): void {
     const elsewhere = this._elsewhere;
-    if (this._possible || !this._host.isConnected() || !this._host.offersColumns()) return;
+    if (this._possible || !this._host.isConnected() || !this._host.offersColumnList()) return;
     if (elsewhere && !open) this._fitting.forget();
     else this._fitting.judge(false, elsewhere);
   }
@@ -276,7 +262,7 @@ export class ListColumnsController {
   private get _runsOn(): boolean {
     return (
       this.active &&
-      !this._off &&
+      this._asked &&
       ViewConfig.listScroll(this._host.config().list?.scroll) === 'auto' &&
       this._host.wantsNavigation() &&
       !this._limits
@@ -306,7 +292,7 @@ export class ListColumnsController {
   /** Whether they do, or did when another view was laid over the list (`opened-day.ts`). */
   get stands(): boolean {
     if (this.active) return this.beside;
-    return this._stood && this.most > 1 && !this._off && this._host.dayIsOpen();
+    return this._stood && this._asked && this._host.dayIsOpen();
   }
 
   /** Whether what is on the page is about to be drawn again, so that nothing is placed on it yet. */
@@ -445,7 +431,7 @@ export class ListColumnsController {
     this._passes = this._again ? this._passes + 1 : 0;
     this._again = false;
     if (!this._possible || !this._host.isConnected()) {
-      this.release(this._host.isConnected() && this._host.offersColumns());
+      this.release(this._host.isConnected() && this._host.offersColumnList());
       this.look();
       return;
     }
@@ -454,7 +440,7 @@ export class ListColumnsController {
       this._fitting.judge(false);
       return;
     }
-    this._switchedOn ||= !this._off;
+    this._switchedOn ||= this._asked;
     if (!this._fit()) this._settleAll();
     this._stood = this.beside;
     this._pressAgain();
@@ -531,7 +517,7 @@ export class ListColumnsController {
 
     const beside = list.classList.contains('beside');
     if (!this._fitting.judge(beside)) return false;
-    if (!this._fitting.fits || this._off) {
+    if (!this._fitting.fits || !this._asked) {
       const standing = run ?? this._layout;
       const left = standing && this._down(list);
       if (this._width !== null) {
@@ -555,7 +541,11 @@ export class ListColumnsController {
         this._arrive = left;
       }
       this._hold(list);
-      this._kept = { opening: this._opening, before: this._before, off: this._off };
+      this._kept = {
+        opening: this._opening,
+        before: this._before,
+        off: !this._host.asksColumnList(),
+      };
       this._layout = this._opening = null;
       this._before = [];
       return this._redraw();
@@ -1475,7 +1465,8 @@ export class ListColumnsController {
   /** Forgets the way back once another page was asked for than one turned to here, or another card. */
   private _turnedElsewhere(): void {
     const page = this._host.pageRequested();
-    const config = this._host.config();
+    // The card as its author has it: picked List or Column List, it is no other.
+    const config = this._host.authoredConfig();
     if (page === this._page && config === this._pagesOf) return;
     this._page = page;
     this._pagesOf = config;

@@ -259,6 +259,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
     'Offered full size and on narrow cards only, so a wide card cannot open in it',
   // A line about each mode where something can open in it, in the words of the card's own mode menu.
   'modes.line.list': 'Events in order',
+  'modes.line.column_list': 'Runs on, column by column',
   'modes.line.summary': 'Each day in short lines',
   'modes.line.day_cards': 'A column per day',
   'modes.line.day': 'One day, hour by hour',
@@ -790,9 +791,9 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   // open in, then the toolbar with the layouts its switcher offers.
   'quick_setup.wide_note': 'What the card opens in where it has room, such as on a tablet.',
   'quick_setup.opens_in': '{layout} Opens In',
-  // What tells Agenda's three modes apart, under them. The names are the modes' own.
+  // What tells Agenda's modes apart, under them. The names are the modes' own.
   'quick_setup.agenda_modes':
-    '{list} reads events in order, {day_cards} compares days side by side, and {summary} gives each day a short block.',
+    '{list} reads events in order, {column_list} runs them on from column to column, {day_cards} compares days side by side, and {summary} gives each day a short block.',
   // Year on the Wall asks how the screen hangs in place of the mode Year opens in, which it decides.
   'quick_setup.hangs': 'How Does the Screen Hang?',
   'quick_setup.hangs.planner': 'Across',
@@ -1805,7 +1806,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   heading_overlapping_events: 'Overlapping Events',
   heading_card_size: 'Card Size & Spacing',
   // How many columns a wide List's days run in, and the card's height while it has one.
-  heading_list_columns: 'List in Columns',
+  heading_column_list: 'Column List',
   // A List card's height while it is compact, which follows Card Height while unset.
   heading_compact_card: 'Compact Mode',
   // Month's narrow form's height, which follows Card Height while unset.
@@ -2020,26 +2021,17 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
 
   // --- The list's own block ---------------------------------------------------
   //
-  // Options stored in `agenda.list:` alone, labeled under `list` (`schemas/common.ts` › `blockScope`).
-  'list.columns': 'Columns Side by Side',
-  'list.columns.helper':
-    'On a card at least 594px wide the days run in columns, as text does in a newspaper. A narrower card keeps one column. Viewers can turn the columns on and off on their own device, except with Always one column.',
-  'list.columns.aliases': 'two columns, multiple columns, wide card, tablet',
-  'list.columns.option.one.label': 'One column',
-  'list.columns.option.auto.label': 'As many as fit',
-  'list.columns.option.2.label': 'Up to 2',
-  'list.columns.option.3.label': 'Up to 3',
-  'list.columns.option.4.label': 'Up to 4',
-  'list.columns.option.1.label': 'Always one column',
+  // Options one of Agenda's modes has to itself, labeled under `list` (`schemas/common.ts` › `blockScope`).
+  'list.column_width': 'Column Width',
+  'list.column_width.helper':
+    'Every column is this wide on any card; a wider card shows more of them. Unset, it is 260px, and more with larger text.',
+  'list.column_width.aliases':
+    'list in columns, two columns, multiple columns, wide card, tablet, newspaper',
   'list.scroll': 'Scroll Through Dates',
   'list.scroll.helper':
     'Automatic: the columns scroll on through every day, forward and back, whatever Days To Show says. Off: they show Days To Show, page by page.',
   'list.scroll.option.auto.label': 'Automatic',
   'list.scroll.option.off.label': 'Off',
-  'list.narrow_card_height': 'Height in One Column',
-  'list.narrow_card_height.helper':
-    'While the list has one column, as on a phone. Unset, it follows Card Height. auto makes the card as tall as its events.',
-
   // --- The month's own block --------------------------------------------------
   //
   // Options stored in `month:`, labeled under its prefix (`schemas/common.ts` › `blockScope`).
@@ -2066,10 +2058,12 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
     'For Full Month and Weeks. Narrower days draw the Narrow Month: a dot per event, and the chosen day’s Day List under the weeks.',
   // The mode Agenda opens in, named as the card's own menu names each.
   'list.start': 'Opens In',
-  'list.start.aliases': 'list, columns, day cards, summary, snippet, agenda view, side by side',
+  'list.start.aliases':
+    'list, columns, list in columns, day cards, summary, snippet, agenda view, side by side',
   'list.start.helper':
     'List shows days one under another, Day Cards side by side, Summary in a line or two each.',
   'list.start.option.list.label': 'List',
+  'list.start.option.column_list.label': 'Column List',
   'list.start.option.summary.label': 'Summary',
   'list.start.option.day_cards.label': 'Day Cards',
   'list.modes': 'Viewers Can Pick',
@@ -2195,7 +2189,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   // Under Calendar Lanes while several profiles that are no person's have lanes apart, before a link to
   // Profiles.
   'hint.endless_columns':
-    'Not used by List in Columns, which scrolls on. Still used by the plain List, also on narrow cards.',
+    'Not used by Column List, which scrolls on. List still goes by it, and so do narrow cards.',
   'hint.lane_spaces':
     'Not everything needs a lane. What isn’t a person, such as trash collection, can go in a shared space like Household, or two can share a lane:',
   'lanes.aliases':
@@ -2364,6 +2358,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
     'In Grid, Day shows one day and Several Days as many as fit. A narrow Month shows the chosen day’s list under its weeks. Year’s Planner scrolls sideways on a narrow card, which shows Dates unless you pick Planner here.',
   'narrow.mode.option.same.label': 'Same as the Layout',
   'narrow.mode.option.list.label': 'List',
+  'narrow.mode.option.column_list.label': 'Column List',
   'narrow.mode.option.summary.label': 'Summary',
   'narrow.mode.option.day_cards.label': 'Day Cards',
   'narrow.mode.option.day.label': 'Day',

@@ -79,6 +79,12 @@ export interface Fact {
   readonly entries?: boolean;
 }
 
+/** Whose value a mode takes: its layout's, or that of the mode it draws the same rows as. */
+const behind = (
+  { place, like }: { readonly place: Place; readonly like?: Place },
+  names: PlaceNames | undefined,
+): string => (like ? names?.mode(like) : names?.layout(place)) ?? '';
+
 /** The layout whose icon leads the modes that read a setting. */
 const READ_IN: Readonly<Record<Layout, Named>> = {
   agenda: 'list',
@@ -158,7 +164,7 @@ export function stateFacts(
       break;
     }
     case 'from-layout': {
-      const layout = names?.layout(words.place) ?? '';
+      const layout = behind(words, names);
       facts.push({ kind: 'source', text: interpolate(t('state.from_layout'), { layout }) });
       break;
     }
@@ -259,7 +265,7 @@ export function stateText(
     case 'set-mode':
       return interpolate(t('state.set_mode'), { mode: names?.mode(words.place) ?? '' });
     case 'from-layout':
-      return interpolate(t('state.from_layout'), { layout: names?.layout(words.place) ?? '' });
+      return interpolate(t('state.from_layout'), { layout: behind(words, names) });
     case 'follows-card':
       return t('state.from_card');
     case 'set-full-size':
@@ -315,8 +321,7 @@ export function resetText(
     return { label: t('reset.reset'), name: interpolate(t('reset.named'), { label }) };
   }
   if (worded !== '' && (outcome.kind === 'layout' || outcome.kind === 'card-line')) {
-    const layout =
-      outcome.kind === 'layout' ? (names?.layout(outcome.place) ?? '') : t('layouts.defaults');
+    const layout = outcome.kind === 'layout' ? behind(outcome, names) : t('layouts.defaults');
     return {
       label: interpolate(t('reset.to_as_in'), { value: worded, layout }),
       name: interpolate(t('reset.named_to_as_in'), { label, value: worded, layout }),

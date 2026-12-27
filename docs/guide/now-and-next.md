@@ -31,9 +31,8 @@ event_tap_action:
 event_hold_action:
   action: details
 agenda:
+  mode: column_list
   compact_events_to_show: 4
-  list:
-    columns: auto
 profiles:
   - id: anna
     color: '#ff6c92'

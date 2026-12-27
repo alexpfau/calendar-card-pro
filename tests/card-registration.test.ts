@@ -86,7 +86,7 @@ describe('the By card stub', () => {
         days_to_show: 3,
         toolbar: { show: true, refresh: false },
         // A new card's list uses the width it has (backlog item 768).
-        agenda: { list: { columns: 'auto' } },
+        agenda: { mode: 'column_list' },
         event_gap: '3px',
         event_spacing: '3px',
         event_background_opacity: 12,

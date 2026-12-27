@@ -9,7 +9,7 @@
 import * as TodoConfig from './todo-config';
 import type * as Types from './types';
 import * as ViewConfig from './view';
-import { COLUMNS_LINE, columnsLimit } from '../utils/list-columns';
+import { COLUMNS_LINE } from '../utils/list-columns';
 import { isWideAt } from '../utils/wide-line';
 
 /** What a card says of its sidebar. */
@@ -143,22 +143,16 @@ export const keepsColumns = (cardPx: number, calendarPx: number): boolean =>
 /**
  * Whether a list keeps its columns beside the sidebar, which opens by itself only where it leaves them.
  *
- * @param columns - Whether the list may stand in more than one, viewers' choice counted
  * @param config - The card's configuration
  * @param cardPx - The card's width
  * @param calendarPx - The calendar's width beside the sidebar
  * @returns True where it has columns there, or none to lose
  */
 export const keepsListColumns = (
-  columns: boolean,
   config: Types.Config,
   cardPx: number,
   calendarPx: number,
-): boolean =>
-  !columns ||
-  (ViewConfig.asksForLanes(config, 'list') &&
-    ViewConfig.resolveViewOption(config, 'lanes', 'list')) ||
-  keepsColumns(cardPx, calendarPx);
+): boolean => !ViewConfig.isColumnList(config) || keepsColumns(cardPx, calendarPx);
 
 /**
  * From which card width a month opens the sidebar by itself: later where a list stands beside its weeks.
@@ -189,8 +183,7 @@ export function freshCalendarWidth(
   const roomy = (calendarPx: number): boolean =>
     view === 'column' || view === 'grid'
       ? keepsDays(view, config, calendarPx)
-      : view !== 'list' ||
-        keepsListColumns((columnsLimit(config.list?.columns) ?? 1) > 1, config, cardPx, calendarPx);
+      : view !== 'list' || keepsListColumns(config, cardPx, calendarPx);
   const isOpen =
     TodoConfig.dockFits(cardPx, (px) => keepsForm(view, config, px), false, width) &&
     TodoConfig.sidebarOpens(

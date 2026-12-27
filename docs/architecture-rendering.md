@@ -320,18 +320,17 @@ where that is see-through, as the menus are (`surface.ts`).
   `--calendar-card-ground-under`, which the card's own ground then lies over, so nothing stands out
   inside it. An opaque theme's window is left to the stylesheet.
 
-## 📰 List in Columns
+## 📰 Column List
 
-`agenda.list.columns` lets a wide List run its days in columns. `rendering/list-columns-controller.ts`
+`agenda.mode: column_list` runs List's days in columns. `rendering/list-columns-controller.ts`
 measures the days where they stand, `utils/list-columns.ts` decides on those heights alone what goes
-where, and `rendering/list-columns.ts` draws it, List's own rows throughout (`renderDay`). A card
-without the option draws what it always has until its viewer picks List in Columns; only a card
-whose menu could offer that makes a controller, which measures nothing but whether they fit. That choice is a pick beside the modes (`Picks.columns`), kept out of the
-configuration drawn but for List's lanes ([Mode Menu](/architecture-toolbar#mode-menu)): the controller
-asks for it (`listColumnsChoice`) and lets the days go to one
-column as on a narrow card, so the row read stays where it was.
+where, and `rendering/list-columns.ts` draws it, List's own rows throughout (`renderDay`). In List a
+card makes a controller only where its menu could offer Column List, and it measures nothing but whether
+the columns fit. A viewer's pick of either, and a card too narrow or too low for the columns, change the
+mode in the configuration drawn ([Mode Menu](/architecture-toolbar#mode-menu)); the controller goes on
+with one column, so the row read stays where it was.
 
-The columns come in two kinds. Kept to pages (`agenda.list.scroll: off`, a limit, `skip_first_events`,
+The columns come in two kinds. Kept to pages (`agenda.column_list.scroll: off`, a limit, `skip_first_events`,
 `latest_first`, no date navigation) they hold the card's page. All others scroll on without an end, which has
 [its own section](#columns-without-an-end); what follows holds for both but where it says so.
 
@@ -428,6 +427,10 @@ weeks use (`month-track.ts` › `MonthTrack`, told by a `TrackLine` that this on
 a right-to-left language). The scroll position is a column's number times that width, so nothing drawn is ever
 measured for it, and it is written by a move of the card's alone, never under a finger.
 
+- **Every column is as wide as the others,** whatever the card's width: `column_width`, larger where the reader's text
+  is (`utils/text-zoom.ts` › `textLengthIn`), and no wider than the card. `columnsIn` counts those that stand whole,
+  which ‹ and › turn by. What is left beside them shows as much of the next as it holds, under the one fade. The mode
+  has a line of its own, `COLUMNS_LINE`: one column and about a third of the next.
 - **Filled outward from one row** (`utils/columns-flow.ts`): downward after it, upward before it. The day the
   card opens on starts a column whichever way it is come to. A column before the reader is drawn once it is full;
   one after may be drawn while more is on its way, since nothing in view moves as it fills.

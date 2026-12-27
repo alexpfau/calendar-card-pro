@@ -85,21 +85,28 @@ describe('the mode a topic opens on', () => {
       0,
     ],
     ['List, for which an earlier version wrote everything', { list: lines }, {}, 1],
-    ['Day Cards where the card opens in them', { mode: 'day_cards', day_cards: lines }, {}, 2],
+    ['Day Cards where the card opens in them', { mode: 'day_cards', day_cards: lines }, {}, 3],
     [
       'all of Agenda where another mode than it opens in has the lines',
       { day_cards: lines },
       {},
       0,
     ],
-    ['all of Agenda over what only List has at all', { list: { columns: 'auto' } }, {}, 0],
+    [
+      'all of Agenda over what only Column List has at all',
+      { mode: 'column_list', column_list: { column_width: '300px' } },
+      {},
+      0,
+    ],
+    // Which takes what List has.
+    ['Column List over List’s lines', { mode: 'column_list', list: lines }, {}, 2],
     ['List on a card that opens in Grid', { list: lines }, { view: 'time_grid' }, 1],
   ])('is %s', async (_, agenda, rest, at) => {
     const editor = await topic(card(agenda, rest));
     expect(bar(editor).findIndex((each) => each.endsWith('*'))).toBe(at);
     // A page that opens on one mode says why.
     const why =
-      /this card sets more for (List|Day Cards), which it opens in, than for all of Agenda\./;
+      /this card sets more for (List|Column List|Day Cards), which it opens in, than for all of Agenda\./;
     expect(why.test(text($(editor, '.mode-line')))).toBe(at !== 0);
     // The next topic and another layout's way back open alike.
     await press(editor, 'also:grid');
@@ -125,14 +132,15 @@ describe('the mode a topic opens on', () => {
 });
 
 describe('the page of all of Agenda', () => {
-  it('has the few settings only Day Cards reads, which are written under them', async () => {
+  it('has the few settings one mode alone reads, which are written under it', async () => {
     const editor = await topic(card());
     await openPageOf(editor, 'layout:column.min_day_width');
     await changeField(editor, 'layout:column.min_day_width', 150);
     expect(lastConfig(editor)!.agenda).toEqual({ day_cards: { min_day_width: 150 } });
-    await changeField(editor, 'layout:list.columns', 'auto');
+    await openPageOf(editor, 'layout:list.column_width');
+    await changeField(editor, 'layout:list.column_width', '300px');
     expect(lastConfig(editor)!.agenda).toEqual({
-      list: { columns: 'auto' },
+      column_list: { column_width: '300px' },
       day_cards: { min_day_width: 150 },
     });
   });
@@ -140,7 +148,9 @@ describe('the page of all of Agenda', () => {
   it('names the modes that read a setting where not every one does', async () => {
     const editor = await topic(card(), 'events');
     await openPageOf(editor, 'events:location_font_size');
-    expect(factsOf(editor, 'events:location_font_size')).toContain('List · Day Cards');
+    expect(factsOf(editor, 'events:location_font_size')).toContain(
+      'List · Column List · Day Cards',
+    );
     expect(factsOf(editor, 'events:event_font_size').join()).not.toContain('Day Cards');
   });
 
@@ -156,7 +166,13 @@ describe('the page of all of Agenda', () => {
 
   it('writes a change for every mode, over none that has a line of its own', async () => {
     const editor = await topic(card({ event_gap: '4px', day_cards: { event_gap: '9px' } }));
-    expect(bar(editor)).toEqual(['All of Agenda *', 'List', 'Day Cards (1)', 'Summary']);
+    expect(bar(editor)).toEqual([
+      'All of Agenda *',
+      'List',
+      'Column List',
+      'Day Cards (1)',
+      'Summary',
+    ]);
     expect(text(setting(GAP))).toContain('Day Cards: 9px');
     await changeField(editor, GAP, '7px');
     expect(lastConfig(editor)!.agenda).toEqual({
@@ -185,7 +201,7 @@ describe('what Agenda opens in', () => {
     });
     await changeField(editor, PICKS, ['list', 'summary']);
     expect(lastConfig(editor)!.agenda).toEqual({ mode: 'summary', modes: ['list', 'summary'] });
-    await changeField(editor, PICKS, ['list', 'summary', 'day_cards']);
+    await changeField(editor, PICKS, ['list', 'column_list', 'summary', 'day_cards']);
     expect(lastConfig(editor)!.agenda).toEqual({ mode: 'summary' });
   });
 

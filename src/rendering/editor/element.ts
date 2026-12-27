@@ -221,13 +221,15 @@ import * as LanguageCodes from '../../translations/language-codes';
 import { configuredCalendarName } from '../../utils/calendar-names';
 import * as EntityColors from '../../utils/entity-colors';
 import * as Helpers from '../../utils/helpers';
-import { columnsLimit } from '../../utils/list-columns';
 import * as Logger from '../../utils/logger';
 import * as PersonPictures from '../../utils/person-pictures';
 import * as TemplateValues from '../../utils/template-values';
 import * as Templates from '../../utils/templates';
 import { filterMatchOf } from '../../utils/word-match';
 import * as ZoneLoader from '../../utils/zone-loader';
+
+/** Agenda's Column List, whose columns can scroll on past Days To Show. */
+const COLUMN_LIST = { layout: 'agenda', mode: 'column_list' } as const;
 
 /** The avatar's own stylesheet, shared with the card and `todos.js` (`todos/avatar.ts`). */
 const PROFILE_AVATAR_STYLES = avatarStyles(css);
@@ -11417,8 +11419,8 @@ export class CalendarCardProEditor extends LitElement {
   }
 
   /**
-   * Under Days To Show, that List in Columns doesn't go by it, on a card whose List has columns that
-   * scroll on.
+   * Under Days To Show, that Column List doesn't go by it where it scrolls on: on its own page, and on
+   * Agenda's of a card that opens in it.
    *
    * @param ctx - Schema context
    * @returns The line, or nothing
@@ -11427,11 +11429,16 @@ export class CalendarCardProEditor extends LitElement {
     const { workspace = ctx.view, place } = ctx;
     const scope = Workspace.scopeOf(workspace);
     if (scope !== 'agenda' && scope !== 'shared') return nothing;
-    if (place && (this._onlyApart || !Modes.readsLine('columns', place))) return nothing;
-    const config = LayoutLines.drawn(this._config!);
+    if (place && (this._onlyApart || place.mode !== COLUMN_LIST.mode)) return nothing;
+    if (!place && LayoutLines.opensIn('agenda', this._rawConfig!) !== COLUMN_LIST.mode) {
+      return nothing;
+    }
+    const config = LayoutLines.asDrawn(
+      this._config as unknown as Record<string, unknown>,
+      COLUMN_LIST,
+    ) as unknown as Types.Config;
     const { show, navigation } = Config.resolveToolbar(config);
     const endless =
-      (columnsLimit(config.list?.columns) ?? 1) > 1 &&
       ViewConfig.listScroll(config.list?.scroll) === 'auto' &&
       show &&
       navigation &&
@@ -20722,7 +20729,7 @@ export class CalendarCardProEditor extends LitElement {
               checked: each === mode,
             })),
             notes:
-              layout === 'agenda' && modes.length === 3
+              layout === 'agenda' && modes.length === modesOf('agenda').length
                 ? [
                     {
                       id: 'quick-setup-modes',

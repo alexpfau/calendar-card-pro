@@ -29,18 +29,6 @@ const COUNT_HOLD = 16;
 /** Kept free under every column where they scroll, for the line saying that a day goes on. */
 export const COLUMN_FOOT = 18;
 
-/**
- * The most columns `agenda.list.columns` allows.
- *
- * @param value - The option as written
- * @returns 1 to 4, no limit for `auto`, or undefined where nothing usable is written
- */
-export function columnsLimit(value: unknown): number | undefined {
-  if (value === 'auto') return Infinity;
-  const count = typeof value === 'string' ? Number(value) : value;
-  return typeof count === 'number' && [1, 2, 3, 4].includes(count) ? count : undefined;
-}
-
 /** The columns' own box: how wide it is, and what it keeps clear at each end. */
 export interface ColumnsBox {
   readonly width: number;

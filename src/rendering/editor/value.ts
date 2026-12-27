@@ -28,7 +28,6 @@ import * as ViewConfig from '../../config/view';
 import { DRAWN_VIEWS } from '../../config/views';
 import { TODO_DEFAULTS, resolveTodos } from '../../todos/config';
 import * as Helpers from '../../utils/helpers';
-import { columnsLimit } from '../../utils/list-columns';
 
 /**
  * Options stored as whole objects rather than option by option.
@@ -385,12 +384,7 @@ export function stripListDefaults(
       if (linesWritten(value) !== 1) result[key] = linesWritten(value);
     } else if (key === 'scroll') {
       if (value === 'off') result[key] = value;
-    } else if (key !== 'columns') result[key] = value;
-    else {
-      // Home Assistant's dropdown answers in text, and names what holds without a line.
-      const written = typeof value === 'string' ? columnsWritten(value) : value;
-      if (written !== NO_COLUMNS) result[key] = written;
-    }
+    } else result[key] = value;
   }
 
   return Object.keys(result).length > 0 ? result : undefined;
@@ -458,17 +452,8 @@ function sharedWeather(
   return Helpers.isConfigBlock(shared) ? shared : undefined;
 }
 
-/** What the form calls one column where no line says so, and viewers may turn columns on. */
-const NO_COLUMNS = 'one';
-
 /** How Day Cards arrange their days where no line says. */
 const ONE_ROW: Types.DayCardsArrange = 'strip';
-
-/** List's `columns` as it is written: `auto`, or a number. */
-function columnsWritten(value: string): unknown {
-  const most = columnsLimit(value);
-  return most === undefined || most === Infinity ? value : most;
-}
 
 /** What the form calls Summary's `lines: 0`, a day as long as its events need. */
 const ALL_LINES = 'all';
@@ -971,13 +956,13 @@ export function monthFormBlock(config: Readonly<Types.Config>): Record<string, u
 /**
  * Builds the `list:` block as the form should show it.
  *
- * List has no divergent defaults to fill in, and of its own keys only `columns` and Summary's `lines`
- * have a value where no line says one: one column, and one line. Agenda's two are every mode, and the
+ * List has no divergent defaults to fill in, and of its own keys only Summary's `lines`
+ * has a value where no line says one: one line. Agenda's two are every mode, and the
  * one it opens in, which a list of modes decides where no line names it. The workspace projection
  * resolves inherited field values separately.
  *
  * @param config - Merged configuration, defaults already applied
- * @returns The stored block, unprojected, with the columns and lines it draws, as the dropdowns name them
+ * @returns The stored block, unprojected, with the lines it draws, as the dropdown names them
  */
 export function listFormBlock(config: Readonly<Types.Config>): Record<string, unknown> {
   const block = (config.list ?? {}) as Record<string, unknown>;
@@ -987,7 +972,6 @@ export function listFormBlock(config: Readonly<Types.Config>): Record<string, un
     modes: modesOf('agenda'),
     ...block,
     lines: String(ViewConfig.linesOf(block.lines) || ALL_LINES),
-    columns: String(block.columns ?? NO_COLUMNS),
     // A bare `off` is a boolean in YAML, which no choice of the dropdown is.
     scroll: ViewConfig.listScroll(block.scroll),
   };

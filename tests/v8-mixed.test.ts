@@ -347,7 +347,13 @@ describe('each case, before the save and in what is saved', () => {
 
   it('every key only v8 has is in what is saved, on the card and full size', () => {
     const LAYOUT_TYPES = {
-      agenda: ['AgendaBlock', 'AgendaListBlock', 'AgendaSummaryBlock', 'AgendaDayCardsBlock'],
+      agenda: [
+        'AgendaBlock',
+        'AgendaListBlock',
+        'AgendaColumnListBlock',
+        'AgendaDayCardsBlock',
+        'AgendaSummaryBlock',
+      ],
       time_grid: ['TimeGridBlock', 'TimeGridDayBlock', 'TimeGridDaysBlock'],
       month: ['MonthBlock', 'MonthModeBlock', 'MonthWeeksBlock', 'MonthDayListBlock'],
       year: ['YearBlock', 'YearPlannerBlock', 'YearMonthColumnsBlock', 'YearModeBlock'],

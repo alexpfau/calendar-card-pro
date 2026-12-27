@@ -1,5 +1,5 @@
 /**
- * Whether List has room for its days in columns: the one answer the menu's row for them, the card's
+ * Whether Column List has room for its days in columns: the one answer the menu's row for them, the card's
  * form and the columns themselves go by, whether columns are drawn, left for one or were never asked for.
  *
  * It depends on what no drawing of the card changes, and is asked again as one of these moves:
@@ -26,19 +26,19 @@ export const PANEL_HEIGHT = 'calc(100svh - var(--header-height, 56px))';
 
 /** What the answer asks of the card. */
 export interface ColumnsFitHost {
+  /** Whether the list is to be Column List, which one without the room draws as List. */
+  asksColumnList(): boolean;
   /** The author's configuration, the same object whatever a viewer picks. */
   authoredConfig(): Types.Config;
   /** The calendar's width once List draws columns, a sidebar that stays beside them already off it. */
   columnsPx(): number;
   config(): Types.Config;
-  /** The configuration as List would be drawn from it, whatever Agenda draws now. */
-  listConfig(): Types.Config;
+  /** The configuration as Column List would be drawn from it, whatever Agenda draws now. */
+  columnListConfig(): Types.Config;
   holdsSectionsSlot(): boolean;
   /** Whether a dashboard's panel gives the card the screen. */
   inPanelView(): boolean;
   isExpanded(): boolean;
-  /** Whether this device picked the columns or one, or undefined where it follows the card. */
-  listColumnsChoice(): boolean | undefined;
   renderRoot(): HTMLElement | DocumentFragment;
   requestUpdate(): void;
   shadowRoot(): ShadowRoot | null;
@@ -98,7 +98,7 @@ export class ColumnsFit {
    * another than it was drawn with.
    *
    * @param beside - Whether the columns stand side by side now
-   * @param elsewhere - Whether Agenda draws another mode now, whose own sizes say nothing of List's
+   * @param elsewhere - Whether Agenda draws Day Cards or its Summary, whose own sizes say nothing of List's
    * @returns Whether anything is laid out to judge by
    */
   judge(beside: boolean, elsewhere = false): boolean {
@@ -118,10 +118,14 @@ export class ColumnsFit {
         card,
         area,
         this._taken.roomPx,
-        { held: this._fits === true, drawn: beside },
+        {
+          held: this._fits === true,
+          drawn: beside,
+          coming: this._fits === true && !beside && ViewConfig.isColumnList(this._host.config()),
+        },
         // Without the picks: the lanes that come back as columns are given up are no other card.
         [this._host.authoredConfig(), px, this._host.isExpanded()],
-        this._host.listColumnsChoice(),
+        this._host.asksColumnList(),
       );
     }
     const was = this.fits;
@@ -136,7 +140,9 @@ export class ColumnsFit {
 
   /** What the events area could take, whatever form the card has now. */
   private _available(card: HTMLElement, area: HTMLElement, elsewhere: boolean) {
-    const config = elsewhere ? this._host.listConfig() : this._host.config();
+    const drawnFrom = this._host.config();
+    const config =
+      ViewConfig.isColumnList(drawnFrom) && !elsewhere ? drawnFrom : this._host.columnListConfig();
     const size = columnsSize(this._host, config);
     const given = this._host.holdsSectionsSlot();
     const panel = this._host.inPanelView() && size.height === 'auto';
@@ -162,8 +168,11 @@ export class ColumnsFit {
       area,
       fixed ? this._room.aroundPx(area, roomPx) : null,
     );
-    // A cap from outside, a theme's or card-mod's, shows only on List's own area.
-    const drawn = elsewhere ? 'none' : getComputedStyle(area).maxHeight;
+    // A cap from outside, a theme's or card-mod's, shows only on List's own area, and there only where
+    // List has none of its own that Column List has not.
+    const { max_height: listMost } = ViewConfig.resolveEffectiveConfig(drawnFrom, 'list');
+    const isListsOwn = listMost !== list.max_height;
+    const drawn = elsewhere || isListsOwn ? 'none' : getComputedStyle(area).maxHeight;
     const drawnPx = drawn.endsWith('px') ? computedPx(drawn) : null;
     for (const px of [ownPx, mostPx, drawnPx]) {
       if (px !== null) roomPx = Math.min(roomPx, Math.floor(px));
