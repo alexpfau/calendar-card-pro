@@ -1346,6 +1346,8 @@ a press [edits it in place](#editing-in-place), and its **ⓘ** opens its detail
   [**Priority** and **Assigned to**](#assignees-priority) where the list takes them, each a tile
   of its own that leads with an icon, its name at the start and its value at the end. **Delete**
   stays at the foot. The add form takes the same order, without the ring.
+- A web address in the notes is a link, which opens in a new tab. Press anywhere beside it to edit the
+  notes; with the keyboard, press the **Edit** button that shows once **Tab** reaches it.
 - A due already set, from a pressed day or in Details, is that one tile: press it to change the
   date or the time, and press the due at the foot of what opens to fold it again; folding saves
   nothing. It opens by itself where a list requires a time that is missing or that the form

@@ -22,6 +22,7 @@ import {
   key,
   lastPopoverParams,
   mount,
+  notesIn,
   text,
   useMoveCard,
 } from './helpers/todo-move-card';
@@ -134,7 +135,7 @@ describe('a card that reads the line', () => {
 
   it('keeps the line when its details save new notes, and shows them without it', async () => {
     const { at, root, press, type } = await details('p1', { config: READS, chores: ITEMS });
-    expect(root.querySelector<HTMLTextAreaElement>('textarea.notes')!.value).toBe('Kitchen sink');
+    expect(notesIn(root)).toBe('Kitchen sink');
     await type('textarea.notes', 'Bathroom');
     await press('Save');
     expect(updates(at)).toEqual([{ item: 'p1', description: `Bathroom\n${LINE}` }]);
@@ -170,7 +171,7 @@ describe('a card that reads the line', () => {
     document.body.appendChild(element);
     await settle([element, card]);
     const root = element.shadowRoot!;
-    expect(root.querySelector<HTMLTextAreaElement>('textarea.notes')!.value).toBe('Bathroom');
+    expect(notesIn(root)).toBe('Bathroom');
     at.fake.push(CHORES, [...CHORE_ITEMS, { ...PLUMBER, description: `Kitchen and tap\n${LINE}` }]);
     await settle([element, card]);
     [...root.querySelectorAll<HTMLButtonElement>('button')]
@@ -214,7 +215,7 @@ describe('a card that reads the line', () => {
       config: READS,
       chores: [...CHORE_ITEMS.filter((item) => item !== DUST), line],
     });
-    expect(root.querySelector<HTMLTextAreaElement>('textarea.notes')!.value).toBe('');
+    expect(notesIn(root)).toBe('');
     await pick('todo.shopping');
     // No notes of its own to lose, only its line: the move says what goes (DESIGN A3).
     const said = text(root.querySelector('.todo-move-line'));
