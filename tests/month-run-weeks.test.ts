@@ -1073,6 +1073,127 @@ describe('a list under the weeks of a card that is wide itself', () => {
     );
   });
 
+  /** The weeks a wide month shows, by their first days. */
+  const wideWeeks = (card: CardUnderTest) =>
+    cells(card, '.month-week:not([aria-hidden])').map((week) =>
+      keyOf(week.querySelector('.month-day')!),
+    );
+  /** A page of weeks holds that day, whose own week it may start with. */
+  const holds = (card: CardUnderTest, day: string) =>
+    cells(card, '.month-week:not([aria-hidden]) .month-day').map(keyOf).includes(day);
+  /** The lists closed again at once, with whatever is on its way. */
+  const closeAtOnce = async (card: CardUnderTest, after: number) => {
+    await settle(card, after);
+    $(card, '[aria-controls="todo-sidebar"]').click();
+    await settle(card);
+  };
+
+  it.each([1, 2, 4])(
+    'comes back to the week of the day read, at rest or not, with %i weeks',
+    async (count) => {
+      lab.areaPx = 900;
+      for (const after of [0, 30, REST]) {
+        const card = await withLists({ mode: 'weeks', weeks: count });
+        await toggleLists(card);
+        await read(card, '2026-11-19', '2026-11-25');
+        await closeAtOnce(card, after);
+        expect([after, form(card), holds(card, '2026-11-25')]).toEqual([after, 'wide', true]);
+        await settle(card, REST);
+        expect(holds(card, '2026-11-25')).toBe(true);
+        document.body.replaceChildren();
+        localStorage.clear();
+      }
+    },
+  );
+
+  it.each([1, 2])(
+    'and where the events of that day are still on their way, with %i weeks',
+    async (count) => {
+      lab.areaPx = 900;
+      const card = await withLists({ mode: 'weeks', weeks: count });
+      let answer = () => {};
+      lab.gate = new Promise((resolve) => (answer = resolve));
+      await toggleLists(card);
+      await read(card, '2026-11-19', '2026-12-16');
+      await closeAtOnce(card, 975);
+      const drawn: unknown[] = [[form(card), wideWeeks(card)[0]]];
+      answer();
+      await settle(card, REST);
+      drawn.push([form(card), wideWeeks(card)[0]]);
+      expect(drawn).toEqual([
+        ['wide', '2026-12-14'],
+        ['wide', '2026-12-14'],
+      ]);
+      expect(words($(card, '.toolbar-month-text'))).toBe('December 2026');
+    },
+  );
+
+  it('comes back to the whole month of the day read in Full Month', async () => {
+    lab.areaPx = 900;
+    const card = await withLists({ mode: 'full_month' });
+    await toggleLists(card);
+    await read(card, '2026-11-19', '2026-12-16');
+    await closeAtOnce(card, 30);
+    await settle(card, REST);
+    expect(words($(card, '.toolbar-month-text'))).toBe('December 2026');
+    expect(keyOf(cells(card)[0] ?? $(card, '.month-day'))).toBe('2026-11-30');
+  });
+
+  it('leaves a Full Month as tall as it is, whatever the screen, and other modes under its cap', async () => {
+    lab.areaPx = 900;
+    const heights: Record<string, unknown> = {};
+    for (const [name, month] of Object.entries({
+      full: { mode: 'full_month' },
+      capped: { mode: 'full_month', card_max_height: '700px' },
+      written: { mode: 'full_month', card_height: '640px' },
+      weeks: { mode: 'weeks' },
+      list: { mode: 'day_list' },
+    })) {
+      const card = await withLists(month);
+      const closed = card._cardSize('month');
+      await toggleLists(card);
+      expect(form(card)).toBe('under');
+      heights[name] = [closed.height, closed['max-height'] ?? null, card._cardSize('month').height];
+      document.body.replaceChildren();
+      localStorage.clear();
+    }
+    const cap = 'min(760px, 100svh - 72px)';
+    expect(heights).toEqual({
+      full: ['760px', 'none', '760px'],
+      capped: ['760px', '700px', 'min(760px, 700px)'],
+      written: ['640px', 'none', '640px'],
+      weeks: [cap, null, cap],
+      list: [cap, null, cap],
+    });
+    // One narrow by a line of its own has no Full Month to come back to.
+    const own = await mount({ mode: 'full_month', min_day_width: 120 }, 800);
+    expect([form(own), own._cardSize('month').height]).toEqual(['under', cap]);
+  });
+
+  it('goes on saying that weeks scrolled to are on their way as the lists open', async () => {
+    lab.areaPx = 900;
+    // A week 100 px tall, and what is seen of the next.
+    lab.trackPx = 132;
+    const card = await withLists({ mode: 'weeks', weeks: 1 });
+    let answer = () => {};
+    lab.gate = new Promise((resolve) => (answer = resolve));
+    for (let week = 0; week < 6; week += 1) {
+      const track = $(card, '.month-track');
+      track.scrollTop += 100;
+      track.dispatchEvent(new Event('scroll'));
+      await settle(card, 16);
+    }
+    lab.trackPx = 600;
+    $(card, '[aria-controls="todo-sidebar"]').click();
+    await settle(card, REST);
+    expect(form(card)).toBe('under');
+    expect(card._pages.pageRequested).toBe('2026-12-28');
+    expect(card.isLoading).toBe(true);
+    answer();
+    await settle(card, REST);
+    expect([card._pages.pageShown, card.isLoading]).toEqual(['2026-12-28', false]);
+  });
+
   it.each([
     { mode: 'day_list', scroll: 'off' },
     { mode: 'full_month', scroll: 'off' },
@@ -1086,7 +1207,7 @@ describe('a list under the weeks of a card that is wide itself', () => {
     expect(form(card)).toBe('one day');
     // A long one scrolls there as beside the weeks, and ends in no "+N more".
     expect(card.shadowRoot!.querySelector('.month-day-list-rows.scrolls')).not.toBeNull();
-    if (month.mode === 'day_list') expect(card._cardSize('month')).toEqual(height);
+    expect(card._cardSize('month').height).toBe(height.height);
   });
 
   it('cuts one day off with "+N more" where the weeks leave it no room, or the card is narrow', async () => {
@@ -1127,6 +1248,27 @@ describe('a list under the weeks of a card that is wide itself', () => {
     }
     expect(forms).toEqual(['330 under', '310 under', '300 one day']);
   });
+
+  it.each(['day_list', 'weeks'])(
+    'stays as it scrolls at a height it holds as the lists open and close: %s',
+    async (mode) => {
+      lab.areaPx = 420;
+      const card = await withLists({ mode, ...(mode === 'weeks' && { weeks: 1 }) });
+      const scrolls = () => [
+        form(card),
+        card.shadowRoot!.querySelector('[data-scrolls]') !== null || form(card) !== 'wide',
+      ];
+      const closed = scrolls();
+      // Less than such a list needs to begin with, and more than it needs to stay.
+      await sized(card, 820, 312);
+      expect(scrolls()).toEqual(closed);
+      await toggleLists(card);
+      expect(form(card)).toBe('under');
+      await toggleLists(card);
+      await settle(card, REST);
+      expect(scrolls()).toEqual(closed);
+    },
+  );
 
   it('goes by the one wide line, read off the card, and keeps the day read across it', async () => {
     lab.areaPx = 900;
