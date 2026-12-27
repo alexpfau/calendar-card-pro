@@ -326,9 +326,12 @@ export class SwipeController {
     this._play(arrive(element, offset));
   }
 
-  /** What stands under the toolbar's row now: read before a change, it says afterwards what is new. */
+  /**
+   * What stands under the toolbar's row now: read before a change, it says afterwards what is new. Null
+   * on a card not drawn yet, as one at full size that opens on a day.
+   */
   get body(): HTMLElement | null {
-    return this._host.renderRoot().querySelector<HTMLElement>(BODY);
+    return this._host.renderRoot()?.querySelector<HTMLElement>(BODY) ?? null;
   }
 
   /** Whether a change of view is on its way in, its first frame still to come included. */

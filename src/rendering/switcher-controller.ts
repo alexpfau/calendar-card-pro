@@ -347,8 +347,7 @@ export class SwitcherController {
       this._host.forgetMonth();
     }
     // To-dos, or a layout from the To-dos view, switches the body; a layout then goes on to be
-    // chosen as ever, the one already asked for included. The body arrives once (`_showTodos`);
-    // the layout does not animate on top of it.
+    // chosen as ever, the one already asked for included. Both ask for one arrival.
     const fromTodos = this._host.todosAsked();
     if (view === 'todos' || fromTodos) {
       this._host.showTodosBody(view === 'todos', side);
@@ -368,7 +367,7 @@ export class SwitcherController {
         change?.();
         this._host.settleShown();
       },
-      { side, fade: !fromTodos, ...(openedDay && { day: openedDay }) },
+      { side, fade: true, ...(openedDay && { day: openedDay }) },
     );
     Logger.debug(`Switched to ${view}`);
   }
