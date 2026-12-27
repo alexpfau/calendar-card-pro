@@ -64,17 +64,32 @@ export function fakeDialogManager(levels: boolean) {
   });
 
   return {
-    /** The dialogs it takes to be open, the last opened last. */
-    open: () => stack.map(({ tag }) => tag),
+    /**
+     * Goes to another page, as Home Assistant's `navigate` does: its own dialogs close first, and
+     * one of the card's has no say in it.
+     */
+    navigate(path: string, replace = false): void {
+      const state = { from: location.pathname };
+      if (replace) history.replaceState(state, '', path);
+      else history.pushState(state, '', path);
+      window.dispatchEvent(new CustomEvent('location-changed', { detail: { replace } }));
+    },
     /** Opens a dialog, as `show-dialog` has it do. */
-    async show<T extends Dialog>(tag: string, params: unknown, hass: unknown): Promise<T> {
-      while (now()?.dialog && !stack.length) await TICK();
-      const level = levels && stack.length && now()?.dialogData ? now() : undefined;
-      stack.push({ tag, ...(level && { level }) });
-      if (now()?.dialog || level) history.replaceState({ dialog: tag }, '');
-      else {
-        history.replaceState({ ...now(), opensDialog: true }, '');
-        history.pushState({ dialog: tag }, '');
+    async show<T extends Dialog>(
+      tag: string,
+      params: unknown,
+      hass: unknown,
+      addHistory = true,
+    ): Promise<T> {
+      if (addHistory) {
+        while (now()?.dialog && !stack.length) await TICK();
+        const level = levels && stack.length && now()?.dialogData ? now() : undefined;
+        stack.push({ tag, ...(level && { level }) });
+        if (now()?.dialog || level) history.replaceState({ dialog: tag }, '');
+        else {
+          history.replaceState({ ...now(), opensDialog: true }, '');
+          history.pushState({ dialog: tag }, '');
+        }
       }
       const element = elements.get(tag) ?? (document.createElement(tag) as Dialog);
       if (!elements.has(tag)) element.addEventListener('dialog-closed', closed);

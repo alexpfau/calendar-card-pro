@@ -175,7 +175,8 @@ popover to open at.
 `day-history.ts` holds one `DayHistory` per page. An opened day adds one entry to the browser's
 history, at the same address, and that entry is the truth: wherever the browser lands, each card
 shows the day the entry, or one under it, stands for, or none. A card hands it a `HistoryDay`: whether
-it is on the page, how its day is shown again and how it is hidden.
+it is on the page, how its day is shown again and how it is hidden. A dialog of the card's is a level
+like a day's; what differs for it is [below](#a-dialog-the-browsers-back).
 
 - **An entry is added on the press alone,** never while a Back is answered. A browser takes one
   added unasked for a trap and skips it, and the next Back leaves the dashboard. Where a dialog
@@ -203,43 +204,47 @@ it is on the page, how its day is shown again and how it is hidden.
   reload on another view leaves entries behind it (`resume`).
 - **`from` on the entry is the page itself,** so the back arrow of a subview opened from a bookmark
   closes the day rather than leaving. What was written into the address while the day was open is
-  kept on the way back (`_keepSearch`), before anything on the page reads it, as Home Assistant does
-  for its dialogs. On the browser's own Back that needs the Navigation API, and isn't done
-  in full size, where a dialog over the day may have taken its entry over, address and all.
+  kept on the way back (`_keepSearch`), as Home Assistant does for its dialogs: before anything on the page
+  reads it in WebKit, which asks a window's capturing listeners first, and in the order the listeners came
+  in Chromium. On the browser's own Back that needs the Navigation API.
 - **A page swapped for another** by the card's own `navigate` with `navigation_replace`, or left by
   its `back` action, waits until every day open on it is stepped back over (`leaving`). A swap by anything else leaves the entry,
   and one later Back shows the dashboard once more.
-- **At full size** the day is a level inside a dialog of Home Assistant's. Its entry and full size's
-  own are marked `dialogData`, which Home Assistant hands to the dialog from 2027.1 on
-  (`closeDialog(state)`, `frameKeepsOpen`); before that a day there has no entry. Full size closing
-  takes both (`frameCloses`).
 - **Cards are held weakly,** since a wall tablet's dashboard is rebuilt for weeks.
 
 `tests/day-history.test.ts` runs these against a stand-in for the browser's history, which fails a
 test that adds an entry while a Back is answered, and which counts a frame's steps as a browser does.
 
-### A Dialog That Stays
+### A Dialog & the Browser's Back
 
-Home Assistant keeps one entry for the dialogs it has open, and a Back has left it before
-`closeDialog` is asked. Where the dialog stays (`false`: a question, a save, a date picker or a menu
-was closed, or a write is under way), or where another of the card's lies under it, the shell's
-`closeDialog` has `interaction/dialog-back.ts` go forward onto that entry again. No entry is added, so
-there is none for a browser to skip.
+The shell every dialog shares (`popover-shell.ts`) hands each opening of one to `DayHistory` as a level
+(`modal`), and the card asks Home Assistant's dialog manager for no entry of its own
+(`addHistory: false`). So a Back closes what is open from the inside out, an entry each: a popover, the
+Day Panel under it, a day of the card in full size, full size, a day opened on the page.
 
-- **A dialog over another closes on the entry,** as by its own Close, and Home Assistant hands the entry
-  to the one under it. By its own answer to a Back it would add a new one, which Chromium skips: the
-  next Back then left Home Assistant with the Day Panel or full size still open.
-- **A dialog that closes alone** is left to Home Assistant, step for step.
-- **Until the page has arrived, `history.back` and `history.pushState` are held** for the calls Home
-  Assistant would answer the step with: it steps back from any dialog's entry it comes to, and from
-  2027.1 on adds one for a dialog that stays over a level of another's. Its `popstate` listener can't
-  be kept from hearing: a browser asks a window's listeners in their order, whatever their phase, and
-  Home Assistant's is the first. Both calls are the browser's again a moment later, or after a second
-  where it never arrives.
-- **Each dialog answers in `_answerBack`,** never by overriding `closeDialog`.
+- **A dialog may stay as it is asked,** having closed something inside it: a question, a save that waits
+  for the calendar, a field's date picker, a menu, or nothing while a write is under way. The page then
+  goes forward onto the entry just left (`_closeAbove`). None is added, and none of the browser's own
+  functions is replaced.
+- **A level is an opening, not an element.** Home Assistant keeps one element per kind of dialog, and
+  another card may open its own event in it. An answer meant for the first closes nothing then.
+- **It never stays over another page.** Where the browser itself went to one, by a jump over several
+  entries or two Backs in a tenth of a second, the dialog closes whatever it holds (`_leaveBehind`). A
+  write goes on, and where it fails Home Assistant's notice says so (`_failedUnseen`).
+- **A page navigated to asks first** (`location-changed`), as Home Assistant asks its own dialogs, of
+  which it knows none here. Where one stays, the address is put back before anything is drawn.
+- **A dialog's entry is stepped off without proof,** as Home Assistant does for its own: no frame under a
+  modal is pressed.
+- **Pressed again before the page is on that entry,** the browser lands further back. That is the next
+  Back, which has one thing to close, not two (`_landed`).
+- **Over a dialog of Home Assistant's own** the card's has the manager's entry, since Home Assistant steps
+  back from the entry of any dialog it comes to. It is only watched for another page. Home Assistant's
+  dialog over the card's needs nothing: it has an entry over theirs.
 
-`tests/dialog-back.test.ts` holds this against Home Assistant's dialog manager as of 2026.5 and of
-2027.1 (`tests/helpers/fake-dialog-manager.ts`).
+What asks which (`Asked`): a Back closes what is open inside first (`_closeInside`), a page navigated to
+doesn't wait for a menu, and a page already gone closes everything. `tests/dialog-back.test.ts` holds
+this with the real dialogs against a stand-in for Home Assistant's dialog manager
+(`tests/helpers/fake-dialog-manager.ts`).
 
 ## 🪟 The Event Popover
 
@@ -250,11 +255,11 @@ and borrows nothing from its frontend beyond the public dialog contract.
 - **The contract.** The card fires `show-dialog` with the popover's tag
   (`calendar-card-pro-event-popover`, `calendar-card-pro-dev-event-popover` in the dev build), and
   Home Assistant's dialog manager creates it. `showDialog` arrives before the element is attached,
-  so `showModal()` runs in `updated()`. `closeDialog()` must return a plain boolean, which the
-  manager does not await; `false` keeps the popover open.
+  so `showModal()` runs in `updated()`. `closeDialog()` returns a plain boolean; `false` keeps the
+  popover open. Home Assistant asks it only for a dialog it holds an entry for.
 - **Saving.** Changes are a draft (`popover-model.ts`) written only by Save, Add for a new event,
   or Return in the title. Every other close throws the draft away: Cancel, Escape, Back
-  (`closeDialog()`), Close, and a press that starts and ends on the backdrop. A write in progress
+  (`_hide`), Close, and a press that starts and ends on the backdrop. A write in progress
   makes the panel `inert` and refuses every close.
 - **Repeating events.** Save and Delete stay disabled until a scope is picked. They use the
   same faded footer style as disabled Add and Save in a to-do popover, without a hover or press

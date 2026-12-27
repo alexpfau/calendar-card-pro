@@ -2,6 +2,7 @@
  * The browser's Back and the dialogs of the card's: every Back is the dialog's while one is open,
  * from the inside out, and leaves nothing behind that another would land on.
  */
+import { html } from 'lit';
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 
 import { answerNullForFocusElsewhere } from './helpers/active-element';
@@ -10,7 +11,7 @@ import { FakeHistory, fakeHistory } from './helpers/fake-history';
 import type * as Types from '../src/config/types';
 import { type HistoryDay, dayHistory } from '../src/interaction/day-history';
 import type { PopoverParams } from '../src/interaction/popover-model';
-import type { DayPanelParams } from '../src/rendering/day-panel';
+import type { DayPanelParams, DayPanelSource } from '../src/rendering/day-panel';
 import {
   DATE_PICKER_TAG,
   DAY_PANEL_TAG,
@@ -37,14 +38,9 @@ type Dialog = HTMLElement & {
 type Popover = Dialog & {
   _update(changes: object): void;
   _ask(phase: 'update' | 'delete'): void;
-  _requestClose(mode: 'save'): boolean;
+  _requestClose(mode: 'save' | 'discard'): boolean;
   readonly _phase: string;
 };
-
-const RELEASES: Array<[string, boolean]> = [
-  ['2026.5', false],
-  ['2027.1', true],
-];
 
 const BEN = { id: 'calendar.ben', name: 'Ben', color: 'rgb(51, 102, 204)' };
 const ANNA = { id: 'calendar.anna', name: 'Anna', color: 'rgb(204, 51, 102)' };
@@ -61,12 +57,9 @@ class FrameCard extends HTMLElement {
   dayOpen = false;
   day: HistoryDay = {
     isConnected: () => this.isConnected,
-    inFullSize: () => true,
-    dialogLevels: () => true,
     showAgain: () => void (this.dayOpen = true),
     hide: () => void (this.dayOpen = false),
   };
-  readonly dayInHistory = this.day;
   constructor() {
     super();
     this.attachShadow({ mode: 'open' }).append(document.createElement('dialog'));
@@ -94,8 +87,6 @@ const step = async (steps: number): Promise<void> => {
   await settle();
   // A browser skips what is added as it is answered, and the next one leaves the dashboard.
   expect(added).not.toHaveBeenCalled();
-  expect(Object.keys(browser)).not.toContain('back');
-  expect(Object.keys(browser)).not.toContain('pushState');
 };
 const back = (): Promise<void> => step(-1);
 
@@ -116,13 +107,26 @@ async function expectNothingLeft(dialogs: Dialog[]): Promise<void> {
   expect(browser.state).not.toHaveProperty('dialog');
 }
 
+/** What the Day Panel draws, its one row named. */
+const source = (row: string): DayPanelSource => ({
+  rows: () => html`<div class="row">${row}</div>`,
+  titleFit: () => ({ cutLines: 1, capped: false, oneLine: false }),
+  styles: () => ({}),
+  attach: () => () => undefined,
+  activate: () => undefined,
+});
+
 /** Home Assistant on the dashboard; `answer` is what its calendars and its writes wait for. */
-function page(levels: boolean) {
+function page(levels = true) {
   const manager = fakeDialogManager(levels);
-  let answer: (() => void) | undefined;
+  let answer: ((refused?: object) => void) | undefined;
   let holds = false;
   const waits = <T>(value: T): Promise<T> =>
-    holds ? new Promise((resolve) => (answer = () => resolve(value))) : Promise.resolve(value);
+    holds
+      ? new Promise((resolve, reject) => {
+          answer = (refused) => (refused ? reject(refused) : resolve(value));
+        })
+      : Promise.resolve(value);
   const row = {
     ...ENTRY,
     rrule: null,
@@ -141,7 +145,9 @@ function page(levels: boolean) {
     ),
   } as unknown as Types.Hass;
   const show = async <T extends Dialog>(tag: string, params: unknown): Promise<T> => {
-    const dialog = await manager.show<T & { showDialog(): void }>(tag, params, hass);
+    // As the card asks for it (`_showDialog`).
+    const over = Boolean((history.state as { dialog?: unknown } | null)?.dialog);
+    const dialog = await manager.show<T & { showDialog(): void }>(tag, params, hass, over);
     await settle();
     expect(isOpen(dialog)).toBe(true);
     return dialog;
@@ -149,8 +155,8 @@ function page(levels: boolean) {
   return {
     manager,
     hold: () => void (holds = true),
-    answer: async () => {
-      answer?.();
+    answer: async (refused?: object) => {
+      answer?.(refused);
       await settle();
     },
     details: (entry: object = {}) =>
@@ -193,13 +199,7 @@ function page(levels: boolean) {
       }),
     dayPanel: () =>
       show(DAY_PANEL_TAG, {
-        source: {
-          rows: () => '',
-          titleFit: () => ({ cutLines: 1, capped: false, oneLine: false }),
-          styles: () => ({}),
-          attach: () => vi.fn(),
-          activate: vi.fn(),
-        },
+        source: source('Dentist'),
         title: 'Tuesday',
         dark: false,
         language: 'en',
@@ -232,18 +232,38 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-describe.each(RELEASES)('a Back in Home Assistant %s', (_release, levels) => {
-  const SERIES = { rrule: 'FREQ=DAILY', recurrence_id: '20261103T160000' };
+const SERIES = { rrule: 'FREQ=DAILY', recurrence_id: '20261103T160000' };
+
+type Page = ReturnType<typeof page>;
+
+/** An event's details asking whether to delete one or all. */
+async function asking(on: Page): Promise<Popover> {
+  const popover = await on.details(SERIES);
+  popover._ask('delete');
+  await settle();
+  return popover;
+}
+
+/** An event's details whose change is on its way to the calendar. */
+async function writing(on: Page): Promise<Popover> {
+  const popover = await on.details();
+  popover._update({ summary: 'Swim lesson' });
+  popover._requestClose('save');
+  on.hold();
+  await settle(0);
+  return popover;
+}
+
+const asks = (popover: Popover): boolean => !!popover.shadowRoot!.querySelector('.ask');
+
+describe('the browser’s Back and an open dialog', () => {
   /** What a Back closes inside an event's details, and what says that it is open. */
-  const inside: Array<
-    [string, (on: ReturnType<typeof page>) => Promise<[Popover, () => unknown]>]
-  > = [
+  const inside: Array<[string, (on: Page) => Promise<[Popover, () => unknown]>]> = [
     [
       'the question which events are meant',
       async (on) => {
-        const popover = await on.details(SERIES);
-        popover._ask('delete');
-        return [popover, () => popover.shadowRoot!.querySelector('.ask')];
+        const popover = await asking(on);
+        return [popover, () => asks(popover)];
       },
     ],
     [
@@ -278,7 +298,7 @@ describe.each(RELEASES)('a Back in Home Assistant %s', (_release, levels) => {
   ];
 
   it.each(inside)('closes %s, the next the details, and the next leaves', async (_what, start) => {
-    const [popover, there] = await start(page(levels));
+    const [popover, there] = await start(page());
     await settle();
     expect(there()).toBeTruthy();
     await back();
@@ -289,21 +309,17 @@ describe.each(RELEASES)('a Back in Home Assistant %s', (_release, levels) => {
   });
 
   it.each(inside)('leaves no entry once %s was closed and then Cancel', async (_what, start) => {
-    const [popover] = await start(page(levels));
+    const [popover] = await start(page());
     await settle();
     await back();
-    popover.closeDialog();
+    popover._requestClose('discard');
     await settle();
     await expectNothingLeft([popover]);
   });
 
   it('waits with the details for a write under way, however often it is pressed', async () => {
-    const on = page(levels);
-    const popover = await on.details();
-    popover._update({ summary: 'Swim lesson' });
-    popover._requestClose('save');
-    on.hold();
-    await settle(0);
+    const on = page();
+    const popover = await writing(on);
     for (let times = 0; times < 3; times += 1) {
       await back();
       expect([isOpen(popover), popover._phase, browser.path]).toEqual([true, 'saving', '/home']);
@@ -316,43 +332,79 @@ describe.each(RELEASES)('a Back in Home Assistant %s', (_release, levels) => {
     await expectNothingLeft([popover]);
   });
 
-  it.each<[string, (on: ReturnType<typeof page>) => Promise<Dialog>]>([
+  it.each<[string, (on: Page) => Promise<Dialog>]>([
     ['search', (on) => on.search()],
     ['the date picker', (on) => on.datePicker()],
     ['the Day Panel', (on) => on.dayPanel()],
     ['full size', async (on) => (await on.fullSize()).overlay],
   ])('closes %s, and the next leaves', async (_what, start) => {
-    const dialog = await start(page(levels));
+    const dialog = await start(page());
     await back();
     expect([isOpen(dialog), browser.path]).toEqual([false, '/home']);
     await expectNothingLeft([dialog]);
   });
 
-  it('closes what is open over another first, adding no entry for the one under it', async () => {
-    const on = page(levels);
+  it('closes what is open over another first, one at a time', async () => {
+    const on = page();
     const { overlay, card } = await on.fullSize();
     const panel = await on.dayPanel();
-    const popover = await on.details(SERIES);
-    popover._ask('delete');
-    await settle();
-    const all = [overlay, panel, popover];
+    const all = [overlay, panel, await asking(on)];
     const steps: unknown[] = [];
     for (let times = 0; times < 4; times += 1) {
       await back();
-      steps.push([all.filter(isOpen).length, on.manager.open().length, browser.path]);
+      steps.push([all.filter(isOpen).length, browser.path]);
     }
     expect(steps).toEqual([
-      [3, 3, '/home'],
-      [2, 2, '/home'],
-      [1, 1, '/home'],
-      [0, 0, '/home'],
+      [3, '/home'],
+      [2, '/home'],
+      [1, '/home'],
+      [0, '/home'],
     ]);
     expect(card.isConnected).toBe(false);
     await expectNothingLeft(all);
   });
 
+  it('closes the details over a day in full size, a menu over the day, the day, then full size', async () => {
+    const on = page();
+    const { overlay, card } = await on.fullSize();
+    const menu = card.shadowRoot!.querySelector('dialog')!;
+    card.openDay();
+    await settle();
+    const popover = await asking(on);
+    const steps: unknown[] = [];
+    const press = async (): Promise<void> => {
+      await back();
+      steps.push([asks(popover), isOpen(popover), menu.open, card.dayOpen, isOpen(overlay)]);
+    };
+    await press();
+    await press();
+    menu.showModal();
+    await press();
+    await press();
+    await press();
+    expect(steps).toEqual([
+      [false, true, false, true, true],
+      [false, false, false, true, true],
+      [false, false, false, true, true],
+      [false, false, false, false, true],
+      [false, false, false, false, false],
+    ]);
+    await expectNothingLeft([popover, overlay]);
+  });
+
+  it('takes a day in full size along, however full size closes', async () => {
+    const { overlay, card } = await page().fullSize();
+    card.openDay();
+    await settle();
+    expect(browser.index).toBe(3);
+    (overlay as unknown as { _dismiss(): boolean })._dismiss();
+    await settle();
+    expect(browser.index).toBe(1);
+    await expectNothingLeft([overlay]);
+  });
+
   it('closes a menu of the card in full size before full size', async () => {
-    const { overlay, card } = await page(levels).fullSize();
+    const { overlay, card } = await page().fullSize();
     const menu = card.shadowRoot!.querySelector('dialog')!;
     menu.showModal();
     await back();
@@ -362,118 +414,259 @@ describe.each(RELEASES)('a Back in Home Assistant %s', (_release, levels) => {
     await expectNothingLeft([overlay]);
   });
 
-  it('closes for a page navigated to from a dialog of Home Assistant’s above it', async () => {
-    const on = page(levels);
-    const { overlay } = await on.fullSize();
-    const panel = await on.dayPanel();
-    // Closing still, its entry with it, as Home Assistant asks the next.
-    history.replaceState({ dialog: 'ha-more-info-dialog' }, '');
-    expect([panel.closeDialog(), overlay.closeDialog()]).toEqual([true, true]);
-  });
-
-  it('is Home Assistant’s where a dialog of its own is open above two of the card’s', async () => {
-    const on = page(levels);
-    await on.fullSize();
-    const panel = await on.dayPanel();
-    const info = Object.assign(document.createElement('div'), { closed: 0 });
-    vi.spyOn(document, 'createElement').mockReturnValueOnce(info);
-    Object.assign(info, { showDialog: () => undefined, closeDialog: () => !!(info.closed += 1) });
-    await on.manager.show('ha-more-info-dialog', {}, undefined);
-    history.go(-1);
+  it('closes the details over an opened day, whose own entry the next Back takes', async () => {
+    const on = page();
+    let shown = true;
+    const day: HistoryDay = {
+      isConnected: () => true,
+      showAgain: () => void (shown = true),
+      hide: () => void (shown = false),
+    };
+    onTestFinished(() => dayHistory.closed(day));
+    void dayHistory.opened(day);
     await settle();
-    expect([info.closed, isOpen(panel), browser.path]).toEqual([1, true, '/home']);
-    expect(browser.state).toEqual({ dialog: DAY_PANEL_TAG });
-  });
-
-  it('hands the entry on where the details close by themselves on the way back to it', async () => {
-    const on = page(levels);
-    const panel = await on.dayPanel();
-    const popover = await on.details();
-    popover._update({ summary: 'Swim lesson' });
-    popover._requestClose('save');
-    on.hold();
-    await settle(0);
-    history.go(-1);
-    await vi.advanceTimersByTimeAsync(7);
-    await on.answer();
-    expect([isOpen(popover), isOpen(panel)]).toEqual([false, true]);
-    expect(browser.state).toEqual({ dialog: DAY_PANEL_TAG });
+    const popover = await asking(on);
+    const steps: unknown[] = [];
+    for (let times = 0; times < 3; times += 1) {
+      await back();
+      steps.push([isOpen(popover), shown, browser.path]);
+    }
+    expect(steps).toEqual([
+      [true, true, '/home'],
+      [false, true, '/home'],
+      [false, false, '/home'],
+    ]);
     await back();
-    expect(isOpen(panel)).toBe(false);
-    await expectNothingLeft([popover, panel]);
-  });
-
-  it('gives the history back where the browser never arrives', async () => {
-    const popover = await page(levels).details(SERIES);
-    popover._ask('delete');
-    vi.spyOn(FakeHistory.prototype, 'forward').mockImplementation(() => undefined);
-    history.go(-1);
-    await settle(1100);
-    expect(isOpen(popover)).toBe(true);
-    expect(Object.keys(browser)).not.toContain('back');
-  });
-
-  it('leaves a step to another page alone, a dialog once opened there', async () => {
-    Object.assign(browser.entries[0], { state: { opensDialog: true } });
-    const popover = await page(levels).details(SERIES);
-    popover._ask('delete');
-    await step(-2);
     expect(browser.path).toBe('/before');
   });
+
+  // Home Assistant adds an entry of its own for a dialog under one that closes, but none of the card's
+  // is one to it.
+  it.each([
+    ['2026.5', false],
+    ['2027.1', true],
+  ])(
+    'closes More Info over two of the card’s, then those, in Home Assistant %s',
+    async (_, levels) => {
+      const on = page(levels);
+      const { overlay } = await on.fullSize();
+      const panel = await on.dayPanel();
+      const info = Object.assign(document.createElement('div'), { closed: 0 });
+      vi.spyOn(document, 'createElement').mockReturnValueOnce(info);
+      Object.assign(info, { showDialog: () => undefined, closeDialog: () => !!(info.closed += 1) });
+      await on.manager.show('ha-more-info-dialog', {}, undefined);
+      const steps: unknown[] = [];
+      for (let times = 0; times < 3; times += 1) {
+        await back();
+        steps.push([info.closed, isOpen(panel), isOpen(overlay), browser.path]);
+      }
+      expect(steps).toEqual([
+        [1, true, true, '/home'],
+        [1, false, true, '/home'],
+        [1, false, false, '/home'],
+      ]);
+      await expectNothingLeft([panel, overlay]);
+    },
+  );
+
+  it('leaves the entry to Home Assistant where it opens over a dialog of its own', async () => {
+    const on = page();
+    const info = document.createElement('div');
+    vi.spyOn(document, 'createElement').mockReturnValueOnce(info);
+    Object.assign(info, { showDialog: () => undefined, closeDialog: () => true });
+    await on.manager.show('ha-more-info-dialog', {}, undefined);
+    for (const [by, path] of [
+      [-1, '/home'],
+      // Watched all the same, or it could stay over another page.
+      [-2, '/before'],
+    ] as const) {
+      const panel = await on.dayPanel();
+      await settle(2000);
+      expect([browser.index, browser.state]).toEqual([2, { dialog: DAY_PANEL_TAG }]);
+      history.go(by);
+      await settle();
+      expect([isOpen(panel), browser.path]).toEqual([false, path]);
+    }
+  });
+
+  it('opens over a dialog closed by the same press once that one’s entry is stepped off', async () => {
+    const on = page();
+    const search = await on.search();
+    (search as unknown as { _dismiss(): boolean })._dismiss();
+    const popover = await on.details();
+    expect([isOpen(search), isOpen(popover), browser.index]).toEqual([false, true, 2]);
+    await back();
+    await expectNothingLeft([search, popover]);
+  });
+
+  it('is one opening’s, not its element’s: what was asked of one never closes the next', async () => {
+    const on = page();
+    const { overlay } = await on.fullSize();
+    const popover = await asking(on);
+    // Another card opens an event of its own as the page is on its way back to the first one's entry.
+    history.go(-1);
+    await vi.advanceTimersByTimeAsync(7);
+    const other = await on.details({ summary: 'Climbing', uid: 'u-climbing' });
+    expect(other).toBe(popover);
+    expect([isOpen(popover), isOpen(overlay)]).toEqual([true, true]);
+    await back();
+    expect([isOpen(popover), isOpen(overlay)]).toEqual([false, true]);
+    await back();
+    await expectNothingLeft([popover, overlay]);
+
+    // Opened anew where it is, it has one entry too, and the first opening no say in it.
+    await on.details();
+    const first = (popover as unknown as { _inHistory: HistoryDay })._inHistory;
+    await on.details({ summary: 'Climbing', uid: 'u-climbing' });
+    expect([first.hide('left'), isOpen(popover), browser.index]).toEqual([true, true, 2]);
+    await back();
+    await expectNothingLeft([popover]);
+  });
+
+  it('puts nothing in the place of the browser’s own functions', async () => {
+    const calls: string[] = [];
+    for (const name of ['back', 'forward', 'go', 'pushState', 'replaceState'] as const) {
+      const { [name]: own } = browser as unknown as Record<string, (...args: unknown[]) => void>;
+      Object.defineProperty(browser, name, {
+        configurable: false,
+        writable: false,
+        value: (...args: unknown[]) => {
+          calls.push(name);
+          own.apply(browser, args);
+        },
+      });
+    }
+    const popover = await asking(page());
+    await back();
+    await back();
+    expect(isOpen(popover)).toBe(false);
+    expect(calls).toContain('pushState');
+    await expectNothingLeft([popover]);
+  });
 });
 
-it('closes the details over a day in full size, then the day, then full size', async () => {
-  const on = page(true);
-  const { overlay, card } = await on.fullSize();
-  card.openDay();
-  await settle();
-  const popover = await on.details({ rrule: 'FREQ=DAILY', recurrence_id: '20261103T160000' });
-  popover._ask('delete');
-  await settle();
-  const steps: unknown[] = [];
-  for (let times = 0; times < 4; times += 1) {
+describe('a dialog and the page under it', () => {
+  it.each<[string, (on: Page) => Promise<Dialog>]>([
+    ['a question', asking],
+    ['a write', writing],
+    ['full size', async (on) => (await on.fullSize()).overlay],
+  ])('never stays over a page the browser jumped to: %s', async (_what, start) => {
+    const on = page();
+    const dialog = await start(on);
+    await step(-2);
+    expect([isOpen(dialog), browser.path]).toEqual([false, '/before']);
+    await on.answer();
+    await step(1);
+    await step(1);
+    await settle(4000);
+    expect([isOpen(dialog), browser.index]).toEqual([false, 1]);
+  });
+
+  it.each([
+    ['in turn', false],
+    // Chromium drops the step under way for the Back pressed over it.
+    ['with the way back dropped', true],
+  ])('nor after two Backs in no time, which close two things: %s', async (_what, drops) => {
+    const quick = async (): Promise<void> => {
+      history.go(-1);
+      history.go(-1);
+      await settle();
+    };
+    const on = page();
+    if (drops) {
+      let asked = 0;
+      const { go } = FakeHistory.prototype;
+      vi.spyOn(FakeHistory.prototype, 'go').mockImplementation(function (this: FakeHistory, by) {
+        if (by > 0 && (asked += 1) === 1) return;
+        go.call(this, by);
+      });
+    }
+    const popover = await asking(on);
+    await quick();
+    expect([isOpen(popover), browser.path, browser.index]).toEqual([false, '/home', 1]);
+    vi.restoreAllMocks();
+    added = vi.spyOn(FakeHistory.prototype, 'pushState');
+    await expectNothingLeft([popover]);
+
+    // Over full size, which is a third thing.
+    const { overlay } = await on.fullSize();
+    await asking(on);
+    await quick();
+    expect([isOpen(popover), isOpen(overlay), browser.index]).toEqual([false, true, 2]);
     await back();
-    steps.push([
-      !!popover.shadowRoot!.querySelector('.ask'),
-      isOpen(popover),
-      card.dayOpen,
-      isOpen(overlay),
+    await expectNothingLeft([popover, overlay]);
+  });
+
+  it('nor where it never got an entry', async () => {
+    const on = page();
+    browser.refuses = true;
+    const popover = await asking(on);
+    browser.refuses = false;
+    expect(browser.index).toBe(1);
+    await step(-1);
+    expect([isOpen(popover), browser.path]).toEqual([false, '/before']);
+  });
+
+  it('is asked before a page is navigated to, which waits as for Home Assistant’s own', async () => {
+    const on = page();
+    const popover = await asking(on);
+    const routes: string[] = [];
+    const reader = () => routes.push(location.pathname);
+    window.addEventListener('location-changed', reader);
+    onTestFinished(() => window.removeEventListener('location-changed', reader));
+
+    on.manager.navigate('/calendar');
+    await settle();
+    // Put back before anything could draw the other page.
+    expect(routes).toEqual(['/home', '/home']);
+    expect([isOpen(popover), asks(popover), browser.path, browser.index]).toEqual([
+      true,
+      false,
+      '/home',
+      2,
     ]);
-  }
-  expect(steps).toEqual([
-    [false, true, true, true],
-    [false, false, true, true],
-    [false, false, false, true],
-    [false, false, false, false],
-  ]);
-  await expectNothingLeft([popover, overlay]);
-});
+    on.manager.navigate('/calendar');
+    await settle();
+    expect([isOpen(popover), browser.path]).toEqual([false, '/calendar']);
+    // Back from there comes to the dashboard, past the entry the dialog had.
+    history.go(-1);
+    await settle(4000);
+    expect([browser.path, browser.index]).toEqual(['/home', 1]);
+  });
 
-it('closes the details over an opened day, whose own entry the next Back takes', async () => {
-  const on = page(true);
-  let shown = true;
-  const day: HistoryDay = {
-    isConnected: () => true,
-    inFullSize: () => false,
-    dialogLevels: () => true,
-    showAgain: () => void (shown = true),
-    hide: () => void (shown = false),
-  };
-  onTestFinished(() => dayHistory.closed(day));
-  void dayHistory.opened(day);
-  await settle();
-  const popover = await on.details({ rrule: 'FREQ=DAILY', recurrence_id: '20261103T160000' });
-  popover._ask('delete');
-  const steps: unknown[] = [];
-  for (let times = 0; times < 3; times += 1) {
-    await back();
-    steps.push([isOpen(popover), shown, browser.path]);
-  }
-  expect(steps).toEqual([
-    [true, true, '/home'],
-    [false, true, '/home'],
-    [false, false, '/home'],
-  ]);
-  await back();
-  expect(browser.path).toBe('/before');
+  it('keeps its page where another took its entry’s place, a write longer than a question', async () => {
+    const on = page();
+    const popover = await writing(on);
+    for (let times = 0; times < 2; times += 1) {
+      on.manager.navigate('/calendar', true);
+      await settle();
+      expect([isOpen(popover), browser.path, browser.index]).toEqual([true, '/home', 2]);
+    }
+    await on.answer();
+    expect(isOpen(popover)).toBe(false);
+    await expectNothingLeft([popover]);
+  });
+
+  it('writes on where it was left behind, and says so only where that failed', async () => {
+    const told: string[] = [];
+    const hear = (ev: Event) => told.push((ev as CustomEvent<{ message: string }>).detail.message);
+    window.addEventListener('hass-notification', hear);
+    onTestFinished(() => window.removeEventListener('hass-notification', hear));
+    for (const refused of [undefined, { message: 'Read-only' }]) {
+      const on = page();
+      await writing(on);
+      await step(-2);
+      await on.answer(refused);
+      expect(told).toEqual(refused ? ['Read-only'] : []);
+      await step(1);
+    }
+  });
+
+  it('is over with its page where a hidden page comes back without it', async () => {
+    const popover = await asking(page());
+    browser.index = 0;
+    window.dispatchEvent(Object.assign(new Event('pageshow'), { persisted: true }));
+    await settle();
+    expect(isOpen(popover)).toBe(false);
+  });
 });

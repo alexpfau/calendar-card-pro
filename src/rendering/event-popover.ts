@@ -321,7 +321,7 @@ function repeatRows(picker: TemplateResult, rest: TemplateResult | typeof nothin
 
 /**
  * The event popover. Home Assistant's dialog manager creates it, hands it `hass`, calls
- * `showDialog` before attaching it, and calls `closeDialog` for Back; the shell it shares with
+ * `showDialog` before attaching it; the shell it shares with
  * the search panel opens, places and closes it (`PopoverShell`).
  */
 export class EventPopover extends Shell.PopoverShell {
@@ -534,9 +534,8 @@ export class EventPopover extends Shell.PopoverShell {
       this._error = undefined;
       this._place = undefined;
       this._openId++;
-      this._wantOpen = true;
+      this._opens();
       this._holdBelow(params);
-      this.requestUpdate();
       return;
     }
     const draft = Model.draftFromParams(params);
@@ -590,11 +589,10 @@ export class EventPopover extends Shell.PopoverShell {
     this._map = undefined;
     this._place = undefined;
     this._openId++;
-    this._wantOpen = true;
+    this._opens();
     // A copy opened from a merged row (`_openCopy`) stays above the Day Panel the row was in.
     if (params.attach === undefined || params.attach !== this._attachedWith)
       this._holdBelow(params);
-    this.requestUpdate();
     void this._loadMap();
   }
 
@@ -643,13 +641,49 @@ export class EventPopover extends Shell.PopoverShell {
    * @returns True once the popover is gone. False keeps it open: backed out of a question or a
    *   save to the event, or while a write is under way, which closes it when done
    */
-  protected override _answerBack(): boolean {
+  public closeDialog(): boolean {
     if (this._fieldPicker) {
       this._fieldPicker.picker.closeDialog();
       return false;
     }
     if (this._asks) return this._backOut();
     return this._leaveNow();
+  }
+
+  /**
+   * Closed over a page that is gone, with whatever was changed. A save or a delete under way goes on
+   * by itself, as one does whose popover another event has opened in; only where it fails is that said,
+   * in Home Assistant's own notice (`_failedUnseen`).
+   */
+  protected override _abandon(): void {
+    this._left = { openId: this._openId, language: this._cardLanguage };
+    this._openId++;
+    this._checking = undefined;
+    this._phase = 'edit';
+    this._requestClose('discard');
+  }
+
+  /** The open last closed that way, and the language it was drawn in. */
+  private _left?: { readonly openId: number; readonly language: string };
+
+  /**
+   * Whether an open is over whose write has failed, which is said in a notice where it was abandoned.
+   *
+   * @param openId - The open the write belongs to
+   * @param why - What Home Assistant answered, or what kept it from being written
+   */
+  private _failedUnseen(openId: number, why: unknown): boolean {
+    if (openId === this._openId) return false;
+    if (openId !== this._left?.openId) return true;
+    const own = Localize.getTranslations(this._left.language);
+    const message =
+      typeof why === 'string'
+        ? own[why as SaveProblem].replace('{choice}', () => this._t('thisEvent'))
+        : (Writes.writeErrorMessage(why) ?? UNKNOWN_ERROR);
+    this.dispatchEvent(
+      new CustomEvent('hass-notification', { bubbles: true, composed: true, detail: { message } }),
+    );
+    return true;
   }
 
   //---------------------------------------------------------------------------
@@ -995,7 +1029,7 @@ export class EventPopover extends Shell.PopoverShell {
         if (problem === 'eventSeriesChanged' || problem === 'eventGone') {
           params.updated(params.calendarId);
         }
-        if (!held) return;
+        if (this._failedUnseen(openId, problem)) return;
         this._phase = 'edit';
         this._error = this._card(problem).replace('{choice}', () => this._t('thisEvent'));
         this._refocusAfterFailure(focused, openId);
@@ -1007,7 +1041,7 @@ export class EventPopover extends Shell.PopoverShell {
           merged.both.map((field) => [field, Model.fieldValue(now, field)] as const),
         );
         if ([...there].some(([field, value]) => over?.get(field) !== value)) {
-          if (!held) return;
+          if (this._failedUnseen(openId, 'eventGone')) return;
           this._conflict = { there, range };
           this._ask('both');
           // The press that saved may be long over by its answer; one meant for Save is not for this.
@@ -1051,7 +1085,7 @@ export class EventPopover extends Shell.PopoverShell {
         }
         return;
       }
-      if (openId !== this._openId) return;
+      if (this._failedUnseen(openId, error)) return;
       this._phase = 'edit';
       this._error = Writes.writeErrorMessage(error) ?? UNKNOWN_ERROR;
       this._refocusAfterFailure(focused, openId);
@@ -1202,7 +1236,8 @@ export class EventPopover extends Shell.PopoverShell {
       if (openId === this._openId) this._finish();
       return;
     }
-    if (openId !== this._openId) return;
+    const reason = results.find((each) => each.status === 'rejected')?.reason as unknown;
+    if (this._failedUnseen(openId, reason)) return;
     const uncertain = doubts.length
       ? this._card('notConfirmedIn').replace('{calendars}', () => this._calendarNames(doubts))
       : undefined;
@@ -1282,7 +1317,7 @@ export class EventPopover extends Shell.PopoverShell {
     } catch (error) {
       Logger.warn('Event popover: moving failed', error);
       if (added) params.updated(draft.calendarId);
-      if (openId !== this._openId) return;
+      if (this._failedUnseen(openId, error)) return;
       this._phase = 'edit';
       this._error = Writes.writeErrorMessage(error) ?? UNKNOWN_ERROR;
       // Added but not deleted: the event is in both calendars, and the copy added cannot be
@@ -1343,7 +1378,7 @@ export class EventPopover extends Shell.PopoverShell {
       });
     } catch (error) {
       Logger.warn('Event popover: deleting failed', error);
-      if (openId !== this._openId) return;
+      if (this._failedUnseen(openId, error)) return;
       this._phase = 'delete';
       this._error = Writes.writeErrorMessage(error) ?? UNKNOWN_ERROR;
       return;

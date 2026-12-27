@@ -262,7 +262,7 @@ type StringKey = keyof typeof T;
 
 /**
  * The search panel. Home Assistant's dialog manager creates it, hands it `hass`, calls
- * `showDialog` before attaching it, and calls `closeDialog` for Back; the shell it shares with
+ * `showDialog` before attaching it; the shell it shares with
  * the event popover opens, places and closes it (`PopoverShell`).
  */
 export class SearchPanel extends Shell.PopoverShell {
@@ -368,8 +368,7 @@ export class SearchPanel extends Shell.PopoverShell {
       changed: () => this._changed(),
       close: () => this._close(),
     });
-    this._wantOpen = true;
-    this.requestUpdate();
+    this._opens();
   }
 
   /** Closes the panel, once, playing its way out. */

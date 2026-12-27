@@ -484,7 +484,8 @@ Everything a press does works without a mouse.
 - **The card's own `tap_action`** has a stop of its own near the start of the card, and its `hold_action` the next one. That
   button shows only while the keyboard is on it, and only where the toolbar has none for the same.
 - **On an opened day** Tab finds an add button too, where the toolbar has none and a press on the day adds.
-- **Escape** closes one thing at a time: a menu or an event, then a day, then full size.
+- **Escape** closes one thing at a time: a menu or an event, then a day, then full size. So does your browser's Back, but
+  for a menu over the card itself.
 - **A screen reader** finds the days as a region named by the card's title or its layout, and each day in Agenda as a heading
   with its whole date. It hears a day as it opens, and who is hidden after a press on the filter. A card nobody touches says
   nothing. A card in another [`language`](/reference/configuration#opening-switching) than the dashboard's has its own words

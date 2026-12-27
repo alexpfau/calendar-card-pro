@@ -28,7 +28,6 @@ export const DIALOGS = {
   name: 'DIALOGS',
   modules: [
     'src/dialogs/index.ts',
-    'src/interaction/dialog-back.ts',
     'src/interaction/event-map.ts',
     'src/interaction/popover-model.ts',
     'src/interaction/rrule.ts',

@@ -18,7 +18,6 @@ import * as Constants from '../src/config/constants';
 import { DOCK_MIN_WIDTH } from '../src/config/todo-config';
 import type * as Types from '../src/config/types';
 import { resolveColumnFit } from '../src/config/view';
-import { dayHistory } from '../src/interaction/day-history';
 import { measureEdges } from '../src/rendering/edge-fade';
 import { CardOverlay, MAX_WIDTH, OVERLAY_TAG, type OverlayParams } from '../src/rendering/overlay';
 import {
@@ -1061,16 +1060,30 @@ describe('closing the overlay', () => {
     expect(closed).toBe(1);
   });
 
+  it('is no entry of Home Assistant’s, but over a dialog of its own', async () => {
+    const card = await mount();
+    const asked = async (state: object) => {
+      history.replaceState(state, '');
+      await open(card);
+      history.replaceState(null, '');
+      return (dialogs[dialogs.length - 1] as unknown as { addHistory: boolean }).addHistory;
+    };
+    expect(await asked({ from: '/before' })).toBe(false);
+    expect(await asked({ dialog: 'ha-more-info-dialog' })).toBe(true);
+  });
+
   it('takes a day opened in it along where the card returns to its start', async () => {
     const card = await mount({ idle_return: { minutes: 5, devices: 'all' } });
     const opened = await open(card);
     (opened as unknown as { _day: { openDay(day: Date): void } })._day.openDay(new Date(NOW));
     await settle();
-    const closes = vi.spyOn(dayHistory, 'frameCloses');
+    // Full size and its day are both levels of the page (`day-history.ts`).
+    expect(JSON.stringify(history.state).match(/"id"/g)).toHaveLength(2);
+    const steps = vi.spyOn(history, 'go');
     const [above] = dialogsAbove(card);
     expect(above.close()).toBe(true);
     await settle();
-    expect([closes.mock.calls.length, closed, above.isOpen()]).toEqual([1, 1, false]);
+    expect([steps.mock.calls, closed, above.isOpen()]).toEqual([[[-2]], 1, false]);
   });
 
   it('says that it is open to a card that may return, and listens to no typing for any other', async () => {

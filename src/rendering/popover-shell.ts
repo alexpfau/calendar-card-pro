@@ -4,8 +4,8 @@
  * guard on the page behind and its closing, and none of its placing.
  *
  * Each is opened through Home Assistant's dialog manager (`show-dialog` with an element tag of
- * its own), which hands it `hass`, gives it Back to close, and puts focus back where it was, and
- * is drawn as a native modal `<dialog>` in the top layer: beside the press that opened it, below
+ * its own), which hands it `hass` and puts focus back where it was, has an entry of its own in the
+ * browser's history for Back to close it by (`day-history.ts`), and is drawn as a native modal `<dialog>` in the top layer: beside the press that opened it, below
  * a toolbar button with its beak pointing up at it, or as a sheet from the bottom of a narrow
  * screen. They share how they are placed, the beak, the material (a blurred glass in a light or
  * dark palette, as Home Assistant's dark mode chooses, in the system's own font), how they open
@@ -33,7 +33,7 @@ import {
 } from './pointer-feedback';
 import { TIMING } from '../config/constants';
 import * as Types from '../config/types';
-import { leftByBack, noteBack, takeBack } from '../interaction/dialog-back';
+import { type Asked, type HistoryDay, dayHistory } from '../interaction/day-history';
 import type * as Model from '../interaction/popover-model';
 import { deepActiveElement } from '../utils/focus';
 import { followKey } from '../utils/held-key';
@@ -1234,7 +1234,7 @@ function lineTakes(field: HTMLInputElement | HTMLTextAreaElement, key: string): 
 
 /**
  * A panel opened through Home Assistant's dialog manager, which creates it, hands it `hass`,
- * calls `showDialog` before attaching it, and calls `closeDialog` for Back. This holds what
+ * and calls `showDialog` before attaching it. This holds what
  * every panel does around its content: opening the modal once it is attached, placing it,
  * putting focus where it starts, playing its way out and closing, and telling Home Assistant
  * it has gone. Each panel says where it opens from, how wide it is, and what it drops once
@@ -1357,8 +1357,80 @@ export abstract class PopoverShell extends LitElement {
   /** Takes the panel out of those open on the page (`open-dialogs.ts`). */
   private _forget?: () => void;
 
-  /** Takes it out of those a Back is asked of (`dialog-back.ts`). */
-  private _forgetBack?: () => void;
+  /** This opening of the panel, to the browser's history. */
+  private _inHistory?: HistoryDay;
+
+  /**
+   * Opens the panel once it is attached and drawn, with an entry of its own in the browser's history
+   * (`day-history.ts`). Called as `showDialog` is, on the press.
+   */
+  protected _opens(): void {
+    this._wantOpen = true;
+    this.requestUpdate();
+    const before = this._inHistory;
+    const level: HistoryDay = {
+      modal: true,
+      isConnected: () => this._inHistory === level,
+      showAgain: () => undefined,
+      hide: (asked) => this._inHistory !== level || this._hide(asked),
+    };
+    this._inHistory = level;
+    void dayHistory.opened(level, before);
+  }
+
+  /** Lets go of its entry, which the browser steps back over where it is on it. */
+  private _leavesHistory(): void {
+    const level = this._inHistory;
+    this._inHistory = undefined;
+    if (level) dayHistory.closed(level);
+  }
+
+  /**
+   * Closes the panel, or what is open inside it, for the browser's history.
+   *
+   * @param asked - Why
+   * @returns Whether the panel closed
+   */
+  private _hide(asked: Asked): boolean {
+    if (asked === 'left') {
+      this._abandon();
+      return true;
+    }
+    if (asked !== 'route' && this._closeInside()) return false;
+    return asked === 'inside' || this.closeDialog();
+  }
+
+  /**
+   * Closes the panel for Home Assistant, as it navigates, and for a Back that found nothing to close
+   * inside it.
+   *
+   * @returns Whether it closes
+   */
+  public closeDialog(): boolean {
+    return this._dismiss();
+  }
+
+  /** Closes the panel whatever it holds, the page it was opened on being gone. */
+  protected _abandon(): void {
+    this._dismiss();
+  }
+
+  /**
+   * Closes what is open inside the panel, for a Back alone: a menu above it, as Escape does, focus
+   * back on its button. Nothing in it holds up a page that is navigated to.
+   *
+   * @returns Whether there was anything
+   */
+  protected _closeInside(): boolean {
+    const menu = this._openMenu;
+    menu?.close();
+    return !!menu;
+  }
+
+  /** The menu open above the panel. */
+  protected get _openMenu(): HTMLDialogElement | null | undefined {
+    return this._dialog?.querySelector('dialog[open]');
+  }
 
   /**
    * Tells a card that waits for it, to return to its start, that the panel is open.
@@ -1534,12 +1606,6 @@ export abstract class PopoverShell extends LitElement {
       this._forget?.();
       const opener = this._opener;
       if (opener) this._noteOpen(dialog, opener);
-      this._forgetBack?.();
-      // One inside another panel, a field's date picker, is that panel's to close.
-      const root = this.getRootNode();
-      if (!(root instanceof ShadowRoot && root.host instanceof PopoverShell)) {
-        this._forgetBack = noteBack(this);
-      }
       this._guardScroll(dialog.open);
       this._position();
       // The modal opens hidden until it is placed, and a hidden control cannot take focus, so
@@ -1557,8 +1623,11 @@ export abstract class PopoverShell extends LitElement {
 
   disconnectedCallback(): void {
     super.disconnectedCallback();
+    // Not where it is only moved.
+    queueMicrotask(() => {
+      if (!this.isConnected) this._leavesHistory();
+    });
     this._forget?.();
-    this._forgetBack?.();
     this._endDrag(false);
     this._guardScroll(false);
     this._watchRoom(false);
@@ -1572,48 +1641,6 @@ export abstract class PopoverShell extends LitElement {
    */
   protected _holdsOpen(): boolean {
     return false;
-  }
-
-  /**
-   * Home Assistant asks the panel to close, for the browser's Back or as it navigates. A Back closes
-   * one thing at a time, and the next one is the panel's again while it stays open, or the one's
-   * under it (`dialog-back.ts`).
-   *
-   * @param state - The entry the browser arrived on, where that is one of the dialog's levels
-   * @returns Whether it closes
-   */
-  public closeDialog(state?: unknown): boolean {
-    const left = this._closing ? undefined : leftByBack(this);
-    const answer = (): boolean => !(left && this._closeMenu()) && this._answerBack(state);
-    if (left === 'over') {
-      takeBack(this, answer);
-      return false;
-    }
-    const closes = answer();
-    if (left && !closes) takeBack(this);
-    return closes;
-  }
-
-  /**
-   * Closes the panel, or what is open inside it, for `closeDialog`.
-   *
-   * @param state - What Home Assistant handed over
-   * @returns Whether the panel closes
-   */
-  protected _answerBack(_state?: unknown): boolean {
-    return this._dismiss();
-  }
-
-  /** Closes a menu open above the panel as Escape does, focus back on its button. */
-  private _closeMenu(): boolean {
-    const menu = this._openMenu;
-    menu?.close();
-    return !!menu;
-  }
-
-  /** The menu open above the panel. */
-  protected get _openMenu(): HTMLDialogElement | null | undefined {
-    return this._dialog?.querySelector('dialog[open]');
   }
 
   /**
@@ -2310,7 +2337,7 @@ export abstract class PopoverShell extends LitElement {
 
   /** Tells whoever opened the panel, and Home Assistant's dialog manager, that it has closed. */
   protected _fireClosed(): void {
-    this._forgetBack?.();
+    this._leavesHistory();
     const closed = this._onClosed;
     this._onClosed = undefined;
     closed?.();

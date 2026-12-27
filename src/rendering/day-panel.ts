@@ -376,7 +376,7 @@ function boxOrigin(rect: DOMRect): Feedback.PressOrigin {
 
 /**
  * The day panel. Home Assistant's dialog manager creates it, hands it `hass`, calls `showDialog`
- * before attaching it, and calls `closeDialog` for Back; the shell it shares with the event
+ * before attaching it; the shell it shares with the event
  * popover opens, places and closes it (`PopoverShell`).
  */
 export class DayPanel extends Shell.PopoverShell {
@@ -551,8 +551,7 @@ export class DayPanel extends Shell.PopoverShell {
     };
     this._handle = handle;
     this._detach = params.source.attach(handle);
-    this._wantOpen = true;
-    this.requestUpdate();
+    this._opens();
   }
 
   //---------------------------------------------------------------------------
@@ -630,7 +629,6 @@ export class DayPanel extends Shell.PopoverShell {
     this._finish();
   }
 
-  /** Closes it, pages and all, for a Back too: Escape and the page's own button turn one back. */
   protected override _dismiss(): boolean {
     this._close();
     return true;
