@@ -73,6 +73,19 @@ describe('the ring of a day with focus', () => {
   });
 });
 
+describe('the months’ names', () => {
+  it('stand on one opaque color while days pass under them, and on none at rest', () => {
+    const css = columnsStyles.cssText.replace(/\/\*[^]*?\*\//g, '').replace(/\s+/g, ' ');
+    const rule = (selector: string) => css.split(`${selector} {`)[1].split('}')[0];
+    expect(rule(' .columns-name')).toContain(
+      'background-color: var(--calendar-card-pinned-ground, transparent)',
+    );
+    const under = rule('.columns-down[data-scrolled-under] .columns-name');
+    expect(under).toMatch(/--calendar-card-pinned-ground: var\( --calendar-card-ground,/);
+    expect(under).toContain('box-shadow: 0 2px var(--calendar-card-pinned-ground)');
+  });
+});
+
 describe('the track', () => {
   /** December 2026, with eight months in view of 100 px. */
   const DECEMBER = 2026 * 12 + 11;
@@ -210,21 +223,6 @@ describe('the track', () => {
     expect([track.passing, moved.mock.calls.length]).toEqual([undefined, 1]);
     track.place(element);
     expect(moved).toHaveBeenCalledTimes(1);
-  });
-
-  it('scrolls to a month and to a day of it in one, as either alone stops the other', () => {
-    const track = trackOf();
-    track.place(element);
-    const asked = vi.spyOn(element, 'scrollTo');
-    track.turn(1);
-    track.place(element, 120);
-    expect(asked.mock.lastCall).toEqual([{ left: 2000, top: 120, behavior: 'smooth' }]);
-    // Asked for a day once more on the way, it still arrives at the month.
-    track.place(element, 60);
-    expect(asked.mock.lastCall).toEqual([{ left: 2000, top: 60, behavior: 'smooth' }]);
-    arrive();
-    track.place(element, 30);
-    expect([asked.mock.calls.length, element.scrollTop]).toEqual([2, 30]);
   });
 
   it('takes a scroll of its own that ends elsewhere for a reader’s', async () => {

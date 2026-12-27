@@ -23,6 +23,7 @@ import { PropertyValues, TemplateResult, css, html, nothing } from 'lit';
 import { state } from 'lit/decorators.js';
 
 import { OVERLAY_TAG } from './dialog-names';
+import type { Notice } from './notice';
 import * as Shell from './popover-shell';
 import type { ReadingRow } from './reading-place';
 import { layWindow } from './surface';
@@ -38,8 +39,8 @@ export { IN_OVERLAY_ATTRIBUTE, OVERLAY_TAG } from './dialog-names';
 // TYPES
 //-----------------------------------------------------------------------------
 
-/** Shows a message in Home Assistant's notification, with a button beside it where given. */
-export type Tell = (message: string, action?: { text: string; action: () => void }) => void;
+/** Says something in a card, for what is left of its time where it was said already. */
+export type Tell = (notice: Notice, left?: number) => void;
 
 /**
  * What the overlay's card is told about the overlay it is in. Its presence is what makes a card

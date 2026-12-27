@@ -148,6 +148,7 @@ src/
 │   ├── popover-shell.ts          # The popover's shell: opening, placing, its look, closing
 │   ├── pinch-zoom.ts             # The part of a pinch-zoomed page in sight, for placing
 │   ├── search-panel.ts           # The search panel: its field, its results, the keyboard
+│   ├── notice.ts                 # The card's messages, Undo after a drag above all, and their place
 │   ├── day-panel.ts              # The day panel a month's "+N more" opens: List's rows
 │   ├── opened-day.ts             # A day opened inside the card: Grid laid over the view behind it
 │   ├── opened-month.ts           # A month opened out of Year: a visit, with the year behind it
@@ -268,6 +269,7 @@ src/
 │   ├── planner-fit.ts            # How large its dates, weekdays and icons are, and in how many letters
 │   ├── reading.ts                # Where a reader is in a year alone, found again as it is drawn anew
 │   ├── rows.ts                   # The Planner as it scrolls through the years, months under one another
+│   ├── sideways.ts               # Where a Planner's days are scrolled, on a card with no room for 31
 │   ├── styles.ts                 # Year's stylesheet, adopted once its file is in
 │   ├── targets.ts                # Where a press on a mark of the Planner lands
 │   ├── track-form.ts             # What the two forms on a track share: where they are, and at rest
@@ -349,6 +351,7 @@ src/
     ├── kit-file.ts               # Fetches a file that is handed what it shares with the card
     ├── dialogs-loader.ts         # Fetches `dialogs.js` once the card has drawn, or for a press
     ├── year-loader.ts            # Fetches `year.js` when a card first shows Year
+    ├── notice-time.ts            # How long a message of the card's stands
     ├── focus.ts                  # Where focus is, through every shadow root
     ├── links.ts                  # Web addresses in an event's text, as link pieces
     ├── weather.ts                # Weather data fetching and processing
@@ -560,8 +563,8 @@ language, for the tests and the gates; the card does not import it.
 ### The Dialogs' File
 
 What the card opens over the page is `dialogs.js`, built from `src/dialogs/index.ts`: the event
-popover, the Day Panel, search, the date picker and full size, with the shell they share. None of it
-draws before a press, and it was a tenth of the card's file.
+popover, the Day Panel, search, the date picker and full size, with the shell they share, and the
+card's [messages](/architecture-interaction#messages). None of it draws before a press, and it was a tenth of the card's file.
 
 - **Fetched once the card has drawn.** The first card on a page to have drawn its events asks for it
   once the browser is idle (`utils/dialogs-loader.ts` › `fetchWhenIdle`), once per page, so hardly
@@ -573,7 +576,7 @@ draws before a press, and it was a tenth of the card's file.
   calendar holds it by then, and nothing where the card shows it no longer. A press that never opens
   lets go of what it held, such as a to-do's session or Grid's block for a new event. A card opens a
   dialog through `_showDialog` or `_withDialogs` alone.
-- **A file that can't be loaded** is said in Home Assistant's own notice, and the next press tries
+- **A file that can't be loaded** is said in Home Assistant's own notification, and the next press tries
   again under a URL of its own, since WebKit refuses a module's URL once it failed. After ten seconds
   a press is given up and so is its attempt, though the file is taken whenever it comes. The console
   says why there was none.
@@ -642,6 +645,24 @@ that as months (`Stop`), the first in view, the last, or one to be shown, so ‹
 are still to come ends with the month before this page whatever they add. A page is what stands whole in
 view, and the next one begins right after it. `year.planner.scroll: off` is a year alone, which
 grows with its months or shares the room it is given, and finds its place by `reading.ts`.
+
+The Planner is drawn at every width. Where 31 days would be narrower than they are read (`planner-fit.ts` ›
+`daysOf`), each takes a width of its own and the days scroll sideways in a scroller of their own, inside the
+one that scrolls the months (`planner.ts` › `renderBeside`). One scroller for both ways would let a swipe up
+drift sideways in WebKit; of two, a swipe moves one. The months' names stand beside the inner one, each in a
+row that takes its days by `aria-owns`. The dates stand at the top of the outer one, so they follow the days
+by script. `sideways.ts` holds how far the days are scrolled, as days, and brings one into view. The title of
+a trip that runs on past it sticks inside its bar; a browser lays out each such title by itself in every frame
+of a scroll, so a shorter trip's doesn't. Which mode Year is in goes by the width of the card, not of the calendar
+(`ModesController._yearMode`): a card narrower than the wide line draws Dates in the Planner's place until
+its viewer, or `narrow`, asks for the Planner. So a sidebar beside the year changes neither the mode nor the menu.
+
+Month Columns scrolls both ways at any width, in two scrollers as well, so that a swipe turns months or moves
+their days and never both. The track is the outer one here: the names stick at the top of the inner one, and
+so do the titles of trips, whose sticking goes by the nearest scroller around them. A scroller rests on what
+is its own alone, so the track has a row of empty stops as wide as the months to rest on (`columns-stops`). iOS hands a finger
+that is past the last day to the next scroller up alone, which is the track, and from there to the page only
+where that has come to its own end: so the track has a pixel to scroll down too (`YearColumns._handOn`).
 
 Months side by side are elements of their own, which stick, snap and are drawn by themselves, so the
 rows of their table can hold none of them. Thirty-two empty rows beside the track take the dates and

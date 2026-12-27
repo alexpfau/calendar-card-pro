@@ -881,7 +881,13 @@ function renderCard(view: (typeof VIEWS)[number], config: Types.Config): HTMLEle
       : undefined;
   const opened = Boolean((config as unknown as Record<string, unknown>)[OPENED_DAY]);
   if (opened && toolbar?.heading) {
-    toolbar.heading = { ...toolbar.heading, after: html`<div class="day-facts">50</div>` };
+    toolbar.heading = {
+      ...toolbar.heading,
+      after: html`<div class="day-facts">
+        <div class="week-number">50</div>
+        sunny
+      </div>`,
+    };
   }
   const days = EventUtils.groupEventsByDay(EVENTS, drawn, false, 'en', view);
   const heads = LaneRender.laneHeads(Lanes.laneUniverse(effective, view), effective, null);
@@ -1669,6 +1675,8 @@ describe('every piece of text is sized by its own option', () => {
       'toolbar-range-text in toolbar-month': ['title_font_size'],
       'weather-temp-high in weather': ['weather.date.font_size'],
       'week-number in column-week-number': ['week_number_font_size'],
+      // The heading's own size, whatever size the weeks have in the days.
+      'week-number in day-facts': ['fixed 12px'],
       'week-number in lane-week-number': ['week_number_font_size'],
       'week-number in week-number-cell': ['week_number_font_size'],
       'weekday in column-date-content': ['weekday_font_size'],

@@ -20,6 +20,53 @@ const entry = (dtstart: string, dtend: string, extra: Partial<DetailEntry> = {})
 });
 const at = (day: number, minute: number) => ({ timestamp: JUNE(day, 12).getTime(), minute });
 
+describe('isOffCalendar', () => {
+  const card = { left: 40, right: 360, top: 0, bottom: 990 };
+  const point = (clientX: number, clientY: number, pointerType: string) => ({
+    clientX,
+    clientY,
+    pointerType,
+  });
+
+  it.each([
+    ['mouse', 12],
+    ['touch', 24],
+    ['pen', 24],
+  ])('lets a %s slip %i px past each edge, and no further', (type, slip) => {
+    for (const [x, y, dx, dy] of [
+      [40, 500, -1, 0],
+      [360, 500, 1, 0],
+      [200, 0, 0, -1],
+      [200, 990, 0, 1],
+    ]) {
+      const past = (by: number) => point(x + dx * by, y + dy * by, type);
+      expect(GridMove.isOffCalendar(card, past(slip))).toBe(false);
+      expect(GridMove.isOffCalendar(card, past(slip + 1))).toBe(true);
+    }
+  });
+
+  it.each([
+    ['after the days', { left: 240, right: 350, top: 100, bottom: 980 }, 1, 240],
+    ['before them', { left: 50, right: 160, top: 100, bottom: 980 }, -1, 160],
+  ])('ends at a sidebar %s, by the same slip', (_name, sidebar, over, edge) => {
+    for (const [type, slip] of [
+      ['mouse', 12],
+      ['touch', 24],
+    ] as const) {
+      const at = (by: number, y = 500) => point(edge + over * by, y, type);
+      expect(GridMove.isOffCalendar(card, at(slip), sidebar)).toBe(false);
+      expect(GridMove.isOffCalendar(card, at(slip + 1), sidebar)).toBe(true);
+      // The header over it is the card's.
+      expect(GridMove.isOffCalendar(card, at(slip + 1, 99), sidebar)).toBe(false);
+    }
+  });
+
+  it('has no outside before the card has a size', () => {
+    const none = { left: 0, right: 0, top: 0, bottom: 0 };
+    expect(GridMove.isOffCalendar(none, point(900, 900, 'mouse'))).toBe(false);
+  });
+});
+
 describe('preciseMinuteAt', () => {
   const rect = { top: 100, height: 900 };
 

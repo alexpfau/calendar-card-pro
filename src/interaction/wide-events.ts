@@ -59,6 +59,7 @@ export class WideEvents {
   private readonly _stamps = new Map<string, Stamp>();
   private readonly _answered = new Map<string, Types.CalendarEventData[]>();
   private readonly _failed = new Set<string>();
+  private readonly _retried = new Set<string>();
   private readonly _pending = new Set<string>();
 
   /** The days loaded, or undefined before the first load. */
@@ -79,6 +80,14 @@ export class WideEvents {
   /** The calendars whose last request failed, in the order configured. */
   get failed(): ReadonlySet<string> {
     return new Set(this._ids.filter((id) => this._failed.has(id)));
+  }
+
+  /**
+   * The calendars asked again since their last request failed, until they answer: nothing is known of
+   * them now, whatever they answered before that.
+   */
+  get retried(): ReadonlySet<string> {
+    return this._retried;
   }
 
   /** The calendars still to answer. */
@@ -125,7 +134,8 @@ export class WideEvents {
     this._window = ask.window;
     this._ids = EventUtils.calendarEntityIds(ask.config.entities);
     this._version += 1;
-    for (const kept of [this._stamps, this._answered, this._failed, this._pending]) kept.clear();
+    for (const kept of [this._stamps, this._answered, this._failed, this._retried, this._pending])
+      kept.clear();
     this.refresh(ask, now, first);
   }
 
@@ -172,7 +182,7 @@ export class WideEvents {
     const writes = EventUtils.currentWriteGeneration();
     for (const id of ids) {
       this._pending.add(id);
-      this._failed.delete(id);
+      if (this._failed.delete(id)) this._retried.add(id);
       this._stamps.set(id, { writes, live: LiveCalendars.eventChanges([id]), request, at: now });
     }
     const entities = ids.map((entity) => ({ entity }));
@@ -181,6 +191,7 @@ export class WideEvents {
     void EventUtils.fetchEvents(hass, entities, window, (entityId, events) => {
       if (this._stamps.get(entityId)?.request !== request) return;
       this._pending.delete(entityId);
+      this._retried.delete(entityId);
       if (events) this._answered.set(entityId, events);
       else this._failed.add(entityId);
       this._version += 1;

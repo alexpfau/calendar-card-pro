@@ -1032,7 +1032,9 @@ describe('closing the overlay', () => {
     document.addEventListener('hass-notification', listen);
     onTestFinished(() => document.removeEventListener('hass-notification', listen));
     const say = (message: string) =>
-      (opened as unknown as { _notify(message: string): void })._notify(message);
+      (opened as unknown as { _notify(notice: { text: string }): void })._notify({
+        text: message,
+      });
     say('Moved to 11:00');
     opened.shadowRoot!.querySelector<HTMLButtonElement>('.toolbar-end .close-button')!.click();
     await settle();

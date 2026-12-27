@@ -23,10 +23,12 @@ import { type YearMonth, firstOf, yearMonths } from './months';
 import { type PlacedMonth, placeMonth, rowsOf } from './place';
 import { type MonthPlan, planYear } from './plan';
 import { renderPlanner } from './planner';
-import { fitPlanner, wantsIconLine } from './planner-fit';
+import { type Across, fitPlanner, wantsIconLine } from './planner-fit';
 import { Reading } from './reading';
 import { YearRows } from './rows';
+import { Sideways } from './sideways';
 import { yearStyles } from './styles';
+import { REST } from './track-form';
 import { entryFiltered } from '../config/profiles';
 import type { CalendarEventData, Config, Hass } from '../config/types';
 import type { YearOptions } from '../config/v8/runtime';
@@ -92,6 +94,8 @@ export interface YearHost {
   showCalendars(): void;
   /** The width the calendar has, in pixels, or null before it is measured. */
   widthPx(): number | null;
+  /** The card's own, its lists' among it. */
+  cardPx(): number | null;
   /** Whether the card has a height the months share, rather than one that follows them. */
   fills(): boolean;
   dark(): boolean;
@@ -126,10 +130,17 @@ const endOf = ({ end, _source }: CalendarEventData): string | undefined => {
   return own.dateTime ?? own.date;
 };
 
+/** Whether nothing has focus. */
+const isNowhere = (): boolean => {
+  const now = deepActiveElement();
+  return now === null || now === document.body;
+};
+
 /** One card's Year. */
 export class YearView {
   constructor(private readonly _host: YearHost) {
     this._dates = new YearDates(_host);
+    this._sideways = new Sideways(_host, () => this._keepSoon(), false);
     const track: ColumnsHost = {
       config: () => _host.config(),
       language: () => _host.language(),
@@ -169,6 +180,8 @@ export class YearView {
   private readonly _dates: YearDates;
   private readonly _columns: YearColumns;
   private readonly _rows: YearRows;
+  /** What had focus in the grid as it was last drawn, until it is there again. */
+  private _had: Held | undefined;
   /** What of each year the months of a track draw, by how many on from today's it is. */
   private readonly _plans = new Map<number, Last<ReadonlyArray<MonthPlan>>>();
   /** The same during a draw, whose months all ask for it: reading a full year's events takes a while. */
@@ -198,9 +211,14 @@ export class YearView {
       if (!this._host.turnYear(by)) return undefined;
       const to = yearsOn(from, by);
       this._reading.bring(to);
+      this._sideways.bring(to);
       return to;
     },
+    sight: () => this._sideways.sight,
+    came: () => this._keepSoon(),
   });
+  /** What a year alone waits for before focus goes to a day in sight: that nothing scrolls its days. */
+  private _keeps: ReturnType<typeof setTimeout> | undefined;
   private readonly _columnsFocus = this._focusOn(() => this._columns, true);
   private readonly _rowsFocus = this._focusOn(() => this._rows, false);
   /**
@@ -267,6 +285,9 @@ export class YearView {
   private _measured: Look | undefined;
   private _heights: PlannerHeights | undefined;
   private readonly _reading = new Reading();
+  /** Where the days of a year alone are, on a card too narrow for all 31, and what they are measured by. */
+  private readonly _sideways: Sideways;
+  private _across: Across | undefined;
   private _styled: ShadowRoot | undefined;
   /** Whether the page went to the background since the year was last looked at. */
   private _resting = false;
@@ -466,27 +487,25 @@ export class YearView {
     this._dates.show(day ?? this.day);
     const isToday = day !== undefined && getLocalDateKey(day) === getLocalDateKey(new Date());
     this._reading.bring(isToday ? undefined : day);
+    this._sideways.bring(day ?? this.day);
     this._host.requestUpdate();
   }
 
-  /**
-   * Whether the year is a list of dates here: where that is its mode, and wherever the card has no
-   * width for twelve rows of days.
-   */
+  /** Whether the year is a list of dates here. */
   get drawsDates(): boolean {
     return this._as === 'dates';
   }
 
   /**
-   * What the year is drawn as here. Months side by side fit any width, as fewer of them; the Planner
-   * gives way to a list of dates.
+   * What the year is drawn as here. Its mode goes by the card's own width where nobody chose one,
+   * which is why that is taken in first.
    */
   private get _as(): YearForm {
-    const width = this._host.widthPx();
+    const width = this._host.cardPx();
     if (width !== null) this._form.fit(width);
     const { mode, scrolls } = this._host.options();
     if (mode === 'month_columns') return 'columns';
-    if (this._form.narrow || mode === 'dates') return 'dates';
+    if (mode === 'dates') return 'dates';
     return scrolls ? 'rows' : 'planner';
   }
 
@@ -521,9 +540,11 @@ export class YearView {
     return this._turns.length > 0 || (this._tracked?.leadsOn(by) ?? true);
   }
 
-  /** Whether the year is a track of months, which a finger scrolls sideways. */
+  /** Whether a finger scrolls the year sideways: a track of months, and days with no room for all 31. */
   get scrollsSideways(): boolean {
-    return this._as === 'columns';
+    const as = this._as;
+    if (as === 'rows') return this._rows.scrollsSideways;
+    return as === 'columns' || (as === 'planner' && this._across !== undefined);
   }
 
   /** Whether the year is one a finger scrolls up and down in the card, however long it is. */
@@ -531,7 +552,7 @@ export class YearView {
     return this._as === 'dates' || this._as === 'rows';
   }
 
-  /** Whether the card is too narrow for twelve rows of days. */
+  /** Whether the card itself is a narrow one, which draws Dates unless somebody asks for another mode. */
   get narrow(): boolean {
     return this._form.narrow;
   }
@@ -570,7 +591,10 @@ export class YearView {
       this._turned = to ? this._yearsTo(to) : 0;
     }
     if (as === 'planner') {
-      if (!isBack) this._reading.bring(day);
+      if (!isBack) {
+        this._reading.bring(day);
+        this._sideways.bring(day ?? new Date());
+      }
       if (held) this._focus.go(new Date(held.at), held.onName);
       return;
     }
@@ -583,8 +607,7 @@ export class YearView {
   /** What has focus in a grid, or is to have it once it is drawn. */
   private _heldInGrid(was: YearForm): Held | undefined {
     const focus = this._focusOf(was);
-    const now = deepActiveElement();
-    return focus.held ?? (now === null || now === document.body ? focus.awaited : undefined);
+    return focus.held ?? (isNowhere() ? focus.awaited : undefined);
   }
 
   /** What a grid gave focus to a row for, while that row has it still, else the day of the one that has. */
@@ -645,6 +668,59 @@ export class YearView {
   }
 
   /**
+   * The calendars this viewer is shown.
+   *
+   * @param drawn - Whether only those the year draws, where a day's list holds them all
+   */
+  private _calendars(drawn: boolean): string[] {
+    const { hidden, visibility } = this._host.viewer();
+    const { sources } = this._host.options();
+    const shown = this._host.config().entities.flatMap((entry) => {
+      const id = typeof entry === 'string' ? entry : entry.entity;
+      const isShown =
+        (!drawn || isSource(entry, sources)) &&
+        !configEntryHidden(entry, visibility) &&
+        !entryFiltered(entry, hidden, id);
+      return isShown ? [id] : [];
+    });
+    return [...new Set(shown)];
+  }
+
+  /**
+   * What may be said of a day that lists nothing, by the calendars of its own year: another year on
+   * screen may have loaded where this one failed.
+   *
+   * @param day - The day
+   * @returns Whether an answer is still out, which calendars it lists failed, and whether all did
+   */
+  dayAnswers(day: Date): { awaited: boolean; failed: ReadonlyArray<string>; none: boolean } {
+    const { key } = this._windowOf(this._months(this._yearsTo(day)));
+    const answers = this._events.answersFor(key);
+    const { calendars } = this._host.viewer().visibility;
+    const listed = this._calendars(false);
+    const failed = listed.filter((id) => answers?.failed.includes(id));
+    return {
+      awaited:
+        answers === undefined ||
+        [...answers.waiting, ...answers.retried].some((id) => !calendars.has(id)) ||
+        !this._host.todosIn(),
+      failed,
+      none: listed.length > 0 && failed.length === listed.length,
+    };
+  }
+
+  /**
+   * Whether no calendar this viewer may know of failed the last time it answered, so that a day
+   * without events is free.
+   */
+  private get _sure(): boolean {
+    const { calendars } = this._host.viewer().visibility;
+    return !this._events.answers.some(({ failed, retried }) =>
+      [...failed, ...retried].some((id) => !calendars.has(id)),
+    );
+  }
+
+  /**
    * Everything the year holds, for the list of a day.
    *
    * @param filtered - Whether without what the calendar filter hides
@@ -696,6 +772,8 @@ export class YearView {
     this._events.leave();
     this._forgetTurns();
     this._reading.forget();
+    this._sideways.leave();
+    clearTimeout(this._keeps);
     this._dates.leave();
     this._columns.leave();
     this._rows.leave();
@@ -815,20 +893,9 @@ export class YearView {
    * its days list may still wait for others.
    */
   private _readOf(turned: number): YearRead | undefined {
-    const { hidden, visibility } = this._host.viewer();
-    const { sources } = this._host.options();
     const { key } = this._windowOf(this._months(turned));
-    return this._events.readOf(key, (id) =>
-      this._host
-        .config()
-        .entities.some(
-          (entry) =>
-            (typeof entry === 'string' ? entry : entry.entity) === id &&
-            isSource(entry, sources) &&
-            !configEntryHidden(entry, visibility) &&
-            !entryFiltered(entry, hidden, id),
-        ),
-    );
+    const drawn = this._calendars(true);
+    return this._events.readOf(key, (id) => drawn.includes(id));
   }
 
   /** Counts what each day of a year holds, unless that is known. */
@@ -899,6 +966,8 @@ export class YearView {
     const width = this._host.widthPx();
     const as = this._as;
     this._changeForm(as);
+    this._had =
+      as === 'dates' ? undefined : (this._focus.held ?? (isNowhere() ? this._had : undefined));
     if (this._filtered) {
       // What isn't drawn is neither asked for nor said to have failed.
       this.leave();
@@ -906,7 +975,7 @@ export class YearView {
     }
 
     const months = this._months();
-    this._tracked?.hold(this._focus.held);
+    this._tracked?.hold(this._had);
     const track = this._tracked;
     const { shown, ahead, passing } = track?.years ?? HERE;
     const ofYear = (by: number) => (track ? this._months(by) : months);
@@ -925,7 +994,7 @@ export class YearView {
     const more = (count: number) => words.moreEvents.replace('{count}', () => String(count));
     const month = this._host.openMonth();
     const tappable = this._host.eventsTappable();
-    const sure = this.failed.length === 0;
+    const sure = this._sure;
     const { stop } = this._focus;
     const press: GridPress = {
       key: this._focus.key,
@@ -975,7 +1044,6 @@ export class YearView {
       </div>`;
     }
     if (as === 'dates') {
-      const failed = this.failed.length > 0;
       const config = this._config;
       return html`<div class=${names} lang=${language}>
         ${this._dates.draw({
@@ -984,9 +1052,9 @@ export class YearView {
           config,
           name,
           loading: loading || !asked,
-          failed,
+          failed: !sure,
           says: said(false),
-          empty: says(failed ? words.noEventsLoaded : words.yearEmpty),
+          empty: this._emptyWords(words, says),
         })}
       </div>`;
     }
@@ -1002,6 +1070,7 @@ export class YearView {
       tinted: plan.some(({ tints }) => tints.length > 0),
     }));
     const fit = fitPlanner(look, heights, repeats, language, more);
+    this._across = fit.sideways;
     const looks = new YearLooks(this._host.config(), language, hass);
     for (const event of events) looks.of(event);
     const placed = this._placed.of(
@@ -1035,6 +1104,7 @@ export class YearView {
           tappable,
           month !== undefined,
           config,
+          fit.sideways !== undefined,
         ],
         () =>
           renderPlanner({
@@ -1043,6 +1113,7 @@ export class YearView {
             looks,
             heights,
             sizes: fit.sizes,
+            isSideways: fit.sideways !== undefined,
             weekdays: fit.weekdays,
             firstDay,
             weekend,
@@ -1060,6 +1131,7 @@ export class YearView {
             stop,
             tappable,
             press,
+            sideways: this._sideways,
           }),
       )}
     </div>`;
@@ -1117,9 +1189,24 @@ export class YearView {
     words: ReturnType<typeof getTranslations>,
     says: (text: string) => string,
   ): string | undefined {
-    if (empty) return says(this.failed.length > 0 ? words.noEventsLoaded : words.yearEmpty);
+    if (empty) return this._emptyWords(words, says);
     if (!loading || this._host.headed()) return undefined;
     return says(`${this.heading.range} · ${words.loading}`);
+  }
+
+  /**
+   * What the years on screen say without events, or undefined where no calendar loaded in any of them:
+   * the card's notice says what couldn't be loaded.
+   */
+  private _emptyWords(
+    words: ReturnType<typeof getTranslations>,
+    says: (text: string) => string,
+  ): string | undefined {
+    const drawn = this._calendars(true);
+    const { answers } = this._events;
+    const noneLoaded = answers.every(({ failed }) => drawn.every((id) => failed.includes(id)));
+    if (noneLoaded && drawn.length > 0 && answers.length > 0) return undefined;
+    return says(this._sure ? words.yearEmpty : words.noEventsLoaded);
   }
 
   /** What a first draw goes by, before anything of it can be measured. */
@@ -1158,7 +1245,7 @@ export class YearView {
 
   /** The card is another size: the year is drawn again where that changes it. */
   resized(): void {
-    const width = this._host.widthPx();
+    const width = this._host.cardPx();
     if (width !== null && this._form.fit(width)) this._host.requestUpdate();
     else {
       this._dates.resized();
@@ -1179,6 +1266,7 @@ export class YearView {
     if (area && track) {
       this._pinned(area, 0);
       if (track.updated(area)) {
+        this._giveBack();
         this._focus.settle();
         this._focus.keep();
         this._turnOn(track);
@@ -1219,7 +1307,10 @@ export class YearView {
     // A row that had focus as the Planner came gives it to the heading.
     this._dates.keepFocus();
     const planner = area?.querySelector<HTMLElement>('.year-planner');
-    if (!area || !planner || planner.offsetWidth <= 0) return;
+    if (!area || !planner || planner.offsetWidth <= 0) {
+      this._had = undefined;
+      return;
+    }
     showIcons(planner);
     const look = (this._measured = measure(area, planner, this._host.fills()));
     const was = this._look;
@@ -1231,8 +1322,33 @@ export class YearView {
     const { dates, scrolls } = this._heights!;
     this._pinned(area, scrolls ? dates : 0);
     this._reading.place(area, this._months(), dates);
+    const held = this._had;
+    this._giveBack();
+    this._sideways.place(
+      planner,
+      this._across,
+      held && !held.onName ? new Date(held.at) : undefined,
+    );
     this._focus.settle();
     if (this.complete) this._count(this._holds, this._months());
+  }
+
+  /**
+   * Gives focus back to a day or a month's name that was drawn anew under it, as its row is where the
+   * days begin to scroll sideways or cease to, unless it went elsewhere.
+   */
+  private _giveBack(): void {
+    const had = this._had;
+    this._had = undefined;
+    if (had && !this._focus.awaited && isNowhere()) this._focus.go(new Date(had.at), had.onName);
+  }
+
+  /** Has focus stay on what is in sight of a year alone once its days have come to rest. */
+  private _keepSoon(): void {
+    clearTimeout(this._keeps);
+    this._keeps = setTimeout(() => {
+      if (this._drawnAs === 'planner') this._focus.keep();
+    }, REST);
   }
 
   /** Says how much of the events area what stays at its top takes. */

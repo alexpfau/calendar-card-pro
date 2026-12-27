@@ -81,7 +81,15 @@ The recognizer lives in the card's pointer handlers (`_handlePointerDown`, `_han
 - **Moving.** Where the popover could change an event (`GridEditsController.movesEvents`, `GridEditsController.moveFrom`), a timed grid
   block on one day moves by mouse drag at once, or by finger after the hold. A single event is
   written on release (`GridEditsController._writeMove`); a repeating one opens the popover to ask which occurrences
-  move (`GridEditsController.dropMove`). Escape puts it back. Lifted and let go before it left its span
+  move (`GridEditsController.dropMove`). Escape puts it back. Off the calendar by more than a slip
+  (`GridMove.isOffCalendar`: 12px for a mouse, 24px for a finger or a pen), past the card's edges or over the docked
+  to-do sidebar, its block is drawn where it was taken from, and letting go there writes nothing. A new event's block goes
+  there, and letting go throws it away. What a release writes is what was
+  shown (`GridEditsController.follow`): the pointer is read again only where it moved or the card did, and a scroll under a
+  dragging pointer moves the block along as it happens. Only the pointer's own movement makes a drag, so a hold that stays
+  put is the hold it was, whatever scrolls by, and carried off the calendar it ends in nothing. Hours are read
+  without the room the drawing's own banner takes while it is drawn (`_hoursOf`), or it would push its own end; a scroll by
+  which the browser takes that push back is the banner's too (`_takeAnchored`). Lifted and let go before it left its span
   (`heldMove.left`), the press runs the event's hold, else the card's, else the tap, as on an event
   that cannot move (`liftedForNothing`). Its derived click is owed by `clickOwner`, the event a
   touch was handed to where it was read from under the finger.
@@ -381,6 +389,48 @@ event, by `event-moves.ts` (`moveEvent`). Every write then goes through
   accepted only by the strict rules of `pickPlace`, and draws tiles from Home Assistant's own proxy,
   which exists from Home Assistant 2026.10.
 
+## 💬 Messages
+
+Every message of the card's goes through `CalendarCardPro._notify`: where a dragged event went, with
+Undo, why a change wasn't saved, where it can't be dropped, what opening the lists changed, and a file
+that couldn't be loaded. `rendering/notice.ts` draws it, in `dialogs.js`.
+
+- **In the card, and no dialog.** Its element, `calendar-card-pro-notice`, is in the card's shadow root
+  and lifted over the page as a popover (`popover="manual"`). A modal dialog makes everything outside it
+  inert, so at full size Home Assistant's notification was seen and its Undo couldn't be pressed. It adds
+  nothing to the history, and a Back doesn't meet it.
+- **Home Assistant's notification stands in** while `dialogs.js` is missing or not there yet, in a browser
+  without popovers (Safari before 17), and for a card that has left the page. What is left of a message's
+  time goes along. A message from full size goes to the card that opened it (`OverlayFrame.tell`).
+- **Its place** (`placeNotice`) is the foot of what is in sight of its card. Where it would cover the
+  event it is about (`GridEditsController.whereabouts`), it stands beside it. Without room there, or in a
+  card too low or too narrow for its measured size, it stands at the foot of the screen, or above the
+  event. On a screen lower than itself, its words scroll and its button stays. The event is looked for in
+  the card that says it, which after full size is the opener. While it stands, it follows the page and
+  the card frame by frame.
+- **What opens over it** is asked of the browser (`elementFromPoint`), ten times a second, so Home
+  Assistant's dialogs and other cards' count too: all over the event's name, the words and the button, as
+  far as they are in sight. It is out of sight, of focus and of any press meanwhile, and its time stands
+  still.
+- **A press is for the message it began on.** Each has a button of its own, and a click whose pointer went
+  down on anything else does nothing, so neither a message that comes under a finger nor one that takes
+  another's place is pressed. A click without a pointer, a key's or a screen reader's, always counts. Enter
+  held down on it presses nothing after it (`followKey`).
+- **It names an event for as long as the card does** (`GridEditsController.offersMove`): once its calendar
+  is private, filtered out, hidden by a condition, off the card or not to be changed any more, the message
+  goes at once, and one still waiting for its answer or its turn is never said. Its Undo works for as long
+  as it is offered, however long that is (`event-moves.ts`).
+- **One on the page.** The next takes its place. An Undo returns once a line without a button has gone,
+  unless the line is about the same event (`Notice.about`), whose Undo is void then.
+- **Its time** (`utils/notice-time.ts`) is 8 seconds with a button and 4 to 8 by its length without. It
+  waits while the pointer or the focus is on it.
+- **By keyboard,** the first Tab in the card goes to its button, once for a message, and the next one goes
+  on from where focus was. Escape puts it away without reaching the dialog around it.
+- **For a screen reader,** a `role="status"` region holds the event, the words and the button's, written
+  after the region was empty, so it is told once and focus stays. Under a dialog, or where another took its
+  place first, it is told as it comes back. The region is in the card's language, and the event's name is
+  an element of its own. The words drawn are hidden from it, and describe the button.
+
 ## 🔍 Search
 
 Search is a panel on the popover's shell (`rendering/search-panel.ts`) over a load of its own,
@@ -573,6 +623,8 @@ standing in for it is named as a day's button is (`_tapControl`).
   form started a time itself because the list requires one (`requireTime`), so nobody's to-do is
   added at a time they never saw. An open one folds from its foot (`button.done`), a due only once it
   can be saved. The words keep the card language's direction between its marks (`languageMark`). The popover redraws at midnight, when Today and Tomorrow move on.
+- **What people write.** A title, notes and a place run in their own direction (`dir="auto"`), an event's as a
+  to-do's; an empty field holds the card's words and runs as the panel does.
 - **The mode.** Event the first time; after that, the mode of this device's last successful Add
   (the to-do choice's `add`), remembered only where the form opened in the remembered mode with the
   switch drawn. A press in Grid opens on Event and remembers nothing, since a pressed hour is where

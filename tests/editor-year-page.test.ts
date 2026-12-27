@@ -461,7 +461,7 @@ describe('one mode of Year', () => {
     expect(lastConfig(every)).toEqual(card());
   });
 
-  it('is drawn by the preview, and says what a card too narrow for it draws', async () => {
+  it('is drawn by the preview, and says what a narrow card opens in instead', async () => {
     const editor = await ofMode(card({ view: 'year' }), 'month_columns');
     const wanted = () =>
       (editor as unknown as { _previewedScope(): { config: Raw } | undefined })._previewedScope()
@@ -469,7 +469,9 @@ describe('one mode of Year', () => {
     expect(openingMode(savedAs(wanted()!), 'year')).toBe('month_columns');
     await press(editor, '[data-focus="mode:planner"]');
     expect(wanted()).toBeUndefined();
-    expect(text($(editor, '.page'))).toContain('A card too narrow for Planner draws Dates instead');
+    expect(text($(editor, '.page'))).toContain(
+      'A narrow card opens in Dates instead, with the settings of Dates, until someone picks Planner.',
+    );
   });
 
   it('stands under the line saying the switcher leaves Year out, and leaves other starts to All', async () => {

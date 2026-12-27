@@ -1402,6 +1402,7 @@ describe('the template whitespace gate', () => {
     const real = sourceWhiteSpacePreRules();
     expect([[...real.classes].sort(), [...real.elements].sort()]).toEqual([
       [
+        'date-value',
         'day',
         'grid-more',
         'lane-failed-dot',

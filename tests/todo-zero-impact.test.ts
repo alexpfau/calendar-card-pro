@@ -434,6 +434,10 @@
  * moves editor records alone. `editor-overview` loses the line under each layout and has what the pages
  * hold in the rows of Start & Layout Switcher and Full-Size Settings. The rest moved by the editor's
  * stylesheet.
+ *
+ * An event's title, notes and place then run in their own direction (backlog item 935), which moves
+ * `event-popover-open` alone: `dir` on its title and its place, and the popover's fingerprint, for the
+ * box its notes stand in and the spaces a date format of one's own may hold (921).
  */
 
 import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
