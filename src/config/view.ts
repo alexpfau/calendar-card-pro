@@ -22,6 +22,7 @@ import {
   toValidFontSize,
   toValidNumber,
   toValidPercentage,
+  toValidRowHeight,
   validateFoldedLength,
   validatePastEventOpacity,
   validateWeekMarkColor,
@@ -289,17 +290,20 @@ export const LIST_OVERRIDE_KEYS = [
  */
 export const LIST_ONLY_KEYS = [] as const;
 
-/** What `config/v8/runtime.ts` hands List in its block where it is drawn as Agenda's Summary. */
+/**
+ * What `config/v8/runtime.ts` hands List in its block where it is drawn as another of Agenda's modes:
+ * which one, and Summary's lines.
+ */
 export const LIST_SUMMARY_KEYS = ['mode', 'lines'] as const satisfies ReadonlyArray<
   keyof Types.SummaryBlock
 >;
 
 /**
- * What `config/v8/runtime.ts` hands List in its block beside that: the options of v8's `agenda.list`
+ * What it hands List in its block beside that for Column List: the options of `agenda.column_list`
  * alone (`Types.ListBlock`). No card in an older shape writes them.
  */
-export const LIST_V8_KEYS = [
-  'columns',
+export const COLUMN_LIST_KEYS = [
+  'column_width',
   'scroll',
   'narrow_card_height',
 ] as const satisfies ReadonlyArray<keyof Types.ListBlock>;
@@ -866,7 +870,7 @@ export function listsLatestFirst(config: Types.Config, view: Types.EffectiveView
 }
 
 /**
- * Whether List's columns scroll on, as `agenda.list.scroll` says it.
+ * Whether Column List's columns scroll on, as `agenda.column_list.scroll` says it.
  *
  * @param value - The option as written: a bare `off` is a boolean in YAML
  * @returns `off` where it is, else `auto`
@@ -1603,6 +1607,30 @@ export function summaryLines(config: Types.Config): Types.SummaryLines | undefin
 }
 
 /**
+ * Whether Agenda's list is drawn as its Column List, where that has the room.
+ *
+ * @param config - Configuration, resolved or as `config/v8/runtime.ts` hands it on
+ * @returns `true` where it is
+ */
+export const isColumnList = (config: Types.Config): boolean =>
+  (blockValues(config, 'list') as Types.SummaryBlock | undefined)?.mode === 'column_list';
+
+/** How wide Column List's columns are where nobody wrote a width. */
+export const COLUMN_LIST_WIDTH = '260px';
+
+/**
+ * How wide each of Column List's columns is, as a CSS length.
+ *
+ * @param config - Configuration as `config/v8/runtime.ts` hands it on
+ * @returns The width: `agenda.column_list.column_width`, or the default where it is no length
+ */
+export function columnListWidth(config: Types.Config): string {
+  const written = (blockValues(config, 'list') as Types.ListBlock | undefined)?.column_width;
+  const length = coercePixelLengthAgainst(COLUMN_LIST_WIDTH, written, 'column_width');
+  return toValidRowHeight(length) ?? COLUMN_LIST_WIDTH;
+}
+
+/**
  * The lines `agenda.summary.lines` allows a day.
  *
  * @param written - Its value
@@ -1630,7 +1658,7 @@ export interface CardSize {
  * Resolves the whole height a card is drawn at in one layout, and its cap.
  *
  * Every layout reads `card_height` and `card_max_height`, from its block or the top level, each
- * folded to `auto` or `none` where unusable. A List of one column reads `narrow_card_height` in
+ * folded to `auto` or `none` where unusable. A Column List of one column reads `narrow_card_height` in
  * their place where its block writes one, by the rule that follows. A month's narrow form reads `narrow_card_height` and
  * `narrow_card_max_height`, each of which counts as set by being written in the `month:` block, so
  * an explicit `auto` or `none` keeps the wide value out; written as nothing or as something
@@ -2468,7 +2496,7 @@ export const VIEW_BLOCKS: Readonly<Partial<Record<Types.EffectiveView, ViewBlock
     blockKey: 'list',
     overrideKeys: LIST_OVERRIDE_KEYS,
     onlyKeys: LIST_ONLY_KEYS,
-    v8Keys: LIST_V8_KEYS,
+    v8Keys: COLUMN_LIST_KEYS,
     onlyDefaults: {},
     // Empty by definition, not by omission. A divergent default is a view disagreeing
     // with the shipped card-level value, and the card-level values *are* list's — every

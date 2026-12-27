@@ -165,7 +165,6 @@ import { followKey } from './utils/held-key';
 import * as Helpers from './utils/helpers';
 import * as LabelNames from './utils/label-names';
 import { lanesOn } from './utils/lanes';
-import { columnsLimit } from './utils/list-columns';
 import * as LiveCalendars from './utils/live-calendars';
 import { LogLevel, askedLogLevel } from './utils/log-level';
 import * as Logger from './utils/logger';
@@ -2517,7 +2516,6 @@ class CalendarCardPro extends LitElement {
           behavior: smooth && !prefersReducedMotion() ? 'smooth' : 'instant',
         });
       },
-      listColumnsChoice: () => this._modes.columnsPicked,
       roomForThreeDays: (held) =>
         ViewConfig.hasRoomForDays('column', this._widthConfig, this._measuredWidthPx, 3, held),
       pageDrawn: () => this._pages.pageShown === this._pages.pageRequested && !this.isLoading,
@@ -2566,10 +2564,10 @@ class CalendarCardPro extends LitElement {
         this._runListColumns(true);
         this._listColumns?.look(true);
       },
-      offersColumns: () => this._modes.offersColumns,
+      offersColumnList: () => this._modes.offersColumnList,
       columnsPx: () => this._columnsWidth,
       authoredConfig: () => this._modes.authored ?? this.config,
-      listConfig: () => this._modes.listConfig,
+      columnListConfig: () => this._modes.columnListConfig,
       listColumnsPins: () => this._listColumns?.pins,
       listColumnsScroll: () => this._listColumns?.scrolls === true,
       turnColumns: (direction) => this._listColumns?.turnColumns(direction) === true,
@@ -5123,7 +5121,7 @@ class CalendarCardPro extends LitElement {
       const cardPx = this.offsetWidth;
       return (
         this._todoSetup.kind !== 'mixed' ||
-        BesideLists.keepsListColumns(this._modes.asksColumns, this.config, cardPx, calendarPx)
+        BesideLists.keepsListColumns(this.config, cardPx, calendarPx)
       );
     }
     if (view !== 'column' && view !== 'grid') return true;
@@ -8713,18 +8711,18 @@ class CalendarCardPro extends LitElement {
   }
 
   /**
-   * Has List's days run in columns where the configuration drawn asks for them, or where this viewer
-   * may: a menu that could offer them has to hear when they would fit. What a viewer may is known
-   * once the card draws.
+   * Has List's days run in columns where the configuration drawn is Column List's, or where this viewer
+   * may pick that: a menu that could offer it has to hear when they would fit. What a viewer may is
+   * known once the card draws.
    */
   private _runListColumns(drawing = false): void {
-    const written = columnsLimit(this.config.list?.columns);
-    if ((written ?? 1) <= 1 && !(drawing && this._modes.offersColumns)) return;
+    const isAsked = ViewConfig.isColumnList(this.config);
+    if (!isAsked && !(drawing && this._modes.offersColumnList)) return;
     this._listColumns ??= new ListColumnsController(this._viewHost);
   }
 
   /**
-   * Whether List has room for its days in columns, or would have once they are picked. By the width
+   * Whether Column List has room for its columns, or would have once it is picked. By the width
    * alone where nothing was judged yet, as over a layout that isn't Agenda's.
    */
   private get _listColumnsFit(): boolean {

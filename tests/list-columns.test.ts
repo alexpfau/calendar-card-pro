@@ -27,22 +27,6 @@ const read = (plan: { columns: Columns.ColumnsPlan['columns'] }, of: Columns.Day
       .join(' '),
   );
 
-describe('the option', () => {
-  it.each([
-    ['auto', Infinity],
-    [1, 1],
-    [4, 4],
-    ['3', 3],
-    [0, undefined],
-    [5, undefined],
-    [2.5, undefined],
-    [true, undefined],
-    ['many', undefined],
-    [undefined, undefined],
-    [null, undefined],
-  ])('%s allows %s', (value, most) => expect(Columns.columnsLimit(value)).toBe(most));
-});
-
 describe('how many columns', () => {
   const count = (width: number, scrolls = false, most = Infinity, held = 0) =>
     Columns.fitColumns(box(width), scrolls, most, held);

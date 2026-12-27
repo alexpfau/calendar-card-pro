@@ -79,6 +79,12 @@ const SUMMARY_LEAVES_OUT = {
   show_progress_bar: false,
 };
 
+/**
+ * The same where Agenda is drawn as its Column List, whose days have no lanes even where the whole card
+ * asks for them.
+ */
+const COLUMN_LIST_LEAVES_OUT = { lanes: false };
+
 /** The size of a Summary's day number where no line says one: its date is one line, not three. */
 const SUMMARY_DAY_SIZE = '20px';
 
@@ -103,8 +109,11 @@ export function viewBlock(
   displayOptions(place).forEach((key) => take(key));
   VIEW_BLOCKS[view]!.onlyKeys.forEach((key) => take(key));
   take('weather');
-  if (view !== 'list' || place.mode === 'list') {
+  if (view !== 'list' || place.mode === 'column_list') {
     VIEW_BLOCKS[view]!.v8Keys?.forEach((key) => take(key));
+  }
+  if (place.mode === 'column_list') {
+    Object.assign(block, COLUMN_LIST_LEAVES_OUT, { mode: 'column_list' });
   }
   if (place.mode === 'summary') {
     Object.assign(block, SUMMARY_LEAVES_OUT, { mode: 'summary' });

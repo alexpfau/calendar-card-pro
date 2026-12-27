@@ -274,6 +274,14 @@ export const PAGES: ReadonlyArray<PageDef> = [
         ],
       },
       {
+        // Column List's columns, right under the modes it is one of.
+        key: 'heading_column_list',
+        fields: [
+          ['layout:list.column_width', A],
+          ['layout:list.scroll', A],
+        ],
+      },
+      {
         // How many days, and from when. Start Date is the whole card's, at home on Events, Weather &
         // Language; it stays editable here, where it is set together with the days it starts.
         key: 'heading.date_range',
@@ -728,6 +736,8 @@ export const PAGES: ReadonlyArray<PageDef> = [
           ['layout:height_mode', E],
           ['layout:fixed_height', withMode('layout:height_mode')],
           ['layout:maximum_height', withMode('layout:height_mode')],
+          // What it is while a Column List has room for one column.
+          ['layout:list.narrow_card_height', A],
           // The events area's own pair, which Card Height replaced, drawn only where a card holds
           // one.
           ['layout:height', 'kept'],
@@ -735,16 +745,6 @@ export const PAGES: ReadonlyArray<PageDef> = [
           // Grid's height, set per hour, beside the Card Height a fixed one fits it into.
           ['layout:time_grid.hour_height', A],
           ['layout:additional_card_spacing', A],
-        ],
-      },
-      {
-        // A wide List's days in columns, and what Card Height is while they stand in one. Right under
-        // the card's size, which the columns fill, and before what only a folded card takes.
-        key: 'heading_list_columns',
-        fields: [
-          ['layout:list.columns', A],
-          ['layout:list.scroll', A],
-          ['layout:list.narrow_card_height', A],
         ],
       },
       {

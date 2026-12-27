@@ -2295,7 +2295,7 @@ export function pickerStarter(calendars: readonly string[]): Record<string, unkn
       calendars: [entity],
     })),
     toolbar: { show: true, refresh: false },
-    agenda: { list: { columns: 'auto' } },
+    agenda: { mode: 'column_list' },
     event_gap: '3px',
     event_spacing: '3px',
     event_background_opacity: 12,

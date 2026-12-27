@@ -219,6 +219,8 @@ const FIT: ReadonlyArray<string> = DAYS_FIT_KEYS;
 /** What Month's Day List alone reads, so its block is where each is written. */
 const NARROW: ReadonlyArray<string> = LAYOUTS.month.modes.day_list.own;
 const LIST_READS: ReadonlyArray<string> = LIST_READS_FOR_AGENDA;
+/** What Column List alone reads of Agenda's modes. */
+const COLUMN_LIST: ReadonlyArray<string> = LAYOUTS.agenda.modes.column_list.own;
 
 /**
  * Where a view's page writes an option that has no line of its own yet: in its mode's block, where
@@ -234,6 +236,7 @@ function homeOf(view: Types.EffectiveView, key: string): Path {
   }
   if (view === 'grid') return FIT.includes(key) ? ['time_grid', 'days', key] : ['time_grid', key];
   if (view === 'column') return ['agenda', 'day_cards', key];
+  if (COLUMN_LIST.includes(key)) return ['agenda', 'column_list', key];
   return LIST_READS.includes(key) ? ['agenda', key] : ['agenda', 'list', key];
 }
 
@@ -246,7 +249,8 @@ function ownBlocks(
   if (view === 'column') return [[['agenda', 'day_cards'], () => true]];
   if (view === 'list') {
     return [
-      [['agenda', 'list'], () => true],
+      [['agenda', 'column_list'], (key) => COLUMN_LIST.includes(key)],
+      [['agenda', 'list'], (key) => !COLUMN_LIST.includes(key)],
       [['agenda'], (key) => LIST_READS.includes(key)],
       [[], (key) => LIST_ONLY.includes(key)],
     ];
@@ -315,7 +319,10 @@ export function homeMode(raw: Raw, drawn?: Mode): Mode | undefined {
   const written = (from: Raw) =>
     Object.keys(from).filter((key) => !ofModes.includes(key) && isWritten(from, key)).length;
   const shared = written(without(lines, [...frame, ...modesOf('agenda')]));
-  return written(block(lines[opens])) > shared ? opens : undefined;
+  // What Column List has from List is drawn there as well.
+  const { like } = LAYOUTS.agenda.modes[opens];
+  const own = { ...block(like && lines[like]), ...block(lines[opens]) };
+  return written(own) > shared ? opens : undefined;
 }
 
 /** The modes of Month in the word its page keeps for each, which names it (`month.start.option`). */
@@ -2012,21 +2019,26 @@ export function saysSomething(
 
 /**
  * The line for all of Agenda that List's or Columns' page inherits for an option, or in one mode
- * ({@link seenIn}) the line for all of its layout, whichever layout that is.
+ * ({@link seenIn}) the line for all of its layout, whichever layout that is, or the one it takes from
+ * the mode it draws the same rows as.
  *
  * @param config - The configuration as the editor holds it
  * @param view - The page's view
  * @param key - The option
- * @returns Its value, or undefined where no such line reaches the view
+ * @returns Its value, and that mode where it is one of its lines, or undefined where none reaches the view
  */
 export function fromAgenda(
   config: Raw,
   view: Types.EffectiveView | undefined,
   key: string,
-): { readonly value: unknown } | undefined {
+): { readonly value: unknown; readonly like?: Place } | undefined {
   const seen = seenPlace(config);
   if (seen && viewOf(seen) === view) {
     const line = shared(config, seen, key);
+    if (line?.from === 'like') {
+      const mode = LAYOUTS[seen.layout].modes[seen.mode].like!;
+      return { value: line.value, like: { layout: seen.layout, mode } };
+    }
     return line?.from === 'layout' ? { value: line.value } : undefined;
   }
   if ((view !== 'list' && view !== 'column') || seenAs(config)) return undefined;

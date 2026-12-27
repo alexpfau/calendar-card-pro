@@ -221,7 +221,6 @@ import * as LanguageCodes from '../../translations/language-codes';
 import { configuredCalendarName } from '../../utils/calendar-names';
 import * as EntityColors from '../../utils/entity-colors';
 import * as Helpers from '../../utils/helpers';
-import { columnsLimit } from '../../utils/list-columns';
 import * as Logger from '../../utils/logger';
 import * as PersonPictures from '../../utils/person-pictures';
 import * as TemplateValues from '../../utils/template-values';
@@ -11417,8 +11416,7 @@ export class CalendarCardProEditor extends LitElement {
   }
 
   /**
-   * Under Days To Show, that List in Columns doesn't go by it, on a card whose List has columns that
-   * scroll on.
+   * Under Days To Show, that Column List doesn't go by it, on a card that opens in it and scrolls on.
    *
    * @param ctx - Schema context
    * @returns The line, or nothing
@@ -11427,11 +11425,11 @@ export class CalendarCardProEditor extends LitElement {
     const { workspace = ctx.view, place } = ctx;
     const scope = Workspace.scopeOf(workspace);
     if (scope !== 'agenda' && scope !== 'shared') return nothing;
-    if (place && (this._onlyApart || !Modes.readsLine('columns', place))) return nothing;
+    if (place && (this._onlyApart || !Modes.readsLine('column_width', place))) return nothing;
     const config = LayoutLines.drawn(this._config!);
     const { show, navigation } = Config.resolveToolbar(config);
     const endless =
-      (columnsLimit(config.list?.columns) ?? 1) > 1 &&
+      ViewConfig.isColumnList(config) &&
       ViewConfig.listScroll(config.list?.scroll) === 'auto' &&
       show &&
       navigation &&
@@ -20722,7 +20720,7 @@ export class CalendarCardProEditor extends LitElement {
               checked: each === mode,
             })),
             notes:
-              layout === 'agenda' && modes.length === 3
+              layout === 'agenda' && modes.length === modesOf('agenda').length
                 ? [
                     {
                       id: 'quick-setup-modes',

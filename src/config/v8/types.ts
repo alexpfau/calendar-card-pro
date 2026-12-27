@@ -16,7 +16,7 @@ import type * as Types from '../types';
 
 /** Every layout's modes, by layout. */
 export interface ModeOf {
-  agenda: 'list' | 'day_cards' | 'summary';
+  agenda: 'list' | 'column_list' | 'day_cards' | 'summary';
   time_grid: 'day' | 'days';
   month: 'full_month' | 'weeks' | 'day_list';
   year: 'planner' | 'month_columns' | 'dates';
@@ -46,12 +46,20 @@ export type AutoSwitch = 'auto' | 'on' | 'off' | boolean;
 // LAYOUT BLOCKS
 //-----------------------------------------------------------------------------
 
-/** `agenda.list`. */
-export interface AgendaListBlock extends Types.ListOverrides {
-  /** Side-by-side columns of days on a wide card; one column where unwritten. */
-  columns?: Types.ListColumns;
+/** `agenda.list`, which Column List reads as well where it has no line of its own. */
+export type AgendaListBlock = Types.ListOverrides;
+
+/** What a List needs for its lanes, which Column List never draws (`COLUMN_LIST_IGNORED_KEYS`). */
+export type ColumnListIgnoredKeys =
+  'lanes' | 'lane_separator_width' | 'lane_separator_color' | 'min_lane_width' | 'lanes_fallback';
+
+/** `agenda.column_list`. */
+export interface AgendaColumnListBlock extends Omit<Types.ListOverrides, ColumnListIgnoredKeys> {
+  /** How wide a column is, whatever the card's width. */
+  column_width?: string | number;
   /** Whether the columns scroll on without an end. `off` keeps them to pages of `days_to_show`. */
   scroll?: Exclude<AutoSwitch, 'on'>;
+  /** The card's height while its days stand in one column. */
   narrow_card_height?: string;
 }
 
@@ -115,6 +123,7 @@ export type AgendaDayCardsBlock = Types.ColumnOverrides;
 /** `agenda`: what its modes share, and what only List reads of the card's display options. */
 export interface AgendaBlock extends Types.ListOverrides, Modes<'agenda'> {
   list?: AgendaListBlock;
+  column_list?: AgendaColumnListBlock;
   summary?: AgendaSummaryBlock;
   day_cards?: AgendaDayCardsBlock;
 }

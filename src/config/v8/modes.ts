@@ -66,6 +66,22 @@ export const MODES = {
       ['2', '24.75', '22', '4.5', '2', '.4'],
     ],
   },
+  column_list: {
+    layout: 'agenda',
+    name: 'modeColumnList',
+    line: 'lineColumnList',
+    // List's bars, half as long and twice as many.
+    pictogram: [
+      ['2', '3', '20', '4.5', '2'],
+      ['26', '3', '20', '4.5', '2'],
+      ['2', '10.25', '17', '4.5', '2', '.4'],
+      ['26', '10.25', '20', '4.5', '2', '.4'],
+      ['2', '17.5', '20', '4.5', '2', '.4'],
+      ['26', '17.5', '13', '4.5', '2', '.4'],
+      ['2', '24.75', '13', '4.5', '2', '.4'],
+      ['26', '24.75', '17', '4.5', '2', '.4'],
+    ],
+  },
   day_cards: {
     layout: 'agenda',
     name: 'modeDayCards',
@@ -234,35 +250,10 @@ export const PICKABLE = LAYOUT_NAMES.flatMap(modesOf).filter(
 /** A mode's row. */
 export const modeRow = (mode: PickableMode): ModeRow => MODES[mode];
 
-/** List's days in columns: a row of the menu under List's, and no mode, since List is what draws it. */
-const LIST_COLUMNS: ModeRow = {
-  layout: 'agenda',
-  name: 'listColumns',
-  line: 'lineListColumns',
-  // List's bars, half as long and twice as many.
-  pictogram: [
-    ['2', '3', '20', '4.5', '2'],
-    ['26', '3', '20', '4.5', '2'],
-    ['2', '10.25', '17', '4.5', '2', '.4'],
-    ['26', '10.25', '20', '4.5', '2', '.4'],
-    ['2', '17.5', '20', '4.5', '2', '.4'],
-    ['26', '17.5', '13', '4.5', '2', '.4'],
-    ['2', '24.75', '13', '4.5', '2', '.4'],
-    ['26', '24.75', '17', '4.5', '2', '.4'],
-  ],
-};
-
-/** What the menu has a row for. */
-export type MenuChoice = PickableMode | 'list_columns';
-
-/** A choice's row. */
-export const choiceRow = (choice: MenuChoice): ModeRow =>
-  choice === 'list_columns' ? LIST_COLUMNS : MODES[choice];
-
 /**
  * The layout each view is part of, and the mode it is there where a view is one of its
- * own. The list draws Agenda's Summary as well, where the configuration says so
- * (`ViewConfig.summaryLines`).
+ * own. The list draws Agenda's Column List and its Summary as well, where the configuration says so
+ * (`ViewConfig.isColumnList`, `ViewConfig.summaryLines`).
  */
 export const LAYOUT_OF: Readonly<
   Record<Types.EffectiveView, { readonly layout: Layout; readonly mode?: 'list' | 'day_cards' }>
